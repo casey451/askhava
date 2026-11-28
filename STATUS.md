@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-11-28T21:08:59Z by runner 417bfbc82c02 (actions).
+Updated 2026-11-28T21:09:35Z by runner 417bfbc82c02 (actions).
 
-**Building: T881 in progress since 20:04Z; 699 of 830 done; week 30% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 21:08Z; 699 of 830 done; week 30% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 699 of 830 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T881 claimed 20:04Z, lease until 00:04Z
+- **Lane:** idle since 21:08Z (no task in progress)
 - **Week:** 30% used, 134.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 21:04Z, 4 min before this update
 - **Keeper:** last ran 19:35Z, next wake 19:55Z
@@ -20,10 +20,11 @@ Updated 2026-11-28T21:08:59Z by runner 417bfbc82c02 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T881 | runner (harness): a blocked or stopped attempt's work is kep | MERGE_PENDING | 2 | 64 min | 21:08Z | PLAN GAP: outside ownership: kit/state_schema.json / The wip.kind enum (kit/state_schema.json:429-434) is ["review","pla |
 | T865 | intake: the direct outbox callers and the background quote a | QUEUED | 1 | 66 min | 19:34Z | review_missing on 236985da14a8 (D-3728): not proven reviewed or worker-made / (b) 7bfbf36579fa Resync: keep D-6029 appen |
 | T865 | intake: the direct outbox callers and the background quote a | resync | 1 | 86 min | 17:04Z |  |
 | T857 | intake: `queue_text` and `queue_body` behind the guard; a pa | done | 2 | 87 min | 15:03Z | Reviewer after the findings round still ended FINDINGS (head 087e75d9e56d022ae4ccc32727da20b554b306d1): app/intake/CLAUD |
-| T881 | runner (harness): a blocked or stopped attempt's work is kep | BLOCKED | 1 | 7 min | 13:07Z | PLAN GAP: outside ownership: kit/state_schema.json / The wip.kind enum (kit/state_schema.json:429-434) is ["review","pla |
+| T881 | runner (harness): a blocked or stopped attempt's work is kep | BLOCKED | 1 | 7 min | 13:07Z |  |
 | T857 | intake: `queue_text` and `queue_body` behind the guard; a pa | QUEUED | 1 | 2 h 29 min | 12:51Z |  |
 | T872 | intake: the age stop closes and purges even when its text is | done | 1 | 73 min | 08:47Z |  |
 | T879 | harness: a flake-run workflow that runs named tests many tim | done | 2 | 57 min | 06:56Z | Reviewer after the findings round still ends REVIEW-VERDICT: FINDINGS (head 97d7be0793d47a6bd0fca5b8b6517f58cab29aaf). F |
@@ -95,7 +96,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T881 (lease until 2026-11-29T00:04:30Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T865", "at": "2026-11-28T19:34:25Z", "output_tokens": 21431, "input_tokens": 127, "cache_creation_input_tokens": 145633, "cache_read_input_tokens": 2070653}
+- {"task": "T881", "at": "2026-11-28T21:08:57Z", "cache_creation_input_tokens": 162112, "output_tokens": 54325, "cache_read_input_tokens": 5998610, "input_tokens": 159}
