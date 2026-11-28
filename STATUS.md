@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-28T17:20:59Z by runner 34f4a19c2ede (manual).
+Updated 2026-11-28T17:43:13Z by runner 34f4a19c2ede (manual).
 
 **Idle since 17:04Z; 699 of 824 done; week 28% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-11-28T17:20:59Z by runner 34f4a19c2ede (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 17:04Z (no task in progress)
 - **Week:** 28% used, 142.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:06Z, 14 min before this update
+- **Last run:** 17:21Z, 22 min before this update
 - **Keeper:** last ran 17:06Z, next wake 17:26Z
 
 ## Needs attention
@@ -45,7 +45,6 @@ Updated 2026-11-28T17:20:59Z by runner 34f4a19c2ede (manual).
 - 23:50Z Plan: PF-CHAIN2 fixes for the web-chat consent chain; seams T873-T876 (D-5989) (#1523)
 - 22:40Z Harness: workers post a short progress note about every 10 minutes (D-5988) (#1521)
 - 20:24Z Plan: T857/T865 drafts bound to T856's guard; under-18 refused text; T872 (D-5982) (#1520)
-- 17:23Z Harness: Sonnet-worker trial on T871, T857, T865 from Opus drafts (D-5981) (#1518)
 
 ## Progress (requirements verified)
 
