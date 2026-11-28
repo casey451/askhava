@@ -10687,6 +10687,7 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-intake.md",
     "docs/code-docs.md",
     "docs/spec/quiet-hours.md",
     "docs/spec/messaging.md",
@@ -10714,7 +10715,7 @@
    "budget": {
     "files": 7,
     "lines": 320,
-    "context_pct": 38
+    "context_pct": 33
    },
    "checks": [
     "Ci",
@@ -10779,6 +10780,8 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-picks.md",
+    "docs/architecture/02-server.md",
     "docs/code-docs.md",
     "docs/spec/quiet-hours.md",
     "docs/spec/messaging.md",
@@ -10805,7 +10808,7 @@
    "budget": {
     "files": 3,
     "lines": 220,
-    "context_pct": 29
+    "context_pct": 25
    },
    "checks": [
     "Ci",
@@ -10847,6 +10850,8 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-calls.md",
+    "docs/architecture/02-picks.md",
     "docs/code-docs.md",
     "docs/spec/quiet-hours.md",
     "docs/spec/messaging.md",
@@ -10871,7 +10876,7 @@
    "budget": {
     "files": 3,
     "lines": 200,
-    "context_pct": 23
+    "context_pct": 12
    },
    "checks": [
     "Ci",
@@ -16539,7 +16544,7 @@
    "budget": {
     "files": 2,
     "lines": 600,
-    "context_pct": 20
+    "context_pct": 9
    },
    "checks": [
     "Ci",
@@ -16612,7 +16617,7 @@
    "budget": {
     "files": 1,
     "lines": 500,
-    "context_pct": 16
+    "context_pct": 8
    },
    "checks": [
     "Ci",
@@ -16672,7 +16677,7 @@
    "budget": {
     "files": 1,
     "lines": 600,
-    "context_pct": 18
+    "context_pct": 7
    },
    "checks": [
     "Ci",
@@ -31581,6 +31586,7 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/harness-checks.md",
     "docs/code-docs.md",
     "docs/spec/accessibility.md",
     "docs/brains/accessibility-forms.md"
@@ -31606,7 +31612,7 @@
    "budget": {
     "files": 4,
     "lines": 600,
-    "context_pct": 19
+    "context_pct": 12
    },
    "checks": [
     "Ci",
@@ -31649,6 +31655,8 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-server.md",
+    "docs/architecture/harness-checks.md",
     "docs/code-docs.md",
     "docs/spec/privacy.md",
     "docs/spec/security.md",
@@ -31735,6 +31743,7 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-server.md",
     "docs/code-docs.md",
     "docs/spec/privacy.md",
     "docs/spec/security.md",
@@ -31762,7 +31771,7 @@
    "budget": {
     "files": 1,
     "lines": 600,
-    "context_pct": 15
+    "context_pct": 11
    },
    "checks": [
     "Ci",
@@ -33113,7 +33122,7 @@
    "budget": {
     "files": 1,
     "lines": 300,
-    "context_pct": 14
+    "context_pct": 6
    },
    "checks": [
     "Ci",
@@ -33370,7 +33379,7 @@
    "budget": {
     "files": 1,
     "lines": 300,
-    "context_pct": 17
+    "context_pct": 6
    },
    "checks": [
     "Ci",
@@ -33427,7 +33436,7 @@
    "budget": {
     "files": 1,
     "lines": 300,
-    "context_pct": 12
+    "context_pct": 6
    },
    "checks": [
     "Ci",
@@ -34159,7 +34168,8 @@
     "T869",
     "T870",
     "T876",
-    "T879"
+    "T879",
+    "T891"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -34179,6 +34189,12 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/07-adapters.md",
+    "docs/architecture/08-contact-vault.md",
+    "docs/architecture/09-environments.md",
+    "docs/architecture/11-pinned-versions.md",
+    "docs/architecture/12-keeping-this-file-true.md",
+    "docs/architecture/harness-checks.md",
     "docs/build-readiness.md",
     "docs/code-docs.md",
     "twin/__main__.py",
@@ -34221,7 +34237,7 @@
    "budget": {
     "files": 14,
     "lines": 800,
-    "context_pct": 63
+    "context_pct": 44
    },
    "checks": [
     "Ci",
@@ -35351,7 +35367,13 @@
    ],
    "reads": [
     "docs/reviews/doc-efficiency-plan.md",
-    "docs/architecture.md"
+    "docs/architecture.md",
+    "docs/architecture/07-adapters.md",
+    "docs/architecture/08-contact-vault.md",
+    "docs/architecture/09-environments.md",
+    "docs/architecture/10-off-database-records.md",
+    "docs/architecture/11-pinned-versions.md",
+    "docs/architecture/12-keeping-this-file-true.md"
    ],
    "requirements": [],
    "tests": [],
@@ -35369,7 +35391,7 @@
    "budget": {
     "files": 4,
     "lines": 800,
-    "context_pct": 38
+    "context_pct": 25
    },
    "checks": [
     "Ci",
@@ -35680,7 +35702,9 @@
     "T886",
     "T889",
     "T887",
-    "T888"
+    "T888",
+    "T885",
+    "T891"
    ],
    "model": null,
    "effort": null,
@@ -35694,7 +35718,8 @@
     "D-1154",
     "D-3856",
     "D-4392",
-    "D-5278"
+    "D-5278",
+    "D-6021"
    ],
    "cites": [
     "BUILD_BRIEF.md:174"
@@ -35790,6 +35815,9 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-adapters.md",
+    "docs/architecture/07-adapters.md",
+    "docs/architecture/harness-checks.md",
     "docs/spec/messaging.md",
     "docs/spec/security.md",
     "docs/brains/email-deliverability.md",
@@ -35907,6 +35935,9 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-adapters.md",
+    "docs/architecture/07-adapters.md",
+    "docs/architecture/harness-checks.md",
     "docs/spec/calls.md",
     "docs/brains/email-deliverability.md",
     "docs/brains/payments-stripe.md",
@@ -35997,6 +36028,11 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-adapters.md",
+    "docs/architecture/02-payments.md",
+    "docs/architecture/02-portals.md",
+    "docs/architecture/07-adapters.md",
+    "docs/architecture/harness-checks.md",
     "docs/spec/fees.md",
     "docs/spec/security.md",
     "docs/brains/email-deliverability.md",
@@ -36088,6 +36124,10 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-adapters.md",
+    "docs/architecture/02-businesses.md",
+    "docs/architecture/07-adapters.md",
+    "docs/architecture/harness-checks.md",
     "docs/spec/businesses.md",
     "docs/spec/messaging.md",
     "docs/spec/security.md",
@@ -36180,6 +36220,9 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-adapters.md",
+    "docs/architecture/07-adapters.md",
+    "docs/architecture/harness-checks.md",
     "docs/spec/job-cards.md",
     "docs/spec/licensing.md",
     "docs/spec/ops-recovery.md",
@@ -36257,6 +36300,7 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-core.md",
     "docs/code-docs.md",
     "docs/spec/ops-recovery.md",
     "docs/spec/security.md",
@@ -36288,7 +36332,7 @@
    "budget": {
     "files": 4,
     "lines": 300,
-    "context_pct": 16
+    "context_pct": 10
    },
    "checks": [
     "Ci",
@@ -36325,7 +36369,8 @@
     "docs/phase2/e2e-test-site.md"
    ],
    "reads": [
-    "docs/architecture.md"
+    "docs/architecture.md",
+    "docs/architecture/12-keeping-this-file-true.md"
    ],
    "requirements": [],
    "tests": [
@@ -36383,6 +36428,8 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-adapters.md",
+    "docs/architecture/07-adapters.md",
     "docs/code-docs.md",
     "docs/spec/ai.md",
     "docs/spec/security.md",
@@ -36413,7 +36460,7 @@
    "budget": {
     "files": 2,
     "lines": 400,
-    "context_pct": 14
+    "context_pct": 10
    },
    "checks": [
     "Ci",
@@ -36450,6 +36497,7 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-ai.md",
     "docs/code-docs.md",
     "docs/spec/ai.md",
     "docs/brains/rust-production.md",
@@ -36486,7 +36534,7 @@
    "budget": {
     "files": 2,
     "lines": 300,
-    "context_pct": 15
+    "context_pct": 9
    },
    "checks": [
     "Ci",
@@ -36521,6 +36569,7 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/harness-checks.md",
     "docs/spec/security.md"
    ],
    "requirements": [
@@ -36573,6 +36622,8 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/09-environments.md",
+    "docs/architecture/10-off-database-records.md",
     "docs/code-docs.md",
     "docs/spec/ops-recovery.md",
     "docs/brains/postgres-operations.md",
@@ -36601,7 +36652,7 @@
    "budget": {
     "files": 2,
     "lines": 350,
-    "context_pct": 16
+    "context_pct": 10
    },
    "checks": [
     "Ci",
@@ -36672,7 +36723,7 @@
    "budget": {
     "files": 2,
     "lines": 800,
-    "context_pct": 25
+    "context_pct": 18
    },
    "checks": [
     "Ci",
@@ -36768,6 +36819,7 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/harness-checks.md",
     "docs/threat-model.md",
     "docs/deploy.md",
     "docs/phase2/e2e-test-site.md",
@@ -36793,7 +36845,7 @@
    "budget": {
     "files": 8,
     "lines": 800,
-    "context_pct": 22
+    "context_pct": 18
    },
    "checks": [
     "Ci",
@@ -36831,6 +36883,9 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-adapters.md",
+    "docs/architecture/07-adapters.md",
+    "docs/architecture/harness-checks.md",
     "stand_ins/server.py",
     "stand_ins/ai.py",
     "app/adapters/src/ai.rs"
@@ -36890,6 +36945,7 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/harness-checks.md",
     "docs/spec/fees.md",
     "docs/spec/businesses.md",
     "docs/brains/payments-stripe.md",
@@ -36963,6 +37019,8 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-ai.md",
+    "docs/architecture/02-intake.md",
     "docs/code-docs.md",
     "docs/spec/ai.md",
     "docs/spec/intake.md",
@@ -37012,7 +37070,7 @@
    "budget": {
     "files": 8,
     "lines": 600,
-    "context_pct": 32
+    "context_pct": 23
    },
    "checks": [
     "Ci",
@@ -37074,6 +37132,9 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-intake.md",
+    "docs/architecture/02-server.md",
+    "docs/architecture/02-site.md",
     "docs/code-docs.md",
     "docs/spec/ai.md",
     "docs/spec/intake.md",
@@ -38626,6 +38687,7 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/harness-checks.md",
     "docs/code-docs.md",
     "docs/threat-model.md",
     "docs/spec/ai.md",
@@ -38665,7 +38727,7 @@
    "budget": {
     "files": 14,
     "lines": 800,
-    "context_pct": 24
+    "context_pct": 17
    },
    "checks": [
     "Ci",
@@ -38734,6 +38796,7 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/harness-checks.md",
     "docs/code-docs.md",
     "docs/threat-model.md",
     "docs/spec/ai.md",
@@ -38768,7 +38831,7 @@
    "budget": {
     "files": 14,
     "lines": 800,
-    "context_pct": 24
+    "context_pct": 16
    },
    "checks": [
     "Ci",
@@ -38837,6 +38900,7 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/harness-checks.md",
     "docs/code-docs.md",
     "docs/threat-model.md",
     "docs/spec/ai.md",
@@ -38871,7 +38935,7 @@
    "budget": {
     "files": 14,
     "lines": 800,
-    "context_pct": 24
+    "context_pct": 16
    },
    "checks": [
     "Ci",
@@ -38931,7 +38995,7 @@
    "budget": {
     "files": 2,
     "lines": 300,
-    "context_pct": 18
+    "context_pct": 11
    },
    "checks": [
     "Ci",
@@ -39048,7 +39112,7 @@
    "budget": {
     "files": 3,
     "lines": 300,
-    "context_pct": 11
+    "context_pct": 7
    },
    "checks": [
     "Ci",
@@ -39147,6 +39211,12 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/07-adapters.md",
+    "docs/architecture/08-contact-vault.md",
+    "docs/architecture/09-environments.md",
+    "docs/architecture/10-off-database-records.md",
+    "docs/architecture/11-pinned-versions.md",
+    "docs/architecture/12-keeping-this-file-true.md",
     "docs/build-readiness.md",
     "docs/code-docs.md",
     "docs/brains/postgres-operations.md"
@@ -39164,7 +39234,7 @@
    "budget": {
     "files": 6,
     "lines": 400,
-    "context_pct": 58
+    "context_pct": 49
    },
    "checks": [
     "Ci",
@@ -39495,6 +39565,7 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-ai.md",
     "docs/code-docs.md",
     "docs/spec/ai.md",
     "docs/spec/intake.md",
@@ -40174,6 +40245,7 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-intake.md",
     "docs/code-docs.md",
     "docs/spec/intake.md",
     "docs/brains/accessibility-forms.md",
@@ -40447,6 +40519,8 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-messaging.md",
+    "docs/architecture/harness-checks.md",
     "docs/code-docs.md",
     "docs/spec/job-cards.md",
     "docs/spec/businesses.md",
@@ -40472,7 +40546,7 @@
    "budget": {
     "files": 4,
     "lines": 350,
-    "context_pct": 26
+    "context_pct": 20
    },
    "checks": [
     "Ci",
@@ -40517,6 +40591,10 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-adapters.md",
+    "docs/architecture/02-payments.md",
+    "docs/architecture/07-adapters.md",
+    "docs/architecture/harness-checks.md",
     "docs/code-docs.md",
     "docs/spec/fees.md",
     "docs/brains/payments-stripe.md",
@@ -40538,7 +40616,7 @@
    "budget": {
     "files": 8,
     "lines": 450,
-    "context_pct": 36
+    "context_pct": 32
    },
    "checks": [
     "Ci",
@@ -40861,6 +40939,9 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-payments.md",
+    "docs/architecture/07-adapters.md",
+    "docs/architecture/harness-checks.md",
     "docs/code-docs.md",
     "docs/spec/fees.md",
     "docs/brains/payments-stripe.md",
@@ -40882,7 +40963,7 @@
    "budget": {
     "files": 6,
     "lines": 450,
-    "context_pct": 29
+    "context_pct": 25
    },
    "checks": [
     "Ci",
@@ -41278,6 +41359,10 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-businesses.md",
+    "docs/architecture/02-picks.md",
+    "docs/architecture/02-portals.md",
+    "docs/architecture/02-server.md",
     "docs/code-docs.md",
     "docs/spec/quotes-pick.md",
     "docs/spec/security.md",
@@ -41900,7 +41985,7 @@
    "budget": {
     "files": 3,
     "lines": 450,
-    "context_pct": 16
+    "context_pct": 9
    },
    "checks": [
     "Ci",
@@ -41946,6 +42031,10 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-ai.md",
+    "docs/architecture/02-intake.md",
+    "docs/architecture/07-adapters.md",
+    "docs/architecture/harness-checks.md",
     "docs/code-docs.md",
     "docs/spec/ai.md",
     "docs/spec/intake.md",
@@ -41981,7 +42070,7 @@
    "budget": {
     "files": 9,
     "lines": 600,
-    "context_pct": 28
+    "context_pct": 23
    },
    "checks": [
     "Ci",
@@ -45226,6 +45315,8 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-portals.md",
+    "docs/architecture/02-quotes.md",
     "docs/code-docs.md",
     "docs/spec/accessibility.md",
     "docs/brains/accessibility-forms.md",
@@ -45350,6 +45441,11 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-adapters.md",
+    "docs/architecture/02-messaging.md",
+    "docs/architecture/02-ops.md",
+    "docs/architecture/02-server.md",
+    "docs/architecture/07-adapters.md",
     "docs/code-docs.md",
     "docs/spec/security.md",
     "docs/spec/businesses.md",
@@ -47258,6 +47354,11 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-businesses.md",
+    "docs/architecture/02-messaging.md",
+    "docs/architecture/02-portals.md",
+    "docs/architecture/02-quotes.md",
+    "docs/architecture/02-server.md",
     "docs/code-docs.md",
     "docs/spec/businesses.md",
     "docs/spec/ops-recovery.md",
@@ -47335,6 +47436,11 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-intake.md",
+    "docs/architecture/02-payments.md",
+    "docs/architecture/02-picks.md",
+    "docs/architecture/02-server.md",
+    "docs/architecture/harness-checks.md",
     "docs/code-docs.md",
     "docs/spec/fees.md",
     "docs/spec/lifecycle.md",
@@ -47548,6 +47654,10 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-businesses.md",
+    "docs/architecture/02-picks.md",
+    "docs/architecture/02-portals.md",
+    "docs/architecture/02-server.md",
     "docs/code-docs.md",
     "docs/spec/quotes-pick.md",
     "docs/spec/fees.md",
@@ -47692,6 +47802,10 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-businesses.md",
+    "docs/architecture/02-messaging.md",
+    "docs/architecture/02-picks.md",
+    "docs/architecture/02-quotes.md",
     "docs/code-docs.md",
     "docs/spec/businesses.md",
     "docs/spec/consent.md",
@@ -47722,7 +47836,7 @@
    "budget": {
     "files": 6,
     "lines": 510,
-    "context_pct": 26
+    "context_pct": 18
    },
    "checks": [
     "Ci",
@@ -47823,6 +47937,8 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-quotes.md",
+    "docs/architecture/02-server.md",
     "docs/code-docs.md",
     "docs/spec/licensing.md",
     "app/licensing/src/class_map.rs",
@@ -47854,7 +47970,7 @@
    "budget": {
     "files": 6,
     "lines": 560,
-    "context_pct": 28
+    "context_pct": 23
    },
    "checks": [
     "Ci",
@@ -47958,6 +48074,11 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-adapters.md",
+    "docs/architecture/02-payments.md",
+    "docs/architecture/02-picks.md",
+    "docs/architecture/02-portals.md",
+    "docs/architecture/07-adapters.md",
     "docs/code-docs.md",
     "docs/spec/quotes-pick.md",
     "docs/spec/fees.md",
@@ -48480,6 +48601,11 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-businesses.md",
+    "docs/architecture/02-intake.md",
+    "docs/architecture/02-picks.md",
+    "docs/architecture/02-portals.md",
+    "docs/architecture/08-contact-vault.md",
     "docs/code-docs.md",
     "docs/spec/businesses.md",
     "docs/spec/privacy.md",
@@ -49135,7 +49261,7 @@
    "id": "T723",
    "slug": "intake-order-job-unsure",
    "title": "intake: a job type still unsure after \"Which fits best?\" gets INT-040's path: the count over businesses covering every offered job type, else the `job_unsure` text and the OPS-041 email, never a wrong Not covered",
-   "goal": "Plan change D-4602 (T715's plan gap, Nov 19, 2026; split from T716 at Opus review round 2). After T716 a request whose trade had no job type named reaches `Candidates::fit_step`'s `KeepAll` on \"Not sure\" or a second unusable reply (`Candidates::fit_step`, `app/intake/src/matching.rs`), and a trade with no keyword job type (pool repair: `matching::job_types_of` is empty, so `which_fits` is `None`) reaches it at once; its candidates hold `<trade>_other`, which no business lists (`candidate_jobs`' `listed:` test, `app/quotes/src/card_pool.rs:199`), so the request is closed as not covered (`app/intake/src/routing.rs:385`) though businesses cover the trade's job types (INT-017, INT-040). Extend `app/intake/src/order_dispatch.rs` (`routing.rs`, `conversation.rs` and `service.rs` are not edited, D-4360): (1) When the kept candidates include `<trade>_other`, it is replaced by the trade's job types offered in \"Which fits best?\" (for a trade with no keyword job type, its catalog-listed job types, `docs/catalog/categories.yaml`); the other candidates (license-boundary and licensed-only pairs, the `kw.boundary` and `kw.licensed_only` loop in `matching::candidates`) stay. The kept candidates are stored as T716's (5) stores job types: each stored as a step-marker row with question `job_type.<trade>` and choice the label folded to lower case with every run of other characters as `_` (the `intake.intake_answer.choice` check, `migrations/0053_intake_tables.sql:68`, allows only `^[a-z0-9][a-z0-9_.]{0,63}$`; the longest keyword label, 33 characters, and the longest catalog job type, 48, fit), read back only by matching the labels `matching::stored_job_types_of(trade)` gives (T716, D-4618: the keyword job types and the trade's licensed-only job types) or the catalog's job types of the trade, folded the same way (`stored_job_types_of` only matches stored rows and never supplies the options that replace `<trade>_other`: pool repair's replacement is its catalog job types only, never \"gas pool heater\", which stays only when her words named it, D-4618); a choice that matches none is dropped; each set is written in one turn at that turn's `received_at` (every row of the set with the same `answered_at`); step 5 and the card read only the rows with the newest `answered_at` for `job_type.<trade>`, so a later set replaces an earlier one. (2) INT-040 then applies: the count covers only businesses covering every kept job type, with `routing_confidence::after_fit`'s not-certain mark (`Outgoing::not_certain`) stored as a step-marker row with question `fit_unsure.<trade>` and choice `not_certain`, written at that turn's `received_at` (D-4618: not under `job_type.`, so no `job_type.<trade>` reader takes it for a job type, nor under `job.` or `card.`, which other readers match with `LIKE`); when none covers them all, the new template `job_unsure` (English, INT-040 word for word with the brand and trade as its placeholders: \"Laftly: We couldn't tell which kind of <trade> job this is, so we can't send it yet. Reply with a little more about what's wrong, or send a photo.\"; in the shared `app/messaging/templates/en.json` and `es.json`, the Spanish a draft marked for native-speaker review, TXT-003; in `NOT_UPDATE_TEXTS`, `app/quotes/src/update_texts.rs:116`; passing `scripts/check_copy.py` and `scripts/check_ai_smell.py`, WORD-028) and the OPS-041 email, with no Not covered move. The email (deliberately, D-4602: the request's `recruiting_demand` row counts toward OPS-041's and BIZ-048's monthly not-covered count and is kept even if her next reply finds coverage): in one transaction, `models::insert_demand(tx, conversation, (town, trade, None), at)` (`app/intake/src/models.rs:832`; D-5979: open `models.rs` only at that function and `insert_answer`, `:508`, not whole), then one `intake::api::NOT_COVERED_KIND` task with dedupe key `intake.not_covered.<conversation>.<trade>`, in the payload `businesses::coverage_notice`'s `payload` checks (`app/businesses/src/coverage_notice.rs:80` to `:103`: `conversation`, `trade`, `label`, `town`, `number`, `month_count` at least 1; no homeowner detail), its `month_count` from a new crate-visible `order_dispatch::demand_month_count` (the count `routing.rs`'s private `month_count`, `:531` to `:545`, makes; T704 then points `log_demand` at it and removes the private copy, so no duplicate body stays). Never INT-017's reply while some business in the trade covers at least one kept job type; when none covers any, INT-017 applies as today. (3) Her next reply after `job_unsure` gives the set `matching::candidates(trade, [r, r], &keyword_reading(reply))` for the job's trade, with AI off `r = Reading { trade, job_type: None }`, as `rebuilt` already calls it (`fn rebuilt`, `app/intake/src/order_dispatch.rs:1093`; `matching::candidates`), so its `boundary` and `licensed_only` pairs are in it, not only `job_types` (D-4618): when that set holds a job type of the job's trade other than `<trade>_other` (a keyword or licensed-only one), the whole set replaces the candidates (stored as in (1)), and step 5's count runs again for the existing job; otherwise nothing is sent, and INT-019's job wait applies. For a plumbing job at `job_unsure` (\"need a plumber\"), \"water heater is leaking\" keeps leak repair and `water_heater_replacement`, and \"it's the water heater\" gets the licensed-only pair alone, not a wait; both are asserted in this task's tests. A picture text is stored by T675's path and moves nothing on. No reply opens a second job or gets `trade_ask`. (4) This applies at every job's coverage step, including the job ALSO, TAMBIÉN or SPLIT opens (T711, T717), whose coverage line goes at once (TD-INT-54): for a job whose \"Which fits best?\" was never asked, `<trade>_other` is replaced by the options `which_fits` would give, else the catalog job types; a reply goes first to the open question of the earlier job, and is read against the `job_unsure` job only when that job has no open question; when the kept candidates span two trades, CARD-001's split offer goes before `job_unsure`. This closes D-1272's text gap; the card-line gap (no card line shows the \"Job type not certain\" mark) stays open. Tests (TD-INT-57) in the new `tests/integration/tests/intake_order_job_unsure.rs`, PostgreSQL, fake data and 555 numbers only, through `intake::api::receive_raw_reply`. Before hand-in, run every test that posts to `/webhooks/twilio/sms` or calls `receive_reply`/`receive_raw_reply`; a failing one not owned here is a plan gap to report, not to edit. Update `app/intake/CLAUDE.md` and `docs/decisions.md`. Plan change D-5550 (pre-flight job 23; INT-040, INT-017): the `job_unsure` path applies only while some business in the trade covers at least one kept job type; when none covers any, only INT-017 applies as today, with no `job_unsure` text and no `NOT_COVERED_KIND` task from this path; INT-017's own demand row and `NOT_COVERED_KIND` task go as today (`app/intake/src/routing.rs:520`); the `job_unsure` path adds none. Plan change D-5670 (outside pre-flight, checked on `main` 52bc3014): cites refreshed and anchored by symbol (`matching.rs`, `order_dispatch.rs` and `card_pool.rs` are T716's first). Plan change D-5876 (pre-flight PF-P1-2b 10): `rebuilt` (`order_dispatch.rs:1093`) keeps every stored pair of `trade` that is not keyword-named as its own job-type candidate (no single `plain`), so the count, `final_pairs` and `send_pairs` read the same full set; a TD-INT-57 case with pool repair's catalog job types asserts the card recipients are the businesses covering all of them.",
+   "goal": "Plan change D-4602 (T715's plan gap, Nov 19, 2026; split from T716 at Opus review round 2). After T716 a request whose trade had no job type named reaches `Candidates::fit_step`'s `KeepAll` on \"Not sure\" or a second unusable reply (`Candidates::fit_step`, `app/intake/src/matching.rs`), and a trade with no keyword job type (pool repair: `matching::job_types_of` is empty, so `which_fits` is `None`) reaches it at once; its candidates hold `<trade>_other`, which no business lists (`candidate_jobs`' `listed:` test, `app/quotes/src/card_pool.rs:199`), so the request is closed as not covered (`app/intake/src/routing.rs:385`) though businesses cover the trade's job types (INT-017, INT-040). Extend `app/intake/src/order_dispatch.rs` (`routing.rs`, `conversation.rs` and `service.rs` are not edited, D-4360): (1) When the kept candidates include `<trade>_other`, it is replaced by the trade's job types offered in \"Which fits best?\" (for a trade with no keyword job type, its catalog-listed job types, `docs/catalog/categories.yaml`); the other candidates (license-boundary and licensed-only pairs, the `kw.boundary` and `kw.licensed_only` loop in `matching::candidates`) stay. The kept candidates are stored as T716's (5) stores job types: each stored as a step-marker row with question `job_type.<trade>` and choice the label folded to lower case with every run of other characters as `_` (the `intake.intake_answer.choice` check, `migrations/0053_intake_tables.sql:68`, allows only `^[a-z0-9][a-z0-9_.]{0,63}$`; the longest keyword label, 33 characters, and the longest catalog job type, 48, fit), read back only by matching the labels `matching::stored_job_types_of(trade)` gives (T716, D-4618: the keyword job types and the trade's licensed-only job types) or the catalog's job types of the trade, folded the same way (`stored_job_types_of` only matches stored rows and never supplies the options that replace `<trade>_other`: pool repair's replacement is its catalog job types only, never \"gas pool heater\", which stays only when her words named it, D-4618); a choice that matches none is dropped; each set is written in one turn at that turn's `received_at` (every row of the set with the same `answered_at`); step 5 and the card read only the rows with the newest `answered_at` for `job_type.<trade>`, so a later set replaces an earlier one. (2) INT-040 then applies: the count covers only businesses covering every kept job type, with `routing_confidence::after_fit`'s not-certain mark (`Outgoing::not_certain`) stored as a step-marker row with question `fit_unsure.<trade>` and choice `not_certain`, written at that turn's `received_at` (D-4618: not under `job_type.`, so no `job_type.<trade>` reader takes it for a job type, nor under `job.` or `card.`, which other readers match with `LIKE`); when none covers them all, the new template `job_unsure` (English, INT-040 word for word with the brand and trade as its placeholders: \"Laftly: We couldn't tell which kind of <trade> job this is, so we can't send it yet. Reply with a little more about what's wrong, or send a photo.\"; in the shared `app/messaging/templates/en.json` and `es.json`, the Spanish a draft marked for native-speaker review, TXT-003; in `NOT_UPDATE_TEXTS`, `app/quotes/src/update_texts.rs:116`; passing `scripts/check_copy.py` and `scripts/check_ai_smell.py`, WORD-028) and the OPS-041 email, with no Not covered move. The email (deliberately, D-4602: the request's `recruiting_demand` row counts toward OPS-041's and BIZ-048's monthly not-covered count and is kept even if her next reply finds coverage): in one transaction, `models::insert_demand(tx, conversation, (town, trade, None), at)` (`app/intake/src/models.rs:832`; D-5979: open `models.rs` only at that function and `insert_answer`, `:508`, not whole), then one `intake::api::NOT_COVERED_KIND` task with dedupe key `intake.not_covered.<conversation>.<trade>`, in the payload `businesses::coverage_notice`'s `payload` checks (`app/businesses/src/coverage_notice.rs:80` to `:103`: `conversation`, `trade`, `label`, `town`, `number`, `month_count` at least 1; no homeowner detail), its `month_count` from a new crate-visible `order_dispatch::demand_month_count` (the count `routing.rs`'s private `month_count`, `:531` to `:545`, makes; T704 then points `log_demand` at it and removes the private copy, so no duplicate body stays). Never INT-017's reply while some business in the trade covers at least one kept job type; when none covers any, INT-017 applies as today. (3) Her next reply after `job_unsure` gives the set `matching::candidates(trade, [r, r], &keyword_reading(reply))` for the job's trade, with AI off `r = Reading { trade, job_type: None }`, as `rebuilt` already calls it (`fn rebuilt`, `app/intake/src/order_dispatch.rs:1093`; `matching::candidates`), so its `boundary` and `licensed_only` pairs are in it, not only `job_types` (D-4618): when that set holds a job type of the job's trade other than `<trade>_other` (a keyword or licensed-only one), the whole set replaces the candidates (stored as in (1)), and step 5's count runs again for the existing job; otherwise nothing is sent, and INT-019's job wait applies. For a plumbing job at `job_unsure` (\"need a plumber\"), \"water heater is leaking\" keeps leak repair and `water_heater_replacement`, and \"it's the water heater\" gets the licensed-only pair alone, not a wait; both are asserted in this task's tests. A picture text is stored by T675's path and moves nothing on. No reply opens a second job or gets `trade_ask`. (4) This applies at every job's coverage step, including the job ALSO, TAMBIÉN or SPLIT opens (T711, T717), whose coverage line goes at once (TD-INT-54): for a job whose \"Which fits best?\" was never asked, `<trade>_other` is replaced by the options `which_fits` would give, else the catalog job types; a reply goes first to the open question of the earlier job, and is read against the `job_unsure` job only when that job has no open question; when the kept candidates span two trades, CARD-001's split offer goes before `job_unsure`. This closes D-1272's text gap; the card-line gap (no card line shows the \"Job type not certain\" mark) stays open. Tests (TD-INT-57) in the new `tests/integration/tests/intake_order_job_unsure.rs`, PostgreSQL, fake data and 555 numbers only, through `intake::api::receive_raw_reply`. Before hand-in, run every test that posts to `/webhooks/twilio/sms` or calls `receive_reply`/`receive_raw_reply`; a failing one not owned here is a plan gap to report, not to edit. Update `app/intake/CLAUDE.md` and `docs/decisions.md`. Plan change D-5550 (pre-flight job 23; INT-040, INT-017): the `job_unsure` path applies only while some business in the trade covers at least one kept job type; when none covers any, only INT-017 applies as today, with no `job_unsure` text and no `NOT_COVERED_KIND` task from this path; INT-017's own demand row and `NOT_COVERED_KIND` task go as today (`app/intake/src/routing.rs:520`); the `job_unsure` path adds none. Plan change D-6036: `job_unsure` goes through T864's step-4-and-5 seam, so a web request sees it through its page variant (no outbox row; one page test in this task's file). Plan change D-5876 (pre-flight PF-P1-2b 10): `rebuilt` (`order_dispatch.rs:1093`) keeps every stored pair of `trade` that is not keyword-named as its own job-type candidate (no single `plain`), so the count, `final_pairs` and `send_pairs` read the same full set; a TD-INT-57 case with pool repair's catalog job types asserts the card recipients are the businesses covering all of them.",
    "type": "build",
    "phase": 1,
    "stage": "5",
@@ -49160,6 +49286,9 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-businesses.md",
+    "docs/architecture/02-intake.md",
+    "docs/architecture/02-quotes.md",
     "docs/spec/intake.md",
     "docs/spec/ops-recovery.md",
     "docs/spec/messaging.md",
@@ -49195,13 +49324,14 @@
     "D-4618",
     "D-5550",
     "D-5670",
-    "D-5876"
+    "D-5876",
+    "D-6036"
    ],
    "cites": [],
    "budget": {
     "files": 3,
     "lines": 600,
-    "context_pct": 42
+    "context_pct": 33
    },
    "checks": [
     "Ci",
@@ -49210,7 +49340,7 @@
    ],
    "branch": "claude/task/T723-intake-order-job-unsure",
    "prompt": "kit/prompts/T723.md",
-   "acceptance": "TD-INT-57 passes against PostgreSQL; a request whose job type is still unsure is never told INT-017's not-covered reply while some business in the trade covers a kept job type; the count covers only businesses covering every kept job type; when none covers them all, `job_unsure` goes, the job does not move to Not covered and exactly one `NOT_COVERED_KIND` task with `month_count` at least 1 and no homeowner detail is queued; a later job-type set replaces an earlier one; no stored choice breaks the `intake_answer.choice` check; `job_unsure` passes `check_copy.py` and `check_ai_smell.py` and is in `NOT_UPDATE_TEXTS`; `routing.rs`, `conversation.rs` and `service.rs` are unchanged; the earlier intake order tests pass unchanged.",
+   "acceptance": "TD-INT-57 passes against PostgreSQL; a request whose job type is still unsure is never told INT-017's not-covered reply while some business in the trade covers a kept job type; the count covers only businesses covering every kept job type; when none covers them all, `job_unsure` goes, the job does not move to Not covered and exactly one `NOT_COVERED_KIND` task with `month_count` at least 1 and no homeowner detail is queued; a later job-type set replaces an earlier one; no stored choice breaks the `intake_answer.choice` check; `job_unsure` passes `check_copy.py` and `check_ai_smell.py` and is in `NOT_UPDATE_TEXTS`; a web request shows `job_unsure` through its page variant with no outbox row; `routing.rs`, `conversation.rs` and `service.rs` are unchanged; the earlier intake order tests pass unchanged.",
    "copy": true
   },
   {
@@ -49318,6 +49448,7 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-intake.md",
     "docs/spec/intake.md",
     "docs/spec/privacy.md",
     "docs/spec/job-cards.md",
@@ -49350,7 +49481,7 @@
    "budget": {
     "files": 2,
     "lines": 450,
-    "context_pct": 33
+    "context_pct": 22
    },
    "checks": [
     "Ci",
@@ -49389,6 +49520,8 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-intake.md",
+    "docs/architecture/02-quotes.md",
     "docs/spec/intake.md",
     "docs/spec/messaging.md",
     "docs/spec/quiet-hours.md",
@@ -49419,7 +49552,7 @@
    "budget": {
     "files": 4,
     "lines": 450,
-    "context_pct": 33
+    "context_pct": 23
    },
    "checks": [
     "Ci",
@@ -49856,6 +49989,9 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-portals.md",
+    "docs/architecture/02-server.md",
+    "docs/architecture/harness-checks.md",
     "docs/code-docs.md",
     "docs/spec/accessibility.md",
     "docs/spec/quotes-pick.md",
@@ -50069,6 +50205,11 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-adapters.md",
+    "docs/architecture/02-portals.md",
+    "docs/architecture/02-server.md",
+    "docs/architecture/07-adapters.md",
+    "docs/architecture/harness-checks.md",
     "docs/code-docs.md",
     "docs/spec/accessibility.md",
     "docs/spec/businesses.md",
@@ -50105,7 +50246,7 @@
    "budget": {
     "files": 7,
     "lines": 600,
-    "context_pct": 34
+    "context_pct": 29
    },
    "checks": [
     "Ci",
@@ -50147,6 +50288,10 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-businesses.md",
+    "docs/architecture/02-messaging.md",
+    "docs/architecture/02-portals.md",
+    "docs/architecture/02-server.md",
     "docs/code-docs.md",
     "docs/spec/job-cards.md",
     "docs/spec/businesses.md",
@@ -50210,6 +50355,7 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-intake.md",
     "docs/code-docs.md",
     "docs/spec/intake.md",
     "app/intake/src/rules.rs",
@@ -50235,7 +50381,7 @@
    "budget": {
     "files": 2,
     "lines": 400,
-    "context_pct": 29
+    "context_pct": 25
    },
    "checks": [
     "Ci",
@@ -50563,6 +50709,10 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-portals.md",
+    "docs/architecture/02-server.md",
+    "docs/architecture/02-site.md",
+    "docs/architecture/harness-checks.md",
     "docs/code-docs.md",
     "docs/spec/ops-recovery.md",
     "docs/spec/consent.md",
@@ -50586,7 +50736,7 @@
    "budget": {
     "files": 9,
     "lines": 700,
-    "context_pct": 24
+    "context_pct": 28
    },
    "checks": [
     "Ci",
@@ -50629,6 +50779,9 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-intake.md",
+    "docs/architecture/02-ops.md",
+    "docs/architecture/08-contact-vault.md",
     "docs/code-docs.md",
     "docs/spec/ops-recovery.md",
     "docs/spec/privacy.md",
@@ -50770,6 +50923,8 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-portals.md",
+    "docs/architecture/02-server.md",
     "docs/spec/job-cards.md",
     "docs/spec/quotes-pick.md",
     "docs/spec/accessibility.md"
@@ -50792,7 +50947,7 @@
    "budget": {
     "files": 6,
     "lines": 450,
-    "context_pct": 42
+    "context_pct": 34
    },
    "checks": [
     "Ci",
@@ -50945,6 +51100,8 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-messaging.md",
+    "docs/architecture/12-keeping-this-file-true.md",
     "docs/code-docs.md"
    ],
    "requirements": [],
@@ -51566,6 +51723,7 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-intake.md",
     "docs/code-docs.md",
     "docs/spec/intake.md"
    ],
@@ -51583,7 +51741,7 @@
    "budget": {
     "files": 2,
     "lines": 300,
-    "context_pct": 22
+    "context_pct": 17
    },
    "checks": [
     "Ci",
@@ -52244,6 +52402,7 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-businesses.md",
     "docs/code-docs.md",
     "docs/spec/businesses.md",
     "docs/spec/security.md",
@@ -52265,7 +52424,7 @@
    "budget": {
     "files": 3,
     "lines": 300,
-    "context_pct": 21
+    "context_pct": 14
    },
    "checks": [
     "Ci",
@@ -52311,6 +52470,9 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-payments.md",
+    "docs/architecture/02-portals.md",
+    "docs/architecture/harness-checks.md",
     "docs/code-docs.md",
     "docs/spec/fees.md",
     "docs/brains/payments-stripe.md"
@@ -52334,7 +52496,7 @@
    "budget": {
     "files": 9,
     "lines": 800,
-    "context_pct": 44
+    "context_pct": 38
    },
    "checks": [
     "Ci",
@@ -52722,6 +52884,10 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-messaging.md",
+    "docs/architecture/02-picks.md",
+    "docs/architecture/02-server.md",
+    "docs/architecture/harness-checks.md",
     "docs/code-docs.md",
     "docs/spec/quiet-hours.md",
     "docs/spec/quotes-pick.md",
@@ -52782,6 +52948,7 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-messaging.md",
     "docs/code-docs.md",
     "docs/spec/quiet-hours.md",
     "docs/spec/messaging.md",
@@ -52802,7 +52969,7 @@
    "budget": {
     "files": 5,
     "lines": 450,
-    "context_pct": 31
+    "context_pct": 20
    },
    "branch": "claude/task/T793-email-quiet-drain",
    "prompt": "kit/prompts/T793.md",
@@ -52905,6 +53072,7 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-payments.md",
     "docs/code-docs.md",
     "docs/spec/fees.md",
     "docs/spec/quotes-pick.md",
@@ -52924,7 +53092,7 @@
    "budget": {
     "files": 2,
     "lines": 300,
-    "context_pct": 21
+    "context_pct": 13
    },
    "branch": "claude/task/T795-release-after-refund",
    "prompt": "kit/prompts/T795.md",
@@ -52960,6 +53128,7 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-payments.md",
     "docs/code-docs.md",
     "docs/spec/fees.md",
     "app/payments/src/refunds.rs",
@@ -52980,7 +53149,7 @@
    "budget": {
     "files": 2,
     "lines": 350,
-    "context_pct": 26
+    "context_pct": 18
    },
    "branch": "claude/task/T796-reconcile-partial-refunds",
    "prompt": "kit/prompts/T796.md",
@@ -53018,6 +53187,7 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-payments.md",
     "docs/code-docs.md",
     "docs/spec/fees.md"
    ],
@@ -53032,7 +53202,7 @@
    "budget": {
     "files": 3,
     "lines": 200,
-    "context_pct": 25
+    "context_pct": 16
    },
    "branch": "claude/task/T797-refund-status-guards",
    "prompt": "kit/prompts/T797.md",
@@ -53195,6 +53365,10 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-intake.md",
+    "docs/architecture/02-server.md",
+    "docs/architecture/02-site.md",
+    "docs/architecture/harness-checks.md",
     "docs/code-docs.md",
     "docs/spec/consent.md",
     "docs/spec/messaging.md",
@@ -53214,7 +53388,7 @@
    "budget": {
     "files": 5,
     "lines": 400,
-    "context_pct": 33
+    "context_pct": 27
    },
    "acceptance": "With texting live the chat opens no request and shows the number with the SMS disclosures and the 18-or-older line; an unverified session switches to it when texting goes live; outside that state every existing chat test passes unchanged; Ally passes.",
    "branch": "claude/task/T866-chat-live-handoff",
@@ -53301,6 +53475,10 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-intake.md",
+    "docs/architecture/02-server.md",
+    "docs/architecture/02-site.md",
+    "docs/architecture/harness-checks.md",
     "docs/spec/consent.md",
     "docs/spec/messaging.md",
     "docs/spec/intake.md",
@@ -53328,7 +53506,7 @@
    "budget": {
     "files": 14,
     "lines": 700,
-    "context_pct": 46
+    "context_pct": 40
    },
    "acceptance": "With texting live the chat opens no request and shows the number with the SMS disclosures; outside it a chat-run request runs on the page with zero texts and her first inbound text gets the consent text; only the listed transport assertions change (`web_chat_stops.rs:391` included); the TXT-041 line shows once on the page through the real code POST; the existing-request cases follow ruling 5; Ally passes.",
    "branch": "claude/task/T801-chat-code-not-optin",
@@ -54234,6 +54412,7 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-intake.md",
     "docs/code-docs.md",
     "docs/spec/intake.md",
     "docs/spec/privacy.md",
@@ -54255,7 +54434,7 @@
    "budget": {
     "files": 2,
     "lines": 220,
-    "context_pct": 20
+    "context_pct": 13
    },
    "checks": [
     "Ci",
@@ -54421,6 +54600,8 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-intake.md",
+    "docs/architecture/02-ops.md",
     "docs/code-docs.md",
     "docs/spec/consent.md",
     "tests/integration/tests/consent_purge.rs"
@@ -54443,7 +54624,7 @@
    "budget": {
     "files": 4,
     "lines": 380,
-    "context_pct": 25
+    "context_pct": 15
    },
    "checks": [
     "Ci",
@@ -54556,6 +54737,10 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-intake.md",
+    "docs/architecture/02-quotes.md",
+    "docs/architecture/02-server.md",
+    "docs/architecture/harness-checks.md",
     "docs/code-docs.md",
     "docs/spec/intake.md",
     "docs/spec/job-cards.md"
@@ -54587,7 +54772,7 @@
    "budget": {
     "files": 7,
     "lines": 560,
-    "context_pct": 45
+    "context_pct": 40
    },
    "checks": [
     "Ci",
@@ -54625,6 +54810,7 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-intake.md",
     "docs/code-docs.md",
     "docs/spec/lifecycle.md",
     "tests/integration/tests/close_which.rs",
@@ -54648,7 +54834,7 @@
    "budget": {
     "files": 2,
     "lines": 200,
-    "context_pct": 26
+    "context_pct": 16
    },
    "checks": [
     "Ci",
@@ -54694,6 +54880,7 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-intake.md",
     "docs/code-docs.md",
     "docs/spec/messaging.md",
     "docs/spec/intake.md"
@@ -54717,7 +54904,7 @@
    "budget": {
     "files": 8,
     "lines": 540,
-    "context_pct": 42
+    "context_pct": 38
    },
    "checks": [
     "Ci",
@@ -55285,7 +55472,7 @@
    "id": "T849",
    "slug": "clock-composition",
    "title": "server: the e2e web binary serves J1/J2 business time from the test-control clock",
-   "goal": "Plan change D-5836 (Fable C1 to C5 with the overseer's round-1 corrections; after T848 and T854). The web binary takes `control.clock()` once (`app/server/src/main.rs:63` to `:75`; the worker already does, `bin/worker.rs:49` to `:50`) and passes clones into new `build_router_with_clock`, `webhooks_with_clock` and `stripe_webhook_with_clock` constructors in `app/server/src/lib.rs`; the old functions stay as `SystemClock` wrappers with their signatures, because about 50 DONE test files call `build_router(pool, Router::new(), ...)` (e.g. `app/server/tests/action_links_route.rs:161`). The clock reaches `Webhooks.clock` (`lib.rs:962`: inbound SMS dispatch `inbound_text.rs:350`, voice, voice status and call status through the shared Arc, `lib.rs:993`), the pick flow (`lib.rs:672`), the quote page (`lib.rs:837`), action links (`lib.rs:591`), feedback (`lib.rs:598`), check-in (`app/server/src/checkin.rs:19`, merged at `lib.rs:599`) and `stripe_webhook` (`app/server/src/release_sink.rs:492`: `PickReleaser` `:121`, `:139`, Confirm, Stripe dispatch). Settling: `app/picks/src/settle.rs` gains `settle_at(tx, cleared, at)`, and `settle` stays as its `Timestamp::now()` wrapper; `settle_at` uses `at` for Connected (`:114`), `end_pending` (`:115`) and the accepted-quote task's `run_at` (`:164`); `release_sink.rs:167` and `:394` call `settle_at` with the release instant, so day 3's check-in is due from the release. The worker's session sweep and rate-limit prune take their cutoff from `real_now()` and keep their scheduling on `now()` (the daily dedupe chain, `migrations/0020_core_task_queue.sql:22`, `app/core/src/tasks.rs:180`, must stay on the worker clock): `run_session_sweep_at` (`app/portals/src/session.rs:274` to `:286`, scheduling through `schedule_session_sweep` `:258`) and `run_prune_at` (`app/core/src/rate_limit.rs:332` to `:342`) each gain a variant taking `(schedule_now, cutoff_now)`, the old functions kept as wrappers passing one instant to both, and `lib.rs:2964` to `:2969` call the variants with `at.now()` and `at.real_now()`. Stay on `SystemClock`: the business portal (its statement month, `business_portal.rs:368`, `:415`, compares with `ledger_entry.recorded_at`, a database `DEFAULT now()`, `migrations/0090_payments_ledger.sql:21`), owner pages, help and digest (`lib.rs:476`, `:482`), RefusalLog (`lib.rs:676`), the job page, sign-in and sign-up, and the worker's Stripe hooks (`lib.rs:1144`). The release build is unchanged (`test_control.rs:86` to `:96`; `:163` to `:165` refuses Test and Live) and no TestControl error is replaced by system time. Tests in `app/server/tests/clock_composition.rs`, built with `*_with_clock` and an advanced clock: a signed inbound text after a 3-day advance is stored at the advanced instant; the router composes with no webhook keys; a Stripe webhook signed at real time after a 5-day advance is accepted and settles once; after a 100-day advance a business session issued at real time still opens Confirm and the charge lands, and the ledger row it writes shows in the business portal's statement for the current month, the CSV equal to the ledger; a released pick's Connected `status_at` equals the release instant; a session the sweep runs over after the advance is kept. Tests use a small local `Clock` impl defined in the test file (`now()` advanced, `real_now()` at system time), since `ManualClock`'s `real_now()` equals its `now()`. Update `docs/architecture.md` (the composition) and `docs/decisions.md`. Plan change D-5955: `tests/e2e/j1_homeowner.spec.ts:219` advances the forward-only clock inside the `main` project, since `LATE` (`tests/e2e/playwright.config.ts:21`) omits it, against D-3892's rule; once the web binary serves the control clock, that advance expires the 2-hour links and sessions later `main` specs rely on (`tests/e2e/web_chat.spec.ts:64` to `:68`, `tests/a11y/page_states.ts:249` to `:250`). So this task adds `\"**/j1_homeowner.spec.ts\"` to `LATE`; action links stay on the control clock (D-5836), and `web_chat.spec.ts` and `page_states.ts` are not edited. Earlier harness tasks own `playwright.config.ts` (T173, T227, T536), so this is a `harness` task (CLAUDE.md rule 7) on Opus with an Opus reviewer, changing `kit/plan.lock` only as its own files require. The move relies on `j1_homeowner.spec.ts` sorting before `j3_*.spec.ts` within `late` (one worker, alphabetical), because its visit date at `tests/e2e/j1_homeowner.spec.ts:183` is filled from real time. Acceptance stays the full e2e and a11y suites. T120, which also owns `playwright.config.ts`, runs after this task. Plan change D-5978 (attempts 1 and 4 failed J3 step 5 at `tests/e2e/j3.ts:336`): with the Confirm route on the control clock (D-5836), PICK-020's re-check (`app/portals/src/confirm_moves.rs:88` to `:106`, called at `:128`; `check_at_confirm`'s `fresh_active`, `app/picks/src/confirm.rs:159` to `:172`, `:216`, wants an ROC check under 24 hours old at `now`) reads licence freshness at the app clock, but `seedPick`'s `ownerSql` stamps the ROC check at database `now()` (`tests/e2e/keyed.ts:126` to `:127`), so after J3's 24-hour advance (`j3.ts:308`) the refused pick seeded at `j3.ts:362` ends as MovedOn (\"This pick can't be confirmed anymore\", `app/portals/src/confirm_pay.rs:330` to `:334`) before the OPS-024 pause answer (`confirm_moves.rs:159`). `ownerSql` takes `when` and dates the new business's `licensing.license_check` `checked_at` at `when` and `list_date` at `(when AT TIME ZONE 'America/Phoenix')::date`, unchanged (`now()`) without `at`; the `ownerSql` change plus the existing `at` at `j3.ts:362` is the fix; passing `at: await j.control.now()` at `j3.ts:216` and `:272` too is optional. No assertion is changed or weakened and no product code changes. First confirm the `j3.ts:336` text is the MovedOn line and the refused pick ended `ineligible` (`app/picks/src/confirm.rs:246`); any other J3 break is a `PLAN GAP:` report. Plan change D-5998 (SEC-014, PICK-055): in `late`, J1 step 6 runs after every `main` spec in one real hour from 127.0.0.1, so the 10-an-hour per-IP send budget, counted at `real_now()` (`app/portals/src/pick_flow.rs:846` to `:858`, `app/portals/src/limits.rs:34`), is spent and the send is refused (`pick_flow.rs:825`). So this task also owns `tests/e2e/j1_homeowner.spec.ts` (after its earlier owners, via T861): before step 6 it deletes only the `portals.code_sends_per_ip:ip:127.0.0.1` and `portals.code_tries_per_ip:ip:127.0.0.1` buckets (all `window_start` rows) from `core.rate_limit` (precedent `tests/e2e/action_links_served.spec.ts:147`; bucket naming `app/core/src/rate_limit.rs:198`), with a comment citing D-5998, first confirming that the rows' IP renders as 127.0.0.1. No product code, limit value or assertion changes; step 6 still asserts the real send, the wrong code and the pick. `tests/security/tests/rate_limits.rs:212` to `:229` and `tests/integration/tests/pick_code_limits.rs` are not edited. Attempt 5's commit 5c0500c3d was never pushed and is lost: attempt 6 starts from the kept branch `claude/task/T849-clock-composition-a3` at 182ad72 as the runner prepares it (never recreate, rebase or reset it), redoes the D-5978 `ownerSql` fix (it passed J3 step 5 in attempt 5) and this `j1_homeowner.spec.ts` change. Plan change D-6020 (cross-cutting task): then run the full e2e suite (`main` and `late`) at once, before any polishing, and report any plan gap then; run it again before hand-in.",
+   "goal": "Plan change D-5836 (Fable C1 to C5 with the overseer's round-1 corrections; after T848 and T854). The web binary takes `control.clock()` once (`app/server/src/main.rs:63` to `:75`; the worker already does, `bin/worker.rs:49` to `:50`) and passes clones into new `build_router_with_clock`, `webhooks_with_clock` and `stripe_webhook_with_clock` constructors in `app/server/src/lib.rs`; the old functions stay as `SystemClock` wrappers with their signatures, because about 50 DONE test files call `build_router(pool, Router::new(), ...)` (e.g. `app/server/tests/action_links_route.rs:161`). The clock reaches `Webhooks.clock` (`lib.rs:962`: inbound SMS dispatch `inbound_text.rs:350`, voice, voice status and call status through the shared Arc, `lib.rs:993`), the pick flow (`lib.rs:672`), the quote page (`lib.rs:837`), action links (`lib.rs:591`), feedback (`lib.rs:598`), check-in (`app/server/src/checkin.rs:19`, merged at `lib.rs:599`) and `stripe_webhook` (`app/server/src/release_sink.rs:492`: `PickReleaser` `:121`, `:139`, Confirm, Stripe dispatch). Settling: `app/picks/src/settle.rs` gains `settle_at(tx, cleared, at)`, and `settle` stays as its `Timestamp::now()` wrapper; `settle_at` uses `at` for Connected (`:114`), `end_pending` (`:115`) and the accepted-quote task's `run_at` (`:164`); `release_sink.rs:167` and `:394` call `settle_at` with the release instant, so day 3's check-in is due from the release. The worker's session sweep and rate-limit prune take their cutoff from `real_now()` and keep their scheduling on `now()` (the daily dedupe chain, `migrations/0020_core_task_queue.sql:22`, `app/core/src/tasks.rs:180`, must stay on the worker clock): `run_session_sweep_at` (`app/portals/src/session.rs:274` to `:286`, scheduling through `schedule_session_sweep` `:258`) and `run_prune_at` (`app/core/src/rate_limit.rs:332` to `:342`) each gain a variant taking `(schedule_now, cutoff_now)`, the old functions kept as wrappers passing one instant to both, and `lib.rs:2964` to `:2969` call the variants with `at.now()` and `at.real_now()`. Stay on `SystemClock`: the business portal (its statement month, `business_portal.rs:368`, `:415`, compares with `ledger_entry.recorded_at`, a database `DEFAULT now()`, `migrations/0090_payments_ledger.sql:21`), owner pages, help and digest (`lib.rs:476`, `:482`), RefusalLog (`lib.rs:676`), the job page, sign-in and sign-up, and the worker's Stripe hooks (`lib.rs:1144`). The release build is unchanged (`test_control.rs:86` to `:96`; `:163` to `:165` refuses Test and Live) and no TestControl error is replaced by system time. Tests in `app/server/tests/clock_composition.rs`, built with `*_with_clock` and an advanced clock: a signed inbound text after a 3-day advance is stored at the advanced instant; the router composes with no webhook keys; a Stripe webhook signed at real time after a 5-day advance is accepted and settles once; a released pick's Connected `status_at` equals the release instant; a session the sweep runs over after the advance is kept. Tests use a small local `Clock` impl defined in the test file (`now()` advanced, `real_now()` at system time), since `ManualClock`'s `real_now()` equals its `now()`. Update `docs/architecture.md` (the composition) and `docs/decisions.md`. Plan change D-6034 (Fable's split of T849): the e2e changes of D-5955 (the `LATE` glob), D-5978 (`ownerSql` dated at `at`) and D-5998 (J1's IP send buckets) are T890's, merged before this task; this task owns no e2e file and makes no e2e change. The served 100-day Confirm and the current-month statement CSV check are T891's (D-6034). It stays a `harness` task (D-5955) on Opus with an Opus reviewer. Attempt 6 continues the kept branch `claude/task/T849-clock-composition-a3` (182ad72) as the runner prepares it, after its update merge with `main` (a3's `LATE` hunk equals T890's, so that file merges cleanly); never recreate, rebase or reset it. Coverage floors: `app/picks/src/settle.rs` 95, `app/server/src/release_sink.rs` 78, total 82. Plan change D-6020 (cross-cutting task): right after the first core change, run the full e2e suite (`main` and `late`) at once, before any polishing, and report any plan gap then; run it again before hand-in. Plan change D-6022: if merging main conflicts on `docs/architecture.md` because of D-6022's split, put your kept §2 note in the index (`docs/architecture.md`) per D-6022, unchanged in wording.",
    "type": "harness",
    "phase": 1,
    "stage": "5",
@@ -55295,7 +55482,8 @@
     "T707",
     "T854",
     "T847",
-    "T861"
+    "T861",
+    "T890"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -55314,11 +55502,7 @@
     "app/picks/src/settle.rs",
     "app/server/tests/clock_composition.rs",
     "app/portals/src/session.rs",
-    "app/core/src/rate_limit.rs",
-    "tests/e2e/playwright.config.ts",
-    "tests/e2e/keyed.ts",
-    "tests/e2e/j3.ts",
-    "tests/e2e/j1_homeowner.spec.ts"
+    "app/core/src/rate_limit.rs"
    ],
    "reads": [
     "docs/code-docs.md",
@@ -55336,13 +55520,16 @@
     "D-5836",
     "D-5955",
     "D-5978",
-    "D-5998"
+    "D-5998",
+    "D-6022",
+    "D-6020",
+    "D-6034"
    ],
    "cites": [],
    "budget": {
-    "files": 12,
+    "files": 8,
     "lines": 800,
-    "context_pct": 44
+    "context_pct": 36
    },
    "checks": [
     "Ci",
@@ -55454,7 +55641,7 @@
    "budget": {
     "files": 2,
     "lines": 600,
-    "context_pct": 23
+    "context_pct": 12
    },
    "checks": [
     "Ci",
@@ -55756,13 +55943,15 @@
    "decisions": [
     "D-5848",
     "D-5918",
-    "D-5982"
+    "D-5982",
+    "D-6022",
+    "D-6021"
    ],
    "cites": [],
    "budget": {
     "files": 4,
     "lines": 400,
-    "context_pct": 42
+    "context_pct": 32
    },
    "checks": [
     "Ci",
@@ -55805,6 +55994,7 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-intake.md",
     "docs/code-docs.md",
     "docs/spec/consent.md",
     "docs/spec/intake.md",
@@ -55828,7 +56018,7 @@
    "budget": {
     "files": 7,
     "lines": 400,
-    "context_pct": 39
+    "context_pct": 28
    },
    "checks": [
     "Ci",
@@ -55843,7 +56033,7 @@
    "id": "T864",
    "slug": "web-dispatch-zip",
    "title": "intake: web dispatch after the code through ZIP, the replayed description and the coverage line",
-   "goal": "Plan change D-5848 (task C, second half; Fable's section C.2 and T4; verification V1, R1-04, R1-25). (1) The new `app/intake/src/web_dispatch.rs`: after the code a web request runs the shared steps of the Intake order table's web-chat column (`docs/spec/intake.md:60` to `:72`) through T857's seam: the ZIP and area check (INT-022), the trade check and the coverage line (INT-016, INT-017), every reply returned for the page through T857's page function in its own chat result type (no outbox ID, R1-04; the shared `Queued`/`Handled` unchanged). (2) Fable's T4: on the code POST (`app/site/src/chat.rs:491` to `:516`, through the composition's `ChatKeys` check and vault scrub, `app/server/src/chat_codes.rs:109` to `:117`, `:163` to `:180`) her \"you\" lines from the hidden `said` field (`app/site/src/chat.rs:230` to `:233`) are untrusted input: a length cap, the same scrub as any chat message (vault name included), the 911 and INT-038 checks again, then `keep_description` under `first_message_id`, so a retried POST stores nothing twice (D-3189); a missing, empty or over-cap `said` gets one request for the description (draft copy for the copy panel, WORD-028, English and Spanish); the server never keeps pre-code words (`web_chat.rs:578` to `:579`, D-4292). The served chat is not switched here (T801 does it): the web path is reached through `intake::api` and this task's tests, and every existing test passes unchanged. Tests in the new `tests/integration/tests/web_dispatch_zip.rs`. Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`. Plan change D-5918 (callers grepped): `keep_description` is `quotes`' API (`app/quotes/src/job_text.rs`), called here unchanged; no function this task changes has a caller outside its owned files.",
+   "goal": "Plan change D-5848 (task C, second half; Fable's section C.2 and T4; verification V1, R1-04, R1-25). (1) The new `app/intake/src/web_dispatch.rs`: after the code a web request runs the shared steps of the Intake order table's web-chat column (`docs/spec/intake.md:60` to `:72`) through T857's seam: the ZIP and area check (INT-022), the trade check and the coverage line (INT-016, INT-017), every reply returned for the page through T857's page function in its own chat result type (no outbox ID, R1-04; the shared `Queued`/`Handled` unchanged). (2) Fable's T4: on the code POST (`app/site/src/chat.rs:491` to `:516`, through the composition's `ChatKeys` check and vault scrub, `app/server/src/chat_codes.rs:109` to `:117`, `:163` to `:180`) her \"you\" lines from the hidden `said` field (`app/site/src/chat.rs:230` to `:233`) are untrusted input: a length cap, the same scrub as any chat message (vault name included), the 911 and INT-038 checks again, then `keep_description` under `first_message_id`, so a retried POST stores nothing twice (D-3189); a missing, empty or over-cap `said` gets one request for the description (draft copy for the copy panel, WORD-028, English and Spanish); the server never keeps pre-code words (`web_chat.rs:578` to `:579`, D-4292). The served chat is not switched here (T801 does it): the web path is reached through `intake::api` and this task's tests, and every existing test passes unchanged. Tests in the new `tests/integration/tests/web_dispatch_zip.rs`. Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`. Plan change D-5918 (callers grepped): `keep_description` is `quotes`' API (`app/quotes/src/job_text.rs`), called here unchanged; no function this task changes has a caller outside its owned files. Plan change D-6036 (PF-NEXT8; Fable's rulings 1a and 2a): (a) this task also owns `app/intake/src/order_dispatch.rs` (6 files, for this task only) and lifts steps 4 and 5 (`trade_check` `:649`, `fit_turn` `:938`, `tell` `:1213`, `ask_first_zip` `:289`) into a transport-neutral seam that returns the words for the page or queues them as today, a pure extraction: `TextIn` behaviour unchanged and every existing test untouched; T858, T875 and T723 use that seam. (b) A 911 or INT-038 hit in the replayed `said` shows the INT-004 or INT-038 words, keeps nothing and stops before the ZIP, with a test proving nothing persists. (c) The replay runs only on the fresh `open_verified` that recorded this session's record, never on the early return (`web_chat.rs:688` to `:690`) or the attach path (`:773` to `:777`); a test for each. (d) The cap counts the raw `Posted.said` lines against `MAX_SAID` (`app/site/src/chat.rs:53`) before `posted` cuts them to the newest (`:219` to `:225`). (e) before hand-in run `tests/e2e/web_chat.spec.ts` in Playwright projects `main` and `late`, or report it skipped.",
    "type": "build",
    "phase": 1,
    "stage": "5",
@@ -55866,10 +56056,14 @@
     "app/intake/src/web_chat.rs",
     "app/site/src/chat.rs",
     "app/server/src/chat_codes.rs",
+    "app/intake/src/order_dispatch.rs",
     "tests/integration/tests/web_dispatch_zip.rs"
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-intake.md",
+    "docs/architecture/02-server.md",
+    "docs/architecture/02-site.md",
     "docs/code-docs.md",
     "docs/spec/consent.md",
     "docs/spec/intake.md",
@@ -55889,13 +56083,14 @@
    "tests": [],
    "decisions": [
     "D-5848",
-    "D-5918"
+    "D-5918",
+    "D-6036"
    ],
    "cites": [],
    "budget": {
-    "files": 5,
+    "files": 6,
     "lines": 500,
-    "context_pct": 30
+    "context_pct": 31
    },
    "checks": [
     "Ci",
@@ -55904,14 +56099,14 @@
    ],
    "branch": "claude/task/T864-web-dispatch-zip",
    "prompt": "kit/prompts/T864.md",
-   "acceptance": "Every existing test passes unchanged; a web request after the code reaches the coverage line with every reply returned for the page and zero outbox rows; the replayed description is scrubbed and kept once; two Opus review rounds.",
+   "acceptance": "Every existing test passes unchanged; a web request after the code reaches the coverage line with every reply returned for the page and no new homeowner outbox rows after the code (`open_verified` still queues the consent text, `web_chat.rs:779` to `:794`); a 911 or INT-038 hit in the replay keeps nothing; steps 4 and 5 run through the new seam with every `TextIn` test unchanged; the replayed description is scrubbed and kept once; two Opus review rounds.",
    "copy": true
   },
   {
    "id": "T858",
    "slug": "web-dispatch-questions",
    "title": "intake: the web request answers the remaining question steps on the page in the table order (TD-INT-30)",
-   "goal": "Plan change D-5848 (task D; Fable's T5). Through T864's web dispatch via `intake::api`, a web request runs the remaining steps of the Intake order table's web-chat column in order (`docs/spec/intake.md:60` to `:72`): \"How soon?\" (INT-030), emergency or regular (INT-006) with the night count first (INT-033), the trade questions (INT-039), step 9's photo ask (shown on the page, no upload yet: T859 adds it; skipped in the test) and step 10's design categories (INT-045, INT-046; both live in `photos.rs`, reached from `order_dispatch.rs:1522` to :1560 through `photos::photo_steps`) and the first name and address (INT-027, the chat's name-and-address turn, `raw_turn`, `web_chat.rs:428` to `:458`, dispatch at `:341` to `:345`), each shown on the page and none queued; `order_dispatch.rs` takes small edits only. TD-INT-30's behavioural proof is this task's: a golden test in the new `tests/integration/tests/web_chat_order_steps.rs` drives a web request in-process, step 9 asked and skipped, (T533 gives the end-to-end proof) and fails if any two swap (the existing static check, `tests/integration/tests/web_chat.rs:471`, stays). Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`. Plan change D-5989 (PF-CHAIN2; findings 2, 4, 5, 20): the steps use T873's page timing, night-choice and safety variants and T874's page last question, never the text-path ones. (#2) One golden list per path, not one steps-4-to-11 line: regular (no step 7, `docs/spec/intake.md:64` to `:72`), urgent regular, emergency (cards released before the trade questions, photos and name and address, `service.rs` release) and night with SAFE; this task proves the order up to the card; the emergency cards-out observation is T860's. (#4) Steps 9 and 10 mark `PHOTO_SHOWN`, `PHOTO_ASKED` and the design marker once on a successful page result, never only on a `Queued` (`photos.rs:560` to `:621`), so a page step neither loops nor skips; a failed render or a retried POST neither skips nor repeats a question, and the golden assertions read the durable step markers as well as the reply order, including the skip and design branches. (#5) Acceptance reads \"no new homeowner outbox rows after the code\": the opening consent text stays until T801 (`web_chat.rs:786` to `:790`), and business card notices are not homeowner texts. Plan change D-5989 (round-1 review): while a page-warned hold (T873, `warned_by = 'page'`) awaits SAFE, every page reply leads with the INT-004 words, enforced once in `web_dispatch.rs` for every reply it returns; a test shows a step reply and a photo reply during such a hold each lead with the warning. Plan change D-5997 (PF-SEAMS #1): page LIST is T875's (it owns `web_dispatch.rs` for that branch), so this hold test has no LIST reply.",
+   "goal": "Plan change D-5848 (task D; Fable's T5). Through T864's web dispatch via `intake::api`, a web request runs the remaining steps of the Intake order table's web-chat column in order (`docs/spec/intake.md:60` to `:72`): \"How soon?\" (INT-030), emergency or regular (INT-006) with the night count first (INT-033), the trade questions (INT-039), step 9's photo ask (shown on the page, no upload yet: T859 adds it; skipped in the test) and step 10's design categories (INT-045, INT-046; both live in `photos.rs`, reached from `order_dispatch.rs:1522` to :1560 through `photos::photo_steps`) and the first name and address (INT-027, the chat's name-and-address turn, `raw_turn`, `web_chat.rs:428` to `:458`, dispatch at `:341` to `:345`), each shown on the page and none queued; `order_dispatch.rs` takes small edits only. TD-INT-30's behavioural proof is this task's: a golden test in the new `tests/integration/tests/web_chat_order_steps.rs` drives a web request in-process, step 9 asked and skipped, (T533 gives the end-to-end proof) and fails if any two swap (the existing static check, `tests/integration/tests/web_chat.rs:471`, stays). Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`. Plan change D-5989 (PF-CHAIN2; findings 2, 4, 5, 20): the steps use T873's page timing, night-choice and safety variants and T874's page last question, never the text-path ones. (#2) One golden list per path, not one steps-4-to-11 line: regular (no step 7, `docs/spec/intake.md:64` to `:72`), urgent regular, emergency (cards released before the trade questions, photos and name and address, `service.rs` release) and night with SAFE; this task proves the order up to the card; the emergency cards-out observation is T860's. (#4) Steps 9 and 10 mark `PHOTO_SHOWN`, `PHOTO_ASKED` and the design marker once on a successful page result, never only on a `Queued` (`photos.rs:560` to `:621`), so a page step neither loops nor skips; a failed render or a retried POST neither skips nor repeats a question, and the golden assertions read the durable step markers as well as the reply order, including the skip and design branches. (#5) Acceptance reads \"no new homeowner outbox rows after the code\": the opening consent text stays until T801 (`web_chat.rs:786` to `:790`), and business card notices are not homeowner texts. Plan change D-5989 (round-1 review): while a page-warned hold (T873, `warned_by = 'page'`) awaits SAFE, every page reply leads with the INT-004 words, enforced once in `web_dispatch.rs` for every reply it returns; a test shows a step reply and a photo-question reply during such a hold each lead with the warning. Plan change D-5997 (PF-SEAMS #1): page LIST is T875's (it owns `web_dispatch.rs` for that branch), so this hold test has no LIST reply. Plan change D-6036 (PF-NEXT8): the steps reach the page through T864's transport-neutral seam of steps 4 and 5; this task wires T873's durable hold (read with `models::page_warned`) and T874's page age stop into web dispatch; an under-13 page age outcome forgets the exact `web_chat_session` in the same transaction (`forget_session`, `web_chat.rs:450` to `:452`), with a test; a failed render means one rolled back before commit, and a retried POST with the same message returns the committed reply.",
    "type": "build",
    "phase": 1,
    "stage": "5",
@@ -55938,6 +56133,7 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-intake.md",
     "docs/code-docs.md",
     "docs/spec/intake.md",
     "docs/spec/consent.md"
@@ -55957,13 +56153,15 @@
    ],
    "decisions": [
     "D-5848",
-    "D-5997"
+    "D-5997",
+    "D-5989",
+    "D-6036"
    ],
    "cites": [],
    "budget": {
     "files": 6,
     "lines": 500,
-    "context_pct": 41
+    "context_pct": 30
    },
    "checks": [
     "Ci",
@@ -55972,13 +56170,13 @@
    ],
    "branch": "claude/task/T858-web-dispatch-questions",
    "prompt": "kit/prompts/T858.md",
-   "acceptance": "TD-INT-30's golden test passes in-process; every existing test passes unchanged; no new homeowner outbox rows after the code; one golden list per path (regular, urgent regular, emergency, night with SAFE); the photo and design markers are written once on a page result; two Opus review rounds. Every page reply during a page-warned hold leads with the INT-004 words."
+   "acceptance": "TD-INT-30's golden test passes in-process; every existing test passes unchanged; no new homeowner outbox rows after the code; one golden list per path (regular, urgent regular, emergency, night with SAFE); the photo and design markers are written once on a page result; two Opus review rounds. Every page reply during a page-warned hold leads with the INT-004 words; an under-13 page age stop forgets the session in the same transaction; a retried POST returns the committed reply."
   },
   {
    "id": "T859",
    "slug": "web-photo-upload",
    "title": "intake and site: photo upload on the chat page for a web request (step 9); no picture text",
-   "goal": "Plan change D-5848 (task E; R2-06). For a web request at step 9 (INT-044) the chat page offers a photo upload (the same checks, limits and confirm or remove steps as the photo step, `app/intake/src/photos.rs`), served from the chat's own router (`app/site/src/chat.rs:277` to `:287`), never from `app/server/src/homeowner_portal.rs` (T820's); `photo_text` (`photos.rs:217` to `:236`) queues no SMS for a web request, and the picture-text gate (`drive`, `app/intake/src/picture_text.rs:404` to `:444`, the gate at `:421`) asks T856's per-request predicate and revalidates the exact request at processing. Session-bound to her verified chat (the composition's `app/server/src/chat_codes.rs` takes the upload, `take_upload`); a cross-site POST is refused (SEC-042). Add the route's row to `docs/architecture.md` section 13 (Wired: T801). Reached through T864's and T858's web dispatch using T857's page sink; T801 switches the served chat. Tests in the new `app/server/tests/web_chat_photos.rs`. Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`. The upload at step 9 adds a case to T858's golden order (in this task's own test file). Plan change D-5989 (PF-CHAIN2; findings 6, 7, 8, 12, 19, 21): (#6) a bounded, route-specific multipart CSRF strategy for the upload in this task's own `chat_codes.rs` and `chat.rs` (today every chat POST is capped at 64 KiB, `FORM_LIMIT` `app/server/src/chat_codes.rs:63`, and the token is read as URL-encoded, `:282` to `:291`, `:337` to `:352`), keeping the ordinary form cap and the outer cross-site guard, as the portal's multipart branch does (`app/server/src/homeowner_portal.rs:236`, `:1194` to `:1198`); tests for a valid image over 64 KiB, the maximum plus one, malformed and repeated fields, a wrong or missing token and a cross-site POST. (#7) In `web_dispatch.rs`, bind the upload to the exact verified session, request and job, step 9 open, SAFE clear and the channel unchanged, under the same lock as the attachment and confirm (the photo helpers check only the contact, `photos.rs:260` to `:290`); tests for two sessions of one contact, a wrong job, a stale form, after the card and after an SMS handoff. (#8) Acceptance: the real guarded upload endpoint is exercised through a prepared verified page-dispatch fixture, without changing the legacy entry path; T801 proves the ordinary browser path reaches it. (#12) The carrier picture path uses strict per-request SMS consent (test: one contact with an earlier `sms` request and a current web-only one). Plan change D-5989 (round-1 review): every page reply this task adds goes out through `web_dispatch.rs`, so it leads with the INT-004 words while a page-warned hold awaits SAFE (T858's rule), with a test.",
+   "goal": "Plan change D-5848 (task E; R2-06). For a web request at step 9 (INT-044) the chat page offers a photo upload (the same checks, limits and confirm or remove steps as the photo step, `app/intake/src/photos.rs`), served from the chat's own router (`app/site/src/chat.rs:277` to `:287`), never from `app/server/src/homeowner_portal.rs` (T820's); `photo_text` (`photos.rs:217` to `:236`) queues no SMS for a web request, and the picture-text gate (`drive`, `app/intake/src/picture_text.rs:404` to `:444`, the gate at `:421`) asks T856's per-request predicate and revalidates the exact request at processing. Session-bound to her verified chat (the composition's `app/server/src/chat_codes.rs` takes the upload, `take_upload`); a cross-site POST is refused (SEC-042). Add the route's row to `docs/architecture.md` section 13 (Wired: T801); the route stays unmounted in `build_router` (only this task's fixture router mounts it), since `app/server/tests/route_wiring.rs:332` to `:340` fails a served row that names a task (D-6036). Reached through T864's and T858's web dispatch using T857's page sink; T801 switches the served chat. Tests in the new `app/server/tests/web_chat_photos.rs`. Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`. The upload at step 9 adds a case to T858's golden order (in this task's own test file). Plan change D-5989 (PF-CHAIN2; findings 6, 7, 8, 12, 19, 21): (#6) a bounded, route-specific multipart CSRF strategy for the upload in this task's own `chat_codes.rs` and `chat.rs` (today every chat POST is capped at 64 KiB, `FORM_LIMIT` `app/server/src/chat_codes.rs:63`, and the token is read as URL-encoded, `:282` to `:291`, `:337` to `:352`), keeping the ordinary form cap and the outer cross-site guard, as the portal's multipart branch does (`app/server/src/homeowner_portal.rs:236`, `:1194` to `:1198`); tests for a valid image over 64 KiB, the maximum plus one, malformed and repeated fields, a wrong or missing token and a cross-site POST. (#7) In `web_dispatch.rs`, bind the upload to the exact verified session, request and job, step 9 open, SAFE clear and the channel unchanged, under the same lock as the attachment and confirm (the photo helpers check only the contact, `photos.rs:260` to `:290`); tests for two sessions of one contact, a wrong job, a stale form, after the card and after an SMS handoff. (#8) Acceptance: the real guarded upload endpoint is exercised through a prepared verified page-dispatch fixture, without changing the legacy entry path; T801 proves the ordinary browser path reaches it. Confirm and remove are bound to the preview's photo ID (D-6036); before hand-in run `tests/e2e/web_chat.spec.ts` in Playwright projects `main` and `late`, or report it skipped. (#12) The carrier picture path uses strict per-request SMS consent (test: one contact with an earlier `sms` request and a current web-only one). Plan change D-5989 (round-1 review): every page reply this task adds goes out through `web_dispatch.rs`, so it leads with the INT-004 words while a page-warned hold awaits SAFE (T858's rule), with a test.",
    "type": "build",
    "phase": 1,
    "stage": "5",
@@ -56010,6 +56208,9 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-intake.md",
+    "docs/architecture/02-server.md",
+    "docs/architecture/02-site.md",
     "docs/code-docs.md",
     "docs/spec/intake.md",
     "docs/spec/security.md",
@@ -56026,13 +56227,14 @@
    "tests": [],
    "decisions": [
     "D-5848",
-    "D-5997"
+    "D-5997",
+    "D-6036"
    ],
    "cites": [],
    "budget": {
     "files": 7,
     "lines": 500,
-    "context_pct": 42
+    "context_pct": 33
    },
    "checks": [
     "Ci",
@@ -56041,7 +56243,7 @@
    ],
    "branch": "claude/task/T859-web-photo-upload",
    "prompt": "kit/prompts/T859.md",
-   "acceptance": "Through a prepared verified page-dispatch fixture, a web request's step 9 takes an uploaded photo on the guarded upload endpoint with no new homeowner outbox rows, bound to its session, request and job; an `sms` request is unchanged; every existing test passes unchanged; two Opus review rounds."
+   "acceptance": "Through a prepared verified page-dispatch fixture, a web request's step 9 takes an uploaded photo on the guarded upload endpoint with no new homeowner outbox rows, bound to its session, request and job; an `sms` request is unchanged; `build_router` does not mount the upload route; confirm and remove act only on the preview's photo ID; every existing test passes unchanged; two Opus review rounds."
   },
   {
    "id": "T860",
@@ -56074,6 +56276,8 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-intake.md",
+    "docs/architecture/02-site.md",
     "docs/code-docs.md",
     "docs/spec/intake.md",
     "docs/spec/privacy.md",
@@ -56097,7 +56301,7 @@
    "budget": {
     "files": 7,
     "lines": 500,
-    "context_pct": 31
+    "context_pct": 20
    },
    "checks": [
     "Ci",
@@ -56195,6 +56399,7 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/08-contact-vault.md",
     "docs/code-docs.md",
     "docs/spec/privacy.md",
     "docs/spec/quotes-pick.md",
@@ -56223,7 +56428,7 @@
    "budget": {
     "files": 8,
     "lines": 500,
-    "context_pct": 42
+    "context_pct": 33
    },
    "checks": [
     "Ci",
@@ -56265,6 +56470,8 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-picks.md",
+    "docs/architecture/02-portals.md",
     "docs/code-docs.md",
     "docs/spec/quotes-pick.md",
     "docs/spec/messaging.md",
@@ -56291,7 +56498,7 @@
    "budget": {
     "files": 4,
     "lines": 500,
-    "context_pct": 30
+    "context_pct": 20
    },
    "checks": [
     "Ci",
@@ -56563,6 +56770,9 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-portals.md",
+    "docs/architecture/02-server.md",
+    "docs/architecture/08-contact-vault.md",
     "docs/code-docs.md",
     "docs/spec/privacy.md",
     "docs/spec/security.md",
@@ -56656,13 +56866,14 @@
    "id": "T873",
    "slug": "page-timing-safety",
    "title": "intake: transport-neutral page variants of the timing, night-choice and safety steps, with a page-warned SAFE hold",
-   "goal": "Plan change D-5989 (PF-CHAIN2 seam S1, part 1; findings 1, 16 (safety part) and 23; Fable's ruling 1). T858 cannot run the timing and night-choice steps on the page because they live in `service.rs` and queue texts there (`ask_how_soon` `app/intake/src/service.rs:693`, `answer_how_soon` `:716`, `offer_emergency_choice` `:760`, each through `queue` `:461`), and `match_reply` (`:576`) queues the INT-004 safety text with no `consent_guard::request_text` check (`:584` to `:585`). (1) Add transport-neutral page variants of `ask_how_soon`, `answer_how_soon`, `offer_emergency_choice` and `match_reply` that share the existing transitions (urgency, answer 4 and the date, the INT-033 night count 0 and above, SAFE, regular and emergency) and return the words for the page through T857's page sink instead of a `Queued`; today's text-path signatures and tests stay unchanged; the text-path `match_reply` asks `consent_guard::request_text` before it queues, with `TextKind::CarrierSafety` on the carrier paths (`first_text_in`, `service.rs:230` to `:260`, and the CO-alarm path in `clear_reply`, `:569`, which screen a hazard before the request's `sms` record exists), never `TextKind::Request` there. (2) Ruling 1: `intake.emergency_event.text_queued_at` stays the single hold field, documented as \"INT-004 warning issued\"; the new migration `migrations/0219_intake_emergency_warned_by.sql` adds `warned_by` ('text' default; a check allows 'text', 'page' and 'none') so a row never claims an SMS; a page warning stamps `text_queued_at` and `warned_by = 'page'` in the same transaction that returns the page reply, with no outbox row; `match_reply` sends nothing more for a page-warned hold (the rule that every page reply leads with the INT-004 words while it awaits SAFE is T858's, in `web_dispatch.rs`); `models.rs` readers of the hold (`:487`, `:507`) read it unchanged. Fable's follow-up ruling (D-5989): if the guarded INT-004 text is refused, the hold is recorded anyway: `text_queued_at` is stamped (it then means \"911 hold started at\"), `warned_by = 'none'`, no outbox row; the hold row and the `intake.emergency_matched` audit commit even when the guard refuses, because the refusal is a value the caller handles, not an error that rolls back; a 'none' hold raises the existing High call-back alert on her contact ID (`ops::api::raise_alert` with `messaging::api::CALL_BACK_ALERT`, `Severity::High`, subject `(\"privacy.contact\", her)`, as `app/messaging/src/mode_state.rs:464` to `:470` does for TXT-023; intake already depends on `askhava-ops` and `askhava-messaging` and calls `raise_alert` in `limits.rs:25`, so no new dependency); If raising that alert fails, the hold and its audit still commit (the alert never rolls the hold back): raise it with `ops::api::raise_alert_once` (`app/ops/src/api.rs:379`, one open alert per kind and subject under an advisory lock, so a repeat is harmless) inside a savepoint that alone rolls back on failure, log one fixed line with the event ID only (no customer data), and in the hold's own transaction queue one `core.task` under a dedupe key naming the emergency event whose handler raises the same alert with `raise_alert_once`, so the task queue's attempts retry it (`ops` has no alert retry or sweep of its own; register the kind in the shared `app/server/src/lib.rs`, one line); release is unchanged: SAFE by text or on the page clears it through `mark_safe` (`models.rs:529` to `:545`), or the owner does after the call. (3) `hold_911` (`app/intake/src/order_dispatch.rs:1569` to `:1586`, the question-bank gas and burning path) gets the same page variant; only that function of `order_dispatch.rs` changes. Tests in the new `tests/integration/tests/web_timing_safety.rs`: night count 0 and above, answer 4 and a date, SAFE and resumption, regular and emergency, the keyword and question-bank hazard paths, a repeated hazard, no card before SAFE, and zero new homeowner outbox rows on the page; the text path's `match_reply` is refused for a request with no consent record; gas in her first carrier text into a web-only request gets the INT-004 text and then the consent text (with T856's exemption still present; T801 re-proves it after the exemption goes); a refused INT-004 still records the hold with `warned_by = 'none'` and the High alert, and no card is released before SAFE. Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`. Plan change D-5997 (PF-SEAMS #5, #7, #8; Fable's ruling 2): (a) the screen's page variant covers every `Check` outcome, including INT-037's beep question (today `ask_beep` queues an unguarded text through `service::queue`, `service.rs:478` to `:532`): the page asks it with the `BEEP_EVENT` marker, and its answer (`clear_reply` to `match_reply`, `:554` to `:569`) holds with `warned_by = 'page'` on 2 and goes on with 1 or no answer; a test shows each with zero outbox rows. (b) `hold_911`'s text path (`order_dispatch.rs:1576` to `:1584`, where `queue_text(...).await?` runs before `insert_event`) treats a guard refusal as `match_reply` does (`warned_by = 'none'`, the audit, the High alert), so a refusal never rolls the hold back; one test. (c) The call-back task's dedupe key and payload use the emergency event's inbox ID (unique, `models.rs:478` to `:498`), so a replay hits the same key. (d) Ruling 2: no page INT-004 email; a page-warned hold writes `warned_by = 'page'`, zero outbox rows and zero email rows, and the page-hold test asserts both (T279's email for an inbound text on a paused line is unchanged). Keep `service.rs` within the 500-line budget.",
+   "goal": "Plan change D-5989 (PF-CHAIN2 seam S1, part 1; Fable's ruling 1). T858 cannot run the timing and night-choice steps on the page: they queue texts in `app/intake/src/service.rs` (`ask_how_soon` `:693`, `answer_how_soon` `:716`, `offer_emergency_choice` `:760`, through `queue` `:461`), and `match_reply` (`:576`) queues INT-004 with no `consent_guard::request_text` check (`:584` to `:585`). (1) Add transport-neutral page variants of `ask_how_soon`, `answer_how_soon`, `offer_emergency_choice` and `match_reply` that share the existing transitions (urgency, answer 4 and the date, the INT-033 night count 0 and above, SAFE, regular and emergency) and return the words for the page through T857's page sink instead of a `Queued`; today's text-path signatures and tests stay unchanged; the text-path `match_reply` asks `consent_guard::request_text` before it queues, with `TextKind::CarrierSafety` on the carrier paths (`first_text_in`, `service.rs:230` to `:260`, and the CO-alarm path in `clear_reply`, `:569`, which screen a hazard before the request's `sms` record exists), never `TextKind::Request` there. (2) Ruling 1: `intake.emergency_event.text_queued_at` stays the single hold field, documented as \"INT-004 warning issued\"; the new migration `migrations/0219_intake_emergency_warned_by.sql` adds `warned_by` (a check allows 'text', 'page' and 'none', NULL exactly when `text_queued_at` is, as `insert_event` writes `queued = None`, `models.rs:478` to `:498`; stamped rows 'text') so a row never claims an SMS; T858 reads it with a new `models::page_warned(conversation)` (D-6036); a page warning stamps `text_queued_at` and `warned_by = 'page'` in the same transaction that returns the page reply, with no outbox row; `match_reply` sends nothing more for a page-warned hold (the rule that every page reply leads with the INT-004 words while it awaits SAFE is T858's, in `web_dispatch.rs`); `models.rs` readers of the hold (`:487`, `:507`) read it unchanged. Fable's follow-up ruling (D-5989): if the guarded INT-004 text is refused, the hold is recorded anyway: `text_queued_at` is stamped (it then means \"911 hold started at\"), `warned_by = 'none'`, no outbox row; the hold row and the `intake.emergency_matched` audit commit even then (the refusal is a value, not an error that rolls back); a 'none' hold raises the existing High call-back alert on her contact ID (`messaging::api::CALL_BACK_ALERT`, `Severity::High`, subject `(\"privacy.contact\", her)`, as `app/messaging/src/mode_state.rs:464` to `:470` does; no new dependency, D-5989); if raising it fails, the hold and its audit still commit: raise it with `ops::api::raise_alert_once` (`app/ops/src/api.rs:379`, one open alert per kind and subject) inside a savepoint that alone rolls back on failure, log one fixed line with the event ID only, and in the hold's transaction queue one `core.task` (dedupe key naming the event) whose handler raises it with `raise_alert_once`, so the queue retries it (kind registered in the shared `app/server/src/lib.rs`, one line); release is unchanged: SAFE by text or on the page clears it through `mark_safe` (`models.rs:529` to `:545`), or the owner does after the call. (3) `hold_911` (`app/intake/src/order_dispatch.rs:1569` to `:1586`, the question-bank gas and burning path) gets the same page variant; only it and its caller, the `BankTurn::Safety` arm (`:1555`), change in `order_dispatch.rs`: it may return `Option<Queued>`, collected as `text_unless_refused` is (D-6036). Tests in the new `tests/integration/tests/web_timing_safety.rs`: night count 0 and above, answer 4 and a date, SAFE and resumption, regular and emergency, the keyword and question-bank hazard paths, a repeated hazard, no card before SAFE, and zero new homeowner outbox rows on the page; the text path's `match_reply` is refused for a request with no consent record; gas in her first carrier text into a web-only request gets the INT-004 text and then the consent text (with T856's exemption still present; T801 re-proves it after the exemption goes); a refused INT-004 still records the hold with `warned_by = 'none'` and the High alert, and no card is released before SAFE. Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`. Plan change D-5997 (Fable's ruling 2): (a) the screen's page variant covers every `Check` outcome, including INT-037's beep question (today `ask_beep` queues unguarded, `service.rs:478` to `:532`): the page asks it with the `BEEP_EVENT` marker, and its answer (`clear_reply` to `match_reply`, `:554` to `:569`) holds with `warned_by = 'page'` on 2 and goes on with 1 or no answer; a test shows each with zero outbox rows. (b) `hold_911`'s text path (`order_dispatch.rs:1576` to `:1584`, where `queue_text(...).await?` runs before `insert_event`) treats a guard refusal as `match_reply` does (`warned_by = 'none'`, the audit, the High alert), so a refusal never rolls the hold back; one test. (c) The call-back task's dedupe key and payload use the emergency event's inbox ID (unique, `models.rs:478` to `:498`), so a replay hits the same key. (d) Ruling 2: no page INT-004 email; a page-warned hold writes `warned_by = 'page'`, zero outbox rows and zero email rows, and the page-hold test asserts both (T279's paused-line email unchanged). Keep `service.rs` changes within this task's 550 lines.",
    "type": "build",
    "phase": 1,
    "stage": "5",
    "module": "intake",
    "deps": [
-    "T864"
+    "T864",
+    "T862"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -56680,6 +56891,7 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-intake.md",
     "docs/spec/intake.md",
     "docs/spec/consent.md",
     "docs/spec/messaging.md",
@@ -56700,13 +56912,14 @@
    "decisions": [
     "D-5848",
     "D-5989",
-    "D-5997"
+    "D-5997",
+    "D-6036"
    ],
    "cites": [],
    "budget": {
     "files": 5,
     "lines": 550,
-    "context_pct": 40
+    "context_pct": 29
    },
    "checks": [
     "Ci",
@@ -56743,6 +56956,7 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-intake.md",
     "docs/spec/intake.md",
     "docs/spec/privacy.md"
    ],
@@ -56762,7 +56976,7 @@
    "budget": {
     "files": 3,
     "lines": 350,
-    "context_pct": 25
+    "context_pct": 14
    },
    "checks": [
     "Ci",
@@ -56777,7 +56991,7 @@
    "id": "T875",
    "slug": "page-card-address-list",
    "title": "intake: the card, the raw-address path and LIST on the page",
-   "goal": "Plan change D-5989 (PF-CHAIN2 seam S2; findings 9, 16 (address part) and 25; Fable's ruling 2). (1) A page version of `show_card_step` (`app/intake/src/order_dispatch.rs:513`) and `show_built_card` (`app/intake/src/order.rs:329` to `:356`, which commits only on `Shown::Texted`) that builds and commits the card revision for the page without `Shown::Texted`, so T860 can show it and start its page timer (the page card's shown state and page EDIT and SEND are T860's, D-5997); the text path unchanged. (2) The raw-address path (`app/intake/src/replies.rs:460` to `:482`: screen, `ask_name_address`, `take_name_address`, `show_card_step`) becomes page-aware: its safety, SAFE and age outcomes (T872's `Option<Queued>`) return page replies and queue no outbox row. (3) Ruling 2: on the page, LIST or LISTA is dispatched before question parsing and points to her private quote page: quotes on one job: one line with her quote-page link (new copy key `web_list_link`); several jobs: the existing which-request wording on the page; no quotes: a \"no quotes yet\" line (`web_list_none`) then the open question again (`answer_list`, `app/intake/src/handlers.rs:441`, returns nothing today at `:449` to `:454`); both keys in English and Spanish (the Spanish a draft marked for native-speaker review, TXT-003; copy panel and cold read, WORD-028); the address stays unset and the question open (`app/server/tests/web_chat_after_code.rs:368`). Tests in the new `tests/integration/tests/web_card_address_list.rs`: the page card commits and its revision is stored; name and address with a safety match, SAFE and an under-13 purge, zero homeowner outbox rows; LIST with no quotes, one job and several jobs. Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`. Plan change D-5989 (round-1 review): this task owns `web_dispatch.rs` only for the LIST branch (D-5997), so its other page replies (the card, EDIT and SEND, the raw-address outcomes and LIST) must reach the browser only through web dispatch's reply path, or themselves lead with the INT-004 words while a page-warned hold awaits SAFE (T858's rule); a test shows a LIST and a card reply during such a hold lead with the warning. Plan change D-5995 (round-1 review): on the page path, once `take_name_address` stores the address (`replies.rs:474` to `:482`, where the text path calls `show_card_step` in the same turn), the page variant does not show the card itself: it returns a \"name and address stored\" outcome to `web_dispatch.rs`, which runs T878's step 11a and then shows the card through this task's page card on the regular path only (on the emergency path the cards are already out); the SMS path, `show_card_step` in the same turn, is unchanged; a test shows the page path returns the stored outcome with no card and no outbox row. Plan change D-5997 (PF-SEAMS #1, #2, #9, #11, N1): this task owns `app/intake/src/web_dispatch.rs` only for the LIST branch before question parsing (T858's hold test no longer has a LIST reply); the page card's shown state, page EDIT and page SEND move to T860, which owns `summary_step.rs`; this task keeps building and storing the card revision without `Shown::Texted`, the refusal check through T865's page variant of `routing::apply`, and the stored-address outcome; the raw-address path's age outcomes call T874's page age stop and queue nothing; tests: the page name-and-address re-ask after `Taken::Again` and after SAFE each write a new marker and ask again. Copy (ES-WEB rows 11 and 12): `web_list_link` \"You can see your quotes here: {link}\" (Spanish draft \"Puede ver sus cotizaciones aquí: {link}\"), `web_list_none` \"No quotes yet.\" (\"Aún no hay cotizaciones.\"), Spanish marked `draft: true`.",
+   "goal": "Plan change D-5989 (PF-CHAIN2 seam S2; findings 9, 16 (address part) and 25; Fable's ruling 2). (1) A page version of `show_card_step` (`app/intake/src/order_dispatch.rs:513`) and `show_built_card` (`app/intake/src/order.rs:329` to `:356`, which commits only on `Shown::Texted`) that builds and commits the card revision for the page without `Shown::Texted`, so T860 can show it and start its page timer (the page card's shown state and page EDIT and SEND are T860's, D-5997); the text path unchanged. (2) The raw-address path (`app/intake/src/replies.rs:460` to `:482`: screen, `ask_name_address`, `take_name_address`, `show_card_step`) becomes page-aware: its safety, SAFE and age outcomes (T872's `Option<Queued>`) return page replies and queue no outbox row. (3) Ruling 2: on the page, LIST or LISTA is dispatched before question parsing and points to her private quote page: quotes on one job: one line with her quote-page link (new copy key `web_list_link`); several jobs: the existing which-request wording on the page; no quotes: a \"no quotes yet\" line (`web_list_none`) then the open question again (`answer_list`, `app/intake/src/handlers.rs:441`, returns nothing today at `:449` to `:454`); both keys in English and Spanish (the Spanish a draft marked for native-speaker review, TXT-003; copy panel and cold read, WORD-028); the address stays unset and the question open (`app/server/tests/web_chat_after_code.rs:368`). Tests in the new `tests/integration/tests/web_card_address_list.rs`: the page card commits and its revision is stored; name and address with a safety match, SAFE and an under-13 purge, zero homeowner outbox rows; LIST with no quotes, one job and several jobs. Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`. Plan change D-5989 (round-1 review): this task owns `web_dispatch.rs` only for the LIST branch (D-5997), so its other page replies (the card, EDIT and SEND, the raw-address outcomes and LIST) must reach the browser only through web dispatch's reply path, or themselves lead with the INT-004 words while a page-warned hold awaits SAFE (T858's rule); a test shows a LIST reply during such a hold leads with the warning. Plan change D-5995 (round-1 review): on the page path, once `take_name_address` stores the address (`replies.rs:474` to `:482`, where the text path calls `show_card_step` in the same turn), the page variant does not show the card itself: it returns a \"name and address stored\" outcome to `web_dispatch.rs`; future wiring by T860 and T878, not this task, runs T878's step 11a there and then shows the card through this task's page card on the regular path only (on the emergency path the cards are already out); the SMS path, `show_card_step` in the same turn, is unchanged; a test shows the page path returns the stored outcome with no card and no outbox row. Plan change D-5997 (PF-SEAMS #1, #2, #9, #11, N1): this task owns `app/intake/src/web_dispatch.rs` only for the LIST branch before question parsing (T858's hold test no longer has a LIST reply); the page card's shown state, page EDIT and page SEND move to T860, which owns `summary_step.rs`; this task keeps building and storing the card revision without `Shown::Texted`, the refusal check through T865's page variant of `routing::apply`, and the stored-address outcome; the raw-address path's age outcomes call T874's page age stop and queue nothing; tests: the page name-and-address re-ask after `Taken::Again` and after SAFE each write a new marker and ask again. Plan change D-6036: its page replies that pass through steps 4 and 5 use T864's transport-neutral seam. Copy (ES-WEB rows 11 and 12): `web_list_link` \"You can see your quotes here: {link}\" (Spanish draft \"Puede ver sus cotizaciones aquí: {link}\"), `web_list_none` \"No quotes yet.\" (\"Aún no hay cotizaciones.\"), Spanish marked `draft: true`.",
    "type": "build",
    "phase": 1,
    "stage": "5",
@@ -56802,6 +57016,7 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-intake.md",
     "docs/spec/intake.md",
     "docs/spec/messaging.md",
     "docs/spec/consent.md",
@@ -56819,13 +57034,14 @@
    "decisions": [
     "D-5848",
     "D-5989",
-    "D-5997"
+    "D-5997",
+    "D-6036"
    ],
    "cites": [],
    "budget": {
     "files": 6,
     "lines": 500,
-    "context_pct": 40
+    "context_pct": 29
    },
    "checks": [
     "Ci",
@@ -56864,6 +57080,8 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-intake.md",
+    "docs/architecture/02-messaging.md",
     "docs/spec/messaging.md",
     "docs/handoff/pf-2026-11-27/PF-CHAIN2_fable_rulings.md",
     "docs/spec/privacy.md"
@@ -56886,7 +57104,7 @@
    "budget": {
     "files": 3,
     "lines": 250,
-    "context_pct": 24
+    "context_pct": 15
    },
    "checks": [
     "Ci",
@@ -56924,6 +57142,7 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/08-contact-vault.md",
     "docs/spec/messaging.md",
     "docs/spec/privacy.md",
     "docs/handoff/pf-2026-11-27/web_update_choice_ruling.md"
@@ -56943,7 +57162,7 @@
    "budget": {
     "files": 3,
     "lines": 200,
-    "context_pct": 22
+    "context_pct": 13
    },
    "checks": [
     "Ci",
@@ -56982,6 +57201,7 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/02-intake.md",
     "docs/spec/intake.md",
     "docs/spec/messaging.md",
     "docs/spec/consent.md",
@@ -57010,7 +57230,7 @@
    "budget": {
     "files": 3,
     "lines": 550,
-    "context_pct": 21
+    "context_pct": 10
    },
    "checks": [
     "Ci",
@@ -57096,6 +57316,8 @@
    ],
    "reads": [
     "docs/architecture.md",
+    "docs/architecture/08-contact-vault.md",
+    "docs/architecture/harness-checks.md",
     "docs/spec/privacy.md",
     "docs/spec/security.md"
    ],
@@ -57111,7 +57333,7 @@
    "budget": {
     "files": 1,
     "lines": 40,
-    "context_pct": 21
+    "context_pct": 15
    },
    "checks": [
     "Ci",
@@ -57126,7 +57348,7 @@
    "id": "T881",
    "slug": "keep-blocked-work",
    "title": "runner (harness): a blocked or stopped attempt's work is kept on a WIP ref even when origin has the task branch",
-   "goal": "Plan change D-6020 (Casey: \"Yes do it all\"; T849 attempt 5's commit 5c0500c3d was lost when it blocked on a plan gap). Today `_keep_wip` (`runner/cycle.py:2723`, called from `finish` at `:2859`) keeps a failed head on `claude/wip/<id>-a<n>` only for `review_failed` and `plan_gap` (`WIP_KINDS`, `:113`), only when origin had no task branch at the claim and only once per task (`_wip_kind`, `:2689` to `:2700`: `remote_sha` and `continued_from` at `:2696`, `wip_used` at `:2698`). T849 attempt 5 ended `plan_gap` (`record_plan_gap`, `:504`, from `_after_worker` at `:618`) on a branch origin already had, so nothing was kept; a session that stops without handing in (`.github/workflows/backup-runner.yml:672`, D-503: `tests_failed` with the log `session ended without handing in`, `:692`, `:701`) keeps nothing either. Change: (1) that safety hand-in, matched on its exact log text and never on a worker's own `tests_failed`, is kept as kind `stopped`, and any attempt that ends BLOCKED (a plan gap, a permission block, the last attempt) is kept as kind `blocked` when no narrower kind applies; (2) a head is kept even when the claim found the task branch on origin, when origin's tip at the claim (`wip_claim.remote_sha`) or the continued WIP's sha is an ancestor of the head and the head is ahead of it, checked by a new `runner/wip.py` helper (`git merge-base --is-ancestor` under `wip.git_env()`); a head that does not descend is not kept and its history row says why (`wip_skipped`); (3) `wip_used` no longer stops a later attempt's head being kept: each attempt keeps its own ref, only the newest record is offered (`_wip_offer`, `:2647`), and a `plan_gap` or `blocked` WIP only after a `--plan-fix` requeue (D-677); (4) every keep still passes `_wip_refusal` (`_wip_refusal`, `:2704`: the tamper words, then `env.wip_check`'s protected, locked and binary path rules and its gitleaks and PII scans) with the record written before the push; nothing goes to `claude/task/**`, never with `RUNNER_PUSH_TOKEN`, never forced; (5) the plan-gap outbox item (`_plan_gap_outbox`, `:539`) names the kept ref and sha when there is one. `runner/github_env.py` is not edited (T882 continues from such a WIP). Tests in `tests/test_runner_wip.py` with a fake Env: a `plan_gap` block on a branch origin had keeps the head; a `stopped` hand-in keeps it; a worker's ordinary `tests_failed` keeps nothing; a head that does not descend from origin's tip is skipped with a reason; a refused scan keeps nothing; a second continued attempt's head is kept and is the one offered; the outbox body names the ref. D-6020 supersedes only these assertions in `tests/test_runner_wip.py`, which change to match: the timeout case at `:132`, the origin-branch half of `:146` to `:150`, `:164` to `:172` (once per task), the `\"wip\" not in entry` part of `:180` (the attempt after a dropped continuation now keeps its own head), and `:97` to `:103` only if a last-attempt `tests_failed` there is now kept as `blocked` (its Env lacks the WIP methods, so it should not be). Nothing else in the file is edited. No Rust file changes, so `tests/coverage_floor.json` sets no floor; every new branch has a test. Plan change D-6021 (T881 attempt 1's plan gap): this task also owns `kit/state_schema.json`, where only the `wip.kind` enum (`:429` to `:434`, today `[\"review\", \"plan_gap\"]`) gains `\"stopped\"` and `\"blocked\"`, so `scripts/check_state.py` passes on a record of each kind; nothing else in the schema changes. Update `docs/architecture.md` (the runner's kept work) and `docs/decisions.md`.",
+   "goal": "Plan change D-6020 (Casey: \"Yes do it all\"; T849 attempt 5's commit 5c0500c3d was lost when it blocked on a plan gap). Today `_keep_wip` (`runner/cycle.py:2723`, called from `finish` at `:2859`) keeps a failed head on `claude/wip/<id>-a<n>` only for `review_failed` and `plan_gap` (`WIP_KINDS`, `:113`), only when origin had no task branch at the claim and only once per task (`_wip_kind`, `:2689` to `:2700`: `remote_sha` and `continued_from` at `:2696`, `wip_used` at `:2698`). T849 attempt 5 ended `plan_gap` (`record_plan_gap`, `:504`, from `_after_worker` at `:618`) on a branch origin already had, so nothing was kept; a session that stops without handing in (`.github/workflows/backup-runner.yml:672`, D-503: `tests_failed` with the log `session ended without handing in`, `:692`, `:701`) keeps nothing either. Change: (1) that safety hand-in, matched when its log equals that text or starts with it followed by `; ` (`after` appends \"; the last pre-hand-in gate before it: ...\", `runner/__main__.py:496` to `:498`, D-6035) and never on a worker's own `tests_failed`, is kept as kind `stopped`, and any attempt that ends BLOCKED (a plan gap, the last attempt) is kept as kind `blocked` when no narrower kind applies; a permission block keeps nothing (it uses no attempt, `runner/cycle.py:616` to `:617`, `tests/test_failure_drills.py:344`, so its ref would repeat; D-6035); (2) a head is kept even when the claim found the task branch on origin, when origin's tip at the claim (`wip_claim.remote_sha`) or the continued WIP's sha is an ancestor of the head and the head is ahead of it (`wip_claim` also records the offered WIP sha, `task[\"wip_continue\"][\"sha\"]`, `runner/github_env.py:2509`, and that recorded sha, never a live ref tip, is the ancestry base, D-6035), checked by a new `runner/wip.py` helper (`git merge-base --is-ancestor` under `wip.git_env()`); a head that does not descend is not kept and its history row says why (`wip_skipped`); (3) `wip_used` no longer stops a later attempt's head being kept: each attempt keeps its own ref, only the newest record is offered (`_wip_offer`, `:2647`), and a `plan_gap` or `blocked` WIP only after a `--plan-fix` requeue (D-677); (4) every keep still passes `_wip_refusal` (`_wip_refusal`, `:2704`: the tamper words, then `env.wip_check`'s protected, locked and binary path rules and its gitleaks and PII scans) with the record written before the push; nothing goes to `claude/task/**`, never with `RUNNER_PUSH_TOKEN`, never forced; (5) the plan-gap outbox item (`_plan_gap_outbox`, `:539`) names the kept ref and sha when there is one. `runner/github_env.py` is not edited (T882 continues from such a WIP). Tests in `tests/test_runner_wip.py` with a fake Env: a `plan_gap` block on a branch origin had keeps the head; a `stopped` hand-in keeps it, also when its log carries the appended gate text; a permission block keeps nothing; a worker's ordinary `tests_failed` keeps nothing; a head that does not descend from origin's tip is skipped with a reason; a refused scan keeps nothing; a second continued attempt's head is kept and is the one offered; the outbox body names the ref. D-6020 supersedes only these assertions in `tests/test_runner_wip.py`, which change to match: the timeout case at `:132`, the origin-branch half of `:146` to `:150`, `:164` to `:172` (once per task), the `\"wip\" not in entry` part of `:180` (the attempt after a dropped continuation now keeps its own head), and `:97` to `:103` only if a last-attempt `tests_failed` there is now kept as `blocked` (its Env lacks the WIP methods, so it should not be). Nothing else in the file is edited. No Rust file changes, so `tests/coverage_floor.json` sets no floor; every new branch has a test. Plan change D-6021 (T881 attempt 1's plan gap): this task also owns `kit/state_schema.json`, where only the `wip.kind` enum (`:429` to `:434`, today `[\"review\", \"plan_gap\"]`) gains `\"stopped\"` and `\"blocked\"`, so `scripts/check_state.py` passes on a record of each kind; nothing else in the schema changes. Attempt 1 kept no work (no `claude/wip/T881*` ref), so attempt 2 starts from main. Update `docs/architecture.md` (the runner's kept work) and `docs/decisions.md`.",
    "type": "harness",
    "phase": 1,
    "stage": "5",
@@ -57156,7 +57378,9 @@
    "tests": [],
    "decisions": [
     "D-4720",
-    "D-6020"
+    "D-6020",
+    "D-6021",
+    "D-6035"
    ],
    "cites": [],
    "budget": {
@@ -57225,7 +57449,7 @@
    "id": "T883",
    "slug": "workflow-checklist-goal-cap",
    "title": "harness: a workflow and script checklist for workers and reviewers, and a goal-length cap in gen_prompts",
-   "goal": "Plan change D-6020 (Casey: \"Yes do it all\"; T879 attempt 1 failed review on a `|| true` that dropped Playwright's exit code, D-6004). (a) Checklist: in the session prompt of `.github/workflows/backup-runner.yml`, step 3 (the worker, `:541`) and step 4 (the fresh-eyes reviewer, `:546`) gain one sentence each: when the task owns or changes a path under `.github/workflows/` or `scripts/`, or a `*.sh` file, tell the worker and every fix-round worker, word for word, and the reviewer to check, a miss being a finding: \"Keep every tool's exit code (`rc=0; cmd || rc=$?`, never `|| true` or an unchecked pipe); fail on any error the tool reports in its output or report, not only on its exit code; never count a skipped, missing or flaky result as passed.\" No other line of the session prompt changes. `BUILD_BRIEF.md` Appendix A's routine prompt is locked and not owned here, so it is not edited (no `routine` session in the last 3,000 runner-log rows). (b) Goal cap: `scripts/gen_prompts.py` prints each prompt's goal length in characters beside its token estimate (`estimate_line`, `:627`), and `--check` (`check`, `:646`) fails a QUEUED task whose goal is over `GOAL_CAP_CHARS = 5500` (the 90th percentile of the QUEUED goals on `main` 1063164, D-6020) and longer than the same task's goal on `--base` (default `origin/main`, read with `git show`), so a plan change cannot grow an over-cap goal and must cite earlier decisions by D-id instead of restating them; an over-cap goal that did not grow is a `WARN` line. QUEUED comes from `kit/state.json` on `origin/claude/kit-state`, read only as `scripts/plan_health.py` reads it (`STATE_REF`, `:85`; `--state PATH`); when the state or the base cannot be read the cap only reports. Tests: in `tests/test_gen_prompts.py`, the length is printed; a grown over-cap QUEUED goal fails; an unchanged over-cap one warns; a DONE task over the cap is ignored; an unreadable state only reports; every prompt renders byte-identical. In a new `tests/test_session_checklist.py`: steps 3 and 4 carry the sentence word for word, and the rest of the session prompt is unchanged against `main`'s copy minus those two sentences. No Rust file changes, so `tests/coverage_floor.json` sets no floor. Update `docs/architecture.md` (the session prompt and plan checks) and `docs/decisions.md`.",
+   "goal": "Plan change D-6020 (Casey: \"Yes do it all\"; T879 attempt 1 failed review on a `|| true` that dropped Playwright's exit code, D-6004). (a) Checklist: in the session prompt of `.github/workflows/backup-runner.yml`, step 3 (the worker, `:541`) and step 4 (the fresh-eyes reviewer, `:546`) gain one sentence each: when the task owns or changes a path under `.github/workflows/` or `scripts/`, or a `*.sh` file, tell the worker and every fix-round worker, word for word, and the reviewer to check, a miss being a finding: \"Keep every tool's exit code (`rc=0; cmd || rc=$?`, never `|| true` or an unchecked pipe); fail on any error the tool reports in its output or report, not only on its exit code; never count a skipped, missing or flaky result as passed.\" No other line of the session prompt changes. `BUILD_BRIEF.md` Appendix A's routine prompt is locked and not owned here, so it is not edited (no `routine` session in the last 3,000 runner-log rows). (b) Goal cap: `scripts/gen_prompts.py` prints each prompt's goal length in characters beside its token estimate (`estimate_line`, `:627`), and `--check` (`check`, `:646`) fails a QUEUED task whose goal is over `GOAL_CAP_CHARS = 5500` (the 90th percentile of the QUEUED goals on `main` 1063164, D-6020) and longer than the same task's goal on `--base` (default `origin/main`, read with `git show`), so a plan change cannot grow an over-cap goal and must cite earlier decisions by D-id instead of restating them; an over-cap goal that did not grow is a `WARN` line. QUEUED comes from `kit/state.json` on `origin/claude/kit-state`, read only as `scripts/plan_health.py` reads it (`STATE_REF`, `:85`; `--state PATH`); when the state or the base cannot be read the cap only reports. Tests: in `tests/test_gen_prompts.py`, the length is printed; a grown over-cap QUEUED goal fails; an unchanged over-cap one warns; a DONE task over the cap is ignored; an unreadable state only reports; every prompt renders byte-identical. In a new `tests/test_session_checklist.py`: steps 3 and 4 carry the sentence word for word; it asserts nothing else of the prompt, because T884, T886, T887 and T888 later edit the same prompt (D-6035). No Rust file changes, so `tests/coverage_floor.json` sets no floor. Update `docs/architecture.md` (the session prompt and plan checks) and `docs/decisions.md`.",
    "type": "harness",
    "phase": 1,
    "stage": "5",
@@ -57255,7 +57479,8 @@
    "tests": [],
    "decisions": [
     "D-6004",
-    "D-6020"
+    "D-6020",
+    "D-6035"
    ],
    "cites": [],
    "budget": {
@@ -57270,13 +57495,13 @@
    ],
    "branch": "claude/task/T883-workflow-checklist-goal-cap",
    "prompt": "kit/prompts/T883.md",
-   "acceptance": "`python3 -m pytest tests/test_gen_prompts.py tests/test_session_checklist.py` passes, the new cases failing against `main`; every other workflow and runner test passes unchanged; `python3 scripts/gen_prompts.py --check` on `main`'s plan prints each goal length and passes; actionlint reports nothing new on `backup-runner.yml`."
+   "acceptance": "`python3 -m pytest tests/test_gen_prompts.py tests/test_session_checklist.py` passes, the new cases failing against `main`; every other workflow and runner test passes unchanged; `python3 scripts/gen_prompts.py --check` on `main`'s plan prints each goal length and passes; actionlint reports nothing new on `backup-runner.yml`; once, at hand-in (not a permanent test), `git diff origin/main -- .github/workflows/backup-runner.yml` against the pre-T883 base shows only the two inserted sentences."
   },
   {
    "id": "T884",
    "slug": "runner-hand-in-smoke",
    "title": "runner (harness): the runner smokes every hand-in head itself and workers no longer run the smoke",
-   "goal": "Plan change D-6021 (Casey: \"Ok make it all happen\"; after T882 and T883). Workers spend turns starting, polling and re-running the smoke inside their session: T879 attempt 2's start smoke ran past the Bash tool's background limit and was rerun, and T872 spent turns 3 and 4 waiting on \"smoke running\" (overseer's session evidence, D-6021). The runner already smokes main before the session (`.github/workflows/backup-runner.yml:429` \"Warm the smoke build before the session (D-2007)\", `:446` \"Run the start-routine smoke before the session (D-2028)\", writing `target/smoke-pre.json`; the detached D-2560 smoke when main moved, `:521` to `:523`) and smokes a fix round's head itself at `--after` (D-3530: `after_smoke`, `runner/github_env.py:2827`, `:2881`), but only for a fix round: `fix_round` (`runner/__main__.py:517`, used at `:507`) gives a first-round hand-in no runner smoke because its worker ran one (`kit/prompts/TEMPLATE.md:14` Start step 2 and `:97` End step 1; session prompt step 5b, `backup-runner.yml:551`). Change: (1) `runner/__main__.py` `after`: every `submitted` hand-in with a hand-off file gets the runner's own full smoke of its head (`after_smoke`, unchanged: detached, `smoke_pending` until a verdict, nothing pushed meanwhile, a red held once as `smoke_red` and then `tests_failed`), not only a fix round; with no hand-off file nothing changes. (2) `write_handoff` (`:792`) adds `smoke`: {`sha` main's head the claim was judged on, `source` (`env.smoke_source`), `log` the path of this job's pre-session or background smoke log beside `target/smoke` when it exists for that sha, else \"\"}, each read with `getattr` and a default (no log path outside a real `GitHubEnv`), because the stand-in envs that call `write_handoff` (`tests/test_runner_api_death.py:295`, `tests/test_runner_decisions.py:89`, `tests/test_runner_live.py:544`, `:1584`, `tests/test_runner_model_window.py:208`, `tests/test_runner_two_lanes.py:361`) carry no smoke fields and must pass unchanged. (3) The session prompt (`backup-runner.yml` step 3, `:541`, and step 5b, `:551`) tells the worker and every fix-round worker, word for word: \"The runner smoked main before this claim and runs the full smoke on your hand-in head itself: skip the prompt's Start step 2, the full smoke in End step 1 and the Definition of done line '`bash scripts/smoke.sh` is green on your branch'; never start, poll or re-run `scripts/smoke.sh`; run 'Run your tests', then `bash scripts/prehandin.sh` and `bash scripts/prehandin.sh --ally` as the End routine says; the start smoke's log is the hand-off's `smoke.log` when you need it.\"; step 5b stops requiring the worker's `smoke.sh` and keeps `prehandin.sh`; step 4c (`:548`) loses only its clause that a fix-round worker runs the full smoke when its fixes touched more than one crate, since `--after` now smokes every head; step 5a is unchanged. No other session-prompt line changes; `kit/prompts/TEMPLATE.md` is locked and not edited here (a later plan change trims Start step 2 and End step 1 once this merges). Tests in a new `tests/test_runner_handin_smoke.py`: a first-round hand-in (one worker, no hold) passes the hand-off record and is `smoke_pending`, then a green verdict hands in; a red one is held once then fails; no hand-off file passes no record; `write_handoff` names the smoke log only for its own sha; steps 3 and 5b carry the sentence word for word. D-6021 supersedes only `tests/test_runner_after_smoke.py:57` to `:62` (the first-round case) the `(\"a1\",), False` case at `:73` (a first-round hand-in now gets the record) and the clause check at `:256` (`\"only when its fixes touched more than one crate\"`, now absent from 4c), which change to match; nothing else in that file is edited. No Rust file changes, so `tests/coverage_floor.json` sets no floor; every new branch has a test. Update `docs/architecture.md` (the runner smoke at hand-in) and `docs/decisions.md`.",
+   "goal": "Plan change D-6021 (Casey: \"Ok make it all happen\"; after T882 and T883). Workers spend turns starting, polling and re-running the smoke inside their session: T879 attempt 2's start smoke ran past the Bash tool's background limit and was rerun, and T872 spent turns 3 and 4 waiting on \"smoke running\" (overseer's session evidence, D-6021). The runner already smokes main before the session (`.github/workflows/backup-runner.yml:429` \"Warm the smoke build before the session (D-2007)\", `:446` \"Run the start-routine smoke before the session (D-2028)\", writing `target/smoke-pre.json`; the detached D-2560 smoke when main moved, `:521` to `:523`) and smokes a fix round's head itself at `--after` (D-3530: `after_smoke`, `runner/github_env.py:2827`, `:2881`), but only for a fix round: `fix_round` (`runner/__main__.py:517`, used at `:507`) gives a first-round hand-in no runner smoke because its worker ran one (`kit/prompts/TEMPLATE.md:14` Start step 2 and `:97` End step 1; session prompt step 5b, `backup-runner.yml:551`). Change: (1) `runner/__main__.py` `after`: every `submitted` hand-in with a hand-off file gets the runner's own full smoke of its head (`after_smoke`, unchanged: detached, `smoke_pending` until a verdict, nothing pushed meanwhile, a red held once as `smoke_red` and then `tests_failed`), not only a fix round; with no hand-off file nothing changes. (2) `write_handoff` (`:792`) adds `smoke`: {`sha` main's head the claim was judged on, `source` (`env.smoke_source`), `log` the path of this job's pre-session or background smoke log beside `target/smoke` when it exists for that sha, else \"\"}, each read with `getattr` and a default (no log path outside a real `GitHubEnv`), because the stand-in envs that call `write_handoff` (`tests/test_runner_api_death.py:295`, `tests/test_runner_decisions.py:89`, `tests/test_runner_live.py:544`, `:1584`, `tests/test_runner_model_window.py:208`, `tests/test_runner_two_lanes.py:361`) carry no smoke fields and must pass unchanged. (3) The session prompt (`backup-runner.yml` step 3, `:541`, and step 5b, `:551`) tells the worker and every fix-round worker, word for word: \"The runner smoked main before this claim and runs the full smoke on your hand-in head itself: skip the prompt's Start step 2, the full smoke in End step 1 and the Definition of done line '`bash scripts/smoke.sh` is green on your branch'; never start, poll or re-run `scripts/smoke.sh`; run 'Run your tests', then `bash scripts/prehandin.sh` and `bash scripts/prehandin.sh --ally`, unless the session prompt says the runner runs the suites, as the End routine says; the start smoke's log is the hand-off's `smoke.log` when you need it.\"; step 5b stops requiring the worker's `smoke.sh` and keeps `prehandin.sh`; step 4c (`:548`) loses its clause that a fix-round worker runs the full smoke when its fixes touched more than one crate and its \"(more than 3 files: the full smoke instead)\" fallback, and step 3c (`:543`) its resync worker's \"run the smoke test and commit\" (it commits; the `resync` text's 'run the smoke test' is done by `--after`, which smokes the head, so the worker skips it), since `--after` now smokes every head and no session line may still tell a worker to run `smoke.sh` (D-6035); step 5a is unchanged. No other session-prompt line changes; `kit/prompts/TEMPLATE.md` is locked and not edited here (a later plan change trims Start step 2 and End step 1 once this merges). Tests in a new `tests/test_runner_handin_smoke.py`: a first-round hand-in (one worker, no hold) passes the hand-off record and is `smoke_pending`, then a green verdict hands in; a red one is held once then fails; no hand-off file passes no record; `write_handoff` names the smoke log only for its own sha; steps 3 and 5b carry the sentence word for word. D-6021 supersedes only `tests/test_runner_after_smoke.py:57` to `:62` (the first-round case) the `(\"a1\",), False` case at `:73` (a first-round hand-in now gets the record) and the clause check at `:256` (`\"only when its fixes touched more than one crate\"`, now absent from 4c), which change to match; nothing else in that file is edited. No Rust file changes, so `tests/coverage_floor.json` sets no floor; every new branch has a test. Update `docs/architecture.md` (the runner smoke at hand-in) and `docs/decisions.md`.",
    "type": "harness",
    "phase": 1,
    "stage": "5",
@@ -57306,7 +57531,8 @@
     "D-2028",
     "D-2560",
     "D-3530",
-    "D-6021"
+    "D-6021",
+    "D-6035"
    ],
    "cites": [],
    "budget": {
@@ -57327,7 +57553,7 @@
    "id": "T886",
    "slug": "reviewer-doc-only-fix",
    "title": "runner (harness): a reviewer may commit a doc-only fix after the findings round",
-   "goal": "Plan change D-6021 (Fable's ruling on Casey's \"Ok make it all happen\"; after T881, T882, T883 and T884). T857 attempt 1 failed only because the reviewer after the findings round still ended `REVIEW-VERDICT: FINDINGS` on one doc word (`app/intake/CLAUDE.md:27`), and the reviewer cost more than the worker (4.01M against 3.28M). Today such a round ends `review_failed` (`runner/cycle.py:107` to `:109`; session step 4, `.github/workflows/backup-runner.yml:546`: \"When the reviewer after the findings round still ends with `REVIEW-VERDICT: FINDINGS`, run step 5 with `--outcome review_failed`\"), and a reviewer that commits is no reviewer (`runner/review_proof.py:131`, `approval_problems`; rule (b), `authorship_problems`, `:142`, wants each commit in a `--worker-agent` transcript). Change: after the findings round, if every remaining finding is tagged DOC-ONLY with exact replacement text, the reviewer commits it and re-runs the doc checks (`python3 scripts/check_code_docs.py`, `python3 scripts/pii_scan.py --root .`). The runner accepts only if the commit's diff touches just `.md` files or `//`, `///`, `//!` comment lines in files the task owns or the shared doc paths (crate `CLAUDE.md`/`NOTES.md`, `docs/architecture.md` and its parts, `docs/decisions.md`); both removed and added lines must be whole comment lines (no commenting out code), and `//`/`///`/`//!` lines count only in `.rs`/`.ts` files; none locked (`scripts/check_plan_lock.py` `locked_paths`), protected (`kit/tasks.json` `protected_paths`) or tests (any path under `tests/` or a `src/tests/` folder), and at most 10 changed lines; otherwise it is `review_failed` as today (D-4720). `Ci`, `Twin`, `Ally` still gate the merge. (1) `runner/review_proof.py`: a new `doc_only(sha, task, git)` check; a reviewer commit counts as a doc fix only when that reviewer's own assistant text tags each fixed finding `DOC-ONLY:` before the commit's `[<branch> <abbrev>]` line and the commit's first parent is a commit rule (b) proves a worker made; in rule (a) a reviewer whose only commits are one or more such `doc_only` commits, each its own `[<branch> <abbrev>]` line, after which it approved the full head with its own `git rev-parse HEAD`, stays eligible; in rule (b) such a commit passes when that reviewer transcript holds its summary line; any other reviewer commit keeps today's rule. (2) The session prompt step 4 (`:546`) tells the reviewer of the findings round, word for word, to tag a finding `DOC-ONLY:` with its file:line and exact replacement only when it changes nothing but prose, and, when every remaining finding is so tagged, to make exactly those edits, commit with plain `git commit`, re-run the two doc checks and end with `REVIEW-VERDICT: APPROVED <new head>`; step 5 then runs with no `--outcome`. Tests in a new `tests/test_runner_doc_fix.py`: a reviewer's `.md` fix of 3 lines approved over the new head is accepted; a Rust `///` line accepted; a fix to a shared crate `CLAUDE.md` accepted; a commented-out code line refused; a diff of more than 10 changed lines refused; an 11-line fix, a code line, a test file, a locked or protected file, a file the task does not own and a fix with no approval of the new head are each refused (`review_missing`, then `tests_failed` as today); the workflow step carries the sentence. No existing assertion changes: `tests/test_runner_review_proof.py:140` to `:145` (\"a reviewer that committed is no reviewer\") still holds for a commit that is not doc-only; its fixture commit `c1` (`:59`, a one-line `.md` in the task's owned `docs/k10/`) stays refused because that transcript tags no `DOC-ONLY:` finding and no worker commit precedes it; any other case where the existing file's assertions would change is a `PLAN GAP:` report. No Rust file changes, so `tests/coverage_floor.json` sets no floor; every new branch has a test. Update `docs/architecture.md` (the review proof) and `docs/decisions.md`.",
+   "goal": "Plan change D-6021 (Fable's ruling on Casey's \"Ok make it all happen\"; after T881, T882, T883 and T884). T857 attempt 1 failed only because the reviewer after the findings round still ended `REVIEW-VERDICT: FINDINGS` on one doc word (`app/intake/CLAUDE.md:27`), and the reviewer cost more than the worker (4.01M against 3.28M). Today such a round ends `review_failed` (`runner/cycle.py:107` to `:109`; session step 4, `.github/workflows/backup-runner.yml:546`: \"When the reviewer after the findings round still ends with `REVIEW-VERDICT: FINDINGS`, run step 5 with `--outcome review_failed`\"), and a reviewer that commits is no reviewer (`runner/review_proof.py:131`, `approval_problems`; rule (b), `authorship_problems`, `:142`, wants each commit in a `--worker-agent` transcript). Change: after the findings round, if every remaining finding is tagged DOC-ONLY with exact replacement text, the reviewer commits it and re-runs the doc checks (`python3 scripts/check_code_docs.py`, `python3 scripts/pii_scan.py --root .`). The runner accepts only if the commit's diff touches just `.md` files or `//`, `///`, `//!` comment lines in files the task owns or the doc paths `cfg.shared` lists (`kit/tasks.json` `shared_paths`: crate `CLAUDE.md` and the `NOTES.md` beside it (`runner/verify.py` `_shared_notes`), `docs/architecture.md`, `docs/decisions.md`, `docs/for-casey-review.md`; `docs/architecture/` parts only once shared, after T885 and its follow-up plan change, D-6022, D-6035); both removed and added lines must be whole comment lines (no commenting out code), and `//`/`///`/`//!` lines count only in `.rs`/`.ts` files; none locked (`scripts/check_plan_lock.py` `locked_paths`), protected (`kit/tasks.json` `protected_paths`) or tests (any path under `tests/` or a `src/tests/` folder), and at most 10 changed lines; otherwise it is `review_failed` as today (D-4720). `Ci`, `Twin`, `Ally` still gate the merge. (1) `runner/review_proof.py`: a new `doc_only(sha, task, git)` check; a reviewer commit counts as a doc fix only when that reviewer's own assistant text tags each fixed finding `DOC-ONLY:` before the commit's `[<branch> <abbrev>]` line and the commit's first parent is a commit rule (b) proves a worker made; in rule (a) a reviewer whose only commit is exactly one such `doc_only` commit per reviewer round (rule (b), `review_proof.py:142` to `:157`, needs a worker-made first parent, so a second would fail; D-6035), with its own `[<branch> <abbrev>]` line, after which it approved the full head with its own `git rev-parse HEAD`, stays eligible; in rule (b) such a commit passes when that reviewer transcript holds its summary line; any other reviewer commit keeps today's rule. (2) The session prompt step 4 (`:546`) tells the reviewer of the findings round, word for word, to tag a finding `DOC-ONLY:` with its file:line and exact replacement only when it changes nothing but prose, and, when every remaining finding is so tagged, to make exactly those edits, commit with plain `git commit`, re-run the two doc checks and end with `REVIEW-VERDICT: APPROVED <new head>`; step 5 then runs with no `--outcome`. Tests in a new `tests/test_runner_doc_fix.py`: a reviewer's `.md` fix of 3 lines approved over the new head is accepted; a Rust `///` line accepted; a fix to a shared crate `CLAUDE.md` accepted; a commented-out code line refused; a diff of more than 10 changed lines refused; an 11-line fix, a code line, a test file, a locked or protected file, a file the task does not own and a fix with no approval of the new head and a second doc-only commit in one round are each refused (`review_missing`, then `tests_failed` as today); the workflow step carries the sentence. No existing assertion changes: `tests/test_runner_review_proof.py:140` to `:145` (\"a reviewer that committed is no reviewer\") still holds for a commit that is not doc-only; its fixture commit `c1` (`:59`, a one-line `.md` in the task's owned `docs/k10/`) stays refused because that transcript tags no `DOC-ONLY:` finding and no worker commit precedes it; any other case where the existing file's assertions would change is a `PLAN GAP:` report. No Rust file changes, so `tests/coverage_floor.json` sets no floor; every new branch has a test. Update `docs/architecture.md` (the review proof) and `docs/decisions.md`.",
    "type": "harness",
    "phase": 1,
    "stage": "5",
@@ -57359,7 +57585,8 @@
    "decisions": [
     "D-3728",
     "D-4720",
-    "D-6021"
+    "D-6021",
+    "D-6035"
    ],
    "cites": [],
    "budget": {
@@ -57380,7 +57607,7 @@
    "id": "T887",
    "slug": "attempt-budget",
    "title": "runner (harness): a flat worker budget per attempt, measured by the runner, with a soft wrap-up and a hard stop",
-   "goal": "Plan change D-6028 (Casey approved; Fable's ruling; after T889, T881, T882, T883, T884 and T886). Since Nov 25 only 48% of 337M tokens went to merged attempts, and three runaway attempts (T734 a2 39.3M / 203 turns, T849 a1 20.3M / 141, a4 13.5M / 119) were 22%. The cap is flat and worker-only, not a pacer multiple: soft at 8M weighted tokens or 80 turns, hard at 12M or 110. A task may carry a higher `budget.attempt_tokens` (and `budget.attempt_turns`) by plan change; `scripts/validate_tasks.py` is protected and not edited, so the runner reads both keys with defaults and ignores a non-integer. (1) New `runner/budget.py` (standard library): the runner measures, never the worker. `--renew` (`runner/__main__.py` `renew`, `:646`; its result stays exactly `renewed`, `renew_refused: ...` or `lost_race`, as `tests/test_runner_live.py:1352`, `:1365`, `:1377` assert) also prints one line `budget: ok|wrap_up|stop <tokens>/<turns>`. It globs this session's subagent transcripts as `find_transcripts` does (`runner/github_env.py:3062`) and sums the weighted usage with `role_reading`'s count (`:3030`) and the assistant turns of the worker and fix-round worker transcripts of this attempt (those started after the claim that are not a reviewer's: the hand-off file keeps the ids each `--renew` saw, and a reviewer's own `--renew` passes `--role reviewer`). Today's `turns: <n>` in the note is self-reported (`.github/workflows/backup-runner.yml:552`). The tests must show that `--renew` sees a transcript that is still being written (lines appended after the first read are counted on the next `--renew`); if the layout makes that impossible, report a `PLAN GAP:`. (2) Session prompt: step 6 (`:552`) tells workers today to run `--renew` and \"ignore its result and go on\"; that becomes \"act on its `budget:` line as below; ignore the rest\", and the reviewer gets its own sentence to run `--renew --role reviewer` and ignore the result (no test pins the old wording: `grep -rn 'ignore its result' tests/` finds none). The worker and fix-round instructions of steps 3 and 4c tell every worker, word for word: on `budget: wrap_up`, finish the current step, commit, and start no new scope; on `budget: stop`, commit, write the progress note and return at once. On a stop, the session runs `--after --outcome over_budget --log <the note>`, unless the work was complete and handed in at the cap, which is reviewed and handed in as usual. (3) The state side (the `over_budget` BLOCKED outcome, its outbox item and kept head, and `check_failed`) is T889's, which this task waits for; `runner/cycle.py` is not edited here. (4) Continuing: the overseer requeues after Fable's ruling with a fresh budget, and the next attempt resumes the WIP (T882). A second over-budget stop of one task means a split or a plan fix, never a third requeue. Casey's 150-turn / 30M flag stays as the backstop for reviewer and whole-session spend, and no job is cancelled without him: the stop is the worker's own wrap-up. Tests in a new `tests/test_runner_attempt_budget.py`: ok, wrap_up and stop at each threshold for tokens and turns; a task's `budget.attempt_tokens` raises the cap; a reviewer transcript is not counted; a transcript appended to between two `--renew` calls; `--role reviewer` not counted; the workflow sentences, including step 6's new wording. No existing assertion changes; any that would is a `PLAN GAP:` report. No Rust file changes, so `tests/coverage_floor.json` sets no floor. Update `docs/architecture.md` (the runner's budget) and `docs/decisions.md`.",
+   "goal": "Plan change D-6028 (Casey approved; Fable's ruling; after T889, T881, T882, T883, T884 and T886). Since Nov 25 only 48% of 337M tokens went to merged attempts, and three runaway attempts (T734 a2 39.3M / 203 turns, T849 a1 20.3M / 141, a4 13.5M / 119) were 22%. The cap is flat and worker-only, not a pacer multiple: soft at 8M weighted tokens or 80 turns, hard (cooperative) at 12M or 110. A task may carry a higher `budget.attempt_tokens` (and `budget.attempt_turns`) by plan change; `scripts/validate_tasks.py` is protected and not edited, so the runner reads both keys with defaults and ignores a non-integer. (1) New `runner/budget.py` (standard library): the runner measures, never the worker. `--renew` (`runner/__main__.py` `renew`, `:646`; its result stays exactly `renewed`, `renew_refused: ...` or `lost_race`, as `tests/test_runner_live.py:1352`, `:1365`, `:1377` assert) also prints one line `budget: ok|wrap_up|stop <tokens>/<turns>`. It globs this session's subagent transcripts as `find_transcripts` does (`runner/github_env.py:3062`) and sums the weighted usage with `role_reading`'s count (`:3030`) and the assistant turns of the worker and fix-round worker transcripts of this attempt (those started after the claim that are not a reviewer's: the hand-off file keeps the ids each `--renew` saw, and the reviewer runs `--renew --role reviewer` as its first command, so a short reviewer is never counted as a worker, D-6035). Today's `turns: <n>` in the note is self-reported (`.github/workflows/backup-runner.yml:552`). The tests must show that `--renew` sees a transcript that is still being written (lines appended after the first read are counted on the next `--renew`); if the layout makes that impossible, report a `PLAN GAP:`. (2) Session prompt: step 6 (`:552`) tells workers today to run `--renew` and \"ignore its result and go on\"; that becomes \"act on its `budget:` line as below; ignore the rest\", and the reviewer gets its own sentence to run `--renew --role reviewer` as its first command and then as step 6 says, and ignore the result (no test pins the old wording: `grep -rn 'ignore its result' tests/` finds none). The worker and fix-round instructions of steps 3 and 4c tell every worker, word for word: on `budget: wrap_up`, finish the current step, commit, and start no new scope; on `budget: stop`, commit, write the progress note and return at once. On a stop, the session runs `--after --outcome over_budget --log <the note>`, unless the work was complete and handed in at the cap, which is reviewed and handed in as usual. (3) The state side (the `over_budget` BLOCKED outcome, its outbox item and kept head, and `check_failed`) is T889's, which this task waits for; `runner/cycle.py` is not edited here. (4) Continuing: the overseer requeues after Fable's ruling with a fresh budget, and the next attempt resumes the WIP (T882). A second over-budget stop of one task means a split or a plan fix, never a third requeue. Casey's 150-turn / 30M flag stays as the backstop for reviewer and whole-session spend, and no job is cancelled without him: the stop is the worker's own wrap-up. Tests in a new `tests/test_runner_attempt_budget.py`: ok, wrap_up and stop at each threshold for tokens and turns; a task's `budget.attempt_tokens` raises the cap; a reviewer transcript is not counted; a transcript appended to between two `--renew` calls; `--role reviewer` not counted; a short reviewer with one `--renew --role reviewer` and few turns not counted as a worker; the workflow sentences, including step 6's new wording. No existing assertion changes; any that would is a `PLAN GAP:` report. No Rust file changes, so `tests/coverage_floor.json` sets no floor. Update `docs/architecture.md` (the runner's budget) and `docs/decisions.md`.",
    "type": "harness",
    "phase": 1,
    "stage": "5",
@@ -57421,7 +57648,8 @@
     "D-4720",
     "D-6020",
     "D-6021",
-    "D-6028"
+    "D-6028",
+    "D-6035"
    ],
    "budget": {
     "files": 4,
@@ -57493,7 +57721,7 @@
    "id": "T889",
    "slug": "over-budget-outcome",
    "title": "runner (harness): the over-budget and check-failed outcomes, and their kept heads",
-   "goal": "Plan change D-6028 (Casey approved; Fable's ruling; split from T887 to keep each within the context limit; after T881, T882, T883, T884 and T886). The state side of the attempt budget and of the hand-in suites, in `runner/cycle.py`: (1) `_after_worker` (`:600`): outcome `over_budget` makes the task BLOCKED at once with a reason opening `over budget` (as `record_plan_gap`, `:504`, does for a plan gap; not in `REQUEUABLE`, `:84`) and an outbox item `T###-over-budget` naming the attempt, the session's last progress note and the kept WIP ref; a second `over_budget` of one task says in the outbox item that a split or plan fix is due, never a third requeue. (2) New outcome `check_failed` (T888's second red hand-in suite) counts exactly as `tests_failed` (`record_failure`). (3) The kept-head rule (`_wip_kind`, `:2689`; the kind test at `:2695` today accepts only an outcome in `WIP_KINDS`, `:113`, with reviewer evidence or a `plan_gap`) widens: an `over_budget` head is kept as T881's `blocked` kind, and a `check_failed` head with reviewer evidence as the existing kind `review`, so `kit/state_schema.json` is not edited; every keep still passes `_wip_refusal` and its scans. Tests in a new `tests/test_runner_over_budget.py` with a fake Env: `over_budget` BLOCKED with its reason and outbox item and its head kept; a second one names a split; `over_budget` never requeued by `--requeue` without `--plan-fix`; `check_failed` counted as `tests_failed` with a `review` WIP; a `check_failed` with no reviewer evidence keeps nothing. No existing assertion changes; any that would is a `PLAN GAP:` report. No Rust file changes, so `tests/coverage_floor.json` sets no floor. Update `docs/architecture.md` (the runner's outcomes) and `docs/decisions.md`.",
+   "goal": "Plan change D-6028 (Casey approved; Fable's ruling; split from T887 to keep each within the context limit; after T881, T882, T883, T884 and T886). The state side of the attempt budget and of the hand-in suites, in `runner/cycle.py`: (1) `_after_worker` (`:600`): outcome `over_budget` makes the task BLOCKED at once with a reason opening `over budget` (as `record_plan_gap`, `:504`, does for a plan gap; not in `REQUEUABLE`, `:84`) and an outbox item `T###-over-budget` naming the attempt, the session's last progress note and the kept WIP ref; a second `over_budget` of one task says in the outbox item that a split or plan fix is due, never a third requeue. `plan_fix_precheck` (`:3195`) lets an `over budget` BLOCKED task through with attempts left, as it does a reported plan gap, while plain `--requeue` (`requeue_refusal`, `:3127`) still refuses it (D-6035). (2) New outcome `check_failed` (T888's second red hand-in suite) counts exactly as `tests_failed` (`record_failure`). (3) The kept-head rule (`_wip_kind`, `:2689`; the kind test at `:2695` today accepts only an outcome in `WIP_KINDS`, `:113`, with reviewer evidence or a `plan_gap`) widens: an `over_budget` head is kept as T881's `blocked` kind, and every `check_failed` head as the existing kind `review` (no reviewer-evidence condition: T888's second pre-review red has no reviewer yet; D-6028, D-6035), so `kit/state_schema.json` is not edited; every keep still passes `_wip_refusal` and its scans. Tests in a new `tests/test_runner_over_budget.py` with a fake Env: `over_budget` BLOCKED with its reason and outbox item and its head kept; a second one names a split; the real `requeue_refusal` refuses an `over_budget` task and the real `plan_fix_precheck` passes it, both below `MAX_ATTEMPTS`; `check_failed` counted as `tests_failed` with a `review` WIP. No existing assertion changes; any that would is a `PLAN GAP:` report. No Rust file changes, so `tests/coverage_floor.json` sets no floor. Update `docs/architecture.md` (the runner's outcomes) and `docs/decisions.md`.",
    "type": "harness",
    "phase": 1,
    "stage": "5",
@@ -57524,7 +57752,8 @@
    "decisions": [
     "D-4720",
     "D-6020",
-    "D-6028"
+    "D-6028",
+    "D-6035"
    ],
    "cites": [],
    "budget": {
@@ -57540,6 +57769,163 @@
    "branch": "claude/task/T889-over-budget-outcome",
    "prompt": "kit/prompts/T889.md",
    "acceptance": "`python3 -m pytest tests/test_runner_over_budget.py tests/test_runner_wip.py tests/test_runner_logic.py tests/test_failure_drills.py` passes, the new cases failing against `main`'s runner; every other `tests/test_runner_*.py` passes unchanged; `python3 scripts/check_state.py` passes on a state with each new record; `git diff origin/main -- runner/__main__.py runner/github_env.py kit/state_schema.json .github/` is empty."
+  },
+  {
+   "id": "T885",
+   "slug": "architecture-parts-shared",
+   "title": "harness: the architecture part files can become a shared path and merge as insertions",
+   "goal": "Plan change D-6022 (Casey: \"Ok make it all happen\"). D-6022 moved most of `docs/architecture.md` verbatim into `docs/architecture/*.md` part files and left the file as an index, but a build task may edit only its owned files and the shared paths, and `kit/tasks.json` `shared_paths` may hold only `scripts/validate_tasks.py` `ALLOWED_SHARED` (`:139`, checked at `:1083`), which names `docs/architecture.md` and not the parts; so until this task merges, tasks add new notes to the index and a plan change moves them. Change: (1) `scripts/validate_tasks.py` `ALLOWED_SHARED` gains the directory entry `docs/architecture/` (a prefix, as `.sqlx/` is, `runner/verify.py:15`), with a comment citing D-6022; nothing else in the set or the file changes. (2) `runner/update_merge.py` `insert_only` (`:213`) also accepts a `docs/architecture/<name>.md` part, so two tasks that each append a line to the same part are resolved as insertions, main's first, as `docs/architecture.md` is today (`INSERT_ONLY`, `:75`); the locked-section check (`_sections_kept`, used only for `docs/architecture.md`) is unchanged, since the locked sections 3 to 6 stay in the index. Tests: `tests/test_validate_tasks.py` gains a case that a tasks file whose `shared_paths` holds `docs/architecture/` validates and one holding `docs/other/` still fails; `tests/test_runner_update_merge.py` gains a case that two sides' insertions into one part resolve, main's first, and a part conflict that is not pure insertions stays a conflict. No existing assertion changes. `kit/tasks.json` `shared_paths` and `kit/prompts/TEMPLATE.md`'s shared-paths line are not edited here: the plan change after this merges adds `docs/architecture/` to both and moves the index's interim notes into their parts. No Rust file changes, so `tests/coverage_floor.json` sets no floor. Update `docs/architecture.md` (the index's \"Parts\" paragraph: parts are shared once the plan change lands) and `docs/decisions.md`.",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T753"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness"
+   ],
+   "owns": [
+    "scripts/validate_tasks.py",
+    "runner/update_merge.py",
+    "tests/test_validate_tasks.py",
+    "tests/test_runner_update_merge.py"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "runner/verify.py"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-891",
+    "D-6022"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 4,
+    "lines": 150,
+    "context_pct": 26
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T885-architecture-parts-shared",
+   "prompt": "kit/prompts/T885.md",
+   "acceptance": "`python3 -m pytest tests/test_validate_tasks.py tests/test_runner_update_merge.py` passes, the new cases failing against `main`; every other `tests/test_runner_*.py` passes unchanged; `python3 scripts/validate_tasks.py` passes on `main`'s plan; `git diff origin/main -- kit/tasks.json kit/prompts/` is empty."
+  },
+  {
+   "id": "T890",
+   "slug": "clock-composition-e2e",
+   "title": "e2e (harness): j1_homeowner in `late`, `ownerSql` dated at `at`, J1's own IP send buckets cleared (T849's e2e half)",
+   "goal": "Plan change D-6034 (Fable's split of T849 under D-6020 part (2)): the e2e half of T849, merged before it, so T849's attempt 6 meets journeys already fixed. Earlier harness tasks own these four files (T173, T227, T536, T847, T861 and the others, all DONE), so this is a `harness` task (CLAUDE.md rule 7). On `main`'s web binary (still `SystemClock` until T849) each change is safe and no assertion changes. (1) D-5955: add `\"**/j1_homeowner.spec.ts\"` to `LATE` in `tests/e2e/playwright.config.ts` with a hunk byte-identical to the kept branch `claude/task/T849-clock-composition-a3` (182ad72: take the `LATE` lines and their two comment lines from `git show 182ad72:tests/e2e/playwright.config.ts`), so T849's later update merge of a3 applies cleanly; the move relies on `j1_homeowner.spec.ts` sorting before `j3_*.spec.ts` within `late` (D-5955). (2) D-5978: `ownerSql` in `tests/e2e/keyed.ts` (`:120` to `:128`) takes `when` from `seedPick`'s `at`: with `at`, the new business's `licensing.license_check` row gets `checked_at` = `at` and `list_date` = `(at AT TIME ZONE 'America/Phoenix')::date`; without `at` its SQL is unchanged (`now()`), so every other caller (`confirm_served.spec.ts`, `confirm_link_served.spec.ts`, `j2_business.spec.ts`, `tests/a11y/j2_keyboard.spec.ts`, `j3.ts:216` and `:272`) runs today's SQL. `j3.ts:362` is the only caller passing `at`; leave `:216` and `:272` unchanged. A future-dated check is safe on `SystemClock`: `roc_check_allows_card` (`app/licensing/src/service.rs:380`) tests only lower bounds (`checked_at >= since`, `list_date >= listed_since`). Update `ownerSql`'s and `seedPick`'s doc comments. (3) D-5998: in `tests/e2e/j1_homeowner.spec.ts`, before J1 step 6 (`:302`), delete only the `portals.code_sends_per_ip:ip:127.0.0.1` and `portals.code_tries_per_ip:ip:127.0.0.1` rows (all `window_start`) from `core.rate_limit`, with a comment citing D-5998 (precedent `tests/e2e/action_links_served.spec.ts:147`); first confirm in a run that the rows' bucket renders the IP as `127.0.0.1` (`ip_bucket`, `app/core/src/rate_limit.rs:198`) and say so in the report. No assertion, product code, limit value or other spec changes; `tests/security/tests/rate_limits.rs` and `tests/integration/tests/pick_code_limits.rs` are not edited. Cross-cutting task (D-6020): right after the first of these changes, run the full e2e suite (`main` and `late`) and the a11y suite at once, before any polishing, and report any plan gap then; run both again before hand-in. J1's clock advance runs only while the app clock is outside Arizona's 8 a.m. to 8 p.m. (`j1_homeowner.spec.ts:216` to `:219`), so only a run in Arizona quiet hours exercises it; say in the report which kind each run was. No Rust changes; the coverage total floor stays 82. Update `docs/decisions.md`.",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T681",
+    "T707",
+    "T854",
+    "T847",
+    "T861"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness",
+    "security"
+   ],
+   "owns": [
+    "tests/e2e/playwright.config.ts",
+    "tests/e2e/keyed.ts",
+    "tests/e2e/j3.ts",
+    "tests/e2e/j1_homeowner.spec.ts"
+   ],
+   "reads": [
+    "docs/code-docs.md"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-5955",
+    "D-5978",
+    "D-5998",
+    "D-6020",
+    "D-6034"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 4,
+    "lines": 120,
+    "context_pct": 13
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T890-clock-composition-e2e",
+   "prompt": "kit/prompts/T890.md",
+   "acceptance": "The full e2e suite (`main` and `late`) and the a11y suite pass in `Ci` and `Ally`; `git diff origin/main` adds, removes or changes no `expect(` line; the `LATE` hunk of `tests/e2e/playwright.config.ts` equals 182ad72's; `seedPick` without `at` runs the same SQL as on `main`; a break in a spec this task does not own is a `PLAN GAP:` report, never a workaround."
+  },
+  {
+   "id": "T891",
+   "slug": "clock-composition-portal",
+   "title": "server tests: a served Confirm after a 100-day control-clock advance lands in the current month's statement CSV",
+   "goal": "Plan change D-6034 (Fable's split of T849): this sentence moved here from T849's goal by that logged decision, not weakened: T849's kept test (`app/server/tests/clock_composition.rs` on `claude/task/T849-clock-composition-a3`) calls `confirm_and_pay` directly and reads a now ± 24 hours statement window, so it never met it. After T849 the e2e web binary serves Confirm on the control clock (D-5836) while the business portal stays on `SystemClock`. In a new `app/server/tests/clock_composition_portal.rs`, with a small local `Clock` impl (`now()` advanced, `real_now()` at system time, as T849's test file does): a business session issued at real time, then a 100-day advance, then a served Confirm through `portals::api::confirm_routes` built with T849's dual clock and a fake Stripe that answers success (pattern: `app/server/tests/confirm_route.rs`, its `FakeStripe` and the production `PickReleaser`) opens Confirm and the charge lands; then `GET /b/billing/statement.csv` for the current Arizona month (the portal's `this_month`, `app/server/src/business_portal.rs:357`; pattern `app/server/tests/business_portal_route.rs:941` to `:966`) equals the ledger's rows for that charge. In the same file: the accepted-quote task's `run_at` for that pick is at the release instant (T849's `settle_at`), and after the advance a session and a rate-limit row issued at real time survive the worker's session sweep and rate-limit prune (cutoff at `real_now()`, T849). Tests only and fake data only; no product code changes, and a case that needs one is a `PLAN GAP:` report. T126 (the end-of-Phase-1 cleanup) and T127 (the account checkpoint) depend on this task, so it cannot be forgotten (D-6034). Coverage floors unchanged (total 82). Update `docs/decisions.md`.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "server",
+   "deps": [
+    "T849"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "money",
+    "security"
+   ],
+   "owns": [
+    "app/server/tests/clock_composition_portal.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/security.md",
+    "docs/spec/fees.md",
+    "app/core/src/clock.rs"
+   ],
+   "requirements": [
+    "SEC-035",
+    "FEE-030"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-5836",
+    "D-6034"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 1,
+    "lines": 400,
+    "context_pct": 5
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T891-clock-composition-portal",
+   "prompt": "kit/prompts/T891.md",
+   "acceptance": "`cargo test -p askhava-server --test clock_composition_portal` passes and `cargo test --workspace` passes with no existing test edited; the CSV case fails if the statement month is read at the advanced clock; `git diff origin/main -- app/*/src` is empty."
   }
  ]
 }
