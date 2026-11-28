@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-28T16:54:54Z by runner deb2daedf917 (actions).
+Updated 2026-11-28T17:04:05Z by runner deb2daedf917 (actions).
 
 **Building: T865 in progress since 15:37Z; 699 of 824 done; week 26% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-11-28T16:54:54Z by runner deb2daedf917 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T865 claimed 15:37Z, lease until 19:54Z
 - **Week:** 26% used, 142.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:24Z, 30 min before this update
+- **Last run:** 16:55Z, 8 min before this update
 - **Keeper:** last ran 15:13Z, next wake 15:33Z
 
 ## Needs attention
@@ -48,7 +48,6 @@ Second conflict: goal change (3) (wip_used no longer stops a later attempt's hea
 - 22:40Z Harness: workers post a short progress note about every 10 minutes (D-5988) (#1521)
 - 20:24Z Plan: T857/T865 drafts bound to T856's guard; under-18 refused text; T872 (D-5982) (#1520)
 - 17:23Z Harness: Sonnet-worker trial on T871, T857, T865 from Opus drafts (D-5981) (#1518)
-- 17:02Z Plan: one task at a time, token use assessed after each (D-5980) (#1516)
 
 ## Progress (requirements verified)
 
