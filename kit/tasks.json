@@ -34168,7 +34168,8 @@
     "T869",
     "T870",
     "T876",
-    "T879"
+    "T879",
+    "T891"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -35702,7 +35703,8 @@
     "T889",
     "T887",
     "T888",
-    "T885"
+    "T885",
+    "T891"
    ],
    "model": null,
    "effort": null,
@@ -55469,7 +55471,7 @@
    "id": "T849",
    "slug": "clock-composition",
    "title": "server: the e2e web binary serves J1/J2 business time from the test-control clock",
-   "goal": "Plan change D-5836 (Fable C1 to C5 with the overseer's round-1 corrections; after T848 and T854). The web binary takes `control.clock()` once (`app/server/src/main.rs:63` to `:75`; the worker already does, `bin/worker.rs:49` to `:50`) and passes clones into new `build_router_with_clock`, `webhooks_with_clock` and `stripe_webhook_with_clock` constructors in `app/server/src/lib.rs`; the old functions stay as `SystemClock` wrappers with their signatures, because about 50 DONE test files call `build_router(pool, Router::new(), ...)` (e.g. `app/server/tests/action_links_route.rs:161`). The clock reaches `Webhooks.clock` (`lib.rs:962`: inbound SMS dispatch `inbound_text.rs:350`, voice, voice status and call status through the shared Arc, `lib.rs:993`), the pick flow (`lib.rs:672`), the quote page (`lib.rs:837`), action links (`lib.rs:591`), feedback (`lib.rs:598`), check-in (`app/server/src/checkin.rs:19`, merged at `lib.rs:599`) and `stripe_webhook` (`app/server/src/release_sink.rs:492`: `PickReleaser` `:121`, `:139`, Confirm, Stripe dispatch). Settling: `app/picks/src/settle.rs` gains `settle_at(tx, cleared, at)`, and `settle` stays as its `Timestamp::now()` wrapper; `settle_at` uses `at` for Connected (`:114`), `end_pending` (`:115`) and the accepted-quote task's `run_at` (`:164`); `release_sink.rs:167` and `:394` call `settle_at` with the release instant, so day 3's check-in is due from the release. The worker's session sweep and rate-limit prune take their cutoff from `real_now()` and keep their scheduling on `now()` (the daily dedupe chain, `migrations/0020_core_task_queue.sql:22`, `app/core/src/tasks.rs:180`, must stay on the worker clock): `run_session_sweep_at` (`app/portals/src/session.rs:274` to `:286`, scheduling through `schedule_session_sweep` `:258`) and `run_prune_at` (`app/core/src/rate_limit.rs:332` to `:342`) each gain a variant taking `(schedule_now, cutoff_now)`, the old functions kept as wrappers passing one instant to both, and `lib.rs:2964` to `:2969` call the variants with `at.now()` and `at.real_now()`. Stay on `SystemClock`: the business portal (its statement month, `business_portal.rs:368`, `:415`, compares with `ledger_entry.recorded_at`, a database `DEFAULT now()`, `migrations/0090_payments_ledger.sql:21`), owner pages, help and digest (`lib.rs:476`, `:482`), RefusalLog (`lib.rs:676`), the job page, sign-in and sign-up, and the worker's Stripe hooks (`lib.rs:1144`). The release build is unchanged (`test_control.rs:86` to `:96`; `:163` to `:165` refuses Test and Live) and no TestControl error is replaced by system time. Tests in `app/server/tests/clock_composition.rs`, built with `*_with_clock` and an advanced clock: a signed inbound text after a 3-day advance is stored at the advanced instant; the router composes with no webhook keys; a Stripe webhook signed at real time after a 5-day advance is accepted and settles once; after a 100-day advance a business session issued at real time still opens Confirm and the charge lands, and the ledger row it writes shows in the business portal's statement for the current month, the CSV equal to the ledger; a released pick's Connected `status_at` equals the release instant; a session the sweep runs over after the advance is kept. Tests use a small local `Clock` impl defined in the test file (`now()` advanced, `real_now()` at system time), since `ManualClock`'s `real_now()` equals its `now()`. Update `docs/architecture.md` (the composition) and `docs/decisions.md`. Plan change D-5955: `tests/e2e/j1_homeowner.spec.ts:219` advances the forward-only clock inside the `main` project, since `LATE` (`tests/e2e/playwright.config.ts:21`) omits it, against D-3892's rule; once the web binary serves the control clock, that advance expires the 2-hour links and sessions later `main` specs rely on (`tests/e2e/web_chat.spec.ts:64` to `:68`, `tests/a11y/page_states.ts:249` to `:250`). So this task adds `\"**/j1_homeowner.spec.ts\"` to `LATE`; action links stay on the control clock (D-5836), and `web_chat.spec.ts` and `page_states.ts` are not edited. Earlier harness tasks own `playwright.config.ts` (T173, T227, T536), so this is a `harness` task (CLAUDE.md rule 7) on Opus with an Opus reviewer, changing `kit/plan.lock` only as its own files require. The move relies on `j1_homeowner.spec.ts` sorting before `j3_*.spec.ts` within `late` (one worker, alphabetical), because its visit date at `tests/e2e/j1_homeowner.spec.ts:183` is filled from real time. Acceptance stays the full e2e and a11y suites. T120, which also owns `playwright.config.ts`, runs after this task. Plan change D-5978 (attempts 1 and 4 failed J3 step 5 at `tests/e2e/j3.ts:336`): with the Confirm route on the control clock (D-5836), PICK-020's re-check (`app/portals/src/confirm_moves.rs:88` to `:106`, called at `:128`; `check_at_confirm`'s `fresh_active`, `app/picks/src/confirm.rs:159` to `:172`, `:216`, wants an ROC check under 24 hours old at `now`) reads licence freshness at the app clock, but `seedPick`'s `ownerSql` stamps the ROC check at database `now()` (`tests/e2e/keyed.ts:126` to `:127`), so after J3's 24-hour advance (`j3.ts:308`) the refused pick seeded at `j3.ts:362` ends as MovedOn (\"This pick can't be confirmed anymore\", `app/portals/src/confirm_pay.rs:330` to `:334`) before the OPS-024 pause answer (`confirm_moves.rs:159`). `ownerSql` takes `when` and dates the new business's `licensing.license_check` `checked_at` at `when` and `list_date` at `(when AT TIME ZONE 'America/Phoenix')::date`, unchanged (`now()`) without `at`; the `ownerSql` change plus the existing `at` at `j3.ts:362` is the fix; passing `at: await j.control.now()` at `j3.ts:216` and `:272` too is optional. No assertion is changed or weakened and no product code changes. First confirm the `j3.ts:336` text is the MovedOn line and the refused pick ended `ineligible` (`app/picks/src/confirm.rs:246`); any other J3 break is a `PLAN GAP:` report. Plan change D-5998 (SEC-014, PICK-055): in `late`, J1 step 6 runs after every `main` spec in one real hour from 127.0.0.1, so the 10-an-hour per-IP send budget, counted at `real_now()` (`app/portals/src/pick_flow.rs:846` to `:858`, `app/portals/src/limits.rs:34`), is spent and the send is refused (`pick_flow.rs:825`). So this task also owns `tests/e2e/j1_homeowner.spec.ts` (after its earlier owners, via T861): before step 6 it deletes only the `portals.code_sends_per_ip:ip:127.0.0.1` and `portals.code_tries_per_ip:ip:127.0.0.1` buckets (all `window_start` rows) from `core.rate_limit` (precedent `tests/e2e/action_links_served.spec.ts:147`; bucket naming `app/core/src/rate_limit.rs:198`), with a comment citing D-5998, first confirming that the rows' IP renders as 127.0.0.1. No product code, limit value or assertion changes; step 6 still asserts the real send, the wrong code and the pick. `tests/security/tests/rate_limits.rs:212` to `:229` and `tests/integration/tests/pick_code_limits.rs` are not edited. Attempt 5's commit 5c0500c3d was never pushed and is lost: attempt 6 starts from the kept branch `claude/task/T849-clock-composition-a3` at 182ad72 as the runner prepares it (never recreate, rebase or reset it), redoes the D-5978 `ownerSql` fix (it passed J3 step 5 in attempt 5) and this `j1_homeowner.spec.ts` change. Plan change D-6020 (cross-cutting task): then run the full e2e suite (`main` and `late`) at once, before any polishing, and report any plan gap then; run it again before hand-in. Plan change D-6022: if merging main conflicts on `docs/architecture.md` because of D-6022's split, put your kept §2 note in the index (`docs/architecture.md`) per D-6022, unchanged in wording.",
+   "goal": "Plan change D-5836 (Fable C1 to C5 with the overseer's round-1 corrections; after T848 and T854). The web binary takes `control.clock()` once (`app/server/src/main.rs:63` to `:75`; the worker already does, `bin/worker.rs:49` to `:50`) and passes clones into new `build_router_with_clock`, `webhooks_with_clock` and `stripe_webhook_with_clock` constructors in `app/server/src/lib.rs`; the old functions stay as `SystemClock` wrappers with their signatures, because about 50 DONE test files call `build_router(pool, Router::new(), ...)` (e.g. `app/server/tests/action_links_route.rs:161`). The clock reaches `Webhooks.clock` (`lib.rs:962`: inbound SMS dispatch `inbound_text.rs:350`, voice, voice status and call status through the shared Arc, `lib.rs:993`), the pick flow (`lib.rs:672`), the quote page (`lib.rs:837`), action links (`lib.rs:591`), feedback (`lib.rs:598`), check-in (`app/server/src/checkin.rs:19`, merged at `lib.rs:599`) and `stripe_webhook` (`app/server/src/release_sink.rs:492`: `PickReleaser` `:121`, `:139`, Confirm, Stripe dispatch). Settling: `app/picks/src/settle.rs` gains `settle_at(tx, cleared, at)`, and `settle` stays as its `Timestamp::now()` wrapper; `settle_at` uses `at` for Connected (`:114`), `end_pending` (`:115`) and the accepted-quote task's `run_at` (`:164`); `release_sink.rs:167` and `:394` call `settle_at` with the release instant, so day 3's check-in is due from the release. The worker's session sweep and rate-limit prune take their cutoff from `real_now()` and keep their scheduling on `now()` (the daily dedupe chain, `migrations/0020_core_task_queue.sql:22`, `app/core/src/tasks.rs:180`, must stay on the worker clock): `run_session_sweep_at` (`app/portals/src/session.rs:274` to `:286`, scheduling through `schedule_session_sweep` `:258`) and `run_prune_at` (`app/core/src/rate_limit.rs:332` to `:342`) each gain a variant taking `(schedule_now, cutoff_now)`, the old functions kept as wrappers passing one instant to both, and `lib.rs:2964` to `:2969` call the variants with `at.now()` and `at.real_now()`. Stay on `SystemClock`: the business portal (its statement month, `business_portal.rs:368`, `:415`, compares with `ledger_entry.recorded_at`, a database `DEFAULT now()`, `migrations/0090_payments_ledger.sql:21`), owner pages, help and digest (`lib.rs:476`, `:482`), RefusalLog (`lib.rs:676`), the job page, sign-in and sign-up, and the worker's Stripe hooks (`lib.rs:1144`). The release build is unchanged (`test_control.rs:86` to `:96`; `:163` to `:165` refuses Test and Live) and no TestControl error is replaced by system time. Tests in `app/server/tests/clock_composition.rs`, built with `*_with_clock` and an advanced clock: a signed inbound text after a 3-day advance is stored at the advanced instant; the router composes with no webhook keys; a Stripe webhook signed at real time after a 5-day advance is accepted and settles once; a released pick's Connected `status_at` equals the release instant; a session the sweep runs over after the advance is kept. Tests use a small local `Clock` impl defined in the test file (`now()` advanced, `real_now()` at system time), since `ManualClock`'s `real_now()` equals its `now()`. Update `docs/architecture.md` (the composition) and `docs/decisions.md`. Plan change D-6034 (Fable's split of T849): the e2e changes of D-5955 (the `LATE` glob), D-5978 (`ownerSql` dated at `at`) and D-5998 (J1's IP send buckets) are T890's, merged before this task; this task owns no e2e file and makes no e2e change. The served 100-day Confirm and the current-month statement CSV check are T891's (D-6034). It stays a `harness` task (D-5955) on Opus with an Opus reviewer. Attempt 6 continues the kept branch `claude/task/T849-clock-composition-a3` (182ad72) as the runner prepares it, after its update merge with `main` (a3's `LATE` hunk equals T890's, so that file merges cleanly); never recreate, rebase or reset it. Coverage floors: `app/picks/src/settle.rs` 95, `app/server/src/release_sink.rs` 78, total 82. Plan change D-6020 (cross-cutting task): right after the first core change, run the full e2e suite (`main` and `late`) at once, before any polishing, and report any plan gap then; run it again before hand-in. Plan change D-6022: if merging main conflicts on `docs/architecture.md` because of D-6022's split, put your kept §2 note in the index (`docs/architecture.md`) per D-6022, unchanged in wording.",
    "type": "harness",
    "phase": 1,
    "stage": "5",
@@ -55479,7 +55481,8 @@
     "T707",
     "T854",
     "T847",
-    "T861"
+    "T861",
+    "T890"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -55498,11 +55501,7 @@
     "app/picks/src/settle.rs",
     "app/server/tests/clock_composition.rs",
     "app/portals/src/session.rs",
-    "app/core/src/rate_limit.rs",
-    "tests/e2e/playwright.config.ts",
-    "tests/e2e/keyed.ts",
-    "tests/e2e/j3.ts",
-    "tests/e2e/j1_homeowner.spec.ts"
+    "app/core/src/rate_limit.rs"
    ],
    "reads": [
     "docs/code-docs.md",
@@ -55521,13 +55520,15 @@
     "D-5955",
     "D-5978",
     "D-5998",
-    "D-6022"
+    "D-6022",
+    "D-6020",
+    "D-6034"
    ],
    "cites": [],
    "budget": {
-    "files": 12,
+    "files": 8,
     "lines": 800,
-    "context_pct": 44
+    "context_pct": 36
    },
    "checks": [
     "Ci",
@@ -57802,6 +57803,114 @@
    "branch": "claude/task/T885-architecture-parts-shared",
    "prompt": "kit/prompts/T885.md",
    "acceptance": "`python3 -m pytest tests/test_validate_tasks.py tests/test_runner_update_merge.py` passes, the new cases failing against `main`; every other `tests/test_runner_*.py` passes unchanged; `python3 scripts/validate_tasks.py` passes on `main`'s plan; `git diff origin/main -- kit/tasks.json kit/prompts/` is empty."
+  },
+  {
+   "id": "T890",
+   "slug": "clock-composition-e2e",
+   "title": "e2e (harness): j1_homeowner in `late`, `ownerSql` dated at `at`, J1's own IP send buckets cleared (T849's e2e half)",
+   "goal": "Plan change D-6034 (Fable's split of T849 under D-6020 part (2)): the e2e half of T849, merged before it, so T849's attempt 6 meets journeys already fixed. Earlier harness tasks own these four files (T173, T227, T536, T847, T861 and the others, all DONE), so this is a `harness` task (CLAUDE.md rule 7). On `main`'s web binary (still `SystemClock` until T849) each change is safe and no assertion changes. (1) D-5955: add `\"**/j1_homeowner.spec.ts\"` to `LATE` in `tests/e2e/playwright.config.ts` with a hunk byte-identical to the kept branch `claude/task/T849-clock-composition-a3` (182ad72: take the `LATE` lines and their two comment lines from `git show 182ad72:tests/e2e/playwright.config.ts`), so T849's later update merge of a3 applies cleanly; the move relies on `j1_homeowner.spec.ts` sorting before `j3_*.spec.ts` within `late` (D-5955). (2) D-5978: `ownerSql` in `tests/e2e/keyed.ts` (`:120` to `:128`) takes `when` from `seedPick`'s `at`: with `at`, the new business's `licensing.license_check` row gets `checked_at` = `at` and `list_date` = `(at AT TIME ZONE 'America/Phoenix')::date`; without `at` its SQL is unchanged (`now()`), so every other caller (`confirm_served.spec.ts`, `confirm_link_served.spec.ts`, `j2_business.spec.ts`, `tests/a11y/j2_keyboard.spec.ts`, `j3.ts:216` and `:272`) runs today's SQL. `j3.ts:362` is the only caller passing `at`; leave `:216` and `:272` unchanged. A future-dated check is safe on `SystemClock`: `roc_check_allows_card` (`app/licensing/src/service.rs:380`) tests only lower bounds (`checked_at >= since`, `list_date >= listed_since`). Update `ownerSql`'s and `seedPick`'s doc comments. (3) D-5998: in `tests/e2e/j1_homeowner.spec.ts`, before J1 step 6 (`:302`), delete only the `portals.code_sends_per_ip:ip:127.0.0.1` and `portals.code_tries_per_ip:ip:127.0.0.1` rows (all `window_start`) from `core.rate_limit`, with a comment citing D-5998 (precedent `tests/e2e/action_links_served.spec.ts:147`); first confirm in a run that the rows' bucket renders the IP as `127.0.0.1` (`ip_bucket`, `app/core/src/rate_limit.rs:198`) and say so in the report. No assertion, product code, limit value or other spec changes; `tests/security/tests/rate_limits.rs` and `tests/integration/tests/pick_code_limits.rs` are not edited. Cross-cutting task (D-6020): right after the first of these changes, run the full e2e suite (`main` and `late`) and the a11y suite at once, before any polishing, and report any plan gap then; run both again before hand-in. J1's clock advance runs only while the app clock is outside Arizona's 8 a.m. to 8 p.m. (`j1_homeowner.spec.ts:216` to `:219`), so only a run in Arizona quiet hours exercises it; say in the report which kind each run was. No Rust changes; the coverage total floor stays 82. Update `docs/decisions.md`.",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T681",
+    "T707",
+    "T854",
+    "T847",
+    "T861"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness",
+    "security"
+   ],
+   "owns": [
+    "tests/e2e/playwright.config.ts",
+    "tests/e2e/keyed.ts",
+    "tests/e2e/j3.ts",
+    "tests/e2e/j1_homeowner.spec.ts"
+   ],
+   "reads": [
+    "docs/code-docs.md"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-5955",
+    "D-5978",
+    "D-5998",
+    "D-6020",
+    "D-6034"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 4,
+    "lines": 120,
+    "context_pct": 13
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T890-clock-composition-e2e",
+   "prompt": "kit/prompts/T890.md",
+   "acceptance": "The full e2e suite (`main` and `late`) and the a11y suite pass in `Ci` and `Ally`; `git diff origin/main` adds, removes or changes no `expect(` line; the `LATE` hunk of `tests/e2e/playwright.config.ts` equals 182ad72's; `seedPick` without `at` runs the same SQL as on `main`; a break in a spec this task does not own is a `PLAN GAP:` report, never a workaround."
+  },
+  {
+   "id": "T891",
+   "slug": "clock-composition-portal",
+   "title": "server tests: a served Confirm after a 100-day control-clock advance lands in the current month's statement CSV",
+   "goal": "Plan change D-6034 (Fable's split of T849): this sentence moved here from T849's goal by that logged decision, not weakened: T849's kept test (`app/server/tests/clock_composition.rs` on `claude/task/T849-clock-composition-a3`) calls `confirm_and_pay` directly and reads a now ± 24 hours statement window, so it never met it. After T849 the e2e web binary serves Confirm on the control clock (D-5836) while the business portal stays on `SystemClock`. In a new `app/server/tests/clock_composition_portal.rs`, with a small local `Clock` impl (`now()` advanced, `real_now()` at system time, as T849's test file does): a business session issued at real time, then a 100-day advance, then a served Confirm through `portals::api::confirm_routes` built with T849's dual clock and a fake Stripe that answers success (pattern: `app/server/tests/confirm_route.rs`, its `FakeStripe` and the production `PickReleaser`) opens Confirm and the charge lands; then `GET /b/billing/statement.csv` for the current Arizona month (the portal's `this_month`, `app/server/src/business_portal.rs:357`; pattern `app/server/tests/business_portal_route.rs:941` to `:966`) equals the ledger's rows for that charge. In the same file: the accepted-quote task's `run_at` for that pick is at the release instant (T849's `settle_at`), and after the advance a session and a rate-limit row issued at real time survive the worker's session sweep and rate-limit prune (cutoff at `real_now()`, T849). Tests only and fake data only; no product code changes, and a case that needs one is a `PLAN GAP:` report. T126 (the end-of-Phase-1 cleanup) and T127 (the account checkpoint) depend on this task, so it cannot be forgotten (D-6034). Coverage floors unchanged (total 82). Update `docs/decisions.md`.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "server",
+   "deps": [
+    "T849"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "money",
+    "security"
+   ],
+   "owns": [
+    "app/server/tests/clock_composition_portal.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/security.md",
+    "docs/spec/fees.md",
+    "app/core/src/clock.rs"
+   ],
+   "requirements": [
+    "SEC-035",
+    "FEE-030"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-5836",
+    "D-6034"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 1,
+    "lines": 400,
+    "context_pct": 5
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T891-clock-composition-portal",
+   "prompt": "kit/prompts/T891.md",
+   "acceptance": "`cargo test -p askhava-server --test clock_composition_portal` passes and `cargo test --workspace` passes with no existing test edited; the CSV case fails if the statement month is read at the advanced clock; `git diff origin/main -- app/*/src` is empty."
   }
  ]
 }
