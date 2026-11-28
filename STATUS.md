@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-28T17:04:05Z by runner deb2daedf917 (actions).
+Updated 2026-11-28T17:04:47Z by runner deb2daedf917 (actions).
 
-**Building: T865 in progress since 15:37Z; 699 of 824 done; week 26% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 17:04Z; 699 of 824 done; week 26% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 699 of 824 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T865 claimed 15:37Z, lease until 19:54Z
+- **Lane:** idle since 17:04Z (no task in progress)
 - **Week:** 26% used, 142.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:55Z, 8 min before this update
+- **Last run:** 16:55Z, 9 min before this update
 - **Keeper:** last ran 15:13Z, next wake 15:33Z
 
 ## Needs attention
@@ -23,6 +23,7 @@ Second conflict: goal change (3) (wip_used no longer stops a later attempt's hea
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T865 | intake: the direct outbox callers and the background quote a | MERGE_PENDING | 1 | 86 min | 17:04Z |  |
 | T857 | intake: `queue_text` and `queue_body` behind the guard; a pa | done | 2 | 87 min | 15:03Z | Reviewer after the findings round still ended FINDINGS (head 087e75d9e56d022ae4ccc32727da20b554b306d1): app/intake/CLAUD |
 | T881 | runner (harness): a blocked or stopped attempt's work is kep | BLOCKED | 1 | 7 min | 13:07Z | PLAN GAP: outside ownership: kit/state_schema.json / The wip.kind enum (kit/state_schema.json:429-434) is ["review","pla |
 | T857 | intake: `queue_text` and `queue_body` behind the guard; a pa | QUEUED | 1 | 2 h 29 min | 12:51Z |  |
@@ -95,7 +96,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T865 (lease until 2026-11-28T19:54:54Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T857", "at": "2026-11-28T15:03:45Z", "input_tokens": 73, "cache_creation_input_tokens": 69960, "output_tokens": 10480, "cache_read_input_tokens": 1118950}
+- {"task": "T865", "at": "2026-11-28T17:04:03Z", "output_tokens": 57171, "cache_creation_input_tokens": 222149, "cache_read_input_tokens": 7357204, "input_tokens": 177}
