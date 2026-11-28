@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-28T19:33:34Z by runner 236985da14a8 (actions).
+Updated 2026-11-28T19:34:26Z by runner 236985da14a8 (actions).
 
-**Building: T865 in progress since 18:28Z; 699 of 828 done; week 28% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 19:34Z; 699 of 828 done; week 28% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 699 of 828 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T865 claimed 18:28Z, lease until 22:33Z
+- **Lane:** idle since 19:34Z (no task in progress)
 - **Week:** 28% used, 138.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 19:23Z, 9 min before this update
+- **Last run:** 19:34Z, 0 min before this update
 - **Keeper:** last ran 17:44Z, next wake 18:04Z
 
 ## Needs attention
@@ -19,7 +19,8 @@ Updated 2026-11-28T19:33:34Z by runner 236985da14a8 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T865 | intake: the direct outbox callers and the background quote a | resync | 1 | 86 min | 17:04Z | merging main into the reviewed head conflicts in docs/architecture.md; a resync merges it in on this attempt (D-891) |
+| T865 | intake: the direct outbox callers and the background quote a | QUEUED | 1 | 66 min | 19:34Z | review_missing on 236985da14a8 (D-3728): not proven reviewed or worker-made / (b) 7bfbf36579fa Resync: keep D-6029 appen |
+| T865 | intake: the direct outbox callers and the background quote a | resync | 1 | 86 min | 17:04Z |  |
 | T857 | intake: `queue_text` and `queue_body` behind the guard; a pa | done | 2 | 87 min | 15:03Z | Reviewer after the findings round still ended FINDINGS (head 087e75d9e56d022ae4ccc32727da20b554b306d1): app/intake/CLAUD |
 | T881 | runner (harness): a blocked or stopped attempt's work is kep | BLOCKED | 1 | 7 min | 13:07Z | PLAN GAP: outside ownership: kit/state_schema.json / The wip.kind enum (kit/state_schema.json:429-434) is ["review","pla |
 | T857 | intake: `queue_text` and `queue_body` behind the guard; a pa | QUEUED | 1 | 2 h 29 min | 12:51Z |  |
@@ -29,7 +30,6 @@ Updated 2026-11-28T19:33:34Z by runner 236985da14a8 (actions).
 | T849 | server: the e2e web binary serves J1/J2 business time from t | BLOCKED | 5 | 64 min | 04:41Z | PLAN GAP: tests/e2e/j1_homeowner.spec.ts:302 (not owned by T849; the per-IP limit is in app/portals/src/pick_flow.rs:846 |
 | T811 | server: the Confirm link's code goes by email to a person wi | done | 1 | 2 h 19 min | 02:05Z |  |
 | T871 | portals: the link-only code send and check that email a pers | done | 1 | 114 min | 23:00Z |  |
-| T856 | intake: a request may be texted only with an `sms` consent r | done | 2 | 2 h 16 min | 19:33Z | PLAN GAP: outside ownership: app/intake/src/replies.rs:367 (and replies.rs:204). The chat raw path web_chat::raw_turn -> |
 
 ### Plan and harness merges on main
 - 19:09Z Plan: consent review follow-ups T893-T895 (D-6038) and PF-NEWTASKS fixes (D-6039) (#1543)
@@ -93,7 +93,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T865 (lease until 2026-11-28T22:33:33Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T865", "at": "2026-11-28T17:04:03Z", "output_tokens": 57171, "cache_creation_input_tokens": 222149, "cache_read_input_tokens": 7357204, "input_tokens": 177}
+- {"task": "T865", "at": "2026-11-28T19:34:25Z", "output_tokens": 21431, "input_tokens": 127, "cache_creation_input_tokens": 145633, "cache_read_input_tokens": 2070653}

@@ -125555,8 +125555,8 @@
     "T759",
     "T840"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 0,
+   "status": "QUEUED",
+   "attempts": 1,
    "slug": "direct-enqueue-callers",
    "type": "build",
    "stage": "5",
@@ -125663,6 +125663,30 @@
        "turns": 33
       }
      }
+    },
+    {
+     "attempt": 1,
+     "model": "claude-sonnet-5-5",
+     "model_evidence_count": 57,
+     "head_sha": "236985da14a8157be7f6bfa0dc3763b29552ffc2",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-11-28T18:28:19Z",
+     "ended_at": "2026-11-28T19:34:25Z",
+     "result": "QUEUED",
+     "usage": {
+      "worker": {
+       "tokens": 856569,
+       "turns": 33
+      },
+      "reviewer": {
+       "tokens": 1381275,
+       "turns": 33
+      }
+     },
+     "resync": true
     }
    ],
    "reviewed_sha": "deb2daedf917c981c5ce6d4edd972d27dbfcbbd4",
@@ -125681,15 +125705,6 @@
    "runner_closed_prs": [
     1541
    ],
-   "resync": {
-    "attempt": 1,
-    "from": "deb2daedf917c981c5ce6d4edd972d27dbfcbbd4",
-    "main": "34f4a19c2edef7bfbb11d8e3e6d25e6d4cc038d0",
-    "paths": [
-     "docs/architecture.md"
-    ],
-    "at": "2026-11-28T18:28:19Z"
-   },
    "resyncs": [
     {
      "attempt": 1,
@@ -125701,13 +125716,9 @@
      "at": "2026-11-28T18:28:19Z"
     }
    ],
-   "last_failure": "merging main into the reviewed head conflicts in docs/architecture.md; a resync merges it in on this attempt (D-891)",
+   "last_failure": "review_missing on 236985da14a8 (D-3728): not proven reviewed or worker-made\n(b) 7bfbf36579fa Resync: keep D-6029 appended at the end of docs/decisions.md: no --worker-agent transcript holds Git's `[claude/task/T865-direct-enqueue-callers <abbrev>]` line for it",
    "update_waiting_since": null,
-   "update_push_failures": null,
-   "wip_claim": {
-    "attempt": 1,
-    "remote_sha": "deb2daedf917c981c5ce6d4edd972d27dbfcbbd4"
-   }
+   "update_push_failures": null
   },
   {
    "id": "T864",
@@ -127284,11 +127295,11 @@
  "usage": {
   "last_reading": {
    "task": "T865",
-   "at": "2026-11-28T17:04:03Z",
-   "output_tokens": 57171,
-   "cache_creation_input_tokens": 222149,
-   "cache_read_input_tokens": 7357204,
-   "input_tokens": 177
+   "at": "2026-11-28T19:34:25Z",
+   "output_tokens": 21431,
+   "input_tokens": 127,
+   "cache_creation_input_tokens": 145633,
+   "cache_read_input_tokens": 2070653
   },
   "source": "session_reading 2026-11-28T17:43:44Z (week)",
   "by_task": {
@@ -135892,25 +135903,25 @@
     "estimated_bytes": 376087,
     "estimated_tokens": 439311,
     "usage_counting": "message_id",
-    "output_tokens": 57171,
-    "cache_creation_input_tokens": 222149,
-    "cache_read_input_tokens": 7357204,
-    "input_tokens": 177,
-    "worker_tokens": 5520453,
-    "worker_turns": 59,
-    "reviewer_tokens": 2116248,
-    "reviewer_turns": 33,
+    "output_tokens": 78602,
+    "cache_creation_input_tokens": 367782,
+    "cache_read_input_tokens": 9427857,
+    "input_tokens": 304,
+    "worker_tokens": 6377022,
+    "worker_turns": 92,
+    "reviewer_tokens": 3497523,
+    "reviewer_turns": 66,
     "last_model": "claude-sonnet-5-5"
    }
   },
   "windows": {
    "five_hour": {
-    "start": "2026-11-28T12:51:08Z",
-    "tokens": 2509712
+    "start": "2026-11-28T19:34:25Z",
+    "tokens": 374256
    },
    "week": {
     "start": "2026-11-26T20:01:04Z",
-    "tokens": 43291026
+    "tokens": 43665282
    }
   },
   "session_reading": {
@@ -135921,7 +135932,7 @@
    }
   }
  },
- "updated_at": "2026-11-28T19:33:34Z",
+ "updated_at": "2026-11-28T19:34:26Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
