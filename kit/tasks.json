@@ -34169,7 +34169,9 @@
     "T870",
     "T876",
     "T879",
-    "T891"
+    "T891",
+    "T894",
+    "T895"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -34228,7 +34230,8 @@
     "D-4709",
     "D-4925",
     "D-5385",
-    "D-5387"
+    "D-5387",
+    "D-6038"
    ],
    "cites": [
     "BUILD_BRIEF.md:488",
@@ -35704,7 +35707,9 @@
     "T887",
     "T888",
     "T885",
-    "T891"
+    "T891",
+    "T894",
+    "T895"
    ],
    "model": null,
    "effort": null,
@@ -35719,7 +35724,8 @@
     "D-3856",
     "D-4392",
     "D-5278",
-    "D-6021"
+    "D-6021",
+    "D-6038"
    ],
    "cites": [
     "BUILD_BRIEF.md:174"
@@ -49424,7 +49430,7 @@
    "id": "T718",
    "slug": "intake-order-second-job-steps",
    "title": "intake: the dispatcher's steps 8 to 12 for a request's second job: its trade questions, photos and card, after the first job's",
-   "goal": "Plan change D-4441 (INT-032, INT-043, INT-039, INT-041, INT-029; D-1020). After T711 a request can hold two live jobs (ALSO, TAMBIÉN, SPLIT), but steps 6 to 12 as T672, T673 and T675 built them drive the request's first job (`intake.conversation.job_id`) only, so the second job never gets its trade questions, photos or card. Extend `app/intake/src/order_dispatch.rs`, calling only existing step functions (`routing.rs`, `conversation.rs`, `service.rs`, `summary_step.rs` and `cards_out.rs` are not edited): \"How soon?\", the INT-006 choice (with the night count) and the name and address stay the request's, asked once, and apply to every live job of it; the trade questions (INT-039), the photos (INT-044), the design step and the card (INT-041; on the emergency path the emergency card, INT-029) run for each live job in turn, first job first, the second job's starting once the first job's card is approved: on SEND, OK, YES or ENVIAR in that reply's turn; on the 30-minute auto-send (`summary_step::run_card_timer_at`, `app/intake/src/summary_step.rs:340`, registered for `CARD_TIMER_KIND` on the worker clock in the shared `app/server/src/lib.rs`, the `CARD_TIMER_KIND` registration in `register_handlers`, `:1135`; a shared path, so this task replaces that one registration and opens the file only there, D-5979) through a new handler in `order_dispatch.rs` registered there in its place, which runs the card-timer step on the handler's own transaction (its `begin` becomes a savepoint) and queues the second job's first question in that same transaction, as a text that is not a direct reply (quiet hours, QH-001: held to 8 a.m.); because `card_timer_step` reports the approval only on the approving run (`summary_step.rs:291` to `:302`), the question is decided from stored rows (the first job's card approved, the second job's first question not yet asked) and queued under a dedupe key derived from the job and the step (JOB-006, rust brain R12), so a rerun after the approval queues it exactly once; its asked row carries no inbox ID; on the emergency path, where step 12 is skipped and the cards went at the choice, in the turn that answers the first job's step 11, a direct reply; a job that left Intake (Not covered, closed) is skipped; `ask_open_again` names the job its open question belongs to as the `two_jobs` text does. Bank answers are per job after T745 (`order.rs`, not edited or read here); TD-INT-55 asserts a question ID in both jobs' sets (`details`) is asked again for the second job and stored under `bank.<job, 32 hex>.details`. Plan change D-5553: `summary_step.rs` is no longer a whole read; open it only at `:222` to `:366` (`answer_card`, `CardTimer`, `card_timer_step`, `run_card_timer_at`, `approved_card`) and `:455` (its `parse` is private, so the new handler builds `CardTimer` from the payload's public fields). The build logs in `docs/decisions.md` how each step's stored rows tell the two jobs apart. Tests (TD-INT-55) in the new `tests/integration/tests/intake_order_second_job.rs`, PostgreSQL, the stand-ins, fake data and 555 numbers only, through `intake::api::receive_raw_reply`. Before hand-in, run every test that posts to `/webhooks/twilio/sms` or calls `receive_reply`/`receive_raw_reply`; a failing one not owned here is a plan gap to report, not to edit. Update `app/intake/CLAUDE.md` and `docs/decisions.md`. Plan change D-5670 (outside pre-flight, checked on `main` 52bc3014): the card-timer registration is anchored by symbol (`CARD_TIMER_KIND` in `register_handlers`, `app/server/src/lib.rs`).",
+   "goal": "Plan change D-4441 (INT-032, INT-043, INT-039, INT-041, INT-029; D-1020). After T711 a request can hold two live jobs (ALSO, TAMBIÉN, SPLIT), but steps 6 to 12 as T672, T673 and T675 built them drive the request's first job (`intake.conversation.job_id`) only, so the second job never gets its trade questions, photos or card. Extend `app/intake/src/order_dispatch.rs`, calling only existing step functions, except the photo stage below (`routing.rs`, `conversation.rs`, `service.rs`, `summary_step.rs` and `cards_out.rs` are not edited): \"How soon?\", the INT-006 choice (with the night count) and the name and address stay the request's, asked once, and apply to every live job of it; the trade questions (INT-039), the photos (INT-044), the design step and the card (INT-041; on the emergency path the emergency card, INT-029) run for each live job in turn, first job first, the second job's starting once the first job's card is approved: on SEND, OK, YES or ENVIAR in that reply's turn; on the 30-minute auto-send (`summary_step::run_card_timer_at`, `app/intake/src/summary_step.rs:340`, registered for `CARD_TIMER_KIND` on the worker clock in the shared `app/server/src/lib.rs`, the `CARD_TIMER_KIND` registration in `register_handlers`, `:1135`; a shared path, so this task replaces that one registration and opens the file only there, D-5979) through a new handler in `order_dispatch.rs` registered there in its place, which runs the card-timer step on the handler's own transaction (its `begin` becomes a savepoint) and queues the second job's first question in that same transaction, as a text that is not a direct reply (quiet hours, QH-001: held to 8 a.m.); because `card_timer_step` reports the approval only on the approving run (`summary_step.rs:291` to `:302`), the question is decided from stored rows (the first job's card approved, the second job's first question not yet asked) and queued under a dedupe key derived from the job and the step (JOB-006, rust brain R12), so a rerun after the approval queues it exactly once; its asked row carries no inbox ID; on the emergency path, where step 12 is skipped and the cards went at the choice, in the turn that answers the first job's step 11, a direct reply; a job that left Intake (Not covered, closed) is skipped; `ask_open_again` names the job its open question belongs to as the `two_jobs` text does. Bank answers are per job after T745 (`order.rs`, not edited or read here); TD-INT-55 asserts a question ID in both jobs' sets (`details`) is asked again for the second job and stored under `bank.<job, 32 hex>.details`. Plan change D-5553: `summary_step.rs` is no longer a whole read; open it only at `:222` to `:366` (`answer_card`, `CardTimer`, `card_timer_step`, `run_card_timer_at`, `approved_card`) and `:455` (its `parse` is private, so the new handler builds `CardTimer` from the payload's public fields). The build logs in `docs/decisions.md` how each step's stored rows tell the two jobs apart. Tests (TD-INT-55) in the new `tests/integration/tests/intake_order_second_job.rs`, PostgreSQL, the stand-ins, fake data and 555 numbers only, through `intake::api::receive_raw_reply`. Before hand-in, run every test that posts to `/webhooks/twilio/sms` or calls `receive_reply`/`receive_raw_reply`; a failing one not owned here is a plan gap to report, not to edit. Update `app/intake/CLAUDE.md` and `docs/decisions.md`. Plan change D-5670 (outside pre-flight, checked on `main` 52bc3014): the card-timer registration is anchored by symbol (`CARD_TIMER_KIND` in `register_handlers`, `app/server/src/lib.rs`). Plan change D-6037 (PF-NEXT8B; Fable's ruling a): `stage` (`app/intake/src/photos.rs:475` to `:503`) reads the stage markers (`:417` to `:439`) by conversation only, so a second job would find the first job's `photo_ask` and `photo_done` and skip its photos; this task also owns `photos.rs` (after T859) and makes the stage markers per job (`stage` and the marker writes take the job), while the rows a single-job SMS request writes today still read the same, so the existing photo tests pass unchanged. Test: two jobs of the same design trade each get their own photo, look and describe steps. Before hand-in run the full e2e suite (`tests/e2e`, Playwright projects `main` and then `late`), or report it skipped.",
    "type": "build",
    "phase": 1,
    "stage": "5",
@@ -49433,7 +49439,8 @@
     "T723",
     "T745",
     "T849",
-    "T875"
+    "T875",
+    "T859"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -49444,6 +49451,7 @@
    ],
    "owns": [
     "app/intake/src/order_dispatch.rs",
+    "app/intake/src/photos.rs",
     "tests/integration/tests/intake_order_second_job.rs"
    ],
    "reads": [
@@ -49452,7 +49460,6 @@
     "docs/spec/intake.md",
     "docs/spec/privacy.md",
     "docs/spec/job-cards.md",
-    "app/intake/src/photos.rs",
     "docs/brains/rust-production.md",
     "docs/spec/quiet-hours.md",
     "docs/spec/lifecycle.md"
@@ -49475,12 +49482,13 @@
     "D-4441",
     "D-5553",
     "D-5670",
-    "D-5836"
+    "D-5836",
+    "D-6037"
    ],
    "cites": [],
    "budget": {
-    "files": 2,
-    "lines": 450,
+    "files": 3,
+    "lines": 500,
     "context_pct": 22
    },
    "checks": [
@@ -49490,20 +49498,21 @@
    ],
    "branch": "claude/task/T718-intake-order-second-job-steps",
    "prompt": "kit/prompts/T718.md",
-   "acceptance": "TD-INT-55 passes against PostgreSQL; each live job of a two-job request gets its own trade questions, photos and card, in turn, and \"How soon?\" and the name and address once per request; no business gets the second job's card before its own approval; a rerun of the auto-send task after the approval queues the second job's first question exactly once; `routing.rs`, `conversation.rs`, `service.rs`, `summary_step.rs` and `cards_out.rs` are unchanged; the earlier intake order tests pass unchanged."
+   "acceptance": "TD-INT-55 passes against PostgreSQL; each live job of a two-job request gets its own trade questions, photos and card, in turn, and \"How soon?\" and the name and address once per request; no business gets the second job's card before its own approval; a rerun of the auto-send task after the approval queues the second job's first question exactly once; `routing.rs`, `conversation.rs`, `service.rs`, `summary_step.rs` and `cards_out.rs` are unchanged; the earlier intake order tests pass unchanged; two jobs of the same design trade each get their own photo, look and describe steps, and the existing photo tests pass unchanged."
   },
   {
    "id": "T719",
    "slug": "intake-request-no-reply",
    "title": "intake: a request with no job yet gets INT-019's no-reply wait at request level: a reminder at 24 hours and the close at 72",
-   "goal": "Plan change D-4441 (round-1 review, finding 5; INT-049, INT-019, QH-001; changes file `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:111`). INT-049 says INT-019's no-reply wait still applies while Laftly waits for a usable ZIP (`docs/spec/intake.md:53`), but INT-019's wait is per job (`handlers::schedule_no_reply`, `app/intake/src/handlers.rs:135`), and after T715 and T716 a request can have no job (a first text naming a trade in one or two words, before the ZIP; a request whose words name no trade), so it stays open for ever and takes later texts as step answers. `handlers.rs` is T402's and is not edited. A new `app/intake/src/request_wait.rs` gives a request with no live job INT-019's wait at request level, on `handlers.rs`' pattern: from the request's opening and each heard reply (`conversation::hear` writes the heard row; the walker in `app/intake/src/order_dispatch.rs` queues the pair at the first text and on each reply while the request has no job), a reminder at 24 hours moved into the texting window (QH-001) and a close at 72 hours, each a queued `core.task` whose dedupe key names the request, the step and the start; a run does nothing when the request is closed, has a job (the job's own wait took over) or heard her after the start; each run checks the request's consent record (as `tell`'s `card_allowed` check (`app/intake/src/handlers.rs:356`) does) and `service::may_text`, and sends nothing without them; the close closes the request (`models::close_request`) with its text and an IDs-only audit row in the same transaction (JOB-005, as `routing.rs:331` to `:340`). INT-019's texts name the request number, a job's number, so a request with no job gets two new templates drafted from INT-019's words without it (`request_reminder`, `request_closed_no_reply`, the close keeping INT-019's restart line \"Text us any time and we'll start again.\"; draft copy for the copy panel, WORD-028), in the shared `app/messaging/templates/en.json` and `es.json` (Spanish drafts marked for native-speaker review, TXT-003), passing `scripts/check_copy.py` and `scripts/check_ai_smell.py`, and in `NOT_UPDATE_TEXTS` (`app/quotes/src/update_texts.rs:116`, D-1293). Register the kind in the shared `app/server/src/lib.rs` (one line in `register_handlers`; a shared path, opened only there, D-5979). Tests (TD-INT-56) in the new `tests/integration/tests/request_no_reply.rs`, PostgreSQL, fake data and 555 numbers only, the clock set. Before hand-in, run every test that posts to `/webhooks/twilio/sms` or calls `receive_reply`/`receive_raw_reply`; a failing one not owned here is a plan gap to report. Update `app/intake/CLAUDE.md` and `docs/decisions.md`. Plan change D-5568: the two templates are this task's own copy, so neither the \"Customer copy: none changed\" line nor End step 2's \"stop and report\" covers them: run `scripts/check_ai_smell.py`, the cold read and the copy panel on those two texts. Plan change D-5670 (outside pre-flight, checked on `main` 52bc3014): the `card_allowed` cite is refreshed (`tell`, `app/intake/src/handlers.rs:356`).",
+   "goal": "Plan change D-4441 (round-1 review, finding 5; INT-049, INT-019, QH-001; changes file `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:111`). INT-049 says INT-019's no-reply wait still applies while Laftly waits for a usable ZIP (`docs/spec/intake.md:53`), but INT-019's wait is per job (`handlers::schedule_no_reply`, `app/intake/src/handlers.rs:135`), and after T715 and T716 a request can have no job (a first text naming a trade in one or two words, before the ZIP; a request whose words name no trade), so it stays open for ever and takes later texts as step answers. `handlers.rs` is T402's and is not edited. A new `app/intake/src/request_wait.rs` gives a request with no live job INT-019's wait at request level, on `handlers.rs`' pattern: from the request's opening and each heard reply (`conversation::hear` writes the heard row; the walker in `app/intake/src/order_dispatch.rs` queues the pair at the first text and on each reply while the request has no job), a reminder at 24 hours moved into the texting window (QH-001) and a close at 72 hours, each a queued `core.task` whose dedupe key names the request, the step and the start; a run does nothing when the request is closed, has a job (the job's own wait took over) or heard her after the start; each run checks the request's consent record (as `tell`'s `card_allowed` check (`app/intake/src/handlers.rs:356`) does) and `service::may_text`, and sends nothing without them; the close closes the request (`models::close_request`) with its text and an IDs-only audit row in the same transaction (JOB-005, as `routing.rs:331` to `:340`). INT-019's texts name the request number, a job's number, so a request with no job gets two new templates drafted from INT-019's words without it (`request_reminder`, `request_closed_no_reply`, the close keeping INT-019's restart line \"Text us any time and we'll start again.\"; draft copy for the copy panel, WORD-028), in the shared `app/messaging/templates/en.json` and `es.json` (Spanish drafts marked for native-speaker review, TXT-003), passing `scripts/check_copy.py` and `scripts/check_ai_smell.py`, and in `NOT_UPDATE_TEXTS` (`app/quotes/src/update_texts.rs:116`, D-1293). Register the kind in the shared `app/server/src/lib.rs` (one line in `register_handlers`; a shared path, opened only there, D-5979). Tests (TD-INT-56) in the new `tests/integration/tests/request_no_reply.rs`, PostgreSQL, fake data and 555 numbers only, the clock set. Before hand-in, run every test that posts to `/webhooks/twilio/sms` or calls `receive_reply`/`receive_raw_reply`; a failing one not owned here is a plan gap to report. Update `app/intake/CLAUDE.md` and `docs/decisions.md`. Plan change D-5568: the two templates are this task's own copy, so neither the \"Customer copy: none changed\" line nor End step 2's \"stop and report\" covers them: run `scripts/check_ai_smell.py`, the cold read and the copy panel on those two texts. Plan change D-5670 (outside pre-flight, checked on `main` 52bc3014): the `card_allowed` cite is refreshed (`tell`, `app/intake/src/handlers.rs:356`). Plan change D-6037 (PF-NEXT8B): copy the existing Close and Tell wait pattern (`handlers.rs:182` to `:197`, `:308` to `:335`): the held close text is sent only when this wait closed the request, consent and opt-out are checked again and the texting window is checked when the run runs, and each dedupe key is qualified as `queue_step`'s are; a run that finds a heard row after its start queues the next wait from the latest heard time, which covers replies that return before the walker (`app/intake/src/replies.rs:332`, `:538`). A LIST answered before `hear` (`replies.rs:327` to `:330`) restarts neither wait, as for a job's wait today. Before hand-in run the full e2e suite (`tests/e2e`, Playwright projects `main` and then `late`), or report it skipped.",
    "type": "build",
    "phase": 1,
    "stage": "5",
    "module": "intake",
    "deps": [
     "T718",
-    "T875"
+    "T875",
+    "T860"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -49546,7 +49555,8 @@
     "D-4441",
     "D-5341",
     "D-5568",
-    "D-5670"
+    "D-5670",
+    "D-6037"
    ],
    "cites": [],
    "budget": {
@@ -49561,7 +49571,7 @@
    ],
    "branch": "claude/task/T719-intake-request-no-reply",
    "prompt": "kit/prompts/T719.md",
-   "acceptance": "TD-INT-56 passes against PostgreSQL; a request with no job is reminded once at 24 hours inside the texting window and closed at 72 hours with its text (with INT-019's \"Text us any time\" restart line) and an IDs-only audit row, nothing is sent without her consent record or to an opted-out contact, a reply restarts both, a job opening ends them, and a closed request gets nothing; both templates pass `check_copy.py` and `check_ai_smell.py` and are in `NOT_UPDATE_TEXTS`; `handlers.rs` is unchanged; the earlier intake order tests pass unchanged."
+   "acceptance": "TD-INT-56 passes against PostgreSQL; a request with no job is reminded once at 24 hours inside the texting window and closed at 72 hours with its text (with INT-019's \"Text us any time\" restart line) and an IDs-only audit row, nothing is sent without her consent record or to an opted-out contact, a reply restarts both, a job opening ends them, and a closed request gets nothing; both templates pass `check_copy.py` and `check_ai_smell.py` and are in `NOT_UPDATE_TEXTS`; `handlers.rs` is unchanged; a run that finds a later heard row queues the next wait from it; the earlier intake order tests pass unchanged."
   },
   {
    "id": "T726",
@@ -53348,7 +53358,7 @@
    "id": "T866",
    "slug": "chat-live-handoff",
    "title": "intake and site (harness): with texting live the web chat shows the number and asks her to text it; an unverified session switches at once",
-   "goal": "Plan change D-5848 (task H, first half, split from T801 for its owned-file limit; Fable's scope decision section 1 and design decision b). (1) While homeowner texting is live (T725's `businesses::api::homeowner_texting_number` answers a number), the web chat has no phone or code step and opens no request: its start screen shows the Laftly number with the SMS disclosures and the 18-or-older line and says \"Text {number} from your phone to continue.\" (draft copy, WORD-028); a typed message gets the same answer, except the INT-004 text, the INT-038 age stop, a pre-code opt-out (TD-CON-36, `docs/test-design.md:867`: the confirmation shown, nothing listed, no number asked) and `business_signup_reply`, each shown and never texted (CON-005, CON-025), as the current screen orders them (`screen`, `app/intake/src/web_chat.rs:579` to `:592`); no request and no Verify for an unverified user. (2) When texting goes live mid-chat an unverified session switches to that screen at once. This task proves only TD-CON-10's texting-live half (the start screen, no phone or code step, no consent, no request); its non-live clause (a `web_chat` record never permits a text) becomes true only at T801, which proves it. Outside that state the chat is unchanged (T801 switches the chat-run request to the page). The old-screen assertions of `app/server/tests/web_chat_route.rs` and `app/server/tests/home_request_box.rs` change under this decision only where they run with texting live (CLAUDE.md rule 6); the shared `tests/a11y/page_states.ts` `/request` entries are updated add-only. Keep \"got your request\" and \"we've got your request\" (`app/server/tests/web_chat_client_ip.rs:35`, `tests/e2e/web_chat.spec.ts:153`). Opus worker, Opus consent and privacy review, two rounds. Fake data only. Update `app/intake/CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`. Plan change D-5989 (PF-CHAIN2; findings 13, 14, 28): (#13) tests for under 18, a Spanish cancel, 911 with an age (911 first), a verified STOP while live (T801's verified part) and ordinary phrases. (#14) One live predicate on every entry path: a stale or forged number or code POST is refused before any vendor or storage work (`web_chat.rs:622` to `:648`, `:680` to `:711`), and the predicate is checked again after Verify answers and before a request opens; a switch during a fake Verify is tested. (#28) Separate render states in `request.html` (`:26` to `:33`, `:50` to `:75`): live unverified, non-live web intake, verified web continuation and verified switched to SMS; the live and switched states carry no actionable stale form and no hidden phone or code value, keep the right disclosures and links, and keep verified opt-out reachable; tests assert the absent controls and hidden values, not only the notice.",
+   "goal": "Plan change D-5848 (task H, first half, split from T801 for its owned-file limit; Fable's scope decision section 1 and design decision b). (1) While homeowner texting is live (T725's `businesses::api::homeowner_texting_number` answers a number), the web chat has no phone or code step and opens no request: its start screen shows the Laftly number with the SMS disclosures and the 18-or-older line and says \"Text {number} from your phone to continue.\" (draft copy, WORD-028); a typed message gets the same answer, except the INT-004 text, the INT-038 age stop, a pre-code opt-out (TD-CON-36, `docs/test-design.md:867`: the confirmation shown, nothing listed, no number asked) and `business_signup_reply`, each shown and never texted (CON-005, CON-025), as the current screen orders them (`screen`, `app/intake/src/web_chat.rs:579` to `:592`); no request and no Verify for an unverified user. (2) When texting goes live mid-chat an unverified session switches to that screen at once. This task proves only TD-CON-10's texting-live half (the start screen, no phone or code step, no consent, no request); its non-live clause (a `web_chat` record never permits a text) becomes true only at T801, which proves it. Outside that state the chat is unchanged (T801 switches the chat-run request to the page). The old-screen assertions of `app/server/tests/web_chat_route.rs` and `app/server/tests/home_request_box.rs` change under this decision only where they run with texting live (CLAUDE.md rule 6); the shared `tests/a11y/page_states.ts` `/request` entries are updated add-only. Keep \"got your request\" and \"we've got your request\" (`app/server/tests/web_chat_client_ip.rs:35`, `tests/e2e/web_chat.spec.ts:153`). Opus worker, Opus consent and privacy review, two rounds. Fake data only. Update `app/intake/CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`. Plan change D-5989 (PF-CHAIN2; findings 13, 14, 28): (#13) tests for under 18, a Spanish cancel, 911 with an age (911 first), a verified STOP while live (T801's verified part) and ordinary phrases. (#14) One live predicate on every entry path: a stale or forged number or code POST is refused before any vendor or storage work (`web_chat.rs:622` to `:648`, `:680` to `:711`), and the predicate is checked again after Verify answers and before a request opens; a switch during a fake Verify is tested. (#28) Separate render states in `request.html` (`:26` to `:33`, `:50` to `:75`): live unverified, non-live web intake, verified web continuation and verified switched to SMS; the live and switched states carry no actionable stale form and no hidden phone or code value, keep the right disclosures and links, and keep verified opt-out reachable; tests assert the absent controls and hidden values, not only the notice. Plan change D-6037 (PF-NEXT8B; Fable's ruling a): `homeowner_texting_number` takes the homeowner number and the launch date (`app/businesses/src/texting_switch.rs:37` to `:44`), which the server composes (`homeowner_number`, `app/server/src/lib.rs:2495`; the chat routes at `:634`), so this task also owns `app/server/src/chat_codes.rs` and passes both to the chat through a new entry point there; no new `ChatSettings` field (unowned tests build it field by field: `app/server/tests/web_chat_stops.rs:198`, `tests/integration/tests/guarded_enqueue.rs:94`, `tests/integration/tests/web_chat.rs:83`, `tests/integration/tests/consent_per_request.rs:123`) and no `send_code` or `check_code` signature change.",
    "type": "harness",
    "model": "claude-opus-5-5",
    "review_areas": [
@@ -53360,6 +53370,7 @@
     "app/intake/src/web_chat.rs",
     "app/site/src/chat.rs",
     "app/site/templates/request.html",
+    "app/server/src/chat_codes.rs",
     "app/server/tests/web_chat_route.rs",
     "app/server/tests/home_request_box.rs"
    ],
@@ -53383,10 +53394,11 @@
    ],
    "decisions": [
     "D-5279",
-    "D-5848"
+    "D-5848",
+    "D-6037"
    ],
    "budget": {
-    "files": 5,
+    "files": 6,
     "lines": 400,
     "context_pct": 27
    },
@@ -55472,7 +55484,7 @@
    "id": "T849",
    "slug": "clock-composition",
    "title": "server: the e2e web binary serves J1/J2 business time from the test-control clock",
-   "goal": "Plan change D-5836 (Fable C1 to C5 with the overseer's round-1 corrections; after T848 and T854). The web binary takes `control.clock()` once (`app/server/src/main.rs:63` to `:75`; the worker already does, `bin/worker.rs:49` to `:50`) and passes clones into new `build_router_with_clock`, `webhooks_with_clock` and `stripe_webhook_with_clock` constructors in `app/server/src/lib.rs`; the old functions stay as `SystemClock` wrappers with their signatures, because about 50 DONE test files call `build_router(pool, Router::new(), ...)` (e.g. `app/server/tests/action_links_route.rs:161`). The clock reaches `Webhooks.clock` (`lib.rs:962`: inbound SMS dispatch `inbound_text.rs:350`, voice, voice status and call status through the shared Arc, `lib.rs:993`), the pick flow (`lib.rs:672`), the quote page (`lib.rs:837`), action links (`lib.rs:591`), feedback (`lib.rs:598`), check-in (`app/server/src/checkin.rs:19`, merged at `lib.rs:599`) and `stripe_webhook` (`app/server/src/release_sink.rs:492`: `PickReleaser` `:121`, `:139`, Confirm, Stripe dispatch). Settling: `app/picks/src/settle.rs` gains `settle_at(tx, cleared, at)`, and `settle` stays as its `Timestamp::now()` wrapper; `settle_at` uses `at` for Connected (`:114`), `end_pending` (`:115`) and the accepted-quote task's `run_at` (`:164`); `release_sink.rs:167` and `:394` call `settle_at` with the release instant, so day 3's check-in is due from the release. The worker's session sweep and rate-limit prune take their cutoff from `real_now()` and keep their scheduling on `now()` (the daily dedupe chain, `migrations/0020_core_task_queue.sql:22`, `app/core/src/tasks.rs:180`, must stay on the worker clock): `run_session_sweep_at` (`app/portals/src/session.rs:274` to `:286`, scheduling through `schedule_session_sweep` `:258`) and `run_prune_at` (`app/core/src/rate_limit.rs:332` to `:342`) each gain a variant taking `(schedule_now, cutoff_now)`, the old functions kept as wrappers passing one instant to both, and `lib.rs:2964` to `:2969` call the variants with `at.now()` and `at.real_now()`. Stay on `SystemClock`: the business portal (its statement month, `business_portal.rs:368`, `:415`, compares with `ledger_entry.recorded_at`, a database `DEFAULT now()`, `migrations/0090_payments_ledger.sql:21`), owner pages, help and digest (`lib.rs:476`, `:482`), RefusalLog (`lib.rs:676`), the job page, sign-in and sign-up, and the worker's Stripe hooks (`lib.rs:1144`). The release build is unchanged (`test_control.rs:86` to `:96`; `:163` to `:165` refuses Test and Live) and no TestControl error is replaced by system time. Tests in `app/server/tests/clock_composition.rs`, built with `*_with_clock` and an advanced clock: a signed inbound text after a 3-day advance is stored at the advanced instant; the router composes with no webhook keys; a Stripe webhook signed at real time after a 5-day advance is accepted and settles once; a released pick's Connected `status_at` equals the release instant; a session the sweep runs over after the advance is kept. Tests use a small local `Clock` impl defined in the test file (`now()` advanced, `real_now()` at system time), since `ManualClock`'s `real_now()` equals its `now()`. Update `docs/architecture.md` (the composition) and `docs/decisions.md`. Plan change D-6034 (Fable's split of T849): the e2e changes of D-5955 (the `LATE` glob), D-5978 (`ownerSql` dated at `at`) and D-5998 (J1's IP send buckets) are T890's, merged before this task; this task owns no e2e file and makes no e2e change. The served 100-day Confirm and the current-month statement CSV check are T891's (D-6034). It stays a `harness` task (D-5955) on Opus with an Opus reviewer. Attempt 6 continues the kept branch `claude/task/T849-clock-composition-a3` (182ad72) as the runner prepares it, after its update merge with `main` (a3's `LATE` hunk equals T890's, so that file merges cleanly); never recreate, rebase or reset it. Coverage floors: `app/picks/src/settle.rs` 95, `app/server/src/release_sink.rs` 78, total 82. Plan change D-6020 (cross-cutting task): right after the first core change, run the full e2e suite (`main` and `late`) at once, before any polishing, and report any plan gap then; run it again before hand-in. Plan change D-6022: if merging main conflicts on `docs/architecture.md` because of D-6022's split, put your kept §2 note in the index (`docs/architecture.md`) per D-6022, unchanged in wording.",
+   "goal": "Plan change D-5836 (Fable C1 to C5 with the overseer's round-1 corrections; after T848 and T854). The web binary takes `control.clock()` once (`app/server/src/main.rs:63` to `:75`; the worker already does, `bin/worker.rs:49` to `:50`) and passes clones into new `build_router_with_clock`, `webhooks_with_clock` and `stripe_webhook_with_clock` constructors in `app/server/src/lib.rs`; the old functions stay as `SystemClock` wrappers with their signatures, because about 50 DONE test files call `build_router(pool, Router::new(), ...)` (e.g. `app/server/tests/action_links_route.rs:161`). The clock reaches `Webhooks.clock` (`lib.rs:962`: inbound SMS dispatch `inbound_text.rs:350`, voice, voice status and call status through the shared Arc, `lib.rs:993`), the pick flow (`lib.rs:672`), the quote page (`lib.rs:837`), action links (`lib.rs:591`), feedback (`lib.rs:598`), check-in (`app/server/src/checkin.rs:19`, merged at `lib.rs:599`) and `stripe_webhook` (`app/server/src/release_sink.rs:492`: `PickReleaser` `:121`, `:139`, Confirm, Stripe dispatch). Settling: `app/picks/src/settle.rs` gains `settle_at(tx, cleared, at)`, and `settle` stays as its `Timestamp::now()` wrapper; `settle_at` uses `at` for Connected (`:114`), `end_pending` (`:115`) and the accepted-quote task's `run_at` (`:164`); `release_sink.rs:167` and `:394` call `settle_at` with the release instant, so day 3's check-in is due from the release. The worker's session sweep and rate-limit prune take their cutoff from `real_now()` and keep their scheduling on `now()` (the daily dedupe chain, `migrations/0020_core_task_queue.sql:22`, `app/core/src/tasks.rs:180`, must stay on the worker clock): `run_session_sweep_at` (`app/portals/src/session.rs:274` to `:286`, scheduling through `schedule_session_sweep` `:258`) and `run_prune_at` (`app/core/src/rate_limit.rs:332` to `:342`) each gain a variant taking `(schedule_now, cutoff_now)`, the old functions kept as wrappers passing one instant to both, and `lib.rs:2964` to `:2969` call the variants with `at.now()` and `at.real_now()`. Stay on `SystemClock`: the business portal (its statement month, `business_portal.rs:368`, `:415`, compares with `ledger_entry.recorded_at`, a database `DEFAULT now()`, `migrations/0090_payments_ledger.sql:21`), owner pages, help and digest (`lib.rs:476`, `:482`), RefusalLog (`lib.rs:676`), the job page, sign-in and sign-up, and the worker's Stripe hooks (`lib.rs:1144`). The release build is unchanged (`test_control.rs:86` to `:96`; `:163` to `:165` refuses Test and Live) and no TestControl error is replaced by system time. Tests in `app/server/tests/clock_composition.rs`, built with `*_with_clock` and an advanced clock: a signed inbound text after a 3-day advance is stored at the advanced instant; the router composes with no webhook keys; a Stripe webhook signed at real time after a 5-day advance is accepted and settles once; a released pick's Connected `status_at` equals the release instant; a session the sweep runs over after the advance is kept. Tests use a small local `Clock` impl defined in the test file (`now()` advanced, `real_now()` at system time), since `ManualClock`'s `real_now()` equals its `now()`. Update `docs/architecture.md` (the composition) and `docs/decisions.md`. Plan change D-6034 (Fable's split of T849): the e2e changes of D-5955 (the `LATE` glob), D-5978 (`ownerSql` dated at `at`) and D-5998 (J1's IP send buckets) are T890's, merged before this task; this task owns no e2e file and makes no e2e change. The served 100-day Confirm and the current-month statement CSV check are T891's (D-6034). It stays a `harness` task (D-5955) on Opus with an Opus reviewer. Attempt 6 continues the kept branch `claude/task/T849-clock-composition-a3` (182ad72) as the runner prepares it, after its update merge with `main` (a3's `LATE` hunk equals T890's, so that file merges cleanly); never recreate, rebase or reset it. Plan change D-6039: a3's 866 changed lines in its owned files (against its merge base with `main`) carry over (D-5978) and are not this attempt's new work; new attempt-6 work is held to about 150 lines, so the budget stop rule raises no plan gap on the carried-over lines. Coverage floors: `app/picks/src/settle.rs` 95, `app/server/src/release_sink.rs` 78, total 82. Plan change D-6020 (cross-cutting task): right after the first core change, run the full e2e suite (`main` and `late`) at once, before any polishing, and report any plan gap then; run it again before hand-in. Plan change D-6022: if merging main conflicts on `docs/architecture.md` because of D-6022's split, put your kept §2 note in the index (`docs/architecture.md`) per D-6022, unchanged in wording.",
    "type": "harness",
    "phase": 1,
    "stage": "5",
@@ -55523,7 +55535,8 @@
     "D-5998",
     "D-6022",
     "D-6020",
-    "D-6034"
+    "D-6034",
+    "D-6039"
    ],
    "cites": [],
    "budget": {
@@ -56030,6 +56043,67 @@
    "acceptance": "Every existing test passes unchanged; no listed caller enqueues without the guard; a web request's reply from each is returned for the page; two Opus review rounds."
   },
   {
+   "id": "T893",
+   "slug": "page-zip-auth",
+   "title": "intake: the web page's ZIP step checks the chat session before it stores anything",
+   "goal": "Plan change D-6038 (CR-CONSENT-SONNET finding 4, Opus-verified; Fable's ruling 1). On the page path an in-area ZIP saves the property before any session check: `answer_zip_for_page` (`app/intake/src/zip_step.rs:194`) runs `answer_zip_with`, whose `Town` arm calls `store` (`:214` to `:217`, `:225` to `:238`) without reaching the sink, so `page_reply`'s web-request check (`app/intake/src/handlers.rs:472` to `:497`: a `web_chat` consent record of this session and no `sms` record) never runs, and a wrong session, an SMS-only request or another session's web request gets its property stored (line numbers as T865 leaves them). (1) In `zip_step.rs` only, a named helper (for example `page_request_check`) runs that check by calling `crate::handlers::page_reply` (the existing public check, exported at `app/intake/src/api.rs:77`) and maps its refusal to `IntakeError::UnknownRequest`; plan change D-6039 (PF-NEWTASKS): first it takes `models::lock_conversation(tx, conversation)` (`app/intake/src/models.rs:388`; `false`, a closed or missing request, refuses too), in the takeover's lock order, the request then the homeowner (`app/intake/src/service.rs:236`, `:350`; `store`'s `lock_homeowner` comes after), and it also refuses with `UnknownRequest` unless `models::recipient(tx, conversation)` (`models.rs:921`) names `msg.contact` as her contact (`.0`); no second copy of its SQL anywhere (reuse, don't duplicate; `handlers.rs` is not this task's file: T875 and T895 own it). (2) `answer_zip_for_page` and `ask_zip_for_page` open one transaction, run the helper first, then the step in that same transaction, and commit only on success: a refused request stores no property, writes no `zip.%` marker, closes nothing and writes no audit row, and the call returns `UnknownRequest`; the correct session's in-area ZIP stores the property as today; the out-of-area and asked-again page replies are as today. (3) The SMS path (`ask_zip`, `answer_zip`, `ToOutbox`) is unchanged, its signatures too. Tests in the new `tests/integration/tests/page_zip_auth.rs` (fixtures copied from `tests/integration/tests/guarded_direct_callers.rs:92` to `:160`, not imported): for an in-area ZIP, an out-of-area ZIP and no ZIP, each of a wrong session, an SMS-only request and another session's web request returns `UnknownRequest` with no new row in `intake.property`, `intake.intake_answer`, the audit log or `messaging.outbox`, and the request still open; the right session with another fake contact as `msg.contact` returns `UnknownRequest` and stores nothing (D-6039; no race test, and none is claimed); a request closed by its out-of-area page reply, then any page ZIP, returns `UnknownRequest` and stores nothing (lock_conversation's `false` branch); the right session's in-area ZIP stores one property row (town and ZIP as `place_zip` gives) and zero outbox rows; finding 9: a Spanish request (`language` es, `spanish_conversations_on` true) asked the ZIP by text gets one outbox row whose body is `zip_body(ZIP_QUESTION_TEMPLATE, Language::Es, true)` and, after a reply with no ZIP, one whose body is `zip_body(ZIP_AGAIN_TEMPLATE, Language::Es, true)` (read the body back as the existing outbox tests do), and the page variants return the same Spanish bodies with zero outbox rows; with Spanish off the bodies are English. T864 (whose `web_dispatch.rs` is the first production caller of `answer_zip_for_page`) depends on this task. This is privacy code (BUILD_BRIEF.md:481): the lines this task changes are held at or above 95% branch coverage, measured with `cargo llvm-cov --branch` and stated in the hand-in (`tests/coverage_floor.json` is a harness file, not edited here). Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "intake",
+   "deps": [
+    "T865"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "compliance"
+   ],
+   "owns": [
+    "app/intake/src/zip_step.rs",
+    "tests/integration/tests/page_zip_auth.rs"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/architecture/02-intake.md",
+    "docs/code-docs.md",
+    "docs/spec/consent.md",
+    "docs/spec/messaging.md",
+    "docs/spec/privacy.md",
+    "docs/spec/intake.md"
+   ],
+   "requirements": [
+    "TXT-034",
+    "CON-005",
+    "CON-021",
+    "INT-049",
+    "INT-022",
+    "TXT-039"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-5848",
+    "D-6038",
+    "D-6039"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 2,
+    "lines": 350,
+    "context_pct": 10
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T893-page-zip-auth",
+   "prompt": "kit/prompts/T893.md",
+   "acceptance": "`cargo test -p askhava-integration --test page_zip_auth` passes; a wrong session, an SMS-only request, another web request, a sender who is not the request's contact or a closed request on the page ZIP step returns `UnknownRequest` and stores nothing; the right session's in-area ZIP stores the property; the Spanish ZIP ask and re-ask bodies are asserted by text and on the page; the check is `page_reply`'s, called, not copied; the changed lines are at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds."
+  },
+  {
    "id": "T864",
    "slug": "web-dispatch-zip",
    "title": "intake: web dispatch after the code through ZIP, the replayed description and the coverage line",
@@ -56042,7 +56116,8 @@
     "T865",
     "T656",
     "T609",
-    "T831"
+    "T831",
+    "T893"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -56084,7 +56159,8 @@
    "decisions": [
     "D-5848",
     "D-5918",
-    "D-6036"
+    "D-6036",
+    "D-6038"
    ],
    "cites": [],
    "budget": {
@@ -56249,14 +56325,16 @@
    "id": "T860",
    "slug": "web-card-on-page",
    "title": "intake and site: the card on the chat page (step 12); the timer starts at render; cards-out shown",
-   "goal": "Plan change D-5848 (task F; Fable's d; R1-24, R2-05). For a web request the card (INT-041) is shown on the chat page: the 30-minute wait starts when the server renders that card revision to her verified session (no render, no timer), SEND and EDIT are typed on the page, and nothing waits on an outbox delivery status (`show_card`'s show and timer transaction, `summary_step.rs:186` to `:200`, and `:309` to `:310`; the cards-out step is `docs/spec/intake.md:72` to `:73`); an `sms` request keeps today's timer. The card reaches the page through T875's page card (T857's sink). The cards-out message (TXT-032) is shown on the page for a web request and the cards-out gate (`cards_out.rs:550` to `:562`) asks T856's per-request predicate for the text, while the page notice below needs no `sms` record and no send window. Tests in the new `tests/integration/tests/web_card_on_page.rs`. Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`. Plan change D-5989 (PF-CHAIN2; findings 10, 11, 12, 22, 26, 27; Fable's rulings 3 and 4): (#10, #26, ruling 4) new migration `migrations/0220_intake_page_notice.sql`: `intake.page_notice (job, kind, count, held_until, created_at, shown_at)`, unique (job, kind), written with ON CONFLICT DO NOTHING by the cards-out worker in its own transaction (so a retry keeps the original count, `cards_out.rs:554` skips at count 0); her next sink-authorised POST shows it and stamps `shown_at`; it is never inferred from `said` (a client-carried transcript, `app/site/src/chat.rs:52` to `:53`, `:307` to `:318`) and starts no timer; tests for worker completion after the browser response, a replay, an SMS switch, a forged or over-20-turn transcript and no duplicate notice. (#11) A distinct page timer type; `CardTimer`'s fields and payload stay as they are (struct literals in unowned tests: `outbox_end_states.rs:347`, `tests/integration/tests/summary_step.rs:137`, `:302`, `intake_order_card.rs:177`); the page timer is committed only after a successful render of the authorised current revision and never reset on refresh. (#27, ruling 3) The page's cards-out words use the new copy key `cards_out_web` (English and Spanish, as TXT-032's web-only variants: with her update address on file (`privacy::api` `update_status` not bounced, D-5997) and the update channel Email or Both (D-5995; never `homeowner_has_email` or `privacy.contact.email`, which hold the pick-shared address) \"Laftly: Request <n> is out to <N> <trade> businesses. Not every business answers. We'll email you when the first quote comes in.\", without one \"... Not every business answers. Your quotes will show on your quote page: <link>\"; the 8 a.m., urgent and slow clauses unchanged; Spanish drafts \"Le avisaremos por correo electrónico cuando llegue la primera cotización.\" and \"Sus cotizaciones aparecerán en su página de cotizaciones: <link>\" for native-speaker review and the WORD-028 cold read); the SMS copy unchanged. The cards-out email itself is T876's. Plan change D-5989 (round-1 review): every page reply this task adds goes out through `web_dispatch.rs`, so it leads with the INT-004 words while a page-warned hold awaits SAFE (T858's rule), with a test. Plan change D-5995 (round-2 review): this task wires T875's page raw-address path into `web_dispatch.rs`, and on T875's \"name and address stored\" outcome shows T875's page card on the regular path (on the emergency path the cards are already out); a test in `tests/integration/tests/web_card_on_page.rs` shows the card is the next card shown on the page after the stored address, asserting only that order (address stored, then the card) and nothing about replies in between, so T878's step 11a can sit between them without changing this test. Plan change D-5997 (PF-SEAMS #11, #12; Fable's rulings 1 and 6): this task builds the page card's shown state, page EDIT and page SEND (moved from T875; `show_card` queues a text and a timer, `summary_step.rs:155` to `:201`, and its state helpers `question`, `shown_choice`, `state`, `next_time` and `approve` are private, `:368` to `:438`; page EDIT never queues `ask_edit` through `queue_body`, `:222` to `:248`), with tests that EDIT and SEND typed on the page act on the shown revision with zero outbox rows; it exposes a re-show of the current card revision through this render path that never resets or starts a timer (T878 calls it after an 11a outcome line); a test shows that after a re-show the card's timer row and due time are unchanged and no new timer is queued. \"On file\" for `cards_out_web` means `update_status` not bounced with her stored `update_channel` Email or Both, read when the notice is written; never call `read_update_address` outside the send path. On the regular path step 11a now follows the card in the same reply (ruling 1), so this task's card-after-address test stays as planned. Spanish (ES-WEB rows 1 and 2): \"La solicitud {job} se envió a {count} negocios de {trade}. No todos responden.\" then \"Le avisaremos por correo electrónico cuando llegue la primera cotización.\" or \"Sus cotizaciones aparecerán en su página de cotizaciones: {link}\", marked `draft: true`.",
+   "goal": "Plan change D-5848 (task F; Fable's d; R1-24, R2-05). For a web request the card (INT-041) is shown on the chat page: the 30-minute wait starts when the server renders that card revision to her verified session (no render, no timer), SEND and EDIT are typed on the page, and nothing waits on an outbox delivery status (`show_card`'s show and timer transaction, `summary_step.rs:186` to `:200`, and `:309` to `:310`; the cards-out step is `docs/spec/intake.md:72` to `:73`); an `sms` request keeps today's timer. The card reaches the page through T875's page card (T857's sink). The cards-out message (TXT-032) is shown on the page for a web request and the cards-out gate (`cards_out.rs:550` to `:562`) asks T856's per-request predicate for the text, while the page notice below needs no `sms` record and no send window. Tests in the new `tests/integration/tests/web_card_on_page.rs`, through the prepared verified page-dispatch fixture; the served chat is not switched here (T801). Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`. Plan change D-5989 (PF-CHAIN2; findings 10, 11, 12, 22, 26, 27; Fable's rulings 3 and 4): (#10, #26, ruling 4) new migration `migrations/0221_intake_page_notice.sql`: `intake.page_notice (job, kind, count, held_until, email_on_file boolean, created_at, shown_at)`, unique (job, kind), written with ON CONFLICT DO NOTHING by the cards-out worker in its own transaction (so a retry keeps the original count, `cards_out.rs:554` skips at count 0); her next sink-authorised POST shows it and stamps `shown_at`; it is never inferred from `said` (a client-carried transcript, `app/site/src/chat.rs:52` to `:53`, `:307` to `:318`) and starts no timer; tests for worker completion after the browser response, a replay, an SMS switch, a forged or over-20-turn transcript and no duplicate notice. (#11) A distinct page timer type; `CardTimer`'s fields and payload stay as they are (struct literals in unowned tests: `outbox_end_states.rs:347`, `tests/integration/tests/summary_step.rs:137`, `:302`, `intake_order_card.rs:177`); the page timer is committed only after a successful render of the authorised current revision and never reset on refresh. (#27, ruling 3) The page's cards-out words use the new copy key `cards_out_web` (English and Spanish, as TXT-032's web-only variants: with her update address on file (`privacy::api` `update_status` not bounced, D-5997) and the update channel Email or Both (D-5995; never `homeowner_has_email` or `privacy.contact.email`, which hold the pick-shared address) \"Laftly: Request <n> is out to <N> <trade> businesses. Not every business answers. We'll email you when the first quote comes in.\", without one \"... Not every business answers. Your quotes will show on your quote page: <link>\"; the 8 a.m., urgent and slow clauses unchanged; Spanish drafts for native-speaker review and the WORD-028 cold read); the SMS copy unchanged. The cards-out email itself is T876's. Plan change D-5989 (round-1 review): every page reply this task adds goes out through `web_dispatch.rs`, so it leads with the INT-004 words while a page-warned hold awaits SAFE (T858's rule), with a test. Plan change D-5995 (round-2 review): this task wires T875's page raw-address path into `web_dispatch.rs`, and on T875's \"name and address stored\" outcome shows T875's page card on the regular path (on the emergency path the cards are already out); a test in `tests/integration/tests/web_card_on_page.rs` shows the card is the next card shown on the page after the stored address, asserting only that order (address stored, then the card) and nothing about replies in between, so T878's step 11a can sit between them without changing this test. Plan change D-5997 (PF-SEAMS #11, #12; Fable's rulings 1 and 6): this task builds the page card's shown state, page EDIT and page SEND (moved from T875; `show_card` queues a text and a timer, `summary_step.rs:155` to `:201`, and its state helpers `question`, `shown_choice`, `state`, `next_time` and `approve` are private, `:368` to `:438`; page EDIT never queues `ask_edit` through `queue_body`, `:222` to `:248`), with tests that EDIT and SEND typed on the page act on the shown revision with zero outbox rows; it exposes a re-show of the current card revision through this render path that never resets or starts a timer (T878 calls it after an 11a outcome line); a test shows that after a re-show the card's timer row and due time are unchanged and no new timer is queued. \"On file\" for `cards_out_web` means `update_status` not bounced with her stored `update_channel` Email or Both, read when the notice is written; never call `read_update_address` outside the send path. On the regular path step 11a now follows the card in the same reply (ruling 1), so this task's card-after-address test stays as planned. Spanish: the ES column of `docs/handoff/pf-2026-11-28/PF-ES-WEB_opus_verification.md` rows 1 and 2 (`:49` to `:50`), marked `draft: true`. Plan change D-6037 (PF-NEXT8B): `email_on_file` is set when the worker writes the notice (the on-file test above) and the notice is shown as stored; `cards_out_web` is a homeowner template, so this task owns `app/quotes/src/update_texts.rs` and adds `(\"cards_out_web\", Shape::Capped)` to `UPDATE_TEXTS` beside `request_out` (TD-TXT-25).",
    "type": "build",
    "phase": 1,
    "stage": "5",
    "module": "intake",
    "deps": [
     "T859",
-    "T875"
+    "T875",
+    "T723",
+    "T718"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -56268,11 +56346,12 @@
    "owns": [
     "app/intake/src/summary_step.rs",
     "app/intake/src/cards_out.rs",
+    "app/quotes/src/update_texts.rs",
     "app/intake/src/web_dispatch.rs",
     "app/site/src/chat.rs",
     "app/site/templates/request.html",
     "tests/integration/tests/web_card_on_page.rs",
-    "migrations/0220_intake_page_notice.sql"
+    "migrations/0221_intake_page_notice.sql"
    ],
    "reads": [
     "docs/architecture.md",
@@ -56282,7 +56361,8 @@
     "docs/spec/intake.md",
     "docs/spec/privacy.md",
     "docs/spec/messaging.md",
-    "docs/spec/consent.md"
+    "docs/spec/consent.md",
+    "docs/handoff/pf-2026-11-28/PF-ES-WEB_opus_verification.md"
    ],
    "requirements": [
     "INT-041",
@@ -56295,11 +56375,12 @@
    "decisions": [
     "D-5848",
     "D-5995",
-    "D-5997"
+    "D-5997",
+    "D-6037"
    ],
    "cites": [],
    "budget": {
-    "files": 7,
+    "files": 8,
     "lines": 500,
     "context_pct": 20
    },
@@ -56310,7 +56391,7 @@
    ],
    "branch": "claude/task/T860-web-card-on-page",
    "prompt": "kit/prompts/T860.md",
-   "acceptance": "A web request's card is shown on the page, its timer starts at render and SEND or EDIT typed there acts on it, with no new homeowner outbox rows; the cards-out notice is stored once in `intake.page_notice` with its original count and shown on her next authorised POST; an `sms` request is unchanged; every existing test passes unchanged; two Opus review rounds. A re-show of the card leaves its timer row and due time unchanged and queues no timer."
+   "acceptance": "A web request's card is shown on the page, its timer starts at render and SEND or EDIT typed there acts on it, with no new homeowner outbox rows; the cards-out notice is stored once in `intake.page_notice` with its original count and shown on her next authorised POST; an `sms` request is unchanged; every existing test passes unchanged; two Opus review rounds. A re-show of the card leaves its timer row and due time unchanged and queues no timer. `cards_out_web` is in `UPDATE_TEXTS` as `Shape::Capped` and TD-TXT-25 passes."
   },
   {
    "id": "T861",
@@ -56366,7 +56447,7 @@
    "id": "T862",
    "slug": "conversation-email",
    "title": "privacy: the email she types in her own conversation is kept apart as her conversation address",
-   "goal": "Plan change D-5848 (PKE part 1; Fable's T1; D-1612's missing conversation address). No web-chat step of the Intake order table collects her email (`docs/spec/intake.md:60` to `:72`), and `privacy.contact.email` holds only the address shared at the page pick (`app/privacy/src/vault.rs:449`), which never gets a code (D-050). New migration `migrations/0218_privacy_conversation_email.sql`: `privacy.conversation_email`, one row per contact, sealed under `VAULT_KEY` bound to its row (as `privacy.update_email`, `app/privacy/src/update_email.rs`). An email address in a message she types in her own text or web-chat conversation (INT-012's \"my email is ...\") is taken where her raw words are scrubbed with her contact in hand (`privacy::api::read_inbound_for`, `app/privacy/src/scrub_context.rs`; the scrub already cuts it, `scrub.rs:745`) and stored there, replacing an earlier one, audited without the value; the scrubbed text is unchanged. New read for `picks` only under the `(Picks, PickCode)` grant, audited and counted; the contact purge deletes the row. Plan change D-5972: it adds the own-record read of her conversation address under `(PortalsHomeowner, OwnRecord)`, taking the vault and `HomeownerSessionProof`, as `read_own_contact` (`app/privacy/src/api.rs:317`) does, and T870 puts it in her download. No other caller outside `privacy` is edited here. Tests in the new `tests/integration/tests/conversation_email.rs`: a typed address is stored once and sealed; a quote-page or page-pick address is never returned by the new read; the purge removes it; with rows for A and B, A's proof returns only A's address; the read takes no contact ID besides the proof's (SEC-046); each read is audited without the value. Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`. Plan change D-5995 (Casey's answer (c)): an email she types at the web chat's update choice (INT-050, T878) is her conversation address too; it is kept through the entry point below (D-5997), and it may receive her pick code (PICK-029). Plan change D-5996 (pre-claim routine): an Opus implementation draft checked against `main` is in `docs/handoff/drafts/T862.md`. Read docs/handoff/drafts/T862.md's 'Worker: read this first' header first; the goal and acceptance win over the draft. Plan change D-5996 (the draft's plan gap): `HomeownerSessionProof.contact_id` is private to `app/privacy/src/api.rs` (`:165` to `:167`), so this task owns `api.rs` for exactly one addition, a `pub(crate) const fn contact(&self) -> Uuid` on `HomeownerSessionProof` right after the struct (`:168`), besides its own `pub use` lines; nothing else in `api.rs` changes. Plan change D-5996 (overseer decision, safety): the conversation address is taken only when (a) her message carries INT-012's cue, English \"my email is\" or \"my email address is\", Spanish \"mi correo es\" or \"mi correo electrónico es\" (case- and accent-insensitive, an optional colon, then one well-formed address as the next token), or (b) she types it at the web chat's update choice (T878, later); the cue is matched on whole words (\"amy email is\" never counts), and any second, different address anywhere in the message refuses the capture; no other address in a message is ever taken, because since D-5995 this address also gets her pick code (PICK-029) and a forwarded or third-party address must never become it; tests: \"send it to my son at x@example.com\" and a quoted business address are not taken, a cued address is taken in English and Spanish. Plan change D-5997 (PF-SEAMS #3; Fable's ruling 6): the cued capture never takes the bare address she answers at the update choice, so this task adds one public entry point, `keep_conversation_address(tx, vault, contact, typed)` or equivalent, exported through the shared `privacy::api` and called only by T878 inside its own transaction; it checks the typed answer with this module's copy of `UpdateAddress::parse`'s shape check (the draft's point 4; `UpdateAddress`'s field is private to `update_email.rs`) and uses the same seal, replace, audit without the value and purge as the capture, with no new reader; source (b) above is this entry point, not the scrub. Tests: the entry point keeps a bare address once, sealed, replacing an earlier one; a bare address in an ordinary message through `read_inbound_for` is not taken.",
+   "goal": "Plan change D-5848 (PKE part 1; Fable's T1; D-1612's missing conversation address). No web-chat step of the Intake order table collects her email (`docs/spec/intake.md:60` to `:72`), and `privacy.contact.email` holds only the address shared at the page pick (`app/privacy/src/vault.rs:449`), which never gets a code (D-050). New migration `migrations/0218_privacy_conversation_email.sql`: `privacy.conversation_email`, one row per contact, sealed under `VAULT_KEY` bound to its row (as `privacy.update_email`, `app/privacy/src/update_email.rs`). An email address in a message she types in her own text or web-chat conversation (INT-012's \"my email is ...\") is taken where her raw words are scrubbed with her contact in hand (`privacy::api::read_inbound_for`, `app/privacy/src/scrub_context.rs`; the scrub already cuts it, `scrub.rs:745`) and stored there, replacing an earlier one, audited without the value; the scrubbed text is unchanged. New read for `picks` only under the `(Picks, PickCode)` grant, audited and counted; the contact purge deletes the row. Plan change D-5972: it adds the own-record read of her conversation address under `(PortalsHomeowner, OwnRecord)`, taking the vault and `HomeownerSessionProof`, as `read_own_contact` (`app/privacy/src/api.rs:317`) does, and T870 puts it in her download. No other caller outside `privacy` is edited here. Tests in the new `tests/integration/tests/conversation_email.rs`: a typed address is stored once and sealed; a quote-page or page-pick address is never returned by the new read; the purge removes it; with rows for A and B, A's proof returns only A's address; the read takes no contact ID besides the proof's (SEC-046); each read is audited without the value. Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`. Plan change D-5995 (Casey's answer (c)): an email she types at the web chat's update choice (INT-050, T878) is her conversation address too; it is kept through the entry point below (D-5997), and it may receive her pick code (PICK-029). Plan change D-5996 (pre-claim routine): an Opus implementation draft checked against `main` is in `docs/handoff/drafts/T862.md`. Read docs/handoff/drafts/T862.md's 'Worker: read this first' header first; the goal and acceptance win over the draft. Plan change D-5996 (the draft's plan gap): `HomeownerSessionProof.contact_id` is private to `app/privacy/src/api.rs` (`:165` to `:167`), so this task owns `api.rs` for exactly one addition, a `pub(crate) const fn contact(&self) -> Uuid` on `HomeownerSessionProof` right after the struct (`:168`), besides its own `pub use` lines; nothing else in `api.rs` changes. Plan change D-5996 (overseer decision, safety): the conversation address is taken only when (a) her message carries INT-012's cue, English \"my email is\" or \"my email address is\", Spanish \"mi correo es\" or \"mi correo electrónico es\" (case- and accent-insensitive, an optional colon, then one well-formed address as the next token), or (b) she types it at the web chat's update choice (T878, later); the cue is matched on whole words (\"amy email is\" never counts), and any second, different address anywhere in the message refuses the capture; no other address in a message is ever taken, because since D-5995 this address also gets her pick code (PICK-029) and a forwarded or third-party address must never become it; tests: \"send it to my son at x@example.com\" and a quoted business address are not taken, a cued address is taken in English and Spanish. Plan change D-5997 (PF-SEAMS #3; Fable's ruling 6): the cued capture never takes the bare address she answers at the update choice, so this task adds one public entry point, `keep_conversation_address(tx, vault, contact, typed)` or equivalent, exported through the shared `privacy::api` and called only by T892's store, inside T878's transaction (D-6037); it checks the typed answer with this module's copy of `UpdateAddress::parse`'s shape check (the draft's point 4; `UpdateAddress`'s field is private to `update_email.rs`) and uses the same seal, replace, audit without the value and purge as the capture, with no new reader; source (b) above is this entry point, not the scrub. Tests: the entry point keeps a bare address once, sealed, replacing an earlier one; a bare address in an ordinary message through `read_inbound_for` is not taken.",
    "type": "build",
    "phase": 1,
    "stage": "5",
@@ -56422,7 +56503,8 @@
     "D-5972",
     "D-5995",
     "D-5996",
-    "D-5997"
+    "D-5997",
+    "D-6037"
    ],
    "cites": [],
    "budget": {
@@ -56991,7 +57073,7 @@
    "id": "T875",
    "slug": "page-card-address-list",
    "title": "intake: the card, the raw-address path and LIST on the page",
-   "goal": "Plan change D-5989 (PF-CHAIN2 seam S2; findings 9, 16 (address part) and 25; Fable's ruling 2). (1) A page version of `show_card_step` (`app/intake/src/order_dispatch.rs:513`) and `show_built_card` (`app/intake/src/order.rs:329` to `:356`, which commits only on `Shown::Texted`) that builds and commits the card revision for the page without `Shown::Texted`, so T860 can show it and start its page timer (the page card's shown state and page EDIT and SEND are T860's, D-5997); the text path unchanged. (2) The raw-address path (`app/intake/src/replies.rs:460` to `:482`: screen, `ask_name_address`, `take_name_address`, `show_card_step`) becomes page-aware: its safety, SAFE and age outcomes (T872's `Option<Queued>`) return page replies and queue no outbox row. (3) Ruling 2: on the page, LIST or LISTA is dispatched before question parsing and points to her private quote page: quotes on one job: one line with her quote-page link (new copy key `web_list_link`); several jobs: the existing which-request wording on the page; no quotes: a \"no quotes yet\" line (`web_list_none`) then the open question again (`answer_list`, `app/intake/src/handlers.rs:441`, returns nothing today at `:449` to `:454`); both keys in English and Spanish (the Spanish a draft marked for native-speaker review, TXT-003; copy panel and cold read, WORD-028); the address stays unset and the question open (`app/server/tests/web_chat_after_code.rs:368`). Tests in the new `tests/integration/tests/web_card_address_list.rs`: the page card commits and its revision is stored; name and address with a safety match, SAFE and an under-13 purge, zero homeowner outbox rows; LIST with no quotes, one job and several jobs. Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`. Plan change D-5989 (round-1 review): this task owns `web_dispatch.rs` only for the LIST branch (D-5997), so its other page replies (the card, EDIT and SEND, the raw-address outcomes and LIST) must reach the browser only through web dispatch's reply path, or themselves lead with the INT-004 words while a page-warned hold awaits SAFE (T858's rule); a test shows a LIST reply during such a hold leads with the warning. Plan change D-5995 (round-1 review): on the page path, once `take_name_address` stores the address (`replies.rs:474` to `:482`, where the text path calls `show_card_step` in the same turn), the page variant does not show the card itself: it returns a \"name and address stored\" outcome to `web_dispatch.rs`; future wiring by T860 and T878, not this task, runs T878's step 11a there and then shows the card through this task's page card on the regular path only (on the emergency path the cards are already out); the SMS path, `show_card_step` in the same turn, is unchanged; a test shows the page path returns the stored outcome with no card and no outbox row. Plan change D-5997 (PF-SEAMS #1, #2, #9, #11, N1): this task owns `app/intake/src/web_dispatch.rs` only for the LIST branch before question parsing (T858's hold test no longer has a LIST reply); the page card's shown state, page EDIT and page SEND move to T860, which owns `summary_step.rs`; this task keeps building and storing the card revision without `Shown::Texted`, the refusal check through T865's page variant of `routing::apply`, and the stored-address outcome; the raw-address path's age outcomes call T874's page age stop and queue nothing; tests: the page name-and-address re-ask after `Taken::Again` and after SAFE each write a new marker and ask again. Plan change D-6036: its page replies that pass through steps 4 and 5 use T864's transport-neutral seam. Copy (ES-WEB rows 11 and 12): `web_list_link` \"You can see your quotes here: {link}\" (Spanish draft \"Puede ver sus cotizaciones aquí: {link}\"), `web_list_none` \"No quotes yet.\" (\"Aún no hay cotizaciones.\"), Spanish marked `draft: true`.",
+   "goal": "Plan change D-5989 (PF-CHAIN2 seam S2; findings 9, 16 (address part) and 25; Fable's ruling 2). (1) A page version of `show_card_step` (`app/intake/src/order_dispatch.rs:513`) and `show_built_card` (`app/intake/src/order.rs:329` to `:356`, which commits only on `Shown::Texted`) that builds and commits the card revision for the page without `Shown::Texted`, so T860 can show it and start its page timer (the page card's shown state and page EDIT and SEND are T860's, D-5997); the text path unchanged. (2) The raw-address path (`app/intake/src/replies.rs:460` to `:482`: screen, `ask_name_address`, `take_name_address`, `show_card_step`) becomes page-aware: its safety, SAFE and age outcomes (T872's `Option<Queued>`) return page replies and queue no outbox row. (3) Ruling 2: on the page, LIST or LISTA is dispatched before question parsing and points to her private quote page: quotes on one job: one line with her quote-page link (new copy key `web_list_link`); several jobs: the existing which-request wording on the page; no quotes: a \"no quotes yet\" line (`web_list_none`) then the open question again (`answer_list`, `app/intake/src/handlers.rs:441`, returns nothing today at `:449` to `:454`); both keys in English and Spanish (the Spanish a draft marked for native-speaker review, TXT-003; copy panel and cold read, WORD-028); the address stays unset and the question open (`app/server/tests/web_chat_after_code.rs:368`). Tests in the new `tests/integration/tests/web_card_address_list.rs`: the page card commits and its revision is stored; name and address with a safety match, SAFE and an under-13 purge, zero homeowner outbox rows; LIST with no quotes, one job and several jobs. Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`. Plan change D-5989 (round-1 review): this task owns `web_dispatch.rs` only for the LIST branch (D-5997), so its other page replies (the card, EDIT and SEND, the raw-address outcomes and LIST) must reach the browser only through web dispatch's reply path, or themselves lead with the INT-004 words while a page-warned hold awaits SAFE (T858's rule); a test shows a LIST reply during such a hold leads with the warning. Plan change D-5995 (round-1 review): on the page path, once `take_name_address` stores the address (`replies.rs:474` to `:482`, where the text path calls `show_card_step` in the same turn), the page variant does not show the card itself: it returns a \"name and address stored\" outcome to `web_dispatch.rs`; future wiring by T860 and T878, not this task, runs T878's step 11a there and then shows the card through this task's page card on the regular path only (on the emergency path the cards are already out); the SMS path, `show_card_step` in the same turn, is unchanged; a test shows the page path returns the stored outcome with no card and no outbox row. Plan change D-5997 (PF-SEAMS #1, #2, #9, #11, N1): this task owns `app/intake/src/web_dispatch.rs` only for the LIST branch before question parsing (T858's hold test no longer has a LIST reply); the page card's shown state, page EDIT and page SEND move to T860, which owns `summary_step.rs`; this task keeps building and storing the card revision without `Shown::Texted`, the refusal check through T865's page variant of `routing::apply`, and the stored-address outcome; the raw-address path's age outcomes call T874's page age stop and queue nothing; tests: the page name-and-address re-ask after `Taken::Again` and after SAFE each write a new marker and ask again. Plan change D-6036: its page replies that pass through steps 4 and 5 use T864's transport-neutral seam. Copy (ES-WEB rows 11 and 12): `web_list_link` \"You can see your quotes here: {link}\" (Spanish draft \"Puede ver sus cotizaciones aquí: {link}\"), `web_list_none` \"No quotes yet.\" (\"Aún no hay cotizaciones.\"), Spanish marked `draft: true`. Plan change D-6037 (PF-NEXT8B): both keys are homeowner templates (`app/messaging/src/templates.rs:32` to `:37`) and TD-TXT-25 needs every homeowner template in exactly one of `UPDATE_TEXTS` and `NOT_UPDATE_TEXTS` (`app/quotes/src/tests/update_texts.rs:144` to `:157`), so this task also owns `app/quotes/src/update_texts.rs` and adds `web_list_link` and `web_list_none` to `NOT_UPDATE_TEXTS` (`:116`, as D-3881 did for T151), nothing else there.",
    "type": "build",
    "phase": 1,
    "stage": "5",
@@ -57012,7 +57094,8 @@
     "app/intake/src/replies.rs",
     "app/intake/src/handlers.rs",
     "app/intake/src/order.rs",
-    "tests/integration/tests/web_card_address_list.rs"
+    "tests/integration/tests/web_card_address_list.rs",
+    "app/quotes/src/update_texts.rs"
    ],
    "reads": [
     "docs/architecture.md",
@@ -57035,11 +57118,12 @@
     "D-5848",
     "D-5989",
     "D-5997",
-    "D-6036"
+    "D-6036",
+    "D-6037"
    ],
    "cites": [],
    "budget": {
-    "files": 6,
+    "files": 7,
     "lines": 500,
     "context_pct": 29
    },
@@ -57050,8 +57134,125 @@
    ],
    "branch": "claude/task/T875-page-card-address-list",
    "prompt": "kit/prompts/T875.md",
-   "acceptance": "A page card commits without `Shown::Texted`; the raw-address path's safety, SAFE and age outcomes land on the page with no outbox rows (age through T874's page age stop); LIST and LISTA on the page answer per ruling 2 before question parsing; `web_list_link` and `web_list_none` exist in English and Spanish; every existing text-path test passes unchanged; two Opus review rounds. On the page path a stored address returns to web dispatch without showing the card; the text path still shows it in the same turn.",
+   "acceptance": "A page card commits without `Shown::Texted`; the raw-address path's safety, SAFE and age outcomes land on the page with no outbox rows (age through T874's page age stop); LIST and LISTA on the page answer per ruling 2 before question parsing; `web_list_link` and `web_list_none` exist in English and Spanish; every existing text-path test passes unchanged; two Opus review rounds. On the page path a stored address returns to web dispatch without showing the card; the text path still shows it in the same turn. Both keys are in `NOT_UPDATE_TEXTS` and TD-TXT-25 passes.",
    "copy": true
+  },
+  {
+   "id": "T894",
+   "slug": "job-request-resolver",
+   "title": "intake: job texts and quote updates find a job's request only through the fail-closed resolver",
+   "goal": "Plan change D-6038 (CR-CONSENT-SONNET findings 2, 3, 5, 6 and 7, Opus-verified; Fable's ruling 2). A job text and a quote update find the job's request by older rules than T857's fail-closed resolver: `homeowner_of` (`app/intake/src/job_texts.rs:569` to `:586`) takes the newest of `c.job_id` or a `job.%` answer (`ORDER BY opened_at DESC LIMIT 1`), and `job_homeowner` (`:609` to `:623`, via `models::request_of_job`, `app/intake/src/models.rs:937`) takes any one open match; `close_request` deletes the `job.%` links (`models.rs:770` to `:775`), so a closed request's second (ALSO or SPLIT) job is `Skipped(NoRequest)`. The rule (Fable): a job's request is resolved only through T857's resolver, `request_of_subject` (`app/intake/src/handlers.rs:430` to `:449`): `intake.request_job` (kept after a close) or the request's first job, exactly one request or none; never a `job.%` answer, never newest-of, never by contact, never a guessed recipient. So a second job after a real close resolves to its request through `intake.request_job`, and a job two requests name resolves to none. (1) Make `request_of_subject` `pub(crate)` (or extract its job part into a named `pub(crate)` function it calls itself), its query and rules unchanged; no second copy of the query. (2) `homeowner_of` resolves through it, then reads her vault contact ID and the language from that request (`models::recipient`, `models.rs:921`); none gives `Skipped(NoRequest)` as today. (3) `job_homeowner` resolves through it and keeps its open-request rule and signature for its callers (`app/server/src/release_sink.rs:281`, `app/intake/src/accepted_quote.rs:60`, `app/intake/src/address_wait.rs`, `app/intake/src/quote_updates.rs:120`); `models::request_of_job` and its other callers are unchanged. `quote_updates.rs` changes only if needed. T865's per-request gates stay as T865 leaves them. Tests in the new `tests/integration/tests/job_request_resolution.rs` (fixtures copied from `tests/integration/tests/guarded_direct_callers.rs`, not imported): (a) finding 6: one fake contact with two requests, the job on request B with no `sms` record and request A with its own: `quote_update_step` for B's job queues nothing (zero new outbox rows) and returns a skip; (b) finding 5: on the eligible path `job_text_step` queues exactly one row whose template, recipient (the request's own vault contact) and subject IDs are asserted exactly, not only 'not NoConsent'; (c) finding 7: a second job opened through the production job-opening path, both jobs closed through the production close (a CLOSE text with each job's number through `intake::api::receive_raw_reply`, as `tests/integration/tests/close_by_text.rs` drives it, since two open jobs get \"Close which?\", JOB-021; not a hand-set `closed_at`), so the request closes, then a job text for that second job queues one row to this request's contact, and `job_homeowner` for it is `None`; (d) a job that two requests name in `intake.request_job` gives `Skipped(NoRequest)` and `job_homeowner` `None`, zero rows; (e) the first job of an open request resolves as today. Every existing test passes unchanged. Low priority; before Gate C: T127 (the account checkpoint) depends on this task. This is privacy code (BUILD_BRIEF.md:481): the lines this task changes are held at or above 95% branch coverage, measured with `cargo llvm-cov --branch` and stated in the hand-in (`tests/coverage_floor.json` is a harness file, not edited here). Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "intake",
+   "deps": [
+    "T865",
+    "T875"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "compliance"
+   ],
+   "owns": [
+    "app/intake/src/job_texts.rs",
+    "app/intake/src/quote_updates.rs",
+    "app/intake/src/handlers.rs",
+    "tests/integration/tests/job_request_resolution.rs"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/architecture/02-intake.md",
+    "docs/code-docs.md",
+    "docs/spec/consent.md",
+    "docs/spec/messaging.md",
+    "docs/spec/privacy.md"
+   ],
+   "requirements": [
+    "CON-021",
+    "CON-007",
+    "TXT-017",
+    "TXT-011"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-5848",
+    "D-6038"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 4,
+    "lines": 450,
+    "context_pct": 18
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T894-job-request-resolver",
+   "prompt": "kit/prompts/T894.md",
+   "acceptance": "`cargo test -p askhava-integration --test job_request_resolution` passes; `homeowner_of` and `job_homeowner` resolve through `request_of_subject` with no newest-of fallback and no copied query; a quote update never borrows another request's consent; the eligible job text's row is asserted exactly; a second job after a real close resolves through `intake.request_job`; an ambiguous job resolves to none; the changed lines are at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds."
+  },
+  {
+   "id": "T895",
+   "slug": "recipient-guard",
+   "title": "intake: the guarded text sink queues only to the request's own homeowner",
+   "goal": "Plan change D-6038 (CR-CONSENT-SONNET finding 1, Opus-verified; Fable's ruling 3). `queue_body` (`app/intake/src/handlers.rs:396` to `:418`, as T865 leaves it) resolves the request from `subject[0]` and asks T856's guard, but queues to whatever `recipient` its caller passes; every production caller derives it from the request today, so nothing stops a later caller from texting the wrong homeowner under another request's consent. (1) After the request is resolved and before the guard and the enqueue, `queue_body` reads that request's own homeowner vault contact ID through the existing `models::recipient` (`app/intake/src/models.rs:921`; `intake.homeowner.contact_id` via the request) and refuses with `IntakeError::NoConsent`, queuing nothing, unless it is `recipient`, written as `recipient(..).map(|r| r.0) != Some(recipient)` so the unreachable missing case adds no branch (D-6039: `intake.homeowner.contact_id` is NOT NULL UNIQUE, `migrations/0053_intake_tables.sql:22`, and `conversation.homeowner_id` a NOT NULL foreign key, `:37`); no new error variant, no signature change, no change to the request resolver (T894) or the guard. (2) Send-time suppression is unchanged. (3) A fixture or existing test that hits the new refusal is a `PLAN GAP:` with file:line, never a weakened check. Tests in the new in-crate `app/intake/src/tests/recipient_guard.rs` (its `mod` line in the shared `app/intake/src/tests/mod.rs`; `queue_body` is crate-private), PostgreSQL: two fake contacts, each with its own request and `sms` record: `queue_body` with request A's subject and contact A's ID queues one row whose recipient is contact A; with A's subject and contact B's ID, and with B's subject and contact A's ID, it returns `NoConsent` and queues nothing; A's subject with a fresh fake contact ID that is no homeowner's returns `NoConsent` with zero rows. Every existing test passes unchanged. Before Gate C: T127 (the account checkpoint) depends on this task. This is privacy code (BUILD_BRIEF.md:481): the lines this task changes are held at or above 95% branch coverage, measured with `cargo llvm-cov --branch` and stated in the hand-in (`tests/coverage_floor.json` is a harness file, not edited here). Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "intake",
+   "deps": [
+    "T894"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "compliance"
+   ],
+   "owns": [
+    "app/intake/src/handlers.rs",
+    "app/intake/src/tests/recipient_guard.rs"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/architecture/02-intake.md",
+    "docs/code-docs.md",
+    "docs/spec/consent.md",
+    "docs/spec/messaging.md",
+    "docs/spec/privacy.md"
+   ],
+   "requirements": [
+    "CON-021",
+    "CON-007",
+    "TXT-011"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-5848",
+    "D-6038",
+    "D-6039"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 2,
+    "lines": 250,
+    "context_pct": 10
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T895-recipient-guard",
+   "prompt": "kit/prompts/T895.md",
+   "acceptance": "`cargo test -p askhava-intake recipient_guard` passes; `queue_body` refuses with `NoConsent` and queues nothing when the recipient is not the request's own homeowner contact, both ways with two fake contacts and with a contact ID that is no homeowner's; the matching recipient queues one row; send-time suppression is unchanged; the changed lines are at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds."
   },
   {
    "id": "T876",
@@ -57120,7 +57321,7 @@
    "id": "T877",
    "slug": "update-email-web-chat",
    "title": "privacy: the update address can come from the web chat (source 'web_chat')",
-   "goal": "Plan change D-5995 (Casey: \"Email or phone number and have option for both\"; his answer (b)). `privacy.update_email` allows only the quote page as a source (`source text NOT NULL CHECK (source = 'quote_page')`, `migrations/0215_update_email_choice.sql:18`; `store_update_address`, `app/privacy/src/update_email.rs:93`, writes 'quote_page' at `:109`). New migration `migrations/0221_privacy_update_email_web_chat.sql` widens the check to 'quote_page' or 'web_chat'. In `update_email.rs`, a store for an address typed in the web chat's update choice (INT-050) beside `store_update_address`, sealed and audited the same way, one row per contact replacing an earlier one, source 'web_chat', exported through the shared `privacy::api`; `store_update_address`, `update_status` (`:140`), `confirm_update_address` (`:169`), `mark_update_bounced` (`:204`) and `read_update_address` (`:235`) keep their signatures and callers. Tests (TD-PRIV-33) in the new `tests/integration/tests/update_email_web_chat.rs`. Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`. Plan change D-5997 (PF-SEAMS #10): both stores set `source = EXCLUDED.source` on conflict (today the upsert hard-codes 'quote_page' and keeps the old source, `update_email.rs:108` to `:112`; `store_update_address` keeps its signature); tests cover both replacement directions (quote page then web chat, web chat then quote page).",
+   "goal": "Plan change D-5995 (Casey: \"Email or phone number and have option for both\"; his answer (b)). `privacy.update_email` allows only the quote page as a source (`source text NOT NULL CHECK (source = 'quote_page')`, `migrations/0215_update_email_choice.sql:18`; `store_update_address`, `app/privacy/src/update_email.rs:93`, writes 'quote_page' at `:109`). New migration `migrations/0220_privacy_update_email_web_chat.sql` widens the check to 'quote_page' or 'web_chat'. In `update_email.rs`, a store for an address typed in the web chat's update choice (INT-050) beside `store_update_address`, sealed and audited the same way, one row per contact replacing an earlier one, source 'web_chat', exported through the shared `privacy::api`; `store_update_address`, `update_status` (`:140`), `confirm_update_address` (`:169`), `mark_update_bounced` (`:204`) and `read_update_address` (`:235`) keep their signatures and callers. Tests (TD-PRIV-33) in the new `tests/integration/tests/update_email_web_chat.rs`. Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`. Plan change D-5997 (PF-SEAMS #10): both stores set `source = EXCLUDED.source` on conflict (today the upsert hard-codes 'quote_page' and keeps the old source, `update_email.rs:108` to `:112`; `store_update_address` keeps its signature); tests cover both replacement directions (quote page then web chat, web chat then quote page). Plan change D-6037 (PF-NEXT8B): the migration is numbered 0220, swapped with T860's (now 0221), because T860 now runs after this task.",
    "type": "build",
    "phase": 1,
    "stage": "5",
@@ -57136,7 +57337,7 @@
     "security"
    ],
    "owns": [
-    "migrations/0221_privacy_update_email_web_chat.sql",
+    "migrations/0220_privacy_update_email_web_chat.sql",
     "app/privacy/src/update_email.rs",
     "tests/integration/tests/update_email_web_chat.rs"
    ],
@@ -57156,7 +57357,8 @@
    ],
    "decisions": [
     "D-5995",
-    "D-5997"
+    "D-5997",
+    "D-6037"
    ],
    "cites": [],
    "budget": {
@@ -57174,10 +57376,10 @@
    "acceptance": "TD-PRIV-33 passes; a 'web_chat' address is stored sealed, one per contact; the source check refuses any other value; `store_update_address`'s signature, callers and tests are unchanged; two Opus review rounds. A replacement takes the new source in both directions."
   },
   {
-   "id": "T878",
-   "slug": "web-update-choice",
-   "title": "intake: the web chat asks once how to send quote updates (Email, Text, Both or SKIP)",
-   "goal": "Plan change D-5995 (Casey, in his own words: \"Email or phone number and have option for both\"; his answers (a) the only text opt-in stays her own inbound text, \"Text\" shows \"text <number> from your phone\" and the page has no number field; (b) the choice comes back for the web chat only, setting aside D-460 there; (c) the web chat's email is also her conversation address and receives pick codes). In the new `app/intake/src/web_update_choice.rs`, reached from `web_dispatch.rs`, step 11a (INT-050), placed by Fable's ruling 1 (D-5997, which replaces \"before the card\"): on the regular path the reply to the stored name and address (T875's stored outcome, after T874's page last question) is T860's card render, unchanged and starting its timer at that render, then `web_updates_ask`; this task appends the question and writes the once-per-request step marker in that same transaction; on the emergency path the question comes with the reply to the step 11 answer, after the cards; 11a never holds the card. `web_updates_ask`: \"How should we send your quote updates? 1. Email 2. Text 3. Both. Or type SKIP. You can see your quotes on your quote page either way.\" Her next reply settles it. T858's hold lead, the opt-out words, the 911 check, the age checks and LIST run first, as on every page turn; an opt-out word or an age stop closes 11a and sets nothing. The recognised answers (the whole reply, trimmed, any case, trailing punctuation ignored) are `1`, `2`, `3`, `SKIP`, or a reply that is only one well-formed email address (it counts as 1 with that address, no second ask). Any other reply closes 11a silently, sets nothing, shows no 11a line and is handled as if 11a had never been asked (so SEND and EDIT act on the card as T860 planned); 11a is never asked again on that request; leaving changes nothing, since the card was rendered and T860's timer sends it. 1 or 3: `web_updates_email_ask` (TXT-018's \"What email should we use? We never share it with businesses.\"), and the email prompt stays open for her next reply: a well-formed address is stored (below) and the reply is `web_updates_saved` (\"Your quote updates will go by email. This applies to all your Laftly requests.\"); a SEND or EDIT at the email prompt closes it with nothing stored and acts on the card; any other reply gets `web_updates_email_bad` (\"That email address doesn't look right. What email should we use?\") once, and a second miss gets `web_updates_email_dropped` (\"That email still doesn't look right, so nothing was saved.\") then `web_updates_skip`, nothing stored and the channel not set. A stored address: T877's 'web_chat' store, `messaging::api::set_update_channel` (`app/messaging/src/email.rs:864`, Email or Both) and T862's `keep_conversation_address` (the same address is her conversation address, Casey's (c); T862's cued capture never takes a bare address), all in one transaction; the channel is per contact and her latest explicit choice wins (no schema change); the confirm link goes in the first email (T876). 2 while homeowner texting is live: `web_updates_text_how` (\"To get texts, text {number} from your phone. Texting Laftly is your OK to get automated texts about your request.\" with CON-025's disclosures; `{number}` is Laftly's homeowner number from `homeowner_texting_number`, never a business's masked number), 11a closed; 2 while not live: `web_updates_text_unavailable` (\"Texts aren't available yet. We can email you instead: type 1 for email, or SKIP to go on.\"), and 11a stays open for exactly one more reply (1 goes to the email question; anything else closes it as above). 3 (Both): after the address is stored, `web_updates_saved`, then `web_updates_text_how` while live, else `web_updates_texts_not_yet` (\"Texts aren't available yet.\"); the channel is Both either way. SKIP after `web_updates_text_unavailable`, or at the email prompt, is handled as SKIP (D-5997 clarification). SKIP: `web_updates_skip` (\"Your request will continue. You can still check your quotes on your quote page.\"), sets nothing. 2 and SKIP set nothing and never erase a working email channel, and add `web_updates_email_now` (\"You're getting updates by email now. You can change that on your quote page.\") when her stored channel is Email or Both and the address is not bounced (`update_status`). After any 11a outcome line, while the card still waits for SEND or EDIT, the same reply re-shows the current card revision through T860's render path, which never resets or starts a timer. An answer that arrives after the cards went out (the timer fired) is still taken and stored; the cards-out notice already shown keeps its no-email sentence, and her first email is then the first quote update, which carries the confirm link. Zero homeowner outbox rows on every branch. While homeowner texting is live the web chat opens no request (CON-025), so 2 mostly meets the not-live answer by design; no number field, the verified number is never texted (CON-021); her own text in gets the consent text first (CON-031) and T856's `sms` record, and the request goes on by text; an opted-out number changes nothing (only her own START reopens it); an existing `sms` request follows D-5989 ruling 5. Both: texts wait for her `sms` record and updates fall to email only (`app/intake/src/job_texts.rs:344`), deduplicated by the update router (`app/messaging/src/update_emails.rs:139`). All ten keys (`web_updates_ask`, `web_updates_email_ask`, `web_updates_email_bad`, `web_updates_email_dropped`, `web_updates_saved`, `web_updates_text_how`, `web_updates_text_unavailable`, `web_updates_texts_not_yet`, `web_updates_email_now`, `web_updates_skip`) go in the shared `app/messaging/templates/en.json` and `es.json`, the Spanish marked `draft: true` for native review (TXT-003, TXT-039), with \"avisos\", never \"novedades\" (`docs/ai_smell.yaml`), and \"página de cotizaciones\" (ES-WEB's recommended lines): \"¿Cómo quiere recibir avisos sobre sus cotizaciones? 1. Correo electrónico 2. Mensaje de texto 3. Ambos. O escriba SKIP. De todos modos, puede ver sus cotizaciones en su página de cotizaciones.\"; \"¿Qué correo electrónico quiere usar? Nunca lo compartimos con los negocios.\"; \"Parece que esa dirección de correo electrónico no es válida. ¿Qué correo electrónico quiere usar?\"; \"Ese correo electrónico todavía no parece válido, así que no se guardó nada.\"; \"Sus avisos sobre cotizaciones llegarán por correo electrónico. Esto se aplica a todas sus solicitudes de Laftly.\"; \"Para recibir textos, envíe un mensaje de texto al {number} desde su teléfono. Al enviar ese texto a Laftly, acepta recibir textos automatizados sobre su solicitud.\"; \"Los mensajes de texto aún no están disponibles. Podemos enviarle avisos por correo electrónico: escriba 1 para correo electrónico o SKIP para seguir.\"; \"Los mensajes de texto aún no están disponibles.\"; \"Ya recibe sus avisos por correo electrónico. Puede cambiarlo en su página de cotizaciones.\"; \"Su solicitud sigue adelante. Puede consultar sus cotizaciones en su página de cotizaciones.\"; copy panel and cold read, WORD-028; every reply goes out through web dispatch, so it leads with the INT-004 words during a page-warned hold (T858's rule). Tests (TD-INT-59, TD-INT-60) in the new `tests/integration/tests/web_update_choice.rs`: the address, then one reply holding the card and then the question; each branch above; a bare address at the choice prompt and at the email prompt is kept as her conversation address, and a bare address anywhere else is not; STOP, cancel and PARAR at the choice prompt and at the email prompt opt out with no channel set; gas there gets the page INT-004 words; an under-13 answer purges, including the just-stored update address and conversation address, with no row left in either table (`app/privacy/src/purge.rs:445`). Settled by Fable (D-5995), no worker decision left: (1) an unconfirmed web-chat update address gets every later quote update exactly as a quote-page address does today: at send, update emails are refused only for a bounced or replaced address (`app/messaging/src/email.rs:777` to `:783`), and each update carries the confirm link until she taps it (`app/messaging/src/update_emails.rs:13`, `:194` to `:201`); only PRIV-031's data-request link needs confirmation (`email.rs:769` to `:776`, `update_emails.rs:336`); this task adds no new gate, and pick codes do not depend on confirmation. (2) On the emergency path step 11a comes right after the step 11 name-and-address answer, which is after the cards (INT-029, `docs/spec/intake.md:33`), so it is never a cards-out precondition and never delays them; that path's cards-out notice uses TXT-032's no-email sentence with the quote-page link; INT-029's address asked again at once after an early accept goes ahead of 11a. Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`.",
+   "id": "T892",
+   "slug": "web-update-store",
+   "title": "intake: the web update choice's storage: step 11a's once-per-request state and one store of her address (T878's first half)",
+   "goal": "Plan change D-6037 (PF-NEXT8B; Fable's ruling b: T878 split for disjoint files; T878 keeps the choice, its replies and its copy). Step 11a's storage for the web chat's update choice (INT-050; D-5995, D-5997, as T878's goal settles them), in the new `app/intake/src/web_update_store.rs`, exported for T878, which calls it from `web_dispatch.rs` inside its own transaction; it never opens or commits one. (1) The once-per-request 11a state, stored as rows of the request as T874's `NAME_ADDRESS_ASKED` marker is: asked, the email prompt open as two marker values, \"for Email\" and \"for Both\" (D-6039), one bad address seen, the one extra reply after Text while texting is not live, and closed; a closed 11a is never asked again on that request, and a retried POST writes no second row. (2) One store of a typed address, three writes in the caller's transaction, all or none: T877's 'web_chat' update-address store, `messaging::api::set_update_channel` (`app/messaging/src/email.rs:864`, Email or Both; per contact, her latest explicit choice wins, no schema change) and T862's `keep_conversation_address` (the same address is her conversation address, Casey's (c)); an address that fails T862's shape check stores nothing. (3) Purge: an under-13 page age stop (T874) after a store leaves no row in `privacy.update_email` or `privacy.conversation_email` (`app/privacy/src/purge.rs:445`). This is privacy code (BUILD_BRIEF.md:481): the new file is held at or above 95% branch coverage, measured with `cargo llvm-cov --branch` and stated in the hand-in (`tests/coverage_floor.json` is a harness file, not edited here). It queues no homeowner outbox row and has no copy, reply words or `web_dispatch.rs` change (T878). Tests in the new `tests/integration/tests/web_update_store.rs`, PostgreSQL, fake data and `@example.com` addresses only: each state step is stored once and read back, the email prompt's \"for Email\" and \"for Both\" values each, and a repeat writes nothing; a store writes the two address rows sealed, the channel as `set_update_channel` writes it (`app/messaging/src/email.rs:864` to `:870`), in the caller's transaction, and rolling that transaction back leaves none; a malformed address stores nothing; Email then Both keeps one address row per table and the latest channel; the under-13 purge after a store leaves no row in either table; zero homeowner outbox rows. Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`.",
    "type": "build",
    "phase": 1,
    "stage": "5",
@@ -57185,7 +57387,71 @@
    "deps": [
     "T860",
     "T874",
-    "T877"
+    "T877",
+    "T719"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "compliance"
+   ],
+   "owns": [
+    "app/intake/src/web_update_store.rs",
+    "tests/integration/tests/web_update_store.rs"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/architecture/02-intake.md",
+    "docs/spec/intake.md",
+    "docs/spec/privacy.md",
+    "docs/spec/messaging.md",
+    "docs/handoff/pf-2026-11-27/web_update_choice_ruling.md"
+   ],
+   "requirements": [
+    "INT-050",
+    "TXT-018",
+    "TXT-034",
+    "INT-038"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-5995",
+    "D-5997",
+    "D-6037",
+    "D-6039"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 2,
+    "lines": 250,
+    "context_pct": 10
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T892-web-update-store",
+   "prompt": "kit/prompts/T892.md",
+   "acceptance": "Step 11a's state is stored once per request and a closed 11a is never asked again; one store writes the 'web_chat' update address, the channel (Email or Both) and her conversation address in the caller's one transaction, all or none; a malformed address stores nothing; an under-13 purge after a store leaves no row in `privacy.update_email` or `privacy.conversation_email`; no homeowner outbox row is queued; the new file is at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds."
+  },
+  {
+   "id": "T878",
+   "slug": "web-update-choice",
+   "title": "intake: the web chat asks once how to send quote updates (Email, Text, Both or SKIP)",
+   "goal": "Plan change D-5995 (Casey, in his own words: \"Email or phone number and have option for both\"; his answers (a) the only text opt-in stays her own inbound text, \"Text\" shows \"text <number> from your phone\" and the page has no number field; (b) the choice comes back for the web chat only, setting aside D-460 there; (c) the web chat's email is also her conversation address and receives pick codes). In the new `app/intake/src/web_update_choice.rs`, reached from `web_dispatch.rs`, step 11a (INT-050), placed by Fable's ruling 1 (D-5997, which replaces \"before the card\"): on the regular path the reply to the stored name and address (T875's stored outcome, after T874's page last question) is T860's card render, unchanged and starting its timer at that render, then `web_updates_ask`; this task appends the question and writes the once-per-request step marker (T892's state) in that same transaction; on the emergency path the question comes with the reply to the step 11 answer, after the cards; 11a never holds the card. `web_updates_ask`: \"How should we send your quote updates? 1. Email 2. Text 3. Both. Or type SKIP. You can see your quotes on your quote page either way.\" Her next reply settles it. T858's hold lead, the opt-out words, the 911 check, the age checks and LIST run first, as on every page turn; an opt-out word or an age stop closes 11a and sets nothing. The recognised answers (the whole reply, trimmed, any case, trailing punctuation ignored) are `1`, `2`, `3`, `SKIP`, or a reply that is only one well-formed email address (it counts as 1 with that address, no second ask). Any other reply closes 11a silently, sets nothing, shows no 11a line and is handled as if 11a had never been asked (so SEND and EDIT act on the card as T860 planned); 11a is never asked again on that request; leaving changes nothing, since the card was rendered and T860's timer sends it. 1 or 3: `web_updates_email_ask` (TXT-018's \"What email should we use? We never share it with businesses.\"), and the email prompt stays open for her next reply: a well-formed address is stored (below) and the reply is `web_updates_saved` (\"Your quote updates will go by email. This applies to all your Laftly requests.\"); a SEND or EDIT at the email prompt closes it with nothing stored and acts on the card; any other reply gets `web_updates_email_bad` (\"That email address doesn't look right. What email should we use?\") once, and a second miss gets `web_updates_email_dropped` (\"That email still doesn't look right, so nothing was saved.\") then `web_updates_skip`, nothing stored and the channel not set. A stored address goes through T892's one store (the 'web_chat' update address, the channel and her conversation address in one transaction; T862's cued capture never takes a bare address); the confirm link goes in the first email (T876). 2 while homeowner texting is live: `web_updates_text_how` (\"To get texts, text {number} from your phone. Texting Laftly is your OK to get automated texts about your request.\" with CON-025's disclosures; `{number}` is Laftly's homeowner number from `homeowner_texting_number`, never a business's masked number), 11a closed; 2 while not live: `web_updates_text_unavailable` (\"Texts aren't available yet. We can email you instead: type 1 for email, or SKIP to go on.\"), and 11a stays open for exactly one more reply (1 goes to the email question; anything else closes it as above). 3 (Both): after the address is stored, `web_updates_saved`, then `web_updates_text_how` while live, else `web_updates_texts_not_yet` (\"Texts aren't available yet.\"); the channel is Both either way. SKIP after `web_updates_text_unavailable`, or at the email prompt, is handled as SKIP (D-5997 clarification). SKIP: `web_updates_skip` (\"Your request will continue. You can still check your quotes on your quote page.\"), sets nothing. 2 and SKIP set nothing and never erase a working email channel, and add `web_updates_email_now` (\"You're getting updates by email now. You can change that on your quote page.\") when her stored channel is Email or Both and the address is not bounced (`update_status`). After any 11a outcome line, while the card still waits for SEND or EDIT, the same reply re-shows the current card revision through T860's render path, which never resets or starts a timer. An answer that arrives after the cards went out (the timer fired) is still taken and stored; the cards-out notice already shown keeps its no-email sentence, and her first email is then the first quote update, which carries the confirm link. Zero homeowner outbox rows on every branch. While homeowner texting is live the web chat opens no request (CON-025), so 2 mostly meets the not-live answer by design; no number field, the verified number is never texted (CON-021); her own text in gets the consent text first (CON-031) and T856's `sms` record, and the request goes on by text; an opted-out number changes nothing (only her own START reopens it); an existing `sms` request follows D-5989 ruling 5. Both: texts wait for her `sms` record and updates fall to email only (`app/intake/src/job_texts.rs:344`), deduplicated by the update router (`app/messaging/src/update_emails.rs:139`). All ten keys (`web_updates_ask`, `web_updates_email_ask`, `web_updates_email_bad`, `web_updates_email_dropped`, `web_updates_saved`, `web_updates_text_how`, `web_updates_text_unavailable`, `web_updates_texts_not_yet`, `web_updates_email_now`, `web_updates_skip`) go in the shared `app/messaging/templates/en.json` and `es.json`, the Spanish marked `draft: true` for native review (TXT-003, TXT-039): the ES column of `docs/handoff/pf-2026-11-28/PF-ES-WEB_opus_verification.md` rows 3 to 10 and 9b (`:51` to `:59`; row 4 is `web_updates_email_ask`), `web_updates_texts_not_yet` being row 6's first sentence (V2, `:28`), never the `:64` fallback; \"avisos\", never \"novedades\" (`docs/ai_smell.yaml`); copy panel and cold read, WORD-028; every reply goes out through web dispatch, so it leads with the INT-004 words during a page-warned hold (T858's rule). Tests (TD-INT-59, TD-INT-60) in the new `tests/integration/tests/web_update_choice.rs`: the address, then one reply holding the card and then the question; each branch above; a bare address at the choice prompt and at the email prompt is kept as her conversation address, and a bare address anywhere else is not; STOP, cancel and PARAR at the choice prompt and at the email prompt opt out with no channel set; gas there gets the page INT-004 words; an under-13 answer at either prompt goes through T874's page age stop and sets nothing (the purge of a stored address is T892's test). Settled by Fable (D-5995), no worker decision left: (1) an unconfirmed web-chat update address gets every later quote update exactly as a quote-page address does today: at send, update emails are refused only for a bounced or replaced address (`app/messaging/src/email.rs:777` to `:783`), and each update carries the confirm link until she taps it (`app/messaging/src/update_emails.rs:13`, `:194` to `:201`); only PRIV-031's data-request link needs confirmation (`email.rs:769` to `:776`, `update_emails.rs:336`); this task adds no new gate, and pick codes do not depend on confirmation. (2) On the emergency path step 11a comes right after the step 11 name-and-address answer, which is after the cards (INT-029, `docs/spec/intake.md:33`), so it is never a cards-out precondition and never delays them; that path's cards-out notice uses TXT-032's no-email sentence with the quote-page link; INT-029's address asked again at once after an early accept goes ahead of 11a. Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`. Plan change D-6037 (PF-NEXT8B; Fable's ruling b): split for disjoint files; T892 builds the 11a state, the one store and its purge first. The ten keys are homeowner templates, so this task owns `app/quotes/src/update_texts.rs` and adds them to `NOT_UPDATE_TEXTS` (TD-TXT-25, `app/quotes/src/tests/update_texts.rs:144` to `:157`), nothing else there, and owns the two template files for these keys.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "intake",
+   "deps": [
+    "T860",
+    "T874",
+    "T877",
+    "T719",
+    "T892"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -57197,6 +57463,9 @@
    "owns": [
     "app/intake/src/web_update_choice.rs",
     "app/intake/src/web_dispatch.rs",
+    "app/quotes/src/update_texts.rs",
+    "app/messaging/templates/en.json",
+    "app/messaging/templates/es.json",
     "tests/integration/tests/web_update_choice.rs"
    ],
    "reads": [
@@ -57205,7 +57474,8 @@
     "docs/spec/intake.md",
     "docs/spec/messaging.md",
     "docs/spec/consent.md",
-    "docs/handoff/pf-2026-11-27/web_update_choice_ruling.md"
+    "docs/handoff/pf-2026-11-27/web_update_choice_ruling.md",
+    "docs/handoff/pf-2026-11-28/PF-ES-WEB_opus_verification.md"
    ],
    "requirements": [
     "INT-050",
@@ -57224,13 +57494,15 @@
     "D-5848",
     "D-5989",
     "D-5995",
-    "D-5997"
+    "D-5997",
+    "D-6037",
+    "D-6039"
    ],
    "cites": [],
    "budget": {
-    "files": 3,
-    "lines": 550,
-    "context_pct": 10
+    "files": 6,
+    "lines": 600,
+    "context_pct": 21
    },
    "checks": [
     "Ci",
@@ -57239,7 +57511,7 @@
    ],
    "branch": "claude/task/T878-web-update-choice",
    "prompt": "kit/prompts/T878.md",
-   "acceptance": "TD-INT-59 and TD-INT-60 pass; on the regular path the card and then the question come in one reply, and step 11a is settled by her next reply and never holds the card (an unrecognised reply closes it and acts on the card); it is asked once per request and queues no homeowner text; a stored address is the 'web_chat' update address and her conversation address in one transaction; no number typed on the page is texted and no consent is recorded by the choice; Text and SKIP set nothing and never erase an email channel; an opt-out word or an age stop at either prompt sets nothing; the ten copy keys exist in English and Spanish (draft); every existing test passes unchanged; two Opus review rounds.",
+   "acceptance": "TD-INT-59 and TD-INT-60 pass; on the regular path the card and then the question come in one reply, and her next reply settles step 11a, except the email prompt and the one reply after texts-unavailable, and 11a never holds the card (an unrecognised reply closes it and acts on the card); it is asked once per request and queues no homeowner text; a stored address goes through T892's one store; no number typed on the page is texted and no consent is recorded by the choice; Text and SKIP set nothing and never erase an email channel; an opt-out word or an age stop at either prompt sets nothing; the ten copy keys exist in English and Spanish (draft) and are in `NOT_UPDATE_TEXTS`, and TD-TXT-25 passes; every existing test passes unchanged; two Opus review rounds.",
    "copy": true
   },
   {
@@ -57823,7 +58095,7 @@
    "id": "T890",
    "slug": "clock-composition-e2e",
    "title": "e2e (harness): j1_homeowner in `late`, `ownerSql` dated at `at`, J1's own IP send buckets cleared (T849's e2e half)",
-   "goal": "Plan change D-6034 (Fable's split of T849 under D-6020 part (2)): the e2e half of T849, merged before it, so T849's attempt 6 meets journeys already fixed. Earlier harness tasks own these four files (T173, T227, T536, T847, T861 and the others, all DONE), so this is a `harness` task (CLAUDE.md rule 7). On `main`'s web binary (still `SystemClock` until T849) each change is safe and no assertion changes. (1) D-5955: add `\"**/j1_homeowner.spec.ts\"` to `LATE` in `tests/e2e/playwright.config.ts` with a hunk byte-identical to the kept branch `claude/task/T849-clock-composition-a3` (182ad72: take the `LATE` lines and their two comment lines from `git show 182ad72:tests/e2e/playwright.config.ts`), so T849's later update merge of a3 applies cleanly; the move relies on `j1_homeowner.spec.ts` sorting before `j3_*.spec.ts` within `late` (D-5955). (2) D-5978: `ownerSql` in `tests/e2e/keyed.ts` (`:120` to `:128`) takes `when` from `seedPick`'s `at`: with `at`, the new business's `licensing.license_check` row gets `checked_at` = `at` and `list_date` = `(at AT TIME ZONE 'America/Phoenix')::date`; without `at` its SQL is unchanged (`now()`), so every other caller (`confirm_served.spec.ts`, `confirm_link_served.spec.ts`, `j2_business.spec.ts`, `tests/a11y/j2_keyboard.spec.ts`, `j3.ts:216` and `:272`) runs today's SQL. `j3.ts:362` is the only caller passing `at`; leave `:216` and `:272` unchanged. A future-dated check is safe on `SystemClock`: `roc_check_allows_card` (`app/licensing/src/service.rs:380`) tests only lower bounds (`checked_at >= since`, `list_date >= listed_since`). Update `ownerSql`'s and `seedPick`'s doc comments. (3) D-5998: in `tests/e2e/j1_homeowner.spec.ts`, before J1 step 6 (`:302`), delete only the `portals.code_sends_per_ip:ip:127.0.0.1` and `portals.code_tries_per_ip:ip:127.0.0.1` rows (all `window_start`) from `core.rate_limit`, with a comment citing D-5998 (precedent `tests/e2e/action_links_served.spec.ts:147`); first confirm in a run that the rows' bucket renders the IP as `127.0.0.1` (`ip_bucket`, `app/core/src/rate_limit.rs:198`) and say so in the report. No assertion, product code, limit value or other spec changes; `tests/security/tests/rate_limits.rs` and `tests/integration/tests/pick_code_limits.rs` are not edited. Cross-cutting task (D-6020): right after the first of these changes, run the full e2e suite (`main` and `late`) and the a11y suite at once, before any polishing, and report any plan gap then; run both again before hand-in. J1's clock advance runs only while the app clock is outside Arizona's 8 a.m. to 8 p.m. (`j1_homeowner.spec.ts:216` to `:219`), so only a run in Arizona quiet hours exercises it; say in the report which kind each run was. No Rust changes; the coverage total floor stays 82. Update `docs/decisions.md`.",
+   "goal": "Plan change D-6034 (Fable's split of T849 under D-6020 part (2)): the e2e half of T849, merged before it, so T849's attempt 6 meets journeys already fixed. Earlier harness tasks own these four files (T173, T227, T536, T847, T861 and the others, all DONE), so this is a `harness` task (CLAUDE.md rule 7). On `main`'s web binary (still `SystemClock` until T849) each change is safe and no assertion changes. (1) D-5955: add `\"**/j1_homeowner.spec.ts\"` to `LATE` in `tests/e2e/playwright.config.ts` with a hunk byte-identical to the kept branch `claude/task/T849-clock-composition-a3` (182ad72: take the `LATE` lines and their two comment lines from `git show 182ad72:tests/e2e/playwright.config.ts`), so T849's later update merge of a3 applies cleanly; the move relies on `j1_homeowner.spec.ts` sorting before `j3_*.spec.ts` within `late` (D-5955). (2) D-5978: `ownerSql` in `tests/e2e/keyed.ts` (`:120` to `:128`) takes `when` from `seedPick`'s `at`: with `at`, the new business's `licensing.license_check` row gets `checked_at` = `at` and `list_date` = `(at AT TIME ZONE 'America/Phoenix')::date`; without `at` its SQL is unchanged (`now()`), so every other caller (`confirm_served.spec.ts`, `confirm_link_served.spec.ts`, `j2_business.spec.ts`, `tests/a11y/j2_keyboard.spec.ts`, `j3.ts:216` and `:272`) runs today's SQL. `j3.ts:362` is the only caller passing `at`; leave `:216` and `:272` unchanged. A future-dated check is safe on `SystemClock`: `roc_check_allows_card` (`app/licensing/src/service.rs:380`) tests only lower bounds (`checked_at >= since`, `list_date >= listed_since`). Update `ownerSql`'s and `seedPick`'s doc comments. (3) D-5998: in `tests/e2e/j1_homeowner.spec.ts`, before J1 step 6 (`:302`), delete only the `portals.code_sends_per_ip:ip:127.0.0.1` and `portals.code_tries_per_ip:ip:127.0.0.1` rows (all `window_start`) from `core.rate_limit`, with a comment citing D-5998 (precedent `tests/e2e/action_links_served.spec.ts:147`); first confirm in a run that the rows' bucket renders the IP as `127.0.0.1` (`ip_bucket`, `app/core/src/rate_limit.rs:198`) and say so in the report. No assertion, product code, limit value or other spec changes; `tests/security/tests/rate_limits.rs` and `tests/integration/tests/pick_code_limits.rs` are not edited. Plan change D-6039 (PF-NEWTASKS, Opus-verified): (1) and (3) land together as one change before the early run below: J1 step 6's code-send admission counts at `real_now()` (`app/portals/src/pick_flow.rs:854`) and `late` runs after all of `main` (`tests/e2e/playwright.config.ts:21`, `:38` to `:39`), so the `LATE` move without the bucket reset repeats D-5998's failure; `j3.ts:216` and `:272` stay as they are (about 11.5 hours of headroom against `fresh_active`'s 24 hours, verified). Cross-cutting task (D-6020): right after (1) and (3) are both in place, run the full e2e suite (`main` and `late`) and the a11y suite at once, before any polishing, and report any plan gap then; run both again before hand-in. J1's clock advance runs only while the app clock is outside Arizona's 8 a.m. to 8 p.m. (`j1_homeowner.spec.ts:216` to `:219`), so only a run in Arizona quiet hours exercises it; say in the report which kind each run was. No Rust changes; the coverage total floor stays 82. Update `docs/decisions.md`.",
    "type": "harness",
    "phase": 1,
    "stage": "5",
@@ -57858,7 +58130,8 @@
     "D-5978",
     "D-5998",
     "D-6020",
-    "D-6034"
+    "D-6034",
+    "D-6039"
    ],
    "cites": [],
    "budget": {
@@ -57879,7 +58152,7 @@
    "id": "T891",
    "slug": "clock-composition-portal",
    "title": "server tests: a served Confirm after a 100-day control-clock advance lands in the current month's statement CSV",
-   "goal": "Plan change D-6034 (Fable's split of T849): this sentence moved here from T849's goal by that logged decision, not weakened: T849's kept test (`app/server/tests/clock_composition.rs` on `claude/task/T849-clock-composition-a3`) calls `confirm_and_pay` directly and reads a now ± 24 hours statement window, so it never met it. After T849 the e2e web binary serves Confirm on the control clock (D-5836) while the business portal stays on `SystemClock`. In a new `app/server/tests/clock_composition_portal.rs`, with a small local `Clock` impl (`now()` advanced, `real_now()` at system time, as T849's test file does): a business session issued at real time, then a 100-day advance, then a served Confirm through `portals::api::confirm_routes` built with T849's dual clock and a fake Stripe that answers success (pattern: `app/server/tests/confirm_route.rs`, its `FakeStripe` and the production `PickReleaser`) opens Confirm and the charge lands; then `GET /b/billing/statement.csv` for the current Arizona month (the portal's `this_month`, `app/server/src/business_portal.rs:357`; pattern `app/server/tests/business_portal_route.rs:941` to `:966`) equals the ledger's rows for that charge. In the same file: the accepted-quote task's `run_at` for that pick is at the release instant (T849's `settle_at`), and after the advance a session and a rate-limit row issued at real time survive the worker's session sweep and rate-limit prune (cutoff at `real_now()`, T849). Tests only and fake data only; no product code changes, and a case that needs one is a `PLAN GAP:` report. T126 (the end-of-Phase-1 cleanup) and T127 (the account checkpoint) depend on this task, so it cannot be forgotten (D-6034). Coverage floors unchanged (total 82). Update `docs/decisions.md`.",
+   "goal": "Plan change D-6034 (Fable's split of T849): this sentence moved here from T849's goal by that logged decision, not weakened: T849's kept test (`app/server/tests/clock_composition.rs` on `claude/task/T849-clock-composition-a3`) calls `confirm_and_pay` directly and reads a now ± 24 hours statement window, so it never met it. After T849 the e2e web binary serves Confirm on the control clock (D-5836) while the business portal stays on `SystemClock`. In a new `app/server/tests/clock_composition_portal.rs`, with a small local `Clock` impl (`now()` advanced, `real_now()` at system time, as T849's test file does): a business session issued at real time, then a 100-day advance, then the charge lands at the advanced instant as T849's test lands it (`confirm_and_pay`, `clock_composition.rs` on a3); then, through the public `askhava_server::build_router_with_clock` (`app/server/src/lib.rs:792` on a3) given the advanced clock, `GET /b/billing/statement.csv` for the current Arizona month (the portal's `this_month`, `app/server/src/business_portal.rs:357`; pattern `app/server/tests/business_portal_route.rs:941` to `:966`) equals the ledger's rows in that real month, the advanced-instant charge absent (D-6039: the portal reads the system clock, `lib.rs:788` to `:791` on a3, under the dual clock of D-5955). Plan change D-6039 (PF-NEWTASKS): the served Confirm's clock wiring is proven by e2e J3 and T849's own `clock_composition.rs`, not here; the composed router accepts only the real `StripePayments` (`lib.rs:541` to `:554`, `:1886` on a3), so this task claims no served fake-Stripe Confirm and adds no product-code seam. In the same file: the accepted-quote task's `run_at` for that pick is at the release instant (T849's `settle_at`), and after the advance a session and a rate-limit row issued at real time survive the worker's session sweep and rate-limit prune (cutoff at `real_now()`, T849). Tests only and fake data only; no product code changes, and a case that needs one is a `PLAN GAP:` report. T126 (the end-of-Phase-1 cleanup) and T127 (the account checkpoint) depend on this task, so it cannot be forgotten (D-6034). Coverage floors unchanged (total 82). Update `docs/decisions.md`.",
    "type": "build",
    "phase": 1,
    "stage": "5",
@@ -57910,7 +58183,8 @@
    "tests": [],
    "decisions": [
     "D-5836",
-    "D-6034"
+    "D-6034",
+    "D-6039"
    ],
    "cites": [],
    "budget": {
