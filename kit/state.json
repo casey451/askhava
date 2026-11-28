@@ -27242,7 +27242,8 @@
     "T869",
     "T870",
     "T876",
-    "T879"
+    "T879",
+    "T891"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -27317,7 +27318,9 @@
     "T886",
     "T889",
     "T887",
-    "T888"
+    "T888",
+    "T885",
+    "T891"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -124502,7 +124505,8 @@
     "T707",
     "T854",
     "T847",
-    "T861"
+    "T861",
+    "T890"
    ],
    "status": "QUEUED",
    "attempts": 5,
@@ -126716,7 +126720,8 @@
   {
    "id": "T873",
    "deps": [
-    "T864"
+    "T864",
+    "T862"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -127127,6 +127132,43 @@
    "attempts": 0,
    "slug": "over-budget-outcome",
    "type": "harness",
+   "stage": "5"
+  },
+  {
+   "id": "T885",
+   "deps": [
+    "T753"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "architecture-parts-shared",
+   "type": "harness",
+   "stage": "5"
+  },
+  {
+   "id": "T890",
+   "deps": [
+    "T681",
+    "T707",
+    "T854",
+    "T847",
+    "T861"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "clock-composition-e2e",
+   "type": "harness",
+   "stage": "5"
+  },
+  {
+   "id": "T891",
+   "deps": [
+    "T849"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "clock-composition-portal",
+   "type": "build",
    "stage": "5"
   }
  ],
@@ -135793,7 +135835,7 @@
    }
   }
  },
- "updated_at": "2026-11-28T18:19:49Z",
+ "updated_at": "2026-11-28T18:28:20Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -135892,7 +135934,7 @@
   ]
  },
  "runner_sha": "34f4a19c2edef7bfbb11d8e3e6d25e6d4cc038d0",
- "starter": "manual",
+ "starter": "actions",
  "smoke_runs": [
   {
    "sha": "703f1b55401fe152096746097375aa07db11f6ca",
