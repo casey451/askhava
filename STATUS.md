@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-28T15:05:17Z by runner df6cb2216aba (actions).
+Updated 2026-11-28T15:06:06Z by runner 2bd1d51d11b0 (actions).
 
 **Idle since 15:03Z; 698 of 821 done; week 26% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -9,7 +9,7 @@ Updated 2026-11-28T15:05:17Z by runner df6cb2216aba (actions).
 - **Lane:** idle since 15:03Z (no task in progress)
 - **Week:** 26% used, 144.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 15:05Z, 0 min before this update
-- **Keeper:** last ran 13:08Z, next wake 13:28Z
+- **Keeper:** last ran 15:06Z, next wake 15:26Z
 
 ## Needs attention
 - BLOCKED T881: plan gap reported: PLAN GAP: outside ownership: kit/state_schema.json
@@ -18,7 +18,7 @@ Second conflict: goal change (3) (wip_used no longer stops a later attempt's hea
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T881 (since 2026-11-28T13:07:02Z, no attempt used; a plan change fixes it): outside ownership: kit/state_schema.json
-- Strict plan check red: 59 problem(s) on tasks still to run (+608 on DONE tasks); first: T704: stored context_pct 38% but it measures 45%; regenerate
+- Strict plan check red: 59 problem(s) on tasks still to run (+608 on DONE tasks); first: T704: stored context_pct 38% but it measures 44%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
