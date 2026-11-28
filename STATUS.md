@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-28T21:10:56Z by runner 8847052f6e2d (actions).
+Updated 2026-11-28T21:17:19Z by runner 52fa774e84c4 (actions).
 
 **Idle since 21:08Z; 699 of 830 done; week 31% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-11-28T21:10:56Z by runner 8847052f6e2d (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 21:08Z (no task in progress)
 - **Week:** 31% used, 134.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:10Z, 0 min before this update
+- **Last run:** 21:11Z, 5 min before this update
 - **Keeper:** last ran 21:10Z, next wake 21:30Z
 
 ## Needs attention
@@ -52,8 +52,8 @@ Updated 2026-11-28T21:10:56Z by runner 8847052f6e2d (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 487 of 736 (66.2%) · partial 240 · unstarted 9
-**Tasks merged (throughput only):** 699 of 828
+**Requirements verified:** 483 of 736 (65.6%) · partial 244 · unstarted 9
+**Tasks merged (throughput only):** 699 of 830
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -62,7 +62,7 @@ Updated 2026-11-28T21:10:56Z by runner 8847052f6e2d (actions).
 | businesses | 37 | 20 | 1 | 58 |
 | calls | 18 | 7 | 0 | 25 |
 | consent | 20 | 15 | 0 | 35 |
-| fees | 27 | 25 | 0 | 52 |
+| fees | 24 | 28 | 0 | 52 |
 | intake | 11 | 32 | 1 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
 | licensing | 41 | 7 | 0 | 48 |
@@ -71,7 +71,7 @@ Updated 2026-11-28T21:10:56Z by runner 8847052f6e2d (actions).
 | ops-recovery | 37 | 16 | 1 | 54 |
 | privacy | 14 | 17 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 39 | 17 | 0 | 56 |
+| quotes-pick | 38 | 18 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
 | security | 28 | 24 | 3 | 55 |
 | terms | 35 | 0 | 0 | 35 |
@@ -89,7 +89,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 342 of 401 done
+- stage 5: 342 of 402 done
 - stage 6: 0 of 75 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
