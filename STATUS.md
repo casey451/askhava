@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-28T15:03:48Z by runner df6cb2216aba (actions).
+Updated 2026-11-28T15:04:31Z by runner df6cb2216aba (actions).
 
-**Building: T857 in progress since 13:35Z; 698 of 821 done; week 25% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 15:03Z; 698 of 821 done; week 25% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 698 of 821 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T857 claimed 13:35Z, lease until 18:00Z
+- **Lane:** idle since 15:03Z (no task in progress)
 - **Week:** 25% used, 144.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:01Z, 2 min before this update
+- **Last run:** 15:01Z, 3 min before this update
 - **Keeper:** last ran 13:08Z, next wake 13:28Z
 
 ## Needs attention
@@ -23,8 +23,9 @@ Second conflict: goal change (3) (wip_used no longer stops a later attempt's hea
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T857 | intake: `queue_text` and `queue_body` behind the guard; a pa | MERGE_PENDING | 2 | 87 min | 15:03Z | Reviewer after the findings round still ended FINDINGS (head 087e75d9e56d022ae4ccc32727da20b554b306d1): app/intake/CLAUD |
 | T881 | runner (harness): a blocked or stopped attempt's work is kep | BLOCKED | 1 | 7 min | 13:07Z | PLAN GAP: outside ownership: kit/state_schema.json / The wip.kind enum (kit/state_schema.json:429-434) is ["review","pla |
-| T857 | intake: `queue_text` and `queue_body` behind the guard; a pa | QUEUED | 1 | 2 h 29 min | 12:51Z | Reviewer after the findings round still ended FINDINGS (head 087e75d9e56d022ae4ccc32727da20b554b306d1): app/intake/CLAUD |
+| T857 | intake: `queue_text` and `queue_body` behind the guard; a pa | QUEUED | 1 | 2 h 29 min | 12:51Z |  |
 | T872 | intake: the age stop closes and purges even when its text is | done | 1 | 73 min | 08:47Z |  |
 | T879 | harness: a flake-run workflow that runs named tests many tim | done | 2 | 57 min | 06:56Z | Reviewer after the findings round still ends REVIEW-VERDICT: FINDINGS (head 97d7be0793d47a6bd0fca5b8b6517f58cab29aaf). F |
 | T879 | harness: a flake-run workflow that runs named tests many tim | QUEUED | 1 | 62 min | 05:51Z |  |
@@ -97,7 +98,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T857 (lease until 2026-11-28T18:00:29Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T881", "at": "2026-11-28T13:07:02Z", "output_tokens": 28923, "cache_read_input_tokens": 1566975, "input_tokens": 59, "cache_creation_input_tokens": 103111}
+- {"task": "T857", "at": "2026-11-28T15:03:45Z", "input_tokens": 73, "cache_creation_input_tokens": 69960, "output_tokens": 10480, "cache_read_input_tokens": 1118950}
