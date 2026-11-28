@@ -429,7 +429,9 @@
               "kind": {
                 "enum": [
                   "review",
-                  "plan_gap"
+                  "plan_gap",
+                  "stopped",
+                  "blocked"
                 ]
               },
               "at": {
