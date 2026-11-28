@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-28T15:34:51Z by runner a4537200e95b (actions).
+Updated 2026-11-28T15:38:08Z by runner a4537200e95b (actions).
 
-**Idle since 15:30Z; 699 of 821 done; week 26% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T865 in progress since 15:37Z; 699 of 821 done; week 26% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 699 of 821 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 15:30Z (no task in progress)
-- **Week:** 26% used, 144.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:20Z, 14 min before this update
+- **Lane:** lane 1: T865 claimed 15:37Z, lease until 18:37Z
+- **Week:** 26% used, 142.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
+- **Last run:** 15:35Z, 2 min before this update
 - **Keeper:** last ran 15:13Z, next wake 15:33Z
 
 ## Needs attention
@@ -82,7 +82,7 @@ Second conflict: goal change (3) (wip_used no longer stops a later attempt's hea
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-11-28T13:07:37Z (week)): week: 50.0M used, 144.0M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-12T12:04:35Z.
+- Pacing (session_reading 2026-11-28T15:13:18Z (week)): week: 52.0M used, 142.0M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-12T14:33:38Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -97,7 +97,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T865 (lease until 2026-11-28T18:37:50Z)
 
 ## Last usage reading
 - {"task": "T857", "at": "2026-11-28T15:03:45Z", "input_tokens": 73, "cache_creation_input_tokens": 69960, "output_tokens": 10480, "cache_read_input_tokens": 1118950}

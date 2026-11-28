@@ -11798,3 +11798,4 @@
 - 2026-11-28T15:13:18Z runner 960d7b15f8b1 (actions): {}
 - 2026-11-28T15:13:56Z runner 960d7b15f8b1 (actions): {}
 - 2026-11-28T15:34:51Z runner a4537200e95b (actions): {"T857": "MERGE_PENDING -> DONE"}
+- 2026-11-28T15:38:08Z runner a4537200e95b (actions): {"T865": "QUEUED -> IN_PROGRESS"}; T865 estimated 728k tokens (calibrated); week has 142.0M left (no five-hour budget, D-3056) (session_reading 2026-11-28T15:13:18Z (week)); claimed
