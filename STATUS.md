@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-28T16:12:53Z by runner a4537200e95b (manual).
+Updated 2026-11-28T16:23:18Z by runner deb2daedf917 (actions).
 
-**Building: T865 in progress since 15:37Z; 699 of 821 done; week 26% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T865 in progress since 15:37Z; 699 of 822 done; week 26% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 699 of 821 build tasks (owner gates not counted)
+- **Tasks done:** 699 of 822 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T865 claimed 15:37Z, lease until 18:50Z
+- **Lane:** lane 1: T865 claimed 15:37Z, lease until 19:23Z
 - **Week:** 26% used, 142.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:12Z, 0 min before this update
+- **Last run:** 16:13Z, 10 min before this update
 - **Keeper:** last ran 15:13Z, next wake 15:33Z
 
 ## Needs attention
@@ -18,7 +18,7 @@ Second conflict: goal change (3) (wip_used no longer stops a later attempt's hea
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T881 (since 2026-11-28T13:07:02Z, no attempt used; a plan change fixes it): outside ownership: kit/state_schema.json
-- Strict plan check red: 59 problem(s) on tasks still to run (+608 on DONE tasks); first: T704: stored context_pct 38% but it measures 45%; regenerate
+- Strict plan check red: 61 problem(s) on tasks still to run (+609 on DONE tasks); first: T704: stored context_pct 38% but it measures 45%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -36,6 +36,7 @@ Second conflict: goal change (3) (wip_used no longer stops a later attempt's hea
 | T749 | messaging: the unused `business_pick_waiting` text template  | check_failed | 1 | 44 min | 16:48Z | Ci: failure; Checks: failure / Checks failed at step: Rust build (the one boundary build) and tests (all but SPLIT_TESTS |
 
 ### Plan and harness merges on main
+- 16:22Z Plan: split docs/architecture.md into an index and part files, re-point QUEUED reads; T885 (D-6022) (#1535)
 - 14:30Z Plan: per-attempt budget (T889, T887) and runner-side E2e/Ally before review (T888) (D-6028) (#1537)
 - 13:29Z Plan: efficiency 2: pre-claim split check, cross-cutting pre-flights, flake-run first, T884 runner-side smoke, T886 doc-only review fixes, T857 narrowed,
 - 12:32Z Plan: efficiency changes: early full e2e for cross-cutting tasks, split after a second plan gap, keep blocked work (T881, T882), checklist and goal cap (
@@ -49,35 +50,34 @@ Second conflict: goal change (3) (wip_used no longer stops a later attempt's hea
 - 17:02Z Plan: one task at a time, token use assessed after each (D-5980) (#1516)
 - 16:39Z Plan: pre-flight fixes before claim (D-5979) (#1515)
 - 16:31Z Plan: T849 seeds J3's licence check at the app clock (D-5978) (#1514)
-- 16:15Z Plan: efficiency fixes (D-5971); T734 owns its template line, T862 split with T870 (D-5972) (#1513)
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 375 of 736 (51.0%) · partial 352 · unstarted 9
+**Requirements verified:** 486 of 736 (66.0%) · partial 241 · unstarted 9
 **Tasks merged (throughput only):** 699 of 821
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 22 | 13 | 0 | 35 |
-| ai | 7 | 19 | 3 | 29 |
-| businesses | 27 | 30 | 1 | 58 |
+| accessibility | 30 | 5 | 0 | 35 |
+| ai | 11 | 15 | 3 | 29 |
+| businesses | 37 | 20 | 1 | 58 |
 | calls | 18 | 7 | 0 | 25 |
-| consent | 13 | 22 | 0 | 35 |
-| fees | 25 | 27 | 0 | 52 |
-| intake | 10 | 33 | 1 | 44 |
-| job-cards | 15 | 9 | 0 | 24 |
-| licensing | 34 | 14 | 0 | 48 |
-| lifecycle | 22 | 6 | 0 | 28 |
-| messaging | 23 | 22 | 0 | 45 |
-| ops-recovery | 20 | 33 | 1 | 54 |
-| privacy | 9 | 22 | 0 | 31 |
-| quiet-hours | 4 | 5 | 0 | 9 |
-| quotes-pick | 31 | 25 | 0 | 56 |
+| consent | 19 | 16 | 0 | 35 |
+| fees | 27 | 25 | 0 | 52 |
+| intake | 11 | 32 | 1 | 44 |
+| job-cards | 17 | 7 | 0 | 24 |
+| licensing | 41 | 7 | 0 | 48 |
+| lifecycle | 23 | 5 | 0 | 28 |
+| messaging | 25 | 20 | 0 | 45 |
+| ops-recovery | 37 | 16 | 1 | 54 |
+| privacy | 14 | 17 | 0 | 31 |
+| quiet-hours | 5 | 4 | 0 | 9 |
+| quotes-pick | 39 | 17 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 12 | 40 | 3 | 55 |
-| terms | 29 | 6 | 0 | 35 |
-| website | 16 | 14 | 0 | 30 |
-| wording | 28 | 4 | 0 | 32 |
+| security | 27 | 25 | 3 | 55 |
+| terms | 35 | 0 | 0 | 35 |
+| website | 29 | 1 | 0 | 30 |
+| wording | 31 | 1 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
@@ -97,7 +97,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T865 (lease until 2026-11-28T18:50:14Z)
+- T865 (lease until 2026-11-28T19:23:17Z)
 
 ## Last usage reading
 - {"task": "T857", "at": "2026-11-28T15:03:45Z", "input_tokens": 73, "cache_creation_input_tokens": 69960, "output_tokens": 10480, "cache_read_input_tokens": 1118950}
