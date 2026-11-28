@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T865",
+ "current": "T881",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -127084,12 +127084,12 @@
     "T843",
     "T869"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 1,
    "slug": "keep-blocked-work",
    "type": "harness",
    "stage": "5",
-   "attempt_started_at": "2026-11-28T12:59:26Z",
+   "attempt_started_at": "2026-11-28T20:04:19Z",
    "decision_ids": [
     6023,
     6024,
@@ -127097,13 +127097,7 @@
     6026,
     6027
    ],
-   "progress": [
-    {
-     "at": "2026-11-28T13:05:35Z",
-     "attempt": 1,
-     "note": "plan gap; done: cycle.py/wip.py/tests drafted; next: report PLAN GAP kit/state_schema.json wip.kind enum; tests: 42 pass 2 fail; turns: 20"
-    }
-   ],
+   "progress": [],
    "reason": null,
    "last_failure": "PLAN GAP: outside ownership: kit/state_schema.json\nThe wip.kind enum (kit/state_schema.json:429-434) is [\"review\",\"plan_gap\"]. T881's acceptance line (kit/prompts/T881.md:11) needs scripts/check_state.py to pass on wip records of kinds stopped and blocked, so the schema must gain both kinds. T881 owns only runner/cycle.py, runner/wip.py and tests/test_runner_wip.py (T881.md:37-39, :45).\nSecond conflict: goal change (3) (wip_used no longer stops a later attempt's head being kept) breaks tests/test_runner_wip.py:180 (`\"wip\" not in entry`), which is not in the prompt's superseded-assertion list (:132, :146-150, :164-172, :97-103). Smallest plan fix: add that line to the list, with a docs/decisions.md entry.\nProof: pytest tests/test_runner_wip.py::test_check_state_reads_a_wip_record_of_each_kind fails with \"state.tasks[0].wip.kind: 'stopped' is not one of ['review', 'plan_gap']\". Reviewer a757becb6ba2e86e5 confirmed both points at HEAD 56386cb11f4378ad8145ddcb806ef599f6f2b8c6.\nre-queued after plan fix D-6035: D-6021 (PR #1534) and D-6035 (PR #1540, 34f4a19): T881 owns kit/state_schema.json (wip.kind gains stopped and blocked), tests/test_runner_wip.py:180 superseded; permission blocks keep nothing; safety log exact-or-prefix match; offered WIP sha is the ancestry base",
    "history": [
@@ -127385,7 +127379,7 @@
    "cache_creation_input_tokens": 145633,
    "cache_read_input_tokens": 2070653
   },
-  "source": "session_reading 2026-11-28T17:43:44Z (week)",
+  "source": "session_reading 2026-11-28T19:35:10Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -135970,8 +135964,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T881": {
-    "estimated_bytes": 273038,
-    "estimated_tokens": 779356,
+    "estimated_bytes": 299864,
+    "estimated_tokens": 853982,
     "usage_counting": "message_id",
     "output_tokens": 28923,
     "cache_read_input_tokens": 1566975,
@@ -136016,7 +136010,7 @@
    }
   }
  },
- "updated_at": "2026-11-28T19:56:32Z",
+ "updated_at": "2026-11-28T20:04:49Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -136117,14 +136111,6 @@
  "runner_sha": "8847052f6e2d62e9abc7558a9670ac75497e8574",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "febc73c2ddbc732b28ceed160a5dce512ae8d67e",
-   "ok": true,
-   "at": "2026-11-27T13:17:56Z",
-   "why": "start routine (ancestry reuse of 7678ecacb504, 2026-11-27T12:40:10Z)",
-   "reused": "2026-11-27T12:40:10Z",
-   "base": "7678ecacb5043be1b3f859b7373db32ceacc063e"
-  },
   {
    "sha": "febc73c2ddbc732b28ceed160a5dce512ae8d67e",
    "ok": true,
@@ -136271,24 +136257,32 @@
    "at": "2026-11-28T18:28:19Z",
    "why": "start routine (pre-session)",
    "seconds": 1176
+  },
+  {
+   "sha": "7a94dbf959961efe1b81f25adfc3d643fc5ec68b",
+   "ok": true,
+   "at": "2026-11-28T20:04:19Z",
+   "why": "start routine (ancestry reuse of 34f4a19c2ede, 2026-11-28T18:28:19Z)",
+   "reused": "2026-11-28T18:28:19Z",
+   "base": "34f4a19c2edef7bfbb11d8e3e6d25e6d4cc038d0"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T865 estimated 439k tokens (calibrated); week has 138.0M left (no five-hour budget, D-3056) (session_reading 2026-11-28T17:43:44Z (week)); claimed",
-  "at": "2026-11-28T18:28:19Z",
+  "last": "T881 estimated 854k tokens (calibrated); week has 134.0M left (no five-hour budget, D-3056) (session_reading 2026-11-28T19:35:10Z (week)); claimed",
+  "at": "2026-11-28T20:04:19Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 56000000,
+    "used": 60000000,
     "budget": 194000000,
-    "left": 138000000,
+    "left": 134000000,
     "resets_at": "2026-12-03T17:00:00Z"
    }
   },
-  "remaining_estimate": 326763637,
-  "projected_finish": "2026-12-10T13:26:33Z"
+  "remaining_estimate": 331114970,
+  "projected_finish": "2026-12-10T18:48:39Z"
  },
  "main_red_history": [
   {
