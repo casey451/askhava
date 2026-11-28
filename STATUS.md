@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-28T15:06:06Z by runner 2bd1d51d11b0 (actions).
+Updated 2026-11-28T15:12:37Z by runner 960d7b15f8b1 (actions).
 
 **Idle since 15:03Z; 698 of 821 done; week 26% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-11-28T15:06:06Z by runner 2bd1d51d11b0 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 15:03Z (no task in progress)
 - **Week:** 26% used, 144.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:05Z, 0 min before this update
+- **Last run:** 15:06Z, 5 min before this update
 - **Keeper:** last ran 15:06Z, next wake 15:26Z
 
 ## Needs attention
@@ -55,7 +55,7 @@ Second conflict: goal change (3) (wip_used no longer stops a later attempt's hea
 ## Progress (requirements verified)
 
 **Requirements verified:** 486 of 736 (66.0%) · partial 241 · unstarted 9
-**Tasks merged (throughput only):** 698 of 818
+**Tasks merged (throughput only):** 698 of 821
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -91,7 +91,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 341 of 390 done
+- stage 5: 341 of 393 done
 - stage 6: 0 of 75 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done

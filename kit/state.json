@@ -27314,7 +27314,10 @@
     "T882",
     "T883",
     "T884",
-    "T886"
+    "T886",
+    "T889",
+    "T887",
+    "T888"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -58835,7 +58838,10 @@
     "T773",
     "T835",
     "T843",
-    "T881"
+    "T881",
+    "T889",
+    "T887",
+    "T888"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -126933,6 +126939,54 @@
    "slug": "reviewer-doc-only-fix",
    "type": "harness",
    "stage": "5"
+  },
+  {
+   "id": "T887",
+   "deps": [
+    "T889",
+    "T881",
+    "T882",
+    "T883",
+    "T884",
+    "T886"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "attempt-budget",
+   "type": "harness",
+   "stage": "5"
+  },
+  {
+   "id": "T888",
+   "deps": [
+    "T889",
+    "T887",
+    "T881",
+    "T882",
+    "T883",
+    "T884",
+    "T886"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "runner-hand-in-suites",
+   "type": "harness",
+   "stage": "5"
+  },
+  {
+   "id": "T889",
+   "deps": [
+    "T881",
+    "T882",
+    "T883",
+    "T884",
+    "T886"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "over-budget-outcome",
+   "type": "harness",
+   "stage": "5"
   }
  ],
  "owner_waits": [],
@@ -135584,7 +135638,7 @@
    }
   }
  },
- "updated_at": "2026-11-28T15:06:06Z",
+ "updated_at": "2026-11-28T15:12:37Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -135682,7 +135736,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "2bd1d51d11b0cd5d5b84f4d18329a6670105a364",
+ "runner_sha": "960d7b15f8b15b0f9a2829a84e47a1cc38f52466",
  "starter": "actions",
  "smoke_runs": [
   {
