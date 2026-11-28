@@ -34169,7 +34169,9 @@
     "T870",
     "T876",
     "T879",
-    "T891"
+    "T891",
+    "T894",
+    "T895"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -34228,7 +34230,8 @@
     "D-4709",
     "D-4925",
     "D-5385",
-    "D-5387"
+    "D-5387",
+    "D-6038"
    ],
    "cites": [
     "BUILD_BRIEF.md:488",
@@ -35704,7 +35707,9 @@
     "T887",
     "T888",
     "T885",
-    "T891"
+    "T891",
+    "T894",
+    "T895"
    ],
    "model": null,
    "effort": null,
@@ -35719,7 +35724,8 @@
     "D-3856",
     "D-4392",
     "D-5278",
-    "D-6021"
+    "D-6021",
+    "D-6038"
    ],
    "cites": [
     "BUILD_BRIEF.md:174"
@@ -55478,7 +55484,7 @@
    "id": "T849",
    "slug": "clock-composition",
    "title": "server: the e2e web binary serves J1/J2 business time from the test-control clock",
-   "goal": "Plan change D-5836 (Fable C1 to C5 with the overseer's round-1 corrections; after T848 and T854). The web binary takes `control.clock()` once (`app/server/src/main.rs:63` to `:75`; the worker already does, `bin/worker.rs:49` to `:50`) and passes clones into new `build_router_with_clock`, `webhooks_with_clock` and `stripe_webhook_with_clock` constructors in `app/server/src/lib.rs`; the old functions stay as `SystemClock` wrappers with their signatures, because about 50 DONE test files call `build_router(pool, Router::new(), ...)` (e.g. `app/server/tests/action_links_route.rs:161`). The clock reaches `Webhooks.clock` (`lib.rs:962`: inbound SMS dispatch `inbound_text.rs:350`, voice, voice status and call status through the shared Arc, `lib.rs:993`), the pick flow (`lib.rs:672`), the quote page (`lib.rs:837`), action links (`lib.rs:591`), feedback (`lib.rs:598`), check-in (`app/server/src/checkin.rs:19`, merged at `lib.rs:599`) and `stripe_webhook` (`app/server/src/release_sink.rs:492`: `PickReleaser` `:121`, `:139`, Confirm, Stripe dispatch). Settling: `app/picks/src/settle.rs` gains `settle_at(tx, cleared, at)`, and `settle` stays as its `Timestamp::now()` wrapper; `settle_at` uses `at` for Connected (`:114`), `end_pending` (`:115`) and the accepted-quote task's `run_at` (`:164`); `release_sink.rs:167` and `:394` call `settle_at` with the release instant, so day 3's check-in is due from the release. The worker's session sweep and rate-limit prune take their cutoff from `real_now()` and keep their scheduling on `now()` (the daily dedupe chain, `migrations/0020_core_task_queue.sql:22`, `app/core/src/tasks.rs:180`, must stay on the worker clock): `run_session_sweep_at` (`app/portals/src/session.rs:274` to `:286`, scheduling through `schedule_session_sweep` `:258`) and `run_prune_at` (`app/core/src/rate_limit.rs:332` to `:342`) each gain a variant taking `(schedule_now, cutoff_now)`, the old functions kept as wrappers passing one instant to both, and `lib.rs:2964` to `:2969` call the variants with `at.now()` and `at.real_now()`. Stay on `SystemClock`: the business portal (its statement month, `business_portal.rs:368`, `:415`, compares with `ledger_entry.recorded_at`, a database `DEFAULT now()`, `migrations/0090_payments_ledger.sql:21`), owner pages, help and digest (`lib.rs:476`, `:482`), RefusalLog (`lib.rs:676`), the job page, sign-in and sign-up, and the worker's Stripe hooks (`lib.rs:1144`). The release build is unchanged (`test_control.rs:86` to `:96`; `:163` to `:165` refuses Test and Live) and no TestControl error is replaced by system time. Tests in `app/server/tests/clock_composition.rs`, built with `*_with_clock` and an advanced clock: a signed inbound text after a 3-day advance is stored at the advanced instant; the router composes with no webhook keys; a Stripe webhook signed at real time after a 5-day advance is accepted and settles once; a released pick's Connected `status_at` equals the release instant; a session the sweep runs over after the advance is kept. Tests use a small local `Clock` impl defined in the test file (`now()` advanced, `real_now()` at system time), since `ManualClock`'s `real_now()` equals its `now()`. Update `docs/architecture.md` (the composition) and `docs/decisions.md`. Plan change D-6034 (Fable's split of T849): the e2e changes of D-5955 (the `LATE` glob), D-5978 (`ownerSql` dated at `at`) and D-5998 (J1's IP send buckets) are T890's, merged before this task; this task owns no e2e file and makes no e2e change. The served 100-day Confirm and the current-month statement CSV check are T891's (D-6034). It stays a `harness` task (D-5955) on Opus with an Opus reviewer. Attempt 6 continues the kept branch `claude/task/T849-clock-composition-a3` (182ad72) as the runner prepares it, after its update merge with `main` (a3's `LATE` hunk equals T890's, so that file merges cleanly); never recreate, rebase or reset it. Coverage floors: `app/picks/src/settle.rs` 95, `app/server/src/release_sink.rs` 78, total 82. Plan change D-6020 (cross-cutting task): right after the first core change, run the full e2e suite (`main` and `late`) at once, before any polishing, and report any plan gap then; run it again before hand-in. Plan change D-6022: if merging main conflicts on `docs/architecture.md` because of D-6022's split, put your kept §2 note in the index (`docs/architecture.md`) per D-6022, unchanged in wording.",
+   "goal": "Plan change D-5836 (Fable C1 to C5 with the overseer's round-1 corrections; after T848 and T854). The web binary takes `control.clock()` once (`app/server/src/main.rs:63` to `:75`; the worker already does, `bin/worker.rs:49` to `:50`) and passes clones into new `build_router_with_clock`, `webhooks_with_clock` and `stripe_webhook_with_clock` constructors in `app/server/src/lib.rs`; the old functions stay as `SystemClock` wrappers with their signatures, because about 50 DONE test files call `build_router(pool, Router::new(), ...)` (e.g. `app/server/tests/action_links_route.rs:161`). The clock reaches `Webhooks.clock` (`lib.rs:962`: inbound SMS dispatch `inbound_text.rs:350`, voice, voice status and call status through the shared Arc, `lib.rs:993`), the pick flow (`lib.rs:672`), the quote page (`lib.rs:837`), action links (`lib.rs:591`), feedback (`lib.rs:598`), check-in (`app/server/src/checkin.rs:19`, merged at `lib.rs:599`) and `stripe_webhook` (`app/server/src/release_sink.rs:492`: `PickReleaser` `:121`, `:139`, Confirm, Stripe dispatch). Settling: `app/picks/src/settle.rs` gains `settle_at(tx, cleared, at)`, and `settle` stays as its `Timestamp::now()` wrapper; `settle_at` uses `at` for Connected (`:114`), `end_pending` (`:115`) and the accepted-quote task's `run_at` (`:164`); `release_sink.rs:167` and `:394` call `settle_at` with the release instant, so day 3's check-in is due from the release. The worker's session sweep and rate-limit prune take their cutoff from `real_now()` and keep their scheduling on `now()` (the daily dedupe chain, `migrations/0020_core_task_queue.sql:22`, `app/core/src/tasks.rs:180`, must stay on the worker clock): `run_session_sweep_at` (`app/portals/src/session.rs:274` to `:286`, scheduling through `schedule_session_sweep` `:258`) and `run_prune_at` (`app/core/src/rate_limit.rs:332` to `:342`) each gain a variant taking `(schedule_now, cutoff_now)`, the old functions kept as wrappers passing one instant to both, and `lib.rs:2964` to `:2969` call the variants with `at.now()` and `at.real_now()`. Stay on `SystemClock`: the business portal (its statement month, `business_portal.rs:368`, `:415`, compares with `ledger_entry.recorded_at`, a database `DEFAULT now()`, `migrations/0090_payments_ledger.sql:21`), owner pages, help and digest (`lib.rs:476`, `:482`), RefusalLog (`lib.rs:676`), the job page, sign-in and sign-up, and the worker's Stripe hooks (`lib.rs:1144`). The release build is unchanged (`test_control.rs:86` to `:96`; `:163` to `:165` refuses Test and Live) and no TestControl error is replaced by system time. Tests in `app/server/tests/clock_composition.rs`, built with `*_with_clock` and an advanced clock: a signed inbound text after a 3-day advance is stored at the advanced instant; the router composes with no webhook keys; a Stripe webhook signed at real time after a 5-day advance is accepted and settles once; a released pick's Connected `status_at` equals the release instant; a session the sweep runs over after the advance is kept. Tests use a small local `Clock` impl defined in the test file (`now()` advanced, `real_now()` at system time), since `ManualClock`'s `real_now()` equals its `now()`. Update `docs/architecture.md` (the composition) and `docs/decisions.md`. Plan change D-6034 (Fable's split of T849): the e2e changes of D-5955 (the `LATE` glob), D-5978 (`ownerSql` dated at `at`) and D-5998 (J1's IP send buckets) are T890's, merged before this task; this task owns no e2e file and makes no e2e change. The served 100-day Confirm and the current-month statement CSV check are T891's (D-6034). It stays a `harness` task (D-5955) on Opus with an Opus reviewer. Attempt 6 continues the kept branch `claude/task/T849-clock-composition-a3` (182ad72) as the runner prepares it, after its update merge with `main` (a3's `LATE` hunk equals T890's, so that file merges cleanly); never recreate, rebase or reset it. Plan change D-6039: a3's 866 changed lines in its owned files (against its merge base with `main`) carry over (D-5978) and are not this attempt's new work; new attempt-6 work is held to about 150 lines, so the budget stop rule raises no plan gap on the carried-over lines. Coverage floors: `app/picks/src/settle.rs` 95, `app/server/src/release_sink.rs` 78, total 82. Plan change D-6020 (cross-cutting task): right after the first core change, run the full e2e suite (`main` and `late`) at once, before any polishing, and report any plan gap then; run it again before hand-in. Plan change D-6022: if merging main conflicts on `docs/architecture.md` because of D-6022's split, put your kept §2 note in the index (`docs/architecture.md`) per D-6022, unchanged in wording.",
    "type": "harness",
    "phase": 1,
    "stage": "5",
@@ -55529,7 +55535,8 @@
     "D-5998",
     "D-6022",
     "D-6020",
-    "D-6034"
+    "D-6034",
+    "D-6039"
    ],
    "cites": [],
    "budget": {
@@ -56036,6 +56043,67 @@
    "acceptance": "Every existing test passes unchanged; no listed caller enqueues without the guard; a web request's reply from each is returned for the page; two Opus review rounds."
   },
   {
+   "id": "T893",
+   "slug": "page-zip-auth",
+   "title": "intake: the web page's ZIP step checks the chat session before it stores anything",
+   "goal": "Plan change D-6038 (CR-CONSENT-SONNET finding 4, Opus-verified; Fable's ruling 1). On the page path an in-area ZIP saves the property before any session check: `answer_zip_for_page` (`app/intake/src/zip_step.rs:194`) runs `answer_zip_with`, whose `Town` arm calls `store` (`:214` to `:217`, `:225` to `:238`) without reaching the sink, so `page_reply`'s web-request check (`app/intake/src/handlers.rs:472` to `:497`: a `web_chat` consent record of this session and no `sms` record) never runs, and a wrong session, an SMS-only request or another session's web request gets its property stored (line numbers as T865 leaves them). (1) In `zip_step.rs` only, a named helper (for example `page_request_check`) runs that check by calling `crate::handlers::page_reply` (the existing public check, exported at `app/intake/src/api.rs:77`) and maps its refusal to `IntakeError::UnknownRequest`; plan change D-6039 (PF-NEWTASKS): first it takes `models::lock_conversation(tx, conversation)` (`app/intake/src/models.rs:388`; `false`, a closed or missing request, refuses too), in the takeover's lock order, the request then the homeowner (`app/intake/src/service.rs:236`, `:350`; `store`'s `lock_homeowner` comes after), and it also refuses with `UnknownRequest` unless `models::recipient(tx, conversation)` (`models.rs:921`) names `msg.contact` as her contact (`.0`); no second copy of its SQL anywhere (reuse, don't duplicate; `handlers.rs` is not this task's file: T875 and T895 own it). (2) `answer_zip_for_page` and `ask_zip_for_page` open one transaction, run the helper first, then the step in that same transaction, and commit only on success: a refused request stores no property, writes no `zip.%` marker, closes nothing and writes no audit row, and the call returns `UnknownRequest`; the correct session's in-area ZIP stores the property as today; the out-of-area and asked-again page replies are as today. (3) The SMS path (`ask_zip`, `answer_zip`, `ToOutbox`) is unchanged, its signatures too. Tests in the new `tests/integration/tests/page_zip_auth.rs` (fixtures copied from `tests/integration/tests/guarded_direct_callers.rs:92` to `:160`, not imported): for an in-area ZIP, an out-of-area ZIP and no ZIP, each of a wrong session, an SMS-only request and another session's web request returns `UnknownRequest` with no new row in `intake.property`, `intake.intake_answer`, the audit log or `messaging.outbox`, and the request still open; the right session with another fake contact as `msg.contact` returns `UnknownRequest` and stores nothing (D-6039; no race test, and none is claimed); a request closed by its out-of-area page reply, then any page ZIP, returns `UnknownRequest` and stores nothing (lock_conversation's `false` branch); the right session's in-area ZIP stores one property row (town and ZIP as `place_zip` gives) and zero outbox rows; finding 9: a Spanish request (`language` es, `spanish_conversations_on` true) asked the ZIP by text gets one outbox row whose body is `zip_body(ZIP_QUESTION_TEMPLATE, Language::Es, true)` and, after a reply with no ZIP, one whose body is `zip_body(ZIP_AGAIN_TEMPLATE, Language::Es, true)` (read the body back as the existing outbox tests do), and the page variants return the same Spanish bodies with zero outbox rows; with Spanish off the bodies are English. T864 (whose `web_dispatch.rs` is the first production caller of `answer_zip_for_page`) depends on this task. This is privacy code (BUILD_BRIEF.md:481): the lines this task changes are held at or above 95% branch coverage, measured with `cargo llvm-cov --branch` and stated in the hand-in (`tests/coverage_floor.json` is a harness file, not edited here). Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "intake",
+   "deps": [
+    "T865"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "compliance"
+   ],
+   "owns": [
+    "app/intake/src/zip_step.rs",
+    "tests/integration/tests/page_zip_auth.rs"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/architecture/02-intake.md",
+    "docs/code-docs.md",
+    "docs/spec/consent.md",
+    "docs/spec/messaging.md",
+    "docs/spec/privacy.md",
+    "docs/spec/intake.md"
+   ],
+   "requirements": [
+    "TXT-034",
+    "CON-005",
+    "CON-021",
+    "INT-049",
+    "INT-022",
+    "TXT-039"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-5848",
+    "D-6038",
+    "D-6039"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 2,
+    "lines": 350,
+    "context_pct": 10
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T893-page-zip-auth",
+   "prompt": "kit/prompts/T893.md",
+   "acceptance": "`cargo test -p askhava-integration --test page_zip_auth` passes; a wrong session, an SMS-only request, another web request, a sender who is not the request's contact or a closed request on the page ZIP step returns `UnknownRequest` and stores nothing; the right session's in-area ZIP stores the property; the Spanish ZIP ask and re-ask bodies are asserted by text and on the page; the check is `page_reply`'s, called, not copied; the changed lines are at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds."
+  },
+  {
    "id": "T864",
    "slug": "web-dispatch-zip",
    "title": "intake: web dispatch after the code through ZIP, the replayed description and the coverage line",
@@ -56048,7 +56116,8 @@
     "T865",
     "T656",
     "T609",
-    "T831"
+    "T831",
+    "T893"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -56090,7 +56159,8 @@
    "decisions": [
     "D-5848",
     "D-5918",
-    "D-6036"
+    "D-6036",
+    "D-6038"
    ],
    "cites": [],
    "budget": {
@@ -57068,6 +57138,123 @@
    "copy": true
   },
   {
+   "id": "T894",
+   "slug": "job-request-resolver",
+   "title": "intake: job texts and quote updates find a job's request only through the fail-closed resolver",
+   "goal": "Plan change D-6038 (CR-CONSENT-SONNET findings 2, 3, 5, 6 and 7, Opus-verified; Fable's ruling 2). A job text and a quote update find the job's request by older rules than T857's fail-closed resolver: `homeowner_of` (`app/intake/src/job_texts.rs:569` to `:586`) takes the newest of `c.job_id` or a `job.%` answer (`ORDER BY opened_at DESC LIMIT 1`), and `job_homeowner` (`:609` to `:623`, via `models::request_of_job`, `app/intake/src/models.rs:937`) takes any one open match; `close_request` deletes the `job.%` links (`models.rs:770` to `:775`), so a closed request's second (ALSO or SPLIT) job is `Skipped(NoRequest)`. The rule (Fable): a job's request is resolved only through T857's resolver, `request_of_subject` (`app/intake/src/handlers.rs:430` to `:449`): `intake.request_job` (kept after a close) or the request's first job, exactly one request or none; never a `job.%` answer, never newest-of, never by contact, never a guessed recipient. So a second job after a real close resolves to its request through `intake.request_job`, and a job two requests name resolves to none. (1) Make `request_of_subject` `pub(crate)` (or extract its job part into a named `pub(crate)` function it calls itself), its query and rules unchanged; no second copy of the query. (2) `homeowner_of` resolves through it, then reads her vault contact ID and the language from that request (`models::recipient`, `models.rs:921`); none gives `Skipped(NoRequest)` as today. (3) `job_homeowner` resolves through it and keeps its open-request rule and signature for its callers (`app/server/src/release_sink.rs:281`, `app/intake/src/accepted_quote.rs:60`, `app/intake/src/address_wait.rs`, `app/intake/src/quote_updates.rs:120`); `models::request_of_job` and its other callers are unchanged. `quote_updates.rs` changes only if needed. T865's per-request gates stay as T865 leaves them. Tests in the new `tests/integration/tests/job_request_resolution.rs` (fixtures copied from `tests/integration/tests/guarded_direct_callers.rs`, not imported): (a) finding 6: one fake contact with two requests, the job on request B with no `sms` record and request A with its own: `quote_update_step` for B's job queues nothing (zero new outbox rows) and returns a skip; (b) finding 5: on the eligible path `job_text_step` queues exactly one row whose template, recipient (the request's own vault contact) and subject IDs are asserted exactly, not only 'not NoConsent'; (c) finding 7: a second job opened through the production job-opening path, both jobs closed through the production close (a CLOSE text with each job's number through `intake::api::receive_raw_reply`, as `tests/integration/tests/close_by_text.rs` drives it, since two open jobs get \"Close which?\", JOB-021; not a hand-set `closed_at`), so the request closes, then a job text for that second job queues one row to this request's contact, and `job_homeowner` for it is `None`; (d) a job that two requests name in `intake.request_job` gives `Skipped(NoRequest)` and `job_homeowner` `None`, zero rows; (e) the first job of an open request resolves as today. Every existing test passes unchanged. Low priority; before Gate C: T127 (the account checkpoint) depends on this task. This is privacy code (BUILD_BRIEF.md:481): the lines this task changes are held at or above 95% branch coverage, measured with `cargo llvm-cov --branch` and stated in the hand-in (`tests/coverage_floor.json` is a harness file, not edited here). Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "intake",
+   "deps": [
+    "T865",
+    "T875"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "compliance"
+   ],
+   "owns": [
+    "app/intake/src/job_texts.rs",
+    "app/intake/src/quote_updates.rs",
+    "app/intake/src/handlers.rs",
+    "tests/integration/tests/job_request_resolution.rs"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/architecture/02-intake.md",
+    "docs/code-docs.md",
+    "docs/spec/consent.md",
+    "docs/spec/messaging.md",
+    "docs/spec/privacy.md"
+   ],
+   "requirements": [
+    "CON-021",
+    "CON-007",
+    "TXT-017",
+    "TXT-011"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-5848",
+    "D-6038"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 4,
+    "lines": 450,
+    "context_pct": 18
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T894-job-request-resolver",
+   "prompt": "kit/prompts/T894.md",
+   "acceptance": "`cargo test -p askhava-integration --test job_request_resolution` passes; `homeowner_of` and `job_homeowner` resolve through `request_of_subject` with no newest-of fallback and no copied query; a quote update never borrows another request's consent; the eligible job text's row is asserted exactly; a second job after a real close resolves through `intake.request_job`; an ambiguous job resolves to none; the changed lines are at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds."
+  },
+  {
+   "id": "T895",
+   "slug": "recipient-guard",
+   "title": "intake: the guarded text sink queues only to the request's own homeowner",
+   "goal": "Plan change D-6038 (CR-CONSENT-SONNET finding 1, Opus-verified; Fable's ruling 3). `queue_body` (`app/intake/src/handlers.rs:396` to `:418`, as T865 leaves it) resolves the request from `subject[0]` and asks T856's guard, but queues to whatever `recipient` its caller passes; every production caller derives it from the request today, so nothing stops a later caller from texting the wrong homeowner under another request's consent. (1) After the request is resolved and before the guard and the enqueue, `queue_body` reads that request's own homeowner vault contact ID through the existing `models::recipient` (`app/intake/src/models.rs:921`; `intake.homeowner.contact_id` via the request) and refuses with `IntakeError::NoConsent`, queuing nothing, unless it is `recipient`, written as `recipient(..).map(|r| r.0) != Some(recipient)` so the unreachable missing case adds no branch (D-6039: `intake.homeowner.contact_id` is NOT NULL UNIQUE, `migrations/0053_intake_tables.sql:22`, and `conversation.homeowner_id` a NOT NULL foreign key, `:37`); no new error variant, no signature change, no change to the request resolver (T894) or the guard. (2) Send-time suppression is unchanged. (3) A fixture or existing test that hits the new refusal is a `PLAN GAP:` with file:line, never a weakened check. Tests in the new in-crate `app/intake/src/tests/recipient_guard.rs` (its `mod` line in the shared `app/intake/src/tests/mod.rs`; `queue_body` is crate-private), PostgreSQL: two fake contacts, each with its own request and `sms` record: `queue_body` with request A's subject and contact A's ID queues one row whose recipient is contact A; with A's subject and contact B's ID, and with B's subject and contact A's ID, it returns `NoConsent` and queues nothing; A's subject with a fresh fake contact ID that is no homeowner's returns `NoConsent` with zero rows. Every existing test passes unchanged. Before Gate C: T127 (the account checkpoint) depends on this task. This is privacy code (BUILD_BRIEF.md:481): the lines this task changes are held at or above 95% branch coverage, measured with `cargo llvm-cov --branch` and stated in the hand-in (`tests/coverage_floor.json` is a harness file, not edited here). Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "intake",
+   "deps": [
+    "T894"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "compliance"
+   ],
+   "owns": [
+    "app/intake/src/handlers.rs",
+    "app/intake/src/tests/recipient_guard.rs"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/architecture/02-intake.md",
+    "docs/code-docs.md",
+    "docs/spec/consent.md",
+    "docs/spec/messaging.md",
+    "docs/spec/privacy.md"
+   ],
+   "requirements": [
+    "CON-021",
+    "CON-007",
+    "TXT-011"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-5848",
+    "D-6038",
+    "D-6039"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 2,
+    "lines": 250,
+    "context_pct": 10
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T895-recipient-guard",
+   "prompt": "kit/prompts/T895.md",
+   "acceptance": "`cargo test -p askhava-intake recipient_guard` passes; `queue_body` refuses with `NoConsent` and queues nothing when the recipient is not the request's own homeowner contact, both ways with two fake contacts and with a contact ID that is no homeowner's; the matching recipient queues one row; send-time suppression is unchanged; the changed lines are at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds."
+  },
+  {
    "id": "T876",
    "slug": "cards-out-email",
    "title": "intake and messaging: a web-only homeowner with an email gets the cards-out email",
@@ -57192,7 +57379,7 @@
    "id": "T892",
    "slug": "web-update-store",
    "title": "intake: the web update choice's storage: step 11a's once-per-request state and one store of her address (T878's first half)",
-   "goal": "Plan change D-6037 (PF-NEXT8B; Fable's ruling b: T878 split for disjoint files; T878 keeps the choice, its replies and its copy). Step 11a's storage for the web chat's update choice (INT-050; D-5995, D-5997, as T878's goal settles them), in the new `app/intake/src/web_update_store.rs`, exported for T878, which calls it from `web_dispatch.rs` inside its own transaction; it never opens or commits one. (1) The once-per-request 11a state, stored as rows of the request as T874's `NAME_ADDRESS_ASKED` marker is: asked, the email prompt open, one bad address seen, the one extra reply after Text while texting is not live, and closed; a closed 11a is never asked again on that request, and a retried POST writes no second row. (2) One store of a typed address, three writes in the caller's transaction, all or none: T877's 'web_chat' update-address store, `messaging::api::set_update_channel` (`app/messaging/src/email.rs:864`, Email or Both; per contact, her latest explicit choice wins, no schema change) and T862's `keep_conversation_address` (the same address is her conversation address, Casey's (c)); an address that fails T862's shape check stores nothing. (3) Purge: an under-13 page age stop (T874) after a store leaves no row in `privacy.update_email` or `privacy.conversation_email` (`app/privacy/src/purge.rs:445`). This is privacy code (BUILD_BRIEF.md:481): the new file is held at or above 95% branch coverage, measured with `cargo llvm-cov --branch` and stated in the hand-in (`tests/coverage_floor.json` is a harness file, not edited here). It queues no homeowner outbox row and has no copy, reply words or `web_dispatch.rs` change (T878). Tests in the new `tests/integration/tests/web_update_store.rs`, PostgreSQL, fake data and `@example.com` addresses only: each state step is stored once and read back, and a repeat writes nothing; a store writes the three rows, sealed, in the caller's transaction, and rolling that transaction back leaves none; a malformed address stores nothing; Email then Both keeps one address row per table and the latest channel; the under-13 purge after a store leaves no row in either table; zero homeowner outbox rows. Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`.",
+   "goal": "Plan change D-6037 (PF-NEXT8B; Fable's ruling b: T878 split for disjoint files; T878 keeps the choice, its replies and its copy). Step 11a's storage for the web chat's update choice (INT-050; D-5995, D-5997, as T878's goal settles them), in the new `app/intake/src/web_update_store.rs`, exported for T878, which calls it from `web_dispatch.rs` inside its own transaction; it never opens or commits one. (1) The once-per-request 11a state, stored as rows of the request as T874's `NAME_ADDRESS_ASKED` marker is: asked, the email prompt open as two marker values, \"for Email\" and \"for Both\" (D-6039), one bad address seen, the one extra reply after Text while texting is not live, and closed; a closed 11a is never asked again on that request, and a retried POST writes no second row. (2) One store of a typed address, three writes in the caller's transaction, all or none: T877's 'web_chat' update-address store, `messaging::api::set_update_channel` (`app/messaging/src/email.rs:864`, Email or Both; per contact, her latest explicit choice wins, no schema change) and T862's `keep_conversation_address` (the same address is her conversation address, Casey's (c)); an address that fails T862's shape check stores nothing. (3) Purge: an under-13 page age stop (T874) after a store leaves no row in `privacy.update_email` or `privacy.conversation_email` (`app/privacy/src/purge.rs:445`). This is privacy code (BUILD_BRIEF.md:481): the new file is held at or above 95% branch coverage, measured with `cargo llvm-cov --branch` and stated in the hand-in (`tests/coverage_floor.json` is a harness file, not edited here). It queues no homeowner outbox row and has no copy, reply words or `web_dispatch.rs` change (T878). Tests in the new `tests/integration/tests/web_update_store.rs`, PostgreSQL, fake data and `@example.com` addresses only: each state step is stored once and read back, the email prompt's \"for Email\" and \"for Both\" values each, and a repeat writes nothing; a store writes the two address rows sealed, the channel as `set_update_channel` writes it (`app/messaging/src/email.rs:864` to `:870`), in the caller's transaction, and rolling that transaction back leaves none; a malformed address stores nothing; Email then Both keeps one address row per table and the latest channel; the under-13 purge after a store leaves no row in either table; zero homeowner outbox rows. Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`.",
    "type": "build",
    "phase": 1,
    "stage": "5",
@@ -57232,7 +57419,8 @@
    "decisions": [
     "D-5995",
     "D-5997",
-    "D-6037"
+    "D-6037",
+    "D-6039"
    ],
    "cites": [],
    "budget": {
@@ -57307,12 +57495,13 @@
     "D-5989",
     "D-5995",
     "D-5997",
-    "D-6037"
+    "D-6037",
+    "D-6039"
    ],
    "cites": [],
    "budget": {
     "files": 6,
-    "lines": 450,
+    "lines": 600,
     "context_pct": 21
    },
    "checks": [
@@ -57322,7 +57511,7 @@
    ],
    "branch": "claude/task/T878-web-update-choice",
    "prompt": "kit/prompts/T878.md",
-   "acceptance": "TD-INT-59 and TD-INT-60 pass; on the regular path the card and then the question come in one reply, and step 11a is settled by her next reply and never holds the card (an unrecognised reply closes it and acts on the card); it is asked once per request and queues no homeowner text; a stored address goes through T892's one store; no number typed on the page is texted and no consent is recorded by the choice; Text and SKIP set nothing and never erase an email channel; an opt-out word or an age stop at either prompt sets nothing; the ten copy keys exist in English and Spanish (draft) and are in `NOT_UPDATE_TEXTS`, and TD-TXT-25 passes; every existing test passes unchanged; two Opus review rounds.",
+   "acceptance": "TD-INT-59 and TD-INT-60 pass; on the regular path the card and then the question come in one reply, and her next reply settles step 11a, except the email prompt and the one reply after texts-unavailable, and 11a never holds the card (an unrecognised reply closes it and acts on the card); it is asked once per request and queues no homeowner text; a stored address goes through T892's one store; no number typed on the page is texted and no consent is recorded by the choice; Text and SKIP set nothing and never erase an email channel; an opt-out word or an age stop at either prompt sets nothing; the ten copy keys exist in English and Spanish (draft) and are in `NOT_UPDATE_TEXTS`, and TD-TXT-25 passes; every existing test passes unchanged; two Opus review rounds.",
    "copy": true
   },
   {
@@ -57906,7 +58095,7 @@
    "id": "T890",
    "slug": "clock-composition-e2e",
    "title": "e2e (harness): j1_homeowner in `late`, `ownerSql` dated at `at`, J1's own IP send buckets cleared (T849's e2e half)",
-   "goal": "Plan change D-6034 (Fable's split of T849 under D-6020 part (2)): the e2e half of T849, merged before it, so T849's attempt 6 meets journeys already fixed. Earlier harness tasks own these four files (T173, T227, T536, T847, T861 and the others, all DONE), so this is a `harness` task (CLAUDE.md rule 7). On `main`'s web binary (still `SystemClock` until T849) each change is safe and no assertion changes. (1) D-5955: add `\"**/j1_homeowner.spec.ts\"` to `LATE` in `tests/e2e/playwright.config.ts` with a hunk byte-identical to the kept branch `claude/task/T849-clock-composition-a3` (182ad72: take the `LATE` lines and their two comment lines from `git show 182ad72:tests/e2e/playwright.config.ts`), so T849's later update merge of a3 applies cleanly; the move relies on `j1_homeowner.spec.ts` sorting before `j3_*.spec.ts` within `late` (D-5955). (2) D-5978: `ownerSql` in `tests/e2e/keyed.ts` (`:120` to `:128`) takes `when` from `seedPick`'s `at`: with `at`, the new business's `licensing.license_check` row gets `checked_at` = `at` and `list_date` = `(at AT TIME ZONE 'America/Phoenix')::date`; without `at` its SQL is unchanged (`now()`), so every other caller (`confirm_served.spec.ts`, `confirm_link_served.spec.ts`, `j2_business.spec.ts`, `tests/a11y/j2_keyboard.spec.ts`, `j3.ts:216` and `:272`) runs today's SQL. `j3.ts:362` is the only caller passing `at`; leave `:216` and `:272` unchanged. A future-dated check is safe on `SystemClock`: `roc_check_allows_card` (`app/licensing/src/service.rs:380`) tests only lower bounds (`checked_at >= since`, `list_date >= listed_since`). Update `ownerSql`'s and `seedPick`'s doc comments. (3) D-5998: in `tests/e2e/j1_homeowner.spec.ts`, before J1 step 6 (`:302`), delete only the `portals.code_sends_per_ip:ip:127.0.0.1` and `portals.code_tries_per_ip:ip:127.0.0.1` rows (all `window_start`) from `core.rate_limit`, with a comment citing D-5998 (precedent `tests/e2e/action_links_served.spec.ts:147`); first confirm in a run that the rows' bucket renders the IP as `127.0.0.1` (`ip_bucket`, `app/core/src/rate_limit.rs:198`) and say so in the report. No assertion, product code, limit value or other spec changes; `tests/security/tests/rate_limits.rs` and `tests/integration/tests/pick_code_limits.rs` are not edited. Cross-cutting task (D-6020): right after the first of these changes, run the full e2e suite (`main` and `late`) and the a11y suite at once, before any polishing, and report any plan gap then; run both again before hand-in. J1's clock advance runs only while the app clock is outside Arizona's 8 a.m. to 8 p.m. (`j1_homeowner.spec.ts:216` to `:219`), so only a run in Arizona quiet hours exercises it; say in the report which kind each run was. No Rust changes; the coverage total floor stays 82. Update `docs/decisions.md`.",
+   "goal": "Plan change D-6034 (Fable's split of T849 under D-6020 part (2)): the e2e half of T849, merged before it, so T849's attempt 6 meets journeys already fixed. Earlier harness tasks own these four files (T173, T227, T536, T847, T861 and the others, all DONE), so this is a `harness` task (CLAUDE.md rule 7). On `main`'s web binary (still `SystemClock` until T849) each change is safe and no assertion changes. (1) D-5955: add `\"**/j1_homeowner.spec.ts\"` to `LATE` in `tests/e2e/playwright.config.ts` with a hunk byte-identical to the kept branch `claude/task/T849-clock-composition-a3` (182ad72: take the `LATE` lines and their two comment lines from `git show 182ad72:tests/e2e/playwright.config.ts`), so T849's later update merge of a3 applies cleanly; the move relies on `j1_homeowner.spec.ts` sorting before `j3_*.spec.ts` within `late` (D-5955). (2) D-5978: `ownerSql` in `tests/e2e/keyed.ts` (`:120` to `:128`) takes `when` from `seedPick`'s `at`: with `at`, the new business's `licensing.license_check` row gets `checked_at` = `at` and `list_date` = `(at AT TIME ZONE 'America/Phoenix')::date`; without `at` its SQL is unchanged (`now()`), so every other caller (`confirm_served.spec.ts`, `confirm_link_served.spec.ts`, `j2_business.spec.ts`, `tests/a11y/j2_keyboard.spec.ts`, `j3.ts:216` and `:272`) runs today's SQL. `j3.ts:362` is the only caller passing `at`; leave `:216` and `:272` unchanged. A future-dated check is safe on `SystemClock`: `roc_check_allows_card` (`app/licensing/src/service.rs:380`) tests only lower bounds (`checked_at >= since`, `list_date >= listed_since`). Update `ownerSql`'s and `seedPick`'s doc comments. (3) D-5998: in `tests/e2e/j1_homeowner.spec.ts`, before J1 step 6 (`:302`), delete only the `portals.code_sends_per_ip:ip:127.0.0.1` and `portals.code_tries_per_ip:ip:127.0.0.1` rows (all `window_start`) from `core.rate_limit`, with a comment citing D-5998 (precedent `tests/e2e/action_links_served.spec.ts:147`); first confirm in a run that the rows' bucket renders the IP as `127.0.0.1` (`ip_bucket`, `app/core/src/rate_limit.rs:198`) and say so in the report. No assertion, product code, limit value or other spec changes; `tests/security/tests/rate_limits.rs` and `tests/integration/tests/pick_code_limits.rs` are not edited. Plan change D-6039 (PF-NEWTASKS, Opus-verified): (1) and (3) land together as one change before the early run below: J1 step 6's code-send admission counts at `real_now()` (`app/portals/src/pick_flow.rs:854`) and `late` runs after all of `main` (`tests/e2e/playwright.config.ts:21`, `:38` to `:39`), so the `LATE` move without the bucket reset repeats D-5998's failure; `j3.ts:216` and `:272` stay as they are (about 11.5 hours of headroom against `fresh_active`'s 24 hours, verified). Cross-cutting task (D-6020): right after (1) and (3) are both in place, run the full e2e suite (`main` and `late`) and the a11y suite at once, before any polishing, and report any plan gap then; run both again before hand-in. J1's clock advance runs only while the app clock is outside Arizona's 8 a.m. to 8 p.m. (`j1_homeowner.spec.ts:216` to `:219`), so only a run in Arizona quiet hours exercises it; say in the report which kind each run was. No Rust changes; the coverage total floor stays 82. Update `docs/decisions.md`.",
    "type": "harness",
    "phase": 1,
    "stage": "5",
@@ -57941,7 +58130,8 @@
     "D-5978",
     "D-5998",
     "D-6020",
-    "D-6034"
+    "D-6034",
+    "D-6039"
    ],
    "cites": [],
    "budget": {
@@ -57962,7 +58152,7 @@
    "id": "T891",
    "slug": "clock-composition-portal",
    "title": "server tests: a served Confirm after a 100-day control-clock advance lands in the current month's statement CSV",
-   "goal": "Plan change D-6034 (Fable's split of T849): this sentence moved here from T849's goal by that logged decision, not weakened: T849's kept test (`app/server/tests/clock_composition.rs` on `claude/task/T849-clock-composition-a3`) calls `confirm_and_pay` directly and reads a now ± 24 hours statement window, so it never met it. After T849 the e2e web binary serves Confirm on the control clock (D-5836) while the business portal stays on `SystemClock`. In a new `app/server/tests/clock_composition_portal.rs`, with a small local `Clock` impl (`now()` advanced, `real_now()` at system time, as T849's test file does): a business session issued at real time, then a 100-day advance, then a served Confirm through `portals::api::confirm_routes` built with T849's dual clock and a fake Stripe that answers success (pattern: `app/server/tests/confirm_route.rs`, its `FakeStripe` and the production `PickReleaser`) opens Confirm and the charge lands; then `GET /b/billing/statement.csv` for the current Arizona month (the portal's `this_month`, `app/server/src/business_portal.rs:357`; pattern `app/server/tests/business_portal_route.rs:941` to `:966`) equals the ledger's rows for that charge. In the same file: the accepted-quote task's `run_at` for that pick is at the release instant (T849's `settle_at`), and after the advance a session and a rate-limit row issued at real time survive the worker's session sweep and rate-limit prune (cutoff at `real_now()`, T849). Tests only and fake data only; no product code changes, and a case that needs one is a `PLAN GAP:` report. T126 (the end-of-Phase-1 cleanup) and T127 (the account checkpoint) depend on this task, so it cannot be forgotten (D-6034). Coverage floors unchanged (total 82). Update `docs/decisions.md`.",
+   "goal": "Plan change D-6034 (Fable's split of T849): this sentence moved here from T849's goal by that logged decision, not weakened: T849's kept test (`app/server/tests/clock_composition.rs` on `claude/task/T849-clock-composition-a3`) calls `confirm_and_pay` directly and reads a now ± 24 hours statement window, so it never met it. After T849 the e2e web binary serves Confirm on the control clock (D-5836) while the business portal stays on `SystemClock`. In a new `app/server/tests/clock_composition_portal.rs`, with a small local `Clock` impl (`now()` advanced, `real_now()` at system time, as T849's test file does): a business session issued at real time, then a 100-day advance, then the charge lands at the advanced instant as T849's test lands it (`confirm_and_pay`, `clock_composition.rs` on a3); then, through the public `askhava_server::build_router_with_clock` (`app/server/src/lib.rs:792` on a3) given the advanced clock, `GET /b/billing/statement.csv` for the current Arizona month (the portal's `this_month`, `app/server/src/business_portal.rs:357`; pattern `app/server/tests/business_portal_route.rs:941` to `:966`) equals the ledger's rows in that real month, the advanced-instant charge absent (D-6039: the portal reads the system clock, `lib.rs:788` to `:791` on a3, under the dual clock of D-5955). Plan change D-6039 (PF-NEWTASKS): the served Confirm's clock wiring is proven by e2e J3 and T849's own `clock_composition.rs`, not here; the composed router accepts only the real `StripePayments` (`lib.rs:541` to `:554`, `:1886` on a3), so this task claims no served fake-Stripe Confirm and adds no product-code seam. In the same file: the accepted-quote task's `run_at` for that pick is at the release instant (T849's `settle_at`), and after the advance a session and a rate-limit row issued at real time survive the worker's session sweep and rate-limit prune (cutoff at `real_now()`, T849). Tests only and fake data only; no product code changes, and a case that needs one is a `PLAN GAP:` report. T126 (the end-of-Phase-1 cleanup) and T127 (the account checkpoint) depend on this task, so it cannot be forgotten (D-6034). Coverage floors unchanged (total 82). Update `docs/decisions.md`.",
    "type": "build",
    "phase": 1,
    "stage": "5",
@@ -57993,7 +58183,8 @@
    "tests": [],
    "decisions": [
     "D-5836",
-    "D-6034"
+    "D-6034",
+    "D-6039"
    ],
    "cites": [],
    "budget": {
