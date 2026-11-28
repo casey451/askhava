@@ -1,22 +1,21 @@
 # Ask Hava build status
 
-Updated 2026-11-28T20:25:44Z by runner 7a94dbf95996 (manual).
+Updated 2026-11-28T20:54:28Z by runner 417bfbc82c02 (actions).
 
-**Building: T881 in progress since 20:04Z; 699 of 829 done; week 30% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T881 in progress since 20:04Z; 699 of 830 done; week 30% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 699 of 829 build tasks (owner gates not counted)
+- **Tasks done:** 699 of 830 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T881 claimed 20:04Z, lease until 23:24Z
+- **Lane:** lane 1: T881 claimed 20:04Z, lease until 23:54Z
 - **Week:** 30% used, 134.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:25Z, 0 min before this update
+- **Last run:** 20:25Z, 28 min before this update
 - **Keeper:** last ran 19:35Z, next wake 19:55Z
 
 ## Needs attention
-- CLAIMS STOPPED: nightly success on 34f4a19c2ede, failures_since_green 0; no stage passed its exit test
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T896 (since 2026-11-28T19:49:05Z, no attempt used; a plan change fixes it): T896: prompt kit/prompts/T896.md is missing; run scripts/gen_prompts.py; T896: branch claude/task/T896-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
-- Strict plan check red: 5 problem(s) on tasks still to run (+356 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 6 problem(s) on tasks still to run (+355 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -34,6 +33,7 @@ Updated 2026-11-28T20:25:44Z by runner 7a94dbf95996 (manual).
 | T871 | portals: the link-only code send and check that email a pers | done | 1 | 114 min | 23:00Z |  |
 
 ### Plan and harness merges on main
+- 20:45Z Plan: Sonnet as the default build worker where the brief allows; helper-reuse rule; T897 quiet-commit proof (D-6041) (#1546)
 - 19:41Z Plan: money code review follow-ups (T746, T132, T381, new T896) (D-6040) (#1544)
 - 19:09Z Plan: consent review follow-ups T893-T895 (D-6038) and PF-NEWTASKS fixes (D-6039) (#1543)
 - 18:57Z Plan: PF-NEXT8B pre-flight fixes; T878 split into T892 (storage) and T878 (choice) (D-6037) (#1542)
@@ -51,31 +51,31 @@ Updated 2026-11-28T20:25:44Z by runner 7a94dbf95996 (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 4 of 736 (0.5%) · partial 723 · unstarted 9
+**Requirements verified:** 483 of 736 (65.6%) · partial 244 · unstarted 9
 **Tasks merged (throughput only):** 699 of 829
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 0 | 35 | 0 | 35 |
-| ai | 0 | 26 | 3 | 29 |
-| businesses | 0 | 57 | 1 | 58 |
-| calls | 0 | 25 | 0 | 25 |
-| consent | 0 | 35 | 0 | 35 |
-| fees | 0 | 52 | 0 | 52 |
-| intake | 0 | 43 | 1 | 44 |
-| job-cards | 0 | 24 | 0 | 24 |
-| licensing | 0 | 48 | 0 | 48 |
-| lifecycle | 0 | 28 | 0 | 28 |
-| messaging | 0 | 45 | 0 | 45 |
-| ops-recovery | 4 | 49 | 1 | 54 |
-| privacy | 0 | 31 | 0 | 31 |
-| quiet-hours | 0 | 9 | 0 | 9 |
-| quotes-pick | 0 | 56 | 0 | 56 |
-| recurring | 0 | 11 | 0 | 11 |
-| security | 0 | 52 | 3 | 55 |
-| terms | 0 | 35 | 0 | 35 |
-| website | 0 | 30 | 0 | 30 |
-| wording | 0 | 32 | 0 | 32 |
+| accessibility | 30 | 5 | 0 | 35 |
+| ai | 11 | 15 | 3 | 29 |
+| businesses | 37 | 20 | 1 | 58 |
+| calls | 18 | 7 | 0 | 25 |
+| consent | 20 | 15 | 0 | 35 |
+| fees | 24 | 28 | 0 | 52 |
+| intake | 11 | 32 | 1 | 44 |
+| job-cards | 17 | 7 | 0 | 24 |
+| licensing | 41 | 7 | 0 | 48 |
+| lifecycle | 23 | 5 | 0 | 28 |
+| messaging | 24 | 21 | 0 | 45 |
+| ops-recovery | 37 | 16 | 1 | 54 |
+| privacy | 14 | 17 | 0 | 31 |
+| quiet-hours | 5 | 4 | 0 | 9 |
+| quotes-pick | 38 | 18 | 0 | 56 |
+| recurring | 10 | 1 | 0 | 11 |
+| security | 28 | 24 | 3 | 55 |
+| terms | 35 | 0 | 0 | 35 |
+| website | 29 | 1 | 0 | 30 |
+| wording | 31 | 1 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
@@ -95,7 +95,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T881 (lease until 2026-11-28T23:24:17Z)
+- T881 (lease until 2026-11-28T23:54:28Z)
 
 ## Last usage reading
 - {"task": "T865", "at": "2026-11-28T19:34:25Z", "output_tokens": 21431, "input_tokens": 127, "cache_creation_input_tokens": 145633, "cache_read_input_tokens": 2070653}
