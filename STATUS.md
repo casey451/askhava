@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-28T19:49:09Z by runner 8847052f6e2d (actions).
+Updated 2026-11-28T19:56:32Z by runner 8847052f6e2d (actions).
 
 **Idle since 19:34Z; 699 of 829 done; week 30% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,12 +8,13 @@ Updated 2026-11-28T19:49:09Z by runner 8847052f6e2d (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 19:34Z (no task in progress)
 - **Week:** 30% used, 138.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 19:48Z, 0 min before this update
+- **Last run:** 19:48Z, 7 min before this update
 - **Keeper:** last ran 19:35Z, next wake 19:55Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
+- PLAN GAP T896 (since 2026-11-28T19:49:05Z, no attempt used; a plan change fixes it): T896: prompt kit/prompts/T896.md is missing; run scripts/gen_prompts.py; T896: branch claude/task/T896-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
 - Strict plan check red: 5 problem(s) on tasks still to run (+356 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours

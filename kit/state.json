@@ -127343,7 +127343,14 @@
    "attempts": 0,
    "slug": "pay-timer-end-recheck",
    "type": "build",
-   "stage": "5"
+   "stage": "5",
+   "plan_gap": {
+    "at": "2026-11-28T19:49:05Z",
+    "problems": [
+     "T896: prompt kit/prompts/T896.md is missing; run scripts/gen_prompts.py",
+     "T896: branch claude/task/T896-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet"
+    ]
+   }
   }
  ],
  "owner_waits": [],
@@ -136009,7 +136016,7 @@
    }
   }
  },
- "updated_at": "2026-11-28T19:49:09Z",
+ "updated_at": "2026-11-28T19:56:32Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
