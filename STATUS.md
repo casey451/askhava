@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-28T16:23:18Z by runner deb2daedf917 (actions).
+Updated 2026-11-28T16:54:54Z by runner deb2daedf917 (actions).
 
-**Building: T865 in progress since 15:37Z; 699 of 822 done; week 26% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T865 in progress since 15:37Z; 699 of 824 done; week 26% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 699 of 822 build tasks (owner gates not counted)
+- **Tasks done:** 699 of 824 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T865 claimed 15:37Z, lease until 19:23Z
+- **Lane:** lane 1: T865 claimed 15:37Z, lease until 19:54Z
 - **Week:** 26% used, 142.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:13Z, 10 min before this update
+- **Last run:** 16:24Z, 30 min before this update
 - **Keeper:** last ran 15:13Z, next wake 15:33Z
 
 ## Needs attention
@@ -33,9 +33,10 @@ Second conflict: goal change (3) (wip_used no longer stops a later attempt's hea
 | T811 | server: the Confirm link's code goes by email to a person wi | done | 1 | 2 h 19 min | 02:05Z |  |
 | T871 | portals: the link-only code send and check that email a pers | done | 1 | 114 min | 23:00Z |  |
 | T856 | intake: a request may be texted only with an `sms` consent r | done | 2 | 2 h 16 min | 19:33Z | PLAN GAP: outside ownership: app/intake/src/replies.rs:367 (and replies.rs:204). The chat raw path web_chat::raw_turn -> |
-| T749 | messaging: the unused `business_pick_waiting` text template  | check_failed | 1 | 44 min | 16:48Z | Ci: failure; Checks: failure / Checks failed at step: Rust build (the one boundary build) and tests (all but SPLIT_TESTS |
 
 ### Plan and harness merges on main
+- 16:43Z Plan: pre-flight fixes for the harness run (D-6035) and the next eight tasks (D-6036) (#1540)
+- 16:34Z Plan: split T849 into T890 (e2e files), T849 (Rust, narrowed) and T891 (served +100-day proof) (D-6034) (#1539)
 - 16:22Z Plan: split docs/architecture.md into an index and part files, re-point QUEUED reads; T885 (D-6022) (#1535)
 - 14:30Z Plan: per-attempt budget (T889, T887) and runner-side E2e/Ally before review (T888) (D-6028) (#1537)
 - 13:29Z Plan: efficiency 2: pre-claim split check, cross-cutting pre-flights, flake-run first, T884 runner-side smoke, T886 doc-only review fixes, T857 narrowed,
@@ -48,8 +49,6 @@ Second conflict: goal change (3) (wip_used no longer stops a later attempt's hea
 - 20:24Z Plan: T857/T865 drafts bound to T856's guard; under-18 refused text; T872 (D-5982) (#1520)
 - 17:23Z Harness: Sonnet-worker trial on T871, T857, T865 from Opus drafts (D-5981) (#1518)
 - 17:02Z Plan: one task at a time, token use assessed after each (D-5980) (#1516)
-- 16:39Z Plan: pre-flight fixes before claim (D-5979) (#1515)
-- 16:31Z Plan: T849 seeds J3's licence check at the app clock (D-5978) (#1514)
 
 ## Progress (requirements verified)
 
@@ -97,7 +96,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T865 (lease until 2026-11-28T19:23:17Z)
+- T865 (lease until 2026-11-28T19:54:54Z)
 
 ## Last usage reading
 - {"task": "T857", "at": "2026-11-28T15:03:45Z", "input_tokens": 73, "cache_creation_input_tokens": 69960, "output_tokens": 10480, "cache_read_input_tokens": 1118950}
