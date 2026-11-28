@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-28T18:28:20Z by runner 34f4a19c2ede (actions).
+Updated 2026-11-28T18:28:53Z by runner 34f4a19c2ede (actions).
 
 **Idle since 17:04Z; 699 of 824 done; week 28% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -19,7 +19,7 @@ Updated 2026-11-28T18:28:20Z by runner 34f4a19c2ede (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T865 | intake: the direct outbox callers and the background quote a | MERGE_PENDING | 1 | 86 min | 17:04Z |  |
+| T865 | intake: the direct outbox callers and the background quote a | resync | 1 | 86 min | 17:04Z | merging main into the reviewed head conflicts in docs/architecture.md; a resync merges it in on this attempt (D-891) |
 | T857 | intake: `queue_text` and `queue_body` behind the guard; a pa | done | 2 | 87 min | 15:03Z | Reviewer after the findings round still ended FINDINGS (head 087e75d9e56d022ae4ccc32727da20b554b306d1): app/intake/CLAUD |
 | T881 | runner (harness): a blocked or stopped attempt's work is kep | BLOCKED | 1 | 7 min | 13:07Z | PLAN GAP: outside ownership: kit/state_schema.json / The wip.kind enum (kit/state_schema.json:429-434) is ["review","pla |
 | T857 | intake: `queue_text` and `queue_body` behind the guard; a pa | QUEUED | 1 | 2 h 29 min | 12:51Z |  |
