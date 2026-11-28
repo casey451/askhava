@@ -12,7 +12,7 @@ from typing import Any
 import check_state as cs
 import pytest
 
-from runner import cycle, state as st
+from runner import cycle, state as st, wip
 from tests.test_failure_drills import NOW, FakeEnv, config, green_pr, make_task
 from tests import test_runner_wip_env as wip_env
 
@@ -84,6 +84,29 @@ def run(env: FakeEnv, tmp_path: Path, minutes: int = 0) -> dict[str, Any]:
     return st.entry(env.store, "T001")
 
 
+def descent(monkeypatch: pytest.MonkeyPatch, why: str) -> list[tuple[Path, str, str]]:
+    """wip.descends played by a fake answering `why` ('' = the head descends); the (root, base, head) asked."""
+    asked: list[tuple[Path, str, str]] = []
+    monkeypatch.setattr(cycle.wip, "descends", lambda root, base, head: asked.append((root, base, head)) or why)
+    return asked
+
+
+class RootedEnv(WipEnv):
+    """A WipEnv with a clone root, as GitHubEnv has (`_wip_descent` reads `env.root`, D-6020)."""
+
+    def __init__(self, res: cycle.WorkerResult | None = None, root: Path = Path("/fake/clone")) -> None:
+        super().__init__(res)
+        self.root = root
+        self.asked: list[tuple[Path, str, str]] = []
+
+
+def on_origin(monkeypatch: pytest.MonkeyPatch, why: str = "", res: cycle.WorkerResult | None = None) -> RootedEnv:
+    """A RootedEnv whose claim finds the task branch on origin at OTHER, with wip.descends answering `why`."""
+    env = RootedEnv(res)
+    env.prep["remote_sha"], env.asked = OTHER, descent(monkeypatch, why)
+    return env
+
+
 def test_a_review_failure_records_the_wip_before_pushing_it(tmp_path: Path) -> None:
     env = WipEnv()
     entry = run(env, tmp_path)
@@ -129,7 +152,6 @@ def test_a_log_naming_test_weakening_or_tampering_pushes_nothing(tmp_path: Path,
 
 
 @pytest.mark.parametrize("res", [
-    result("tests_failed", "session ended without handing in"),  # a timeout
     result("tests_failed", "prehandin red: smoke failed"),  # a smoke-red or prehandin-red gate
     result("submitted", changed_paths=["runner/cycle.py"]),  # a path-check failure
     result("usage_limit"), result("api_error", "Overloaded"),
@@ -143,10 +165,11 @@ def test_every_other_ending_pushes_nothing(tmp_path: Path, res: cycle.WorkerResu
     assert "wip_skipped" not in (entry.get("history") or [{}])[-1]
 
 
-def test_a_task_branch_on_origin_or_the_flag_off_pushes_nothing(tmp_path: Path) -> None:
-    env = WipEnv()
-    env.prep["remote_sha"] = OTHER
-    assert "wip" not in run(env, tmp_path) and env.wip_pushes == []
+def test_a_task_branch_on_origin_or_the_flag_off_pushes_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    env = on_origin(monkeypatch, "the head does not descend from bbbbbbbbbbbb")
+    entry = run(env, tmp_path)
+    assert "wip" not in entry and env.wip_pushes == []
+    assert entry["history"][-1]["wip_skipped"] == "the head does not descend from bbbbbbbbbbbb (origin's task branch tip at the claim)"
     off = WipEnv()
     off.flag = False
     assert "wip" not in run(off, tmp_path) and off.wip_pushes == []
@@ -161,15 +184,16 @@ def test_the_flag_turned_off_never_continues_a_kept_wip(tmp_path: Path) -> None:
     assert "continued_from" not in entry["history"][-1] and "wip" not in entry
 
 
-def test_a_continued_attempt_once_only_then_fresh(tmp_path: Path) -> None:
-    env = WipEnv()
+def test_a_continued_attempt_keeps_its_own_head_and_that_one_is_offered(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    env, bases = RootedEnv(root=tmp_path), descent(monkeypatch, "")
     run(env, tmp_path)
-    entry = run(env, tmp_path, 10)  # the retry continues the kept head and fails again
-    assert env.offered == [None, {"ref": REF, "sha": HEAD}]
-    assert entry["wip_used"] is True and "wip" not in entry and entry["history"][-1]["continued_from"] == REF
-    assert len(env.wip_pushes) == 1  # a continued attempt that fails again pushes nothing
+    env.worker = lambda t, m, log: result(head_sha=OTHER)  # the retry continues the kept head, commits and fails again
+    entry = run(env, tmp_path, 10)
+    assert env.offered == [None, {"ref": REF, "sha": HEAD}] and bases == [(tmp_path, HEAD, OTHER)]
+    assert entry["wip_used"] is True and entry["history"][-1]["continued_from"] == REF
+    assert {k: entry["wip"][k] for k in ("ref", "sha", "attempt", "kind")} == {"ref": "claude/wip/T001-a2", "sha": OTHER, "attempt": 2, "kind": "review"}
     run(env, tmp_path, 20)
-    assert env.offered[-1] is None and len(env.wip_pushes) == 1
+    assert env.offered[-1] == {"ref": "claude/wip/T001-a2", "sha": OTHER}  # the newest record, not a1's
 
 
 def test_a_missing_ref_or_sha_mismatch_starts_fresh_and_drops_the_wip(tmp_path: Path) -> None:
@@ -177,7 +201,8 @@ def test_a_missing_ref_or_sha_mismatch_starts_fresh_and_drops_the_wip(tmp_path: 
     run(env, tmp_path)
     env.continue_ok = False
     entry = run(env, tmp_path, 10)
-    assert entry["history"][-1]["wip_dropped"] == "the WIP ref is missing" and "wip" not in entry and entry["wip_used"] is True
+    assert entry["history"][-1]["wip_dropped"] == "the WIP ref is missing" and entry["wip_used"] is True
+    assert entry["wip"]["ref"] == "claude/wip/T001-a2"  # D-6020: the attempt after a dropped continuation keeps its own head
 
 
 def plan_gap_kept(tmp_path: Path) -> WipEnv:
@@ -279,3 +304,112 @@ def test_a_wip_save_whose_commit_carries_the_co_authored_by_trailer_passes_the_s
     message = "Fake change\n\nCo-Authored-By: Claude Opus 5.5 <noreply" + "@anthropic.com>"
     head = wip_env.commit(git_world["root"], {"app/demo/notes.txt": "start\nok\n"}, message)
     assert git_world["env"].wip_check(head) == ""
+
+
+GAP = "PLAN GAP: outside ownership: app/other/x.rs"
+CLONE = Path("/fake/clone")
+
+
+def test_a_plan_gap_on_a_branch_origin_had_keeps_the_head_and_the_outbox_names_it(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    env = on_origin(monkeypatch, res=result("plan_gap", GAP, reviewer_evidence=[]))
+    entry = run(env, tmp_path)
+    assert entry["status"] == st.BLOCKED and entry["wip"] == {"ref": REF, "sha": HEAD, "attempt": 1, "kind": "plan_gap", "at": st.iso(NOW)}
+    assert env.asked == [(CLONE, OTHER, HEAD)] and [p[:2] for p in env.wip_pushes] == [(REF, HEAD)]
+    assert f"kept on `{REF}` at `{HEAD}`" in (tmp_path / "T001-plan-gap.md").read_text(encoding="utf-8")
+
+
+def test_a_plan_gap_head_not_kept_leaves_no_ref_in_the_outbox_item(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    env = on_origin(monkeypatch, "the head does not descend from bbbbbbbbbbbb", result("plan_gap", GAP, reviewer_evidence=[]))
+    entry = run(env, tmp_path)
+    assert "wip" not in entry and env.wip_pushes == [] and "does not descend" in entry["history"][-1]["wip_skipped"]
+    item = (tmp_path / "T001-plan-gap.md").read_text(encoding="utf-8")
+    assert GAP in item and "claude/wip/" not in item
+
+
+def test_an_earlier_attempts_wip_is_never_named_by_a_later_plan_gap(tmp_path: Path) -> None:
+    env = plan_gap_kept(tmp_path)
+    later = st.iso(NOW + timedelta(minutes=5))
+    env.store = st.with_task(env.store, "T001", status=st.QUEUED, requeues=[{"at": later, "plan_fix": "D-123"}])
+    env.prep, env.flag = {}, False  # no branch prepared: no claim, so attempt 1's record stays and attempt 2 keeps nothing
+    entry = run(env, tmp_path, 10)
+    assert entry["wip"]["attempt"] == 1 and len(env.wip_pushes) == 1
+    assert "claude/wip/" not in (tmp_path / "T001-plan-gap.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("log", [cycle.SAFETY_HAND_IN, f"{cycle.SAFETY_HAND_IN}; the last pre-hand-in gate before it: smoke red"])
+def test_a_safety_hand_in_keeps_the_head_as_stopped(tmp_path: Path, log: str) -> None:
+    env = WipEnv(result("tests_failed", log, reviewer_evidence=[]))
+    entry = run(env, tmp_path)
+    assert entry["status"] == st.QUEUED and entry["wip"]["kind"] == "stopped" and [p[:2] for p in env.wip_pushes] == [(REF, HEAD)]
+    run(env, tmp_path, 10)
+    assert env.offered[-1] == {"ref": REF, "sha": HEAD}  # a stopped WIP is continued without a plan fix
+
+
+@pytest.mark.parametrize("log", ["2 failed", f"{cycle.SAFETY_HAND_IN}.", f"{cycle.SAFETY_HAND_IN};x", f"red; {cycle.SAFETY_HAND_IN}", ""])
+def test_a_workers_own_tests_failed_keeps_nothing(tmp_path: Path, log: str) -> None:
+    env = WipEnv(result("tests_failed", log))
+    entry = run(env, tmp_path)
+    assert env.wip_pushes == [] and "wip" not in entry and "wip_skipped" not in entry["history"][-1]
+
+
+def test_a_permission_block_keeps_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    blocked = result("permission_blocked", "Bash denied", reviewer_evidence=[])
+    for env in (WipEnv(blocked), on_origin(monkeypatch, res=blocked)):
+        entry = run(env, tmp_path)
+        assert (entry["status"], entry["attempts"]) == (st.BLOCKED, 0)
+        assert env.wip_pushes == [] and "wip" not in entry and "wip_skipped" not in entry["history"][-1]
+
+
+def test_the_last_attempts_failure_is_kept_as_blocked_and_offered_only_after_a_plan_fix(tmp_path: Path) -> None:
+    env = WipEnv(result("tests_failed", "2 failed"))
+    run(env, tmp_path)
+    env.store = st.with_task(env.store, "T001", attempts=cycle.MAX_ATTEMPTS - 1)
+    entry = run(env, tmp_path, 10)
+    ref = f"claude/wip/T001-a{cycle.MAX_ATTEMPTS}"
+    assert entry["status"] == st.BLOCKED and entry["wip"]["kind"] == "blocked" and entry["wip"]["ref"] == ref
+    assert cycle._wip_offer(env, entry) is None
+    fixed = dict(entry, requeues=[{"at": st.iso(NOW + timedelta(minutes=15)), "plan_fix": "D-123"}])
+    assert cycle._wip_offer(env, fixed) == {"ref": ref, "sha": HEAD}
+
+
+def test_a_refused_scan_keeps_nothing_over_an_origin_branch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    env = on_origin(monkeypatch, res=result("plan_gap", GAP, reviewer_evidence=[]))
+    env.refusal = "gitleaks: 1 finding in app/t001/x.py"
+    entry = run(env, tmp_path)
+    assert env.asked and env.wip_pushes == [] and "wip" not in entry
+    assert entry["history"][-1]["wip_skipped"] == env.refusal
+
+
+def test_a_head_whose_ancestry_cannot_be_checked_is_skipped(tmp_path: Path) -> None:
+    env = WipEnv()  # no clone root
+    env.prep["remote_sha"] = OTHER
+    entry = run(env, tmp_path)
+    assert "wip" not in entry and env.wip_pushes == []
+    assert entry["history"][-1]["wip_skipped"] == "the head's descent from origin's task branch tip at the claim could not be checked"
+    no_sha = cycle._wip_descent(RootedEnv(), {"attempt": 2, "remote_sha": "", "continued_from": REF}, HEAD)
+    assert no_sha == "the head's descent from the continued WIP's sha could not be checked"
+
+
+def test_descends_reads_the_real_ancestry(git_world: dict[str, Any], tmp_path: Path) -> None:
+    root, main = git_world["root"], git_world["main"]
+    head = wip_env.commit(root, {"app/demo/notes.txt": "start\nmore\n"})
+    assert wip.descends(root, main, head) == ""
+    assert wip.descends(root, head, main) == f"the head does not descend from {head[:12]}"
+    assert wip.descends(root, head, head) == f"the head is not ahead of {head[:12]}"
+    assert wip.descends(root, "--all", head) == wip.descends(root, main, "HEAD") == "the head or its ancestry base is not a full commit sha"
+    assert wip.descends(root, main, "c" * 40).startswith("git merge-base failed (exit 128)")
+    assert wip.descends(tmp_path / "missing", main, head).startswith("the ancestry check failed: ")
+
+    def bound(args: list[str], cwd: Path, seconds: float) -> tuple[int, str, str]:
+        raise wip.Refused("the WIP scan passed its bound")
+
+    assert wip.descends(root, main, head, bound) == "the ancestry check failed: the WIP scan passed its bound"
+
+
+@pytest.mark.parametrize("kind", cycle.WIP_KINDS)
+def test_check_state_reads_a_wip_record_of_each_kind(tmp_path: Path, kind: str) -> None:
+    env = WipEnv()
+    run(env, tmp_path)
+    rec = st.entry(env.store, "T001")["wip"]
+    assert cs.check(st.with_task(env.store, "T001", wip=dict(rec, kind=kind)), lanes=1, now=NOW) == []
+    assert cs.check(st.with_task(env.store, "T001", wip=dict(rec, kind="kept")), lanes=1, now=NOW) != []
