@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-11-28T18:40:25Z by runner deb2daedf917 (actions).
+Updated 2026-11-28T19:14:50Z by runner 497f4732c5c1 (actions).
 
-**Building: T865 in progress since 18:28Z; 699 of 824 done; week 28% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T865 in progress since 18:28Z; 699 of 828 done; week 28% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 699 of 824 build tasks (owner gates not counted)
+- **Tasks done:** 699 of 828 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T865 claimed 18:28Z, lease until 21:40Z
+- **Lane:** lane 1: T865 claimed 18:28Z, lease until 22:14Z
 - **Week:** 28% used, 138.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:29Z, 10 min before this update
+- **Last run:** 18:41Z, 33 min before this update
 - **Keeper:** last ran 17:44Z, next wake 18:04Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 7 problem(s) on tasks still to run (+357 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+356 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -32,6 +32,8 @@ Updated 2026-11-28T18:40:25Z by runner deb2daedf917 (actions).
 | T856 | intake: a request may be texted only with an `sms` consent r | done | 2 | 2 h 16 min | 19:33Z | PLAN GAP: outside ownership: app/intake/src/replies.rs:367 (and replies.rs:204). The chat raw path web_chat::raw_turn -> |
 
 ### Plan and harness merges on main
+- 19:09Z Plan: consent review follow-ups T893-T895 (D-6038) and PF-NEWTASKS fixes (D-6039) (#1543)
+- 18:57Z Plan: PF-NEXT8B pre-flight fixes; T878 split into T892 (storage) and T878 (choice) (D-6037) (#1542)
 - 16:43Z Plan: pre-flight fixes for the harness run (D-6035) and the next eight tasks (D-6036) (#1540)
 - 16:34Z Plan: split T849 into T890 (e2e files), T849 (Rust, narrowed) and T891 (served +100-day proof) (D-6034) (#1539)
 - 16:22Z Plan: split docs/architecture.md into an index and part files, re-point QUEUED reads; T885 (D-6022) (#1535)
@@ -91,7 +93,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T865 (lease until 2026-11-28T21:40:24Z)
+- T865 (lease until 2026-11-28T22:14:49Z)
 
 ## Last usage reading
 - {"task": "T865", "at": "2026-11-28T17:04:03Z", "output_tokens": 57171, "cache_creation_input_tokens": 222149, "cache_read_input_tokens": 7357204, "input_tokens": 177}
