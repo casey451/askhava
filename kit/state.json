@@ -135793,7 +135793,7 @@
    }
   }
  },
- "updated_at": "2026-11-28T17:44:22Z",
+ "updated_at": "2026-11-28T18:19:49Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -135892,7 +135892,7 @@
   ]
  },
  "runner_sha": "34f4a19c2edef7bfbb11d8e3e6d25e6d4cc038d0",
- "starter": "actions",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "703f1b55401fe152096746097375aa07db11f6ca",
@@ -136184,7 +136184,7 @@
    "why": "smoke red while Ci, Twin and Ally were green on the head"
   }
  ],
- "next_decision": 6039,
+ "next_decision": 6040,
  "stage_proofs": {
   "1": {
    "evidence": "Recorded by the runner (D-551): nightly-main green (Ci, Twin, Ally) on main 5d45d8ef0bee8d8e290462e58aa81c580bf57c1e, which contains every stage-1 merge (T002 739f29a31cec, T003 7161be09784c, T004 36b13e66ddf4, T172 189cfe54c716, T005 f55fa02095c0, T006 1e9c2dbb261b, T007 d57693ea8e79, T008 d57693ea8e79, T170 1cdbd960f712, T154 b4f7265f01d2, T167 5d45d8ef0bee); the exit row's tests ran in it (tests/twin/test_gate.py, tests/test_check_catalog.py, tests/test_matching_examples.py, tests/contract/test_stand_in_server.py); every requirement owned only by tasks of stage 1 or earlier is verified (OPS-053).",
@@ -138427,6 +138427,12 @@
    "at": "2026-11-28T17:42:59Z",
    "reason": "Consent code review follow-ups (CR-CONSENT-SONNET): page-zip-auth, job-request-resolver, recipient guard",
    "session": "manual-60b351323e36"
+  },
+  {
+   "number": 6039,
+   "at": "2026-11-28T18:19:49Z",
+   "reason": "PF-NEWTASKS pre-flight fixes (T890, T849, T891, T893, T895, T892, T878)",
+   "session": "manual-e2014d70ac73"
   }
  ],
  "lanes_fallback_history": [
