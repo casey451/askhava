@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-28T23:39:22Z by runner 8d2c5e4fb054 (actions).
+Updated 2026-11-28T23:39:57Z by runner 8d2c5e4fb054 (actions).
 
-**Building: T882 in progress since 22:21Z; 700 of 830 done; week 31% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 23:39Z; 700 of 830 done; week 31% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 700 of 830 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T882 claimed 22:21Z, lease until 02:19Z
+- **Lane:** idle since 23:39Z (no task in progress)
 - **Week:** 31% used, 132.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:24Z, 14 min before this update
+- **Last run:** 23:24Z, 15 min before this update
 - **Keeper:** last ran 21:26Z, next wake 21:46Z
 
 ## Needs attention
@@ -19,6 +19,7 @@ Updated 2026-11-28T23:39:22Z by runner 8d2c5e4fb054 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T882 | runner (harness): the next attempt continues a kept WIP head | MERGE_PENDING | 1 | 77 min | 23:39Z |  |
 | T881 | runner (harness): a blocked or stopped attempt's work is kep | done | 2 | 64 min | 21:08Z | PLAN GAP: outside ownership: kit/state_schema.json / The wip.kind enum (kit/state_schema.json:429-434) is ["review","pla |
 | T865 | intake: the direct outbox callers and the background quote a | QUEUED | 1 | 66 min | 19:34Z | review_missing on 236985da14a8 (D-3728): not proven reviewed or worker-made / (b) 7bfbf36579fa Resync: keep D-6029 appen |
 | T865 | intake: the direct outbox callers and the background quote a | resync | 1 | 86 min | 17:04Z |  |
@@ -93,7 +94,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T882 (lease until 2026-11-29T02:19:11Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T881", "at": "2026-11-28T21:08:57Z", "cache_creation_input_tokens": 162112, "output_tokens": 54325, "cache_read_input_tokens": 5998610, "input_tokens": 159}
+- {"task": "T882", "at": "2026-11-28T23:39:22Z", "cache_creation_input_tokens": 113500, "cache_read_input_tokens": 1991067, "input_tokens": 101, "output_tokens": 28868}
