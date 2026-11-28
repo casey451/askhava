@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-28T22:59:40Z by runner 8d2c5e4fb054 (actions).
+Updated 2026-11-28T23:08:25Z by runner 8d2c5e4fb054 (actions).
 
 **Building: T882 in progress since 22:21Z; 700 of 830 done; week 31% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 700 of 830 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T882 claimed 22:21Z, lease until 01:59Z
+- **Lane:** lane 1: T882 claimed 22:21Z, lease until 02:08Z
 - **Week:** 31% used, 132.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:50Z, 8 min before this update
+- **Last run:** 23:00Z, 8 min before this update
 - **Keeper:** last ran 21:26Z, next wake 21:46Z
 
 ## Needs attention
@@ -30,7 +30,6 @@ Updated 2026-11-28T22:59:40Z by runner 8d2c5e4fb054 (actions).
 | T879 | harness: a flake-run workflow that runs named tests many tim | QUEUED | 1 | 62 min | 05:51Z |  |
 | T849 | server: the e2e web binary serves J1/J2 business time from t | BLOCKED | 5 | 64 min | 04:41Z | PLAN GAP: tests/e2e/j1_homeowner.spec.ts:302 (not owned by T849; the per-IP limit is in app/portals/src/pick_flow.rs:846 |
 | T811 | server: the Confirm link's code goes by email to a person wi | done | 1 | 2 h 19 min | 02:05Z |  |
-| T871 | portals: the link-only code send and check that email a pers | done | 1 | 114 min | 23:00Z |  |
 
 ### Plan and harness merges on main
 - 20:45Z Plan: Sonnet as the default build worker where the brief allows; helper-reuse rule; T897 quiet-commit proof (D-6041) (#1546)
@@ -94,7 +93,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T882 (lease until 2026-11-29T01:59:40Z)
+- T882 (lease until 2026-11-29T02:08:25Z)
 
 ## Last usage reading
 - {"task": "T881", "at": "2026-11-28T21:08:57Z", "cache_creation_input_tokens": 162112, "output_tokens": 54325, "cache_read_input_tokens": 5998610, "input_tokens": 159}
