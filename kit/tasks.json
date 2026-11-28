@@ -34171,7 +34171,8 @@
     "T879",
     "T891",
     "T894",
-    "T895"
+    "T895",
+    "T896"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -35992,7 +35993,7 @@
    "id": "T132",
    "slug": "sandbox-stripe",
    "title": "Stripe test mode behind the adapter; contract and webhook tests against it",
-   "goal": "The Stripe test-mode client sits behind the payments adapter, and the contract and webhook tests pass against it: cards only through Elements and the authorization stored, signed webhooks processed once, idempotency keys on every call, and the ledger reconciling to Stripe test mode (FEE-014, FEE-015, FEE-028 to FEE-030, FEE-032, FEE-036, SEC-016 to SEC-018). `PaymentsAdapter::create_refund` (ID only) is not retired here: it stays in the trait beside `send_refund` (T258's typed refund), once the Stripe test-mode refund shapes are checked (D-1753, D-5676). On `main` 025855b2 no production code calls `create_refund` except `send_refund`'s provided body (`app/adapters/src/payments.rs:381`) and the forwarding impls (`app/payments/src/off_session.rs:79`, `app/portals/src/confirm_pay.rs:844`; `app/server/src/business_signup.rs:1467` implements it returning `NotSent`), which stay while the method is required. Leave them, confirm with `git grep -n '\\.create_refund(' app/` that no other caller exists, change nothing outside the owned files for it, and reword the \"T132 removes it\" lines (`app/adapters/src/payments.rs:11`, `:374`; `app/adapters/NOTES.md:26`; `app/payments/NOTES.md:227`) to say a later cleanup task removes it (D-5676). Nov 10 code review, payments F4, and the plan review's M1 (D-2624, D-1476; FEE-031, FEE-049): the PaymentIntent is created with no description and no statement-descriptor suffix (`create_unconfirmed_intent`, `app/adapters/src/payments.rs:440`), so the card statement shows no job number; D-1476 gave this to T132 and its goal never said so. `payments` holds no job number and may not depend on `jobs` (`kit/layers.json`), so the number comes from the Confirm route: `charge` gains `open_intent_described` (and `confirm_and_pay` a matching entry) taking `payments::api::IntentText`, the existing `open_intent` and `confirm_and_pay` keep their signatures and behaviour for the done tests, and `app/portals/src/confirm_pay.rs` (T261's, which runs first) builds `IntentText::for_job` from the job number it already shows and calls the described entry; `IntentStripe` gains a method with a default body carrying the text, so the done tests' fakes compile unchanged, and `intent_http.rs` overrides it; the create form sends `description` from `IntentText::description()` and `statement_descriptor_suffix` from `IntentText::statement_suffix()`, never a brand literal in the adapter (T295 makes brand literals fail); TD-FEE-38's stripe-mock case checks both fields, and the contract run also confirms stripe-mock returns `latest_charge` on a succeeded intent (T352's field). Nov 11 vendor-double review batch 4, F7 (D-2766): `confirm_payment_intent` (`app/adapters/src/payments.rs:616`, through `confirm_with`, `:646`) confirms with `payment_method` only, while the page hands a `requires_action` intent to Stripe.js `handleNextAction` (`app/portals/static/confirm_pay.ts:112`), which needs the `use_stripe_sdk` next action that a server-side confirm gets only when it sends `use_stripe_sdk=true`; the fake answers `use_stripe_sdk` whatever is sent (`stand_ins/stripe.py:292` to `:293`). The confirm sends `use_stripe_sdk=true`: `confirm_with` adds it to every on-session confirm (both `confirm_payment_intent` and `confirm_payment_intent_saving`, `app/adapters/src/payments.rs:632`, used by `app/server/src/lib.rs:381` and `:396`), never to an off-session confirm (PICK-048's `confirm_off_session`), and the adapter test covers both; the stand-in reads the form field as the HTTP string `\"true\"` and its case sends it so; the fake answers a 3-D Secure confirm without it with `next_action.type` `redirect_to_url`, so the adapter test fails before the fix; and in sandbox mode `tests/contract/test_sandbox_t132.py` confirms with a 3DS2 test card (https://docs.stripe.com/testing#regulatory-cards) and asserts `requires_action` with `next_action.type` `use_stripe_sdk`; any other answer is fixed in the adapter and the fake together and recorded in the decision. D-4349: T664 also changes `app/portals/src/confirm_pay.rs` (the Confirm press's PICK-020 re-check, its card and charging-pause checks and its move to Payment pending), so this task runs after it and keeps those calls. Plan change D-5676 (token efficiency and phase-2 pre-flight, checked on `main` 025855b2): `create_refund` is a required `PaymentsAdapter` method (`app/adapters/src/payments.rs:366`; `send_refund`'s provided body `:376` to `:392` calls it) with about 60 implementors, nearly all in test files this task does not own, so it is not retired here. As above, the production forwarding impls stay and only the \"T132 removes it\" lines are reworded; `create_refund` stays in the trait; its removal and the implementor clean-up go to a later cleanup task that owns those files. This task also owns `tests/contract/test_stripe_confirm.py` (T260's, done): its 3-D Secure case (`test_the_3ds_card_asks_for_approval_then_the_bank_answer_settles_it`, the `next_action` assert at `:111`, through the `confirm` helper at `:36` to `:37`) confirms without `use_stripe_sdk` and asserts `next_action.type` `use_stripe_sdk`; once the fake answers `redirect_to_url` without the flag, that case confirms with `use_stripe_sdk=true` and keeps its assertion, and a new case asserts `redirect_to_url` for a 3-D Secure confirm without the flag. The cites above are refreshed (`create_unconfirmed_intent`, `confirm_payment_intent` and `confirm_with`, `handleNextAction`, the fake's `use_stripe_sdk` answer).",
+   "goal": "The Stripe test-mode client sits behind the payments adapter, and the contract and webhook tests pass against it: cards only through Elements and the authorization stored, signed webhooks processed once, idempotency keys on every call, and the ledger reconciling to Stripe test mode (FEE-014, FEE-015, FEE-028 to FEE-030, FEE-032, FEE-036, SEC-016 to SEC-018). `PaymentsAdapter::create_refund` (ID only) is not retired here: it stays in the trait beside `send_refund` (T258's typed refund), once the Stripe test-mode refund shapes are checked (D-1753, D-5676). It has about 60 implementors, nearly all in test files this task does not own; `send_refund`'s provided body and the production forwarding impls stay while it is required. Confirm with `git grep -n '\\.create_refund(' app/` that no other caller exists, change nothing outside the owned files for it, and reword the \"T132 removes it\" lines (`app/adapters/src/payments.rs:11`, `:374`; `app/adapters/NOTES.md:26`; `app/payments/NOTES.md:227`) to say a later cleanup task removes it (D-5676). Nov 10 code review, payments F4, and the plan review's M1 (D-2624, D-1476; FEE-031, FEE-049): the PaymentIntent is created with no description and no statement-descriptor suffix (`create_unconfirmed_intent`, `app/adapters/src/payments.rs:440`), so the card statement shows no job number; D-1476 gave this to T132 and its goal never said so. `payments` holds no job number and may not depend on `jobs` (`kit/layers.json`), so the number comes from the Confirm route: `charge` gains `open_intent_described` (and `confirm_and_pay` a matching entry) taking `payments::api::IntentText`, the existing `open_intent` and `confirm_and_pay` keep their signatures and behaviour for the done tests, and `app/portals/src/confirm_pay.rs` (T261's, which runs first) builds `IntentText::for_job` from the job number it already shows and calls the described entry; `IntentStripe` gains a method with a default body carrying the text, so the done tests' fakes compile unchanged, and `intent_http.rs` overrides it; the create form sends `description` from `IntentText::description()` and `statement_descriptor_suffix` from `IntentText::statement_suffix()`, never a brand literal in the adapter (T295 makes brand literals fail); TD-FEE-38's stripe-mock case checks both fields, and the contract run also confirms stripe-mock returns `latest_charge` on a succeeded intent (T352's field). Nov 11 vendor-double review batch 4, F7 (D-2766): `confirm_payment_intent` (`app/adapters/src/payments.rs:616`, through `confirm_with`, `:646`) confirms with `payment_method` only, while the page hands a `requires_action` intent to Stripe.js `handleNextAction` (`app/portals/static/confirm_pay.ts:112`), which needs the `use_stripe_sdk` next action that a server-side confirm gets only when it sends `use_stripe_sdk=true`; the fake answers `use_stripe_sdk` whatever is sent (`stand_ins/stripe.py:292` to `:293`). The confirm sends `use_stripe_sdk=true`: `confirm_with` adds it to every on-session confirm (both `confirm_payment_intent` and `confirm_payment_intent_saving`, `app/adapters/src/payments.rs:632`, used by `app/server/src/lib.rs:381` and `:396`), never to an off-session confirm (PICK-048's `confirm_off_session`), and the adapter test covers both; the stand-in reads the form field as the HTTP string `\"true\"` and its case sends it so; the fake answers a 3-D Secure confirm without it with `next_action.type` `redirect_to_url`, so the adapter test fails before the fix; and in sandbox mode `tests/contract/test_sandbox_t132.py` confirms with a 3DS2 test card (https://docs.stripe.com/testing#regulatory-cards) and asserts `requires_action` with `next_action.type` `use_stripe_sdk`; any other answer is fixed in the adapter and the fake together and recorded in the decision. D-4349: T664 also changes `app/portals/src/confirm_pay.rs` (the Confirm press's PICK-020 re-check, its card and charging-pause checks and its move to Payment pending), so this task runs after it and keeps those calls. This task also owns `tests/contract/test_stripe_confirm.py` (T260's, done): its 3-D Secure case (`test_the_3ds_card_asks_for_approval_then_the_bank_answer_settles_it`, the `next_action` assert at `:111`, through the `confirm` helper at `:36` to `:37`) confirms without `use_stripe_sdk` and asserts `next_action.type` `use_stripe_sdk`; once the fake answers `redirect_to_url` without the flag, that case confirms with `use_stripe_sdk=true` and keeps its assertion, and a new case asserts `redirect_to_url` for a 3-D Secure confirm without the flag. Plan change D-6040 (CR-MONEY findings 1 and 4; FEE-037, FEE-038): `begin_attempt` (`app/payments/src/charge.rs:586`) never re-checks the pause (read in `before_attempt`, `:400`), and at read committed the `NOT EXISTS` in its `FOR UPDATE` statement (`:592` to `:597`) uses that statement's snapshot, so a second press ID that waited on the lock inserts try 2 as `sent` (`:622` to `:626`). It takes the `pick_intent` lock in its own statement, then re-reads `ended_at`, the undecided or paid attempts and the pause (`Paused`, nothing inserted). Barrier tests in the new `tests/integration/tests/begin_attempt_races.rs` (a test transaction holds the `pick_intent` row lock until the press waits on it in `pg_locks`): a pause set meanwhile inserts nothing; two press IDs on one pick give one `sent` try and one `Held` (each fails on `main`).",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -36030,7 +36031,8 @@
     "app/payments/src/intent_http.rs",
     "app/payments/src/charge.rs",
     "app/portals/src/confirm_pay.rs",
-    "tests/contract/test_stripe_confirm.py"
+    "tests/contract/test_stripe_confirm.py",
+    "tests/integration/tests/begin_attempt_races.rs"
    ],
    "reads": [
     "docs/architecture.md",
@@ -36058,7 +36060,9 @@
     "SEC-017",
     "SEC-018",
     "FEE-031",
-    "FEE-049"
+    "FEE-049",
+    "FEE-037",
+    "FEE-038"
    ],
    "tests": [
     "TD-FEE-10",
@@ -36074,14 +36078,15 @@
     "D-1476",
     "D-2766",
     "D-4349",
-    "D-5676"
+    "D-5676",
+    "D-6040"
    ],
    "cites": [
     "BUILD_BRIEF.md:191"
    ],
    "budget": {
-    "files": 8,
-    "lines": 550,
+    "files": 9,
+    "lines": 700,
     "context_pct": 40
    },
    "checks": [
@@ -39343,7 +39348,8 @@
    "module": null,
    "deps": [
     "T144",
-    "T395"
+    "T395",
+    "T896"
    ],
    "model": null,
    "effort": null,
@@ -40916,7 +40922,7 @@
    "id": "T381",
    "slug": "dispute-inquiry",
    "title": "payments and stand-in (harness): a card-network inquiry is not recorded as a chargeback",
-   "goal": "Nov 11 vendor-double review batch 4, F9 (D-2768; FEE-027, FEE-050). Stripe opens an inquiry (a dispute whose `status` is `warning_needs_response`) when a cardholder asks about a charge: no money is withdrawn, there is no dispute fee and a refund is still allowed; if it becomes a chargeback Stripe reports the new status. `record_dispute` (`app/payments/src/disputes.rs:73`) writes the disputed amount and the $15 fee and blocks refunds for every `charge.dispute.created`, and the fake only opens `needs_response` disputes (`stand_ins/stripe.py:274`). After T132, T314, T353 and T380 (owners of the same files): (1) the dispute event's `status` is read where the event is parsed (`app/payments/src/routes.rs`) and passed to `record_dispute`; an inquiry (`warning_needs_response`, `warning_under_review`) is stored as an audit row and a High alert for Casey, not a `payments.dispute` row (that table has no kind column and a unique dispute ID; no migration), with no ledger entry, no fee and no refund block; escalation arrives as `charge.dispute.updated` with a chargeback status (`needs_response` and after) and, where money moves, `charge.dispute.funds_withdrawn`; both are added to `HANDLED` (`app/payments/src/routes.rs:85`) and the first that shows a chargeback status records the dispute then, once, as `charge.dispute.created` does today; a `charge.dispute.closed` with `warning_closed` (or for an inquiry never recorded as a dispute) is acknowledged with its audit row and never takes `dispute_closed`'s not-recorded path that answers 500 (`:489`); (2) the fake opens an inquiry when asked (its own mode), sends the matching events, and can escalate it, through the dispute control in `stand_ins/server.py` (`control_dispute`, owned here, D-2821). Tests in `tests/integration/tests/dispute_inquiry.rs`: an inquiry writes no ledger entry and the pick can still be refunded (fails before the fix); escalation by `charge.dispute.updated` or `charge.dispute.funds_withdrawn` records the dispute and fee once; a `warning_closed` inquiry answers 200 and writes no money; and `tests/contract/test_stripe_inquiry.py` in sandbox mode (skipped without credentials) records which events and statuses Stripe test mode sends for its inquiry test card (https://docs.stripe.com/testing#disputes); any difference is fixed in the code and the fake together and recorded in the decision. Update the `payments` `CLAUDE.md` and `docs/decisions.md`. Plan change D-4506: after T722 (owner of the same `disputes.rs`), `disputes_of` and `record_pick_owner_submission` read only recorded `payments.dispute` rows, so an inquiry (never a row) is never listed on a pick's review step nor submittable there; keep them so.",
+   "goal": "Nov 11 vendor-double review batch 4, F9 (D-2768; FEE-027, FEE-050). Stripe opens an inquiry (a dispute whose `status` is `warning_needs_response`) when a cardholder asks about a charge: no money is withdrawn, there is no dispute fee and a refund is still allowed; if it becomes a chargeback Stripe reports the new status. `record_dispute` (`app/payments/src/disputes.rs:73`) writes the disputed amount and the $15 fee and blocks refunds for every `charge.dispute.created`, and the fake only opens `needs_response` disputes (`stand_ins/stripe.py:274`). After T132, T314, T353 and T380 (owners of the same files): (1) the dispute event's `status` is read where the event is parsed (`app/payments/src/routes.rs`) and passed to `record_dispute`; an inquiry (`warning_needs_response`, `warning_under_review`) is stored as an audit row and a High alert for Casey, not a `payments.dispute` row (that table has no kind column and a unique dispute ID; no migration), with no ledger entry, no fee and no refund block; escalation arrives as `charge.dispute.updated` with a chargeback status (`needs_response` and after) and, where money moves, `charge.dispute.funds_withdrawn`; both are added to `HANDLED` (`app/payments/src/routes.rs:85`) and the first that shows a chargeback status records the dispute then, once, as `charge.dispute.created` does today; a `charge.dispute.closed` with `warning_closed` (or for an inquiry never recorded as a dispute) is acknowledged with its audit row and never takes `dispute_closed`'s not-recorded path that answers 500 (`:489`); (2) the fake opens an inquiry when asked (its own mode), sends the matching events, and can escalate it, through the dispute control in `stand_ins/server.py` (`control_dispute`, owned here, D-2821). Tests in `tests/integration/tests/dispute_inquiry.rs`: an inquiry writes no ledger entry and the pick can still be refunded (fails before the fix); escalation by `charge.dispute.updated` or `charge.dispute.funds_withdrawn` records the dispute and fee once; a `warning_closed` inquiry answers 200 and writes no money; and `tests/contract/test_stripe_inquiry.py` in sandbox mode (skipped without credentials) records which events and statuses Stripe test mode sends for its inquiry test card (https://docs.stripe.com/testing#disputes); any difference is fixed in the code and the fake together and recorded in the decision. Update the `payments` `CLAUDE.md` and `docs/decisions.md`. Plan change D-4506: after T722 (owner of the same `disputes.rs`), `disputes_of` and `record_pick_owner_submission` read only recorded `payments.dispute` rows, so an inquiry (never a row) is never listed on a pick's review step nor submittable there; keep them so. Plan change D-6040 (CR-MONEY review, finding 9): the fake's `_refund` (`stand_ins/stripe.py:339` to `:361`) refunds a charge whatever its dispute; it refuses a refund on a charge with a chargeback (a dispute in a chargeback status) with Stripe's `charge_disputed` error and still allows one on an inquiry, each a case in `dispute_inquiry.rs`.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -40963,7 +40969,8 @@
    "decisions": [
     "D-2768",
     "D-2771",
-    "D-4506"
+    "D-4506",
+    "D-6040"
    ],
    "cites": [],
    "budget": {
@@ -50893,7 +50900,7 @@
    "id": "T746",
    "slug": "job-answers-shown",
    "title": "server and portals: the business's Quote page and Confirm page show the job's intake answers",
-   "goal": "Plan change D-4748 (Fable's decision (5a), the follow-up to T745; CARD-023, PICK-022; D-3189, D-4349). The business job page already draws the answers (`app/portals/templates/business_actions.html:59` to `:60`, `quotes::api::PageParts.answers`, `app/quotes/src/job_page.rs:41`), but every caller passes none: the Quote link's page (`PageParts { … answers: Vec::new() … }`, `app/server/src/action_links.rs:366`) and the card's job page (T666's `app/server/src/job_page_route.rs`) because `intake::api` had no reader, and the business Confirm page (`confirm_page`, `render_page` (`:239`) and `served_page` (`:1280`) in `app/portals/src/confirm_pay.rs`, `confirm_pay.html`; D-5876) shows the card only. After T745 (`intake::api::job_answers`): (1) the new `app/server/src/job_answers.rs` turns a job's answers into `PageParts.answers` pairs, each question's label and each code's wording read from the question bank through `catalog::api` (`quotes` may not call `intake`, `kit/layers.json`), the contact questions never included; `action_links.rs` and `job_page_route.rs` call it on the connection they already hold. (2) The Confirm page lists the same answers under the card (portals may call `intake` and `catalog`), as a description list under a heading, as the job page does; nothing new before the PICK-022 share. Tests in the new `app/server/tests/job_answers_shown.rs` through the assembled router, fake data only: the Quote link's page, the job page and the Confirm page each show the job's answers, an ALSO-reply job its own and none of another job's, and no page shows a name, street address, phone or email. If a page state needs the answers for `Ally`, it goes in the shared `tests/a11y/page_states.ts`. Opus worker, Opus privacy, security and accessibility review. Update the `server` and `portals` notes and `docs/decisions.md`. Plan change D-5319: after T745, the \"Known limit (D-3719)\" sentence in the doc comment of `her_jobs` (`app/portals/src/confirm_pay.rs:1365` on `main` 52bc3014) is stale, because ALSO-reply jobs are now listed; reword that comment to say so, and change nothing else in it. Plan change D-5670 (outside pre-flight, checked on `main` 52bc3014): cites refreshed and anchored by symbol (T811 owns `action_links.rs` and `confirm_pay.rs` too). Plan change D-5979 (pre-flight): do not add a field to `ConfirmFacts` (`app/portals/src/confirm_pay.rs:130`): the unowned tests `tests/integration/tests/confirm_terms.rs:89` and `tests/integration/tests/tier_pick_pages.rs:364` build it as a struct literal; pass the answers through a separate parameter (a new `confirm_page_with_answers` or an argument of `render_page`), keeping `confirm_page` (`:208`) and the other existing entry points and their callers unchanged.",
+   "goal": "Plan change D-4748 (Fable's decision (5a), the follow-up to T745; CARD-023, PICK-022; D-3189, D-4349). The business job page already draws the answers (`app/portals/templates/business_actions.html:59` to `:60`, `quotes::api::PageParts.answers`, `app/quotes/src/job_page.rs:41`), but every caller passes none: the Quote link's page (`PageParts { … answers: Vec::new() … }`, `app/server/src/action_links.rs:366`) and the card's job page (T666's `app/server/src/job_page_route.rs`) because `intake::api` had no reader, and the business Confirm page (`confirm_page`, `render_page` (`:239`) and `served_page` (`:1280`) in `app/portals/src/confirm_pay.rs`, `confirm_pay.html`; D-5876) shows the card only. After T745 (`intake::api::job_answers`): (1) the new `app/server/src/job_answers.rs` turns a job's answers into `PageParts.answers` pairs, each question's label and each code's wording read from the question bank through `catalog::api` (`quotes` may not call `intake`, `kit/layers.json`), the contact questions never included; `action_links.rs` and `job_page_route.rs` call it on the connection they already hold. (2) The Confirm page lists the same answers under the card (portals may call `intake` and `catalog`), as a description list under a heading, as the job page does; nothing new before the PICK-022 share. Tests in the new `app/server/tests/job_answers_shown.rs` through the assembled router, fake data only: the Quote link's page, the job page and the Confirm page each show the job's answers, an ALSO-reply job its own and none of another job's, and no page shows a name, street address, phone or email. If a page state needs the answers for `Ally`, it goes in the shared `tests/a11y/page_states.ts`. Opus worker, Opus privacy, security and accessibility review. Update the `server` and `portals` notes and `docs/decisions.md`. Plan change D-5319: after T745, the \"Known limit (D-3719)\" sentence in the doc comment of `her_jobs` (`app/portals/src/confirm_pay.rs:1365` on `main` 52bc3014) is stale, because ALSO-reply jobs are now listed; reword that comment to say so, and change nothing else in it. Plan change D-5670 (outside pre-flight, checked on `main` 52bc3014): cites refreshed and anchored by symbol (T811 owns `action_links.rs` and `confirm_pay.rs` too). Plan change D-5979 (pre-flight): do not add a field to `ConfirmFacts` (`app/portals/src/confirm_pay.rs:130`): the unowned tests `tests/integration/tests/confirm_terms.rs:89` and `tests/integration/tests/tier_pick_pages.rs:364` build it as a struct literal; pass the answers through a separate parameter (a new `confirm_page_with_answers` or an argument of `render_page`), keeping `confirm_page` (`:208`) and the other existing entry points and their callers unchanged. Plan change D-6040 (CR-MONEY review, findings 2 and 5, verified by Opus on `main` 8847052f6; FEE-021, FEE-020, PICK-044; D-2958, D-5664): (a) `press_of` (`app/portals/src/confirm_pay.rs:1517`) hard-codes `now: PickNow::Payable` (`:1526`), so a pick that ends (a job close, T744's `job_final` end) after the press and before `open_intent` stores its PaymentIntent (`app/payments/src/charge.rs:173`) ends nothing in `payments` (`end_pick` with no intent row, `app/payments/src/handlers.rs:358` to `:368`), and its success is `LateSuccess::Current` (`app/payments/src/late.rs:88`), refunded only by the Left-and-refund path (`app/server/src/release_sink.rs:211`). After `confirm_and_pay` returns, an error included, `confirm_once` (`confirm_pay.rs:1911`) calls the new `picks::api::end_intent_if_ended(tx, pick, at)` (the new `app/picks/src/press_end.rs`; `portals` runs no SQL on `picks.pick`) in a new transaction: it locks the pick by ID alone (`SELECT ended_at FROM picks.pick WHERE id = $1 FOR UPDATE`, `picks.pick` before `payments.pick_intent`, T689's pattern) and, when `ended_at` is set, calls `payments::api::end_pick_intent`, so a stored success is refunded once there and a later one by `record`; an open pick, or an intent already ended or absent, changes nothing. (b) `press_of` hard-codes `emergency: false` (`:1525`), so an emergency job's card-fix window runs on the business clock (`handlers.rs:190`); it takes the job's flag, read through `jobs::api::current(..).emergency` (PICK-044). Tests in the new `app/server/tests/confirm_press_ended.rs` through the assembled router and a fake `IntentStripe`, fake data only: a fake whose `create_intent` first ends the pick (`picks::api::end_pending` with `PendingEnd::JobFinal`, as T744's close does) and whose confirm answers success leaves the intent ended with exactly one late-success refund queued (fails with the new call removed); a press on an open pick ends nothing; an emergency job's decline at 22:00 Arizona time starts its card-fix window on the wall clock (fails on `main`).",
    "type": "build",
    "phase": 1,
    "stage": "5",
@@ -50919,6 +50926,7 @@
    "effort": "high",
    "reviewer_model": "claude-opus-5-5",
    "review_areas": [
+    "money",
     "privacy",
     "security",
     "accessibility"
@@ -50929,7 +50937,9 @@
     "app/server/src/job_page_route.rs",
     "app/portals/src/confirm_pay.rs",
     "app/portals/templates/confirm_pay.html",
-    "app/server/tests/job_answers_shown.rs"
+    "app/server/tests/job_answers_shown.rs",
+    "app/picks/src/press_end.rs",
+    "app/server/tests/confirm_press_ended.rs"
    ],
    "reads": [
     "docs/architecture.md",
@@ -50937,11 +50947,18 @@
     "docs/architecture/02-server.md",
     "docs/spec/job-cards.md",
     "docs/spec/quotes-pick.md",
-    "docs/spec/accessibility.md"
+    "docs/spec/accessibility.md",
+    "docs/architecture/02-payments.md",
+    "docs/architecture/02-picks.md",
+    "docs/spec/fees.md",
+    "docs/brains/payments-stripe.md"
    ],
    "requirements": [
     "CARD-023",
-    "PICK-022"
+    "PICK-022",
+    "FEE-021",
+    "FEE-020",
+    "PICK-044"
    ],
    "tests": [],
    "decisions": [
@@ -50951,12 +50968,13 @@
     "D-5315",
     "D-5319",
     "D-5670",
-    "D-5876"
+    "D-5876",
+    "D-6040"
    ],
    "cites": [],
    "budget": {
-    "files": 6,
-    "lines": 450,
+    "files": 8,
+    "lines": 600,
     "context_pct": 34
    },
    "checks": [
@@ -50966,7 +50984,7 @@
    ],
    "branch": "claude/task/T746-job-answers-shown",
    "prompt": "kit/prompts/T746.md",
-   "acceptance": "`app/server/tests/job_answers_shown.rs` passes through the assembled router; every Quote link, job page and Confirm route test passes unchanged; `Ally` passes; no page shows a contact detail before the share. `ConfirmFacts` gains no field."
+   "acceptance": "`app/server/tests/job_answers_shown.rs` passes through the assembled router; every Quote link, job page and Confirm route test passes unchanged; `Ally` passes; no page shows a contact detail before the share. `ConfirmFacts` gains no field. `app/server/tests/confirm_press_ended.rs` passes; a pick ended before its intent was stored gets exactly one late-success refund; an emergency decline's card-fix window runs on the wall clock; `app/picks/src/press_end.rs` at or above 95% branch coverage (money)."
   },
   {
    "id": "T747",
@@ -58200,6 +58218,73 @@
    "branch": "claude/task/T891-clock-composition-portal",
    "prompt": "kit/prompts/T891.md",
    "acceptance": "`cargo test -p askhava-server --test clock_composition_portal` passes and `cargo test --workspace` passes with no existing test edited; the CSV case fails if the statement month is read at the advanced clock; `git diff origin/main -- app/*/src` is empty."
+  },
+  {
+   "id": "T896",
+   "slug": "pay-timer-end-recheck",
+   "title": "payments: the payment timer re-checks its due time, the pause and the latest attempt before it ends a pick; month-edge and reversal-label tests",
+   "goal": "Plan change D-6040 (CR-MONEY review, findings 7 and 11, verified by Opus on `main` 8847052f6; FEE-019, FEE-020, FEE-038, BIZ-015, BIZ-025; D-2958). (1) `run_pay_timer` (`app/payments/src/handlers.rs:485`) checks the timer's due time and the pause (`running_due`, `charges_paused`) before it asks Stripe (`ask_stripe`, `:515`) and nothing after, so a timer re-timed or ended, a pause set or a success stored while Stripe was asked still ends the pick (`end_pick`, `:526`). In the end transaction it first locks the pick's `payments.pick_intent` row `FOR UPDATE` (no attempt-row lock, keeping `record`'s lock order, `app/payments/src/charge_rebuild.rs:42` to `:48`), then re-reads in later statements that timer `kind` still runs with exactly the payload's `due` (`running_due`), that charges are not paused (else it ends nothing and calls `sync_pause` after the commit, as the early check does) and that the pick's latest attempt (`latest`, `app/payments/src/charge.rs:364`) is not paid; any change ends nothing. The re-time branch is unchanged. (2) Tests only, no behaviour change, for the Arizona month edge (UTC-7, so 07:00Z is midnight): `this_month` (`app/server/src/business_portal.rs:357`, private, so a `#[cfg(test)]` module appended to that file is its only change) at 06:59:59Z and 07:00:00Z on November 1 starts on October 1 07:00Z and November 1 07:00Z; `Month::window` (`app/payments/src/money_view.rs:91`, private) through `payments::api::owner_money_view`, ledger entries at those two instants falling in their own months; and the reversal label (`entry_label`, `app/portals/src/business_portal.rs:535`, private) through `portals::api::statement_csv`: a `Dispute` line with negative cents reads \"Bank dispute closed: fee owed again\" (`:537`), a positive one \"You disputed this charge with your bank\" (`:544`). Tests in the new `tests/integration/tests/money_review_edges.rs`, PostgreSQL and a fake `PaymentsAdapter` whose answer to the timer's Stripe question first changes the state, fake data only: a pause set, the timer re-timed and a succeeded attempt stored while Stripe is asked each end nothing (each fails on `main`); an unchanged card-fix timer whose answer still needs a card fix ends the pick once; plus the month-edge and label cases above. Money: Opus worker, Opus money review, two review rounds; changed lines at or above 95% branch coverage. Update `app/payments/CLAUDE.md` and `docs/decisions.md`.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "payments",
+   "deps": [
+    "T359",
+    "T668",
+    "T782",
+    "T210",
+    "T813",
+    "T744"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "money"
+   ],
+   "owns": [
+    "app/payments/src/handlers.rs",
+    "app/server/src/business_portal.rs",
+    "tests/integration/tests/money_review_edges.rs"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/architecture/02-payments.md",
+    "docs/architecture/02-server.md",
+    "docs/code-docs.md",
+    "docs/spec/fees.md",
+    "docs/spec/businesses.md",
+    "docs/brains/payments-stripe.md",
+    "docs/brains/rust-production.md"
+   ],
+   "requirements": [
+    "FEE-019",
+    "FEE-020",
+    "FEE-038",
+    "BIZ-015",
+    "BIZ-025"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-2081",
+    "D-2083",
+    "D-2958",
+    "D-6040"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 3,
+    "lines": 450,
+    "context_pct": 20
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T896-pay-timer-end-recheck",
+   "prompt": "kit/prompts/T896.md",
+   "acceptance": "`cargo test -p askhava-integration --test money_review_edges` passes; a pause, a re-time or a stored success while Stripe is asked ends no pick (each case fails on `main`); the end transaction locks `pick_intent` before its re-reads; the month-edge and reversal-label cases pass; `app/server/src/business_portal.rs` changes only by an appended `#[cfg(test)]` module; changed lines in `handlers.rs` at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds."
   }
  ]
 }
