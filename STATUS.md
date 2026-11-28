@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-28T15:13:18Z by runner 960d7b15f8b1 (actions).
+Updated 2026-11-28T15:13:56Z by runner 960d7b15f8b1 (actions).
 
 **Idle since 15:03Z; 698 of 821 done; week 26% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -9,7 +9,7 @@ Updated 2026-11-28T15:13:18Z by runner 960d7b15f8b1 (actions).
 - **Lane:** idle since 15:03Z (no task in progress)
 - **Week:** 26% used, 144.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 15:13Z, 0 min before this update
-- **Keeper:** last ran 15:06Z, next wake 15:26Z
+- **Keeper:** last ran 15:13Z, next wake 15:33Z
 
 ## Needs attention
 - BLOCKED T881: plan gap reported: PLAN GAP: outside ownership: kit/state_schema.json
