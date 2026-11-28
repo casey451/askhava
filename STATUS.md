@@ -1,21 +1,21 @@
 # Ask Hava build status
 
-Updated 2026-11-28T20:05:19Z by runner 8847052f6e2d (actions).
+Updated 2026-11-28T20:10:06Z by runner 7a94dbf95996 (actions).
 
 **Building: T881 in progress since 20:04Z; 699 of 829 done; week 30% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 699 of 829 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T881 claimed 20:04Z, lease until 23:04Z
+- **Lane:** lane 1: T881 claimed 20:04Z, lease until 23:10Z
 - **Week:** 30% used, 134.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:04Z, 1 min before this update
+- **Last run:** 20:05Z, 4 min before this update
 - **Keeper:** last ran 19:35Z, next wake 19:55Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T896 (since 2026-11-28T19:49:05Z, no attempt used; a plan change fixes it): T896: prompt kit/prompts/T896.md is missing; run scripts/gen_prompts.py; T896: branch claude/task/T896-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
-- Strict plan check red: 5 problem(s) on tasks still to run (+356 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 6 problem(s) on tasks still to run (+356 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -51,8 +51,8 @@ Updated 2026-11-28T20:05:19Z by runner 8847052f6e2d (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 487 of 736 (66.2%) · partial 240 · unstarted 9
-**Tasks merged (throughput only):** 699 of 828
+**Requirements verified:** 483 of 736 (65.6%) · partial 244 · unstarted 9
+**Tasks merged (throughput only):** 699 of 829
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -61,7 +61,7 @@ Updated 2026-11-28T20:05:19Z by runner 8847052f6e2d (actions).
 | businesses | 37 | 20 | 1 | 58 |
 | calls | 18 | 7 | 0 | 25 |
 | consent | 20 | 15 | 0 | 35 |
-| fees | 27 | 25 | 0 | 52 |
+| fees | 24 | 28 | 0 | 52 |
 | intake | 11 | 32 | 1 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
 | licensing | 41 | 7 | 0 | 48 |
@@ -70,7 +70,7 @@ Updated 2026-11-28T20:05:19Z by runner 8847052f6e2d (actions).
 | ops-recovery | 37 | 16 | 1 | 54 |
 | privacy | 14 | 17 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 39 | 17 | 0 | 56 |
+| quotes-pick | 38 | 18 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
 | security | 28 | 24 | 3 | 55 |
 | terms | 35 | 0 | 0 | 35 |
@@ -95,7 +95,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T881 (lease until 2026-11-28T23:04:19Z)
+- T881 (lease until 2026-11-28T23:10:05Z)
 
 ## Last usage reading
 - {"task": "T865", "at": "2026-11-28T19:34:25Z", "output_tokens": 21431, "input_tokens": 127, "cache_creation_input_tokens": 145633, "cache_read_input_tokens": 2070653}
