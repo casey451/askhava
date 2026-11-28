@@ -126969,7 +126969,7 @@
     "T843",
     "T869"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 1,
    "slug": "keep-blocked-work",
    "type": "harness",
@@ -126989,17 +126989,8 @@
      "note": "plan gap; done: cycle.py/wip.py/tests drafted; next: report PLAN GAP kit/state_schema.json wip.kind enum; tests: 42 pass 2 fail; turns: 20"
     }
    ],
-   "reason": "plan gap reported: PLAN GAP: outside ownership: kit/state_schema.json\nThe wip.kind enum (kit/state_schema.json:429-434) is [\"review\",\"plan_gap\"]. T881's acceptance line (kit/prompts/T881.md:11) needs scripts/check_state.py to pass on wip records of kinds stopped and blocked, so the schema must gain both kinds. T881 owns only runner/cycle.py, runner/wip.py and tests/test_runner_wip.py (T881.md:37-39, :45).\nSecond conflict: goal change (3) (wip_used no longer stops a later attempt's head being kept) breaks tests/test_runner_wip.py:180 (`\"wip\" not in entry`), which is not in the prompt's superseded-assertion list (; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T881 --plan-fix D-### --reason \"...\"` (D-2859)",
-   "last_failure": "PLAN GAP: outside ownership: kit/state_schema.json\nThe wip.kind enum (kit/state_schema.json:429-434) is [\"review\",\"plan_gap\"]. T881's acceptance line (kit/prompts/T881.md:11) needs scripts/check_state.py to pass on wip records of kinds stopped and blocked, so the schema must gain both kinds. T881 owns only runner/cycle.py, runner/wip.py and tests/test_runner_wip.py (T881.md:37-39, :45).\nSecond conflict: goal change (3) (wip_used no longer stops a later attempt's head being kept) breaks tests/test_runner_wip.py:180 (`\"wip\" not in entry`), which is not in the prompt's superseded-assertion list (:132, :146-150, :164-172, :97-103). Smallest plan fix: add that line to the list, with a docs/decisions.md entry.\nProof: pytest tests/test_runner_wip.py::test_check_state_reads_a_wip_record_of_each_kind fails with \"state.tasks[0].wip.kind: 'stopped' is not one of ['review', 'plan_gap']\". Reviewer a757becb6ba2e86e5 confirmed both points at HEAD 56386cb11f4378ad8145ddcb806ef599f6f2b8c6.",
-   "plan_gap": {
-    "at": "2026-11-28T13:07:02Z",
-    "problems": [
-     "outside ownership: kit/state_schema.json"
-    ],
-    "paths": [
-     "kit/state_schema.json"
-    ]
-   },
+   "reason": null,
+   "last_failure": "PLAN GAP: outside ownership: kit/state_schema.json\nThe wip.kind enum (kit/state_schema.json:429-434) is [\"review\",\"plan_gap\"]. T881's acceptance line (kit/prompts/T881.md:11) needs scripts/check_state.py to pass on wip records of kinds stopped and blocked, so the schema must gain both kinds. T881 owns only runner/cycle.py, runner/wip.py and tests/test_runner_wip.py (T881.md:37-39, :45).\nSecond conflict: goal change (3) (wip_used no longer stops a later attempt's head being kept) breaks tests/test_runner_wip.py:180 (`\"wip\" not in entry`), which is not in the prompt's superseded-assertion list (:132, :146-150, :164-172, :97-103). Smallest plan fix: add that line to the list, with a docs/decisions.md entry.\nProof: pytest tests/test_runner_wip.py::test_check_state_reads_a_wip_record_of_each_kind fails with \"state.tasks[0].wip.kind: 'stopped' is not one of ['review', 'plan_gap']\". Reviewer a757becb6ba2e86e5 confirmed both points at HEAD 56386cb11f4378ad8145ddcb806ef599f6f2b8c6.\nre-queued after plan fix D-6035: D-6021 (PR #1534) and D-6035 (PR #1540, 34f4a19): T881 owns kit/state_schema.json (wip.kind gains stopped and blocked), tests/test_runner_wip.py:180 superseded; permission blocks keep nothing; safety log exact-or-prefix match; offered WIP sha is the ancestry base",
    "history": [
     {
      "attempt": 1,
@@ -127023,6 +127014,21 @@
        "turns": 5
       }
      }
+    }
+   ],
+   "requeues": [
+    {
+     "at": "2026-11-28T17:20:59Z",
+     "reason": "D-6021 (PR #1534) and D-6035 (PR #1540, 34f4a19): T881 owns kit/state_schema.json (wip.kind gains stopped and blocked), tests/test_runner_wip.py:180 superseded; permission blocks keep nothing; safety log exact-or-prefix match; offered WIP sha is the ancestry base",
+     "by": "manual-deaa425c28d6",
+     "was": "plan gap reported: PLAN GAP: outside ownership: kit/state_schema.json\nThe wip.kind enum (kit/state_schema.json:429-434) is [\"review\",\"plan_gap\"]. T881's acceptance line (kit/prompts/T881.md:11) needs scripts/check_state.py to pass on wip records of kinds stopped and blocked, so the schema must gain both kinds. T881 owns only runner/cycle.py, runner/wip.py and tests/test_runner_wip.py (T881.md:37-39, :45).\nSecond conflict: goal change (3) (wip_used no longer stops a later attempt's head being kept) breaks tests/test_runner_wip.py:180 (`\"wip\" not in entry`), which is not in the prompt's superseded-assertion list (; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T881 --plan-fix D-### --reason \"...\"` (D-2859)",
+     "attempts": 1,
+     "plan_fix": "D-6035",
+     "plan_since": "2026-11-28T12:59:26Z",
+     "plan_base": "56386cb11f4378ad8145ddcb806ef599f6f2b8c6",
+     "plan_head": "34f4a19c2edef7bfbb11d8e3e6d25e6d4cc038d0",
+     "plan_then": "e844c75e9d5e2d12ee090a8bb3d0ebcf00e8cf3cf40cd71f6f346e2af0fe044d",
+     "plan_now": "b66d4890933d0d58f3fea9ed8bd23a276487f2bd54b36ac94f8c4560b3c64554"
     }
    ]
   },
@@ -135787,7 +135793,7 @@
    }
   }
  },
- "updated_at": "2026-11-28T17:06:51Z",
+ "updated_at": "2026-11-28T17:20:59Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -135885,8 +135891,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "a4537200e95ba99862c5298733d9104be14f1df6",
- "starter": "actions",
+ "runner_sha": "34f4a19c2edef7bfbb11d8e3e6d25e6d4cc038d0",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "703f1b55401fe152096746097375aa07db11f6ca",
