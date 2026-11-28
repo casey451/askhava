@@ -27243,7 +27243,9 @@
     "T870",
     "T876",
     "T879",
-    "T891"
+    "T891",
+    "T894",
+    "T895"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -27320,7 +27322,9 @@
     "T887",
     "T888",
     "T885",
-    "T891"
+    "T891",
+    "T894",
+    "T895"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -106612,7 +106616,8 @@
     "T723",
     "T745",
     "T849",
-    "T875"
+    "T875",
+    "T859"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -106624,7 +106629,8 @@
    "id": "T719",
    "deps": [
     "T718",
-    "T875"
+    "T875",
+    "T860"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -125726,7 +125732,8 @@
     "T865",
     "T656",
     "T609",
-    "T831"
+    "T831",
+    "T893"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -125767,7 +125774,9 @@
    "id": "T860",
    "deps": [
     "T859",
-    "T875"
+    "T875",
+    "T723",
+    "T718"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -126876,7 +126885,9 @@
    "deps": [
     "T860",
     "T874",
-    "T877"
+    "T877",
+    "T719",
+    "T892"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -127265,6 +127276,54 @@
    "status": "QUEUED",
    "attempts": 0,
    "slug": "clock-composition-portal",
+   "type": "build",
+   "stage": "5"
+  },
+  {
+   "id": "T893",
+   "deps": [
+    "T865"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "page-zip-auth",
+   "type": "build",
+   "stage": "5"
+  },
+  {
+   "id": "T894",
+   "deps": [
+    "T865",
+    "T875"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "job-request-resolver",
+   "type": "build",
+   "stage": "5"
+  },
+  {
+   "id": "T895",
+   "deps": [
+    "T894"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "recipient-guard",
+   "type": "build",
+   "stage": "5"
+  },
+  {
+   "id": "T892",
+   "deps": [
+    "T860",
+    "T874",
+    "T877",
+    "T719"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "web-update-store",
    "type": "build",
    "stage": "5"
   }
@@ -135932,7 +135991,7 @@
    }
   }
  },
- "updated_at": "2026-11-28T19:35:58Z",
+ "updated_at": "2026-11-28T19:41:32Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -136030,7 +136089,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "34f4a19c2edef7bfbb11d8e3e6d25e6d4cc038d0",
+ "runner_sha": "8847052f6e2d62e9abc7558a9670ac75497e8574",
  "starter": "actions",
  "smoke_runs": [
   {
