@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-29T11:56:18Z by runner 8d23def030aa (actions).
+Updated 2026-11-29T12:47:05Z by runner 78704fa5c1d9 (manual).
 
 **Building: T907 in progress since 11:54Z; 705 of 839 done; week 36% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-11-29T11:56:18Z by runner 8d23def030aa (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T907 claimed 11:54Z, lease until 14:54Z
 - **Week:** 36% used, 122.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:38Z, 77 min before this update
+- **Last run:** 11:56Z, 50 min before this update
 - **Keeper:** last ran 10:37Z, next wake 10:57Z
 
 ## Needs attention
@@ -50,35 +50,34 @@ Updated 2026-11-29T11:56:18Z by runner 8d23def030aa (actions).
 - 16:22Z Plan: split docs/architecture.md into an index and part files, re-point QUEUED reads; T885 (D-6022) (#1535)
 - 14:30Z Plan: per-attempt budget (T889, T887) and runner-side E2e/Ally before review (T888) (D-6028) (#1537)
 - 13:29Z Plan: efficiency 2: pre-claim split check, cross-cutting pre-flights, flake-run first, T884 runner-side smoke, T886 doc-only review fixes, T857 narrowed,
-- 12:32Z Plan: efficiency changes: early full e2e for cross-cutting tasks, split after a second plan gap, keep blocked work (T881, T882), checklist and goal cap (
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 480 of 736 (65.2%) · partial 247 · unstarted 9
+**Requirements verified:** 437 of 736 (59.4%) · partial 290 · unstarted 9
 **Tasks merged (throughput only):** 705 of 839
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 30 | 5 | 0 | 35 |
-| ai | 11 | 15 | 3 | 29 |
-| businesses | 37 | 20 | 1 | 58 |
+| accessibility | 26 | 9 | 0 | 35 |
+| ai | 9 | 17 | 3 | 29 |
+| businesses | 34 | 23 | 1 | 58 |
 | calls | 18 | 7 | 0 | 25 |
-| consent | 20 | 15 | 0 | 35 |
-| fees | 24 | 28 | 0 | 52 |
-| intake | 11 | 32 | 1 | 44 |
-| job-cards | 16 | 8 | 0 | 24 |
-| licensing | 41 | 7 | 0 | 48 |
-| lifecycle | 23 | 5 | 0 | 28 |
+| consent | 17 | 18 | 0 | 35 |
+| fees | 23 | 29 | 0 | 52 |
+| intake | 10 | 33 | 1 | 44 |
+| job-cards | 15 | 9 | 0 | 24 |
+| licensing | 37 | 11 | 0 | 48 |
+| lifecycle | 22 | 6 | 0 | 28 |
 | messaging | 24 | 21 | 0 | 45 |
-| ops-recovery | 37 | 16 | 1 | 54 |
-| privacy | 13 | 18 | 0 | 31 |
+| ops-recovery | 34 | 19 | 1 | 54 |
+| privacy | 10 | 21 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 38 | 18 | 0 | 56 |
+| quotes-pick | 35 | 21 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 27 | 25 | 3 | 55 |
+| security | 17 | 35 | 3 | 55 |
 | terms | 35 | 0 | 0 | 35 |
-| website | 29 | 1 | 0 | 30 |
-| wording | 31 | 1 | 0 | 32 |
+| website | 27 | 3 | 0 | 30 |
+| wording | 29 | 3 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
