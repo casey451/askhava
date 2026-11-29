@@ -24,7 +24,7 @@
 use askhava_catalog::api::is_enabled;
 use askhava_core::api::{NewTask, arizona, brand, enqueue as enqueue_task};
 use askhava_jobs::api::{JobStatus, current, job_number, move_to};
-use askhava_messaging::api::{Language, NewText, Relation, enqueue, render};
+use askhava_messaging::api::{Language, render};
 use askhava_ops::api::{Actor, AuditEntry, Change, audit};
 use askhava_quotes::api::Coverage;
 use jiff::Timestamp;
@@ -35,6 +35,7 @@ use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
 use crate::conversation::{JobStart, Opened, begin_job};
+use crate::handlers::{PageReply, page_reply, queue_body};
 use crate::models::{self, IntakeError, RecruitingDemandRow};
 use crate::rules::fold;
 use crate::service::{Queued, TextIn};
@@ -305,6 +306,33 @@ pub async fn apply(
     (req, outcome): (&Request<'_>, Outcome),
     routing: &Routing<'_>,
 ) -> Result<Option<Queued>, IntakeError> {
+    apply_with(db, &ToOutbox(secret), (req, outcome), routing).await
+}
+
+/// [`apply`] for a web chat request (TXT-034, CON-005, D-5848): the same close, demand and audit
+/// effects in one transaction, but the reply is returned for the page of chat session `session`
+/// and nothing is queued.
+///
+/// # Errors
+///
+/// As [`apply`] (without the outbox); [`IntakeError::UnknownRequest`] for a request that is not
+/// session `session`'s web request, which keeps nothing.
+pub async fn apply_for_page(
+    db: &mut PgConnection,
+    session: Uuid,
+    (req, outcome): (&Request<'_>, Outcome),
+    routing: &Routing<'_>,
+) -> Result<Option<PageReply>, IntakeError> {
+    apply_with(db, &ToPage(session), (req, outcome), routing).await
+}
+
+/// [`apply`] with the reply handed to `sink`.
+pub(crate) async fn apply_with<S: Sink>(
+    db: &mut PgConnection,
+    sink: &S,
+    (req, outcome): (&Request<'_>, Outcome),
+    routing: &Routing<'_>,
+) -> Result<Option<S::Out>, IntakeError> {
     let Some((status, template, action)) = effect(outcome) else {
         return Ok(None);
     };
@@ -327,7 +355,7 @@ pub async fn apply(
     if logs_demand(outcome) {
         log_demand(&mut tx, req, routing, &jobs).await?;
     }
-    let queued = queue(&mut tx, secret, template, routing, None).await?;
+    let queued = queue(&mut tx, sink, template, routing, None).await?;
     let entry = AuditEntry {
         actor: Actor::System,
         action,
@@ -381,8 +409,35 @@ pub async fn tell_coverage(
     (req, coverage, job): (&Request<'_>, Coverage, Uuid),
     routing: &Routing<'_>,
 ) -> Result<Option<Queued>, IntakeError> {
+    tell_coverage_with(db, &ToOutbox(secret), (req, coverage, job), routing).await
+}
+
+/// [`tell_coverage`] for a web chat request (TXT-034, CON-005, D-5848): the count line, SPLIT
+/// offer or Not covered reply is returned for the page of chat session `session`, nothing is
+/// queued.
+///
+/// # Errors
+///
+/// As [`tell_coverage`] (without the outbox); [`IntakeError::UnknownRequest`] for a request that
+/// is not session `session`'s web request.
+pub async fn tell_coverage_for_page(
+    db: &mut PgConnection,
+    session: Uuid,
+    (req, coverage, job): (&Request<'_>, Coverage, Uuid),
+    routing: &Routing<'_>,
+) -> Result<Option<PageReply>, IntakeError> {
+    tell_coverage_with(db, &ToPage(session), (req, coverage, job), routing).await
+}
+
+/// [`tell_coverage`] with the reply handed to `sink`.
+async fn tell_coverage_with<S: Sink>(
+    db: &mut PgConnection,
+    sink: &S,
+    (req, coverage, job): (&Request<'_>, Coverage, Uuid),
+    routing: &Routing<'_>,
+) -> Result<Option<S::Out>, IntakeError> {
     let (template, count) = match coverage {
-        Coverage::NotCovered => return not_covered(db, secret, (req, job), routing).await,
+        Coverage::NotCovered => return not_covered(db, sink, (req, job), routing).await,
         Coverage::Split => (SPLIT_TEMPLATE, None),
         Coverage::Send(1) => (COUNT_ONE_TEMPLATE, None),
         Coverage::Send(n) => (COUNT_MANY_TEMPLATE, Some(n.to_string())),
@@ -390,7 +445,7 @@ pub async fn tell_coverage(
     if !open_request(db, routing.conversation).await? || status_of(db, job).await?.is_final() {
         return Ok(None);
     }
-    queue(db, secret, template, routing, count.as_deref())
+    queue(db, sink, template, routing, count.as_deref())
         .await
         .map(Some)
 }
@@ -399,12 +454,12 @@ pub async fn tell_coverage(
 /// only `job` moves to Not covered, with its reply, demand row and audit row in one transaction,
 /// and the request stays open; otherwise the whole request goes through [`apply`]. A job already
 /// final, or a closed request, gets nothing.
-async fn not_covered(
+async fn not_covered<S: Sink>(
     db: &mut PgConnection,
-    secret: &SecretString,
+    sink: &S,
     (req, job): (&Request<'_>, Uuid),
     routing: &Routing<'_>,
-) -> Result<Option<Queued>, IntakeError> {
+) -> Result<Option<S::Out>, IntakeError> {
     let outcome = Outcome::NotCovered(Why::NobodyCovers);
     check_request(req, outcome)?;
     let jobs = models::request_jobs(db, routing.conversation).await?;
@@ -418,7 +473,7 @@ async fn not_covered(
         }
     }
     if live.is_empty() {
-        return apply(db, secret, (req, outcome), routing).await;
+        return apply_with(db, sink, (req, outcome), routing).await;
     }
     if !open_request(db, routing.conversation).await? || status_of(db, job).await?.is_final() {
         return Ok(None);
@@ -426,7 +481,7 @@ async fn not_covered(
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
     leave_intake(&mut tx, job, JobStatus::NotCovered, routing.msg.received_at).await?;
     log_demand(&mut tx, req, routing, &[job]).await?;
-    let queued = queue(&mut tx, secret, NOT_COVERED_TEMPLATE, routing, None).await?;
+    let queued = queue(&mut tx, sink, NOT_COVERED_TEMPLATE, routing, None).await?;
     let entry = AuditEntry {
         actor: Actor::System,
         action: "intake.not_covered",
@@ -614,28 +669,64 @@ fn reply_body(
         .map_err(|_| IntakeError::Template)
 }
 
-/// Renders and queues the reply of `template`, with `{count}` when given (TXT-011).
-async fn queue(
+/// One reply a step hands over (TXT-011, TXT-034, D-5848): [`ToOutbox`] queues it through the
+/// consent guard, [`ToPage`] returns it for the web chat page and queues nothing.
+pub(crate) trait Sink {
+    /// What the step returns for the reply.
+    type Out;
+
+    /// Hands over the reply `(template, subject, body)` of request and recipient `ids`; the
+    /// subject is the outbox's.
+    async fn deliver(
+        &self,
+        db: &mut PgConnection,
+        ids: (Uuid, Uuid),
+        reply: (&'static str, &[Uuid], String),
+    ) -> Result<Self::Out, IntakeError>;
+}
+
+/// The text path: the reply goes to the guarded outbox (CON-021, D-5848).
+pub(crate) struct ToOutbox<'a>(pub(crate) &'a SecretString);
+
+impl Sink for ToOutbox<'_> {
+    type Out = Queued;
+
+    async fn deliver(
+        &self,
+        db: &mut PgConnection,
+        (_, recipient): (Uuid, Uuid),
+        (template, subject, body): (&'static str, &[Uuid], String),
+    ) -> Result<Queued, IntakeError> {
+        queue_body(db, self.0, (recipient, template), subject, &body).await
+    }
+}
+
+/// The page path: the reply is returned for the web chat session `.0`, never queued (TXT-034).
+pub(crate) struct ToPage(pub(crate) Uuid);
+
+impl Sink for ToPage {
+    type Out = PageReply;
+
+    async fn deliver(
+        &self,
+        db: &mut PgConnection,
+        (conversation, _): (Uuid, Uuid),
+        (template, _, body): (&'static str, &[Uuid], String),
+    ) -> Result<PageReply, IntakeError> {
+        page_reply(db, (conversation, self.0), (template, body)).await
+    }
+}
+
+/// Renders the reply of `template`, with `{count}` when given, and hands it to `sink` (TXT-011).
+async fn queue<S: Sink>(
     db: &mut PgConnection,
-    secret: &SecretString,
+    sink: &S,
     template: &'static str,
     routing: &Routing<'_>,
     count: Option<&str>,
-) -> Result<Queued, IntakeError> {
+) -> Result<S::Out, IntakeError> {
     let body = reply_body(template, routing, count)?;
     let subject = [routing.conversation, routing.msg.inbox_id];
-    let text = NewText {
-        template_id: template,
-        subject: &subject,
-        recipient: routing.msg.contact,
-        relation: Relation::OpenRequest,
-        body: &body,
-    };
-    let (outbox_id, _) = enqueue(db, secret, &text)
-        .await
-        .map_err(|_| IntakeError::Outbox)?;
-    Ok(Queued {
-        outbox_id,
-        template,
-    })
+    let ids = (routing.conversation, routing.msg.contact);
+    sink.deliver(db, ids, (template, &subject, body)).await
 }
