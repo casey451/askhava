@@ -125581,7 +125581,7 @@
     "T759",
     "T840"
    ],
-   "status": "MERGE_PENDING",
+   "status": "DONE",
    "attempts": 1,
    "slug": "direct-enqueue-callers",
    "type": "build",
@@ -125714,13 +125714,70 @@
      "model": "claude-opus-5-5",
      "model_evidence_count": 54,
      "head_sha": "338c328cc4708f647f337e4aba2ce0299a8d218b",
-     "pr": null,
-     "checks": null,
+     "pr": 1558,
+     "checks": [
+      {
+       "name": "backup lane 1",
+       "conclusion": null
+      },
+      {
+       "name": "keeper",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "gate",
+       "conclusion": "success"
+      },
+      {
+       "name": "Governance",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ci",
+       "conclusion": "success"
+      },
+      {
+       "name": "CodeRabbit",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "auto-pr",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ally",
+       "conclusion": "success"
+      },
+      {
+       "name": "Lint and slow tests",
+       "conclusion": "success"
+      },
+      {
+       "name": "Coverage",
+       "conclusion": "success"
+      },
+      {
+       "name": "E2e",
+       "conclusion": "success"
+      },
+      {
+       "name": "Python",
+       "conclusion": "success"
+      },
+      {
+       "name": "Twin",
+       "conclusion": "success"
+      },
+      {
+       "name": "Checks",
+       "conclusion": "success"
+      }
+     ],
      "reviewer_model": "claude-opus-5-5",
      "path_check_ok": true,
      "started_at": "2026-11-29T04:56:57Z",
      "ended_at": "2026-11-29T05:51:48Z",
-     "result": "MERGE_PENDING",
+     "result": "done",
      "usage": {
       "worker": {
        "tokens": 1465574,
@@ -125760,7 +125817,25 @@
     }
    ],
    "last_failure": "review_missing on 236985da14a8 (D-3728): not proven reviewed or worker-made\n(b) 7bfbf36579fa Resync: keep D-6029 appended at the end of docs/decisions.md: no --worker-agent transcript holds Git's `[claude/task/T865-direct-enqueue-callers <abbrev>]` line for it",
-   "merge_turn_since": "2026-11-29T05:59:41Z"
+   "merge_turn_since": "2026-11-29T05:59:41Z",
+   "merged_sha": "47dfdc084218462e752c27f35c9e3308ac4271dd",
+   "merged_at": "2026-11-29T06:17:17Z",
+   "files": [
+    ".sqlx/query-34d2ccb4dd1ef2a903e6c3a0c20778e35ab93dd59a834d4b62d52944e3606f71.json",
+    ".sqlx/query-93c9862f7f4de2186cc99cd699556f0b1032c207c8a6659ec0880245240790fc.json",
+    "app/intake/CLAUDE.md",
+    "app/intake/NOTES.md",
+    "app/intake/src/api.rs",
+    "app/intake/src/closing.rs",
+    "app/intake/src/job_texts.rs",
+    "app/intake/src/quote_updates.rs",
+    "app/intake/src/replies.rs",
+    "app/intake/src/routing.rs",
+    "app/intake/src/zip_step.rs",
+    "docs/architecture.md",
+    "docs/decisions.md",
+    "tests/integration/tests/guarded_direct_callers.rs"
+   ]
   },
   {
    "id": "T864",
@@ -136808,7 +136883,7 @@
    }
   }
  },
- "updated_at": "2026-11-29T06:00:57Z",
+ "updated_at": "2026-11-29T06:21:49Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -136906,7 +136981,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "b7c98290cf24dc8dceb13c3c3431ef038d5e6e24",
+ "runner_sha": "47dfdc084218462e752c27f35c9e3308ac4271dd",
  "starter": "actions",
  "smoke_runs": [
   {

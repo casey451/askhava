@@ -1,26 +1,26 @@
 # Ask Hava build status
 
-Updated 2026-11-29T06:00:57Z by runner b7c98290cf24 (actions).
+Updated 2026-11-29T06:21:49Z by runner 47dfdc084218 (actions).
 
-**Idle since 05:51Z; 703 of 838 done; week 35% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 06:17Z; 704 of 838 done; week 35% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 703 of 838 build tasks (owner gates not counted)
+- **Tasks done:** 704 of 838 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 05:51Z (no task in progress)
+- **Lane:** idle since 06:17Z (no task in progress)
 - **Week:** 35% used, 126.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:00Z, 0 min before this update
+- **Last run:** 06:01Z, 20 min before this update
 - **Keeper:** last ran 06:00Z, next wake 06:20Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T905 (since 2026-11-29T04:56:57Z, no attempt used; a plan change fixes it): T905: prompt kit/prompts/T905.md is missing; run scripts/gen_prompts.py; T905: branch claude/task/T905-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
-- Strict plan check red: 5 problem(s) on tasks still to run (+352 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 6 problem(s) on tasks still to run (+352 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T865 | intake: the direct outbox callers and the background quote a | MERGE_PENDING | 2 | 54 min | 05:51Z | review_missing on 236985da14a8 (D-3728): not proven reviewed or worker-made / (b) 7bfbf36579fa Resync: keep D-6029 appen |
+| T865 | intake: the direct outbox callers and the background quote a | done | 2 | 54 min | 05:51Z | review_missing on 236985da14a8 (D-3728): not proven reviewed or worker-made / (b) 7bfbf36579fa Resync: keep D-6029 appen |
 | T883 | harness: a workflow and script checklist for workers and rev | done | 1 | 84 min | 03:38Z |  |
 | T885 | harness: the architecture part files can become a shared pat | done | 1 | 78 min | 01:30Z |  |
 | T882 | runner (harness): the next attempt continues a kept WIP head | done | 1 | 77 min | 23:39Z |  |
@@ -54,7 +54,7 @@ Updated 2026-11-29T06:00:57Z by runner b7c98290cf24 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 481 of 736 (65.4%) · partial 246 · unstarted 9
-**Tasks merged (throughput only):** 703 of 838
+**Tasks merged (throughput only):** 704 of 838
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -90,7 +90,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 346 of 410 done
+- stage 5: 347 of 410 done
 - stage 6: 0 of 76 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
