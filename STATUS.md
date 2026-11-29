@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-29T08:45:00Z by runner 47dfdc084218 (actions).
+Updated 2026-11-29T08:51:36Z by runner 126b312c0279 (actions).
 
 **Idle since 08:42Z; 704 of 838 done; week 35% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-11-29T08:45:00Z by runner 47dfdc084218 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 08:42Z (no task in progress)
 - **Week:** 35% used, 124.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 08:44Z, 0 min before this update
+- **Last run:** 08:45Z, 6 min before this update
 - **Keeper:** last ran 08:45Z, next wake 09:05Z
 
 ## Needs attention
@@ -30,7 +30,6 @@ Updated 2026-11-29T08:45:00Z by runner 47dfdc084218 (actions).
 | T857 | intake: `queue_text` and `queue_body` behind the guard; a pa | done | 2 | 87 min | 15:03Z | Reviewer after the findings round still ended FINDINGS (head 087e75d9e56d022ae4ccc32727da20b554b306d1): app/intake/CLAUD |
 | T881 | runner (harness): a blocked or stopped attempt's work is kep | BLOCKED | 1 | 7 min | 13:07Z |  |
 | T857 | intake: `queue_text` and `queue_body` behind the guard; a pa | QUEUED | 1 | 2 h 29 min | 12:51Z |  |
-| T872 | intake: the age stop closes and purges even when its text is | done | 1 | 73 min | 08:47Z |  |
 
 ### Plan and harness merges on main
 - 04:51Z Plan: age-stop pre-flight fixes — scrubber exemption T905, T898 grammar, T899 split to T906 (D-6062) (#1557)
