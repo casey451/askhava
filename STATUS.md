@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-29T05:53:03Z by runner 338c328cc470 (actions).
+Updated 2026-11-29T05:53:41Z by runner 75e47891c75c (actions).
 
 **Idle since 05:51Z; 703 of 838 done; week 35% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,14 +8,14 @@ Updated 2026-11-29T05:53:03Z by runner 338c328cc470 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 05:51Z (no task in progress)
 - **Week:** 35% used, 126.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:52Z, 0 min before this update
-- **Keeper:** last ran 04:19Z, next wake 04:39Z
+- **Last run:** 05:53Z, 0 min before this update
+- **Keeper:** last ran 05:53Z, next wake 06:13Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T905 (since 2026-11-29T04:56:57Z, no attempt used; a plan change fixes it): T905: prompt kit/prompts/T905.md is missing; run scripts/gen_prompts.py; T905: branch claude/task/T905-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
-- Strict plan check red: 7 problem(s) on tasks still to run (+351 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 5 problem(s) on tasks still to run (+352 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -53,8 +53,8 @@ Updated 2026-11-29T05:53:03Z by runner 338c328cc470 (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 481 of 736 (65.4%) · partial 246 · unstarted 9
-**Tasks merged (throughput only):** 703 of 838
+**Requirements verified:** 482 of 736 (65.5%) · partial 245 · unstarted 9
+**Tasks merged (throughput only):** 703 of 836
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -74,7 +74,7 @@ Updated 2026-11-29T05:53:03Z by runner 338c328cc470 (actions).
 | quiet-hours | 5 | 4 | 0 | 9 |
 | quotes-pick | 38 | 18 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 27 | 25 | 3 | 55 |
+| security | 28 | 24 | 3 | 55 |
 | terms | 35 | 0 | 0 | 35 |
 | website | 29 | 1 | 0 | 30 |
 | wording | 31 | 1 | 0 | 32 |
