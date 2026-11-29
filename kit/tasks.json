@@ -58009,7 +58009,8 @@
     "D-1867",
     "D-6089",
     "D-6091",
-    "D-6092"
+    "D-6092",
+    "D-6094"
    ],
    "cites": [],
    "budget": {
@@ -58024,7 +58025,7 @@
    ],
    "branch": "claude/task/T886-reviewer-doc-only-fix",
    "prompt": "kit/prompts/T886.md",
-   "acceptance": "`python3 -m pytest tests/test_runner_doc_fix.py tests/test_runner_review_proof.py tests/test_runner_after_smoke.py` passes, the new cases failing against `main`'s runner; every other `tests/test_runner_*.py` and workflow test passes unchanged; `git diff origin/main -- runner/cycle.py runner/github_env.py runner/__main__.py` is empty; actionlint reports nothing new on `backup-runner.yml`; a `.md` that a worker commit compiles in is refused; hunks are not matched to the tags' replacement text; the path and size limits bound the commit; the include scan pre-filters with `git grep -lE 'include(_str|_bytes)?!|CARGO_MANIFEST_DIR' <main> -- <RUST_DIRS>` (`scripts/check_include_paths.py:84` to `:101` reads from disk; `crate_dir` needs the crate's `Cargo.toml`)."
+   "acceptance": "`python3 -m pytest tests/test_runner_doc_fix.py tests/test_runner_review_proof.py tests/test_runner_after_smoke.py` passes, the new cases failing against `main`'s runner; every other `tests/test_runner_*.py` and workflow test passes unchanged; `git diff origin/main -- runner/cycle.py runner/github_env.py runner/__main__.py` is empty; actionlint reports nothing new on `backup-runner.yml`; a `.md` that a worker commit compiles in is refused; hunks are not matched to the tags' replacement text; the path and size limits bound the commit; the include scan pre-filters with `git grep -lE 'include(_str|_bytes)?!|CARGO_MANIFEST_DIR' <main> -- <RUST_DIRS>` (`scripts/check_include_paths.py:84` to `:101` reads from disk; `crate_dir` needs the crate's `Cargo.toml`). Attempt 4's reviewed head (41a25af) failed only on RUSTSEC-2026-0620 (D-6094) and on a chance failure in its own new test: `test_an_unreadable_list_or_include_scan_is_refused` built the hidden argument with chained `str.replace`, so a main SHA holding `c1` was rewritten and the `main:kit/tasks.json` case passed about 6 runs in 7 (run 46309919542); continue from that head, build the hidden argument from the case's ref and path without `replace`, and run that test at least 20 times before the hand-in."
   },
   {
    "id": "T887",
