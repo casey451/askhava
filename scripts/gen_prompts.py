@@ -37,11 +37,17 @@ rewrite kit/tasks.json, so drift never fails Ci. With --check --strict (a
 plan-change session, before it commits) a measurement over the task's limit
 (scripts/validate_tasks.py context_limit) is a problem, and so is a stored
 value more than CONTEXT_DRIFT_POINTS from the measurement (D-1036, D-1075).
+Each estimate line also gives the goal's length in characters. A QUEUED task (by kit/state.json
+on claude/kit-state, read only with `git show` as scripts/plan_health.py reads it, or --state PATH;
+a task the state does not list yet counts as QUEUED) whose goal is over GOAL_CAP_CHARS and longer
+than its goal on --base (default origin/main) fails --check: a plan change may not grow an over-cap
+goal and cites earlier decisions by D-id instead. An over-cap goal that did not grow is a WARN line;
+when the state or the base cannot be read the cap only reports (D-6020, D-6055).
 Generating keeps a stored value that is still within those points and the
 limit, so the steady growth of docs/architecture.md, which almost every task
 reads, does not rewrite every prompt at each plan change (D-1075).
 
-Usage: python3 scripts/gen_prompts.py [--root REPO_ROOT] [--check [--strict]]
+Usage: python3 scripts/gen_prompts.py [--root REPO_ROOT] [--check [--strict] [--base REF] [--state PATH]]
 """
 
 from __future__ import annotations
@@ -50,6 +56,7 @@ import argparse
 import json
 import math
 import re
+import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -78,6 +85,10 @@ PART_HEAD = re.compile(r"\*\*\(\d+\)[^*]*\*\*")  # a multi-part choice's "**(n) 
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z(`\"*])")
 SUPERSEDED_FILE = "kit/superseded_decisions.json"
 ARCHITECTURE = "docs/architecture.md"
+GOAL_CAP_CHARS = 5500  # the 90th percentile of the QUEUED goals on main 1063164 (D-6020)
+STATE_REF = "origin/claude/kit-state"  # as scripts/plan_health.py STATE_REF, read only
+BASE_REF = "origin/main"
+QUEUED = "QUEUED"
 # A section heading of docs/architecture.md, and a citation of its sections ("architecture section 8",
 # "`docs/architecture.md` sections 2, 4 and 11", "sections 7 to 12"); section 2, the crate layout every
 # prompt's start routine names, always counts (D-1350).
@@ -628,7 +639,68 @@ def estimate_line(root: Path, task: dict[str, Any], prompt: str) -> str:
     byte_count = context_bytes(root, task, prompt)
     pct = percent(byte_count)
     note = "" if settled_pct(task, pct) == task["budget"]["context_pct"] else f" (stored {task['budget']['context_pct']}%; regenerate to refresh)"
-    return f"{task['id']}: about {byte_count // BYTES_PER_TOKEN} tokens, {pct}% of the window{note}"
+    tokens = byte_count // BYTES_PER_TOKEN
+    return f"{task['id']}: about {tokens} tokens, {pct}% of the window, goal {len(task['goal'])} chars{note}"
+
+
+@dataclass
+class GoalCap:
+    """What the goal cap judges against (D-6055): task statuses and base goals, None when unreadable."""
+
+    statuses: dict[str, str] | None
+    base_goals: dict[str, str] | None
+
+    def queued(self, task_id: str) -> bool:
+        """QUEUED in the state; a task the state does not list yet (a new plan task) counts as QUEUED."""
+        return (self.statuses or {}).get(task_id, QUEUED) == QUEUED
+
+
+def git_json(root: Path, ref: str, path: str) -> Any:
+    """A JSON file at `ref`, read only with `git show`; None when it cannot be read."""
+    try:
+        out = subprocess.run(["git", "-C", str(root), "show", f"{ref}:{path}"],
+                             check=True, capture_output=True, text=True).stdout
+        return json.loads(out)
+    except (OSError, subprocess.CalledProcessError, ValueError):
+        return None
+
+
+def load_goal_cap(root: Path, base: str, state_path: Path | None) -> GoalCap:
+    """Read the state (claude/kit-state or --state) and the base plan for the goal cap."""
+    if state_path is None:
+        state = git_json(root, STATE_REF, "kit/state.json")
+    else:
+        try:
+            state = json.loads(state_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            state = None
+    base_plan = git_json(root, base, str(TASKS_FILE))
+    if not isinstance(state, dict) or not isinstance(base_plan, dict):
+        return GoalCap(None, None)
+    statuses = {str(t["id"]): str(t.get("status")) for t in state.get("tasks", [])}
+    base_goals = {str(t["id"]): str(t.get("goal", "")) for t in base_plan.get("tasks", [])}
+    return GoalCap(statuses, base_goals)
+
+
+def goal_cap_problems(tasks: list[dict[str, Any]], cap: GoalCap) -> list[str]:
+    """Problems for grown over-cap QUEUED goals; WARN lines are printed for the rest (D-6055)."""
+    problems: list[str] = []
+    for task in tasks:
+        size = len(task["goal"])
+        if size <= GOAL_CAP_CHARS:
+            continue
+        if cap.statuses is None or cap.base_goals is None:
+            print(f"WARN {task['id']}: goal {size} chars, over the {GOAL_CAP_CHARS} cap (state or base unread)")
+            continue
+        if not cap.queued(task["id"]):
+            continue
+        before = len(cap.base_goals.get(task["id"], ""))
+        if size > before:
+            problems.append(f"{task['id']}: goal {size} chars, over the {GOAL_CAP_CHARS} cap and grown from"
+                            f" {before}; cite earlier decisions by D-id instead of restating them")
+        else:
+            print(f"WARN {task['id']}: goal {size} chars, over the {GOAL_CAP_CHARS} cap (not grown)")
+    return problems
 
 
 def budget_problem(root: Path, task: dict[str, Any], prompt: str) -> list[str]:
@@ -644,9 +716,10 @@ def budget_problem(root: Path, task: dict[str, Any], prompt: str) -> list[str]:
 
 
 def check(
-    root: Path, data: dict[str, Any], template: Template, src: Sources | None = None, strict: bool = False
+    root: Path, data: dict[str, Any], template: Template, src: Sources | None = None, strict: bool = False,
+    cap: GoalCap | None = None,
 ) -> list[str]:
-    """Return every problem across all prompts; print each prompt's token estimate."""
+    """Return every problem across all prompts; print each prompt's token estimate and goal length."""
     src = src or load_sources(root)
     problems: list[str] = []
     tasks = prompt_tasks(data)
@@ -656,6 +729,7 @@ def check(
         print(estimate_line(root, task, prompt))
         if strict:
             problems.extend(budget_problem(root, task, prompt))
+    problems.extend(goal_cap_problems(tasks, cap or GoalCap(None, None)))
     if strict:
         for warning in pii_scan.size_warnings(root):
             print(f"WARNING {warning}")
@@ -691,21 +765,27 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--check", action="store_true", help="verify, write nothing")
     parser.add_argument("--strict", action="store_true", help="with --check: a stale stored budget fails (D-1036)")
+    parser.add_argument("--base", default=BASE_REF, help="with --check: the ref whose goals the cap compares (D-6055)")
+    parser.add_argument("--state", type=Path, help="with --check: a kit/state.json file instead of claude/kit-state")
     args = parser.parse_args(argv)
     root: Path = args.root
     data = json.loads((root / TASKS_FILE).read_text(encoding="utf-8"))
     template = Template((root / TEMPLATE_FILE).read_text(encoding="utf-8"))
     try:
-        return run(root, data, template, args.check, args.strict)
+        cap = load_goal_cap(root, args.base, args.state) if args.check else None
+        return run(root, data, template, args.check, args.strict, cap)
     except ValueError as error:
         print(f"ERROR {error}")
         return 1
 
 
-def run(root: Path, data: dict[str, Any], template: Template, check_only: bool, strict: bool = False) -> int:
+def run(
+    root: Path, data: dict[str, Any], template: Template, check_only: bool, strict: bool = False,
+    cap: GoalCap | None = None,
+) -> int:
     """Check or generate; ValueError means a malformed task."""
     if check_only:
-        problems = check(root, data, template, strict=strict)
+        problems = check(root, data, template, strict=strict, cap=cap)
         for problem in problems:
             print(f"ERROR {problem}")
         count = len(prompt_tasks(data))
