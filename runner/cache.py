@@ -186,13 +186,19 @@ def file_class(rel: Path, mode: int) -> str:
     return "fingerprint" if ".fingerprint" in rel.parts[:-1] else "other"
 
 
+def _raise(exc: OSError) -> None:
+    """`os.walk`'s error hook for the class line: a folder it cannot list raises instead of being skipped (D-6082)."""
+    raise exc
+
+
 def class_line(smoke: Path) -> str:
     """One line with the bytes and file count of each class under `smoke` and its largest file (D-6075).
-    Each regular file by `lstat` counts once; links are skipped and never followed."""
+    Each regular file by `lstat` counts once; links are skipped and never followed; a folder that cannot be
+    listed raises, so the caller drops the whole line rather than print short counts (D-6082)."""
     sizes = dict.fromkeys(CLASSES, 0)
     counts = dict.fromkeys(CLASSES, 0)
     largest: tuple[int, str] | None = None
-    for top, _dirs, files in os.walk(smoke, followlinks=False):
+    for top, _dirs, files in os.walk(smoke, onerror=_raise, followlinks=False):
         for name in files:
             path = Path(top) / name
             info = path.lstat()

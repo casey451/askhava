@@ -220,6 +220,27 @@ def test_a_class_failure_drops_only_its_line_and_never_changes_save(tmp_path: Pa
     assert capsys.readouterr().out == "save=yes\n"
 
 
+def test_an_unlistable_folder_drops_the_class_line_and_never_changes_save(tmp_path: Path,
+                                                                         monkeypatch: pytest.MonkeyPatch,
+                                                                         capsys: pytest.CaptureFixture[str]) -> None:
+    smoke = _smoke(tmp_path / "smoke")
+    locked = smoke / "debug" / "deps" / "locked"
+    locked.mkdir(parents=True)
+    (locked / "hidden.rlib").write_bytes(b"x" * 50)
+    real = cache.os.scandir
+
+    def scandir(path: Any = ".") -> Any:
+        if isinstance(path, (str, Path)) and Path(path) == locked:
+            raise PermissionError(13, "Permission denied", str(path))
+        return real(path)
+
+    monkeypatch.setattr(cache.os, "scandir", scandir)
+    assert cache.bound(smoke, 1 << 40) == "save=yes"
+    err = capsys.readouterr().err
+    assert "smoke build by class:" not in err and "smoke build classes not measured:" in err
+    assert "Permission denied" in err
+
+
 # ---- drop: a family's superseded entries
 
 
