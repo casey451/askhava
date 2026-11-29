@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-29T14:10:23Z by runner fd6243520a71 (actions).
+Updated 2026-11-29T14:36:10Z by runner fd6243520a71 (actions).
 
 **Idle since 13:59Z; 705 of 840 done; week 37% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-11-29T14:10:23Z by runner fd6243520a71 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 13:59Z (no task in progress)
 - **Week:** 37% used, 122.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 14:10Z, 0 min before this update
+- **Last run:** 14:36Z, 0 min before this update
 - **Keeper:** last ran 14:10Z, next wake 14:30Z
 
 ## Needs attention
@@ -48,7 +48,6 @@ Updated 2026-11-29T14:10:23Z by runner fd6243520a71 (actions).
 - 16:43Z Plan: pre-flight fixes for the harness run (D-6035) and the next eight tasks (D-6036) (#1540)
 - 16:34Z Plan: split T849 into T890 (e2e files), T849 (Rust, narrowed) and T891 (served +100-day proof) (D-6034) (#1539)
 - 16:22Z Plan: split docs/architecture.md into an index and part files, re-point QUEUED reads; T885 (D-6022) (#1535)
-- 14:30Z Plan: per-attempt budget (T889, T887) and runner-side E2e/Ally before review (T888) (D-6028) (#1537)
 
 ## Progress (requirements verified)
 
