@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-11-29T08:42:56Z by runner e74610ff3eef (actions).
+Updated 2026-11-29T08:43:36Z by runner e74610ff3eef (actions).
 
-**Building: T884 in progress since 06:24Z; 704 of 838 done; week 35% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 08:42Z; 704 of 838 done; week 35% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 704 of 838 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T884 claimed 06:24Z, lease until 11:05Z
+- **Lane:** idle since 08:42Z (no task in progress)
 - **Week:** 35% used, 124.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 08:05Z, 37 min before this update
 - **Keeper:** last ran 06:00Z, next wake 06:20Z
@@ -19,6 +19,7 @@ Updated 2026-11-29T08:42:56Z by runner e74610ff3eef (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T884 | runner (harness): the runner smokes every hand-in head itsel | MERGE_PENDING | 1 | 2 h 18 min | 08:42Z |  |
 | T865 | intake: the direct outbox callers and the background quote a | done | 2 | 54 min | 05:51Z | review_missing on 236985da14a8 (D-3728): not proven reviewed or worker-made / (b) 7bfbf36579fa Resync: keep D-6029 appen |
 | T883 | harness: a workflow and script checklist for workers and rev | done | 1 | 84 min | 03:38Z |  |
 | T885 | harness: the architecture part files can become a shared pat | done | 1 | 78 min | 01:30Z |  |
@@ -95,7 +96,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T884 (lease until 2026-11-29T11:05:18Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T865", "at": "2026-11-29T05:51:48Z", "cache_read_input_tokens": 2222313, "cache_creation_input_tokens": 101537, "output_tokens": 16938, "input_tokens": 103}
+- {"task": "T884", "at": "2026-11-29T08:42:55Z", "input_tokens": 155, "cache_creation_input_tokens": 149853, "output_tokens": 34080, "cache_read_input_tokens": 3959281}
