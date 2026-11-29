@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-29T09:52:33Z by runner 1f65281d233f (actions).
+Updated 2026-11-29T10:28:42Z by runner 1f65281d233f (actions).
 
-**Building: T884 in progress since 09:39Z; 704 of 838 done; week 35% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T884 in progress since 09:39Z; 704 of 839 done; week 35% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 704 of 838 build tasks (owner gates not counted)
+- **Tasks done:** 704 of 839 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T884 claimed 09:39Z, lease until 12:52Z
 - **Week:** 35% used, 124.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:50Z, 2 min before this update
+- **Last run:** 09:53Z, 35 min before this update
 - **Keeper:** last ran 09:14Z, next wake 09:34Z
 
 ## Needs attention
@@ -32,6 +32,7 @@ Updated 2026-11-29T09:52:33Z by runner 1f65281d233f (actions).
 | T857 | intake: `queue_text` and `queue_body` behind the guard; a pa | QUEUED | 1 | 2 h 29 min | 12:51Z |  |
 
 ### Plan and harness merges on main
+- 09:57Z Plan: T907 help-email leak-scan chance flake fix (D-6068) (#1561)
 - 04:51Z Plan: age-stop pre-flight fixes — scrubber exemption T905, T898 grammar, T899 split to T906 (D-6062) (#1557)
 - 03:10Z Plan: T902 API-error wait; split T903 into delta re-review and T904 effort wiring (D-6061) (#1555)
 - 02:40Z Plan: effort wiring and delta re-review harness task T903 (D-6060) (#1554)
