@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-29T18:01:29Z by runner 48fae445acb3 (actions).
+Updated 2026-11-29T18:02:54Z by runner 8d34454767f3 (manual).
 
 **Building: T886 in progress since 17:48Z; 707 of 842 done; week 41% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,14 @@ Updated 2026-11-29T18:01:29Z by runner 48fae445acb3 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T886 claimed 17:48Z, lease until 21:01Z
 - **Week:** 41% used, 112.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:55Z, 6 min before this update
+- **Last run:** 18:01Z, 0 min before this update
 - **Keeper:** last ran 17:39Z, next wake 17:59Z
 
 ## Needs attention
+- CLAIMS STOPPED: nightly success on 34f4a19c2ede, failures_since_green 0; no stage passed its exit test
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 5 problem(s) on tasks still to run (+353 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 5 problem(s) on tasks still to run (+352 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -52,31 +53,31 @@ Updated 2026-11-29T18:01:29Z by runner 48fae445acb3 (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 479 of 736 (65.1%) · partial 248 · unstarted 9
-**Tasks merged (throughput only):** 707 of 841
+**Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
+**Tasks merged (throughput only):** 707 of 842
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 30 | 5 | 0 | 35 |
-| ai | 10 | 16 | 3 | 29 |
-| businesses | 37 | 20 | 1 | 58 |
-| calls | 18 | 7 | 0 | 25 |
-| consent | 20 | 15 | 0 | 35 |
-| fees | 24 | 28 | 0 | 52 |
-| intake | 11 | 32 | 1 | 44 |
-| job-cards | 16 | 8 | 0 | 24 |
-| licensing | 41 | 7 | 0 | 48 |
-| lifecycle | 23 | 5 | 0 | 28 |
-| messaging | 24 | 21 | 0 | 45 |
-| ops-recovery | 37 | 16 | 1 | 54 |
-| privacy | 13 | 18 | 0 | 31 |
-| quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 38 | 18 | 0 | 56 |
-| recurring | 10 | 1 | 0 | 11 |
-| security | 27 | 25 | 3 | 55 |
-| terms | 35 | 0 | 0 | 35 |
-| website | 29 | 1 | 0 | 30 |
-| wording | 31 | 1 | 0 | 32 |
+| accessibility | 0 | 35 | 0 | 35 |
+| ai | 0 | 26 | 3 | 29 |
+| businesses | 0 | 57 | 1 | 58 |
+| calls | 0 | 25 | 0 | 25 |
+| consent | 0 | 35 | 0 | 35 |
+| fees | 0 | 52 | 0 | 52 |
+| intake | 0 | 43 | 1 | 44 |
+| job-cards | 0 | 24 | 0 | 24 |
+| licensing | 0 | 48 | 0 | 48 |
+| lifecycle | 0 | 28 | 0 | 28 |
+| messaging | 0 | 45 | 0 | 45 |
+| ops-recovery | 0 | 53 | 1 | 54 |
+| privacy | 0 | 31 | 0 | 31 |
+| quiet-hours | 0 | 9 | 0 | 9 |
+| quotes-pick | 0 | 56 | 0 | 56 |
+| recurring | 0 | 11 | 0 | 11 |
+| security | 0 | 52 | 3 | 55 |
+| terms | 0 | 35 | 0 | 35 |
+| website | 0 | 30 | 0 | 30 |
+| wording | 0 | 32 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
