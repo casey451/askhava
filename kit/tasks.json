@@ -39294,8 +39294,7 @@
    "module": null,
    "deps": [
     "T142",
-    "T761",
-    "T911"
+    "T761"
    ],
    "model": null,
    "effort": null,
@@ -39380,8 +39379,7 @@
     "T395",
     "T896",
     "T900",
-    "T680",
-    "T911"
+    "T680"
    ],
    "model": null,
    "effort": null,
@@ -59119,66 +59117,6 @@
    "branch": "claude/task/T910-smoke-exit-verdict",
    "prompt": "kit/prompts/T910.md",
    "acceptance": "`python3 -m pytest tests/test_runner_after_smoke.py tests/test_runner_handin_smoke.py tests/test_runner_smoke_reuse.py tests/test_prehandin.py` passes, the new cases failing against `main`'s runner; every other `tests/test_runner_*.py` passes unchanged; exits 2, 3, 101 and a signal are red, 124 and no result are let through, an empty main ends `vendor_outage` with nothing pushed and attempts unchanged, and the prehandin child sees none of `SMOKE_DROPPED_ENV`; `git diff origin/main -- runner/__main__.py runner/cycle.py .github/ kit/state_schema.json` is empty."
-  },
-  {
-   "id": "T911",
-   "slug": "session-push-token-out",
-   "title": "runner (harness): the session holds no push or job token; a later step on main's runner code pushes the reviewed head",
-   "goal": "Plan change D-6089 (CR-T907-T884 findings T884-07 and T884-08, Opus-verified; Fable's ruling 6a, deferred to this pre-Gate-C task; a Gate C precondition, so T145 depends on it). Two holes in the runner's trust boundary, harmless while every worker is our own, are closed before anything goes live: today the Claude Code step (`.github/workflows/backup-runner.yml:502` to `:513`) gives every subagent the push token and the job token, and `--after` (step 5, `:549`) runs the task branch's own runner code. (1) `RUNNER_PUSH_TOKEN` and the job token are absent from the Claude step's environment (`:502`). The session's `--after` runs every gate and only records the approved head SHA and result in the hand-off; it never pushes. A later workflow step, the only one holding the push token, runs main's runner code from the keeper worktree (`:248` to `:253`), re-checks that the recorded SHA is the reviewed head, then pushes that SHA and enables auto-merge. The safety step's `--after` (`:701`) also runs main's code, from the keeper worktree (`:248` to `:253`) (Fable's choice (a)). (2) Open point for the worker to settle and report: check-run reads inside the session (D-502) need a read-only path or move to the later step. Tests in a new `tests/test_runner_session_secrets.py` (fake token values only, never printed): the Claude Code step's `env:` names neither token; the session's `--after` records the approved SHA and result and pushes nothing; the later step pushes only a recorded SHA equal to the reviewed head and refuses any other; that step and the safety step's `--after` run from the keeper worktree. No existing assertion changes; any that would is a `PLAN GAP:` report. Update `docs/architecture.md`, `docs/architecture/harness-checks.md` and `docs/decisions.md`.",
-   "type": "harness",
-   "phase": 2,
-   "stage": "6",
-   "module": null,
-   "deps": [
-    "T127",
-    "T886",
-    "T887",
-    "T888",
-    "T902",
-    "T903",
-    "T904",
-    "T908",
-    "T910"
-   ],
-   "model": "claude-opus-5-5",
-   "effort": "high",
-   "reviewer_model": "claude-opus-5-5",
-   "review_areas": [
-    "harness",
-    "security"
-   ],
-   "owns": [
-    ".github/workflows/backup-runner.yml",
-    "runner/github_env.py",
-    "tests/test_runner_session_secrets.py"
-   ],
-   "reads": [
-    "docs/code-docs.md",
-    "docs/architecture/harness-checks.md"
-   ],
-   "requirements": [],
-   "tests": [],
-   "decisions": [
-    "D-509",
-    "D-519",
-    "D-3156",
-    "D-6089",
-    "D-502"
-   ],
-   "cites": [],
-   "budget": {
-    "files": 3,
-    "lines": 400,
-    "context_pct": 40
-   },
-   "checks": [
-    "Ci",
-    "Twin",
-    "Ally"
-   ],
-   "branch": "claude/task/T911-session-push-token-out",
-   "prompt": "kit/prompts/T911.md",
-   "acceptance": "`python3 -m pytest tests/test_runner_session_secrets.py` passes, the new cases failing against `main`'s runner; every other `tests/test_runner_*.py` and workflow test passes unchanged; the Claude Code step's `env:` names neither `RUNNER_PUSH_TOKEN` nor the job token; actionlint reports nothing new on `backup-runner.yml`."
   }
  ]
 }
