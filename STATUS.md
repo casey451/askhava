@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-29T21:59:13Z by runner d8fe1826412b (actions).
+Updated 2026-11-29T21:59:45Z by runner 939e1401663c (manual).
 
 **Building: T910 in progress since 21:51Z; 707 of 844 done; week 43% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,10 +8,11 @@ Updated 2026-11-29T21:59:13Z by runner d8fe1826412b (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T910 claimed 21:51Z, lease until 00:59Z
 - **Week:** 43% used, 108.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:54Z, 5 min before this update
+- **Last run:** 21:59Z, 0 min before this update
 - **Keeper:** last ran 21:43Z, next wake 22:03Z
 
 ## Needs attention
+- CLAIMS STOPPED: nightly red on e006644297ad, failures_since_green 1; no stage passed its exit test
 - BLOCKED T886: Ci: failure; Python: failure; Checks: failure
 Checks failed at step: Rust dependency audit (cargo-audit, cargo-deny)
 Warning:   unmaintained
