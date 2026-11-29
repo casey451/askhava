@@ -122,6 +122,37 @@ async fn send_all(pool: &PgPool, mail: &HelpSender<FakeMail>, at: Timestamp) {
     }
 }
 
+/// The email text without its one owner link (`{HELP_PAGE_PATH}{request}`): the request is a
+/// random UUID whose hex can hold "555" by chance. Exactly one cut, so a link that changes shape
+/// fails the test.
+fn cut_owner_link(text: &str, request: Uuid) -> String {
+    let link = format!("{HELP_PAGE_PATH}{request}");
+    assert_eq!(text.matches(&link).count(), 1, "one owner link");
+    text.replacen(&link, "", 1)
+}
+
+/// The first `LEAKS` or `NAMES` item found in the text (link cut) or the whole subject.
+fn first_leak(rest: &str, subject: &str) -> Option<&'static str> {
+    LEAKS
+        .iter()
+        .chain(&NAMES)
+        .find(|leak| rest.contains(**leak) || subject.contains(**leak))
+        .copied()
+}
+
+/// TD-OPS-20: a link UUID holding "555" and "0142" passes the scan, while a partial number
+/// outside the link is still caught.
+#[test]
+fn td_ops_20_leak_scan_ignores_only_the_link() {
+    let request = Uuid::from_u128(0x0555_0142_0000_4000_8000_0000_0000_0555);
+    let text = format!("Reply by 2:10 AM\nhttps://laftly.test{HELP_PAGE_PATH}{request}");
+    let rest = cut_owner_link(&text, request);
+    assert_eq!(first_leak(&rest, "Laftly HELP: business B-1"), None);
+    let leaky = format!("call 928-555-0142\n{text}");
+    let rest = cut_owner_link(&leaky, request);
+    assert_eq!(first_leak(&rest, "Laftly HELP: business B-1"), Some("555"));
+}
+
 /// TD-OPS-11, TD-OPS-20: a business's "why was I charged?" at 02:10 is one email to the alert
 /// address at once, with the subject, a reply-by time, one owner link and no phone, email, street
 /// or personal name; nothing is texted.
@@ -148,12 +179,8 @@ async fn td_ops_11_td_ops_20_one_scrubbed_email_at_once(pool: PgPool) {
     assert!(subject.starts_with(&start) && subject.contains(", reply by Nov 12, 2:10 AM"));
     assert!(text.contains(&format!("{HELP_PAGE_PATH}{request}")));
     assert!(text.contains("why was I charged?"));
-    for leak in LEAKS.iter().chain(&NAMES) {
-        assert!(
-            !text.contains(leak) && !subject.contains(leak),
-            "leaked {leak}"
-        );
-    }
+    let rest = cut_owner_link(text, request);
+    assert_eq!(first_leak(&rest, subject), None, "leaked");
     let texts: i64 = sqlx::query_scalar("SELECT count(*) FROM messaging.outbox")
         .fetch_one(&mut *db)
         .await
