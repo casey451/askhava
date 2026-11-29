@@ -125759,7 +125759,8 @@
      "at": "2026-11-28T18:28:19Z"
     }
    ],
-   "last_failure": "review_missing on 236985da14a8 (D-3728): not proven reviewed or worker-made\n(b) 7bfbf36579fa Resync: keep D-6029 appended at the end of docs/decisions.md: no --worker-agent transcript holds Git's `[claude/task/T865-direct-enqueue-callers <abbrev>]` line for it"
+   "last_failure": "review_missing on 236985da14a8 (D-3728): not proven reviewed or worker-made\n(b) 7bfbf36579fa Resync: keep D-6029 appended at the end of docs/decisions.md: no --worker-agent transcript holds Git's `[claude/task/T865-direct-enqueue-callers <abbrev>]` line for it",
+   "merge_turn_since": "2026-11-29T05:59:41Z"
   },
   {
    "id": "T864",
@@ -136807,7 +136808,7 @@
    }
   }
  },
- "updated_at": "2026-11-29T05:53:41Z",
+ "updated_at": "2026-11-29T05:59:43Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -136905,7 +136906,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "75e47891c75c50a06e4071abcdabe504ee055621",
+ "runner_sha": "b7c98290cf24dc8dceb13c3c3431ef038d5e6e24",
  "starter": "actions",
  "smoke_runs": [
   {
