@@ -17,14 +17,16 @@ use askhava_core::api::Guarded;
 use askhava_jobs::api::{
     JobStatus, LineCloseReason, current, job_number, move_to, queue_line_close,
 };
-use askhava_messaging::api::{Language, NewText, Relation, enqueue, render};
+use askhava_messaging::api::{Language, render};
 use askhava_ops::api::Actor;
 use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
+use crate::handlers::PageReply;
 use crate::models::{self, IntakeError};
+use crate::routing::{Sink, ToOutbox, ToPage};
 use crate::rules::{
     CloseReading, CloseTarget, close_reading, fold, language_from_code, number_named,
 };
@@ -69,6 +71,31 @@ pub async fn answer_close(
     secret: &SecretString,
     msg: &TextIn<'_>,
 ) -> Result<(Closing, Option<Queued>), IntakeError> {
+    answer_close_with(db, &ToOutbox(secret), msg).await
+}
+
+/// [`answer_close`] for a web chat request (TXT-034, CON-005, D-5848): the same closes, marks and
+/// transaction, but the reply is returned for the page of chat session `session` and nothing is
+/// queued.
+///
+/// # Errors
+///
+/// As [`answer_close`] (without the outbox); [`IntakeError::UnknownRequest`] for a request that
+/// is not session `session`'s web request, which keeps nothing.
+pub async fn answer_close_for_page(
+    db: &mut PgConnection,
+    session: Uuid,
+    msg: &TextIn<'_>,
+) -> Result<(Closing, Option<PageReply>), IntakeError> {
+    answer_close_with(db, &ToPage(session), msg).await
+}
+
+/// [`answer_close`] with the reply handed to `sink`.
+async fn answer_close_with<S: Sink>(
+    db: &mut PgConnection,
+    sink: &S,
+    msg: &TextIn<'_>,
+) -> Result<(Closing, Option<S::Out>), IntakeError> {
     let in_scope = !msg.inbound.opt_out && !msg.inbound.help;
     let found = models::open_conversation(db, msg.contact).await?;
     let Some(conversation) = found.filter(|_| in_scope) else {
@@ -101,7 +128,7 @@ pub async fn answer_close(
         }
         close_when_final(&mut tx, conversation, at).await?;
     }
-    let text = say(&mut tx, secret, (msg, conversation), &closing, &open).await?;
+    let text = say(&mut tx, sink, (msg, conversation), &closing, &open).await?;
     tx.commit().await.map_err(|_| IntakeError::Database)?;
     Ok((closing, text))
 }
@@ -202,14 +229,14 @@ async fn close_when_final(
 }
 
 /// Queues the text for `closing` in the request's language (JOB-021 to JOB-023). Keys: one
-/// confirmation per job; the others per inbound text.
-async fn say(
+/// confirmation per job; the others per inbound text. The outbox path is guarded (CON-021, D-5848).
+async fn say<S: Sink>(
     db: &mut PgConnection,
-    secret: &SecretString,
+    sink: &S,
     (msg, conversation): (&TextIn<'_>, Uuid),
     closing: &Closing,
     open: &[Open],
-) -> Result<Option<Queued>, IntakeError> {
+) -> Result<Option<S::Out>, IntakeError> {
     let code = models::recipient(db, conversation).await?.map(|r| r.1);
     let language = language_from_code(code.as_deref().unwrap_or("en"));
     let list = |numbers: &[i64]| joined(numbers, language);
@@ -233,20 +260,10 @@ async fn say(
     )
     .map_err(|_| IntakeError::Template)?
     .body;
-    let text = NewText {
-        template_id: template,
-        subject: &subject,
-        recipient: msg.contact,
-        relation: Relation::OpenRequest,
-        body: &body,
-    };
-    let (outbox_id, _) = enqueue(db, secret, &text)
+    let to = (template, subject.as_slice(), body);
+    sink.deliver(db, (conversation, msg.contact), to)
         .await
-        .map_err(|_| IntakeError::Outbox)?;
-    Ok(Some(Queued {
-        outbox_id,
-        template,
-    }))
+        .map(Some)
 }
 
 /// Request numbers as a person writes them: "1042", "1042 and 1043", "1042, 1043 and 1044"
