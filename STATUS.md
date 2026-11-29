@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-29T01:30:41Z by runner ac4ed7d12d5d (actions).
+Updated 2026-11-29T01:31:18Z by runner ac4ed7d12d5d (actions).
 
-**Building: T885 in progress since 00:11Z; 701 of 834 done; week 31% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 01:30Z; 701 of 834 done; week 31% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 701 of 834 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T885 claimed 00:11Z, lease until 03:58Z
+- **Lane:** idle since 01:30Z (no task in progress)
 - **Week:** 31% used, 132.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:59Z, 31 min before this update
+- **Last run:** 00:59Z, 32 min before this update
 - **Keeper:** last ran 23:48Z, next wake 00:08Z
 
 ## Needs attention
@@ -19,6 +19,7 @@ Updated 2026-11-29T01:30:41Z by runner ac4ed7d12d5d (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T885 | harness: the architecture part files can become a shared pat | MERGE_PENDING | 1 | 78 min | 01:30Z |  |
 | T882 | runner (harness): the next attempt continues a kept WIP head | done | 1 | 77 min | 23:39Z |  |
 | T881 | runner (harness): a blocked or stopped attempt's work is kep | done | 2 | 64 min | 21:08Z | PLAN GAP: outside ownership: kit/state_schema.json / The wip.kind enum (kit/state_schema.json:429-434) is ["review","pla |
 | T865 | intake: the direct outbox callers and the background quote a | QUEUED | 1 | 66 min | 19:34Z | review_missing on 236985da14a8 (D-3728): not proven reviewed or worker-made / (b) 7bfbf36579fa Resync: keep D-6029 appen |
@@ -95,7 +96,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T885 (lease until 2026-11-29T03:58:44Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T882", "at": "2026-11-28T23:39:22Z", "cache_creation_input_tokens": 113500, "cache_read_input_tokens": 1991067, "input_tokens": 101, "output_tokens": 28868}
+- {"task": "T885", "at": "2026-11-29T01:30:38Z", "input_tokens": 90, "output_tokens": 19026, "cache_creation_input_tokens": 85812, "cache_read_input_tokens": 1426977}
