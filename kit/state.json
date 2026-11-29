@@ -127710,12 +127710,12 @@
     "T882",
     "T883"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 1,
    "slug": "runner-hand-in-smoke",
    "type": "harness",
    "stage": "5",
-   "attempt_started_at": "2026-11-29T06:24:28Z",
+   "attempt_started_at": "2026-11-29T09:39:51Z",
    "decision_ids": [
     6063,
     6064,
@@ -127723,38 +127723,7 @@
     6066,
     6067
    ],
-   "progress": [
-    {
-     "at": "2026-11-29T06:31:22Z",
-     "attempt": 1,
-     "note": "end routine; done: commit e74610ff3; next: smoke, prehandin; tests: 1606 pass; turns: 30"
-    },
-    {
-     "at": "2026-11-29T07:01:54Z",
-     "attempt": 1,
-     "note": "smoke; done: smoke running; next: prehandin; tests: not run; turns: 4"
-    },
-    {
-     "at": "2026-11-29T07:32:38Z",
-     "attempt": 1,
-     "note": "smoke; done: first smoke hit 30m bg limit, no failure; next: rerun smoke; tests: not run; turns: 10"
-    },
-    {
-     "at": "2026-11-29T07:43:14Z",
-     "attempt": 1,
-     "note": "smoke; done: rerun smoke in Rust tests; next: prehandin; tests: not run; turns: 12"
-    },
-    {
-     "at": "2026-11-29T08:03:09Z",
-     "attempt": 1,
-     "note": "hand-in checks; done: smoke, prehandin, prehandin --ally green; next: report; tests: pytest 6026 pass 8 skip, cargo all ok; turns: 18"
-    },
-    {
-     "at": "2026-11-29T08:05:18Z",
-     "attempt": 1,
-     "note": "review T884; done: diff read, tests run; next: verdict; tests: see log; turns: 12"
-    }
-   ],
+   "progress": [],
    "history": [
     {
      "attempt": 1,
@@ -128338,7 +128307,7 @@
    "output_tokens": 34080,
    "cache_read_input_tokens": 3959281
   },
-  "source": "session_reading 2026-11-29T06:00:19Z (week)",
+  "source": "session_reading 2026-11-29T09:13:12Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -137025,7 +136994,7 @@
    }
   }
  },
- "updated_at": "2026-11-29T09:14:02Z",
+ "updated_at": "2026-11-29T09:40:01Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -137126,14 +137095,6 @@
  "runner_sha": "126b312c02791ae87899d1f5dd9758744c4c3da7",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "4061d77bd2b74ce2c8f90fc149a4dac21c7a413e",
-   "ok": true,
-   "at": "2026-11-27T21:06:06Z",
-   "why": "start routine (ancestry reuse of e29a4938318b, 2026-11-27T21:05:36Z)",
-   "reused": "2026-11-27T21:05:36Z",
-   "base": "e29a4938318bc0418f1073fc18148b209a3d0702"
-  },
   {
    "sha": "83e824672bccde2d61c26b387cceaef87f84957f",
    "ok": true,
@@ -137280,12 +137241,20 @@
    "why": "start routine (ancestry reuse of 75e47891c75c, 2026-11-29T04:56:34Z)",
    "reused": "2026-11-29T04:56:34Z",
    "base": "75e47891c75c50a06e4071abcdabe504ee055621"
+  },
+  {
+   "sha": "126b312c02791ae87899d1f5dd9758744c4c3da7",
+   "ok": true,
+   "at": "2026-11-29T09:39:51Z",
+   "why": "start routine (ancestry reuse of 75e47891c75c, 2026-11-29T04:56:34Z)",
+   "reused": "2026-11-29T04:56:34Z",
+   "base": "75e47891c75c50a06e4071abcdabe504ee055621"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T884 estimated 545k tokens (calibrated); week has 124.0M left (no five-hour budget, D-3056) (session_reading 2026-11-29T06:00:19Z (week)); claimed",
-  "at": "2026-11-29T06:24:28Z",
+  "last": "T884 estimated 545k tokens (calibrated); week has 124.0M left (no five-hour budget, D-3056) (session_reading 2026-11-29T09:13:12Z (week)); claimed",
+  "at": "2026-11-29T09:39:51Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
@@ -137296,8 +137265,8 @@
     "resets_at": "2026-12-03T17:00:00Z"
    }
   },
-  "remaining_estimate": 327860590,
-  "projected_finish": "2026-12-11T02:19:41Z"
+  "remaining_estimate": 327880596,
+  "projected_finish": "2026-12-11T05:36:07Z"
  },
  "main_red_history": [
   {
