@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-11-29T00:45:51Z by runner ac4ed7d12d5d (actions).
+Updated 2026-11-29T00:52:10Z by runner 2700ff819389 (manual).
 
-**Building: T885 in progress since 00:11Z; 701 of 833 done; week 31% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T885 in progress since 00:11Z; 701 of 834 done; week 31% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 701 of 833 build tasks (owner gates not counted)
+- **Tasks done:** 701 of 834 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T885 claimed 00:11Z, lease until 03:45Z
 - **Week:** 31% used, 132.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:36Z, 9 min before this update
+- **Last run:** 00:46Z, 5 min before this update
 - **Keeper:** last ran 23:48Z, next wake 00:08Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 5 problem(s) on tasks still to run (+357 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 5 problem(s) on tasks still to run (+352 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -33,6 +33,7 @@ Updated 2026-11-29T00:45:51Z by runner ac4ed7d12d5d (actions).
 | T811 | server: the Confirm link's code goes by email to a person wi | done | 1 | 2 h 19 min | 02:05Z |  |
 
 ### Plan and harness merges on main
+- 00:48Z Plan: merge-wait skip (T902), T871 review follow-ups, efficiency log (D-6053) (#1550)
 - 00:25Z Plan: child-safety age stop fixes T898-T901, T818 retired (D-6047) (#1548)
 - 20:45Z Plan: Sonnet as the default build worker where the brief allows; helper-reuse rule; T897 quiet-commit proof (D-6041) (#1546)
 - 19:41Z Plan: money code review follow-ups (T746, T132, T381, new T896) (D-6040) (#1544)
@@ -46,35 +47,34 @@ Updated 2026-11-29T00:45:51Z by runner ac4ed7d12d5d (actions).
 - 12:32Z Plan: efficiency changes: early full e2e for cross-cutting tasks, split after a second plan gap, keep blocked work (T881, T882), checklist and goal cap (
 - 05:06Z Plan: T849 clears J1's own per-IP code buckets before step 6 (D-5998) (#1529)
 - 03:05Z Plan: pre-claim routine (drafts, chance-failure runs, coverage floors); T879, T880; T872/T862 drafts (D-5996) (#1526)
-- 00:49Z Plan: web-chat update choice: email, text or both (D-5995) (#1524)
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 483 of 736 (65.6%) · partial 244 · unstarted 9
-**Tasks merged (throughput only):** 701 of 830
+**Requirements verified:** 282 of 736 (38.3%) · partial 445 · unstarted 9
+**Tasks merged (throughput only):** 701 of 834
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 30 | 5 | 0 | 35 |
-| ai | 11 | 15 | 3 | 29 |
-| businesses | 37 | 20 | 1 | 58 |
-| calls | 18 | 7 | 0 | 25 |
-| consent | 20 | 15 | 0 | 35 |
-| fees | 24 | 28 | 0 | 52 |
-| intake | 11 | 32 | 1 | 44 |
-| job-cards | 17 | 7 | 0 | 24 |
-| licensing | 41 | 7 | 0 | 48 |
-| lifecycle | 23 | 5 | 0 | 28 |
-| messaging | 24 | 21 | 0 | 45 |
-| ops-recovery | 37 | 16 | 1 | 54 |
-| privacy | 14 | 17 | 0 | 31 |
-| quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 38 | 18 | 0 | 56 |
+| accessibility | 17 | 18 | 0 | 35 |
+| ai | 7 | 19 | 3 | 29 |
+| businesses | 18 | 39 | 1 | 58 |
+| calls | 13 | 12 | 0 | 25 |
+| consent | 10 | 25 | 0 | 35 |
+| fees | 20 | 32 | 0 | 52 |
+| intake | 6 | 37 | 1 | 44 |
+| job-cards | 11 | 13 | 0 | 24 |
+| licensing | 31 | 17 | 0 | 48 |
+| lifecycle | 16 | 12 | 0 | 28 |
+| messaging | 20 | 25 | 0 | 45 |
+| ops-recovery | 7 | 46 | 1 | 54 |
+| privacy | 6 | 25 | 0 | 31 |
+| quiet-hours | 3 | 6 | 0 | 9 |
+| quotes-pick | 24 | 32 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 28 | 24 | 3 | 55 |
-| terms | 35 | 0 | 0 | 35 |
-| website | 29 | 1 | 0 | 30 |
-| wording | 31 | 1 | 0 | 32 |
+| security | 8 | 44 | 3 | 55 |
+| terms | 27 | 8 | 0 | 35 |
+| website | 11 | 19 | 0 | 30 |
+| wording | 17 | 15 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
