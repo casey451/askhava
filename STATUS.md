@@ -1,18 +1,17 @@
 # Ask Hava build status
 
-Updated 2026-11-29T18:48:38Z by runner 2fc0987eadac (manual).
+Updated 2026-11-29T18:52:37Z by runner 8d34454767f3 (actions).
 
-**Idle since 18:20Z; 707 of 844 done; week 41% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 18:20Z; 707 of 844 done; week 42% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 707 of 844 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 18:20Z (no task in progress)
-- **Week:** 41% used, 112.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:48Z, 0 min before this update
+- **Week:** 42% used, 112.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
+- **Last run:** 18:52Z, 0 min before this update
 - **Keeper:** last ran 18:21Z, next wake 18:41Z
 
 ## Needs attention
-- CLAIMS STOPPED: nightly red on e006644297ad, failures_since_green 1; no stage passed its exit test
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - Strict plan check red: 5 problem(s) on tasks still to run (+352 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
@@ -57,7 +56,7 @@ Updated 2026-11-29T18:48:38Z by runner 2fc0987eadac (manual).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
-**Tasks merged (throughput only):** 707 of 844
+**Tasks merged (throughput only):** 707 of 842
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
