@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-29T15:28:39Z by runner 498f84abf092 (actions).
+Updated 2026-11-29T15:39:17Z by runner c59c9db05655 (manual).
 
 **Building: T909 in progress since 15:13Z; 706 of 841 done; week 38% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-11-29T15:28:39Z by runner 498f84abf092 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T909 claimed 15:13Z, lease until 18:28Z
 - **Week:** 38% used, 118.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:26Z, 1 min before this update
+- **Last run:** 15:29Z, 10 min before this update
 - **Keeper:** last ran 15:06Z, next wake 15:26Z
 
 ## Needs attention
@@ -51,31 +51,31 @@ Updated 2026-11-29T15:28:39Z by runner 498f84abf092 (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 480 of 736 (65.2%) · partial 247 · unstarted 9
+**Requirements verified:** 367 of 736 (49.9%) · partial 360 · unstarted 9
 **Tasks merged (throughput only):** 706 of 841
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 30 | 5 | 0 | 35 |
-| ai | 11 | 15 | 3 | 29 |
-| businesses | 37 | 20 | 1 | 58 |
-| calls | 18 | 7 | 0 | 25 |
-| consent | 20 | 15 | 0 | 35 |
-| fees | 24 | 28 | 0 | 52 |
-| intake | 11 | 32 | 1 | 44 |
-| job-cards | 16 | 8 | 0 | 24 |
-| licensing | 41 | 7 | 0 | 48 |
-| lifecycle | 23 | 5 | 0 | 28 |
-| messaging | 24 | 21 | 0 | 45 |
-| ops-recovery | 37 | 16 | 1 | 54 |
-| privacy | 13 | 18 | 0 | 31 |
-| quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 38 | 18 | 0 | 56 |
+| accessibility | 21 | 14 | 0 | 35 |
+| ai | 9 | 17 | 3 | 29 |
+| businesses | 28 | 29 | 1 | 58 |
+| calls | 17 | 8 | 0 | 25 |
+| consent | 13 | 22 | 0 | 35 |
+| fees | 20 | 32 | 0 | 52 |
+| intake | 10 | 33 | 1 | 44 |
+| job-cards | 15 | 9 | 0 | 24 |
+| licensing | 33 | 15 | 0 | 48 |
+| lifecycle | 21 | 7 | 0 | 28 |
+| messaging | 22 | 23 | 0 | 45 |
+| ops-recovery | 22 | 31 | 1 | 54 |
+| privacy | 9 | 22 | 0 | 31 |
+| quiet-hours | 4 | 5 | 0 | 9 |
+| quotes-pick | 30 | 26 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 27 | 25 | 3 | 55 |
-| terms | 35 | 0 | 0 | 35 |
-| website | 29 | 1 | 0 | 30 |
-| wording | 31 | 1 | 0 | 32 |
+| security | 11 | 41 | 3 | 55 |
+| terms | 29 | 6 | 0 | 35 |
+| website | 16 | 14 | 0 | 30 |
+| wording | 27 | 5 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
