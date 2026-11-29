@@ -194,15 +194,27 @@ def run_command(args: list[str], stdin: str | None, cwd: Path) -> tuple[int, str
         if done.returncode == 0:
             return done.returncode, done.stdout, done.stderr
     smoke = args[:2] == ["bash", "scripts/smoke.sh"]
-    done = _run(args, stdin, cwd, _smoke_env() if smoke else _env_for(args), _timeout_for(args))
+    env = _smoke_env() if smoke else _gate_env() if _gate_call(args) else _env_for(args)
+    done = _run(args, stdin, cwd, env, _timeout_for(args))
     return done.returncode, done.stdout, done.stderr
+
+
+def _gate_call(args: list[str]) -> bool:
+    """Whether `args` runs the pre-hand-in gate (D-1300): one test for its timeout and its environment (D-6089)."""
+    return any(a.endswith("/prehandin.sh") or a == PREHANDIN for a in args[:4])
+
+
+def _gate_env() -> dict[str, str]:
+    """The pre-hand-in gate's environment: the session's, without the job's tokens (SMOKE_DROPPED_ENV); the gate
+    always gets `--base`, so it fetches nothing and needs none (D-6089)."""
+    return {k: v for k, v in os.environ.items() if k not in SMOKE_DROPPED_ENV}
 
 
 def _timeout_for(args: list[str]) -> int:
     """SMOKE_TIMEOUT for scripts/smoke.sh (D-1178), PREHANDIN_TIMEOUT for the pre-hand-in gate (D-1300), else 600."""
     if args[:2] == ["bash", "scripts/smoke.sh"]:
         return SMOKE_TIMEOUT
-    return PREHANDIN_TIMEOUT if any(a.endswith("/prehandin.sh") or a == PREHANDIN for a in args[:4]) else 600
+    return PREHANDIN_TIMEOUT if _gate_call(args) else 600
 
 
 def _pii_patterns() -> tuple[re.Pattern[str], ...]:
@@ -232,7 +244,12 @@ def _redact_gate_row(row: str) -> str:
     return row
 
 
-SMOKE_DROPPED_ENV = ("RUNNER_CHECKS_TOKEN", "RUNNER_PUSH_TOKEN", "GH_TOKEN", "GITHUB_TOKEN")  # never in smoke.sh (D-3156)
+SMOKE_DROPPED_ENV = (
+    "RUNNER_CHECKS_TOKEN", "RUNNER_PUSH_TOKEN", "GH_TOKEN", "GITHUB_TOKEN",
+    "ACTIONS_ID_TOKEN_REQUEST_URL", "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
+)  # never in smoke.sh (D-3156) or the pre-hand-in gate (D-6089)
+MAIN_UNREAD = "hand-in held: main could not be read (D-6089)"
+MAIN_REREADS = 3  # a hand-in's extra reads of an unread main, SMOKE_POLL apart, before the outage hold (D-6089)
 
 
 def _smoke_env() -> dict[str, str]:
@@ -2840,7 +2857,9 @@ class GitHubEnv:
         or push (D-3728); without one nothing is checked. A submitted head whose docs/decisions.md has new
         entries filed before its base's last entry gets a runner commit on top that moves them to the end
         (`_hand_in_in_order`, D-1029). With `smoke` (a fix round's hand-off record, `--after` passes one) a head
-        that passed the gate also gets the runner's own full smoke (`after_smoke`, D-3530)."""
+        that passed the gate also gets the runner's own full smoke (`after_smoke`, D-3530). A submitted hand-in
+        whose main stays unread (`_handin_main`) is a `vendor_outage`: nothing pushed, attempts unchanged, usage
+        kept (D-6089)."""
         branch = self.branch_for(task["id"])
         base = self.main_head()
         head = self.git("rev-parse", f"refs/heads/{branch}", check=False)
@@ -2848,6 +2867,10 @@ class GitHubEnv:
             # No task branch: work left on a detached HEAD or another branch must never pass as an empty
             # hand-in that certifies main, so the attempt fails (D-551).
             return WorkerResult("tests_failed", log=f"no task branch {branch} to hand in", branch=branch)
+        base = self._handin_main(base) if outcome == "submitted" else base
+        if outcome == "submitted" and not base:
+            self.log.append(MAIN_UNREAD)
+            return self._read_result("vendor_outage", [], reset_at, MAIN_UNREAD, branch, head, transcripts, reviewer_transcripts, None)
         remote = self._fetch(branch) if outcome == "submitted" else None
         if remote and not self._is_ancestor(remote, head):
             # The push would be rejected as a non-fast-forward, and the runner never force-pushes (D-583).
@@ -2860,12 +2883,30 @@ class GitHubEnv:
             red = red or (self.after_smoke(head, smoke) if smoke is not None else "")  # a fix round's head (D-3530)
             outcome, log = ("tests_failed", red) if red else (outcome, log)
         changed = self.git("diff", "--no-renames", "--name-only", f"{base}...{head}", check=False) if head else ""
+        return self._read_result(outcome, [p for p in changed.splitlines() if p], reset_at, log, branch, head, transcripts,
+                                 reviewer_transcripts, self._commits_ahead(base, head))
+
+    def _read_result(
+        self, outcome: str, changed: list[str], reset_at: datetime | None, log: str, branch: str, head: str,
+        transcripts: list[str], reviewer_transcripts: list[str], ahead: int | None,
+    ) -> WorkerResult:
+        """`collect_result`'s WorkerResult with the transcripts' evidence and usage, worker and reviewer both
+        counted for pacing, so an outage hold keeps the attempt's spend too (D-6089)."""
         evidence, usage = read_transcripts(transcripts)
         review, review_usage = read_transcripts(reviewer_transcripts)
         split = {"worker": role_reading(transcripts, usage), "reviewer": role_reading(reviewer_transcripts, review_usage)}
         usage = {k: usage.get(k, 0) + review_usage.get(k, 0) for k in {*usage, *review_usage}}  # both count (pacing)
-        return WorkerResult(outcome, [p for p in changed.splitlines() if p], evidence, reset_at, log, branch, head, review, usage,
-                            self._commits_ahead(base, head), split)
+        return WorkerResult(outcome, changed, evidence, reset_at, log, branch, head, review, usage, ahead, split)
+
+    def _handin_main(self, base: str) -> str:
+        """main's head for a submitted hand-in: `base` (the first read), else main read again up to MAIN_REREADS
+        times, SMOKE_POLL apart, with no wait after the last read; '' when every read failed (D-6089)."""
+        for _ in range(MAIN_REREADS):
+            if base:
+                break
+            self.sleep(SMOKE_POLL)
+            base = self.main_head()
+        return base
 
     def _git_out(self, *args: str) -> str | None:
         """`git <args>` on the checkout: its stripped stdout, or None when git exits non-zero."""
@@ -2913,9 +2954,10 @@ class GitHubEnv:
 
     def after_smoke(self, head: str, run: dict[str, Any]) -> str:
         """The runner's own full smoke of a fix round's head, outside the model (D-3530): '' lets the hand-in
-        through (green, or no verdict: a dry run, no Actions job, a head git cannot check out, a timeout, a run
-        that ended without a result, any exit but 0 or 1, each logged as `prehandin` does); AFTER_SMOKE_PENDING
-        while it runs; AFTER_SMOKE_RED with its last lines (redacted, capped) on exit 1. `run` is the hand-off's
+        through (green, or no verdict: a dry run, no Actions job, a head git cannot check out, a timeout (124 or
+        `timed_out`), a run that ended without a result, each logged as `prehandin` does); AFTER_SMOKE_PENDING
+        while it runs; AFTER_SMOKE_RED with its last lines (redacted, capped) on any other finished exit but 0,
+        a signal too, since smoke.sh runs `set -euo pipefail` (D-6089, amending D-3774 (3)). `run` is the hand-off's
         record {sha, job, pid, then exit, timed_out, output}, updated in place: a call on the same head takes its
         result or waits for the same run, a new head stops the old run and starts a new one. The run is
         `--pre-smoke` for the head started detached (`bg_start`, PRE_SMOKE_HEAD): the smoke's own tree, seed,
@@ -2971,7 +3013,7 @@ class GitHubEnv:
             return f"{AFTER_SMOKE_PENDING} on {head[:12]} (bash scripts/smoke.sh, D-3530)"
         code, output = run.get("exit"), str(run.get("output") or "")
         last = output.strip().splitlines()[-1] if output.strip() else ""
-        if code == 1 and run.get("timed_out") is not True:
+        if code not in (0, 124) and run.get("timed_out") is not True:
             self.log.append(f"runner smoke on {head[:12]}: red; {last}")
             return f"{AFTER_SMOKE_RED} on {head[:12]} (bash scripts/smoke.sh, D-3530):\n{output}"
         self.log.append(f"runner smoke on {head[:12]}: exit {code}; {last}" + ("" if code == 0 else " (not a verdict: let through)"))
