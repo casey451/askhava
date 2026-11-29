@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-29T21:04:27Z by runner 2fc0987eadac (actions).
+Updated 2026-11-29T21:12:11Z by runner 939e1401663c (actions).
 
 **Idle since 21:02Z; 707 of 844 done; week 43% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-11-29T21:04:27Z by runner 2fc0987eadac (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 21:02Z (no task in progress)
 - **Week:** 43% used, 110.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:04Z, 0 min before this update
+- **Last run:** 21:04Z, 7 min before this update
 - **Keeper:** last ran 21:04Z, next wake 21:24Z
 
 ## Needs attention
@@ -31,7 +31,6 @@ Updated 2026-11-29T21:04:27Z by runner 2fc0987eadac (actions).
 | T883 | harness: a workflow and script checklist for workers and rev | done | 1 | 84 min | 03:38Z |  |
 | T885 | harness: the architecture part files can become a shared pat | done | 1 | 78 min | 01:30Z |  |
 | T882 | runner (harness): the next attempt continues a kept WIP head | done | 1 | 77 min | 23:39Z |  |
-| T881 | runner (harness): a blocked or stopped attempt's work is kep | done | 2 | 64 min | 21:08Z | PLAN GAP: outside ownership: kit/state_schema.json / The wip.kind enum (kit/state_schema.json:429-434) is ["review","pla |
 
 ### Plan and harness merges on main
 - 20:33Z Plan: pre-claim drafts for T910, T889, T887 (D-6093) (#1575)
