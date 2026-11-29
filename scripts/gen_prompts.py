@@ -40,7 +40,8 @@ value more than CONTEXT_DRIFT_POINTS from the measurement (D-1036, D-1075).
 Each estimate line also gives the goal's length in characters. A QUEUED task (by kit/state.json
 on claude/kit-state, read only with `git show` as scripts/plan_health.py reads it, or --state PATH;
 a task the state does not list yet counts as QUEUED) whose goal is over GOAL_CAP_CHARS and longer
-than its goal on --base (default origin/main) fails --check: a plan change may not grow an over-cap
+than its goal on --base (default the merge base of HEAD and origin/main, so a branch behind main
+never counts main's later trims as its own growth, D-6056) fails --check: a plan change may not grow an over-cap
 goal and cites earlier decisions by D-id instead. An over-cap goal that did not grow is a WARN line;
 when the state or the base cannot be read the cap only reports (D-6020, D-6055).
 Generating keeps a stored value that is still within those points and the
@@ -665,8 +666,25 @@ def git_json(root: Path, ref: str, path: str) -> Any:
         return None
 
 
-def load_goal_cap(root: Path, base: str, state_path: Path | None) -> GoalCap:
-    """Read the state (claude/kit-state or --state) and the base plan for the goal cap."""
+def merge_base(root: Path) -> str | None:
+    """The merge base of HEAD and BASE_REF (D-6056): only this branch's own goal edits count; None when unknown."""
+    try:
+        return subprocess.run(["git", "-C", str(root), "merge-base", "HEAD", BASE_REF],
+                              check=True, capture_output=True, text=True).stdout.strip() or None
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
+def task_field(plan: dict[str, Any], field: str, default: str | None) -> dict[str, str]:
+    """Each listed task's id mapped to `field`; an entry without an id is skipped, never a KeyError."""
+    tasks = plan.get("tasks")
+    entries = [t for t in tasks if isinstance(t, dict) and "id" in t] if isinstance(tasks, list) else []
+    return {str(t["id"]): str(t.get(field, default)) for t in entries}
+
+
+def load_goal_cap(root: Path, base: str | None, state_path: Path | None) -> GoalCap:
+    """Read the state (claude/kit-state or --state) and the base plan (default: merge base, D-6056)."""
+    base = base or merge_base(root)
     if state_path is None:
         state = git_json(root, STATE_REF, "kit/state.json")
     else:
@@ -674,12 +692,10 @@ def load_goal_cap(root: Path, base: str, state_path: Path | None) -> GoalCap:
             state = json.loads(state_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             state = None
-    base_plan = git_json(root, base, str(TASKS_FILE))
+    base_plan = git_json(root, base, str(TASKS_FILE)) if base else None
     if not isinstance(state, dict) or not isinstance(base_plan, dict):
         return GoalCap(None, None)
-    statuses = {str(t["id"]): str(t.get("status")) for t in state.get("tasks", [])}
-    base_goals = {str(t["id"]): str(t.get("goal", "")) for t in base_plan.get("tasks", [])}
-    return GoalCap(statuses, base_goals)
+    return GoalCap(task_field(state, "status", None), task_field(base_plan, "goal", ""))
 
 
 def goal_cap_problems(tasks: list[dict[str, Any]], cap: GoalCap) -> list[str]:
@@ -765,7 +781,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--check", action="store_true", help="verify, write nothing")
     parser.add_argument("--strict", action="store_true", help="with --check: a stale stored budget fails (D-1036)")
-    parser.add_argument("--base", default=BASE_REF, help="with --check: the ref whose goals the cap compares (D-6055)")
+    parser.add_argument("--base", help="with --check: the ref whose goals the cap compares;"
+                        " default the merge base of HEAD and origin/main (D-6055, D-6056)")
     parser.add_argument("--state", type=Path, help="with --check: a kit/state.json file instead of claude/kit-state")
     args = parser.parse_args(argv)
     root: Path = args.root

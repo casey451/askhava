@@ -638,3 +638,39 @@ def test_the_goal_cap_leaves_every_prompt_byte_identical(tmp_path: Path) -> None
     rendered = gp.render(Template(TEMPLATE_TEXT), task, gp.load_sources(root))
     assert (root / "kit/prompts/T900.md").read_text(encoding="utf-8") == rendered
     assert "chars" not in rendered.replace(LONG_GOAL, "")
+
+
+def test_a_branch_behind_main_is_judged_against_its_merge_base(tmp_path: Path) -> None:
+    """main trims an over-cap goal after this branch forked: the default base (merge base, D-6056) passes."""
+    root, state = capped_repo(tmp_path, LONG_GOAL + "More.", LONG_GOAL + "More.")
+    git = ["git", "-C", str(root), "-c", "user.name=Fake", "-c", "user.email=fake@example.invalid"]
+    subprocess.run([*git, "commit", "-q", "--allow-empty", "-am", "branch"], check=True)
+    fork = subprocess.run([*git, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+    subprocess.run([*git, "checkout", "-q", "-b", "main-side"], check=True)
+    (root / "kit/tasks.json").write_text(json.dumps({"tasks": [fake_task(goal=LONG_GOAL)]}), encoding="utf-8")
+    assert gp.main(["--root", str(root)]) == 0
+    subprocess.run([*git, "commit", "-q", "-am", "trim"], check=True)
+    subprocess.run([*git, "update-ref", "refs/remotes/origin/main", "HEAD"], check=True)
+    subprocess.run([*git, "checkout", "-q", fork], check=True)
+    assert gp.merge_base(root) == fork
+    assert gp.main(["--root", str(root), "--check", "--state", str(state)]) == 0
+    assert gp.main(["--root", str(root), "--check", "--base", "origin/main", "--state", str(state)]) == 1
+
+
+def test_the_default_base_still_fails_this_branchs_own_growth(tmp_path: Path) -> None:
+    root, state = capped_repo(tmp_path, LONG_GOAL, LONG_GOAL + "More.")
+    git = ["git", "-C", str(root)]
+    subprocess.run([*git, "update-ref", "refs/remotes/origin/main", "HEAD"], check=True)
+    assert gp.main(["--root", str(root), "--check", "--state", str(state)]) == 1
+
+
+def test_no_merge_base_or_malformed_entries_only_report(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    root, state = capped_repo(tmp_path, "short", LONG_GOAL)
+    assert gp.merge_base(root) is None
+    capsys.readouterr()
+    assert gp.main(["--root", str(root), "--check", "--state", str(state)]) == 0
+    assert "state or base unread" in capsys.readouterr().out
+    state.write_text(json.dumps({"tasks": [{"status": "DONE"}, "junk", {"id": "T900", "status": "DONE"}]}),
+                     encoding="utf-8")
+    assert capped_check(root, state) == 0
+    assert "WARN" not in capsys.readouterr().out
