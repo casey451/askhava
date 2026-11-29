@@ -123,7 +123,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from runner import api_death, cycle, keeper as keeper_mod, lanes as lane_policy, model_window, outbox as outbox_mod, proof, review_proof, state as st
-from runner.github_env import (AFTER_SMOKE_PENDING, AFTER_SMOKE_RED, PREHANDIN_RED, SMOKE_PRE_LOG, GitHubEnv, agent_id_list, alias_for,
+from runner.github_env import (AFTER_SMOKE_PENDING, AFTER_SMOKE_RED, PREHANDIN_RED, SMOKE_PRE_LOG, GitHubEnv, alias_for,
                                _pre_result, find_transcripts, smoke_target_dir, state_diff)
 
 ROOT = Path(__file__).resolve().parent.parent
