@@ -124,7 +124,7 @@ from typing import Any
 
 from runner import api_death, cycle, keeper as keeper_mod, lanes as lane_policy, model_window, outbox as outbox_mod, proof, review_proof, state as st
 from runner.github_env import (AFTER_SMOKE_PENDING, AFTER_SMOKE_RED, PREHANDIN_RED, SMOKE_PRE_LOG, GitHubEnv, agent_id_list, alias_for,
-                               find_transcripts, smoke_target_dir, state_diff)
+                               _pre_result, find_transcripts, smoke_target_dir, state_diff)
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -482,7 +482,7 @@ PREHANDIN_HELD = "prehandin_red"  # --after's result when it held the hand-in fo
 
 
 REVIEW_HELD = review_proof.REVIEW_MISSING  # --after's result when it held the hand-in for a missing review proof (D-3728)
-AFTER_SMOKE_HOLDS = 1  # fix rounds a session gets for a red runner smoke of a fix round's head (D-3530)
+AFTER_SMOKE_HOLDS = 1  # fix rounds a session gets for a red runner smoke of a hand-in head (D-3530, D-6021)
 SMOKE_PENDING = cycle.SMOKE_PENDING  # --after's result while that smoke runs: nothing pushed, no state or log row written
 SMOKE_HELD = "smoke_red"  # --after's result when it held the hand-in for a red runner smoke; the lease stays held
 
@@ -504,7 +504,7 @@ def after(args: argparse.Namespace, cfg: cycle.Config, env: GitHubEnv) -> str:
             print(f"runner: {line}")
             env.log.append(line)
     # The review proof (D-3728); only the real GitHubEnv takes it, the tests' stand-in envs keep their signature.
-    smoke = dict(handoff.get("after_smoke") or {}) if fix_round(args.worker_agent, handoff) else None
+    smoke = after_smoke_record(handoff)
     checked = {"proof": review_proof.Proof(workers, reviewers, handoff.get("branch_start"), dict(cfg.models)), "smoke": smoke} \
         if isinstance(env, GitHubEnv) else {}
     result = cycle.after_handoff(cfg, env, lambda task: env.collect_result(task, outcome, transcripts, reviews, log, **checked),
@@ -514,12 +514,11 @@ def after(args: argparse.Namespace, cfg: cycle.Config, env: GitHubEnv) -> str:
     return result
 
 
-def fix_round(worker_agents: list[str], handoff: dict[str, Any]) -> bool:
-    """Whether this hand-in followed a fix round, so the runner smokes its head itself (D-3530): a hand-off file
-    and more than one worker agent id, or a hold already used (pre-hand-in gate or runner smoke). A first-round
-    hand-in (one worker, no hold) runs no runner smoke: its worker ran the one full smoke D-3530 keeps."""
-    holds = int(handoff.get("prehandin_holds", 0)) + int(handoff.get("after_smoke_holds", 0))
-    return bool(handoff) and (len(agent_id_list(worker_agents)) > 1 or holds > 0)
+def after_smoke_record(handoff: dict[str, Any]) -> dict[str, Any] | None:
+    """The runner smoke's record for `collect_result`: every hand-in with a hand-off file gets the runner's own full
+    smoke of its head (D-3530, D-6021: the first round too, since its worker no longer runs the smoke), keyed to the
+    head by the kept `after_smoke`; None without a hand-off file (no file to key the run to), so nothing changes."""
+    return dict(handoff.get("after_smoke") or {}) if handoff else None
 
 
 def keep_after_smoke(smoke: dict[str, Any]) -> None:
@@ -548,12 +547,12 @@ def api_outcome(outcome: str, log: str, handoff: dict[str, Any], env: Any) -> tu
 
 def hold_hand_in(res: cycle.WorkerResult) -> str:
     """`after_handoff`'s hold: a missing review proof (hold_review), else a red pre-hand-in gate (hold_red_gate),
-    else a running or red runner smoke of a fix round's head (hold_after_smoke)."""
+    else a running or red runner smoke of the hand-in head (hold_after_smoke)."""
     return hold_review(res) or hold_red_gate(res) or hold_after_smoke(res)
 
 
 def hold_after_smoke(res: cycle.WorkerResult) -> str:
-    """SMOKE_PENDING while the runner's smoke of a fix round's head still runs (the session runs step 5 again the
+    """SMOKE_PENDING while the runner's smoke of the hand-in head still runs (the session runs step 5 again the
     same way); SMOKE_HELD for a red one while the hand-off counter `after_smoke_holds` is under AFTER_SMOKE_HOLDS,
     its output kept as `after_smoke_log`, printed for a new fix-round worker; else '' so `finish` fails the
     attempt as `tests_failed` with the output as `last_failure` (D-3530). Without a hand-off file nothing is held."""
@@ -789,6 +788,18 @@ def hand_in_by(lease: dict[str, Any] | None) -> str | None:
     return st.iso(st.parse(str(lease["expires"])) - HAND_IN_MARGIN)
 
 
+def handoff_smoke(state: dict[str, Any], env: Any) -> dict[str, str]:
+    """The hand-off's `smoke` (D-6021): `sha` the head of the last `smoke_runs` entry (main's head the claim was
+    judged on), `source` the env's `smoke_source`, and `log` this job's pre-session or background smoke log beside
+    `smoke_target_dir` when its result (`_pre_result`) is for that very sha, else "". Each env field is read with
+    getattr and a default, since the tests' stand-in envs carry none; no log path outside a real GitHubEnv."""
+    runs = [run for run in state.get("smoke_runs") or [] if isinstance(run, dict)]
+    sha = str(runs[-1].get("sha") or "") if runs else ""
+    out = smoke_target_dir().parent / SMOKE_PRE_LOG
+    own = isinstance(env, GitHubEnv) and bool(sha) and _pre_result(sha)[0] is not None and out.is_file()
+    return {"sha": sha, "source": str(getattr(env, "smoke_source", "") or ""), "log": str(out) if own else ""}
+
+
 def write_handoff(cfg: cycle.Config, env: GitHubEnv) -> dict[str, Any]:
     """Tell the session what it was handed (task, branch, prompt, models, its reserved `decision_ids`),
     and remember the session for --after."""
@@ -818,6 +829,8 @@ def write_handoff(cfg: cycle.Config, env: GitHubEnv) -> dict[str, Any]:
         # When the worker must have handed in: the lease's expiry less HAND_IN_MARGIN (D-1440, D-503). The lane
         # lease this session holds; lane "1"'s `lease` only when it holds none (the same fallback as `tid`).
         "hand_in_by": hand_in_by(mine or state.get("lease")),
+        # The start smoke the claim was judged on: main's head, its source and its log, for the worker (D-6021).
+        "smoke": handoff_smoke(state, env),
     }
     mark = model_window.mark_of(task)
     if mark and task.get("model"):
