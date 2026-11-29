@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-29T21:12:41Z by runner 939e1401663c (actions).
+Updated 2026-11-29T21:42:42Z by runner 939e1401663c (actions).
 
 **Idle since 21:02Z; 707 of 844 done; week 43% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,10 +8,38 @@ Updated 2026-11-29T21:12:41Z by runner 939e1401663c (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 21:02Z (no task in progress)
 - **Week:** 43% used, 110.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:12Z, 0 min before this update
+- **Last run:** 21:12Z, 29 min before this update
 - **Keeper:** last ran 21:12Z, next wake 21:32Z
 
 ## Needs attention
+- BLOCKED T886: Ci: failure; Python: failure; Checks: failure
+Checks failed at step: Rust dependency audit (cargo-audit, cargo-deny)
+Warning:   unmaintained
+Title:     `basic-toml` is unmaintained
+Date:      2026-09-26
+ID:        RUSTSEC-2026-0374
+URL:       https://rustsec.org/advisories/RUSTSEC-2026-0374
+Crate:     proc-macro-error2
+Version:   2.0.1
+Warning:   unmaintained
+Title:     proc-macro-error2 is unmaintained
+Date:      2026-06-07
+ID:        RUSTSEC-2026-0173
+URL:       https://rustsec.org/advisories/RUSTSEC-2026-0173
+error: 1 vulnerability found!
+warning: 2 allowed warnings found
+##[error]Process completed with exit code 1.
+Python failed at step: Unit, contract and drill tests (pytest)
+E        +    where <function doc_only at 0x7fdd51ef1a80> = rp.doc_only
+tests/test_runner_doc_fix.py:184: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_runner_doc_fix.py::test_an_unreadable_list_or_include_scan_is_refused[main:kit/tasks.json] - AssertionError: assert '' != ''
+ +  where '' = <function doc_only at 0x7fdd51ef1a80>('75a9750b6e0b065be726f1d89751bec7f668f37c', {'id': 'K10', 'deps': [], 'type': 'kit', 'owns': ['docs/k10/'], ...}, <function test_an_unreadable_list
+ +    where <function doc_only at 0x7fdd51ef1a80> = rp.doc_only
+1 failed, 6054 passed, 20 skipped in 195.92s (0:03:15)
+##[error]Process completed with exit code 1.
+Ci failed at step: All five jobs passed
+##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - Strict plan check red: 5 problem(s) on tasks still to run (+352 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
@@ -19,7 +47,7 @@ Updated 2026-11-29T21:12:41Z by runner 939e1401663c (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T886 | runner (harness): a reviewer may commit a doc-only fix after | MERGE_PENDING | 4 | 41 min | 21:02Z | Reviewer after the findings round still ended REVIEW-VERDICT: FINDINGS (head 5f5be9b6d662125f41c513474efac4f10426cee1).  |
+| T886 | runner (harness): a reviewer may commit a doc-only fix after | check_failed | 4 | 41 min | 21:02Z | Reviewer after the findings round still ended REVIEW-VERDICT: FINDINGS (head 5f5be9b6d662125f41c513474efac4f10426cee1).  |
 | T886 | runner (harness): a reviewer may commit a doc-only fix after | BLOCKED | 3 | 31 min | 18:20Z |  |
 | T886 | runner (harness): a reviewer may commit a doc-only fix after | QUEUED | 2 | 24 min | 17:37Z |  |
 | T909 | runner cache (harness): the dev profile drops debug info so  | done | 1 | 56 min | 16:10Z |  |
