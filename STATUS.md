@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-29T20:43:46Z by runner 69b37795d1d9 (actions).
+Updated 2026-11-29T21:02:55Z by runner 69b37795d1d9 (actions).
 
 **Building: T886 in progress since 20:21Z; 707 of 844 done; week 42% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-11-29T20:43:46Z by runner 69b37795d1d9 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T886 claimed 20:21Z, lease until 23:43Z
 - **Week:** 42% used, 110.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:38Z, 5 min before this update
+- **Last run:** 20:43Z, 19 min before this update
 - **Keeper:** last ran 19:10Z, next wake 19:30Z
 
 ## Needs attention
@@ -49,7 +49,6 @@ Updated 2026-11-29T20:43:46Z by runner 69b37795d1d9 (actions).
 - 01:06Z Plan: claim_first gains T883 and T865 after T882 (D-6054) (#1551)
 - 00:48Z Plan: merge-wait skip (T902), T871 review follow-ups, efficiency log (D-6053) (#1550)
 - 00:25Z Plan: child-safety age stop fixes T898-T901, T818 retired (D-6047) (#1548)
-- 20:45Z Plan: Sonnet as the default build worker where the brief allows; helper-reuse rule; T897 quiet-commit proof (D-6041) (#1546)
 
 ## Progress (requirements verified)
 
