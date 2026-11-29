@@ -35725,7 +35725,8 @@
     "T902",
     "T903",
     "T904",
-    "T908"
+    "T908",
+    "T909"
    ],
    "model": null,
    "effort": null,
@@ -58982,6 +58983,57 @@
    "branch": "claude/task/T908-chance-failure-rerun",
    "prompt": "kit/prompts/T908.md",
    "acceptance": "`python3 -m pytest tests/test_runner_chance_rerun.py` passes, the new cases failing against `main`'s runner; every other `tests/test_runner_*.py` passes unchanged; `git diff origin/main -- runner/cycle.py .github/ kit/state_schema.json` is empty."
+  },
+  {
+   "id": "T909",
+   "slug": "dev-profile-no-debuginfo",
+   "title": "runner cache (harness): the dev profile drops debug info so the smoke build fits its cache cap, and bound reports the tree by class",
+   "goal": "Plan change D-6075 (Casey: \"Fable decides\"; Fable's ruling; D-693, D-1890, D-3143, D-4071, D-6021). `target/smoke` is 53.56 GB cold against `runner/cache.py` `SMOKE_CAP` (24 GiB, D-4071), so `bound` answers `save=no`, no smoke entry exists and every backup job pays a 12 to 16 minute warm-up and a 19 to 33 minute smoke (limit 2,100 s; one run took 1,976 s). About 47 GB of it is some 467 linked test executables. Measured on `main` at fd62435 (rustc 1.99.0, three `askhava-integration` test targets built both ways): with `debug = \"line-tables-only\"` (`Cargo.toml:88-89`) the executables are 81.4 MB (`license_change_reapply`), 103.9 MB (`suspension_mode`) and 9.1 MB (`architecture_migrations`), 60 to 77% of each DWARF; with `debug = false` and `strip = \"debuginfo\"` they are 27.2, 41.9 and 2.1 MB. Expected smoke tree: about 21 GB. Do two things. (1) In `Cargo.toml` `[profile.dev]`, replace the `debug` line with `debug = false` and `strip = \"debuginfo\"` and a comment citing D-6075. Nothing else in the manifest changes: no `[profile.test]`, no per-package override, and no environment override in `runner/` or a workflow, so the worker, `Ci`, coverage and the smoke keep one profile and `seed_files` still matches (D-1890). Panic messages keep file and line; backtraces keep function names and lose line numbers. No test, test target, `--test` name, cap or timeout changes. (2) In `runner/cache.py` `bound`, after the incremental folders are deleted, write one more `note` line with the bytes and file count of each class under the tree: executables (regular files in a `deps` folder with no extension and an execute bit), `.rlib`, `.rmeta`, other `deps` files, `build`, `.fingerprint` and everything else, plus the largest file's path and size. Links are not followed. A failure to measure the classes drops only that line and never changes `save=`; standard output stays `key=value` only; `SMOKE_CAP` and every `save=` rule are unchanged. Add cases to `tests/test_runner_cache.py`; change no existing assertion. Update the profile sentence in `docs/architecture/11-pinned-versions.md:71` and the cache bullet in `docs/architecture/harness-checks.md:14`. D-6075 supersedes only D-693's `line-tables-only` choice; `.github/workflows/ci.yml:32` still names it and its owner fixes it later. Do not edit `.github/`, `runner/github_env.py`, `scripts/` or any test crate. Report two test executables' sizes before and after.",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T768"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "low",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness"
+   ],
+   "owns": [
+    "runner/cache.py",
+    "tests/test_runner_cache.py",
+    "docs/architecture/11-pinned-versions.md",
+    "docs/architecture/harness-checks.md"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "Cargo.toml"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-693",
+    "D-1890",
+    "D-4071",
+    "D-6075"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 4,
+    "lines": 120,
+    "context_pct": 13
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T909-dev-profile-no-debuginfo",
+   "prompt": "kit/prompts/T909.md",
+   "acceptance": "`python3 -m pytest tests/test_runner_cache.py` passes, the new cases failing against `main`'s runner; every other `tests/test_runner_*.py` passes unchanged; `git diff origin/main -- .github/ runner/github_env.py scripts/ tests/integration app` is empty; `Cargo.toml` differs from `main` only inside `[profile.dev]`."
   }
  ]
 }
