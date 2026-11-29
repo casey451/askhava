@@ -127982,6 +127982,11 @@
      "at": "2026-11-29T18:05:47Z",
      "attempt": 3,
      "note": "review; done: diff read, probes; next: report; tests: not run; turns: 12"
+    },
+    {
+     "at": "2026-11-29T18:09:49Z",
+     "attempt": 3,
+     "note": "fixes; done: 5 findings fixed + 10 refused tests; next: scoped checks, prehandin; tests: 62 pass; turns: 12"
     }
    ],
    "last_failure": "Reviewer after the findings round still ended REVIEW-VERDICT: FINDINGS (head 5f5be9b6d662125f41c513474efac4f10426cee1).\nrunner/review_proof.py:44 (with :315, :320): doc_only misses indented code blocks, which rustdoc runs as doctests. A reviewer tags DOC-ONLY: docs/k10/lib.rs:8 and commits two added lines after a doc line: a blank /// and ///     std::process::exit(1); doc_only and check both return empty, and cargo test --doc ran it (FAILED). Same gap for an indented block in a .md pulled in by include_str!. Fix: refuse an added or removed .rs/.ts comment line whose text after //, /// or //! starts with four or more spaces or a tab; add a REFUSED case in tests/test_runner_doc_fix.py.",
@@ -137554,7 +137559,7 @@
    }
   }
  },
- "updated_at": "2026-11-29T18:05:47Z",
+ "updated_at": "2026-11-29T18:09:50Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
