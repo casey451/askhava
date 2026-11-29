@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-11-29T16:10:08Z by runner 195c5fc4f5d0 (actions).
+Updated 2026-11-29T16:10:48Z by runner 195c5fc4f5d0 (actions).
 
-**Building: T909 in progress since 15:13Z; 706 of 841 done; week 38% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 16:10Z; 706 of 841 done; week 38% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 706 of 841 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T909 claimed 15:13Z, lease until 18:28Z
+- **Lane:** idle since 16:10Z (no task in progress)
 - **Week:** 38% used, 118.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 15:51Z, 19 min before this update
 - **Keeper:** last ran 15:06Z, next wake 15:26Z
@@ -19,6 +19,7 @@ Updated 2026-11-29T16:10:08Z by runner 195c5fc4f5d0 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T909 | runner cache (harness): the dev profile drops debug info so  | MERGE_PENDING | 1 | 56 min | 16:10Z |  |
 | T886 | runner (harness): a reviewer may commit a doc-only fix after | QUEUED | 1 | 20 min | 15:05Z | Reviewer after the findings round still ended REVIEW-VERDICT: FINDINGS (head e2dc9105489e2945795c4bbc765690589abacf2b).  |
 | T907 | Tests (harness): TD-OPS-20's help-email leak scan ignores th | done | 1 | 2 h 4 min | 13:59Z |  |
 | T884 | runner (harness): the runner smokes every hand-in head itsel | done | 2 | 48 min | 10:28Z | Ci: failure; Coverage: failure / Coverage failed at step: Branch coverage (cargo llvm-cov on the pinned nightly) / test  |
@@ -95,7 +96,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T909 (lease until 2026-11-29T18:28:39Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T886", "at": "2026-11-29T15:05:15Z", "cache_read_input_tokens": 3237635, "cache_creation_input_tokens": 205197, "input_tokens": 125, "output_tokens": 63241}
+- {"task": "T909", "at": "2026-11-29T16:10:07Z", "cache_read_input_tokens": 1667243, "input_tokens": 101, "cache_creation_input_tokens": 119536, "output_tokens": 26821}
