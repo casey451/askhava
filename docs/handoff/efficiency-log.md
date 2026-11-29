@@ -2,6 +2,12 @@
 
 One line per finished attempt, newest last: task, attempt, result, worker tokens / turns, reviewer tokens, estimate, waste found, change made.
 
+Effort trial n/10 (D-6060, D-6061): 0/10, not started (it starts once T904's effort list is filled). Baseline: each crate's first-try median worker tokens on Opus at today's effort (effort is a label only until T904). Criterion: keep when at least 6 of 10 merge first try and the median worker tokens are at least 20% below that crate's first-try median; revert on the 5th worker-caused miss or when the median reviewer tokens exceed 1.0M; runner- or plan-caused misses are excluded and replaced.
+
+Delta re-review (D-6060): not started (it starts once T903's delta switch is on). Baseline: reviewer tokens on findings-round attempts 1.26M, 1.33M, 2.12M, 2.34M and 4.01M (T879, T849, T865, T856, T857; median 2.12M), against 0.32M to 0.56M on clean ones. Criterion: a median under 1.5M on findings rounds; revert on any merged defect traced to a file the second reviewer skipped.
+
+From D-6060 on, each attempt line also gives `effort applied` (the worker's effort as the runner-log row records it; `not wired` until T904's effort list is filled, D-6061).
+
 - T749 a1 (Nov 27, Sonnet): check_failed only on the td_sec_44 chance failure (action_links_route.rs:546), worker 0.40M / 15 turns, reviewer 0.21M. Waste: the whole attempt (second td_sec_44 loss today, after T657 a3). Change: T811, which makes the assert exact, goes second in claim_first right after T871 (D-5981).
 - T856 a2 (Nov 27, Opus): handed in after one review fix round; worker 11.85M / 124 turns, reviewer 2.34M; vs intake first-try median 5.23M / 87 + 1.03M (about 2.2x). Pacer estimate 1.9M was far low. Waste: none found beyond size (a wide consent change across replies/web_chat/service). Change: none to the task; T857/T865 drafts re-bound to T856's code before claim (D-5982), which caught a draft instruction that would not compile.
 - T871 a1 (Nov 27, Sonnet trial 1, D-5981): reached MERGE_PENDING on attempt 1 (merge CI pending at 23:06Z); worker Sonnet 1.81M / 32 turns, reviewer Opus 0.51M, draft Opus ~0.14M; total 2.46M vs bar 3.7M (-34%); turns 32 vs 55; Opus tokens 0.65M vs comparison Opus median 3.68M (-82%); Opus share 26%. Waste: none found. Change: none; trial continues (T857, T865).
