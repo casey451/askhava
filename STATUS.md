@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-11-29T17:54:41Z by runner e006644297ad (actions).
+Updated 2026-11-29T18:01:29Z by runner 48fae445acb3 (actions).
 
-**Building: T886 in progress since 17:48Z; 707 of 841 done; week 41% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T886 in progress since 17:48Z; 707 of 842 done; week 41% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 707 of 841 build tasks (owner gates not counted)
+- **Tasks done:** 707 of 842 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T886 claimed 17:48Z, lease until 20:54Z
+- **Lane:** lane 1: T886 claimed 17:48Z, lease until 21:01Z
 - **Week:** 41% used, 112.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:49Z, 4 min before this update
+- **Last run:** 17:55Z, 6 min before this update
 - **Keeper:** last ran 17:39Z, next wake 17:59Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 5 problem(s) on tasks still to run (+352 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 5 problem(s) on tasks still to run (+353 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -96,7 +96,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T886 (lease until 2026-11-29T20:54:40Z)
+- T886 (lease until 2026-11-29T21:01:29Z)
 
 ## Last usage reading
 - {"task": "T886", "at": "2026-11-29T17:37:27Z", "input_tokens": 150, "cache_read_input_tokens": 3786123, "cache_creation_input_tokens": 220414, "output_tokens": 70242}
