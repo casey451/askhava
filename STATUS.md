@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-29T01:39:57Z by runner a6f444339fdd (actions).
+Updated 2026-11-29T02:07:11Z by runner a6f444339fdd (actions).
 
 **Idle since 01:30Z; 701 of 834 done; week 33% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-11-29T01:39:57Z by runner a6f444339fdd (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 01:30Z (no task in progress)
 - **Week:** 33% used, 132.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:39Z, 0 min before this update
+- **Last run:** 02:07Z, 0 min before this update
 - **Keeper:** last ran 01:39Z, next wake 01:59Z
 
 ## Needs attention
@@ -31,7 +31,6 @@ Updated 2026-11-29T01:39:57Z by runner a6f444339fdd (actions).
 | T879 | harness: a flake-run workflow that runs named tests many tim | done | 2 | 57 min | 06:56Z | Reviewer after the findings round still ends REVIEW-VERDICT: FINDINGS (head 97d7be0793d47a6bd0fca5b8b6517f58cab29aaf). F |
 | T879 | harness: a flake-run workflow that runs named tests many tim | QUEUED | 1 | 62 min | 05:51Z |  |
 | T849 | server: the e2e web binary serves J1/J2 business time from t | BLOCKED | 5 | 64 min | 04:41Z | PLAN GAP: tests/e2e/j1_homeowner.spec.ts:302 (not owned by T849; the per-IP limit is in app/portals/src/pick_flow.rs:846 |
-| T811 | server: the Confirm link's code goes by email to a person wi | done | 1 | 2 h 19 min | 02:05Z |  |
 
 ### Plan and harness merges on main
 - 01:06Z Plan: claim_first gains T883 and T865 after T882 (D-6054) (#1551)
