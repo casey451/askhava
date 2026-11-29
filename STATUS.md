@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-29T05:45:41Z by runner 338c328cc470 (actions).
+Updated 2026-11-29T05:51:49Z by runner 338c328cc470 (actions).
 
 **Building: T865 in progress since 04:56Z; 703 of 838 done; week 34% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-11-29T05:45:41Z by runner 338c328cc470 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T865 claimed 04:56Z, lease until 08:45Z
 - **Week:** 34% used, 126.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:37Z, 8 min before this update
+- **Last run:** 05:46Z, 5 min before this update
 - **Keeper:** last ran 04:19Z, next wake 04:39Z
 
 ## Needs attention
@@ -31,7 +31,6 @@ Updated 2026-11-29T05:45:41Z by runner 338c328cc470 (actions).
 | T857 | intake: `queue_text` and `queue_body` behind the guard; a pa | QUEUED | 1 | 2 h 29 min | 12:51Z |  |
 | T872 | intake: the age stop closes and purges even when its text is | done | 1 | 73 min | 08:47Z |  |
 | T879 | harness: a flake-run workflow that runs named tests many tim | done | 2 | 57 min | 06:56Z | Reviewer after the findings round still ends REVIEW-VERDICT: FINDINGS (head 97d7be0793d47a6bd0fca5b8b6517f58cab29aaf). F |
-| T879 | harness: a flake-run workflow that runs named tests many tim | QUEUED | 1 | 62 min | 05:51Z |  |
 
 ### Plan and harness merges on main
 - 04:51Z Plan: age-stop pre-flight fixes — scrubber exemption T905, T898 grammar, T899 split to T906 (D-6062) (#1557)

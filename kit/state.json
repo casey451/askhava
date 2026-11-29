@@ -125710,11 +125710,11 @@
      "resync": true
     }
    ],
-   "reviewed_sha": "deb2daedf917c981c5ce6d4edd972d27dbfcbbd4",
+   "reviewed_sha": "338c328cc4708f647f337e4aba2ce0299a8d218b",
    "review_lease": {
     "task": "T865",
-    "session": "actions-46159867366",
-    "expires": "2026-11-28T19:54:54Z"
+    "session": "actions-46224233007",
+    "expires": "2026-11-29T08:45:41Z"
    },
    "branch": "claude/task/T865-direct-enqueue-callers-a2",
    "auto_merge": {
@@ -125722,7 +125722,6 @@
     "why": "auto-merge on #1541 (gh pr merge)",
     "head": "deb2daedf917c981c5ce6d4edd972d27dbfcbbd4"
    },
-   "merge_turn_since": "2026-11-28T18:28:19Z",
    "runner_closed_prs": [
     1541
    ],
@@ -125738,12 +125737,11 @@
     }
    ],
    "last_failure": "review_missing on 236985da14a8 (D-3728): not proven reviewed or worker-made\n(b) 7bfbf36579fa Resync: keep D-6029 appended at the end of docs/decisions.md: no --worker-agent transcript holds Git's `[claude/task/T865-direct-enqueue-callers <abbrev>]` line for it",
-   "update_waiting_since": null,
-   "update_push_failures": null,
    "wip_claim": {
     "attempt": 2,
     "remote_sha": ""
-   }
+   },
+   "head_check_since": null
   },
   {
    "id": "T864",
@@ -136791,7 +136789,7 @@
    }
   }
  },
- "updated_at": "2026-11-29T05:45:41Z",
+ "updated_at": "2026-11-29T05:51:49Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
