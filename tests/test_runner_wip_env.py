@@ -643,15 +643,109 @@ def test_prepare_starts_fresh_when_main_conflicts(kept: dict[str, Any]) -> None:
     assert got["base"] == "main" and "conflicted" in got["wip_dropped"] and "continued_from" not in got
 
 
-def test_prepare_ignores_the_wip_ref_when_origin_has_the_task_branch(kept: dict[str, Any]) -> None:
-    git(kept["root"], "push", "-q", "origin", f"{kept['wip']}:refs/heads/{TASK_BRANCH}")
+def test_prepare_continues_the_wip_ref_when_origin_has_the_task_branch_at_its_sha(kept: dict[str, Any]) -> None:
+    on_origin(kept, kept["wip"])  # D-6020 supersedes the old drop: origin's tip equal to the WIP sha is an ancestor of it
     got = prepare(kept, {"ref": REF, "sha": kept["wip"]})
-    assert got["wip_dropped"] == "origin has the task branch" and "continued_from" not in got
+    assert got["continued_from"] == REF and got["remote_sha"] == kept["wip"] and "wip_dropped" not in got
 
 
 def test_prepare_without_a_wip_record_is_unchanged(kept: dict[str, Any]) -> None:
     got = prepare(kept, None)
     assert got == {"branch": TASK_BRANCH, "branch_ready": True, "base": "main", "base_sha": kept["main"]}
+
+
+def on_origin(w: dict[str, Any], sha: str, pulls: list[dict[str, Any]] | None = None) -> list[list[str]]:
+    """Origin's task branch at `sha` and a GitHub that answers with `pulls`; returns the gh calls, each noting
+    whether the local task branch existed when it ran (so a close can be shown to come before the branch)."""
+    git(w["root"], "push", "-q", "origin", f"{sha}:refs/heads/{TASK_BRANCH}")
+    calls: list[list[str]] = []
+
+    def fake(args: list[str], stdin: str | None, cwd: Path) -> tuple[int, str, str]:
+        if args[:1] != ["gh"]:
+            return ge.run_command(args, stdin, cwd)
+        has = subprocess.run(["git", "rev-parse", "-q", "--verify", f"refs/heads/{TASK_BRANCH}"], cwd=w["root"], capture_output=True)
+        calls.append([*args, f"branch-existed={has.returncode == 0}"])
+        return 0, json.dumps(pulls or [] if "pulls?" in args[-1] else {}), ""
+
+    w["env"]._run = fake
+    w["env"]._holds_lease = lambda task_id, session: True
+    return calls
+
+
+def test_prepare_continues_a_wip_over_an_older_origin_tip_and_keeps_its_remote_sha(kept: dict[str, Any]) -> None:
+    older = git(kept["root"], "rev-parse", f"{kept['wip']}^")
+    on_origin(kept, older)
+    got = prepare(kept, {"ref": REF, "sha": kept["wip"]})
+    tip = git(kept["root"], "rev-parse", TASK_BRANCH)
+    assert {k: got[k] for k in ("base", "base_sha", "continued_from", "wip_sha", "remote_sha")} == {
+        "base": "wip", "base_sha": tip, "continued_from": REF, "wip_sha": kept["wip"], "remote_sha": older}
+    assert git(kept["root"], "rev-parse", f"{tip}^1", f"{tip}^2").split() == [kept["wip"], kept["main"]]
+    assert "wip_dropped" not in got
+
+
+def side_commit(w: dict[str, Any], files: dict[str, str | bytes | None]) -> str:
+    """A commit off the WIP's parent, on no branch the tests read."""
+    git(w["root"], "switch", "-q", "--detach", f"{w['wip']}^")
+    return commit(w["root"], files)
+
+
+def test_prepare_drops_a_wip_that_does_not_descend_from_origins_tip(kept: dict[str, Any]) -> None:
+    other = side_commit(kept, {"app/demo/side.txt": "side\n"})
+    on_origin(kept, other)
+    got = prepare(kept, {"ref": REF, "sha": kept["wip"]})
+    assert got["base"] == f"origin/{TASK_BRANCH}" and got["remote_sha"] == other and "continued_from" not in got
+    assert got["wip_dropped"] == f"{REF} at {kept['wip'][:12]} does not descend from origin/{TASK_BRANCH} at {other[:12]}"
+    assert git(kept["root"], "rev-parse", f"{TASK_BRANCH}^1") == other
+
+
+def test_prepare_drops_a_moved_wip_ref_over_origins_branch(kept: dict[str, Any]) -> None:
+    older = git(kept["root"], "rev-parse", f"{kept['wip']}^")
+    moved = side_commit(kept, {"app/demo/moved.txt": "moved\n"})
+    git(kept["root"], "push", "-q", "-f", "origin", f"{moved}:refs/heads/{REF}")
+    on_origin(kept, older)
+    got = prepare(kept, {"ref": REF, "sha": kept["wip"]})
+    assert got["base"] == f"origin/{TASK_BRANCH}" and "continued_from" not in got
+    assert got["wip_dropped"] == f"{REF} is at {moved[:12]}, not {kept['wip'][:12]}"
+
+
+def test_prepare_drops_a_wip_over_origin_when_main_conflicts_with_it(kept: dict[str, Any]) -> None:
+    older = git(kept["root"], "rev-parse", f"{kept['wip']}^")
+    kept["main"] = commit(kept["root"], {"app/demo/notes.txt": "start\nother\n"})
+    git(kept["root"], "push", "-q", "origin", "main")
+    on_origin(kept, older)
+    got = prepare(kept, {"ref": REF, "sha": kept["wip"]})
+    assert got["base"] == f"origin/{TASK_BRANCH}" and git(kept["root"], "rev-parse", f"{got['base_sha']}^2") == kept["main"]
+    assert got["wip_dropped"] == f"merging main into {REF} conflicted" and "continued_from" not in got
+
+
+def test_prepare_closes_an_open_auto_merge_pull_request_before_it_continues_a_wip(kept: dict[str, Any]) -> None:
+    older = git(kept["root"], "rev-parse", f"{kept['wip']}^")
+    calls = on_origin(kept, older, [{"number": 7, "state": "open", "auto_merge": {"merge_method": "squash"}}])
+    got = prepare(kept, {"ref": REF, "sha": kept["wip"]})
+    assert got["continued_from"] == REF and got["dropped_pr"] == 7 and got["remote_sha"] == older
+    closes = [c for c in calls if "-X" in c and "state=closed" in c]
+    assert closes and closes[0][-1] == "branch-existed=False" and "repos/o/r/pulls/7" in closes[0]
+
+
+@pytest.mark.parametrize("matches", [True, False])
+def test_a_resync_never_continues_a_wip(kept: dict[str, Any], matches: bool) -> None:
+    older = git(kept["root"], "rev-parse", f"{kept['wip']}^")
+    on_origin(kept, older)
+    task = {"id": "T009", "wip_continue": {"ref": REF, "sha": kept["wip"]}, "resync": {"from": older if matches else "c" * 40}}
+    got = kept["env"].prepare_branch(task, 2, "session-1")
+    assert got["wip_dropped"] == "a resync never continues a WIP" and "continued_from" not in got
+    assert got.get("resync") is (True if matches else None) and got["base"] == f"origin/{TASK_BRANCH}"
+
+
+def test_the_push_after_a_continued_attempt_fast_forwards_origins_branch(kept: dict[str, Any]) -> None:
+    older = git(kept["root"], "rev-parse", f"{kept['wip']}^")
+    on_origin(kept, older)
+    got = prepare(kept, {"ref": REF, "sha": kept["wip"]})
+    git(kept["root"], "switch", "-q", TASK_BRANCH)
+    head = commit(kept["root"], {"app/demo/next.txt": "next attempt\n"})
+    assert kept["env"].push_branch(TASK_BRANCH, head) is True
+    assert git(kept["root"], "ls-remote", "origin", f"refs/heads/{TASK_BRANCH}").split()[0] == head
+    assert git(kept["root"], "merge-base", "--is-ancestor", got["remote_sha"], head) == ""
 
 
 def test_the_branch_note_tells_the_worker_what_it_continues() -> None:

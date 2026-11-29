@@ -2462,7 +2462,10 @@ class GitHubEnv:
           ({"base": "wip", "continued_from": ref}; else `wip_dropped` says why the usual path ran, D-4720);
         - origin has it and its latest pull request is open, absent, or one the runner closed itself to
           drop auto-merge: the branch starts at origin's tip with main merged in (a normal merge commit;
-          none when main is already in it). An open pull request with auto-merge on is closed with a
+          none when main is already in it); but when the task carries `wip_continue`, is no resync, origin's
+          tip of that WIP ref is the recorded sha and origin's task-branch tip is an ancestor of it, at the
+          WIP head with main merged in ({"base": "wip", "continued_from": ref}, `remote_sha` still origin's
+          tip, so the next push fast-forwards it; else `wip_dropped` says why, D-6020). An open pull request with auto-merge on is closed with a
           comment first, so no push of unreviewed work can merge; the runner opens a fresh one after
           review (`_open_pr`), and the closed number is recorded in the task's `runner_closed_prs`;
           when that branch's docs/decisions.md has new entries filed before its base's last entry, a
@@ -2487,26 +2490,57 @@ class GitHubEnv:
         except BEST_EFFORT_ERRORS as exc:
             self.log.append(f"branch {branch} not prepared: {str(exc)[:200]}")
         if task.get("wip_continue") and self.prepared and "continued_from" not in self.prepared:
-            self.prepared.setdefault("wip_dropped", "origin has the task branch")
+            self.prepared.setdefault("wip_dropped", "a resync never continues a WIP" if task.get("resync") else "origin has the task branch")
         return self.prepared
 
-    def _continue_wip(self, branch: str, main: str, record: Any) -> dict[str, Any]:
-        """The task branch at a WIP ref's head with main merged in (D-4720) when origin's tip of that ref is the
-        recorded sha; else the usual fresh branch from main with `wip_dropped` saying why."""
+    def _wip_tip(self, record: Any) -> tuple[str, str | None, str]:
+        """(ref, tip, why) for a `wip_continue` record (D-4720): origin's tip of the WIP ref when it is the recorded
+        sha, else None and why not (the ref is gone, moved or could not be fetched)."""
         ref, sha = (record.get("ref"), record.get("sha")) if isinstance(record, dict) else (None, None)
         try:
             why, tip = "", self._remote_tip(ref) if isinstance(ref, str) and wip.WIP_REF.fullmatch(ref) else None
         except BEST_EFFORT_ERRORS as exc:
             why, tip = f"{ref} could not be fetched: {str(exc)[:160]}", None
         if tip is None or tip != sha:
-            why = why or (f"{str(ref)[:80]} is not on origin" if tip is None else f"{ref} is at {tip[:12]}, not {str(sha)[:12]}")
-            return self._fresh(branch, main, wip_dropped=why)
+            return str(ref), None, why or (f"{str(ref)[:80]} is not on origin" if tip is None else f"{ref} is at {tip[:12]}, not {str(sha)[:12]}")
+        return str(ref), tip, ""
+
+    def _wip_start(self, branch: str, main: str, ref: str, tip: str) -> dict[str, Any] | None:
+        """The continuation fields for a WIP head with main merged in (D-4720), None when merging main conflicts."""
         start = tip if self._is_ancestor(main, tip) else self._merge_main(branch, tip, main)
         if start is None:
-            return self._fresh(branch, main, wip_dropped=f"merging main into {ref} conflicted")
-        self.git("branch", "-f", branch, start)
+            return None
         self.log.append(f"WIP: {branch} continues from {ref} ({tip[:12]})")
-        return {"branch": branch, "branch_ready": True, "base": "wip", "base_sha": start, "continued_from": ref, "wip_sha": tip}
+        return {"base": "wip", "base_sha": start, "continued_from": ref, "wip_sha": tip}
+
+    def _continue_wip(self, branch: str, main: str, record: Any) -> dict[str, Any]:
+        """The task branch at a WIP ref's head with main merged in (D-4720) when origin's tip of that ref is the
+        recorded sha; else the usual fresh branch from main with `wip_dropped` saying why."""
+        ref, tip, why = self._wip_tip(record)
+        got = self._wip_start(branch, main, ref, tip) if tip else None
+        if got is None:
+            return self._fresh(branch, main, wip_dropped=why or f"merging main into {ref} conflicted")
+        self.git("branch", "-f", branch, got["base_sha"])
+        return {"branch": branch, "branch_ready": True, **got}
+
+    def _over_origin(self, task: dict[str, Any], branch: str, remote: str, main: str) -> tuple[str | None, dict[str, Any]]:
+        """(start, extra) for a retry over origin's task branch: a kept WIP head that descends from origin's tip,
+        with main merged in, when the task carries `wip_continue` and no resync (D-6020); else origin's tip with
+        entries filed early moved to the end (D-1029) and main merged in, None on a conflict, with `wip_dropped`
+        saying why an offered WIP was not continued (a resync's reason comes from prepare_branch)."""
+        record, extra = task.get("wip_continue"), {}
+        if record and not task.get("resync"):
+            ref, tip, why = self._wip_tip(record)
+            if tip and not self._is_ancestor(remote, tip):
+                why = f"{ref} at {tip[:12]} does not descend from origin/{branch} at {remote[:12]}"
+            elif tip:
+                got = self._wip_start(branch, main, ref, tip)
+                if got is not None:
+                    return got["base_sha"], got
+                why = f"merging main into {ref} conflicted"
+            extra = {"wip_dropped": why}
+        start = self._decisions_in_order(branch, remote, main) or remote
+        return (start if self._is_ancestor(main, start) else self._merge_main(branch, start, main)), extra
 
     def _prepare(self, task: dict[str, Any], branch: str, attempt: int, session: str) -> dict[str, Any]:
         main = self.main_head()
@@ -2528,12 +2562,11 @@ class GitHubEnv:
             tip: str | None = remote
             extra = {"resync": True, "main": main, "paths": [str(p) for p in resync.get("paths") or []]}
         else:
-            start = self._decisions_in_order(branch, remote, main) or remote  # entries filed early move to the end (D-1029)
-            tip = start if self._is_ancestor(main, start) else self._merge_main(branch, start, main)
+            tip, extra = self._over_origin(task, branch, remote, main)
         if tip is None:
             new = self._new_name(task, attempt)
             closed = self._close_open_pr(branch, CONFLICT_NOTE.format(branch=branch, new=new), task["id"], session)
-            return self._fresh(new, main, renamed_from=branch, why="merging main into it conflicted", closed_pr=closed)
+            return self._fresh(new, main, renamed_from=branch, why="merging main into it conflicted", closed_pr=closed, **extra)
         if pr and pr.get("state") == "open" and pr.get("auto_merge"):
             dropped = self._close_open_pr(branch, AUTO_MERGE_NOTE.format(branch=branch), task["id"], session)
             if dropped is None:
