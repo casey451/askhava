@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-29T04:59:10Z by runner b7c98290cf24 (actions).
+Updated 2026-11-29T05:13:03Z by runner 7867bfc44f99 (actions).
 
 **Building: T865 in progress since 04:56Z; 703 of 838 done; week 34% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 703 of 838 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T865 claimed 04:56Z, lease until 07:59Z
+- **Lane:** lane 1: T865 claimed 04:56Z, lease until 08:13Z
 - **Week:** 34% used, 126.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:58Z, 1 min before this update
+- **Last run:** 04:59Z, 13 min before this update
 - **Keeper:** last ran 04:19Z, next wake 04:39Z
 
 ## Needs attention
@@ -50,7 +50,6 @@ Updated 2026-11-29T04:59:10Z by runner b7c98290cf24 (actions).
 - 14:30Z Plan: per-attempt budget (T889, T887) and runner-side E2e/Ally before review (T888) (D-6028) (#1537)
 - 13:29Z Plan: efficiency 2: pre-claim split check, cross-cutting pre-flights, flake-run first, T884 runner-side smoke, T886 doc-only review fixes, T857 narrowed,
 - 12:32Z Plan: efficiency changes: early full e2e for cross-cutting tasks, split after a second plan gap, keep blocked work (T881, T882), checklist and goal cap (
-- 05:06Z Plan: T849 clears J1's own per-IP code buckets before step 6 (D-5998) (#1529)
 
 ## Progress (requirements verified)
 
@@ -98,7 +97,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T865 (lease until 2026-11-29T07:59:10Z)
+- T865 (lease until 2026-11-29T08:13:03Z)
 
 ## Last usage reading
 - {"task": "T883", "at": "2026-11-29T03:38:37Z", "cache_read_input_tokens": 3272772, "input_tokens": 163, "cache_creation_input_tokens": 191020, "output_tokens": 44000}
