@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-29T04:23:14Z by runner 75e47891c75c (actions).
+Updated 2026-11-29T04:56:59Z by runner 75e47891c75c (actions).
 
-**Idle since 04:18Z; 703 of 836 done; week 34% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 04:18Z; 703 of 838 done; week 34% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 703 of 836 build tasks (owner gates not counted)
+- **Tasks done:** 703 of 838 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 04:18Z (no task in progress)
 - **Week:** 34% used, 128.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:19Z, 3 min before this update
+- **Last run:** 04:23Z, 33 min before this update
 - **Keeper:** last ran 04:19Z, next wake 04:39Z
 
 ## Needs attention
@@ -31,9 +31,9 @@ Updated 2026-11-29T04:23:14Z by runner 75e47891c75c (actions).
 | T872 | intake: the age stop closes and purges even when its text is | done | 1 | 73 min | 08:47Z |  |
 | T879 | harness: a flake-run workflow that runs named tests many tim | done | 2 | 57 min | 06:56Z | Reviewer after the findings round still ends REVIEW-VERDICT: FINDINGS (head 97d7be0793d47a6bd0fca5b8b6517f58cab29aaf). F |
 | T879 | harness: a flake-run workflow that runs named tests many tim | QUEUED | 1 | 62 min | 05:51Z |  |
-| T849 | server: the e2e web binary serves J1/J2 business time from t | BLOCKED | 5 | 64 min | 04:41Z | PLAN GAP: tests/e2e/j1_homeowner.spec.ts:302 (not owned by T849; the per-IP limit is in app/portals/src/pick_flow.rs:846 |
 
 ### Plan and harness merges on main
+- 04:51Z Plan: age-stop pre-flight fixes — scrubber exemption T905, T898 grammar, T899 split to T906 (D-6062) (#1557)
 - 03:10Z Plan: T902 API-error wait; split T903 into delta re-review and T904 effort wiring (D-6061) (#1555)
 - 02:40Z Plan: effort wiring and delta re-review harness task T903 (D-6060) (#1554)
 - 01:06Z Plan: claim_first gains T883 and T865 after T882 (D-6054) (#1551)
@@ -90,7 +90,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 346 of 408 done
+- stage 5: 346 of 410 done
 - stage 6: 0 of 76 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
