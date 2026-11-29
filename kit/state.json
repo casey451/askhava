@@ -127958,7 +127958,7 @@
     "T883",
     "T884"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 3,
    "slug": "reviewer-doc-only-fix",
    "type": "harness",
@@ -127998,7 +127998,7 @@
      "note": "review; done: diff read, probes; next: report; tests: not run; turns: 20"
     }
    ],
-   "last_failure": "Reviewer after the findings round still ended REVIEW-VERDICT: FINDINGS (head 5f5be9b6d662125f41c513474efac4f10426cee1).\nrunner/review_proof.py:44 (with :315, :320): doc_only misses indented code blocks, which rustdoc runs as doctests. A reviewer tags DOC-ONLY: docs/k10/lib.rs:8 and commits two added lines after a doc line: a blank /// and ///     std::process::exit(1); doc_only and check both return empty, and cargo test --doc ran it (FAILED). Same gap for an indented block in a .md pulled in by include_str!. Fix: refuse an added or removed .rs/.ts comment line whose text after //, /// or //! starts with four or more spaces or a tab; add a REFUSED case in tests/test_runner_doc_fix.py.",
+   "last_failure": "Reviewer after the findings round still ended REVIEW-VERDICT: FINDINGS (head 5f5be9b6d662125f41c513474efac4f10426cee1).\nrunner/review_proof.py:44 (with :315, :320): doc_only misses indented code blocks, which rustdoc runs as doctests. A reviewer tags DOC-ONLY: docs/k10/lib.rs:8 and commits two added lines after a doc line: a blank /// and ///     std::process::exit(1); doc_only and check both return empty, and cargo test --doc ran it (FAILED). Same gap for an indented block in a .md pulled in by include_str!. Fix: refuse an added or removed .rs/.ts comment line whose text after //, /// or //! starts with four or more spaces or a tab; add a REFUSED case in tests/test_runner_doc_fix.py.\nre-queued after plan fix D-6091: D-6091: T886 re-scoped to .md-only doc fixes (Fable's contingent ruling after 3 attempts failed on source-comment edge cases)",
    "history": [
     {
      "attempt": 1,
@@ -128073,7 +128073,22 @@
      "wip_skipped": "0d405d2be074 changes .github"
     }
    ],
-   "reason": "Reviewer after the findings round still ended REVIEW-VERDICT: FINDINGS (head 0d405d2be074c2967f55d9b14c5ec9f1e86dc7ff).\n1. runner/review_proof.py:285 and :32: JS line terminators (lone CR, U+2028, U+2029) hide code after a // line in .ts; git output read with universal newlines drops the extra row; `// one\u2028alert(1);` accepted by check. Fix: refuse any changed line or diff holding \\r, U+2028, U+2029 or other control/Unicode line breaks; read git output without universal newlines.\n2. runner/review_proof.py:350-354: nested template literal in .ts (`a ${x ? `\\n// fake\\n` : ''} b`) flips the lexer, so a // line inside the template counts as a comment; same for a regex literal holding a quote. Fix: refuse .ts changes when the file has `${` inside a template or a regex literal with a quote, or treat any line after an unbalanced backtick as code.\n3. runner/review_proof.py:356-357: Rust C raw strings cr\"...\" / cr#\"...\"# not recognised by RAW_STRING (prefix c). Fix: allow optional c/b prefix before r."
+   "reason": null,
+   "requeues": [
+    {
+     "at": "2026-11-29T18:48:37Z",
+     "reason": "D-6091: T886 re-scoped to .md-only doc fixes (Fable's contingent ruling after 3 attempts failed on source-comment edge cases)",
+     "by": "manual-cf7a69f1f0e1",
+     "was": "Reviewer after the findings round still ended REVIEW-VERDICT: FINDINGS (head 0d405d2be074c2967f55d9b14c5ec9f1e86dc7ff).\n1. runner/review_proof.py:285 and :32: JS line terminators (lone CR, U+2028, U+2029) hide code after a // line in .ts; git output read with universal newlines drops the extra row; `// one\u2028alert(1);` accepted by check. Fix: refuse any changed line or diff holding \\r, U+2028, U+2029 or other control/Unicode line breaks; read git output without universal newlines.\n2. runner/review_proof.py:350-354: nested template literal in .ts (`a ${x ? `\\n// fake\\n` : ''} b`) flips the lexer, so a // line inside the template counts as a comment; same for a regex literal holding a quote. Fix: refuse .ts changes when the file has `${` inside a template or a regex literal with a quote, or treat any line after an unbalanced backtick as code.\n3. runner/review_proof.py:356-357: Rust C raw strings cr\"...\" / cr#\"...\"# not recognised by RAW_STRING (prefix c). Fix: allow optional c/b prefix before r.",
+     "attempts": 3,
+     "plan_fix": "D-6091",
+     "plan_since": "2026-11-29T17:48:46Z",
+     "plan_base": "e006644297ad27ddaac9a33b6c4a1acfb2cf1c37",
+     "plan_head": "2fc0987eadac062017748479c3a1389d7da3f1e7",
+     "plan_then": "c9520b71b5839b6fbf28484f6723347700513fe091686e8f28d726badf530c86",
+     "plan_now": "a1876b7ac0ab850a7c210c88904434ebf4833a50ff77477758d68248f6bd3222"
+    }
+   ]
   },
   {
    "id": "T887",
@@ -137625,7 +137640,7 @@
    }
   }
  },
- "updated_at": "2026-11-29T18:37:20Z",
+ "updated_at": "2026-11-29T18:48:38Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -137723,8 +137738,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "8d34454767f31f3afbd9136e5c7bb5363a4ff321",
- "starter": "actions",
+ "runner_sha": "2fc0987eadac062017748479c3a1389d7da3f1e7",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "106316458b5d5f2db1ca6c74702ef6741166eade",

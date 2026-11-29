@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-29T18:37:20Z by runner 8d34454767f3 (actions).
+Updated 2026-11-29T18:48:38Z by runner 2fc0987eadac (manual).
 
 **Idle since 18:20Z; 707 of 844 done; week 41% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,14 +8,11 @@ Updated 2026-11-29T18:37:20Z by runner 8d34454767f3 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 18:20Z (no task in progress)
 - **Week:** 41% used, 112.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:37Z, 0 min before this update
+- **Last run:** 18:48Z, 0 min before this update
 - **Keeper:** last ran 18:21Z, next wake 18:41Z
 
 ## Needs attention
-- BLOCKED T886: Reviewer after the findings round still ended REVIEW-VERDICT: FINDINGS (head 0d405d2be074c2967f55d9b14c5ec9f1e86dc7ff).
-1. runner/review_proof.py:285 and :32: JS line terminators (lone CR, U+2028, U+2029) hide code after a // line in .ts; git output read with universal newlines drops the extra row; `// one alert(1);` accepted by check. Fix: refuse any changed line or diff holding \r, U+2028, U+2029 or other control/Unicode line breaks; read git output without universal newlines.
-2. runner/review_proof.py:350-354: nested template literal in .ts (`a ${x ? `\n// fake\n` : ''} b`) flips the lexer, so a // line inside the template counts as a comment; same for a regex literal holding a quote. Fix: refuse .ts changes when the file has `${` inside a template or a regex literal with a quote, or treat any line after an unbalanced backtick as code.
-3. runner/review_proof.py:356-357: Rust C raw strings cr"..." / cr#"..."# not recognised by RAW_STRING (prefix c). Fix: allow optional c/b prefix before r.
+- CLAIMS STOPPED: nightly red on e006644297ad, failures_since_green 1; no stage passed its exit test
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - Strict plan check red: 5 problem(s) on tasks still to run (+352 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
@@ -38,6 +35,7 @@ Updated 2026-11-29T18:37:20Z by runner 8d34454767f3 (actions).
 | T865 | intake: the direct outbox callers and the background quote a | QUEUED | 1 | 66 min | 19:34Z |  |
 
 ### Plan and harness merges on main
+- 18:47Z Plan: T886 .md-only doc fixes and PF-NEXT8C fixes (D-6091) (#1572)
 - 18:32Z Plan: age-stop second pre-flight — scrubber sentence boundary, T898 split (D-6090) (#1571)
 - 17:54Z Plan: PF-NEXT8B and CR-T884 fixes, new T910 smoke exit verdict (D-6089) (#1570)
 - 17:24Z Plan: age-stop pre-flight fixes for T905, T898, T899, T906 (D-6087) (#1568)
@@ -59,7 +57,7 @@ Updated 2026-11-29T18:37:20Z by runner 8d34454767f3 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
-**Tasks merged (throughput only):** 707 of 842
+**Tasks merged (throughput only):** 707 of 844
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
