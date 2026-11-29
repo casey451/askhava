@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-29T15:03:16Z by runner e2dc9105489e (actions).
+Updated 2026-11-29T15:05:16Z by runner e2dc9105489e (actions).
 
-**Building: T886 in progress since 14:44Z; 706 of 840 done; week 37% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 15:05Z; 706 of 841 done; week 37% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 706 of 840 build tasks (owner gates not counted)
+- **Tasks done:** 706 of 841 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T886 claimed 14:44Z, lease until 18:03Z
+- **Lane:** idle since 15:05Z (no task in progress)
 - **Week:** 37% used, 120.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:00Z, 2 min before this update
+- **Last run:** 15:03Z, 1 min before this update
 - **Keeper:** last ran 14:36Z, next wake 14:56Z
 
 ## Needs attention
@@ -19,6 +19,7 @@ Updated 2026-11-29T15:03:16Z by runner e2dc9105489e (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T886 | runner (harness): a reviewer may commit a doc-only fix after | QUEUED | 1 | 20 min | 15:05Z | Reviewer after the findings round still ended REVIEW-VERDICT: FINDINGS (head e2dc9105489e2945795c4bbc765690589abacf2b).  |
 | T907 | Tests (harness): TD-OPS-20's help-email leak scan ignores th | done | 1 | 2 h 4 min | 13:59Z |  |
 | T884 | runner (harness): the runner smokes every hand-in head itsel | done | 2 | 48 min | 10:28Z | Ci: failure; Coverage: failure / Coverage failed at step: Branch coverage (cargo llvm-cov on the pinned nightly) / test  |
 | T884 | runner (harness): the runner smokes every hand-in head itsel | check_failed | 1 | 2 h 18 min | 08:42Z |  |
@@ -29,9 +30,9 @@ Updated 2026-11-29T15:03:16Z by runner e2dc9105489e (actions).
 | T881 | runner (harness): a blocked or stopped attempt's work is kep | done | 2 | 64 min | 21:08Z | PLAN GAP: outside ownership: kit/state_schema.json / The wip.kind enum (kit/state_schema.json:429-434) is ["review","pla |
 | T865 | intake: the direct outbox callers and the background quote a | QUEUED | 1 | 66 min | 19:34Z |  |
 | T865 | intake: the direct outbox callers and the background quote a | resync | 1 | 86 min | 17:04Z |  |
-| T857 | intake: `queue_text` and `queue_body` behind the guard; a pa | done | 2 | 87 min | 15:03Z | Reviewer after the findings round still ended FINDINGS (head 087e75d9e56d022ae4ccc32727da20b554b306d1): app/intake/CLAUD |
 
 ### Plan and harness merges on main
+- 15:04Z Plan: T909 dev profile without debug info, so the smoke cache fits (D-6075) (#1564)
 - 13:12Z Plan: T908 chance-failure rerun (D-6074) (#1563)
 - 09:57Z Plan: T907 help-email leak-scan chance flake fix (D-6068) (#1561)
 - 04:51Z Plan: age-stop pre-flight fixes — scrubber exemption T905, T898 grammar, T899 split to T906 (D-6062) (#1557)
@@ -94,7 +95,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T886 (lease until 2026-11-29T18:03:16Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T907", "at": "2026-11-29T13:59:53Z", "cache_read_input_tokens": 606760, "output_tokens": 9387, "cache_creation_input_tokens": 79185, "input_tokens": 51}
+- {"task": "T886", "at": "2026-11-29T15:05:15Z", "cache_read_input_tokens": 3237635, "cache_creation_input_tokens": 205197, "input_tokens": 125, "output_tokens": 63241}
