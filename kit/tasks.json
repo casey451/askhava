@@ -35724,7 +35724,8 @@
     "T897",
     "T902",
     "T903",
-    "T904"
+    "T904",
+    "T908"
    ],
    "model": null,
    "effort": null,
@@ -58929,6 +58930,57 @@
    "branch": "claude/task/T904-effort-wiring",
    "prompt": "kit/prompts/T904.md",
    "acceptance": "`python3 -m pytest tests/test_runner_effort.py tests/test_ci_workflow.py tests/test_workflow_shell.py` passes, the new cases failing against `main`; every other `tests/test_runner_*.py` and workflow test passes unchanged; with `effort_tasks` empty, the hand-off JSON and each runner-log row equal `main`'s; `claude_args` is unchanged; `docs/decisions.md` records (a)'s evidence; `kit/plan.lock` matches; actionlint reports nothing new on `backup-runner.yml`."
+  },
+  {
+   "id": "T908",
+   "slug": "chance-failure-rerun",
+   "title": "runner (harness): a chance red in a test the task never touched is re-run once before the attempt fails",
+   "goal": "Plan change D-6074 (Casey: \"Fable decides\"; Fable's ruling; BUILD_BRIEF.md:272; D-6021 (3), D-6068; after T888). T884 attempt 1 failed on a chance red in a test it never touched (`tests/integration/tests/help_requests.rs:152`); attempt 2 cost 2.75M tokens to hand in the same work. Today a failed required check on a MERGE_PENDING head fails the attempt at once (`runner/cycle.py:1170` to `:1172`; `runner/verify.py:107`). Change: such a failure is first re-run once when nothing the task changed failed. (1) New `runner/chance_rerun.py` (standard library, pure): `locations(log)` gives the repo-relative paths a failed test step names (Rust `panicked at <path>:<line>:<col>`, pytest `FAILED <path>::`, Playwright `<path>.spec.ts:<line>:<col>`); `decide(jobs, changed, owns)` answers rerun only when every failed job (the `Ci` summary job aside) is in run attempt 1, each yielded at least one location, no log holds a compile error (`error[E`, `could not compile`), and no location is absolute, not a file in the repo, in `changed` (every path of the pull request's files, a rename's old path too) or equal to or under an `owns` entry; anything unreadable or unknown, or over 300 changed files, answers no. (2) `runner/github_env.py` `pr_for` (`:2012`): (a) a failed check run whose workflow run is not `completed` (a re-run in flight) is reported with no conclusion, so the task stays `merge_pending`; (b) for an open pull request of a MERGE_PENDING task whose head is its `reviewed_sha` or last `update_merges` `to`, not FIX-MAIN, `main` not red, not a dry run, `RUNNER_CHECKS_TOKEN` set (as `:1991`) and `kit/runner.json` `chance_rerun` exactly `true` (read as `wip_continue`, `:2331`), it reads the failed jobs (`actions/jobs/<id>`: `run_id`, `run_attempt`, failed steps) and their whole logs, asks `decide`, and on rerun POSTs `actions/runs/<run_id>/rerun-failed-jobs` once per run, reports those checks with no conclusion, logs one line and writes outbox item `T###-chance-rerun` (test paths, job, run link; \"run flake-run, D-6021; a flaky test gets a fix task first, BUILD_BRIEF.md:272\"). A refused POST or any read error leaves today's answer. A failure in run attempt 2 or later is judged exactly as today. No test is skipped, quarantined or retried inside a job; no workflow, `runner/cycle.py`, `ci.yml` or state-schema change; `green_twin_tree`'s `filter=all` (`:1926`) stays, so a re-run head is never a proven link. `kit/runner.json` already carries `\"chance_rerun\": true` (this plan change); the task does not edit it. Tests in new `tests/test_runner_chance_rerun.py` (fake `gh`): T884's real log reruns; a location in the diff, under `owns`, absolute or missing, a compile error, a coverage-floor or timed-out job, attempt 2, switch off, FIX-MAIN, red main, dry run and a refused POST each do not; an in-flight re-run reads pending; two calls make one POST; no token in any log line.",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T888"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness",
+    "security"
+   ],
+   "owns": [
+    "runner/github_env.py",
+    "runner/chance_rerun.py",
+    "tests/test_runner_chance_rerun.py"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "runner/verify.py",
+    "tests/test_runner_live.py"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-6021",
+    "D-6068",
+    "D-6074"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 3,
+    "lines": 350,
+    "context_pct": 42
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T908-chance-failure-rerun",
+   "prompt": "kit/prompts/T908.md",
+   "acceptance": "`python3 -m pytest tests/test_runner_chance_rerun.py` passes, the new cases failing against `main`'s runner; every other `tests/test_runner_*.py` passes unchanged; `git diff origin/main -- runner/cycle.py .github/ kit/state_schema.json` is empty."
   }
  ]
 }
