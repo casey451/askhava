@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-29T23:39:20Z by runner 2de21cec4526 (actions).
+Updated 2026-11-29T23:58:14Z by runner 2de21cec4526 (actions).
 
 **Building: T886 in progress since 23:29Z; 708 of 844 done; week 44% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-11-29T23:39:20Z by runner 2de21cec4526 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T886 claimed 23:29Z, lease until 02:39Z
 - **Week:** 44% used, 106.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:31Z, 7 min before this update
+- **Last run:** 23:39Z, 18 min before this update
 - **Keeper:** last ran 23:00Z, next wake 23:20Z
 
 ## Needs attention
@@ -31,9 +31,9 @@ Updated 2026-11-29T23:39:20Z by runner 2de21cec4526 (actions).
 | T865 | intake: the direct outbox callers and the background quote a | done | 2 | 54 min | 05:51Z | review_missing on 236985da14a8 (D-3728): not proven reviewed or worker-made / (b) 7bfbf36579fa Resync: keep D-6029 appen |
 | T883 | harness: a workflow and script checklist for workers and rev | done | 1 | 84 min | 03:38Z |  |
 | T885 | harness: the architecture part files can become a shared pat | done | 1 | 78 min | 01:30Z |  |
-| T882 | runner (harness): the next attempt continues a kept WIP head | done | 1 | 77 min | 23:39Z |  |
 
 ### Plan and harness merges on main
+- 23:49Z Plan: pre-claim drafts for T888, T902–T904 (D-6100); PF-NEXT8D/8E fixes and Fable's rulings (D-6101) (#1581)
 - 22:45Z Plan: ignore RUSTSEC-2026-0620 (curve25519-dalek AVX-512; the bug's operation is never used) and T886 plan fix (D-6094) (#1577)
 - 20:33Z Plan: pre-claim drafts for T910, T889, T887 (D-6093) (#1575)
 - 19:48Z Plan: T886 last-attempt hardening (D-6092) (#1574)
