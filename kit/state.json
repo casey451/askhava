@@ -128435,7 +128435,26 @@
      "attempt": 1,
      "note": "smoke running; done: switched branch; next: prehandin; tests: not run; turns: 2"
     }
-   ]
+   ],
+   "reviewed_sha": "5410964abe1e652ad577b51bd90161717f4e4a57",
+   "review_lease": {
+    "task": "T907",
+    "session": "actions-46254890025",
+    "expires": "2026-11-29T15:57:36Z"
+   },
+   "branch": "claude/task/T907-help-email-leak-scan-uuid",
+   "head_check_since": null,
+   "update_merges": [
+    {
+     "from": "b45c8d8dcd235ffc23e644c3a82a63b82ba43338",
+     "to": "5410964abe1e652ad577b51bd90161717f4e4a57",
+     "main": "fd6243520a715f45296bbc7a4e5dc64f52a02516",
+     "how": "hand-in",
+     "at": "2026-11-29T13:59:55Z"
+    }
+   ],
+   "update_waiting_since": null,
+   "update_push_failures": null
   }
  ],
  "owner_waits": [],
@@ -137161,7 +137180,7 @@
    }
   }
  },
- "updated_at": "2026-11-29T13:41:44Z",
+ "updated_at": "2026-11-29T13:59:55Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -137259,8 +137278,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "fd6243520a715f45296bbc7a4e5dc64f52a02516",
- "starter": "manual",
+ "runner_sha": "b45c8d8dcd235ffc23e644c3a82a63b82ba43338",
+ "starter": "actions",
  "smoke_runs": [
   {
    "sha": "acb76f0c97e3fbd3894e5851b20a3a10e562d05f",
