@@ -27337,7 +27337,8 @@
     "T903",
     "T904",
     "T908",
-    "T909"
+    "T909",
+    "T910"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -128658,7 +128659,8 @@
   {
    "id": "T908",
    "deps": [
-    "T888"
+    "T888",
+    "T910"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -128822,6 +128824,17 @@
     "runner/cache.py",
     "tests/test_runner_cache.py"
    ]
+  },
+  {
+   "id": "T910",
+   "deps": [
+    "T884"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "smoke-exit-verdict",
+   "type": "harness",
+   "stage": "5"
   }
  ],
  "owner_waits": [],
@@ -137585,7 +137598,7 @@
    }
   }
  },
- "updated_at": "2026-11-29T18:23:54Z",
+ "updated_at": "2026-11-29T18:29:43Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -137684,7 +137697,7 @@
   ]
  },
  "runner_sha": "8d34454767f31f3afbd9136e5c7bb5363a4ff321",
- "starter": "manual",
+ "starter": "actions",
  "smoke_runs": [
   {
    "sha": "106316458b5d5f2db1ca6c74702ef6741166eade",
