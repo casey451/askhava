@@ -35716,7 +35716,8 @@
     "T894",
     "T895",
     "T897",
-    "T902"
+    "T902",
+    "T903"
    ],
    "model": null,
    "effort": null,
@@ -58623,6 +58624,62 @@
    "branch": "claude/task/T902-merge-wait-skip",
    "prompt": "kit/prompts/T902.md",
    "acceptance": "`python3 -m pytest tests/test_runner_merge_wait.py tests/test_ci_workflow.py tests/test_workflow_shell.py` passes, the new cases failing against `main`; every other `tests/test_runner_*.py` and workflow test passes unchanged; `git diff origin/main -- runner/cycle.py runner/__main__.py runner/github_env.py` is empty; the gate job's `permissions` are unchanged; actionlint reports nothing new on `backup-runner.yml`."
-  }
+  },
+ {
+  "id": "T903",
+  "slug": "effort-wiring-delta-review",
+  "title": "runner (harness): the hand-off carries effort for the worker only, and the reviewer after a findings round reviews the delta, both behind default-off switches",
+  "goal": "Plan change D-6060 (Fable's ruling on Casey's delegation; after every unfinished owner of the files it owns (T883, T884, T886, T887, T888, T902), plus T889, which the ruling names (an owner of `runner/cycle.py`); T395, the other unfinished owner of `runner/cycle.py`, is not one, since T903 does not own that file: the hand-off and the runner-log row are written in `runner/__main__.py`, D-6060). Today `effort` in `kit/tasks.json` is a label only: `scripts/validate_tasks.py` checks it (:420, :445) and `scripts/gen_prompts.py:490` prints it, no `runner/` code reads it, the hand-off JSON (`write_handoff`, `runner/__main__.py:792`) does not carry it, `.github/workflows/backup-runner.yml:534` passes only `--model`, `.claude/settings.json` has no effort key and `attempt_model` (`runner/cycle.py:384`) never changes it. Change, in this order: (a) First establish, from the installed Claude Code CLI and the `anthropics/claude-code-action` version the workflow pins (their own help text, schema or source in this job, not memory or a web page), how effort is set for a session and for one Agent subagent, and whether a subagent inherits the session's effort. Write no guess, as T753 did for the model ID (D-4761). Record the evidence (command, version, the output lines) in `docs/decisions.md`. If a subagent inherits the session's effort, lowering the session would silently lower every worker and reviewer, so (a) settles that before (b); if no way exists to set effort for the worker subagent alone, stop and report `PLAN GAP:` with that evidence and build nothing of (b) to (e). (b) The hand-off carries `effort` (the task's `effort`, `kit/tasks.json`) only for a task listed in (c)'s switch and only on attempt 1 (`attempts` 0); a retry or an unlisted task carries no `effort` key, so it runs as today (D-6060: every retry, every reviewer and every task outside the trial stay as today). The workflow's step 3 gains a sentence, read only when the hand-off carries `effort`, that applies it to that attempt's worker subagent only; the session, every reviewer and the runner's own calls keep today's effort. (c) A `kit/runner.json` switch for (b) to (d), with its `_note`: a list of task IDs, default `[]` (off): empty, the hand-off JSON and every log row are byte for byte today's (no new key), so the session runs every worker and reviewer exactly as today. The trial's plan change fills the list. (d) For an attempt whose hand-off carried `effort`, each attempt's `kit/runner_log.jsonl` row (the cycle report, `runner/__main__.py:1167`) records the effort actually applied to that attempt's worker, as the session reports it on `--after` (an absent or unreadable report is recorded as unknown, never as the task's label). (e) Delta re-review: behind its own `kit/runner.json` switch (default off), the hand-off carries a flag and step 4's text in `backup-runner.yml` gains, read only when the hand-off carries it, the rule for the reviewer after a findings round: it is given reviewer 1's report, verifies each finding as fixed or not, reads `git diff <reviewed head>..HEAD` plus the whole current diff against `main` of every file the fix touched, and still ends with `REVIEW-VERDICT: APPROVED <the new head>` or `REVIEW-VERDICT: FINDINGS`; the `--after` proof that a reviewer approved the new head is unchanged (D-3728). Both switches stay off (the list empty) in this task; turning them on and the effort trial are later plan changes (D-6060). Tests in a new `tests/test_runner_effort.py` (pure, no network), each new case failing against `main`: both switches off, the hand-off is exactly today's keys and values and the runner-log row has no new key; a listed task on attempt 1 carries its `effort` and its row records the reported effort, unknown when none is reported; a listed task's retry carries no `effort` key; an unlisted task carries none; the delta switch on, the hand-off carries its flag; workflow-text cases that each new sentence is read only when the hand-off carries its key, that `claude_args` is `main`'s, that the effort text names the worker only and never a reviewer or the session's `claude_args`, and that the delta text names reviewer 1's report, `git diff <reviewed head>..HEAD`, the touched files' whole diff and the approval of the new head. Every other `tests/test_runner_*.py`, `tests/test_ci_workflow.py` and `tests/test_workflow_shell.py` case passes unchanged. No Rust file changes, so `tests/coverage_floor.json` sets no floor. Update `docs/architecture.md` (the hand-off and step 4) and `docs/decisions.md`.",
+  "type": "harness",
+  "phase": 1,
+  "stage": "5",
+  "module": null,
+  "deps": [
+   "T883",
+   "T884",
+   "T886",
+   "T887",
+   "T888",
+   "T889",
+   "T902"
+  ],
+  "model": "claude-opus-5-5",
+  "effort": "medium",
+  "reviewer_model": "claude-opus-5-5",
+  "review_areas": [
+   "harness",
+   "security"
+  ],
+  "owns": [
+   ".github/workflows/backup-runner.yml",
+   "runner/__main__.py",
+   "kit/runner.json",
+   "tests/test_runner_effort.py"
+  ],
+  "reads": [
+   "docs/code-docs.md"
+  ],
+  "requirements": [],
+  "tests": [],
+  "decisions": [
+   "D-3728",
+   "D-4761",
+   "D-6060"
+  ],
+  "cites": [],
+  "budget": {
+   "files": 4,
+   "lines": 250,
+   "context_pct": 25
+  },
+  "checks": [
+   "Ci",
+   "Twin",
+   "Ally"
+  ],
+  "branch": "claude/task/T903-effort-wiring-delta-review",
+  "prompt": "kit/prompts/T903.md",
+  "acceptance": "`python3 -m pytest tests/test_runner_effort.py tests/test_ci_workflow.py tests/test_workflow_shell.py` passes, the new cases failing against `main`; every other `tests/test_runner_*.py` and workflow test passes unchanged; with both new `kit/runner.json` switches off, the hand-off JSON and each runner-log row equal `main`'s; `claude_args` is unchanged; `docs/decisions.md` records (a)'s evidence; actionlint reports nothing new on `backup-runner.yml`."
+ }
  ]
 }
