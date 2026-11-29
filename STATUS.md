@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-29T20:31:03Z by runner 61a2e73db47a (actions).
+Updated 2026-11-29T20:33:27Z by runner 85bd9c3f7139 (actions).
 
 **Building: T886 in progress since 20:21Z; 707 of 844 done; week 42% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 707 of 844 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T886 claimed 20:21Z, lease until 23:31Z
+- **Lane:** lane 1: T886 claimed 20:21Z, lease until 23:33Z
 - **Week:** 42% used, 110.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:27Z, 3 min before this update
+- **Last run:** 20:31Z, 2 min before this update
 - **Keeper:** last ran 19:10Z, next wake 19:30Z
 
 ## Needs attention
@@ -33,6 +33,7 @@ Updated 2026-11-29T20:31:03Z by runner 61a2e73db47a (actions).
 | T881 | runner (harness): a blocked or stopped attempt's work is kep | done | 2 | 64 min | 21:08Z | PLAN GAP: outside ownership: kit/state_schema.json / The wip.kind enum (kit/state_schema.json:429-434) is ["review","pla |
 
 ### Plan and harness merges on main
+- 20:33Z Plan: pre-claim drafts for T910, T889, T887 (D-6093) (#1575)
 - 19:48Z Plan: T886 last-attempt hardening (D-6092) (#1574)
 - 18:47Z Plan: T886 .md-only doc fixes and PF-NEXT8C fixes (D-6091) (#1572)
 - 18:32Z Plan: age-stop second pre-flight — scrubber sentence boundary, T898 split (D-6090) (#1571)
@@ -96,7 +97,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T886 (lease until 2026-11-29T23:31:03Z)
+- T886 (lease until 2026-11-29T23:33:27Z)
 
 ## Last usage reading
 - {"task": "T886", "at": "2026-11-29T18:20:21Z", "cache_creation_input_tokens": 228526, "input_tokens": 169, "output_tokens": 89922, "cache_read_input_tokens": 4803816}
