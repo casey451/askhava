@@ -1,20 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-11-29T14:42:16Z by runner 28db4c4eca1c (actions).
+Updated 2026-11-29T14:45:02Z by runner 28db4c4eca1c (actions).
 
-**Idle since 14:38Z; 706 of 840 done; week 37% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T886 in progress since 14:44Z; 706 of 840 done; week 37% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 706 of 840 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 14:38Z (no task in progress)
-- **Week:** 37% used, 122.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 14:37Z, 5 min before this update
+- **Lane:** lane 1: T886 claimed 14:44Z, lease until 17:44Z
+- **Week:** 37% used, 120.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
+- **Last run:** 14:42Z, 2 min before this update
 - **Keeper:** last ran 14:36Z, next wake 14:56Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- PLAN GAP T886 (since 2026-11-29T11:54:54Z, no attempt used; a plan change fixes it): T886: dependency T884 is DONE but its owned file tests/test_runner_handin_smoke.py is not on main
 - Strict plan check red: 6 problem(s) on tasks still to run (+352 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
@@ -80,7 +79,7 @@ Updated 2026-11-29T14:42:16Z by runner 28db4c4eca1c (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-11-29T10:37:14Z (week)): week: 72.0M used, 122.0M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-11T08:07:36Z.
+- Pacing (session_reading 2026-11-29T14:36:10Z (week)): week: 74.0M used, 120.0M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-11T11:56:15Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -95,7 +94,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T886 (lease until 2026-11-29T17:44:47Z)
 
 ## Last usage reading
 - {"task": "T907", "at": "2026-11-29T13:59:53Z", "cache_read_input_tokens": 606760, "output_tokens": 9387, "cache_creation_input_tokens": 79185, "input_tokens": 51}
