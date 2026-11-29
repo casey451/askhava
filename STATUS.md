@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-29T19:38:07Z by runner 2fc0987eadac (manual).
+Updated 2026-11-29T20:12:01Z by runner 61a2e73db47a (manual).
 
 **Idle since 18:20Z; 707 of 844 done; week 42% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-11-29T19:38:07Z by runner 2fc0987eadac (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 18:20Z (no task in progress)
 - **Week:** 42% used, 112.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 19:11Z, 27 min before this update
+- **Last run:** 19:38Z, 33 min before this update
 - **Keeper:** last ran 19:10Z, next wake 19:30Z
 
 ## Needs attention
@@ -34,6 +34,7 @@ Updated 2026-11-29T19:38:07Z by runner 2fc0987eadac (manual).
 | T881 | runner (harness): a blocked or stopped attempt's work is kep | done | 2 | 64 min | 21:08Z | PLAN GAP: outside ownership: kit/state_schema.json / The wip.kind enum (kit/state_schema.json:429-434) is ["review","pla |
 
 ### Plan and harness merges on main
+- 19:48Z Plan: T886 last-attempt hardening (D-6092) (#1574)
 - 18:47Z Plan: T886 .md-only doc fixes and PF-NEXT8C fixes (D-6091) (#1572)
 - 18:32Z Plan: age-stop second pre-flight — scrubber sentence boundary, T898 split (D-6090) (#1571)
 - 17:54Z Plan: PF-NEXT8B and CR-T884 fixes, new T910 smoke exit verdict (D-6089) (#1570)
@@ -49,7 +50,6 @@ Updated 2026-11-29T19:38:07Z by runner 2fc0987eadac (manual).
 - 00:48Z Plan: merge-wait skip (T902), T871 review follow-ups, efficiency log (D-6053) (#1550)
 - 00:25Z Plan: child-safety age stop fixes T898-T901, T818 retired (D-6047) (#1548)
 - 20:45Z Plan: Sonnet as the default build worker where the brief allows; helper-reuse rule; T897 quiet-commit proof (D-6041) (#1546)
-- 19:41Z Plan: money code review follow-ups (T746, T132, T381, new T896) (D-6040) (#1544)
 
 ## Progress (requirements verified)
 
