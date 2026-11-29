@@ -76,6 +76,7 @@ INSERT_ONLY = ("docs/for-casey-review.md", ARCHITECTURE, "Cargo.toml")
 CODE_DOCS_TOOL = "scripts/check_code_docs.py"
 CRATE_DOC = re.compile(r"app/[a-z0-9_-]+/CLAUDE\.md")  # a crate's CLAUDE.md (docs/code-docs.md section 2, D-3269)
 CRATE_API = re.compile(r"app/[a-z0-9_-]+/src/api\.rs")  # a crate's public face (D-481, D-3269)
+ARCH_PART = re.compile(r"docs/architecture/[A-Za-z0-9_-]+\.md")  # a part file split out of the index (D-6022)
 # A one-line re-export: `pub mod name;`, `pub use a::b::C;`, `pub use a::b::C as D;`, `pub use a::{B, C as D};`
 # or `pub use a::*;` (D-3269). Anything else an api.rs side inserted is a real conflict.
 REEXPORT = re.compile(r"pub mod \w+;|pub use [\w:]+(?:::\{[\w, :]*\}|::\*)?(?: as \w+)?;")
@@ -212,8 +213,11 @@ def dotted_key(line: str) -> bool:
 
 def insert_only(path: str) -> bool:
     """Whether a conflict in `path` may be resolved as insertions on both sides (D-891; a crate's
-    CLAUDE.md and api.rs since D-3269, each then checked again by `UpdateMerge._crate_ok`)."""
-    return path in INSERT_ONLY or path.endswith("/Cargo.toml") or bool(CRATE_DOC.fullmatch(path) or CRATE_API.fullmatch(path))
+    CLAUDE.md and api.rs since D-3269, each then checked again by `UpdateMerge._crate_ok`; a
+    docs/architecture/ part since D-6022, whose locked sections stay in the index)."""
+    if path in INSERT_ONLY or path.endswith("/Cargo.toml") or ARCH_PART.fullmatch(path):
+        return True
+    return bool(CRATE_DOC.fullmatch(path) or CRATE_API.fullmatch(path))
 
 
 def exported(line: str) -> list[str]:
