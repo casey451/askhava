@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-29T12:48:52Z by runner b45c8d8dcd23 (actions).
+Updated 2026-11-29T12:57:36Z by runner b45c8d8dcd23 (actions).
 
 **Building: T907 in progress since 11:54Z; 705 of 839 done; week 36% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 705 of 839 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T907 claimed 11:54Z, lease until 15:48Z
+- **Lane:** lane 1: T907 claimed 11:54Z, lease until 15:57Z
 - **Week:** 36% used, 122.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 12:47Z, 1 min before this update
+- **Last run:** 12:49Z, 8 min before this update
 - **Keeper:** last ran 10:37Z, next wake 10:57Z
 
 ## Needs attention
@@ -31,7 +31,6 @@ Updated 2026-11-29T12:48:52Z by runner b45c8d8dcd23 (actions).
 | T865 | intake: the direct outbox callers and the background quote a | resync | 1 | 86 min | 17:04Z |  |
 | T857 | intake: `queue_text` and `queue_body` behind the guard; a pa | done | 2 | 87 min | 15:03Z | Reviewer after the findings round still ended FINDINGS (head 087e75d9e56d022ae4ccc32727da20b554b306d1): app/intake/CLAUD |
 | T881 | runner (harness): a blocked or stopped attempt's work is kep | BLOCKED | 1 | 7 min | 13:07Z |  |
-| T857 | intake: `queue_text` and `queue_body` behind the guard; a pa | QUEUED | 1 | 2 h 29 min | 12:51Z |  |
 
 ### Plan and harness merges on main
 - 09:57Z Plan: T907 help-email leak-scan chance flake fix (D-6068) (#1561)
@@ -97,7 +96,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T907 (lease until 2026-11-29T15:48:52Z)
+- T907 (lease until 2026-11-29T15:57:36Z)
 
 ## Last usage reading
 - {"task": "T884", "at": "2026-11-29T10:28:41Z", "output_tokens": 26495, "cache_read_input_tokens": 2555506, "cache_creation_input_tokens": 155080, "input_tokens": 131}
