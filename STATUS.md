@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-29T19:10:51Z by runner 2fc0987eadac (actions).
+Updated 2026-11-29T19:38:07Z by runner 2fc0987eadac (manual).
 
 **Idle since 18:20Z; 707 of 844 done; week 42% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,10 +8,11 @@ Updated 2026-11-29T19:10:51Z by runner 2fc0987eadac (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 18:20Z (no task in progress)
 - **Week:** 42% used, 112.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 19:10Z, 0 min before this update
+- **Last run:** 19:11Z, 27 min before this update
 - **Keeper:** last ran 19:10Z, next wake 19:30Z
 
 ## Needs attention
+- CLAIMS STOPPED: nightly red on e006644297ad, failures_since_green 1; no stage passed its exit test
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - Strict plan check red: 5 problem(s) on tasks still to run (+352 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
@@ -31,7 +32,6 @@ Updated 2026-11-29T19:10:51Z by runner 2fc0987eadac (actions).
 | T885 | harness: the architecture part files can become a shared pat | done | 1 | 78 min | 01:30Z |  |
 | T882 | runner (harness): the next attempt continues a kept WIP head | done | 1 | 77 min | 23:39Z |  |
 | T881 | runner (harness): a blocked or stopped attempt's work is kep | done | 2 | 64 min | 21:08Z | PLAN GAP: outside ownership: kit/state_schema.json / The wip.kind enum (kit/state_schema.json:429-434) is ["review","pla |
-| T865 | intake: the direct outbox callers and the background quote a | QUEUED | 1 | 66 min | 19:34Z |  |
 
 ### Plan and harness merges on main
 - 18:47Z Plan: T886 .md-only doc fixes and PF-NEXT8C fixes (D-6091) (#1572)
