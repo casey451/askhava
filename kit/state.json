@@ -127954,8 +127954,8 @@
     "T883",
     "T884"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 2,
+   "status": "BLOCKED",
+   "attempts": 3,
    "slug": "reviewer-doc-only-fix",
    "type": "harness",
    "stage": "5",
@@ -128043,12 +128043,33 @@
       }
      },
      "wip_skipped": "5f5be9b6d662 changes .github"
+    },
+    {
+     "attempt": 3,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 105,
+     "head_sha": "0d405d2be074c2967f55d9b14c5ec9f1e86dc7ff",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-11-29T17:48:46Z",
+     "ended_at": "2026-11-29T18:20:21Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 3849383,
+       "turns": 57
+      },
+      "reviewer": {
+       "tokens": 1273050,
+       "turns": 32
+      }
+     },
+     "wip_skipped": "0d405d2be074 changes .github"
     }
    ],
-   "wip_claim": {
-    "attempt": 3,
-    "remote_sha": ""
-   }
+   "reason": "Reviewer after the findings round still ended REVIEW-VERDICT: FINDINGS (head 0d405d2be074c2967f55d9b14c5ec9f1e86dc7ff).\n1. runner/review_proof.py:285 and :32: JS line terminators (lone CR, U+2028, U+2029) hide code after a // line in .ts; git output read with universal newlines drops the extra row; `// one\u2028alert(1);` accepted by check. Fix: refuse any changed line or diff holding \\r, U+2028, U+2029 or other control/Unicode line breaks; read git output without universal newlines.\n2. runner/review_proof.py:350-354: nested template literal in .ts (`a ${x ? `\\n// fake\\n` : ''} b`) flips the lexer, so a // line inside the template counts as a comment; same for a regex literal holding a quote. Fix: refuse .ts changes when the file has `${` inside a template or a regex literal with a quote, or treat any line after an unbalanced backtick as code.\n3. runner/review_proof.py:356-357: Rust C raw strings cr\"...\" / cr#\"...\"# not recognised by RAW_STRING (prefix c). Fix: allow optional c/b prefix before r."
   },
   {
    "id": "T887",
@@ -128829,11 +128850,11 @@
  "usage": {
   "last_reading": {
    "task": "T886",
-   "at": "2026-11-29T17:37:27Z",
-   "input_tokens": 150,
-   "cache_read_input_tokens": 3786123,
-   "cache_creation_input_tokens": 220414,
-   "output_tokens": 70242
+   "at": "2026-11-29T18:20:21Z",
+   "cache_creation_input_tokens": 228526,
+   "input_tokens": 169,
+   "output_tokens": 89922,
+   "cache_read_input_tokens": 4803816
   },
   "source": "session_reading 2026-11-29T17:39:00Z (week)",
   "by_task": {
@@ -137521,14 +137542,14 @@
     "estimated_bytes": 132654,
     "estimated_tokens": 378645,
     "usage_counting": "message_id",
-    "cache_read_input_tokens": 7023758,
-    "cache_creation_input_tokens": 425611,
-    "input_tokens": 275,
-    "output_tokens": 133483,
-    "worker_tokens": 5681986,
-    "worker_turns": 94,
-    "reviewer_tokens": 1901141,
-    "reviewer_turns": 50,
+    "cache_read_input_tokens": 11827574,
+    "cache_creation_input_tokens": 654137,
+    "input_tokens": 444,
+    "output_tokens": 223405,
+    "worker_tokens": 9531369,
+    "worker_turns": 151,
+    "reviewer_tokens": 3174191,
+    "reviewer_turns": 82,
     "last_model": "claude-opus-5-5"
    },
    "T909": {
@@ -137549,11 +137570,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-11-29T13:59:53Z",
-    "tokens": 1724225
+    "tokens": 2523223
    },
    "week": {
     "start": "2026-11-26T20:01:04Z",
-    "tokens": 48715705
+    "tokens": 49514703
    }
   },
   "session_reading": {
@@ -137564,7 +137585,7 @@
    }
   }
  },
- "updated_at": "2026-11-29T18:19:16Z",
+ "updated_at": "2026-11-29T18:20:22Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",

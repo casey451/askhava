@@ -1,17 +1,21 @@
 # Ask Hava build status
 
-Updated 2026-11-29T18:19:16Z by runner 0d405d2be074 (actions).
+Updated 2026-11-29T18:20:22Z by runner 0d405d2be074 (actions).
 
-**Building: T886 in progress since 17:48Z; 707 of 842 done; week 41% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 18:20Z; 707 of 842 done; week 41% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 707 of 842 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T886 claimed 17:48Z, lease until 21:19Z
+- **Lane:** idle since 18:20Z (no task in progress)
 - **Week:** 41% used, 112.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:10Z, 8 min before this update
+- **Last run:** 18:19Z, 0 min before this update
 - **Keeper:** last ran 17:39Z, next wake 17:59Z
 
 ## Needs attention
+- BLOCKED T886: Reviewer after the findings round still ended REVIEW-VERDICT: FINDINGS (head 0d405d2be074c2967f55d9b14c5ec9f1e86dc7ff).
+1. runner/review_proof.py:285 and :32: JS line terminators (lone CR, U+2028, U+2029) hide code after a // line in .ts; git output read with universal newlines drops the extra row; `// one alert(1);` accepted by check. Fix: refuse any changed line or diff holding \r, U+2028, U+2029 or other control/Unicode line breaks; read git output without universal newlines.
+2. runner/review_proof.py:350-354: nested template literal in .ts (`a ${x ? `\n// fake\n` : ''} b`) flips the lexer, so a // line inside the template counts as a comment; same for a regex literal holding a quote. Fix: refuse .ts changes when the file has `${` inside a template or a regex literal with a quote, or treat any line after an unbalanced backtick as code.
+3. runner/review_proof.py:356-357: Rust C raw strings cr"..." / cr#"..."# not recognised by RAW_STRING (prefix c). Fix: allow optional c/b prefix before r.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - Strict plan check red: 5 problem(s) on tasks still to run (+353 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
@@ -19,7 +23,8 @@ Updated 2026-11-29T18:19:16Z by runner 0d405d2be074 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T886 | runner (harness): a reviewer may commit a doc-only fix after | QUEUED | 2 | 24 min | 17:37Z | Reviewer after the findings round still ended REVIEW-VERDICT: FINDINGS (head 5f5be9b6d662125f41c513474efac4f10426cee1).  |
+| T886 | runner (harness): a reviewer may commit a doc-only fix after | BLOCKED | 3 | 31 min | 18:20Z | Reviewer after the findings round still ended REVIEW-VERDICT: FINDINGS (head 5f5be9b6d662125f41c513474efac4f10426cee1).  |
+| T886 | runner (harness): a reviewer may commit a doc-only fix after | QUEUED | 2 | 24 min | 17:37Z |  |
 | T909 | runner cache (harness): the dev profile drops debug info so  | done | 1 | 56 min | 16:10Z |  |
 | T886 | runner (harness): a reviewer may commit a doc-only fix after | QUEUED | 1 | 20 min | 15:05Z |  |
 | T907 | Tests (harness): TD-OPS-20's help-email leak scan ignores th | done | 1 | 2 h 4 min | 13:59Z |  |
@@ -96,7 +101,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T886 (lease until 2026-11-29T21:19:16Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T886", "at": "2026-11-29T17:37:27Z", "input_tokens": 150, "cache_read_input_tokens": 3786123, "cache_creation_input_tokens": 220414, "output_tokens": 70242}
+- {"task": "T886", "at": "2026-11-29T18:20:21Z", "cache_creation_input_tokens": 228526, "input_tokens": 169, "output_tokens": 89922, "cache_read_input_tokens": 4803816}
