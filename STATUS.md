@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-29T01:33:00Z by runner b829fbc7a4ae (actions).
+Updated 2026-11-29T01:38:41Z by runner a6f444339fdd (actions).
 
 **Idle since 01:30Z; 701 of 834 done; week 32% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,13 @@ Updated 2026-11-29T01:33:00Z by runner b829fbc7a4ae (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 01:30Z (no task in progress)
 - **Week:** 32% used, 132.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:32Z, 0 min before this update
+- **Last run:** 01:33Z, 5 min before this update
 - **Keeper:** last ran 01:32Z, next wake 01:52Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 5 problem(s) on tasks still to run (+357 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 5 problem(s) on tasks still to run (+352 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -52,8 +52,8 @@ Updated 2026-11-29T01:33:00Z by runner b829fbc7a4ae (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 483 of 736 (65.6%) · partial 244 · unstarted 9
-**Tasks merged (throughput only):** 701 of 830
+**Requirements verified:** 482 of 736 (65.5%) · partial 245 · unstarted 9
+**Tasks merged (throughput only):** 701 of 834
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -64,7 +64,7 @@ Updated 2026-11-29T01:33:00Z by runner b829fbc7a4ae (actions).
 | consent | 20 | 15 | 0 | 35 |
 | fees | 24 | 28 | 0 | 52 |
 | intake | 11 | 32 | 1 | 44 |
-| job-cards | 17 | 7 | 0 | 24 |
+| job-cards | 16 | 8 | 0 | 24 |
 | licensing | 41 | 7 | 0 | 48 |
 | lifecycle | 23 | 5 | 0 | 28 |
 | messaging | 24 | 21 | 0 | 45 |
@@ -89,8 +89,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 344 of 402 done
-- stage 6: 0 of 75 done
+- stage 5: 344 of 406 done
+- stage 6: 0 of 76 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
 - stage kit: 14 of 15 done
