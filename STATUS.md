@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-29T09:41:58Z by runner 126b312c0279 (manual).
+Updated 2026-11-29T09:46:05Z by runner d77472443cd5 (actions).
 
 **Building: T884 in progress since 09:39Z; 704 of 838 done; week 35% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 704 of 838 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T884 claimed 09:39Z, lease until 12:41Z
+- **Lane:** lane 1: T884 claimed 09:39Z, lease until 12:46Z
 - **Week:** 35% used, 124.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:41Z, 0 min before this update
+- **Last run:** 09:42Z, 4 min before this update
 - **Keeper:** last ran 09:14Z, next wake 09:34Z
 
 ## Needs attention
@@ -51,31 +51,31 @@ Updated 2026-11-29T09:41:58Z by runner 126b312c0279 (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 438 of 736 (59.5%) · partial 289 · unstarted 9
+**Requirements verified:** 481 of 736 (65.4%) · partial 246 · unstarted 9
 **Tasks merged (throughput only):** 704 of 838
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 26 | 9 | 0 | 35 |
-| ai | 9 | 17 | 3 | 29 |
-| businesses | 34 | 23 | 1 | 58 |
+| accessibility | 30 | 5 | 0 | 35 |
+| ai | 11 | 15 | 3 | 29 |
+| businesses | 37 | 20 | 1 | 58 |
 | calls | 18 | 7 | 0 | 25 |
-| consent | 17 | 18 | 0 | 35 |
-| fees | 23 | 29 | 0 | 52 |
-| intake | 10 | 33 | 1 | 44 |
-| job-cards | 15 | 9 | 0 | 24 |
-| licensing | 37 | 11 | 0 | 48 |
-| lifecycle | 22 | 6 | 0 | 28 |
+| consent | 20 | 15 | 0 | 35 |
+| fees | 24 | 28 | 0 | 52 |
+| intake | 11 | 32 | 1 | 44 |
+| job-cards | 16 | 8 | 0 | 24 |
+| licensing | 41 | 7 | 0 | 48 |
+| lifecycle | 23 | 5 | 0 | 28 |
 | messaging | 24 | 21 | 0 | 45 |
-| ops-recovery | 34 | 19 | 1 | 54 |
-| privacy | 11 | 20 | 0 | 31 |
+| ops-recovery | 37 | 16 | 1 | 54 |
+| privacy | 14 | 17 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 35 | 21 | 0 | 56 |
+| quotes-pick | 38 | 18 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 17 | 35 | 3 | 55 |
+| security | 27 | 25 | 3 | 55 |
 | terms | 35 | 0 | 0 | 35 |
-| website | 27 | 3 | 0 | 30 |
-| wording | 29 | 3 | 0 | 32 |
+| website | 29 | 1 | 0 | 30 |
+| wording | 31 | 1 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
@@ -95,7 +95,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T884 (lease until 2026-11-29T12:41:26Z)
+- T884 (lease until 2026-11-29T12:46:05Z)
 
 ## Last usage reading
 - {"task": "T884", "at": "2026-11-29T08:42:55Z", "input_tokens": 155, "cache_creation_input_tokens": 149853, "output_tokens": 34080, "cache_read_input_tokens": 3959281}
