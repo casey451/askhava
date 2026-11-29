@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-29T04:19:18Z by runner 45a663723188 (actions).
+Updated 2026-11-29T04:23:14Z by runner 75e47891c75c (actions).
 
-**Idle since 03:38Z; 702 of 836 done; week 34% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 04:18Z; 703 of 836 done; week 34% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 702 of 836 build tasks (owner gates not counted)
+- **Tasks done:** 703 of 836 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 03:38Z (no task in progress)
+- **Lane:** idle since 04:18Z (no task in progress)
 - **Week:** 34% used, 128.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:19Z, 0 min before this update
+- **Last run:** 04:19Z, 3 min before this update
 - **Keeper:** last ran 04:19Z, next wake 04:39Z
 
 ## Needs attention
@@ -19,7 +19,7 @@ Updated 2026-11-29T04:19:18Z by runner 45a663723188 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T883 | harness: a workflow and script checklist for workers and rev | MERGE_PENDING | 1 | 84 min | 03:38Z |  |
+| T883 | harness: a workflow and script checklist for workers and rev | done | 1 | 84 min | 03:38Z |  |
 | T885 | harness: the architecture part files can become a shared pat | done | 1 | 78 min | 01:30Z |  |
 | T882 | runner (harness): the next attempt continues a kept WIP head | done | 1 | 77 min | 23:39Z |  |
 | T881 | runner (harness): a blocked or stopped attempt's work is kep | done | 2 | 64 min | 21:08Z | PLAN GAP: outside ownership: kit/state_schema.json / The wip.kind enum (kit/state_schema.json:429-434) is ["review","pla |
@@ -54,7 +54,7 @@ Updated 2026-11-29T04:19:18Z by runner 45a663723188 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 482 of 736 (65.5%) · partial 245 · unstarted 9
-**Tasks merged (throughput only):** 702 of 836
+**Tasks merged (throughput only):** 703 of 836
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -90,7 +90,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 345 of 408 done
+- stage 5: 346 of 408 done
 - stage 6: 0 of 76 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
