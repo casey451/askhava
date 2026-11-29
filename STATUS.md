@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-29T16:41:26Z by runner 0346de9ed25f (actions).
+Updated 2026-11-29T17:13:14Z by runner 0346de9ed25f (actions).
 
 **Idle since 16:37Z; 707 of 841 done; week 39% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-11-29T16:41:26Z by runner 0346de9ed25f (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 16:37Z (no task in progress)
 - **Week:** 39% used, 118.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:20Z, 20 min before this update
+- **Last run:** 16:41Z, 31 min before this update
 - **Keeper:** last ran 16:20Z, next wake 16:40Z
 
 ## Needs attention
@@ -30,9 +30,9 @@ Updated 2026-11-29T16:41:26Z by runner 0346de9ed25f (actions).
 | T882 | runner (harness): the next attempt continues a kept WIP head | done | 1 | 77 min | 23:39Z |  |
 | T881 | runner (harness): a blocked or stopped attempt's work is kep | done | 2 | 64 min | 21:08Z | PLAN GAP: outside ownership: kit/state_schema.json / The wip.kind enum (kit/state_schema.json:429-434) is ["review","pla |
 | T865 | intake: the direct outbox callers and the background quote a | QUEUED | 1 | 66 min | 19:34Z |  |
-| T865 | intake: the direct outbox callers and the background quote a | resync | 1 | 86 min | 17:04Z |  |
 
 ### Plan and harness merges on main
+- 17:09Z Plan: T908 narrowed chance rerun + T824 page-session check (D-6086) (#1567)
 - 15:04Z Plan: T909 dev profile without debug info, so the smoke cache fits (D-6075) (#1564)
 - 13:12Z Plan: T908 chance-failure rerun (D-6074) (#1563)
 - 09:57Z Plan: T907 help-email leak-scan chance flake fix (D-6068) (#1561)
@@ -46,7 +46,6 @@ Updated 2026-11-29T16:41:26Z by runner 0346de9ed25f (actions).
 - 19:41Z Plan: money code review follow-ups (T746, T132, T381, new T896) (D-6040) (#1544)
 - 19:09Z Plan: consent review follow-ups T893-T895 (D-6038) and PF-NEWTASKS fixes (D-6039) (#1543)
 - 18:57Z Plan: PF-NEXT8B pre-flight fixes; T878 split into T892 (storage) and T878 (choice) (D-6037) (#1542)
-- 16:43Z Plan: pre-flight fixes for the harness run (D-6035) and the next eight tasks (D-6036) (#1540)
 
 ## Progress (requirements verified)
 
