@@ -511,6 +511,12 @@ def test_file_header_cannot_loosen_the_rules(tmp_path: Path) -> None:
     assert_error(errors, "protected_paths must list every protected path")
 
 
+def test_the_architecture_parts_directory_may_be_shared_and_another_docs_directory_may_not(tmp_path: Path) -> None:
+    """D-6022: `docs/architecture/` is a shared prefix like `.sqlx/`; any other docs directory is refused."""
+    assert errors_for(tmp_path / "parts", valid_tasks(), shared_paths=["docs/architecture.md", "docs/architecture/"]) == []
+    assert_error(errors_for(tmp_path / "other", valid_tasks(), shared_paths=["docs/other/"]), "shared_paths may only be")
+
+
 def test_missing_and_malformed_files(tmp_path: Path) -> None:
     assert_error(list(vt.run(tmp_path).errors), "tasks file not found")
     bad = tmp_path / "bad.json"
