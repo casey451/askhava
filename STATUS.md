@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-29T18:53:01Z by runner 8d34454767f3 (actions).
+Updated 2026-11-29T19:02:06Z by runner 2fc0987eadac (actions).
 
 **Idle since 18:20Z; 707 of 844 done; week 42% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-11-29T18:53:01Z by runner 8d34454767f3 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 18:20Z (no task in progress)
 - **Week:** 42% used, 112.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:52Z, 0 min before this update
+- **Last run:** 18:53Z, 8 min before this update
 - **Keeper:** last ran 18:53Z, next wake 19:13Z
 
 ## Needs attention
@@ -51,12 +51,11 @@ Updated 2026-11-29T18:53:01Z by runner 8d34454767f3 (actions).
 - 20:45Z Plan: Sonnet as the default build worker where the brief allows; helper-reuse rule; T897 quiet-commit proof (D-6041) (#1546)
 - 19:41Z Plan: money code review follow-ups (T746, T132, T381, new T896) (D-6040) (#1544)
 - 19:09Z Plan: consent review follow-ups T893-T895 (D-6038) and PF-NEWTASKS fixes (D-6039) (#1543)
-- 18:57Z Plan: PF-NEXT8B pre-flight fixes; T878 split into T892 (storage) and T878 (choice) (D-6037) (#1542)
 
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
-**Tasks merged (throughput only):** 707 of 842
+**Tasks merged (throughput only):** 707 of 844
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
