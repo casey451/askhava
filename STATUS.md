@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-28T23:48:02Z by runner 75d7a85a3a31 (actions).
+Updated 2026-11-29T00:09:04Z by runner b829fbc7a4ae (actions).
 
-**Idle since 23:39Z; 700 of 830 done; week 31% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 00:05Z; 701 of 830 done; week 31% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 700 of 830 build tasks (owner gates not counted)
+- **Tasks done:** 701 of 830 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 23:39Z (no task in progress)
+- **Lane:** idle since 00:05Z (no task in progress)
 - **Week:** 31% used, 132.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:47Z, 0 min before this update
+- **Last run:** 23:48Z, 20 min before this update
 - **Keeper:** last ran 23:48Z, next wake 00:08Z
 
 ## Needs attention
@@ -19,7 +19,7 @@ Updated 2026-11-28T23:48:02Z by runner 75d7a85a3a31 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T882 | runner (harness): the next attempt continues a kept WIP head | MERGE_PENDING | 1 | 77 min | 23:39Z |  |
+| T882 | runner (harness): the next attempt continues a kept WIP head | done | 1 | 77 min | 23:39Z |  |
 | T881 | runner (harness): a blocked or stopped attempt's work is kep | done | 2 | 64 min | 21:08Z | PLAN GAP: outside ownership: kit/state_schema.json / The wip.kind enum (kit/state_schema.json:429-434) is ["review","pla |
 | T865 | intake: the direct outbox callers and the background quote a | QUEUED | 1 | 66 min | 19:34Z | review_missing on 236985da14a8 (D-3728): not proven reviewed or worker-made / (b) 7bfbf36579fa Resync: keep D-6029 appen |
 | T865 | intake: the direct outbox callers and the background quote a | resync | 1 | 86 min | 17:04Z |  |
@@ -46,12 +46,11 @@ Updated 2026-11-28T23:48:02Z by runner 75d7a85a3a31 (actions).
 - 05:06Z Plan: T849 clears J1's own per-IP code buckets before step 6 (D-5998) (#1529)
 - 03:05Z Plan: pre-claim routine (drafts, chance-failure runs, coverage floors); T879, T880; T872/T862 drafts (D-5996) (#1526)
 - 00:49Z Plan: web-chat update choice: email, text or both (D-5995) (#1524)
-- 23:50Z Plan: PF-CHAIN2 fixes for the web-chat consent chain; seams T873-T876 (D-5989) (#1523)
 
 ## Progress (requirements verified)
 
 **Requirements verified:** 483 of 736 (65.6%) · partial 244 · unstarted 9
-**Tasks merged (throughput only):** 700 of 830
+**Tasks merged (throughput only):** 701 of 830
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -87,7 +86,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 343 of 402 done
+- stage 5: 344 of 402 done
 - stage 6: 0 of 75 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
