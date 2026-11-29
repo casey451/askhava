@@ -1,19 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-11-29T04:56:59Z by runner 75e47891c75c (actions).
+Updated 2026-11-29T04:57:41Z by runner 75e47891c75c (actions).
 
-**Idle since 04:18Z; 703 of 838 done; week 34% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T865 in progress since 04:56Z; 703 of 838 done; week 34% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 703 of 838 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 04:18Z (no task in progress)
-- **Week:** 34% used, 128.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
+- **Lane:** lane 1: T865 claimed 04:56Z, lease until 07:56Z
+- **Week:** 34% used, 126.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 04:23Z, 33 min before this update
 - **Keeper:** last ran 04:19Z, next wake 04:39Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
+- PLAN GAP T905 (since 2026-11-29T04:56:57Z, no attempt used; a plan change fixes it): T905: prompt kit/prompts/T905.md is missing; run scripts/gen_prompts.py; T905: branch claude/task/T905-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
 - Strict plan check red: 5 problem(s) on tasks still to run (+352 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
@@ -82,7 +83,7 @@ Updated 2026-11-29T04:56:59Z by runner 75e47891c75c (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-11-29T02:07:11Z (week)): week: 66.0M used, 128.0M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-10T19:56:09Z.
+- Pacing (session_reading 2026-11-29T04:18:41Z (week)): week: 68.0M used, 126.0M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-10T22:25:51Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -97,7 +98,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T865 (lease until 2026-11-29T07:56:57Z)
 
 ## Last usage reading
 - {"task": "T883", "at": "2026-11-29T03:38:37Z", "cache_read_input_tokens": 3272772, "input_tokens": 163, "cache_creation_input_tokens": 191020, "output_tokens": 44000}
