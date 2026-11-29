@@ -128981,7 +128981,15 @@
      "attempt": 1,
      "note": "review tests; done: 4 named suites run; next: main-runner check, all runner tests; tests: 265 pass 0 fail; turns: 20"
     }
-   ]
+   ],
+   "reviewed_sha": "d8fe1826412bee071dcda9a65e79445ef767c9ce",
+   "review_lease": {
+    "task": "T910",
+    "session": "actions-46313293387",
+    "expires": "2026-11-30T01:00:21Z"
+   },
+   "branch": "claude/task/T910-smoke-exit-verdict",
+   "head_check_since": null
   },
   {
    "id": "T911",
@@ -137771,7 +137779,7 @@
    }
   }
  },
- "updated_at": "2026-11-29T22:00:21Z",
+ "updated_at": "2026-11-29T22:21:04Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
