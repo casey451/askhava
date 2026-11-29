@@ -127953,8 +127953,8 @@
     "T883",
     "T884"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 1,
+   "status": "QUEUED",
+   "attempts": 2,
    "slug": "reviewer-doc-only-fix",
    "type": "harness",
    "stage": "5",
@@ -127998,7 +127998,7 @@
      "note": "review; done: diff, tests, counterexamples; next: report; tests: 49 pass; turns: 14"
     }
    ],
-   "last_failure": "Reviewer after the findings round still ended REVIEW-VERDICT: FINDINGS (head e2dc9105489e2945795c4bbc765690589abacf2b).\nrunner/review_proof.py:36 and :291: doc_only accepts any whole //, /// or //! line in a .rs file, including lines inside a doctest code block, which cargo test runs. Example: app/quotes/src/job_text.rs:20-26 holds the privacy guard TD-PRIV-27 as a //! ```compile_fail doctest; a one-line change to //! ```ignore passes doc_only, the tag check and rules (a) and (b), and switches off a guarding test. Suggested fix: refuse any changed comment line in .rs/.ts that opens or closes a code block (contains three backticks or ~~~), or lies between such markers (add three backticks to DIRECTIVE) and add a refused test case in tests/test_runner_doc_fix.py.",
+   "last_failure": "Reviewer after the findings round still ended REVIEW-VERDICT: FINDINGS (head 5f5be9b6d662125f41c513474efac4f10426cee1).\nrunner/review_proof.py:44 (with :315, :320): doc_only misses indented code blocks, which rustdoc runs as doctests. A reviewer tags DOC-ONLY: docs/k10/lib.rs:8 and commits two added lines after a doc line: a blank /// and ///     std::process::exit(1); doc_only and check both return empty, and cargo test --doc ran it (FAILED). Same gap for an indented block in a .md pulled in by include_str!. Fix: refuse an added or removed .rs/.ts comment line whose text after //, /// or //! starts with four or more spaces or a tab; add a REFUSED case in tests/test_runner_doc_fix.py.",
    "history": [
     {
      "attempt": 1,
@@ -128023,12 +128023,32 @@
       }
      },
      "wip_skipped": "e2dc9105489e changes .github"
+    },
+    {
+     "attempt": 2,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 85,
+     "head_sha": "5f5be9b6d662125f41c513474efac4f10426cee1",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-11-29T17:13:12Z",
+     "ended_at": "2026-11-29T17:37:27Z",
+     "result": "QUEUED",
+     "usage": {
+      "worker": {
+       "tokens": 3038268,
+       "turns": 50
+      },
+      "reviewer": {
+       "tokens": 1038661,
+       "turns": 28
+      }
+     },
+     "wip_skipped": "5f5be9b6d662 changes .github"
     }
-   ],
-   "wip_claim": {
-    "attempt": 2,
-    "remote_sha": ""
-   }
+   ]
   },
   {
    "id": "T887",
@@ -128807,12 +128827,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T909",
-   "at": "2026-11-29T16:10:07Z",
-   "cache_read_input_tokens": 1667243,
-   "input_tokens": 101,
-   "cache_creation_input_tokens": 119536,
-   "output_tokens": 26821
+   "task": "T886",
+   "at": "2026-11-29T17:37:27Z",
+   "input_tokens": 150,
+   "cache_read_input_tokens": 3786123,
+   "cache_creation_input_tokens": 220414,
+   "output_tokens": 70242
   },
   "source": "session_reading 2026-11-29T16:19:47Z (week)",
   "by_task": {
@@ -137500,14 +137520,14 @@
     "estimated_bytes": 132654,
     "estimated_tokens": 378645,
     "usage_counting": "message_id",
-    "cache_read_input_tokens": 3237635,
-    "cache_creation_input_tokens": 205197,
-    "input_tokens": 125,
-    "output_tokens": 63241,
-    "worker_tokens": 2643718,
-    "worker_turns": 44,
-    "reviewer_tokens": 862480,
-    "reviewer_turns": 22,
+    "cache_read_input_tokens": 7023758,
+    "cache_creation_input_tokens": 425611,
+    "input_tokens": 275,
+    "output_tokens": 133483,
+    "worker_tokens": 5681986,
+    "worker_turns": 94,
+    "reviewer_tokens": 1901141,
+    "reviewer_turns": 50,
     "last_model": "claude-opus-5-5"
    },
    "T909": {
@@ -137528,11 +137548,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-11-29T13:59:53Z",
-    "tokens": 1054807
+    "tokens": 1724225
    },
    "week": {
     "start": "2026-11-26T20:01:04Z",
-    "tokens": 48046287
+    "tokens": 48715705
    }
   },
   "session_reading": {
@@ -137543,7 +137563,7 @@
    }
   }
  },
- "updated_at": "2026-11-29T17:36:34Z",
+ "updated_at": "2026-11-29T17:37:28Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",

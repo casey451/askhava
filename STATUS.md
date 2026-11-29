@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-29T17:36:34Z by runner 5f5be9b6d662 (actions).
+Updated 2026-11-29T17:37:28Z by runner 5f5be9b6d662 (actions).
 
-**Building: T886 in progress since 17:13Z; 707 of 841 done; week 39% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 17:37Z; 707 of 841 done; week 39% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 707 of 841 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T886 claimed 17:13Z, lease until 20:36Z
+- **Lane:** idle since 17:37Z (no task in progress)
 - **Week:** 39% used, 116.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:34Z, 2 min before this update
+- **Last run:** 17:37Z, 0 min before this update
 - **Keeper:** last ran 16:20Z, next wake 16:40Z
 
 ## Needs attention
@@ -19,8 +19,9 @@ Updated 2026-11-29T17:36:34Z by runner 5f5be9b6d662 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T886 | runner (harness): a reviewer may commit a doc-only fix after | QUEUED | 2 | 24 min | 17:37Z | Reviewer after the findings round still ended REVIEW-VERDICT: FINDINGS (head 5f5be9b6d662125f41c513474efac4f10426cee1).  |
 | T909 | runner cache (harness): the dev profile drops debug info so  | done | 1 | 56 min | 16:10Z |  |
-| T886 | runner (harness): a reviewer may commit a doc-only fix after | QUEUED | 1 | 20 min | 15:05Z | Reviewer after the findings round still ended REVIEW-VERDICT: FINDINGS (head e2dc9105489e2945795c4bbc765690589abacf2b).  |
+| T886 | runner (harness): a reviewer may commit a doc-only fix after | QUEUED | 1 | 20 min | 15:05Z |  |
 | T907 | Tests (harness): TD-OPS-20's help-email leak scan ignores th | done | 1 | 2 h 4 min | 13:59Z |  |
 | T884 | runner (harness): the runner smokes every hand-in head itsel | done | 2 | 48 min | 10:28Z | Ci: failure; Coverage: failure / Coverage failed at step: Branch coverage (cargo llvm-cov on the pinned nightly) / test  |
 | T884 | runner (harness): the runner smokes every hand-in head itsel | check_failed | 1 | 2 h 18 min | 08:42Z |  |
@@ -94,7 +95,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T886 (lease until 2026-11-29T20:36:34Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T909", "at": "2026-11-29T16:10:07Z", "cache_read_input_tokens": 1667243, "input_tokens": 101, "cache_creation_input_tokens": 119536, "output_tokens": 26821}
+- {"task": "T886", "at": "2026-11-29T17:37:27Z", "input_tokens": 150, "cache_read_input_tokens": 3786123, "cache_creation_input_tokens": 220414, "output_tokens": 70242}
