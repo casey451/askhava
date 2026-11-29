@@ -27239,6 +27239,7 @@
     "T847",
     "T867",
     "T868",
+    "T907",
     "T869",
     "T870",
     "T876",
@@ -27314,6 +27315,7 @@
     "T853",
     "T867",
     "T868",
+    "T907",
     "T869",
     "T870",
     "T876",
@@ -27611,6 +27613,7 @@
     "T825",
     "T867",
     "T868",
+    "T907",
     "T869",
     "T870",
     "T876",
@@ -32818,6 +32821,7 @@
     "T825",
     "T867",
     "T868",
+    "T907",
     "T869",
     "T870",
     "T876",
@@ -32856,6 +32860,7 @@
     "T760",
     "T867",
     "T868",
+    "T907",
     "T869",
     "T870",
     "T876",
@@ -32892,6 +32897,7 @@
     "T760",
     "T867",
     "T868",
+    "T907",
     "T869",
     "T870",
     "T876",
@@ -82245,6 +82251,7 @@
     "T847",
     "T867",
     "T868",
+    "T907",
     "T869",
     "T870",
     "T876",
@@ -82461,6 +82468,7 @@
     "T847",
     "T867",
     "T868",
+    "T907",
     "T869",
     "T870",
     "T876",
@@ -128319,6 +128327,17 @@
    "slug": "age-stop-races",
    "type": "build",
    "stage": "5"
+  },
+  {
+   "id": "T907",
+   "deps": [
+    "T151"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "help-email-leak-scan-uuid",
+   "type": "harness",
+   "stage": "5"
   }
  ],
  "owner_waits": [],
@@ -137040,7 +137059,7 @@
    }
   }
  },
- "updated_at": "2026-11-29T10:30:31Z",
+ "updated_at": "2026-11-29T10:36:32Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -137138,7 +137157,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "126b312c02791ae87899d1f5dd9758744c4c3da7",
+ "runner_sha": "8d23def030aa9d1cf3ce817ed020a1351a933843",
  "starter": "actions",
  "smoke_runs": [
   {

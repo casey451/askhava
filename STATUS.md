@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-29T10:30:31Z by runner 126b312c0279 (actions).
+Updated 2026-11-29T10:36:32Z by runner 8d23def030aa (actions).
 
 **Idle since 10:28Z; 704 of 839 done; week 36% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-11-29T10:30:31Z by runner 126b312c0279 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 10:28Z (no task in progress)
 - **Week:** 36% used, 124.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:30Z, 0 min before this update
+- **Last run:** 10:30Z, 5 min before this update
 - **Keeper:** last ran 10:30Z, next wake 10:50Z
 
 ## Needs attention
@@ -53,8 +53,8 @@ Updated 2026-11-29T10:30:31Z by runner 126b312c0279 (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 481 of 736 (65.4%) · partial 246 · unstarted 9
-**Tasks merged (throughput only):** 704 of 838
+**Requirements verified:** 480 of 736 (65.2%) · partial 247 · unstarted 9
+**Tasks merged (throughput only):** 704 of 839
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -70,7 +70,7 @@ Updated 2026-11-29T10:30:31Z by runner 126b312c0279 (actions).
 | lifecycle | 23 | 5 | 0 | 28 |
 | messaging | 24 | 21 | 0 | 45 |
 | ops-recovery | 37 | 16 | 1 | 54 |
-| privacy | 14 | 17 | 0 | 31 |
+| privacy | 13 | 18 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
 | quotes-pick | 38 | 18 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
@@ -90,7 +90,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 347 of 410 done
+- stage 5: 347 of 411 done
 - stage 6: 0 of 76 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
