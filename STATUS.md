@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-29T02:39:39Z by runner 174b6603a48c (actions).
+Updated 2026-11-29T02:45:50Z by runner f96183f90bb2 (manual).
 
-**Building: T883 in progress since 02:14Z; 702 of 834 done; week 33% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T883 in progress since 02:14Z; 702 of 835 done; week 33% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 702 of 834 build tasks (owner gates not counted)
+- **Tasks done:** 702 of 835 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T883 claimed 02:14Z, lease until 05:39Z
 - **Week:** 33% used, 128.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:18Z, 20 min before this update
+- **Last run:** 02:40Z, 5 min before this update
 - **Keeper:** last ran 02:07Z, next wake 02:27Z
 
 ## Needs attention
@@ -33,6 +33,7 @@ Updated 2026-11-29T02:39:39Z by runner 174b6603a48c (actions).
 | T849 | server: the e2e web binary serves J1/J2 business time from t | BLOCKED | 5 | 64 min | 04:41Z | PLAN GAP: tests/e2e/j1_homeowner.spec.ts:302 (not owned by T849; the per-IP limit is in app/portals/src/pick_flow.rs:846 |
 
 ### Plan and harness merges on main
+- 02:40Z Plan: effort wiring and delta re-review harness task T903 (D-6060) (#1554)
 - 01:06Z Plan: claim_first gains T883 and T865 after T882 (D-6054) (#1551)
 - 00:48Z Plan: merge-wait skip (T902), T871 review follow-ups, efficiency log (D-6053) (#1550)
 - 00:25Z Plan: child-safety age stop fixes T898-T901, T818 retired (D-6047) (#1548)
@@ -51,31 +52,31 @@ Updated 2026-11-29T02:39:39Z by runner 174b6603a48c (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 482 of 736 (65.5%) · partial 245 · unstarted 9
-**Tasks merged (throughput only):** 702 of 834
+**Requirements verified:** 435 of 736 (59.1%) · partial 292 · unstarted 9
+**Tasks merged (throughput only):** 702 of 835
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 30 | 5 | 0 | 35 |
-| ai | 11 | 15 | 3 | 29 |
-| businesses | 37 | 20 | 1 | 58 |
+| accessibility | 25 | 10 | 0 | 35 |
+| ai | 9 | 17 | 3 | 29 |
+| businesses | 34 | 23 | 1 | 58 |
 | calls | 18 | 7 | 0 | 25 |
-| consent | 20 | 15 | 0 | 35 |
-| fees | 24 | 28 | 0 | 52 |
-| intake | 11 | 32 | 1 | 44 |
-| job-cards | 16 | 8 | 0 | 24 |
-| licensing | 41 | 7 | 0 | 48 |
-| lifecycle | 23 | 5 | 0 | 28 |
+| consent | 17 | 18 | 0 | 35 |
+| fees | 23 | 29 | 0 | 52 |
+| intake | 10 | 33 | 1 | 44 |
+| job-cards | 15 | 9 | 0 | 24 |
+| licensing | 37 | 11 | 0 | 48 |
+| lifecycle | 22 | 6 | 0 | 28 |
 | messaging | 24 | 21 | 0 | 45 |
-| ops-recovery | 37 | 16 | 1 | 54 |
-| privacy | 14 | 17 | 0 | 31 |
+| ops-recovery | 33 | 20 | 1 | 54 |
+| privacy | 11 | 20 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 38 | 18 | 0 | 56 |
+| quotes-pick | 35 | 21 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 28 | 24 | 3 | 55 |
+| security | 18 | 34 | 3 | 55 |
 | terms | 35 | 0 | 0 | 35 |
-| website | 29 | 1 | 0 | 30 |
-| wording | 31 | 1 | 0 | 32 |
+| website | 25 | 5 | 0 | 30 |
+| wording | 29 | 3 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
