@@ -65,9 +65,10 @@ use crate::conversation::{
     Taken, ask_name_address, hear, name_address_open, stop_if_under_18, take_name_address,
 };
 use crate::emergency::{Check, check};
-use crate::handlers::{answer_list, help_answered, help_follow_up, list_ask, queue_body};
+use crate::handlers::{PageReply, answer_list, help_answered, help_follow_up, list_ask};
 use crate::models::{self, IntakeError};
 use crate::order_dispatch::{first_text, reply_step, show_card_step};
+use crate::routing::{Sink, ToOutbox, ToPage};
 use crate::rules::{
     AgeStop, CloseReading, Settings, age_stop, close_reading, language_from_code,
     split_name_address,
@@ -538,7 +539,9 @@ async fn after_help(
     hear(tx, conversation, msg).await?;
     if let Some(asked) = help_question(words).filter(|_| !answered) {
         let request = (conversation, settings.spanish_conversations_on);
-        if let Some(queued) = auto_answer(tx, secret, msg, request, asked).await? {
+        if let Some(queued) =
+            auto_answer(tx, (secret, &ToOutbox(secret)), msg, request, asked).await?
+        {
             return Ok(Some(Reply::HelpAnswered(queued)));
         }
     }
@@ -582,14 +585,15 @@ fn rescrubbed(words: &str) -> ScrubbedText {
 }
 
 /// CON-034, WORD-009, D-3882, D-4344: queues `asked`'s answer to her in request `conversation`
-/// with its digest audit row; `None` for the quotes or close question with no job to name.
-async fn auto_answer(
+/// with its digest audit row; `None` for the quotes or close question with no job to name. The
+/// outbox path is guarded (D-5848).
+async fn auto_answer<S: Sink>(
     tx: &mut PgConnection,
-    secret: &SecretString,
+    (secret, sink): (&SecretString, &S),
     msg: &TextIn<'_>,
     (conversation, spanish_on): (Uuid, bool),
     asked: HelpAsked,
-) -> Result<Option<Queued>, IntakeError> {
+) -> Result<Option<S::Out>, IntakeError> {
     let language = answer_language(tx, conversation, asked, spanish_on).await?;
     let job = newest_job(tx, conversation).await?;
     let filled = |id: &str, values: &[(&str, &str)]| {
@@ -609,7 +613,10 @@ async fn auto_answer(
         (HelpQuestion::Close | HelpQuestion::Quotes, None) => return Ok(None),
     };
     let to = (msg.contact, asked.question.template_id());
-    let queued = queue_body(tx, secret, to, &[conversation, msg.inbox_id], &body).await?;
+    let subject = [conversation, msg.inbox_id];
+    let queued = sink
+        .deliver(tx, (conversation, msg.contact), (to.1, &subject, body))
+        .await?;
     let entry = AuditEntry {
         actor: Actor::System,
         action: AUTO_ANSWERED_ACTION,
@@ -619,6 +626,35 @@ async fn auto_answer(
     };
     audit(tx, &entry).await.map_err(|_| IntakeError::Audit)?;
     Ok(Some(queued))
+}
+
+/// CON-034, TXT-034, D-5848: the auto-answer to `asked` for a web chat request (the page of chat
+/// session `session`; `secret` signs the quote link), with its digest audit row once; nothing is
+/// queued. `None` for the quotes or close question with no job to name.
+///
+/// # Errors
+///
+/// [`IntakeError::UnknownRequest`] for a request that is not session `session`'s web request, or
+/// as the text path ([`IntakeError::Template`], [`IntakeError::Job`], [`IntakeError::Audit`],
+/// [`IntakeError::Database`]); nothing is kept on an error.
+pub async fn auto_answer_for_page(
+    db: &mut PgConnection,
+    (secret, session): (&SecretString, Uuid),
+    msg: &TextIn<'_>,
+    (conversation, spanish_on): (Uuid, bool),
+    asked: HelpAsked,
+) -> Result<Option<PageReply>, IntakeError> {
+    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let reply = auto_answer(
+        &mut tx,
+        (secret, &ToPage(session)),
+        msg,
+        (conversation, spanish_on),
+        asked,
+    )
+    .await?;
+    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    Ok(reply)
 }
 
 /// The answer's language: Spanish for a Spanish word or a Spanish request, while Spanish is on.

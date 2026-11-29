@@ -24,9 +24,9 @@ use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
-use crate::handlers::queue_body;
+use crate::handlers::PageReply;
 use crate::models::{self, IntakeError};
-use crate::routing::{Outcome, Request, Routing, apply};
+use crate::routing::{Outcome, Request, Routing, Sink, ToOutbox, ToPage, apply_with};
 use crate::rules::Settings;
 use crate::service::{Queued, TextIn, request_language};
 
@@ -70,15 +70,16 @@ pub enum ZipPlace {
     Unknown,
 }
 
-/// What [`answer_zip`] did (INT-049).
+/// What [`answer_zip`] did (INT-049); `R` is the reply type: [`Queued`] for the text path,
+/// [`PageReply`] for [`answer_zip_for_page`].
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ZipStep {
+pub enum ZipStep<R = Queued> {
     /// The ZIP and its town are stored on the property; the trade check follows.
     Stored(ZipPlace),
     /// The request closed early as out of area, with the INT-022 reply (none if already closed).
-    OutOfArea(Option<Queued>),
+    OutOfArea(Option<R>),
     /// The reply was unusable; the ZIP question was asked once more.
-    AskedAgain(Queued),
+    AskedAgain(R),
     /// The reply was unusable again; nothing is sent and nothing closes (INT-019's wait applies).
     Waiting,
 }
@@ -125,10 +126,37 @@ pub async fn ask_zip(
     (msg, conversation): (&TextIn<'_>, Uuid),
     settings: Settings,
 ) -> Result<Queued, IntakeError> {
+    ask_zip_with(db, &ToOutbox(secret), (msg, conversation), settings).await
+}
+
+/// [`ask_zip`] for a web chat request (TXT-034, CON-005, D-5848): the question is returned for the
+/// page of chat session `session` and nothing is queued; the `asked` marker is written as for a
+/// text.
+///
+/// # Errors
+///
+/// [`IntakeError::UnknownRequest`] for a request that is not session `session`'s web request, or
+/// [`IntakeError::Database`]; nothing is kept on an error.
+pub async fn ask_zip_for_page(
+    db: &mut PgConnection,
+    session: Uuid,
+    (msg, conversation): (&TextIn<'_>, Uuid),
+    settings: Settings,
+) -> Result<PageReply, IntakeError> {
+    ask_zip_with(db, &ToPage(session), (msg, conversation), settings).await
+}
+
+/// [`ask_zip`] with the question handed to `sink`.
+async fn ask_zip_with<S: Sink>(
+    db: &mut PgConnection,
+    sink: &S,
+    (msg, conversation): (&TextIn<'_>, Uuid),
+    settings: Settings,
+) -> Result<S::Out, IntakeError> {
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
     let queued = ask(
         &mut tx,
-        secret,
+        sink,
         (msg, conversation),
         settings,
         ZIP_QUESTION_TEMPLATE,
@@ -152,6 +180,33 @@ pub async fn answer_zip(
     (msg, conversation): (&TextIn<'_>, Uuid),
     settings: Settings,
 ) -> Result<ZipStep, IntakeError> {
+    answer_zip_with(db, &ToOutbox(secret), (msg, conversation), settings).await
+}
+
+/// [`answer_zip`] for a web chat request (TXT-034, CON-005, D-5848): the out-of-area reply and the
+/// ZIP question asked again are returned for the page of chat session `session` and nothing is
+/// queued; the property, the close, the marker and the audit are as for a text.
+///
+/// # Errors
+///
+/// As [`answer_zip`] (without the outbox); [`IntakeError::UnknownRequest`] for a request that is
+/// not session `session`'s web request.
+pub async fn answer_zip_for_page(
+    db: &mut PgConnection,
+    session: Uuid,
+    (msg, conversation): (&TextIn<'_>, Uuid),
+    settings: Settings,
+) -> Result<ZipStep<PageReply>, IntakeError> {
+    answer_zip_with(db, &ToPage(session), (msg, conversation), settings).await
+}
+
+/// [`answer_zip`] with the replies handed to `sink`.
+async fn answer_zip_with<S: Sink>(
+    db: &mut PgConnection,
+    sink: &S,
+    (msg, conversation): (&TextIn<'_>, Uuid),
+    settings: Settings,
+) -> Result<ZipStep<S::Out>, IntakeError> {
     let place = match read_zip(msg.inbound.words) {
         Some(zip) => (zip, place_zip(zip)?),
         None => ("", ZipPlace::Unknown),
@@ -161,8 +216,8 @@ pub async fn answer_zip(
             store(db, (msg, conversation), (&town, zip)).await?;
             Ok(ZipStep::Stored(ZipPlace::Town { town, located }))
         }
-        (_, ZipPlace::OutOfArea) => close(db, secret, (msg, conversation), settings).await,
-        (_, ZipPlace::Unknown) => again(db, secret, (msg, conversation), settings).await,
+        (_, ZipPlace::OutOfArea) => close(db, sink, (msg, conversation), settings).await,
+        (_, ZipPlace::Unknown) => again(db, sink, (msg, conversation), settings).await,
     }
 }
 
@@ -183,12 +238,12 @@ async fn store(
 }
 
 /// INT-022: the out-of-area close, with its reply in the request's language.
-async fn close(
+async fn close<S: Sink>(
     db: &mut PgConnection,
-    secret: &SecretString,
+    sink: &S,
     (msg, conversation): (&TextIn<'_>, Uuid),
     settings: Settings,
-) -> Result<ZipStep, IntakeError> {
+) -> Result<ZipStep<S::Out>, IntakeError> {
     let language = request_language(db, conversation).await?;
     let req = Request {
         town: NO_TOWN,
@@ -207,17 +262,17 @@ async fn close(
         label: "",
         job_type: None,
     };
-    let queued = apply(db, secret, (&req, Outcome::OutOfArea), &routing).await?;
+    let queued = apply_with(db, sink, (&req, Outcome::OutOfArea), &routing).await?;
     Ok(ZipStep::OutOfArea(queued))
 }
 
 /// INT-049, INT-019: asks once more after the first ask, then waits.
-async fn again(
+async fn again<S: Sink>(
     db: &mut PgConnection,
-    secret: &SecretString,
+    sink: &S,
     (msg, conversation): (&TextIn<'_>, Uuid),
     settings: Settings,
-) -> Result<ZipStep, IntakeError> {
+) -> Result<ZipStep<S::Out>, IntakeError> {
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
     let (homeowner, _) = models::conversation_state(&mut tx, conversation)
         .await?
@@ -228,7 +283,7 @@ async fn again(
     }
     let queued = ask(
         &mut tx,
-        secret,
+        sink,
         (msg, conversation),
         settings,
         ZIP_AGAIN_TEMPLATE,
@@ -240,17 +295,18 @@ async fn again(
 
 /// Queues `template` to the sender and records the ask (`asked` or `again`) in `tx`, as a step
 /// marker with no inbox ID (D-4360).
-async fn ask(
+async fn ask<S: Sink>(
     tx: &mut PgConnection,
-    secret: &SecretString,
+    sink: &S,
     (msg, conversation): (&TextIn<'_>, Uuid),
     settings: Settings,
     template: &'static str,
-) -> Result<Queued, IntakeError> {
+) -> Result<S::Out, IntakeError> {
     let language = request_language(tx, conversation).await?;
     let body = zip_body(template, language, settings.spanish_conversations_on);
     let subject = [conversation, msg.inbox_id];
-    let queued = queue_body(tx, secret, (msg.contact, template), &subject, &body).await?;
+    let to = (template, subject.as_slice(), body);
+    let queued = sink.deliver(tx, (conversation, msg.contact), to).await?;
     let choice = if template == ZIP_QUESTION_TEMPLATE {
         "asked"
     } else {

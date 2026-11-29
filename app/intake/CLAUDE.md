@@ -36,5 +36,6 @@ The layer-7 crate that turns a homeowner's inbound text into a request (`docs/ar
 - An under-13 purge leaves none of her kept words and queues her Twilio body deletes at once: `tests/integration/tests/under_13_purge_complete.rs` (T839, D-5821).
 - No request text enters the outbox without T856's guard (D-6014): `queue_text` and `queue_body` resolve the request from `subject[0]` (a job on two requests is refused) and the web page's reply never touches the outbox (`page_reply`): `tests/integration/tests/guarded_enqueue.rs` (T857). More: NOTES.md `[CON-021]`.
 
+- A job text goes only on its own request's `sms` record, never another request's of the same contact: `guarded_direct_callers::a_job_text_never_borrows_another_requests_consent`.
 ## Detail
 Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/intake/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/intake/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
