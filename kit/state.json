@@ -125581,7 +125581,7 @@
     "T759",
     "T840"
    ],
-   "status": "IN_PROGRESS",
+   "status": "MERGE_PENDING",
    "attempts": 1,
    "slug": "direct-enqueue-callers",
    "type": "build",
@@ -125708,6 +125708,29 @@
       }
      },
      "resync": true
+    },
+    {
+     "attempt": 2,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 54,
+     "head_sha": "338c328cc4708f647f337e4aba2ce0299a8d218b",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": true,
+     "started_at": "2026-11-29T04:56:57Z",
+     "ended_at": "2026-11-29T05:51:48Z",
+     "result": "MERGE_PENDING",
+     "usage": {
+      "worker": {
+       "tokens": 1465574,
+       "turns": 33
+      },
+      "reviewer": {
+       "tokens": 875317,
+       "turns": 20
+      }
+     }
     }
    ],
    "reviewed_sha": "338c328cc4708f647f337e4aba2ce0299a8d218b",
@@ -125719,8 +125742,8 @@
    "branch": "claude/task/T865-direct-enqueue-callers-a2",
    "auto_merge": {
     "enabled": true,
-    "why": "auto-merge on #1541 (gh pr merge)",
-    "head": "deb2daedf917c981c5ce6d4edd972d27dbfcbbd4"
+    "why": "auto-merge on #1558 (gh pr merge)",
+    "head": "338c328cc4708f647f337e4aba2ce0299a8d218b"
    },
    "runner_closed_prs": [
     1541
@@ -125736,12 +125759,7 @@
      "at": "2026-11-28T18:28:19Z"
     }
    ],
-   "last_failure": "review_missing on 236985da14a8 (D-3728): not proven reviewed or worker-made\n(b) 7bfbf36579fa Resync: keep D-6029 appended at the end of docs/decisions.md: no --worker-agent transcript holds Git's `[claude/task/T865-direct-enqueue-callers <abbrev>]` line for it",
-   "wip_claim": {
-    "attempt": 2,
-    "remote_sha": ""
-   },
-   "head_check_since": null
+   "last_failure": "review_missing on 236985da14a8 (D-3728): not proven reviewed or worker-made\n(b) 7bfbf36579fa Resync: keep D-6029 appended at the end of docs/decisions.md: no --worker-agent transcript holds Git's `[claude/task/T865-direct-enqueue-callers <abbrev>]` line for it"
   },
   {
    "id": "T864",
@@ -128109,12 +128127,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T883",
-   "at": "2026-11-29T03:38:37Z",
-   "cache_read_input_tokens": 3272772,
-   "input_tokens": 163,
-   "cache_creation_input_tokens": 191020,
-   "output_tokens": 44000
+   "task": "T865",
+   "at": "2026-11-29T05:51:48Z",
+   "cache_read_input_tokens": 2222313,
+   "cache_creation_input_tokens": 101537,
+   "output_tokens": 16938,
+   "input_tokens": 103
   },
   "source": "session_reading 2026-11-29T04:18:41Z (week)",
   "by_task": {
@@ -136718,15 +136736,15 @@
     "estimated_bytes": 380219,
     "estimated_tokens": 444138,
     "usage_counting": "message_id",
-    "output_tokens": 78602,
-    "cache_creation_input_tokens": 367782,
-    "cache_read_input_tokens": 9427857,
-    "input_tokens": 304,
-    "worker_tokens": 6377022,
-    "worker_turns": 92,
-    "reviewer_tokens": 3497523,
-    "reviewer_turns": 66,
-    "last_model": "claude-sonnet-5-5"
+    "output_tokens": 95540,
+    "cache_creation_input_tokens": 469319,
+    "cache_read_input_tokens": 11650170,
+    "input_tokens": 407,
+    "worker_tokens": 7842596,
+    "worker_turns": 125,
+    "reviewer_tokens": 4372840,
+    "reviewer_turns": 86,
+    "last_model": "claude-opus-5-5"
    },
    "T882": {
     "estimated_bytes": 280488,
@@ -136774,11 +136792,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-11-29T01:30:38Z",
-    "tokens": 810085
+    "tokens": 1150894
    },
    "week": {
     "start": "2026-11-26T20:01:04Z",
-    "tokens": 45633399
+    "tokens": 45974208
    }
   },
   "session_reading": {
@@ -136789,7 +136807,7 @@
    }
   }
  },
- "updated_at": "2026-11-29T05:51:49Z",
+ "updated_at": "2026-11-29T05:52:25Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
