@@ -127966,7 +127966,13 @@
     6079,
     6080
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-11-29T17:18:36Z",
+     "attempt": 2,
+     "note": "design; done: read review_proof and step 4; next: write doc_only + tests; tests: not run; turns: 12"
+    }
+   ],
    "last_failure": "Reviewer after the findings round still ended REVIEW-VERDICT: FINDINGS (head e2dc9105489e2945795c4bbc765690589abacf2b).\nrunner/review_proof.py:36 and :291: doc_only accepts any whole //, /// or //! line in a .rs file, including lines inside a doctest code block, which cargo test runs. Example: app/quotes/src/job_text.rs:20-26 holds the privacy guard TD-PRIV-27 as a //! ```compile_fail doctest; a one-line change to //! ```ignore passes doc_only, the tag check and rules (a) and (b), and switches off a guarding test. Suggested fix: refuse any changed comment line in .rs/.ts that opens or closes a code block (contains three backticks or ~~~), or lies between such markers (add three backticks to DIRECTIVE) and add a refused test case in tests/test_runner_doc_fix.py.",
    "history": [
     {
@@ -137512,7 +137518,7 @@
    }
   }
  },
- "updated_at": "2026-11-29T17:14:21Z",
+ "updated_at": "2026-11-29T17:18:36Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -137610,7 +137616,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "0346de9ed25f7b3ce1a34d380448e04d763f3c2d",
+ "runner_sha": "ada60f5073a0dff37c2d9d653468777f8f3ea92d",
  "starter": "actions",
  "smoke_runs": [
   {
