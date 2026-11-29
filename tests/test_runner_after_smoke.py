@@ -54,12 +54,11 @@ def _no_start(head: str, root: Path) -> int:
 # ---- which hand-ins get the runner's smoke
 
 
-def test_a_first_round_hand_in_runs_no_smoke() -> None:
+def test_every_hand_in_with_a_hand_off_file_gets_the_runner_smoke() -> None:
     hand = {"session": "session-a"}
-    assert not entry.fix_round(["a1"], hand), "one worker, no hold: its worker ran the one full smoke"
-    assert entry.fix_round(["a1", "b2"], hand) and entry.fix_round(["a1,b2"], hand)
-    assert entry.fix_round(["a1"], {**hand, "prehandin_holds": 1}) and entry.fix_round(["a1"], {**hand, "after_smoke_holds": 1})
-    assert not entry.fix_round(["a1", "b2"], {}), "no hand-off file: nothing to key the run to"
+    assert entry.after_smoke_record(hand) == {}, "a first-round hand-in gets the runner's smoke too (D-6021)"
+    assert entry.after_smoke_record({**hand, "after_smoke": {"sha": HEAD}}) == {"sha": HEAD}
+    assert entry.after_smoke_record({}) is None, "no hand-off file: nothing to key the run to"
 
 
 def _after_args(*workers: str) -> argparse.Namespace:
@@ -69,7 +68,7 @@ def _after_args(*workers: str) -> argparse.Namespace:
     return entry.parse_args(argv)
 
 
-@pytest.mark.parametrize(("workers", "smoked"), [(("a1",), False), (("a1", "b2"), True)])
+@pytest.mark.parametrize(("workers", "smoked"), [(("a1",), True), (("a1", "b2"), True)])
 def test_after_passes_the_hand_off_record_only_for_a_fix_round(
     workers: tuple[str, ...], smoked: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -253,7 +252,7 @@ def test_fix_rounds_run_the_scoped_checks_and_steps_5_and_5a_name_both_results()
         assert "once at the end" not in step and "run both scripts again" not in step and "scoped fix-round checks" in step
     four_c = _step(text, "4c.")
     for check in ("`cargo fmt --check`", "`cargo clippy --workspace --all-targets -- -D warnings`", "`cargo test -p <crate>`",
-                  "`bash scripts/prehandin.sh` last", "only when its fixes touched more than one crate"):
+                  "`bash scripts/prehandin.sh` last", "`--after` smokes the head itself"):
         assert check in four_c
     assert "runner: smoke_pending" in _step(text, "5.") and "run step 5 again, the same way" in _step(text, "5.")
     assert "runner: smoke_red" in _step(text, "5a.") and "NEW foreground fix-round worker" in _step(text, "5a.")
