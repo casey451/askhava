@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-29T03:07:19Z by runner 422c784fa7d3 (actions).
+Updated 2026-11-29T03:38:40Z by runner 422c784fa7d3 (actions).
 
-**Building: T883 in progress since 02:14Z; 702 of 835 done; week 33% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T883 in progress since 02:14Z; 702 of 836 done; week 33% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 702 of 835 build tasks (owner gates not counted)
+- **Tasks done:** 702 of 836 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T883 claimed 02:14Z, lease until 06:07Z
 - **Week:** 33% used, 128.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:04Z, 2 min before this update
+- **Last run:** 03:07Z, 30 min before this update
 - **Keeper:** last ran 02:07Z, next wake 02:27Z
 
 ## Needs attention
@@ -33,6 +33,7 @@ Updated 2026-11-29T03:07:19Z by runner 422c784fa7d3 (actions).
 | T849 | server: the e2e web binary serves J1/J2 business time from t | BLOCKED | 5 | 64 min | 04:41Z | PLAN GAP: tests/e2e/j1_homeowner.spec.ts:302 (not owned by T849; the per-IP limit is in app/portals/src/pick_flow.rs:846 |
 
 ### Plan and harness merges on main
+- 03:10Z Plan: T902 API-error wait; split T903 into delta re-review and T904 effort wiring (D-6061) (#1555)
 - 02:40Z Plan: effort wiring and delta re-review harness task T903 (D-6060) (#1554)
 - 01:06Z Plan: claim_first gains T883 and T865 after T882 (D-6054) (#1551)
 - 00:48Z Plan: merge-wait skip (T902), T871 review follow-ups, efficiency log (D-6053) (#1550)
