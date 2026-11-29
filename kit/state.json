@@ -127959,12 +127959,12 @@
     "T883",
     "T884"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 3,
    "slug": "reviewer-doc-only-fix",
    "type": "harness",
    "stage": "5",
-   "attempt_started_at": "2026-11-29T17:48:46Z",
+   "attempt_started_at": "2026-11-29T20:21:42Z",
    "decision_ids": [
     6076,
     6077,
@@ -127972,33 +127972,7 @@
     6079,
     6080
    ],
-   "progress": [
-    {
-     "at": "2026-11-29T17:54:40Z",
-     "attempt": 3,
-     "note": "design; done: read review_proof and tests; next: write doc_only; tests: not run; turns: 12"
-    },
-    {
-     "at": "2026-11-29T18:01:29Z",
-     "attempt": 3,
-     "note": "prehandin; done: doc_only, tests, docs committed; next: prehandin; tests: 32 pass, runner suites 1643 pass; turns: 30"
-    },
-    {
-     "at": "2026-11-29T18:05:47Z",
-     "attempt": 3,
-     "note": "review; done: diff read, probes; next: report; tests: not run; turns: 12"
-    },
-    {
-     "at": "2026-11-29T18:09:49Z",
-     "attempt": 3,
-     "note": "fixes; done: 5 findings fixed + 10 refused tests; next: scoped checks, prehandin; tests: 62 pass; turns: 12"
-    },
-    {
-     "at": "2026-11-29T18:19:16Z",
-     "attempt": 3,
-     "note": "review; done: diff read, probes; next: report; tests: not run; turns: 20"
-    }
-   ],
+   "progress": [],
    "last_failure": "Reviewer after the findings round still ended REVIEW-VERDICT: FINDINGS (head 5f5be9b6d662125f41c513474efac4f10426cee1).\nrunner/review_proof.py:44 (with :315, :320): doc_only misses indented code blocks, which rustdoc runs as doctests. A reviewer tags DOC-ONLY: docs/k10/lib.rs:8 and commits two added lines after a doc line: a blank /// and ///     std::process::exit(1); doc_only and check both return empty, and cargo test --doc ran it (FAILED). Same gap for an indented block in a .md pulled in by include_str!. Fix: refuse an added or removed .rs/.ts comment line whose text after //, /// or //! starts with four or more spaces or a tab; add a REFUSED case in tests/test_runner_doc_fix.py.\nre-queued after plan fix D-6091: D-6091: T886 re-scoped to .md-only doc fixes (Fable's contingent ruling after 3 attempts failed on source-comment edge cases)",
    "history": [
     {
@@ -128912,7 +128886,7 @@
    "output_tokens": 89922,
    "cache_read_input_tokens": 4803816
   },
-  "source": "session_reading 2026-11-29T17:39:00Z (week)",
+  "source": "session_reading 2026-11-29T19:10:24Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -137595,8 +137569,8 @@
     "last_model": "claude-sonnet-5-5"
    },
    "T886": {
-    "estimated_bytes": 132654,
-    "estimated_tokens": 378645,
+    "estimated_bytes": 166349,
+    "estimated_tokens": 474824,
     "usage_counting": "message_id",
     "cache_read_input_tokens": 11827574,
     "cache_creation_input_tokens": 654137,
@@ -137641,7 +137615,7 @@
    }
   }
  },
- "updated_at": "2026-11-29T20:12:01Z",
+ "updated_at": "2026-11-29T20:24:01Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -137739,17 +137713,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "61a2e73db47a2d740cdbe39f72579645ed1b6e07",
- "starter": "manual",
+ "runner_sha": "2fc0987eadac062017748479c3a1389d7da3f1e7",
+ "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "56386cb11f4378ad8145ddcb806ef599f6f2b8c6",
-   "ok": true,
-   "at": "2026-11-28T12:59:26Z",
-   "why": "start routine (ancestry reuse of ff837bcec2ae, 2026-11-28T10:21:24Z)",
-   "reused": "2026-11-28T10:21:24Z",
-   "base": "ff837bcec2ae0a3bb3876b8dbb4b1dc0da64dff0"
-  },
   {
    "sha": "2bd1d51d11b0cd5d5b84f4d18329a6670105a364",
    "ok": true,
@@ -137895,24 +137861,31 @@
    "at": "2026-11-29T19:02:03Z",
    "why": "start routine (background)",
    "seconds": 387
+  },
+  {
+   "sha": "61a2e73db47a2d740cdbe39f72579645ed1b6e07",
+   "ok": true,
+   "at": "2026-11-29T20:21:42Z",
+   "why": "start routine (background)",
+   "seconds": 1038
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T886 estimated 379k tokens (calibrated); week has 112.0M left (no five-hour budget, D-3056) (session_reading 2026-11-29T17:39:00Z (week)); claimed",
-  "at": "2026-11-29T17:48:46Z",
+  "last": "T886 estimated 475k tokens (calibrated); week has 110.0M left (no five-hour budget, D-3056) (session_reading 2026-11-29T19:10:24Z (week)); claimed",
+  "at": "2026-11-29T20:21:42Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 82000000,
+    "used": 84000000,
     "budget": 194000000,
-    "left": 112000000,
+    "left": 110000000,
     "resets_at": "2026-12-03T17:00:00Z"
    }
   },
-  "remaining_estimate": 330521445,
-  "projected_finish": "2026-12-11T16:02:15Z"
+  "remaining_estimate": 333122034,
+  "projected_finish": "2026-12-11T20:50:18Z"
  },
  "main_red_history": [
   {
