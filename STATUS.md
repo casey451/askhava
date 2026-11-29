@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-29T08:52:52Z by runner 126b312c0279 (actions).
+Updated 2026-11-29T09:12:29Z by runner 126b312c0279 (actions).
 
 **Idle since 08:42Z; 704 of 838 done; week 35% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-11-29T08:52:52Z by runner 126b312c0279 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 08:42Z (no task in progress)
 - **Week:** 35% used, 124.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 08:52Z, 0 min before this update
+- **Last run:** 08:53Z, 19 min before this update
 - **Keeper:** last ran 08:52Z, next wake 09:12Z
 
 ## Needs attention
@@ -19,7 +19,7 @@ Updated 2026-11-29T08:52:52Z by runner 126b312c0279 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T884 | runner (harness): the runner smokes every hand-in head itsel | MERGE_PENDING | 1 | 2 h 18 min | 08:42Z |  |
+| T884 | runner (harness): the runner smokes every hand-in head itsel | check_failed | 1 | 2 h 18 min | 08:42Z | Ci: failure; Coverage: failure / Coverage failed at step: Branch coverage (cargo llvm-cov on the pinned nightly) / test  |
 | T865 | intake: the direct outbox callers and the background quote a | done | 2 | 54 min | 05:51Z | review_missing on 236985da14a8 (D-3728): not proven reviewed or worker-made / (b) 7bfbf36579fa Resync: keep D-6029 appen |
 | T883 | harness: a workflow and script checklist for workers and rev | done | 1 | 84 min | 03:38Z |  |
 | T885 | harness: the architecture part files can become a shared pat | done | 1 | 78 min | 01:30Z |  |
