@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-29T10:28:42Z by runner 1f65281d233f (actions).
+Updated 2026-11-29T10:29:17Z by runner 1f65281d233f (actions).
 
-**Building: T884 in progress since 09:39Z; 704 of 839 done; week 35% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 10:28Z; 704 of 839 done; week 35% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 704 of 839 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T884 claimed 09:39Z, lease until 12:52Z
+- **Lane:** idle since 10:28Z (no task in progress)
 - **Week:** 35% used, 124.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:53Z, 35 min before this update
+- **Last run:** 09:53Z, 36 min before this update
 - **Keeper:** last ran 09:14Z, next wake 09:34Z
 
 ## Needs attention
@@ -19,7 +19,8 @@ Updated 2026-11-29T10:28:42Z by runner 1f65281d233f (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T884 | runner (harness): the runner smokes every hand-in head itsel | check_failed | 1 | 2 h 18 min | 08:42Z | Ci: failure; Coverage: failure / Coverage failed at step: Branch coverage (cargo llvm-cov on the pinned nightly) / test  |
+| T884 | runner (harness): the runner smokes every hand-in head itsel | MERGE_PENDING | 2 | 48 min | 10:28Z | Ci: failure; Coverage: failure / Coverage failed at step: Branch coverage (cargo llvm-cov on the pinned nightly) / test  |
+| T884 | runner (harness): the runner smokes every hand-in head itsel | check_failed | 1 | 2 h 18 min | 08:42Z |  |
 | T865 | intake: the direct outbox callers and the background quote a | done | 2 | 54 min | 05:51Z | review_missing on 236985da14a8 (D-3728): not proven reviewed or worker-made / (b) 7bfbf36579fa Resync: keep D-6029 appen |
 | T883 | harness: a workflow and script checklist for workers and rev | done | 1 | 84 min | 03:38Z |  |
 | T885 | harness: the architecture part files can become a shared pat | done | 1 | 78 min | 01:30Z |  |
@@ -96,7 +97,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T884 (lease until 2026-11-29T12:52:33Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T884", "at": "2026-11-29T08:42:55Z", "input_tokens": 155, "cache_creation_input_tokens": 149853, "output_tokens": 34080, "cache_read_input_tokens": 3959281}
+- {"task": "T884", "at": "2026-11-29T10:28:41Z", "output_tokens": 26495, "cache_read_input_tokens": 2555506, "cache_creation_input_tokens": 155080, "input_tokens": 131}
