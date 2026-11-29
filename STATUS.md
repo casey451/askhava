@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-29T06:31:22Z by runner e74610ff3eef (actions).
+Updated 2026-11-29T07:01:54Z by runner e74610ff3eef (actions).
 
 **Building: T884 in progress since 06:24Z; 704 of 838 done; week 35% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 704 of 838 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T884 claimed 06:24Z, lease until 09:31Z
+- **Lane:** lane 1: T884 claimed 06:24Z, lease until 10:01Z
 - **Week:** 35% used, 124.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:28Z, 2 min before this update
+- **Last run:** 06:31Z, 30 min before this update
 - **Keeper:** last ran 06:00Z, next wake 06:20Z
 
 ## Needs attention
@@ -30,7 +30,6 @@ Updated 2026-11-29T06:31:22Z by runner e74610ff3eef (actions).
 | T881 | runner (harness): a blocked or stopped attempt's work is kep | BLOCKED | 1 | 7 min | 13:07Z |  |
 | T857 | intake: `queue_text` and `queue_body` behind the guard; a pa | QUEUED | 1 | 2 h 29 min | 12:51Z |  |
 | T872 | intake: the age stop closes and purges even when its text is | done | 1 | 73 min | 08:47Z |  |
-| T879 | harness: a flake-run workflow that runs named tests many tim | done | 2 | 57 min | 06:56Z | Reviewer after the findings round still ends REVIEW-VERDICT: FINDINGS (head 97d7be0793d47a6bd0fca5b8b6517f58cab29aaf). F |
 
 ### Plan and harness merges on main
 - 04:51Z Plan: age-stop pre-flight fixes — scrubber exemption T905, T898 grammar, T899 split to T906 (D-6062) (#1557)
@@ -96,7 +95,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T884 (lease until 2026-11-29T09:31:22Z)
+- T884 (lease until 2026-11-29T10:01:54Z)
 
 ## Last usage reading
 - {"task": "T865", "at": "2026-11-29T05:51:48Z", "cache_read_input_tokens": 2222313, "cache_creation_input_tokens": 101537, "output_tokens": 16938, "input_tokens": 103}
