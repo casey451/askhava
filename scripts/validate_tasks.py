@@ -139,6 +139,7 @@ TEST_CRATES = ("integration", "security", "recovery", "fixtures")  # unit and pr
 ALLOWED_SHARED = frozenset(
     {
         "docs/architecture.md",
+        "docs/architecture/",  # the part files D-6022 split out of docs/architecture.md, a prefix as `.sqlx/` is (D-6022)
         "docs/decisions.md",
         "docs/for-casey-review.md",
         "app/server/src/main.rs",
