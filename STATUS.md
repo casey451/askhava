@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-29T23:58:14Z by runner 2de21cec4526 (actions).
+Updated 2026-11-29T23:58:29Z by runner 2de21cec4526 (actions).
 
-**Building: T886 in progress since 23:29Z; 708 of 844 done; week 44% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 23:58Z; 708 of 844 done; week 44% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 708 of 844 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T886 claimed 23:29Z, lease until 02:39Z
+- **Lane:** idle since 23:58Z (no task in progress)
 - **Week:** 44% used, 106.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:39Z, 18 min before this update
+- **Last run:** 23:39Z, 19 min before this update
 - **Keeper:** last ran 23:00Z, next wake 23:20Z
 
 ## Needs attention
@@ -19,8 +19,9 @@ Updated 2026-11-29T23:58:14Z by runner 2de21cec4526 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T886 | runner (harness): a reviewer may commit a doc-only fix after | MERGE_PENDING | 5 | 28 min | 23:58Z | Reviewer after the findings round still ended REVIEW-VERDICT: FINDINGS (head 5f5be9b6d662125f41c513474efac4f10426cee1).  |
 | T910 | runner (harness): every finished smoke exit but 0 is red, an | done | 1 | 30 min | 22:21Z |  |
-| T886 | runner (harness): a reviewer may commit a doc-only fix after | check_failed | 4 | 41 min | 21:02Z | Reviewer after the findings round still ended REVIEW-VERDICT: FINDINGS (head 5f5be9b6d662125f41c513474efac4f10426cee1).  |
+| T886 | runner (harness): a reviewer may commit a doc-only fix after | check_failed | 4 | 41 min | 21:02Z |  |
 | T886 | runner (harness): a reviewer may commit a doc-only fix after | BLOCKED | 3 | 31 min | 18:20Z |  |
 | T886 | runner (harness): a reviewer may commit a doc-only fix after | QUEUED | 2 | 24 min | 17:37Z |  |
 | T909 | runner cache (harness): the dev profile drops debug info so  | done | 1 | 56 min | 16:10Z |  |
@@ -98,7 +99,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T886 (lease until 2026-11-30T02:39:20Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T910", "at": "2026-11-29T22:21:03Z", "output_tokens": 27807, "cache_read_input_tokens": 2932668, "cache_creation_input_tokens": 137595, "input_tokens": 105}
+- {"task": "T886", "at": "2026-11-29T23:58:12Z", "cache_creation_input_tokens": 90086, "output_tokens": 19064, "cache_read_input_tokens": 1306260, "input_tokens": 73}
