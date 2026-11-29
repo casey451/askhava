@@ -12000,3 +12000,4 @@
 - 2026-11-29T16:20:27Z runner c59c9db05655 (actions): {}
 - 2026-11-29T16:41:26Z runner 0346de9ed25f (actions): {"T909": "MERGE_PENDING -> DONE"}
 - 2026-11-29T17:13:14Z runner 0346de9ed25f (actions): {}
+- 2026-11-29T17:13:55Z runner 0346de9ed25f (actions): {"T886": "QUEUED -> IN_PROGRESS"}; T886 estimated 379k tokens (calibrated); week has 116.0M left (no five-hour budget, D-3056) (session_reading 2026-11-29T16:19:47Z (week)); claimed

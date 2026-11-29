@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T909",
+ "current": "T886",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -127953,12 +127953,12 @@
     "T883",
     "T884"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 1,
    "slug": "reviewer-doc-only-fix",
    "type": "harness",
    "stage": "5",
-   "attempt_started_at": "2026-11-29T14:44:47Z",
+   "attempt_started_at": "2026-11-29T17:13:12Z",
    "decision_ids": [
     6076,
     6077,
@@ -127966,28 +127966,7 @@
     6079,
     6080
    ],
-   "progress": [
-    {
-     "at": "2026-11-29T14:51:53Z",
-     "attempt": 1,
-     "note": "coding; done: doc_fix check, tests, workflow text; next: docs, prehandin; tests: 66 pass; turns: 25"
-    },
-    {
-     "at": "2026-11-29T14:57:17Z",
-     "attempt": 1,
-     "note": "review T886; done: diff read, targeted tests; next: full runner tests; tests: 59 pass 0 fail; turns: 8"
-    },
-    {
-     "at": "2026-11-29T15:00:01Z",
-     "attempt": 1,
-     "note": "fix round; done: reviewer must pass both checks before APPROVED; next: commit, prehandin; tests: 59 pass; turns: 6"
-    },
-    {
-     "at": "2026-11-29T15:03:16Z",
-     "attempt": 1,
-     "note": "review; done: read diff, tests pass 59; next: test file, counterexamples; tests: 59 passed; turns: 7"
-    }
-   ],
+   "progress": [],
    "last_failure": "Reviewer after the findings round still ended REVIEW-VERDICT: FINDINGS (head e2dc9105489e2945795c4bbc765690589abacf2b).\nrunner/review_proof.py:36 and :291: doc_only accepts any whole //, /// or //! line in a .rs file, including lines inside a doctest code block, which cargo test runs. Example: app/quotes/src/job_text.rs:20-26 holds the privacy guard TD-PRIV-27 as a //! ```compile_fail doctest; a one-line change to //! ```ignore passes doc_only, the tag check and rules (a) and (b), and switches off a guarding test. Suggested fix: refuse any changed comment line in .rs/.ts that opens or closes a code block (contains three backticks or ~~~), or lies between such markers (add three backticks to DIRECTIVE) and add a refused test case in tests/test_runner_doc_fix.py.",
    "history": [
     {
@@ -128800,7 +128779,7 @@
    "cache_creation_input_tokens": 119536,
    "output_tokens": 26821
   },
-  "source": "session_reading 2026-11-29T15:05:54Z (week)",
+  "source": "session_reading 2026-11-29T16:19:47Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -137484,7 +137463,7 @@
    },
    "T886": {
     "estimated_bytes": 132654,
-    "estimated_tokens": 377785,
+    "estimated_tokens": 378645,
     "usage_counting": "message_id",
     "cache_read_input_tokens": 3237635,
     "cache_creation_input_tokens": 205197,
@@ -137529,7 +137508,7 @@
    }
   }
  },
- "updated_at": "2026-11-29T17:13:14Z",
+ "updated_at": "2026-11-29T17:13:55Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -137630,22 +137609,6 @@
  "runner_sha": "0346de9ed25f7b3ce1a34d380448e04d763f3c2d",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "6eeb54fb48746c1c67b7b64eae15108476f43afe",
-   "ok": true,
-   "at": "2026-11-28T05:58:54Z",
-   "why": "start routine (ancestry reuse of 820c69ead2c2, 2026-11-28T03:36:06Z)",
-   "reused": "2026-11-28T03:36:06Z",
-   "base": "820c69ead2c264e87353ae23a36cf3f94455c0e4"
-  },
-  {
-   "sha": "17503a2227d15342bda67b0b68fa35948eda82bd",
-   "ok": true,
-   "at": "2026-11-28T07:34:01Z",
-   "why": "start routine (ancestry reuse of 820c69ead2c2, 2026-11-28T03:36:06Z)",
-   "reused": "2026-11-28T03:36:06Z",
-   "base": "820c69ead2c264e87353ae23a36cf3f94455c0e4"
-  },
   {
    "sha": "ff837bcec2ae0a3bb3876b8dbb4b1dc0da64dff0",
    "ok": true,
@@ -137784,24 +137747,39 @@
    "why": "start routine (ancestry reuse of 8d23def030aa, 2026-11-29T11:54:21Z)",
    "reused": "2026-11-29T11:54:21Z",
    "base": "8d23def030aa9d1cf3ce817ed020a1351a933843"
+  },
+  {
+   "sha": "0346de9ed25f7b3ce1a34d380448e04d763f3c2d",
+   "ok": true,
+   "at": "2026-11-29T17:12:49Z",
+   "why": "start routine (pre-session, ancestor of ada60f5073a0)",
+   "seconds": 1158
+  },
+  {
+   "sha": "ada60f5073a0dff37c2d9d653468777f8f3ea92d",
+   "ok": true,
+   "at": "2026-11-29T17:13:12Z",
+   "why": "start routine (ancestry reuse of 0346de9ed25f, 2026-11-29T17:12:49Z)",
+   "reused": "2026-11-29T17:12:49Z",
+   "base": "0346de9ed25f7b3ce1a34d380448e04d763f3c2d"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T909 estimated 286k tokens (calibrated); week has 118.0M left (no five-hour budget, D-3056) (session_reading 2026-11-29T15:05:54Z (week)); claimed",
-  "at": "2026-11-29T15:13:38Z",
+  "last": "T886 estimated 379k tokens (calibrated); week has 116.0M left (no five-hour budget, D-3056) (session_reading 2026-11-29T16:19:47Z (week)); claimed",
+  "at": "2026-11-29T17:13:12Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 76000000,
+    "used": 78000000,
     "budget": 194000000,
-    "left": 118000000,
+    "left": 116000000,
     "resets_at": "2026-12-03T17:00:00Z"
    }
   },
-  "remaining_estimate": 329617224,
-  "projected_finish": "2026-12-11T12:40:08Z"
+  "remaining_estimate": 330353417,
+  "projected_finish": "2026-12-11T15:17:57Z"
  },
  "main_red_history": [
   {
