@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-11-29T22:21:04Z by runner d8fe1826412b (actions).
+Updated 2026-11-29T22:21:18Z by runner d8fe1826412b (actions).
 
-**Building: T910 in progress since 21:51Z; 707 of 844 done; week 43% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 22:21Z; 707 of 844 done; week 43% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 707 of 844 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T910 claimed 21:51Z, lease until 01:00Z
+- **Lane:** idle since 22:21Z (no task in progress)
 - **Week:** 43% used, 108.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 22:00Z, 20 min before this update
 - **Keeper:** last ran 21:43Z, next wake 22:03Z
@@ -47,6 +47,7 @@ Ci failed at step: All five jobs passed
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T910 | runner (harness): every finished smoke exit but 0 is red, an | MERGE_PENDING | 1 | 30 min | 22:21Z |  |
 | T886 | runner (harness): a reviewer may commit a doc-only fix after | check_failed | 4 | 41 min | 21:02Z | Reviewer after the findings round still ended REVIEW-VERDICT: FINDINGS (head 5f5be9b6d662125f41c513474efac4f10426cee1).  |
 | T886 | runner (harness): a reviewer may commit a doc-only fix after | BLOCKED | 3 | 31 min | 18:20Z |  |
 | T886 | runner (harness): a reviewer may commit a doc-only fix after | QUEUED | 2 | 24 min | 17:37Z |  |
@@ -124,7 +125,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T910 (lease until 2026-11-30T01:00:21Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T886", "at": "2026-11-29T21:02:53Z", "cache_creation_input_tokens": 241068, "cache_read_input_tokens": 4450446, "input_tokens": 158, "output_tokens": 76243}
+- {"task": "T910", "at": "2026-11-29T22:21:03Z", "output_tokens": 27807, "cache_read_input_tokens": 2932668, "cache_creation_input_tokens": 137595, "input_tokens": 105}
