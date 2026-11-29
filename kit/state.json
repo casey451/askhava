@@ -27249,6 +27249,7 @@
     "T895",
     "T896",
     "T898",
+    "T912",
     "T899",
     "T901",
     "T906"
@@ -121348,7 +121349,8 @@
     "T758",
     "T675",
     "T875",
-    "T898"
+    "T898",
+    "T912"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -126065,7 +126067,8 @@
     "T756",
     "T757",
     "T820",
-    "T905"
+    "T905",
+    "T911"
    ],
    "status": "QUEUED",
    "attempts": 1,
@@ -128389,7 +128392,7 @@
    "deps": [
     "T049",
     "T872",
-    "T905"
+    "T911"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -128401,6 +128404,7 @@
    "id": "T899",
    "deps": [
     "T898",
+    "T912",
     "T874",
     "T858"
    ],
@@ -128432,6 +128436,7 @@
     "T866",
     "T858",
     "T898",
+    "T912",
     "T899"
    ],
    "status": "QUEUED",
@@ -128834,6 +128839,28 @@
    "attempts": 0,
    "slug": "smoke-exit-verdict",
    "type": "harness",
+   "stage": "5"
+  },
+  {
+   "id": "T911",
+   "deps": [
+    "T905"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "scrub-sentence-end",
+   "type": "build",
+   "stage": "5"
+  },
+  {
+   "id": "T912",
+   "deps": [
+    "T898"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "age-stop-school",
+   "type": "build",
    "stage": "5"
   }
  ],
@@ -137598,7 +137625,7 @@
    }
   }
  },
- "updated_at": "2026-11-29T18:29:43Z",
+ "updated_at": "2026-11-29T18:37:20Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",

@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-29T18:29:43Z by runner 8d34454767f3 (actions).
+Updated 2026-11-29T18:37:20Z by runner 8d34454767f3 (actions).
 
-**Idle since 18:20Z; 707 of 842 done; week 41% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 18:20Z; 707 of 844 done; week 41% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 707 of 842 build tasks (owner gates not counted)
+- **Tasks done:** 707 of 844 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 18:20Z (no task in progress)
 - **Week:** 41% used, 112.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:24Z, 5 min before this update
+- **Last run:** 18:37Z, 0 min before this update
 - **Keeper:** last ran 18:21Z, next wake 18:41Z
 
 ## Needs attention
@@ -38,6 +38,7 @@ Updated 2026-11-29T18:29:43Z by runner 8d34454767f3 (actions).
 | T865 | intake: the direct outbox callers and the background quote a | QUEUED | 1 | 66 min | 19:34Z |  |
 
 ### Plan and harness merges on main
+- 18:32Z Plan: age-stop second pre-flight — scrubber sentence boundary, T898 split (D-6090) (#1571)
 - 17:54Z Plan: PF-NEXT8B and CR-T884 fixes, new T910 smoke exit verdict (D-6089) (#1570)
 - 17:24Z Plan: age-stop pre-flight fixes for T905, T898, T899, T906 (D-6087) (#1568)
 - 17:09Z Plan: T908 narrowed chance rerun + T824 page-session check (D-6086) (#1567)
@@ -94,7 +95,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 350 of 414 done
+- stage 5: 350 of 416 done
 - stage 6: 0 of 76 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
