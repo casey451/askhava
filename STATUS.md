@@ -1,18 +1,17 @@
 # Ask Hava build status
 
-Updated 2026-11-29T23:14:04Z by runner 17b699fb5a48 (manual).
+Updated 2026-11-29T23:29:38Z by runner 17b699fb5a48 (actions).
 
-**Idle since 22:21Z; 707 of 844 done; week 44% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 23:27Z; 708 of 844 done; week 44% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 707 of 844 build tasks (owner gates not counted)
+- **Tasks done:** 708 of 844 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 22:21Z (no task in progress)
+- **Lane:** idle since 23:27Z (no task in progress)
 - **Week:** 44% used, 108.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:00Z, 13 min before this update
+- **Last run:** 23:14Z, 15 min before this update
 - **Keeper:** last ran 23:00Z, next wake 23:20Z
 
 ## Needs attention
-- CLAIMS STOPPED: nightly red on e006644297ad, failures_since_green 1; no stage passed its exit test
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - Strict plan check red: 5 problem(s) on tasks still to run (+352 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
@@ -20,7 +19,7 @@ Updated 2026-11-29T23:14:04Z by runner 17b699fb5a48 (manual).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T910 | runner (harness): every finished smoke exit but 0 is red, an | MERGE_PENDING | 1 | 30 min | 22:21Z |  |
+| T910 | runner (harness): every finished smoke exit but 0 is red, an | done | 1 | 30 min | 22:21Z |  |
 | T886 | runner (harness): a reviewer may commit a doc-only fix after | check_failed | 4 | 41 min | 21:02Z | Reviewer after the findings round still ended REVIEW-VERDICT: FINDINGS (head 5f5be9b6d662125f41c513474efac4f10426cee1).  |
 | T886 | runner (harness): a reviewer may commit a doc-only fix after | BLOCKED | 3 | 31 min | 18:20Z |  |
 | T886 | runner (harness): a reviewer may commit a doc-only fix after | QUEUED | 2 | 24 min | 17:37Z |  |
@@ -56,7 +55,7 @@ Updated 2026-11-29T23:14:04Z by runner 17b699fb5a48 (manual).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
-**Tasks merged (throughput only):** 707 of 844
+**Tasks merged (throughput only):** 708 of 844
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -92,7 +91,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 350 of 416 done
+- stage 5: 351 of 416 done
 - stage 6: 0 of 76 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
