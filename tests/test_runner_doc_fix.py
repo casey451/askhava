@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SENTENCE = ("Tag a finding `DOC-ONLY: <file>:<line>` with its exact replacement text only when it changes nothing but "
             "prose in a `.md` file; when every remaining finding is so tagged, make exactly those edits, commit with plain "
             "`git commit` in its own Bash call, re-run `python3 scripts/check_code_docs.py` and "
-            "`python3 scripts/pii_scan.py --root .`, run `git rev-parse HEAD` and end with "
+            "`python3 scripts/pii_scan.py --root .`, both of which must exit 0 and print no problem, run `git rev-parse HEAD` and end with "
             "`REVIEW-VERDICT: APPROVED <new head>`.")
 BRANCH = TASK["branch"]
 PLAN = {"protected_paths": ["docs/k10/guard/"], "shared_paths": ["docs/architecture.md", "app/intake/CLAUDE.md"],
@@ -30,7 +30,8 @@ PLAN = {"protected_paths": ["docs/k10/guard/"], "shared_paths": ["docs/architect
 LIB = ('//! Fake crate.\nconst A: &str = include_str!("../../../docs/k10/inc.md");\n'
        '#[doc = include_str!("../../../docs/k10/doc.md")]\npub struct B;\n'
        'const C: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/k10/env.md");\n'
-       'const R: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");\n')
+       'const R: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");\n'
+       'const S: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../app");\n')
 DOCS = ("a.md", "inc.md", "doc.md", "env.md", "locked.md", "guard/p.md", "b.md")
 FILES = {"kit/tasks.json": json.dumps(PLAN), "app/intake/Cargo.toml": "[package]\n", "app/intake/src/lib.rs": LIB,
          "scripts/check_plan_lock.py": 'LOCKED_FILES = ("docs/k10/locked.md",)\nLOCKED_GLOBS = ("docs/spec/*.md",)\n',
@@ -107,6 +108,14 @@ def test_a_tagged_owned_or_shared_md_fix_approved_over_the_new_head_is_accepted(
     head, reviewer = fix(w, (path,))
     assert verdict(w, head, [reviewer]) == ""
 
+
+
+def test_a_shared_crate_guide_under_a_folder_the_rust_code_resolves_is_accepted(w: dict[str, Any]) -> None:
+    assert "app" in (rp.compiled_in(w["main"], gitter(w["root"])) or [])
+    edit(w["root"], "app/intake/CLAUDE.md", 1)
+    head, reviewer = fix(w, ("app/intake/CLAUDE.md",))
+    assert rp.doc_only(head, TASK, gitter(w["root"]), w["main"]) == ""
+    assert verdict(w, head, [reviewer]) == ""
 
 PATH_REFUSED = {
     "11 added lines": ("docs/k10/a.md", lambda p: p.write_text(p.read_text() + "x\n" * 11)),

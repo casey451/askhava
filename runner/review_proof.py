@@ -304,7 +304,7 @@ def _rev_refuses(rev: str, paths: list[str], task: dict[str, Any], git: Git) -> 
             return f"{path}: not an owned or shared doc path"
         if wip.blocked_paths([path], protected, locked):
             return f"{path}: protected or locked"
-        if any(path == c or (c != "." and path.startswith(c.rstrip("/") + "/")) for c in compiled):
+        if path in compiled:
             return f"{path}: compiled into the Rust code"
     return ""
 
