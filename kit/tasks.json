@@ -33088,6 +33088,7 @@
     "T847",
     "T867",
     "T868",
+    "T907",
     "T869",
     "T870",
     "T876",
@@ -33347,6 +33348,7 @@
     "T847",
     "T867",
     "T868",
+    "T907",
     "T869",
     "T870",
     "T876",
@@ -34167,6 +34169,7 @@
     "T847",
     "T867",
     "T868",
+    "T907",
     "T869",
     "T870",
     "T876",
@@ -35701,6 +35704,7 @@
     "T853",
     "T867",
     "T868",
+    "T907",
     "T869",
     "T870",
     "T876",
@@ -38684,6 +38688,7 @@
     "T825",
     "T867",
     "T868",
+    "T907",
     "T869",
     "T870",
     "T876",
@@ -38796,6 +38801,7 @@
     "T760",
     "T867",
     "T868",
+    "T907",
     "T869",
     "T870",
     "T876",
@@ -38900,6 +38906,7 @@
     "T760",
     "T867",
     "T868",
+    "T907",
     "T869",
     "T870",
     "T876",
@@ -39213,6 +39220,7 @@
     "T825",
     "T867",
     "T868",
+    "T907",
     "T869",
     "T870",
     "T876",
@@ -58551,6 +58559,58 @@
    "branch": "claude/task/T906-age-stop-races",
    "prompt": "kit/prompts/T906.md",
    "acceptance": "`age_stop_races.rs` passes against PostgreSQL with no sleeps (the MovedOn and lock-race cases fail on `main`); `begin_job` re-checks the request under the homeowner lock with its row locked; `models.rs` unchanged; every existing conversation, purge and routing test passes unchanged; two Opus review rounds."
+  },
+  {
+   "id": "T907",
+   "slug": "help-email-leak-scan-uuid",
+   "title": "Tests (harness): TD-OPS-20's help-email leak scan ignores the random request link (flaky test fix)",
+   "goal": "Plan change D-6068 (a flaky test; it failed Coverage on T884 attempt 1, PR #1560, Nov 29, 2026, on Rust code that attempt did not touch; `BUILD_BRIEF.md:272`; CLAUDE.md rule 6: a wrong-test fix, not a weakening; precedent D-5191 (T789), D-5901 (T868)). `tests/integration/tests/help_requests.rs:152` (`td_ops_11_td_ops_20_one_scrubbed_email_at_once`, T151, DONE; TD-OPS-11, TD-OPS-20, OPS-036, PRIV-030) asserts that no `LEAKS` item (`:48`: \"555\", \"example.com\", \"Fake Street\", \"0142\") and no `NAMES` item (`:50`) is in the help email's plain text or subject, but the text also holds the owner link `https://<domain>/owner/help/<request>` (`app/messaging/src/help_requests.rs:139`, `HELP_PAGE_PATH`), whose `request` is a random database UUID, so \"555\" or \"0142\" turns up in it by chance in about 0.5% of runs. Nothing else in the email is random (the business number is the first 8 hex of the fixed `Uuid::from_u128(0xb1)`, the times and the footer are fixed). Fix, keeping the check at least as strict: (1) in that test, before the scan, remove only the exact substring `{HELP_PAGE_PATH}{request}` (the path and this request's UUID, nothing else) from a copy of the text and assert exactly one was removed, so a link that changes shape fails the test; then run the same loop over `LEAKS` chained with `NAMES` against the rest of the text and against the whole subject (the subject holds no link and is not cut). The `contains` checks at `:148` to `:150` stay as they are. Put the cut and the scan in small helper functions so (2) tests the same code. (2) Add a plain `#[test]` (no database) beside it: a text built like the email's last line from a fixed UUID whose hex holds both \"555\" and \"0142\" (for example `Uuid::from_u128(0x0555_0142_0000_4000_8000_0000_0000_0555)`) passes the helper's cut and scan with exactly one cut, and the same text with `928-555-0142` added outside the link fails the scan (assert the helper reports that leak), so the scan provably still catches a partial number in the words. Never shorten, drop, reorder or narrow a `LEAKS` or `NAMES` item (narrowing \"555\" to the full phone was rejected: a partial number in the words must still fail), never cut the domain or any other word, and change no other assertion or case in the file; `help_requests.rs:343` scans scrubbed words only and stays as it is. The planning sweep (D-6068) found no other `tests/` file that scans text holding a random value for \"555\" or \"0142\", so this task changes only its one file. Nothing in the app changes. Functions under 50 lines; add the task's entry to `docs/decisions.md` (it cites D-6068).",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T151"
+   ],
+   "model": "claude-sonnet-5-5",
+   "effort": "low",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "harness"
+   ],
+   "owns": [
+    "tests/integration/tests/help_requests.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "app/messaging/src/help_requests.rs",
+    "docs/spec/ops-recovery.md",
+    "docs/spec/privacy.md"
+   ],
+   "requirements": [
+    "OPS-036",
+    "PRIV-030"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-6068",
+    "D-5191"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 1,
+    "lines": 50,
+    "context_pct": 10
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T907-help-email-leak-scan-uuid",
+   "prompt": "kit/prompts/T907.md",
+   "acceptance": "`cargo test -p askhava-integration --test help_requests` passes against PostgreSQL with every case; the new plain test passes on a fixed link UUID holding \"555\" and \"0142\" and shows `928-555-0142` outside the link still fails the scan; `LEAKS`, `NAMES` and every other assertion are unchanged (`git diff` shows only the cut, the helpers and the new case); the email case passes for any request UUID."
   },
   {
    "id": "T900",
