@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-29T14:36:47Z by runner fd6243520a71 (actions).
+Updated 2026-11-29T14:42:16Z by runner 28db4c4eca1c (actions).
 
-**Idle since 13:59Z; 705 of 840 done; week 37% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 14:38Z; 706 of 840 done; week 37% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 705 of 840 build tasks (owner gates not counted)
+- **Tasks done:** 706 of 840 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 13:59Z (no task in progress)
+- **Lane:** idle since 14:38Z (no task in progress)
 - **Week:** 37% used, 122.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 14:36Z, 0 min before this update
+- **Last run:** 14:37Z, 5 min before this update
 - **Keeper:** last ran 14:36Z, next wake 14:56Z
 
 ## Needs attention
@@ -20,7 +20,7 @@ Updated 2026-11-29T14:36:47Z by runner fd6243520a71 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T907 | Tests (harness): TD-OPS-20's help-email leak scan ignores th | MERGE_PENDING | 1 | 2 h 4 min | 13:59Z |  |
+| T907 | Tests (harness): TD-OPS-20's help-email leak scan ignores th | done | 1 | 2 h 4 min | 13:59Z |  |
 | T884 | runner (harness): the runner smokes every hand-in head itsel | done | 2 | 48 min | 10:28Z | Ci: failure; Coverage: failure / Coverage failed at step: Branch coverage (cargo llvm-cov on the pinned nightly) / test  |
 | T884 | runner (harness): the runner smokes every hand-in head itsel | check_failed | 1 | 2 h 18 min | 08:42Z |  |
 | T865 | intake: the direct outbox callers and the background quote a | done | 2 | 54 min | 05:51Z | review_missing on 236985da14a8 (D-3728): not proven reviewed or worker-made / (b) 7bfbf36579fa Resync: keep D-6029 appen |
@@ -52,7 +52,7 @@ Updated 2026-11-29T14:36:47Z by runner fd6243520a71 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 480 of 736 (65.2%) · partial 247 · unstarted 9
-**Tasks merged (throughput only):** 705 of 840
+**Tasks merged (throughput only):** 706 of 840
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -88,7 +88,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 348 of 412 done
+- stage 5: 349 of 412 done
 - stage 6: 0 of 76 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
