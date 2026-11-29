@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-29T12:57:36Z by runner b45c8d8dcd23 (actions).
+Updated 2026-11-29T13:41:44Z by runner fd6243520a71 (manual).
 
-**Building: T907 in progress since 11:54Z; 705 of 839 done; week 36% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T907 in progress since 11:54Z; 705 of 840 done; week 36% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 705 of 839 build tasks (owner gates not counted)
+- **Tasks done:** 705 of 840 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T907 claimed 11:54Z, lease until 15:57Z
 - **Week:** 36% used, 122.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 12:49Z, 8 min before this update
+- **Last run:** 12:58Z, 43 min before this update
 - **Keeper:** last ran 10:37Z, next wake 10:57Z
 
 ## Needs attention
@@ -30,9 +30,9 @@ Updated 2026-11-29T12:57:36Z by runner b45c8d8dcd23 (actions).
 | T865 | intake: the direct outbox callers and the background quote a | QUEUED | 1 | 66 min | 19:34Z |  |
 | T865 | intake: the direct outbox callers and the background quote a | resync | 1 | 86 min | 17:04Z |  |
 | T857 | intake: `queue_text` and `queue_body` behind the guard; a pa | done | 2 | 87 min | 15:03Z | Reviewer after the findings round still ended FINDINGS (head 087e75d9e56d022ae4ccc32727da20b554b306d1): app/intake/CLAUD |
-| T881 | runner (harness): a blocked or stopped attempt's work is kep | BLOCKED | 1 | 7 min | 13:07Z |  |
 
 ### Plan and harness merges on main
+- 13:12Z Plan: T908 chance-failure rerun (D-6074) (#1563)
 - 09:57Z Plan: T907 help-email leak-scan chance flake fix (D-6068) (#1561)
 - 04:51Z Plan: age-stop pre-flight fixes — scrubber exemption T905, T898 grammar, T899 split to T906 (D-6062) (#1557)
 - 03:10Z Plan: T902 API-error wait; split T903 into delta re-review and T904 effort wiring (D-6061) (#1555)
@@ -48,35 +48,34 @@ Updated 2026-11-29T12:57:36Z by runner b45c8d8dcd23 (actions).
 - 16:34Z Plan: split T849 into T890 (e2e files), T849 (Rust, narrowed) and T891 (served +100-day proof) (D-6034) (#1539)
 - 16:22Z Plan: split docs/architecture.md into an index and part files, re-point QUEUED reads; T885 (D-6022) (#1535)
 - 14:30Z Plan: per-attempt budget (T889, T887) and runner-side E2e/Ally before review (T888) (D-6028) (#1537)
-- 13:29Z Plan: efficiency 2: pre-claim split check, cross-cutting pre-flights, flake-run first, T884 runner-side smoke, T886 doc-only review fixes, T857 narrowed,
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 480 of 736 (65.2%) · partial 247 · unstarted 9
-**Tasks merged (throughput only):** 705 of 839
+**Requirements verified:** 161 of 736 (21.9%) · partial 566 · unstarted 9
+**Tasks merged (throughput only):** 705 of 840
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 30 | 5 | 0 | 35 |
-| ai | 11 | 15 | 3 | 29 |
-| businesses | 37 | 20 | 1 | 58 |
-| calls | 18 | 7 | 0 | 25 |
-| consent | 20 | 15 | 0 | 35 |
-| fees | 24 | 28 | 0 | 52 |
-| intake | 11 | 32 | 1 | 44 |
-| job-cards | 16 | 8 | 0 | 24 |
-| licensing | 41 | 7 | 0 | 48 |
-| lifecycle | 23 | 5 | 0 | 28 |
-| messaging | 24 | 21 | 0 | 45 |
-| ops-recovery | 37 | 16 | 1 | 54 |
-| privacy | 13 | 18 | 0 | 31 |
-| quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 38 | 18 | 0 | 56 |
-| recurring | 10 | 1 | 0 | 11 |
-| security | 27 | 25 | 3 | 55 |
-| terms | 35 | 0 | 0 | 35 |
-| website | 29 | 1 | 0 | 30 |
-| wording | 31 | 1 | 0 | 32 |
+| accessibility | 6 | 29 | 0 | 35 |
+| ai | 0 | 26 | 3 | 29 |
+| businesses | 9 | 48 | 1 | 58 |
+| calls | 1 | 24 | 0 | 25 |
+| consent | 3 | 32 | 0 | 35 |
+| fees | 1 | 51 | 0 | 52 |
+| intake | 2 | 41 | 1 | 44 |
+| job-cards | 3 | 21 | 0 | 24 |
+| licensing | 1 | 47 | 0 | 48 |
+| lifecycle | 0 | 28 | 0 | 28 |
+| messaging | 3 | 42 | 0 | 45 |
+| ops-recovery | 31 | 22 | 1 | 54 |
+| privacy | 4 | 27 | 0 | 31 |
+| quiet-hours | 0 | 9 | 0 | 9 |
+| quotes-pick | 4 | 52 | 0 | 56 |
+| recurring | 3 | 8 | 0 | 11 |
+| security | 7 | 45 | 3 | 55 |
+| terms | 32 | 3 | 0 | 35 |
+| website | 26 | 4 | 0 | 30 |
+| wording | 25 | 7 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
