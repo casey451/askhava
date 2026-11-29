@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-29T16:20:27Z by runner c59c9db05655 (actions).
+Updated 2026-11-29T16:41:26Z by runner 0346de9ed25f (actions).
 
-**Idle since 16:10Z; 706 of 841 done; week 39% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 16:37Z; 707 of 841 done; week 39% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 706 of 841 build tasks (owner gates not counted)
+- **Tasks done:** 707 of 841 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 16:10Z (no task in progress)
+- **Lane:** idle since 16:37Z (no task in progress)
 - **Week:** 39% used, 118.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:20Z, 0 min before this update
+- **Last run:** 16:20Z, 20 min before this update
 - **Keeper:** last ran 16:20Z, next wake 16:40Z
 
 ## Needs attention
@@ -19,7 +19,7 @@ Updated 2026-11-29T16:20:27Z by runner c59c9db05655 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T909 | runner cache (harness): the dev profile drops debug info so  | MERGE_PENDING | 1 | 56 min | 16:10Z |  |
+| T909 | runner cache (harness): the dev profile drops debug info so  | done | 1 | 56 min | 16:10Z |  |
 | T886 | runner (harness): a reviewer may commit a doc-only fix after | QUEUED | 1 | 20 min | 15:05Z | Reviewer after the findings round still ended REVIEW-VERDICT: FINDINGS (head e2dc9105489e2945795c4bbc765690589abacf2b).  |
 | T907 | Tests (harness): TD-OPS-20's help-email leak scan ignores th | done | 1 | 2 h 4 min | 13:59Z |  |
 | T884 | runner (harness): the runner smokes every hand-in head itsel | done | 2 | 48 min | 10:28Z | Ci: failure; Coverage: failure / Coverage failed at step: Branch coverage (cargo llvm-cov on the pinned nightly) / test  |
@@ -47,13 +47,11 @@ Updated 2026-11-29T16:20:27Z by runner c59c9db05655 (actions).
 - 19:09Z Plan: consent review follow-ups T893-T895 (D-6038) and PF-NEWTASKS fixes (D-6039) (#1543)
 - 18:57Z Plan: PF-NEXT8B pre-flight fixes; T878 split into T892 (storage) and T878 (choice) (D-6037) (#1542)
 - 16:43Z Plan: pre-flight fixes for the harness run (D-6035) and the next eight tasks (D-6036) (#1540)
-- 16:34Z Plan: split T849 into T890 (e2e files), T849 (Rust, narrowed) and T891 (served +100-day proof) (D-6034) (#1539)
-- 16:22Z Plan: split docs/architecture.md into an index and part files, re-point QUEUED reads; T885 (D-6022) (#1535)
 
 ## Progress (requirements verified)
 
 **Requirements verified:** 480 of 736 (65.2%) · partial 247 · unstarted 9
-**Tasks merged (throughput only):** 706 of 841
+**Tasks merged (throughput only):** 707 of 841
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -89,7 +87,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 349 of 413 done
+- stage 5: 350 of 413 done
 - stage 6: 0 of 76 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
