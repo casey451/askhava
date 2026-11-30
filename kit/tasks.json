@@ -35591,7 +35591,8 @@
     "T726",
     "T828",
     "T836",
-    "T843"
+    "T843",
+    "T914"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -45367,7 +45368,8 @@
     "docs/brains/accessibility-forms.md",
     "app/portals/src/business_actions.rs",
     "tests/e2e/owner_signin_served.spec.ts",
-    "tests/a11y/fixtures.ts"
+    "tests/a11y/fixtures.ts",
+    "docs/handoff/drafts/T657.md"
    ],
    "requirements": [
     "A11Y-030"
@@ -45379,7 +45381,8 @@
     "D-490",
     "D-4326",
     "D-5670",
-    "D-5954"
+    "D-5954",
+    "D-6115"
    ],
    "cites": [],
    "budget": {
@@ -45394,7 +45397,7 @@
    ],
    "branch": "claude/task/T657-portal-form-error-fields",
    "prompt": "kit/prompts/T657.md",
-   "acceptance": "TD-A11Y-05 passes; `quote_whole_field_gate.rs`, `quote_formats.rs`, the served portal specs and the Ally suite pass unchanged."
+   "acceptance": "TD-A11Y-05 passes; `quote_whole_field_gate.rs`, `quote_formats.rs`, the served portal specs and the Ally suite pass unchanged. `docs/handoff/drafts/T657.md` is an unrun implementation draft (DRAFTS-7, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T658",
@@ -50273,7 +50276,8 @@
     "docs/spec/security.md",
     "app/portals/src/business_left.rs",
     "docs/brains/payments-stripe.md",
-    "docs/brains/rust-production.md"
+    "docs/brains/rust-production.md",
+    "docs/handoff/drafts/T734.md"
    ],
    "requirements": [
     "BIZ-051",
@@ -50296,7 +50300,8 @@
     "D-5314",
     "D-5670",
     "D-5876",
-    "D-5972"
+    "D-5972",
+    "D-6115"
    ],
    "cites": [],
    "budget": {
@@ -50311,7 +50316,7 @@
    ],
    "branch": "claude/task/T734-business-leave-served",
    "prompt": "kit/prompts/T734.md",
-   "acceptance": "TD-BIZ-62 passes through the assembled router; `tests/e2e/business_leave.spec.ts` proves the detached and the `detach_failed` outcome against the stand-in; the door matrix probes the new rows; TD-BIZ-32 and every leave and business portal test pass unchanged; no Stripe key appears in a log line."
+   "acceptance": "TD-BIZ-62 passes through the assembled router; `tests/e2e/business_leave.spec.ts` proves the detached and the `detach_failed` outcome against the stand-in; the door matrix probes the new rows; TD-BIZ-32 and every leave and business portal test pass unchanged; no Stripe key appears in a log line. `docs/handoff/drafts/T734.md` is an unrun implementation draft (DRAFTS-8, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T735",
@@ -50774,7 +50779,8 @@
     "docs/spec/consent.md",
     "docs/spec/security.md",
     "docs/spec/privacy.md",
-    "docs/spec/accessibility.md"
+    "docs/spec/accessibility.md",
+    "docs/handoff/drafts/T740.md"
    ],
    "requirements": [
     "OPS-036",
@@ -50786,7 +50792,8 @@
     "D-3883",
     "D-4726",
     "D-4748",
-    "D-5339"
+    "D-5339",
+    "D-6115"
    ],
    "cites": [],
    "budget": {
@@ -50801,7 +50808,7 @@
    ],
    "branch": "claude/task/T740-owner-help-email-reply",
    "prompt": "kit/prompts/T740.md",
-   "acceptance": "`tests/security/tests/owner_help_email_reply.rs` passes against PostgreSQL; each OPS-036 email case and the business text case is sent once with the reply's exact words; T530's `tests/security/tests/owner_help_reply.rs` passes with only its refusal cases for the askers this task now serves changed to sends, each change citing D-4726. The help-page form refuses a missing or invalid email address and a valid one is answered by email."
+   "acceptance": "`tests/security/tests/owner_help_email_reply.rs` passes against PostgreSQL; each OPS-036 email case and the business text case is sent once with the reply's exact words; T530's `tests/security/tests/owner_help_reply.rs` passes with only its refusal cases for the askers this task now serves changed to sends, each change citing D-4726. The help-page form refuses a missing or invalid email address and a valid one is answered by email. `docs/handoff/drafts/T740.md` is an unrun implementation draft (DRAFTS-7, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T742",
@@ -50842,7 +50849,8 @@
     "docs/spec/ops-recovery.md",
     "docs/spec/privacy.md",
     "docs/spec/messaging.md",
-    "docs/brains/rust-production.md"
+    "docs/brains/rust-production.md",
+    "docs/handoff/drafts/T742.md"
    ],
    "requirements": [
     "OPS-036",
@@ -50857,7 +50865,8 @@
     "D-4748",
     "D-5314",
     "D-5336",
-    "D-5848"
+    "D-5848",
+    "D-6115"
    ],
    "cites": [],
    "budget": {
@@ -50872,7 +50881,7 @@
    ],
    "branch": "claude/task/T742-help-email-asker-address",
    "prompt": "kit/prompts/T742.md",
-   "acceptance": "`tests/integration/tests/help_email_sender.rs` passes against PostgreSQL with every listed case; `tests/integration/tests/help_requests.rs` and `tests/integration/tests/read_inbound.rs` pass unchanged; no log line, audit row, notification or kept message holds a sender address; the address is purged after the TXT-020 window."
+   "acceptance": "`tests/integration/tests/help_email_sender.rs` passes against PostgreSQL with every listed case; `tests/integration/tests/help_requests.rs` and `tests/integration/tests/read_inbound.rs` pass unchanged; no log line, audit row, notification or kept message holds a sender address; the address is purged after the TXT-020 window. `docs/handoff/drafts/T742.md` is an unrun implementation draft (DRAFTS-7, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T743",
@@ -51169,14 +51178,16 @@
     "docs/architecture.md",
     "docs/architecture/02-messaging.md",
     "docs/architecture/12-keeping-this-file-true.md",
-    "docs/code-docs.md"
+    "docs/code-docs.md",
+    "docs/handoff/drafts/T749.md"
    ],
    "requirements": [],
    "tests": [],
    "decisions": [
     "D-763",
     "D-4727",
-    "D-4748"
+    "D-4748",
+    "D-6115"
    ],
    "cites": [],
    "budget": {
@@ -51191,7 +51202,7 @@
    ],
    "branch": "claude/task/T749-retire-business-pick-waiting",
    "prompt": "kit/prompts/T749.md",
-   "acceptance": "No file under `app/`, `tests/` or `scripts/` names `business_pick_waiting`; every template test passes unchanged."
+   "acceptance": "No file under `app/`, `tests/` or `scripts/` names `business_pick_waiting`; every template test passes unchanged. `docs/handoff/drafts/T749.md` is an unrun implementation draft (DRAFTS-8, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T750",
@@ -51833,7 +51844,7 @@
     "T664",
     "T680"
    ],
-   "model": "claude-opus-5-5",
+   "model": "claude-sonnet-5-5",
    "effort": "medium",
    "reviewer_model": "claude-opus-5-5",
    "review_areas": [
@@ -51858,7 +51869,8 @@
    "decisions": [
     "D-1759",
     "D-3974",
-    "D-4788"
+    "D-4788",
+    "D-6115"
    ],
    "cites": [],
    "budget": {
@@ -54837,7 +54849,8 @@
     "tests/integration/tests/close_which.rs",
     "app/intake/src/models.rs",
     "docs/spec/consent.md",
-    "docs/spec/messaging.md"
+    "docs/spec/messaging.md",
+    "docs/handoff/drafts/T824.md"
    ],
    "requirements": [
     "JOB-019",
@@ -54857,7 +54870,8 @@
     "D-6038",
     "D-6086",
     "D-6062",
-    "D-6091"
+    "D-6091",
+    "D-6115"
    ],
    "cites": [],
    "budget": {
@@ -54872,7 +54886,7 @@
    ],
    "branch": "claude/task/T824-close-which-day",
    "prompt": "kit/prompts/T824.md",
-   "acceptance": "`tests/integration/tests/close_which_day.rs` passes against PostgreSQL; a \"Close which?\" at least 24 hours (inclusive) old closes nothing and a lone \"2\" or \"ALL\" then writes no `answered` or `dropped` mark; every close test passes unchanged. `tests/integration/tests/page_close_auth.rs` passes: a wrong session, an SMS-only request, another web request or a closed request on the page close step returns `UnknownRequest` and writes no mark or cancel; the check is `page_reply`'s, called, not copied; the changed lines are at or above 95% branch coverage."
+   "acceptance": "`tests/integration/tests/close_which_day.rs` passes against PostgreSQL; a \"Close which?\" at least 24 hours (inclusive) old closes nothing and a lone \"2\" or \"ALL\" then writes no `answered` or `dropped` mark; every close test passes unchanged. `tests/integration/tests/page_close_auth.rs` passes: a wrong session, an SMS-only request, another web request or a closed request on the page close step returns `UnknownRequest` and writes no mark or cancel; the check is `page_reply`'s, called, not copied; the changed lines are at or above 95% branch coverage. `docs/handoff/drafts/T824.md` is an unrun implementation draft (DRAFTS-8, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T825",
@@ -55537,7 +55551,8 @@
     "docs/code-docs.md",
     "docs/spec/security.md",
     "docs/spec/lifecycle.md",
-    "app/core/src/clock.rs"
+    "app/core/src/clock.rs",
+    "docs/handoff/drafts/T849.md"
    ],
    "requirements": [
     "SEC-035",
@@ -55553,7 +55568,8 @@
     "D-6022",
     "D-6020",
     "D-6034",
-    "D-6039"
+    "D-6039",
+    "D-6115"
    ],
    "cites": [],
    "budget": {
@@ -55568,7 +55584,7 @@
    ],
    "branch": "claude/task/T849-clock-composition",
    "prompt": "kit/prompts/T849.md",
-   "acceptance": "`cargo test --workspace` passes with no existing test edited; the regression tests in `app/server/tests/clock_composition.rs` pass; the old constructors and `settle` keep their signatures; the release build is unchanged; the full e2e and a11y suites pass in `Ci`, and a break in a spec this task does not own is a `PLAN GAP:` report, never a workaround."
+   "acceptance": "`cargo test --workspace` passes with no existing test edited; the regression tests in `app/server/tests/clock_composition.rs` pass; the old constructors and `settle` keep their signatures; the release build is unchanged; the full e2e and a11y suites pass in `Ci`, and a break in a spec this task does not own is a `PLAN GAP:` report, never a workaround. `docs/handoff/drafts/T849.md` is an unrun implementation draft (DRAFTS-5, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T850",
@@ -56094,7 +56110,8 @@
     "app/intake/src/models.rs",
     "app/intake/src/service.rs",
     "app/intake/src/api.rs",
-    "tests/integration/tests/guarded_direct_callers.rs"
+    "tests/integration/tests/guarded_direct_callers.rs",
+    "docs/handoff/drafts/T893.md"
    ],
    "requirements": [
     "TXT-034",
@@ -56109,13 +56126,14 @@
     "D-5848",
     "D-6038",
     "D-6039",
-    "D-6089"
+    "D-6089",
+    "D-6115"
    ],
    "cites": [],
    "budget": {
     "files": 2,
     "lines": 350,
-    "context_pct": 32
+    "context_pct": 36
    },
    "checks": [
     "Ci",
@@ -56124,7 +56142,7 @@
    ],
    "branch": "claude/task/T893-page-zip-auth",
    "prompt": "kit/prompts/T893.md",
-   "acceptance": "`cargo test -p askhava-integration --test page_zip_auth` passes; a wrong session, an SMS-only request, another web request, a sender who is not the request's contact or a closed request on the page ZIP step returns `UnknownRequest` and stores nothing; the right session's in-area ZIP stores the property; the Spanish ZIP ask and re-ask bodies are asserted by text and on the page; the check is `page_reply`'s, called, not copied; the changed lines are at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds."
+   "acceptance": "`cargo test -p askhava-integration --test page_zip_auth` passes; a wrong session, an SMS-only request, another web request, a sender who is not the request's contact or a closed request on the page ZIP step returns `UnknownRequest` and stores nothing; the right session's in-area ZIP stores the property; the Spanish ZIP ask and re-ask bodies are asserted by text and on the page; the check is `page_reply`'s, called, not copied; the changed lines are at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds. `docs/handoff/drafts/T893.md` is an unrun implementation draft (DRAFTS-6, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T864",
@@ -56167,7 +56185,8 @@
     "docs/spec/consent.md",
     "docs/spec/intake.md",
     "docs/spec/messaging.md",
-    "docs/spec/privacy.md"
+    "docs/spec/privacy.md",
+    "docs/handoff/drafts/T864.md"
    ],
    "requirements": [
     "INT-043",
@@ -56185,13 +56204,14 @@
     "D-5918",
     "D-6036",
     "D-6038",
-    "D-6091"
+    "D-6091",
+    "D-6115"
    ],
    "cites": [],
    "budget": {
     "files": 6,
     "lines": 500,
-    "context_pct": 31
+    "context_pct": 36
    },
    "checks": [
     "Ci",
@@ -56200,7 +56220,7 @@
    ],
    "branch": "claude/task/T864-web-dispatch-zip",
    "prompt": "kit/prompts/T864.md",
-   "acceptance": "Every existing test passes unchanged; a web request after the code reaches the coverage line with every reply returned for the page and no new homeowner outbox rows after the code (`open_verified` still queues the consent text, `web_chat.rs:779` to `:794`); a 911 or INT-038 hit in the replay keeps nothing; steps 4 and 5 run through the new seam with every `TextIn` test unchanged; the replayed description is scrubbed and kept once; two Opus review rounds.",
+   "acceptance": "Every existing test passes unchanged; a web request after the code reaches the coverage line with every reply returned for the page and no new homeowner outbox rows after the code (`open_verified` still queues the consent text, `web_chat.rs:779` to `:794`); a 911 or INT-038 hit in the replay keeps nothing; steps 4 and 5 run through the new seam with every `TextIn` test unchanged; the replayed description is scrubbed and kept once; two Opus review rounds. `docs/handoff/drafts/T864.md` is an unrun implementation draft (DRAFTS-6, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it.",
    "copy": true
   },
   {
@@ -56237,7 +56257,8 @@
     "docs/architecture/02-intake.md",
     "docs/code-docs.md",
     "docs/spec/intake.md",
-    "docs/spec/consent.md"
+    "docs/spec/consent.md",
+    "docs/handoff/drafts/T858.md"
    ],
    "requirements": [
     "INT-043",
@@ -56258,13 +56279,14 @@
     "D-5989",
     "D-6036",
     "D-6091",
-    "D-6101"
+    "D-6101",
+    "D-6115"
    ],
    "cites": [],
    "budget": {
     "files": 6,
     "lines": 500,
-    "context_pct": 30
+    "context_pct": 35
    },
    "checks": [
     "Ci",
@@ -56273,7 +56295,7 @@
    ],
    "branch": "claude/task/T858-web-dispatch-questions",
    "prompt": "kit/prompts/T858.md",
-   "acceptance": "TD-INT-30's golden test passes in-process; every existing test passes unchanged; no new homeowner outbox rows after the code; one golden list per path (regular, urgent regular, emergency, night with SAFE); the photo and design markers are written once on a page result; two Opus review rounds. Every page reply during a page-warned hold leads with the INT-004 words; an under-13 page age stop forgets the session in the same transaction; a retried POST whose message_id was applied re-shows the current question from durable markers and stores nothing; after an under-13 stop a retry gets the fresh-chat start (D-6091, D-6101). D-6101 (Fable's ruling 1): The page re-ask after an unusable timing or choice reply calls order_dispatch's `timing_answer` decision (`order_dispatch.rs:1405`, inside `timing_answer`, `:1368`; an anchor-only correction of the ruling's `:1404`, a closing `};`), never a copy."
+   "acceptance": "TD-INT-30's golden test passes in-process; every existing test passes unchanged; no new homeowner outbox rows after the code; one golden list per path (regular, urgent regular, emergency, night with SAFE); the photo and design markers are written once on a page result; two Opus review rounds. Every page reply during a page-warned hold leads with the INT-004 words; an under-13 page age stop forgets the session in the same transaction; a retried POST whose message_id was applied re-shows the current question from durable markers and stores nothing; after an under-13 stop a retry gets the fresh-chat start (D-6091, D-6101). D-6101 (Fable's ruling 1): The page re-ask after an unusable timing or choice reply calls order_dispatch's `timing_answer` decision (`order_dispatch.rs:1405`, inside `timing_answer`, `:1368`; an anchor-only correction of the ruling's `:1404`, a closing `};`), never a copy. `docs/handoff/drafts/T858.md` is an unrun implementation draft (DRAFTS-6, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T859",
@@ -57734,7 +57756,7 @@
    "deps": [
     "T862"
    ],
-   "model": "claude-opus-5-5",
+   "model": "claude-sonnet-5-5",
    "effort": "medium",
    "reviewer_model": "claude-opus-5-5",
    "review_areas": [
@@ -57758,7 +57780,8 @@
    ],
    "tests": [],
    "decisions": [
-    "D-5996"
+    "D-5996",
+    "D-6115"
    ],
    "cites": [],
    "budget": {
@@ -58135,7 +58158,8 @@
     "T883",
     "T884",
     "T886",
-    "T913"
+    "T913",
+    "T914"
    ],
    "owns": [
     "runner/__main__.py",
@@ -58304,7 +58328,8 @@
     "tests/e2e/j1_homeowner.spec.ts"
    ],
    "reads": [
-    "docs/code-docs.md"
+    "docs/code-docs.md",
+    "docs/handoff/drafts/T890.md"
    ],
    "requirements": [],
    "tests": [],
@@ -58314,7 +58339,8 @@
     "D-5998",
     "D-6020",
     "D-6034",
-    "D-6039"
+    "D-6039",
+    "D-6115"
    ],
    "cites": [],
    "budget": {
@@ -58329,7 +58355,7 @@
    ],
    "branch": "claude/task/T890-clock-composition-e2e",
    "prompt": "kit/prompts/T890.md",
-   "acceptance": "The full e2e suite (`main` and `late`) and the a11y suite pass in `Ci` and `Ally`; `git diff origin/main` adds, removes or changes no `expect(` line; the `LATE` hunk of `tests/e2e/playwright.config.ts` equals 182ad72's; `seedPick` without `at` runs the same SQL as on `main`; a break in a spec this task does not own is a `PLAN GAP:` report, never a workaround."
+   "acceptance": "The full e2e suite (`main` and `late`) and the a11y suite pass in `Ci` and `Ally`; `git diff origin/main` adds, removes or changes no `expect(` line; the `LATE` hunk of `tests/e2e/playwright.config.ts` equals 182ad72's; `seedPick` without `at` runs the same SQL as on `main`; a break in a spec this task does not own is a `PLAN GAP:` report, never a workaround. `docs/handoff/drafts/T890.md` is an unrun implementation draft (DRAFTS-5, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T891",
@@ -58357,7 +58383,8 @@
     "docs/code-docs.md",
     "docs/spec/security.md",
     "docs/spec/fees.md",
-    "app/core/src/clock.rs"
+    "app/core/src/clock.rs",
+    "docs/handoff/drafts/T891.md"
    ],
    "requirements": [
     "SEC-035",
@@ -58368,7 +58395,8 @@
     "D-5836",
     "D-6034",
     "D-6039",
-    "D-6089"
+    "D-6089",
+    "D-6115"
    ],
    "cites": [],
    "budget": {
@@ -58383,7 +58411,7 @@
    ],
    "branch": "claude/task/T891-clock-composition-portal",
    "prompt": "kit/prompts/T891.md",
-   "acceptance": "`cargo test -p askhava-server --test clock_composition_portal` passes and `cargo test --workspace` passes with no existing test edited; the advanced charge row is asserted to exist first; the CSV case fails if the statement month is read at the advanced clock; `git diff origin/main -- app/*/src` is empty."
+   "acceptance": "`cargo test -p askhava-server --test clock_composition_portal` passes and `cargo test --workspace` passes with no existing test edited; the advanced charge row is asserted to exist first; the CSV case fails if the statement month is read at the advanced clock; `git diff origin/main -- app/*/src` is empty. `docs/handoff/drafts/T891.md` is an unrun implementation draft (DRAFTS-5, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T896",
@@ -59366,6 +59394,63 @@
    "branch": "claude/task/T913-main-reread-waits",
    "prompt": "kit/prompts/T913.md",
    "acceptance": "`python3 -m pytest tests/test_runner_after_smoke.py tests/test_runner_handin_smoke.py tests/test_runner_smoke_reuse.py tests/test_prehandin.py` passes, the new cases failing against `main`'s runner; every other `tests/test_runner_*.py` passes unchanged; `git diff origin/main -- runner/__main__.py runner/cycle.py .github/ kit/state_schema.json` is empty. D-6103 (Fable's ruling 1, F01): an empty or failed main read is re-read at 10, 20 and 40 s (a fake clock records exactly `MAIN_REREAD_WAITS`, with no wait after the read that worked), never `SMOKE_POLL`; only the sleep assertions at `:339` and `:360` change. T910's test gaps (CR-T910, Opus-verified), each closed with a test: CR-01, a test drives `GitHubEnv.prehandin` through the real `run_command` with fake token vars, where main's gate script exits 1 if any is set, and asserts the hand-in is not red (renaming the temp gate to `gate.sh` fails it); CR-03, 123 and 125 (`timed_out` false) join the red parametrize; CR-04, the gate-child test sets `CARGO_TARGET_DIR` and `CARGO_INCREMENTAL` and asserts the gate sees them unchanged (giving the gate `_smoke_env()` fails it); CR-05, assert `changed == []` and `commits_ahead is None` on the unread-main `vendor_outage` result; CR-06, one `pre_smoke` case whose `pre_run` returns -9 ends with a red after-smoke verdict; CR-07, `_handin_main` treats `TimeoutExpired` or `RuntimeError` from `main_head()` as an unread main, and main's hand-in fetch gets a `MAIN_FETCH_TIMEOUT` (30 s) timeout, with a test; CR-08, `_gate_call` matches only `bash <path ending /prehandin.sh>` (after an optional `env K=V\u2026` prefix), with a test that `git show \u2026:scripts/prehandin.sh` is not a gate call; CR-10, the `AFTER_SMOKE_RED` comment says any finished exit but 0 or 124 (not timed out) is red, D-6089; N1, a test pins `max(sum(MAIN_REREAD_WAITS) + (len(MAIN_REREAD_WAITS) + 1) * MAIN_FETCH_TIMEOUT + PREHANDIN_TIMEOUT, SMOKE_WAIT) < 600`, with `MAIN_REREAD_WAITS == (10, 20, 40)` and `MAIN_FETCH_TIMEOUT == 30` (the remaining smoke wait is not a further 120 s: `_await_after_smoke` waits until `wait_from + smoke_wait`, `SMOKE_WAIT` 450 s from the runner call's start, `runner/github_env.py:105`, `:1001`, `:2995`, so the reads and the gate eat into it). D-6103 (Fable's ruling 6, CR-02): `SMOKE_DROPPED_ENV` adds `CLAUDE_CODE_OAUTH_TOKEN` and `ANTHROPIC_API_KEY`, with a test that neither the smoke nor the gate child sees them (fake values only, never printed). CR-09 and CR-11 are logged residuals, not built."
+  },
+  {
+   "id": "T914",
+   "slug": "lane-cache-test-timeout",
+   "title": "runner (harness): a merged pull request's run hands over to a dispatched run on main so the cache saves, and each smoke test binary gets a 300 s limit with one retry on a timeout only",
+   "goal": "Plan change D-6115 (Fable's efficiency rulings 2 and 3, Nov 30, 2026; Casey: \"Yes\"; an exception to D-6104 ruling 3's \"no new tasks except for safety\"; D-518, D-723, D-2007, D-2028, D-3143). Two speed fixes, in `.github/workflows/backup-runner.yml`, `scripts/smoke.sh`, a new `scripts/test_timeout.sh` and two new tests only. (1) Cache hand-over: a merged pull request's `pull_request` run has the ref `refs/pull/<n>/merge`, which cannot save the cache (on Nov 30 a lane run's save answered \"token has no writable scopes\"; the saves run only from main's ref, `:574`, `:585`, `:598`, `:612`, and `:595` to `:597` say why), so the next job rebuilt cold. The gate's step \"Hourly tick hands over to a dispatched run (D-518)\" (`:143` to `:161`, `id: tick`) already hands a scheduled run to `gh workflow run backup-runner.yml --ref main`; it now does the same for a merged pull request: its `if:` (`:147`) becomes `(github.event_name == 'schedule' || github.event_name == 'pull_request') && steps.check.outputs.run == 'true'`, and a new first block of its `run:` dispatches, for a `pull_request` event only, exactly one run, `gh workflow run backup-runner.yml --ref main --repo \"$GITHUB_REPOSITORY\" -f lane=\"$LANE\"`, with the lane the gate picked (`steps.lane.outputs.lane`, so D-723's merged-lane choice holds), then writes `run=false` and exits 0. When that dispatch fails it writes nothing and exits 0, so the run goes on in this job as today (fail open: no cycle is lost, only the cache save). The step keeps `id: tick`, a name starting \"Hourly tick\", and its schedule lines byte for byte (`tests/test_runner_two_lanes.py:757` to `:759`), and the gate's `run` output (`:62`) is unchanged (`tests/test_ci_workflow.py:450`, `:469` to `:472`). (2) Per-binary test limit: `scripts/smoke.sh:122` runs a plain `cargo test --workspace --locked` with no per-binary limit; on Nov 30 `app/server/tests/static_files_route.rs` hung and the pre-session smoke ran to its 2,100 s cap (`PRE_SMOKE_TIMEOUT`, `runner/github_env.py:86`). An `export` line right before `:122` sets Cargo's target runner for the host triple (`CARGO_TARGET_<TRIPLE>_RUNNER`, the triple from `rustc -vV`, upper-cased with `-` as `_`) to the new `scripts/test_timeout.sh` by absolute path. The line `cargo test --workspace --locked` itself stays word for word (`tests/test_runner_keeper.py:590` to `:600` holds every compile line of smoke.sh to `WARM_COMMANDS`, `runner/github_env.py:113`); `plan_tests` (`:99`) and every other line of smoke.sh are unchanged, and no `.cargo/config.toml` is added. `scripts/test_timeout.sh <binary> [args...]` runs the binary under `timeout --kill-after=10 300` with its arguments unchanged; on exit 124 (a timeout) it prints the binary's file name and the limit to stderr and runs it once more; any other exit status, an assertion failure (libtest's 101) included, is returned at once and never retried, so no test is weakened; a second 124 is returned as 124 with a line saying the binary timed out twice. The limit stays 300 s; a test may shorten it only through one environment variable the script documents, defaulting to 300. A hang now costs at most about 600 s, not the 2,100 s cap. No `runner/` file, `ci.yml` or other workflow changes. Python tests only and no Rust file changes, so `tests/coverage_floor.json` sets no floor. Update `docs/architecture.md` (the backup runner's gate and the smoke) and `docs/decisions.md`.",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T887",
+    "T843"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness",
+    "security"
+   ],
+   "owns": [
+    ".github/workflows/backup-runner.yml",
+    "scripts/smoke.sh",
+    "scripts/test_timeout.sh",
+    "tests/test_runner_pr_handover.py",
+    "tests/test_smoke_timeout.py"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/architecture/harness-runner.md"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-518",
+    "D-723",
+    "D-2007",
+    "D-2028",
+    "D-3143",
+    "D-6104",
+    "D-6115"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 5,
+    "lines": 200,
+    "context_pct": 24
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T914-lane-cache-test-timeout",
+   "prompt": "kit/prompts/T914.md",
+   "acceptance": "`python3 -m pytest tests/test_runner_pr_handover.py tests/test_smoke_timeout.py` passes, and both files fail against `main` (there the tick step never dispatches for a `pull_request` event and `scripts/test_timeout.sh` does not exist); `tests/test_ci_workflow.py`, `tests/test_runner_two_lanes.py`, `tests/test_runner_keeper.py` and every other `tests/test_*.py` that reads backup-runner.yml or smoke.sh pass unchanged; `git diff origin/main -- runner/ .github/workflows/ci.yml .cargo/` is empty. `tests/test_runner_pr_handover.py` runs the tick step's own `run:` text under bash with a fake `gh` on PATH (a fake repo name, a temp `GITHUB_OUTPUT`): a `pull_request` event with LANE 2 makes exactly one call, `workflow run backup-runner.yml --ref main --repo <repo> -f lane=2`, and writes `run=false`; a failing fake `gh` writes no `run=false` and exits 0; a `schedule` event with one lane, and with two free lanes, dispatches exactly as before; the step's `if:` admits `schedule` and `pull_request` and no other event. `tests/test_smoke_timeout.py` drives `scripts/test_timeout.sh` with fake test binaries (small scripts in tmp_path that count their runs): a pass runs once and exits 0; an exit 101 runs once and returns 101 (never retried); a hang under a shortened limit runs twice, prints the binary's name and returns 124; a hang then a pass runs twice and returns 0; arguments reach the binary unchanged; the script's default limit is 300; and the line before `cargo test --workspace --locked` in smoke.sh exports the host triple's target runner as scripts/test_timeout.sh."
   }
  ]
 }
