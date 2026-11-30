@@ -27,7 +27,7 @@ const HEDGES: &[(&str, bool)] = &[
     ("really", false), ("currently", false), ("still", false), ("literally", false),
     ("kinda", false), ("lowkey", false), ("almost", true), ("nearly", true), ("turning", true),
     ("turnin", true), ("going to be", true), ("going to turn", true), ("gonna be", true),
-    ("bout to be", true), ("about to be", true), ("casi", true),
+    ("bout to be", true), ("about to be", true), ("about to turn", true), ("casi", true),
 ];
 /// Hedges before or after `tengo` (D-6102), folded; `casi` is N minus 1.
 #[rustfmt::skip]
@@ -59,6 +59,18 @@ const NON_AGE: &[&str] = &[
     "lbs", "lb", "dollars", "bucks", "$", "minutos", "horas", "dias", "semanas", "meses", "millas",
     "cuadras", "yardas", "pies", "pulgadas", "libras", "dolares", "%", "percent", "por ciento",
 ];
+/// Exact "now" phrases that are a boundary before a clause end (D-6186).
+const NOW: &[&str] = &["right now", "at the moment"];
+/// Months after `in` or `en`: a birthday-calendar boundary after a future or `I turned` lead
+/// (D-6186), folded.
+#[rustfmt::skip]
+const MONTHS: &[&str] = &[
+    "january", "february", "march", "april", "may", "june", "july", "august", "september",
+    "october", "november", "december", "enero", "febrero", "marzo", "abril", "mayo", "junio",
+    "julio", "agosto", "septiembre", "setiembre", "octubre", "noviembre", "diciembre",
+];
+/// The most separator lexemes (a colon or emoji pieces) one bridge crosses (D-6186).
+const MAX_SEPS: usize = 3;
 /// Marks that are a non-age unit only right after the digits (D-6102).
 const PRIMES: &[&str] = &["'", "\"", "′", "″"];
 /// Age units, folded, read longest first: (full, Spanish, bare for the exclusions).
@@ -176,6 +188,8 @@ struct Ctx {
     turned: bool,
     /// A hedge came first, so English `one` may be an age.
     hedged: bool,
+    /// A separator bridged lead and number: the strict boundary looks past later ones (D-6186).
+    sep: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -426,12 +440,17 @@ fn i_leads(t: &Text, i: usize, out: &mut Vec<AgeStop>) {
     }
 }
 
-/// What may follow `I'm`: a cut name, the `under` and minor forms, `age`, up to two hedges, `a`
-/// before a full unit, then the number.
-fn after_im(t: &Text, j: usize, out: &mut Vec<AgeStop>) {
-    let (j, cut) = skip_cut(t, j);
+/// What may follow `I'm`: a colon or emoji separator, a cut name, the `under` and minor forms
+/// (`under` and `not` also after non-future hedges, D-6186), `age`, up to two hedges, `a` before
+/// a full unit, then the number.
+fn after_im(t: &Text, lead: usize, out: &mut Vec<AgeStop>) {
+    let s = skip_seps(t, lead);
+    let (j, cut) = skip_cut(t, s);
     under_forms(t, j, cut, out);
     let (k, count, minus1) = t.hedges(j, HEDGES, 2);
+    if count > 0 && !minus1 {
+        under_forms(t, k, cut, out);
+    }
     if ["a minor", "underage", "under age"]
         .iter()
         .any(|m| t.phrase(k, m).is_some_and(|e| strict(t, e, false)))
@@ -447,6 +466,7 @@ fn after_im(t: &Text, j: usize, out: &mut Vec<AgeStop>) {
         minus1,
         hedged: count > 0,
         cut,
+        sep: s > lead,
         ..Ctx::default()
     };
     if t.is(k, "a") {
@@ -506,12 +526,14 @@ fn spanish_leads(t: &Text, i: usize, out: &mut Vec<AgeStop>) {
         let before = i > 0
             && t.word(i - 1)
                 .is_some_and(|w| TENGO_HEDGES.iter().any(|h| h.0 == w));
-        let (k, count, minus1) = t.hedges(i + 1, TENGO_HEDGES, 2);
+        let s = skip_seps(t, i + 1);
+        let (k, count, minus1) = t.hedges(s, TENGO_HEDGES, 2);
         let c = Ctx {
             need: Need::Spanish,
             excl: true,
             minus1: minus1 || (before && t.is(i - 1, "casi")),
             hedged: count > 0 || before,
+            sep: s > i + 1,
             ..Ctx::default()
         };
         found(t, claim(t, k, c), out);
@@ -641,7 +663,7 @@ fn claim(t: &Text, j: usize, c: Ctx) -> Option<(u32, usize)> {
     if comma_list(t, k) || comma_unit(t, k) || range(t, k, n.val) {
         return None;
     }
-    let (unit, end) = read_unit(t, k);
+    let (unit, end) = unit_after(t, k);
     let age = match unit {
         Unit::NonAge => return None,
         Unit::Age(u) => Some(u),
@@ -665,7 +687,8 @@ fn claim(t: &Text, j: usize, c: Ctx) -> Option<(u32, usize)> {
     let ok = if open {
         !(c.excl && age.is_some_and(|u| u.bare) && excluded(t, end))
     } else {
-        strict(t, end, c.turned)
+        let b = if c.sep { skip_seps(t, end) } else { end };
+        strict(t, b, c.turned) || clause_phrase(t, end, c)
     };
     ok.then(|| (n.val.saturating_sub(u32::from(c.minus1)), end))
 }
@@ -693,7 +716,7 @@ fn digits(t: &Text, j: usize) -> Option<Num> {
     if j > 0 && t.joined(j) && matches!(t.mark(j - 1), Some("#" | "$")) {
         return None;
     }
-    let text = t.0[j].text.as_str();
+    let text = t.0.get(j).filter(|l| l.kind == Kind::Num)?.text.as_str();
     let (text, mut k) = if t.mark(j + 1) == Some("⁄") && t.joined(j + 1) && text.len() > 1 {
         let whole = text.strip_suffix('1').filter(|_| num_is(t, j + 2, "2"));
         whole.map_or((text, j + 1), |w| (w, j + 3))
@@ -704,8 +727,8 @@ fn digits(t: &Text, j: usize) -> Option<Num> {
         return None;
     }
     let val = text.parse().ok()?;
-    if t.joined(k) && t.joined(k + 1) && t.kind(k + 1) == Some(Kind::Num) {
-        let after = t.0[k + 1].text.len();
+    let next = t.0.get(k + 1).filter(|l| !l.sp && l.kind == Kind::Num);
+    if let Some(after) = next.filter(|_| t.joined(k)).map(|l| l.text.len()) {
         match t.mark(k) {
             Some(",") if after != 3 => k += 2,
             Some(".") if after <= 2 => k += 2,
@@ -721,7 +744,8 @@ fn digits(t: &Text, j: usize) -> Option<Num> {
 }
 
 fn num_is(t: &Text, i: usize, digits: &str) -> bool {
-    t.joined(i) && t.kind(i) == Some(Kind::Num) && t.0[i].text == digits
+    t.0.get(i)
+        .is_some_and(|l| !l.sp && l.kind == Kind::Num && l.text == digits)
 }
 
 /// Skips `and a half` or a spaced `1/2` after a number.
@@ -729,7 +753,9 @@ fn half(t: &Text, k: usize) -> usize {
     if let Some(end) = t.phrase(k, "and a half") {
         return end;
     }
-    let one = t.kind(k) == Some(Kind::Num) && t.0[k].text == "1";
+    let one =
+        t.0.get(k)
+            .is_some_and(|l| l.kind == Kind::Num && l.text == "1");
     if one && matches!(t.mark(k + 1), Some("/" | "⁄")) && t.joined(k + 1) && num_is(t, k + 2, "2")
     {
         k + 3
@@ -803,9 +829,51 @@ fn read_unit(t: &Text, k: usize) -> (Unit, usize) {
     (Unit::Age(AGE_UNITS[n].1), more.unwrap_or(end))
 }
 
+/// The unit at `k`; across a bounded colon or emoji separator only an age unit is read, so a
+/// separator never bridges to a non-age unit (D-6186).
+fn unit_after(t: &Text, k: usize) -> (Unit, usize) {
+    let s = skip_seps(t, k);
+    match read_unit(t, s) {
+        (Unit::Age(u), end) if s > k => (Unit::Age(u), end),
+        _ => read_unit(t, k),
+    }
+}
+
+/// Skips up to [`MAX_SEPS`] separators at `k`: a colon or an emoji piece (D-6186).
+fn skip_seps(t: &Text, k: usize) -> usize {
+    let mut m = k;
+    while m < k + MAX_SEPS && t.mark(m).is_some_and(|s| s == ":" || s.chars().all(emoji)) {
+        m += 1;
+    }
+    m
+}
+
+/// An emoji piece: a pictograph, a dingbat, a variation selector or a joiner.
+fn emoji(c: char) -> bool {
+    matches!(u32::from(c), 0x1F000..=0x1FAFF | 0x2600..=0x27BF | 0xFE0F | 0x200D)
+}
+
+/// An exact "now" phrase, or after an N-minus-1 or `I turned` lead `in` or `en` and a month,
+/// at a clause end (the strict boundary) at `k` (INT-038, D-6186).
+fn clause_phrase(t: &Text, k: usize, c: Ctx) -> bool {
+    let month = (c.minus1 || c.turned)
+        && (t.is(k, "in") || t.is(k, "en"))
+        && t.word(k + 1).is_some_and(|w| MONTHS.contains(&w));
+    NOW.iter()
+        .find_map(|p| t.phrase(k, p))
+        .or(month.then_some(k + 2))
+        .is_some_and(|e| strict(t, e, false))
+}
+
 /// Whether the mark at `k` closes a quote an earlier spaced mark opened ("'I'm 12'").
 fn quoted(t: &Text, k: usize) -> bool {
-    (0..k).any(|i| t.0[i].sp && t.0[i].text == t.0[k].text && t.joined(i + 1))
+    let Some(close) = t.0.get(k) else {
+        return false;
+    };
+    t.0.iter()
+        .take(k)
+        .enumerate()
+        .any(|(i, l)| l.sp && l.text == close.text && t.joined(i + 1))
 }
 
 /// The strict boundary after a bare unit or no unit: the end, a mark or symbol (AR-21), a cut, an
