@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-30T02:38:57Z by runner 0777479281ee (actions).
+Updated 2026-11-30T02:40:13Z by runner 0777479281ee (actions).
 
-**Idle since 02:38Z; 709 of 844 done; week 47% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 02:38Z; 709 of 845 done; week 48% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 709 of 844 build tasks (owner gates not counted)
+- **Tasks done:** 709 of 845 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 02:38Z (no task in progress)
-- **Week:** 47% used, 100.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:18Z, 20 min before this update
+- **Week:** 48% used, 100.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
+- **Last run:** 02:39Z, 1 min before this update
 - **Keeper:** last ran 01:34Z, next wake 01:54Z
 
 ## Needs attention
@@ -50,7 +50,6 @@ Updated 2026-11-30T02:38:57Z by runner 0777479281ee (actions).
 - 09:57Z Plan: T907 help-email leak-scan chance flake fix (D-6068) (#1561)
 - 04:51Z Plan: age-stop pre-flight fixes — scrubber exemption T905, T898 grammar, T899 split to T906 (D-6062) (#1557)
 - 03:10Z Plan: T902 API-error wait; split T903 into delta re-review and T904 effort wiring (D-6061) (#1555)
-- 02:40Z Plan: effort wiring and delta re-review harness task T903 (D-6060) (#1554)
 
 ## Progress (requirements verified)
 
