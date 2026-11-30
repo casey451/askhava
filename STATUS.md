@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-30T02:49:54Z by runner eb9b94637fe8 (actions).
+Updated 2026-11-30T03:11:05Z by runner a948c0923319 (actions).
 
-**Idle since 02:38Z; 709 of 845 done; week 48% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 03:07Z; 710 of 845 done; week 48% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 709 of 845 build tasks (owner gates not counted)
+- **Tasks done:** 710 of 845 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 02:38Z (no task in progress)
+- **Lane:** idle since 03:07Z (no task in progress)
 - **Week:** 48% used, 100.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:49Z, 0 min before this update
+- **Last run:** 02:50Z, 21 min before this update
 - **Keeper:** last ran 02:49Z, next wake 03:09Z
 
 ## Needs attention
@@ -19,7 +19,7 @@ Updated 2026-11-30T02:49:54Z by runner eb9b94637fe8 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T889 | runner (harness): the over-budget and suites-failed outcomes | MERGE_PENDING | 1 | 29 min | 02:38Z |  |
+| T889 | runner (harness): the over-budget and suites-failed outcomes | done | 1 | 29 min | 02:38Z |  |
 | T886 | runner (harness): a reviewer may commit a doc-only fix after | done | 5 | 28 min | 23:58Z | Reviewer after the findings round still ended REVIEW-VERDICT: FINDINGS (head 5f5be9b6d662125f41c513474efac4f10426cee1).  |
 | T910 | runner (harness): every finished smoke exit but 0 is red, an | done | 1 | 30 min | 22:21Z |  |
 | T886 | runner (harness): a reviewer may commit a doc-only fix after | check_failed | 4 | 41 min | 21:02Z |  |
@@ -49,12 +49,11 @@ Updated 2026-11-30T02:49:54Z by runner eb9b94637fe8 (actions).
 - 13:12Z Plan: T908 chance-failure rerun (D-6074) (#1563)
 - 09:57Z Plan: T907 help-email leak-scan chance flake fix (D-6068) (#1561)
 - 04:51Z Plan: age-stop pre-flight fixes — scrubber exemption T905, T898 grammar, T899 split to T906 (D-6062) (#1557)
-- 03:10Z Plan: T902 API-error wait; split T903 into delta re-review and T904 effort wiring (D-6061) (#1555)
 
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
-**Tasks merged (throughput only):** 709 of 845
+**Tasks merged (throughput only):** 710 of 845
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -90,7 +89,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 352 of 417 done
+- stage 5: 353 of 417 done
 - stage 6: 0 of 76 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
