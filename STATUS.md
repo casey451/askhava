@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-30T17:23:30Z by runner c2fac0bedca4 (actions).
+Updated 2026-11-30T17:26:05Z by runner c2fac0bedca4 (actions).
 
-**Idle since 16:46Z; 719 of 849 done; week 53% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T917 in progress since 17:25Z; 719 of 849 done; week 53% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 719 of 849 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 16:46Z (no task in progress)
-- **Week:** 53% used, 89.3M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:23Z, 0 min before this update
+- **Lane:** lane 1: T917 claimed 17:25Z, lease until 20:25Z
+- **Week:** 53% used, 88.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
+- **Last run:** 17:23Z, 2 min before this update
 - **Keeper:** last ran 17:23Z, next wake 17:43Z
 
 ## Needs attention
@@ -51,7 +51,6 @@ Updated 2026-11-30T17:23:30Z by runner c2fac0bedca4 (actions).
 - 18:47Z Plan: T886 .md-only doc fixes and PF-NEXT8C fixes (D-6091) (#1572)
 - 18:32Z Plan: age-stop second pre-flight — scrubber sentence boundary, T898 split (D-6090) (#1571)
 - 17:54Z Plan: PF-NEXT8B and CR-T884 fixes, new T910 smoke exit verdict (D-6089) (#1570)
-- 17:24Z Plan: age-stop pre-flight fixes for T905, T898, T899, T906 (D-6087) (#1568)
 
 ## Progress (requirements verified)
 
@@ -84,7 +83,7 @@ Updated 2026-11-30T17:23:30Z by runner c2fac0bedca4 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-11-30T15:39:11Z (week)): week: 104.7M used, 89.3M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-12T13:54:35Z.
+- Pacing (session_reading 2026-11-30T17:23:02Z (week)): week: 106.0M used, 88.0M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-12T15:49:35Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -99,7 +98,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T917 (lease until 2026-11-30T20:25:56Z)
 
 ## Last usage reading
 - {"task": "T898", "at": "2026-11-30T16:46:54Z", "cache_creation_input_tokens": 209329, "cache_read_input_tokens": 4847389, "input_tokens": 101, "output_tokens": 81852}
