@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-11-30T14:55:42Z by runner 977411d8fc37 (actions).
+Updated 2026-11-30T14:55:58Z by runner 977411d8fc37 (actions).
 
-**Building: T903 in progress since 14:21Z; 717 of 846 done; week 51% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 14:55Z; 717 of 846 done; week 51% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 717 of 846 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T903 claimed 14:21Z, lease until 17:36Z
+- **Lane:** idle since 14:55Z (no task in progress)
 - **Week:** 51% used, 92.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 14:54Z, 1 min before this update
 - **Keeper:** last ran 14:13Z, next wake 14:33Z
@@ -19,6 +19,7 @@ Updated 2026-11-30T14:55:42Z by runner 977411d8fc37 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T903 | runner (harness): the reviewer after a findings round review | MERGE_PENDING | 1 | 33 min | 14:55Z |  |
 | T908 | runner (harness): a chance red in a test the task never touc | done | 1 | 36 min | 14:01Z |  |
 | T888 | runner (harness): the runner runs E2e and Ally at hand-in wh | done | 1 | 69 min | 12:23Z |  |
 | T911 | privacy: the street, house and code scans never cross a sent | done | 1 | 71 min | 10:35Z |  |
@@ -98,7 +99,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T903 (lease until 2026-11-30T17:36:43Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T908", "at": "2026-11-30T14:01:38Z", "cache_creation_input_tokens": 192679, "output_tokens": 69724, "input_tokens": 121, "cache_read_input_tokens": 5064095}
+- {"task": "T903", "at": "2026-11-30T14:55:39Z", "output_tokens": 28678, "cache_read_input_tokens": 2397527, "cache_creation_input_tokens": 128088, "input_tokens": 119}
