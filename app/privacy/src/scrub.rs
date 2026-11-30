@@ -278,6 +278,47 @@ const SIGN_OFFS: &[&str] = &[
 ];
 /// Sign-offs that are also everyday words ("best price"): a cue only with a comma after them.
 const COMMA_SIGN_OFFS: &[&str] = &["best"];
+/// TD-AI-33's first list (AI-002, INT-038, D-6062, D-6087, D-6090, D-6102), folded like
+/// [`never_a_name`]: number words and age hedges never cut as a stated name or removed as a vault
+/// or remembered one, whatever the common-words setting holds. Code, not a setting.
+const AGE_WORDS: &[&str] = &[
+    "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen",
+    "sixteen seventeen eighteen nineteen uno dos tres cuatro cinco seis siete ocho nueve diez",
+    "once doce trece catorce quince dieciseis diecisiete dieciocho diecinueve onse dose trese",
+    "catorse quinse diesiseis diesisiete diesiocho only just like almost nearly barely turning",
+    "attending actually really currently going under in a un una solo apenas casi menor gonna",
+    "bout turnin literally kinda lowkey still about even underage estudiante",
+];
+/// TD-AI-33's second list (AI-003, INT-038, D-6087, D-6090, D-6102), folded: the other words the
+/// INT-038 stop (T898) and its pickup exemptions (T912) read. Never removed as a vault or
+/// remembered name; after a trigger kept as a second word (AR-01 in [`second_kept`]).
+const READ_WORDS: &[&str] = &[
+    "im my mi age edad turned tengo soy minor student junior high middle elementary kindergarten",
+    "school grade grado primaria secundaria prepa preparatoria bachillerato nino nina chico chica",
+    "muchacho muchacha ano anos years year old yrs yr yo estoy voy attend acabo cumplir cumpli",
+    "am is es go to at of en el este momento older younger sober married la but pero realidad",
+    "not yet be now rn btw last yesterday today please help casa freshman sophomore pick drop",
+    "recoger dejar por para con de next pls plz and so our the we can need have i lol cuz bc",
+    "because ok tho thanks thx home soon ayer hoy ahora porfa ill will turn on what how where who",
+    "why dont cant mom mommy dad parents alone nobody n do does u you if tbh idk hace secu vengo",
+    "vine paso pickup pick-up drop-off dropoff solamente nomas como los cumplo medio ya y aqui aca",
+    "ahi alli alla desde asi sin que casado casada sola solita months meses iam maybe or half",
+    "grader schooler todavia escuela estudio ando jr hs graduation into behind ago away late out",
+    "from with minute minutes min mins hour hours hr hrs second seconds sec secs day days week",
+    "weeks month mile miles block blocks yard yards yd foot feet ft inch inches pound pounds lb",
+    "lbs dollars bucks minutos horas dias semanas millas cuadras yardas pies pulgadas libras",
+    "dolares percent ciento first third fourth fifth sixth seventh eighth ninth tenth eleventh",
+    "twelfth primer primero segundo tercer tercero cuarto quinto sexto septimo octavo noveno",
+    "decimo undecimo duodecimo",
+];
+/// The T898 and T912 lead words (D-6102): a first word after a trigger or sign-off that is one
+/// is never cut, so "Thanks, I'm 11" and "Gracias, cumplí 12" keep their lead.
+const AGE_LEADS: &[&str] = &[
+    "im", "i", "iam", "ill", "my", "mi", "age", "edad", "tengo", "yo", "cumpli", "acabo", "cumplo",
+    "casi", "estoy", "voy", "ando", "estudio", "soy", "turned",
+];
+/// The T898 age units that, right after a second word, mark it as part of an age (AR-01).
+const AGE_UNITS: &[&str] = &["years", "year", "yrs", "yr", "yo", "ano", "anos"];
 /// Number words and the digits each spells; a tens word ("twenty", "veinte") spells two digits,
 /// its zero taken by a unit word joined to it ("twenty-eight" is 28).
 const NUMBER_WORDS: &[(&str, &str)] = &[
@@ -940,7 +981,9 @@ fn mark_codes(tokens: &[Token], cut: &mut [bool]) {
 /// Names after the AI-002 phrases (up to two words, the first not a common word, D-146), after
 /// a sign-off at the message's end and before "here" at a sentence's start (AI-020, D-2622); a
 /// [`NEVER_A_NAME`] word is never taken, but a first one does not stop the second ("This is Do
-/// Nguyen" still cuts "Nguyen", D-3277). Returns every word removed, lower-cased.
+/// Nguyen" still cuts "Nguyen", D-3277). A first word on [`AGE_WORDS`] or [`AGE_LEADS`] is kept
+/// and the next judged as usual; a second word stays per [`second_kept`] (INT-038, D-6062, D-6102).
+/// Returns every word removed, lower-cased.
 fn mark_stated(tokens: &[Token], common: &CommonWords, cut: &mut [bool]) -> Vec<String> {
     let mut names = Vec::new();
     for i in 0..tokens.len() {
@@ -954,12 +997,15 @@ fn mark_stated(tokens: &[Token], common: &CommonWords, cut: &mut [bool]) -> Vec<
             continue;
         }
         let nameish = |key: &str| is_wordish(key, common) && !never_a_name(key);
-        if nameish(&tokens[n].key) {
+        let first = fold(&tokens[n].key);
+        let first_cut = nameish(&tokens[n].key) && !on(AGE_WORDS, &first) && !age_lead(&first);
+        if first_cut {
             cut[n] = true;
             names.push(tokens[n].key.clone());
         }
         let ends_clause = tokens[n].text.ends_with(|c: char| !c.is_alphanumeric());
-        if !ends_clause && tokens.get(n + 1).is_some_and(|t| nameish(&t.key)) {
+        let second = |t: &Token| nameish(&t.key) && !second_kept(tokens, n + 1, first_cut);
+        if !ends_clause && tokens.get(n + 1).is_some_and(second) {
             cut[n + 1] = true;
             names.push(tokens[n + 1].key.clone());
         }
@@ -1029,11 +1075,7 @@ fn here_start(tokens: &[Token], i: usize, common: &CommonWords) -> Option<usize>
 /// are never names while "Ya-Ting" and "Ortiz-de-la-Rosa" still are (CON-010, AI-020, D-2621,
 /// D-3277).
 fn never_a_name(key: &str) -> bool {
-    let folded: String = key
-        .to_lowercase()
-        .nfd()
-        .filter(|&c| c != '\'' && !is_combining_mark(c))
-        .collect();
+    let folded = fold(key);
     let mut parts = folded
         .split(|c: char| !c.is_alphanumeric())
         .filter(|part| !part.is_empty())
@@ -1041,9 +1083,50 @@ fn never_a_name(key: &str) -> bool {
     parts.peek().is_some() && parts.all(|part| NEVER_A_NAME.contains(&part))
 }
 
+/// `key` lower-cased, accents off by NFD and dropping combining marks, apostrophes dropped
+/// (CON-010, D-2621, D-6102).
+fn fold(key: &str) -> String {
+    key.to_lowercase()
+        .nfd()
+        .filter(|&c| c != '\'' && !is_combining_mark(c))
+        .collect()
+}
+
+/// Whether the folded `word` is one of the space-separated words of `list` (D-6102).
+fn on(list: &[&str], word: &str) -> bool {
+    list.iter()
+        .flat_map(|line| line.split_whitespace())
+        .any(|w| w == word)
+}
+
+/// Whether the folded `word` starts a T898 or T912 lead (INT-038, D-6102).
+fn age_lead(word: &str) -> bool {
+    AGE_LEADS.contains(&word)
+}
+
+/// Whether the second word after a trigger, word `j`, stays (INT-038, D-6087, D-6102 AR-01): one
+/// on [`AGE_WORDS`] always; one on [`READ_WORDS`] when the first word was kept, or else only
+/// before a digit, a number word, an [`AGE_WORDS`] word or an age unit ("I'm Ana Miles and"
+/// still loses "Miles", "This is Zelda I'm 12" keeps "I'm").
+fn second_kept(tokens: &[Token], j: usize, first_cut: bool) -> bool {
+    let word = fold(&tokens[j].key);
+    if on(AGE_WORDS, &word) {
+        return true;
+    }
+    let cue = |t: &Token| {
+        let next = fold(&t.key);
+        next.starts_with(|c: char| c.is_ascii_digit())
+            || on(AGE_WORDS, &next)
+            || AGE_UNITS.contains(&next.as_str())
+            || NUMBER_WORDS.iter().any(|&(w, _)| w == next)
+    };
+    on(READ_WORDS, &word) && (!first_cut || tokens.get(j + 1).is_some_and(cue))
+}
+
 /// Every word of the vault name, common words too ("Joy Early"), and of each remembered name, but
 /// never a [`NEVER_A_NAME`] word, so a name stored before D-2621 that is one is ignored (AI-003,
-/// AI-020, CON-010).
+/// AI-020, CON-010), nor an [`AGE_WORDS`] or [`READ_WORDS`] word, so a child's stated age reaches
+/// the INT-038 stop (AI-003, D-6087; accepted residual: such a name word stays).
 fn mark_known(tokens: &[Token], known: &Known<'_>, memory: &NameMemory, cut: &mut [bool]) {
     let vault = known.vault_name.map(|n| n.expose_secret().to_owned());
     let mut names: Vec<String> = vault
@@ -1056,7 +1139,13 @@ fn mark_known(tokens: &[Token], known: &Known<'_>, memory: &NameMemory, cut: &mu
         })
         .collect();
     names.extend(memory.names.iter().map(|n| n.expose_secret().to_owned()));
-    names.retain(|n| n.chars().count() >= 2 && !never_a_name(n));
+    names.retain(|n| {
+        let word = fold(n);
+        n.chars().count() >= 2
+            && !never_a_name(n)
+            && !on(AGE_WORDS, &word)
+            && !on(READ_WORDS, &word)
+    });
     for (i, t) in tokens.iter().enumerate() {
         let bare = t.key.strip_suffix("'s").unwrap_or(&t.key);
         if names.iter().any(|n| n == bare) {
