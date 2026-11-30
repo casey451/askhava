@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-30T21:17:59Z by runner a3d90d2a9fe3 (actions).
+Updated 2026-11-30T21:23:40Z by runner eb04ae107861 (actions).
 
 **Building: T918 in progress since 20:53Z; 722 of 855 done; week 56% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,10 +8,30 @@ Updated 2026-11-30T21:17:59Z by runner a3d90d2a9fe3 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T918 claimed 20:53Z, lease until 00:17Z
 - **Week:** 56% used, 82.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:16Z, 1 min before this update
+- **Last run:** 21:18Z, 5 min before this update
 - **Keeper:** last ran 20:56Z, next wake 23:56Z
 
 ## Needs attention
+- BLOCKED T849: Ci: failure; Python: failure
+Python failed at step: Unit, contract and drill tests (pytest)
+WARN T799: goal 7173 chars, over the 5500 cap (state or base unread)
+WARN T817: goal 9356 chars, over the 5500 cap (state or base unread)
+WARN T820: goal 6941 chars, over the 5500 cap (state or base unread)
+WARN T843: goal 13750 chars, over the 5500 cap (state or base unread)
+WARN T856: goal 5669 chars, over the 5500 cap (state or base unread)
+WARN T867: goal 6176 chars, over the 5500 cap (state or base unread)
+WARN T878: goal 8222 chars, over the 5500 cap (state or base unread)
+ERROR T920: stale, differs from the template output
+checked 855 prompts, 1 problems
+=========================== short test summary info ============================
+FAILED tests/test_gen_prompts.py::test_real_prompts_are_current - AssertionError: assert 1 == 0
+ +  where 1 = <function main at 0x722ceb4f0cc0>(['--root', '/home/runner/work/askhava/askhava', '--check'])
+ +    where <function main at 0x722ceb4f0cc0> = gp.main
+1 failed, 6314 passed, 20 skipped in 333.99s (0:05:33)
+##[error]Process completed with exit code 1.
+Ci failed at step: All five jobs passed
+Checks: success, Lint and slow tests: success, Python: failure, Coverage: success, E2e: success
+##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T862 (since 2026-11-30T20:53:27Z, no attempt used; a plan change fixes it): T862: dependency T917 is DONE but its owned file app/privacy/src/tests/scrub_review_vectors.rs is not on main
@@ -20,7 +40,7 @@ Updated 2026-11-30T21:17:59Z by runner a3d90d2a9fe3 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T849 | server: the e2e web binary serves J1/J2 business time from t | MERGE_PENDING | 6 | 75 min | 20:43Z | PLAN GAP: tests/e2e/j1_homeowner.spec.ts:302 (not owned by T849; the per-IP limit is in app/portals/src/pick_flow.rs:846 |
+| T849 | server: the e2e web binary serves J1/J2 business time from t | check_failed | 6 | 75 min | 20:43Z | PLAN GAP: tests/e2e/j1_homeowner.spec.ts:302 (not owned by T849; the per-IP limit is in app/portals/src/pick_flow.rs:846 |
 | T917 | privacy: the scrubber's age guard never lets a phone or addr | done | 2 | 90 min | 20:12Z | Reviewer 2 on head 01222a4bc7afb6c4a84712392fa72ad423ae249f: both earlier findings fixed, but two new findings: / 1. app |
 | T890 | e2e (harness): j1_homeowner in `late`, `ownerSql` dated at ` | done | 1 | 83 min | 19:00Z |  |
 | T917 | privacy: the scrubber's age guard never lets a phone or addr | QUEUED | 1 | 66 min | 18:32Z |  |
