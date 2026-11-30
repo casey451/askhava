@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-30T14:01:39Z by runner f38f8dad8fe7 (actions).
+Updated 2026-11-30T14:01:54Z by runner f38f8dad8fe7 (actions).
 
 **Building: T898 in progress since 13:03Z; 716 of 846 done; week 51% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 716 of 846 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T898 claimed 13:03Z, lease until 16:21Z; lane 2: T908 claimed 13:25Z, lease until 16:42Z
+- **Lane:** lane 1: T898 claimed 13:03Z, lease until 16:21Z
 - **Week:** 51% used, 93.2M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 13:57Z, 3 min before this update
+- **Last run:** 13:57Z, 4 min before this update
 - **Keeper:** last ran 13:57Z, next wake 16:24Z
 
 ## Needs attention
@@ -19,6 +19,7 @@ Updated 2026-11-30T14:01:39Z by runner f38f8dad8fe7 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T908 | runner (harness): a chance red in a test the task never touc | MERGE_PENDING | 1 | 36 min | 14:01Z |  |
 | T888 | runner (harness): the runner runs E2e and Ally at hand-in wh | done | 1 | 69 min | 12:23Z |  |
 | T911 | privacy: the street, house and code scans never cross a sent | done | 1 | 71 min | 10:35Z |  |
 | T914 | runner (harness): a merged pull request's run hands over to  | done | 1 | 35 min | 08:43Z |  |
@@ -98,7 +99,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T898 (lease until 2026-11-30T16:21:39Z)
-- lane 2: T908 (lease until 2026-11-30T16:42:35Z)
 
 ## Last usage reading
-- {"task": "T888", "at": "2026-11-30T12:23:16Z", "cache_creation_input_tokens": 343735, "input_tokens": 261, "cache_read_input_tokens": 10447132, "output_tokens": 115428}
+- {"task": "T908", "at": "2026-11-30T14:01:38Z", "cache_creation_input_tokens": 192679, "output_tokens": 69724, "input_tokens": 121, "cache_read_input_tokens": 5064095}
