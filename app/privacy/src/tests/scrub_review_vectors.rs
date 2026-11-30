@@ -20,6 +20,8 @@ const REGRESSIONS: &[(&str, &str)] = &[
     ("I'm 12 5 0142", "I'm [removed]"),
     ("I'm 5, 5, 5, 5, 1, 4, 2.", "I'm [removed]"),
     ("I'm 12, 13, 14, 5", "I'm [removed]"),
+    ("I'm 12 double 5 0142", "I'm [removed]"),
+    ("I'm 12 dash 5 0142", "I'm [removed]"),
     ("I'm 20 Sample St", "I'm [removed]"),
     ("1234. Sample St", "[removed]"),
     ("Address: 1234. Sample", "Address: [removed]"),
