@@ -155,6 +155,10 @@ import stage_exit
 
 STARTERS = ("actions", "routine", "manual")
 HANDOFF = ".git/runner_handoff.json"  # local only: the session that claimed, for --after and --renew
+# The task efforts kit/tasks.json allows (scripts/validate_tasks.py) and the levels the CLI takes: `claude --effort`
+# and the Agent tool's `effort` parameter, Claude Code 2.1.322 (D-6168).
+TASK_EFFORTS = ("low", "medium", "high")
+CLI_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 
 
 def now_utc() -> datetime:
@@ -191,6 +195,8 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     ap.add_argument("--pre-smoke", action="store_true", help="run the start routine's smoke before the session (D-2028)")
     ap.add_argument("--resolve-merges", action="store_true", help="close already-merged MERGE_PENDING tasks before the smoke (D-3141)")
     ap.add_argument("--model-fallback", default="", help="with --after: the window's model was refused; the error line (D-2225)")
+    ap.add_argument("--effort-applied", help="with --after, when the hand-off carries `effort`: the effort step 3's worker "
+                    "ran at; anything but a level the CLI takes is recorded as `unknown` (D-6060, D-6101)")
     ap.add_argument("--session-model", nargs="?", const="", default=None, metavar="STATE_FILE",
                     help="print the orchestrating session's model; STATE_FILE: kit/state.json as read from claude/kit-state (D-2225)")
     ap.add_argument("--model-refused", type=Path, help="the session's execution file: record a refused window model (D-2225)")
@@ -199,6 +205,8 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         ap.error("--note needs --renew (D-5988)")
     if args.role is not None and not args.renew:
         ap.error("--role needs --renew (D-6035)")
+    if args.effort_applied is not None and not args.after:
+        ap.error("--effort-applied needs --after (D-6060)")
     if args.suites and (args.after or args.renew):
         ap.error("--suites runs alone, before --after (D-6028)")
     return args
@@ -499,6 +507,32 @@ def delta_review(settings: Path) -> bool:
     except (OSError, ValueError, AttributeError):
         return False
     return value is True
+
+
+def effort_tasks(settings: Path) -> list[str]:
+    """kit/runner.json "effort_tasks" (D-6060, D-6061): the task IDs whose first attempt's hand-off carries the
+    task's `effort`. `[]` when the file or key is missing or unreadable, or the value is not a list whose every
+    item is a string (one bad item rejects the whole list)."""
+    try:
+        value = json.loads(settings.read_text(encoding="utf-8")).get("effort_tasks", [])
+    except (OSError, ValueError, AttributeError):
+        return []
+    return value if isinstance(value, list) and all(isinstance(item, str) for item in value) else []
+
+
+def handoff_effort(tid: str, task: dict[str, Any], resync: bool, listed: list[str]) -> str | None:
+    """The task's `effort` for the hand-off (D-6060, D-6061): only for a listed task on `attempts` 0 (a free
+    requeue keeps 0, so it keeps it) that is not a resync, and only a level kit/tasks.json allows; else None."""
+    if tid not in listed or resync or int(task.get("attempts", 0)) != 0:
+        return None
+    effort = task.get("effort")
+    return effort if effort in TASK_EFFORTS else None
+
+
+def effort_applied(value: str | None) -> str:
+    """The `effort_applied` an `--after` row records when the hand-off carries `effort` (D-6060, D-6101): the
+    passed level when the CLI takes it (`claude --effort` and the Agent tool's `effort`), else `unknown`."""
+    return value if value in CLI_EFFORTS else "unknown"
 
 
 def owner_paths(codeowners: Path) -> tuple[str, ...]:
@@ -1016,6 +1050,8 @@ def write_handoff(cfg: cycle.Config, env: GitHubEnv) -> dict[str, Any]:
         info["model_window"] = model_window.handoff_block(mark, own, task.get("reviewer_model"), alias_for)
     if delta_review(ROOT / "kit" / "runner.json"):  # off: no key at all, today's hand-off byte for byte (D-6060)
         info["delta_review"] = True
+    if effort := handoff_effort(tid, task, bool(env.prepared.get("resync")), effort_tasks(ROOT / "kit" / "runner.json")):
+        info["effort"] = effort  # empty list, a retry or a resync: no key at all, today's hand-off (D-6060, D-6061)
     if not env.dry_run:
         (ROOT / HANDOFF).write_text(json.dumps(info), encoding="utf-8")
     return info
@@ -1357,9 +1393,12 @@ def main(argv: list[str] | None = None) -> int:
         return session_model(args)
     with tempfile.TemporaryDirectory() as outbox:
         cfg, env = build(args, Path(outbox))
+        handed = read_handoff() if args.after else {}  # read before close_handoff removes it (D-6060)
         result = run(args, cfg, env)
         report: dict[str, Any] = {"result": result, "session": cfg.session, "starter": env.starter, "runner_sha": env.runner_sha,
                                   "changed": cycle_diff(env), "log": env.log}
+        if "effort" in handed:  # only an --after row of an attempt whose hand-off carried `effort` (D-6060, D-6101)
+            report["effort_applied"] = effort_applied(args.effort_applied)
         if result == "handed_off":
             report["handoff"] = write_handoff(cfg, env)
         if args.after and not args.dry_run:
