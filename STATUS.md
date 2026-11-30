@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-30T18:31:28Z by runner 01222a4bc7af (actions).
+Updated 2026-11-30T18:32:30Z by runner 01222a4bc7af (actions).
 
-**Building: T917 in progress since 17:25Z; 720 of 849 done; week 53% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T890 in progress since 17:36Z; 720 of 849 done; week 53% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 720 of 849 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T917 claimed 17:25Z, lease until 21:31Z; lane 2: T890 claimed 17:36Z, lease until 21:28Z
+- **Lane:** lane 2: T890 claimed 17:36Z, lease until 21:28Z
 - **Week:** 53% used, 87.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:28Z, 2 min before this update
+- **Last run:** 18:31Z, 0 min before this update
 - **Keeper:** last ran 17:23Z, next wake 17:43Z
 
 ## Needs attention
@@ -19,6 +19,7 @@ Updated 2026-11-30T18:31:28Z by runner 01222a4bc7af (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T917 | privacy: the scrubber's age guard never lets a phone or addr | QUEUED | 1 | 66 min | 18:32Z | Reviewer 2 on head 01222a4bc7afb6c4a84712392fa72ad423ae249f: both earlier findings fixed, but two new findings: / 1. app |
 | T898 | intake: the INT-038 age check reads every own-age and school | done | 2 | 57 min | 16:46Z | Second reviewer (head 5ed57f061ff6e5aa60039ffefa03b0a4d6eea025) finding: app/intake/src/age.rs:601 (strict_end) and AFTE |
 | T904 | runner (harness): the hand-off carries effort for the worker | done | 1 | 37 min | 16:19Z |  |
 | T898 | intake: the INT-038 age check reads every own-age and school | QUEUED | 1 | 40 min | 15:38Z |  |
@@ -48,7 +49,6 @@ Updated 2026-11-30T18:31:28Z by runner 01222a4bc7af (actions).
 - 20:33Z Plan: pre-claim drafts for T910, T889, T887 (D-6093) (#1575)
 - 19:48Z Plan: T886 last-attempt hardening (D-6092) (#1574)
 - 18:47Z Plan: T886 .md-only doc fixes and PF-NEXT8C fixes (D-6091) (#1572)
-- 18:32Z Plan: age-stop second pre-flight — scrubber sentence boundary, T898 split (D-6090) (#1571)
 
 ## Progress (requirements verified)
 
@@ -96,8 +96,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T917 (lease until 2026-11-30T21:31:28Z)
+- nothing
 - lane 2: T890 (lease until 2026-11-30T21:28:23Z)
 
 ## Last usage reading
-- {"task": "T898", "at": "2026-11-30T16:46:54Z", "cache_creation_input_tokens": 209329, "cache_read_input_tokens": 4847389, "input_tokens": 101, "output_tokens": 81852}
+- {"task": "T917", "at": "2026-11-30T18:32:22Z", "output_tokens": 77396, "cache_creation_input_tokens": 261975, "cache_read_input_tokens": 5988166, "input_tokens": 186}
