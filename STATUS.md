@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-11-30T16:19:26Z by runner 2dae4c84f418 (actions).
+Updated 2026-11-30T16:19:44Z by runner 2dae4c84f418 (actions).
 
-**Building: T904 in progress since 15:42Z; 718 of 849 done; week 52% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T898 in progress since 15:49Z; 718 of 849 done; week 52% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 718 of 849 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T904 claimed 15:42Z, lease until 18:59Z; lane 2: T898 claimed 15:49Z, lease until 19:15Z
+- **Lane:** lane 2: T898 claimed 15:49Z, lease until 19:15Z
 - **Week:** 52% used, 89.3M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 16:15Z, 4 min before this update
 - **Keeper:** last ran 15:39Z, next wake 15:59Z
@@ -19,6 +19,7 @@ Updated 2026-11-30T16:19:26Z by runner 2dae4c84f418 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T904 | runner (harness): the hand-off carries effort for the worker | MERGE_PENDING | 1 | 37 min | 16:19Z |  |
 | T898 | intake: the INT-038 age check reads every own-age and school | QUEUED | 1 | 40 min | 15:38Z | Second reviewer (head 5ed57f061ff6e5aa60039ffefa03b0a4d6eea025) finding: app/intake/src/age.rs:601 (strict_end) and AFTE |
 | T903 | runner (harness): the reviewer after a findings round review | done | 1 | 33 min | 14:55Z |  |
 | T908 | runner (harness): a chance red in a test the task never touc | done | 1 | 36 min | 14:01Z |  |
@@ -98,8 +99,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T904 (lease until 2026-11-30T18:59:16Z)
+- nothing
 - lane 2: T898 (lease until 2026-11-30T19:15:08Z)
 
 ## Last usage reading
-- {"task": "T898", "at": "2026-11-30T15:38:50Z", "cache_creation_input_tokens": 293785, "cache_read_input_tokens": 4965451, "input_tokens": 129, "output_tokens": 94116}
+- {"task": "T904", "at": "2026-11-30T16:19:22Z", "cache_creation_input_tokens": 146763, "input_tokens": 112, "cache_read_input_tokens": 3323355, "output_tokens": 35933}
