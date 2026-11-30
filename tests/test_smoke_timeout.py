@@ -5,8 +5,11 @@ Fake test binaries are small scripts in tmp_path that count their runs; a hang r
 
 from __future__ import annotations
 
+import os
 import re
+import signal
 import subprocess
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -80,7 +83,42 @@ def test_arguments_reach_the_binary_unchanged(tmp_path: Path) -> None:
 def test_the_limit_defaults_to_300_and_never_lengthens() -> None:
     text = SCRIPT.read_text(encoding="utf-8")
     assert re.search(r"^limit=300$", text, re.M)
-    assert "timeout --kill-after=10 \"${limit}\" \"$@\"" in text
+    assert "timeout --foreground --kill-after=10 \"${limit}\" \"$@\" || rc=$?" in text
+
+
+def _alive(pid: int) -> bool:
+    """True while `pid` runs; a zombie waiting to be reaped counts as gone."""
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return False
+    return stat.rsplit(")", 1)[1].split()[0] != "Z"
+
+
+def test_killing_the_wrapper_process_group_ends_the_binary(tmp_path: Path) -> None:
+    pid_file = tmp_path / "pid"
+    binary = _binary(tmp_path, f'echo $$ > "{pid_file}"\nexec sleep 60')
+    wrapper = subprocess.Popen(["bash", str(SCRIPT), str(binary)], env={"PATH": "/usr/bin:/bin"},
+                               start_new_session=True)
+    try:
+        deadline = time.monotonic() + 20
+        while not (pid_file.exists() and pid_file.read_text(encoding="utf-8").strip()):
+            assert time.monotonic() < deadline, "the fake binary never started"
+            time.sleep(0.05)
+        pid = int(pid_file.read_text(encoding="utf-8"))
+        assert _alive(pid)
+        os.killpg(wrapper.pid, signal.SIGKILL)
+        wrapper.wait(timeout=10)
+        deadline = time.monotonic() + 10
+        while _alive(pid) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert not _alive(pid)
+    finally:
+        if wrapper.poll() is None:
+            wrapper.kill()
+        left = pid_file.read_text(encoding="utf-8").strip() if pid_file.exists() else ""
+        if left and _alive(int(left)):
+            os.kill(int(left), signal.SIGKILL)
 
 
 def _limit_used(tmp_path: Path, value: str | None) -> str:
@@ -88,7 +126,7 @@ def _limit_used(tmp_path: Path, value: str | None) -> str:
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     fake = bin_dir / "timeout"
-    fake.write_text(f'#!/usr/bin/env bash\necho "$2" > "{tmp_path}/limit"\nexit 0\n', encoding="utf-8")
+    fake.write_text(f'#!/usr/bin/env bash\necho "$3" > "{tmp_path}/limit"\nexit 0\n', encoding="utf-8")
     fake.chmod(0o755)
     env = {"PATH": f"{bin_dir}:/usr/bin:/bin"} | ({"TEST_TIMEOUT_SECS": value} if value is not None else {})
     subprocess.run(["bash", str(SCRIPT), "/bin/true"], env=env, check=True, timeout=30)

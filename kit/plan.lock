@@ -82,7 +82,7 @@
   "scripts/split_arch_notes.py": "3a7eb99b3c19760b0011036c1e2c06ae32cb750e242ce99ab6104f07d712a7da",
   "scripts/split_crate_doc.py": "9a01aead037ba1c4249fc076dce86987b731defd23e5a68ee8f72e7ba8595a17",
   "scripts/stage_exit.py": "06d0c202d7e8850c5574e99c4286ba4bb97934541249409e2dd054e831ccf799",
-  "scripts/test_timeout.sh": "a646fe9a7547f467e545544b7535b698b609b5fd858a27434fd0d97865dcbe4f",
+  "scripts/test_timeout.sh": "f0d9a05d8d24f63ecba9f0b0e7c5b8273b704284b697f15c65ce1cf56c7346bb",
   "scripts/trace_spec.py": "b02fc82e47428091cf86b6413fe86d782c23a81f45923aec1dec67b93701aacd",
   "scripts/validate_tasks.py": "91b08be10bbfe02be075f1d1a8b74ce04af99dd4ac7483f30025dcedd4b1514b"
  },
