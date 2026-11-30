@@ -1,0 +1,387 @@
+//! T734, TD-BIZ-62 (BIZ-051, BIZ-054, SEC-038; D-5670, D-5876, D-5972).
+//! Assembled router with real PostgreSQL and signed-in business actors; fake data only.
+//! BLOCKED: fake detach injection, adapter constructor and money fixture composition must be
+//! added by T734; no invented public seam or cross-schema SQL in this server test.
+
+use std::net::SocketAddr;
+use std::sync::{Arc, Mutex, PoisonError};
+
+use askhava_businesses::api::{
+    AccountStatus, Acting, AskedBy, Checks, Event, Roles, add_member, add_owner, apply, business,
+    create, pause_self, reason_asked, record_reason, record_session_step_up,
+};
+use askhava_core::api::{MIGRATOR, SystemClock};
+use askhava_portals::api::{
+    CookieJar, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress, SignInMail,
+    csrf_token, current_session, ensure_pre_session, signin_post, signin_request,
+};
+use askhava_privacy::api::{Vault, mailbox_for};
+use askhava_server::{Hooks, RouterParts, build_router};
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::extract::ConnectInfo;
+use axum::http::{HeaderMap, Method, Request, header};
+use axum::routing::post;
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use secrecy::{ExposeSecret, SecretString};
+use sqlx::types::Uuid;
+use sqlx::{PgConnection, PgPool};
+use tower::ServiceExt;
+
+const HOST: &str = "askhava.test";
+const LEAVE: &str = "/b/leave";
+const PAUSE: &str = "/b/pause-reason";
+
+/// A fake vault.
+fn vault() -> Vault {
+    let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
+    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    Vault::new(&key(0x52), &key(0x62), &url).expect("vault")
+}
+
+/// The assembled router, with no vendor configured.
+fn app(pool: &PgPool) -> Router {
+    let hooks: Hooks = (None, None, None, None);
+    build_router(pool.clone(), Router::new(), RouterParts::from(hooks))
+}
+
+/// A same-origin form with the signed-in jar.
+fn request(method: Method, path: &str, jar: &CookieJar, body: &str) -> Request<Body> {
+    let csrf = csrf_token(jar).unwrap_or_default();
+    let cookies: Vec<String> = jar
+        .iter()
+        .map(|c| format!("{}={}", c.name(), c.value()))
+        .collect();
+    let mut request = Request::builder()
+        .method(method)
+        .uri(path)
+        .header(header::HOST, HOST)
+        .header(header::COOKIE, cookies.join("; "))
+        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .header("sec-fetch-site", "same-origin")
+        .header(header::ORIGIN, format!("https://{HOST}"))
+        .body(Body::from(format!("csrf={csrf}{body}")))
+        .expect("request");
+    let peer = SocketAddr::from(([203, 0, 113, 7], 40_000));
+    request.extensions_mut().insert(ConnectInfo(peer));
+    request
+}
+
+/// The status, the `Location`, the cookies set and the body text.
+async fn answer(app: &Router, request: Request<Body>) -> (u16, String, Vec<String>, String) {
+    let response = app.clone().oneshot(request).await.expect("answer");
+    let (parts, body) = response.into_parts();
+    let location = (parts.headers.get(header::LOCATION))
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default()
+        .to_owned();
+    let cookies = (parts.headers.get_all(header::SET_COOKIE).iter())
+        .filter_map(|v| v.to_str().ok()?.split(';').next().map(str::to_owned))
+        .filter(|pair| !pair.ends_with('='))
+        .collect();
+    let bytes = to_bytes(body, 1 << 22).await.expect("body");
+    let text = String::from_utf8_lossy(&bytes).into_owned();
+    (parts.status.as_u16(), location, cookies, text)
+}
+
+/// The one sign-in address of one person; the link it "emails" is kept.
+struct OneMail {
+    to: SignInAddress,
+    sent: Mutex<Option<String>>,
+}
+
+impl SignInMail for OneMail {
+    /// The fixture address.
+    async fn addresses(
+        &self,
+        _: &mut PgConnection,
+        _: &str,
+    ) -> Result<Vec<SignInAddress>, PortalsError> {
+        Ok(vec![self.to])
+    }
+
+    /// Capture the fake link.
+    async fn send_link(
+        &self,
+        _: &mut PgConnection,
+        _: SignInAddress,
+        link: &SecretString,
+    ) -> Result<(), PortalsError> {
+        let token = link.expose_secret().rsplit('/').next().map(str::to_owned);
+        *self.sent.lock().unwrap_or_else(PoisonError::into_inner) = token;
+        Ok(())
+    }
+}
+
+/// The person at `to` signed in through the emailed link.
+async fn signed_in(pool: &PgPool, to: SignInAddress) -> CookieJar {
+    let mail = Arc::new(OneMail {
+        to,
+        sent: Mutex::default(),
+    });
+    let routes = Router::new()
+        .route(SIGNIN_ROUTE, post(signin_request::<OneMail>))
+        .route(SIGNIN_LINK_ROUTE, post(signin_post::<OneMail>));
+    let signin =
+        SignIn::new(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail)).into_router(routes);
+    let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
+    let ask = request(
+        Method::POST,
+        SIGNIN_ROUTE,
+        &jar,
+        "&email=person%40example.invalid",
+    );
+    answer(&signin, ask).await;
+    let token = (mail.sent.lock().unwrap_or_else(PoisonError::into_inner)).clone();
+    let path = format!("/b/sign-in/{}", token.expect("a link emailed"));
+    let (_, _, cookies, _) = answer(&signin, request(Method::POST, &path, &jar, "")).await;
+    let mut headers = HeaderMap::new();
+    headers.insert(header::COOKIE, cookies.join("; ").parse().expect("cookies"));
+    CookieJar::from_headers(&headers)
+}
+
+/// A fake business: its owner and a "Cards and quotes" member, each signed in, with their IDs.
+struct Team {
+    business: Uuid,
+    owner: (Uuid, CookieJar),
+    member: (Uuid, CookieJar),
+}
+
+/// Sign in the owner and a non-owner through the existing mail fixture.
+async fn team(pool: &PgPool) -> Team {
+    let (mut db, now) = (pool.acquire().await.expect("db"), Timestamp::now());
+    let owner_email = format!("zelda-{}@example.invalid", Uuid::new_v4());
+    let owner_box = mailbox_for(&mut db, &vault(), &owner_email).await;
+    let member_email = format!("member-{}@example.invalid", Uuid::new_v4());
+    let member_box = mailbox_for(&mut db, &vault(), &member_email).await;
+    let (owner_box, member_box) = (owner_box.expect("mailbox"), member_box.expect("mailbox"));
+    let business = create(&mut db, false, now).await.expect("business");
+    let owner = add_owner(&mut db, business, owner_box, now).await;
+    let owner = owner.expect("owner");
+    let by = Acting {
+        business,
+        member: owner,
+    };
+    let cards = Roles::new(true, false).expect("roles");
+    let member = add_member(&mut db, by, member_box, cards, now).await;
+    let member = member.expect("member");
+    drop(db);
+    let to = |mailbox| SignInAddress { business, mailbox };
+    Team {
+        business,
+        owner: (owner, signed_in(pool, to(owner_box)).await),
+        member: (member, signed_in(pool, to(member_box)).await),
+    }
+}
+
+/// Records a passed step-up for `member` `ago` before now, in the session of `jar` (D-5314).
+async fn stepped_up(
+    pool: &PgPool,
+    (business, (member, jar)): (Uuid, &(Uuid, CookieJar)),
+    ago: SignedDuration,
+) {
+    let (mut db, now) = (pool.acquire().await.expect("db"), Timestamp::now());
+    let at = now.checked_sub(ago).expect("time");
+    let signed = current_session(&mut db, jar, now).await.expect("read");
+    let id = signed.expect("signed in").id();
+    let by = Acting {
+        business,
+        member: *member,
+    };
+    record_session_step_up(&mut db, by, id, at)
+        .await
+        .expect("step-up");
+}
+
+/// Read the complete HTTP response, retaining cache and cookie headers.
+async fn full(app: &Router, req: Request<Body>) -> (u16, HeaderMap, String) {
+    let response = app.clone().oneshot(req).await.expect("response");
+    let (parts, body) = response.into_parts();
+    let bytes = to_bytes(body, 1 << 22).await.expect("body");
+    (parts.status.as_u16(), parts.headers, String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// Every leave and pause response must prohibit storage.
+fn no_store(headers: &HeaderMap) {
+    assert!(headers.get(header::CACHE_CONTROL).and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.contains("no-store")));
+}
+
+/// Check state through the business and portal APIs, not their tables.
+async fn unchanged(pool: &PgPool, t: &Team) {
+    let mut db = pool.acquire().await.expect("db");
+    assert_ne!(business(&mut db, t.business).await.expect("business").status, AccountStatus::Removed);
+    assert!(!reason_asked(&mut db, t.business).await.expect("reason"));
+    for jar in [&t.owner.1, &t.member.1] {
+        assert!(current_session(&mut db, jar, Timestamp::now()).await.expect("session").is_some());
+    }
+}
+
+/// Owner sees the optional reason and member cannot leave even with fresh step-up.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_biz_62_member_cannot_leave(pool: PgPool) {
+    let a = app(&pool);
+    let t = team(&pool).await;
+    let (status, headers, text) = full(&a, request(Method::GET, LEAVE, &t.owner.1, "")).await;
+    assert_eq!(status, 200);
+    no_store(&headers);
+    assert!(text.contains("id=\"leave-reason\""));
+    assert!(text.contains("/static/portals/forms.css"));
+    let (status, headers, _) = full(&a, request(Method::GET, LEAVE, &t.member.1, "")).await;
+    assert_eq!(status, 303);
+    assert_eq!(headers.get(header::LOCATION).and_then(|v| v.to_str().ok()), Some("/b"));
+    no_store(&headers);
+    stepped_up(&pool, (t.business, &t.member), SignedDuration::from_secs(30)).await;
+    let (status, headers, text) = full(&a, request(Method::POST, LEAVE, &t.member.1, "&reason=busy")).await;
+    assert_eq!(status, 403);
+    no_store(&headers);
+    assert!(!text.contains("id=\"left\""));
+    unchanged(&pool, &t).await;
+}
+
+/// A stale code challenges without side effects; deliberate fresh submission leaves.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_biz_62_stale_code_requires_step_up(pool: PgPool) {
+    let a = app(&pool);
+    let t = team(&pool).await;
+    stepped_up(&pool, (t.business, &t.owner), SignedDuration::from_mins(6)).await;
+    let (status, headers, text) = full(&a, request(Method::POST, LEAVE, &t.owner.1, "&reason=fee")).await;
+    assert_eq!(status, 200);
+    no_store(&headers);
+    assert!(text.contains("Confirm it&#x27;s you") || text.contains("Confirm it's you"));
+    assert!(text.contains("name=\"return\" value=\"/b/leave\""));
+    unchanged(&pool, &t).await;
+    stepped_up(&pool, (t.business, &t.owner), SignedDuration::from_secs(30)).await;
+    unchanged(&pool, &t).await;
+    assert_left(&a, &pool, &t).await;
+}
+
+/// A successful POST returns the real left screen, clears the cookie and kills every session.
+async fn assert_left(a: &Router, pool: &PgPool, t: &Team) {
+    let (status, headers, text) = full(a, request(Method::POST, LEAVE, &t.owner.1, "&reason=busy")).await;
+    assert_eq!(status, 200);
+    no_store(&headers);
+    assert!(text.contains("id=\"left\""));
+    let cookie = headers.get_all(header::SET_COOKIE).iter().filter_map(|v| v.to_str().ok())
+        .find(|v| v.starts_with("__Host-askhava-session=")).expect("session removal");
+    for attr in ["Max-Age=0", "Secure", "HttpOnly", "Path=/", "SameSite=Lax"] {
+        assert!(cookie.contains(attr), "missing cookie attribute");
+    }
+    assert!(!cookie.to_ascii_lowercase().contains("domain="));
+    let mut db = pool.acquire().await.expect("db");
+    assert_eq!(business(&mut db, t.business).await.expect("business").status, AccountStatus::Removed);
+    assert!(reason_asked(&mut db, t.business).await.expect("reason"));
+    for jar in [&t.owner.1, &t.member.1] {
+        assert!(current_session(&mut db, jar, Timestamp::now()).await.expect("session").is_none());
+    }
+    drop(db);
+    let (status, headers, text) = full(a, request(Method::GET, LEAVE, &t.owner.1, "")).await;
+    assert!((400..500).contains(&status));
+    no_store(&headers);
+    assert!(!text.contains("id=\"leave-reason\""));
+}
+
+/// Fresh owner leaves; another business retains its status, reason and sessions.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_biz_62_owner_leaves_and_ends_sessions(pool: PgPool) {
+    let a = app(&pool);
+    let t = team(&pool).await;
+    let other = team(&pool).await;
+    stepped_up(&pool, (t.business, &t.owner), SignedDuration::from_secs(30)).await;
+    assert_left(&a, &pool, &t).await;
+    unchanged(&pool, &other).await;
+    // BLOCKED: seed real pick/outbox/ledger/card/link fixtures and inject the new assembled
+    // router's fake CardDetach. Assert one PICK-047/046 per pick, none for Done or paused
+    // homeowner, other business untouched, ledger retained and no charge; see handoff table.
+}
+
+/// A self-pause old enough to ask, using actual business transitions.
+async fn paused(pool: &PgPool, t: &Team, days: i64) {
+    let mut db = pool.acquire().await.expect("db");
+    let at = Timestamp::now().checked_sub(SignedDuration::from_hours(days * 24)).expect("time");
+    let checks = Checks { code_done: true, match_passed: true, flagged: false };
+    apply(&mut db, t.business, Event::Checked(checks), askhava_ops::api::Actor::Business(t.business), at)
+        .await.expect("active");
+    pause_self(&mut db, t.business, at).await.expect("paused");
+}
+
+/// A due self-pause asks once; answer/skip does not alter status or pause date.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_biz_62_pause_reason_is_optional_once(pool: PgPool) {
+    let a = app(&pool);
+    let t = team(&pool).await;
+    paused(&pool, &t, 15).await;
+    let (status, headers, text) = full(&a, request(Method::GET, PAUSE, &t.owner.1, "")).await;
+    assert_eq!(status, 200);
+    no_store(&headers);
+    assert_eq!(text.matches("type=\"radio\"").count(), 6);
+    assert!(text.find("id=\"reason-busy\"").expect("busy") < text.find("id=\"reason-few_jobs\"").expect("few jobs"));
+    assert!(!text.contains(" checked"));
+    let mut db = pool.acquire().await.expect("db");
+    let before = business(&mut db, t.business).await.expect("business");
+    assert!(!reason_asked(&mut db, t.business).await.expect("reason"));
+    drop(db);
+    for form in ["", "&reason=fee"] {
+        let (status, headers, _) = full(&a, request(Method::POST, PAUSE, &t.owner.1, form)).await;
+        assert_eq!(status, 303);
+        no_store(&headers);
+        assert_eq!(headers.get(header::LOCATION).and_then(|v| v.to_str().ok()), Some("/b"));
+    }
+    let mut db = pool.acquire().await.expect("db");
+    let after = business(&mut db, t.business).await.expect("business");
+    assert_eq!((after.status, after.pause_reason, after.status_changed_at), (before.status, before.pause_reason, before.status_changed_at));
+    assert!(reason_asked(&mut db, t.business).await.expect("reason"));
+    drop(db);
+    let (status, headers, _) = full(&a, request(Method::GET, PAUSE, &t.owner.1, "")).await;
+    assert_eq!(status, 303);
+    no_store(&headers);
+    assert_eq!(headers.get(header::LOCATION).and_then(|v| v.to_str().ok()), Some("/b"));
+    // BLOCKED: inspect persisted answer and routing/fees via approved test boundary;
+    // exact 14-day HTTP clock and billing-only member fixture still needed.
+}
+
+/// Previously answered reason is not asked on leave.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_biz_62_leave_does_not_ask_again(pool: PgPool) {
+    let a = app(&pool);
+    let t = team(&pool).await;
+    let mut db = pool.acquire().await.expect("db");
+    record_reason(&mut db, t.business, (AskedBy::Paused, None), Timestamp::now()).await.expect("answer");
+    drop(db);
+    let (status, headers, text) = full(&a, request(Method::GET, LEAVE, &t.owner.1, "")).await;
+    assert_eq!(status, 200);
+    no_store(&headers);
+    assert!(!text.contains("id=\"leave-reason\""));
+}
+
+/// Neither POST may mutate on a cross-site, wrong-token, duplicate or unknown field.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_biz_62_cross_site_wrong_csrf_and_invalid_form_store_nothing(pool: PgPool) {
+    let a = app(&pool);
+    let t = team(&pool).await;
+    paused(&pool, &t, 15).await;
+    stepped_up(&pool, (t.business, &t.owner), SignedDuration::from_secs(30)).await;
+    for path in [LEAVE, PAUSE] {
+        let mut cross = request(Method::POST, path, &t.owner.1, "&reason=busy");
+        cross.headers_mut().insert(header::ORIGIN, "https://attacker.example".parse().expect("origin"));
+        cross.headers_mut().insert("sec-fetch-site", "cross-site".parse().expect("site"));
+        let mut wrong = request(Method::POST, path, &t.owner.1, "");
+        *wrong.body_mut() = Body::from("csrf=wrong&reason=busy");
+        let mut missing = request(Method::POST, path, &t.owner.1, "");
+        *missing.body_mut() = Body::from("reason=busy");
+        for req in [cross, wrong, missing,
+            request(Method::POST, path, &t.owner.1, "&reason=busy&reason=fee"),
+            request(Method::POST, path, &t.owner.1, "&unexpected=yes")] {
+            let (status, headers, _) = full(&a, req).await;
+            assert!((400..500).contains(&status));
+            no_store(&headers);
+            unchanged(&pool, &t).await;
+        }
+    }
+}
+
+// BLOCKED: td_biz_62_detach_failure_does_not_undo_leave and
+// td_biz_62_adapter_posts_detach_and_redacts_errors require the new public composition
+// seam and adapter entry point. Do not substitute direct domain calls for route proof.

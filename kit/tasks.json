@@ -50474,7 +50474,8 @@
     "D-5670",
     "D-5876",
     "D-5972",
-    "D-6115"
+    "D-6115",
+    "D-6209"
    ],
    "cites": [],
    "budget": {
@@ -50489,7 +50490,7 @@
    ],
    "branch": "claude/task/T734-business-leave-served",
    "prompt": "kit/prompts/T734.md",
-   "acceptance": "TD-BIZ-62 passes through the assembled router; `tests/e2e/business_leave.spec.ts` proves the detached and the `detach_failed` outcome against the stand-in; the door matrix probes the new rows; TD-BIZ-32 and every leave and business portal test pass unchanged; no Stripe key appears in a log line. `docs/handoff/drafts/T734.md` is an unrun implementation draft (DRAFTS-8, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
+   "acceptance": "TD-BIZ-62 passes through the assembled router; `tests/e2e/business_leave.spec.ts` proves the detached and the `detach_failed` outcome against the stand-in; the door matrix probes the new rows; TD-BIZ-32 and every leave and business portal test pass unchanged; no Stripe key appears in a log line. `docs/handoff/drafts/T734.md` is an unrun implementation draft (DRAFTS-8, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-4/business_leave_route.rs.txt`, `docs/handoff/drafts/TESTS-4/door_matrix.rs.txt`, `docs/handoff/drafts/TESTS-4/business_leave.spec.ts.txt`), and the overseer ran them (route tests 0/6 pass, door_matrix 15 pass and 1 fail; the draft changes door_matrix's admission rule for /b/pause-reason only (D-5876), which the reviewer checks; `docs/handoff/drafts/TESTS-4/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T735",
@@ -59280,13 +59281,14 @@
     "D-6061",
     "D-6100",
     "D-6101",
-    "D-6104"
+    "D-6104",
+    "D-6209"
    ],
    "cites": [],
    "budget": {
     "files": 3,
     "lines": 200,
-    "context_pct": 12
+    "context_pct": 16
    },
    "checks": [
     "Ci",
@@ -59295,7 +59297,7 @@
    ],
    "branch": "claude/task/T902-merge-wait-skip",
    "prompt": "kit/prompts/T902.md",
-   "acceptance": "`python3 -m pytest tests/test_runner_merge_wait.py tests/test_ci_workflow.py tests/test_workflow_shell.py` passes, each on-switch case failing against `main` and each off-parity case shown failing once with the new branch forced on (uncommitted run; command and result in the report); every other `tests/test_runner_*.py` and workflow test passes unchanged; `git diff origin/main -- runner/cycle.py runner/__main__.py runner/github_env.py` is empty; the gate job's `permissions` are unchanged; actionlint reports nothing new on `backup-runner.yml`."
+   "acceptance": "`python3 -m pytest tests/test_runner_merge_wait.py tests/test_ci_workflow.py tests/test_workflow_shell.py` passes, each on-switch case failing against `main` and each off-parity case shown failing once with the new branch forced on (uncommitted run; command and result in the report); every other `tests/test_runner_*.py` and workflow test passes unchanged; `git diff origin/main -- runner/cycle.py runner/__main__.py runner/github_env.py` is empty; the gate job's `permissions` are unchanged; actionlint reports nothing new on `backup-runner.yml`. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-4/test_runner_merge_wait.py.txt`), and the overseer ran them (4 pass, 27 fail; 14 import the runner.merge_wait module this task adds; `docs/handoff/drafts/TESTS-4/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T903",
@@ -59742,7 +59744,8 @@
    "decisions": [
     "D-6158",
     "D-6165",
-    "D-6167"
+    "D-6167",
+    "D-6209"
    ],
    "cites": [
     "stand_ins/twilio.py:235",
@@ -59768,7 +59771,7 @@
    ],
    "branch": "claude/task/T915-real-fake-mms-inbound",
    "prompt": "kit/prompts/T915.md",
-   "acceptance": "`python3 -m pytest tests/contract/test_stand_in_server.py` passes unchanged legacy tests plus new cases: opt-in returns canonical exact account/message/media URL, signed final fields verify and tampering fails; authenticated local GET returns a real 640x480 PNG (check IHDR, CRC and inflated RGB rows, not just signature); metadata agrees; two media have distinct SIDs, local DELETE leaves 404, no auth gives 401; hostile Host cannot change canonical URL or local storage; malformed opt-in/types give 400 with no partial mutation; plain/legacy MMS and STOP/START behavior unchanged. Run Rust tests added in picture_media.rs/base.rs/sms.rs/config.rs with `cargo test --locked -p askhava-server --lib picture_media` both default and `--features askhava-core/test-control` and targeted adapter tests under both modes. Positive fake-build test: actual TwilioPictureMedia gets the exact valid fake bytes from configured loopback and deletes through existing client (assert auth, account and path); exercise capped/status/redirect/timeout handling, wrong account, wrong host, bad SID/query/fragment and nonloopback config with zero outbound requests for refused URLs, no fallback. Prove selector rejects live/test, sandbox and feature-off for fake fetch, without contacting real Twilio; real guard regression tests unchanged. `tests/integration/tests/picture_text_delete.rs`, the privacy re-encode/photo tests, existing media parser and adapter delete tests, full smoke and Ci/Twin/Ally pass. New positive HTTP contract and composition tests must fail against pre-change main (missing canonical fixture / worker stand-in read), not just compile a helper. T222 is downstream; its full signed MMS journey must demonstrate real cleaned photo storage and provider deletion, not seeded SQL, mocked media source or rewritten signature. No vendor network or feature enabling in manifests/Dockerfile. `docs/handoff/drafts/T915.md` is an unrun implementation draft (DRAFTS-14, D-6167, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
+   "acceptance": "`python3 -m pytest tests/contract/test_stand_in_server.py` passes unchanged legacy tests plus new cases: opt-in returns canonical exact account/message/media URL, signed final fields verify and tampering fails; authenticated local GET returns a real 640x480 PNG (check IHDR, CRC and inflated RGB rows, not just signature); metadata agrees; two media have distinct SIDs, local DELETE leaves 404, no auth gives 401; hostile Host cannot change canonical URL or local storage; malformed opt-in/types give 400 with no partial mutation; plain/legacy MMS and STOP/START behavior unchanged. Run Rust tests added in picture_media.rs/base.rs/sms.rs/config.rs with `cargo test --locked -p askhava-server --lib picture_media` both default and `--features askhava-core/test-control` and targeted adapter tests under both modes. Positive fake-build test: actual TwilioPictureMedia gets the exact valid fake bytes from configured loopback and deletes through existing client (assert auth, account and path); exercise capped/status/redirect/timeout handling, wrong account, wrong host, bad SID/query/fragment and nonloopback config with zero outbound requests for refused URLs, no fallback. Prove selector rejects live/test, sandbox and feature-off for fake fetch, without contacting real Twilio; real guard regression tests unchanged. `tests/integration/tests/picture_text_delete.rs`, the privacy re-encode/photo tests, existing media parser and adapter delete tests, full smoke and Ci/Twin/Ally pass. New positive HTTP contract and composition tests must fail against pre-change main (missing canonical fixture / worker stand-in read), not just compile a helper. T222 is downstream; its full signed MMS journey must demonstrate real cleaned photo storage and provider deletion, not seeded SQL, mocked media source or rewritten signature. No vendor network or feature enabling in manifests/Dockerfile. `docs/handoff/drafts/T915.md` is an unrun implementation draft (DRAFTS-14, D-6167, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-4/test_stand_in_server.py.txt`), and the overseer ran them (52 pass, 23 fail; existing tests unchanged; `docs/handoff/drafts/TESTS-4/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T916",
@@ -60020,7 +60023,8 @@
     "D-6148",
     "D-6149",
     "D-6150",
-    "D-6186"
+    "D-6186",
+    "D-6209"
    ],
    "cites": [],
    "budget": {
@@ -60035,7 +60039,7 @@
    ],
    "branch": "claude/task/T919-age-stop-false-stops-and-tiers",
    "prompt": "kit/prompts/T919.md",
-   "acceptance": "Every fix row and extra named in RULINGS.md sections 4 and 5 gives its exact expected result both directly and after scrub (on T917's merged scrubber); T918's tests, every CR-AGE2 control row and every contrast in RULINGS.md still pass; no prefix of any row panics; every existing test passes unchanged; a correction chain of 1,000 hops returns without stack overflow in under one second. `cargo test -p askhava-intake` and `cargo test -p askhava-privacy` pass. A row that cannot be fixed without changing an existing assertion is a `PLAN GAP:` naming both, never a changed expectation. Two full Opus review rounds (this task removes stops)."
+   "acceptance": "Every fix row and extra named in RULINGS.md sections 4 and 5 gives its exact expected result both directly and after scrub (on T917's merged scrubber); T918's tests, every CR-AGE2 control row and every contrast in RULINGS.md still pass; no prefix of any row panics; every existing test passes unchanged; a correction chain of 1,000 hops returns without stack overflow in under one second. `cargo test -p askhava-intake` and `cargo test -p askhava-privacy` pass. A row that cannot be fixed without changing an existing assertion is a `PLAN GAP:` naming both, never a changed expectation. Two full Opus review rounds (this task removes stops). D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-T919/age_stop_review_false_stops.rs.txt`), and the overseer ran them (182 pass, 42 fail on main before T918 merged; rerun on T918's merged main, where T918-scope rows pass; `docs/handoff/drafts/TESTS-T919/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T920",
