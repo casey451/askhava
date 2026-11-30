@@ -188,8 +188,7 @@ struct Ctx {
     turned: bool,
     /// A hedge came first, so English `one` may be an age.
     hedged: bool,
-    /// A colon or emoji separator bridged the lead to the number: separators after the number are
-    /// looked through before the strict boundary (D-6186).
+    /// A separator bridged lead and number: the strict boundary looks past later ones (D-6186).
     sep: bool,
 }
 
