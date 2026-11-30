@@ -42,6 +42,7 @@ usage from the transcripts themselves (D-170: ~/.claude/projects/<proj>/<session
 
 from __future__ import annotations
 
+import contextvars
 import dataclasses
 import functools
 import glob
@@ -128,7 +129,7 @@ PREHANDIN_CAP = 3000  # and at most this many characters of them (the end kept),
 # A fix round's head (D-3530): `--after` runs the full scripts/smoke.sh on it itself, in the background as D-2560's
 # `--pre-smoke` (PRE_SMOKE_HEAD), keyed to the head in the local hand-off file; runner/__main__.py holds on these.
 AFTER_SMOKE_PENDING = "runner smoke pending"  # how a still-running run's log starts
-AFTER_SMOKE_RED = "runner smoke red"  # how a red run's log starts (smoke exit 1)
+AFTER_SMOKE_RED = "runner smoke red"  # how a red run's log starts: any finished exit but 0 or 124, not timed out (D-6089)
 UPDATE_ATTEMPTS = 5  # update_state's read-transform-push tries (D-515)
 UPDATE_ERRORS = (RuntimeError, ValueError, OSError, subprocess.SubprocessError)  # a failed read or push: one lost try
 RUNNER_FILES = (STATE_FILE, NIGHTLY_FILE, ANSWERS_FILE, RUNNER_LOG, "STATUS.md", "PROGRESS.md", "inbox", "outbox")
@@ -190,7 +191,7 @@ def run_command(args: list[str], stdin: str | None, cwd: Path) -> tuple[int, str
         return done.returncode, done.stdout, done.stderr
     long_args = _long_token_args(args)
     if long_args is not None:
-        done = _run(long_args, stdin, cwd, _long_token_env(long_args))
+        done = _run(long_args, stdin, cwd, _long_token_env(long_args), _timeout_for(long_args))
         if done.returncode == 0:
             return done.returncode, done.stdout, done.stderr
     smoke = args[:2] == ["bash", "scripts/smoke.sh"]
@@ -200,8 +201,15 @@ def run_command(args: list[str], stdin: str | None, cwd: Path) -> tuple[int, str
 
 
 def _gate_call(args: list[str]) -> bool:
-    """Whether `args` runs the pre-hand-in gate (D-1300): one test for its timeout and its environment (D-6089)."""
-    return any(a.endswith("/prehandin.sh") or a == PREHANDIN for a in args[:4])
+    """Whether `args` runs the pre-hand-in gate (D-1300): `bash <path ending /prehandin.sh>` after an optional
+    `env K=V...` prefix, so a `git show <sha>:scripts/prehandin.sh` is not one; one test for its timeout and its
+    environment (D-6089, D-6103)."""
+    i = 0
+    if args[:1] == ["env"]:
+        i = 1
+        while i < len(args) and ENV_ASSIGN.match(args[i]):
+            i += 1
+    return args[i:i + 1] == ["bash"] and len(args) > i + 1 and (args[i + 1].endswith("/prehandin.sh") or args[i + 1] == PREHANDIN)
 
 
 def _gate_env() -> dict[str, str]:
@@ -210,10 +218,18 @@ def _gate_env() -> dict[str, str]:
     return {k: v for k, v in os.environ.items() if k not in SMOKE_DROPPED_ENV}
 
 
-def _timeout_for(args: list[str]) -> int:
-    """SMOKE_TIMEOUT for scripts/smoke.sh (D-1178), PREHANDIN_TIMEOUT for the pre-hand-in gate (D-1300), else 600."""
+def _timeout_for(args: list[str]) -> float:
+    """SMOKE_TIMEOUT for scripts/smoke.sh (D-1178), PREHANDIN_TIMEOUT for the pre-hand-in gate (D-1300), what is
+    left of HANDIN_FETCH's deadline for a `git fetch` inside a hand-in's main read (both token tries share it, and
+    none starts once it is spent: TimeoutExpired, D-6103), else 600."""
     if args[:2] == ["bash", "scripts/smoke.sh"]:
         return SMOKE_TIMEOUT
+    deadline = HANDIN_FETCH.get()
+    if deadline is not None and args[:2] == ["git", "fetch"]:
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise subprocess.TimeoutExpired(args[:2], MAIN_FETCH_TIMEOUT)
+        return left
     return PREHANDIN_TIMEOUT if _gate_call(args) else 600
 
 
@@ -246,10 +262,15 @@ def _redact_gate_row(row: str) -> str:
 
 SMOKE_DROPPED_ENV = (
     "RUNNER_CHECKS_TOKEN", "RUNNER_PUSH_TOKEN", "GH_TOKEN", "GITHUB_TOKEN",
-    "ACTIONS_ID_TOKEN_REQUEST_URL", "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
-)  # never in smoke.sh (D-3156) or the pre-hand-in gate (D-6089)
+    "ACTIONS_ID_TOKEN_REQUEST_URL", "ACTIONS_ID_TOKEN_REQUEST_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY",
+)  # never in smoke.sh (D-3156) or the pre-hand-in gate (D-6089); neither needs a Claude credential (D-6103)
+ENV_ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")  # one `K=V` of an `env` prefix (`_gate_call`)
 MAIN_UNREAD = "hand-in held: main could not be read (D-6089)"
-MAIN_REREADS = 3  # a hand-in's extra reads of an unread main, SMOKE_POLL apart, before the outage hold (D-6089)
+MAIN_REREAD_WAITS = (10, 20, 40)  # seconds before each extra read of a hand-in's unread main (D-6103)
+MAIN_REREADS = len(MAIN_REREAD_WAITS)  # a hand-in's extra reads of an unread main before the outage hold (D-6089)
+MAIN_FETCH_TIMEOUT = 30  # seconds for one hand-in read's fetch of main, both token tries together (D-6103)
+# The monotonic deadline of the hand-in main read under way (`GitHubEnv._read_main`), else None (D-6103).
+HANDIN_FETCH: contextvars.ContextVar[float | None] = contextvars.ContextVar("handin_fetch", default=None)
 
 
 def _smoke_env() -> dict[str, str]:
@@ -616,7 +637,7 @@ def _read_mtimes(manifest: Path) -> dict[str, list[Any]]:
     return {k: v for k, v in data.items() if isinstance(v, list) and len(v) == 2 and isinstance(v[1], int)}
 
 
-def _run(args: list[str], stdin: str | None, cwd: Path, env: dict[str, str] | None, timeout: int = 600) -> subprocess.CompletedProcess[str]:
+def _run(args: list[str], stdin: str | None, cwd: Path, env: dict[str, str] | None, timeout: float = 600) -> subprocess.CompletedProcess[str]:
     return subprocess.run(args, input=stdin, capture_output=True, text=True, cwd=cwd, timeout=timeout, check=False, env=env)
 
 
@@ -2861,7 +2882,7 @@ class GitHubEnv:
         whose main stays unread (`_handin_main`) is a `vendor_outage`: nothing pushed, attempts unchanged, usage
         kept (D-6089)."""
         branch = self.branch_for(task["id"])
-        base = self.main_head()
+        base = self._read_main()
         head = self.git("rev-parse", f"refs/heads/{branch}", check=False)
         if outcome == "submitted" and not head:
             # No task branch: work left on a detached HEAD or another branch must never pass as an empty
@@ -2899,14 +2920,25 @@ class GitHubEnv:
         return WorkerResult(outcome, changed, evidence, reset_at, log, branch, head, review, usage, ahead, split)
 
     def _handin_main(self, base: str) -> str:
-        """main's head for a submitted hand-in: `base` (the first read), else main read again up to MAIN_REREADS
-        times, SMOKE_POLL apart, with no wait after the last read; '' when every read failed (D-6089)."""
-        for _ in range(MAIN_REREADS):
+        """main's head for a submitted hand-in: `base` (the first read), else main read again after each of
+        MAIN_REREAD_WAITS, with no wait after the read that worked; '' when every read failed (D-6089, D-6103)."""
+        for wait in MAIN_REREAD_WAITS:
             if base:
                 break
-            self.sleep(SMOKE_POLL)
-            base = self.main_head()
+            self.sleep(wait)
+            base = self._read_main()
         return base
+
+    def _read_main(self) -> str:
+        """One hand-in read of main's head: its fetch within MAIN_FETCH_TIMEOUT (HANDIN_FETCH); '' when it fails,
+        times out or raises RuntimeError, an unread main (D-6103)."""
+        token = HANDIN_FETCH.set(time.monotonic() + MAIN_FETCH_TIMEOUT)
+        try:
+            return self.main_head()
+        except (subprocess.TimeoutExpired, RuntimeError):
+            return ""
+        finally:
+            HANDIN_FETCH.reset(token)
 
     def _git_out(self, *args: str) -> str | None:
         """`git <args>` on the checkout: its stripped stdout, or None when git exits non-zero."""
