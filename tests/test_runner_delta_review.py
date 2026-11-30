@@ -113,6 +113,9 @@ def test_every_delta_sentence_is_read_only_when_the_hand_off_carries_it() -> Non
     assert "The one exception, only when the handoff carries `delta_review`" in four
     assert four.index("reviews the whole diff against main as usual (D-4720).") < four.index("The one exception")
     assert "Name in your report the 40-hex head your own `git rev-parse HEAD` printed." in four
+    told = four[four.index("The one exception"):four.index("Name in your report the 40-hex head")]
+    assert "tell every reviewer of step 4, before it runs (reviewer 1 and each NEW reviewer" in told
+    assert "reviewer of the findings round" not in told, "reviewer 1 must be told before its verdict"
     assert "reads the delta and the touched files' whole diffs as step 4c says instead" in four_b
     assert four_c.index("every gate of steps 5 and 5b still applies.") < four_c.index(ON), "an insertion after today's text"
     assert ON in four_c.split("every gate of steps 5 and 5b still applies.")[1].split(". ")[0], "the first delta sentence is gated"
