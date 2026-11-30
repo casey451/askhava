@@ -490,6 +490,17 @@ def smoke_ancestry(settings: Path) -> int:
     return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 0
 
 
+def delta_review(settings: Path) -> bool:
+    """kit/runner.json "delta_review" (D-6060, D-6061, D-6101): on only when the value is JSON `true`; off when
+    the file or key is missing or unreadable or the value is anything else. On, the hand-off carries
+    `"delta_review": true` and the NEW reviewer after a findings round reviews the delta (backup-runner.yml 4c)."""
+    try:
+        value = json.loads(settings.read_text(encoding="utf-8")).get("delta_review")
+    except (OSError, ValueError, AttributeError):
+        return False
+    return value is True
+
+
 def owner_paths(codeowners: Path) -> tuple[str, ...]:
     """The paths in CODEOWNERS, without the leading "/" (D-511); none when the file is missing."""
     if not codeowners.is_file():
@@ -1003,6 +1014,8 @@ def write_handoff(cfg: cycle.Config, env: GitHubEnv) -> dict[str, Any]:
         # Only for a claim inside the model window: the aliases for the Agent calls and what to fall back to (D-2225).
         own = cycle.attempt_model(task, int(task.get("attempts", 0)), cfg.models)
         info["model_window"] = model_window.handoff_block(mark, own, task.get("reviewer_model"), alias_for)
+    if delta_review(ROOT / "kit" / "runner.json"):  # off: no key at all, today's hand-off byte for byte (D-6060)
+        info["delta_review"] = True
     if not env.dry_run:
         (ROOT / HANDOFF).write_text(json.dumps(info), encoding="utf-8")
     return info
