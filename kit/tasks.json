@@ -58041,7 +58041,7 @@
    "id": "T887",
    "slug": "attempt-budget",
    "title": "runner (harness): a flat worker budget per attempt, measured by the runner, with a soft wrap-up and a hard stop",
-   "goal": "Plan change D-6028 (Casey approved; Fable's ruling; after T889, T881, T882, T883, T884 and T886). Since Nov 25 only 48% of 337M tokens went to merged attempts, and three runaway attempts (T734 a2 39.3M / 203 turns, T849 a1 20.3M / 141, a4 13.5M / 119) were 22%. The cap is flat and worker-only, not a pacer multiple: soft at 8M tokens (`role_reading`'s raw sum, `runner/github_env.py:3063` to `:3067`; `runner/verify.py:127`) or 80 turns, hard (cooperative) at 12M or 110. A task may carry a higher `budget.attempt_tokens` (and `budget.attempt_turns`) by plan change; `scripts/validate_tasks.py` is protected and not edited, so the runner reads both keys with defaults: `attempt_*` set the hard cap, soft = two thirds; bool, non-positive or below-default overrides are ignored. (1) New `runner/budget.py` (standard library): the runner measures, never the worker. `--renew` (`runner/__main__.py` `renew`, `:645`; its result stays exactly `renewed`, `renew_refused: ...` or `lost_race`, as `tests/test_runner_live.py:1352`, `:1365`, `:1377` assert) also prints one line `budget: ok|wrap_up|stop <tokens>/<turns>`. It globs this session's subagent transcripts as `find_transcripts` does (`:3089`) and sums the tokens as `role_reading` does and the assistant turns of the worker and fix-round worker transcripts of this attempt (those started after the claim that are not a reviewer's: the hand-off file keeps the ids each `--renew` saw, and the reviewer runs `--renew --role reviewer` as its first command, so a short reviewer is never counted as a worker, D-6035). The reviewer transcript is the one whose Bash call ran `--renew --role reviewer` (one session per job: the `backup` job's one action step, `.github/workflows/backup-runner.yml:502`). Today's `turns: <n>` in the note is self-reported (`.github/workflows/backup-runner.yml:552`). The tests must show that `--renew` sees a transcript that is still being written (lines appended after the first read are counted on the next `--renew`); if the layout makes that impossible, report a `PLAN GAP:`. (2) Session prompt: step 6 (`:552`) tells workers today to run `--renew` and \"ignore its result and go on\"; that becomes \"act on its `budget:` line as below; ignore the rest\", and the reviewer gets its own sentence to run `--renew --role reviewer` as its first command and then as step 6 says, and ignore the result (no test pins the old wording: `grep -rn 'ignore its result' tests/` finds none). The worker and fix-round instructions of steps 3 and 4c tell every worker, word for word: on `budget: wrap_up`, finish the current step, commit, and start no new scope; on `budget: stop`, commit, write the progress note and return at once. The session runs `--renew` after each worker returns; on `stop` it starts no further worker (step 6 renews only about every 10 minutes, `:552`). On a stop, the session runs `--after --outcome over_budget --log <the note>`, unless the work was complete and handed in at the cap, which is reviewed and handed in as usual. When the budget is spent and the reviewer returns FINDINGS, the attempt ends `over_budget` with the head kept as WIP and the findings as `last_failure`; no fix round starts past the budget (Fable). (3) The state side (the `over_budget` BLOCKED outcome, its outbox item and kept head, and `suites_failed`) is T889's, which this task waits for; `runner/cycle.py` is not edited here. (4) Continuing: the overseer requeues after Fable's ruling with a fresh budget, and the next attempt resumes the WIP (T882). A second over-budget stop of one task means a split or a plan fix, never a third requeue (advice in T889's outbox item; `MAX_ATTEMPTS` and D-677 cap). Casey's 150-turn / 30M flag stays as the backstop for reviewer and whole-session spend, and no job is cancelled without him: the stop is the worker's own wrap-up. Tests in a new `tests/test_runner_attempt_budget.py`: ok, wrap_up and stop at each threshold for tokens and turns; a task's `budget.attempt_tokens` raises the hard cap and soft is two thirds of it; bool, zero, negative and below-default overrides ignored; a `stop` read after a worker returns starts no further worker; FINDINGS past the budget end `over_budget`; a reviewer transcript is not counted; a transcript appended to between two `--renew` calls; `--role reviewer` not counted; a short reviewer with one `--renew --role reviewer` and few turns not counted as a worker; the workflow sentences, including step 6's new wording. No existing assertion changes; any that would is a `PLAN GAP:` report. No Rust file changes, so `tests/coverage_floor.json` sets no floor. Update `docs/architecture.md` (the runner's budget) and `docs/decisions.md`. Plan change D-6089 (PF-NEXT8B, Opus-verified; Fable's ruling 2). Plan change D-6093 (pre-claim routine, D-5996): a ChatGPT implementation draft checked by Opus against `main` is in `docs/handoff/drafts/T887.md`. Read docs/handoff/drafts/T887.md's 'Worker: read this first' header first; the goal and acceptance win over the draft.",
+   "goal": "Plan change D-6028 (Casey approved; Fable's ruling; after T889, T881, T882, T883, T884 and T886). Since Nov 25 only 48% of 337M tokens went to merged attempts, and three runaway attempts (T734 a2 39.3M / 203 turns, T849 a1 20.3M / 141, a4 13.5M / 119) were 22%. The cap is flat and worker-only, not a pacer multiple: soft at 8M tokens (`role_reading`'s raw sum, `runner/github_env.py:3063` to `:3067`; `runner/verify.py:127`) or 80 turns, hard (cooperative) at 12M or 110. A task may carry a higher `budget.attempt_tokens` (and `budget.attempt_turns`) by plan change; `scripts/validate_tasks.py` is protected and not edited, so the runner reads both keys with defaults: `attempt_*` set the hard cap, soft = `max(default soft, hard*2//3)` (D-6103); bool, non-positive or below-default overrides are ignored. (1) New `runner/budget.py` (standard library): the runner measures, never the worker. `--renew` (`runner/__main__.py` `renew`, `:645`; its result stays exactly `renewed`, `renew_refused: ...` or `lost_race`, as `tests/test_runner_live.py:1352`, `:1365`, `:1377` assert) also prints one line `budget: ok|wrap_up|stop <tokens>/<turns>`. It globs this session's subagent transcripts as `find_transcripts` does (`:3089`) and sums the tokens as `role_reading` does and the assistant turns of the worker and fix-round worker transcripts of this attempt (those started after the claim that are not a reviewer's: the hand-off file keeps the ids each `--renew` saw, and the reviewer runs `--renew --role reviewer` as its first command, so a short reviewer is never counted as a worker, D-6035). The reviewer transcript is the one whose Bash call ran `--renew --role reviewer` (one session per job: the `backup` job's one action step, `.github/workflows/backup-runner.yml:502`). Today's `turns: <n>` in the note is self-reported (`.github/workflows/backup-runner.yml:552`). The tests must show that `--renew` sees a transcript that is still being written (lines appended after the first read are counted on the next `--renew`); if the layout makes that impossible, report a `PLAN GAP:`. (2) Session prompt: step 6 (`:552`) tells workers today to run `--renew` and \"ignore its result and go on\"; that becomes \"act on its `budget:` line as below; ignore the rest\", and the reviewer gets its own sentence to run `--renew --role reviewer` as its first command and then as step 6 says, and ignore the result (no test pins the old wording: `grep -rn 'ignore its result' tests/` finds none). The worker and fix-round instructions of steps 3 and 4c tell every worker, word for word: on `budget: wrap_up`, finish the current step, commit, and start no new scope; on `budget: stop`, commit, write the progress note and return at once. The session runs `--renew` after each worker returns; on `stop` it starts no further worker (step 6 renews only about every 10 minutes, `:552`). On a stop, the session runs `--after --outcome over_budget --log <the note>`, unless the work was complete and handed in at the cap, which is reviewed and handed in as usual. When the budget is spent and the reviewer returns FINDINGS, the attempt ends `over_budget` with the head kept as WIP and the findings as `last_failure`; no fix round starts past the budget (Fable). (3) The state side (the `over_budget` BLOCKED outcome, its outbox item and kept head, and `suites_failed`) is T889's, which this task waits for; `runner/cycle.py` is not edited here. (4) Continuing: the overseer requeues after Fable's ruling with a fresh budget, and the next attempt resumes the WIP (T882). A second over-budget stop of one task means a split or a plan fix, never a third requeue (advice in T889's outbox item; `MAX_ATTEMPTS` and D-677 cap). Casey's 150-turn / 30M flag stays as the backstop for reviewer and whole-session spend, and no job is cancelled without him: the stop is the worker's own wrap-up. Tests in a new `tests/test_runner_attempt_budget.py`: ok, wrap_up and stop at each threshold for tokens and turns; a task's `budget.attempt_tokens` raises the hard cap and soft is `max(default soft, hard*2//3)`; bool, zero, negative and below-default overrides ignored; a `stop` read after a worker returns starts no further worker; FINDINGS past the budget end `over_budget`; a reviewer transcript is not counted; a transcript appended to between two `--renew` calls; `--role reviewer` not counted; a short reviewer with one `--renew --role reviewer` and few turns not counted as a worker; the workflow sentences, including step 6's new wording. No existing assertion changes; any that would is a `PLAN GAP:` report. No Rust file changes, so `tests/coverage_floor.json` sets no floor. Update `docs/architecture.md` (the runner's budget) and `docs/decisions.md`. Plan change D-6089 (PF-NEXT8B, Opus-verified; Fable's ruling 2). Plan change D-6093 (pre-claim routine, D-5996): a ChatGPT implementation draft checked by Opus against `main` is in `docs/handoff/drafts/T887.md`. Read docs/handoff/drafts/T887.md's 'Worker: read this first' header first; the goal and acceptance win over the draft.",
    "type": "harness",
    "phase": 1,
    "stage": "5",
@@ -58087,7 +58087,8 @@
     "D-6035",
     "D-6089",
     "D-6093",
-    "D-6101"
+    "D-6101",
+    "D-6103"
    ],
    "budget": {
     "files": 4,
@@ -58096,7 +58097,7 @@
    },
    "branch": "claude/task/T887-attempt-budget",
    "prompt": "kit/prompts/T887.md",
-   "acceptance": "`python3 -m pytest tests/test_runner_attempt_budget.py tests/test_runner_live.py tests/test_runner_wip.py tests/test_runner_logic.py tests/test_failure_drills.py` passes, the new cases failing against `main`'s runner; every other `tests/test_runner_*.py` and workflow test passes unchanged; `git diff origin/main -- runner/cycle.py runner/github_env.py kit/state_schema.json scripts/validate_tasks.py` is empty; actionlint reports nothing new on `backup-runner.yml`. D-6101 (Fable's ruling 3): 5a, 5b and a suites red start a fix worker only when the last `--renew` read is not `stop` (no read yet counts as not `stop`); otherwise `--after --outcome over_budget --log <held output>`, and no worker starts."
+   "acceptance": "`python3 -m pytest tests/test_runner_attempt_budget.py tests/test_runner_live.py tests/test_runner_wip.py tests/test_runner_logic.py tests/test_failure_drills.py` passes, the new cases failing against `main`'s runner; every other `tests/test_runner_*.py` and workflow test passes unchanged; `git diff origin/main -- runner/cycle.py runner/github_env.py kit/state_schema.json scripts/validate_tasks.py` is empty; actionlint reports nothing new on `backup-runner.yml`. D-6101 (Fable's ruling 3): 5a, 5b and a suites red start a fix worker only when the last `--renew` read is not `stop` (no read yet counts as not `stop`); otherwise `--after --outcome over_budget --log <held output>`, and no worker starts. D-6103 (Fable's ruling 2, F05 and F07): A `stop` read is latched in the hand-off (`budget_stop`, with the attempt), and `--after` turns the safety hand-in's `tests_failed` into `over_budget` when the latch is set; `usage_limit` and `api_error` keep their precedence (`usage_limit` > `api_error` > latched `stop` > `tests_failed`); a crash-after-stop test. Once `stop` is read it stays `stop` for the attempt (hand-off latch); a failed read prints `budget: unknown`, which never clears a latched stop; a test for each. D-6103 (Fable's ruling 3, F06): soft = `max(default soft, hard*2//3)`; pin 110 (ignored), 111 (soft 80), 120 (soft 80) and 121 (soft 80)."
   },
   {
    "id": "T888",
@@ -58129,7 +58130,8 @@
     "T882",
     "T883",
     "T884",
-    "T886"
+    "T886",
+    "T913"
    ],
    "owns": [
     "runner/__main__.py",
@@ -58148,7 +58150,8 @@
     "D-6028",
     "D-6089",
     "D-6100",
-    "D-6101"
+    "D-6101",
+    "D-6103"
    ],
    "budget": {
     "files": 4,
@@ -58157,7 +58160,7 @@
    },
    "branch": "claude/task/T888-runner-hand-in-suites",
    "prompt": "kit/prompts/T888.md",
-   "acceptance": "`python3 -m pytest tests/test_runner_handin_suites.py tests/test_runner_after_smoke.py tests/test_runner_handin_smoke.py tests/test_runner_review_proof.py tests/test_ci_workflow.py` passes, the new cases failing against `main`'s runner; every other `tests/test_runner_*.py` and workflow test passes unchanged; `git diff origin/main -- runner/cycle.py runner/github_env.py .github/workflows/a11y.yml .github/workflows/ci.yml` is empty; actionlint reports nothing new on `backup-runner.yml`. D-6101 (Fable's ruling 3): 5a, 5b and a suites red start a fix worker only when the last `--renew` read is not `stop` (no read yet counts as not `stop`); otherwise `--after --outcome over_budget --log <held output>`, and no worker starts. D-6101 (Fable's ruling 5): A suite that fails to build or start is logged as `unavailable` and handed in; never a fix round. The suites child is stopped before the cache save, as `backup-runner.yml:557`. The lines budget is 650; over 650, report it; never cut negative tests. D-6101 (PF-NEXT8E): keep `suites_log` in the hand-off and add it to the `after` tuple (`runner/__main__.py:497`); suite children run without `SMOKE_DROPPED_ENV`; the tail passes `_redact_gate_row`; the changed files come from `git diff --no-renames --name-only` (`.github/workflows/a11y.yml:75`)."
+   "acceptance": "`python3 -m pytest tests/test_runner_handin_suites.py tests/test_runner_after_smoke.py tests/test_runner_handin_smoke.py tests/test_runner_review_proof.py tests/test_ci_workflow.py` passes, the new cases failing against `main`'s runner; every other `tests/test_runner_*.py` and workflow test passes unchanged; `git diff origin/main -- runner/cycle.py runner/github_env.py .github/workflows/a11y.yml .github/workflows/ci.yml` is empty; actionlint reports nothing new on `backup-runner.yml`. D-6101 (Fable's ruling 3): 5a, 5b and a suites red start a fix worker only when the last `--renew` read is not `stop` (no read yet counts as not `stop`); otherwise `--after --outcome over_budget --log <held output>`, and no worker starts. D-6101 (Fable's ruling 5): A suite that fails to build or start is logged as `unavailable` and handed in; never a fix round. The suites child is stopped before the cache save, as `backup-runner.yml:557`. The lines budget is 650; over 650, report it; never cut negative tests. D-6101 (PF-NEXT8E): keep `suites_log` in the hand-off and add it to the `after` tuple (`runner/__main__.py:497`); suite children run without `SMOKE_DROPPED_ENV`; the tail passes `_redact_gate_row`; the changed files come from `git diff --no-renames --name-only` (`.github/workflows/a11y.yml:75`). D-6103 (F08): `session_id` adopts the hand-off session for `--suites` too (`args.after or args.renew or args.suites`, `runner/__main__.py:213` to `:218`), `--suites` writes nothing in a dry run, and a test runs `--suites` with no `RUNNER_SESSION`/`GITHUB_RUN_ID` and refuses a wrong session. D-6103 (F09): After `fix_used`, any red of that suite, on a new or unchanged head, ends `suites_failed`; tests for a no-commit fix round and a repeated call. D-6103 (Fable's ruling 6): T913 adds `CLAUDE_CODE_OAUTH_TOKEN` and `ANTHROPIC_API_KEY` to `SMOKE_DROPPED_ENV`, so the suite children's env test names both too."
   },
   {
    "id": "T889",
@@ -58200,7 +58203,8 @@
     "D-677",
     "D-6089",
     "D-6093",
-    "D-6101"
+    "D-6101",
+    "D-6103"
    ],
    "cites": [],
    "budget": {
@@ -58215,7 +58219,7 @@
    ],
    "branch": "claude/task/T889-over-budget-outcome",
    "prompt": "kit/prompts/T889.md",
-   "acceptance": "`python3 -m pytest tests/test_runner_over_budget.py tests/test_runner_wip.py tests/test_runner_logic.py tests/test_failure_drills.py` passes, the new cases failing against `main`'s runner; every other `tests/test_runner_*.py` passes unchanged; `python3 scripts/check_state.py` passes on a state with each new record; the real `plan_fix_refusal` passes an `over_budget` task; `git diff origin/main -- runner/__main__.py runner/github_env.py kit/state_schema.json .github/` is empty. D-6101: `last_failure` is the `--log` text (findings), attempts +1; it survives the plan-fix requeue. D-6101 (Fable's ruling 8): FIX-MAIN's `over_budget` is an ordinary failure: attempts +1, no BLOCKED, no outbox item."
+   "acceptance": "`python3 -m pytest tests/test_runner_over_budget.py tests/test_runner_wip.py tests/test_runner_logic.py tests/test_failure_drills.py` passes, the new cases failing against `main`'s runner; every other `tests/test_runner_*.py` passes unchanged; `python3 scripts/check_state.py` passes on a state with each new record; the real `plan_fix_refusal` passes an `over_budget` task; `git diff origin/main -- runner/__main__.py runner/github_env.py kit/state_schema.json .github/` is empty. D-6101: `last_failure` is the `--log` text (findings), attempts +1; it survives the plan-fix requeue. D-6101 (Fable's ruling 8), as D-6103 (Fable's ruling 7) reads it: FIX-MAIN's `over_budget` goes through `record_failure` like any failure: no early BLOCKED and no outbox item, while the `MAX_ATTEMPTS` cap and D-1099's re-arm still apply; tests below and at the cap. D-6103 (F03): Two `over_budget` stops of one task write two outbox files, `-a1` and `-a2`, with a test; the draft's constant `{tid}-over-budget` is superseded. D-6103 (Fable's ruling 4, F04): On an unread main an `over_budget` or `suites_failed` head is not kept and the outbox item says no work was kept, with a test; no `github_env.py` change in T889."
   },
   {
    "id": "T885",
@@ -59140,7 +59144,8 @@
    "module": null,
    "deps": [
     "T888",
-    "T910"
+    "T910",
+    "T913"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -59167,7 +59172,8 @@
     "D-6068",
     "D-6074",
     "D-6086",
-    "D-6101"
+    "D-6101",
+    "D-6103"
    ],
    "cites": [],
    "budget": {
@@ -59182,7 +59188,7 @@
    ],
    "branch": "claude/task/T908-chance-failure-rerun",
    "prompt": "kit/prompts/T908.md",
-   "acceptance": "`python3 -m pytest tests/test_runner_chance_rerun.py` passes, the new cases failing against `main`'s runner; every other `tests/test_runner_*.py` passes unchanged; `git diff origin/main -- runner/cycle.py .github/ kit/state_schema.json` is empty. D-6101: an item found on `claude/kit-state` more than 10 minutes after its commit is judged as today with no POST, with a test. D-6101 (Fable's ruling 2): On an empty main read, `github_env.py` re-reads at 30, 60 and 120 s before reporting `vendor_outage`; a test pins the bound with a fake clock."
+   "acceptance": "`python3 -m pytest tests/test_runner_chance_rerun.py` passes, the new cases failing against `main`'s runner; every other `tests/test_runner_*.py` passes unchanged; `git diff origin/main -- runner/cycle.py .github/ kit/state_schema.json` is empty. D-6101: an item found on `claude/kit-state` more than 10 minutes after its commit is judged as today with no POST, with a test. D-6103 (Fable's ruling 1): D-6101 ruling 2's 30, 60 and 120 s re-reads of an unread main are T913's, which this task waits for. D-6103 (Fable's ruling 5, F10): An update merge or resync while a chance re-run is in flight is accepted (the new head gets fresh checks and its own one re-run); a test pins that a pending report on the old head takes the usual `_update_step` path; no `cycle.py` change. D-6103 (F11): The 10 minutes count from the commit that first added `outbox/<id>.md` (the earliest commit touching either path), and a failed read of either path means no POST and today's answer; tests for a moved marker and a failed read. D-6103 (F12): `locations` normalises each row as `log_excerpt` does (ANSI, control, `LOG_STAMP`) and skips `##[group]`\u2026`##[endgroup]` content; a fixture uses timestamped and coloured raw rows, and a `##[error]` in a step other than the API's failed step means no re-run. D-6103 (F13): Just before the POST, re-read the PR head and the task on freshly fetched state: still MERGE_PENDING, the head equal to the failed run's `head_sha` and to `reviewed_sha` (or the last update `to`), and run attempt 1; otherwise no POST; a test where the head moves during a reservation retry."
   },
   {
    "id": "T909",
@@ -59287,6 +59293,57 @@
    "branch": "claude/task/T910-smoke-exit-verdict",
    "prompt": "kit/prompts/T910.md",
    "acceptance": "`python3 -m pytest tests/test_runner_after_smoke.py tests/test_runner_handin_smoke.py tests/test_runner_smoke_reuse.py tests/test_prehandin.py` passes, the new cases failing against `main`'s runner; every other `tests/test_runner_*.py` passes unchanged; exits 2, 3, 101 and a signal are red, 124 and no result are let through, an empty main ends `vendor_outage` with nothing pushed and attempts unchanged, and the prehandin child sees none of `SMOKE_DROPPED_ENV`; `git diff origin/main -- runner/__main__.py runner/cycle.py .github/ kit/state_schema.json` is empty."
+  },
+  {
+   "id": "T913",
+   "slug": "main-reread-waits",
+   "title": "runner (harness): an unread main is re-read at 30, 60 and 120 s with a short fetch timeout, and T910's test gaps are closed",
+   "goal": "Plan change D-6103 (PF-NEXT8F and CR-T910, Opus-verified; Fable's rulings 1, 4 and 6; reverses D-6101 ruling 2's \"no new task\" and takes its 30, 60 and 120 s re-reads from T908; amends D-6089 (2) and (6); D-3530, D-6021). T910 (D-6089) left `_handin_main` (`runner/github_env.py:2901`) re-reading an unread main `MAIN_REREADS` (`:252`) times `SMOKE_POLL` (5 s, `:104`) apart, about 15 s, and an uncaught fetch timeout (`main_head` `:1322` \u2192 `_fetch` `:1018` \u2192 `_run(timeout=600)` raises `TimeoutExpired`); a blind review of T910 found five mutations its tests let survive. Change, in `runner/github_env.py` and `tests/test_runner_after_smoke.py` only: (1) On an empty or failed main read, `_handin_main` re-reads at 30, 60 and 120 s: a new constant `MAIN_REREAD_WAITS = (30, 60, 120)` gives the waits, `MAIN_REREADS` becomes `len(MAIN_REREAD_WAITS)`, and `SMOKE_POLL` is never changed (it also paces the smoke polls, `:1577`, `:3007`). A `subprocess.TimeoutExpired` or `RuntimeError` from `main_head()` at hand-in (`collect_result`'s first read, `:2849`, and every re-read) counts as an unread main, and main's hand-in fetch gets a 60 s timeout (other `_fetch` callers keep 600 s); still unread after the last wait, the outcome is `vendor_outage` as today (nothing pushed, attempts unchanged). Only a submitted hand-in re-reads: a non-submitted outcome still reads main once, and `test_a_non_submitted_outcome_reads_main_once` (`tests/test_runner_after_smoke.py:371` to `:376`) passes unchanged (Fable's ruling 4: no widening; the kept-WIP residual is D-6101's). (2) `SMOKE_DROPPED_ENV` (`:247`) adds `CLAUDE_CODE_OAUTH_TOKEN` and `ANTHROPIC_API_KEY` (smoke and the tests need neither, `tests/test_quota_probe.py:29`; T888's suite children reuse the constant, so this lands first); D-6089 (6) is amended. (3) `_gate_call` (`:202`) matches only `bash <path ending /prehandin.sh>` after an optional `env K=V\u2026` prefix, so `git show <sha>:scripts/prehandin.sh` (`:1026`) no longer gets `_gate_env` and the 240 s timeout. (4) The `AFTER_SMOKE_RED` comment (`:131`, \"(smoke exit 1)\") says any finished exit but 0 or 124 (not timed out) is red, D-6089. (5) T910's test gaps are closed; the full list is in the acceptance, and each new test fails on the mutation it names. Spec change (CLAUDE.md rule 6, logged under D-6103): the two sleep assertions `sleeps == [ge.SMOKE_POLL] * 3` (`:339`) and `sleeps == [ge.SMOKE_POLL] * empty` (`:360`) become `list(ge.MAIN_REREAD_WAITS)` and `list(ge.MAIN_REREAD_WAITS[:empty])`; no other existing assertion changes, and any that would is a `PLAN GAP:` report. No workflow, `runner/__main__.py`, `runner/cycle.py` or state-schema change. No Rust file changes, so `tests/coverage_floor.json` sets no floor. Update `docs/architecture.md` (the runner's hand-in smoke) and `docs/decisions.md`.",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T910"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness",
+    "security"
+   ],
+   "owns": [
+    "runner/github_env.py",
+    "tests/test_runner_after_smoke.py"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "scripts/smoke.sh"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-3530",
+    "D-6021",
+    "D-6089",
+    "D-6101",
+    "D-6103"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 2,
+    "lines": 250,
+    "context_pct": 31
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T913-main-reread-waits",
+   "prompt": "kit/prompts/T913.md",
+   "acceptance": "`python3 -m pytest tests/test_runner_after_smoke.py tests/test_runner_handin_smoke.py tests/test_runner_smoke_reuse.py tests/test_prehandin.py` passes, the new cases failing against `main`'s runner; every other `tests/test_runner_*.py` passes unchanged; `git diff origin/main -- runner/__main__.py runner/cycle.py .github/ kit/state_schema.json` is empty. D-6103 (Fable's ruling 1, F01): an empty or failed main read is re-read at 30, 60 and 120 s (a fake clock records exactly `MAIN_REREAD_WAITS`, with no wait after the read that worked), never `SMOKE_POLL`; only the sleep assertions at `:339` and `:360` change. T910's test gaps (CR-T910, Opus-verified), each closed with a test: CR-01, a test drives `GitHubEnv.prehandin` through the real `run_command` with fake token vars, where main's gate script exits 1 if any is set, and asserts the hand-in is not red (renaming the temp gate to `gate.sh` fails it); CR-03, 123 and 125 (`timed_out` false) join the red parametrize; CR-04, the gate-child test sets `CARGO_TARGET_DIR` and `CARGO_INCREMENTAL` and asserts the gate sees them unchanged (giving the gate `_smoke_env()` fails it); CR-05, assert `changed == []` and `commits_ahead is None` on the unread-main `vendor_outage` result; CR-06, one `pre_smoke` case whose `pre_run` returns -9 ends with a red after-smoke verdict; CR-07, `_handin_main` treats `TimeoutExpired` or `RuntimeError` from `main_head()` as an unread main, and main's hand-in fetch gets a 60 s timeout, with a test; CR-08, `_gate_call` matches only `bash <path ending /prehandin.sh>` (after an optional `env K=V\u2026` prefix), with a test that `git show \u2026:scripts/prehandin.sh` is not a gate call; CR-10, the `AFTER_SMOKE_RED` comment says any finished exit but 0 or 124 (not timed out) is red, D-6089; N1, a test pins `sum(MAIN_REREAD_WAITS) + PREHANDIN_TIMEOUT + 120 < 600`. D-6103 (Fable's ruling 6, CR-02): `SMOKE_DROPPED_ENV` adds `CLAUDE_CODE_OAUTH_TOKEN` and `ANTHROPIC_API_KEY`, with a test that neither the smoke nor the gate child sees them (fake values only, never printed). CR-09 and CR-11 are logged residuals, not built."
   }
  ]
 }
