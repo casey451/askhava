@@ -1,18 +1,17 @@
 # Ask Hava build status
 
-Updated 2026-11-30T04:29:24Z by runner d93d98104aca (manual).
+Updated 2026-11-30T04:31:16Z by runner 56dbb2028752 (actions).
 
-**Idle since 03:55Z; 710 of 845 done; week 48% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 04:30Z; 711 of 845 done; week 48% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 710 of 845 build tasks (owner gates not counted)
+- **Tasks done:** 711 of 845 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 03:55Z (no task in progress)
+- **Lane:** idle since 04:30Z (no task in progress)
 - **Week:** 48% used, 98.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:29Z, 0 min before this update
+- **Last run:** 04:29Z, 1 min before this update
 - **Keeper:** last ran 04:05Z, next wake 04:25Z
 
 ## Needs attention
-- CLAIMS STOPPED: nightly red on e006644297ad, failures_since_green 1; no stage passed its exit test
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - Strict plan check red: 6 problem(s) on tasks still to run (+353 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
@@ -20,7 +19,7 @@ Updated 2026-11-30T04:29:24Z by runner d93d98104aca (manual).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T887 | runner (harness): a flat worker budget per attempt, measured | MERGE_PENDING | 1 | 39 min | 03:55Z |  |
+| T887 | runner (harness): a flat worker budget per attempt, measured | done | 1 | 39 min | 03:55Z |  |
 | T889 | runner (harness): the over-budget and suites-failed outcomes | done | 1 | 29 min | 02:38Z |  |
 | T886 | runner (harness): a reviewer may commit a doc-only fix after | done | 5 | 28 min | 23:58Z | Reviewer after the findings round still ended REVIEW-VERDICT: FINDINGS (head 5f5be9b6d662125f41c513474efac4f10426cee1).  |
 | T910 | runner (harness): every finished smoke exit but 0 is red, an | done | 1 | 30 min | 22:21Z |  |
@@ -40,11 +39,21 @@ Updated 2026-11-30T04:29:24Z by runner d93d98104aca (manual).
 - 23:49Z Plan: pre-claim drafts for T888, T902–T904 (D-6100); PF-NEXT8D/8E fixes and Fable's rulings (D-6101) (#1581)
 - 22:45Z Plan: ignore RUSTSEC-2026-0620 (curve25519-dalek AVX-512; the bug's operation is never used) and T886 plan fix (D-6094) (#1577)
 - 20:33Z Plan: pre-claim drafts for T910, T889, T887 (D-6093) (#1575)
+- 19:48Z Plan: T886 last-attempt hardening (D-6092) (#1574)
+- 18:47Z Plan: T886 .md-only doc fixes and PF-NEXT8C fixes (D-6091) (#1572)
+- 18:32Z Plan: age-stop second pre-flight — scrubber sentence boundary, T898 split (D-6090) (#1571)
+- 17:54Z Plan: PF-NEXT8B and CR-T884 fixes, new T910 smoke exit verdict (D-6089) (#1570)
+- 17:24Z Plan: age-stop pre-flight fixes for T905, T898, T899, T906 (D-6087) (#1568)
+- 17:09Z Plan: T908 narrowed chance rerun + T824 page-session check (D-6086) (#1567)
+- 15:04Z Plan: T909 dev profile without debug info, so the smoke cache fits (D-6075) (#1564)
+- 13:12Z Plan: T908 chance-failure rerun (D-6074) (#1563)
+- 09:57Z Plan: T907 help-email leak-scan chance flake fix (D-6068) (#1561)
+- 04:51Z Plan: age-stop pre-flight fixes — scrubber exemption T905, T898 grammar, T899 split to T906 (D-6062) (#1557)
 
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
-**Tasks merged (throughput only):** 710 of 846
+**Tasks merged (throughput only):** 711 of 845
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -80,7 +89,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 353 of 417 done
+- stage 5: 354 of 417 done
 - stage 6: 0 of 76 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
