@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-11-30T13:03:57Z by runner a066a0ff10da (actions).
+Updated 2026-11-30T13:04:17Z by runner a066a0ff10da (actions).
 
-**Idle since 12:47Z; 716 of 846 done; week 50% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T898 in progress since 13:03Z; 716 of 846 done; week 50% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 716 of 846 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 12:47Z (no task in progress)
+- **Lane:** lane 1: T898 claimed 13:03Z, lease until 16:03Z
 - **Week:** 50% used, 94.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 13:02Z, 1 min before this update
 - **Keeper:** last ran 12:25Z, next wake 12:45Z
@@ -14,8 +14,8 @@ Updated 2026-11-30T13:03:57Z by runner a066a0ff10da (actions).
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- PLAN GAP T862 (since 2026-11-30T11:14:13Z, no attempt used; a plan change fixes it): T862: dependency T911 is DONE but its owned file app/privacy/src/tests/scrub_sentence_end.rs is not on main
-- PLAN GAP T898 (since 2026-11-30T11:14:13Z, no attempt used; a plan change fixes it): T898: dependency T911 is DONE but its owned file app/privacy/src/tests/scrub_sentence_end.rs is not on main
+- PLAN GAP T903 (since 2026-11-30T13:03:52Z, no attempt used; a plan change fixes it): T903: dependency T888 is DONE but its owned file runner/handin_suites.py is not on main; T903: dependency T888 is DONE but its owned file tests/test_runner_handin_suites.py is not on main
+- PLAN GAP T908 (since 2026-11-30T13:03:52Z, no attempt used; a plan change fixes it): T908: dependency T888 is DONE but its owned file runner/handin_suites.py is not on main; T908: dependency T888 is DONE but its owned file tests/test_runner_handin_suites.py is not on main
 - Strict plan check red: 7 problem(s) on tasks still to run (+358 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
@@ -85,7 +85,7 @@ Updated 2026-11-30T13:03:57Z by runner a066a0ff10da (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-11-30T10:45:00Z (week)): week: 100.0M used, 94.0M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-12T11:27:31Z.
+- Pacing (session_reading 2026-11-30T12:24:59Z (week)): week: 100.0M used, 94.0M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-12T13:37:26Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -100,7 +100,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T898 (lease until 2026-11-30T16:03:52Z)
 
 ## Last usage reading
 - {"task": "T888", "at": "2026-11-30T12:23:16Z", "cache_creation_input_tokens": 343735, "input_tokens": 261, "cache_read_input_tokens": 10447132, "output_tokens": 115428}
