@@ -31573,7 +31573,8 @@
     "T561",
     "T841",
     "T801",
-    "T861"
+    "T861",
+    "T920"
    ],
    "model": "claude-sonnet-5-5",
    "effort": "medium",
@@ -35734,7 +35735,8 @@
     "T904",
     "T908",
     "T909",
-    "T910"
+    "T910",
+    "T921"
    ],
    "model": null,
    "effort": null,
@@ -53463,7 +53465,8 @@
     "docs/spec/consent.md",
     "docs/spec/messaging.md",
     "docs/spec/intake.md",
-    "docs/spec/website.md"
+    "docs/spec/website.md",
+    "docs/handoff/drafts/T866.md"
    ],
    "requirements": [
     "CON-005",
@@ -53475,14 +53478,15 @@
     "D-5279",
     "D-5848",
     "D-6037",
-    "D-6101"
+    "D-6101",
+    "D-6187"
    ],
    "budget": {
     "files": 6,
-    "lines": 400,
-    "context_pct": 27
+    "lines": 550,
+    "context_pct": 31
    },
-   "acceptance": "With texting live the chat opens no request and shows the number with the SMS disclosures and the 18-or-older line; an unverified session switches to it when texting goes live; outside that state every existing chat test passes unchanged; Ally passes. D-6101 (for T878): the new entry point also gives the verified page turn the resolved live number (`Option<String>`, `homeowner_texting_number`, `app/businesses/src/texting_switch.rs:37` to `:44`).",
+   "acceptance": "With texting live the chat opens no request and shows the number with the SMS disclosures and the 18-or-older line; an unverified session switches to it when texting goes live; outside that state every existing chat test passes unchanged; Ally passes. D-6101 (for T878): the new entry point also gives the verified page turn the resolved live number (`Option<String>`, `homeowner_texting_number`, `app/businesses/src/texting_switch.rs:37` to `:44`). `docs/handoff/drafts/T866.md` is an unrun implementation draft (DRAFTS-16, D-6187, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6187 (866-06): budget raised to 550 lines for the composition, four render states and served tests.",
    "branch": "claude/task/T866-chat-live-handoff",
    "prompt": "kit/prompts/T866.md"
   },
@@ -55742,7 +55746,8 @@
     "docs/spec/messaging.md",
     "tests/e2e/j1_full.ts",
     "tests/e2e/fixtures.ts",
-    "tests/e2e/owner_session.ts"
+    "tests/e2e/owner_session.ts",
+    "docs/handoff/drafts/T852.md"
    ],
    "requirements": [
     "TXT-002",
@@ -55754,7 +55759,8 @@
    "decisions": [
     "D-5836",
     "D-5848",
-    "D-5918"
+    "D-5918",
+    "D-6187"
    ],
    "cites": [],
    "budget": {
@@ -55768,7 +55774,8 @@
     "Ally"
    ],
    "branch": "claude/task/T852-journey-j1-variants",
-   "prompt": "kit/prompts/T852.md"
+   "prompt": "kit/prompts/T852.md",
+   "acceptance": "`docs/handoff/drafts/T852.md` is an unrun implementation draft (DRAFTS-16, D-6187, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6187 (DRAFTS-16 852-01, 852-02): the harness sets no homeowner number, so a homeowner text is proven by the row the app queued in `messaging.outbox` (body from the row or the fake carrier by MessageKey), as T222 and `tests/e2e/j1_homeowner.spec.ts:9` do; carrier delivery is not required. For the urgent variants (b) and (c), the positive status evidence is either the request's creation audit row or the audited transitions of driving on through the served emergency path; never a fabricated transition."
   },
   {
    "id": "T853",
@@ -55780,7 +55787,8 @@
    "stage": "5",
    "module": null,
    "deps": [
-    "T851"
+    "T851",
+    "T920"
    ],
    "model": "claude-sonnet-5-5",
    "effort": "medium",
@@ -55802,7 +55810,8 @@
     "tests/e2e/keyed.ts",
     "tests/e2e/fixtures.ts",
     "docs/spec/messaging.md",
-    "docs/spec/licensing.md"
+    "docs/spec/licensing.md",
+    "docs/handoff/drafts/T853.md"
    ],
    "requirements": [
     "TXT-035",
@@ -55818,7 +55827,8 @@
    "decisions": [
     "D-5836",
     "D-5848",
-    "D-5918"
+    "D-5918",
+    "D-6187"
    ],
    "cites": [],
    "budget": {
@@ -55832,7 +55842,8 @@
     "Ally"
    ],
    "branch": "claude/task/T853-journey-j2-variants",
-   "prompt": "kit/prompts/T853.md"
+   "prompt": "kit/prompts/T853.md",
+   "acceptance": "`docs/handoff/drafts/T853.md` is an unrun implementation draft (DRAFTS-16, D-6187, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6187 (853-01): T920 gives the keyed binary and worker a fake business sending number; business texting is turned on only through the served owner control and restored after."
   },
   {
    "id": "T854",
@@ -58649,7 +58660,8 @@
    "module": "intake",
    "deps": [
     "T898",
-    "T917"
+    "T917",
+    "T919"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -58690,7 +58702,7 @@
    "budget": {
     "files": 3,
     "lines": 550,
-    "context_pct": 13
+    "context_pct": 19
    },
    "checks": [
     "Ci",
@@ -59707,6 +59719,253 @@
    "branch": "claude/task/T917-scrub-review-fixes",
    "prompt": "kit/prompts/T917.md",
    "acceptance": "`cargo test -p askhava-privacy` passes with the new `tests::scrub_review_vectors` module: every vector named in the goal gives exactly the stated output in both runs (default and replaced common words); the module keeps two lists (D-6174): regression vectors (S01 to S07, S09 to S18, S22, S23), each failing on main 313cff1e in at least one run, and green controls (\"I'm 12 555 0142\", \"I'm 12. 555-0142\", \"I am 12 Sample St\" (S08) and \"I'm 12, 13, 14, 15?\"), each passing on main and after, the module compiling on main for that check; `tests::scrub_sentence_end`, `tests::scrub_age_words`, `tests::scrub` (the 200-case corpus at 99% recall) and every other existing privacy test pass unchanged, with no expected value edited; a property test generates a 7-digit fake phone (555-01xx) after an own-age lead with a child age (1 to 17), with and without a sentence end or line break between, and asserts no phone digit survives while the lead and age survive; a second property asserts that, for each TD-INT-61 own-age form after `calle`, `avenida` or `camino`, the form's lead, number and year unit (or school words) survive in the normalized scrubbed output, compared exactly; a stated name inside the form may still be cut, and TD-INT-61 stay cases are separate controls, not part of this property (D-6174); a 50,000-character message of neutral words then digit tokens scrubs in under 5 seconds in the test profile; privacy-crate branch coverage stays at or above 95%; a vector is dropped or its expected output changed only with its own `docs/decisions.md` entry; two Opus review rounds. `docs/handoff/drafts/T917.md` is an unrun implementation draft (DRAFTS-15, D-6174, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
+  },
+  {
+   "id": "T918",
+   "slug": "age-stop-missed-and-panics",
+   "title": "intake: the own-age stop never panics on a cut-off sentence and catches the CR-AGE2 forms it misses",
+   "goal": "Plan change D-6186 (child safety, INT-038; Fable's AGEFIX rulings on ChatGPT's CR-AGE2 review of T898). `age_stop` panics (index out of range, `app/intake/src/age.rs:696`) on ordinary cut-off endings such as \"I'm 12 years old and\" and \"tengo 12 a\u00f1os y\", and misses own-age forms a child types. (1) Every cursor read ahead in `age.rs` is checked (`get`, never an unchecked index), so no prefix of any input panics. (2) The missed forms of CR-AGE2 rows AGE2-001 to 003, 005 to 012, 014 and 039 to 041 (`docs/handoff/drafts/CR-AGE2/CR-AGE2-vectors.csv`, exact input and expected tier) stop at the expected tier, as do the four extras in RULINGS.md section 3: a bounded colon or emoji separator between a recognized lead and its number or between the number and an explicit age unit, exact \"now\" and birthday-calendar phrases at clause end, and non-future hedges before an under form. A separator never bridges to a non-age unit. Not here: AGE2-013 (the line-break seam is a logged residual, no `scrub.rs` change), the false stops and lowest-tier corrections (T919), school and grade forms (T912). New tests in `app/intake/src/tests/age_stop_review_missed.rs` (TD-INT-61, registered in the shared `tests/mod.rs`), fake words only, each row run both directly and through `privacy::api::scrub` with `CommonWords::default()` then `age_stop`. Update `docs/decisions.md` and the intake `CLAUDE.md`. `docs/handoff/drafts/AGEFIX/RULINGS.md` (Fable, D-6186) and ChatGPT's unrun draft `docs/handoff/drafts/AGEFIX/T9XX-AGEFIX.md` guide the work (D-6104 ruling 4): this goal, acceptance and the TD rows win over both, and RULINGS.md wins over the draft.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "intake",
+   "deps": [
+    "T898"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "compliance"
+   ],
+   "owns": [
+    "app/intake/src/age.rs",
+    "app/intake/src/tests/age_stop_review_missed.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/intake.md",
+    "docs/handoff/drafts/AGEFIX/RULINGS.md",
+    "docs/handoff/drafts/AGEFIX/T9XX-AGEFIX.md",
+    "docs/handoff/drafts/CR-AGE2/CR-AGE2-vectors.csv",
+    "docs/handoff/drafts/AGEFIX-RECHECK/run-results-on-main-39cd63a.txt",
+    "app/intake/src/tests/age_stop_forms.rs"
+   ],
+   "requirements": [
+    "INT-038"
+   ],
+   "tests": [
+    "TD-INT-61"
+   ],
+   "decisions": [
+    "D-6047",
+    "D-6062",
+    "D-6087",
+    "D-6090",
+    "D-6102",
+    "D-6147",
+    "D-6148",
+    "D-6149",
+    "D-6150",
+    "D-6186"
+   ],
+   "cites": [
+    "app/intake/src/age.rs:696"
+   ],
+   "budget": {
+    "files": 2,
+    "lines": 600,
+    "context_pct": 20
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T918-age-stop-missed-and-panics",
+   "prompt": "kit/prompts/T918.md",
+   "acceptance": "Every fix row and extra named in RULINGS.md section 3 gives its exact expected tier both directly and after scrub; every CR-AGE2 control row (AGE2-004, 045 to 076) and every contrast in RULINGS.md's contrast list still gives its expected result; a truncation property test runs every char-boundary prefix of every row with no panic; every existing test (TD-INT-20, TD-INT-61, `age_stop_forms.rs`) passes unchanged. `cargo test -p askhava-intake` and `cargo test -p askhava-privacy` pass. A row that cannot reach its tier without changing an existing assertion, or without the false-stop rules of T919, is a `PLAN GAP:` naming the row and the clashing line, never a changed expectation. Two Opus review rounds (child safety)."
+  },
+  {
+   "id": "T919",
+   "slug": "age-stop-false-stops-and-tiers",
+   "title": "intake: the own-age stop stops purging adults on non-age numbers and keeps the lowest corrected tier",
+   "goal": "Plan change D-6186 (child safety, INT-038; second half of Fable's AGEFIX rulings). A wrong Under13 purges an adult's request, and a correction like \"I'm 16, but actually 12\" must keep the lower age. (1) The false stops of CR-AGE2 rows AGE2-015 to 019 and 021 to 032 go to their expected result: explicit non-age units, comparisons, durations (\"de experiencia\" in every lead form, including after a comma or emoji), ranges with a non-age unit, and joined possessives after an age unit (`'s` plus any noun, no role list) prevail over an ambiguous candidate; a plain \"and\" between two numbers is not a range; AGE2-017 goes to None only with an exact duration tail (`away`) or end of text after the unit. (2) The wrong tiers of AGE2-033 to 038 and 042 to 044: the three exact correction phrases only, single hop, the lowest valid tier wins, including an under form or generic minor as the target and an adult number word (nineteen, diecinueve) as the first claim; correction parsing is iterative, not recursive. (3) The extras of RULINGS.md section 4. AGE2-020 and the two ambiguous rows of RULINGS.md section 5 stay Under13 (when two readings are plausible, the stop wins); the residuals of section 6 are logged, not pinned. No `scrub.rs` change, no school or grade change (T912). New tests in `app/intake/src/tests/age_stop_review_false_stops.rs` (TD-INT-61, registered in the shared `tests/mod.rs`), fake words only, each row run both directly and after `privacy::api::scrub` with `CommonWords::default()`. Update `docs/decisions.md` and the intake `CLAUDE.md`. `docs/handoff/drafts/AGEFIX/RULINGS.md` (Fable, D-6186) and ChatGPT's unrun draft `docs/handoff/drafts/AGEFIX/T9XX-AGEFIX.md` guide the work (D-6104 ruling 4): this goal, acceptance and the TD rows win over both, and RULINGS.md wins over the draft.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "intake",
+   "deps": [
+    "T918",
+    "T917"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "compliance"
+   ],
+   "owns": [
+    "app/intake/src/age.rs",
+    "app/intake/src/tests/age_stop_review_false_stops.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/intake.md",
+    "docs/handoff/drafts/AGEFIX/RULINGS.md",
+    "docs/handoff/drafts/AGEFIX/T9XX-AGEFIX.md",
+    "docs/handoff/drafts/CR-AGE2/CR-AGE2-vectors.csv",
+    "docs/handoff/drafts/AGEFIX-RECHECK/run-results-on-main-39cd63a.txt",
+    "app/intake/src/tests/age_stop_forms.rs",
+    "app/intake/src/tests/age_stop_review_missed.rs"
+   ],
+   "requirements": [
+    "INT-038"
+   ],
+   "tests": [
+    "TD-INT-61"
+   ],
+   "decisions": [
+    "D-6047",
+    "D-6062",
+    "D-6087",
+    "D-6090",
+    "D-6102",
+    "D-6147",
+    "D-6148",
+    "D-6149",
+    "D-6150",
+    "D-6186"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 2,
+    "lines": 600,
+    "context_pct": 20
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T919-age-stop-false-stops-and-tiers",
+   "prompt": "kit/prompts/T919.md",
+   "acceptance": "Every fix row and extra named in RULINGS.md sections 4 and 5 gives its exact expected result both directly and after scrub (on T917's merged scrubber); T918's tests, every CR-AGE2 control row and every contrast in RULINGS.md still pass; no prefix of any row panics; every existing test passes unchanged; a correction chain of 1,000 hops returns without stack overflow in under one second. `cargo test -p askhava-intake` and `cargo test -p askhava-privacy` pass. A row that cannot be fixed without changing an existing assertion is a `PLAN GAP:` naming both, never a changed expectation. Two full Opus review rounds (this task removes stops)."
+  },
+  {
+   "id": "T920",
+   "slug": "e2e-fake-business-number",
+   "title": "e2e harness: a fake business sending number for the keyed web binary and the worker",
+   "goal": "Plan change D-6187 (DRAFTS-16 gap 853-01, checked against the code): the end-to-end harness sets no `ASKHAVA_BUSINESS_NUMBER`, so `server::business_number` answers `None` and business texting always counts as off (`app/server/src/lib.rs:2472` to `:2485`); T853's \"business texting on through the served owner control\" cannot be driven. In `tests/e2e/webserver.ts`'s `keyedEnv` (`:143`, the keyed binary's and the worker's environment) set a fixed fake `+1` ten-digit business sending number from the 555-01xx fiction range, distinct from every fake number the suites already use; nothing else changes. The homeowner number stays unset (the journeys read queued outbox rows, `tests/e2e/j1_homeowner.spec.ts:9`). Update `docs/decisions.md`.",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T536"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness"
+   ],
+   "owns": [
+    "tests/e2e/webserver.ts"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/handoff/drafts/DRAFTS-16-findings.md",
+    "app/server/src/lib.rs",
+    "app/businesses/src/texting_switch.rs"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-6187"
+   ],
+   "cites": [
+    "tests/e2e/webserver.ts:143",
+    "app/server/src/lib.rs:2480"
+   ],
+   "budget": {
+    "files": 1,
+    "lines": 60,
+    "context_pct": 27
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T920-e2e-fake-business-number",
+   "prompt": "kit/prompts/T920.md",
+   "acceptance": "The full e2e and a11y suites pass unchanged on the task's head (no existing assertion edited); a short served check in the run log shows the keyed binary starts with the number set and that business texting still reads off until the owner's served switch turns it on; gitleaks and the PII scanner pass. If any existing spec changes behaviour with the number set, that is a `PLAN GAP:` naming the spec line, never an edited assertion."
+  },
+  {
+   "id": "T921",
+   "slug": "delta-review-area-guard",
+   "title": "runner (harness): fail closed on sensitive or unknown review areas",
+   "goal": "Plan change D-6188 (Fable's TOKEN-STUDY ruling 1, D-6175; ChatGPT's PLAN-NEXT Task A, `docs/handoff/drafts/PLAN-NEXT/`). Implement D-6175 item 1 without changing the global switch or the workflow review protocol. Keep delta_review(settings) as the existing exact-JSON-true reader. In write_handoff use the matching authoritative cfg.graph record (not state-only metadata); emit the existing delta_review: true key only when the switch is on AND review_areas is a nonempty list of strings all in the explicitly known non-excluded set {accessibility, docs, harness}. The validator's currently recognized area vocabulary is at scripts/validate_tasks.py:58; compliance is excluded as the consent/compliance alias. Safety, child safety, consent, money, privacy, security, licensing, recovery, compliance and every unknown spelling/value must fail closed; mixed allowed/excluded, missing graph record, missing/null/empty/malformed list, non-string item, whitespace/case variants and non-plan special work fail closed (never throw). Do not infer safety from crate name, worker model, state, prior attempt, or the presence of a reviewer. Do not relax the validator or add new area values. Existing task records are authoritative; if a new known area is needed, use a separate plan change. The explicit D-6175 list does not exclude harness alone (the effort trial does); keep full review for harness+security or any excluded area. No false key; absence selects whole review in workflow steps 4, 4b, 4c; initial review and all other existing full-review fallbacks remain unchanged. Keep global switch on, no lock rewrite, no additional log fields or changes to proof, effort, retries, or models. Take over T903's test file in this harness task: retain all switch-reader and workflow assertions; supply explicit allowed review_areas to the old positive handoff fixture instead of implicitly authorizing an unknown area, and retain/add a separate negative test for the original missing-area fixture. Update the architecture's unlocked harness section and decisions as shared edits. If a pre-existing exact-value test outside owned files conflicts, stop and report rather than weaken it.",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T904"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness",
+    "security"
+   ],
+   "owns": [
+    "runner/__main__.py",
+    "tests/test_runner_delta_review.py"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    ".github/workflows/backup-runner.yml",
+    "scripts/validate_tasks.py",
+    "kit/runner.json",
+    "docs/handoff/drafts/PLAN-NEXT/NOTES.md"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-6060",
+    "D-6173",
+    "D-6175",
+    "D-6188"
+   ],
+   "cites": [
+    "runner/__main__.py:501",
+    "runner/__main__.py:1012",
+    "runner/__main__.py:1051",
+    "scripts/validate_tasks.py:58",
+    ".github/workflows/backup-runner.yml:559",
+    ".github/workflows/backup-runner.yml:560",
+    ".github/workflows/backup-runner.yml:561",
+    "tests/test_runner_delta_review.py:63",
+    "docs/decisions.md:3125"
+   ],
+   "budget": {
+    "files": 2,
+    "lines": 180,
+    "context_pct": 41
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T921-delta-review-area-guard",
+   "prompt": "kit/prompts/T921.md",
+   "acceptance": "Add parameterized real write_handoff and main/stdout/on-disk handoff tests for allowed singleton/multiple areas, each excluded area and known aliases (including compliance), a mixed list, missing/empty/malformed/non-string/unknown areas, absent graph record and misleading state-only areas, with switch true; test off/missing/unreadable/invalid switch with allowed and denied tasks. For every denial the key is absent (not false), and unchanged other fields/log rows; for allowed tasks the key is true and initial review still full. New denial cases fail against main today; positive/off cases are regression controls; prove mutation sensitivity by forcing the guard open. Keep prior test assertions and update only the positive fixture's input classification; original unknown-area input now explicitly denied. Run python3 -m pytest tests/test_runner_delta_review.py tests/test_runner_effort.py tests/test_ci_workflow.py tests/test_workflow_shell.py, then all runner tests; actionlint if available; no new coverage floor; verify lock unchanged and workflow bytes unchanged. Report commands and actual results."
   }
  ]
 }
