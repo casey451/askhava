@@ -109,6 +109,21 @@ def test_the_reviewer_marks_are_shell_tokens() -> None:
     assert not budget.renews_as_reviewer("echo 'unterminated")
 
 
+@pytest.mark.parametrize("op", [";", "&&", "|", " ;", " &&", " |"])
+def test_a_shell_operator_glued_to_the_reviewer_renew_still_marks_a_reviewer(op: str) -> None:
+    assert budget.renews_as_reviewer(f"{REVIEWER_RENEW}{op} git rev-parse HEAD")
+    assert budget.renews_as_reviewer(f"git status{op} python3 -m runner --renew --role=reviewer{op} true")
+    assert not budget.renews_as_reviewer(f"echo 'python3 -m runner --renew --role reviewer{op}' && true")
+    assert not budget.renews_as_reviewer(f"python3 -m runner --renew --role worker{op} echo reviewer")
+
+
+def test_a_reviewer_chaining_its_first_command_is_not_counted(tmp_path: Path) -> None:
+    write(tmp_path, "rev", reply("r1", 5 * M, f"{REVIEWER_RENEW}; git rev-parse HEAD"))
+    write(tmp_path, "wrk", reply("w1", 3, 'echo "python3 -m runner --renew --role reviewer;"'))
+    got = budget.reading([], [], home=tmp_path)
+    assert got.reviewers == ["rev"] and got.workers == ["wrk"] and got.tokens == 3
+
+
 def test_a_short_reviewer_with_one_renew_stays_out_on_later_reads(tmp_path: Path) -> None:
     write(tmp_path, "short", reply("s1", 4, REVIEWER_RENEW))
     first = budget.reading([], [], home=tmp_path)
@@ -220,7 +235,7 @@ def test_a_stop_is_latched_and_a_failed_read_never_clears_it(repo: dict[str, Pat
     path.write_text(reply("a1", 6 * M), encoding="utf-8")  # a lower count later still reads stop
     assert renew(env, 6, capsys) == ("renewed", ["budget: stop 6000000/1"])
     (folder(hand) / "agent-broken.jsonl").mkdir()  # an unreadable transcript
-    assert renew(env, 7, capsys) == ("renewed", ["budget: unknown"])
+    assert renew(env, 7, capsys) == ("renewed", ["budget: stop"])  # the latch wins over a failed read (D-6111)
     assert entry.budget_latched(entry.read_handoff())
 
 

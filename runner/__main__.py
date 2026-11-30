@@ -576,19 +576,19 @@ def budget_report(cfg: cycle.Config, env: GitHubEnv) -> str | None:
 
     Reads the worker transcripts started after the claim (budget.reading), keeps the reviewer and worker ids it
     saw in the hand-off's `budget` record, and latches a `stop` as `budget_stop` with the attempt: once read, every
-    later renew of the attempt prints `stop` (D-6103). An unreadable transcript prints `budget: unknown`, which
-    never clears the latch. No write in a dry run."""
+    later renew of the attempt prints `stop` (D-6103). An unreadable transcript prints `budget: unknown`, or
+    `budget: stop` once latched: the latch wins and is never cleared (D-6111). No write in a dry run."""
     found = read_handoff()
     if not found or found.get("session") != cfg.session:
         return None
     record = found.get("budget") if isinstance(found.get("budget"), dict) else {}
+    latched = budget_latched(found)
     try:
         got = budget.reading(record.get("before") or [], record.get("reviewers") or [])
     except (OSError, ValueError):
-        return budget.line(budget.UNKNOWN)
+        return budget.line(budget.STOP if latched else budget.UNKNOWN)
     task = next((t for t in cfg.graph if t.get("id") == found.get("task")), {})
     caps = task.get("budget") if isinstance(task.get("budget"), dict) else {}
-    latched = budget_latched(found)
     word = budget.STOP if latched else budget.verdict(got.tokens, got.turns, caps)
     found["budget"] = {**record, "reviewers": got.reviewers, "workers": got.workers}
     if word == budget.STOP and not latched:

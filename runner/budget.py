@@ -73,9 +73,13 @@ def complete_lines(path: Path) -> list[str]:
 
 
 def renews_as_reviewer(command: str) -> bool:
-    """Whether a shell command runs `python3 -m runner --renew --role reviewer` (by shlex tokens, D-6035)."""
+    """Whether a shell command runs `python3 -m runner --renew --role reviewer` (by shlex tokens, D-6035).
+
+    Shell operators are their own words, so `reviewer;`, `reviewer&&` and `reviewer|` still match (D-6111)."""
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
     try:
-        words = shlex.split(command)
+        words = list(lexer)
     except ValueError:
         return False
     pairs = set(zip(words, words[1:]))
