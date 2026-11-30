@@ -12403,3 +12403,4 @@
 - 2026-11-30T21:23:40Z runner eb04ae107861 (actions): {"T849": "MERGE_PENDING -> BLOCKED"}
 - 2026-11-30T21:24:02Z runner eb04ae107861 (actions): {}
 - 2026-11-30T21:24:29Z runner eb04ae107861 (actions): {}
+- 2026-11-30T21:34:56Z runner eb04ae107861 (actions): {"T921": "QUEUED -> IN_PROGRESS"}; T921 estimated 908k tokens (calibrated); week has 81.5M left (no five-hour budget, D-3056) after 523k still running in another lane (session_reading 2026-11-30T21:24:01Z (week)); claimed
