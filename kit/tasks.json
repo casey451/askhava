@@ -35591,7 +35591,8 @@
     "T726",
     "T828",
     "T836",
-    "T843"
+    "T843",
+    "T914"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -45367,7 +45368,8 @@
     "docs/brains/accessibility-forms.md",
     "app/portals/src/business_actions.rs",
     "tests/e2e/owner_signin_served.spec.ts",
-    "tests/a11y/fixtures.ts"
+    "tests/a11y/fixtures.ts",
+    "docs/handoff/drafts/T657.md"
    ],
    "requirements": [
     "A11Y-030"
@@ -45379,7 +45381,8 @@
     "D-490",
     "D-4326",
     "D-5670",
-    "D-5954"
+    "D-5954",
+    "D-6115"
    ],
    "cites": [],
    "budget": {
@@ -45394,7 +45397,7 @@
    ],
    "branch": "claude/task/T657-portal-form-error-fields",
    "prompt": "kit/prompts/T657.md",
-   "acceptance": "TD-A11Y-05 passes; `quote_whole_field_gate.rs`, `quote_formats.rs`, the served portal specs and the Ally suite pass unchanged."
+   "acceptance": "TD-A11Y-05 passes; `quote_whole_field_gate.rs`, `quote_formats.rs`, the served portal specs and the Ally suite pass unchanged. `docs/handoff/drafts/T657.md` is an unrun implementation draft (DRAFTS-7, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T658",
@@ -50273,7 +50276,8 @@
     "docs/spec/security.md",
     "app/portals/src/business_left.rs",
     "docs/brains/payments-stripe.md",
-    "docs/brains/rust-production.md"
+    "docs/brains/rust-production.md",
+    "docs/handoff/drafts/T734.md"
    ],
    "requirements": [
     "BIZ-051",
@@ -50296,7 +50300,8 @@
     "D-5314",
     "D-5670",
     "D-5876",
-    "D-5972"
+    "D-5972",
+    "D-6115"
    ],
    "cites": [],
    "budget": {
@@ -50311,7 +50316,7 @@
    ],
    "branch": "claude/task/T734-business-leave-served",
    "prompt": "kit/prompts/T734.md",
-   "acceptance": "TD-BIZ-62 passes through the assembled router; `tests/e2e/business_leave.spec.ts` proves the detached and the `detach_failed` outcome against the stand-in; the door matrix probes the new rows; TD-BIZ-32 and every leave and business portal test pass unchanged; no Stripe key appears in a log line."
+   "acceptance": "TD-BIZ-62 passes through the assembled router; `tests/e2e/business_leave.spec.ts` proves the detached and the `detach_failed` outcome against the stand-in; the door matrix probes the new rows; TD-BIZ-32 and every leave and business portal test pass unchanged; no Stripe key appears in a log line. `docs/handoff/drafts/T734.md` is an unrun implementation draft (DRAFTS-8, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T735",
@@ -50774,7 +50779,8 @@
     "docs/spec/consent.md",
     "docs/spec/security.md",
     "docs/spec/privacy.md",
-    "docs/spec/accessibility.md"
+    "docs/spec/accessibility.md",
+    "docs/handoff/drafts/T740.md"
    ],
    "requirements": [
     "OPS-036",
@@ -50786,7 +50792,8 @@
     "D-3883",
     "D-4726",
     "D-4748",
-    "D-5339"
+    "D-5339",
+    "D-6115"
    ],
    "cites": [],
    "budget": {
@@ -50801,7 +50808,7 @@
    ],
    "branch": "claude/task/T740-owner-help-email-reply",
    "prompt": "kit/prompts/T740.md",
-   "acceptance": "`tests/security/tests/owner_help_email_reply.rs` passes against PostgreSQL; each OPS-036 email case and the business text case is sent once with the reply's exact words; T530's `tests/security/tests/owner_help_reply.rs` passes with only its refusal cases for the askers this task now serves changed to sends, each change citing D-4726. The help-page form refuses a missing or invalid email address and a valid one is answered by email."
+   "acceptance": "`tests/security/tests/owner_help_email_reply.rs` passes against PostgreSQL; each OPS-036 email case and the business text case is sent once with the reply's exact words; T530's `tests/security/tests/owner_help_reply.rs` passes with only its refusal cases for the askers this task now serves changed to sends, each change citing D-4726. The help-page form refuses a missing or invalid email address and a valid one is answered by email. `docs/handoff/drafts/T740.md` is an unrun implementation draft (DRAFTS-7, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T742",
@@ -50842,7 +50849,8 @@
     "docs/spec/ops-recovery.md",
     "docs/spec/privacy.md",
     "docs/spec/messaging.md",
-    "docs/brains/rust-production.md"
+    "docs/brains/rust-production.md",
+    "docs/handoff/drafts/T742.md"
    ],
    "requirements": [
     "OPS-036",
@@ -50857,7 +50865,8 @@
     "D-4748",
     "D-5314",
     "D-5336",
-    "D-5848"
+    "D-5848",
+    "D-6115"
    ],
    "cites": [],
    "budget": {
@@ -50872,7 +50881,7 @@
    ],
    "branch": "claude/task/T742-help-email-asker-address",
    "prompt": "kit/prompts/T742.md",
-   "acceptance": "`tests/integration/tests/help_email_sender.rs` passes against PostgreSQL with every listed case; `tests/integration/tests/help_requests.rs` and `tests/integration/tests/read_inbound.rs` pass unchanged; no log line, audit row, notification or kept message holds a sender address; the address is purged after the TXT-020 window."
+   "acceptance": "`tests/integration/tests/help_email_sender.rs` passes against PostgreSQL with every listed case; `tests/integration/tests/help_requests.rs` and `tests/integration/tests/read_inbound.rs` pass unchanged; no log line, audit row, notification or kept message holds a sender address; the address is purged after the TXT-020 window. `docs/handoff/drafts/T742.md` is an unrun implementation draft (DRAFTS-7, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T743",
@@ -50939,7 +50948,7 @@
    "id": "T746",
    "slug": "job-answers-shown",
    "title": "server and portals: the business's Quote page and Confirm page show the job's intake answers",
-   "goal": "Plan change D-4748 (Fable's decision (5a), the follow-up to T745; CARD-023, PICK-022; D-3189, D-4349). The business job page already draws the answers (`app/portals/templates/business_actions.html:59` to `:60`, `quotes::api::PageParts.answers`, `app/quotes/src/job_page.rs:41`), but every caller passes none: the Quote link's page (`PageParts { \u2026 answers: Vec::new() \u2026 }`, `app/server/src/action_links.rs:366`) and the card's job page (T666's `app/server/src/job_page_route.rs`) because `intake::api` had no reader, and the business Confirm page (`confirm_page`, `render_page` (`:239`) and `served_page` (`:1280`) in `app/portals/src/confirm_pay.rs`, `confirm_pay.html`; D-5876) shows the card only. After T745 (`intake::api::job_answers`): (1) the new `app/server/src/job_answers.rs` turns a job's answers into `PageParts.answers` pairs, each question's label and each code's wording read from the question bank through `catalog::api` (`quotes` may not call `intake`, `kit/layers.json`), the contact questions never included; `action_links.rs` and `job_page_route.rs` call it on the connection they already hold. (2) The Confirm page lists the same answers under the card (portals may call `intake` and `catalog`), as a description list under a heading, as the job page does; nothing new before the PICK-022 share. Tests in the new `app/server/tests/job_answers_shown.rs` through the assembled router, fake data only: the Quote link's page, the job page and the Confirm page each show the job's answers, an ALSO-reply job its own and none of another job's, and no page shows a name, street address, phone or email. If a page state needs the answers for `Ally`, it goes in the shared `tests/a11y/page_states.ts`. Opus worker, Opus privacy, security and accessibility review. Update the `server` and `portals` notes and `docs/decisions.md`. Plan change D-5319: after T745, the \"Known limit (D-3719)\" sentence in the doc comment of `her_jobs` (`app/portals/src/confirm_pay.rs:1365` on `main` 52bc3014) is stale, because ALSO-reply jobs are now listed; reword that comment to say so, and change nothing else in it. Plan change D-5670 (outside pre-flight, checked on `main` 52bc3014): cites refreshed and anchored by symbol (T811 owns `action_links.rs` and `confirm_pay.rs` too). Plan change D-5979 (pre-flight): do not add a field to `ConfirmFacts` (`app/portals/src/confirm_pay.rs:130`): the unowned tests `tests/integration/tests/confirm_terms.rs:89` and `tests/integration/tests/tier_pick_pages.rs:364` build it as a struct literal; pass the answers through a separate parameter (a new `confirm_page_with_answers` or an argument of `render_page`), keeping `confirm_page` (`:208`) and the other existing entry points and their callers unchanged. Plan change D-6040 (CR-MONEY review, findings 2 and 5, verified by Opus on `main` 8847052f6; FEE-021, FEE-020, PICK-044; D-2958, D-5664): (a) `press_of` (`app/portals/src/confirm_pay.rs:1517`) hard-codes `now: PickNow::Payable` (`:1526`), so a pick that ends (a job close, T744's `job_final` end) after the press and before `open_intent` stores its PaymentIntent (`app/payments/src/charge.rs:173`) ends nothing in `payments` (`end_pick` with no intent row, `app/payments/src/handlers.rs:358` to `:368`), and its success is `LateSuccess::Current` (`app/payments/src/late.rs:88`), refunded only by the Left-and-refund path (`app/server/src/release_sink.rs:211`). After `confirm_and_pay` returns, an error included, `confirm_once` (`confirm_pay.rs:1911`) calls the new `picks::api::end_intent_if_ended(tx, pick, at)` (the new `app/picks/src/press_end.rs`; `portals` runs no SQL on `picks.pick`) in a new transaction: it locks the pick by ID alone (`SELECT ended_at FROM picks.pick WHERE id = $1 FOR UPDATE`, `picks.pick` before `payments.pick_intent`, T689's pattern) and, when `ended_at` is set, calls `payments::api::end_pick_intent`, so a stored success is refunded once there and a later one by `record`; an open pick, or an intent already ended or absent, changes nothing. (b) `press_of` hard-codes `emergency: false` (`:1525`), so an emergency job's card-fix window runs on the business clock (`handlers.rs:190`); it takes the job's flag, read through `jobs::api::current(..).emergency` (PICK-044). Tests in the new `app/server/tests/confirm_press_ended.rs` through the assembled router and a fake `IntentStripe`, fake data only: a fake whose `create_intent` first ends the pick (`picks::api::end_pending` with `PendingEnd::JobFinal`, as T744's close does) and whose confirm answers success leaves the intent ended with exactly one late-success refund queued (fails with the new call removed); a press on an open pick ends nothing; an emergency job's decline at 22:00 Arizona time starts its card-fix window on the wall clock (fails on `main`).",
+   "goal": "Plan change D-4748 (Fable's decision (5a), the follow-up to T745; CARD-023, PICK-022; D-3189, D-4349). The business job page already draws the answers (`app/portals/templates/business_actions.html:59` to `:60`, `quotes::api::PageParts.answers`, `app/quotes/src/job_page.rs:41`), but every caller passes none: the Quote link's page (`PageParts { \u2026 answers: Vec::new() \u2026 }`, `app/server/src/action_links.rs:366`) and the card's job page (T666's `app/server/src/job_page_route.rs`) because `intake::api` had no reader, and the business Confirm page (`confirm_page`, `render_page` (`:239`) and `served_page` (`:1280`) in `app/portals/src/confirm_pay.rs`, `confirm_pay.html`; D-5876) shows the card only. After T745 (`intake::api::job_answers`): (1) the new `app/server/src/job_answers.rs` turns a job's answers into `PageParts.answers` pairs, each question's label and each code's wording read from the question bank through `catalog::api` (`quotes` may not call `intake`, `kit/layers.json`), the contact questions never included; `action_links.rs` and `job_page_route.rs` call it on the connection they already hold. (2) The Confirm page lists the same answers under the card (portals may call `intake` and `catalog`), as a description list under a heading, as the job page does; nothing new before the PICK-022 share. Tests in the new `app/server/tests/job_answers_shown.rs` through the assembled router, fake data only: the Quote link's page, the job page and the Confirm page each show the job's answers, an ALSO-reply job its own and none of another job's, and no page shows a name, street address, phone or email. If a page state needs the answers for `Ally`, it goes in the shared `tests/a11y/page_states.ts`. Opus worker, Opus privacy, security and accessibility review. Update the `server` and `portals` notes and `docs/decisions.md`. Plan change D-5319: after T745, the \"Known limit (D-3719)\" sentence in the doc comment of `her_jobs` (`app/portals/src/confirm_pay.rs:1365` on `main` 52bc3014) is stale, because ALSO-reply jobs are now listed; reword that comment to say so, and change nothing else in it. Plan change D-5670 (outside pre-flight, checked on `main` 52bc3014): cites refreshed and anchored by symbol (T811 owns `action_links.rs` and `confirm_pay.rs` too). Plan change D-5979 (pre-flight): do not add a field to `ConfirmFacts` (`app/portals/src/confirm_pay.rs:130`): the unowned tests `tests/integration/tests/confirm_terms.rs:89` and `tests/integration/tests/tier_pick_pages.rs:364` build it as a struct literal; pass the answers through a separate parameter (a new `confirm_page_with_answers` or an argument of `render_page`), keeping `confirm_page` (`:208`) and the other existing entry points and their callers unchanged. Plan change D-6040 (CR-MONEY review, findings 2 and 5, verified by Opus on `main` 8847052f6; FEE-021, FEE-020, PICK-044; D-2958, D-5664): (a) `press_of` (`app/portals/src/confirm_pay.rs:1517`) hard-codes `now: PickNow::Payable` (`:1526`), so a pick that ends (a job close, T744's `job_final` end) after the press and before `open_intent` stores its PaymentIntent (`app/payments/src/charge.rs:173`) ends nothing in `payments` (`end_pick` with no intent row, `app/payments/src/handlers.rs:358` to `:368`), and its success is `LateSuccess::Current` (`app/payments/src/late.rs:88`), refunded only by the Left-and-refund path (`app/server/src/release_sink.rs:211`). After `confirm_and_pay` returns, an error included, `confirm_once` (`confirm_pay.rs:1911`) calls the new `picks::api::end_intent_if_ended(tx, pick, at)` (the new `app/picks/src/press_end.rs`; `portals` runs no SQL on `picks.pick`) in a new transaction: it locks the pick by ID alone (`SELECT ended_at FROM picks.pick WHERE id = $1 FOR UPDATE`, `picks.pick` before `payments.pick_intent`, T689's pattern) and, when `ended_at` is set, calls `payments::api::end_pick_intent`, so a stored success is refunded once there and a later one by `record`; an open pick, or an intent already ended or absent, changes nothing. (b) `press_of` hard-codes `emergency: false` (`:1525`), so an emergency job's card-fix window runs on the business clock (`handlers.rs:190`); it takes the job's flag, read through `jobs::api::current(..).emergency` (PICK-044). Tests in the new `app/server/tests/confirm_press_ended.rs` through the assembled router and a fake `IntentStripe`, fake data only: a fake whose `create_intent` first ends the pick (`picks::api::end_pending` with `PendingEnd::JobFinal`, as T744's close does) and whose confirm answers success leaves the intent ended with exactly one late-success refund queued (fails with the new call removed); a press on an open pick ends nothing; an emergency job's decline at 22:00 Arizona time starts its card-fix window on the wall clock (fails on `main`). Plan change D-6117 (DRAFTS-9; Fable's rulings; anchors in D-6117): (F1) the Quote link's page renders through `render_form` (`app/portals/src/business_actions.rs:905`, `page: None`), so its form view gains the answers list too (`business_actions.html:59` to `:60`); this task owns both files and waits for T657. (F2) `press_of` takes the job's emergency flag, so the GET `card_section` and the POST press both store it. (F3) wording comes from the job's own category (`jobs::api::job_facts`) set in the bank, never the best-matching set. (F5) Confirm answers go after \"Before you confirm\" and before the Card section, not \"under the card\".",
    "type": "build",
    "phase": 1,
    "stage": "5",
@@ -50959,7 +50968,8 @@
     "T664",
     "T410",
     "T754",
-    "T811"
+    "T811",
+    "T657"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -50978,19 +50988,21 @@
     "app/portals/templates/confirm_pay.html",
     "app/server/tests/job_answers_shown.rs",
     "app/picks/src/press_end.rs",
-    "app/server/tests/confirm_press_ended.rs"
+    "app/server/tests/confirm_press_ended.rs",
+    "app/portals/src/business_actions.rs",
+    "app/portals/templates/business_actions.html"
    ],
    "reads": [
     "docs/architecture.md",
     "docs/architecture/02-portals.md",
-    "docs/architecture/02-server.md",
     "docs/spec/job-cards.md",
     "docs/spec/quotes-pick.md",
     "docs/spec/accessibility.md",
     "docs/architecture/02-payments.md",
     "docs/architecture/02-picks.md",
     "docs/spec/fees.md",
-    "docs/brains/payments-stripe.md"
+    "docs/brains/payments-stripe.md",
+    "docs/handoff/drafts/T746.md"
    ],
    "requirements": [
     "CARD-023",
@@ -51008,13 +51020,14 @@
     "D-5319",
     "D-5670",
     "D-5876",
-    "D-6040"
+    "D-6040",
+    "D-6117"
    ],
    "cites": [],
    "budget": {
-    "files": 8,
+    "files": 10,
     "lines": 600,
-    "context_pct": 34
+    "context_pct": 45
    },
    "checks": [
     "Ci",
@@ -51023,7 +51036,7 @@
    ],
    "branch": "claude/task/T746-job-answers-shown",
    "prompt": "kit/prompts/T746.md",
-   "acceptance": "`app/server/tests/job_answers_shown.rs` passes through the assembled router; every Quote link, job page and Confirm route test passes unchanged; `Ally` passes; no page shows a contact detail before the share. `ConfirmFacts` gains no field. `app/server/tests/confirm_press_ended.rs` passes; a pick ended before its intent was stored gets exactly one late-success refund; an emergency decline's card-fix window runs on the wall clock; `app/picks/src/press_end.rs` at or above 95% branch coverage (money)."
+   "acceptance": "`app/server/tests/job_answers_shown.rs` passes through the assembled router; every Quote link, job page and Confirm route test passes unchanged; `Ally` passes; no page shows a contact detail before the share. `ConfirmFacts` gains no field. `app/server/tests/confirm_press_ended.rs` passes; a pick ended before its intent was stored gets exactly one late-success refund; an emergency decline's card-fix window runs on the wall clock; `app/picks/src/press_end.rs` at or above 95% branch coverage (money). D-6117: the Quote link's page (the form view) shows the job's answers; a GET of the Confirm page that creates the intent and a later POST press of an emergency job both store `emergency` true (a GET-then-POST test, failing on `main`); a test whose job answers hold an id two sets share (`leak_where` in a plumbing and a roof job) shows each job its own category's wording; the Confirm answers sit between \"Before you confirm\" and the Card section. `docs/handoff/drafts/T746.md` is an unrun implementation draft (DRAFTS-9, D-6117, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T747",
@@ -51169,14 +51182,16 @@
     "docs/architecture.md",
     "docs/architecture/02-messaging.md",
     "docs/architecture/12-keeping-this-file-true.md",
-    "docs/code-docs.md"
+    "docs/code-docs.md",
+    "docs/handoff/drafts/T749.md"
    ],
    "requirements": [],
    "tests": [],
    "decisions": [
     "D-763",
     "D-4727",
-    "D-4748"
+    "D-4748",
+    "D-6115"
    ],
    "cites": [],
    "budget": {
@@ -51191,7 +51206,7 @@
    ],
    "branch": "claude/task/T749-retire-business-pick-waiting",
    "prompt": "kit/prompts/T749.md",
-   "acceptance": "No file under `app/`, `tests/` or `scripts/` names `business_pick_waiting`; every template test passes unchanged."
+   "acceptance": "No file under `app/`, `tests/` or `scripts/` names `business_pick_waiting`; every template test passes unchanged. `docs/handoff/drafts/T749.md` is an unrun implementation draft (DRAFTS-8, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T750",
@@ -51833,7 +51848,7 @@
     "T664",
     "T680"
    ],
-   "model": "claude-opus-5-5",
+   "model": "claude-sonnet-5-5",
    "effort": "medium",
    "reviewer_model": "claude-opus-5-5",
    "review_areas": [
@@ -51858,7 +51873,8 @@
    "decisions": [
     "D-1759",
     "D-3974",
-    "D-4788"
+    "D-4788",
+    "D-6115"
    ],
    "cites": [],
    "budget": {
@@ -54837,7 +54853,8 @@
     "tests/integration/tests/close_which.rs",
     "app/intake/src/models.rs",
     "docs/spec/consent.md",
-    "docs/spec/messaging.md"
+    "docs/spec/messaging.md",
+    "docs/handoff/drafts/T824.md"
    ],
    "requirements": [
     "JOB-019",
@@ -54857,7 +54874,8 @@
     "D-6038",
     "D-6086",
     "D-6062",
-    "D-6091"
+    "D-6091",
+    "D-6115"
    ],
    "cites": [],
    "budget": {
@@ -54872,7 +54890,7 @@
    ],
    "branch": "claude/task/T824-close-which-day",
    "prompt": "kit/prompts/T824.md",
-   "acceptance": "`tests/integration/tests/close_which_day.rs` passes against PostgreSQL; a \"Close which?\" at least 24 hours (inclusive) old closes nothing and a lone \"2\" or \"ALL\" then writes no `answered` or `dropped` mark; every close test passes unchanged. `tests/integration/tests/page_close_auth.rs` passes: a wrong session, an SMS-only request, another web request or a closed request on the page close step returns `UnknownRequest` and writes no mark or cancel; the check is `page_reply`'s, called, not copied; the changed lines are at or above 95% branch coverage."
+   "acceptance": "`tests/integration/tests/close_which_day.rs` passes against PostgreSQL; a \"Close which?\" at least 24 hours (inclusive) old closes nothing and a lone \"2\" or \"ALL\" then writes no `answered` or `dropped` mark; every close test passes unchanged. `tests/integration/tests/page_close_auth.rs` passes: a wrong session, an SMS-only request, another web request or a closed request on the page close step returns `UnknownRequest` and writes no mark or cancel; the check is `page_reply`'s, called, not copied; the changed lines are at or above 95% branch coverage. `docs/handoff/drafts/T824.md` is an unrun implementation draft (DRAFTS-8, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T825",
@@ -55537,7 +55555,8 @@
     "docs/code-docs.md",
     "docs/spec/security.md",
     "docs/spec/lifecycle.md",
-    "app/core/src/clock.rs"
+    "app/core/src/clock.rs",
+    "docs/handoff/drafts/T849.md"
    ],
    "requirements": [
     "SEC-035",
@@ -55553,7 +55572,8 @@
     "D-6022",
     "D-6020",
     "D-6034",
-    "D-6039"
+    "D-6039",
+    "D-6115"
    ],
    "cites": [],
    "budget": {
@@ -55568,7 +55588,7 @@
    ],
    "branch": "claude/task/T849-clock-composition",
    "prompt": "kit/prompts/T849.md",
-   "acceptance": "`cargo test --workspace` passes with no existing test edited; the regression tests in `app/server/tests/clock_composition.rs` pass; the old constructors and `settle` keep their signatures; the release build is unchanged; the full e2e and a11y suites pass in `Ci`, and a break in a spec this task does not own is a `PLAN GAP:` report, never a workaround."
+   "acceptance": "`cargo test --workspace` passes with no existing test edited; the regression tests in `app/server/tests/clock_composition.rs` pass; the old constructors and `settle` keep their signatures; the release build is unchanged; the full e2e and a11y suites pass in `Ci`, and a break in a spec this task does not own is a `PLAN GAP:` report, never a workaround. `docs/handoff/drafts/T849.md` is an unrun implementation draft (DRAFTS-5, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T850",
@@ -56094,7 +56114,8 @@
     "app/intake/src/models.rs",
     "app/intake/src/service.rs",
     "app/intake/src/api.rs",
-    "tests/integration/tests/guarded_direct_callers.rs"
+    "tests/integration/tests/guarded_direct_callers.rs",
+    "docs/handoff/drafts/T893.md"
    ],
    "requirements": [
     "TXT-034",
@@ -56109,13 +56130,14 @@
     "D-5848",
     "D-6038",
     "D-6039",
-    "D-6089"
+    "D-6089",
+    "D-6115"
    ],
    "cites": [],
    "budget": {
     "files": 2,
     "lines": 350,
-    "context_pct": 32
+    "context_pct": 36
    },
    "checks": [
     "Ci",
@@ -56124,7 +56146,7 @@
    ],
    "branch": "claude/task/T893-page-zip-auth",
    "prompt": "kit/prompts/T893.md",
-   "acceptance": "`cargo test -p askhava-integration --test page_zip_auth` passes; a wrong session, an SMS-only request, another web request, a sender who is not the request's contact or a closed request on the page ZIP step returns `UnknownRequest` and stores nothing; the right session's in-area ZIP stores the property; the Spanish ZIP ask and re-ask bodies are asserted by text and on the page; the check is `page_reply`'s, called, not copied; the changed lines are at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds."
+   "acceptance": "`cargo test -p askhava-integration --test page_zip_auth` passes; a wrong session, an SMS-only request, another web request, a sender who is not the request's contact or a closed request on the page ZIP step returns `UnknownRequest` and stores nothing; the right session's in-area ZIP stores the property; the Spanish ZIP ask and re-ask bodies are asserted by text and on the page; the check is `page_reply`'s, called, not copied; the changed lines are at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds. `docs/handoff/drafts/T893.md` is an unrun implementation draft (DRAFTS-6, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T864",
@@ -56167,7 +56189,8 @@
     "docs/spec/consent.md",
     "docs/spec/intake.md",
     "docs/spec/messaging.md",
-    "docs/spec/privacy.md"
+    "docs/spec/privacy.md",
+    "docs/handoff/drafts/T864.md"
    ],
    "requirements": [
     "INT-043",
@@ -56185,13 +56208,14 @@
     "D-5918",
     "D-6036",
     "D-6038",
-    "D-6091"
+    "D-6091",
+    "D-6115"
    ],
    "cites": [],
    "budget": {
     "files": 6,
     "lines": 500,
-    "context_pct": 31
+    "context_pct": 36
    },
    "checks": [
     "Ci",
@@ -56200,7 +56224,7 @@
    ],
    "branch": "claude/task/T864-web-dispatch-zip",
    "prompt": "kit/prompts/T864.md",
-   "acceptance": "Every existing test passes unchanged; a web request after the code reaches the coverage line with every reply returned for the page and no new homeowner outbox rows after the code (`open_verified` still queues the consent text, `web_chat.rs:779` to `:794`); a 911 or INT-038 hit in the replay keeps nothing; steps 4 and 5 run through the new seam with every `TextIn` test unchanged; the replayed description is scrubbed and kept once; two Opus review rounds.",
+   "acceptance": "Every existing test passes unchanged; a web request after the code reaches the coverage line with every reply returned for the page and no new homeowner outbox rows after the code (`open_verified` still queues the consent text, `web_chat.rs:779` to `:794`); a 911 or INT-038 hit in the replay keeps nothing; steps 4 and 5 run through the new seam with every `TextIn` test unchanged; the replayed description is scrubbed and kept once; two Opus review rounds. `docs/handoff/drafts/T864.md` is an unrun implementation draft (DRAFTS-6, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it.",
    "copy": true
   },
   {
@@ -56237,7 +56261,8 @@
     "docs/architecture/02-intake.md",
     "docs/code-docs.md",
     "docs/spec/intake.md",
-    "docs/spec/consent.md"
+    "docs/spec/consent.md",
+    "docs/handoff/drafts/T858.md"
    ],
    "requirements": [
     "INT-043",
@@ -56258,13 +56283,14 @@
     "D-5989",
     "D-6036",
     "D-6091",
-    "D-6101"
+    "D-6101",
+    "D-6115"
    ],
    "cites": [],
    "budget": {
     "files": 6,
     "lines": 500,
-    "context_pct": 30
+    "context_pct": 35
    },
    "checks": [
     "Ci",
@@ -56273,7 +56299,7 @@
    ],
    "branch": "claude/task/T858-web-dispatch-questions",
    "prompt": "kit/prompts/T858.md",
-   "acceptance": "TD-INT-30's golden test passes in-process; every existing test passes unchanged; no new homeowner outbox rows after the code; one golden list per path (regular, urgent regular, emergency, night with SAFE); the photo and design markers are written once on a page result; two Opus review rounds. Every page reply during a page-warned hold leads with the INT-004 words; an under-13 page age stop forgets the session in the same transaction; a retried POST whose message_id was applied re-shows the current question from durable markers and stores nothing; after an under-13 stop a retry gets the fresh-chat start (D-6091, D-6101). D-6101 (Fable's ruling 1): The page re-ask after an unusable timing or choice reply calls order_dispatch's `timing_answer` decision (`order_dispatch.rs:1405`, inside `timing_answer`, `:1368`; an anchor-only correction of the ruling's `:1404`, a closing `};`), never a copy."
+   "acceptance": "TD-INT-30's golden test passes in-process; every existing test passes unchanged; no new homeowner outbox rows after the code; one golden list per path (regular, urgent regular, emergency, night with SAFE); the photo and design markers are written once on a page result; two Opus review rounds. Every page reply during a page-warned hold leads with the INT-004 words; an under-13 page age stop forgets the session in the same transaction; a retried POST whose message_id was applied re-shows the current question from durable markers and stores nothing; after an under-13 stop a retry gets the fresh-chat start (D-6091, D-6101). D-6101 (Fable's ruling 1): The page re-ask after an unusable timing or choice reply calls order_dispatch's `timing_answer` decision (`order_dispatch.rs:1405`, inside `timing_answer`, `:1368`; an anchor-only correction of the ruling's `:1404`, a closing `};`), never a copy. `docs/handoff/drafts/T858.md` is an unrun implementation draft (DRAFTS-6, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T859",
@@ -57734,7 +57760,7 @@
    "deps": [
     "T862"
    ],
-   "model": "claude-opus-5-5",
+   "model": "claude-sonnet-5-5",
    "effort": "medium",
    "reviewer_model": "claude-opus-5-5",
    "review_areas": [
@@ -57758,7 +57784,8 @@
    ],
    "tests": [],
    "decisions": [
-    "D-5996"
+    "D-5996",
+    "D-6115"
    ],
    "cites": [],
    "budget": {
@@ -58135,7 +58162,8 @@
     "T883",
     "T884",
     "T886",
-    "T913"
+    "T913",
+    "T914"
    ],
    "owns": [
     "runner/__main__.py",
@@ -58304,7 +58332,8 @@
     "tests/e2e/j1_homeowner.spec.ts"
    ],
    "reads": [
-    "docs/code-docs.md"
+    "docs/code-docs.md",
+    "docs/handoff/drafts/T890.md"
    ],
    "requirements": [],
    "tests": [],
@@ -58314,7 +58343,8 @@
     "D-5998",
     "D-6020",
     "D-6034",
-    "D-6039"
+    "D-6039",
+    "D-6115"
    ],
    "cites": [],
    "budget": {
@@ -58329,7 +58359,7 @@
    ],
    "branch": "claude/task/T890-clock-composition-e2e",
    "prompt": "kit/prompts/T890.md",
-   "acceptance": "The full e2e suite (`main` and `late`) and the a11y suite pass in `Ci` and `Ally`; `git diff origin/main` adds, removes or changes no `expect(` line; the `LATE` hunk of `tests/e2e/playwright.config.ts` equals 182ad72's; `seedPick` without `at` runs the same SQL as on `main`; a break in a spec this task does not own is a `PLAN GAP:` report, never a workaround."
+   "acceptance": "The full e2e suite (`main` and `late`) and the a11y suite pass in `Ci` and `Ally`; `git diff origin/main` adds, removes or changes no `expect(` line; the `LATE` hunk of `tests/e2e/playwright.config.ts` equals 182ad72's; `seedPick` without `at` runs the same SQL as on `main`; a break in a spec this task does not own is a `PLAN GAP:` report, never a workaround. `docs/handoff/drafts/T890.md` is an unrun implementation draft (DRAFTS-5, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T891",
@@ -58357,7 +58387,8 @@
     "docs/code-docs.md",
     "docs/spec/security.md",
     "docs/spec/fees.md",
-    "app/core/src/clock.rs"
+    "app/core/src/clock.rs",
+    "docs/handoff/drafts/T891.md"
    ],
    "requirements": [
     "SEC-035",
@@ -58368,7 +58399,8 @@
     "D-5836",
     "D-6034",
     "D-6039",
-    "D-6089"
+    "D-6089",
+    "D-6115"
    ],
    "cites": [],
    "budget": {
@@ -58383,13 +58415,13 @@
    ],
    "branch": "claude/task/T891-clock-composition-portal",
    "prompt": "kit/prompts/T891.md",
-   "acceptance": "`cargo test -p askhava-server --test clock_composition_portal` passes and `cargo test --workspace` passes with no existing test edited; the advanced charge row is asserted to exist first; the CSV case fails if the statement month is read at the advanced clock; `git diff origin/main -- app/*/src` is empty."
+   "acceptance": "`cargo test -p askhava-server --test clock_composition_portal` passes and `cargo test --workspace` passes with no existing test edited; the advanced charge row is asserted to exist first; the CSV case fails if the statement month is read at the advanced clock; `git diff origin/main -- app/*/src` is empty. `docs/handoff/drafts/T891.md` is an unrun implementation draft (DRAFTS-5, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T896",
    "slug": "pay-timer-end-recheck",
    "title": "payments: the payment timer re-checks its due time, the pause and the latest attempt before it ends a pick; month-edge and reversal-label tests",
-   "goal": "Plan change D-6040 (CR-MONEY review, findings 7 and 11, verified by Opus on `main` 8847052f6; FEE-019, FEE-020, FEE-038, BIZ-015, BIZ-025; D-2958). (1) `run_pay_timer` (`app/payments/src/handlers.rs:485`) checks the timer's due time and the pause (`running_due`, `charges_paused`) before it asks Stripe (`ask_stripe`, `:515`) and nothing after, so a timer re-timed or ended, a pause set or a success stored while Stripe was asked still ends the pick (`end_pick`, `:526`). In the end transaction it first locks the pick's `payments.pick_intent` row `FOR UPDATE` (no attempt-row lock, keeping `record`'s lock order, `app/payments/src/charge_rebuild.rs:42` to `:48`), then re-reads in later statements that timer `kind` still runs with exactly the payload's `due` (`running_due`), that charges are not paused (else it ends nothing and calls `sync_pause` after the commit, as the early check does) and that the pick's latest attempt (`latest`, `app/payments/src/charge.rs:364`) is not paid; any change ends nothing. The re-time branch is unchanged. (2) Tests only, no behaviour change, for the Arizona month edge (UTC-7, so 07:00Z is midnight): `this_month` (`app/server/src/business_portal.rs:357`, private, so a `#[cfg(test)]` module appended to that file is its only change) at 06:59:59Z and 07:00:00Z on November 1 starts on October 1 07:00Z and November 1 07:00Z; `Month::window` (`app/payments/src/money_view.rs:91`, private) through `payments::api::owner_money_view`, ledger entries at those two instants falling in their own months; and the reversal label (`entry_label`, `app/portals/src/business_portal.rs:535`, private) through `portals::api::statement_csv`: a `Dispute` line with negative cents reads \"Bank dispute closed: fee owed again\" (`:537`), a positive one \"You disputed this charge with your bank\" (`:544`). Tests in the new `tests/integration/tests/money_review_edges.rs`, PostgreSQL and a fake `PaymentsAdapter` whose answer to the timer's Stripe question first changes the state, fake data only: a pause set, the timer re-timed and a succeeded attempt stored while Stripe is asked each end nothing (each fails on `main`); an unchanged card-fix timer whose answer still needs a card fix ends the pick once; plus the month-edge and label cases above. Money: Opus worker, Opus money review, two review rounds; changed lines at or above 95% branch coverage. Update `app/payments/CLAUDE.md` and `docs/decisions.md`.",
+   "goal": "Plan change D-6040 (CR-MONEY review, findings 7 and 11, verified by Opus on `main` 8847052f6; FEE-019, FEE-020, FEE-038, BIZ-015, BIZ-025; D-2958). (1) `run_pay_timer` (`app/payments/src/handlers.rs:485`) checks the timer's due time and the pause (`running_due`, `charges_paused`) before it asks Stripe (`ask_stripe`, `:515`) and nothing after, so a timer re-timed or ended, a pause set or a success stored while Stripe was asked still ends the pick (`end_pick`, `:526`). In the end transaction it first locks the pick's `payments.pick_intent` row `FOR UPDATE` (no attempt-row lock, keeping `record`'s lock order, `app/payments/src/charge_rebuild.rs:42` to `:48`), then re-reads in later statements that timer `kind` still runs with exactly the payload's `due` (`running_due`), that charges are not paused (else it ends nothing and calls `sync_pause` after the commit, as the early check does) and that the pick's latest attempt (`latest`, `app/payments/src/charge.rs:364`) is not paid; any change ends nothing. The re-time branch is unchanged. (2) Tests only, no behaviour change, for the Arizona month edge (UTC-7, so 07:00Z is midnight): `this_month` (`app/server/src/business_portal.rs:357`, private, so a `#[cfg(test)]` module appended to that file is its only change) at 06:59:59Z and 07:00:00Z on November 1 starts on October 1 07:00Z and November 1 07:00Z; `Month::window` (`app/payments/src/money_view.rs:91`, private) through `payments::api::owner_money_view`, ledger entries at those two instants falling in their own months; and the reversal label (`entry_label`, `app/portals/src/business_portal.rs:535`, private) through `portals::api::statement_csv`: a `Dispute` line with negative cents reads \"Bank dispute closed: fee owed again\" (`:537`), a positive one \"You disputed this charge with your bank\" (`:544`). Tests in the new `tests/integration/tests/money_review_edges.rs`, PostgreSQL and a fake `PaymentsAdapter` whose answer to the timer's Stripe question first changes the state, fake data only: a pause set, the timer re-timed and a succeeded attempt stored while Stripe is asked each end nothing (each fails on `main`); an unchanged card-fix timer whose answer still needs a card fix ends the pick once; plus the month-edge and label cases above. Money: Opus worker, Opus money review, two review rounds; changed lines at or above 95% branch coverage. Update `app/payments/CLAUDE.md` and `docs/decisions.md`. Plan change D-6117 (DRAFTS-9 pre-flight, Opus-verified; Fable's ruling F7): a normal success ends the timers itself (`effects`, `app/payments/src/handlers.rs:165` to `:176`) and `ask_stripe` (`app/payments/src/charge.rs:649`) may settle the same attempt, so the stored-success case uses a fake paid attempt stored without ending the timer, reaching the end transaction's latest-paid re-read (the branch the 95% floor needs) and failing on `main`.",
    "type": "build",
    "phase": 1,
    "stage": "5",
@@ -58421,7 +58453,8 @@
     "docs/spec/fees.md",
     "docs/spec/businesses.md",
     "docs/brains/payments-stripe.md",
-    "docs/brains/rust-production.md"
+    "docs/brains/rust-production.md",
+    "docs/handoff/drafts/T896.md"
    ],
    "requirements": [
     "FEE-019",
@@ -58435,7 +58468,8 @@
     "D-2081",
     "D-2083",
     "D-2958",
-    "D-6040"
+    "D-6040",
+    "D-6117"
    ],
    "cites": [],
    "budget": {
@@ -58450,13 +58484,13 @@
    ],
    "branch": "claude/task/T896-pay-timer-end-recheck",
    "prompt": "kit/prompts/T896.md",
-   "acceptance": "`cargo test -p askhava-integration --test money_review_edges` passes; a pause, a re-time or a stored success while Stripe is asked ends no pick (each case fails on `main`); the end transaction locks `pick_intent` before its re-reads; the month-edge and reversal-label cases pass; `app/server/src/business_portal.rs` changes only by an appended `#[cfg(test)]` module; changed lines in `handlers.rs` at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds."
+   "acceptance": "`cargo test -p askhava-integration --test money_review_edges` passes; a pause, a re-time or a stored success while Stripe is asked ends no pick (each case fails on `main`); the end transaction locks `pick_intent` before its re-reads; the month-edge and reversal-label cases pass; `app/server/src/business_portal.rs` changes only by an appended `#[cfg(test)]` module; changed lines in `handlers.rs` at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds. D-6117 (F7): the stored-success case uses a fake paid attempt that does not end the timer, so the latest-paid re-read is covered and the case fails on `main`. `docs/handoff/drafts/T896.md` is an unrun implementation draft (DRAFTS-9, D-6117, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T897",
    "slug": "quiet-commit-proof",
    "title": "runner (harness): rule (b) proves a worker's quiet commit from the reflog and its own git commit call",
-   "goal": "Plan change D-6041 (after T886, the earlier unfinished owner of `runner/review_proof.py`). T865's resync (attempt 1) failed `review_missing on 236985da14a8 (D-3728): not proven reviewed or worker-made (b) 7bfbf36579fa Resync: keep D-6029 appended at the end of docs/decisions.md: no --worker-agent transcript holds Git's `[claude/task/T865-direct-enqueue-callers <abbrev>]` line for it` (kit-state T865 history; about 0.86M worker and 1.38M reviewer tokens lost). Root cause, from backup-runner run 46171322060's log: the commit was made by the resync worker itself (agent ae07ba4acf14f1ea2, correctly named with `--worker-agent`), not by the session or the runner, with `git commit -am \"Resync: keep D-6029 ...\" -q 2>&1 | head -1`, so Git printed no `[<branch> <abbrev>]` line; a later decorated log line `[HEAD -> <branch> 7bfbf3657]` does not match `commit_abbrevs` (`runner/review_proof.py:117` to `:121`). Rule (b) (`authorship_problems`, `:142` to `:157`) then has no way to prove a commit that a named worker really made quietly, and because history is never rewritten the buried commit can only be cleared by a new attempt (`runner/__main__.py:592`, D-4908); the session's second resync worker, told to redo it with a plain commit, could not remove it. Change, in `runner/review_proof.py` only: rule (b) also proves a non-merge commit S since the branch start when all hold: (1) the runner checkout's reflog (`git reflog --date=iso-strict --format=%H%x09%gd%x09%gs` or equivalent) has exactly one `commit:` or `commit (amend):` entry for S, and its message is S's subject; (2) a `--worker-agent` transcript (never a `--reviewer-agent` one, never one whose path is also a reviewer's) holds an assistant Bash `tool_use` whose `command` runs `git commit` and contains S's subject verbatim; (3) that record's `timestamp` is no later than S's reflog time and at most 300 seconds before it, its matching `tool_result` is not an error (`is_error` not true, so a call that failed on nothing to commit or a hook refusal proves nothing), and S's reflog entry is the first `commit` entry after that call; (4) no other commit since the branch start has the same subject. A commit whose `[<branch> <abbrev>]` line is in a worker transcript passes as today; a commit with no such `tool_use`, one only in a reviewer transcript, one outside the window, one with no reflog entry or a merge commit that is not a clean merge stays refused with today's `(b)` line. `read` keeps its fields; any new field of `Transcript` defaults so existing callers and `tests/test_runner_review_proof.py` are unchanged. Tests in a new `tests/test_runner_quiet_commit.py` (real git in tmp_path, fake data only, transcripts in the layout of `tests/test_runner_review_proof.py`'s `tx`): a `-q` worker commit with a matching `tool_use` 5 seconds before its reflog entry passes; the same with the `tool_use` only in a reviewer transcript fails; 301 seconds before fails; a `tool_use` after the reflog time fails; a matching call whose `tool_result` is an error, followed within 300 seconds by a commit with the same subject made outside it, fails; a call followed by another commit entry before S's fails; a different subject fails; two commits with the same subject fail; no reflog entry (reflog expired) fails; a plain commit with its Git line still passes. Update `docs/architecture.md` (the review proof) and `docs/decisions.md`.",
+   "goal": "Plan change D-6041 (after T886, the earlier unfinished owner of `runner/review_proof.py`). T865's resync (attempt 1) failed `review_missing on 236985da14a8 (D-3728): not proven reviewed or worker-made (b) 7bfbf36579fa Resync: keep D-6029 appended at the end of docs/decisions.md: no --worker-agent transcript holds Git's `[claude/task/T865-direct-enqueue-callers <abbrev>]` line for it` (kit-state T865 history; about 0.86M worker and 1.38M reviewer tokens lost). Root cause, from backup-runner run 46171322060's log: the commit was made by the resync worker itself (agent ae07ba4acf14f1ea2, correctly named with `--worker-agent`), not by the session or the runner, with `git commit -am \"Resync: keep D-6029 ...\" -q 2>&1 | head -1`, so Git printed no `[<branch> <abbrev>]` line; a later decorated log line `[HEAD -> <branch> 7bfbf3657]` does not match `commit_abbrevs` (`runner/review_proof.py:117` to `:121`). Rule (b) (`authorship_problems`, `:142` to `:157`) then has no way to prove a commit that a named worker really made quietly, and because history is never rewritten the buried commit can only be cleared by a new attempt (`runner/__main__.py:592`, D-4908); the session's second resync worker, told to redo it with a plain commit, could not remove it. Change, in `runner/review_proof.py` only: rule (b) also proves a non-merge commit S since the branch start when all hold: (1) the runner checkout's reflog (`git reflog --date=iso-strict --format=%H%x09%gd%x09%gs` or equivalent) has exactly one `commit:` or `commit (amend):` entry for S, and its message is S's subject; (2) a `--worker-agent` transcript (never a `--reviewer-agent` one, never one whose path is also a reviewer's) holds an assistant Bash `tool_use` whose `command` runs `git commit` and contains S's subject verbatim; (3) that record's `timestamp` is no later than S's reflog time and at most 300 seconds before it, its matching `tool_result` is not an error (`is_error` not true, so a call that failed on nothing to commit or a hook refusal proves nothing), and S's reflog entry is the first `commit` entry after that call; (4) no other commit since the branch start has the same subject. A commit whose `[<branch> <abbrev>]` line is in a worker transcript passes as today; a commit with no such `tool_use`, one only in a reviewer transcript, one outside the window, one with no reflog entry or a merge commit that is not a clean merge stays refused with today's `(b)` line. `read` keeps its fields; any new field of `Transcript` defaults so existing callers and `tests/test_runner_review_proof.py` are unchanged. Tests in a new `tests/test_runner_quiet_commit.py` (real git in tmp_path, fake data only, transcripts in the layout of `tests/test_runner_review_proof.py`'s `tx`): a `-q` worker commit with a matching `tool_use` 5 seconds before its reflog entry passes; the same with the `tool_use` only in a reviewer transcript fails; 301 seconds before fails; a `tool_use` after the reflog time fails; a matching call whose `tool_result` is an error, followed within 300 seconds by a commit with the same subject made outside it, fails; a call followed by another commit entry before S's fails; a different subject fails; two commits with the same subject fail; no reflog entry (reflog expired) fails; a plain commit with its Git line still passes. Update `docs/architecture.md` (the review proof) and `docs/decisions.md`. Plan change D-6117 (DRAFTS-9 pre-flight, Opus-verified; Fable's rulings F8 and F11): (F8) `check` drops a reviewer transcript whose path is also a worker's (`runner/review_proof.py:78` to `:80`) but not the reverse, so the quiet-commit proof separately leaves out any `--worker-agent` path (resolved) that is also a `--reviewer-agent` path. (F11) the transcript `timestamp` is floored to whole seconds before it is compared with the reflog's `iso-strict` time, and same-second entries are ordered by their reflog order.",
    "type": "harness",
    "phase": 1,
    "stage": "5",
@@ -58477,14 +58511,16 @@
    ],
    "reads": [
     "docs/code-docs.md",
-    "tests/test_runner_review_proof.py"
+    "tests/test_runner_review_proof.py",
+    "docs/handoff/drafts/T897.md"
    ],
    "requirements": [],
    "tests": [],
    "decisions": [
     "D-3728",
     "D-4908",
-    "D-6041"
+    "D-6041",
+    "D-6117"
    ],
    "cites": [],
    "budget": {
@@ -58499,7 +58535,7 @@
    ],
    "branch": "claude/task/T897-quiet-commit-proof",
    "prompt": "kit/prompts/T897.md",
-   "acceptance": "`python3 -m pytest tests/test_runner_quiet_commit.py tests/test_runner_review_proof.py tests/test_runner_doc_fix.py` passes, the new passing cases failing against `main`'s runner; every other `tests/test_runner_*.py` passes unchanged; `git diff origin/main -- runner/cycle.py runner/__main__.py .github/` is empty."
+   "acceptance": "`python3 -m pytest tests/test_runner_quiet_commit.py tests/test_runner_review_proof.py tests/test_runner_doc_fix.py` passes, the new passing cases failing against `main`'s runner; every other `tests/test_runner_*.py` passes unchanged; `git diff origin/main -- runner/cycle.py runner/__main__.py .github/` is empty. D-6117: a test names one transcript path in both the worker and the reviewer lists and its quiet commit is refused (F8); a test with a sub-second transcript time in the same second as the reflog entry passes, and same-second ties follow reflog order (F11). `docs/handoff/drafts/T897.md` is an unrun implementation draft (DRAFTS-9, D-6117, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T898",
@@ -59366,6 +59402,63 @@
    "branch": "claude/task/T913-main-reread-waits",
    "prompt": "kit/prompts/T913.md",
    "acceptance": "`python3 -m pytest tests/test_runner_after_smoke.py tests/test_runner_handin_smoke.py tests/test_runner_smoke_reuse.py tests/test_prehandin.py` passes, the new cases failing against `main`'s runner; every other `tests/test_runner_*.py` passes unchanged; `git diff origin/main -- runner/__main__.py runner/cycle.py .github/ kit/state_schema.json` is empty. D-6103 (Fable's ruling 1, F01): an empty or failed main read is re-read at 10, 20 and 40 s (a fake clock records exactly `MAIN_REREAD_WAITS`, with no wait after the read that worked), never `SMOKE_POLL`; only the sleep assertions at `:339` and `:360` change. T910's test gaps (CR-T910, Opus-verified), each closed with a test: CR-01, a test drives `GitHubEnv.prehandin` through the real `run_command` with fake token vars, where main's gate script exits 1 if any is set, and asserts the hand-in is not red (renaming the temp gate to `gate.sh` fails it); CR-03, 123 and 125 (`timed_out` false) join the red parametrize; CR-04, the gate-child test sets `CARGO_TARGET_DIR` and `CARGO_INCREMENTAL` and asserts the gate sees them unchanged (giving the gate `_smoke_env()` fails it); CR-05, assert `changed == []` and `commits_ahead is None` on the unread-main `vendor_outage` result; CR-06, one `pre_smoke` case whose `pre_run` returns -9 ends with a red after-smoke verdict; CR-07, `_handin_main` treats `TimeoutExpired` or `RuntimeError` from `main_head()` as an unread main, and main's hand-in fetch gets a `MAIN_FETCH_TIMEOUT` (30 s) timeout, with a test; CR-08, `_gate_call` matches only `bash <path ending /prehandin.sh>` (after an optional `env K=V\u2026` prefix), with a test that `git show \u2026:scripts/prehandin.sh` is not a gate call; CR-10, the `AFTER_SMOKE_RED` comment says any finished exit but 0 or 124 (not timed out) is red, D-6089; N1, a test pins `max(sum(MAIN_REREAD_WAITS) + (len(MAIN_REREAD_WAITS) + 1) * MAIN_FETCH_TIMEOUT + PREHANDIN_TIMEOUT, SMOKE_WAIT) < 600`, with `MAIN_REREAD_WAITS == (10, 20, 40)` and `MAIN_FETCH_TIMEOUT == 30` (the remaining smoke wait is not a further 120 s: `_await_after_smoke` waits until `wait_from + smoke_wait`, `SMOKE_WAIT` 450 s from the runner call's start, `runner/github_env.py:105`, `:1001`, `:2995`, so the reads and the gate eat into it). D-6103 (Fable's ruling 6, CR-02): `SMOKE_DROPPED_ENV` adds `CLAUDE_CODE_OAUTH_TOKEN` and `ANTHROPIC_API_KEY`, with a test that neither the smoke nor the gate child sees them (fake values only, never printed). CR-09 and CR-11 are logged residuals, not built."
+  },
+  {
+   "id": "T914",
+   "slug": "lane-cache-test-timeout",
+   "title": "runner (harness): a merged pull request's run hands over to a dispatched run on main so the cache saves, and each smoke test binary gets a 300 s limit with one retry on a timeout only",
+   "goal": "Plan change D-6115 (Fable's efficiency rulings 2 and 3, Nov 30, 2026; Casey: \"Yes\"; an exception to D-6104 ruling 3's \"no new tasks except for safety\"; D-518, D-723, D-2007, D-2028, D-3143). Two speed fixes, in `.github/workflows/backup-runner.yml`, `scripts/smoke.sh`, a new `scripts/test_timeout.sh` and two new tests only. (1) Cache hand-over: a merged pull request's `pull_request` run has the ref `refs/pull/<n>/merge`, which cannot save the cache (on Nov 30 a lane run's save answered \"token has no writable scopes\"; the saves run only from main's ref, `:574`, `:585`, `:598`, `:612`, and `:595` to `:597` say why), so the next job rebuilt cold. The gate's step \"Hourly tick hands over to a dispatched run (D-518)\" (`:143` to `:161`, `id: tick`) already hands a scheduled run to `gh workflow run backup-runner.yml --ref main`; it now does the same for a merged pull request: its `if:` (`:147`) becomes `(github.event_name == 'schedule' || github.event_name == 'pull_request') && steps.check.outputs.run == 'true'`, and a new first block of its `run:` dispatches, for a `pull_request` event only, exactly one run, `gh workflow run backup-runner.yml --ref main --repo \"$GITHUB_REPOSITORY\" -f lane=\"$LANE\"`, with the lane the gate picked (`steps.lane.outputs.lane`, so D-723's merged-lane choice holds), then writes `run=false` and exits 0. When that dispatch fails it writes nothing and exits 0, so the run goes on in this job as today (fail open: no cycle is lost, only the cache save). The step keeps `id: tick`, a name starting \"Hourly tick\", and its schedule lines byte for byte (`tests/test_runner_two_lanes.py:757` to `:759`), and the gate's `run` output (`:62`) is unchanged (`tests/test_ci_workflow.py:450`, `:469` to `:472`). (2) Per-binary test limit: `scripts/smoke.sh:122` runs a plain `cargo test --workspace --locked` with no per-binary limit; on Nov 30 `app/server/tests/static_files_route.rs` hung and the pre-session smoke ran to its 2,100 s cap (`PRE_SMOKE_TIMEOUT`, `runner/github_env.py:86`). An `export` line right before `:122` sets Cargo's target runner for the host triple (`CARGO_TARGET_<TRIPLE>_RUNNER`, the triple from `rustc -vV`, upper-cased with `-` as `_`) to the new `scripts/test_timeout.sh` by absolute path. The line `cargo test --workspace --locked` itself stays word for word (`tests/test_runner_keeper.py:590` to `:600` holds every compile line of smoke.sh to `WARM_COMMANDS`, `runner/github_env.py:113`); `plan_tests` (`:99`) and every other line of smoke.sh are unchanged, and no `.cargo/config.toml` is added. `scripts/test_timeout.sh <binary> [args...]` runs the binary under `timeout --kill-after=10 300` with its arguments unchanged; on exit 124 (a timeout) or 137 (`--kill-after` fired after the timeout) it prints the binary's file name and the limit to stderr and runs it once more; any other exit status, an assertion failure (libtest's 101) included, is returned at once and never retried, so no test is weakened; a second timeout (124 or 137) is returned as that status with a line saying the binary timed out twice. The limit stays 300 s; a test may shorten it only through one environment variable the script documents, defaulting to 300 and clamped to at most 300 (a larger or non-numeric value never lengthens the limit). A hang now costs at most about 600 s, not the 2,100 s cap. No `runner/` file, `ci.yml` or other workflow changes. Python tests only and no Rust file changes, so `tests/coverage_floor.json` sets no floor. Update `docs/architecture.md` (the backup runner's gate and the smoke) and `docs/decisions.md`.",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T887",
+    "T843"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness",
+    "security"
+   ],
+   "owns": [
+    ".github/workflows/backup-runner.yml",
+    "scripts/smoke.sh",
+    "scripts/test_timeout.sh",
+    "tests/test_runner_pr_handover.py",
+    "tests/test_smoke_timeout.py"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/architecture/harness-runner.md"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-518",
+    "D-723",
+    "D-2007",
+    "D-2028",
+    "D-3143",
+    "D-6104",
+    "D-6115"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 5,
+    "lines": 200,
+    "context_pct": 24
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T914-lane-cache-test-timeout",
+   "prompt": "kit/prompts/T914.md",
+   "acceptance": "`python3 -m pytest tests/test_runner_pr_handover.py tests/test_smoke_timeout.py` passes, and both files fail against `main` (there the tick step never dispatches for a `pull_request` event and `scripts/test_timeout.sh` does not exist); `tests/test_ci_workflow.py`, `tests/test_runner_two_lanes.py`, `tests/test_runner_keeper.py` and every other `tests/test_*.py` that reads backup-runner.yml or smoke.sh pass unchanged; `git diff origin/main -- runner/ .github/workflows/ci.yml .cargo/` is empty. `tests/test_runner_pr_handover.py` runs the tick step's own `run:` text under bash with a fake `gh` on PATH (a fake repo name, a temp `GITHUB_OUTPUT`): a `pull_request` event with LANE 2 makes exactly one call, `workflow run backup-runner.yml --ref main --repo <repo> -f lane=2`, and writes `run=false`; the step's text runs under `bash -e` (as Actions runs it); a failing fake `gh` is called exactly once (no second dispatch and no fallback to the schedule lines), writes no `run=false` and exits 0; a `schedule` event with one lane, and with two free lanes, dispatches exactly as before; the step's `if:` admits `schedule` and `pull_request` and no other event. `tests/test_smoke_timeout.py` drives `scripts/test_timeout.sh` with fake test binaries (small scripts in tmp_path that count their runs): a pass runs once and exits 0; an exit 101 runs once and returns 101 (never retried); a hang under a shortened limit runs twice, prints the binary's name and returns 124; a hang then a pass runs twice, prints the timeout line with the binary's name and returns 0; a binary killed after the timeout (exit 137) is retried once like 124, and still fails after the second; a limit variable above 300 leaves the limit at 300; arguments reach the binary unchanged; the script's default limit is 300; and the line before `cargo test --workspace --locked` in smoke.sh exports the host triple's target runner as scripts/test_timeout.sh."
   }
  ]
 }
