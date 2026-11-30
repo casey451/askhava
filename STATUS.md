@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-30T16:19:44Z by runner 2dae4c84f418 (actions).
+Updated 2026-11-30T16:21:04Z by runner 2dae4c84f418 (actions).
 
-**Building: T898 in progress since 15:49Z; 718 of 849 done; week 52% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T898 in progress since 15:49Z; 718 of 849 done; week 53% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 718 of 849 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T898 claimed 15:49Z, lease until 19:15Z
-- **Week:** 52% used, 89.3M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:15Z, 4 min before this update
+- **Week:** 53% used, 89.3M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
+- **Last run:** 16:19Z, 1 min before this update
 - **Keeper:** last ran 15:39Z, next wake 15:59Z
 
 ## Needs attention
