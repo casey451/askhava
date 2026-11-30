@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-30T17:37:15Z by runner 9d7617c547c6 (actions).
+Updated 2026-11-30T17:38:28Z by runner 9d7617c547c6 (actions).
 
 **Building: T917 in progress since 17:25Z; 720 of 849 done; week 53% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 720 of 849 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T917 claimed 17:25Z, lease until 20:34Z; lane 2: T890 claimed 17:36Z, lease until 20:36Z
+- **Lane:** lane 1: T917 claimed 17:25Z, lease until 20:34Z; lane 2: T890 claimed 17:36Z, lease until 20:38Z
 - **Week:** 53% used, 87.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:34Z, 2 min before this update
+- **Last run:** 17:37Z, 1 min before this update
 - **Keeper:** last ran 17:23Z, next wake 17:43Z
 
 ## Needs attention
@@ -35,7 +35,6 @@ Updated 2026-11-30T17:37:15Z by runner 9d7617c547c6 (actions).
 | T910 | runner (harness): every finished smoke exit but 0 is red, an | done | 1 | 30 min | 22:21Z |  |
 | T886 | runner (harness): a reviewer may commit a doc-only fix after | check_failed | 4 | 41 min | 21:02Z |  |
 | T886 | runner (harness): a reviewer may commit a doc-only fix after | BLOCKED | 3 | 31 min | 18:20Z |  |
-| T886 | runner (harness): a reviewer may commit a doc-only fix after | QUEUED | 2 | 24 min | 17:37Z |  |
 
 ### Plan and harness merges on main
 - 15:52Z Plan: DRAFTS-12/13 wired, T915/T916/T917 added, T898 retry findings (D-6157 to D-6166) (#1599)
@@ -99,7 +98,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T917 (lease until 2026-11-30T20:34:10Z)
-- lane 2: T890 (lease until 2026-11-30T20:36:55Z)
+- lane 2: T890 (lease until 2026-11-30T20:38:28Z)
 
 ## Last usage reading
 - {"task": "T898", "at": "2026-11-30T16:46:54Z", "cache_creation_input_tokens": 209329, "cache_read_input_tokens": 4847389, "input_tokens": 101, "output_tokens": 81852}
