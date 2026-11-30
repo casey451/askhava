@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-30T20:43:11Z by runner 0823adee1617 (actions).
+Updated 2026-11-30T20:43:28Z by runner 0823adee1617 (actions).
 
-**Building: T849 in progress since 19:27Z; 721 of 855 done; week 55% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 20:43Z; 721 of 855 done; week 55% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 721 of 855 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T849 claimed 19:27Z, lease until 23:12Z
+- **Lane:** idle since 20:43Z (no task in progress)
 - **Week:** 55% used, 85.4M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:13Z, 29 min before this update
+- **Last run:** 20:13Z, 30 min before this update
 - **Keeper:** last ran 20:13Z, next wake 23:15Z
 
 ## Needs attention
@@ -19,6 +19,7 @@ Updated 2026-11-30T20:43:11Z by runner 0823adee1617 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T849 | server: the e2e web binary serves J1/J2 business time from t | MERGE_PENDING | 6 | 75 min | 20:43Z | PLAN GAP: tests/e2e/j1_homeowner.spec.ts:302 (not owned by T849; the per-IP limit is in app/portals/src/pick_flow.rs:846 |
 | T917 | privacy: the scrubber's age guard never lets a phone or addr | MERGE_PENDING | 2 | 90 min | 20:12Z | Reviewer 2 on head 01222a4bc7afb6c4a84712392fa72ad423ae249f: both earlier findings fixed, but two new findings: / 1. app |
 | T890 | e2e (harness): j1_homeowner in `late`, `ownerSql` dated at ` | done | 1 | 83 min | 19:00Z |  |
 | T917 | privacy: the scrubber's age guard never lets a phone or addr | QUEUED | 1 | 66 min | 18:32Z |  |
@@ -99,7 +100,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T849 (lease until 2026-11-30T23:12:47Z)
 
 ## Last usage reading
-- {"task": "T917", "at": "2026-11-30T20:12:22Z", "output_tokens": 84059, "input_tokens": 170, "cache_creation_input_tokens": 260549, "cache_read_input_tokens": 6650607}
+- {"task": "T849", "at": "2026-11-30T20:43:09Z", "cache_read_input_tokens": 2655344, "cache_creation_input_tokens": 127525, "input_tokens": 99, "output_tokens": 20392}
