@@ -128979,7 +128979,27 @@
      "attempt": 1,
      "note": "after; done: reviewed APPROVED, smoke running; next: --after verdict; tests: e2e 257 a11y 1565 pass; turns: 2"
     }
-   ]
+   ],
+   "reviewed_sha": "b8bc37335f5cb70f33e09c2e5289b6a8d46a2abd",
+   "review_lease": {
+    "task": "T890",
+    "session": "actions-46473767796",
+    "expires": "2026-11-30T21:59:38Z",
+    "lane": "2"
+   },
+   "branch": "claude/task/T890-clock-composition-e2e",
+   "head_check_since": null,
+   "update_merges": [
+    {
+     "from": "c85a509dd3591192c33ab739e3d6983d053fd7ad",
+     "to": "b8bc37335f5cb70f33e09c2e5289b6a8d46a2abd",
+     "main": "39cd63a23d06d92c458488e7a761f9dac16aa11e",
+     "how": "hand-in",
+     "at": "2026-11-30T19:00:44Z"
+    }
+   ],
+   "update_waiting_since": null,
+   "update_push_failures": null
   },
   {
    "id": "T891",
@@ -139953,7 +139973,7 @@
    }
   }
  },
- "updated_at": "2026-11-30T18:59:38Z",
+ "updated_at": "2026-11-30T19:00:45Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
