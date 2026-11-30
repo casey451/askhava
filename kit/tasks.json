@@ -49354,7 +49354,8 @@
     "app/businesses/src/coverage_notice.rs",
     "docs/brains/rust-production.md",
     "docs/catalog/categories.yaml",
-    "docs/spec/job-cards.md"
+    "docs/spec/job-cards.md",
+    "docs/handoff/drafts/T723.md"
    ],
    "requirements": [
     "INT-040",
@@ -49380,7 +49381,8 @@
     "D-5550",
     "D-5670",
     "D-5876",
-    "D-6036"
+    "D-6036",
+    "D-6157"
    ],
    "cites": [],
    "budget": {
@@ -49395,7 +49397,7 @@
    ],
    "branch": "claude/task/T723-intake-order-job-unsure",
    "prompt": "kit/prompts/T723.md",
-   "acceptance": "TD-INT-57 passes against PostgreSQL; a request whose job type is still unsure is never told INT-017's not-covered reply while some business in the trade covers a kept job type; the count covers only businesses covering every kept job type; when none covers them all, `job_unsure` goes, the job does not move to Not covered and exactly one `NOT_COVERED_KIND` task with `month_count` at least 1 and no homeowner detail is queued; a later job-type set replaces an earlier one; no stored choice breaks the `intake_answer.choice` check; `job_unsure` passes `check_copy.py` and `check_ai_smell.py` and is in `NOT_UPDATE_TEXTS`; a web request shows `job_unsure` through its page variant with no outbox row; `routing.rs`, `conversation.rs` and `service.rs` are unchanged; the earlier intake order tests pass unchanged.",
+   "acceptance": "TD-INT-57 passes against PostgreSQL; a request whose job type is still unsure is never told INT-017's not-covered reply while some business in the trade covers a kept job type; the count covers only businesses covering every kept job type; when none covers them all, `job_unsure` goes, the job does not move to Not covered and exactly one `NOT_COVERED_KIND` task with `month_count` at least 1 and no homeowner detail is queued; a later job-type set replaces an earlier one; no stored choice breaks the `intake_answer.choice` check; `job_unsure` passes `check_copy.py` and `check_ai_smell.py` and is in `NOT_UPDATE_TEXTS`; a web request shows `job_unsure` through its page variant with no outbox row; `routing.rs`, `conversation.rs` and `service.rs` are unchanged; the earlier intake order tests pass unchanged. `docs/handoff/drafts/T723.md` is an unrun implementation draft (DRAFTS-13, D-6157, D-6104 ruling 4): this goal, acceptance and the TD rows win over it.",
    "copy": true
   },
   {
@@ -56348,7 +56350,8 @@
     "docs/spec/security.md",
     "app/server/src/homeowner_portal.rs",
     "docs/spec/messaging.md",
-    "docs/spec/consent.md"
+    "docs/spec/consent.md",
+    "docs/handoff/drafts/T859.md"
    ],
    "requirements": [
     "INT-044",
@@ -56360,7 +56363,8 @@
    "decisions": [
     "D-5848",
     "D-5997",
-    "D-6036"
+    "D-6036",
+    "D-6157"
    ],
    "cites": [],
    "budget": {
@@ -56375,7 +56379,7 @@
    ],
    "branch": "claude/task/T859-web-photo-upload",
    "prompt": "kit/prompts/T859.md",
-   "acceptance": "Through a prepared verified page-dispatch fixture, a web request's step 9 takes an uploaded photo on the guarded upload endpoint with no new homeowner outbox rows, bound to its session, request and job; an `sms` request is unchanged; `build_router` does not mount the upload route; confirm and remove act only on the preview's photo ID; every existing test passes unchanged; two Opus review rounds."
+   "acceptance": "Through a prepared verified page-dispatch fixture, a web request's step 9 takes an uploaded photo on the guarded upload endpoint with no new homeowner outbox rows, bound to its session, request and job; an `sms` request is unchanged; `build_router` does not mount the upload route; confirm and remove act only on the preview's photo ID; every existing test passes unchanged; two Opus review rounds. `docs/handoff/drafts/T859.md` is an unrun implementation draft (DRAFTS-13, D-6157, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T860",
@@ -57423,7 +57427,8 @@
     "docs/code-docs.md",
     "docs/spec/consent.md",
     "docs/spec/messaging.md",
-    "docs/spec/privacy.md"
+    "docs/spec/privacy.md",
+    "docs/handoff/drafts/T895.md"
    ],
    "requirements": [
     "CON-021",
@@ -57434,13 +57439,14 @@
    "decisions": [
     "D-5848",
     "D-6038",
-    "D-6039"
+    "D-6039",
+    "D-6157"
    ],
    "cites": [],
    "budget": {
     "files": 2,
     "lines": 250,
-    "context_pct": 10
+    "context_pct": 14
    },
    "checks": [
     "Ci",
@@ -57449,7 +57455,7 @@
    ],
    "branch": "claude/task/T895-recipient-guard",
    "prompt": "kit/prompts/T895.md",
-   "acceptance": "`cargo test -p askhava-intake recipient_guard` passes; `queue_body` refuses with `NoConsent` and queues nothing when the recipient is not the request's own homeowner contact, both ways with two fake contacts and with a contact ID that is no homeowner's; the matching recipient queues one row; send-time suppression is unchanged; the changed lines are at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds."
+   "acceptance": "`cargo test -p askhava-intake recipient_guard` passes; `queue_body` refuses with `NoConsent` and queues nothing when the recipient is not the request's own homeowner contact, both ways with two fake contacts and with a contact ID that is no homeowner's; the matching recipient queues one row; send-time suppression is unchanged; the changed lines are at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds. `docs/handoff/drafts/T895.md` is an unrun implementation draft (DRAFTS-13, D-6157, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T876",
