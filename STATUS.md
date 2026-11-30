@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-30T01:14:27Z by runner 17b699fb5a48 (manual).
+Updated 2026-11-30T01:31:54Z by runner 15bec30b3a7a (actions).
 
 **Idle since 00:37Z; 709 of 844 done; week 46% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,14 +8,13 @@ Updated 2026-11-30T01:14:27Z by runner 17b699fb5a48 (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 00:37Z (no task in progress)
 - **Week:** 46% used, 106.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:46Z, 28 min before this update
+- **Last run:** 01:14Z, 17 min before this update
 - **Keeper:** last ran 00:46Z, next wake 01:06Z
 
 ## Needs attention
-- CLAIMS STOPPED: nightly red on e006644297ad, failures_since_green 1; no stage passed its exit test
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 5 problem(s) on tasks still to run (+352 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 5 problem(s) on tasks still to run (+353 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -32,7 +31,6 @@ Updated 2026-11-30T01:14:27Z by runner 17b699fb5a48 (manual).
 | T884 | runner (harness): the runner smokes every hand-in head itsel | check_failed | 1 | 2 h 18 min | 08:42Z |  |
 | T865 | intake: the direct outbox callers and the background quote a | done | 2 | 54 min | 05:51Z | review_missing on 236985da14a8 (D-3728): not proven reviewed or worker-made / (b) 7bfbf36579fa Resync: keep D-6029 appen |
 | T883 | harness: a workflow and script checklist for workers and rev | done | 1 | 84 min | 03:38Z |  |
-| T885 | harness: the architecture part files can become a shared pat | done | 1 | 78 min | 01:30Z |  |
 
 ### Plan and harness merges on main
 - 23:49Z Plan: pre-claim drafts for T888, T902–T904 (D-6100); PF-NEXT8D/8E fixes and Fable's rulings (D-6101) (#1581)
