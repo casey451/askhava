@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T898",
+ "current": "T908",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -129146,14 +129146,7 @@
    "attempts": 0,
    "slug": "delta-review",
    "type": "harness",
-   "stage": "5",
-   "plan_gap": {
-    "at": "2026-11-30T13:03:52Z",
-    "problems": [
-     "T903: dependency T888 is DONE but its owned file runner/handin_suites.py is not on main",
-     "T903: dependency T888 is DONE but its owned file tests/test_runner_handin_suites.py is not on main"
-    ]
-   }
+   "stage": "5"
   },
   {
    "id": "T904",
@@ -129491,18 +129484,20 @@
     "T910",
     "T913"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 0,
    "slug": "chance-failure-rerun",
    "type": "harness",
    "stage": "5",
-   "plan_gap": {
-    "at": "2026-11-30T13:03:52Z",
-    "problems": [
-     "T908: dependency T888 is DONE but its owned file runner/handin_suites.py is not on main",
-     "T908: dependency T888 is DONE but its owned file tests/test_runner_handin_suites.py is not on main"
-    ]
-   }
+   "attempt_started_at": "2026-11-30T13:25:15Z",
+   "lane": "2",
+   "decision_ids": [
+    6152,
+    6153,
+    6154,
+    6155,
+    6156
+   ]
   },
   {
    "id": "T909",
@@ -139148,6 +139143,10 @@
    "T898": {
     "estimated_bytes": 271164,
     "estimated_tokens": 772247
+   },
+   "T908": {
+    "estimated_bytes": 372582,
+    "estimated_tokens": 1061075
    }
   },
   "windows": {
@@ -139168,7 +139167,7 @@
    }
   }
  },
- "updated_at": "2026-11-30T13:25:19Z",
+ "updated_at": "2026-11-30T13:25:35Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -139269,14 +139268,6 @@
  "runner_sha": "2bc299629c667df45dc36fc96287e1d798d46847",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "78704fa5c1d9c5736d5ba144a92294de4daacd2b",
-   "ok": true,
-   "at": "2026-11-29T11:54:54Z",
-   "why": "start routine (ancestry reuse of 8d23def030aa, 2026-11-29T11:54:21Z)",
-   "reused": "2026-11-29T11:54:21Z",
-   "base": "8d23def030aa9d1cf3ce817ed020a1351a933843"
-  },
   {
    "sha": "28db4c4eca1cfca7a09412bd1c7c58b569ea7160",
    "ok": true,
@@ -139422,24 +139413,32 @@
    "why": "start routine (ancestry reuse of a066a0ff10da, 2026-11-30T13:03:27Z)",
    "reused": "2026-11-30T13:03:27Z",
    "base": "a066a0ff10dacf80317d2f66d107395314f910b5"
+  },
+  {
+   "sha": "2bc299629c667df45dc36fc96287e1d798d46847",
+   "ok": true,
+   "at": "2026-11-30T13:25:15Z",
+   "why": "start routine (ancestry reuse of a066a0ff10da, 2026-11-30T13:03:27Z)",
+   "reused": "2026-11-30T13:03:27Z",
+   "base": "a066a0ff10dacf80317d2f66d107395314f910b5"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T898 estimated 772k tokens (calibrated); week has 94.0M left (no five-hour budget, D-3056) (session_reading 2026-11-30T12:24:59Z (week)); claimed",
-  "at": "2026-11-30T13:03:52Z",
+  "last": "T908 estimated 1.1M tokens (calibrated); week has 93.2M left (no five-hour budget, D-3056) after 772k still running in another lane (session_reading 2026-11-30T12:24:59Z (week)); claimed",
+  "at": "2026-11-30T13:25:15Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 100000000,
+    "used": 100772247,
     "budget": 194000000,
-    "left": 94000000,
+    "left": 93227753,
     "resets_at": "2026-12-03T17:00:00Z"
    }
   },
-  "remaining_estimate": 333217493,
-  "projected_finish": "2026-12-12T13:37:26Z"
+  "remaining_estimate": 334503900,
+  "projected_finish": "2026-12-12T15:05:39Z"
  },
  "main_red_history": [
   {
@@ -139557,7 +139556,7 @@
    "why": "smoke red while Ci, Twin and Ally were green on the head"
   }
  ],
- "next_decision": 6152,
+ "next_decision": 6157,
  "stage_proofs": {
   "1": {
    "evidence": "Recorded by the runner (D-551): nightly-main green (Ci, Twin, Ally) on main 5d45d8ef0bee8d8e290462e58aa81c580bf57c1e, which contains every stage-1 merge (T002 739f29a31cec, T003 7161be09784c, T004 36b13e66ddf4, T172 189cfe54c716, T005 f55fa02095c0, T006 1e9c2dbb261b, T007 d57693ea8e79, T008 d57693ea8e79, T170 1cdbd960f712, T154 b4f7265f01d2, T167 5d45d8ef0bee); the exit row's tests ran in it (tests/twin/test_gate.py, tests/test_check_catalog.py, tests/test_matching_examples.py, tests/contract/test_stand_in_server.py); every requirement owned only by tasks of stage 1 or earlier is verified (OPS-053).",
