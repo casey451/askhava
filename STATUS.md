@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-30T08:23:37Z by runner 9a5aae9f0278 (actions).
+Updated 2026-11-30T08:43:01Z by runner 9a5aae9f0278 (actions).
 
 **Building: T914 in progress since 08:07Z; 713 of 846 done; week 49% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-11-30T08:23:37Z by runner 9a5aae9f0278 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T914 claimed 08:07Z, lease until 11:23Z
 - **Week:** 49% used, 96.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 08:20Z, 3 min before this update
+- **Last run:** 08:23Z, 19 min before this update
 - **Keeper:** last ran 07:38Z, next wake 07:58Z
 
 ## Needs attention
@@ -33,7 +33,6 @@ Updated 2026-11-30T08:23:37Z by runner 9a5aae9f0278 (actions).
 | T886 | runner (harness): a reviewer may commit a doc-only fix after | QUEUED | 1 | 20 min | 15:05Z |  |
 | T907 | Tests (harness): TD-OPS-20's help-email leak scan ignores th | done | 1 | 2 h 4 min | 13:59Z |  |
 | T884 | runner (harness): the runner smokes every hand-in head itsel | done | 2 | 48 min | 10:28Z | Ci: failure; Coverage: failure / Coverage failed at step: Branch coverage (cargo llvm-cov on the pinned nightly) / test  |
-| T884 | runner (harness): the runner smokes every hand-in head itsel | check_failed | 1 | 2 h 18 min | 08:42Z |  |
 
 ### Plan and harness merges on main
 - 06:51Z Plan: clear T914's plan gap by dropping D-723 and D-2007 from its decisions (D-6128) (#1592)
