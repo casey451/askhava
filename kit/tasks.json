@@ -16458,7 +16458,7 @@
    "id": "T222",
    "slug": "journeys-full-variants",
    "title": "Journey J1 full core: homeowner text through day-3 DONE (SMS mode)",
-   "goal": "Plan change D-5836 (Fable's scope decision section 2 and clock decisions C1 to C5, Nov 26, 2026; `docs/handoff/2026-11-24-fable-scope-T801-T222.md`): this task is rewritten as J1's full core and every earlier version of this goal is history (its three attempts failed on scope and on a web binary serving real time while the worker ran on the test clock; T849 fixes the second). J2 moves to T851, the variants to T852 and T853, the web-chat start to T533. In `tests/e2e/j1_full.spec.ts`, its steps in `tests/e2e/j1_full.ts` (exported for T532, T533 and T852), J1 in the INT-043 order, `docs/test-design.md:77` to `:84`: (1) \"AC blowing warm air\" from a fake number is the consent (CON-005), no safety or heat text (INT-002, D-436), the consent text first and the next text with no reply asked (D-419); (2) ZIP and area first (INT-016), the stored job type `ac_repair` and the coverage line's count (INT-017); the two stand-in AI readings of TD-INT-03 are not driven here: the AI reading is served only from T299 (phase 2, `inbound_text.rs:164` to `:170`), so that clause stays unclaimed (D-5836); (3) \"How soon?\" 2 (INT-030), the hvac questions one at a time with the AI off (INT-039), two photos asked and one sent by picture text, checked and shown back (INT-044), first name and address to the vault (INT-027), no own-or-rent question; (4) the card shown by link and SEND (INT-041); five seeded businesses (R-39, R-39R that ticked AC repair, R-39 that ticked only heating, one paused, one in Kingman), exactly the first two get the card with the photo (CARD-001, CARD-013), the cards-out text (TXT-032), no updates question; (5) two diagnostic-visit quotes (PICK-053), the first-quote text's free line, LIST line and link (TXT-016), the quote page in arrival order with WORD-005's line, licence lines and review links, announced by `aria-live`; (6) pick quote 2: the share box unticked and required (PICK-049, D-492), only \"By picking, you agree to the Terms\" beside Pick, \"Go back\", pick again, a wrong code then the right one, masked call, no call window and no who-lets-in question (D-440), focus on the result heading; (7) the business confirms, stripe-mock succeeds, the same signed webhook twice (SEC-017), one charge and one release of first name and address without the phone (PICK-022, PICK-023), a person-placed masked call of 50 seconds (CALL-007), the clock advanced from the release to day 3, the worker's check-in, \"DONE\" \u2192 Done \u2192 one private feedback request (JOB-017), a second DONE adds nothing, the other quoter's PICK-026 notice once. TD-BIZ-22's and TD-BIZ-25's J1 half: no call to a business phone except a person-placed masked call (D-492). Seeds take the app clock through T850's options; sessions stay real (C5). Every driven journey ends with the four closing checks of `docs/test-design.md:75` (no duplicate message or charge, ledger equals Stripe, every status change audited, no sentinel outside the vault), each asserting its expected positive evidence first (an empty log is not a pass). Fake data and stand-ins only; no SQL-seeded quote, pick, Connected, DONE or authorization claimed as a journey step; no clock rewind, retry or loosened assertion; T098's and T099's specs stay unchanged; a step whose served path is missing is a `PLAN GAP:` with file:line, never seeded around. Shared steps live in helper modules (`tests/e2e/j1_full.ts`, `tests/e2e/j2_full.ts`), never in a `.spec.ts` (Playwright refuses importing one, D-3892); iterate with `--no-deps` (T536). Not claimed: TD-TXT-15's parked clauses (T533), PICK-029. Update `docs/decisions.md`. Plan change D-5848: this task follows T861, which makes J1's existing spec read a sent text from the fake carrier once the sender clears its body. Plan change D-5979 (pre-flight): each step takes a `Driver` (as `tests/e2e/j3.ts:19` to `:31`), default `MOUSE`, so T532 reuses them keyboard-only.",
+   "goal": "Plan change D-5836 (Fable's scope decision section 2 and clock decisions C1 to C5, Nov 26, 2026; `docs/handoff/2026-11-24-fable-scope-T801-T222.md`): this task is rewritten as J1's full core and every earlier version of this goal is history (its three attempts failed on scope and on a web binary serving real time while the worker ran on the test clock; T849 fixes the second). J2 moves to T851, the variants to T852 and T853, the web-chat start to T533. In `tests/e2e/j1_full.spec.ts`, its steps in `tests/e2e/j1_full.ts` (exported for T532, T533 and T852), J1 in the INT-043 order, `docs/test-design.md:77` to `:84`: (1) \"AC blowing warm air\" from a fake number is the consent (CON-005), no safety or heat text (INT-002, D-436), the consent text first and the next text with no reply asked (D-419); (2) ZIP and area first (INT-016), the stored job type `ac_not_cooling` (category `hvac_repair`, D-6158) and the coverage line's count (INT-017); the two stand-in AI readings of TD-INT-03 are not driven here: the AI reading is served only from T299 (phase 2, `inbound_text.rs:164` to `:170`), so that clause stays unclaimed (D-5836); (3) \"How soon?\" 2 (INT-030), the hvac questions one at a time with the AI off (INT-039), two photos asked and one sent by picture text, checked and shown back (INT-044), first name and address to the vault (INT-027), no own-or-rent question; (4) the card shown by link and SEND (INT-041); five seeded businesses (R-39, R-39R that ticked AC repair, R-39 that ticked only heating, one paused, one in Kingman), exactly the first two get the card with the photo (CARD-001, CARD-013), the cards-out text (TXT-032), no updates question; (5) two diagnostic-visit quotes (PICK-053), the first-quote text's free line, LIST line and link (TXT-016), the quote page in arrival order with WORD-005's line, licence lines and review links, announced by `aria-live`; (6) pick quote 2: the share box unticked and required (PICK-049, D-492), only \"By picking, you agree to the Terms\" beside Pick, \"Go back\", pick again, a wrong code then the right one, masked call, no call window and no who-lets-in question (D-440), focus on the result heading; (7) the business confirms, stripe-mock succeeds, the same signed webhook twice (SEC-017), one charge and one release of first name and address without the phone (PICK-022, PICK-023), a person-placed masked call of 50 seconds (CALL-007), the clock advanced from the release to day 3, the worker's check-in, \"DONE\" \u2192 Done \u2192 one private feedback request (JOB-017), a second DONE adds nothing, the other quoter's PICK-026 notice once. TD-BIZ-22's and TD-BIZ-25's J1 half: no call to a business phone except a person-placed masked call (D-492). Seeds take the app clock through T850's options; sessions stay real (C5). Every driven journey ends with the four closing checks of `docs/test-design.md:75` (no duplicate message or charge, ledger equals Stripe, every status change audited, no sentinel outside the vault), each asserting its expected positive evidence first (an empty log is not a pass). Fake data and stand-ins only; no SQL-seeded quote, pick, Connected, DONE or authorization claimed as a journey step; no clock rewind, retry or loosened assertion; T098's and T099's specs stay unchanged; a step whose served path is missing is a `PLAN GAP:` with file:line, never seeded around. Shared steps live in helper modules (`tests/e2e/j1_full.ts`, `tests/e2e/j2_full.ts`), never in a `.spec.ts` (Playwright refuses importing one, D-3892); iterate with `--no-deps` (T536). Not claimed: TD-TXT-15's parked clauses (T533), PICK-029. Update `docs/decisions.md`. Plan change D-5848: this task follows T861, which makes J1's existing spec read a sent text from the fake carrier once the sender clears its body. Plan change D-5979 (pre-flight): each step takes a `Driver` (as `tests/e2e/j3.ts:19` to `:31`), default `MOUSE`, so T532 reuses them keyboard-only.",
    "type": "build",
    "phase": 1,
    "stage": "5",
@@ -16492,7 +16492,8 @@
     "T664",
     "T675",
     "T850",
-    "T861"
+    "T861",
+    "T915"
    ],
    "model": "claude-sonnet-5-5",
    "effort": "medium",
@@ -16514,7 +16515,8 @@
     "docs/spec/consent.md",
     "tests/e2e/fixtures.ts",
     "docs/spec/messaging.md",
-    "docs/spec/website.md"
+    "docs/spec/website.md",
+    "docs/handoff/drafts/T222.md"
    ],
    "requirements": [
     "INT-043",
@@ -16540,7 +16542,9 @@
     "D-4349",
     "D-4360",
     "D-5836",
-    "D-5848"
+    "D-5848",
+    "D-6158",
+    "D-6165"
    ],
    "cites": [],
    "budget": {
@@ -16555,7 +16559,7 @@
    ],
    "branch": "claude/task/T222-journeys-full-variants",
    "prompt": "kit/prompts/T222.md",
-   "acceptance": "Each step in `tests/e2e/j1_full.ts` takes a `Driver`, default `MOUSE`."
+   "acceptance": "Each step in `tests/e2e/j1_full.ts` takes a `Driver`, default `MOUSE`. `docs/handoff/drafts/T222.md` is an unrun implementation draft (DRAFTS-12, D-6158, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6165: the picture-text step uses T915's opt-in fixture mode of the Twilio stand-in's inbound control and sends its returned signed fields unchanged; no seeded photo rows or mocked media."
   },
   {
    "id": "T533",
@@ -49354,7 +49358,8 @@
     "app/businesses/src/coverage_notice.rs",
     "docs/brains/rust-production.md",
     "docs/catalog/categories.yaml",
-    "docs/spec/job-cards.md"
+    "docs/spec/job-cards.md",
+    "docs/handoff/drafts/T723.md"
    ],
    "requirements": [
     "INT-040",
@@ -49380,7 +49385,8 @@
     "D-5550",
     "D-5670",
     "D-5876",
-    "D-6036"
+    "D-6036",
+    "D-6157"
    ],
    "cites": [],
    "budget": {
@@ -49395,7 +49401,7 @@
    ],
    "branch": "claude/task/T723-intake-order-job-unsure",
    "prompt": "kit/prompts/T723.md",
-   "acceptance": "TD-INT-57 passes against PostgreSQL; a request whose job type is still unsure is never told INT-017's not-covered reply while some business in the trade covers a kept job type; the count covers only businesses covering every kept job type; when none covers them all, `job_unsure` goes, the job does not move to Not covered and exactly one `NOT_COVERED_KIND` task with `month_count` at least 1 and no homeowner detail is queued; a later job-type set replaces an earlier one; no stored choice breaks the `intake_answer.choice` check; `job_unsure` passes `check_copy.py` and `check_ai_smell.py` and is in `NOT_UPDATE_TEXTS`; a web request shows `job_unsure` through its page variant with no outbox row; `routing.rs`, `conversation.rs` and `service.rs` are unchanged; the earlier intake order tests pass unchanged.",
+   "acceptance": "TD-INT-57 passes against PostgreSQL; a request whose job type is still unsure is never told INT-017's not-covered reply while some business in the trade covers a kept job type; the count covers only businesses covering every kept job type; when none covers them all, `job_unsure` goes, the job does not move to Not covered and exactly one `NOT_COVERED_KIND` task with `month_count` at least 1 and no homeowner detail is queued; a later job-type set replaces an earlier one; no stored choice breaks the `intake_answer.choice` check; `job_unsure` passes `check_copy.py` and `check_ai_smell.py` and is in `NOT_UPDATE_TEXTS`; a web request shows `job_unsure` through its page variant with no outbox row; `routing.rs`, `conversation.rs` and `service.rs` are unchanged; the earlier intake order tests pass unchanged. `docs/handoff/drafts/T723.md` is an unrun implementation draft (DRAFTS-13, D-6157, D-6104 ruling 4): this goal, acceptance and the TD rows win over it.",
    "copy": true
   },
   {
@@ -55651,7 +55657,8 @@
    "stage": "5",
    "module": null,
    "deps": [
-    "T850"
+    "T850",
+    "T916"
    ],
    "model": "claude-sonnet-5-5",
    "effort": "medium",
@@ -55673,7 +55680,8 @@
     "tests/e2e/fixtures.ts",
     "tests/e2e/j2.ts",
     "tests/e2e/keyed.ts",
-    "tests/e2e/owner_session.ts"
+    "tests/e2e/owner_session.ts",
+    "docs/handoff/drafts/T851.md"
    ],
    "requirements": [
     "PICK-053",
@@ -55687,7 +55695,9 @@
    ],
    "decisions": [
     "D-5836",
-    "D-5918"
+    "D-5918",
+    "D-6158",
+    "D-6165"
    ],
    "cites": [],
    "budget": {
@@ -55702,7 +55712,7 @@
    ],
    "branch": "claude/task/T851-journey-j2-full-core",
    "prompt": "kit/prompts/T851.md",
-   "acceptance": "Each step in `tests/e2e/j2_full.ts` takes a `Driver`, default `MOUSE`."
+   "acceptance": "Each step in `tests/e2e/j2_full.ts` takes a `Driver`, default `MOUSE`. `docs/handoff/drafts/T851.md` is an unrun implementation draft (DRAFTS-12, D-6158, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6165: step 2 types T916's declared fake Google and Yelp fixture links into the served sign-up and asserts both are saved after activation; no seeded rows and no outside network."
   },
   {
    "id": "T852",
@@ -56348,7 +56358,8 @@
     "docs/spec/security.md",
     "app/server/src/homeowner_portal.rs",
     "docs/spec/messaging.md",
-    "docs/spec/consent.md"
+    "docs/spec/consent.md",
+    "docs/handoff/drafts/T859.md"
    ],
    "requirements": [
     "INT-044",
@@ -56360,7 +56371,8 @@
    "decisions": [
     "D-5848",
     "D-5997",
-    "D-6036"
+    "D-6036",
+    "D-6157"
    ],
    "cites": [],
    "budget": {
@@ -56375,7 +56387,7 @@
    ],
    "branch": "claude/task/T859-web-photo-upload",
    "prompt": "kit/prompts/T859.md",
-   "acceptance": "Through a prepared verified page-dispatch fixture, a web request's step 9 takes an uploaded photo on the guarded upload endpoint with no new homeowner outbox rows, bound to its session, request and job; an `sms` request is unchanged; `build_router` does not mount the upload route; confirm and remove act only on the preview's photo ID; every existing test passes unchanged; two Opus review rounds."
+   "acceptance": "Through a prepared verified page-dispatch fixture, a web request's step 9 takes an uploaded photo on the guarded upload endpoint with no new homeowner outbox rows, bound to its session, request and job; an `sms` request is unchanged; `build_router` does not mount the upload route; confirm and remove act only on the preview's photo ID; every existing test passes unchanged; two Opus review rounds. `docs/handoff/drafts/T859.md` is an unrun implementation draft (DRAFTS-13, D-6157, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T860",
@@ -56390,7 +56402,8 @@
     "T859",
     "T875",
     "T723",
-    "T718"
+    "T718",
+    "T877"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -56641,7 +56654,8 @@
     "T757",
     "T820",
     "T905",
-    "T911"
+    "T911",
+    "T917"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -57366,7 +57380,8 @@
     "docs/code-docs.md",
     "docs/spec/consent.md",
     "docs/spec/messaging.md",
-    "docs/spec/privacy.md"
+    "docs/spec/privacy.md",
+    "docs/handoff/drafts/T894.md"
    ],
    "requirements": [
     "CON-021",
@@ -57377,13 +57392,14 @@
    "tests": [],
    "decisions": [
     "D-5848",
-    "D-6038"
+    "D-6038",
+    "D-6158"
    ],
    "cites": [],
    "budget": {
     "files": 4,
     "lines": 450,
-    "context_pct": 18
+    "context_pct": 22
    },
    "checks": [
     "Ci",
@@ -57392,7 +57408,7 @@
    ],
    "branch": "claude/task/T894-job-request-resolver",
    "prompt": "kit/prompts/T894.md",
-   "acceptance": "`cargo test -p askhava-integration --test job_request_resolution` passes; `homeowner_of` and `job_homeowner` resolve through `request_of_subject` with no newest-of fallback and no copied query; a quote update never borrows another request's consent; the eligible job text's row is asserted exactly; a second job after a real close resolves through `intake.request_job`; an ambiguous job resolves to none; the changed lines are at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds."
+   "acceptance": "`cargo test -p askhava-integration --test job_request_resolution` passes; `homeowner_of` and `job_homeowner` resolve through `request_of_subject` with no newest-of fallback and no copied query; a quote update never borrows another request's consent; the eligible job text's row is asserted exactly; a second job after a real close resolves through `intake.request_job`; an ambiguous job resolves to none; the changed lines are at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds. `docs/handoff/drafts/T894.md` is an unrun implementation draft (DRAFTS-12, D-6158, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T895",
@@ -57423,7 +57439,8 @@
     "docs/code-docs.md",
     "docs/spec/consent.md",
     "docs/spec/messaging.md",
-    "docs/spec/privacy.md"
+    "docs/spec/privacy.md",
+    "docs/handoff/drafts/T895.md"
    ],
    "requirements": [
     "CON-021",
@@ -57434,13 +57451,14 @@
    "decisions": [
     "D-5848",
     "D-6038",
-    "D-6039"
+    "D-6039",
+    "D-6157"
    ],
    "cites": [],
    "budget": {
     "files": 2,
     "lines": 250,
-    "context_pct": 10
+    "context_pct": 14
    },
    "checks": [
     "Ci",
@@ -57449,7 +57467,7 @@
    ],
    "branch": "claude/task/T895-recipient-guard",
    "prompt": "kit/prompts/T895.md",
-   "acceptance": "`cargo test -p askhava-intake recipient_guard` passes; `queue_body` refuses with `NoConsent` and queues nothing when the recipient is not the request's own homeowner contact, both ways with two fake contacts and with a contact ID that is no homeowner's; the matching recipient queues one row; send-time suppression is unchanged; the changed lines are at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds."
+   "acceptance": "`cargo test -p askhava-intake recipient_guard` passes; `queue_body` refuses with `NoConsent` and queues nothing when the recipient is not the request's own homeowner contact, both ways with two fake contacts and with a contact ID that is no homeowner's; the matching recipient queues one row; send-time suppression is unchanged; the changed lines are at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds. `docs/handoff/drafts/T895.md` is an unrun implementation draft (DRAFTS-13, D-6157, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T876",
@@ -58585,7 +58603,8 @@
     "docs/architecture/02-intake.md",
     "docs/code-docs.md",
     "docs/spec/intake.md",
-    "docs/brains/rust-production.md"
+    "docs/brains/rust-production.md",
+    "docs/handoff/drafts/T898-a1-review.md"
    ],
    "requirements": [
     "INT-038"
@@ -58601,13 +58620,14 @@
     "D-6062",
     "D-6087",
     "D-6090",
-    "D-6102"
+    "D-6102",
+    "D-6159"
    ],
    "cites": [],
    "budget": {
     "files": 3,
     "lines": 600,
-    "context_pct": 15
+    "context_pct": 19
    },
    "checks": [
     "Ci",
@@ -58616,7 +58636,7 @@
    ],
    "branch": "claude/task/T898-age-stop-detect",
    "prompt": "kit/prompts/T898.md",
-   "acceptance": "`cargo test -p askhava-intake age_stop` and `cargo test -p askhava-intake td_int_20_age_rules` pass; every TD-INT-61 vector, passed through `privacy::api::scrub` first, stops or stays a request as listed (the missed forms and conflicting ages fail on `main`; the school vectors are T912's TD-INT-66), D-6102's included, each new rule with a stay vector there (\"I'm 12 years and 3 months into this remodel\", \"soy de Kingman\", \"Two owners, I'm one.\", \"I'm 5' and can't reach the smoke detector\", \"Which space? I'm #12.\", \"I'm Zelda, 12 year old AC quit cooling\" and the rest stay requests); A test sets each grammar-table word as a vault name and asserts scrub keeps it (D-6102: each alphabetic word of TD-INT-61's word lists only, in a message that holds it, through `privacy::api::scrub` with `CommonWords::default()`); round-2 rules (D-6102), as binding as the goal: a form with no unit (bare `I'm N`, `I turned N`, `cumpl\u00ed N`) counts only when N is 6 or more, a full-unit form at every N; after `I turned` or `cumpl\u00ed`, \"N <time unit> ago\" or \"hace N <unit>\" is a boundary; `AFTER_AGE` gains `n`, `do`, `does`, `u`, `you`, `if`, `tbh` and `idk`, and (AR-11) `what`, `how`, `where`, `who`, `why`, `dont`, `cant`, `mom`, `mommy`, `dad`, `parents`, `alone`, `nobody` and the pair `at home`; a token with no letters or digits (an emoji or other symbol) counts as punctuation (AR-21); the gerund is `-ando`, `-iendo` or `-yendo` plus up to two attached clitics (`me`, `te`, `se`, `lo`, `la`, `le`, `los`, `las`, `les`, `nos`; AR-23); after `[removed]`, a number with no unit takes the bare `I'm N` boundary (`soy [removed] de` N too); a joined `Nyrs`, `Nyr` or `Nyears` then `old` is a full unit; `I have` N `years old` is a lead (full unit only), counting only before the end, punctuation or an `AFTER_AGE` word (as after `[removed]`); a following run of 7 or more digits (a phone number, `[removed]` once scrubbed) is a boundary for the age before it; `age_stop` lives in `app/intake/src/age.rs` and `rules.rs` keeps one `pub use`, so no caller changes; no AI call; `scrub.rs` unchanged; every existing test passes unedited; `docs/handoff/drafts/T898.md` is an unrun implementation draft (DRAFTS-4A, D-6102, D-6104 ruling 4): this goal, acceptance and the TD rows win over it; two Opus review rounds."
+   "acceptance": "`cargo test -p askhava-intake age_stop` and `cargo test -p askhava-intake td_int_20_age_rules` pass; every TD-INT-61 vector, passed through `privacy::api::scrub` first, stops or stays a request as listed (the missed forms and conflicting ages fail on `main`; the school vectors are T912's TD-INT-66), D-6102's included, each new rule with a stay vector there (\"I'm 12 years and 3 months into this remodel\", \"soy de Kingman\", \"Two owners, I'm one.\", \"I'm 5' and can't reach the smoke detector\", \"Which space? I'm #12.\", \"I'm Zelda, 12 year old AC quit cooling\" and the rest stay requests); A test sets each grammar-table word as a vault name and asserts scrub keeps it (D-6102: each alphabetic word of TD-INT-61's word lists only, in a message that holds it, through `privacy::api::scrub` with `CommonWords::default()`); round-2 rules (D-6102), as binding as the goal: a form with no unit (bare `I'm N`, `I turned N`, `cumpl\u00ed N`) counts only when N is 6 or more, a full-unit form at every N; after `I turned` or `cumpl\u00ed`, \"N <time unit> ago\" or \"hace N <unit>\" is a boundary; `AFTER_AGE` gains `n`, `do`, `does`, `u`, `you`, `if`, `tbh` and `idk`, and (AR-11) `what`, `how`, `where`, `who`, `why`, `dont`, `cant`, `mom`, `mommy`, `dad`, `parents`, `alone`, `nobody` and the pair `at home`; a token with no letters or digits (an emoji or other symbol) counts as punctuation (AR-21); the gerund is `-ando`, `-iendo` or `-yendo` plus up to two attached clitics (`me`, `te`, `se`, `lo`, `la`, `le`, `los`, `las`, `les`, `nos`; AR-23); after `[removed]`, a number with no unit takes the bare `I'm N` boundary (`soy [removed] de` N too); a joined `Nyrs`, `Nyr` or `Nyears` then `old` is a full unit; `I have` N `years old` is a lead (full unit only), counting only before the end, punctuation or an `AFTER_AGE` word (as after `[removed]`); a following run of 7 or more digits (a phone number, `[removed]` once scrubbed) is a boundary for the age before it; `age_stop` lives in `app/intake/src/age.rs` and `rules.rs` keeps one `pub use`, so no caller changes; no AI call; `scrub.rs` unchanged; every existing test passes unedited; `docs/handoff/drafts/T898.md` is an unrun implementation draft (DRAFTS-4A, D-6102, D-6104 ruling 4): this goal, acceptance and the TD rows win over it; two Opus review rounds. D-6159: `docs/handoff/drafts/T898-a1-review.md` holds attempt 1's second-review findings (the spaced-range check took ordinals, `#` numbers and smaller counts as a range end, so \"I'm 12 - 7th grade\" did not stop; a bracket- or dash-opened `ish` or time unit was taken as a boundary, so \"I'm 10 (ish) minutes away\" stopped an adult); every vector there is a TD-INT-61 stop or stay vector for this attempt."
   },
   {
    "id": "T912",
@@ -58628,7 +58648,8 @@
    "stage": "5",
    "module": "intake",
    "deps": [
-    "T898"
+    "T898",
+    "T917"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -59474,6 +59495,216 @@
    "branch": "claude/task/T914-lane-cache-test-timeout",
    "prompt": "kit/prompts/T914.md",
    "acceptance": "`python3 -m pytest tests/test_runner_pr_handover.py tests/test_smoke_timeout.py` passes, and both files fail against `main` (there the tick step never dispatches for a `pull_request` event and `scripts/test_timeout.sh` does not exist); `tests/test_ci_workflow.py`, `tests/test_runner_two_lanes.py`, `tests/test_runner_keeper.py` and every other `tests/test_*.py` that reads backup-runner.yml or smoke.sh pass unchanged; `git diff origin/main -- runner/ .github/workflows/ci.yml .cargo/` is empty. `tests/test_runner_pr_handover.py` runs the tick step's own `run:` text under bash with a fake `gh` on PATH (a fake repo name, a temp `GITHUB_OUTPUT`): a `pull_request` event with LANE 2 makes exactly one call, `workflow run backup-runner.yml --ref main --repo <repo> -f lane=2`, and writes `run=false`; the step's text runs under `bash -e` (as Actions runs it); a failing fake `gh` is called exactly once (no second dispatch and no fallback to the schedule lines), writes no `run=false` and exits 0; a `schedule` event with one lane, and with two free lanes, dispatches exactly as before; the step's `if:` admits `schedule` and `pull_request` and no other event. `tests/test_smoke_timeout.py` drives `scripts/test_timeout.sh` with fake test binaries (small scripts in tmp_path that count their runs): a pass runs once and exits 0; an exit 101 runs once and returns 101 (never retried); a hang under a shortened limit runs twice, prints the binary's name and returns 124; a hang then a pass runs twice, prints the timeout line with the binary's name and returns 0; a binary killed after the timeout (exit 137) is retried once like 124, and still fails after the second; a limit variable above 300 leaves the limit at 300; arguments reach the binary unchanged; the script's default limit is 300; and the line before `cargo test --workspace --locked` in smoke.sh exports the host triple's target runner as scripts/test_timeout.sh."
+  },
+  {
+   "id": "T915",
+   "slug": "real-fake-mms-inbound",
+   "title": "Harness: signed synthetic MMS and a worker fetch confined to the Twilio stand-in",
+   "goal": "Unblock T222 / INT-044, SEC-041 without changing the production webhook/parser, photo checks or real Twilio guard. The current stand-in writes b\"fake-image-bytes\" and a local URL (stand_ins/twilio.py:220, stand_ins/twilio.py:235, stand_ins/server.py:214, stand_ins/server.py:216); the inbound parser requires a canonical URL (app/server/src/inbound_text.rs:859, app/server/src/inbound_text.rs:882). A second necessary fix: ServerPictures reconstructs the canonical URL (app/server/src/lib.rs:1586) and TwilioPictureMedia fetches through the live-host guard (app/server/src/picture_media.rs:26, app/privacy/src/media_fetch.rs:116), even with a stand-in configured; changing only Python cannot make J1 offline. (1) Add one explicit opt-in inbound JSON mode, `picture_fixture: true` with `media: [\"image/png\", ...]`, generating a deterministic RGB PNG in Python stdlib (struct, zlib, CRC) at 640x480; support PNG only in this opt-in mode, reject unsupported/malformed input before modifying messages, opt-out or media state. No Pillow, new dependencies, arbitrary host, arbitrary user bytes or real photo. Keep legacy requests with absent/false flag byte-for-byte compatible, including local MediaUrl and placeholder payload; no existing tests change meaning. Store bytes under the existing relative media path, return `https://api.twilio.com` plus that path only in the opt-in webhook, then sign the final params using the request's supplied webhook URL. Keep metadata, GET and DELETE at the existing authenticated local API, with unique SIDs and real NumMedia. (2) Add a bounded authenticated media GET on the existing Twilio client, using its configured account root, never the host in the inbound URL. Reuse its no-redirect/no-proxy client and capped response reader, limit 10 MiB and 20 s maximum; return typed FetchError on refusal/status/timeout/over-cap. Bind the client to AdapterMode::StandIn at construction, enforce the existing askhava-core TEST_CONTROL_COMPILED flag and a validated literal loopback HTTP stand-in base (exact /twilio root, no credentials/query/fragment; use the harness's 127.0.0.1). Strictly validate the canonical scheme/host/account and MM or SM/ME 32-hex SIDs before rebuilding the path; no credentials or request to the supplied host, no redirect or fallback. Capture the validated environment (Dev/Ci) and mode in TwilioConfig/TwilioHttp; expose a narrow TwilioSms method returning None only for non-stand-in modes, Some(Result) for stand-in mode (including disabled/invalid, which returns a refusal). TwilioPictureMedia calls this method from its existing fetch_media, using the real guard only on None. No register_picture_text or lib.rs edit; the worker already uses TwilioPictureMedia::new(sms). Invalid/disabled stand-in selection fails closed, never contacts a live vendor. Real sandbox/live keep existing fetch_twilio_media and delete path unchanged. No new features, manifest settings, general SSRF exception or dynamic SQL. Keep test-control absent from release Dockerfile. (3) Extend existing contract tests only by adding cases; add a focused Rust server test against an authenticated loopback fixture (or in-file unit tests with existing dependencies) of actual composition media, not a fake PictureTextMedia. Keep tests/integration/tests/picture_text_delete.rs unchanged: it injects its own image and proves delete only. T222 must request the new fixture mode, post the returned signed fields unchanged, wait for the worker's real intake.picture_text and assert cleaned stored photo and provider deletion. Update the shared architecture notes and crate instructions per BUILD_BRIEF; no changes to journey files, protected CI, production policies or migrations.",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T783",
+    "T751"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness",
+    "security",
+    "privacy"
+   ],
+   "owns": [
+    "stand_ins/twilio.py",
+    "stand_ins/server.py",
+    "tests/contract/test_stand_in_server.py",
+    "app/adapters/src/base.rs",
+    "app/adapters/src/sms.rs",
+    "app/server/src/picture_media.rs",
+    "app/adapters/src/config.rs"
+   ],
+   "reads": [
+    "docs/spec/intake.md",
+    "docs/spec/security.md",
+    "docs/spec/privacy.md",
+    "docs/architecture/07-adapters.md",
+    "app/adapters/src/config.rs",
+    "app/privacy/src/media_fetch.rs",
+    "app/server/src/inbound_text.rs",
+    "tests/e2e/webserver.ts",
+    "app/core/src/test_control.rs",
+    "tests/integration/tests/picture_text_delete.rs",
+    "docs/handoff/drafts/T915.md"
+   ],
+   "requirements": [
+    "INT-044",
+    "SEC-041",
+    "PRIV-014"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-6158",
+    "D-6165",
+    "D-6167"
+   ],
+   "cites": [
+    "stand_ins/twilio.py:235",
+    "stand_ins/server.py:216",
+    "app/server/src/inbound_text.rs:882",
+    "app/server/src/picture_media.rs:26",
+    "app/privacy/src/media_fetch.rs:116",
+    "app/server/src/lib.rs:1586",
+    "tests/e2e/webserver.ts:120",
+    "tests/e2e/webserver.ts:249",
+    "app/adapters/src/base.rs:560",
+    "app/core/src/test_control.rs:32"
+   ],
+   "budget": {
+    "files": 7,
+    "lines": 470,
+    "context_pct": 35
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T915-real-fake-mms-inbound",
+   "prompt": "kit/prompts/T915.md",
+   "acceptance": "`python3 -m pytest tests/contract/test_stand_in_server.py` passes unchanged legacy tests plus new cases: opt-in returns canonical exact account/message/media URL, signed final fields verify and tampering fails; authenticated local GET returns a real 640x480 PNG (check IHDR, CRC and inflated RGB rows, not just signature); metadata agrees; two media have distinct SIDs, local DELETE leaves 404, no auth gives 401; hostile Host cannot change canonical URL or local storage; malformed opt-in/types give 400 with no partial mutation; plain/legacy MMS and STOP/START behavior unchanged. Run Rust tests added in picture_media.rs/base.rs/sms.rs/config.rs with `cargo test --locked -p askhava-server --lib picture_media` both default and `--features askhava-core/test-control` and targeted adapter tests under both modes. Positive fake-build test: actual TwilioPictureMedia gets the exact valid fake bytes from configured loopback and deletes through existing client (assert auth, account and path); exercise capped/status/redirect/timeout handling, wrong account, wrong host, bad SID/query/fragment and nonloopback config with zero outbound requests for refused URLs, no fallback. Prove selector rejects live/test, sandbox and feature-off for fake fetch, without contacting real Twilio; real guard regression tests unchanged. `tests/integration/tests/picture_text_delete.rs`, the privacy re-encode/photo tests, existing media parser and adapter delete tests, full smoke and Ci/Twin/Ally pass. New positive HTTP contract and composition tests must fail against pre-change main (missing canonical fixture / worker stand-in read), not just compile a helper. T222 is downstream; its full signed MMS journey must demonstrate real cleaned photo storage and provider deletion, not seeded SQL, mocked media source or rewritten signature. No vendor network or feature enabling in manifests/Dockerfile. `docs/handoff/drafts/T915.md` is an unrun implementation draft (DRAFTS-14, D-6167, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
+  },
+  {
+   "id": "T916",
+   "slug": "signup-guarded-review-links",
+   "title": "Server: validate and persist optional Google/Yelp review links during served sign-up",
+   "goal": "Restore BIZ-052 / T165 intent on the actual served signup path before T851. Form already retains both fields (app/server/src/business_signup.rs:636, app/server/src/business_signup.rs:637); Form::submit calls submit_signup and Form::stored saves names/licenses and chooses contact screen but never review links (app/server/src/business_signup.rs:705, app/server/src/business_signup.rs:788, app/server/src/business_signup.rs:1288). Use businesses::api::check_links and save_review_links (app/businesses/src/links.rs:437, app/businesses/src/links.rs:452), the same check and save used by the owner portal (app/portals/src/business_portal.rs:349). After the existing admitted POST/CSRF, consent seal, names, tick and checked_form validation, but BEFORE mailbox minting and submit_signup, pass optional typed Google/Yelp through check_links. Blank is none. A refusal returns the existing FormAgain, keeping all entered fields and using Entered.problem with the actual `google_link` or `yelp_link` field and accessible summary; use LinkRefusal::reason and localized equivalent for Es (the existing view supports a field-level problem and its summary; inspect only the relevant Entered, error_for, problem_anchor and to_spanish sections of app/portals/src/business_signup.rs, not the whole file). No business/owner/consent/Stripe customer is created or altered for a refused link; do not fetch the other site after an earlier failure. Store only the typed checked ReviewLinks for the newly returned business, via save_review_links on its DB connection before advancing to contact/identity or showing successful signup; keep audit field-only, never log link values. If both absent, preserve existing blank behavior (no extra row/audit needed). On save error use the existing no-store bare failure, no successful screen and no activation; do not silently ignore it. Existing signup already spans multiple committed stores, so do not promise rollback of all earlier signup effects; document residual partial-signup retry risk rather than adding a new signup transaction redesign. No new SQL/migration/.sqlx, no weakened guards. Use a private server LinkOpener implementation selecting GuardedOpener in real/non-test builds and a deterministic fake only when askhava_core::api::TEST_CONTROL_COMPILED is true AND validated Settings.environment() is Dev or Ci. Default/public constructor remains guarded, no posted/environment-only bypass or new Cargo feature, no enablement in live or Railway test. Select through ServedSignUp::built/from_settings with the existing settings; preserve existing public constructor signatures. Fake returns true only for exact synthetic fixture URLs `https://g.page/laftly-fixture-open` and `https://www.yelp.com/biz/laftly-fixture-open` for matching ReviewSite; all other well-shaped links return false (including `https://www.yelp.com/biz/laftly-fixture-closed`); check_links still enforces shape before invoking it. Never access live review sites in tests. No stand-in server or portal change needed: T851 only saves at signup and reads stored links; the existing owner POST continues to use GuardedOpener in production. A separate portal fake seam would be required if a future journey actually edits links via the portal; do not expand this task. Append served route regressions using the existing signup test helpers, with an explicit feature-build setup that does not accidentally enable TestControl without required secret. Update architecture/crate notes per BUILD_BRIEF; no changes to T851's files.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "server",
+   "deps": [
+    "T653"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "security",
+    "privacy",
+    "accessibility"
+   ],
+   "owns": [
+    "app/server/src/business_signup.rs",
+    "app/server/tests/business_signup_review_links.rs"
+   ],
+   "reads": [
+    "docs/spec/businesses.md",
+    "docs/spec/security.md",
+    "docs/architecture/02-businesses.md",
+    "docs/architecture/02-server.md",
+    "app/businesses/src/links.rs",
+    "app/portals/src/business_portal.rs",
+    "app/core/src/test_control.rs",
+    "tests/e2e/webserver.ts",
+    "docs/handoff/drafts/T916.md"
+   ],
+   "requirements": [
+    "BIZ-052",
+    "SEC-041"
+   ],
+   "tests": [
+    "TD-BIZ-32"
+   ],
+   "decisions": [
+    "D-6158",
+    "D-6165",
+    "D-6167"
+   ],
+   "cites": [
+    "app/server/src/business_signup.rs:636",
+    "app/server/src/business_signup.rs:705",
+    "app/server/src/business_signup.rs:788",
+    "app/server/src/business_signup.rs:1288",
+    "app/businesses/src/links.rs:437",
+    "app/businesses/src/links.rs:452",
+    "app/portals/src/business_portal.rs:349",
+    "app/core/src/test_control.rs:32",
+    "app/portals/src/business_signup.rs:419"
+   ],
+   "budget": {
+    "files": 2,
+    "lines": 520,
+    "context_pct": 30
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T916-signup-guarded-review-links",
+   "prompt": "kit/prompts/T916.md",
+   "acceptance": "New default-build unit tests for pure selector (fake unavailable when TEST_CONTROL_COMPILED false, and unavailable in live/test even with feature), wrong site rejected before any network, and feature-build served route regressions with fake settings and no network. Drive actual GET /b/signup and valid CSRF/consent POST /b/signup/start via router; positive two fake URLs persist via review_links for the returned bound business, remain after identity and mailbox activation where existing helper permits, audit is field-only, no fixture SQL inserts. Google-only, Yelp-only and both blank succeed, optional missing is None. Wrong host, nested URL/phone and well-shaped but closed Yelp after valid Google are refused on the correct field; values and checked choices remain, no partial links/business/customer/consent/mailbox created by this POST; Spanish field refusal accessible. Retry with corrected URL/blank creates correct links. Save error never returns a successful contact/activation screen. Fake must not accept arbitrary valid-looking links and cannot be enabled by a request or production settings. The new tests live in the new `app/server/tests/business_signup_review_links.rs` (D-6165: a new file, so `business_signup_route.rs` stays unchanged and passes as it is). Run `cargo test --locked -p askhava-server --test business_signup_route` and `--test business_signup_review_links` without feature and specifically the new fixture tests with `--features askhava-core/test-control` using a configured fake test-control setup or router without TestControl (existing helper app_coding calls TestControl::from_settings). Existing business signup, Spanish signup, keep entries, portal owner/auth and business_links tests stay green. Tag the new served regression TD-BIZ-32. New served positive regression on the pre-change main has no saved review links; wrong-site and dead-link cases currently reach signup storage instead of FormAgain. T851 depends on this task, uses exactly the declared fixture pair and verifies persistence after activation through a served path, no seeded rows/live fetch. Ci/Twin/Ally and no new production SQL and no external network in tests (read-only test queries per D-6167 (c)). `docs/handoff/drafts/T916.md` is an unrun implementation draft (DRAFTS-14, D-6167, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6167 (DRAFTS-14 gaps): (a) the refusal copy is the exception to the no-new-customer-facing-words rule for this task only: the English refusal reuses the existing link-check reason text unchanged, and the Spanish page shows at most three static Spanish reasons kept in the owned `app/server/src/business_signup.rs`, each marked with a `///` draft doc comment for the native-speaker review as portals `ES_WORDS` marks web Spanish (WEB-019, D-180) and listed in `docs/for-casey-review.md` for that review, with no template or portal translation file edited; (b) the new test file builds its own compact HTTP, fixture and activation helpers (integration test crates cannot share private helpers), so the line budget is 520 and `app/server/tests/business_signup_route.rs` stays unchanged; (c) tests may read the database through read-only `sqlx` query macros with their offline `.sqlx` data to prove the saved links, the field-only audit and the absence of side effects after a refusal, but production code adds no SQL; a save failure is injected through the test-only opener or a test-only store seam behind the same compiled test-control gate, never in a release build."
+  },
+  {
+   "id": "T917",
+   "slug": "scrub-review-fixes",
+   "title": "privacy: the scrubber's age guard never lets a phone or address through, and keeps the age forms it still loses",
+   "goal": "Plan change D-6166 (CR-SCRUB, a ChatGPT code review of the scrubber after T905 and T911; the overseer ran all 22 of its vectors through the real `scrub()` on main 313cff1e and every predicted output matched; Fable's rulings; AI-002, INT-038; D-6090, D-6102, D-6123, D-6134). T911's age guard and sentence-end barriers (`age_guard`, `form_anchor`, `joins`; `app/privacy/src/scrub.rs:647` to `:695`, `:617` to `:640`) let contact details through and still lose some stated ages; read `docs/handoff/drafts/CR-SCRUB-findings.md` (rows S01 to S18, S22, S23) for each trace. Fix all four sets in `app/privacy/src/scrub.rs`, with every vector below as a test in the new `app/privacy/src/tests/scrub_review_vectors.rs` (registered in `tests/mod.rs`), each run with `CommonWords::default()` and a replaced list as `scrub_sentence_end.rs` does. (1) Phone leaks (S01 to S03): the age guard covers only numbers from 1 to 19, the ages the stop reads, and it yields only when the digits after its number (spelled, mixed or split, with no sentence end between) are under seven on their own but reach seven with its own digits; otherwise the age stays and the run after it is cut whole (the existing controls in `scrub_sentence_end.rs:82` to `:84`, such as \"I'm 12 928 555 0134\", keep \"12\"); so \"I'm 55 5 0142\", \"I'm 55. 5 0142\" and \"I'm five five five zero one four two\" keep no digit or number word of the phone, while \"I'm 12 555 0142\" and \"I'm 12. 555-0142\" keep \"I'm 12\". (2) Address leaks (S04 to S07): a house number followed by a period and a street name with a suffix, a house number after an `Address:`-style cue across a period, a line break inside a `calle`/`avenida`/`camino` name that ends in a house number, and a line break after a directional abbreviation are all cut whole: \"1234. Sample St\" and \"1234 N.\\nSample St\" become \"[removed]\", \"Address: 1234. Sample\" becomes \"Address: [removed]\", \"calle Sample\\nNorte 1234\" becomes \"calle [removed]\". (3) Ages lost (S10 to S18): the guard reads joined year units (`12yrs`, `12yo`, `12a\u00f1os`, `12y/o`), the hedge `solamente`, \"I have N years old\", \"estoy por cumplir N\", an own-age lead across a stated name (\"I'm Zelda, 12 years old\": the name is cut, the lead, number and unit kept), a line break inside an own-school phrase (\"I'm in\\n7th grade\"), and the email scan (`:931` to `:933`) never marks a guarded token; so after `calle`, `avenida` or `camino` each of \"im 12yrs old\", \"I am 12yo\", \"tengo 12a\u00f1os\", \"tengo solamente 12 a\u00f1os\", \"I have 12 years old\", \"estoy por cumplir 13\" and \"I'm in\\n7th grade\" keeps every word of the age form, and \"I'm 12. At example.com\" keeps \"I'm 12.\" with the domain cut. (4) Dashes (S22, S23): `normalize` (`:583`) maps the en dash, em dash, minus sign and non-breaking hyphen to `-` for digit and contact matching, so \"Gate code 12\u201334\" becomes \"Gate code [removed]\" and \"55\u20135 0142\" becomes \"[removed]\". Kept as today, by rule (D-6090, D-6102: the age reading wins), and logged: \"I am 12 Sample St\" (S08). With the guard limited to 1 to 19, \"Gate code: 12 34 years old\" (S09) becomes \"Gate code: [removed] years old\" (34 is not a child age). Backlog, not in scope (D-6166): \"I'm at 12 Sample\" (S24), \"My name is Zorvane Twelve\" (S19, T905's accepted trade-off), the vault-name residual (S20). The name sign-off scan (`sign_off`, `:1186`) returns at once when its cue is false, so a long message scrubs in linear time (S27). Age-detector misses (S25, S26) stay with T898 and T912.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "privacy",
+   "deps": [
+    "T911"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy"
+   ],
+   "owns": [
+    "app/privacy/src/scrub.rs",
+    "app/privacy/src/tests/scrub_review_vectors.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/handoff/drafts/CR-SCRUB-findings.md",
+    "app/privacy/src/tests/scrub_sentence_end.rs",
+    "docs/spec/ai.md",
+    "docs/spec/intake.md"
+   ],
+   "requirements": [
+    "AI-002",
+    "INT-038"
+   ],
+   "tests": [
+    "TD-AI-34"
+   ],
+   "decisions": [
+    "D-6090",
+    "D-6102",
+    "D-6123",
+    "D-6134",
+    "D-6166"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 2,
+    "lines": 600,
+    "context_pct": 16
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T917-scrub-review-fixes",
+   "prompt": "kit/prompts/T917.md",
+   "acceptance": "`cargo test -p askhava-privacy` passes with the new `tests::scrub_review_vectors` module: every vector named in the goal gives exactly the stated output in both runs (default and replaced common words), and each fails on main 313cff1e in at least one run; `tests::scrub_sentence_end`, `tests::scrub_age_words`, `tests::scrub` (the 200-case corpus at 99% recall) and every other existing privacy test pass unchanged, with no expected value edited; a property test generates a 7-digit fake phone (555-01xx) after an own-age lead with a child age (1 to 17), with and without a sentence end or line break between, and asserts no phone digit survives while the lead and age survive; a second property asserts a stated age in each TD-INT-61 form after `calle`, `avenida` or `camino` keeps every word; a 50,000-character message of neutral words then digit tokens scrubs in under 5 seconds in the test profile; privacy-crate branch coverage stays at or above 95%; a vector is dropped or its expected output changed only with its own `docs/decisions.md` entry; two Opus review rounds."
   }
  ]
 }
