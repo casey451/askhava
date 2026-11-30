@@ -300,6 +300,11 @@ test("J1 step 5 WORD-005 A11Y-014: both diagnostic-visit quotes in arrival order
 });
 
 test("J1 step 6 PICK-016 PICK-013 PICK-017 PICK-018: review, Go back, pick again, a wrong code then the right one, masked call, focus on the result", async ({ page }) => {
+  // D-5998: in `late`, after all of `main`, the code sends and tries other journeys made from this
+  // loopback IP fill its real-time hourly budgets (ip_bucket, CODE_SENDS_PER_IP, CODE_TRIES_PER_IP);
+  // clear just those two buckets, every window, so her sends count from zero.
+  rows(`DELETE FROM core.rate_limit WHERE bucket IN
+    ('portals.code_sends_per_ip:ip:127.0.0.1', 'portals.code_tries_per_ip:ip:127.0.0.1')`);
   await page.goto(BASE + state.path);
   await page.getByRole("button", { name: "Pick #2" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Check your pick: quote #2");
