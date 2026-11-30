@@ -1,20 +1,21 @@
 # Ask Hava build status
 
-Updated 2026-11-30T11:14:17Z by runner 477d37be243f (actions).
+Updated 2026-11-30T11:14:40Z by runner 477d37be243f (actions).
 
-**Idle since 11:14Z; 715 of 846 done; week 50% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T888 in progress since 11:14Z; 715 of 846 done; week 50% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 715 of 846 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 11:14Z (no task in progress)
+- **Lane:** lane 1: T888 claimed 11:14Z, lease until 14:14Z
 - **Week:** 50% used, 94.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:45Z, 28 min before this update
+- **Last run:** 10:45Z, 29 min before this update
 - **Keeper:** last ran 10:45Z, next wake 11:05Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- PLAN GAP T888 (since 2026-11-30T09:23:14Z, no attempt used; a plan change fixes it): T888: dependency T914 is DONE but its owned file scripts/test_timeout.sh is not on main; T888: dependency T914 is DONE but its owned file tests/test_runner_pr_handover.py is not on main; T888: dependency T914 is DONE but its owned file tests/test_smoke_timeout.py is not on main
+- PLAN GAP T862 (since 2026-11-30T11:14:13Z, no attempt used; a plan change fixes it): T862: dependency T911 is DONE but its owned file app/privacy/src/tests/scrub_sentence_end.rs is not on main
+- PLAN GAP T898 (since 2026-11-30T11:14:13Z, no attempt used; a plan change fixes it): T898: dependency T911 is DONE but its owned file app/privacy/src/tests/scrub_sentence_end.rs is not on main
 - Strict plan check red: 7 problem(s) on tasks still to run (+359 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
@@ -83,7 +84,7 @@ Updated 2026-11-30T11:14:17Z by runner 477d37be243f (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-11-30T08:54:22Z (week)): week: 100.0M used, 94.0M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-12T07:52:09Z.
+- Pacing (session_reading 2026-11-30T10:45:00Z (week)): week: 100.0M used, 94.0M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-12T11:27:31Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -98,7 +99,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T888 (lease until 2026-11-30T14:14:13Z)
 
 ## Last usage reading
 - {"task": "T911", "at": "2026-11-30T10:35:05Z", "input_tokens": 178, "cache_read_input_tokens": 5992804, "cache_creation_input_tokens": 269457, "output_tokens": 82799}
