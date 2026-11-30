@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-30T18:46:11Z by runner 39cd63a23d06 (actions).
+Updated 2026-11-30T18:52:07Z by runner 39cd63a23d06 (actions).
 
 **Building: T917 in progress since 18:42Z; 720 of 849 done; week 54% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 720 of 849 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T917 claimed 18:42Z, lease until 21:46Z; lane 2: T890 claimed 17:36Z, lease until 21:28Z
+- **Lane:** lane 1: T917 claimed 18:42Z, lease until 21:52Z; lane 2: T890 claimed 17:36Z, lease until 21:28Z
 - **Week:** 54% used, 85.7M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:42Z, 3 min before this update
+- **Last run:** 18:46Z, 5 min before this update
 - **Keeper:** last ran 18:33Z, next wake 18:53Z
 
 ## Needs attention
@@ -48,7 +48,6 @@ Updated 2026-11-30T18:46:11Z by runner 39cd63a23d06 (actions).
 - 22:45Z Plan: ignore RUSTSEC-2026-0620 (curve25519-dalek AVX-512; the bug's operation is never used) and T886 plan fix (D-6094) (#1577)
 - 20:33Z Plan: pre-claim drafts for T910, T889, T887 (D-6093) (#1575)
 - 19:48Z Plan: T886 last-attempt hardening (D-6092) (#1574)
-- 18:47Z Plan: T886 .md-only doc fixes and PF-NEXT8C fixes (D-6091) (#1572)
 
 ## Progress (requirements verified)
 
@@ -96,7 +95,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T917 (lease until 2026-11-30T21:46:11Z)
+- T917 (lease until 2026-11-30T21:52:07Z)
 - lane 2: T890 (lease until 2026-11-30T21:28:23Z)
 
 ## Last usage reading
