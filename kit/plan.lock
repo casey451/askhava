@@ -78,10 +78,11 @@
   "scripts/progress.py": "6a31a132e709c974e5e71468a8e6fa8c212b753bad7501713250f39c0e5d08be",
   "scripts/quota_probe.py": "63f21117d06c02632e2e79698ef828a33668cefc1403cfc261cc2d813d3cf951",
   "scripts/run_named_mutants.py": "325ff572d79be0e8e1a23026cbfd81cd50b7671f743f1f550390bd4569ac4f59",
-  "scripts/smoke.sh": "97d5008fb51dc605673936d8a681e513e8a5287495971d300596ee6ca72c3b31",
+  "scripts/smoke.sh": "92affc35652a9fd6d9e575065fb06b19bba110e1313c4212de88135c327140d9",
   "scripts/split_arch_notes.py": "3a7eb99b3c19760b0011036c1e2c06ae32cb750e242ce99ab6104f07d712a7da",
   "scripts/split_crate_doc.py": "9a01aead037ba1c4249fc076dce86987b731defd23e5a68ee8f72e7ba8595a17",
   "scripts/stage_exit.py": "06d0c202d7e8850c5574e99c4286ba4bb97934541249409e2dd054e831ccf799",
+  "scripts/test_timeout.sh": "a646fe9a7547f467e545544b7535b698b609b5fd858a27434fd0d97865dcbe4f",
   "scripts/trace_spec.py": "b02fc82e47428091cf86b6413fe86d782c23a81f45923aec1dec67b93701aacd",
   "scripts/validate_tasks.py": "91b08be10bbfe02be075f1d1a8b74ce04af99dd4ac7483f30025dcedd4b1514b"
  },
