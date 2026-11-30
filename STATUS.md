@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-11-30T07:27:27Z by runner 18f976bf96fd (actions).
+Updated 2026-11-30T07:27:46Z by runner 18f976bf96fd (actions).
 
-**Building: T905 in progress since 06:29Z; 712 of 846 done; week 49% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 07:27Z; 712 of 846 done; week 49% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 712 of 846 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T905 claimed 06:29Z, lease until 09:48Z
+- **Lane:** idle since 07:27Z (no task in progress)
 - **Week:** 49% used, 96.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 06:48Z, 39 min before this update
 - **Keeper:** last ran 05:42Z, next wake 06:02Z
@@ -20,6 +20,7 @@ Updated 2026-11-30T07:27:27Z by runner 18f976bf96fd (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T905 | privacy: the scrubber never cuts a stated age after "I'm" as | MERGE_PENDING | 1 | 58 min | 07:27Z |  |
 | T913 | runner (harness): an unread main is re-read at 10, 20 and 40 | done | 1 | 43 min | 05:14Z |  |
 | T887 | runner (harness): a flat worker budget per attempt, measured | done | 1 | 39 min | 03:55Z |  |
 | T889 | runner (harness): the over-budget and suites-failed outcomes | done | 1 | 29 min | 02:38Z |  |
@@ -98,7 +99,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T905 (lease until 2026-11-30T09:48:17Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T913", "at": "2026-11-30T05:14:32Z", "output_tokens": 32450, "cache_read_input_tokens": 2417567, "input_tokens": 82, "cache_creation_input_tokens": 129694}
+- {"task": "T905", "at": "2026-11-30T07:27:25Z", "cache_creation_input_tokens": 135138, "input_tokens": 85, "output_tokens": 34950, "cache_read_input_tokens": 2236015}
