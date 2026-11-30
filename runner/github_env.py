@@ -59,13 +59,16 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
 from collections.abc import Callable, Iterable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from runner import keeper, model_window, review_proof, state as st, status, verify, wip
+from runner import chance_rerun, keeper, model_window, review_proof, state as st, status, verify, wip
+from runner.chance_rerun import ANSI, CONTROL
 from runner.cycle import DROP_MARKER, WorkerResult
+from runner.outbox import write_outbox
 from runner.update_merge import UpdateMerge
 from runner.state import State
 
@@ -144,11 +147,9 @@ EXCERPT_LINES = 15
 EXCERPT_WIDTH = 200
 LOG_RETRY_SECONDS = 10  # the wait before the one retry of a refused job-log download (D-1263)
 JOB_URL = re.compile(r"/actions/runs/\d+/job/(\d+)")
-LOG_STAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z ")
-# CSI sequences (private ones with `?` included), OSC strings (hyperlinks, titles) and two-byte
-# escapes; then the C0 controls other than tab (D-582, D-1398: a log reaches the retry's prompt).
-ANSI = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])")
-CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+# ANSI, CONTROL and the timestamp rule (the log-row cleaning, D-582, D-1398) live in runner/chance_rerun.py, which reads
+# a job log's rows exactly as `log_excerpt` does (D-6103 F12); they are imported above.
+RUN_URL = re.compile(r"/actions/runs/(\d+)/job/\d+")  # the Actions run behind a check run (D-6074)
 # Defence in depth only: Actions already masks secrets as *** and gitleaks runs with --redact.
 TOKEN_LIKE = re.compile(r"gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|x-access-token:[^@\s]+@")
 # A best-effort read or write (a failure detail, the branch preparation) that fails is left out, never raised.
@@ -162,6 +163,9 @@ TWIN_TREE_READS = re.compile(r"^repos/[^/]+/[^/]+/(?:commits/[0-9a-f]{40}/pulls|
 # The read of `run_status` (D-3417): one Actions run by id, in exactly the form `run_status` asks for it. The job token
 # reads it (`actions: write` includes the read); this exact match routes nothing else under `actions/runs/`.
 RUN_STATUS_READ = re.compile(r"^repos/[^/]+/[^/]+/actions/runs/\d+\?exclude_pull_requests=true$")
+# The one POST the job token makes (D-6074): a chance re-run of one Actions run's failed jobs, exactly this form.
+RERUN_POST = re.compile(r"^repos/[^/]+/[^/]+/actions/runs/\d+/rerun-failed-jobs$")
+RERUN_FRESH = 600  # seconds a chance re-run's outbox item keeps its checks pending after its first commit (D-6074)
 PLAN_MERGE = re.compile(r"^\S+ (?:[Pp]lan|[Hh]arness):")  # plan and harness merge subjects (D-1462)
 RUNNER_WORKFLOW = "backup-runner.yml"  # the workflow a refill run is dispatched on, one run per lane (D-723)
 # The comments on a pull request the runner closes while preparing a retry's branch (D-583). They are
@@ -677,7 +681,12 @@ def _job_token_read(args: list[str]) -> bool:
 def _job_token_call(args: list[str]) -> bool:
     """A call made with the job token: a job-token read, or a `gh workflow run` of the runner's own
     workflow, which the job token may start (`actions: write`, as the workflow's chain step does, D-723)."""
-    return _job_token_read(args) or args[:4] == ["gh", "workflow", "run", RUNNER_WORKFLOW]
+    return _job_token_read(args) or args[:4] == ["gh", "workflow", "run", RUNNER_WORKFLOW] or _rerun_post(args)
+
+
+def _rerun_post(args: list[str]) -> bool:
+    """`gh api -X POST repos/<o>/<r>/actions/runs/<id>/rerun-failed-jobs`, exactly: the chance re-run (D-6074)."""
+    return len(args) == 5 and args[:4] == ["gh", "api", "-X", "POST"] and bool(RERUN_POST.match(args[4]))
 
 
 def _long_token_env(args: list[str]) -> dict[str, str]:
@@ -796,7 +805,7 @@ def log_excerpt(text: str, lines: int = EXCERPT_LINES) -> list[str]:
     left out: that is where Actions prints the step's command and its `env:` block, so no environment
     dump reaches the excerpt. Token-shaped strings are replaced as a second guard. [] when the log
     holds no error line."""
-    rows = [LOG_STAMP.sub("", CONTROL.sub("", ANSI.sub("", row))) for row in text.splitlines()]
+    rows = [chance_rerun.clean(row) for row in text.splitlines()]
     end = next((i for i, row in enumerate(rows) if row.startswith("##[error]")), None)
     if end is None:
         return []
@@ -847,6 +856,12 @@ def annotation_lines(notes: Any, lines: int = EXCERPT_LINES) -> list[str]:
             if row.strip():
                 kept.append(TOKEN_LIKE.sub("[redacted]", where + row)[:EXCERPT_WIDTH])
     return kept[-lines:]
+
+
+def _run_of(run: dict[str, Any]) -> int | None:
+    """The Actions run behind a check run, from its details URL (RUN_URL); None for a check from another app."""
+    found = RUN_URL.search(str(run.get("details_url") or ""))
+    return int(found.group(1)) if found else None
 
 
 def _job_id(run: dict[str, Any]) -> str | None:
@@ -2055,14 +2070,194 @@ class GitHubEnv:
             return None
         pr = max(pulls, key=lambda p: int(p["number"]))
         head = str(pr["head"]["sha"])
-        runs = self.gh_json(f"repos/{self.repo}/commits/{head}/check-runs?per_page=100").get("check_runs", [])
+        answer = self.gh_json(f"repos/{self.repo}/commits/{head}/check-runs?per_page=100")
+        runs = answer.get("check_runs", [])
         checks = [{"name": r.get("name"), "sha": r.get("head_sha", head), "conclusion": r.get("conclusion")} for r in runs]
         out = {"number": int(pr["number"]), "merged": bool(pr.get("merged_at")), "head_sha": head, "checks": checks,
                "auto_merge": bool(pr.get("auto_merge")), "state": str(pr.get("state") or "open")}  # state: D-584
         out["failure_log"] = self._failure_log(runs)
         if out["merged"]:
             out.update(self._merge_facts(int(pr["number"]), head, str(pr.get("merge_commit_sha") or ""), str(pr["merged_at"])))
+        elif out["state"] == "open":
+            self._chance(task_id, answer, out)
         return out
+
+    # ---- a chance red re-run once (D-6074, D-6086, D-6101, D-6103)
+
+    def _chance(self, task_id: str, answer: dict[str, Any], out: dict[str, Any]) -> None:
+        """Report failed checks with no conclusion (pending) when their Actions run is in flight again, whatever the
+        switch; else, when `_may_rerun`, re-run the failed jobs once (`_try_rerun`) and report them pending."""
+        runs = answer.get("check_runs") or []
+        failed = [i for i, r in enumerate(runs) if isinstance(r, dict) and r.get("conclusion") in FAILED_CONCLUSIONS]
+        ids = {i: _run_of(runs[i]) for i in failed}
+        flying = {run for run in set(ids.values()) if run is not None and self._in_flight(run)}
+        mask = {i for i in failed if ids[i] in flying}
+        if failed and not mask and self._may_rerun(task_id, out["head_sha"]):
+            try:
+                mask = set(failed) if self._try_rerun(task_id, out, answer, [runs[i] for i in failed]) else set()
+            except BEST_EFFORT_ERRORS:
+                mask = set()
+        for i in mask:
+            out["checks"][i]["conclusion"] = None
+
+    def _run_doc(self, run_id: int) -> dict[str, Any] | None:
+        """One Actions run in RUN_STATUS_READ's exact form (the job token), None on any error; never logged."""
+        try:
+            doc = self.gh_json(f"repos/{self.repo}/actions/runs/{int(run_id)}?exclude_pull_requests=true")
+        except BEST_EFFORT_ERRORS:
+            return None
+        return doc if isinstance(doc, dict) else None
+
+    def _in_flight(self, run_id: int) -> bool:
+        """Whether the run (its latest attempt) reads as queued or in progress: a status that is not `completed`."""
+        status = (self._run_doc(run_id) or {}).get("status")
+        return isinstance(status, str) and bool(status) and status != "completed"
+
+    def _may_rerun(self, task_id: str, head: str) -> bool:
+        """Not a dry run, not FIX-MAIN, the job token set, `chance_rerun` exactly true and `_due` on the state read."""
+        if self.dry_run or task_id == st.FIX_MAIN or not os.environ.get("RUNNER_CHECKS_TOKEN"):
+            return False
+        return self._switch("chance_rerun") and self._due(self.last_state, task_id, head)
+
+    @staticmethod
+    def _due(state: Any, task_id: str, head: str) -> bool:
+        """`main` not red and the task MERGE_PENDING on its reviewed head (`reviewed_sha` or last update's `to`)."""
+        if not isinstance(state, dict) or state.get("main_red") or not isinstance(state.get("tasks"), list):
+            return False
+        task = st.entry(state, task_id)
+        updates = task.get("update_merges") or []
+        tips = {str(task.get("reviewed_sha") or ""), str(updates[-1].get("to") or "") if updates else ""} - {""}
+        return task.get("status") == st.MERGE_PENDING and head in tips
+
+    def _try_rerun(self, task_id: str, out: dict[str, Any], answer: dict[str, Any], failed: list[dict[str, Any]]) -> bool:
+        """Ask `chance_rerun.decide` on the failed jobs, their whole logs and the PR's files; on yes reserve the
+        outbox item and POST once (`_reserve`, `_post_rerun`). True when the checks are to read pending."""
+        head, number = str(out["head_sha"]), int(out["number"])
+        owns = next((t.get("owns") for t in self.graph if t.get("id") == task_id), None)
+        total = answer.get("total_count")
+        complete = isinstance(total, int) and total <= len(answer.get("check_runs") or [])
+        if not isinstance(owns, list) or not complete:
+            return False
+        jobs = [self._job_facts(run, head) for run in failed]
+        self._run(["git", "fetch", "--quiet", "origin", f"+refs/pull/{number}/head:refs/runner/pr-{number}"], None, self.root)
+        paths = chance_rerun.decide(jobs, self._pr_files(number), [str(o) for o in owns], complete=complete,
+                                    exists=lambda path: self._is_file(head, path))
+        if not paths:
+            return False
+        run_id = int(jobs[0]["run_id"])  # type: ignore[index]
+        reserved = self._reserve(task_id, run_id, paths, sorted({str(run.get("name")) for run in failed}))
+        if reserved != "won":
+            return reserved == "fresh"
+        return self._post_rerun(task_id, (number, head, run_id), paths)
+
+    def _job_facts(self, run: dict[str, Any], head: str) -> dict[str, Any] | None:
+        """`decide`'s facts of one failed check run's job (`actions/jobs/<id>`, its whole log for a leaf); None
+        when unreadable or the job ran on another head."""
+        job = _job_id(run)
+        try:
+            detail = self.gh_json(f"repos/{self.repo}/actions/jobs/{job}") if job else None
+        except BEST_EFFORT_ERRORS:
+            return None
+        if not isinstance(detail, dict) or detail.get("head_sha") != head:
+            return None
+        code, log, _ = (1, "", "") if run.get("name") == chance_rerun.SUMMARY else self._job_log(str(job))
+        return {"name": run.get("name"), "conclusion": run.get("conclusion"), "run_id": detail.get("run_id"),
+                "attempt": detail.get("run_attempt"), "steps": detail.get("steps"), "log": log if code == 0 else None}
+
+    def _pr_files(self, number: int) -> set[str] | None:
+        """`filename` and `previous_filename` of the PR's files, pages 1 to 3 of 100; None on a page error, a
+        malformed page or a full third page (the diff may be longer, D-6086)."""
+        names: set[str] = set()
+        for page in (1, 2, 3):
+            try:
+                rows = self.gh_json(f"repos/{self.repo}/pulls/{number}/files?per_page=100&page={page}")
+            except BEST_EFFORT_ERRORS:
+                return None
+            if not isinstance(rows, list) or not all(isinstance(r, dict) and r.get("filename") for r in rows):
+                return None
+            names |= {str(r[k]) for r in rows for k in ("filename", "previous_filename") if r.get(k)}
+            if len(rows) < 100:
+                return names
+        return None
+
+    def _is_file(self, head: str, path: str) -> bool:
+        """Whether `path` is a regular file at the PR head (`git ls-tree`), never a directory, link or unknown."""
+        code, out, _ = self._run(["git", "ls-tree", head, "--", path], None, self.root)
+        return code == 0 and out.strip().startswith(("100644 blob ", "100755 blob ")) and out.strip().endswith(f"\t{path}")
+
+    def _reserve(self, task_id: str, run_id: int, paths: list[str], jobs: list[str]) -> str:
+        """Commit `outbox/T###-chance-rerun-<run>.md` alone to the freshly fetched state branch (D-6074): "won" when
+        this call's push landed; "fresh" when the item (or its `outbox/sent/` copy) was first committed at most
+        RERUN_FRESH seconds ago; "no" otherwise (older, a failed read or push). Cached state pointers stay."""
+        msg_id = f"{task_id}-chance-rerun-{run_id}"
+        text = self._rerun_item(msg_id, run_id, paths, jobs)
+        for _ in range(PUSH_RETRIES):
+            parent = self._fetch(self.state_ref)
+            first = self._marker_since(parent, msg_id) if parent else None
+            if first is None:
+                return "no"
+            if first:
+                return "fresh" if 0 <= self.clock().timestamp() - first <= RERUN_FRESH else "no"
+            nonce = uuid.uuid4().hex  # two lanes on one parent never build the same commit (D-6103)
+            commit = self._commit(parent, {f"outbox/{msg_id}.md": text}, [], self._trailers(f"chance re-run {msg_id} {nonce}"))
+            code, pushed, _ = self._run(["git", "push", "--porcelain", "origin", f"{commit}:refs/heads/{self.state_ref}"], None, self.root)
+            if code == 0 and any(row.startswith(" \t") and f":refs/heads/{self.state_ref}\t" in row for row in pushed.splitlines()):
+                return "won"
+        return "no"
+
+    def _marker_since(self, parent: str, msg_id: str) -> int | None:
+        """0 when neither `outbox/<id>.md` nor `outbox/sent/<id>.md` is at `parent`; else the epoch of the earliest
+        commit touching either (D-6103 F11); None on a failed read."""
+        paths = [f"outbox/{msg_id}.md", f"outbox/sent/{msg_id}.md"]
+        code, found, _ = self._run(["git", "ls-tree", "--name-only", parent, "--", *paths], None, self.root)
+        if code != 0:
+            return None
+        if not found.strip():
+            return 0
+        code, out, _ = self._run(["git", "log", "--reverse", "--no-renames", "--format=%ct", parent, "--", *paths], None, self.root)
+        first = out.split()[0] if code == 0 and out.split() else ""
+        return int(first) if first.isdigit() and int(first) > 0 else None
+
+    def _rerun_item(self, msg_id: str, run_id: int, paths: list[str], jobs: list[str]) -> str:
+        """The outbox item's text (`write_outbox`, kind info), written in a private directory and unlinked."""
+        body = "\n".join([
+            f"A required check failed only in tests this task never touched; run {run_id}'s failed jobs are re-run once (D-6074).",
+            "", f"- Test paths: {', '.join(paths)}", f"- Jobs: {', '.join(jobs)}",
+            f"- Run: https://github.com/{self.repo}/actions/runs/{run_id}", "",
+            "run flake-run, D-6021; a flaky test gets a fix task first, BUILD_BRIEF.md:272"])
+        with tempfile.TemporaryDirectory() as tmp:
+            item = write_outbox(Path(tmp), msg_id, f"{msg_id.split('-')[0]}: chance re-run of run {run_id}", "info", body)
+            text = item.read_text(encoding="utf-8")
+            item.unlink()
+        return text
+
+    def _post_rerun(self, task_id: str, target: tuple[int, str, int], paths: list[str]) -> bool:
+        """POST `rerun-failed-jobs` once, after `_still_due`; a refused POST reads pending only on a run in flight."""
+        number, head, run_id = target
+        if not self._still_due(task_id, number, head, run_id):
+            return False
+        try:
+            code, _, _ = self._run(["gh", "api", "-X", "POST", f"repos/{self.repo}/actions/runs/{run_id}/rerun-failed-jobs"], None, self.root)
+        except BEST_EFFORT_ERRORS:
+            code = 1
+        if code == 0:
+            self.log.append(f"chance re-run: {task_id} run {run_id} failed jobs re-run once; tests {', '.join(paths)} (D-6074)")
+            return True
+        return self._in_flight(run_id)
+
+    def _still_due(self, task_id: str, number: int, head: str, run_id: int) -> bool:
+        """Just before the POST (D-6103 F13): the PR still open on `head`, the task `_due` on freshly fetched state
+        and the run completed in attempt 1 on `head`."""
+        try:
+            pr = self.gh_json(f"repos/{self.repo}/pulls/{number}")
+            raw = self._show(self._fetch(self.state_ref), STATE_FILE)
+            state = json.loads(raw) if raw else None
+        except BEST_EFFORT_ERRORS:
+            return False
+        run = self._run_doc(run_id) or {}
+        open_on_head = isinstance(pr, dict) and pr.get("state") == "open" and (pr.get("head") or {}).get("sha") == head
+        return (open_on_head and self._due(state, task_id, head) and run.get("status") == "completed"
+                and run.get("run_attempt") == 1 and run.get("head_sha") == head)
 
     def _failure_log(self, runs: list[dict[str, Any]]) -> str:
         """What failed on a PR head, as the retry worker gets it in `last_failure` (D-582).
@@ -2112,6 +2307,17 @@ class GitHubEnv:
         # `gh api` with "the response contains terminal escape sequences", which lost the excerpt of
         # T225's Coverage failure (D-1398); `log_excerpt` strips the codes itself. A `gh` too old for
         # the flag ("unknown flag") is asked again without it, so an older host loses nothing.
+        code, text, err = self._job_log(job)
+        if code != 0:
+            self.log.append(f"job {job} log unreadable (exit {code}): {TOKEN_LIKE.sub('[redacted]', err.strip())[:200]}")
+            return []
+        excerpt = log_excerpt(text)
+        if not excerpt:
+            self.log.append(f"job {job} log has no error line ({len(text)} characters read)")
+        return excerpt
+
+    def _job_log(self, job: str) -> tuple[int, str, str]:
+        """(exit code, whole log, stderr) of an Actions job's log download, retried once (`_log_lines`)."""
         path = f"repos/{self.repo}/actions/jobs/{job}/logs"
         args = ["gh", "api", "--allow-escape-sequences", path]
         code, text, err = self._run(args, None, self.root)
@@ -2121,13 +2327,7 @@ class GitHubEnv:
         if code != 0:
             time.sleep(LOG_RETRY_SECONDS)
             code, text, err = self._run(args, None, self.root)
-        if code != 0:
-            self.log.append(f"job {job} log unreadable (exit {code}): {TOKEN_LIKE.sub('[redacted]', err.strip())[:200]}")
-            return []
-        excerpt = log_excerpt(text)
-        if not excerpt:
-            self.log.append(f"job {job} log has no error line ({len(text)} characters read)")
-        return excerpt
+        return code, text, err
 
     def _annotation_lines(self, run: dict[str, Any]) -> list[str]:
         """The failure annotations of a check run (`annotation_lines`), read with the job token
@@ -2369,8 +2569,12 @@ class GitHubEnv:
     def wip_continue(self) -> bool:
         """kit/runner.json "wip_continue" under this Env's root: True only when it is exactly `true`; a missing
         or unreadable file or key, or any other value, is off (D-4720)."""
+        return self._switch("wip_continue")
+
+    def _switch(self, key: str) -> bool:
+        """kit/runner.json `key` under this Env's root is exactly `true` ("wip_continue" D-4720, "chance_rerun" D-6074)."""
         try:
-            return json.loads((self.root / "kit" / "runner.json").read_text(encoding="utf-8")).get("wip_continue") is True
+            return json.loads((self.root / "kit" / "runner.json").read_text(encoding="utf-8")).get(key) is True
         except (OSError, ValueError, AttributeError):
             return False
 
