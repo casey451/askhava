@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-11-30T16:46:56Z by runner db4037c18649 (actions).
+Updated 2026-11-30T16:47:10Z by runner db4037c18649 (actions).
 
-**Building: T898 in progress since 15:49Z; 718 of 849 done; week 53% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 16:46Z; 718 of 849 done; week 53% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 718 of 849 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T898 claimed 15:49Z, lease until 19:39Z
+- **Lane:** idle since 16:46Z (no task in progress)
 - **Week:** 53% used, 89.3M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 16:44Z, 2 min before this update
 - **Keeper:** last ran 16:30Z, next wake 19:17Z
@@ -19,8 +19,9 @@ Updated 2026-11-30T16:46:56Z by runner db4037c18649 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T898 | intake: the INT-038 age check reads every own-age and school | MERGE_PENDING | 2 | 57 min | 16:46Z | Second reviewer (head 5ed57f061ff6e5aa60039ffefa03b0a4d6eea025) finding: app/intake/src/age.rs:601 (strict_end) and AFTE |
 | T904 | runner (harness): the hand-off carries effort for the worker | MERGE_PENDING | 1 | 37 min | 16:19Z |  |
-| T898 | intake: the INT-038 age check reads every own-age and school | QUEUED | 1 | 40 min | 15:38Z | Second reviewer (head 5ed57f061ff6e5aa60039ffefa03b0a4d6eea025) finding: app/intake/src/age.rs:601 (strict_end) and AFTE |
+| T898 | intake: the INT-038 age check reads every own-age and school | QUEUED | 1 | 40 min | 15:38Z |  |
 | T903 | runner (harness): the reviewer after a findings round review | done | 1 | 33 min | 14:55Z |  |
 | T908 | runner (harness): a chance red in a test the task never touc | done | 1 | 36 min | 14:01Z |  |
 | T888 | runner (harness): the runner runs E2e and Ally at hand-in wh | done | 1 | 69 min | 12:23Z |  |
@@ -100,7 +101,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T898 (lease until 2026-11-30T19:39:22Z)
 
 ## Last usage reading
-- {"task": "T904", "at": "2026-11-30T16:19:22Z", "cache_creation_input_tokens": 146763, "input_tokens": 112, "cache_read_input_tokens": 3323355, "output_tokens": 35933}
+- {"task": "T898", "at": "2026-11-30T16:46:54Z", "cache_creation_input_tokens": 209329, "cache_read_input_tokens": 4847389, "input_tokens": 101, "output_tokens": 81852}
