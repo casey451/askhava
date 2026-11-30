@@ -1,21 +1,21 @@
 # Ask Hava build status
 
-Updated 2026-11-30T20:57:48Z by runner eb04ae107861 (manual).
+Updated 2026-11-30T21:02:32Z by runner eb04ae107861 (actions).
 
 **Building: T918 in progress since 20:53Z; 722 of 855 done; week 56% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 722 of 855 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T918 claimed 20:53Z, lease until 23:53Z
+- **Lane:** lane 1: T918 claimed 20:53Z, lease until 00:02Z
 - **Week:** 56% used, 82.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:56Z, 1 min before this update
+- **Last run:** 20:57Z, 4 min before this update
 - **Keeper:** last ran 20:56Z, next wake 23:56Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T862 (since 2026-11-30T20:53:27Z, no attempt used; a plan change fixes it): T862: dependency T917 is DONE but its owned file app/privacy/src/tests/scrub_review_vectors.rs is not on main
-- Strict plan check red: 7 problem(s) on tasks still to run (+369 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+369 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -100,7 +100,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T918 (lease until 2026-11-30T23:53:27Z)
+- T918 (lease until 2026-12-01T00:02:32Z)
 
 ## Last usage reading
 - {"task": "T849", "at": "2026-11-30T20:43:09Z", "cache_read_input_tokens": 2655344, "cache_creation_input_tokens": 127525, "input_tokens": 99, "output_tokens": 20392}
