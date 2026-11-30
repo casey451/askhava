@@ -12360,3 +12360,4 @@
 - 2026-11-30T19:21:31Z runner f4f0091f9d9a (actions): {"T890": "MERGE_PENDING -> DONE"}
 - 2026-11-30T19:25:33Z runner 354c4c86b68d (actions): {}
 - 2026-11-30T19:27:09Z runner 354c4c86b68d (actions): {}
+- 2026-11-30T19:27:51Z runner f4f0091f9d9a (actions): {"T849": "QUEUED -> IN_PROGRESS"}; T849 estimated 955k tokens (calibrated); week has 85.4M left (no five-hour budget, D-3056) after 626k still running in another lane (session_reading 2026-11-30T19:11:05Z (week)); claimed
