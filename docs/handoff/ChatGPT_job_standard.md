@@ -41,3 +41,9 @@ Every job is one zip file with:
 2. Have Fable decide only where a real choice is needed.
 3. Batch the plan fixes into the next plan-change slot.
 4. Report back to Casey with a short table, and have the next job ready.
+
+## Every pre-claim draft also lists (D-6190)
+
+- **Required writes:** every file the task must change, every changed contract, and every existing test it affects, each with path:line. The overseer checks each one against `owns` by script.
+- **Cross-cutting tag:** a task that touches shared e2e state (the clock, rate limits, fixtures) says "run full E2E on the first core change".
+- **Trap checks:** a CI or shell task gets a planted-failure acceptance check. A privacy parser gets adversarial and bounded-work vectors, never timing-fragile assertions.
