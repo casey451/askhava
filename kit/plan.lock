@@ -45,7 +45,7 @@
   "kit/prompts/TEMPLATE.md": "7f07a3fc7314f156a246ad9a29b6560c34516188c6192fbb430df5d4333204bf",
   "kit/runner.json": "59a2cbba469abe533d809e3b89664c7d540e4d5bb7747f2ed4e06068b5aa4377",
   "kit/sources.sha256": "853b7f37d6e04259ad9d7b64e16e6cb0111ee4499e37af46aeb3183748c7f335",
-  "kit/tasks.json": "8f677ecdfc6c88d174db354903de28429507aee88d386c70ab5f96ab07ebabda",
+  "kit/tasks.json": "c3b80a421577e4c7dfd1eaacdccba8fa90d5bdc278bde70c0869aca93f68b9c4",
   "scripts/advisory_watch.py": "a40b4be1779ecca46765b3ec1c7daa3ca074727353a4c9f7c423c64f3e42d777",
   "scripts/brand.py": "13d78b9984835e09b072aa5386a2429ba9f65395a6c2ca03677f7ac8c1173d8d",
   "scripts/build_stage05.py": "05921fd2b89c9a1513a847613bbf3680cd78beb1e9f4463259999609aa6f5d4d",
