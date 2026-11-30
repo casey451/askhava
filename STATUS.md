@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-30T06:29:39Z by runner 54cbe5a518e1 (actions).
+Updated 2026-11-30T06:31:14Z by runner 54cbe5a518e1 (manual).
 
 **Building: T905 in progress since 06:29Z; 712 of 846 done; week 49% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,10 +8,11 @@ Updated 2026-11-30T06:29:39Z by runner 54cbe5a518e1 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T905 claimed 06:29Z, lease until 09:29Z
 - **Week:** 49% used, 96.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:56Z, 32 min before this update
+- **Last run:** 06:29Z, 1 min before this update
 - **Keeper:** last ran 05:42Z, next wake 06:02Z
 
 ## Needs attention
+- CLAIMS STOPPED: nightly red on e006644297ad, failures_since_green 1; no stage passed its exit test
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T914 (since 2026-11-30T06:29:20Z, no attempt used; a plan change fixes it): T914: kit/runner_log.jsonl is named by D-723, but no task owns it and it does not exist; T914: kit/runner_log.jsonl is named by D-2007, but no task owns it and it does not exist
