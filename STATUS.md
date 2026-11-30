@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-30T14:58:09Z by runner 313cff1eabe3 (actions).
+Updated 2026-11-30T15:07:44Z by runner 313cff1eabe3 (actions).
 
 **Building: T898 in progress since 14:57Z; 717 of 846 done; week 52% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-11-30T14:58:09Z by runner 313cff1eabe3 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T898 claimed 14:57Z, lease until 17:57Z
 - **Week:** 52% used, 90.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 14:57Z, 0 min before this update
+- **Last run:** 15:07Z, 0 min before this update
 - **Keeper:** last ran 14:57Z, next wake 15:17Z
 
 ## Needs attention
@@ -34,7 +34,6 @@ Updated 2026-11-30T14:58:09Z by runner 313cff1eabe3 (actions).
 | T886 | runner (harness): a reviewer may commit a doc-only fix after | BLOCKED | 3 | 31 min | 18:20Z |  |
 | T886 | runner (harness): a reviewer may commit a doc-only fix after | QUEUED | 2 | 24 min | 17:37Z |  |
 | T909 | runner cache (harness): the dev profile drops debug info so  | done | 1 | 56 min | 16:10Z |  |
-| T886 | runner (harness): a reviewer may commit a doc-only fix after | QUEUED | 1 | 20 min | 15:05Z |  |
 
 ### Plan and harness merges on main
 - 13:16Z Plan: two lanes (D-6144); DRAFTS-10 and DRAFTS-11 wired (D-6145, D-6146) (#1598)
@@ -51,7 +50,6 @@ Updated 2026-11-30T14:58:09Z by runner 313cff1eabe3 (actions).
 - 17:54Z Plan: PF-NEXT8B and CR-T884 fixes, new T910 smoke exit verdict (D-6089) (#1570)
 - 17:24Z Plan: age-stop pre-flight fixes for T905, T898, T899, T906 (D-6087) (#1568)
 - 17:09Z Plan: T908 narrowed chance rerun + T824 page-session check (D-6086) (#1567)
-- 15:04Z Plan: T909 dev profile without debug info, so the smoke cache fits (D-6075) (#1564)
 
 ## Progress (requirements verified)
 
