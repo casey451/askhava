@@ -48,10 +48,10 @@ def test_the_switch_is_on_for_json_true(tmp_path: Path) -> None:
     assert entry.delta_review(_settings(tmp_path, '{"delta_review": true, "lanes": 2}')) is True
 
 
-def test_the_kit_setting_ships_off_with_its_note() -> None:
+def test_the_kit_setting_is_on_with_its_note() -> None:
     settings = json.loads((ROOT / "kit" / "runner.json").read_text(encoding="utf-8"))
-    assert settings["delta_review"] is False and "D-6060" in settings["delta_review_note"]
-    assert entry.delta_review(ROOT / "kit" / "runner.json") is False
+    assert settings["delta_review"] is True and "D-6060" in settings["delta_review_note"]  # on since D-6173
+    assert entry.delta_review(ROOT / "kit" / "runner.json") is True
 
 
 def _env(rows: list[dict[str, Any]]) -> SimpleNamespace:
