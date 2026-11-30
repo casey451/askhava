@@ -1,26 +1,26 @@
 # Ask Hava build status
 
-Updated 2026-11-30T10:45:17Z by runner 477d37be243f (actions).
+Updated 2026-11-30T11:14:17Z by runner 477d37be243f (actions).
 
-**Idle since 10:35Z; 714 of 846 done; week 50% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 11:14Z; 715 of 846 done; week 50% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 714 of 846 build tasks (owner gates not counted)
+- **Tasks done:** 715 of 846 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 10:35Z (no task in progress)
+- **Lane:** idle since 11:14Z (no task in progress)
 - **Week:** 50% used, 94.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:45Z, 0 min before this update
+- **Last run:** 10:45Z, 28 min before this update
 - **Keeper:** last ran 10:45Z, next wake 11:05Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T888 (since 2026-11-30T09:23:14Z, no attempt used; a plan change fixes it): T888: dependency T914 is DONE but its owned file scripts/test_timeout.sh is not on main; T888: dependency T914 is DONE but its owned file tests/test_runner_pr_handover.py is not on main; T888: dependency T914 is DONE but its owned file tests/test_smoke_timeout.py is not on main
-- Strict plan check red: 8 problem(s) on tasks still to run (+358 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+359 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T911 | privacy: the street, house and code scans never cross a sent | MERGE_PENDING | 1 | 71 min | 10:35Z |  |
+| T911 | privacy: the street, house and code scans never cross a sent | done | 1 | 71 min | 10:35Z |  |
 | T914 | runner (harness): a merged pull request's run hands over to  | done | 1 | 35 min | 08:43Z |  |
 | T905 | privacy: the scrubber never cuts a stated age after "I'm" as | done | 1 | 58 min | 07:27Z |  |
 | T913 | runner (harness): an unread main is re-read at 10, 20 and 40 | done | 1 | 43 min | 05:14Z |  |
@@ -55,7 +55,7 @@ Updated 2026-11-30T10:45:17Z by runner 477d37be243f (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
-**Tasks merged (throughput only):** 714 of 846
+**Tasks merged (throughput only):** 715 of 846
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -91,7 +91,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 357 of 418 done
+- stage 5: 358 of 418 done
 - stage 6: 0 of 76 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
