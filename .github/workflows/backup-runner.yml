@@ -143,13 +143,26 @@ jobs:
       - name: Hourly tick hands over to a dispatched run (D-518)
         # A scheduled run cannot get the Claude App token (the OIDC exchange answers "User does not have
         # write access"), while a dispatched run can; so the tick only dispatches the real cycle. With two
-        # or more lanes it dispatches one run for each lane that holds no live lease (D-620).
-        if: github.event_name == 'schedule' && steps.check.outputs.run == 'true'
+        # or more lanes it dispatches one run for each lane that holds no live lease (D-620). A merged pull
+        # request's run (ref refs/pull/<n>/merge) cannot save the cache, so it too hands its one cycle, on
+        # the lane the gate picked (D-723), to a run on main; a failed dispatch keeps the cycle here (D-6129).
+        if: (github.event_name == 'schedule' || github.event_name == 'pull_request') && steps.check.outputs.run == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          LANE: ${{ steps.lane.outputs.lane || '1' }}
           LANES: ${{ steps.lane.outputs.lanes || '1' }}
           FREE: ${{ steps.lane.outputs.free || '-' }}
         run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            rc=0
+            gh workflow run backup-runner.yml --ref main --repo "$GITHUB_REPOSITORY" -f lane="$LANE" || rc=$?
+            if [ "$rc" = "0" ]; then
+              echo "run=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "::warning::hand-over dispatch failed (exit ${rc}); lane ${LANE} runs here, without a cache save"
+            fi
+            exit 0
+          fi
           if [ "$LANES" = "1" ]; then
             gh workflow run backup-runner.yml --ref main --repo "$GITHUB_REPOSITORY"
           else
