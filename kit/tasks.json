@@ -10625,6 +10625,163 @@
    "prompt": "kit/prompts/T650.md"
   },
   {
+   "id": "T922",
+   "slug": "text-consent-optout-review-fixes",
+   "title": "messaging, intake and server: CR-TEXT-RULES consent and opt-out fixes, vectors first",
+   "goal": "Plan change D-6192 (Fable's rulings on ChatGPT's CR-TEXT-RULES review; a Gate C blocker, texting is not live). Findings TR-01, TR-02, TR-06, TR-07, TR-08 and TR-13, with TR-03 and TR-14 as pins. Step 1, before any fix: write each listed finding's vector (the findings table in `docs/handoff/drafts/CR-TEXT-RULES/CR-TEXT-RULES-findings.md`) as an integration test against unchanged main with fake numbers (555-01xx) and the stand-ins; a vector that passes unchanged is not a defect, keeps its test as a pin and is logged in `docs/decisions.md`; only failing vectors are fixed. ChatGPT's table is an unrun static review (D-6104 ruling 4): this goal, acceptance, the TD rows and the spec win over it. Confirmed on main 7215811 by a throwaway run (`run-results-on-main-7215811.txt`): (TR-01) the inbound route passes the scrubbed words to the opt-out screen (`app/server/src/inbound_text.rs:600`), and scrubbing drops a zero-width character so \"stop\\u200btexting me\" becomes \"stoptexting me\" and is not an opt-out; fix by detecting the opt-out on the raw text before the scrub and passing only the verdict onward, never logging or storing the raw text; this partly supersedes D-868 (the detector ran only on the scrubbed words), so update `docs/architecture.md:197` and log it. Plausible: (TR-06) the due query orders only by `created_at` (`app/messaging/src/models.rs:391`), which is one value per transaction, so the consent text and the ZIP question queued together can go in either order; the consent text must reach the carrier first (within the owned files, for example a deterministic tie-break in the due query or the consent row's own earlier timestamp; a fix that needs a new column is a `PLAN GAP:`). Unverified until step 1: TR-02 (an opt-out phrase with an address is taken as the address answer; an opt-out wins), TR-07 (consent refused once by the carrier, the ZIP question still sends), TR-08 (a night 911 text: the full consent follows right after, not the next morning), TR-13 (\"C A N C E L\" opts out but leaves the job unpaused). Pins, no behaviour change (Fable): TR-03 \"Can you stop sending water into my yard?\" stays an opt-out (a missed revocation is the costly error), TR-14 a lone \"Hola\" keeps English consent. TR-09 (an existing test expects an SMS for a web-chat-only request): leave that test alone and report what `docs/spec/consent.md` says; a separate logged change follows if they differ. TR-04 is closed (full-width STOP works after the scrub). Update `docs/decisions.md` and the crate `CLAUDE.md` files.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "messaging",
+   "deps": [
+    "T898",
+    "T738",
+    "T755",
+    "T803",
+    "T817",
+    "T848",
+    "T857",
+    "T865"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "compliance",
+    "privacy",
+    "security"
+   ],
+   "owns": [
+    "app/server/src/inbound_text.rs",
+    "app/intake/src/service.rs",
+    "app/intake/src/rules.rs",
+    "app/intake/src/replies.rs",
+    "app/messaging/src/rules.rs",
+    "app/messaging/src/optout.rs",
+    "app/messaging/src/keywords.rs",
+    "app/messaging/src/models.rs",
+    "tests/integration/tests/text_rules_review.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/consent.md",
+    "docs/spec/messaging.md",
+    "docs/spec/quiet-hours.md",
+    "docs/handoff/drafts/CR-TEXT-RULES/CR-TEXT-RULES-findings.md",
+    "docs/handoff/drafts/CR-TEXT-RULES/run-results-on-main-7215811.txt"
+   ],
+   "requirements": [
+    "CON-005",
+    "CON-010",
+    "CON-011",
+    "CON-035",
+    "TXT-039"
+   ],
+   "tests": [
+    "TD-CON-04",
+    "TD-CON-05",
+    "TD-CON-20",
+    "TD-TXT-03"
+   ],
+   "decisions": [
+    "D-6104",
+    "D-6192",
+    "D-868"
+   ],
+   "cites": [
+    "app/server/src/inbound_text.rs:600",
+    "app/messaging/src/models.rs:391"
+   ],
+   "budget": {
+    "files": 9,
+    "lines": 600,
+    "context_pct": 44
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T922-text-consent-optout-review-fixes",
+   "prompt": "kit/prompts/T922.md",
+   "acceptance": "Every listed vector has an integration test in `tests/integration/tests/text_rules_review.rs` (TD-CON-04, TD-CON-05, TD-CON-20, TD-TXT-03) that passes; each finding is recorded in `docs/decisions.md` as fixed or as not a defect on main with its test; no existing test changes (TR-09's test stays as it is and its spec reading is reported); the raw inbound text is never logged or stored; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it."
+  },
+  {
+   "id": "T923",
+   "slug": "text-send-path-review-fixes",
+   "title": "messaging and intake: CR-TEXT-RULES send-path and quiet-hours fixes, vectors first",
+   "goal": "Plan change D-6192 (second half of Fable's CR-TEXT-RULES rulings; a Gate C blocker). Findings TR-05, TR-10, TR-11, TR-12, TR-15 and TR-16. Step 1, before any fix: write each listed finding's vector (the findings table in `docs/handoff/drafts/CR-TEXT-RULES/CR-TEXT-RULES-findings.md`) as an integration test against unchanged main with fake numbers (555-01xx) and the stand-ins; a vector that passes unchanged is not a defect, keeps its test as a pin and is logged in `docs/decisions.md`; only failing vectors are fixed. ChatGPT's table is an unrun static review (D-6104 ruling 4): this goal, acceptance, the TD rows and the spec win over it. The quiet-hours window itself is right: all 499 ChatGPT reference vectors of `send_window::window` passed on main 7215811. Unverified until step 1: TR-05 and TR-16 (a business staff line's STOP or HELP confirmation is queued to the business, not the line, and expires; `sender()` in `app/server/src/inbound_text.rs:1182` to `:1190`, T922's file, drops the staff line ID, so resolve the line inside `optout.rs` or `keywords.rs` from the message's number), TR-10 (a quiet-hours exemption computed at the batch read is stale by the time a later row sends; the exemption is re-checked at send), TR-11 (the public `send` claims a row ignoring `not_before` and without the suppression recheck; every send path honours both), TR-12 (a transient zone lookup error expires the row permanently; it is held and retried, and only an unknown area code is refused), TR-15 (a request stored as Spanish keeps getting Spanish after the Spanish switch turns off; TXT-039 governs, `spanish_stays_on` kinds excepted). Update `docs/decisions.md` and the crate `CLAUDE.md` files.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "messaging",
+   "deps": [
+    "T922",
+    "T583",
+    "T840",
+    "T730",
+    "T817",
+    "T857",
+    "T865",
+    "T738",
+    "T803"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "compliance",
+    "security"
+   ],
+   "owns": [
+    "app/messaging/src/outbox_sender.rs",
+    "app/messaging/src/service.rs",
+    "app/messaging/src/api.rs",
+    "app/messaging/src/models.rs",
+    "app/intake/src/job_texts.rs",
+    "app/intake/src/handlers.rs",
+    "app/messaging/src/optout.rs",
+    "app/messaging/src/keywords.rs",
+    "tests/integration/tests/text_send_path_review.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/consent.md",
+    "docs/spec/messaging.md",
+    "docs/spec/quiet-hours.md",
+    "docs/handoff/drafts/CR-TEXT-RULES/CR-TEXT-RULES-findings.md",
+    "docs/handoff/drafts/CR-TEXT-RULES/run-results-on-main-7215811.txt",
+    "tests/integration/tests/text_rules_review.rs"
+   ],
+   "requirements": [
+    "QH-001",
+    "QH-006",
+    "TXT-002",
+    "TXT-014"
+   ],
+   "tests": [
+    "TD-QH-01",
+    "TD-TXT-04"
+   ],
+   "decisions": [
+    "D-6192"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 9,
+    "lines": 500,
+    "context_pct": 37
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T923-text-send-path-review-fixes",
+   "prompt": "kit/prompts/T923.md",
+   "acceptance": "Every listed vector has an integration test in `tests/integration/tests/text_send_path_review.rs` (TD-QH-01, TD-TXT-04) that passes; each finding is recorded as fixed or as not a defect on main; no existing test changes; no text is sent outside the window, before `not_before` or to a listed number on any path; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it."
+  },
+  {
    "id": "T704",
    "slug": "quiet-exempt-intake-producers",
    "title": "intake: an emergency job's quote texts, the INT-029 questions and intake's direct replies are queued with their QH-004 fact (D-4419)",
@@ -10669,7 +10826,9 @@
     "T824",
     "T839",
     "T899",
-    "T906"
+    "T906",
+    "T922",
+    "T923"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -10766,7 +10925,8 @@
     "T650",
     "T662",
     "T704",
-    "T741"
+    "T741",
+    "T922"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -37038,7 +37198,8 @@
     "T295",
     "T370",
     "T296",
-    "T747"
+    "T747",
+    "T922"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -37151,7 +37312,8 @@
     "T741",
     "T760",
     "T801",
-    "T803"
+    "T803",
+    "T922"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -47697,7 +47859,8 @@
     "T457",
     "T670",
     "T675",
-    "T714"
+    "T714",
+    "T922"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -48642,7 +48805,8 @@
     "T402",
     "T583",
     "T470",
-    "T661"
+    "T661",
+    "T923"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -50832,7 +50996,8 @@
     "T704",
     "T581",
     "T600",
-    "T151"
+    "T151",
+    "T923"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -53028,7 +53193,9 @@
    "title": "messaging: a non-emergency business notice email carries a quiet flag and the email drain holds it at night",
    "goal": "Plan change D-5230 (outside code review 3, finding 3, verified by Opus; Fable decided; QH-005, TXT-014). A business notice email held by the night rule can still be sent at night by the email drain, which has no hour check (`drain_one`, `app/messaging/src/email_due.rs:238`). (1) `migrations/0220_messaging_email_quiet.sql` adds a stored per-row quiet flag to the email outbox row (default false; re-check the next free number at claim time against the migration-order rule). (2) A new function in `app/messaging/src/models.rs` sets it; the business-notice path (`app/messaging/src/business_notices.rs`) calls it for each non-emergency business notice email it queues, so `app/messaging/src/email.rs` is not changed and every other email (sign-in links, receipts and anything a person just asked for) is never flagged and never held. (3) `drain_one` holds a flagged row leased outside the 8 a.m. to 8 p.m. Arizona window until the next Arizona opening, without counting a failure (the drain knows no recipient zone, so a flagged row follows the Arizona rule T792 gives an email-only recipient). Emails a person asked for are never held, on QH-004's direct-reply exception. Tests in the new `tests/integration/tests/email_quiet_drain.rs`, PostgreSQL, fake addresses only: a flagged business notice email leased at 9 p.m. is held to the morning and then sent once; an unflagged sign-in email at 9 p.m. goes at once; an emergency notice email is never flagged. Every email drain test passes unchanged. Update `app/messaging/NOTES.md` and `docs/decisions.md`. Plan change D-5314: this task's migration moves to `migrations/0221_messaging_email_quiet.sql` for T812's `0216_businesses_step_up_session.sql`, which runs earlier (V9); earlier numbers in this goal are history. Plan change D-5336: this task's migration moves to `migrations/0227_messaging_email_quiet.sql` for T804's `0216_portals_data_request_link.sql`, which runs earlier (V9); earlier numbers in this goal are history. Plan change D-5848: the migration is `0227_messaging_email_quiet.sql` (T862 takes `0218`); earlier numbers are history.",
    "deps": [
-    "T792"
+    "T792",
+    "T922",
+    "T923"
    ],
    "owns": [
     "app/messaging/src/email_due.rs",
@@ -54758,7 +54925,8 @@
     "T875",
     "T898",
     "T912",
-    "T858"
+    "T858",
+    "T922"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -54917,7 +55085,8 @@
     "T704",
     "T236",
     "T790",
-    "T876"
+    "T876",
+    "T922"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -57167,7 +57336,8 @@
    "deps": [
     "T864",
     "T862",
-    "T758"
+    "T758",
+    "T922"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -57298,7 +57468,9 @@
    "stage": "5",
    "module": "intake",
    "deps": [
-    "T858"
+    "T858",
+    "T922",
+    "T923"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -57370,7 +57542,8 @@
    "module": "intake",
    "deps": [
     "T865",
-    "T875"
+    "T875",
+    "T923"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -57431,7 +57604,8 @@
    "stage": "5",
    "module": "intake",
    "deps": [
-    "T894"
+    "T894",
+    "T923"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -59887,8 +60061,7 @@
     "D-6187"
    ],
    "cites": [
-    "tests/e2e/webserver.ts:143",
-    "app/server/src/lib.rs:2480"
+    "tests/e2e/webserver.ts:143"
    ],
    "budget": {
     "files": 1,
