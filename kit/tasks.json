@@ -58597,7 +58597,8 @@
     "docs/architecture/02-intake.md",
     "docs/code-docs.md",
     "docs/spec/intake.md",
-    "docs/brains/rust-production.md"
+    "docs/brains/rust-production.md",
+    "docs/handoff/drafts/T898-a1-review.md"
    ],
    "requirements": [
     "INT-038"
@@ -58613,13 +58614,14 @@
     "D-6062",
     "D-6087",
     "D-6090",
-    "D-6102"
+    "D-6102",
+    "D-6159"
    ],
    "cites": [],
    "budget": {
     "files": 3,
     "lines": 600,
-    "context_pct": 15
+    "context_pct": 19
    },
    "checks": [
     "Ci",
@@ -58628,7 +58630,7 @@
    ],
    "branch": "claude/task/T898-age-stop-detect",
    "prompt": "kit/prompts/T898.md",
-   "acceptance": "`cargo test -p askhava-intake age_stop` and `cargo test -p askhava-intake td_int_20_age_rules` pass; every TD-INT-61 vector, passed through `privacy::api::scrub` first, stops or stays a request as listed (the missed forms and conflicting ages fail on `main`; the school vectors are T912's TD-INT-66), D-6102's included, each new rule with a stay vector there (\"I'm 12 years and 3 months into this remodel\", \"soy de Kingman\", \"Two owners, I'm one.\", \"I'm 5' and can't reach the smoke detector\", \"Which space? I'm #12.\", \"I'm Zelda, 12 year old AC quit cooling\" and the rest stay requests); A test sets each grammar-table word as a vault name and asserts scrub keeps it (D-6102: each alphabetic word of TD-INT-61's word lists only, in a message that holds it, through `privacy::api::scrub` with `CommonWords::default()`); round-2 rules (D-6102), as binding as the goal: a form with no unit (bare `I'm N`, `I turned N`, `cumpl\u00ed N`) counts only when N is 6 or more, a full-unit form at every N; after `I turned` or `cumpl\u00ed`, \"N <time unit> ago\" or \"hace N <unit>\" is a boundary; `AFTER_AGE` gains `n`, `do`, `does`, `u`, `you`, `if`, `tbh` and `idk`, and (AR-11) `what`, `how`, `where`, `who`, `why`, `dont`, `cant`, `mom`, `mommy`, `dad`, `parents`, `alone`, `nobody` and the pair `at home`; a token with no letters or digits (an emoji or other symbol) counts as punctuation (AR-21); the gerund is `-ando`, `-iendo` or `-yendo` plus up to two attached clitics (`me`, `te`, `se`, `lo`, `la`, `le`, `los`, `las`, `les`, `nos`; AR-23); after `[removed]`, a number with no unit takes the bare `I'm N` boundary (`soy [removed] de` N too); a joined `Nyrs`, `Nyr` or `Nyears` then `old` is a full unit; `I have` N `years old` is a lead (full unit only), counting only before the end, punctuation or an `AFTER_AGE` word (as after `[removed]`); a following run of 7 or more digits (a phone number, `[removed]` once scrubbed) is a boundary for the age before it; `age_stop` lives in `app/intake/src/age.rs` and `rules.rs` keeps one `pub use`, so no caller changes; no AI call; `scrub.rs` unchanged; every existing test passes unedited; `docs/handoff/drafts/T898.md` is an unrun implementation draft (DRAFTS-4A, D-6102, D-6104 ruling 4): this goal, acceptance and the TD rows win over it; two Opus review rounds."
+   "acceptance": "`cargo test -p askhava-intake age_stop` and `cargo test -p askhava-intake td_int_20_age_rules` pass; every TD-INT-61 vector, passed through `privacy::api::scrub` first, stops or stays a request as listed (the missed forms and conflicting ages fail on `main`; the school vectors are T912's TD-INT-66), D-6102's included, each new rule with a stay vector there (\"I'm 12 years and 3 months into this remodel\", \"soy de Kingman\", \"Two owners, I'm one.\", \"I'm 5' and can't reach the smoke detector\", \"Which space? I'm #12.\", \"I'm Zelda, 12 year old AC quit cooling\" and the rest stay requests); A test sets each grammar-table word as a vault name and asserts scrub keeps it (D-6102: each alphabetic word of TD-INT-61's word lists only, in a message that holds it, through `privacy::api::scrub` with `CommonWords::default()`); round-2 rules (D-6102), as binding as the goal: a form with no unit (bare `I'm N`, `I turned N`, `cumpl\u00ed N`) counts only when N is 6 or more, a full-unit form at every N; after `I turned` or `cumpl\u00ed`, \"N <time unit> ago\" or \"hace N <unit>\" is a boundary; `AFTER_AGE` gains `n`, `do`, `does`, `u`, `you`, `if`, `tbh` and `idk`, and (AR-11) `what`, `how`, `where`, `who`, `why`, `dont`, `cant`, `mom`, `mommy`, `dad`, `parents`, `alone`, `nobody` and the pair `at home`; a token with no letters or digits (an emoji or other symbol) counts as punctuation (AR-21); the gerund is `-ando`, `-iendo` or `-yendo` plus up to two attached clitics (`me`, `te`, `se`, `lo`, `la`, `le`, `los`, `las`, `les`, `nos`; AR-23); after `[removed]`, a number with no unit takes the bare `I'm N` boundary (`soy [removed] de` N too); a joined `Nyrs`, `Nyr` or `Nyears` then `old` is a full unit; `I have` N `years old` is a lead (full unit only), counting only before the end, punctuation or an `AFTER_AGE` word (as after `[removed]`); a following run of 7 or more digits (a phone number, `[removed]` once scrubbed) is a boundary for the age before it; `age_stop` lives in `app/intake/src/age.rs` and `rules.rs` keeps one `pub use`, so no caller changes; no AI call; `scrub.rs` unchanged; every existing test passes unedited; `docs/handoff/drafts/T898.md` is an unrun implementation draft (DRAFTS-4A, D-6102, D-6104 ruling 4): this goal, acceptance and the TD rows win over it; two Opus review rounds. D-6159: `docs/handoff/drafts/T898-a1-review.md` holds attempt 1's second-review findings (the spaced-range check took ordinals, `#` numbers and smaller counts as a range end, so \"I'm 12 - 7th grade\" did not stop; a bracket- or dash-opened `ish` or time unit was taken as a boundary, so \"I'm 10 (ish) minutes away\" stopped an adult); every vector there is a TD-INT-61 stop or stay vector for this attempt."
   },
   {
    "id": "T912",
