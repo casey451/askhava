@@ -1,0 +1,5 @@
+TESTS-2 run on main 9adeeef6 with local PostgreSQL 16 (database migrated with every migrations/*.sql so the query! macros compile; --test-threads=2; throwaway worktree). Files unchanged.
+T824 close_which_day.rs: 6 passed, 8 failed (assertion failures: expiry at 1440/1441 minutes, explicit closes surviving expiry). page_close_auth.rs: 8 passed, 8 failed (assertion failures: wrong, other or SMS session refused; expired ALL changes nothing).
+T893 page_zip_auth.rs: 3 passed, 6 failed (assertion failures: wrong, other-contact and SMS sessions and closed requests store nothing).
+T862 conversation_email.rs: does not compile on main. It imports the API T862 adds (CONVERSATION_EMAIL_STORED, keep_conversation_address, read_conversation_for_pick_code, read_own_conversation_email), which is expected; and its #[path] includes of app/server/src/inbound_text.rs and inbound_voice.rs break crate:: paths. Copy the include pattern of tests/integration/tests/link_reply.rs or link_request.rs.
+New query! macros need .sqlx metadata (the worker runs the repo's sqlx prepare step, as other tasks do).

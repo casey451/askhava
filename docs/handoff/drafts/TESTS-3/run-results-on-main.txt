@@ -1,0 +1,4 @@
+TESTS-3 run on main 9adeeef6 with local PostgreSQL 16 (--test-threads=2, SQLX_OFFLINE=true for the quotes crate; throwaway worktree). Files compiled unchanged.
+T896 tests/integration/tests/money_review_edges.rs: 5 passed, 8 failed (assertion at :294: a pick ends although a pause, all-pause, safe mode, new success or retime landed while Stripe was asked; ended or stopped timer during fetch not ignored; intent lock wait does not revalidate). T896 unit module appended to app/server/src/business_portal.rs (this_month at Arizona midnight): 1 passed.
+T916 app/server/tests/business_signup_review_links.rs: 7 passed, 1 failed (td_biz_32_wrong_host_nested_url_phone_refused: sign-up accepted).
+T657 app/quotes/src/tests/price_fields.rs (new; register in app/quotes/src/tests/mod.rs): 2 passed, 4 failed (TD-A11Y-05 first-field identification). tests/e2e/portal_form_errors.spec.ts: not run here (needs the e2e stack).

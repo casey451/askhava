@@ -1,0 +1,118 @@
+# TESTS-2 — pre-claim test handoff
+
+**Status: TEST DRAFTS — NOT COMPILED OR EXECUTED.** All four exact owned test files are included; no implementation, migration, existing test, task graph, or lock file changed. The task goals and acceptance in `kit/tasks.json` take precedence over their draft appendices. The supplied example is a quality reference, not evidence of this batch passing.
+
+## Validation and hand-in gates
+
+- Static pass 1: matched each owned test path and goal to the uploaded task graph and draft. All four targets are new in this snapshot.
+- Static pass 2: traced public API signatures, existing fixtures, migration schema, and the relevant authorization/closing code. Reused the real service entry points, verified fake code-provider fixture, and SQLx migrator. No vendor calls.
+- Static pass 3: enumerated the test declarations, compared the denial assertions and positive controls, and inspected the resulting archive. No `#[ignore]` tests.
+- **Execution blocker:** cargo, rustc, rustfmt, and PostgreSQL client are unavailable in this environment. No compile, database, formatting, lint, coverage, mutation, or regression result is claimed. The worker must run rustfmt and the commands below. Rust source is manually formatted where possible; this is not a rustfmt guarantee.
+- **T862 blocker:** migration 0218 and the four planned exports (including the writer) are absent from main. This file is intentionally a forward test, not a green main test. The `keep_conversation_address` signature is provisional, as permitted by the task. Do not stub the missing APIs or weaken assertions.
+- **T824 blocker:** checked SQLx macros need online compilation on a migrated disposable DB and refreshed test-target `.sqlx` metadata. Metadata is not a test file and is not included.
+- 95% branch coverage for the changed code is a worker gate, not established by test counts. The reuse of `page_reply`, transaction scope, exact lock order and reader call-site restrictions must also be reviewed in implementation; black-box tests alone cannot prove them.
+
+## Test inventory
+
+| Task | Test fn | Requirement or vector | Path driven | Expected | Notes |
+|---|---|---|---|---|---|
+| T862 | `a_typed_address_is_stored_once_and_sealed` | INT-012, PRIV-002, D-5848: a typed address is stored once and sealed, the scrub unchanged; a new one replaces it; an unclear message keeps it; the pick-code read is audited and counted. | `privacy::api::read_inbound_for / PostgreSQL 0218` | As specified in requirement; sealed row, read scope, audit or purge assertions | BLOCKED: 0218 and planned public APIs; unrun |
+| T862 | `a_quote_page_or_page_pick_address_is_never_returned` | PICK-029, D-050: a quote-page or page-pick address is never returned by either read, and the pick-code grant still opens no contact email. | `store_update_address / store_shared_email / grant_for / new reads` | As specified in requirement; sealed row, read scope, audit or purge assertions | BLOCKED: 0218 and planned public APIs; unrun |
+| T862 | `the_purge_removes_it` | PRIV-007: the contact purge removes her conversation address. | `purge_contact / 0218` | As specified in requirement; sealed row, read scope, audit or purge assertions | BLOCKED: 0218 and planned public APIs; unrun |
+| T862 | `a_homeowner_proof_reads_only_her_own_address` | SEC-046, PRIV-031, D-5972: with rows for A and B, A's proof returns only A's address and B's only B's; one with none gets nothing; each read is audited as its homeowner without the value. | `session_minter → read_own_conversation_email` | As specified in requirement; sealed row, read scope, audit or purge assertions | BLOCKED: 0218 and planned public APIs; unrun |
+| T862 | `a_read_inside_a_transaction_is_refused` | PRIV-003, D-753: a read on a connection inside a transaction is refused and opens nothing. | `new conversation readers / vault / 0218` | As specified in requirement; sealed row, read scope, audit or purge assertions | BLOCKED: 0218 and planned public APIs; unrun |
+| T862 | `allowed_cues_capture_in_english_and_spanish` | Each allowed cue captures exactly one address and keeps the raw value out of the scrub. | `privacy::api::read_inbound_for / PostgreSQL 0218` | As specified in requirement; sealed row, read scope, audit or purge assertions | BLOCKED: 0218 and planned public APIs; unrun |
+| T862 | `refuses_bare_address` | D-5996/D-6091: reject bare address. | `privacy::api::read_inbound_for / PostgreSQL 0218` | No capture or overwrite; original row and store audit unchanged | BLOCKED: 0218 and planned public APIs; unrun |
+| T862 | `refuses_third_party_address` | D-5996/D-6091: reject third party address. | `privacy::api::read_inbound_for / PostgreSQL 0218` | No capture or overwrite; original row and store audit unchanged | BLOCKED: 0218 and planned public APIs; unrun |
+| T862 | `refuses_business_address` | D-5996/D-6091: reject business address. | `privacy::api::read_inbound_for / PostgreSQL 0218` | No capture or overwrite; original row and store audit unchanged | BLOCKED: 0218 and planned public APIs; unrun |
+| T862 | `refuses_quoted_english` | D-5996/D-6091: reject quoted english. | `privacy::api::read_inbound_for / PostgreSQL 0218` | No capture or overwrite; original row and store audit unchanged | BLOCKED: 0218 and planned public APIs; unrun |
+| T862 | `refuses_quoted_spanish` | D-5996/D-6091: reject quoted spanish. | `privacy::api::read_inbound_for / PostgreSQL 0218` | No capture or overwrite; original row and store audit unchanged | BLOCKED: 0218 and planned public APIs; unrun |
+| T862 | `refuses_forward_marker` | D-5996/D-6091: reject forward marker. | `privacy::api::read_inbound_for / PostgreSQL 0218` | No capture or overwrite; original row and store audit unchanged | BLOCKED: 0218 and planned public APIs; unrun |
+| T862 | `refuses_forward_header` | D-5996/D-6091: reject forward header. | `privacy::api::read_inbound_for / PostgreSQL 0218` | No capture or overwrite; original row and store audit unchanged | BLOCKED: 0218 and planned public APIs; unrun |
+| T862 | `refuses_whole_word` | D-5996/D-6091: reject whole word. | `privacy::api::read_inbound_for / PostgreSQL 0218` | No capture or overwrite; original row and store audit unchanged | BLOCKED: 0218 and planned public APIs; unrun |
+| T862 | `refuses_second_address_after` | D-5996/D-6091: reject second address after. | `privacy::api::read_inbound_for / PostgreSQL 0218` | No capture or overwrite; original row and store audit unchanged | BLOCKED: 0218 and planned public APIs; unrun |
+| T862 | `refuses_second_address_before` | D-5996/D-6091: reject second address before. | `privacy::api::read_inbound_for / PostgreSQL 0218` | No capture or overwrite; original row and store audit unchanged | BLOCKED: 0218 and planned public APIs; unrun |
+| T862 | `refuses_malformed_address` | D-5996/D-6091: reject malformed address. | `privacy::api::read_inbound_for / PostgreSQL 0218` | No capture or overwrite; original row and store audit unchanged | BLOCKED: 0218 and planned public APIs; unrun |
+| T862 | `refuses_no_next_token` | D-5996/D-6091: reject no next token. | `privacy::api::read_inbound_for / PostgreSQL 0218` | No capture or overwrite; original row and store audit unchanged | BLOCKED: 0218 and planned public APIs; unrun |
+| T862 | `refuses_spelled_address` | D-5996/D-6091: reject spelled address. | `privacy::api::read_inbound_for / PostgreSQL 0218` | No capture or overwrite; original row and store audit unchanged | BLOCKED: 0218 and planned public APIs; unrun |
+| T862 | `update_choice_keeps_bare_address_once_and_replaces` | The update-choice writer uses the caller transaction; duplicate input does not rewrite it. | `keep_conversation_address / caller transaction / 0218` | As specified in requirement; sealed row, read scope, audit or purge assertions | BLOCKED: 0218 and planned public APIs; unrun |
+| T862 | `ciphertext_is_bound_to_its_row` | Ciphertext from another row is not readable under this row's identity (PRIV-002). | `new conversation readers / vault / 0218` | As specified in requirement; sealed row, read scope, audit or purge assertions | BLOCKED: 0218 and planned public APIs; unrun |
+| T862 | `same_address_repeated_is_unambiguous` | One address repeated is not a second different address (D-5996). | `privacy::api::read_inbound_for / PostgreSQL 0218` | As specified in requirement; sealed row, read scope, audit or purge assertions | BLOCKED: 0218 and planned public APIs; unrun |
+| T893 | `wrong_session_stores_nothing` | D-6038: an unknown session cannot mutate a web request. | `ask_zip_for_page / answer_zip_for_page / verified web session / PostgreSQL` | UnknownRequest; no state change | Unrun; grouped reply vectors stop at first failing assertion |
+| T893 | `sms_request_stores_nothing` | D-6038: even a valid session cannot mutate an SMS-only request. | `ask_zip_for_page / answer_zip_for_page / verified web session / PostgreSQL` | UnknownRequest; no state change | Unrun; grouped reply vectors stop at first failing assertion |
+| T893 | `another_web_session_stores_nothing` | D-6038: another verified session cannot mutate the first web request. | `ask_zip_for_page / answer_zip_for_page / verified web session / PostgreSQL` | UnknownRequest; no state change | Unrun; grouped reply vectors stop at first failing assertion |
+| T893 | `the_right_session_from_another_contact_stores_nothing` | D-6039, D-6089: the right session with another fake contact as the sender is refused, the ask too, with no `zip` marker; no race test is written or claimed. | `ask_zip_for_page / answer_zip_for_page / verified web session / PostgreSQL` | UnknownRequest; no state change | Unrun; grouped reply vectors stop at first failing assertion |
+| T893 | `a_closed_request_refuses_every_later_page_zip` | D-6039, D-6089 (lock_conversation's `false` branch): after its out-of-area page reply closes the request, every page ZIP and the page ask are refused and store nothing. | `ask_zip_for_page / answer_zip_for_page / verified web session / PostgreSQL` | UnknownRequest; no state change | Unrun; grouped reply vectors stop at first failing assertion |
+| T893 | `the_right_sessions_in_area_zip_stores_one_property` | D-6038: the right session's in-area ZIP stores one property (town and ZIP as `place_zip` gives) and queues nothing; the right session's ask writes one `zip` marker. | `ask_zip_for_page / answer_zip_for_page / verified web session / PostgreSQL` | Correct property or rendered response; no page outbox | Unrun |
+| T893 | `a_spanish_request_gets_the_spanish_zip_ask_and_re_ask` | Finding 9 (INT-049, TXT-039): a Spanish request gets the Spanish ZIP question and re-ask by text and the same bodies on the page; with Spanish conversations off both are English. | `ask_zip / answer_zip + page variants / outbox` | Correct property or rendered response; no page outbox | Unrun |
+| T893 | `denied_ask_has_no_zip_marker` | A denied ask writes no marker even before any ZIP reply is attempted. | `ask_zip_for_page / answer_zip_for_page / verified web session / PostgreSQL` | UnknownRequest; no state change | Unrun |
+| T893 | `missing_request_stores_nothing` | Missing request and valid session still return UnknownRequest on all page entry points. | `ask_zip_for_page / answer_zip_for_page / verified web session / PostgreSQL` | UnknownRequest; no state change | Unrun; grouped reply vectors stop at first failing assertion |
+| T824 | `td_job_05_all_still_works_at_23_hours` | Within 23 hours, ALL answers the waiting question and closes both jobs. | `answer_close / manual clock / PostgreSQL` | Correct close/mark/no-op; page templates and outbox pinned where applicable | Unrun; SQLx metadata preparation needed |
+| T824 | `expired_all_at_1440_minutes` | At 1440 minutes, all does not answer or drop the old question. | `answer_close / manual clock / PostgreSQL` | Nothing, no mark or mutation | Unrun; SQLx metadata preparation needed |
+| T824 | `expired_literal_two_at_1440_minutes` | At 1440 minutes, literal two does not answer or drop the old question. | `answer_close / manual clock / PostgreSQL` | Nothing, no mark or mutation | Unrun; SQLx metadata preparation needed |
+| T824 | `expired_real_open_number_at_1440_minutes` | At 1440 minutes, real open number does not answer or drop the old question. | `answer_close / manual clock / PostgreSQL` | Nothing, no mark or mutation | Unrun; SQLx metadata preparation needed |
+| T824 | `expired_worded_reply_at_1440_minutes` | At 1440 minutes, worded reply does not answer or drop the old question. | `answer_close / manual clock / PostgreSQL` | Nothing, no mark or mutation | Unrun; SQLx metadata preparation needed |
+| T824 | `expired_all_at_1441_minutes` | At 1441 minutes, all does not answer or drop the old question. | `answer_close / manual clock / PostgreSQL` | Nothing, no mark or mutation | Unrun; SQLx metadata preparation needed |
+| T824 | `expired_literal_two_at_1441_minutes` | At 1441 minutes, literal two does not answer or drop the old question. | `answer_close / manual clock / PostgreSQL` | Nothing, no mark or mutation | Unrun; SQLx metadata preparation needed |
+| T824 | `expired_real_open_number_at_1441_minutes` | At 1441 minutes, real open number does not answer or drop the old question. | `answer_close / manual clock / PostgreSQL` | Nothing, no mark or mutation | Unrun; SQLx metadata preparation needed |
+| T824 | `expired_worded_reply_at_1441_minutes` | At 1441 minutes, worded reply does not answer or drop the old question. | `answer_close / manual clock / PostgreSQL` | Nothing, no mark or mutation | Unrun; SQLx metadata preparation needed |
+| T824 | `real_number_one_second_before_expiry` | The real number is valid one second before the inclusive boundary. | `answer_close / manual clock / PostgreSQL` | Correct close/mark/no-op; page templates and outbox pinned where applicable | Unrun; SQLx metadata preparation needed |
+| T824 | `explicit_close_all_survives_expiry` | Explicit CLOSE ALL remains valid after expiry but does not answer the old mark. | `answer_close / manual clock / PostgreSQL` | Correct close/mark/no-op; page templates and outbox pinned where applicable | Unrun; SQLx metadata preparation needed |
+| T824 | `explicit_numbered_close_survives_expiry` | Explicit numbered CLOSE remains valid after expiry. | `answer_close / manual clock / PostgreSQL` | Correct close/mark/no-op; page templates and outbox pinned where applicable | Unrun; SQLx metadata preparation needed |
+| T824 | `fresh_ask_restarts_timer` | A new cancel intent starts a new 24-hour window. | `answer_close / manual clock / PostgreSQL` | Correct close/mark/no-op; page templates and outbox pinned where applicable | Unrun; SQLx metadata preparation needed |
+| T824 | `cancel_alone_and_help_remain_no_ops` | Opt-out and HELP cannot modify a pending close question. | `answer_close / manual clock / PostgreSQL` | Nothing, no mark or mutation | Unrun; SQLx metadata preparation needed |
+| T824 | `refuses_wrong_session_worded` | wrong session: worded must not mutate the pending question. | `answer_close_for_page / verified web or SMS fixture / PostgreSQL` | UnknownRequest; exact state unchanged | Unrun; SQLx metadata preparation needed |
+| T824 | `refuses_wrong_session_all` | wrong session: all must not mutate the pending question. | `answer_close_for_page / verified web or SMS fixture / PostgreSQL` | UnknownRequest; exact state unchanged | Unrun; SQLx metadata preparation needed |
+| T824 | `refuses_wrong_session_number` | wrong session: number must not mutate the pending question. | `answer_close_for_page / verified web or SMS fixture / PostgreSQL` | UnknownRequest; exact state unchanged | Unrun; SQLx metadata preparation needed |
+| T824 | `refuses_sms_session_worded` | sms session: worded must not mutate the pending question. | `answer_close_for_page / verified web or SMS fixture / PostgreSQL` | UnknownRequest; exact state unchanged | Unrun; SQLx metadata preparation needed |
+| T824 | `refuses_sms_session_all` | sms session: all must not mutate the pending question. | `answer_close_for_page / verified web or SMS fixture / PostgreSQL` | UnknownRequest; exact state unchanged | Unrun; SQLx metadata preparation needed |
+| T824 | `refuses_sms_session_number` | sms session: number must not mutate the pending question. | `answer_close_for_page / verified web or SMS fixture / PostgreSQL` | UnknownRequest; exact state unchanged | Unrun; SQLx metadata preparation needed |
+| T824 | `refuses_other_session_worded` | other session: worded must not mutate the pending question. | `answer_close_for_page / verified web or SMS fixture / PostgreSQL` | UnknownRequest; exact state unchanged | Unrun; SQLx metadata preparation needed |
+| T824 | `refuses_other_session_all` | other session: all must not mutate the pending question. | `answer_close_for_page / verified web or SMS fixture / PostgreSQL` | UnknownRequest; exact state unchanged | Unrun; SQLx metadata preparation needed |
+| T824 | `refuses_other_session_number` | other session: number must not mutate the pending question. | `answer_close_for_page / verified web or SMS fixture / PostgreSQL` | UnknownRequest; exact state unchanged | Unrun; SQLx metadata preparation needed |
+| T824 | `right_session_drops_waiting_question` | A genuine session can drop the question on a worded reply, without queuing a text. | `answer_close_for_page / verified web or SMS fixture / PostgreSQL` | Correct close/mark/no-op; page templates and outbox pinned where applicable | Unrun; SQLx metadata preparation needed |
+| T824 | `right_session_answers_number_and_closes_last_job` | Correct session: number closes only one job, explicit close finishes the request. | `answer_close_for_page / verified web or SMS fixture / PostgreSQL` | Correct close/mark/no-op; page templates and outbox pinned where applicable | Unrun; SQLx metadata preparation needed |
+| T824 | `right_session_all_closes_and_closed_request_refuses` | Correct session: ALL closes both and a later page turn is refused. | `answer_close_for_page / verified web or SMS fixture / PostgreSQL` | UnknownRequest; exact state unchanged | Unrun; SQLx metadata preparation needed |
+| T824 | `absent_request_refuses` | A verified session cannot close a request for a contact with no open request. | `answer_close_for_page / verified web or SMS fixture / PostgreSQL` | UnknownRequest; exact state unchanged | Unrun; SQLx metadata preparation needed |
+| T824 | `right_session_expired_all_changes_nothing` | Expiry on the authorized page path is the same inclusive boundary as SMS. | `answer_close_for_page / verified web or SMS fixture / PostgreSQL` | Nothing, no mark or mutation | Unrun; SQLx metadata preparation needed |
+| T824 | `page_scope_does_not_bypass_authorization` | Valid page opt-out and HELP retain no-op behavior; wrong session is rejected first. | `answer_close_for_page / verified web or SMS fixture / PostgreSQL` | Correct close/mark/no-op; page templates and outbox pinned where applicable | Unrun; SQLx metadata preparation needed |
+| T824 | `refuses_original_session_after_sms_takeover` | A real carrier takeover revokes the original page session's mutation authority. | `answer_close_for_page / verified web or SMS fixture / PostgreSQL` | UnknownRequest; exact state unchanged | Unrun; SQLx metadata preparation needed |
+
+## Ambiguities, remaining checks and decisions
+
+| Source anchor | Issue / action |
+|---|---|
+| `docs/handoff/drafts/T862.md:21–24, 32` and task goal D-5996/D-5997 | The draft code accepts a bare address and the original purge/transaction vectors used uncued input. The locked goal supersedes those examples. Cued setup and explicit writer tests replace them. The exact writer signature/invalid-shape outcome is not fixed; worker must align the test call and add its invalid-writer vector without assuming an error type. |
+| `docs/handoff/drafts/T862.md:15–17` | A row-ID-bound ciphertext copied to a different row must fail; full `(id, ciphertext)` transplantation across tables is a documented residual, not addressed by this task. |
+| `docs/handoff/drafts/T862.md:18–23` | Plain normalized forms and spelled-out exclusions are draft choices, not fully specified by the locked goal. Test expects ordinary spelled-out text to be scrubbed but not captured; the worker should confirm that choice. Same address repeated is treated as one distinct address (D-5996). |
+| `docs/handoff/drafts/T862.md:27–31` | Reader scanner does not cover new exports, and worker needs a D-2853 exception entry for the server composition-root include. No protected scanner or docs edited in this delivery. |
+| `docs/handoff/drafts/T893.md:107–117` | Appendix is a starting point; separate wrong/SMS/foreign session tests, missing request and dedicated denied-ask test added. Grouped denial vectors are not separate test functions, so a red baseline can mask later vectors in that same test; rerun after fix. No race test claimed: task expressly excludes it. |
+| `docs/handoff/drafts/T893.md:139–147` | Existing SMS and ZIP TD-INT-38 tests remain unmodified; verify all on worker. Positive out-of-area close is used as a fixture; no separate second-unusable-ZIP regression beyond existing suite. |
+| `docs/handoff/drafts/T824.md:10–11, 20–22, 30–38` | Exact boundary uses the message's manual time. Literal `2` may not be an allocated job number; actual numbered job tests avoid false green. Negative elapsed/out-of-order delivery behavior is not specified by goal and is not pinned. Valid opt-out/HELP as no-op after authorization is the draft's interpretation; worker confirm if needed. |
+| `docs/handoff/drafts/T824.md:20–22, 37` | Optional deterministic close-during-admission race: **not implemented**. Sequential closed/absent and real SMS takeover are included. No race or deadlock coverage claim; a worker can use observed DB locks and test both orders. No sleeps added. |
+| `docs/handoff/drafts/T824.md:40` | New test-only checked SQL queries must be prepared against the actual migrated database. T893/T862 use runtime SQL inherited from their respective appendix fixture patterns; verify against repo SQL policy before claim. |
+| All three tasks | Compile and verify every fixture, including data scrub output, actual audit/read-counter conventions, consent takeover, page templates and timestamp equality. If any required change is outside the task ownership, record a PLAN GAP with file:line rather than editing it. |
+
+## Commands for the worker (after implementing the corresponding task)
+
+```sh
+# use the repository's disposable migrated DB and environment
+cargo fmt --all -- --check
+cargo sqlx prepare --workspace -- --all-targets
+cargo test -p askhava-integration --test conversation_email
+cargo test -p askhava-integration --test page_zip_auth
+cargo test -p askhava-integration --test close_which_day --test page_close_auth
+cargo test -p askhava-integration --test close_which --test close_which_expiry --test guarded_direct_callers --test cards_out
+# then use the repository's prehandin and cargo llvm-cov --branch gates
+```
+
+Do not treat the commands as run results. The T862 test file cannot build on pre-implementation main. If checking the other files before T862, select only their named targets and avoid workspace-wide test compilation until the missing APIs land.
+
+## Files and counts
+
+- `tests/integration/tests/conversation_email.rs`: 22 SQLx test functions.
+- `tests/integration/tests/page_zip_auth.rs`: 9 SQLx test functions.
+- `tests/integration/tests/close_which_day.rs`: 14 SQLx test functions.
+- `tests/integration/tests/page_close_auth.rs`: 16 SQLx test functions.
+
+Total: **61 test functions**. All new files; existing tests unchanged.
