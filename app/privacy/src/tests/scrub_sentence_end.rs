@@ -70,6 +70,16 @@ const KEEP: &[(&str, &str, &str)] = &[
         "I'm 12. [removed] is my",
         "928 555 0134",
     ),
+    (
+        "Gate code 4821 12 years old, home alone",
+        "[removed] 12 years old",
+        "4821",
+    ),
+    (
+        "gate code 48 21 13 years old",
+        "[removed] 13 years old",
+        "48 21",
+    ),
     ("im 12 9285550134", "im 12 [removed]", "9285550134"),
     ("I'm 12, 928-555-0134", "I'm 12, [removed]", "928-555-0134"),
     ("I'm 12 928 555 0134", "I'm 12 [removed]", "928 555 0134"),
