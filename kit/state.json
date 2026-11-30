@@ -128513,7 +128513,15 @@
      "attempt": 1,
      "note": "T888 review: diff read, focused tests green; running wider runner tests and lint"
     }
-   ]
+   ],
+   "reviewed_sha": "0723053555f9abeb2f0e0e2d2cabe00f93917a5f",
+   "review_lease": {
+    "task": "T888",
+    "session": "actions-46406080720",
+    "expires": "2026-11-30T14:47:32Z"
+   },
+   "branch": "claude/task/T888-runner-hand-in-suites",
+   "head_check_since": null
   },
   {
    "id": "T889",
@@ -139022,7 +139030,7 @@
    }
   }
  },
- "updated_at": "2026-11-30T11:47:32Z",
+ "updated_at": "2026-11-30T12:23:18Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
