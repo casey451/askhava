@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-30T10:06:05Z by runner 2ab68fe427b8 (actions).
+Updated 2026-11-30T10:35:06Z by runner 2ab68fe427b8 (actions).
 
 **Building: T911 in progress since 09:23Z; 714 of 846 done; week 50% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-11-30T10:06:05Z by runner 2ab68fe427b8 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T911 claimed 09:23Z, lease until 13:06Z
 - **Week:** 50% used, 94.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:04Z, 1 min before this update
+- **Last run:** 10:06Z, 28 min before this update
 - **Keeper:** last ran 08:54Z, next wake 09:14Z
 
 ## Needs attention
@@ -33,7 +33,6 @@ Updated 2026-11-30T10:06:05Z by runner 2ab68fe427b8 (actions).
 | T909 | runner cache (harness): the dev profile drops debug info so  | done | 1 | 56 min | 16:10Z |  |
 | T886 | runner (harness): a reviewer may commit a doc-only fix after | QUEUED | 1 | 20 min | 15:05Z |  |
 | T907 | Tests (harness): TD-OPS-20's help-email leak scan ignores th | done | 1 | 2 h 4 min | 13:59Z |  |
-| T884 | runner (harness): the runner smokes every hand-in head itsel | done | 2 | 48 min | 10:28Z | Ci: failure; Coverage: failure / Coverage failed at step: Branch coverage (cargo llvm-cov on the pinned nightly) / test  |
 
 ### Plan and harness merges on main
 - 06:51Z Plan: clear T914's plan gap by dropping D-723 and D-2007 from its decisions (D-6128) (#1592)
