@@ -59536,7 +59536,8 @@
     "app/server/src/inbound_text.rs",
     "tests/e2e/webserver.ts",
     "app/core/src/test_control.rs",
-    "tests/integration/tests/picture_text_delete.rs"
+    "tests/integration/tests/picture_text_delete.rs",
+    "docs/handoff/drafts/T915.md"
    ],
    "requirements": [
     "INT-044",
@@ -59546,7 +59547,8 @@
    "tests": [],
    "decisions": [
     "D-6158",
-    "D-6165"
+    "D-6165",
+    "D-6167"
    ],
    "cites": [
     "stand_ins/twilio.py:235",
@@ -59572,7 +59574,7 @@
    ],
    "branch": "claude/task/T915-real-fake-mms-inbound",
    "prompt": "kit/prompts/T915.md",
-   "acceptance": "`python3 -m pytest tests/contract/test_stand_in_server.py` passes unchanged legacy tests plus new cases: opt-in returns canonical exact account/message/media URL, signed final fields verify and tampering fails; authenticated local GET returns a real 640x480 PNG (check IHDR, CRC and inflated RGB rows, not just signature); metadata agrees; two media have distinct SIDs, local DELETE leaves 404, no auth gives 401; hostile Host cannot change canonical URL or local storage; malformed opt-in/types give 400 with no partial mutation; plain/legacy MMS and STOP/START behavior unchanged. Run Rust tests added in picture_media.rs/base.rs/sms.rs/config.rs with `cargo test --locked -p askhava-server --lib picture_media` both default and `--features askhava-core/test-control` and targeted adapter tests under both modes. Positive fake-build test: actual TwilioPictureMedia gets the exact valid fake bytes from configured loopback and deletes through existing client (assert auth, account and path); exercise capped/status/redirect/timeout handling, wrong account, wrong host, bad SID/query/fragment and nonloopback config with zero outbound requests for refused URLs, no fallback. Prove selector rejects live/test, sandbox and feature-off for fake fetch, without contacting real Twilio; real guard regression tests unchanged. `tests/integration/tests/picture_text_delete.rs`, the privacy re-encode/photo tests, existing media parser and adapter delete tests, full smoke and Ci/Twin/Ally pass. New positive HTTP contract and composition tests must fail against pre-change main (missing canonical fixture / worker stand-in read), not just compile a helper. T222 is downstream; its full signed MMS journey must demonstrate real cleaned photo storage and provider deletion, not seeded SQL, mocked media source or rewritten signature. No vendor network or feature enabling in manifests/Dockerfile."
+   "acceptance": "`python3 -m pytest tests/contract/test_stand_in_server.py` passes unchanged legacy tests plus new cases: opt-in returns canonical exact account/message/media URL, signed final fields verify and tampering fails; authenticated local GET returns a real 640x480 PNG (check IHDR, CRC and inflated RGB rows, not just signature); metadata agrees; two media have distinct SIDs, local DELETE leaves 404, no auth gives 401; hostile Host cannot change canonical URL or local storage; malformed opt-in/types give 400 with no partial mutation; plain/legacy MMS and STOP/START behavior unchanged. Run Rust tests added in picture_media.rs/base.rs/sms.rs/config.rs with `cargo test --locked -p askhava-server --lib picture_media` both default and `--features askhava-core/test-control` and targeted adapter tests under both modes. Positive fake-build test: actual TwilioPictureMedia gets the exact valid fake bytes from configured loopback and deletes through existing client (assert auth, account and path); exercise capped/status/redirect/timeout handling, wrong account, wrong host, bad SID/query/fragment and nonloopback config with zero outbound requests for refused URLs, no fallback. Prove selector rejects live/test, sandbox and feature-off for fake fetch, without contacting real Twilio; real guard regression tests unchanged. `tests/integration/tests/picture_text_delete.rs`, the privacy re-encode/photo tests, existing media parser and adapter delete tests, full smoke and Ci/Twin/Ally pass. New positive HTTP contract and composition tests must fail against pre-change main (missing canonical fixture / worker stand-in read), not just compile a helper. T222 is downstream; its full signed MMS journey must demonstrate real cleaned photo storage and provider deletion, not seeded SQL, mocked media source or rewritten signature. No vendor network or feature enabling in manifests/Dockerfile. `docs/handoff/drafts/T915.md` is an unrun implementation draft (DRAFTS-14, D-6167, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T916",
@@ -59606,7 +59608,8 @@
     "app/businesses/src/links.rs",
     "app/portals/src/business_portal.rs",
     "app/core/src/test_control.rs",
-    "tests/e2e/webserver.ts"
+    "tests/e2e/webserver.ts",
+    "docs/handoff/drafts/T916.md"
    ],
    "requirements": [
     "BIZ-052",
@@ -59617,7 +59620,8 @@
    ],
    "decisions": [
     "D-6158",
-    "D-6165"
+    "D-6165",
+    "D-6167"
    ],
    "cites": [
     "app/server/src/business_signup.rs:636",
@@ -59632,7 +59636,7 @@
    ],
    "budget": {
     "files": 2,
-    "lines": 330,
+    "lines": 520,
     "context_pct": 30
    },
    "checks": [
@@ -59642,7 +59646,7 @@
    ],
    "branch": "claude/task/T916-signup-guarded-review-links",
    "prompt": "kit/prompts/T916.md",
-   "acceptance": "New default-build unit tests for pure selector (fake unavailable when TEST_CONTROL_COMPILED false, and unavailable in live/test even with feature), wrong site rejected before any network, and feature-build served route regressions with fake settings and no network. Drive actual GET /b/signup and valid CSRF/consent POST /b/signup/start via router; positive two fake URLs persist via review_links for the returned bound business, remain after identity and mailbox activation where existing helper permits, audit is field-only, no fixture SQL inserts. Google-only, Yelp-only and both blank succeed, optional missing is None. Wrong host, nested URL/phone and well-shaped but closed Yelp after valid Google are refused on the correct field; values and checked choices remain, no partial links/business/customer/consent/mailbox created by this POST; Spanish field refusal accessible. Retry with corrected URL/blank creates correct links. Save error never returns a successful contact/activation screen. Fake must not accept arbitrary valid-looking links and cannot be enabled by a request or production settings. The new tests live in the new `app/server/tests/business_signup_review_links.rs` (D-6165: a new file, so `business_signup_route.rs` stays unchanged and passes as it is). Run `cargo test --locked -p askhava-server --test business_signup_route` and `--test business_signup_review_links` without feature and specifically the new fixture tests with `--features askhava-core/test-control` using a configured fake test-control setup or router without TestControl (existing helper app_coding calls TestControl::from_settings). Existing business signup, Spanish signup, keep entries, portal owner/auth and business_links tests stay green. Tag the new served regression TD-BIZ-32. New served positive regression on the pre-change main has no saved review links; wrong-site and dead-link cases currently reach signup storage instead of FormAgain. T851 depends on this task, uses exactly the declared fixture pair and verifies persistence after activation through a served path, no seeded rows/live fetch. Ci/Twin/Ally and no new SQL or external network in tests."
+   "acceptance": "New default-build unit tests for pure selector (fake unavailable when TEST_CONTROL_COMPILED false, and unavailable in live/test even with feature), wrong site rejected before any network, and feature-build served route regressions with fake settings and no network. Drive actual GET /b/signup and valid CSRF/consent POST /b/signup/start via router; positive two fake URLs persist via review_links for the returned bound business, remain after identity and mailbox activation where existing helper permits, audit is field-only, no fixture SQL inserts. Google-only, Yelp-only and both blank succeed, optional missing is None. Wrong host, nested URL/phone and well-shaped but closed Yelp after valid Google are refused on the correct field; values and checked choices remain, no partial links/business/customer/consent/mailbox created by this POST; Spanish field refusal accessible. Retry with corrected URL/blank creates correct links. Save error never returns a successful contact/activation screen. Fake must not accept arbitrary valid-looking links and cannot be enabled by a request or production settings. The new tests live in the new `app/server/tests/business_signup_review_links.rs` (D-6165: a new file, so `business_signup_route.rs` stays unchanged and passes as it is). Run `cargo test --locked -p askhava-server --test business_signup_route` and `--test business_signup_review_links` without feature and specifically the new fixture tests with `--features askhava-core/test-control` using a configured fake test-control setup or router without TestControl (existing helper app_coding calls TestControl::from_settings). Existing business signup, Spanish signup, keep entries, portal owner/auth and business_links tests stay green. Tag the new served regression TD-BIZ-32. New served positive regression on the pre-change main has no saved review links; wrong-site and dead-link cases currently reach signup storage instead of FormAgain. T851 depends on this task, uses exactly the declared fixture pair and verifies persistence after activation through a served path, no seeded rows/live fetch. Ci/Twin/Ally and no new SQL or external network in tests. `docs/handoff/drafts/T916.md` is an unrun implementation draft (DRAFTS-14, D-6167, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6167 (DRAFTS-14 gaps): (a) the refusal copy is the exception to the no-new-customer-facing-words rule for this task only: the English refusal reuses the existing link-check reason text unchanged, and the Spanish page shows at most three static Spanish reasons kept in the owned `app/server/src/business_signup.rs`, each marked as a draft for the native-speaker review (TXT-039), with no template or portal translation file edited; (b) the new test file builds its own compact HTTP, fixture and activation helpers (integration test crates cannot share private helpers), so the line budget is 520 and `app/server/tests/business_signup_route.rs` stays unchanged; (c) tests may read the database through read-only `sqlx` query macros with their offline `.sqlx` data to prove the saved links, the field-only audit and the absence of side effects after a refusal, but production code adds no SQL; a save failure is injected through the test-only opener or a test-only store seam behind the same compiled test-control gate, never in a release build."
   },
   {
    "id": "T917",
