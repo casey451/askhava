@@ -56286,7 +56286,8 @@
     "D-6036",
     "D-6091",
     "D-6101",
-    "D-6115"
+    "D-6115",
+    "D-6146"
    ],
    "cites": [],
    "budget": {
@@ -56301,7 +56302,7 @@
    ],
    "branch": "claude/task/T858-web-dispatch-questions",
    "prompt": "kit/prompts/T858.md",
-   "acceptance": "TD-INT-30's golden test passes in-process; every existing test passes unchanged; no new homeowner outbox rows after the code; one golden list per path (regular, urgent regular, emergency, night with SAFE); the photo and design markers are written once on a page result; two Opus review rounds. Every page reply during a page-warned hold leads with the INT-004 words; an under-13 page age stop forgets the session in the same transaction; a retried POST whose message_id was applied re-shows the current question from durable markers and stores nothing; after an under-13 stop a retry gets the fresh-chat start (D-6091, D-6101). D-6101 (Fable's ruling 1): The page re-ask after an unusable timing or choice reply calls order_dispatch's `timing_answer` decision (`order_dispatch.rs:1405`, inside `timing_answer`, `:1368`; an anchor-only correction of the ruling's `:1404`, a closing `};`), never a copy. `docs/handoff/drafts/T858.md` is an unrun implementation draft (DRAFTS-6, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
+   "acceptance": "TD-INT-30's golden test passes in-process; every existing test passes unchanged; no new homeowner outbox rows after the code; one golden list per path (regular, urgent regular, emergency, night with SAFE); the photo and design markers are written once on a page result; two Opus review rounds. Every page reply during a page-warned hold leads with the INT-004 words; an under-13 page age stop forgets the session in the same transaction; a retried POST whose message_id was applied re-shows the current question from durable markers and stores nothing; after an under-13 stop a retry gets the fresh-chat start (D-6091, D-6101). D-6101 (Fable's ruling 1): The page re-ask after an unusable timing or choice reply calls order_dispatch's `timing_answer` decision (`order_dispatch.rs:1405`, inside `timing_answer`, `:1368`; an anchor-only correction of the ruling's `:1404`, a closing `};`), never a copy. `docs/handoff/drafts/T858.md` is an unrun implementation draft (DRAFTS-6, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6146: `photos::reshow` is at least `pub(crate)`, so T875's no-quotes LIST re-ask in `web_dispatch.rs` can call it."
   },
   {
    "id": "T859",
@@ -56432,7 +56433,8 @@
     "D-5995",
     "D-5997",
     "D-6037",
-    "D-6101"
+    "D-6101",
+    "D-6146"
    ],
    "cites": [],
    "budget": {
@@ -56447,7 +56449,7 @@
    ],
    "branch": "claude/task/T860-web-card-on-page",
    "prompt": "kit/prompts/T860.md",
-   "acceptance": "A web request's card is shown on the page, its timer starts at render and SEND or EDIT typed there acts on it, with no new homeowner outbox rows; the cards-out notice is stored once in `intake.page_notice` with its original count and shown on her next authorised POST; an `sms` request is unchanged; every existing test passes unchanged; two Opus review rounds. A re-show of the card leaves its timer row and due time unchanged and queues no timer. `cards_out_web` is in `UPDATE_TEXTS` as `Shape::Capped` and TD-TXT-25 passes. D-6101: a retry of the address message that rendered the card re-shows the current revision and leaves the timer unchanged."
+   "acceptance": "A web request's card is shown on the page, its timer starts at render and SEND or EDIT typed there acts on it, with no new homeowner outbox rows; the cards-out notice is stored once in `intake.page_notice` with its original count and shown on her next authorised POST; an `sms` request is unchanged; every existing test passes unchanged; two Opus review rounds. A re-show of the card leaves its timer row and due time unchanged and queues no timer. `cards_out_web` is in `UPDATE_TEXTS` as `Shape::Capped` and TD-TXT-25 passes. D-6101: a retry of the address message that rendered the card re-shows the current revision and leaves the timer unchanged. D-6146: when it wires T875's page raw-address path into `web_dispatch.rs`, a turn while the name-and-address question is open reaches T875's page answer (`Asked::NameAndAddress`, INT-002) before web dispatch's general screen, so a street name such as \"Smoketree Ave\" never opens a 911 hold; a test pins it."
   },
   {
    "id": "T861",
@@ -57229,7 +57231,8 @@
     "docs/architecture.md",
     "docs/architecture/02-intake.md",
     "docs/spec/intake.md",
-    "docs/spec/privacy.md"
+    "docs/spec/privacy.md",
+    "docs/handoff/drafts/T874.md"
    ],
    "requirements": [
     "INT-027",
@@ -57242,13 +57245,14 @@
     "D-5848",
     "D-5989",
     "D-5997",
-    "D-6101"
+    "D-6101",
+    "D-6146"
    ],
    "cites": [],
    "budget": {
     "files": 3,
-    "lines": 350,
-    "context_pct": 14
+    "lines": 450,
+    "context_pct": 18
    },
    "checks": [
     "Ci",
@@ -57257,13 +57261,13 @@
    ],
    "branch": "claude/task/T874-page-last-question",
    "prompt": "kit/prompts/T874.md",
-   "acceptance": "The page last question is asked once per request on the page (the page name-and-address ask writes a marker on every ask, as the text one does), keeps the address only in the vault and queues no homeowner text; the text path is unchanged; every existing test passes unchanged; two Opus review rounds. The page age stop closes or purges as the text one does and queues no outbox row."
+   "acceptance": "The page last question is asked once per request on the page (the page name-and-address ask writes a marker on every ask, as the text one does), keeps the address only in the vault and queues no homeowner text; the text path is unchanged; every existing test passes unchanged; two Opus review rounds. The page age stop closes or purges as the text one does and queues no outbox row. `docs/handoff/drafts/T874.md` is an unrun implementation draft (DRAFTS-11, D-6146, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T875",
    "slug": "page-card-address-list",
    "title": "intake: the card, the raw-address path and LIST on the page",
-   "goal": "Plan change D-5989 (PF-CHAIN2 seam S2; findings 9, 16 (address part) and 25; Fable's ruling 2). (1) A page version of `show_card_step` (`app/intake/src/order_dispatch.rs:513`) and `show_built_card` (`app/intake/src/order.rs:329` to `:356`, which commits only on `Shown::Texted`) that builds and commits the card revision for the page without `Shown::Texted`, so T860 can show it and start its page timer (the page card's shown state and page EDIT and SEND are T860's, D-5997); the text path unchanged. (2) The raw-address path (`app/intake/src/replies.rs:460` to `:482`: screen, `ask_name_address`, `take_name_address`, `show_card_step`) becomes page-aware: its safety, SAFE and age outcomes (T872's `Option<Queued>`) return page replies and queue no outbox row. (3) Ruling 2: on the page, LIST or LISTA is dispatched before question parsing and points to her private quote page: quotes on one job: one line with her quote-page link (new copy key `web_list_link`); several jobs: the existing which-request wording on the page; no quotes: a \"no quotes yet\" line (`web_list_none`) then the open question again (`answer_list`, `app/intake/src/handlers.rs:441`, returns nothing today at `:449` to `:454`); both keys in English and Spanish (the Spanish a draft marked for native-speaker review, TXT-003; copy panel and cold read, WORD-028); the address stays unset and the question open (`app/server/tests/web_chat_after_code.rs:368`). Tests in the new `tests/integration/tests/web_card_address_list.rs`: the page card commits and its revision is stored; name and address with a safety match, SAFE and an under-13 purge, zero homeowner outbox rows; LIST with no quotes, one job and several jobs. Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`. Plan change D-5989 (round-1 review): this task owns `web_dispatch.rs` only for the LIST branch (D-5997), so its other page replies (the card, EDIT and SEND, the raw-address outcomes and LIST) must reach the browser only through web dispatch's reply path, or themselves lead with the INT-004 words while a page-warned hold awaits SAFE (T858's rule); a test shows a LIST reply during such a hold leads with the warning. Plan change D-5995 (round-1 review): on the page path, once `take_name_address` stores the address (`replies.rs:474` to `:482`, where the text path calls `show_card_step` in the same turn), the page variant does not show the card itself: it returns a \"name and address stored\" outcome to `web_dispatch.rs`; future wiring by T860 and T878, not this task, shows the card through this task's page card on the regular path only (on the emergency path the cards are already out), then T878's step 11a follows (D-5997 ruling 1); the SMS path, `show_card_step` in the same turn, is unchanged; a test shows the page path returns the stored outcome with no card and no outbox row. Plan change D-5997 (PF-SEAMS #1, #2, #9, #11, N1): this task owns `app/intake/src/web_dispatch.rs` only for the LIST branch before question parsing (T858's hold test no longer has a LIST reply); the page card's shown state, page EDIT and page SEND move to T860, which owns `summary_step.rs`; this task keeps building and storing the card revision without `Shown::Texted`, the refusal check through T865's page variant of `routing::apply`, and the stored-address outcome; the raw-address path's age outcomes call T874's page age stop and queue nothing; tests: the page name-and-address re-ask after `Taken::Again` and after SAFE each write a new marker and ask again; one `Taken::Again` branch for both transports, no page copy; the test covers a first miss only (`replies.rs:478`, D-6101). Plan change D-6036: its page replies that pass through steps 4 and 5 use T864's transport-neutral seam. Copy (ES-WEB rows 11 and 12): `web_list_link` \"You can see your quotes here: {link}\" (Spanish draft \"Puede ver sus cotizaciones aqu\u00ed: {link}\"), `web_list_none` \"No quotes yet.\" (\"A\u00fan no hay cotizaciones.\"), Spanish marked `draft: true`. Plan change D-6037 (PF-NEXT8B): both keys are homeowner templates (`app/messaging/src/templates.rs:32` to `:37`) and TD-TXT-25 needs every homeowner template in exactly one of `UPDATE_TEXTS` and `NOT_UPDATE_TEXTS` (`app/quotes/src/tests/update_texts.rs:144` to `:157`), so this task also owns `app/quotes/src/update_texts.rs` and adds `web_list_link` and `web_list_none` to `NOT_UPDATE_TEXTS` (`:116`, as D-3881 did for T151), nothing else there.",
+   "goal": "Plan change D-5989 (PF-CHAIN2 seam S2; findings 9, 16 (address part) and 25; Fable's ruling 2). (1) A page version of `show_card_step` (`app/intake/src/order_dispatch.rs:515`) and `show_built_card` (`app/intake/src/order.rs:329` to `:350`, which commits only on `Shown::Texted`) that builds and commits the card revision for the page without `Shown::Texted`, so T860 can show it and start its page timer (the page card's shown state and page EDIT and SEND are T860's, D-5997); the text path unchanged. (2) The raw-address path (`app/intake/src/replies.rs:457` to `:485`: screen, `ask_name_address`, `take_name_address`, `show_card_step`) becomes page-aware: its safety, SAFE and age outcomes (T872's `Option<Queued>`) return page replies and queue no outbox row. (3) Ruling 2: on the page, LIST or LISTA is dispatched before question parsing and points to her private quote page: quotes on one job: one line with her quote-page link (new copy key `web_list_link`); several jobs: the existing which-request wording on the page; no quotes: a \"no quotes yet\" line (`web_list_none`) then the open question again (`answer_list`, `app/intake/src/handlers.rs:534`, returns nothing today at `:545` to `:547`); both keys in English and Spanish (the Spanish a draft marked for native-speaker review, TXT-003; copy panel and cold read, WORD-028); the address stays unset and the question open (`app/server/tests/web_chat_after_code.rs:368`). Tests in the new `tests/integration/tests/web_card_address_list.rs`: the page card commits and its revision is stored; name and address with a safety match, SAFE and an under-13 purge, zero homeowner outbox rows; LIST with no quotes, one job and several jobs. Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`. Plan change D-5989 (round-1 review): this task owns `web_dispatch.rs` only for the LIST branch (D-5997), so its other page replies (the card, EDIT and SEND, the raw-address outcomes and LIST) must reach the browser only through web dispatch's reply path, or themselves lead with the INT-004 words while a page-warned hold awaits SAFE (T858's rule); a test shows a LIST reply during such a hold leads with the warning. Plan change D-5995 (round-1 review): on the page path, once `take_name_address` stores the address (`replies.rs:474` to `:482`, where the text path calls `show_card_step` in the same turn), the page variant does not show the card itself: it returns a \"name and address stored\" outcome to `web_dispatch.rs`; future wiring by T860 and T878, not this task, shows the card through this task's page card on the regular path only (on the emergency path the cards are already out), then T878's step 11a follows (D-5997 ruling 1); the SMS path, `show_card_step` in the same turn, is unchanged; a test shows the page path returns the stored outcome with no card and no outbox row. Plan change D-5997 (PF-SEAMS #1, #2, #9, #11, N1): this task owns `app/intake/src/web_dispatch.rs` only for the LIST branch before question parsing (T858's hold test no longer has a LIST reply); the page card's shown state, page EDIT and page SEND move to T860, which owns `summary_step.rs`; this task keeps building and storing the card revision without `Shown::Texted`, the refusal check through T865's page variant of `routing::apply`, and the stored-address outcome; the raw-address path's age outcomes call T874's page age stop and queue nothing; tests: the page name-and-address re-ask after `Taken::Again` and after SAFE each write a new marker and ask again; one `Taken::Again` branch for both transports, no page copy; the test covers a first miss only (`replies.rs:478`, D-6101). Plan change D-6036: its page replies that pass through steps 4 and 5 use T864's transport-neutral seam. Copy (ES-WEB rows 11 and 12): `web_list_link` \"You can see your quotes here: {link}\" (Spanish draft \"Puede ver sus cotizaciones aqu\u00ed: {link}\"), `web_list_none` \"No quotes yet.\" (\"A\u00fan no hay cotizaciones.\"), Spanish marked `draft: true`. Plan change D-6037 (PF-NEXT8B): both keys are homeowner templates (`app/messaging/src/templates.rs:32` to `:37`) and TD-TXT-25 needs every homeowner template in exactly one of `UPDATE_TEXTS` and `NOT_UPDATE_TEXTS` (`app/quotes/src/tests/update_texts.rs:144` to `:157`), so this task also owns `app/quotes/src/update_texts.rs` and adds `web_list_link` and `web_list_none` to `NOT_UPDATE_TEXTS` (`:116`, as D-3881 did for T151), nothing else there.",
    "type": "build",
    "phase": 1,
    "stage": "5",
@@ -57293,7 +57297,8 @@
     "docs/spec/intake.md",
     "docs/spec/messaging.md",
     "docs/spec/consent.md",
-    "docs/handoff/pf-2026-11-27/PF-CHAIN2_fable_rulings.md"
+    "docs/handoff/pf-2026-11-27/PF-CHAIN2_fable_rulings.md",
+    "docs/handoff/drafts/T875.md"
    ],
    "requirements": [
     "INT-041",
@@ -57310,13 +57315,14 @@
     "D-5997",
     "D-6036",
     "D-6037",
-    "D-6101"
+    "D-6101",
+    "D-6146"
    ],
    "cites": [],
    "budget": {
     "files": 7,
     "lines": 500,
-    "context_pct": 29
+    "context_pct": 35
    },
    "checks": [
     "Ci",
@@ -57325,7 +57331,7 @@
    ],
    "branch": "claude/task/T875-page-card-address-list",
    "prompt": "kit/prompts/T875.md",
-   "acceptance": "A page card commits without `Shown::Texted`; the raw-address path's safety, SAFE and age outcomes land on the page with no outbox rows (age through T874's page age stop); LIST and LISTA on the page answer per ruling 2 before question parsing; `web_list_link` and `web_list_none` exist in English and Spanish; every existing text-path test passes unchanged; two Opus review rounds. On the page path a stored address returns to web dispatch without showing the card; the text path still shows it in the same turn. Both keys are in `NOT_UPDATE_TEXTS` and TD-TXT-25 passes.",
+   "acceptance": "A page card commits without `Shown::Texted`; the raw-address path's safety, SAFE and age outcomes land on the page with no outbox rows (age through T874's page age stop); LIST and LISTA on the page answer per ruling 2 before question parsing; `web_list_link` and `web_list_none` exist in English and Spanish; every existing text-path test passes unchanged; two Opus review rounds. On the page path a stored address returns to web dispatch without showing the card; the text path still shows it in the same turn. Both keys are in `NOT_UPDATE_TEXTS` and TD-TXT-25 passes. `docs/handoff/drafts/T875.md` is an unrun implementation draft (DRAFTS-11, D-6146, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6146: each new key's English and Spanish text begins with the `{brand_short}:` prefix every template carries (`app/messaging/src/templates.rs:186` refuses one without it).",
    "copy": true
   },
   {
@@ -57537,7 +57543,8 @@
     "docs/architecture/08-contact-vault.md",
     "docs/spec/messaging.md",
     "docs/spec/privacy.md",
-    "docs/handoff/pf-2026-11-27/web_update_choice_ruling.md"
+    "docs/handoff/pf-2026-11-27/web_update_choice_ruling.md",
+    "docs/handoff/drafts/T877.md"
    ],
    "requirements": [
     "TXT-018",
@@ -57549,7 +57556,8 @@
    "decisions": [
     "D-5995",
     "D-5997",
-    "D-6037"
+    "D-6037",
+    "D-6146"
    ],
    "cites": [],
    "budget": {
@@ -57564,7 +57572,7 @@
    ],
    "branch": "claude/task/T877-update-email-web-chat",
    "prompt": "kit/prompts/T877.md",
-   "acceptance": "TD-PRIV-33 passes; a 'web_chat' address is stored sealed, one per contact; the source check refuses any other value; `store_update_address`'s signature, callers and tests are unchanged; two Opus review rounds. A replacement takes the new source in both directions."
+   "acceptance": "TD-PRIV-33 passes; a 'web_chat' address is stored sealed, one per contact; the source check refuses any other value; `store_update_address`'s signature, callers and tests are unchanged; two Opus review rounds. A replacement takes the new source in both directions. `docs/handoff/drafts/T877.md` is an unrun implementation draft (DRAFTS-11, D-6146, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T892",
