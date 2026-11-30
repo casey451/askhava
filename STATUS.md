@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-30T16:05:00Z by runner db4037c18649 (actions).
+Updated 2026-11-30T16:12:19Z by runner db4037c18649 (actions).
 
 **Building: T904 in progress since 15:42Z; 718 of 849 done; week 52% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 718 of 849 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T904 claimed 15:42Z, lease until 18:59Z; lane 2: T898 claimed 15:49Z, lease until 19:05Z
+- **Lane:** lane 1: T904 claimed 15:42Z, lease until 18:59Z; lane 2: T898 claimed 15:49Z, lease until 19:12Z
 - **Week:** 52% used, 89.3M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:01Z, 3 min before this update
+- **Last run:** 16:05Z, 7 min before this update
 - **Keeper:** last ran 15:39Z, next wake 15:59Z
 
 ## Needs attention
@@ -34,7 +34,6 @@ Updated 2026-11-30T16:05:00Z by runner db4037c18649 (actions).
 | T886 | runner (harness): a reviewer may commit a doc-only fix after | check_failed | 4 | 41 min | 21:02Z |  |
 | T886 | runner (harness): a reviewer may commit a doc-only fix after | BLOCKED | 3 | 31 min | 18:20Z |  |
 | T886 | runner (harness): a reviewer may commit a doc-only fix after | QUEUED | 2 | 24 min | 17:37Z |  |
-| T909 | runner cache (harness): the dev profile drops debug info so  | done | 1 | 56 min | 16:10Z |  |
 
 ### Plan and harness merges on main
 - 15:52Z Plan: DRAFTS-12/13 wired, T915/T916/T917 added, T898 retry findings (D-6157 to D-6166) (#1599)
@@ -100,7 +99,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T904 (lease until 2026-11-30T18:59:16Z)
-- lane 2: T898 (lease until 2026-11-30T19:05:00Z)
+- lane 2: T898 (lease until 2026-11-30T19:12:19Z)
 
 ## Last usage reading
 - {"task": "T898", "at": "2026-11-30T15:38:50Z", "cache_creation_input_tokens": 293785, "cache_read_input_tokens": 4965451, "input_tokens": 129, "output_tokens": 94116}
