@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-30T15:49:49Z by runner b423d9e832ae (actions).
+Updated 2026-11-30T15:52:42Z by runner b423d9e832ae (actions).
 
-**Building: T904 in progress since 15:42Z; 718 of 846 done; week 52% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T904 in progress since 15:42Z; 718 of 849 done; week 52% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 718 of 846 build tasks (owner gates not counted)
+- **Tasks done:** 718 of 849 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T904 claimed 15:42Z, lease until 18:42Z; lane 2: T898 claimed 15:49Z, lease until 18:49Z
+- **Lane:** lane 1: T904 claimed 15:42Z, lease until 18:42Z; lane 2: T898 claimed 15:49Z, lease until 18:52Z
 - **Week:** 52% used, 89.3M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:49Z, 0 min before this update
+- **Last run:** 15:49Z, 2 min before this update
 - **Keeper:** last ran 15:39Z, next wake 15:59Z
 
 ## Needs attention
@@ -37,6 +37,7 @@ Updated 2026-11-30T15:49:49Z by runner b423d9e832ae (actions).
 | T909 | runner cache (harness): the dev profile drops debug info so  | done | 1 | 56 min | 16:10Z |  |
 
 ### Plan and harness merges on main
+- 15:52Z Plan: DRAFTS-12/13 wired, T915/T916/T917 added, T898 retry findings (D-6157 to D-6166) (#1599)
 - 13:16Z Plan: two lanes (D-6144); DRAFTS-10 and DRAFTS-11 wired (D-6145, D-6146) (#1598)
 - 06:51Z Plan: clear T914's plan gap by dropping D-723 and D-2007 from its decisions (D-6128) (#1592)
 - 04:51Z Plan: Fable efficiency rulings (T914, Sonnet for T880/T761, bundling rule); DRAFTS-5 to 9 wired (D-6115, D-6117) (#1590)
@@ -99,7 +100,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T904 (lease until 2026-11-30T18:42:06Z)
-- lane 2: T898 (lease until 2026-11-30T18:49:49Z)
+- lane 2: T898 (lease until 2026-11-30T18:52:42Z)
 
 ## Last usage reading
 - {"task": "T898", "at": "2026-11-30T15:38:50Z", "cache_creation_input_tokens": 293785, "cache_read_input_tokens": 4965451, "input_tokens": 129, "output_tokens": 94116}
