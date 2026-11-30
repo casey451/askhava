@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T904",
+ "current": "T898",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -129035,12 +129035,12 @@
     "T872",
     "T911"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 1,
    "slug": "age-stop-detect",
    "type": "build",
    "stage": "5",
-   "attempt_started_at": "2026-11-30T14:57:54Z",
+   "attempt_started_at": "2026-11-30T15:49:13Z",
    "decision_ids": [
     6147,
     6148,
@@ -129048,38 +129048,7 @@
     6150,
     6151
    ],
-   "progress": [
-    {
-     "at": "2026-11-30T15:10:51Z",
-     "attempt": 1,
-     "note": "prehandin; done: committed 9986f5493, age_stop + td_int_20 green; next: prehandin, ally; tests: intake 161 pass; turns: 35"
-    },
-    {
-     "at": "2026-11-30T15:20:34Z",
-     "attempt": 1,
-     "note": "worker done; done: T898 committed; next: suites then review; tests: intake 161 pass; turns: n/a"
-    },
-    {
-     "at": "2026-11-30T15:24:52Z",
-     "attempt": 1,
-     "note": "T898 review: tests green, probing counterexamples; one tier miss found"
-    },
-    {
-     "at": "2026-11-30T15:25:22Z",
-     "attempt": 1,
-     "note": "review findings; done: worker+review; next: fix round casi-before-tengo; tests: intake 161 pass; turns: n/a"
-    },
-    {
-     "at": "2026-11-30T15:36:00Z",
-     "attempt": 1,
-     "note": "fix round done; done: casi fix 5ed57f061; next: suites then re-review; tests: intake 161 pass; turns: n/a"
-    },
-    {
-     "at": "2026-11-30T15:38:12Z",
-     "attempt": 1,
-     "note": "T898 review: probes run; one hedge-after-number miss found"
-    }
-   ],
+   "progress": [],
    "stale_leases": [
     {
      "task": "T898",
@@ -139483,8 +139452,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T898": {
-    "estimated_bytes": 274247,
-    "estimated_tokens": 779247,
+    "estimated_bytes": 275469,
+    "estimated_tokens": 776861,
     "usage_counting": "message_id",
     "cache_creation_input_tokens": 293785,
     "cache_read_input_tokens": 4965451,
@@ -139547,7 +139516,7 @@
    }
   }
  },
- "updated_at": "2026-11-30T15:42:33Z",
+ "updated_at": "2026-11-30T15:49:28Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -139648,14 +139617,6 @@
  "runner_sha": "b423d9e832ae85a37d7faff27a61c2fc1dede2d1",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "ada60f5073a0dff37c2d9d653468777f8f3ea92d",
-   "ok": true,
-   "at": "2026-11-29T17:13:12Z",
-   "why": "start routine (ancestry reuse of 0346de9ed25f, 2026-11-29T17:12:49Z)",
-   "reused": "2026-11-29T17:12:49Z",
-   "base": "0346de9ed25f7b3ce1a34d380448e04d763f3c2d"
-  },
   {
    "sha": "e006644297ad27ddaac9a33b6c4a1acfb2cf1c37",
    "ok": true,
@@ -139802,24 +139763,32 @@
    "why": "start routine (ancestry reuse of a066a0ff10da, 2026-11-30T13:03:27Z)",
    "reused": "2026-11-30T13:03:27Z",
    "base": "a066a0ff10dacf80317d2f66d107395314f910b5"
+  },
+  {
+   "sha": "b423d9e832ae85a37d7faff27a61c2fc1dede2d1",
+   "ok": true,
+   "at": "2026-11-30T15:49:13Z",
+   "why": "start routine (ancestry reuse of a066a0ff10da, 2026-11-30T13:03:27Z)",
+   "reused": "2026-11-30T13:03:27Z",
+   "base": "a066a0ff10dacf80317d2f66d107395314f910b5"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T904 estimated 671k tokens (calibrated); week has 90.0M left (no five-hour budget, D-3056) (session_reading 2026-11-30T15:39:11Z (week)); claimed",
-  "at": "2026-11-30T15:42:06Z",
+  "last": "T898 estimated 777k tokens (calibrated); week has 89.3M left (no five-hour budget, D-3056) after 671k still running in another lane (session_reading 2026-11-30T15:39:11Z (week)); claimed",
+  "at": "2026-11-30T15:49:13Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 104000000,
+    "used": 104671016,
     "budget": 194000000,
-    "left": 90000000,
+    "left": 89328984,
     "resets_at": "2026-12-03T17:00:00Z"
    }
   },
   "remaining_estimate": 330365213,
-  "projected_finish": "2026-12-12T13:47:28Z"
+  "projected_finish": "2026-12-12T13:54:35Z"
  },
  "main_red_history": [
   {
