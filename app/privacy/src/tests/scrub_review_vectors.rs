@@ -41,6 +41,14 @@ const REGRESSIONS: &[(&str, &str)] = &[
     ("Gate code 12\u{2010}34", "Gate code [removed]"),
     ("55\u{2013}5 0142", "[removed]"),
     ("55\u{2014}5 0142", "[removed]"),
+    ("I'm five and five five zero one four two", "I'm [removed]"),
+    (
+        "tengo cinco y cinco cinco cero uno cuatro dos",
+        "tengo [removed]",
+    ),
+    ("I'm 15 and 5 0142", "I'm [removed]"),
+    ("I'm 15 then 5 0142", "I'm [removed]"),
+    ("tengo 15 luego 5 0142", "tengo [removed]"),
 ];
 
 /// Own-age forms (S10 to S17) that keep every word after each street prefix; `\n` is rendered as
@@ -67,6 +75,9 @@ const CONTROLS: &[(&str, &str)] = &[
     ("I'm 19 Sample St", "I'm 19 [removed]"),
     ("1234? Sample St", "1234? [removed]"),
     ("I'm 12.\n5 0142", "I'm 12. 5 0142"),
+    ("I'm 12 and 13", "I'm 12 and 13"),
+    ("tengo 12 y 13 años", "tengo 12 y 13 años"),
+    ("I'm 12, 13, 14 and 15?", "I'm 12, 13, 14 and 15?"),
 ];
 
 /// TD-INT-61 own-age forms, each with its exact output after a street prefix: a stated name in

@@ -694,7 +694,9 @@ fn age_guard(tokens: &[Token]) -> Vec<bool> {
 
 /// For each token, the digits of the number run starting there up to its first sentence end or
 /// line break (as [`digit_run`] counts them), and whether that run is a comma list of child ages
-/// ("13, 14, 15"); one backward pass, so the guard stays linear (D-6166).
+/// ("13, 14, 15"); a [`CONNECTORS`] word before digits carries the count on, as
+/// [`connected`] joins runs ("I'm 15 and 5 0142"); one backward pass, so the guard stays linear
+/// (D-6166, D-6178).
 fn runs_ahead(tokens: &[Token]) -> Vec<(usize, bool)> {
     let mut ahead = vec![(0, true); tokens.len() + 1];
     let ends = |k: usize| stops(tokens, k) || tokens[k].brk;
@@ -717,6 +719,7 @@ fn runs_ahead(tokens: &[Token]) -> Vec<(usize, bool)> {
                 (next.0 + d.len(), next.1 && item)
             }
             (None, None) if spoken_gap(key) => (next.0, false),
+            (None, None) if CONNECTORS.contains(&key) && next.0 > 0 => next,
             (None, None) => (0, true),
         };
     }
