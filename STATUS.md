@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-30T02:40:31Z by runner 15bec30b3a7a (actions).
+Updated 2026-11-30T02:49:15Z by runner eb9b94637fe8 (actions).
 
 **Idle since 02:38Z; 709 of 845 done; week 48% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,13 @@ Updated 2026-11-30T02:40:31Z by runner 15bec30b3a7a (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 02:38Z (no task in progress)
 - **Week:** 48% used, 100.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:40Z, 0 min before this update
+- **Last run:** 02:40Z, 8 min before this update
 - **Keeper:** last ran 02:40Z, next wake 03:00Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 5 problem(s) on tasks still to run (+353 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 6 problem(s) on tasks still to run (+353 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -54,7 +54,7 @@ Updated 2026-11-30T02:40:31Z by runner 15bec30b3a7a (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
-**Tasks merged (throughput only):** 709 of 844
+**Tasks merged (throughput only):** 709 of 845
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -90,7 +90,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 352 of 416 done
+- stage 5: 352 of 417 done
 - stage 6: 0 of 76 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
