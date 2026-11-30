@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-30T16:39:23Z by runner db4037c18649 (actions).
+Updated 2026-11-30T16:44:44Z by runner 3a02edc8f211 (manual).
 
 **Building: T898 in progress since 15:49Z; 718 of 849 done; week 53% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,14 @@ Updated 2026-11-30T16:39:23Z by runner db4037c18649 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T898 claimed 15:49Z, lease until 19:39Z
 - **Week:** 53% used, 89.3M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:30Z, 9 min before this update
+- **Last run:** 16:39Z, 5 min before this update
 - **Keeper:** last ran 16:30Z, next wake 19:17Z
 
 ## Needs attention
+- CLAIMS STOPPED: nightly red on e006644297ad, failures_since_green 1; no stage passed its exit test
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 10 problem(s) on tasks still to run (+367 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+363 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -56,7 +57,7 @@ Updated 2026-11-30T16:39:23Z by runner db4037c18649 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
-**Tasks merged (throughput only):** 718 of 846
+**Tasks merged (throughput only):** 718 of 849
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
