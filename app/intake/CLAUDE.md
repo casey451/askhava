@@ -37,5 +37,6 @@ The layer-7 crate that turns a homeowner's inbound text into a request (`docs/ar
 - No request text enters the outbox without T856's guard (D-6014): `queue_text` and `queue_body` resolve the request from `subject[0]` (a job on two requests is refused) and the web page's reply never touches the outbox (`page_reply`): `tests/integration/tests/guarded_enqueue.rs` (T857). More: NOTES.md `[CON-021]`.
 
 - A job text goes only on its own request's `sms` record, never another request's of the same contact: `guarded_direct_callers::a_job_text_never_borrows_another_requests_consent`.
+- INT-038 reads every TD-INT-61 own-age form after the scrub and never a duration or comparison: `tests::age_stop_forms::td_int_61_*`; `td_int_20_age_rules` unedited.
 ## Detail
 Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/intake/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/intake/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
