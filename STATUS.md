@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-30T08:44:31Z by runner 9a5aae9f0278 (actions).
+Updated 2026-11-30T08:44:49Z by runner 808dcc6ebb67 (actions).
 
 **Idle since 08:43Z; 713 of 846 done; week 50% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,14 +8,14 @@ Updated 2026-11-30T08:44:31Z by runner 9a5aae9f0278 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 08:43Z (no task in progress)
 - **Week:** 50% used, 96.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 08:43Z, 1 min before this update
-- **Keeper:** last ran 07:38Z, next wake 07:58Z
+- **Last run:** 08:44Z, 0 min before this update
+- **Keeper:** last ran 08:44Z, next wake 09:04Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T911 (since 2026-11-30T08:07:25Z, no attempt used; a plan change fixes it): T911: dependency T905 is DONE but its owned file app/privacy/src/tests/scrub_age_words.rs is not on main
-- Strict plan check red: 8 problem(s) on tasks still to run (+358 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 6 problem(s) on tasks still to run (+357 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
