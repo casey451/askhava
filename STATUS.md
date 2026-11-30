@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-30T17:49:24Z by runner 5d45eeffca66 (actions).
+Updated 2026-11-30T17:50:33Z by runner 5d45eeffca66 (actions).
 
 **Building: T917 in progress since 17:25Z; 720 of 849 done; week 53% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 720 of 849 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T917 claimed 17:25Z, lease until 20:49Z; lane 2: T890 claimed 17:36Z, lease until 20:38Z
+- **Lane:** lane 1: T917 claimed 17:25Z, lease until 20:50Z; lane 2: T890 claimed 17:36Z, lease until 20:38Z
 - **Week:** 53% used, 87.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:47Z, 1 min before this update
+- **Last run:** 17:49Z, 1 min before this update
 - **Keeper:** last ran 17:23Z, next wake 17:43Z
 
 ## Needs attention
@@ -37,6 +37,7 @@ Updated 2026-11-30T17:49:24Z by runner 5d45eeffca66 (actions).
 | T886 | runner (harness): a reviewer may commit a doc-only fix after | BLOCKED | 3 | 31 min | 18:20Z |  |
 
 ### Plan and harness merges on main
+- 17:49Z Plan: delta re-review on (D-6173); T917 acceptance fixes (D-6174); TOKEN-STUDY rulings (D-6175) (#1603)
 - 15:52Z Plan: DRAFTS-12/13 wired, T915/T916/T917 added, T898 retry findings (D-6157 to D-6166) (#1599)
 - 13:16Z Plan: two lanes (D-6144); DRAFTS-10 and DRAFTS-11 wired (D-6145, D-6146) (#1598)
 - 06:51Z Plan: clear T914's plan gap by dropping D-723 and D-2007 from its decisions (D-6128) (#1592)
@@ -97,7 +98,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T917 (lease until 2026-11-30T20:49:24Z)
+- T917 (lease until 2026-11-30T20:50:33Z)
 - lane 2: T890 (lease until 2026-11-30T20:38:28Z)
 
 ## Last usage reading
