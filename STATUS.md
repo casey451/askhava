@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-30T06:48:17Z by runner 18f976bf96fd (actions).
+Updated 2026-11-30T07:27:27Z by runner 18f976bf96fd (actions).
 
 **Building: T905 in progress since 06:29Z; 712 of 846 done; week 49% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-11-30T06:48:17Z by runner 18f976bf96fd (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T905 claimed 06:29Z, lease until 09:48Z
 - **Week:** 49% used, 96.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:46Z, 1 min before this update
+- **Last run:** 06:48Z, 39 min before this update
 - **Keeper:** last ran 05:42Z, next wake 06:02Z
 
 ## Needs attention
@@ -35,6 +35,7 @@ Updated 2026-11-30T06:48:17Z by runner 18f976bf96fd (actions).
 | T884 | runner (harness): the runner smokes every hand-in head itsel | check_failed | 1 | 2 h 18 min | 08:42Z |  |
 
 ### Plan and harness merges on main
+- 06:51Z Plan: clear T914's plan gap by dropping D-723 and D-2007 from its decisions (D-6128) (#1592)
 - 04:51Z Plan: Fable efficiency rulings (T914, Sonnet for T880/T761, bundling rule); DRAFTS-5 to 9 wired (D-6115, D-6117) (#1590)
 - 02:36Z Plan: T913, PF-NEXT8F/CR-T910 fixes (D-6103); speed and token plan, DRAFTS-3/4B (D-6104) (#1584)
 - 02:28Z Plan: PF-AGE-V3 and AGE-RECHECK child-safety fixes for T905, T911, T898, T912, T899, T906; DRAFTS-4A (D-6102) (#1582)
