@@ -56402,7 +56402,8 @@
     "T859",
     "T875",
     "T723",
-    "T718"
+    "T718",
+    "T877"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -56653,7 +56654,8 @@
     "T757",
     "T820",
     "T905",
-    "T911"
+    "T911",
+    "T917"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -58646,7 +58648,8 @@
    "stage": "5",
    "module": "intake",
    "deps": [
-    "T898"
+    "T898",
+    "T917"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -59640,6 +59643,64 @@
    "branch": "claude/task/T916-signup-guarded-review-links",
    "prompt": "kit/prompts/T916.md",
    "acceptance": "New default-build unit tests for pure selector (fake unavailable when TEST_CONTROL_COMPILED false, and unavailable in live/test even with feature), wrong site rejected before any network, and feature-build served route regressions with fake settings and no network. Drive actual GET /b/signup and valid CSRF/consent POST /b/signup/start via router; positive two fake URLs persist via review_links for the returned bound business, remain after identity and mailbox activation where existing helper permits, audit is field-only, no fixture SQL inserts. Google-only, Yelp-only and both blank succeed, optional missing is None. Wrong host, nested URL/phone and well-shaped but closed Yelp after valid Google are refused on the correct field; values and checked choices remain, no partial links/business/customer/consent/mailbox created by this POST; Spanish field refusal accessible. Retry with corrected URL/blank creates correct links. Save error never returns a successful contact/activation screen. Fake must not accept arbitrary valid-looking links and cannot be enabled by a request or production settings. The new tests live in the new `app/server/tests/business_signup_review_links.rs` (D-6165: a new file, so `business_signup_route.rs` stays unchanged and passes as it is). Run `cargo test --locked -p askhava-server --test business_signup_route` and `--test business_signup_review_links` without feature and specifically the new fixture tests with `--features askhava-core/test-control` using a configured fake test-control setup or router without TestControl (existing helper app_coding calls TestControl::from_settings). Existing business signup, Spanish signup, keep entries, portal owner/auth and business_links tests stay green. Tag the new served regression TD-BIZ-32. New served positive regression on the pre-change main has no saved review links; wrong-site and dead-link cases currently reach signup storage instead of FormAgain. T851 depends on this task, uses exactly the declared fixture pair and verifies persistence after activation through a served path, no seeded rows/live fetch. Ci/Twin/Ally and no new SQL or external network in tests."
+  },
+  {
+   "id": "T917",
+   "slug": "scrub-review-fixes",
+   "title": "privacy: the scrubber's age guard never lets a phone or address through, and keeps the age forms it still loses",
+   "goal": "Plan change D-6166 (CR-SCRUB, a ChatGPT code review of the scrubber after T905 and T911; the overseer ran all 22 of its vectors through the real `scrub()` on main 313cff1e and every predicted output matched; Fable's rulings; AI-002, INT-038; D-6090, D-6102, D-6123, D-6134). T911's age guard and sentence-end barriers (`age_guard`, `form_anchor`, `joins`; `app/privacy/src/scrub.rs:647` to `:695`, `:617` to `:640`) let contact details through and still lose some stated ages; read `docs/handoff/drafts/CR-SCRUB-findings.md` (rows S01 to S18, S22, S23) for each trace. Fix all four sets in `app/privacy/src/scrub.rs`, with every vector below as a test in the new `app/privacy/src/tests/scrub_review_vectors.rs` (registered in `tests/mod.rs`), each run with `CommonWords::default()` and a replaced list as `scrub_sentence_end.rs` does. (1) Phone leaks (S01 to S03): the age guard yields when its number continues, with no sentence end between, into a digit run that reaches seven digits (spelled, mixed or split), and it covers only numbers from 1 to 19, the ages the stop reads; so \"I'm 55 5 0142\", \"I'm 55. 5 0142\" and \"I'm five five five zero one four two\" keep no digit or number word of the phone, while \"I'm 12 555 0142\" and \"I'm 12. 555-0142\" keep \"I'm 12\". (2) Address leaks (S04 to S07): a house number followed by a period and a street name with a suffix, a house number after an `Address:`-style cue across a period, a line break inside a `calle`/`avenida`/`camino` name that ends in a house number, and a line break after a directional abbreviation are all cut whole: \"1234. Sample St\" and \"1234 N.\\nSample St\" become \"[removed]\", \"Address: 1234. Sample\" becomes \"Address: [removed]\", \"calle Sample\\nNorte 1234\" becomes \"calle [removed]\". (3) Ages lost (S10 to S18): the guard reads joined year units (`12yrs`, `12yo`, `12a\u00f1os`, `12y/o`), the hedge `solamente`, \"I have N years old\", \"estoy por cumplir N\", an own-age lead across a stated name (\"I'm Zelda, 12 years old\": the name is cut, the lead, number and unit kept), a line break inside an own-school phrase (\"I'm in\\n7th grade\"), and the email scan (`:931` to `:933`) never marks a guarded token; so after `calle`, `avenida` or `camino` each of \"im 12yrs old\", \"I am 12yo\", \"tengo 12a\u00f1os\", \"tengo solamente 12 a\u00f1os\", \"I have 12 years old\", \"estoy por cumplir 13\" and \"I'm in\\n7th grade\" keeps every word of the age form, and \"I'm 12. At example.com\" keeps \"I'm 12.\" with the domain cut. (4) Dashes (S22, S23): `normalize` (`:583`) maps the en dash, em dash, minus sign and non-breaking hyphen to `-` for digit and contact matching, so \"Gate code 12\u201334\" becomes \"Gate code [removed]\" and \"55\u20135 0142\" becomes \"[removed]\". Kept as today, by rule (D-6090, D-6102: the age reading wins), and logged: \"I am 12 Sample St\" (S08) and \"Gate code: 12 34 years old\" (S09). Backlog, not in scope (D-6166): \"I'm at 12 Sample\" (S24), \"My name is Zorvane Twelve\" (S19, T905's accepted trade-off), the vault-name residual (S20). The name sign-off scan (`sign_off`, `:1186`) returns at once when its cue is false, so a long message scrubs in linear time (S27). Age-detector misses (S25, S26) stay with T898 and T912.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "privacy",
+   "deps": [
+    "T911"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy"
+   ],
+   "owns": [
+    "app/privacy/src/scrub.rs",
+    "app/privacy/src/tests/scrub_review_vectors.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/handoff/drafts/CR-SCRUB-findings.md",
+    "app/privacy/src/tests/scrub_sentence_end.rs",
+    "docs/spec/ai.md",
+    "docs/spec/intake.md"
+   ],
+   "requirements": [
+    "AI-002",
+    "INT-038"
+   ],
+   "tests": [
+    "TD-AI-34"
+   ],
+   "decisions": [
+    "D-6090",
+    "D-6102",
+    "D-6123",
+    "D-6134",
+    "D-6166"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 2,
+    "lines": 600,
+    "context_pct": 16
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T917-scrub-review-fixes",
+   "prompt": "kit/prompts/T917.md",
+   "acceptance": "`cargo test -p askhava-privacy` passes with the new `tests::scrub_review_vectors` module: every vector named in the goal gives exactly the stated output in both runs (default and replaced common words), and each fails on main 313cff1e in at least one run; `tests::scrub_sentence_end`, `tests::scrub_age_words`, `tests::scrub` (the 200-case corpus at 99% recall) and every other existing privacy test pass unchanged, with no expected value edited; a property test generates a 7-digit fake phone (555-01xx) after an own-age lead with a child age (1 to 17), with and without a sentence end or line break between, and asserts no phone digit survives while the lead and age survive; a second property asserts a stated age in each TD-INT-61 form after `calle`, `avenida` or `camino` keeps every word; a 50,000-character message of neutral words then digit tokens scrubs in under 5 seconds in the test profile; privacy-crate branch coverage stays at or above 95%; a vector is dropped or its expected output changed only with its own `docs/decisions.md` entry; two Opus review rounds."
   }
  ]
 }
