@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-30T22:07:37Z by runner eb04ae107861 (actions).
+Updated 2026-11-30T22:07:57Z by runner eb04ae107861 (actions).
 
 **Building: T921 in progress since 21:34Z; 722 of 855 done; week 56% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -9,7 +9,7 @@ Updated 2026-11-30T22:07:37Z by runner eb04ae107861 (actions).
 - **Lane:** lane 2: T921 claimed 21:34Z, lease until 00:48Z
 - **Week:** 56% used, 81.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 22:07Z, 0 min before this update
-- **Keeper:** last ran 21:57Z, next wake 00:51Z
+- **Keeper:** last ran 22:07Z, next wake 00:50Z
 
 ## Needs attention
 - BLOCKED T849: Ci: failure; Python: failure
