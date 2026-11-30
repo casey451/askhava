@@ -12131,3 +12131,4 @@
 - 2026-11-30T04:29:04Z runner d93d98104aca (manual): {}
 - 2026-11-30T04:29:24Z runner d93d98104aca (manual): {}
 - 2026-11-30T04:31:16Z runner 56dbb2028752 (actions): {"T887": "MERGE_PENDING -> DONE"}
+- 2026-11-30T04:31:38Z runner 56dbb2028752 (actions): {"T913": "QUEUED -> IN_PROGRESS"}; T913 estimated 757k tokens (calibrated); week has 98.0M left (no five-hour budget, D-3056) (session_reading 2026-11-30T04:04:43Z (week)); claimed
