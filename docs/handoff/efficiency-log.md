@@ -2,6 +2,8 @@
 
 One line per finished attempt, newest last: task, attempt, result, worker tokens / turns, reviewer tokens, estimate, waste found, change made.
 
+Policy (D-6104, Fable's rulings 4 and 5): each line also gives `draft: yes/no` (a ChatGPT draft was used), `setup min` (the backup job's minutes before the worker started) and `cache hit` (the smoke cache was restored: yes/no). ChatGPT drafts every Opus task estimated at 1M or more and skips tiny Sonnet tasks; anchors are checked by script, not Opus. Drafts criterion: after 10 drafted tasks, keep drafting if their median worker turns are at least 20% lower than undrafted tasks' with no worse first-try rate; otherwise draft only tasks estimated at 3M or more. After 2 failed attempts on one task, stop and re-scope it.
+
 Effort trial n/10 (D-6060, D-6061): 0/10, not started (it starts once T904's effort list is filled). Baseline: each crate's first-try median worker tokens on Opus at today's effort (effort is a label only until T904). Criterion: keep when at least 6 of 10 merge first try and the median worker tokens are at least 20% below that crate's first-try median; revert on the 5th worker-caused miss or when the median reviewer tokens exceed 1.0M; runner- or plan-caused misses are excluded and replaced.
 
 Delta re-review (D-6060): not started (it starts once T903's delta switch is on). Baseline: reviewer tokens on findings-round attempts 1.26M, 1.33M, 2.12M, 2.34M and 4.01M (T879, T849, T865, T856, T857; median 2.12M), against 0.32M to 0.56M on clean ones. Criterion: a median under 1.5M on findings rounds; revert on any merged defect traced to a file the second reviewer skipped.
