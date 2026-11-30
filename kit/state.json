@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T903",
+ "current": "T898",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -129035,12 +129035,12 @@
     "T872",
     "T911"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 0,
    "slug": "age-stop-detect",
    "type": "build",
    "stage": "5",
-   "attempt_started_at": "2026-11-30T13:03:52Z",
+   "attempt_started_at": "2026-11-30T14:57:54Z",
    "decision_ids": [
     6147,
     6148,
@@ -129052,30 +129052,15 @@
     "attempt": 1,
     "remote_sha": ""
    },
-   "progress": [
-    {
-     "at": "2026-11-30T13:04:51Z",
-     "attempt": 1,
-     "note": "start; done: read prompt; next: read draft and rules.rs; tests: not run; turns: 3"
-    },
-    {
-     "at": "2026-11-30T13:17:28Z",
-     "attempt": 1,
-     "note": "implement; done: age.rs grammar + TD-INT-61 tests green; next: docs, decisions, prehandin; tests: intake 164 pass; turns: 25"
-    },
-    {
-     "at": "2026-11-30T13:21:39Z",
-     "attempt": 1,
-     "note": "prehandin; done: committed be2473eff, intake tests green, clippy clean; next: prehandin + ally; tests: intake 164 pass; turns: 35"
-    }
-   ],
+   "progress": [],
    "stale_leases": [
     {
      "task": "T898",
      "session": "actions-46416688999",
      "expires": "2026-11-30T16:21:39Z"
     }
-   ]
+   ],
+   "lane": "2"
   },
   {
    "id": "T899",
@@ -130541,7 +130526,7 @@
    "cache_creation_input_tokens": 128088,
    "input_tokens": 119
   },
-  "source": "session_reading 2026-11-30T14:12:54Z (week)",
+  "source": "session_reading 2026-11-30T14:57:12Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -139364,8 +139349,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T898": {
-    "estimated_bytes": 271164,
-    "estimated_tokens": 772247
+    "estimated_bytes": 274247,
+    "estimated_tokens": 779247
    },
    "T908": {
     "estimated_bytes": 372582,
@@ -139414,7 +139399,7 @@
    }
   }
  },
- "updated_at": "2026-11-30T14:57:40Z",
+ "updated_at": "2026-11-30T14:58:09Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -139512,17 +139497,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "2bc299629c667df45dc36fc96287e1d798d46847",
+ "runner_sha": "313cff1eabe37f355cd1c55d5a632b8bc06b1fe4",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "1ee711ebd60fd71a5e7835cce100263b0014a3b7",
-   "ok": true,
-   "at": "2026-11-29T15:13:38Z",
-   "why": "start routine (ancestry reuse of 8d23def030aa, 2026-11-29T11:54:21Z)",
-   "reused": "2026-11-29T11:54:21Z",
-   "base": "8d23def030aa9d1cf3ce817ed020a1351a933843"
-  },
   {
    "sha": "0346de9ed25f7b3ce1a34d380448e04d763f3c2d",
    "ok": true,
@@ -139668,24 +139645,32 @@
    "why": "start routine (ancestry reuse of a066a0ff10da, 2026-11-30T13:03:27Z)",
    "reused": "2026-11-30T13:03:27Z",
    "base": "a066a0ff10dacf80317d2f66d107395314f910b5"
+  },
+  {
+   "sha": "313cff1eabe37f355cd1c55d5a632b8bc06b1fe4",
+   "ok": true,
+   "at": "2026-11-30T14:57:54Z",
+   "why": "start routine (ancestry reuse of a066a0ff10da, 2026-11-30T13:03:27Z)",
+   "reused": "2026-11-30T13:03:27Z",
+   "base": "a066a0ff10dacf80317d2f66d107395314f910b5"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T903 estimated 665k tokens (calibrated); week has 92.0M left (no five-hour budget, D-3056) (session_reading 2026-11-30T14:12:54Z (week)); claimed",
-  "at": "2026-11-30T14:21:46Z",
+  "last": "T898 estimated 779k tokens (calibrated); week has 90.0M left (no five-hour budget, D-3056) (session_reading 2026-11-30T14:57:12Z (week)); claimed",
+  "at": "2026-11-30T14:57:54Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 102000000,
+    "used": 104000000,
     "budget": 194000000,
-    "left": 92000000,
+    "left": 90000000,
     "resets_at": "2026-12-03T17:00:00Z"
    }
   },
-  "remaining_estimate": 334503900,
-  "projected_finish": "2026-12-12T16:02:10Z"
+  "remaining_estimate": 333086551,
+  "projected_finish": "2026-12-12T15:24:40Z"
  },
  "main_red_history": [
   {

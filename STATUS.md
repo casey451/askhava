@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-11-30T14:57:40Z by runner 2bc299629c66 (actions).
+Updated 2026-11-30T14:58:09Z by runner 313cff1eabe3 (actions).
 
-**Idle since 14:55Z; 717 of 846 done; week 52% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T898 in progress since 14:57Z; 717 of 846 done; week 52% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 717 of 846 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 14:55Z (no task in progress)
-- **Week:** 52% used, 92.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
+- **Lane:** lane 2: T898 claimed 14:57Z, lease until 17:57Z
+- **Week:** 52% used, 90.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 14:57Z, 0 min before this update
 - **Keeper:** last ran 14:57Z, next wake 15:17Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 9 problem(s) on tasks still to run (+359 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+362 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -84,7 +84,7 @@ Updated 2026-11-30T14:57:40Z by runner 2bc299629c66 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-11-30T14:12:54Z (week)): week: 102.0M used, 92.0M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-12T16:02:10Z.
+- Pacing (session_reading 2026-11-30T14:57:12Z (week)): week: 104.0M used, 90.0M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-12T15:24:40Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -100,6 +100,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
+- lane 2: T898 (lease until 2026-11-30T17:57:54Z)
 
 ## Last usage reading
 - {"task": "T903", "at": "2026-11-30T14:55:39Z", "output_tokens": 28678, "cache_read_input_tokens": 2397527, "cache_creation_input_tokens": 128088, "input_tokens": 119}
