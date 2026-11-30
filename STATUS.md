@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-30T22:56:40Z by runner 4f1ea11da1bf (actions).
+Updated 2026-11-30T22:59:08Z by runner 4f1ea11da1bf (actions).
 
-**Building: T919 in progress since 22:56Z; 723 of 855 done; week 57% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 22:59Z; 723 of 855 done; week 57% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 723 of 855 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T919 claimed 22:56Z, lease until 01:56Z
+- **Lane:** idle since 22:59Z (no task in progress)
 - **Week:** 57% used, 80.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:53Z, 3 min before this update
+- **Last run:** 22:56Z, 2 min before this update
 - **Keeper:** last ran 22:36Z, next wake 22:56Z
 
 ## Needs attention
@@ -32,6 +32,7 @@ FAILED tests/test_gen_prompts.py::test_real_prompts_are_current - AssertionError
 Ci failed at step: All five jobs passed
 Checks: success, Lint and slow tests: success, Python: failure, Coverage: success, E2e: success
 ##[error]Process completed with exit code 1.
+- BLOCKED T919: plan gap reported: PLAN GAP: app/intake/src/tests/age_stop_review_missed.rs:157 (T918's test, not owned by T919) pins ("I'm 12, minutes away", U13) in KEPT_UNTIL_T919, checked by td_int_61_age_stop_review_missed_kept_until_t919; kit/prompts/T919.md:9,11 and docs/handoff/drafts/AGEFIX/RULINGS.md:24 require AGE2-017 to return None. Smallest plan change: give T919 ownership of age_stop_review_missed.rs (move that one row to its false-stop rows, with a decisions.md entry). The other three rows stay Under13 (RULINGS.md section 5). Reviewer confirmed.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T919 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - Strict plan check red: 7 problem(s) on tasks still to run (+369 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
@@ -39,6 +40,7 @@ Checks: success, Lint and slow tests: success, Python: failure, Coverage: succes
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T919 | intake: the own-age stop stops purging adults on non-age num | BLOCKED | 1 | 2 min | 22:59Z | PLAN GAP: app/intake/src/tests/age_stop_review_missed.rs:157 (T918's test, not owned by T919) pins ("I'm 12, minutes awa |
 | T921 | runner (harness): fail closed on sensitive or unknown review | MERGE_PENDING | 1 | 50 min | 22:25Z |  |
 | T918 | intake: the own-age stop never panics on a cut-off sentence  | done | 1 | 62 min | 21:55Z |  |
 | T849 | server: the e2e web binary serves J1/J2 business time from t | check_failed | 6 | 75 min | 20:43Z | PLAN GAP: tests/e2e/j1_homeowner.spec.ts:302 (not owned by T849; the per-IP limit is in app/portals/src/pick_flow.rs:846 |
@@ -119,7 +121,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T919 (lease until 2026-12-01T01:56:13Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T921", "at": "2026-11-30T22:25:19Z", "output_tokens": 29180, "cache_read_input_tokens": 2712119, "cache_creation_input_tokens": 101702, "input_tokens": 95}
+- {"task": "T919", "at": "2026-11-30T22:59:07Z", "cache_read_input_tokens": 610687, "output_tokens": 6168, "input_tokens": 31, "cache_creation_input_tokens": 115685}
