@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-11-30T20:12:27Z by runner e8862d34a1a8 (actions).
+Updated 2026-11-30T20:12:41Z by runner e8862d34a1a8 (actions).
 
-**Building: T917 in progress since 18:42Z; 721 of 853 done; week 54% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T849 in progress since 19:27Z; 721 of 853 done; week 54% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 721 of 853 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T917 claimed 18:42Z, lease until 23:06Z; lane 2: T849 claimed 19:27Z, lease until 23:11Z
+- **Lane:** lane 2: T849 claimed 19:27Z, lease until 23:11Z
 - **Week:** 54% used, 85.4M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 20:12Z, 0 min before this update
 - **Keeper:** last ran 19:11Z, next wake 22:05Z
@@ -19,8 +19,9 @@ Updated 2026-11-30T20:12:27Z by runner e8862d34a1a8 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T917 | privacy: the scrubber's age guard never lets a phone or addr | MERGE_PENDING | 2 | 90 min | 20:12Z | Reviewer 2 on head 01222a4bc7afb6c4a84712392fa72ad423ae249f: both earlier findings fixed, but two new findings: / 1. app |
 | T890 | e2e (harness): j1_homeowner in `late`, `ownerSql` dated at ` | done | 1 | 83 min | 19:00Z |  |
-| T917 | privacy: the scrubber's age guard never lets a phone or addr | QUEUED | 1 | 66 min | 18:32Z | Reviewer 2 on head 01222a4bc7afb6c4a84712392fa72ad423ae249f: both earlier findings fixed, but two new findings: / 1. app |
+| T917 | privacy: the scrubber's age guard never lets a phone or addr | QUEUED | 1 | 66 min | 18:32Z |  |
 | T898 | intake: the INT-038 age check reads every own-age and school | done | 2 | 57 min | 16:46Z | Second reviewer (head 5ed57f061ff6e5aa60039ffefa03b0a4d6eea025) finding: app/intake/src/age.rs:601 (strict_end) and AFTE |
 | T904 | runner (harness): the hand-off carries effort for the worker | done | 1 | 37 min | 16:19Z |  |
 | T898 | intake: the INT-038 age check reads every own-age and school | QUEUED | 1 | 40 min | 15:38Z |  |
@@ -98,8 +99,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T917 (lease until 2026-11-30T23:06:49Z)
+- nothing
 - lane 2: T849 (lease until 2026-11-30T23:11:59Z)
 
 ## Last usage reading
-- {"task": "T890", "at": "2026-11-30T19:00:43Z", "cache_read_input_tokens": 2006537, "cache_creation_input_tokens": 77372, "output_tokens": 17219, "input_tokens": 84}
+- {"task": "T917", "at": "2026-11-30T20:12:22Z", "output_tokens": 84059, "input_tokens": 170, "cache_creation_input_tokens": 260549, "cache_read_input_tokens": 6650607}
