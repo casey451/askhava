@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-11-30T20:10:06Z by runner 0823adee1617 (actions).
+Updated 2026-11-30T20:10:40Z by runner fa89e2ac98ef (manual).
 
-**Building: T917 in progress since 18:42Z; 721 of 853 done; week 54% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T917 in progress since 18:42Z; 721 of 855 done; week 54% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 721 of 853 build tasks (owner gates not counted)
+- **Tasks done:** 721 of 855 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T917 claimed 18:42Z, lease until 23:06Z; lane 2: T849 claimed 19:27Z, lease until 23:10Z
 - **Week:** 54% used, 85.4M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:09Z, 0 min before this update
+- **Last run:** 20:10Z, 0 min before this update
 - **Keeper:** last ran 19:11Z, next wake 22:05Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 11 problem(s) on tasks still to run (+366 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+369 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -38,6 +38,7 @@ Updated 2026-11-30T20:10:06Z by runner 0823adee1617 (actions).
 | T886 | runner (harness): a reviewer may commit a doc-only fix after | check_failed | 4 | 41 min | 21:02Z |  |
 
 ### Plan and harness merges on main
+- 20:10Z Plan: T922, T923 texting-rule fixes, vectors first (D-6192) (#1609)
 - 19:47Z Plan: T918, T919, T921 in claim_first right after T917 (D-6191) (#1608)
 - 19:37Z Plan: AGEFIX T918/T919 (D-6186); DRAFTS-16 + T920 (D-6187); T921 (D-6188); D-6189 (#1606)
 - 17:49Z Plan: delta re-review on (D-6173); T917 acceptance fixes (D-6174); TOKEN-STUDY rulings (D-6175) (#1603)
@@ -54,7 +55,7 @@ Updated 2026-11-30T20:10:06Z by runner 0823adee1617 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
-**Tasks merged (throughput only):** 721 of 849
+**Tasks merged (throughput only):** 721 of 855
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
