@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-30T13:04:51Z by runner 4c361cfd9d34 (actions).
+Updated 2026-11-30T13:17:28Z by runner 4c361cfd9d34 (actions).
 
 **Building: T898 in progress since 13:03Z; 716 of 846 done; week 50% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 716 of 846 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T898 claimed 13:03Z, lease until 16:04Z
+- **Lane:** lane 1: T898 claimed 13:03Z, lease until 16:17Z
 - **Week:** 50% used, 94.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 13:04Z, 0 min before this update
+- **Last run:** 13:05Z, 12 min before this update
 - **Keeper:** last ran 12:25Z, next wake 12:45Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-11-30T13:04:51Z by runner 4c361cfd9d34 (actions).
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T903 (since 2026-11-30T13:03:52Z, no attempt used; a plan change fixes it): T903: dependency T888 is DONE but its owned file runner/handin_suites.py is not on main; T903: dependency T888 is DONE but its owned file tests/test_runner_handin_suites.py is not on main
 - PLAN GAP T908 (since 2026-11-30T13:03:52Z, no attempt used; a plan change fixes it): T908: dependency T888 is DONE but its owned file runner/handin_suites.py is not on main; T908: dependency T888 is DONE but its owned file tests/test_runner_handin_suites.py is not on main
-- Strict plan check red: 9 problem(s) on tasks still to run (+359 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 11 problem(s) on tasks still to run (+360 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -38,6 +38,7 @@ Updated 2026-11-30T13:04:51Z by runner 4c361cfd9d34 (actions).
 | T907 | Tests (harness): TD-OPS-20's help-email leak scan ignores th | done | 1 | 2 h 4 min | 13:59Z |  |
 
 ### Plan and harness merges on main
+- 13:16Z Plan: two lanes (D-6144); DRAFTS-10 and DRAFTS-11 wired (D-6145, D-6146) (#1598)
 - 06:51Z Plan: clear T914's plan gap by dropping D-723 and D-2007 from its decisions (D-6128) (#1592)
 - 04:51Z Plan: Fable efficiency rulings (T914, Sonnet for T880/T761, bundling rule); DRAFTS-5 to 9 wired (D-6115, D-6117) (#1590)
 - 02:36Z Plan: T913, PF-NEXT8F/CR-T910 fixes (D-6103); speed and token plan, DRAFTS-3/4B (D-6104) (#1584)
@@ -52,7 +53,6 @@ Updated 2026-11-30T13:04:51Z by runner 4c361cfd9d34 (actions).
 - 17:24Z Plan: age-stop pre-flight fixes for T905, T898, T899, T906 (D-6087) (#1568)
 - 17:09Z Plan: T908 narrowed chance rerun + T824 page-session check (D-6086) (#1567)
 - 15:04Z Plan: T909 dev profile without debug info, so the smoke cache fits (D-6075) (#1564)
-- 13:12Z Plan: T908 chance-failure rerun (D-6074) (#1563)
 
 ## Progress (requirements verified)
 
@@ -100,7 +100,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T898 (lease until 2026-11-30T16:04:51Z)
+- T898 (lease until 2026-11-30T16:17:28Z)
 
 ## Last usage reading
 - {"task": "T888", "at": "2026-11-30T12:23:16Z", "cache_creation_input_tokens": 343735, "input_tokens": 261, "cache_read_input_tokens": 10447132, "output_tokens": 115428}
