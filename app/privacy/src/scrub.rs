@@ -298,7 +298,7 @@ const AGE_NUMBER_LINES: usize = 4;
 /// sentence ("123 N. Test St", AR-04; "no" and "num" only before digits, Fable G1).
 const FORM_WORDS: &[&str] = &[
     "am is es be to de la el en turned cumplir cumpli age edad not go attend nino nina chico",
-    "chica muchacho muchacha yet",
+    "chica muchacho muchacha yet solamente",
 ];
 const SCHOOL_WORDS: &[&str] = &[
     "grade grado school primaria secundaria secu prepa preparatoria bachillerato kindergarten",
@@ -451,6 +451,9 @@ const HOUSE_CUES: &[&str] = &[
 ];
 /// "en" and "el" cue a house only after "vivo" or "estoy" ("estoy en el 3301", D-4327).
 const PLACE_WORDS: &[&str] = &["en", "el"];
+/// The cues that name an address, after which a house number joins its street across a period
+/// ("Address: 1234. Test", D-6166).
+const ADDRESS_CUES: &[&str] = &["address", "dirección", "direccion", "domicilio"];
 const PLACE_VERBS: &[&str] = &["vivo", "estoy"];
 /// The reply and command words the texting code reads, which the all-caps rule never takes as a
 /// street name ("CLOSE 1042 YES", D-4327). `privacy` may not depend on those crates, so this is
@@ -563,7 +566,7 @@ pub fn scrub(raw: &str, known: &Known<'_>, memory: &mut NameMemory) -> ScrubbedT
     let mut cut = vec![false; tokens.len()];
     mark_contacts(&tokens, &mut cut);
     mark_digit_runs(&tokens, &guard, &mut cut);
-    mark_spelled_emails(&tokens, &mut cut);
+    mark_spelled_emails(&tokens, &guard, &mut cut);
     mark_streets(&tokens, known.common, &guard, &mut cut);
     mark_bare_houses(&tokens, known.common, &guard, &mut cut);
     mark_codes(&tokens, &guard, &mut cut);
@@ -579,7 +582,8 @@ pub fn scrub(raw: &str, known: &Known<'_>, memory: &mut NameMemory) -> ScrubbedT
     }
 }
 
-/// NFKC, Cf characters dropped, other-script digits as ASCII, curly apostrophes straight (AI-020).
+/// NFKC, Cf characters dropped, other-script digits as ASCII, curly apostrophes straight, the
+/// Unicode hyphens, en and em dashes and minus sign as `-` ("12–34" is a code, AI-020, D-6166).
 pub(crate) fn normalize(raw: &str) -> String {
     raw.nfkc()
         .filter(|c| !is_format(*c))
@@ -588,6 +592,7 @@ pub(crate) fn normalize(raw: &str) -> String {
             '\u{06F0}'..='\u{06F9}' => shift(c, 0x06F0),
             '\u{0966}'..='\u{096F}' => shift(c, 0x0966),
             '\u{2018}' | '\u{2019}' | '\u{02BC}' => '\'',
+            '\u{2010}' | '\u{2011}' | '\u{2013}' | '\u{2014}' | '\u{2212}' => '-',
             _ => c,
         })
         .collect()
@@ -613,86 +618,194 @@ fn tokenize(text: &str) -> Vec<Token> {
 }
 
 /// Whether a sentence ends after token `j` by `.`, `?` or `!` (D-6090, D-6102): never a period
-/// after a one-letter word, an [`ABBREVIATIONS`] word, or "No."/"Núm."/"num" before digits.
+/// after a [`short`] word.
 fn stops(tokens: &[Token], j: usize) -> bool {
     let t = &tokens[j];
     let trail = &t.text[t
         .text
         .trim_end_matches(|c: char| !c.is_alphanumeric())
         .len()..];
-    let word = fold(&t.key);
+    trail.contains(['?', '!']) || (trail.contains('.') && !short(tokens, j))
+}
+
+/// Whether token `j` is a one-letter word, an [`ABBREVIATIONS`] word, or "No."/"Núm."/"num"
+/// before digits, after which a period ends no sentence (D-6090, D-6102).
+fn short(tokens: &[Token], j: usize) -> bool {
+    let word = fold(&tokens[j].key);
     let digits_next = tokens
         .get(j + 1)
         .is_some_and(|n| n.key.starts_with(|c: char| c.is_ascii_digit()));
-    let short = (word.chars().count() == 1 && word.chars().all(char::is_alphabetic))
+    (word.chars().count() == 1 && word.chars().all(char::is_alphabetic))
         || on(ABBREVIATIONS, &word)
-        || (["no", "num"].contains(&word.as_str()) && digits_next);
-    trail.contains(['?', '!']) || (trail.contains('.') && !short)
+        || (["no", "num"].contains(&word.as_str()) && digits_next)
 }
 
 /// Whether a street or house scan may step from token `j` to `j + 1` (AI-002, INT-038, D-6090):
 /// never onto or off a guarded token; across a sentence end only right after the scan's own cue
-/// (`cued`); across a line break also when either side is a house number ("123\nTest St").
+/// (`cued`); across a line break also when either side is a house number ("123\nTest St") or
+/// after a [`short`] word ("1234 N.\nTest St", D-6166).
 fn joins(tokens: &[Token], guard: &[bool], j: usize, cued: bool) -> bool {
     let number = |k: usize| is_house_number(&tokens[k].key);
-    let open = !stops(tokens, j) && (!tokens[j].brk || number(j) || number(j + 1));
+    let wrap = !tokens[j].brk || number(j) || number(j + 1) || short(tokens, j);
+    let open = !stops(tokens, j) && wrap;
     !guard[j] && !guard[j + 1] && (cued || open)
 }
 
-/// The tokens of each own-age or own-school form (INT-038, AI-002, D-6090, D-6102): an
-/// [`AGE_LEADS`] word, the [`FORM_WORDS`] and hedges after it, then a one- or two-digit number, an
+/// Whether a house number at `j` may join the street word after it across a period (not a `?`
+/// or `!`) or a line break: "1234. Test St", "Address: 1234. Test" (AI-002, D-6166).
+fn house_edge(tokens: &[Token], guard: &[bool], j: usize) -> bool {
+    !guard[j] && !guard[j + 1] && !tokens[j].text.contains(['?', '!'])
+}
+
+/// The tokens of each own-age or own-school form (INT-038, AI-002, D-6090, D-6102, D-6166): an
+/// [`AGE_LEADS`] word, the words after it ([`form_anchor`]), then a [`child_age`] number, an
 /// age number word, a digit ordinal or a [`SCHOOL_WORDS`] word, and its [`TAIL_WORDS`]; or a
-/// leadless one- or two-digit number with a full age unit right after it ("12 years old"). The
-/// street, house, code and digit-run passes never take a guarded token, so the age reaches T898.
+/// leadless child age with a full age unit right after it ("12 years old"). The street, house,
+/// code, digit-run and spelled-email passes never take a guarded token, so the age reaches T898.
+/// A number whose digits only reach a phone with the digits after it yields ([`yields`]).
 fn age_guard(tokens: &[Token]) -> Vec<bool> {
     let mut guard = vec![false; tokens.len()];
+    let ahead = runs_ahead(tokens);
     let word = |k: usize| tokens.get(k).map(|t| fold(&t.key)).unwrap_or_default();
     let open = |k: usize| !stops(tokens, k) && !tokens[k].brk;
     for i in 0..tokens.len() {
         let unit = AGE_UNITS.contains(&word(i + 1).as_str()) && word(i + 1) != "yo";
-        let Some(found) = (if age_lead(&word(i)) {
+        let Some((found, hole)) = (if age_lead(&word(i)) {
             form_anchor(tokens, i)
         } else {
-            (age_number(&word(i)) && unit && open(i)).then_some(i)
+            (age_number(&word(i)) && unit && open(i)).then_some((i, None))
         }) else {
             continue;
         };
+        if yields(tokens, &ahead, found) {
+            guard[i..found].fill(true);
+            continue;
+        }
         let mut end = found;
         let tail = |k: usize| on(TAIL_WORDS, &word(k)) || on(SCHOOL_WORDS, &word(k));
         while end + 1 < tokens.len().min(found + 4) && open(end) && tail(end + 1) {
             end += 1;
         }
-        guard[i..=end].fill(true);
+        let hole = hole.unwrap_or(end + 1);
+        guard[i..hole.min(end + 1)].fill(true);
+        guard[(hole + 1).min(end + 1)..=end].fill(true);
     }
     guard
 }
 
-/// The number, ordinal or school word a form starting at `lead` reads, within six words of the
-/// same sentence (INT-038, D-6090).
-fn form_anchor(tokens: &[Token], lead: usize) -> Option<usize> {
+/// For each token, the digits of the number run starting there up to its first sentence end or
+/// line break (as [`digit_run`] counts them), and whether that run is a comma list of child ages
+/// ("13, 14, 15"); one backward pass, so the guard stays linear (D-6166).
+fn runs_ahead(tokens: &[Token]) -> Vec<(usize, bool)> {
+    let mut ahead = vec![(0, true); tokens.len() + 1];
+    let ends = |k: usize| stops(tokens, k) || tokens[k].brk;
+    for k in (0..tokens.len()).rev() {
+        let next = if ends(k) { (0, true) } else { ahead[k + 1] };
+        let key = tokens[k].key.as_str();
+        let repeat = MULTIPLIERS.iter().find(|(w, _)| *w == key);
+        ahead[k] = match (repeat, digit_form(key)) {
+            (Some(&(_, n)), _) => {
+                let first = tokens.get(k + 1).and_then(|t| digit_form(&t.key));
+                let more = if ends(k) {
+                    0
+                } else {
+                    first.map_or(0, |d| d.len())
+                };
+                (next.0 + more * (n - 1), false)
+            }
+            (None, Some(d)) => {
+                let item = listed(&d) && (next.0 == 0 || tokens[k].text.ends_with(','));
+                (next.0 + d.len(), next.1 && item)
+            }
+            (None, None) if spoken_gap(key) => (next.0, false),
+            (None, None) => (0, true),
+        };
+    }
+    ahead
+}
+
+/// Whether the digits `d` are a child age from 1 to 19 without a leading zero (D-6174).
+fn listed(d: &str) -> bool {
+    !d.starts_with('0') && d.parse::<u32>().is_ok_and(|v| (1..=19).contains(&v))
+}
+
+/// Whether the age number at `found` yields to the number run after it (AI-002, D-6166, D-6176):
+/// the run's digits up to a sentence end are under seven on their own but reach seven with the
+/// number's own, unless the run is a comma list of child ages ("I'm 12, 13, 14, 15?") whose digits
+/// with the number's are not exactly seven, the one total a whole phone fits ("I'm 5, 5, 5, 5, 1,
+/// 4, 2" yields).
+fn yields(tokens: &[Token], ahead: &[(usize, bool)], found: usize) -> bool {
+    let own = digit_form(&tokens[found].key).map_or(0, |d| d.len());
+    let ends = stops(tokens, found) || tokens[found].brk;
+    let (after, list) = if ends { (0, true) } else { ahead[found + 1] };
+    let listed = list && tokens[found].text.ends_with(',') && own + after != 7;
+    own > 0 && after < 7 && own + after >= 7 && !listed
+}
+
+/// The anchor a form starting at `lead` reads, within six words, and the stated-name slot it
+/// skips, if any ("I'm Zelda, 12 years old"): [`FORM_WORDS`] and hedges between, "have" only
+/// after "I", "por" only after "estoy"; a sentence end stops it, and after a line break only a
+/// school anchor counts ("I'm in\n7th grade") (INT-038, D-6090, D-6166).
+fn form_anchor(tokens: &[Token], lead: usize) -> Option<(usize, Option<usize>)> {
+    let (mut hole, mut wrapped) = (None, false);
     for j in lead + 1..tokens.len().min(lead + 7) {
         let word = fold(&tokens[j].key);
+        let prev = fold(&tokens[j - 1].key);
         let digits = word.chars().take_while(char::is_ascii_digit).count();
         let ordinal = (1..=2).contains(&digits) && ORDINAL_ENDINGS.contains(&&word[digits..]);
-        if stops(tokens, j - 1) || tokens[j - 1].brk {
+        if stops(tokens, j - 1) {
             return None;
         }
-        if age_number(&word) || ordinal || on(SCHOOL_WORDS, &word) {
-            return Some(j);
+        wrapped |= tokens[j - 1].brk;
+        if (age_number(&word) && !wrapped) || ordinal || on(SCHOOL_WORDS, &word) {
+            return Some((j, hole));
         }
-        if !on(FORM_WORDS, &word) && !on(AGE_WORDS, &word) {
+        let narrow = (word == "have" && prev == "i") || (word == "por" && prev == "estoy");
+        if hole.is_none() && name_slot(tokens, j, &prev) {
+            hole = Some(j);
+        } else if !on(FORM_WORDS, &word) && !on(AGE_WORDS, &word) && !narrow {
             return None;
         }
     }
     None
 }
 
-/// A one- or two-digit number (a decimal part allowed, "12.5") or an age number word (D-6090).
+/// Whether word `j`, right after "I'm", "am" or "soy", is a stated name before an age number,
+/// hedge or school word ("I'm Zelda, 12", "soy Zelda menor"): the name is cut as usual, the form
+/// around it kept (INT-038, AI-002, D-6166).
+fn name_slot(tokens: &[Token], j: usize, prev: &str) -> bool {
+    let word = fold(&tokens[j].key);
+    let next = tokens.get(j + 1).map(|t| fold(&t.key)).unwrap_or_default();
+    let named = word.chars().all(char::is_alphabetic)
+        && !word.is_empty()
+        && !never_a_name(&word)
+        && ![READ_WORDS, FORM_WORDS, AGE_WORDS]
+            .iter()
+            .any(|l| on(l, &word));
+    ["im", "am", "iam", "soy"].contains(&prev)
+        && named
+        && (age_number(&next) || on(AGE_WORDS, &next) || on(SCHOOL_WORDS, &next))
+}
+
+/// A child age in digits ([`child_age`]) or an age number word (D-6090, D-6166).
 fn age_number(word: &str) -> bool {
-    let whole = word.split(['.', ',']).next().unwrap_or_default();
-    let digits = (1..=2).contains(&whole.len())
-        && word.chars().all(|c| c.is_ascii_digit() || ".,".contains(c));
-    digits || on(&AGE_WORDS[..AGE_NUMBER_LINES], word)
+    child_age(word) || on(&AGE_WORDS[..AGE_NUMBER_LINES], word)
+}
+
+/// A one- or two-digit number from 1 to 19, alone, with a decimal part ("12.5", "12,5") or
+/// joined to a year unit ("12yrs", "12yo", "12años", "12y/o", "12-year-old"), the ages the
+/// INT-038 stop reads (D-6166).
+fn child_age(word: &str) -> bool {
+    let digits = word.chars().take_while(char::is_ascii_digit).count();
+    let (whole, rest) = word.split_at(digits);
+    let decimal = rest
+        .strip_prefix(['.', ','])
+        .is_some_and(|d| !d.is_empty() && d.chars().all(|c| c.is_ascii_digit()));
+    let unit = rest.strip_prefix('-').unwrap_or(rest);
+    let joined = AGE_UNITS.contains(&unit) || ["y/o", "year-old", "years-old"].contains(&unit);
+    (1..=2).contains(&digits)
+        && whole.parse::<u32>().is_ok_and(|v| (1..=19).contains(&v))
+        && (rest.is_empty() || decimal || joined)
 }
 
 fn shift(c: char, zero: u32) -> char {
@@ -846,7 +959,8 @@ struct DigitRun {
 /// "nueve dos ocho y cinco cinco cinco y ...") go together when their digits total a phone
 /// length, exactly 7, 10 or 11, so "2 and 3 bedrooms" and "the 1200 and 1300 block" keep every
 /// word (PRIV-005, D-4765). A guarded age number is never in a run; the rest is judged alone
-/// ("I'm 12 928 555 0134" keeps "12", D-6102).
+/// ("I'm 12 928 555 0134" keeps "12", D-6102), and a number that only reaches seven digits with
+/// the run after it is not guarded ([`yields`], D-6176).
 fn mark_digit_runs(tokens: &[Token], guard: &[bool], cut: &mut [bool]) {
     let (mut runs, mut start) = (Vec::new(), 0);
     while start < tokens.len() {
@@ -908,32 +1022,38 @@ fn connected(tokens: &[Token], last: usize, next: usize) -> bool {
 
 /// "steve at gmail dot com", "steve at gmail.com", "gmail dot com", and a spaced `@` with both
 /// its sides ("steve @ gmail.com", "steve @gmail.com") (AI-020, D-2622). A lone "." before a
-/// top-level domain is a dot only in a run with an at ("steve at gmail . com", D-4765).
-fn mark_spelled_emails(tokens: &[Token], cut: &mut [bool]) {
+/// top-level domain is a dot only in a run with an at ("steve at gmail . com", D-4765). A guarded
+/// age word is never marked ("I'm 12. At example.com" keeps "I'm 12.", INT-038, D-6166).
+fn mark_spelled_emails(tokens: &[Token], guard: &[bool], cut: &mut [bool]) {
     let key = |i: usize| tokens.get(i).map_or("", |t| t.key.as_str());
+    let mut mark = |range: std::ops::RangeInclusive<usize>| {
+        for k in range.filter(|&k| !guard[k]) {
+            cut[k] = true;
+        }
+    };
     for i in 0..tokens.len() {
         if i > 0
             && tokens[i].text == "."
             && TLDS.contains(&key(i + 1))
             && let Some(start) = at_run_start(tokens, i - 1)
         {
-            cut[start..=i + 1].fill(true);
+            mark(start..=i + 1);
         }
         let dotted = DOT_WORDS.contains(&key(i)) && TLDS.contains(&key(i + 1)) && i > 0;
         if dotted {
-            cut[i - 1..=i + 1].fill(true);
+            mark(i - 1..=i + 1);
             let mut j = i - 1;
             while j >= 2 && (DOT_WORDS.contains(&key(j - 1)) || AT_WORDS.contains(&key(j - 1))) {
-                cut[j - 2..j].fill(true);
+                mark(j - 2..=j - 1);
                 j -= 2;
             }
         }
         if AT_WORDS.contains(&key(i)) && i > 0 && is_domain(key(i + 1)) {
-            cut[i - 1..=i + 1].fill(true);
+            mark(i - 1..=i + 1);
         }
         let spaced_at = key(i) == "@" || key(i).strip_prefix('@').is_some_and(is_domain);
         if spaced_at && i > 0 {
-            cut[i - 1..=(i + 1).min(tokens.len() - 1)].fill(true);
+            mark(i - 1..=(i + 1).min(tokens.len() - 1));
         }
     }
 }
@@ -981,19 +1101,37 @@ fn mark_streets(tokens: &[Token], common: &CommonWords, guard: &[bool], cut: &mu
             cut[first..=s].fill(true);
             if first > 0
                 && is_house_number(&tokens[first - 1].key)
-                && joins(tokens, guard, first - 1, false)
+                && house_edge(tokens, guard, first - 1)
             {
                 cut[first - 1] = true;
             }
         }
         if STREET_PREFIXES.contains(&t.key.as_str()) {
-            let reach = s + 1..tokens.len().min(s + 5);
-            for j in reach.take_while(|&j| joins(tokens, guard, j - 1, j - 1 == s)) {
+            for j in prefix_span(tokens, guard, s) {
                 let k = tokens[j].key.as_str();
                 cut[j] |= is_wordish(k, common) || is_house_number(k);
             }
         }
     }
+}
+
+/// The words a "calle", "avenida" or "camino" at `s` reaches: up to four, never across a sentence
+/// end or a guarded token, nor across a line break unless the words wrapped that way end in a
+/// house number ("calle Test\nNorte 1234", AI-002, D-6090, D-6166).
+fn prefix_span(tokens: &[Token], guard: &[bool], s: usize) -> std::ops::Range<usize> {
+    let reach = s + 1..tokens.len().min(s + 5);
+    let strict = reach
+        .clone()
+        .take_while(|&j| joins(tokens, guard, j - 1, j - 1 == s))
+        .count();
+    let wrapped: Vec<usize> = reach
+        .take_while(|&j| !guard[j - 1] && !guard[j] && (j - 1 == s || !stops(tokens, j - 1)))
+        .collect();
+    let house = wrapped
+        .iter()
+        .rposition(|&j| is_house_number(&tokens[j].key))
+        .map_or(0, |p| p + 1);
+    s + 1..s + 1 + strict.max(house)
 }
 
 /// A house number of 3 to 6 digits followed by one or two capitalised names and no suffix
@@ -1009,13 +1147,15 @@ fn mark_bare_houses(tokens: &[Token], common: &CommonWords, guard: &[bool], cut:
             continue;
         }
         let cued = house_cued(tokens, i);
+        let address = i > 0 && ADDRESS_CUES.contains(&tokens[i - 1].key.as_str());
         let street_word = |j: &usize| {
             let token = &tokens[*j];
             let plain = cued && is_wordish(&token.key, common);
             let named = titled(token, common)
                 || caps_name(token, common, loud[*j])
                 || (plain && !MEASURES.contains(&token.key.as_str()));
-            named && joins(tokens, guard, *j - 1, false)
+            let edge = address && *j == i + 1 && house_edge(tokens, guard, i);
+            named && (edge || joins(tokens, guard, *j - 1, false))
         };
         let names = (i + 1..tokens.len().min(i + 3))
             .take_while(street_word)
@@ -1183,18 +1323,22 @@ fn greeted(tokens: &[Token], i: usize) -> bool {
 /// The index after a sign-off ("Thanks, Steve", "thank you - Ana Test", "— Steve", "Best, Steve")
 /// when one or two words end the message, contact tokens already cut after them aside ("Thanks,
 /// Steve Smith 928-555-0134", D-2622). "best" is a sign-off only with a comma ("best price").
+/// Returns at once without a cue, so a long message scrubs in linear time (S27, D-6166).
 fn sign_off(tokens: &[Token], i: usize, cut: &[bool]) -> Option<usize> {
     let key = tokens[i].key.as_str();
     let cue = SIGN_OFFS.contains(&key)
         || (COMMA_SIGN_OFFS.contains(&key) && tokens[i].text.ends_with(','))
         || (key == "you" && i > 0 && tokens[i - 1].key == "thank")
         || tokens[i].text.chars().all(|c| "-—–~".contains(c));
+    if !cue {
+        return None;
+    }
     let end = cut
         .iter()
         .rposition(|&gone| !gone)
         .map_or(0, |last| last + 1);
     let left = end.saturating_sub(i + 1);
-    (cue && (1..=2).contains(&left)).then_some(i + 1)
+    (1..=2).contains(&left).then_some(i + 1)
 }
 
 /// Word `i` when one or two words starting there, at the message's or a sentence's start or
