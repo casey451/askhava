@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-11-30T17:53:53Z by runner 5d45eeffca66 (actions).
+Updated 2026-11-30T17:58:34Z by runner 9d7617c547c6 (actions).
 
 **Building: T917 in progress since 17:25Z; 720 of 849 done; week 53% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 720 of 849 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T917 claimed 17:25Z, lease until 20:53Z; lane 2: T890 claimed 17:36Z, lease until 20:38Z
+- **Lane:** lane 1: T917 claimed 17:25Z, lease until 20:53Z; lane 2: T890 claimed 17:36Z, lease until 20:58Z
 - **Week:** 53% used, 87.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:51Z, 2 min before this update
+- **Last run:** 17:54Z, 4 min before this update
 - **Keeper:** last ran 17:23Z, next wake 17:43Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 7 problem(s) on tasks still to run (+364 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+369 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -50,7 +50,6 @@ Updated 2026-11-30T17:53:53Z by runner 5d45eeffca66 (actions).
 - 19:48Z Plan: T886 last-attempt hardening (D-6092) (#1574)
 - 18:47Z Plan: T886 .md-only doc fixes and PF-NEXT8C fixes (D-6091) (#1572)
 - 18:32Z Plan: age-stop second pre-flight — scrubber sentence boundary, T898 split (D-6090) (#1571)
-- 17:54Z Plan: PF-NEXT8B and CR-T884 fixes, new T910 smoke exit verdict (D-6089) (#1570)
 
 ## Progress (requirements verified)
 
@@ -99,7 +98,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T917 (lease until 2026-11-30T20:53:53Z)
-- lane 2: T890 (lease until 2026-11-30T20:38:28Z)
+- lane 2: T890 (lease until 2026-11-30T20:58:33Z)
 
 ## Last usage reading
 - {"task": "T898", "at": "2026-11-30T16:46:54Z", "cache_creation_input_tokens": 209329, "cache_read_input_tokens": 4847389, "input_tokens": 101, "output_tokens": 81852}
