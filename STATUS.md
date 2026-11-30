@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-11-30T19:00:45Z by runner c85a509dd359 (actions).
+Updated 2026-11-30T19:01:02Z by runner c85a509dd359 (actions).
 
 **Building: T917 in progress since 18:42Z; 720 of 849 done; week 54% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 720 of 849 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T917 claimed 18:42Z, lease until 21:52Z; lane 2: T890 claimed 17:36Z, lease until 21:59Z
+- **Lane:** lane 1: T917 claimed 18:42Z, lease until 21:52Z
 - **Week:** 54% used, 85.7M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 18:59Z, 1 min before this update
 - **Keeper:** last ran 18:33Z, next wake 18:53Z
@@ -19,6 +19,7 @@ Updated 2026-11-30T19:00:45Z by runner c85a509dd359 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T890 | e2e (harness): j1_homeowner in `late`, `ownerSql` dated at ` | MERGE_PENDING | 1 | 83 min | 19:00Z |  |
 | T917 | privacy: the scrubber's age guard never lets a phone or addr | QUEUED | 1 | 66 min | 18:32Z | Reviewer 2 on head 01222a4bc7afb6c4a84712392fa72ad423ae249f: both earlier findings fixed, but two new findings: / 1. app |
 | T898 | intake: the INT-038 age check reads every own-age and school | done | 2 | 57 min | 16:46Z | Second reviewer (head 5ed57f061ff6e5aa60039ffefa03b0a4d6eea025) finding: app/intake/src/age.rs:601 (strict_end) and AFTE |
 | T904 | runner (harness): the hand-off carries effort for the worker | done | 1 | 37 min | 16:19Z |  |
@@ -96,7 +97,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T917 (lease until 2026-11-30T21:52:07Z)
-- lane 2: T890 (lease until 2026-11-30T21:59:38Z)
 
 ## Last usage reading
-- {"task": "T917", "at": "2026-11-30T18:32:22Z", "output_tokens": 77396, "cache_creation_input_tokens": 261975, "cache_read_input_tokens": 5988166, "input_tokens": 186}
+- {"task": "T890", "at": "2026-11-30T19:00:43Z", "cache_read_input_tokens": 2006537, "cache_creation_input_tokens": 77372, "output_tokens": 17219, "input_tokens": 84}
