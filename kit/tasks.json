@@ -55617,12 +55617,14 @@
     "docs/code-docs.md",
     "tests/e2e/fixtures.ts",
     "tests/e2e/j3.ts",
-    "tests/e2e/j2_business.spec.ts"
+    "tests/e2e/j2_business.spec.ts",
+    "docs/handoff/drafts/T850.md"
    ],
    "requirements": [],
    "tests": [],
    "decisions": [
-    "D-5836"
+    "D-5836",
+    "D-6145"
    ],
    "cites": [],
    "budget": {
@@ -55637,7 +55639,7 @@
    ],
    "branch": "claude/task/T850-e2e-clock-seeds",
    "prompt": "kit/prompts/T850.md",
-   "acceptance": "T098, T099 and J3 pass unchanged; every seed helper called without the new option stores exactly what it stored before; T847's `seedPick(at)` keeps its four columns; sessions, Stripe signing and owner seeds stay on real time; only the two owned files change."
+   "acceptance": "T098, T099 and J3 pass unchanged; every seed helper called without the new option stores exactly what it stored before; T847's `seedPick(at)` keeps its four columns; sessions, Stripe signing and owner seeds stay on real time; only the two owned files change. `docs/handoff/drafts/T850.md` is an unrun implementation draft (DRAFTS-10, D-6145, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T851",
@@ -57038,7 +57040,8 @@
     "docs/code-docs.md",
     "docs/spec/privacy.md",
     "docs/spec/security.md",
-    "app/privacy/src/conversation_email.rs"
+    "app/privacy/src/conversation_email.rs",
+    "docs/handoff/drafts/T870.md"
    ],
    "requirements": [
     "PRIV-031",
@@ -57049,7 +57052,8 @@
    ],
    "decisions": [
     "D-5848",
-    "D-5972"
+    "D-5972",
+    "D-6145"
    ],
    "cites": [],
    "budget": {
@@ -57064,7 +57068,7 @@
    ],
    "branch": "claude/task/T870-conversation-email-download",
    "prompt": "kit/prompts/T870.md",
-   "acceptance": "Her download carries her own conversation address and no one else's, in the `requests` section and no item when none is on file, the file's seven keys unchanged; the address is read only through T862's own-record read; every existing download and portal test passes unchanged; two Opus review rounds."
+   "acceptance": "Her download carries her own conversation address and no one else's, in the `requests` section and no item when none is on file, the file's seven keys unchanged; the address is read only through T862's own-record read; every existing download and portal test passes unchanged; two Opus review rounds. `docs/handoff/drafts/T870.md` is an unrun implementation draft (DRAFTS-10, D-6145, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T872",
@@ -57135,7 +57139,8 @@
    "module": "intake",
    "deps": [
     "T864",
-    "T862"
+    "T862",
+    "T758"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -57149,7 +57154,8 @@
     "app/intake/src/models.rs",
     "app/intake/src/order_dispatch.rs",
     "migrations/0219_intake_emergency_warned_by.sql",
-    "tests/integration/tests/web_timing_safety.rs"
+    "tests/integration/tests/web_timing_safety.rs",
+    "app/intake/src/tests/emergency.rs"
    ],
    "reads": [
     "docs/architecture.md",
@@ -57157,7 +57163,8 @@
     "docs/spec/intake.md",
     "docs/spec/consent.md",
     "docs/spec/messaging.md",
-    "docs/handoff/pf-2026-11-27/PF-CHAIN2_fable_rulings.md"
+    "docs/handoff/pf-2026-11-27/PF-CHAIN2_fable_rulings.md",
+    "docs/handoff/drafts/T873.md"
    ],
    "requirements": [
     "INT-030",
@@ -57176,13 +57183,14 @@
     "D-5989",
     "D-5997",
     "D-6036",
-    "D-6101"
+    "D-6101",
+    "D-6145"
    ],
    "cites": [],
    "budget": {
-    "files": 5,
+    "files": 6,
     "lines": 550,
-    "context_pct": 29
+    "context_pct": 35
    },
    "checks": [
     "Ci",
@@ -57191,7 +57199,7 @@
    ],
    "branch": "claude/task/T873-page-timing-safety",
    "prompt": "kit/prompts/T873.md",
-   "acceptance": "The page variants return page replies and queue no homeowner text; a page-warned hold has `warned_by` 'page', queues no outbox row and no email, blocks every release until SAFE; the page INT-037 question and answer queue nothing; `hold_911`'s text path records a refused hold as 'none'; `match_reply` asks the guard (`CarrierSafety` on carrier paths); a refused INT-004 still records the hold (`warned_by = 'none'`) and raises the High call-back alert; every existing text-path test passes unchanged; two Opus review rounds. D-6101: a forced `raise_alert_once` failure still commits the hold and its audit and queues exactly one `core.task` keyed by the event's inbox ID; a replay hits the same key, and the task's retry raises the alert. The kind comes from the caller: `CarrierSafety` only when reached from `first_text_in` or `open_request`; `Request` otherwise."
+   "acceptance": "The page variants return page replies and queue no homeowner text; a page-warned hold has `warned_by` 'page', queues no outbox row and no email, blocks every release until SAFE; the page INT-037 question and answer queue nothing; `hold_911`'s text path records a refused hold as 'none'; `match_reply` asks the guard (`CarrierSafety` on carrier paths); a refused INT-004 still records the hold (`warned_by = 'none'`) and raises the High call-back alert; every existing text-path test passes unchanged; two Opus review rounds. D-6101: a forced `raise_alert_once` failure still commits the hold and its audit and queues exactly one `core.task` keyed by the event's inbox ID; a replay hits the same key, and the task's retry raises the alert. The kind comes from the caller: `CarrierSafety` only when reached from `first_text_in` or `open_request`; `Request` otherwise. D-6145: `app/intake/src/tests/emergency.rs` is owned for fixture setup only: its database cases that send a mid-conversation text to a request with no consent record (td_int_01 and any like it) open the request through the real carrier entry that writes the `sms` consent record (`receive_text` or `receive_answer`, as production does) instead of bare `on_text`, with every assertion unchanged; one new case there shows a `Request`-kind 911 text on a request with no record is refused and still records the hold (`warned_by` 'none') and raises the High call-back alert. `docs/handoff/drafts/T873.md` is an unrun implementation draft (DRAFTS-10, D-6145, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T874",
