@@ -119,6 +119,12 @@ if [ -f Cargo.toml ]; then
     sqlx migrate run
     cargo sqlx prepare --workspace --check -- --all-targets --all-features
   fi
+  # Each test binary runs under a 300 s limit with one retry on a timeout only (D-6129); the runner variable
+  # is read only when a test runs, so the warm-up's compiled targets stay valid.
+  triple="$(rustc -vV | sed -n 's/^host: //p')"
+  [ -n "${triple}" ] || { echo "rustc -vV printed no host triple" >&2; exit 1; }
+  triple="${triple//-/_}"
+  export "CARGO_TARGET_${triple^^}_RUNNER=${PWD}/scripts/test_timeout.sh"
   cargo test --workspace --locked
   if [ "${FULL}" = "--full" ]; then
     step "Rust dependency audit"
