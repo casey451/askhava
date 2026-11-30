@@ -6,7 +6,7 @@ Policy (D-6104, Fable's rulings 4 and 5): each line also gives `draft: yes/no` (
 
 Effort trial n/10 (D-6060, D-6061): 0/10, not started (it starts once T904's effort list is filled). Baseline: each crate's first-try median worker tokens on Opus at today's effort (effort is a label only until T904). Criterion: keep when at least 6 of 10 merge first try and the median worker tokens are at least 20% below that crate's first-try median; revert on the 5th worker-caused miss or when the median reviewer tokens exceed 1.0M; runner- or plan-caused misses are excluded and replaced.
 
-Delta re-review (D-6060): not started (it starts once T903's delta switch is on). Baseline: reviewer tokens on findings-round attempts 1.26M, 1.33M, 2.12M, 2.34M and 4.01M (T879, T849, T865, T856, T857; median 2.12M), against 0.32M to 0.56M on clean ones. Criterion: a median under 1.5M on findings rounds; revert on any merged defect traced to a file the second reviewer skipped.
+Delta re-review (D-6060): started Nov 30 with D-6173 (switch on); 0 findings-round attempts scored so far. Baseline: reviewer tokens on findings-round attempts 1.26M, 1.33M, 2.12M, 2.34M and 4.01M (T879, T849, T865, T856, T857; median 2.12M), against 0.32M to 0.56M on clean ones. Criterion: a median under 1.5M on findings rounds; revert on any merged defect traced to a file the second reviewer skipped.
 
 From D-6060 on, each attempt line also gives `effort applied` (the worker's effort as the runner-log row records it; `not wired` until T904's effort list is filled, D-6061).
 
