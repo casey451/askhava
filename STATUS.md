@@ -1,10 +1,10 @@
 # Ask Hava build status
 
-Updated 2026-11-30T15:36:23Z by runner 5ed57f061ff6 (actions).
+Updated 2026-11-30T15:36:38Z by runner b423d9e832ae (actions).
 
-**Building: T898 in progress since 14:57Z; 717 of 846 done; week 52% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T898 in progress since 14:57Z; 718 of 846 done; week 52% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 717 of 846 build tasks (owner gates not counted)
+- **Tasks done:** 718 of 846 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T898 claimed 14:57Z, lease until 18:36Z
 - **Week:** 52% used, 90.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
@@ -14,12 +14,12 @@ Updated 2026-11-30T15:36:23Z by runner 5ed57f061ff6 (actions).
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 11 problem(s) on tasks still to run (+363 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+363 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T903 | runner (harness): the reviewer after a findings round review | MERGE_PENDING | 1 | 33 min | 14:55Z |  |
+| T903 | runner (harness): the reviewer after a findings round review | done | 1 | 33 min | 14:55Z |  |
 | T908 | runner (harness): a chance red in a test the task never touc | done | 1 | 36 min | 14:01Z |  |
 | T888 | runner (harness): the runner runs E2e and Ally at hand-in wh | done | 1 | 69 min | 12:23Z |  |
 | T911 | privacy: the street, house and code scans never cross a sent | done | 1 | 71 min | 10:35Z |  |
@@ -54,7 +54,7 @@ Updated 2026-11-30T15:36:23Z by runner 5ed57f061ff6 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
-**Tasks merged (throughput only):** 717 of 846
+**Tasks merged (throughput only):** 718 of 846
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -90,7 +90,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 360 of 418 done
+- stage 5: 361 of 418 done
 - stage 6: 0 of 76 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
