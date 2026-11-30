@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-30T16:21:23Z by runner b423d9e832ae (actions).
+Updated 2026-11-30T16:29:30Z by runner 3a02edc8f211 (actions).
 
 **Building: T898 in progress since 15:49Z; 718 of 849 done; week 53% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-11-30T16:21:23Z by runner b423d9e832ae (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T898 claimed 15:49Z, lease until 19:15Z
 - **Week:** 53% used, 89.3M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:21Z, 0 min before this update
+- **Last run:** 16:21Z, 8 min before this update
 - **Keeper:** last ran 16:21Z, next wake 19:17Z
 
 ## Needs attention
@@ -56,7 +56,7 @@ Updated 2026-11-30T16:21:23Z by runner b423d9e832ae (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
-**Tasks merged (throughput only):** 718 of 846
+**Tasks merged (throughput only):** 718 of 849
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -92,7 +92,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 361 of 418 done
+- stage 5: 361 of 421 done
 - stage 6: 0 of 76 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
