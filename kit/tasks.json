@@ -58045,7 +58045,7 @@
    "id": "T887",
    "slug": "attempt-budget",
    "title": "runner (harness): a flat worker budget per attempt, measured by the runner, with a soft wrap-up and a hard stop",
-   "goal": "Plan change D-6028 (Casey approved; Fable's ruling; after T889, T881, T882, T883, T884 and T886). Since Nov 25 only 48% of 337M tokens went to merged attempts, and three runaway attempts (T734 a2 39.3M / 203 turns, T849 a1 20.3M / 141, a4 13.5M / 119) were 22%. The cap is flat and worker-only, not a pacer multiple: soft at 8M tokens (`role_reading`'s raw sum, `runner/github_env.py:3063` to `:3067`; `runner/verify.py:127`) or 80 turns, hard (cooperative) at 12M or 110. A task may carry a higher `budget.attempt_tokens` (and `budget.attempt_turns`) by plan change; `scripts/validate_tasks.py` is protected and not edited, so the runner reads both keys with defaults: `attempt_*` set the hard cap, soft = two thirds; bool, non-positive or below-default overrides are ignored. (1) New `runner/budget.py` (standard library): the runner measures, never the worker. `--renew` (`runner/__main__.py` `renew`, `:645`; its result stays exactly `renewed`, `renew_refused: ...` or `lost_race`, as `tests/test_runner_live.py:1352`, `:1365`, `:1377` assert) also prints one line `budget: ok|wrap_up|stop <tokens>/<turns>`. It globs this session's subagent transcripts as `find_transcripts` does (`:3089`) and sums the tokens as `role_reading` does and the assistant turns of the worker and fix-round worker transcripts of this attempt (those started after the claim that are not a reviewer's: the hand-off file keeps the ids each `--renew` saw, and the reviewer runs `--renew --role reviewer` as its first command, so a short reviewer is never counted as a worker, D-6035). The reviewer transcript is the one whose Bash call ran `--renew --role reviewer` (one session per job: the `backup` job's one action step, `.github/workflows/backup-runner.yml:502`). Today's `turns: <n>` in the note is self-reported (`.github/workflows/backup-runner.yml:552`). The tests must show that `--renew` sees a transcript that is still being written (lines appended after the first read are counted on the next `--renew`); if the layout makes that impossible, report a `PLAN GAP:`. (2) Session prompt: step 6 (`:552`) tells workers today to run `--renew` and \"ignore its result and go on\"; that becomes \"act on its `budget:` line as below; ignore the rest\", and the reviewer gets its own sentence to run `--renew --role reviewer` as its first command and then as step 6 says, and ignore the result (no test pins the old wording: `grep -rn 'ignore its result' tests/` finds none). The worker and fix-round instructions of steps 3 and 4c tell every worker, word for word: on `budget: wrap_up`, finish the current step, commit, and start no new scope; on `budget: stop`, commit, write the progress note and return at once. The session runs `--renew` after each worker returns; on `stop` it starts no further worker (step 6 renews only about every 10 minutes, `:552`). On a stop, the session runs `--after --outcome over_budget --log <the note>`, unless the work was complete and handed in at the cap, which is reviewed and handed in as usual. When the budget is spent and the reviewer returns FINDINGS, the attempt ends `over_budget` with the head kept as WIP and the findings as `last_failure`; no fix round starts past the budget (Fable). (3) The state side (the `over_budget` BLOCKED outcome, its outbox item and kept head, and `suites_failed`) is T889's, which this task waits for; `runner/cycle.py` is not edited here. (4) Continuing: the overseer requeues after Fable's ruling with a fresh budget, and the next attempt resumes the WIP (T882). A second over-budget stop of one task means a split or a plan fix, never a third requeue (advice in T889's outbox item; `MAX_ATTEMPTS` and D-677 cap). Casey's 150-turn / 30M flag stays as the backstop for reviewer and whole-session spend, and no job is cancelled without him: the stop is the worker's own wrap-up. Tests in a new `tests/test_runner_attempt_budget.py`: ok, wrap_up and stop at each threshold for tokens and turns; a task's `budget.attempt_tokens` raises the hard cap and soft is two thirds of it; bool, zero, negative and below-default overrides ignored; a `stop` read after a worker returns starts no further worker; FINDINGS past the budget end `over_budget`; a reviewer transcript is not counted; a transcript appended to between two `--renew` calls; `--role reviewer` not counted; a short reviewer with one `--renew --role reviewer` and few turns not counted as a worker; the workflow sentences, including step 6's new wording. No existing assertion changes; any that would is a `PLAN GAP:` report. No Rust file changes, so `tests/coverage_floor.json` sets no floor. Update `docs/architecture.md` (the runner's budget) and `docs/decisions.md`. Plan change D-6089 (PF-NEXT8B, Opus-verified; Fable's ruling 2). Plan change D-6093 (pre-claim routine, D-5996): a ChatGPT implementation draft checked by Opus against `main` is in `docs/handoff/drafts/T887.md`. Read docs/handoff/drafts/T887.md's 'Worker: read this first' header first; the goal and acceptance win over the draft.",
+   "goal": "Plan change D-6028 (Casey approved; Fable's ruling; after T889, T881, T882, T883, T884 and T886). Since Nov 25 only 48% of 337M tokens went to merged attempts, and three runaway attempts (T734 a2 39.3M / 203 turns, T849 a1 20.3M / 141, a4 13.5M / 119) were 22%. The cap is flat and worker-only, not a pacer multiple: soft at 8M tokens (`role_reading`'s raw sum, `runner/github_env.py:3063` to `:3067`; `runner/verify.py:127`) or 80 turns, hard (cooperative) at 12M or 110. A task may carry a higher `budget.attempt_tokens` (and `budget.attempt_turns`) by plan change; `scripts/validate_tasks.py` is protected and not edited, so the runner reads both keys with defaults: `attempt_*` set the hard cap, soft = `max(default soft, hard*2//3)` (D-6103); bool, non-positive or below-default overrides are ignored. (1) New `runner/budget.py` (standard library): the runner measures, never the worker. `--renew` (`runner/__main__.py` `renew`, `:645`; its result stays exactly `renewed`, `renew_refused: ...` or `lost_race`, as `tests/test_runner_live.py:1352`, `:1365`, `:1377` assert) also prints one line `budget: ok|wrap_up|stop <tokens>/<turns>`. It globs this session's subagent transcripts as `find_transcripts` does (`:3089`) and sums the tokens as `role_reading` does and the assistant turns of the worker and fix-round worker transcripts of this attempt (those started after the claim that are not a reviewer's: the hand-off file keeps the ids each `--renew` saw, and the reviewer runs `--renew --role reviewer` as its first command, so a short reviewer is never counted as a worker, D-6035). The reviewer transcript is the one whose Bash call ran `--renew --role reviewer` (one session per job: the `backup` job's one action step, `.github/workflows/backup-runner.yml:502`). Today's `turns: <n>` in the note is self-reported (`.github/workflows/backup-runner.yml:552`). The tests must show that `--renew` sees a transcript that is still being written (lines appended after the first read are counted on the next `--renew`); if the layout makes that impossible, report a `PLAN GAP:`. (2) Session prompt: step 6 (`:552`) tells workers today to run `--renew` and \"ignore its result and go on\"; that becomes \"act on its `budget:` line as below; ignore the rest\", and the reviewer gets its own sentence to run `--renew --role reviewer` as its first command and then as step 6 says, and ignore the result (no test pins the old wording: `grep -rn 'ignore its result' tests/` finds none). The worker and fix-round instructions of steps 3 and 4c tell every worker, word for word: on `budget: wrap_up`, finish the current step, commit, and start no new scope; on `budget: stop`, commit, write the progress note and return at once. The session runs `--renew` after each worker returns; on `stop` it starts no further worker (step 6 renews only about every 10 minutes, `:552`). On a stop, the session runs `--after --outcome over_budget --log <the note>`, unless the work was complete and handed in at the cap, which is reviewed and handed in as usual. When the budget is spent and the reviewer returns FINDINGS, the attempt ends `over_budget` with the head kept as WIP and the findings as `last_failure`; no fix round starts past the budget (Fable). (3) The state side (the `over_budget` BLOCKED outcome, its outbox item and kept head, and `suites_failed`) is T889's, which this task waits for; `runner/cycle.py` is not edited here. (4) Continuing: the overseer requeues after Fable's ruling with a fresh budget, and the next attempt resumes the WIP (T882). A second over-budget stop of one task means a split or a plan fix, never a third requeue (advice in T889's outbox item; `MAX_ATTEMPTS` and D-677 cap). Casey's 150-turn / 30M flag stays as the backstop for reviewer and whole-session spend, and no job is cancelled without him: the stop is the worker's own wrap-up. Tests in a new `tests/test_runner_attempt_budget.py`: ok, wrap_up and stop at each threshold for tokens and turns; a task's `budget.attempt_tokens` raises the hard cap and soft is `max(default soft, hard*2//3)`; bool, zero, negative and below-default overrides ignored; a `stop` read after a worker returns starts no further worker; FINDINGS past the budget end `over_budget`; a reviewer transcript is not counted; a transcript appended to between two `--renew` calls; `--role reviewer` not counted; a short reviewer with one `--renew --role reviewer` and few turns not counted as a worker; the workflow sentences, including step 6's new wording. No existing assertion changes; any that would is a `PLAN GAP:` report. No Rust file changes, so `tests/coverage_floor.json` sets no floor. Update `docs/architecture.md` (the runner's budget) and `docs/decisions.md`. Plan change D-6089 (PF-NEXT8B, Opus-verified; Fable's ruling 2). Plan change D-6093 (pre-claim routine, D-5996): a ChatGPT implementation draft checked by Opus against `main` is in `docs/handoff/drafts/T887.md`. Read docs/handoff/drafts/T887.md's 'Worker: read this first' header first; the goal and acceptance win over the draft.",
    "type": "harness",
    "phase": 1,
    "stage": "5",
@@ -58091,7 +58091,8 @@
     "D-6035",
     "D-6089",
     "D-6093",
-    "D-6101"
+    "D-6101",
+    "D-6103"
    ],
    "budget": {
     "files": 4,
@@ -58100,7 +58101,7 @@
    },
    "branch": "claude/task/T887-attempt-budget",
    "prompt": "kit/prompts/T887.md",
-   "acceptance": "`python3 -m pytest tests/test_runner_attempt_budget.py tests/test_runner_live.py tests/test_runner_wip.py tests/test_runner_logic.py tests/test_failure_drills.py` passes, the new cases failing against `main`'s runner; every other `tests/test_runner_*.py` and workflow test passes unchanged; `git diff origin/main -- runner/cycle.py runner/github_env.py kit/state_schema.json scripts/validate_tasks.py` is empty; actionlint reports nothing new on `backup-runner.yml`. D-6101 (Fable's ruling 3): 5a, 5b and a suites red start a fix worker only when the last `--renew` read is not `stop` (no read yet counts as not `stop`); otherwise `--after --outcome over_budget --log <held output>`, and no worker starts."
+   "acceptance": "`python3 -m pytest tests/test_runner_attempt_budget.py tests/test_runner_live.py tests/test_runner_wip.py tests/test_runner_logic.py tests/test_failure_drills.py` passes, the new cases failing against `main`'s runner; every other `tests/test_runner_*.py` and workflow test passes unchanged; `git diff origin/main -- runner/cycle.py runner/github_env.py kit/state_schema.json scripts/validate_tasks.py` is empty; actionlint reports nothing new on `backup-runner.yml`. D-6101 (Fable's ruling 3): 5a, 5b and a suites red start a fix worker only when the last `--renew` read is not `stop` (no read yet counts as not `stop`); otherwise `--after --outcome over_budget --log <held output>`, and no worker starts. D-6103 (Fable's ruling 2, F05 and F07): A `stop` read is latched in the hand-off (`budget_stop`, with the attempt), and `--after` turns the safety hand-in's `tests_failed` into `over_budget` when the latch is set; `usage_limit` and `api_error` keep their precedence (`usage_limit` > `api_error` > latched `stop` > `tests_failed`); a crash-after-stop test. Once `stop` is read it stays `stop` for the attempt (hand-off latch); a failed read prints `budget: unknown`, which never clears a latched stop; a test for each. D-6103 (Fable's ruling 3, F06): soft = `max(default soft, hard*2//3)`; pin 110 (ignored), 111 (soft 80), 120 (soft 80) and 121 (soft 80)."
   },
   {
    "id": "T888",
@@ -58133,7 +58134,8 @@
     "T882",
     "T883",
     "T884",
-    "T886"
+    "T886",
+    "T913"
    ],
    "owns": [
     "runner/__main__.py",
@@ -58152,7 +58154,8 @@
     "D-6028",
     "D-6089",
     "D-6100",
-    "D-6101"
+    "D-6101",
+    "D-6103"
    ],
    "budget": {
     "files": 4,
@@ -58161,7 +58164,7 @@
    },
    "branch": "claude/task/T888-runner-hand-in-suites",
    "prompt": "kit/prompts/T888.md",
-   "acceptance": "`python3 -m pytest tests/test_runner_handin_suites.py tests/test_runner_after_smoke.py tests/test_runner_handin_smoke.py tests/test_runner_review_proof.py tests/test_ci_workflow.py` passes, the new cases failing against `main`'s runner; every other `tests/test_runner_*.py` and workflow test passes unchanged; `git diff origin/main -- runner/cycle.py runner/github_env.py .github/workflows/a11y.yml .github/workflows/ci.yml` is empty; actionlint reports nothing new on `backup-runner.yml`. D-6101 (Fable's ruling 3): 5a, 5b and a suites red start a fix worker only when the last `--renew` read is not `stop` (no read yet counts as not `stop`); otherwise `--after --outcome over_budget --log <held output>`, and no worker starts. D-6101 (Fable's ruling 5): A suite that fails to build or start is logged as `unavailable` and handed in; never a fix round. The suites child is stopped before the cache save, as `backup-runner.yml:557`. The lines budget is 650; over 650, report it; never cut negative tests. D-6101 (PF-NEXT8E): keep `suites_log` in the hand-off and add it to the `after` tuple (`runner/__main__.py:497`); suite children run without `SMOKE_DROPPED_ENV`; the tail passes `_redact_gate_row`; the changed files come from `git diff --no-renames --name-only` (`.github/workflows/a11y.yml:75`)."
+   "acceptance": "`python3 -m pytest tests/test_runner_handin_suites.py tests/test_runner_after_smoke.py tests/test_runner_handin_smoke.py tests/test_runner_review_proof.py tests/test_ci_workflow.py` passes, the new cases failing against `main`'s runner; every other `tests/test_runner_*.py` and workflow test passes unchanged; `git diff origin/main -- runner/cycle.py runner/github_env.py .github/workflows/a11y.yml .github/workflows/ci.yml` is empty; actionlint reports nothing new on `backup-runner.yml`. D-6101 (Fable's ruling 3): 5a, 5b and a suites red start a fix worker only when the last `--renew` read is not `stop` (no read yet counts as not `stop`); otherwise `--after --outcome over_budget --log <held output>`, and no worker starts. D-6101 (Fable's ruling 5): A suite that fails to build or start is logged as `unavailable` and handed in; never a fix round. The suites child is stopped before the cache save, as `backup-runner.yml:557`. The lines budget is 650; over 650, report it; never cut negative tests. D-6101 (PF-NEXT8E): keep `suites_log` in the hand-off and add it to the `after` tuple (`runner/__main__.py:497`); suite children run without `SMOKE_DROPPED_ENV`; the tail passes `_redact_gate_row`; the changed files come from `git diff --no-renames --name-only` (`.github/workflows/a11y.yml:75`). D-6103 (F08): `session_id` adopts the hand-off session for `--suites` too (`args.after or args.renew or args.suites`, `runner/__main__.py:213` to `:218`), `--suites` writes nothing in a dry run, and a test runs `--suites` with no `RUNNER_SESSION`/`GITHUB_RUN_ID` and refuses a wrong session. D-6103 (F09): After `fix_used`, any red of that suite, on a new or unchanged head, ends `suites_failed`; tests for a no-commit fix round and a repeated call. D-6103 (Fable's ruling 6): T913 adds `CLAUDE_CODE_OAUTH_TOKEN` and `ANTHROPIC_API_KEY` to `SMOKE_DROPPED_ENV`, so the suite children's env test names both too."
   },
   {
    "id": "T889",
@@ -58204,7 +58207,8 @@
     "D-677",
     "D-6089",
     "D-6093",
-    "D-6101"
+    "D-6101",
+    "D-6103"
    ],
    "cites": [],
    "budget": {
@@ -58219,7 +58223,7 @@
    ],
    "branch": "claude/task/T889-over-budget-outcome",
    "prompt": "kit/prompts/T889.md",
-   "acceptance": "`python3 -m pytest tests/test_runner_over_budget.py tests/test_runner_wip.py tests/test_runner_logic.py tests/test_failure_drills.py` passes, the new cases failing against `main`'s runner; every other `tests/test_runner_*.py` passes unchanged; `python3 scripts/check_state.py` passes on a state with each new record; the real `plan_fix_refusal` passes an `over_budget` task; `git diff origin/main -- runner/__main__.py runner/github_env.py kit/state_schema.json .github/` is empty. D-6101: `last_failure` is the `--log` text (findings), attempts +1; it survives the plan-fix requeue. D-6101 (Fable's ruling 8): FIX-MAIN's `over_budget` is an ordinary failure: attempts +1, no BLOCKED, no outbox item."
+   "acceptance": "`python3 -m pytest tests/test_runner_over_budget.py tests/test_runner_wip.py tests/test_runner_logic.py tests/test_failure_drills.py` passes, the new cases failing against `main`'s runner; every other `tests/test_runner_*.py` passes unchanged; `python3 scripts/check_state.py` passes on a state with each new record; the real `plan_fix_refusal` passes an `over_budget` task; `git diff origin/main -- runner/__main__.py runner/github_env.py kit/state_schema.json .github/` is empty. D-6101: `last_failure` is the `--log` text (findings), attempts +1; it survives the plan-fix requeue. D-6101 (Fable's ruling 8), as D-6103 (Fable's ruling 7) reads it: FIX-MAIN's `over_budget` goes through `record_failure` like any failure: no early BLOCKED and no outbox item, while the `MAX_ATTEMPTS` cap and D-1099's re-arm still apply; tests below and at the cap. D-6103 (F03): Two `over_budget` stops of one task write two outbox files, `-a1` and `-a2`, with a test; the draft's constant `{tid}-over-budget` is superseded. D-6103 (Fable's ruling 4, F04): On an unread main an `over_budget` or `suites_failed` head is not kept and the outbox item says no work was kept, with a test; no `github_env.py` change in T889."
   },
   {
    "id": "T885",
@@ -58591,7 +58595,8 @@
     "docs/architecture/02-intake.md",
     "docs/code-docs.md",
     "docs/spec/intake.md",
-    "docs/brains/rust-production.md"
+    "docs/brains/rust-production.md",
+    "docs/handoff/drafts/T912.md"
    ],
    "requirements": [
     "INT-038"
@@ -58605,7 +58610,8 @@
     "D-6062",
     "D-6087",
     "D-6090",
-    "D-6102"
+    "D-6102",
+    "D-6104"
    ],
    "cites": [],
    "budget": {
@@ -58620,7 +58626,7 @@
    ],
    "branch": "claude/task/T912-age-stop-school",
    "prompt": "kit/prompts/T912.md",
-   "acceptance": "`cargo test -p askhava-intake age_stop` and `cargo test -p askhava-intake td_int_20_age_rules` pass; every TD-INT-66 vector, passed through `privacy::api::scrub` first, stops or stays a request as listed (the missed school forms fail on `main`), D-6102's included, each new form with a stay vector there; A test sets each grammar-table word as a vault name and asserts scrub keeps it (D-6102: each alphabetic word of TD-INT-66's tables, in a message that holds it, through `privacy::api::scrub` with `CommonWords::default()`); round-2 rules (D-6102), as binding as the goal: the clause pass after `primaria` (a clause after `y`, `pero` or a comma whose verb is first person (`voy`, `vengo`, `vine`, `ando`, `estoy`, `paso`) and that holds `recoger`, `dejar` or `por` passes) also covers `secundaria`, `prepa`, `preparatoria` and `bachillerato`; `pickup`, `pick-up`, `drop-off` or `dropoff` right after a school form passes; after `I go to`, `I attend` or `I'm attending`, capitalised words may stand before the school form (a `[removed]` that the scrubber left for a cut name counts as one such word, since T905 cuts the name after `attending`), and capitalised words then `Elementary` or `Middle School` count as that school; a bare clause-end ordinal after `voy en` counts at the message end, as after `estoy en`; `secu` is a short form of `secundaria`; every TD-INT-61 vector still holds; no AI call; `scrub.rs` unchanged; every existing test passes unedited; two Opus review rounds."
+   "acceptance": "`cargo test -p askhava-intake age_stop` and `cargo test -p askhava-intake td_int_20_age_rules` pass; every TD-INT-66 vector, passed through `privacy::api::scrub` first, stops or stays a request as listed (the missed school forms fail on `main`), D-6102's included, each new form with a stay vector there; A test sets each grammar-table word as a vault name and asserts scrub keeps it (D-6102: each alphabetic word of TD-INT-66's tables, in a message that holds it, through `privacy::api::scrub` with `CommonWords::default()`); round-2 rules (D-6102), as binding as the goal: the clause pass after `primaria` (a clause after `y`, `pero` or a comma whose verb is first person (`voy`, `vengo`, `vine`, `ando`, `estoy`, `paso`) and that holds `recoger`, `dejar` or `por` passes) also covers `secundaria`, `prepa`, `preparatoria` and `bachillerato`; `pickup`, `pick-up`, `drop-off` or `dropoff` right after a school form passes; after `I go to`, `I attend` or `I'm attending`, capitalised words may stand before the school form (a `[removed]` that the scrubber left for a cut name counts as one such word, since T905 cuts the name after `attending`), and capitalised words then `Elementary` or `Middle School` count as that school; a bare clause-end ordinal after `voy en` counts at the message end, as after `estoy en`; `secu` is a short form of `secundaria`; every TD-INT-61 vector still holds; no AI call; `scrub.rs` unchanged; every existing test passes unedited; two Opus review rounds. Plan change D-6104 (drafts policy, Fable's ruling 4): a Grok implementation draft (DRAFTS-4B), its anchors script-checked against the plan branch, is in `docs/handoff/drafts/T912.md`. Read docs/handoff/drafts/T912.md's 'Worker: read this first' header first; the goal and acceptance win over the draft."
   },
   {
    "id": "T899",
@@ -58658,7 +58664,8 @@
     "docs/spec/privacy.md",
     "tests/integration/tests/under_13_purge.rs",
     "tests/integration/tests/under_13_purge_complete.rs",
-    "docs/brains/postgres-operations.md"
+    "docs/brains/postgres-operations.md",
+    "docs/handoff/drafts/T899.md"
    ],
    "requirements": [
     "INT-038",
@@ -58681,13 +58688,14 @@
     "D-6062",
     "D-6087",
     "D-6090",
-    "D-6102"
+    "D-6102",
+    "D-6104"
    ],
    "cites": [],
    "budget": {
     "files": 4,
     "lines": 600,
-    "context_pct": 19
+    "context_pct": 23
    },
    "checks": [
     "Ci",
@@ -58696,7 +58704,7 @@
    ],
    "branch": "claude/task/T899-age-stop-purge-sender",
    "prompt": "kit/prompts/T899.md",
-   "acceptance": "`under_13_purge_sender.rs` passes against PostgreSQL (the closed-request, second-job, closed-request Connected second job, newer-open-request and repeat-inbound cases fail on `main`); a stop on an already-closed request purges, replies once and answers `Some`; both tiers cancel the stopped request's non-final jobs at any status and, on her other requests, every non-final job except Payment pending and Connected ones, with no read of `picks.pick`; `under_13_purge.rs` and `line_close_paths.rs` pass unchanged; TD-INT-20's second-call assertion is the only existing assertion changed, plus its one added `under_18` count (D-6047, D-6090); `models.rs` unchanged; D-6102: the same inbound twice on a request `close_if_done` closed writes one outbox row, both calls `Some`; the stop is split into a sender-wide cancel helper and a close helper (`stop_if_under_18`, `app/intake/src/conversation.rs:297` to `:346`, is already 50 lines), so every function stays under 50 lines; T874's page stop calls the stop core in `conversation.rs`; a `docs/decisions.md` entry says whether a web turn on a closed request reaches the sender-wide stop; line numbers are as on the base commit, so code is located by function name; two Opus review rounds."
+   "acceptance": "`under_13_purge_sender.rs` passes against PostgreSQL (the closed-request, second-job, closed-request Connected second job, newer-open-request and repeat-inbound cases fail on `main`); a stop on an already-closed request purges, replies once and answers `Some`; both tiers cancel the stopped request's non-final jobs at any status and, on her other requests, every non-final job except Payment pending and Connected ones, with no read of `picks.pick`; `under_13_purge.rs` and `line_close_paths.rs` pass unchanged; TD-INT-20's second-call assertion is the only existing assertion changed, plus its one added `under_18` count (D-6047, D-6090); `models.rs` unchanged; D-6102: the same inbound twice on a request `close_if_done` closed writes one outbox row, both calls `Some`; the stop is split into a sender-wide cancel helper and a close helper (`stop_if_under_18`, `app/intake/src/conversation.rs:297` to `:346`, is already 50 lines), so every function stays under 50 lines; T874's page stop calls the stop core in `conversation.rs`; a `docs/decisions.md` entry says whether a web turn on a closed request reaches the sender-wide stop; line numbers are as on the base commit, so code is located by function name; two Opus review rounds. Plan change D-6104 (drafts policy, Fable's ruling 4): a Grok implementation draft (DRAFTS-4B), its anchors script-checked against the plan branch, is in `docs/handoff/drafts/T899.md`. Read docs/handoff/drafts/T899.md's 'Worker: read this first' header first; the goal and acceptance win over the draft."
   },
   {
    "id": "T906",
@@ -58727,7 +58735,8 @@
     "docs/architecture/02-intake.md",
     "docs/code-docs.md",
     "docs/spec/intake.md",
-    "docs/brains/postgres-operations.md"
+    "docs/brains/postgres-operations.md",
+    "docs/handoff/drafts/T906.md"
    ],
    "requirements": [
     "INT-038"
@@ -58741,7 +58750,8 @@
     "D-6062",
     "D-6087",
     "D-6090",
-    "D-6102"
+    "D-6102",
+    "D-6104"
    ],
    "cites": [],
    "budget": {
@@ -58756,7 +58766,7 @@
    ],
    "branch": "claude/task/T906-age-stop-races",
    "prompt": "kit/prompts/T906.md",
-   "acceptance": "`age_stop_races.rs` passes against PostgreSQL with no sleeps (the MovedOn, cycle, retries-run-out and lock-race cases fail on `main`; the `order_dispatch` case passes before and after); when the retries run out the stop commits with one `intake.age_stop_job_open` alert (none on a repeat inbound), which `alerts_to_push` returns until `record_push` records it (in `PUSH_AT_ONCE`); `begin_job` re-checks the request under the homeowner lock with its row locked; `models.rs` unchanged; every existing conversation, purge and routing test passes unchanged; the TD-INT-65 D-6102 cases pass (a test-only trigger for the last-retry final or Payment pending case, a sequence-counted trigger asserting exactly `JobStatus::ALL.len()` retries, a 10-second `pg_locks` deadline); line numbers are as on the base commit, so code is located by function name; two Opus review rounds."
+   "acceptance": "`age_stop_races.rs` passes against PostgreSQL with no sleeps (the MovedOn, cycle, retries-run-out and lock-race cases fail on `main`; the `order_dispatch` case passes before and after); when the retries run out the stop commits with one `intake.age_stop_job_open` alert (none on a repeat inbound), which `alerts_to_push` returns until `record_push` records it (in `PUSH_AT_ONCE`); `begin_job` re-checks the request under the homeowner lock with its row locked; `models.rs` unchanged; every existing conversation, purge and routing test passes unchanged; the TD-INT-65 D-6102 cases pass (a test-only trigger for the last-retry final or Payment pending case, a sequence-counted trigger asserting exactly `JobStatus::ALL.len()` retries, a 10-second `pg_locks` deadline); line numbers are as on the base commit, so code is located by function name; two Opus review rounds. Plan change D-6104 (drafts policy, Fable's ruling 4): a Grok implementation draft (DRAFTS-4B), its anchors script-checked against the plan branch, is in `docs/handoff/drafts/T906.md`. Read docs/handoff/drafts/T906.md's 'Worker: read this first' header first; the goal and acceptance win over the draft."
   },
   {
    "id": "T907",
@@ -58965,7 +58975,7 @@
    "id": "T902",
    "slug": "merge-wait-skip",
    "title": "runner (harness): the gate skips the auto-merge wait when the pull request is dirty or behind",
-   "goal": "Plan change D-6053, amended by D-6061 (Fable's rulings, amending D-500; after T883, T884, T886, T887 and T888, the unfinished owners of `.github/workflows/backup-runner.yml`). The gate's D-500 wait (the step at `.github/workflows/backup-runner.yml:162`, its loop at `:181` to `:187`) polls the pulls list every 15 seconds and runs the backup job only once the task's pull request is merged or closed, so a green task whose branch is behind `main` or has a conflict holds the gate the full fifteen minutes though it cannot merge then (a behind branch never merges, `runner/cycle.py:1301`; the runner's update merge or resync is what moves it). Change: (1) new `runner/merge_wait.py`, standard library only: a pure function of (check conclusion, pull request state, merged, `mergeable_state`) answering `run`, `wait` or `skip`: `cancelled` is `skip` (no backup run, D-5554) and any other non-success conclusion `run`, both as today; a merged or closed pull request is `run`; an open one is `run` on `dirty` or `behind` and `wait` on `unknown`, `blocked`, `clean`, `unstable` and any other, missing or unreadable value. A small command-line entry (`python3 -m runner.merge_wait` with the four values as arguments) prints the answer. (2) The wait step calls it every 15 seconds: the list endpoint carries no `mergeable_state`, so the step reads the pull request's number from the list as today and then `repos/{owner}/{repo}/pulls/{number}` for `state`, `merged` and `mergeable_state`; a successful list call returning no pull request runs at once, as today; an API error on the list or the detail call (D-6061, Fable's R1) waits and retries every 15 seconds, a change from today (`:182` to `:184` turn a failed `gh` into `unknown` and run at once); an empty or unreadable `mergeable_state`, or a helper that fails or prints anything else, is `wait`; the fifteen-minute cap (60 rounds, then \"run anyway\") is kept. Every value reaches the shell through `env:` and is used only double-quoted; the gate's `permissions` (`:57` to `:60`, `pull-requests: read` already) gain nothing. (3) The workflow's header comment (`:4` to `:8`) says the gate also runs at once when the pull request is behind `main` or has a conflict (D-6053). Tests in a new `tests/test_runner_merge_wait.py` (no network; a case marked unchanged is an off-parity case, every other an on-switch case): dirty runs now; behind runs now; unknown, blocked and clean wait; merged or closed runs now; cancelled is no run and a non-success conclusion runs now (both unchanged); an empty `mergeable_state` waits; step-script cases that run the wait step's `run` text through bash (as `tests/test_ci_workflow.py` `test_the_wait_step_writes_run_false_only_for_a_cancelled_run` does), with stub `gh`, `python3` and `sleep` on `PATH`, in this file and not in `tests/test_workflow_shell.py`: an API error on the list or the detail call waits (it sleeps and calls again, and runs anyway after the 60th round; fails against `main`), and an empty pull request list runs now (unchanged); a workflow-text case that the wait step calls the helper, reads `pulls/{number}`, keeps the 60-round cap and that the gate job's `permissions` block is exactly `main`'s. Each on-switch case fails against `main`; each off-parity case is shown failing once with the new branch forced on (uncommitted run; command and result in the report). (D-6101) The cancelled and non-success exits stay in the step's shell before any helper or API call, so `tests/test_ci_workflow.py` `test_the_wait_step_writes_run_false_only_for_a_cancelled_run` passes unchanged. Pipelining (D-6053) is not built here. No Rust file changes, so `tests/coverage_floor.json` sets no floor. Update `docs/architecture.md` (the gate's merge wait) and `docs/decisions.md`. Plan change D-6100 (pre-claim routine, D-5996): a ChatGPT/Grok implementation draft checked by Opus against `main` is in `docs/handoff/drafts/T902.md`. Read docs/handoff/drafts/T902.md's 'Worker: read this first' header first; the goal and acceptance win over the draft.",
+   "goal": "Plan change D-6053, amended by D-6061 (Fable's rulings, amending D-500; after T883, T884, T886, T887, T888, T903 and T904, the unfinished owners of `.github/workflows/backup-runner.yml`; D-6104 defers it behind T903 and T904). The gate's D-500 wait (the step at `.github/workflows/backup-runner.yml:162`, its loop at `:181` to `:187`) polls the pulls list every 15 seconds and runs the backup job only once the task's pull request is merged or closed, so a green task whose branch is behind `main` or has a conflict holds the gate the full fifteen minutes though it cannot merge then (a behind branch never merges, `runner/cycle.py:1301`; the runner's update merge or resync is what moves it). Change: (1) new `runner/merge_wait.py`, standard library only: a pure function of (check conclusion, pull request state, merged, `mergeable_state`) answering `run`, `wait` or `skip`: `cancelled` is `skip` (no backup run, D-5554) and any other non-success conclusion `run`, both as today; a merged or closed pull request is `run`; an open one is `run` on `dirty` or `behind` and `wait` on `unknown`, `blocked`, `clean`, `unstable` and any other, missing or unreadable value. A small command-line entry (`python3 -m runner.merge_wait` with the four values as arguments) prints the answer. (2) The wait step calls it every 15 seconds: the list endpoint carries no `mergeable_state`, so the step reads the pull request's number from the list as today and then `repos/{owner}/{repo}/pulls/{number}` for `state`, `merged` and `mergeable_state`; a successful list call returning no pull request runs at once, as today; an API error on the list or the detail call (D-6061, Fable's R1) waits and retries every 15 seconds, a change from today (`:182` to `:184` turn a failed `gh` into `unknown` and run at once); an empty or unreadable `mergeable_state`, or a helper that fails or prints anything else, is `wait`; the fifteen-minute cap (60 rounds, then \"run anyway\") is kept. Every value reaches the shell through `env:` and is used only double-quoted; the gate's `permissions` (`:57` to `:60`, `pull-requests: read` already) gain nothing. (3) The workflow's header comment (`:4` to `:8`) says the gate also runs at once when the pull request is behind `main` or has a conflict (D-6053). Tests in a new `tests/test_runner_merge_wait.py` (no network; a case marked unchanged is an off-parity case, every other an on-switch case): dirty runs now; behind runs now; unknown, blocked and clean wait; merged or closed runs now; cancelled is no run and a non-success conclusion runs now (both unchanged); an empty `mergeable_state` waits; step-script cases that run the wait step's `run` text through bash (as `tests/test_ci_workflow.py` `test_the_wait_step_writes_run_false_only_for_a_cancelled_run` does), with stub `gh`, `python3` and `sleep` on `PATH`, in this file and not in `tests/test_workflow_shell.py`: an API error on the list or the detail call waits (it sleeps and calls again, and runs anyway after the 60th round; fails against `main`), and an empty pull request list runs now (unchanged); a workflow-text case that the wait step calls the helper, reads `pulls/{number}`, keeps the 60-round cap and that the gate job's `permissions` block is exactly `main`'s. Each on-switch case fails against `main`; each off-parity case is shown failing once with the new branch forced on (uncommitted run; command and result in the report). (D-6101) The cancelled and non-success exits stay in the step's shell before any helper or API call, so `tests/test_ci_workflow.py` `test_the_wait_step_writes_run_false_only_for_a_cancelled_run` passes unchanged. Pipelining (D-6053) is not built here. No Rust file changes, so `tests/coverage_floor.json` sets no floor. Update `docs/architecture.md` (the gate's merge wait) and `docs/decisions.md`. Plan change D-6100 (pre-claim routine, D-5996): a ChatGPT/Grok implementation draft checked by Opus against `main` is in `docs/handoff/drafts/T902.md`. Read docs/handoff/drafts/T902.md's 'Worker: read this first' header first; the goal and acceptance win over the draft.",
    "type": "harness",
    "phase": 1,
    "stage": "5",
@@ -58975,7 +58985,9 @@
     "T884",
     "T886",
     "T887",
-    "T888"
+    "T888",
+    "T903",
+    "T904"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -59000,7 +59012,8 @@
     "D-6053",
     "D-6061",
     "D-6100",
-    "D-6101"
+    "D-6101",
+    "D-6104"
    ],
    "cites": [],
    "budget": {
@@ -59021,7 +59034,7 @@
    "id": "T903",
    "slug": "delta-review",
    "title": "runner (harness): the reviewer after a findings round reviews the delta, behind a default-off switch",
-   "goal": "Plan change D-6060, amended by D-6061 (Fable's R3: T903 is the delta re-review only; the effort wiring is T904). After every unfinished owner of the files it owns (T883, T884, T886, T887, T888, T902) and T889 (D-6060). Today every reviewer reads the whole diff against `main` (`.github/workflows/backup-runner.yml` step 4, D-4720), which on a fix round costs two to eight times a clean review (D-6060 (C)). Change: (1) A `kit/runner.json` switch `delta_review` (default `false`, with its `_note`), read in `runner/__main__.py` like `smoke_ancestry` (`runner/__main__.py:460` to `:469`): off when the file or key is missing or unreadable or the value is not `true`; not a new `cycle.Config` field. On, the hand-off (`write_handoff`, `runner/__main__.py:803`) carries `\"delta_review\": true`; off, the hand-off JSON and every runner-log row are byte for byte today's (no new key). (2) Workflow text, read only when the hand-off carries `delta_review`. Scope: only the NEW reviewer of steps 4 and 4c after a `REVIEW-VERDICT: FINDINGS`. The reviewers of step 3c (resync), 5a, 5b, `review_missing` and a suites red, and any round with no recorded reviewed head, review the whole diff as today; step 4's \"reviews the whole diff against main as usual (D-4720)\" sentence names this one exception. The reviewed head is reviewer 1's own `git rev-parse HEAD` (D-6101). Before the fix-round worker starts, the session runs `git rev-parse HEAD` on the task branch only as a mismatch check and gives reviewer 1's head and report to reviewer 2; on any mismatch or missing value the whole diff is reviewed. Reviewer 2 verifies each finding as fixed or not and reads `git diff <reviewed head>..HEAD` plus the whole current diff against `main` of every file the fix touched, deletions and renames included (`git diff --name-status <reviewed head>..HEAD`). With no recorded head, or a merge commit in `<reviewed head>..HEAD`, reviewer 2 reviews the whole diff as today. Reviewer 2 still runs `git rev-parse HEAD` itself and approves the new head; the `--after` proof is unchanged (D-3728). T886's DOC-ONLY rule is unchanged. The new sentences are present but inert while the switch is off. Insertions only, so the pinned text survives: `tests/test_runner_model_window.py:298` to `:299`, `tests/test_runner_review_proof.py:286` to `:292`, `tests/test_runner_after_smoke.py:249` to `:257` and T883 to T888's sentence tests. (3) T903 rewrites `kit/plan.lock` (`python3 scripts/check_plan_lock.py --write`) for `kit/runner.json` and adds a `docs/decisions.md` entry. The switch stays off here; turning it on is a later plan change (D-6060). Tests in a new `tests/test_runner_delta_review.py` (pure, no network): the switch off, missing or not `true`, the hand-off is exactly today's keys and values and no runner-log row gains a key; on, the hand-off carries `delta_review`; workflow-text cases that each new sentence is read only when the hand-off carries it, that `claude_args` is `main`'s, that the delta text is scoped to the NEW reviewer of steps 4 and 4c after a findings verdict, names reviewer 1's `rev-parse` as the base, the session's `git rev-parse HEAD` before the fix-round worker as the mismatch check, reviewer 1's report, `git diff <reviewed head>..HEAD`, `--name-status`, the touched files' whole diff, the whole-diff fallback on no recorded head or a merge commit, and the approval of the new head, and that the 3c, 5a, 5b, `review_missing` and suites-red reviewers keep the whole diff. Each on-switch case fails against `main`; each off-parity case is shown failing once with the new branch forced on (uncommitted run; command and result in the report). (D-6101) Every other `tests/test_runner_*.py`, `tests/test_ci_workflow.py` and `tests/test_workflow_shell.py` case passes unchanged. No Rust file changes, so `tests/coverage_floor.json` sets no floor. Update `docs/architecture.md` (the hand-off and step 4) and `docs/decisions.md`. Plan change D-6100 (pre-claim routine, D-5996): a ChatGPT/Grok implementation draft checked by Opus against `main` is in `docs/handoff/drafts/T903.md`. Read docs/handoff/drafts/T903.md's 'Worker: read this first' header first; the goal and acceptance win over the draft.",
+   "goal": "Plan change D-6060, amended by D-6061 (Fable's R3: T903 is the delta re-review only; the effort wiring is T904). After every unfinished owner of the files it owns (T883, T884, T886, T887 and T888) and T889 (D-6060; D-6104 moved T902 after this task). Today every reviewer reads the whole diff against `main` (`.github/workflows/backup-runner.yml` step 4, D-4720), which on a fix round costs two to eight times a clean review (D-6060 (C)). Change: (1) A `kit/runner.json` switch `delta_review` (default `false`, with its `_note`), read in `runner/__main__.py` like `smoke_ancestry` (`runner/__main__.py:460` to `:469`): off when the file or key is missing or unreadable or the value is not `true`; not a new `cycle.Config` field. On, the hand-off (`write_handoff`, `runner/__main__.py:803`) carries `\"delta_review\": true`; off, the hand-off JSON and every runner-log row are byte for byte today's (no new key). (2) Workflow text, read only when the hand-off carries `delta_review`. Scope: only the NEW reviewer of steps 4 and 4c after a `REVIEW-VERDICT: FINDINGS`. The reviewers of step 3c (resync), 5a, 5b, `review_missing` and a suites red, and any round with no recorded reviewed head, review the whole diff as today; step 4's \"reviews the whole diff against main as usual (D-4720)\" sentence names this one exception. The reviewed head is reviewer 1's own `git rev-parse HEAD` (D-6101). Before the fix-round worker starts, the session runs `git rev-parse HEAD` on the task branch only as a mismatch check and gives reviewer 1's head and report to reviewer 2; on any mismatch or missing value the whole diff is reviewed. Reviewer 2 verifies each finding as fixed or not and reads `git diff <reviewed head>..HEAD` plus the whole current diff against `main` of every file the fix touched, deletions and renames included (`git diff --name-status <reviewed head>..HEAD`). With no recorded head, or a merge commit in `<reviewed head>..HEAD`, reviewer 2 reviews the whole diff as today. Reviewer 2 still runs `git rev-parse HEAD` itself and approves the new head; the `--after` proof is unchanged (D-3728). T886's DOC-ONLY rule is unchanged. The new sentences are present but inert while the switch is off. Insertions only, so the pinned text survives: `tests/test_runner_model_window.py:298` to `:299`, `tests/test_runner_review_proof.py:286` to `:292`, `tests/test_runner_after_smoke.py:249` to `:257` and T883 to T888's sentence tests. (3) T903 rewrites `kit/plan.lock` (`python3 scripts/check_plan_lock.py --write`) for `kit/runner.json` and adds a `docs/decisions.md` entry. The switch stays off here; turning it on is a later plan change (D-6060). Tests in a new `tests/test_runner_delta_review.py` (pure, no network): the switch off, missing or not `true`, the hand-off is exactly today's keys and values and no runner-log row gains a key; on, the hand-off carries `delta_review`; workflow-text cases that each new sentence is read only when the hand-off carries it, that `claude_args` is `main`'s, that the delta text is scoped to the NEW reviewer of steps 4 and 4c after a findings verdict, names reviewer 1's `rev-parse` as the base, the session's `git rev-parse HEAD` before the fix-round worker as the mismatch check, reviewer 1's report, `git diff <reviewed head>..HEAD`, `--name-status`, the touched files' whole diff, the whole-diff fallback on no recorded head or a merge commit, and the approval of the new head, and that the 3c, 5a, 5b, `review_missing` and suites-red reviewers keep the whole diff. Each on-switch case fails against `main`; each off-parity case is shown failing once with the new branch forced on (uncommitted run; command and result in the report). (D-6101) Every other `tests/test_runner_*.py`, `tests/test_ci_workflow.py` and `tests/test_workflow_shell.py` case passes unchanged. No Rust file changes, so `tests/coverage_floor.json` sets no floor. Update `docs/architecture.md` (the hand-off and step 4) and `docs/decisions.md`. Plan change D-6100 (pre-claim routine, D-5996): a ChatGPT/Grok implementation draft checked by Opus against `main` is in `docs/handoff/drafts/T903.md`. Read docs/handoff/drafts/T903.md's 'Worker: read this first' header first; the goal and acceptance win over the draft.",
    "type": "harness",
    "phase": 1,
    "stage": "5",
@@ -59032,8 +59045,7 @@
     "T886",
     "T887",
     "T888",
-    "T889",
-    "T902"
+    "T889"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -59060,7 +59072,8 @@
     "D-6060",
     "D-6061",
     "D-6100",
-    "D-6101"
+    "D-6101",
+    "D-6104"
    ],
    "cites": [],
    "budget": {
@@ -59081,7 +59094,7 @@
    "id": "T904",
    "slug": "effort-wiring",
    "title": "runner (harness): the hand-off carries effort for the worker only, behind a default-off task list",
-   "goal": "Plan change D-6060, split by D-6061 (Fable's R2 and R3: the effort wiring, moved out of T903). After T903 and its dependencies (T883, T884, T886, T887, T888, T889, T902), every unfinished owner of the files it owns. Today `effort` in `kit/tasks.json` is a label only (D-6060's finding). Change, in this order: (a) Settle, from the installed Claude Code CLI and the pinned `anthropics/claude-code-action` (v1.0.271), their own help text, schema or source in this job, not memory or a web page, how effort is set per session and per Agent subagent, and whether a subagent inherits the session's effort. Write no guess (D-4761). Record the evidence (command, version, the output lines) in `docs/decisions.md`. If a subagent inherits the session's effort, lowering the session would silently lower every worker and reviewer; if no way exists to set effort for the worker subagent alone, stop and report `PLAN GAP:` with that evidence and build nothing of (b) to (d). (b) A `kit/runner.json` key `effort_tasks` (a list of task IDs, default `[]`, with its `_note`); empty, the hand-off JSON and every runner-log row are byte for byte today's (no new key). The hand-off (`write_handoff`, `runner/__main__.py:803`) carries `effort` (the task's `effort`) only for a listed task with `attempts == 0` that is not a resync. A free requeue (API death, usage limit, outage, first plan-gap strike, `--requeue`) leaves `attempts` at 0, so it keeps `effort`; a resync carries none (D-6061). Step 3 of `.github/workflows/backup-runner.yml` gains a sentence, read only when the hand-off carries `effort`, that applies it to that attempt's worker subagent only; the session, every reviewer and the runner's own calls keep today's effort, and `claude_args` is unchanged. (c) Read `effort_tasks` in `runner/__main__.py` like `smoke_ancestry` (`runner/__main__.py:460` to `:469`): `[]` when the file or key is missing or unreadable or the value is not a list of strings; not a new `cycle.Config` field. (d) Each `--after` row of that attempt (the held rows, the final row and the safety step's) gets `effort_applied` from a new `--after` argument `--effort-applied`. `--after` reads the hand-off's `effort` key before `close_handoff` (`runner/__main__.py:1184`): a hand-off without it adds no key; with it and no argument, `effort_applied` is `unknown`, never the task's label. No claim or `--renew` row gains a key. Step 5's text tells the session to pass `--effort-applied` when the hand-off carries `effort`. Workflow text is insertions only, so the pinned text survives (`tests/test_runner_model_window.py:298` to `:299`, `tests/test_runner_review_proof.py:286` to `:292`, `tests/test_runner_after_smoke.py:249` to `:257`, T883 to T888's and T903's sentence tests). T904 rewrites `kit/plan.lock` (`python3 scripts/check_plan_lock.py --write`) for `kit/runner.json`. The list stays empty here; the effort trial's plan change fills it (D-6060 (D)). Tests in a new `tests/test_runner_effort.py` (pure, no network): the list empty or missing, the hand-off is exactly today's keys and values and no row gains a key; a listed task on attempt 1 carries its `effort` and its rows record the passed value, `unknown` when none is passed; a listed free requeue (`attempts` 0) carries it; a listed retry, a listed resync and an unlisted task carry none; no claim or `--renew` row gains a key; workflow-text cases that the effort sentence is read only when the hand-off carries `effort`, names the worker only and never a reviewer or the session's `claude_args`, that `claude_args` is `main`'s, and that step 5 names `--effort-applied`. Each on-switch case fails against `main`; each off-parity case is shown failing once with the new branch forced on (uncommitted run; command and result in the report). (D-6101) Every other `tests/test_runner_*.py`, `tests/test_ci_workflow.py` and `tests/test_workflow_shell.py` case passes unchanged. No Rust file changes, so `tests/coverage_floor.json` sets no floor. Update `docs/architecture.md` (the hand-off and `--after`) and `docs/decisions.md`. Plan change D-6100 (pre-claim routine, D-5996): a ChatGPT/Grok implementation draft checked by Opus against `main` is in `docs/handoff/drafts/T904.md`. Read docs/handoff/drafts/T904.md's 'Worker: read this first' header first; the goal and acceptance win over the draft.",
+   "goal": "Plan change D-6060, split by D-6061 (Fable's R2 and R3: the effort wiring, moved out of T903). After T903 and its dependencies (T883, T884, T886, T887, T888 and T889; D-6104 moved T902 after this task), every unfinished owner of the files it owns. Today `effort` in `kit/tasks.json` is a label only (D-6060's finding). Change, in this order: (a) Settle, from the installed Claude Code CLI and the pinned `anthropics/claude-code-action` (v1.0.271), their own help text, schema or source in this job, not memory or a web page, how effort is set per session and per Agent subagent, and whether a subagent inherits the session's effort. Write no guess (D-4761). Record the evidence (command, version, the output lines) in `docs/decisions.md`. If a subagent inherits the session's effort, lowering the session would silently lower every worker and reviewer; if no way exists to set effort for the worker subagent alone, stop and report `PLAN GAP:` with that evidence and build nothing of (b) to (d). (b) A `kit/runner.json` key `effort_tasks` (a list of task IDs, default `[]`, with its `_note`); empty, the hand-off JSON and every runner-log row are byte for byte today's (no new key). The hand-off (`write_handoff`, `runner/__main__.py:803`) carries `effort` (the task's `effort`) only for a listed task with `attempts == 0` that is not a resync. A free requeue (API death, usage limit, outage, first plan-gap strike, `--requeue`) leaves `attempts` at 0, so it keeps `effort`; a resync carries none (D-6061). Step 3 of `.github/workflows/backup-runner.yml` gains a sentence, read only when the hand-off carries `effort`, that applies it to that attempt's worker subagent only; the session, every reviewer and the runner's own calls keep today's effort, and `claude_args` is unchanged. (c) Read `effort_tasks` in `runner/__main__.py` like `smoke_ancestry` (`runner/__main__.py:460` to `:469`): `[]` when the file or key is missing or unreadable or the value is not a list of strings; not a new `cycle.Config` field. (d) Each `--after` row of that attempt (the held rows, the final row and the safety step's) gets `effort_applied` from a new `--after` argument `--effort-applied`. `--after` reads the hand-off's `effort` key before `close_handoff` (`runner/__main__.py:1184`): a hand-off without it adds no key; with it and no argument, `effort_applied` is `unknown`, never the task's label. No claim or `--renew` row gains a key. Step 5's text tells the session to pass `--effort-applied` when the hand-off carries `effort`. Workflow text is insertions only, so the pinned text survives (`tests/test_runner_model_window.py:298` to `:299`, `tests/test_runner_review_proof.py:286` to `:292`, `tests/test_runner_after_smoke.py:249` to `:257`, T883 to T888's and T903's sentence tests). T904 rewrites `kit/plan.lock` (`python3 scripts/check_plan_lock.py --write`) for `kit/runner.json`. The list stays empty here; the effort trial's plan change fills it (D-6060 (D)). Tests in a new `tests/test_runner_effort.py` (pure, no network): the list empty or missing, the hand-off is exactly today's keys and values and no row gains a key; a listed task on attempt 1 carries its `effort` and its rows record the passed value, `unknown` when none is passed; a listed free requeue (`attempts` 0) carries it; a listed retry, a listed resync and an unlisted task carry none; no claim or `--renew` row gains a key; workflow-text cases that the effort sentence is read only when the hand-off carries `effort`, names the worker only and never a reviewer or the session's `claude_args`, that `claude_args` is `main`'s, and that step 5 names `--effort-applied`. Each on-switch case fails against `main`; each off-parity case is shown failing once with the new branch forced on (uncommitted run; command and result in the report). (D-6101) Every other `tests/test_runner_*.py`, `tests/test_ci_workflow.py` and `tests/test_workflow_shell.py` case passes unchanged. No Rust file changes, so `tests/coverage_floor.json` sets no floor. Update `docs/architecture.md` (the hand-off and `--after`) and `docs/decisions.md`. Plan change D-6100 (pre-claim routine, D-5996): a ChatGPT/Grok implementation draft checked by Opus against `main` is in `docs/handoff/drafts/T904.md`. Read docs/handoff/drafts/T904.md's 'Worker: read this first' header first; the goal and acceptance win over the draft.",
    "type": "harness",
    "phase": 1,
    "stage": "5",
@@ -59093,7 +59106,6 @@
     "T887",
     "T888",
     "T889",
-    "T902",
     "T903"
    ],
    "model": "claude-opus-5-5",
@@ -59121,7 +59133,8 @@
     "D-6060",
     "D-6061",
     "D-6100",
-    "D-6101"
+    "D-6101",
+    "D-6104"
    ],
    "cites": [],
    "budget": {
@@ -59149,7 +59162,8 @@
    "module": null,
    "deps": [
     "T888",
-    "T910"
+    "T910",
+    "T913"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -59167,7 +59181,8 @@
     "docs/code-docs.md",
     "runner/verify.py",
     "runner/outbox.py",
-    "tests/test_runner_live.py"
+    "tests/test_runner_live.py",
+    "docs/handoff/drafts/T908.md"
    ],
    "requirements": [],
    "tests": [],
@@ -59176,13 +59191,15 @@
     "D-6068",
     "D-6074",
     "D-6086",
-    "D-6101"
+    "D-6101",
+    "D-6103",
+    "D-6104"
    ],
    "cites": [],
    "budget": {
     "files": 3,
     "lines": 500,
-    "context_pct": 42
+    "context_pct": 47
    },
    "checks": [
     "Ci",
@@ -59191,7 +59208,7 @@
    ],
    "branch": "claude/task/T908-chance-failure-rerun",
    "prompt": "kit/prompts/T908.md",
-   "acceptance": "`python3 -m pytest tests/test_runner_chance_rerun.py` passes, the new cases failing against `main`'s runner; every other `tests/test_runner_*.py` passes unchanged; `git diff origin/main -- runner/cycle.py .github/ kit/state_schema.json` is empty. D-6101: an item found on `claude/kit-state` more than 10 minutes after its commit is judged as today with no POST, with a test. D-6101 (Fable's ruling 2): On an empty main read, `github_env.py` re-reads at 30, 60 and 120 s before reporting `vendor_outage`; a test pins the bound with a fake clock."
+   "acceptance": "`python3 -m pytest tests/test_runner_chance_rerun.py` passes, the new cases failing against `main`'s runner; every other `tests/test_runner_*.py` passes unchanged; `git diff origin/main -- runner/cycle.py .github/ kit/state_schema.json` is empty. D-6101: an item found on `claude/kit-state` more than 10 minutes after its commit is judged as today with no POST, with a test. D-6103 (Fable's ruling 1): D-6101 ruling 2's re-reads of an unread main are T913's (at 10, 20 and 40 s since D-6103), which this task waits for. D-6103 (Fable's ruling 5, F10): An update merge or resync while a chance re-run is in flight is accepted (the new head gets fresh checks and its own one re-run); a test pins that a pending report on the old head takes the usual `_update_step` path; no `cycle.py` change. D-6103 (F11): The 10 minutes count from the commit that first added `outbox/<id>.md` (the earliest commit touching either path), and a failed read of either path means no POST and today's answer; tests for a moved marker and a failed read. D-6103 (F12): `locations` normalises each row as `log_excerpt` does (ANSI, control, `LOG_STAMP`) and skips `##[group]`\u2026`##[endgroup]` content; a fixture uses timestamped and coloured raw rows, and a `##[error]` in a step other than the API's failed step means no re-run. D-6103 (F13): Just before the POST, re-read the PR head and the task on freshly fetched state: still MERGE_PENDING, the head equal to the failed run's `head_sha` and to `reviewed_sha` (or the last update `to`), and run attempt 1; otherwise no POST; a test where the head moves during a reservation retry. Plan change D-6104 (drafts policy, Fable's ruling 4): a ChatGPT implementation draft (DRAFTS-3), its anchors script-checked against `main`, is in `docs/handoff/drafts/T908.md`. Read docs/handoff/drafts/T908.md's 'Worker: read first' header first; the goal and acceptance win over the draft."
   },
   {
    "id": "T909",
@@ -59296,6 +59313,59 @@
    "branch": "claude/task/T910-smoke-exit-verdict",
    "prompt": "kit/prompts/T910.md",
    "acceptance": "`python3 -m pytest tests/test_runner_after_smoke.py tests/test_runner_handin_smoke.py tests/test_runner_smoke_reuse.py tests/test_prehandin.py` passes, the new cases failing against `main`'s runner; every other `tests/test_runner_*.py` passes unchanged; exits 2, 3, 101 and a signal are red, 124 and no result are let through, an empty main ends `vendor_outage` with nothing pushed and attempts unchanged, and the prehandin child sees none of `SMOKE_DROPPED_ENV`; `git diff origin/main -- runner/__main__.py runner/cycle.py .github/ kit/state_schema.json` is empty."
+  },
+  {
+   "id": "T913",
+   "slug": "main-reread-waits",
+   "title": "runner (harness): an unread main is re-read at 10, 20 and 40 s with a short fetch timeout, and T910's test gaps are closed",
+   "goal": "Plan change D-6103 (PF-NEXT8F and CR-T910, Opus-verified; Fable's rulings 1, 4 and 6; reverses D-6101 ruling 2's \"no new task\" and takes its re-reads from T908, at 10, 20 and 40 s as Fable later amended; amends D-6089 (2) and (6); D-3530, D-6021). T910 (D-6089) left `_handin_main` (`runner/github_env.py:2901`) re-reading an unread main `MAIN_REREADS` (`:252`) times `SMOKE_POLL` (5 s, `:104`) apart, about 15 s, and an uncaught fetch timeout (`main_head` `:1322` \u2192 `_fetch` `:1018` \u2192 `_run(timeout=600)` raises `TimeoutExpired`); a blind review of T910 found five mutations its tests let survive. Change, in `runner/github_env.py` and `tests/test_runner_after_smoke.py` only: (1) On an empty or failed main read, `_handin_main` re-reads at 10, 20 and 40 s: a new constant `MAIN_REREAD_WAITS = (10, 20, 40)` gives the waits, `MAIN_REREADS` becomes `len(MAIN_REREAD_WAITS)`, and `SMOKE_POLL` is never changed (it also paces the smoke polls, `:1577`, `:3007`). A `subprocess.TimeoutExpired` or `RuntimeError` from `main_head()` at hand-in (`collect_result`'s first read, `:2849`, and every re-read) counts as an unread main, and main's hand-in fetch gets a 30 s timeout, a new constant `MAIN_FETCH_TIMEOUT = 30` (other `_fetch` callers keep 600 s); still unread after the last wait, the outcome is `vendor_outage` as today (nothing pushed, attempts unchanged). Only a submitted hand-in re-reads: a non-submitted outcome still reads main once, and `test_a_non_submitted_outcome_reads_main_once` (`tests/test_runner_after_smoke.py:371` to `:376`) passes unchanged (Fable's ruling 4: no widening; the kept-WIP residual is D-6101's). (2) `SMOKE_DROPPED_ENV` (`:247`) adds `CLAUDE_CODE_OAUTH_TOKEN` and `ANTHROPIC_API_KEY` (smoke and the tests need neither, `tests/test_quota_probe.py:29`; T888's suite children reuse the constant, so this lands first); D-6089 (6) is amended. (3) `_gate_call` (`:202`) matches only `bash <path ending /prehandin.sh>` after an optional `env K=V\u2026` prefix, so `git show <sha>:scripts/prehandin.sh` (`:1026`) no longer gets `_gate_env` and the 240 s timeout. (4) The `AFTER_SMOKE_RED` comment (`:131`, \"(smoke exit 1)\") says any finished exit but 0 or 124 (not timed out) is red, D-6089. (5) T910's test gaps are closed; the full list is in the acceptance, and each new test fails on the mutation it names. Spec change (CLAUDE.md rule 6, logged under D-6103): the two sleep assertions `sleeps == [ge.SMOKE_POLL] * 3` (`:339`) and `sleeps == [ge.SMOKE_POLL] * empty` (`:360`) become `list(ge.MAIN_REREAD_WAITS)` and `list(ge.MAIN_REREAD_WAITS[:empty])`; no other existing assertion changes, and any that would is a `PLAN GAP:` report. No workflow, `runner/__main__.py`, `runner/cycle.py` or state-schema change. No Rust file changes, so `tests/coverage_floor.json` sets no floor. Update `docs/architecture.md` (the runner's hand-in smoke) and `docs/decisions.md`. Plan change D-6104 (drafts policy, Fable's ruling 4): a ChatGPT implementation draft (DRAFTS-3), its anchors script-checked against `main`, is in `docs/handoff/drafts/T913.md`. Read docs/handoff/drafts/T913.md's 'Worker: read first' header first; the goal and acceptance win over the draft.",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T910"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness",
+    "security"
+   ],
+   "owns": [
+    "runner/github_env.py",
+    "tests/test_runner_after_smoke.py"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "scripts/smoke.sh",
+    "docs/handoff/drafts/T913.md"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-3530",
+    "D-6021",
+    "D-6089",
+    "D-6101",
+    "D-6103",
+    "D-6104"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 2,
+    "lines": 250,
+    "context_pct": 31
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T913-main-reread-waits",
+   "prompt": "kit/prompts/T913.md",
+   "acceptance": "`python3 -m pytest tests/test_runner_after_smoke.py tests/test_runner_handin_smoke.py tests/test_runner_smoke_reuse.py tests/test_prehandin.py` passes, the new cases failing against `main`'s runner; every other `tests/test_runner_*.py` passes unchanged; `git diff origin/main -- runner/__main__.py runner/cycle.py .github/ kit/state_schema.json` is empty. D-6103 (Fable's ruling 1, F01): an empty or failed main read is re-read at 10, 20 and 40 s (a fake clock records exactly `MAIN_REREAD_WAITS`, with no wait after the read that worked), never `SMOKE_POLL`; only the sleep assertions at `:339` and `:360` change. T910's test gaps (CR-T910, Opus-verified), each closed with a test: CR-01, a test drives `GitHubEnv.prehandin` through the real `run_command` with fake token vars, where main's gate script exits 1 if any is set, and asserts the hand-in is not red (renaming the temp gate to `gate.sh` fails it); CR-03, 123 and 125 (`timed_out` false) join the red parametrize; CR-04, the gate-child test sets `CARGO_TARGET_DIR` and `CARGO_INCREMENTAL` and asserts the gate sees them unchanged (giving the gate `_smoke_env()` fails it); CR-05, assert `changed == []` and `commits_ahead is None` on the unread-main `vendor_outage` result; CR-06, one `pre_smoke` case whose `pre_run` returns -9 ends with a red after-smoke verdict; CR-07, `_handin_main` treats `TimeoutExpired` or `RuntimeError` from `main_head()` as an unread main, and main's hand-in fetch gets a `MAIN_FETCH_TIMEOUT` (30 s) timeout, with a test; CR-08, `_gate_call` matches only `bash <path ending /prehandin.sh>` (after an optional `env K=V\u2026` prefix), with a test that `git show \u2026:scripts/prehandin.sh` is not a gate call; CR-10, the `AFTER_SMOKE_RED` comment says any finished exit but 0 or 124 (not timed out) is red, D-6089; N1, a test pins `max(sum(MAIN_REREAD_WAITS) + (len(MAIN_REREAD_WAITS) + 1) * MAIN_FETCH_TIMEOUT + PREHANDIN_TIMEOUT, SMOKE_WAIT) < 600`, with `MAIN_REREAD_WAITS == (10, 20, 40)` and `MAIN_FETCH_TIMEOUT == 30` (the remaining smoke wait is not a further 120 s: `_await_after_smoke` waits until `wait_from + smoke_wait`, `SMOKE_WAIT` 450 s from the runner call's start, `runner/github_env.py:105`, `:1001`, `:2995`, so the reads and the gate eat into it). D-6103 (Fable's ruling 6, CR-02): `SMOKE_DROPPED_ENV` adds `CLAUDE_CODE_OAUTH_TOKEN` and `ANTHROPIC_API_KEY`, with a test that neither the smoke nor the gate child sees them (fake values only, never printed). CR-09 and CR-11 are logged residuals, not built."
   }
  ]
 }
