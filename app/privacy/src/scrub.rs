@@ -677,18 +677,17 @@ fn age_guard(tokens: &[Token]) -> Vec<bool> {
         }) else {
             continue;
         };
-        if yields(tokens, &ahead, found) {
-            guard[i..found].fill(true);
-            continue;
-        }
-        let mut end = found;
+        let mut end = found + 1;
         let tail = |k: usize| on(TAIL_WORDS, &word(k)) || on(SCHOOL_WORDS, &word(k));
-        while end + 1 < tokens.len().min(found + 4) && open(end) && tail(end + 1) {
+        while end < tokens.len().min(found + 4) && open(end - 1) && tail(end) {
             end += 1;
         }
-        let hole = hole.unwrap_or(end + 1);
-        guard[i..hole.min(end + 1)].fill(true);
-        guard[(hole + 1).min(end + 1)..=end].fill(true);
+        if yields(tokens, &ahead, found) {
+            end = found;
+        }
+        let hole = hole.unwrap_or(end);
+        guard[i..hole.min(end)].fill(true);
+        guard[(hole + 1).min(end)..end].fill(true);
     }
     guard
 }
