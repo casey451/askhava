@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-30T23:56:54Z by runner 6e33679e2ba7 (actions).
+Updated 2026-11-30T23:58:24Z by runner 0d1f0c763ec4 (actions).
 
-**Building: T922 in progress since 23:08Z; 723 of 855 done; week 57% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T922 in progress since 23:08Z; 724 of 855 done; week 57% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 723 of 855 build tasks (owner gates not counted)
+- **Tasks done:** 724 of 855 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T922 claimed 23:08Z, lease until 02:56Z
 - **Week:** 57% used, 80.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:55Z, 1 min before this update
+- **Last run:** 23:57Z, 0 min before this update
 - **Keeper:** last ran 23:48Z, next wake 02:34Z
 
 ## Needs attention
@@ -35,13 +35,13 @@ Checks: success, Lint and slow tests: success, Python: failure, Coverage: succes
 - BLOCKED T919: plan gap reported: PLAN GAP: app/intake/src/tests/age_stop_review_missed.rs:157 (T918's test, not owned by T919) pins ("I'm 12, minutes away", U13) in KEPT_UNTIL_T919, checked by td_int_61_age_stop_review_missed_kept_until_t919; kit/prompts/T919.md:9,11 and docs/handoff/drafts/AGEFIX/RULINGS.md:24 require AGE2-017 to return None. Smallest plan change: give T919 ownership of age_stop_review_missed.rs (move that one row to its false-stop rows, with a decisions.md entry). The other three rows stay Under13 (RULINGS.md section 5). Reviewer confirmed.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T919 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 8 problem(s) on tasks still to run (+369 on DONE tasks); first: T922: measures 48% of the window, over its 45% limit; trim its reads or split it
+- Strict plan check red: 7 problem(s) on tasks still to run (+369 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T919 | intake: the own-age stop stops purging adults on non-age num | BLOCKED | 1 | 2 min | 22:59Z | PLAN GAP: app/intake/src/tests/age_stop_review_missed.rs:157 (T918's test, not owned by T919) pins ("I'm 12, minutes awa |
-| T921 | runner (harness): fail closed on sensitive or unknown review | MERGE_PENDING | 1 | 50 min | 22:25Z |  |
+| T921 | runner (harness): fail closed on sensitive or unknown review | done | 1 | 50 min | 22:25Z |  |
 | T918 | intake: the own-age stop never panics on a cut-off sentence  | done | 1 | 62 min | 21:55Z |  |
 | T849 | server: the e2e web binary serves J1/J2 business time from t | check_failed | 6 | 75 min | 20:43Z | PLAN GAP: tests/e2e/j1_homeowner.spec.ts:302 (not owned by T849; the per-IP limit is in app/portals/src/pick_flow.rs:846 |
 | T917 | privacy: the scrubber's age guard never lets a phone or addr | done | 2 | 90 min | 20:12Z | Reviewer 2 on head 01222a4bc7afb6c4a84712392fa72ad423ae249f: both earlier findings fixed, but two new findings: / 1. app |
@@ -59,7 +59,6 @@ Checks: success, Lint and slow tests: success, Python: failure, Coverage: succes
 | T913 | runner (harness): an unread main is re-read at 10, 20 and 40 | done | 1 | 43 min | 05:14Z |  |
 | T887 | runner (harness): a flat worker budget per attempt, measured | done | 1 | 39 min | 03:55Z |  |
 | T889 | runner (harness): the over-budget and suites-failed outcomes | done | 1 | 29 min | 02:38Z |  |
-| T886 | runner (harness): a reviewer may commit a doc-only fix after | done | 5 | 28 min | 23:58Z | Reviewer after the findings round still ended REVIEW-VERDICT: FINDINGS (head 5f5be9b6d662125f41c513474efac4f10426cee1).  |
 
 ### Plan and harness merges on main
 - 21:59Z Plan: T920 drops its line cite into the shared lib.rs; T849 plan fix (D-6207) (#1615)
@@ -77,7 +76,7 @@ Checks: success, Lint and slow tests: success, Python: failure, Coverage: succes
 ## Progress (requirements verified)
 
 **Requirements verified:** 467 of 736 (63.5%) · partial 260 · unstarted 9
-**Tasks merged (throughput only):** 723 of 855
+**Tasks merged (throughput only):** 724 of 855
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -113,7 +112,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 366 of 427 done
+- stage 5: 367 of 427 done
 - stage 6: 0 of 76 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
