@@ -1,0 +1,4 @@
+TESTS-5 run on main 4f1ea11 (throwaway worktree, local PostgreSQL 16). Files unchanged.
+T897 tests/test_runner_quiet_commit.py: 28 passed, 4 failed (the rule-(b) proofs T897 adds).
+T891 app/server/tests/clock_composition_portal.rs: does not compile on main; it imports askhava_server::build_router_with_clock, which T849 adds (T891 waits for T849). Expected.
+T864 tests/integration/tests/web_dispatch_zip.rs and T858 tests/integration/tests/web_chat_order_steps.rs: do not compile on main; they import askhava_intake::api::{WebTurn, check_code_replay, web_dispatch, WEB_DESCRIBE_AGAIN_TEMPLATE}, the web-dispatch API their predecessor intake tasks add. Expected; check the names against the merged predecessors at claim.

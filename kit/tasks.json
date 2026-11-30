@@ -56405,7 +56405,8 @@
     "D-6036",
     "D-6038",
     "D-6091",
-    "D-6115"
+    "D-6115",
+    "D-6209"
    ],
    "cites": [],
    "budget": {
@@ -56420,7 +56421,7 @@
    ],
    "branch": "claude/task/T864-web-dispatch-zip",
    "prompt": "kit/prompts/T864.md",
-   "acceptance": "Every existing test passes unchanged; a web request after the code reaches the coverage line with every reply returned for the page and no new homeowner outbox rows after the code (`open_verified` still queues the consent text, `web_chat.rs:779` to `:794`); a 911 or INT-038 hit in the replay keeps nothing; steps 4 and 5 run through the new seam with every `TextIn` test unchanged; the replayed description is scrubbed and kept once; two Opus review rounds. `docs/handoff/drafts/T864.md` is an unrun implementation draft (DRAFTS-6, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it.",
+   "acceptance": "Every existing test passes unchanged; a web request after the code reaches the coverage line with every reply returned for the page and no new homeowner outbox rows after the code (`open_verified` still queues the consent text, `web_chat.rs:779` to `:794`); a 911 or INT-038 hit in the replay keeps nothing; steps 4 and 5 run through the new seam with every `TextIn` test unchanged; the replayed description is scrubbed and kept once; two Opus review rounds. `docs/handoff/drafts/T864.md` is an unrun implementation draft (DRAFTS-6, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-5/web_dispatch_zip.rs.txt`), and the overseer ran them on main (does not compile until the web-dispatch API lands; check names at claim; `docs/handoff/drafts/TESTS-5/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts.",
    "copy": true
   },
   {
@@ -56481,7 +56482,8 @@
     "D-6091",
     "D-6101",
     "D-6115",
-    "D-6146"
+    "D-6146",
+    "D-6209"
    ],
    "cites": [],
    "budget": {
@@ -56496,7 +56498,7 @@
    ],
    "branch": "claude/task/T858-web-dispatch-questions",
    "prompt": "kit/prompts/T858.md",
-   "acceptance": "TD-INT-30's golden test passes in-process; every existing test passes unchanged; no new homeowner outbox rows after the code; one golden list per path (regular, urgent regular, emergency, night with SAFE); the photo and design markers are written once on a page result; two Opus review rounds. Every page reply during a page-warned hold leads with the INT-004 words; an under-13 page age stop forgets the session in the same transaction; a retried POST whose message_id was applied re-shows the current question from durable markers and stores nothing; after an under-13 stop a retry gets the fresh-chat start (D-6091, D-6101). D-6101 (Fable's ruling 1): The page re-ask after an unusable timing or choice reply calls order_dispatch's `timing_answer` decision (`order_dispatch.rs:1405`, inside `timing_answer`, `:1368`; an anchor-only correction of the ruling's `:1404`, a closing `};`), never a copy. `docs/handoff/drafts/T858.md` is an unrun implementation draft (DRAFTS-6, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6146: `photos::reshow` is at least `pub(crate)`, so T875's no-quotes LIST re-ask in `web_dispatch.rs` can call it."
+   "acceptance": "TD-INT-30's golden test passes in-process; every existing test passes unchanged; no new homeowner outbox rows after the code; one golden list per path (regular, urgent regular, emergency, night with SAFE); the photo and design markers are written once on a page result; two Opus review rounds. Every page reply during a page-warned hold leads with the INT-004 words; an under-13 page age stop forgets the session in the same transaction; a retried POST whose message_id was applied re-shows the current question from durable markers and stores nothing; after an under-13 stop a retry gets the fresh-chat start (D-6091, D-6101). D-6101 (Fable's ruling 1): The page re-ask after an unusable timing or choice reply calls order_dispatch's `timing_answer` decision (`order_dispatch.rs:1405`, inside `timing_answer`, `:1368`; an anchor-only correction of the ruling's `:1404`, a closing `};`), never a copy. `docs/handoff/drafts/T858.md` is an unrun implementation draft (DRAFTS-6, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6146: `photos::reshow` is at least `pub(crate)`, so T875's no-quotes LIST re-ask in `web_dispatch.rs` can call it. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-5/web_chat_order_steps.rs.txt`), and the overseer ran them on main (does not compile until the web-dispatch API lands; check names at claim; `docs/handoff/drafts/TESTS-5/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T859",
@@ -58624,7 +58626,8 @@
     "D-6034",
     "D-6039",
     "D-6089",
-    "D-6115"
+    "D-6115",
+    "D-6209"
    ],
    "cites": [],
    "budget": {
@@ -58639,7 +58642,7 @@
    ],
    "branch": "claude/task/T891-clock-composition-portal",
    "prompt": "kit/prompts/T891.md",
-   "acceptance": "`cargo test -p askhava-server --test clock_composition_portal` passes and `cargo test --workspace` passes with no existing test edited; the advanced charge row is asserted to exist first; the CSV case fails if the statement month is read at the advanced clock; `git diff origin/main -- app/*/src` is empty. `docs/handoff/drafts/T891.md` is an unrun implementation draft (DRAFTS-5, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
+   "acceptance": "`cargo test -p askhava-server --test clock_composition_portal` passes and `cargo test --workspace` passes with no existing test edited; the advanced charge row is asserted to exist first; the CSV case fails if the statement month is read at the advanced clock; `git diff origin/main -- app/*/src` is empty. `docs/handoff/drafts/T891.md` is an unrun implementation draft (DRAFTS-5, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-5/clock_composition_portal.rs.txt`), and the overseer ran them on main (does not compile until T849 adds build_router_with_clock; `docs/handoff/drafts/TESTS-5/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T896",
@@ -58745,13 +58748,14 @@
     "D-3728",
     "D-4908",
     "D-6041",
-    "D-6117"
+    "D-6117",
+    "D-6209"
    ],
    "cites": [],
    "budget": {
     "files": 2,
     "lines": 260,
-    "context_pct": 7
+    "context_pct": 11
    },
    "checks": [
     "Ci",
@@ -58760,7 +58764,7 @@
    ],
    "branch": "claude/task/T897-quiet-commit-proof",
    "prompt": "kit/prompts/T897.md",
-   "acceptance": "`python3 -m pytest tests/test_runner_quiet_commit.py tests/test_runner_review_proof.py tests/test_runner_doc_fix.py` passes, the new passing cases failing against `main`'s runner; every other `tests/test_runner_*.py` passes unchanged; `git diff origin/main -- runner/cycle.py runner/__main__.py .github/` is empty. D-6117: a test names one transcript path in both the worker and the reviewer lists and its quiet commit is refused (F8); a test with a sub-second transcript time in the same second as the reflog entry passes, and same-second ties follow reflog order (F11). `docs/handoff/drafts/T897.md` is an unrun implementation draft (DRAFTS-9, D-6117, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
+   "acceptance": "`python3 -m pytest tests/test_runner_quiet_commit.py tests/test_runner_review_proof.py tests/test_runner_doc_fix.py` passes, the new passing cases failing against `main`'s runner; every other `tests/test_runner_*.py` passes unchanged; `git diff origin/main -- runner/cycle.py runner/__main__.py .github/` is empty. D-6117: a test names one transcript path in both the worker and the reviewer lists and its quiet commit is refused (F8); a test with a sub-second transcript time in the same second as the reflog entry passes, and same-second ties follow reflog order (F11). `docs/handoff/drafts/T897.md` is an unrun implementation draft (DRAFTS-9, D-6117, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-5/test_runner_quiet_commit.py.txt`), and the overseer ran them on main (28 pass, 4 fail; `docs/handoff/drafts/TESTS-5/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T898",
