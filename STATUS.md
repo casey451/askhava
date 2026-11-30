@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-30T04:39:56Z by runner dd3e8a447a43 (actions).
+Updated 2026-11-30T05:14:34Z by runner dd3e8a447a43 (actions).
 
-**Building: T913 in progress since 04:31Z; 711 of 845 done; week 48% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T913 in progress since 04:31Z; 711 of 846 done; week 48% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 711 of 845 build tasks (owner gates not counted)
+- **Tasks done:** 711 of 846 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T913 claimed 04:31Z, lease until 07:39Z
 - **Week:** 48% used, 98.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:35Z, 4 min before this update
+- **Last run:** 04:40Z, 34 min before this update
 - **Keeper:** last ran 04:05Z, next wake 04:25Z
 
 ## Needs attention
@@ -34,6 +34,7 @@ Updated 2026-11-30T04:39:56Z by runner dd3e8a447a43 (actions).
 | T865 | intake: the direct outbox callers and the background quote a | done | 2 | 54 min | 05:51Z | review_missing on 236985da14a8 (D-3728): not proven reviewed or worker-made / (b) 7bfbf36579fa Resync: keep D-6029 appen |
 
 ### Plan and harness merges on main
+- 04:51Z Plan: Fable efficiency rulings (T914, Sonnet for T880/T761, bundling rule); DRAFTS-5 to 9 wired (D-6115, D-6117) (#1590)
 - 02:36Z Plan: T913, PF-NEXT8F/CR-T910 fixes (D-6103); speed and token plan, DRAFTS-3/4B (D-6104) (#1584)
 - 02:28Z Plan: PF-AGE-V3 and AGE-RECHECK child-safety fixes for T905, T911, T898, T912, T899, T906; DRAFTS-4A (D-6102) (#1582)
 - 23:49Z Plan: pre-claim drafts for T888, T902–T904 (D-6100); PF-NEXT8D/8E fixes and Fable's rulings (D-6101) (#1581)
@@ -48,7 +49,6 @@ Updated 2026-11-30T04:39:56Z by runner dd3e8a447a43 (actions).
 - 15:04Z Plan: T909 dev profile without debug info, so the smoke cache fits (D-6075) (#1564)
 - 13:12Z Plan: T908 chance-failure rerun (D-6074) (#1563)
 - 09:57Z Plan: T907 help-email leak-scan chance flake fix (D-6068) (#1561)
-- 04:51Z Plan: age-stop pre-flight fixes — scrubber exemption T905, T898 grammar, T899 split to T906 (D-6062) (#1557)
 
 ## Progress (requirements verified)
 
