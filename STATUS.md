@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-30T00:09:38Z by runner 06a876aea623 (actions).
+Updated 2026-11-30T00:38:09Z by runner 06a876aea623 (actions).
 
-**Idle since 23:58Z; 708 of 844 done; week 45% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 00:37Z; 709 of 844 done; week 45% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 708 of 844 build tasks (owner gates not counted)
+- **Tasks done:** 709 of 844 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 23:58Z (no task in progress)
+- **Lane:** idle since 00:37Z (no task in progress)
 - **Week:** 45% used, 106.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:09Z, 0 min before this update
+- **Last run:** 00:09Z, 28 min before this update
 - **Keeper:** last ran 00:09Z, next wake 00:29Z
 
 ## Needs attention
@@ -19,7 +19,7 @@ Updated 2026-11-30T00:09:38Z by runner 06a876aea623 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T886 | runner (harness): a reviewer may commit a doc-only fix after | MERGE_PENDING | 5 | 28 min | 23:58Z | Reviewer after the findings round still ended REVIEW-VERDICT: FINDINGS (head 5f5be9b6d662125f41c513474efac4f10426cee1).  |
+| T886 | runner (harness): a reviewer may commit a doc-only fix after | done | 5 | 28 min | 23:58Z | Reviewer after the findings round still ended REVIEW-VERDICT: FINDINGS (head 5f5be9b6d662125f41c513474efac4f10426cee1).  |
 | T910 | runner (harness): every finished smoke exit but 0 is red, an | done | 1 | 30 min | 22:21Z |  |
 | T886 | runner (harness): a reviewer may commit a doc-only fix after | check_failed | 4 | 41 min | 21:02Z |  |
 | T886 | runner (harness): a reviewer may commit a doc-only fix after | BLOCKED | 3 | 31 min | 18:20Z |  |
@@ -51,12 +51,11 @@ Updated 2026-11-30T00:09:38Z by runner 06a876aea623 (actions).
 - 02:40Z Plan: effort wiring and delta re-review harness task T903 (D-6060) (#1554)
 - 01:06Z Plan: claim_first gains T883 and T865 after T882 (D-6054) (#1551)
 - 00:48Z Plan: merge-wait skip (T902), T871 review follow-ups, efficiency log (D-6053) (#1550)
-- 00:25Z Plan: child-safety age stop fixes T898-T901, T818 retired (D-6047) (#1548)
 
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
-**Tasks merged (throughput only):** 708 of 844
+**Tasks merged (throughput only):** 709 of 844
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -92,7 +91,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 351 of 416 done
+- stage 5: 352 of 416 done
 - stage 6: 0 of 76 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
