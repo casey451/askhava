@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-30T02:18:02Z by runner 0777479281ee (actions).
+Updated 2026-11-30T02:38:43Z by runner 0777479281ee (actions).
 
 **Building: T889 in progress since 02:09Z; 709 of 844 done; week 47% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-11-30T02:18:02Z by runner 0777479281ee (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T889 claimed 02:09Z, lease until 05:18Z
 - **Week:** 47% used, 100.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:15Z, 2 min before this update
+- **Last run:** 02:18Z, 20 min before this update
 - **Keeper:** last ran 01:34Z, next wake 01:54Z
 
 ## Needs attention
@@ -33,6 +33,8 @@ Updated 2026-11-30T02:18:02Z by runner 0777479281ee (actions).
 | T883 | harness: a workflow and script checklist for workers and rev | done | 1 | 84 min | 03:38Z |  |
 
 ### Plan and harness merges on main
+- 02:36Z Plan: T913, PF-NEXT8F/CR-T910 fixes (D-6103); speed and token plan, DRAFTS-3/4B (D-6104) (#1584)
+- 02:28Z Plan: PF-AGE-V3 and AGE-RECHECK child-safety fixes for T905, T911, T898, T912, T899, T906; DRAFTS-4A (D-6102) (#1582)
 - 23:49Z Plan: pre-claim drafts for T888, T902–T904 (D-6100); PF-NEXT8D/8E fixes and Fable's rulings (D-6101) (#1581)
 - 22:45Z Plan: ignore RUSTSEC-2026-0620 (curve25519-dalek AVX-512; the bug's operation is never used) and T886 plan fix (D-6094) (#1577)
 - 20:33Z Plan: pre-claim drafts for T910, T889, T887 (D-6093) (#1575)
