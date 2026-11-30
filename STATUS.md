@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-30T23:59:18Z by runner 0d1f0c763ec4 (actions).
+Updated 2026-11-30T23:59:52Z by runner 0d1f0c763ec4 (actions).
 
 **Building: T922 in progress since 23:08Z; 724 of 855 done; week 57% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-11-30T23:59:18Z by runner 0d1f0c763ec4 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T922 claimed 23:08Z, lease until 02:56Z; lane 2: T862 claimed 23:58Z, lease until 02:58Z
 - **Week:** 57% used, 78.8M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:57Z, 1 min before this update
+- **Last run:** 23:57Z, 2 min before this update
 - **Keeper:** last ran 23:48Z, next wake 02:34Z
 
 ## Needs attention
