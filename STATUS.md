@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-30T22:19:28Z by runner d5889faa7d5c (actions).
+Updated 2026-11-30T22:25:21Z by runner d5889faa7d5c (actions).
 
 **Building: T921 in progress since 21:34Z; 722 of 855 done; week 57% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-11-30T22:19:28Z by runner d5889faa7d5c (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T921 claimed 21:34Z, lease until 01:19Z
 - **Week:** 57% used, 81.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:17Z, 1 min before this update
+- **Last run:** 22:19Z, 5 min before this update
 - **Keeper:** last ran 22:17Z, next wake 00:50Z
 
 ## Needs attention
@@ -57,7 +57,6 @@ Checks: success, Lint and slow tests: success, Python: failure, Coverage: succes
 | T887 | runner (harness): a flat worker budget per attempt, measured | done | 1 | 39 min | 03:55Z |  |
 | T889 | runner (harness): the over-budget and suites-failed outcomes | done | 1 | 29 min | 02:38Z |  |
 | T886 | runner (harness): a reviewer may commit a doc-only fix after | done | 5 | 28 min | 23:58Z | Reviewer after the findings round still ended REVIEW-VERDICT: FINDINGS (head 5f5be9b6d662125f41c513474efac4f10426cee1).  |
-| T910 | runner (harness): every finished smoke exit but 0 is red, an | done | 1 | 30 min | 22:21Z |  |
 
 ### Plan and harness merges on main
 - 21:59Z Plan: T920 drops its line cite into the shared lib.rs; T849 plan fix (D-6207) (#1615)
