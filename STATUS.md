@@ -1,19 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-11-30T05:56:36Z by runner 54cbe5a518e1 (actions).
+Updated 2026-11-30T06:29:29Z by runner 54cbe5a518e1 (actions).
 
-**Idle since 05:51Z; 712 of 846 done; week 49% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T905 in progress since 06:29Z; 712 of 846 done; week 49% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 712 of 846 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 05:51Z (no task in progress)
-- **Week:** 49% used, 98.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:42Z, 14 min before this update
+- **Lane:** lane 1: T905 claimed 06:29Z, lease until 09:29Z
+- **Week:** 49% used, 96.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
+- **Last run:** 05:56Z, 32 min before this update
 - **Keeper:** last ran 05:42Z, next wake 06:02Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
+- PLAN GAP T914 (since 2026-11-30T06:29:20Z, no attempt used; a plan change fixes it): T914: kit/runner_log.jsonl is named by D-723, but no task owns it and it does not exist; T914: kit/runner_log.jsonl is named by D-2007, but no task owns it and it does not exist
 - Strict plan check red: 6 problem(s) on tasks still to run (+357 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
@@ -81,7 +82,7 @@ Updated 2026-11-30T05:56:36Z by runner 54cbe5a518e1 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-11-30T04:04:43Z (week)): week: 96.0M used, 98.0M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-12T06:01:16Z.
+- Pacing (session_reading 2026-11-30T05:42:00Z (week)): week: 98.0M used, 96.0M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-12T08:38:01Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -96,7 +97,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T905 (lease until 2026-11-30T09:29:20Z)
 
 ## Last usage reading
 - {"task": "T913", "at": "2026-11-30T05:14:32Z", "output_tokens": 32450, "cache_read_input_tokens": 2417567, "input_tokens": 82, "cache_creation_input_tokens": 129694}
