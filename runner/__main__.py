@@ -18,7 +18,11 @@ line of JSON with what changed.
                                     on a fix round's head the runner's own full smoke (`smoke_pending`
                                     while it runs, nothing pushed; red: `smoke_red`, held once, D-3530),
                                     review record (reviewed_sha and lease) pushed, branch pushed,
-                                    MERGE_PENDING. `--outcome plan_gap --log "PLAN GAP: ..."` (also a
+                                    MERGE_PENDING. For a submitted head whose change main's E2e/Ally rule
+                                    matches and that has no `--suites` result yet, the runner's own E2e
+                                    and Ally run first (runner/handin_suites.py: `suites_pending` while
+                                    it runs, nothing pushed; red: `suites_red`, held once, D-6028).
+                                    `--outcome plan_gap --log "PLAN GAP: ..."` (also a
                                     tests_failed log opening with `PLAN GAP:`): the worker found only a
                                     plan change can unblock the task; the attempt counts, the task is
                                     BLOCKED (outbox item T###-plan-gap) until `--requeue --plan-fix`, or a
@@ -27,6 +31,12 @@ line of JSON with what changed.
                                     (the safety step, from `python3 -m runner.api_death`): with no hand-in
                                     and the task branch unmoved, QUEUED with attempts unchanged, at most 2
                                     in a row; 3 deaths within an hour write outbox item api-deaths (D-3443)
+  python3 -m runner --suites        before the review: run (or poll) the runner's own E2e and Ally suites on the
+                                    handed-off task's committed head when main's E2e/Ally rule matches it
+                                    (runner/handin_suites.py, D-6028): `suites_pending` (call again),
+                                    `suites_done`, `suites_none`, `suites_red` (held once for one fix round)
+                                    or `suites_failed` (step 5's `--after` then ends the attempt); lease and
+                                    IN_PROGRESS checked, no state, push or log row; nothing in a dry run
   python3 -m runner --renew         renew this session's lease (at least every 30 minutes while working)
   python3 -m runner --renew --note "TEXT"   also keep a short progress line on the task (D-5988)
                                     every renew of the claiming session also prints `budget: ok|wrap_up|stop
@@ -127,7 +137,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from runner import api_death, budget, cycle, keeper as keeper_mod, lanes as lane_policy, model_window, outbox as outbox_mod, proof, review_proof, state as st
+from runner import api_death, budget, cycle, handin_suites, keeper as keeper_mod, lanes as lane_policy, model_window, outbox as outbox_mod, proof, review_proof, state as st
 from runner.github_env import (AFTER_SMOKE_PENDING, AFTER_SMOKE_RED, PREHANDIN_RED, SMOKE_PRE_LOG, GitHubEnv, alias_for,
                                _pre_result, find_transcripts, smoke_target_dir, state_diff)
 
@@ -156,6 +166,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     ap.add_argument("--session")
     ap.add_argument("--after", action="store_true")
     ap.add_argument("--renew", action="store_true")
+    ap.add_argument("--suites", action="store_true", help="run the runner's E2e and Ally on the hand-in head before review (D-6028)")
     ap.add_argument("--note", help="with --renew: one short progress line kept on the task's kit-state entry (D-5988)")
     ap.add_argument("--role", choices=("reviewer",), help="with --renew: the reviewer's renew, never counted as a worker (D-6035)")
     ap.add_argument("--dry-run", action="store_true")
@@ -188,6 +199,8 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         ap.error("--note needs --renew (D-5988)")
     if args.role is not None and not args.renew:
         ap.error("--role needs --renew (D-6035)")
+    if args.suites and (args.after or args.renew):
+        ap.error("--suites runs alone, before --after (D-6028)")
     return args
 
 
@@ -220,7 +233,7 @@ def read_handoff() -> dict[str, Any]:
 def session_id(args: argparse.Namespace, starter: str) -> str:
     if args.session:
         return str(args.session)
-    if (args.after or args.renew) and read_handoff().get("session"):
+    if (args.after or args.renew or args.suites) and read_handoff().get("session"):
         return str(read_handoff()["session"])
     if os.environ.get("RUNNER_SESSION"):
         return os.environ["RUNNER_SESSION"]
@@ -503,7 +516,7 @@ def after(args: argparse.Namespace, cfg: cycle.Config, env: GitHubEnv) -> str:
     outcome, log = budget_outcome(outcome, log, read_handoff())  # a latched budget stop ends the safety hand-in (D-6103)
     outcome = cycle.session_outcome(outcome, log)  # a worker's plan-gap report blocks the task for a plan fix (D-2859)
     handoff = read_handoff()
-    held = "; ".join(str(handoff.get(k)) for k in ("prehandin_log", "after_smoke_log") if handoff.get(k))
+    held = "; ".join(str(handoff.get(k)) for k in ("prehandin_log", "after_smoke_log", "suites_log") if handoff.get(k))
     if held and outcome != "submitted":
         log = f"{log}; the last pre-hand-in gate before it: {held}"  # the retry still reads why the gate was red (D-1300)
     fallback = model_window.is_refusal(args.model_fallback)  # any other text is no fallback (D-2225)
@@ -516,11 +529,99 @@ def after(args: argparse.Namespace, cfg: cycle.Config, env: GitHubEnv) -> str:
     smoke = after_smoke_record(handoff)
     checked = {"proof": review_proof.Proof(workers, reviewers, handoff.get("branch_start"), dict(cfg.models)), "smoke": smoke} \
         if isinstance(env, GitHubEnv) else {}
-    result = cycle.after_handoff(cfg, env, lambda task: env.collect_result(task, outcome, transcripts, reviews, log, **checked),
-                                 hold_hand_in, own_models=fallback)
+
+    def collect(task: dict[str, Any], why: str = outcome, text: str = log) -> cycle.WorkerResult:
+        return env.collect_result(task, why, transcripts, reviews, text, **checked)
+
+    result = cycle.after_handoff(cfg, env, suites_first(env, outcome, collect), hold_hand_in, own_models=fallback)
     if smoke:
         keep_after_smoke(smoke)
     return result
+
+
+SUITES_PENDING = handin_suites.PENDING  # --after's result while the hand-in suites run: quiet, nothing pushed (D-6028)
+SUITES_HELD = handin_suites.HELD  # --after's or --suites' result for a first red hand-in suite; the lease stays held
+
+
+def suites_first(env: GitHubEnv, outcome: str, collect: Callable[..., cycle.WorkerResult]) -> Callable[[dict[str, Any]], cycle.WorkerResult]:
+    """`after`'s `res_for`: a head with no hand-in suites result of its own gets the run first (D-6028). Pending and a
+    first red answer a held WorkerResult (`hold_suites`), a red after the fix round `suites_failed` through the real
+    `collect_result`; anything else, and every ineligible hand-in (`suites_head`), is `collect` exactly as before."""
+    def res_for(task: dict[str, Any]) -> cycle.WorkerResult:
+        found = read_handoff()
+        head = suites_head(env, task, found, outcome)
+        if not head:
+            return collect(task)
+        status, text = suites_answer(env, found, head)
+        if status == handin_suites.FAILED:
+            return collect(task, cycle.SUITES_FAILED, text)
+        if status in (SUITES_PENDING, SUITES_HELD):
+            return cycle.WorkerResult("submitted", log=text, head_sha=head)
+        return collect(task)
+    return res_for
+
+
+def suites_head(env: Any, task: dict[str, Any], found: dict[str, Any], outcome: str) -> str:
+    """The worker's committed head the hand-in suites run on, '' when none: only a `submitted` outcome on a real
+    GitHubEnv outside a dry run whose hand-off file names the task and whose task branch exists locally (D-6028)."""
+    if outcome != "submitted" or not isinstance(env, GitHubEnv) or env.dry_run or not found or found.get("task") != task.get("id"):
+        return ""
+    ref = f"refs/heads/{env.branch_for(str(task.get('id')))}^{{commit}}"
+    got = subprocess.run(["git", "rev-parse", "--verify", "-q", ref], cwd=env.root, capture_output=True, text=True, check=False)
+    return got.stdout.strip() if got.returncode == 0 else ""
+
+
+def suites_answer(env: GitHubEnv, found: dict[str, Any], head: str) -> tuple[str, str]:
+    """handin_suites.answer for `head`, its record kept as the hand-off's `suites` (never in a dry run: `suites_head`)."""
+    record = dict(found.get("suites") or {})
+    status, text = handin_suites.answer(record, env.root, env.main_head, head)
+    fresh = read_handoff()
+    fresh["suites"] = record
+    (ROOT / HANDOFF).write_text(json.dumps(fresh), encoding="utf-8")
+    print(f"runner: {text}")
+    return status, text
+
+
+def suites(args: argparse.Namespace, cfg: cycle.Config, env: GitHubEnv) -> str:
+    """`--suites` (D-6028): the hand-in suites on the handed-off task's head, inside `after_handoff`'s lease and
+    IN_PROGRESS checks; its hold always answers, so nothing is finished, pushed or written to kit/state.json."""
+    seen = {"status": handin_suites.NONE}
+
+    def res_for(task: dict[str, Any]) -> cycle.WorkerResult:
+        found = read_handoff()
+        head = suites_head(env, task, found, "submitted")
+        if not head:
+            print("runner: no suite run: a dry run, no hand-off for this task or no local task branch (D-6028)")
+            return cycle.WorkerResult("submitted")
+        seen["status"], text = suites_answer(env, found, head)
+        if seen["status"] == handin_suites.FAILED:
+            print(f"runner: {handin_suites.FAILED}: red again after the fix round; run step 5's --after, which ends the attempt")
+        return cycle.WorkerResult("submitted", log=text, head_sha=head)
+
+    def hold(res: cycle.WorkerResult) -> str:
+        return (hold_suites(res) if seen["status"] in (SUITES_PENDING, SUITES_HELD) else "") or seen["status"]
+
+    return cycle.after_handoff(cfg, env, res_for, hold)
+
+
+def hold_suites(res: cycle.WorkerResult) -> str:
+    """SUITES_PENDING while the hand-in suites run, SUITES_HELD for a first red (its text kept as the hand-off's
+    `suites_log` and printed for one fix-round worker), else '' (D-6028)."""
+    if res.outcome != "submitted":
+        return ""
+    if res.log.startswith(handin_suites.PENDING_LOG):
+        print("runner: nothing pushed: run the same command again until a verdict (D-6028)")
+        return SUITES_PENDING
+    if not res.log.startswith(handin_suites.RED_LOG):
+        return ""
+    found = read_handoff()
+    if found:
+        found["suites_log"] = res.log
+        (ROOT / HANDOFF).write_text(json.dumps(found), encoding="utf-8")
+    print(f"runner: {SUITES_HELD}: held once; give the output above to ONE fix-round worker on the hand-off's model with "
+          "step 4c's hand-off, commit the fix on the same branch, run --suites again, then the review over the new head "
+          "and --after naming every worker and reviewer agent id (D-6028)")
+    return SUITES_HELD
 
 
 def after_smoke_record(handoff: dict[str, Any]) -> dict[str, Any] | None:
@@ -600,11 +701,12 @@ def budget_report(cfg: cycle.Config, env: GitHubEnv) -> str | None:
 
 def hold_hand_in(res: cycle.WorkerResult) -> str:
     """`after_handoff`'s hold: a missing review proof (hold_review), else a red pre-hand-in gate (hold_red_gate),
-    else a running or red runner smoke of the hand-in head (hold_after_smoke). An `over_budget` hand-in is never
+    else a running or red runner smoke of the hand-in head (hold_after_smoke); first a running or first red hand-in
+    suite (hold_suites, D-6028). An `over_budget` hand-in is never
     held: no fix round starts past the budget, whatever gate prefix its log opens with (D-6028)."""
     if res.outcome == cycle.OVER_BUDGET:
         return ""
-    return hold_review(res) or hold_red_gate(res) or hold_after_smoke(res)
+    return hold_suites(res) or hold_review(res) or hold_red_gate(res) or hold_after_smoke(res)
 
 
 def hold_after_smoke(res: cycle.WorkerResult) -> str:
@@ -913,6 +1015,8 @@ def run(args: argparse.Namespace, cfg: cycle.Config, env: GitHubEnv) -> str:
         return "state_invalid"
     if args.after:
         return after(args, cfg, env)
+    if args.suites:
+        return suites(args, cfg, env)
     if args.renew:
         return renew(cfg, env, args.note)
     if args.record_proof:
@@ -1247,7 +1351,8 @@ def main(argv: list[str] | None = None) -> int:
             report["handoff"] = write_handoff(cfg, env)
         if args.after and not args.dry_run:
             close_handoff(result)
-        quiet = args.after and result == SMOKE_PENDING  # --after's pending runner smoke pushes nothing (D-3530)
+        # --after's pending runner smoke or suites push nothing (D-3530, D-6028); no --suites answer writes a row
+        quiet = (args.after and result in (SMOKE_PENDING, SUITES_PENDING)) or args.suites
         if cfg.lanes >= 2 and not quiet:
             lane_report(args, cfg, env, result, report)
         try:
@@ -1260,7 +1365,8 @@ def main(argv: list[str] | None = None) -> int:
     return 2 if result == "state_invalid" else 0
 
 
-AFTER_KEEPS_HANDOFF = ("not_lease_holder", "lost_race", "state_invalid", PREHANDIN_HELD, REVIEW_HELD, SMOKE_PENDING, SMOKE_HELD)
+AFTER_KEEPS_HANDOFF = ("not_lease_holder", "lost_race", "state_invalid", PREHANDIN_HELD, REVIEW_HELD, SMOKE_PENDING, SMOKE_HELD,
+                       SUITES_PENDING, SUITES_HELD)
 
 
 def close_handoff(result: str) -> None:
