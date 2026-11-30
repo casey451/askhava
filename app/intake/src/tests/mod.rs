@@ -1,6 +1,7 @@
 //! In-crate tests for `askhava-intake`.
 
 mod age_stop_forms;
+mod age_stop_review_missed;
 mod close_cancel;
 mod consent;
 mod conversation;
