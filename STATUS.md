@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-30T21:56:01Z by runner a3d90d2a9fe3 (actions).
+Updated 2026-11-30T21:56:20Z by runner a3d90d2a9fe3 (actions).
 
-**Building: T918 in progress since 20:53Z; 722 of 855 done; week 56% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T921 in progress since 21:34Z; 722 of 855 done; week 56% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 722 of 855 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T918 claimed 20:53Z, lease until 00:17Z; lane 2: T921 claimed 21:34Z, lease until 00:48Z
+- **Lane:** lane 2: T921 claimed 21:34Z, lease until 00:48Z
 - **Week:** 56% used, 81.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:48Z, 7 min before this update
+- **Last run:** 21:48Z, 8 min before this update
 - **Keeper:** last ran 21:24Z, next wake 21:44Z
 
 ## Needs attention
@@ -39,6 +39,7 @@ Checks: success, Lint and slow tests: success, Python: failure, Coverage: succes
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T918 | intake: the own-age stop never panics on a cut-off sentence  | MERGE_PENDING | 1 | 62 min | 21:55Z |  |
 | T849 | server: the e2e web binary serves J1/J2 business time from t | check_failed | 6 | 75 min | 20:43Z | PLAN GAP: tests/e2e/j1_homeowner.spec.ts:302 (not owned by T849; the per-IP limit is in app/portals/src/pick_flow.rs:846 |
 | T917 | privacy: the scrubber's age guard never lets a phone or addr | done | 2 | 90 min | 20:12Z | Reviewer 2 on head 01222a4bc7afb6c4a84712392fa72ad423ae249f: both earlier findings fixed, but two new findings: / 1. app |
 | T890 | e2e (harness): j1_homeowner in `late`, `ownerSql` dated at ` | done | 1 | 83 min | 19:00Z |  |
@@ -118,8 +119,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T918 (lease until 2026-12-01T00:17:59Z)
+- nothing
 - lane 2: T921 (lease until 2026-12-01T00:48:10Z)
 
 ## Last usage reading
-- {"task": "T849", "at": "2026-11-30T20:43:09Z", "cache_read_input_tokens": 2655344, "cache_creation_input_tokens": 127525, "input_tokens": 99, "output_tokens": 20392}
+- {"task": "T918", "at": "2026-11-30T21:55:59Z", "input_tokens": 105, "cache_creation_input_tokens": 150382, "cache_read_input_tokens": 3590594, "output_tokens": 38181}
