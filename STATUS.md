@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-30T07:38:41Z by runner 808dcc6ebb67 (actions).
+Updated 2026-11-30T08:07:31Z by runner 808dcc6ebb67 (actions).
 
-**Idle since 07:27Z; 712 of 846 done; week 49% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 08:03Z; 713 of 846 done; week 49% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 712 of 846 build tasks (owner gates not counted)
+- **Tasks done:** 713 of 846 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 07:27Z (no task in progress)
+- **Lane:** idle since 08:03Z (no task in progress)
 - **Week:** 49% used, 96.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 07:38Z, 0 min before this update
+- **Last run:** 07:38Z, 28 min before this update
 - **Keeper:** last ran 07:38Z, next wake 07:58Z
 
 ## Needs attention
@@ -20,7 +20,7 @@ Updated 2026-11-30T07:38:41Z by runner 808dcc6ebb67 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T905 | privacy: the scrubber never cuts a stated age after "I'm" as | MERGE_PENDING | 1 | 58 min | 07:27Z |  |
+| T905 | privacy: the scrubber never cuts a stated age after "I'm" as | done | 1 | 58 min | 07:27Z |  |
 | T913 | runner (harness): an unread main is re-read at 10, 20 and 40 | done | 1 | 43 min | 05:14Z |  |
 | T887 | runner (harness): a flat worker budget per attempt, measured | done | 1 | 39 min | 03:55Z |  |
 | T889 | runner (harness): the over-budget and suites-failed outcomes | done | 1 | 29 min | 02:38Z |  |
@@ -56,7 +56,7 @@ Updated 2026-11-30T07:38:41Z by runner 808dcc6ebb67 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
-**Tasks merged (throughput only):** 712 of 846
+**Tasks merged (throughput only):** 713 of 846
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -92,7 +92,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 355 of 418 done
+- stage 5: 356 of 418 done
 - stage 6: 0 of 76 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
