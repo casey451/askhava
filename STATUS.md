@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-30T21:57:07Z by runner fa89e2ac98ef (actions).
+Updated 2026-11-30T22:01:02Z by runner 9adeeef6d2ed (manual).
 
 **Building: T921 in progress since 21:34Z; 722 of 855 done; week 56% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-11-30T21:57:07Z by runner fa89e2ac98ef (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T921 claimed 21:34Z, lease until 00:48Z
 - **Week:** 56% used, 81.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:56Z, 0 min before this update
+- **Last run:** 22:00Z, 0 min before this update
 - **Keeper:** last ran 21:57Z, next wake 00:51Z
 
 ## Needs attention
@@ -60,6 +60,7 @@ Checks: success, Lint and slow tests: success, Python: failure, Coverage: succes
 | T910 | runner (harness): every finished smoke exit but 0 is red, an | done | 1 | 30 min | 22:21Z |  |
 
 ### Plan and harness merges on main
+- 21:59Z Plan: T920 drops its line cite into the shared lib.rs; T849 plan fix (D-6207) (#1615)
 - 20:10Z Plan: T922, T923 texting-rule fixes, vectors first (D-6192) (#1609)
 - 19:47Z Plan: T918, T919, T921 in claim_first right after T917 (D-6191) (#1608)
 - 19:37Z Plan: AGEFIX T918/T919 (D-6186); DRAFTS-16 + T920 (D-6187); T921 (D-6188); D-6189 (#1606)
