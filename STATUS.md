@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-30T20:13:17Z by runner 39cd63a23d06 (actions).
+Updated 2026-11-30T20:43:11Z by runner 0823adee1617 (actions).
 
 **Building: T849 in progress since 19:27Z; 721 of 855 done; week 55% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,13 @@ Updated 2026-11-30T20:13:17Z by runner 39cd63a23d06 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T849 claimed 19:27Z, lease until 23:12Z
 - **Week:** 55% used, 85.4M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:13Z, 0 min before this update
+- **Last run:** 20:13Z, 29 min before this update
 - **Keeper:** last ran 20:13Z, next wake 23:15Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 8 problem(s) on tasks still to run (+369 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 11 problem(s) on tasks still to run (+366 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -51,7 +51,6 @@ Updated 2026-11-30T20:13:17Z by runner 39cd63a23d06 (actions).
 - 02:28Z Plan: PF-AGE-V3 and AGE-RECHECK child-safety fixes for T905, T911, T898, T912, T899, T906; DRAFTS-4A (D-6102) (#1582)
 - 23:49Z Plan: pre-claim drafts for T888, T902–T904 (D-6100); PF-NEXT8D/8E fixes and Fable's rulings (D-6101) (#1581)
 - 22:45Z Plan: ignore RUSTSEC-2026-0620 (curve25519-dalek AVX-512; the bug's operation is never used) and T886 plan fix (D-6094) (#1577)
-- 20:33Z Plan: pre-claim drafts for T910, T889, T887 (D-6093) (#1575)
 
 ## Progress (requirements verified)
 
