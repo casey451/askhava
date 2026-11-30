@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-30T23:31:58Z by runner 4f1ea11da1bf (actions).
+Updated 2026-11-30T23:33:24Z by runner 409cc10d48c5 (actions).
 
 **Building: T922 in progress since 23:08Z; 723 of 855 done; week 57% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-11-30T23:31:58Z by runner 4f1ea11da1bf (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T922 claimed 23:08Z, lease until 02:31Z
 - **Week:** 57% used, 80.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:14Z, 17 min before this update
+- **Last run:** 23:32Z, 0 min before this update
 - **Keeper:** last ran 23:00Z, next wake 23:20Z
 
 ## Needs attention
@@ -35,7 +35,7 @@ Checks: success, Lint and slow tests: success, Python: failure, Coverage: succes
 - BLOCKED T919: plan gap reported: PLAN GAP: app/intake/src/tests/age_stop_review_missed.rs:157 (T918's test, not owned by T919) pins ("I'm 12, minutes away", U13) in KEPT_UNTIL_T919, checked by td_int_61_age_stop_review_missed_kept_until_t919; kit/prompts/T919.md:9,11 and docs/handoff/drafts/AGEFIX/RULINGS.md:24 require AGE2-017 to return None. Smallest plan change: give T919 ownership of age_stop_review_missed.rs (move that one row to its false-stop rows, with a decisions.md entry). The other three rows stay Under13 (RULINGS.md section 5). Reviewer confirmed.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T919 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 10 problem(s) on tasks still to run (+369 on DONE tasks); first: T922: stale, differs from the template output
+- Strict plan check red: 7 problem(s) on tasks still to run (+369 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
