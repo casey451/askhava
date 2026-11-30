@@ -60236,7 +60236,8 @@
     "docs/spec/quotes-pick.md",
     "docs/spec/intake.md",
     "docs/spec/calls.md",
-    "docs/handoff/drafts/CR-VAULT/CR-VAULT-findings.md"
+    "docs/handoff/drafts/CR-VAULT/CR-VAULT-findings.md",
+    "docs/handoff/drafts/VAULT-TESTS/vault_phone_grant_review.rs.txt"
    ],
    "requirements": [
     "PRIV-004",
@@ -60254,7 +60255,8 @@
    "decisions": [
     "D-6104",
     "D-6194",
-    "D-440"
+    "D-440",
+    "D-6206"
    ],
    "cites": [
     "app/intake/src/rules.rs:420",
@@ -60274,7 +60276,7 @@
    ],
    "branch": "claude/task/T924-vault-release-phone-and-grant-fixes",
    "prompt": "kit/prompts/T924.md",
-   "acceptance": "Every listed vector has an integration test in `tests/integration/tests/vault_phone_grant_review.rs` (TD-PICK-10, TD-PRIV-30, TD-INT-11) that passes: a name-and-address answer carrying a fake callback number never puts it in the sealed address, the release view or the read-back; a release read asking for `OnsiteContact` is refused; a phone-shaped `x-request-id` never appears in the request span (it is logged as `invalid`) while `req-42` still logs as itself; each finding is recorded in `docs/decisions.md` as fixed or as not a defect on main; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it."
+   "acceptance": "Every listed vector has an integration test in `tests/integration/tests/vault_phone_grant_review.rs` (TD-PICK-10, TD-PRIV-30, TD-INT-11) that passes: a name-and-address answer carrying a fake callback number never puts it in the sealed address, the release view or the read-back; a release read asking for `OnsiteContact` is refused; a phone-shaped `x-request-id` never appears in the request span (it is logged as `invalid`) while `req-42` still logs as itself; each finding is recorded in `docs/decisions.md` as fixed or as not a defect on main; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6206: step 1 is done ahead. ChatGPT wrote `tests/integration/tests/vault_phone_grant_review.rs` (kept as `docs/handoff/drafts/VAULT-TESTS/vault_phone_grant_review.rs.txt`), and the overseer ran it on main with a local PostgreSQL (V03 fails on every path tested (a callback survives into the stored address and the read-back), V10 (phone-shaped IDs reach the span) and V11 (the release grant still allows OnsiteContact) fail; the clean paid-release control passes; `docs/handoff/drafts/VAULT-TESTS/run-results-on-main.txt`). Copy it to the owned path, check every assertion and harness checkpoint against the spec and the findings, correct a test only toward the spec (never to make a defect pass; a fix that moves the lock may need the race checkpoint moved, see the draft's REVIEW.md), finish the BLOCKED vectors through seams the task adds, then fix the code until all pass. The goal, acceptance and TD rows win over the draft."
   },
   {
    "id": "T925",
@@ -60344,7 +60346,8 @@
     "docs/spec/quotes-pick.md",
     "docs/spec/calls.md",
     "docs/handoff/drafts/CR-VAULT/CR-VAULT-findings.md",
-    "tests/integration/tests/release_fraud_race.rs"
+    "tests/integration/tests/release_fraud_race.rs",
+    "docs/handoff/drafts/VAULT-TESTS/vault_release_races.rs.txt"
    ],
    "requirements": [
     "PRIV-005",
@@ -60362,7 +60365,8 @@
    "decisions": [
     "D-6104",
     "D-6192",
-    "D-6194"
+    "D-6194",
+    "D-6206"
    ],
    "cites": [
     "app/server/src/release_sink.rs:162",
@@ -60375,7 +60379,7 @@
    "budget": {
     "files": 9,
     "lines": 600,
-    "context_pct": 26
+    "context_pct": 30
    },
    "checks": [
     "Ci",
@@ -60384,7 +60388,7 @@
    ],
    "branch": "claude/task/T925-vault-release-race-fixes",
    "prompt": "kit/prompts/T925.md",
-   "acceptance": "Every listed vector has a barrier integration test in `tests/integration/tests/vault_release_races.rs` (TD-PICK-59, TD-PICK-10, TD-CALL-05, TD-JOB-02) that passes, with no sleeps: no release, re-view plaintext or open masked line survives a cancel, close, dispute or demotion that committed first; each finding is recorded in `docs/decisions.md` as fixed or as not a defect on main with its test; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it."
+   "acceptance": "Every listed vector has a barrier integration test in `tests/integration/tests/vault_release_races.rs` (TD-PICK-59, TD-PICK-10, TD-CALL-05, TD-JOB-02) that passes, with no sleeps: no release, re-view plaintext or open masked line survives a cancel, close, dispute or demotion that committed first; each finding is recorded in `docs/decisions.md` as fixed or as not a defect on main with its test; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6206: step 1 is done ahead. ChatGPT wrote `tests/integration/tests/vault_release_races.rs` (kept as `docs/handoff/drafts/VAULT-TESTS/vault_release_races.rs.txt`), and the overseer ran it on main with a local PostgreSQL (every disqualifier-first race fails (V04: release proceeds after a committed cancel, close or dispute; V05: a view opens after demotion or refusal; V06: a masked line opens after finality) and every release-first order passes; `docs/handoff/drafts/VAULT-TESTS/run-results-on-main.txt`). Copy it to the owned path, check every assertion and harness checkpoint against the spec and the findings, correct a test only toward the spec (never to make a defect pass; a fix that moves the lock may need the race checkpoint moved, see the draft's REVIEW.md), finish the BLOCKED vectors through seams the task adds, then fix the code until all pass. The goal, acceptance and TD rows win over the draft."
   },
   {
    "id": "T926",
@@ -60441,7 +60445,8 @@
     "docs/spec/ai.md",
     "docs/spec/privacy.md",
     "docs/spec/security.md",
-    "docs/handoff/drafts/CR-VAULT/CR-VAULT-findings.md"
+    "docs/handoff/drafts/CR-VAULT/CR-VAULT-findings.md",
+    "docs/handoff/drafts/VAULT-TESTS/vault_scrub_photo_review.rs.txt"
    ],
    "requirements": [
     "AI-003",
@@ -60457,7 +60462,8 @@
    ],
    "decisions": [
     "D-6104",
-    "D-6194"
+    "D-6194",
+    "D-6206"
    ],
    "cites": [
     "app/privacy/src/scrub.rs:495",
@@ -60478,7 +60484,7 @@
    ],
    "branch": "claude/task/T926-vault-scrub-name-and-photo-token-fixes",
    "prompt": "kit/prompts/T926.md",
-   "acceptance": "Every listed vector has an integration test in `tests/integration/tests/vault_scrub_photo_review.rs` (TD-AI-01, TD-AI-19, TD-PRIV-17) that passes: a fake one-letter vault name never reaches the stand-in AI's recorded request unless AI-003 keeps it, `ScrubbedText`'s Debug output holds no words, and a photo link opened by another viewer or after revocation or purge is refused; each finding is recorded in `docs/decisions.md` as fixed, as not a defect on main or as the spec's reading; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it."
+   "acceptance": "Every listed vector has an integration test in `tests/integration/tests/vault_scrub_photo_review.rs` (TD-AI-01, TD-AI-19, TD-PRIV-17) that passes: a fake one-letter vault name never reaches the stand-in AI's recorded request unless AI-003 keeps it, `ScrubbedText`'s Debug output holds no words, and a photo link opened by another viewer or after revocation or purge is refused; each finding is recorded in `docs/decisions.md` as fixed, as not a defect on main or as the spec's reading; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6206: step 1 is done ahead. ChatGPT wrote `tests/integration/tests/vault_scrub_photo_review.rs` (kept as `docs/handoff/drafts/VAULT-TESTS/vault_scrub_photo_review.rs.txt`), and the overseer ran it on main with a local PostgreSQL (V08 one-letter known name reaches the AI and ScrubbedText Debug shows its words, V09 an anonymous request with a live photo token gets the image; the age-word pin, the ordinary-name control and the purge and delete pins pass; check the Debug and bearer-link failures against the spec before fixing (either may be intended), and an intended behaviour becomes a pin under a logged decision; `docs/handoff/drafts/VAULT-TESTS/run-results-on-main.txt`). Copy it to the owned path, check every assertion and harness checkpoint against the spec and the findings, correct a test only toward the spec (never to make a defect pass; a fix that moves the lock may need the race checkpoint moved, see the draft's REVIEW.md), finish the BLOCKED vectors through seams the task adds, then fix the code until all pass. The goal, acceptance and TD rows win over the draft."
   }
  ]
 }

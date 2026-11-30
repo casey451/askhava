@@ -1,0 +1,42 @@
+Run on main eb04ae10 with a local PostgreSQL 16 (max_connections 400, --test-threads=4; throwaway worktree, nothing committed).
+== vault_phone_grant_review
+v03_chat_callback_not_sealed --- FAILED
+v03_paid_release_callback --- FAILED
+v10_request_id_phone_shapes --- FAILED
+v11_onsite_release_refused --- FAILED
+v03_readback_legacy_address --- FAILED
+v03_sms_callback_not_sealed --- FAILED
+assertion failed: grant_for(Reader::Picks, Purpose::Release, &[Field::OnsiteContact]).is_none()
+test result: FAILED. 35 passed; 6 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.75s
+== vault_release_races
+v04_cancel_before_claim --- FAILED
+v04_close_before_claim --- FAILED
+v04_dispute_before_claim --- FAILED
+v05_demotion_before_open --- FAILED
+v05_refused_status_before_open --- FAILED
+v06_cancel_before_retry_assignment --- FAILED
+v06_cancel_before_initial_assignment --- FAILED
+v06_close_before_retry_assignment --- FAILED
+v06_close_before_initial_assignment --- FAILED
+assertion `left == right` failed: line opened after finality
+  left: 1
+ right: 0
+   3: core::panicking::assert_failed::<i64, i64>
+assertion `left == right` failed: initial line opened after close
+  left: 1
+ right: 0
+   3: core::panicking::assert_failed::<i64, i64>
+assertion `left == right` failed: line opened after finality
+  left: 1
+ right: 0
+   3: core::panicking::assert_failed::<i64, i64>
+assertion `left == right` failed: initial line opened after close
+  left: 1
+ right: 0
+   3: core::panicking::assert_failed::<i64, i64>
+test result: FAILED. 40 passed; 9 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.32s
+== vault_scrub_photo_review
+v08_debug_redacts_processed_words --- FAILED
+v08_single_letter_known_name --- FAILED
+v09_signed_out_replay_refused --- FAILED
+test result: FAILED. 37 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.64s
