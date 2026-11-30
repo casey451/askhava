@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-30T19:11:24Z by runner 39cd63a23d06 (actions).
+Updated 2026-11-30T19:21:31Z by runner f4f0091f9d9a (actions).
 
-**Building: T917 in progress since 18:42Z; 720 of 849 done; week 54% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T917 in progress since 18:42Z; 721 of 849 done; week 54% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 720 of 849 build tasks (owner gates not counted)
+- **Tasks done:** 721 of 849 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T917 claimed 18:42Z, lease until 22:02Z
 - **Week:** 54% used, 85.7M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 19:11Z, 0 min before this update
+- **Last run:** 19:11Z, 9 min before this update
 - **Keeper:** last ran 19:11Z, next wake 22:05Z
 
 ## Needs attention
@@ -19,7 +19,7 @@ Updated 2026-11-30T19:11:24Z by runner 39cd63a23d06 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T890 | e2e (harness): j1_homeowner in `late`, `ownerSql` dated at ` | MERGE_PENDING | 1 | 83 min | 19:00Z |  |
+| T890 | e2e (harness): j1_homeowner in `late`, `ownerSql` dated at ` | done | 1 | 83 min | 19:00Z |  |
 | T917 | privacy: the scrubber's age guard never lets a phone or addr | QUEUED | 1 | 66 min | 18:32Z | Reviewer 2 on head 01222a4bc7afb6c4a84712392fa72ad423ae249f: both earlier findings fixed, but two new findings: / 1. app |
 | T898 | intake: the INT-038 age check reads every own-age and school | done | 2 | 57 min | 16:46Z | Second reviewer (head 5ed57f061ff6e5aa60039ffefa03b0a4d6eea025) finding: app/intake/src/age.rs:601 (strict_end) and AFTE |
 | T904 | runner (harness): the hand-off carries effort for the worker | done | 1 | 37 min | 16:19Z |  |
@@ -53,7 +53,7 @@ Updated 2026-11-30T19:11:24Z by runner 39cd63a23d06 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
-**Tasks merged (throughput only):** 720 of 849
+**Tasks merged (throughput only):** 721 of 849
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -89,7 +89,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 363 of 421 done
+- stage 5: 364 of 421 done
 - stage 6: 0 of 76 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
