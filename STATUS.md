@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-30T15:38:12Z by runner 5ed57f061ff6 (actions).
+Updated 2026-11-30T15:38:51Z by runner 5ed57f061ff6 (actions).
 
-**Building: T898 in progress since 14:57Z; 718 of 846 done; week 52% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 15:38Z; 718 of 846 done; week 52% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 718 of 846 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T898 claimed 14:57Z, lease until 18:38Z
+- **Lane:** idle since 15:38Z (no task in progress)
 - **Week:** 52% used, 90.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:36Z, 1 min before this update
+- **Last run:** 15:38Z, 0 min before this update
 - **Keeper:** last ran 15:08Z, next wake 18:00Z
 
 ## Needs attention
@@ -19,6 +19,7 @@ Updated 2026-11-30T15:38:12Z by runner 5ed57f061ff6 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T898 | intake: the INT-038 age check reads every own-age and school | QUEUED | 1 | 40 min | 15:38Z | Second reviewer (head 5ed57f061ff6e5aa60039ffefa03b0a4d6eea025) finding: app/intake/src/age.rs:601 (strict_end) and AFTE |
 | T903 | runner (harness): the reviewer after a findings round review | done | 1 | 33 min | 14:55Z |  |
 | T908 | runner (harness): a chance red in a test the task never touc | done | 1 | 36 min | 14:01Z |  |
 | T888 | runner (harness): the runner runs E2e and Ally at hand-in wh | done | 1 | 69 min | 12:23Z |  |
@@ -98,7 +99,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T898 (lease until 2026-11-30T18:38:12Z)
 
 ## Last usage reading
-- {"task": "T903", "at": "2026-11-30T14:55:39Z", "output_tokens": 28678, "cache_read_input_tokens": 2397527, "cache_creation_input_tokens": 128088, "input_tokens": 119}
+- {"task": "T898", "at": "2026-11-30T15:38:50Z", "cache_creation_input_tokens": 293785, "cache_read_input_tokens": 4965451, "input_tokens": 129, "output_tokens": 94116}

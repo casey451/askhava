@@ -129035,8 +129035,8 @@
     "T872",
     "T911"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 0,
+   "status": "QUEUED",
+   "attempts": 1,
    "slug": "age-stop-detect",
    "type": "build",
    "stage": "5",
@@ -129048,10 +129048,6 @@
     6150,
     6151
    ],
-   "wip_claim": {
-    "attempt": 1,
-    "remote_sha": ""
-   },
    "progress": [
     {
      "at": "2026-11-30T15:10:51Z",
@@ -129091,7 +129087,34 @@
      "expires": "2026-11-30T16:21:39Z"
     }
    ],
-   "lane": "2"
+   "lane": "2",
+   "last_failure": "Second reviewer (head 5ed57f061ff6e5aa60039ffefa03b0a4d6eea025) finding: app/intake/src/age.rs:601 (strict_end) and AFTER_AGE at :29. \"I'm 12 almost 13\" and \"I'm 13 almost 14\" return no stop, because a bare \"I'm N\" only counts when the next word is on AFTER_AGE and \"almost\" is not. Related: \"my age is almost 13\" (my-age lead takes no hedge) and \"tengo apenas casi 13 a\u00f1os\" (only one tengo hedge after tengo). Suggested fix: let \"almost\" hedges (almost, nearly, turning, going to be/turn, about to be, casi) end a bare number; add stop vectors; log in docs/decisions.md. \"I'm going on 13\" likely needs a plan change. Minor tier-too-high: \"casi, tengo 13 a\u00f1os\", \"casi yo tengo 13 a\u00f1os\", \"tengo 13 a\u00f1os casi\". Earlier finding (casi before tengo) was fixed in 5ed57f061.",
+   "history": [
+    {
+     "attempt": 1,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 82,
+     "head_sha": "5ed57f061ff6e5aa60039ffefa03b0a4d6eea025",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-11-30T14:57:54Z",
+     "ended_at": "2026-11-30T15:38:50Z",
+     "result": "QUEUED",
+     "usage": {
+      "worker": {
+       "tokens": 4277452,
+       "turns": 46
+      },
+      "reviewer": {
+       "tokens": 1076029,
+       "turns": 20
+      }
+     },
+     "wip_skipped": "5ed57f061ff6 changes .github"
+    }
+   ]
   },
   {
    "id": "T899",
@@ -130618,12 +130641,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T903",
-   "at": "2026-11-30T14:55:39Z",
-   "output_tokens": 28678,
-   "cache_read_input_tokens": 2397527,
-   "cache_creation_input_tokens": 128088,
-   "input_tokens": 119
+   "task": "T898",
+   "at": "2026-11-30T15:38:50Z",
+   "cache_creation_input_tokens": 293785,
+   "cache_read_input_tokens": 4965451,
+   "input_tokens": 129,
+   "output_tokens": 94116
   },
   "source": "session_reading 2026-11-30T14:57:12Z (week)",
   "by_task": {
@@ -139449,7 +139472,17 @@
    },
    "T898": {
     "estimated_bytes": 274247,
-    "estimated_tokens": 779247
+    "estimated_tokens": 779247,
+    "usage_counting": "message_id",
+    "cache_creation_input_tokens": 293785,
+    "cache_read_input_tokens": 4965451,
+    "input_tokens": 129,
+    "output_tokens": 94116,
+    "worker_tokens": 4277452,
+    "worker_turns": 46,
+    "reviewer_tokens": 1076029,
+    "reviewer_turns": 20,
+    "last_model": "claude-opus-5-5"
    },
    "T908": {
     "estimated_bytes": 372582,
@@ -139483,11 +139516,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-11-30T14:01:38Z",
-    "tokens": 1165570
+    "tokens": 2050145
    },
    "week": {
     "start": "2026-11-26T20:01:04Z",
-    "tokens": 57149035
+    "tokens": 58033610
    }
   },
   "session_reading": {
@@ -139498,7 +139531,7 @@
    }
   }
  },
- "updated_at": "2026-11-30T15:38:12Z",
+ "updated_at": "2026-11-30T15:38:51Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
