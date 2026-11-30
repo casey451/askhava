@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-30T22:36:23Z by runner 9adeeef6d2ed (actions).
+Updated 2026-11-30T22:36:38Z by runner 9adeeef6d2ed (actions).
 
 **Idle since 22:25Z; 722 of 855 done; week 57% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -9,7 +9,7 @@ Updated 2026-11-30T22:36:23Z by runner 9adeeef6d2ed (actions).
 - **Lane:** idle since 22:25Z (no task in progress)
 - **Week:** 57% used, 81.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 22:36Z, 0 min before this update
-- **Keeper:** last ran 22:27Z, next wake 22:47Z
+- **Keeper:** last ran 22:36Z, next wake 22:56Z
 
 ## Needs attention
 - BLOCKED T849: Ci: failure; Python: failure
