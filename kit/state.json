@@ -129523,7 +129523,16 @@
      "attempt": 1,
      "note": "T908 review: diff read, 46 chance-rerun tests and 1573 runner tests pass, code docs clean; writing verdict."
     }
-   ]
+   ],
+   "reviewed_sha": "f38f8dad8fe777f5eb0034d8fb188dbf7536c69b",
+   "review_lease": {
+    "task": "T908",
+    "session": "actions-46426776533",
+    "expires": "2026-11-30T16:42:35Z",
+    "lane": "2"
+   },
+   "branch": "claude/task/T908-chance-failure-rerun",
+   "head_check_since": null
   },
   {
    "id": "T909",
@@ -139193,7 +139202,7 @@
    }
   }
  },
- "updated_at": "2026-11-30T13:57:38Z",
+ "updated_at": "2026-11-30T14:01:39Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -139291,7 +139300,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "2bc299629c667df45dc36fc96287e1d798d46847",
+ "runner_sha": "f38f8dad8fe777f5eb0034d8fb188dbf7536c69b",
  "starter": "actions",
  "smoke_runs": [
   {
