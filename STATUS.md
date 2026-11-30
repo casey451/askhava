@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-30T22:36:38Z by runner 9adeeef6d2ed (actions).
+Updated 2026-11-30T22:46:19Z by runner 9adeeef6d2ed (manual).
 
 **Idle since 22:25Z; 722 of 855 done; week 57% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-11-30T22:36:38Z by runner 9adeeef6d2ed (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 22:25Z (no task in progress)
 - **Week:** 57% used, 81.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:36Z, 0 min before this update
+- **Last run:** 22:36Z, 9 min before this update
 - **Keeper:** last ran 22:36Z, next wake 22:56Z
 
 ## Needs attention
@@ -72,7 +72,6 @@ Checks: success, Lint and slow tests: success, Python: failure, Coverage: succes
 - 02:36Z Plan: T913, PF-NEXT8F/CR-T910 fixes (D-6103); speed and token plan, DRAFTS-3/4B (D-6104) (#1584)
 - 02:28Z Plan: PF-AGE-V3 and AGE-RECHECK child-safety fixes for T905, T911, T898, T912, T899, T906; DRAFTS-4A (D-6102) (#1582)
 - 23:49Z Plan: pre-claim drafts for T888, T902–T904 (D-6100); PF-NEXT8D/8E fixes and Fable's rulings (D-6101) (#1581)
-- 22:45Z Plan: ignore RUSTSEC-2026-0620 (curve25519-dalek AVX-512; the bug's operation is never used) and T886 plan fix (D-6094) (#1577)
 
 ## Progress (requirements verified)
 
