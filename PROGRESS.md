@@ -12225,3 +12225,4 @@
 - 2026-11-30T13:21:39Z runner be2473eff5e4 (actions): {}
 - 2026-11-30T13:25:19Z runner 2bc299629c66 (actions): {}
 - 2026-11-30T13:25:35Z runner 2bc299629c66 (actions): {"T908": "QUEUED -> IN_PROGRESS"}; T908 estimated 1.1M tokens (calibrated); week has 93.2M left (no five-hour budget, D-3056) after 772k still running in another lane (session_reading 2026-11-30T12:24:59Z (week)); claimed
+- 2026-11-30T13:25:40Z runner 2bc299629c66 (actions): {}
