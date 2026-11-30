@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-30T03:36:29Z by runner 6101b035f88e (actions).
+Updated 2026-11-30T03:47:50Z by runner 56dbb2028752 (manual).
 
 **Building: T887 in progress since 03:15Z; 710 of 845 done; week 48% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,14 @@ Updated 2026-11-30T03:36:29Z by runner 6101b035f88e (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T887 claimed 03:15Z, lease until 06:36Z
 - **Week:** 48% used, 98.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:34Z, 2 min before this update
+- **Last run:** 03:36Z, 11 min before this update
 - **Keeper:** last ran 02:49Z, next wake 03:09Z
 
 ## Needs attention
+- CLAIMS STOPPED: nightly red on e006644297ad, failures_since_green 1; no stage passed its exit test
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 7 problem(s) on tasks still to run (+355 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 6 problem(s) on tasks still to run (+353 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -31,24 +32,9 @@ Updated 2026-11-30T03:36:29Z by runner 6101b035f88e (actions).
 | T884 | runner (harness): the runner smokes every hand-in head itsel | done | 2 | 48 min | 10:28Z | Ci: failure; Coverage: failure / Coverage failed at step: Branch coverage (cargo llvm-cov on the pinned nightly) / test  |
 | T884 | runner (harness): the runner smokes every hand-in head itsel | check_failed | 1 | 2 h 18 min | 08:42Z |  |
 | T865 | intake: the direct outbox callers and the background quote a | done | 2 | 54 min | 05:51Z | review_missing on 236985da14a8 (D-3728): not proven reviewed or worker-made / (b) 7bfbf36579fa Resync: keep D-6029 appen |
-| T883 | harness: a workflow and script checklist for workers and rev | done | 1 | 84 min | 03:38Z |  |
 
 ### Plan and harness merges on main
 - 02:36Z Plan: T913, PF-NEXT8F/CR-T910 fixes (D-6103); speed and token plan, DRAFTS-3/4B (D-6104) (#1584)
-- 02:28Z Plan: PF-AGE-V3 and AGE-RECHECK child-safety fixes for T905, T911, T898, T912, T899, T906; DRAFTS-4A (D-6102) (#1582)
-- 23:49Z Plan: pre-claim drafts for T888, T902–T904 (D-6100); PF-NEXT8D/8E fixes and Fable's rulings (D-6101) (#1581)
-- 22:45Z Plan: ignore RUSTSEC-2026-0620 (curve25519-dalek AVX-512; the bug's operation is never used) and T886 plan fix (D-6094) (#1577)
-- 20:33Z Plan: pre-claim drafts for T910, T889, T887 (D-6093) (#1575)
-- 19:48Z Plan: T886 last-attempt hardening (D-6092) (#1574)
-- 18:47Z Plan: T886 .md-only doc fixes and PF-NEXT8C fixes (D-6091) (#1572)
-- 18:32Z Plan: age-stop second pre-flight — scrubber sentence boundary, T898 split (D-6090) (#1571)
-- 17:54Z Plan: PF-NEXT8B and CR-T884 fixes, new T910 smoke exit verdict (D-6089) (#1570)
-- 17:24Z Plan: age-stop pre-flight fixes for T905, T898, T899, T906 (D-6087) (#1568)
-- 17:09Z Plan: T908 narrowed chance rerun + T824 page-session check (D-6086) (#1567)
-- 15:04Z Plan: T909 dev profile without debug info, so the smoke cache fits (D-6075) (#1564)
-- 13:12Z Plan: T908 chance-failure rerun (D-6074) (#1563)
-- 09:57Z Plan: T907 help-email leak-scan chance flake fix (D-6068) (#1561)
-- 04:51Z Plan: age-stop pre-flight fixes — scrubber exemption T905, T898 grammar, T899 split to T906 (D-6062) (#1557)
 
 ## Progress (requirements verified)
 
