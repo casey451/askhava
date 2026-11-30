@@ -29,6 +29,11 @@ line of JSON with what changed.
                                     in a row; 3 deaths within an hour write outbox item api-deaths (D-3443)
   python3 -m runner --renew         renew this session's lease (at least every 30 minutes while working)
   python3 -m runner --renew --note "TEXT"   also keep a short progress line on the task (D-5988)
+                                    every renew of the claiming session also prints `budget: ok|wrap_up|stop
+                                    <tokens>/<turns>` (or `budget: unknown`), the attempt's worker budget
+                                    measured from the job's transcripts (runner/budget.py, D-6028)
+  python3 -m runner --renew --role reviewer   the reviewer's first command: marks its transcript as the
+                                    reviewer's, never counted in the worker budget (D-6035)
   python3 -m runner --record-proof N --evidence TEXT
                                     record stage N's named proof for scripts/stage_exit.py
   python3 -m runner --requeue T### --reason TEXT
@@ -122,7 +127,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from runner import api_death, cycle, keeper as keeper_mod, lanes as lane_policy, model_window, outbox as outbox_mod, proof, review_proof, state as st
+from runner import api_death, budget, cycle, keeper as keeper_mod, lanes as lane_policy, model_window, outbox as outbox_mod, proof, review_proof, state as st
 from runner.github_env import (AFTER_SMOKE_PENDING, AFTER_SMOKE_RED, PREHANDIN_RED, SMOKE_PRE_LOG, GitHubEnv, alias_for,
                                _pre_result, find_transcripts, smoke_target_dir, state_diff)
 
@@ -152,6 +157,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     ap.add_argument("--after", action="store_true")
     ap.add_argument("--renew", action="store_true")
     ap.add_argument("--note", help="with --renew: one short progress line kept on the task's kit-state entry (D-5988)")
+    ap.add_argument("--role", choices=("reviewer",), help="with --renew: the reviewer's renew, never counted as a worker (D-6035)")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--state-ref", default="claude/kit-state")
     ap.add_argument("--lease-ref", default="claude/lease")
@@ -180,6 +186,8 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     args = ap.parse_args(argv)
     if args.note is not None and not args.renew:
         ap.error("--note needs --renew (D-5988)")
+    if args.role is not None and not args.renew:
+        ap.error("--role needs --renew (D-6035)")
     return args
 
 
@@ -492,6 +500,7 @@ def after(args: argparse.Namespace, cfg: cycle.Config, env: GitHubEnv) -> str:
     transcripts = list(args.transcript) + workers
     reviews = list(args.reviewer_transcript) + reviewers
     outcome, log = api_outcome(args.outcome, args.log, read_handoff(), env)  # free only with nothing handed in or pushed (D-3443)
+    outcome, log = budget_outcome(outcome, log, read_handoff())  # a latched budget stop ends the safety hand-in (D-6103)
     outcome = cycle.session_outcome(outcome, log)  # a worker's plan-gap report blocks the task for a plan fix (D-2859)
     handoff = read_handoff()
     held = "; ".join(str(handoff.get(k)) for k in ("prehandin_log", "after_smoke_log") if handoff.get(k))
@@ -545,9 +554,56 @@ def api_outcome(outcome: str, log: str, handoff: dict[str, Any], env: Any) -> tu
     return "tests_failed", f"{log}; the attempt counts: a hand-in was tried or the task branch moved (D-3443)"
 
 
+def budget_outcome(outcome: str, log: str, handoff: dict[str, Any]) -> tuple[str, str]:
+    """`over_budget` for the safety hand-in (cycle.SAFETY_HAND_IN, alone or followed by `; `) of a session whose
+    `--renew` read `budget: stop` this attempt (the hand-off's latch, budget_latched; D-6103): the worker stopped at
+    the cap and the session never ran its `--after`. Precedence `usage_limit` > `api_error` > latched stop >
+    `tests_failed`: any other outcome or log, or no latch, is handed on unchanged."""
+    safety = log == cycle.SAFETY_HAND_IN or log.startswith(f"{cycle.SAFETY_HAND_IN}; ")
+    if outcome != "tests_failed" or not safety or not budget_latched(handoff):
+        return outcome, log
+    return cycle.OVER_BUDGET, f"the worker budget read stop at {handoff['budget_stop'].get('reading')} tokens/turns; {log}"
+
+
+def budget_latched(handoff: dict[str, Any]) -> bool:
+    """Whether the hand-off's `budget_stop` latch is set for this attempt (the claim's `budget` record, D-6103)."""
+    stop, record = handoff.get("budget_stop"), handoff.get("budget")
+    return isinstance(stop, dict) and isinstance(record, dict) and stop.get("attempt") == record.get("attempt")
+
+
+def budget_report(cfg: cycle.Config, env: GitHubEnv) -> str | None:
+    """The `budget:` line of a renew by the claiming session (None for any other session or no hand-off, D-6028).
+
+    Reads the worker transcripts started after the claim (budget.reading), keeps the reviewer and worker ids it
+    saw in the hand-off's `budget` record, and latches a `stop` as `budget_stop` with the attempt: once read, every
+    later renew of the attempt prints `stop` (D-6103). An unreadable transcript prints `budget: unknown`, which
+    never clears the latch. No write in a dry run."""
+    found = read_handoff()
+    if not found or found.get("session") != cfg.session:
+        return None
+    record = found.get("budget") if isinstance(found.get("budget"), dict) else {}
+    try:
+        got = budget.reading(record.get("before") or [], record.get("reviewers") or [])
+    except (OSError, ValueError):
+        return budget.line(budget.UNKNOWN)
+    task = next((t for t in cfg.graph if t.get("id") == found.get("task")), {})
+    caps = task.get("budget") if isinstance(task.get("budget"), dict) else {}
+    latched = budget_latched(found)
+    word = budget.STOP if latched else budget.verdict(got.tokens, got.turns, caps)
+    found["budget"] = {**record, "reviewers": got.reviewers, "workers": got.workers}
+    if word == budget.STOP and not latched:
+        found["budget_stop"] = {"attempt": record.get("attempt"), "reading": f"{got.tokens}/{got.turns}"}
+    if not getattr(env, "dry_run", False):
+        (ROOT / HANDOFF).write_text(json.dumps(found), encoding="utf-8")
+    return budget.line(word, got.tokens, got.turns)
+
+
 def hold_hand_in(res: cycle.WorkerResult) -> str:
     """`after_handoff`'s hold: a missing review proof (hold_review), else a red pre-hand-in gate (hold_red_gate),
-    else a running or red runner smoke of the hand-in head (hold_after_smoke)."""
+    else a running or red runner smoke of the hand-in head (hold_after_smoke). An `over_budget` hand-in is never
+    held: no fix round starts past the budget, whatever gate prefix its log opens with (D-6028)."""
+    if res.outcome == cycle.OVER_BUDGET:
+        return ""
     return hold_review(res) or hold_red_gate(res) or hold_after_smoke(res)
 
 
@@ -645,7 +701,8 @@ def clean_note(text: str) -> str:
 def renew(cfg: cycle.Config, env: GitHubEnv, note: str | None = None) -> str:
     """Renew this session's lease on the fresh state (update_state, D-515): the lane it holds, lane "1"
     when it holds none (which st.renew then refuses). With `note` (`--note`, D-5988) the cleaned line joins
-    the task's `progress` in the same write; the lease is renewed exactly as without it."""
+    the task's `progress` in the same write; the lease is renewed exactly as without it. A renewed lease of the
+    claiming session also prints its `budget:` line (budget_report, D-6028); the result is unchanged."""
     state = env.read_state()
     held = st.leases_of(state)
     lane = next((n for n, lease in held.items() if lease and lease.get("session") == cfg.session), st.LANE_ONE)
@@ -660,7 +717,12 @@ def renew(cfg: cycle.Config, env: GitHubEnv, note: str | None = None) -> str:
         renewed = env.update_state(renewed_state)
     except st.LeaseError as err:
         return f"renew_refused: {err}"
-    return "renewed" if renewed is not None else "lost_race"
+    if renewed is None:
+        return "lost_race"
+    report = budget_report(cfg, env)
+    if report:
+        print(report)
+    return "renewed"
 
 
 def record_proof(args: argparse.Namespace, env: GitHubEnv) -> str:
@@ -831,6 +893,8 @@ def write_handoff(cfg: cycle.Config, env: GitHubEnv) -> dict[str, Any]:
         "hand_in_by": hand_in_by(mine or state.get("lease")),
         # The start smoke the claim was judged on: main's head, its source and its log, for the worker (D-6021).
         "smoke": handoff_smoke(state, env),
+        # The worker budget's record (D-6028): fresh per claim; the transcripts already there are not this attempt's.
+        "budget": {"attempt": int(task.get("attempts", 0)), "before": sorted(budget.transcripts())},
     }
     mark = model_window.mark_of(task)
     if mark and task.get("model"):
