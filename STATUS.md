@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-11-30T09:49:28Z by runner 2ab68fe427b8 (actions).
+Updated 2026-11-30T10:04:00Z by runner 2ab68fe427b8 (actions).
 
 **Building: T911 in progress since 09:23Z; 714 of 846 done; week 50% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 714 of 846 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T911 claimed 09:23Z, lease until 12:49Z
+- **Lane:** lane 1: T911 claimed 09:23Z, lease until 13:04Z
 - **Week:** 50% used, 94.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:46Z, 2 min before this update
+- **Last run:** 09:49Z, 14 min before this update
 - **Keeper:** last ran 08:54Z, next wake 09:14Z
 
 ## Needs attention
@@ -51,7 +51,6 @@ Updated 2026-11-30T09:49:28Z by runner 2ab68fe427b8 (actions).
 - 17:09Z Plan: T908 narrowed chance rerun + T824 page-session check (D-6086) (#1567)
 - 15:04Z Plan: T909 dev profile without debug info, so the smoke cache fits (D-6075) (#1564)
 - 13:12Z Plan: T908 chance-failure rerun (D-6074) (#1563)
-- 09:57Z Plan: T907 help-email leak-scan chance flake fix (D-6068) (#1561)
 
 ## Progress (requirements verified)
 
@@ -99,7 +98,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T911 (lease until 2026-11-30T12:49:28Z)
+- T911 (lease until 2026-11-30T13:04:00Z)
 
 ## Last usage reading
 - {"task": "T914", "at": "2026-11-30T08:43:00Z", "output_tokens": 44461, "cache_creation_input_tokens": 179883, "input_tokens": 131, "cache_read_input_tokens": 2560430}
