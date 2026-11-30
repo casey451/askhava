@@ -59166,7 +59166,8 @@
     "docs/code-docs.md",
     "runner/verify.py",
     "runner/outbox.py",
-    "tests/test_runner_live.py"
+    "tests/test_runner_live.py",
+    "docs/handoff/drafts/T908.md"
    ],
    "requirements": [],
    "tests": [],
@@ -59176,13 +59177,14 @@
     "D-6074",
     "D-6086",
     "D-6101",
-    "D-6103"
+    "D-6103",
+    "D-6104"
    ],
    "cites": [],
    "budget": {
     "files": 3,
     "lines": 500,
-    "context_pct": 42
+    "context_pct": 47
    },
    "checks": [
     "Ci",
@@ -59191,7 +59193,7 @@
    ],
    "branch": "claude/task/T908-chance-failure-rerun",
    "prompt": "kit/prompts/T908.md",
-   "acceptance": "`python3 -m pytest tests/test_runner_chance_rerun.py` passes, the new cases failing against `main`'s runner; every other `tests/test_runner_*.py` passes unchanged; `git diff origin/main -- runner/cycle.py .github/ kit/state_schema.json` is empty. D-6101: an item found on `claude/kit-state` more than 10 minutes after its commit is judged as today with no POST, with a test. D-6103 (Fable's ruling 1): D-6101 ruling 2's re-reads of an unread main are T913's (at 10, 20 and 40 s since D-6103), which this task waits for. D-6103 (Fable's ruling 5, F10): An update merge or resync while a chance re-run is in flight is accepted (the new head gets fresh checks and its own one re-run); a test pins that a pending report on the old head takes the usual `_update_step` path; no `cycle.py` change. D-6103 (F11): The 10 minutes count from the commit that first added `outbox/<id>.md` (the earliest commit touching either path), and a failed read of either path means no POST and today's answer; tests for a moved marker and a failed read. D-6103 (F12): `locations` normalises each row as `log_excerpt` does (ANSI, control, `LOG_STAMP`) and skips `##[group]`\u2026`##[endgroup]` content; a fixture uses timestamped and coloured raw rows, and a `##[error]` in a step other than the API's failed step means no re-run. D-6103 (F13): Just before the POST, re-read the PR head and the task on freshly fetched state: still MERGE_PENDING, the head equal to the failed run's `head_sha` and to `reviewed_sha` (or the last update `to`), and run attempt 1; otherwise no POST; a test where the head moves during a reservation retry."
+   "acceptance": "`python3 -m pytest tests/test_runner_chance_rerun.py` passes, the new cases failing against `main`'s runner; every other `tests/test_runner_*.py` passes unchanged; `git diff origin/main -- runner/cycle.py .github/ kit/state_schema.json` is empty. D-6101: an item found on `claude/kit-state` more than 10 minutes after its commit is judged as today with no POST, with a test. D-6103 (Fable's ruling 1): D-6101 ruling 2's re-reads of an unread main are T913's (at 10, 20 and 40 s since D-6103), which this task waits for. D-6103 (Fable's ruling 5, F10): An update merge or resync while a chance re-run is in flight is accepted (the new head gets fresh checks and its own one re-run); a test pins that a pending report on the old head takes the usual `_update_step` path; no `cycle.py` change. D-6103 (F11): The 10 minutes count from the commit that first added `outbox/<id>.md` (the earliest commit touching either path), and a failed read of either path means no POST and today's answer; tests for a moved marker and a failed read. D-6103 (F12): `locations` normalises each row as `log_excerpt` does (ANSI, control, `LOG_STAMP`) and skips `##[group]`\u2026`##[endgroup]` content; a fixture uses timestamped and coloured raw rows, and a `##[error]` in a step other than the API's failed step means no re-run. D-6103 (F13): Just before the POST, re-read the PR head and the task on freshly fetched state: still MERGE_PENDING, the head equal to the failed run's `head_sha` and to `reviewed_sha` (or the last update `to`), and run attempt 1; otherwise no POST; a test where the head moves during a reservation retry. Plan change D-6104 (drafts policy, Fable's ruling 4): a ChatGPT implementation draft (DRAFTS-3), its anchors script-checked against `main`, is in `docs/handoff/drafts/T908.md`. Read docs/handoff/drafts/T908.md's 'Worker: read first' header first; the goal and acceptance win over the draft."
   },
   {
    "id": "T909",
@@ -59301,7 +59303,7 @@
    "id": "T913",
    "slug": "main-reread-waits",
    "title": "runner (harness): an unread main is re-read at 10, 20 and 40 s with a short fetch timeout, and T910's test gaps are closed",
-   "goal": "Plan change D-6103 (PF-NEXT8F and CR-T910, Opus-verified; Fable's rulings 1, 4 and 6; reverses D-6101 ruling 2's \"no new task\" and takes its re-reads from T908, at 10, 20 and 40 s as Fable later amended; amends D-6089 (2) and (6); D-3530, D-6021). T910 (D-6089) left `_handin_main` (`runner/github_env.py:2901`) re-reading an unread main `MAIN_REREADS` (`:252`) times `SMOKE_POLL` (5 s, `:104`) apart, about 15 s, and an uncaught fetch timeout (`main_head` `:1322` \u2192 `_fetch` `:1018` \u2192 `_run(timeout=600)` raises `TimeoutExpired`); a blind review of T910 found five mutations its tests let survive. Change, in `runner/github_env.py` and `tests/test_runner_after_smoke.py` only: (1) On an empty or failed main read, `_handin_main` re-reads at 10, 20 and 40 s: a new constant `MAIN_REREAD_WAITS = (10, 20, 40)` gives the waits, `MAIN_REREADS` becomes `len(MAIN_REREAD_WAITS)`, and `SMOKE_POLL` is never changed (it also paces the smoke polls, `:1577`, `:3007`). A `subprocess.TimeoutExpired` or `RuntimeError` from `main_head()` at hand-in (`collect_result`'s first read, `:2849`, and every re-read) counts as an unread main, and main's hand-in fetch gets a 30 s timeout, a new constant `MAIN_FETCH_TIMEOUT = 30` (other `_fetch` callers keep 600 s); still unread after the last wait, the outcome is `vendor_outage` as today (nothing pushed, attempts unchanged). Only a submitted hand-in re-reads: a non-submitted outcome still reads main once, and `test_a_non_submitted_outcome_reads_main_once` (`tests/test_runner_after_smoke.py:371` to `:376`) passes unchanged (Fable's ruling 4: no widening; the kept-WIP residual is D-6101's). (2) `SMOKE_DROPPED_ENV` (`:247`) adds `CLAUDE_CODE_OAUTH_TOKEN` and `ANTHROPIC_API_KEY` (smoke and the tests need neither, `tests/test_quota_probe.py:29`; T888's suite children reuse the constant, so this lands first); D-6089 (6) is amended. (3) `_gate_call` (`:202`) matches only `bash <path ending /prehandin.sh>` after an optional `env K=V\u2026` prefix, so `git show <sha>:scripts/prehandin.sh` (`:1026`) no longer gets `_gate_env` and the 240 s timeout. (4) The `AFTER_SMOKE_RED` comment (`:131`, \"(smoke exit 1)\") says any finished exit but 0 or 124 (not timed out) is red, D-6089. (5) T910's test gaps are closed; the full list is in the acceptance, and each new test fails on the mutation it names. Spec change (CLAUDE.md rule 6, logged under D-6103): the two sleep assertions `sleeps == [ge.SMOKE_POLL] * 3` (`:339`) and `sleeps == [ge.SMOKE_POLL] * empty` (`:360`) become `list(ge.MAIN_REREAD_WAITS)` and `list(ge.MAIN_REREAD_WAITS[:empty])`; no other existing assertion changes, and any that would is a `PLAN GAP:` report. No workflow, `runner/__main__.py`, `runner/cycle.py` or state-schema change. No Rust file changes, so `tests/coverage_floor.json` sets no floor. Update `docs/architecture.md` (the runner's hand-in smoke) and `docs/decisions.md`.",
+   "goal": "Plan change D-6103 (PF-NEXT8F and CR-T910, Opus-verified; Fable's rulings 1, 4 and 6; reverses D-6101 ruling 2's \"no new task\" and takes its re-reads from T908, at 10, 20 and 40 s as Fable later amended; amends D-6089 (2) and (6); D-3530, D-6021). T910 (D-6089) left `_handin_main` (`runner/github_env.py:2901`) re-reading an unread main `MAIN_REREADS` (`:252`) times `SMOKE_POLL` (5 s, `:104`) apart, about 15 s, and an uncaught fetch timeout (`main_head` `:1322` \u2192 `_fetch` `:1018` \u2192 `_run(timeout=600)` raises `TimeoutExpired`); a blind review of T910 found five mutations its tests let survive. Change, in `runner/github_env.py` and `tests/test_runner_after_smoke.py` only: (1) On an empty or failed main read, `_handin_main` re-reads at 10, 20 and 40 s: a new constant `MAIN_REREAD_WAITS = (10, 20, 40)` gives the waits, `MAIN_REREADS` becomes `len(MAIN_REREAD_WAITS)`, and `SMOKE_POLL` is never changed (it also paces the smoke polls, `:1577`, `:3007`). A `subprocess.TimeoutExpired` or `RuntimeError` from `main_head()` at hand-in (`collect_result`'s first read, `:2849`, and every re-read) counts as an unread main, and main's hand-in fetch gets a 30 s timeout, a new constant `MAIN_FETCH_TIMEOUT = 30` (other `_fetch` callers keep 600 s); still unread after the last wait, the outcome is `vendor_outage` as today (nothing pushed, attempts unchanged). Only a submitted hand-in re-reads: a non-submitted outcome still reads main once, and `test_a_non_submitted_outcome_reads_main_once` (`tests/test_runner_after_smoke.py:371` to `:376`) passes unchanged (Fable's ruling 4: no widening; the kept-WIP residual is D-6101's). (2) `SMOKE_DROPPED_ENV` (`:247`) adds `CLAUDE_CODE_OAUTH_TOKEN` and `ANTHROPIC_API_KEY` (smoke and the tests need neither, `tests/test_quota_probe.py:29`; T888's suite children reuse the constant, so this lands first); D-6089 (6) is amended. (3) `_gate_call` (`:202`) matches only `bash <path ending /prehandin.sh>` after an optional `env K=V\u2026` prefix, so `git show <sha>:scripts/prehandin.sh` (`:1026`) no longer gets `_gate_env` and the 240 s timeout. (4) The `AFTER_SMOKE_RED` comment (`:131`, \"(smoke exit 1)\") says any finished exit but 0 or 124 (not timed out) is red, D-6089. (5) T910's test gaps are closed; the full list is in the acceptance, and each new test fails on the mutation it names. Spec change (CLAUDE.md rule 6, logged under D-6103): the two sleep assertions `sleeps == [ge.SMOKE_POLL] * 3` (`:339`) and `sleeps == [ge.SMOKE_POLL] * empty` (`:360`) become `list(ge.MAIN_REREAD_WAITS)` and `list(ge.MAIN_REREAD_WAITS[:empty])`; no other existing assertion changes, and any that would is a `PLAN GAP:` report. No workflow, `runner/__main__.py`, `runner/cycle.py` or state-schema change. No Rust file changes, so `tests/coverage_floor.json` sets no floor. Update `docs/architecture.md` (the runner's hand-in smoke) and `docs/decisions.md`. Plan change D-6104 (drafts policy, Fable's ruling 4): a ChatGPT implementation draft (DRAFTS-3), its anchors script-checked against `main`, is in `docs/handoff/drafts/T913.md`. Read docs/handoff/drafts/T913.md's 'Worker: read first' header first; the goal and acceptance win over the draft.",
    "type": "harness",
    "phase": 1,
    "stage": "5",
@@ -59322,7 +59324,8 @@
    ],
    "reads": [
     "docs/code-docs.md",
-    "scripts/smoke.sh"
+    "scripts/smoke.sh",
+    "docs/handoff/drafts/T913.md"
    ],
    "requirements": [],
    "tests": [],
@@ -59331,7 +59334,8 @@
     "D-6021",
     "D-6089",
     "D-6101",
-    "D-6103"
+    "D-6103",
+    "D-6104"
    ],
    "cites": [],
    "budget": {
