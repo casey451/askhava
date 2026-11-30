@@ -9,6 +9,8 @@ import itertools
 import json
 import os
 import subprocess
+import sys
+import time
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -162,6 +164,26 @@ def test_stop_ends_this_job_s_child_group(tmp_path: Path, monkeypatch: pytest.Mo
     proc.poll()
     with pytest.raises(ProcessLookupError):
         os.kill(proc.pid, 0)
+
+
+def test_stop_mid_suite_ends_the_suite_s_tree_and_removes_the_worktree(rule_repo: Path, tmp_path: Path) -> None:
+    out, mark = tmp_path / "out", tmp_path / "grandchild.pid"
+    out.mkdir()
+    script = f"setsid sleep 300 & echo $! > {mark}; sleep 300 & wait"  # one escapes the suite's session, as servers do
+    code = ("import sys; from runner import handin_suites as hs; hs.SETUP = sys.argv[1]; "
+            "sys.exit(hs.main(['--head', sys.argv[2], '--out', sys.argv[3], '--root', sys.argv[4], 'e2e']))")
+    proc = subprocess.Popen([sys.executable, "-c", code, script, git(rule_repo, "rev-parse", "main"), str(out), str(rule_repo)],
+                            cwd=hs.RUNNER_ROOT, start_new_session=True)
+    for _ in range(200):
+        if mark.exists() and mark.read_text().strip():
+            break
+        time.sleep(0.05)
+    grandchild = int(mark.read_text())
+    assert grandchild in hs.tree_pids(proc.pid), "the nearest wrong input: a live grandchild"
+    assert hs.stop(proc.pid) == "stopped" and not hs.ALIVE(proc.pid), "stop reaps the child itself"
+    assert (hs._stat(grandchild) or ("X", 0))[0] in "ZX", "the suite's grandchild is gone"
+    assert not (out / "tree").exists() and "tree" not in git(rule_repo, "worktree", "list"), "the worktree goes"
+    assert "done" not in json.loads((out / "result.json").read_text() if (out / "result.json").exists() else "{}")
 
 
 # ---- the answer: pending, green, timeout, red held once, rerun of the red suite

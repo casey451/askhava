@@ -67,7 +67,7 @@ SETUP = (  # prehandin.sh --ally's own set-up functions, taken from the runner's
     "pg16_path\nally_ready || exit 3\n"
     "npm run build || { echo 'unavailable: npm run build failed'; exit 3; }\n"
     "left=$((SUITE_LEFT - SECONDS)); [ \"$left\" -gt 30 ] || exit 124\n"
-    # GNU timeout leads its own process group (D-6130): a stop's SIGTERM to this group is passed on to it.
+    # GNU timeout leads its own process group (D-6130): a SIGTERM to this bash is passed on to it.
     "timeout --kill-after=20 \"$left\" bash -c \"$SUITE_CMD\" & tpid=$!\n"
     "trap 'kill -TERM -- \"-$tpid\"; exit 143' TERM\n"
     "rc=0; wait \"$tpid\" || rc=$?\nexit \"$rc\"\n"
@@ -138,13 +138,58 @@ def run_suite(name: str, tree: Path, out: Path, env: dict[str, str], left: int) 
         try:
             code = proc.wait(timeout=left + 60)
         except subprocess.TimeoutExpired:
-            os.killpg(proc.pid, signal.SIGKILL)
+            end_tree(proc.pid)
             proc.wait()
             code = 124
+        except BaseException:  # a stop's SIGTERM (`main`'s handler): the suite's whole tree goes before the child does
+            end_tree(proc.pid)
+            raise
     rows = log.read_text(encoding="utf-8", errors="replace").splitlines()
     found, specs = ("unavailable", []) if code == UNSET else verdict(code, "\n".join(rows))
     why = _redact_gate_row(next((r for r in reversed(rows) if r.strip()), ""))[:EXCERPT_WIDTH]
     return {"verdict": found, "specs": specs, **({} if found in ("green", "red") else {"why": why})}
+
+
+def _stat(pid: int) -> tuple[str, int] | None:
+    """A process's state letter and parent pid from /proc, None once it is gone."""
+    try:
+        fields = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8").rsplit(")", 1)[1].split()
+    except (OSError, IndexError):
+        return None
+    return fields[0], int(fields[1])
+
+
+def tree_pids(root: int) -> set[int]:
+    """`root` and every live descendant, wherever its session or group (GNU timeout, Playwright's servers)."""
+    parents = {int(e.name): got[1] for e in Path("/proc").iterdir() if e.name.isdigit() and (got := _stat(int(e.name)))}
+    found, todo = {root}, [root]
+    while todo:
+        at = todo.pop()
+        kids = [pid for pid, parent in parents.items() if parent == at and pid not in found]
+        found.update(kids)
+        todo += kids
+    return found
+
+
+def end_tree(root: int) -> None:
+    """SIGTERM to `root`'s tree (taken before any dies, so a reparented one is still known), up to 5 s, then SIGKILL."""
+    seen: set[int] = set()
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        seen |= tree_pids(root)
+        for pid in seen:
+            try:
+                os.kill(pid, sig)
+            except OSError:
+                pass
+        for _ in range(50 if sig == signal.SIGTERM else 0):
+            if all((_stat(pid) or ("Z", 0))[0] in "ZX" for pid in seen):
+                break
+            SLEEP(0.1)
+
+
+def _on_term(signum: int, frame: Any) -> None:
+    """A stop's SIGTERM: leave through `run_suite`'s and `child`'s cleanup (the suite's tree, the worktree)."""
+    raise SystemExit(128 + signum)
 
 
 def child(head: str, out: Path, root: Path, names: list[str]) -> int:
@@ -178,8 +223,9 @@ def launch(record: dict[str, Any], root: Path, head: str, names: list[str]) -> N
 
 
 def stop(pid: int | None = None) -> str:
-    """Stop this job's suites child: SIGTERM to its process group, up to 10 s, then SIGKILL; `pid` None reads BASE/BG
-    (the workflow's step before the cache save). Returns "stopped" or "none"."""
+    """Stop this job's suites child: SIGTERM to its process group (its handler ends the suite's tree and removes the
+    worktree), up to 10 s, then SIGKILL; `pid` None reads BASE/BG (the workflow's step before the cache save).
+    Returns "stopped" or "none"."""
     if pid is None:
         try:
             bg = json.loads((BASE / BG).read_text(encoding="utf-8"))
@@ -301,6 +347,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--root", type=Path, required=True)
     ap.add_argument("suites", nargs="+", choices=SUITES)
     args = ap.parse_args(argv)
+    signal.signal(signal.SIGTERM, _on_term)
     return child(args.head, args.out, args.root, args.suites)
 
 
