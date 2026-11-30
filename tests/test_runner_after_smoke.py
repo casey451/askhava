@@ -28,7 +28,7 @@ from test_runner_live import (  # noqa: F401  # reason: `repo` is the shared fix
     transcript,
     worker_commit,
 )
-from test_runner_pre_smoke import HEAD, _env, job  # noqa: F401  # reason: `job` is a fixture used by name
+from test_runner_pre_smoke import HEAD, _env, _pre, job  # noqa: F401  # reason: `job` is a fixture used by name
 from test_runner_smoke_reuse import OLD, _background, _bg_result
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -193,7 +193,7 @@ def test_a_timeout_another_exit_or_a_run_without_a_result_lets_the_hand_in_throu
 # ---- every other finished exit is red (D-6089, amending D-3774 (3))
 
 
-@pytest.mark.parametrize("code", [2, 3, 101, -15, 137])
+@pytest.mark.parametrize("code", [2, 3, 101, 123, 125, -15, 137])
 def test_any_other_finished_exit_is_red_held_once_then_tests_failed(
     code: int, repo: dict[str, Path], tmp_path: Path, job: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -336,7 +336,7 @@ def test_an_unread_main_is_read_again_then_ends_vendor_outage(
     assert (smoke is None) is not hand_off
     cycle.after_handoff(cfg, env, lambda t: env.collect_result(t, "submitted", [paths[0]], [paths[1]], smoke=smoke),
                         entry.hold_hand_in)
-    assert len(reads) == 1 + ge.MAIN_REREADS == 4 and sleeps == [ge.SMOKE_POLL] * 3
+    assert len(reads) == 1 + ge.MAIN_REREADS == 4 and sleeps == list(ge.MAIN_REREAD_WAITS)
     task = st.entry(env.read_state(), "K10")
     assert task["status"] == st.RETRY_LATER and int(task.get("attempts", 0)) == attempts and task["outages"] == 1
     assert git(repo["origin"], "branch", "--list", TASK["branch"]) == "", "nothing pushed"
@@ -357,7 +357,7 @@ def test_main_read_on_a_retry_reaches_the_gates(
     gate, seen = env.prehandin, []
     env.prehandin = lambda b, h, m: seen.append(m) or gate(b, h, m)  # type: ignore[assignment]  # reason: a spy
     assert _hand_in(cfg, env, paths) == st.MERGE_PENDING
-    assert len(reads) == empty + 1 and sleeps == [ge.SMOKE_POLL] * empty, "no wait after the read that worked"
+    assert len(reads) == empty + 1 and sleeps == list(ge.MAIN_REREAD_WAITS[:empty]), "no wait after the read that worked"
     assert seen == [main] and any(row.startswith(f"runner smoke on {head[:12]}: exit 0") for row in env.log)
 
 
@@ -400,3 +400,128 @@ def test_the_gate_keeps_its_timeout_and_other_commands_theirs() -> None:
     gate = ["env", "PREHANDIN_ROOT=/tmp/x", "bash", "/tmp/y/prehandin.sh", "--quick"]
     assert ge._timeout_for(gate) == ge.PREHANDIN_TIMEOUT and ge._gate_call(gate)
     assert ge._timeout_for(["git", "status"]) == 600 and not ge._gate_call(["git", "status"])
+
+
+# ---- T913: main re-read at 10, 20 and 40 s with a short fetch, the children without Claude credentials (D-6103)
+
+ALL_NAMES = (*TOKEN_NAMES, "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY")
+
+
+def _token_gate(extra: str = "") -> str:
+    """A script that exits 1 when any job or Claude token name is set, then runs `extra`, then exits 0."""
+    return "".join(f"[[ -v {name} ]] && exit 1\n" for name in ALL_NAMES) + extra + "exit 0\n"
+
+
+def test_prehandin_runs_mains_gate_through_run_command_without_any_token(
+    repo: dict[str, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in ALL_NAMES:
+        monkeypatch.setenv(name, "fake-value")
+    monkeypatch.delenv("GITHUB_REPOSITORY", raising=False)
+    head = worker_commit(repo["a"], TASK["branch"], ge.PREHANDIN)
+    (repo["a"] / ge.PREHANDIN).write_text(_token_gate())
+    git(repo["a"], "commit", "-qam", "main's gate")
+    main = git(repo["a"], "rev-parse", "HEAD")
+    env = make_env(repo["a"], tmp_path)
+    assert env.prehandin(TASK["branch"], head, main) == "", "a token in the gate's child would make it red"
+    assert any(row.startswith(f"pre-hand-in gate on {head[:12]}: exit 0") for row in env.log)
+
+
+def test_neither_child_sees_a_claude_credential_and_the_gate_keeps_its_cargo_settings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in ALL_NAMES:
+        monkeypatch.setenv(name, "fake-value")
+    target = tmp_path / "own-target"
+    monkeypatch.setenv("CARGO_TARGET_DIR", str(target))
+    monkeypatch.setenv("CARGO_INCREMENTAL", "1")
+    gate = tmp_path / "prehandin.sh"
+    gate.write_text(_token_gate(f'[[ "$CARGO_TARGET_DIR" == "{target}" && "$CARGO_INCREMENTAL" == 1 ]] || exit 2\n'))
+    assert ge.run_command(["bash", str(gate)], None, tmp_path)[0] == 0, "the gate keeps the session's cargo settings"
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "smoke.sh").write_text(_token_gate('[[ "$CARGO_INCREMENTAL" == 0 ]] || exit 2\n'))
+    assert ge.run_command(["bash", "scripts/smoke.sh"], None, tmp_path)[0] == 0
+
+
+def test_an_unread_main_outage_has_no_changed_paths_or_ahead_count(repo: dict[str, Path], tmp_path: Path) -> None:
+    env, _, paths = _claimed(repo, tmp_path)
+    worker_commit(repo["a"], TASK["branch"], "docs/k10/note.md")
+    _main_reads(env, 99)
+    res = env.collect_result(TASK, "submitted", [paths[0]], [paths[1]])
+    assert res.outcome == "vendor_outage" and res.log == ge.MAIN_UNREAD
+    assert res.changed_paths == [] and res.commits_ahead is None
+
+
+def test_a_killed_pre_smoke_ends_with_a_red_after_smoke_verdict(tmp_path: Path, job: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(ge.PRE_SMOKE_HEAD, HEAD)
+    monkeypatch.delenv(ge.PRE_SMOKE_BASE, raising=False)
+    env, _ = _env(tmp_path)
+    _pre(env, code=-9, lines="compiling\nKilled\n")
+    env.pre_smoke()
+    env.bg_alive, env.bg_start = (lambda pid: True), _no_start  # type: ignore[assignment]  # reason: the recorded run
+    run: dict[str, Any] = {"sha": HEAD, "job": ge.job_id(), "pid": 4242}
+    assert env.after_smoke(HEAD, run).startswith(ge.AFTER_SMOKE_RED)
+    assert run["exit"] == -9 and run["timed_out"] is False
+
+
+@pytest.mark.parametrize("error", [subprocess.TimeoutExpired(["git", "fetch"], 30), RuntimeError("git rev-parse failed")])
+@pytest.mark.parametrize("fails", [1, 4])
+def test_a_main_read_that_raises_is_an_unread_main(
+    error: Exception, fails: int, repo: dict[str, Path], tmp_path: Path,
+) -> None:
+    env, _, paths = _claimed(repo, tmp_path)
+    worker_commit(repo["a"], TASK["branch"], "docs/k10/note.md")
+    real, reads, sleeps = env.main_head, [], []
+
+    def read() -> str:
+        reads.append("read")
+        if len(reads) <= fails:
+            raise error
+        return real()
+
+    env.main_head, env.sleep = read, sleeps.append  # type: ignore[assignment,method-assign]  # reason: a failing fetch
+    res = env.collect_result(TASK, "submitted", [paths[0]], [paths[1]])
+    assert res.outcome == ("vendor_outage" if fails == 4 else "submitted")
+    assert sleeps == list(ge.MAIN_REREAD_WAITS[:fails]) and len(reads) == min(fails + 1, 4)
+
+
+def test_a_hand_in_main_fetch_shares_one_short_budget_and_other_fetches_keep_600(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("RUNNER_PUSH_TOKEN", "fake-push-token")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "fake-owner/fake-repo")
+    clock, took, seen = [1000.0], [12.0], []
+
+    def launch(args: list[str], stdin: str | None, cwd: Path, env: dict[str, str] | None, timeout: float = 600) -> Any:
+        seen.append(timeout)
+        clock[0] += took[0]
+        return subprocess.CompletedProcess(args, 1, "", "denied")
+
+    monkeypatch.setattr(ge, "_run", launch)
+    monkeypatch.setattr(ge.time, "monotonic", lambda: clock[0])
+    env = ge.GitHubEnv(tmp_path, [], tmp_path, repo="fake-owner/fake-repo", starter="actions", runner_sha="x")
+    assert env._read_main() == "" and seen == [ge.MAIN_FETCH_TIMEOUT, 18], "the session-token try gets what is left"
+    took[0], seen[:] = 31.0, []
+    assert env._read_main() == "" and seen == [ge.MAIN_FETCH_TIMEOUT], "a spent budget starts no second try"
+    seen.clear()
+    assert env.main_head() == "" and seen == [600, 600] and ge.HANDIN_FETCH.get() is None
+
+
+@pytest.mark.parametrize(("args", "gate"), [
+    (["bash", "/tmp/y/prehandin.sh"], True),
+    (["bash", ge.PREHANDIN, "--quick"], True),
+    (["env", "A=1", "B_2=x", "bash", "/tmp/y/prehandin.sh", "--quick"], True),
+    (["git", "show", "abc123:scripts/prehandin.sh"], False),
+    (["echo", "/tmp/y/prehandin.sh"], False),
+    (["bash", "scripts/other.sh", "/tmp/y/prehandin.sh"], False),
+    (["env", "not-a-name=1", "bash", "/tmp/y/prehandin.sh"], False),
+])
+def test_only_bash_running_prehandin_sh_is_a_gate_call(args: list[str], gate: bool) -> None:
+    assert ge._gate_call(args) is gate
+    assert ge._timeout_for(args) == (ge.PREHANDIN_TIMEOUT if gate else 600)
+
+
+def test_the_main_rereads_and_the_gate_fit_one_runner_call() -> None:
+    assert ge.MAIN_REREAD_WAITS == (10, 20, 40) and ge.MAIN_REREADS == 3 and ge.MAIN_FETCH_TIMEOUT == 30
+    reads = sum(ge.MAIN_REREAD_WAITS) + (len(ge.MAIN_REREAD_WAITS) + 1) * ge.MAIN_FETCH_TIMEOUT
+    assert max(reads + ge.PREHANDIN_TIMEOUT, ge.SMOKE_WAIT) < 600 and ge.SMOKE_POLL == 5
