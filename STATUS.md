@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-11-30T16:59:30Z by runner c2fac0bedca4 (manual).
+Updated 2026-11-30T17:23:03Z by runner c2fac0bedca4 (actions).
 
 **Idle since 16:46Z; 719 of 849 done; week 53% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,11 +8,10 @@ Updated 2026-11-30T16:59:30Z by runner c2fac0bedca4 (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 16:46Z (no task in progress)
 - **Week:** 53% used, 89.3M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:56Z, 2 min before this update
+- **Last run:** 17:22Z, 0 min before this update
 - **Keeper:** last ran 16:47Z, next wake 17:07Z
 
 ## Needs attention
-- CLAIMS STOPPED: nightly red on e006644297ad, failures_since_green 1; no stage passed its exit test
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - Strict plan check red: 7 problem(s) on tasks still to run (+364 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
@@ -53,7 +52,6 @@ Updated 2026-11-30T16:59:30Z by runner c2fac0bedca4 (manual).
 - 18:32Z Plan: age-stop second pre-flight — scrubber sentence boundary, T898 split (D-6090) (#1571)
 - 17:54Z Plan: PF-NEXT8B and CR-T884 fixes, new T910 smoke exit verdict (D-6089) (#1570)
 - 17:24Z Plan: age-stop pre-flight fixes for T905, T898, T899, T906 (D-6087) (#1568)
-- 17:09Z Plan: T908 narrowed chance rerun + T824 page-session check (D-6086) (#1567)
 
 ## Progress (requirements verified)
 
