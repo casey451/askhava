@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-11-30T20:10:40Z by runner fa89e2ac98ef (manual).
+Updated 2026-11-30T20:11:31Z by runner 0823adee1617 (actions).
 
 **Building: T917 in progress since 18:42Z; 721 of 855 done; week 54% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 721 of 855 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T917 claimed 18:42Z, lease until 23:06Z; lane 2: T849 claimed 19:27Z, lease until 23:10Z
+- **Lane:** lane 1: T917 claimed 18:42Z, lease until 23:06Z; lane 2: T849 claimed 19:27Z, lease until 23:11Z
 - **Week:** 54% used, 85.4M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 20:10Z, 0 min before this update
 - **Keeper:** last ran 19:11Z, next wake 22:05Z
@@ -14,7 +14,7 @@ Updated 2026-11-30T20:10:40Z by runner fa89e2ac98ef (manual).
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 7 problem(s) on tasks still to run (+369 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 11 problem(s) on tasks still to run (+366 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -55,7 +55,7 @@ Updated 2026-11-30T20:10:40Z by runner fa89e2ac98ef (manual).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
-**Tasks merged (throughput only):** 721 of 855
+**Tasks merged (throughput only):** 721 of 849
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -99,7 +99,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T917 (lease until 2026-11-30T23:06:49Z)
-- lane 2: T849 (lease until 2026-11-30T23:10:06Z)
+- lane 2: T849 (lease until 2026-11-30T23:11:31Z)
 
 ## Last usage reading
 - {"task": "T890", "at": "2026-11-30T19:00:43Z", "cache_read_input_tokens": 2006537, "cache_creation_input_tokens": 77372, "output_tokens": 17219, "input_tokens": 84}
