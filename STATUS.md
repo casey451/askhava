@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T12:32:07Z by runner ec3a2843396b (actions).
+Updated 2026-12-01T12:37:56Z by runner 8d6b19fbfc95 (actions).
 
-**Building: T941 in progress since 11:53Z; 732 of 873 done; week 64% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T941 in progress since 11:53Z; 733 of 873 done; week 64% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 732 of 873 build tasks (owner gates not counted)
+- **Tasks done:** 733 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T941 claimed 11:53Z, lease until 15:19Z
 - **Week:** 64% used, 64.7M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 12:31Z, 0 min before this update
+- **Last run:** 12:32Z, 5 min before this update
 - **Keeper:** last ran 12:32Z, next wake 15:22Z
 
 ## Needs attention
@@ -16,13 +16,13 @@ Updated 2026-12-01T12:32:07Z by runner ec3a2843396b (actions).
 - BLOCKED T923: over budget: Budget stop after the fix round. Reviewer 1 finding (fixed in c833f0e74, not re-reviewed): app/intake/src/handlers.rs tell used language == Es as the Spanish switch (TR-15 incomplete); now reads the stored switch. Fix-round worker ran only text_send_path_review (7 pass); clippy, fmt --check, cargo test -p askhava-intake, other integration files and scripts/prehandin.sh were NOT run on the new head. Follow-ups: quote_updates.rs:384, closing.rs:258, address_wait.rs:124 have the same pattern (not T923's files).; split the task or fix the plan, then run `python3 -m runner --requeue T923 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 7 problem(s) on tasks still to run (+374 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+375 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T893 | intake: the web page's ZIP step checks the chat session befo | MERGE_PENDING | 1 | 64 min | 12:29Z |  |
-| T912 | intake: the INT-038 age check reads every own-school and gra | MERGE_PENDING | 2 | 66 min | 11:44Z | Reviewer 2 on head 0388b99f3b32010b00b3deafbf63b7522e3e9132 ended FINDINGS: / 1. app/intake/src/age_school.rs:87: a clau |
+| T893 | intake: the web page's ZIP step checks the chat session befo | resync | 1 | 64 min | 12:29Z | merging main into the reviewed head conflicts in docs/architecture.md; a resync merges it in on this attempt (D-891) |
+| T912 | intake: the INT-038 age check reads every own-school and gra | done | 2 | 66 min | 11:44Z | Reviewer 2 on head 0388b99f3b32010b00b3deafbf63b7522e3e9132 ended FINDINGS: / 1. app/intake/src/age_school.rs:87: a clau |
 | T862 | privacy: the email she types in her own conversation is kept | BLOCKED | 3 | 46 min | 11:39Z | Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings: / 1. app/privacy/ |
 | T923 | messaging and intake: CR-TEXT-RULES send-path and quiet-hour | BLOCKED | 2 | 59 min | 11:10Z | Budget stop after the fix round. Reviewer 1 finding (fixed in c833f0e74, not re-reviewed): app/intake/src/handlers.rs te |
 | T912 | intake: the INT-038 age check reads every own-school and gra | QUEUED | 1 | 39 min | 10:24Z |  |
@@ -82,7 +82,7 @@ Updated 2026-12-01T12:32:07Z by runner ec3a2843396b (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 433 of 736 (58.8%) · partial 294 · unstarted 9
-**Tasks merged (throughput only):** 732 of 873
+**Tasks merged (throughput only):** 733 of 873
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -118,7 +118,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 375 of 443 done
+- stage 5: 376 of 443 done
 - stage 6: 0 of 78 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
