@@ -133,6 +133,17 @@ pub struct CardFacts {
     pub last4: String,
 }
 
+/// FEE-011, FEE-014, D-6225 (T929): what [`StripePayments::fetch_card_read`] answers: the
+/// [`CardFacts`] and Stripe's `card.fingerprint` (the same for every `pm_…` of one card), kept
+/// secret so its `Debug` never shows it; `None` for a non-card method or an answer without one.
+#[derive(Debug, Clone)]
+pub struct CardRead {
+    /// The type, brand and last four.
+    pub facts: CardFacts,
+    /// Stripe's `card.fingerprint`, for the free-first-win entity key only (never logged).
+    pub fingerprint: Option<SecretString>,
+}
+
 /// FEE-048, T541: a $0 Confirm's SetupIntent as Stripe answered its create-and-confirm: the
 /// status (`succeeded` once set up) and the `pm_…` it names; `Debug` never shows the ID.
 #[derive(Clone, serde::Deserialize)]
@@ -165,6 +176,8 @@ struct RawMethod {
 struct RawCard {
     brand: String,
     last4: String,
+    #[serde(default)]
+    fingerprint: Option<String>,
 }
 
 #[derive(serde::Deserialize)]
@@ -173,12 +186,20 @@ struct RawChargeMethod {
 }
 
 impl RawMethod {
-    fn facts(self) -> CardFacts {
-        let (brand, last4) = self.card.map(|c| (c.brand, c.last4)).unwrap_or_default();
-        CardFacts {
-            method_type: self.kind,
-            brand,
-            last4,
+    fn read(self) -> CardRead {
+        let (brand, last4, fingerprint) = self
+            .card
+            .map(|c| (c.brand, c.last4, c.fingerprint))
+            .unwrap_or_default();
+        CardRead {
+            facts: CardFacts {
+                method_type: self.kind,
+                brand,
+                last4,
+            },
+            fingerprint: fingerprint
+                .filter(|f| !f.trim().is_empty())
+                .map(SecretString::from),
         }
     }
 }
@@ -675,19 +696,28 @@ impl StripePayments {
     /// [`AdapterError::InvalidId`] for any other ID (nothing sent); the HTTP errors;
     /// [`AdapterError::Decode`] for an answer without a method type.
     pub async fn fetch_card_facts(&self, id: &str) -> Result<CardFacts, AdapterError> {
+        Ok(self.fetch_card_read(id).await?.facts)
+    }
+
+    /// FEE-011, FEE-014, D-6225 (T929): [`Self::fetch_card_facts`]'s one read, with Stripe's
+    /// `card.fingerprint` beside the facts (a secret, never logged; `None` when Stripe gave none).
+    ///
+    /// # Errors
+    /// As [`Self::fetch_card_facts`].
+    pub async fn fetch_card_read(&self, id: &str) -> Result<CardRead, AdapterError> {
         if is_vendor_id(id, "pm_") {
             let request = self
                 .http
                 .request(Method::GET, &["v1", "payment_methods", id], None);
             let method: RawMethod = self.http.json(request).await?;
-            return Ok(method.facts());
+            return Ok(method.read());
         }
         if !is_charge_id(id) {
             return Err(AdapterError::InvalidId);
         }
         let request = self.http.request(Method::GET, &["v1", "charges", id], None);
         let charge: RawChargeMethod = self.http.json(request).await?;
-        Ok(charge.payment_method_details.facts())
+        Ok(charge.payment_method_details.read())
     }
 
     /// FEE-048, FEE-036, T541: creates and confirms a $0 Confirm's SetupIntent from `form`
@@ -1139,6 +1169,28 @@ mod tests {
             request.starts_with("GET /stripe/v1/charges/ch_fake1 "),
             "{request}"
         );
+    }
+
+    /// TD-FEE-08 (FEE-011, D-6225): the read keeps Stripe's card fingerprint, secret in `Debug`;
+    /// a blank or missing one is `None`.
+    #[tokio::test]
+    async fn td_fee_08_the_card_read_keeps_the_fingerprint_secret() {
+        let answer = r#"{"id":"pm_fake7","type":"card","card":{"brand":"visa","last4":"4242","fingerprint":"fakeFp929"}}"#;
+        let (stripe, _got) = scripted(answer);
+        let read = stripe.fetch_card_read("pm_fake7").await.expect("read");
+        let fingerprint = read.fingerprint.as_ref().expect("fingerprint");
+        assert_eq!(
+            secrecy::ExposeSecret::expose_secret(fingerprint),
+            "fakeFp929"
+        );
+        assert!(!format!("{read:?}").contains("fakeFp929"));
+        let blank = r#"{"id":"pm_fake8","type":"card","card":{"brand":"visa","last4":"4242","fingerprint":" "}}"#;
+        let (stripe, _got) = scripted(blank);
+        let read = stripe.fetch_card_read("pm_fake8").await.expect("read");
+        assert!(read.fingerprint.is_none());
+        let (stripe, _got) = scripted(r#"{"id":"pm_fake9","type":"us_bank_account"}"#);
+        let read = stripe.fetch_card_read("pm_fake9").await.expect("read");
+        assert!(read.fingerprint.is_none());
     }
 
     /// TD-SEC-70 (FEE-014, D-073): a bank debit reads as its own type with no brand or last four.
