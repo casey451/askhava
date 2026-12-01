@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-01T12:55:05Z by runner 5ac40a3ddc22 (manual).
+Updated 2026-12-01T12:56:04Z by runner 3476ee15ce47 (actions).
 
 **Building: T893 in progress since 12:42Z; 733 of 873 done; week 64% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 733 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T893 claimed 12:42Z, lease until 15:42Z; lane 2: T919 claimed 12:44Z, lease until 15:45Z; lane 3: T941 claimed 11:53Z, lease until 15:19Z
+- **Lane:** lane 1: T893 claimed 12:42Z, lease until 15:55Z; lane 2: T919 claimed 12:44Z, lease until 15:45Z; lane 3: T941 claimed 11:53Z, lease until 15:19Z
 - **Week:** 64% used, 64.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 12:54Z, 0 min before this update
+- **Last run:** 12:55Z, 0 min before this update
 - **Keeper:** last ran 12:32Z, next wake 15:22Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 7 problem(s) on tasks still to run (+375 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+374 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -61,34 +61,50 @@ Updated 2026-12-01T12:55:05Z by runner 5ac40a3ddc22 (manual).
 - 05:58Z Plan: T941 counts J3's STOP by delta; T849 waits for it (D-6254) (#1636)
 - 05:49Z Plan: T940 turns the Spanish switch on in three pick tests; T923 waits for it (D-6253) (#1635)
 - 05:16Z Plan: T919 narrowed, T934, T925 V05, PF-NEXT8G/H, CR-PORTALS T935-T939 (D-6237 to D-6240, D-6246) (#1630)
+- 03:11Z Plan: three lanes (D-6193; Casey: Yes) (#1610)
+- 02:58Z Plan: TESTS-18/19 drafts wired into T927, T929, T930, T931, T932 (D-6226) (#1628)
+- 02:41Z Plan: CR-MONEY/CR-COMMS fix tasks T927-T933 (D-6225) (#1626)
+- 02:08Z Plan: TESTS-16/17 journey drafts wired into T532, T852, T853, T533, T119 (D-6224) (#1625)
+- 01:40Z Plan: TESTS-14/15 drafts wired into T823, T863, T876, T901, T548, T120 (D-6223) (#1624)
+- 01:25Z Plan: tests-first drafts wired into 36 tasks (D-6209, D-6200, D-6221; replaces #1619, #1614) (#1623)
+- 00:52Z plan: CR-VAULT review tasks T924, T925, T926 (D-6194) (#1612)
+- 00:36Z Plan: T849 lists D-6207/D-6208 for its plan-fix requeue (#1617)
+- 00:16Z Plan: T919 plan fix, owns T918's missed-forms test (D-6215) (#1621)
+- 21:59Z Plan: T920 drops its line cite into the shared lib.rs; T849 plan fix (D-6207) (#1615)
+- 20:10Z Plan: T922, T923 texting-rule fixes, vectors first (D-6192) (#1609)
+- 19:47Z Plan: T918, T919, T921 in claim_first right after T917 (D-6191) (#1608)
+- 19:37Z Plan: AGEFIX T918/T919 (D-6186); DRAFTS-16 + T920 (D-6187); T921 (D-6188); D-6189 (#1606)
+- 17:49Z Plan: delta re-review on (D-6173); T917 acceptance fixes (D-6174); TOKEN-STUDY rulings (D-6175) (#1603)
+- 15:52Z Plan: DRAFTS-12/13 wired, T915/T916/T917 added, T898 retry findings (D-6157 to D-6166) (#1599)
+- 13:16Z Plan: two lanes (D-6144); DRAFTS-10 and DRAFTS-11 wired (D-6145, D-6146) (#1598)
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 380 of 736 (51.6%) · partial 347 · unstarted 9
+**Requirements verified:** 433 of 736 (58.8%) · partial 294 · unstarted 9
 **Tasks merged (throughput only):** 733 of 873
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 26 | 9 | 0 | 35 |
-| ai | 8 | 18 | 3 | 29 |
-| businesses | 26 | 31 | 1 | 58 |
-| calls | 8 | 17 | 0 | 25 |
-| consent | 15 | 20 | 0 | 35 |
-| fees | 18 | 34 | 0 | 52 |
+| accessibility | 29 | 6 | 0 | 35 |
+| ai | 9 | 17 | 3 | 29 |
+| businesses | 30 | 27 | 1 | 58 |
+| calls | 9 | 16 | 0 | 25 |
+| consent | 19 | 16 | 0 | 35 |
+| fees | 19 | 33 | 0 | 52 |
 | intake | 11 | 32 | 1 | 44 |
 | job-cards | 15 | 9 | 0 | 24 |
-| licensing | 39 | 9 | 0 | 48 |
-| lifecycle | 20 | 8 | 0 | 28 |
-| messaging | 22 | 23 | 0 | 45 |
-| ops-recovery | 23 | 30 | 1 | 54 |
-| privacy | 6 | 25 | 0 | 31 |
-| quiet-hours | 1 | 8 | 0 | 9 |
-| quotes-pick | 31 | 25 | 0 | 56 |
+| licensing | 40 | 8 | 0 | 48 |
+| lifecycle | 21 | 7 | 0 | 28 |
+| messaging | 24 | 21 | 0 | 45 |
+| ops-recovery | 36 | 17 | 1 | 54 |
+| privacy | 8 | 23 | 0 | 31 |
+| quiet-hours | 2 | 7 | 0 | 9 |
+| quotes-pick | 35 | 21 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 16 | 36 | 3 | 55 |
-| terms | 32 | 3 | 0 | 35 |
-| website | 24 | 6 | 0 | 30 |
-| wording | 29 | 3 | 0 | 32 |
+| security | 21 | 31 | 3 | 55 |
+| terms | 35 | 0 | 0 | 35 |
+| website | 29 | 1 | 0 | 30 |
+| wording | 31 | 1 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
@@ -108,7 +124,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T893 (lease until 2026-12-01T15:42:47Z)
+- T893 (lease until 2026-12-01T15:55:26Z)
 - lane 2: T919 (lease until 2026-12-01T15:45:38Z)
 - lane 3: T941 (lease until 2026-12-01T15:19:49Z)
 
