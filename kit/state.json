@@ -130968,11 +130968,6 @@
    ],
    "progress": [
     {
-     "at": "2026-12-01T10:43:10Z",
-     "attempt": 2,
-     "note": "prehandin; done: review 2 fixes committed (D-6285); next: prehandin and ally; tests: intake 500 pass 0 fail; turns: 16"
-    },
-    {
      "at": "2026-12-01T10:51:01Z",
      "attempt": 2,
      "note": "worker returned; done: fix round committed; next: suites then reviewer; tests: intake 500 pass; turns: 3"
@@ -130996,6 +130991,11 @@
      "at": "2026-12-01T11:12:50Z",
      "attempt": 2,
      "note": "fix round done; done: commit ad90912e4; next: suites then reviewer; tests: intake 518 pass; turns: 7"
+    },
+    {
+     "at": "2026-12-01T11:15:31Z",
+     "attempt": 2,
+     "note": "T912 review: scratch vectors done, running crate tests and lint"
     }
    ],
    "last_failure": "Reviewer 2 on head 0388b99f3b32010b00b3deafbf63b7522e3e9132 ended FINDINGS:\n1. app/intake/src/age_school.rs:87: a clause mark with no space after it glues the next word onto the school word; regression from main. \"I'm in high school,my mom is at work\", \"I'm in middle school...my mom is out\", \"I'm in 5th grade:my mom\", \"estoy en la primaria,mi mam\u00e1 no est\u00e1\" give None (should stop). Fix: also cut each token at inner non-alphanumeric marks other than apostrophe or \u00ba/\u00b0 (, . ; : ! ? ( )), a clause mark setting clause_end on the piece before it; add stop rows.\n2. app/intake/src/age_school.rs:190: \"to pick-up\"/\"to pickup\"/\"to drop-off\" after a school form gives a false stop because only key \"pick\"|\"drop\" matches while split_joined keeps \"pickup\" whole. \"I go to elementary school to pick-up my son\" gives Under13 (main: None). Fix: matches!(key(w, end + 1), \"pick\" | \"drop\" | \"pickup\" | \"dropoff\"); add no-stop rows; log the reading in docs/decisions.md.",
@@ -143256,7 +143256,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T11:13:47Z",
+ "updated_at": "2026-12-01T11:15:31Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
