@@ -8,7 +8,7 @@
 //! after it and the Spanish exclusions drop durations and comparisons ("tengo 20 años trabajando
 //! aquí"). Every candidate, and the school form, joins one choice: the lowest age wins.
 
-use crate::rules::fold;
+use crate::age_school::school_stop;
 use askhava_privacy::api::REMOVED;
 
 /// The age a sender stated (INT-038).
@@ -22,7 +22,7 @@ pub enum AgeStop {
 
 /// Hedges after an `I'm` lead (up to two) or `my age`, folded; `true` marks an N-minus-1 form.
 #[rustfmt::skip]
-const HEDGES: &[(&str, bool)] = &[
+pub(crate) const HEDGES: &[(&str, bool)] = &[
     ("only", false), ("just", false), ("like", false), ("barely", false), ("actually", false),
     ("really", false), ("currently", false), ("still", false), ("literally", false),
     ("kinda", false), ("lowkey", false), ("almost", true), ("nearly", true), ("turning", true),
@@ -113,14 +113,6 @@ const NOT_GERUNDS: &[&str] = &["cuando", "ando", "mando", "entiendo", "atiendo",
 const CLITICS: &[&str] = &[
     "los", "las", "les", "nos", "me", "te", "se", "lo", "la", "le",
 ];
-/// Words that must come directly before a school phrase for it to be the sender's own school.
-const BEFORE_SCHOOL: &[&[&str]] = &[&["im", "in"], &["i", "am", "in"], &["i", "go", "to"]];
-/// School phrases a sender uses about themselves (INT-038), folded.
-const SCHOOLS: &[&[&str]] = &[
-    &["middle", "school"],
-    &["junior", "high"],
-    &["high", "school"],
-];
 
 /// An age unit's reading.
 #[derive(Debug, Clone, Copy)]
@@ -207,8 +199,9 @@ struct Num {
     one: bool,
 }
 
-/// Whether the sender gives their own age as under 18, or says they are in middle school, junior
-/// high or high school (INT-038): every own-age form the grammar reads ("I'm only 12", "my age is
+/// Whether the sender gives their own age as under 18, or an own school or grade form
+/// (`age_school`, T912, TD-INT-66: grade K to 6, elementary school or `primaria` Under13) (INT-038):
+/// every own-age form the grammar reads ("I'm only 12", "my age is
 /// 11", "tengo doce años"), the lowest stated age deciding, never a duration or comparison
 /// ("I'm 15 years older than my wife", "tengo 20 años trabajando aquí"). Someone else's age ("my
 /// 15-year-old broke the door") is a normal request. An emergency keyword is handled first by
@@ -221,28 +214,11 @@ pub fn age_stop(words: &str) -> Option<AgeStop> {
         i_leads(&t, i, &mut out);
         spanish_leads(&t, i, &mut out);
     }
-    let folded = fold(words);
-    let w: Vec<&str> = folded.split(' ').collect();
-    if in_school(&w) {
-        out.push(AgeStop::Under18);
-    }
+    out.extend(school_stop(words));
     out.iter()
         .copied()
         .find(|s| *s == AgeStop::Under13)
         .or_else(|| out.first().copied())
-}
-
-/// Whether the sender says "I'm in", "I am in" or "I go to" directly before a school phrase.
-/// "I live near the high school" is a normal request.
-fn in_school(t: &[&str]) -> bool {
-    SCHOOLS.iter().any(|school| {
-        t.windows(school.len()).enumerate().any(|(at, w)| {
-            w == *school
-                && BEFORE_SCHOOL
-                    .iter()
-                    .any(|lead| at >= lead.len() && t[at - lead.len()..at] == **lead)
-        })
-    })
 }
 
 /// The tier of a stated age (INT-038).
@@ -945,7 +921,7 @@ fn en_allowed(t: &Text, k: usize) -> bool {
 
 /// A Spanish gerund: `-ando`, `-iendo` or `-yendo` plus up to two clitics (AR-23), never `cuando`
 /// and the other [`NOT_GERUNDS`].
-fn gerund(w: &str) -> bool {
+pub(crate) fn gerund(w: &str) -> bool {
     let mut stem = w;
     for _ in 0..3 {
         if NOT_GERUNDS.contains(&stem) {
