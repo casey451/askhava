@@ -1,26 +1,26 @@
 # Ask Hava build status
 
-Updated 2026-12-01T08:01:31Z by runner 20395254f383 (actions).
+Updated 2026-12-01T08:04:13Z by runner 64845676cb5c (actions).
 
-**Building: T919 in progress since 07:32Z; 728 of 873 done; week 62% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T919 in progress since 07:32Z; 729 of 873 done; week 62% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 728 of 873 build tasks (owner gates not counted)
+- **Tasks done:** 729 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T919 claimed 07:32Z, lease until 11:01Z
 - **Week:** 62% used, 69.6M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 07:59Z, 1 min before this update
+- **Last run:** 08:02Z, 1 min before this update
 - **Keeper:** last ran 07:49Z, next wake 10:50Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 6 problem(s) on tasks still to run (+373 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+373 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T937 | portals: CR-PORTALS P05 and P06, business step-up freshness  | MERGE_PENDING | 1 | 104 min | 07:36Z |  |
-| T928 | stand-ins: the Stripe stand-in reports a card fingerprint on | MERGE_PENDING | 1 | 45 min | 07:28Z |  |
+| T928 | stand-ins: the Stripe stand-in reports a card fingerprint on | done | 1 | 45 min | 07:28Z |  |
 | T938 | portals: CR-PORTALS P04, owner sign-in and step-up never wai | done | 1 | 56 min | 06:24Z |  |
 | T915 | Harness: signed synthetic MMS and a worker fetch confined to | done | 1 | 53 min | 06:03Z |  |
 | T849 | server: the e2e web binary serves J1/J2 business time from t | BLOCKED | 7 | 26 min | 05:39Z | PLAN GAP: tests/e2e/j3.ts:323-325 (owned by T118, T841, T847, T890; not T849) takes `mark` from the database's real time |
@@ -72,7 +72,7 @@ Updated 2026-12-01T08:01:31Z by runner 20395254f383 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 430 of 736 (58.4%) · partial 297 · unstarted 9
-**Tasks merged (throughput only):** 728 of 873
+**Tasks merged (throughput only):** 729 of 873
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -108,7 +108,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 371 of 443 done
+- stage 5: 372 of 443 done
 - stage 6: 0 of 78 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
