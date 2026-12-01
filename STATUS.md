@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T17:24:03Z by runner 4ce33f5a6c46 (actions).
+Updated 2026-12-01T17:25:18Z by runner 4ce33f5a6c46 (actions).
 
 **Building: T916 in progress since 17:19Z; 738 of 873 done; week 66% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 738 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T916 claimed 17:19Z, lease until 20:22Z; lane 2: T920 claimed 17:23Z, lease until 20:23Z; lane 3: T824 claimed 16:34Z, lease until 20:07Z
+- **Lane:** lane 1: T916 claimed 17:19Z, lease until 20:22Z; lane 2: T920 claimed 17:23Z, lease until 20:25Z; lane 3: T824 claimed 16:34Z, lease until 20:07Z
 - **Week:** 66% used, 60.2M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:23Z, 0 min before this update
+- **Last run:** 17:24Z, 1 min before this update
 - **Keeper:** last ran 16:43Z, next wake 19:40Z
 
 ## Needs attention
@@ -40,7 +40,7 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: cancel
 ##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 8 problem(s) on tasks still to run (+376 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+377 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -151,7 +151,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T916 (lease until 2026-12-01T20:22:34Z)
-- lane 2: T920 (lease until 2026-12-01T20:23:36Z)
+- lane 2: T920 (lease until 2026-12-01T20:25:18Z)
 - lane 3: T824 (lease until 2026-12-01T20:07:30Z)
 
 ## Last usage reading
