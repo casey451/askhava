@@ -237,8 +237,11 @@ pub(crate) enum QuietExempt {
 /// moves it to `sending` with `sending_since` (`at`, else the database's now) and counts the
 /// attempt in one statement, so two senders can never both hold it, and returns the key's IDs and
 /// the body; `None` when it is not `queued` (sent, being sent, blocked, unknown, expired), so a
-/// row is never handed to the carrier twice (TXT-011, CON-014, D-558, D-2628). It does not read
-/// `not_before`. A kind mismatch is [`OutboxError::RecipientKind`] and changes nothing (D-849).
+/// row is never handed to the carrier twice (TXT-011, CON-014, D-558, D-2628). A row whose
+/// `not_before` is still ahead of the claim time (`at`, else the database's now) stays `queued`
+/// (`None`) on every path, so neither a quiet-hours hold nor a retry wait is ever skipped (QH-006,
+/// TXT-014, D-6192 TR-11, D-6240). A kind mismatch is [`OutboxError::RecipientKind`] and changes
+/// nothing (D-849).
 /// Consent first (CON-001, CON-005, D-6192 TR-06, TR-07): a homeowner row that is neither a
 /// [`CONSENT_TEMPLATES`] text nor an `ANY_HOUR_TEMPLATES` one (the 911 text and the keyword
 /// replies) is not claimed while a consent text to the same homeowner, queued at or before it, is
@@ -259,6 +262,7 @@ pub(crate) async fn claim(
         "UPDATE messaging.outbox o SET status = 'sending', attempts = attempts + 1, \
          sending_since = COALESCE($3, now()) \
          WHERE o.id = $1 AND o.status = 'queued' AND o.recipient_kind = $2 \
+         AND (o.not_before IS NULL OR o.not_before <= COALESCE($3, now())) \
          AND NOT (o.recipient_kind = 'homeowner' AND o.template_id <> ALL($4::text[]) \
          AND EXISTS (SELECT 1 FROM messaging.outbox c WHERE c.recipient_id = o.recipient_id \
          AND c.recipient_kind = 'homeowner' AND c.id <> o.id AND c.template_id = ANY($5::text[]) \
@@ -435,6 +439,26 @@ pub(crate) async fn due(
             language: r.language,
         })
         .collect())
+}
+
+/// QH-004, QH-008, D-6192 TR-10: whether queued row `id`'s stored exemption still holds at
+/// `now`, read again for each row at its own send instant, so an exemption that ran out after the
+/// batch was read never sends the row in quiet hours.
+pub(crate) async fn still_exempt(
+    db: &mut PgConnection,
+    id: Uuid,
+    now: Timestamp,
+) -> Result<bool, OutboxError> {
+    sqlx::query_scalar!(
+        "SELECT COALESCE(quiet_exempt_until > $2, false) AS \"exempt!\" \
+         FROM messaging.outbox WHERE id = $1",
+        id,
+        now.to_sqlx() as _
+    )
+    .fetch_optional(db)
+    .await
+    .map(|e| e.unwrap_or(false))
+    .map_err(|_| OutboxError::Database)
 }
 
 /// Sets queued row `id`'s `not_before` to `until`: held by quiet hours or waiting for a retry
