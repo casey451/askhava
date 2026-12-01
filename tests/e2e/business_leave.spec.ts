@@ -12,7 +12,7 @@
 // DATABASE_URL (`keyed.ts`): a fake active business, its owner with a linked fake 555-01xx phone
 // and a session, and the saved card's rows. `Faults` has no `stripe_detach` key and `fixtures.ts`
 // is an earlier task's test, so the fault is set through a local type extending it (D-5670 (d)). Fake data only.
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { APIRequestContext, Page } from "@playwright/test";
@@ -59,9 +59,27 @@ async function attachedCustomer(request: APIRequestContext, card: string): Promi
   return ((await reply.json()) as { customer: string | null }).customer;
 }
 
-/** The fake business: its owner's session (`hash`), texting line `phone` and saved `card`; its ID. */
-function seedOwner(hash: string, phone: string, card: string, customer: string): string {
+/**
+ * Drops an earlier run's saved-card rows for `card` (its primary key is the fixed stand-in card
+ * ID, D-5931): the card row, its business's authorization and Stripe-customer rows, so the spec
+ * reruns on the same DATABASE_URL.
+ */
+function clearEarlierRun(card: string): void {
+  psql(`WITH m AS (DELETE FROM payments.payment_method WHERE stripe_payment_method_id = '${card}'
+      RETURNING business_id),
+    a AS (DELETE FROM payments.card_authorization WHERE business_id IN (SELECT business_id FROM m))
+    DELETE FROM payments.customer WHERE business_id IN (SELECT business_id FROM m)`);
+}
+
+/**
+ * The fake business: its owner's session (`hash`), texting line `phone` and saved `card`; its ID.
+ * Its `payments.customer` row names a random fake `cus_` ID, as `j2.ts` does: the detach needs only
+ * the card ID, and the stand-in hands out the same customer IDs after every restart.
+ */
+function seedOwner(hash: string, phone: string, card: string): string {
   const [business, owner, line] = [randomUUID(), randomUUID(), randomUUID()];
+  const customer = `cus_t734${randomBytes(8).toString("hex")}`;
+  clearEarlierRun(card);
   const sealed = seal("privacy.staff_phone", "number", line, phone).toString("hex");
   psql(`WITH b AS (INSERT INTO businesses.business (id, status, created_at, status_changed_at)
       VALUES ('${business}', 'active', now(), now()) RETURNING id),
@@ -118,7 +136,7 @@ async function leaveThroughPages(page: Page, session: string, phone: string): Pr
 test("TD-BIZ-62: leaving through the served pages detaches the saved card at the stand-in", async ({ page, request }) => {
   const [card, phone, owner] = ["pm_card_chargeCustomerFail", "+19285550175", token()];
   const customer = await attachAtStandIn(request, card);
-  const business = seedOwner(owner.hash, phone, card, customer);
+  const business = seedOwner(owner.hash, phone, card);
   expect(await attachedCustomer(request, card), "attached before the leave").toBe(customer);
   await leaveThroughPages(page, owner.value, phone);
   expect(leftState(business, card), "left, card marked removed").toBe("removed|true");
@@ -128,7 +146,7 @@ test("TD-BIZ-62: leaving through the served pages detaches the saved card at the
 test("TD-BIZ-62: with every detach failing the leave still completes and the card stays removed", async ({ page, request, control }) => {
   const [card, phone, owner] = ["pm_card_chargeDeclined", "+19285550176", token()];
   const customer = await attachAtStandIn(request, card);
-  const business = seedOwner(owner.hash, phone, card, customer);
+  const business = seedOwner(owner.hash, phone, card);
   const fail: DetachFaults = { stripe_detach: "fail" };
   await control.setFaults(fail);
   await leaveThroughPages(page, owner.value, phone);
