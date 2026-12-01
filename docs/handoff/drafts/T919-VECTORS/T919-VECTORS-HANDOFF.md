@@ -1,3 +1,5 @@
+> **SUPERSEDED in part by D-6237:** T919 is narrowed to tiers (no relaxations, `age_stop_review_missed.rs` untouched); see `run-results.md` and T919/T934 in `kit/tasks.json`. The steps below ("repair the six reported branches", D-6215 moving AGE2-017) now belong to T934.
+
 # T919 — second-review regression vector handoff
 
 **Status: DRAFT / reviewer-branch execution required.** 51 rows, 102 individually named Rust tests (one exact-tier test and one all-prefix no-panic test per row). Both paths use the default privacy scrubber with no vault name, plus the direct parser. Fake text only. No production implementation changes.
