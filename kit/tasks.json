@@ -61957,7 +61957,7 @@
    ],
    "branch": "claude/task/T943-live-license-at-pick",
    "prompt": "kit/prompts/T943.md",
-   "acceptance": "Keep passing pure pins. The page, text and backup production vectors are BLOCKED on main: add an injectable live-source seam, convert them into executable real-path tests (one lookup, fresh Active daily + live Inactive refuses; Active permits; Unknown with and without fresh daily Active; no side effects on refusal). Do not count pins as production proof. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `tests/integration/tests/qjcl_q01_live_lookup.rs` pass. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-QJCL/qjcl_q01_live_lookup.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-QJCL/run-results-on-main.txt`). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do. D-6323: to keep the prompt under its context limit, read on demand (not preloaded): `docs/handoff/drafts/CR-QJCL/CR-QJCL-findings.md` (Q01) and `docs/handoff/drafts/TESTS-QJCL/TESTS-QJCL-HANDOFF.md`. `app/server/src/lib.rs` (158 KB) is not owned, to keep the prompt under 45%: wire the live source inside the owned crates' existing constructors; if the composition root must change, report `PLAN GAP:` naming the exact function, and the overseer adds a small follow-up."
+   "acceptance": "Keep passing pure pins. The page, text and backup production vectors are BLOCKED on main: add an injectable live-source seam, convert them into executable real-path tests (one lookup, fresh Active daily + live Inactive refuses; Active permits; Unknown with and without fresh daily Active; no side effects on refusal). Do not count pins as production proof. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `tests/integration/tests/qjcl_q01_live_lookup.rs` pass. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-QJCL/qjcl_q01_live_lookup.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-QJCL/run-results-on-main.txt`). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do. D-6323: to keep the prompt under its context limit, read on demand (not preloaded): `docs/handoff/drafts/CR-QJCL/CR-QJCL-findings.md` (Q01) and `docs/handoff/drafts/TESTS-QJCL/TESTS-QJCL-HANDOFF.md`. `app/server/src/lib.rs` is a shared path and is not preloaded (it is 158 KB): read and change only the composition function you need."
   },
   {
    "id": "T944",
@@ -62088,7 +62088,7 @@
     "T785",
     "T862",
     "T925",
-    "T943"
+    "T942"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -62317,7 +62317,8 @@
     "tests/integration/tests/retention_r03_photo_write.rs",
     "app/server/tests/fence_e01_lifecycle.rs",
     "tests/integration/tests/fence_e03_idempotence.rs",
-    "app/privacy/CLAUDE.md"
+    "app/privacy/CLAUDE.md",
+    "tests/integration/tests/fence_e02_literal.rs"
    ],
    "reads": [
     "docs/code-docs.md",
@@ -62365,7 +62366,7 @@
    ],
    "cites": [],
    "budget": {
-    "files": 9,
+    "files": 10,
     "lines": 600,
     "context_pct": 34
    },
@@ -62376,7 +62377,7 @@
    ],
    "branch": "claude/task/T947-contact-lifecycle-fence",
    "prompt": "kit/prompts/T947.md",
-   "acceptance": "Old admitted photo and email work after committed explicit delete/retention purge yields no row, readable address or new audit; object cleanup is durable; fresh controls pass. Concurrent identical first or replacement stores preserve the first row and one audit, different addresses replace. E02 literal control and invalid inputs must be covered at privacy entry (use owned in-file tests, or plan a separate owned test file). Add child-stop and ordinary photo purge boundaries where supported. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `tests/integration/tests/retention_r03_photo_write.rs` pass. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-RETENTION/retention_r03_photo_write.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-RETENTION/run-results-on-main.txt`). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. `app/server/tests/fence_e01_lifecycle.rs`, `tests/integration/tests/fence_e03_idempotence.rs` pass. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-FENCE/fence_e01_lifecycle.rs.txt`, `docs/handoff/drafts/TESTS-FENCE/fence_e03_idempotence.rs.txt`), and the overseer ran them on T862 head 4131c45 (`docs/handoff/drafts/TESTS-FENCE/run-results-on-T862.txt`). Copy them to their owned paths, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+   "acceptance": "Old admitted photo and email work after committed explicit delete/retention purge yields no row, readable address or new audit; object cleanup is durable; fresh controls pass. Concurrent identical first or replacement stores preserve the first row and one audit, different addresses replace. `tests/integration/tests/fence_e02_literal.rs` passes (ChatGPT's `docs/handoff/drafts/TESTS-FENCE/fence_e02_literal.rs.txt`, run on T862 head 4131c45: 6 red, literal control green); copy it unchanged first. Add child-stop and ordinary photo purge boundaries where supported. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `tests/integration/tests/retention_r03_photo_write.rs` pass. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-RETENTION/retention_r03_photo_write.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-RETENTION/run-results-on-main.txt`). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. `app/server/tests/fence_e01_lifecycle.rs`, `tests/integration/tests/fence_e03_idempotence.rs` pass. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-FENCE/fence_e01_lifecycle.rs.txt`, `docs/handoff/drafts/TESTS-FENCE/fence_e03_idempotence.rs.txt`), and the overseer ran them on T862 head 4131c45 (`docs/handoff/drafts/TESTS-FENCE/run-results-on-T862.txt`). Copy them to their owned paths, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
   },
   {
    "id": "T948",
