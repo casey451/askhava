@@ -130976,6 +130976,11 @@
      "at": "2026-12-01T10:54:46Z",
      "attempt": 2,
      "note": "T912 review: round-2 fixes verified; probing dash, colon and emoji clause ends"
+    },
+    {
+     "at": "2026-12-01T10:57:15Z",
+     "attempt": 2,
+     "note": "review 1 FINDINGS; done: fix round 1 committed; next: fix round 2 then reviewer; tests: intake 500 pass; turns: 5"
     }
    ],
    "last_failure": "Reviewer 2 on head 0388b99f3b32010b00b3deafbf63b7522e3e9132 ended FINDINGS:\n1. app/intake/src/age_school.rs:87: a clause mark with no space after it glues the next word onto the school word; regression from main. \"I'm in high school,my mom is at work\", \"I'm in middle school...my mom is out\", \"I'm in 5th grade:my mom\", \"estoy en la primaria,mi mam\u00e1 no est\u00e1\" give None (should stop). Fix: also cut each token at inner non-alphanumeric marks other than apostrophe or \u00ba/\u00b0 (, . ; : ! ? ( )), a clause mark setting clause_end on the piece before it; add stop rows.\n2. app/intake/src/age_school.rs:190: \"to pick-up\"/\"to pickup\"/\"to drop-off\" after a school form gives a false stop because only key \"pick\"|\"drop\" matches while split_joined keeps \"pickup\" whole. \"I go to elementary school to pick-up my son\" gives Under13 (main: None). Fix: matches!(key(w, end + 1), \"pick\" | \"drop\" | \"pickup\" | \"dropoff\"); add no-stop rows; log the reading in docs/decisions.md.",
@@ -143189,7 +143194,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T10:56:43Z",
+ "updated_at": "2026-12-01T10:57:15Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -143287,7 +143292,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "8fdf2fbbb5892bc209b786974392a33080bd3304",
+ "runner_sha": "268032319d107c0536c28b7961619d32f3901844",
  "starter": "actions",
  "smoke_runs": [
   {
