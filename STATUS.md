@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-01T11:58:18Z by runner 576fe9a9e3a7 (actions).
+Updated 2026-12-01T11:59:00Z by runner 576fe9a9e3a7 (actions).
 
 **Building: T893 in progress since 11:24Z; 732 of 873 done; week 64% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -9,7 +9,7 @@ Updated 2026-12-01T11:58:18Z by runner 576fe9a9e3a7 (actions).
 - **Lane:** lane 1: T893 claimed 11:24Z, lease until 14:50Z; lane 3: T941 claimed 11:53Z, lease until 14:55Z
 - **Week:** 64% used, 64.7M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 11:58Z, 0 min before this update
-- **Keeper:** last ran 11:48Z, next wake 12:08Z
+- **Keeper:** last ran 11:58Z, next wake 14:52Z
 
 ## Needs attention
 - BLOCKED T862: Reviewer 3 on head c84e279ab9ea4ee1db7e87365f5b18f67b5f3bb3: inch-mark and reported-speech fixes confirmed. New finding: app/privacy/src/conversation_email.rs:63-84 and :177-180 reported-speech guard is a closed verb list checked only on the cue's own line; these still store a third-party address: "The shop emailed me: my email is shop@example.com"; "El taller me envió: mi correo es taller@example.com"; "The plumber said\nmy email is joe@example.com"; "Joe: my email is joe@example.com"; "He sent this: my email is shop@example.com"; "The shop's text: my email is shop@example.com"; "My son asked me to add his: my email is kid@example.com". Fix: check speech verbs across the whole message before the cue (add emailed, messaged, sent, asked, envió, mandó, puso), or refuse a cue after any word ending in ':' (changes the "Reach me here: my email is" case; log in docs/decisions.md); add probes to no_other_address_is_taken and the integration tests.
