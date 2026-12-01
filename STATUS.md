@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-01T20:27:10Z by runner 8c3a64d14803 (actions).
+Updated 2026-12-01T20:36:30Z by runner 0499d80d0baa (actions).
 
 **Building: T734 in progress since 19:49Z; 741 of 886 done; week 68% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,13 @@ Updated 2026-12-01T20:27:10Z by runner 8c3a64d14803 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T734 claimed 19:49Z, lease until 23:21Z; lane 2: T657 claimed 19:07Z, lease until 23:10Z
 - **Week:** 68% used, 58.2M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:26Z, 0 min before this update
+- **Last run:** 20:27Z, 8 min before this update
 - **Keeper:** last ran 20:27Z, next wake 23:13Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 9 problem(s) on tasks still to run (+377 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+378 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -80,8 +80,8 @@ Updated 2026-12-01T20:27:10Z by runner 8c3a64d14803 (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 435 of 736 (59.1%) · partial 292 · unstarted 9
-**Tasks merged (throughput only):** 741 of 873
+**Requirements verified:** 394 of 736 (53.5%) · partial 333 · unstarted 9
+**Tasks merged (throughput only):** 741 of 886
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -90,21 +90,21 @@ Updated 2026-12-01T20:27:10Z by runner 8c3a64d14803 (actions).
 | businesses | 30 | 27 | 1 | 58 |
 | calls | 9 | 16 | 0 | 25 |
 | consent | 19 | 16 | 0 | 35 |
-| fees | 19 | 33 | 0 | 52 |
+| fees | 16 | 36 | 0 | 52 |
 | intake | 11 | 32 | 1 | 44 |
 | job-cards | 15 | 9 | 0 | 24 |
-| licensing | 40 | 8 | 0 | 48 |
+| licensing | 24 | 24 | 0 | 48 |
 | lifecycle | 21 | 7 | 0 | 28 |
 | messaging | 24 | 21 | 0 | 45 |
-| ops-recovery | 36 | 17 | 1 | 54 |
-| privacy | 8 | 23 | 0 | 31 |
+| ops-recovery | 30 | 23 | 1 | 54 |
+| privacy | 4 | 27 | 0 | 31 |
 | quiet-hours | 4 | 5 | 0 | 9 |
-| quotes-pick | 35 | 21 | 0 | 56 |
+| quotes-pick | 26 | 30 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 21 | 31 | 3 | 55 |
+| security | 19 | 33 | 3 | 55 |
 | terms | 35 | 0 | 0 | 35 |
 | website | 29 | 1 | 0 | 30 |
-| wording | 31 | 1 | 0 | 32 |
+| wording | 30 | 2 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
@@ -117,8 +117,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 384 of 443 done
-- stage 6: 0 of 78 done
+- stage 5: 384 of 444 done
+- stage 6: 0 of 90 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
 - stage kit: 14 of 15 done
