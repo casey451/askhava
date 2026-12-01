@@ -126265,7 +126265,7 @@
     "T911",
     "T917"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 3,
    "slug": "conversation-email",
    "type": "build",
@@ -126279,8 +126279,8 @@
     5959,
     5960
    ],
-   "reason": "Reviewer 3 on head c84e279ab9ea4ee1db7e87365f5b18f67b5f3bb3: inch-mark and reported-speech fixes confirmed. New finding: app/privacy/src/conversation_email.rs:63-84 and :177-180 reported-speech guard is a closed verb list checked only on the cue's own line; these still store a third-party address: \"The shop emailed me: my email is shop@example.com\"; \"El taller me envi\u00f3: mi correo es taller@example.com\"; \"The plumber said\\nmy email is joe@example.com\"; \"Joe: my email is joe@example.com\"; \"He sent this: my email is shop@example.com\"; \"The shop's text: my email is shop@example.com\"; \"My son asked me to add his: my email is kid@example.com\". Fix: check speech verbs across the whole message before the cue (add emailed, messaged, sent, asked, envi\u00f3, mand\u00f3, puso), or refuse a cue after any word ending in ':' (changes the \"Reach me here: my email is\" case; log in docs/decisions.md); add probes to no_other_address_is_taken and the integration tests.",
-   "last_failure": "Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings:\n1. app/privacy/src/conversation_email.rs:98 words_of resets open-quote state per line, so a multi-line quotation with the cue on a middle line is captured (The shop wrote: \"Hello,\\nmy email is shop@example.com\\nThanks\"). Carry quote state across lines; add English and Spanish multi-line cases to no_other_address_is_taken.\n2. conversation_email.rs:79-81 second-address check ignores spelled-out addresses (kid at gmail.com, kid at gmail dot com) that scrub::mark_spelled_emails (scrub.rs:1042) recognises; D-5996 says any second address refuses. Refuse on a spelled run too; add both cases as tests.\n3. conversation_email.rs:87 forwarded() only blocks > and Fwd:; FW: and Re: and Spanish RV: are taken. Add FW:/RV: or log a decision.",
+   "reason": null,
+   "last_failure": "Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings:\n1. app/privacy/src/conversation_email.rs:98 words_of resets open-quote state per line, so a multi-line quotation with the cue on a middle line is captured (The shop wrote: \"Hello,\\nmy email is shop@example.com\\nThanks\"). Carry quote state across lines; add English and Spanish multi-line cases to no_other_address_is_taken.\n2. conversation_email.rs:79-81 second-address check ignores spelled-out addresses (kid at gmail.com, kid at gmail dot com) that scrub::mark_spelled_emails (scrub.rs:1042) recognises; D-5996 says any second address refuses. Refuse on a spelled run too; add both cases as tests.\n3. conversation_email.rs:87 forwarded() only blocks > and Fwd:; FW: and Re: and Spanish RV: are taken. Add FW:/RV: or log a decision.\nre-queued after plan fix D-6292: PR #1649 merged: capture rule narrowed to a whole-message allowlist (Fable); continue from claude/wip/T862-a3",
    "history": [
     {
      "attempt": 1,
@@ -126366,6 +126366,19 @@
      "plan_head": "12679cbd7990c6b73767ebccaa6bc74bb5c4cf21",
      "plan_then": "014461fdaac370079435c8b32c9ae1c7d06268d0f16b8de7d2d9779f57a20ab9",
      "plan_now": "85b9b3c97da589eb0cc73e69375171b026a5d854f3a34d498f4e593437ca091b"
+    },
+    {
+     "at": "2026-12-01T12:54:38Z",
+     "reason": "PR #1649 merged: capture rule narrowed to a whole-message allowlist (Fable); continue from claude/wip/T862-a3",
+     "by": "manual-345520926949",
+     "was": "Reviewer 3 on head c84e279ab9ea4ee1db7e87365f5b18f67b5f3bb3: inch-mark and reported-speech fixes confirmed. New finding: app/privacy/src/conversation_email.rs:63-84 and :177-180 reported-speech guard is a closed verb list checked only on the cue's own line; these still store a third-party address: \"The shop emailed me: my email is shop@example.com\"; \"El taller me envi\u00f3: mi correo es taller@example.com\"; \"The plumber said\\nmy email is joe@example.com\"; \"Joe: my email is joe@example.com\"; \"He sent this: my email is shop@example.com\"; \"The shop's text: my email is shop@example.com\"; \"My son asked me to add his: my email is kid@example.com\". Fix: check speech verbs across the whole message before the cue (add emailed, messaged, sent, asked, envi\u00f3, mand\u00f3, puso), or refuse a cue after any word ending in ':' (changes the \"Reach me here: my email is\" case; log in docs/decisions.md); add probes to no_other_address_is_taken and the integration tests.",
+     "attempts": 3,
+     "plan_fix": "D-6292",
+     "plan_since": "2026-12-01T10:53:37Z",
+     "plan_base": "ec3a2843396ba56f24faee56260c8d1f97a5bbe0",
+     "plan_head": "5ac40a3ddc223bd734b3f087ae06c7666a6ee6a4",
+     "plan_then": "f491f069e83a3197ebaa59673cb62921cdac4ced05dad1bc65453b18548b2b7c",
+     "plan_now": "007760f9a2b3e2236cd2bf78d0da5053368f5742654a5da5900b09660fe479e3"
     }
    ],
    "progress": [
@@ -143539,7 +143552,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T12:45:38Z",
+ "updated_at": "2026-12-01T12:54:38Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -143637,8 +143650,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "008b3551b48efc9b6ce9be6ce5fc6f488f3d0af3",
- "starter": "actions",
+ "runner_sha": "5ac40a3ddc223bd734b3f087ae06c7666a6ee6a4",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "f52f113d029918f5b799fe92ea37de9626e9da32",
