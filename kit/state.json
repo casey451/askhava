@@ -131865,7 +131865,7 @@
     "T738",
     "T803"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 1,
    "slug": "text-send-path-review-fixes",
    "type": "build",
@@ -131906,19 +131906,8 @@
      "note": "reviewer: T923 TR-15 ownership check, running pick_ended test"
     }
    ],
-   "reason": "plan gap reported: PLAN GAP: outside ownership: tests/integration/tests/pick_ended.rs, tests/integration/tests/pick_lapsed_email.rs, tests/integration/tests/pick_moved_text.rs\nTXT-039 (docs/spec/messaging.md:43) says a homeowner text uses the English template while the stored Spanish switch is off. The three tests expect Spanish job texts without turning the stored switch on (pick_ended.rs:344-369, pick_lapsed_email.rs:387, pick_moved_text.rs:438-441). They passed on main only because of defect TR-15. The T923 goal requires the TR-15 fix, and T923 owns none of them (owners: T328/T471, T446/T599, T471). Run on th; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T923 --plan-fix D-### --reason \"...\"` (D-2859)",
-   "last_failure": "PLAN GAP: outside ownership: tests/integration/tests/pick_ended.rs, tests/integration/tests/pick_lapsed_email.rs, tests/integration/tests/pick_moved_text.rs\nTXT-039 (docs/spec/messaging.md:43) says a homeowner text uses the English template while the stored Spanish switch is off. The three tests expect Spanish job texts without turning the stored switch on (pick_ended.rs:344-369, pick_lapsed_email.rs:387, pick_moved_text.rs:438-441). They passed on main only because of defect TR-15. The T923 goal requires the TR-15 fix, and T923 owns none of them (owners: T328/T471, T446/T599, T471). Run on the T923 worktree, each fails one test: td_pick_54_a_spanish_request_gets_the_spanish_text, pick_046_a_spanish_request_gets_the_spanish_no_other_quote_email, pick_047_a_spanish_request_gets_the_spanish_text. Smallest plan change: let T923 own those three tests so each fixture turns the stored switch on (turn_spanish_on). The reviewer confirmed this. All six vectors (TR-05, TR-10, TR-11, TR-12, TR-15, TR-16) pass; the work was left uncommitted because of the plan gap.",
-   "plan_gap": {
-    "at": "2026-12-01T05:15:49Z",
-    "problems": [
-     "outside ownership: tests/integration/tests/pick_ended.rs, tests/integration/tests/pick_lapsed_email.rs, tests/integration/tests/pick_moved_text.rs"
-    ],
-    "paths": [
-     "tests/integration/tests/pick_ended.rs",
-     "tests/integration/tests/pick_lapsed_email.rs",
-     "tests/integration/tests/pick_moved_text.rs"
-    ]
-   },
+   "reason": null,
+   "last_failure": "PLAN GAP: outside ownership: tests/integration/tests/pick_ended.rs, tests/integration/tests/pick_lapsed_email.rs, tests/integration/tests/pick_moved_text.rs\nTXT-039 (docs/spec/messaging.md:43) says a homeowner text uses the English template while the stored Spanish switch is off. The three tests expect Spanish job texts without turning the stored switch on (pick_ended.rs:344-369, pick_lapsed_email.rs:387, pick_moved_text.rs:438-441). They passed on main only because of defect TR-15. The T923 goal requires the TR-15 fix, and T923 owns none of them (owners: T328/T471, T446/T599, T471). Run on the T923 worktree, each fails one test: td_pick_54_a_spanish_request_gets_the_spanish_text, pick_046_a_spanish_request_gets_the_spanish_no_other_quote_email, pick_047_a_spanish_request_gets_the_spanish_text. Smallest plan change: let T923 own those three tests so each fixture turns the stored switch on (turn_spanish_on). The reviewer confirmed this. All six vectors (TR-05, TR-10, TR-11, TR-12, TR-15, TR-16) pass; the work was left uncommitted because of the plan gap.\nre-queued after plan fix D-6253: PR #1635 merged: T940 turns the Spanish switch on in the three pick tests first; T923 waits for it",
    "history": [
     {
      "attempt": 1,
@@ -131942,6 +131931,21 @@
        "turns": 15
       }
      }
+    }
+   ],
+   "requeues": [
+    {
+     "at": "2026-12-01T05:49:42Z",
+     "reason": "PR #1635 merged: T940 turns the Spanish switch on in the three pick tests first; T923 waits for it",
+     "by": "manual-e16ea619cfe8",
+     "was": "plan gap reported: PLAN GAP: outside ownership: tests/integration/tests/pick_ended.rs, tests/integration/tests/pick_lapsed_email.rs, tests/integration/tests/pick_moved_text.rs\nTXT-039 (docs/spec/messaging.md:43) says a homeowner text uses the English template while the stored Spanish switch is off. The three tests expect Spanish job texts without turning the stored switch on (pick_ended.rs:344-369, pick_lapsed_email.rs:387, pick_moved_text.rs:438-441). They passed on main only because of defect TR-15. The T923 goal requires the TR-15 fix, and T923 owns none of them (owners: T328/T471, T446/T599, T471). Run on th; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T923 --plan-fix D-### --reason \"...\"` (D-2859)",
+     "attempts": 1,
+     "plan_fix": "D-6253",
+     "plan_since": "2026-12-01T04:36:35Z",
+     "plan_base": "f0bb70e8fa58e53b31c7ae7b2b9accd6b1db9a16",
+     "plan_head": "4f42eec2a63be71057be12f643ce66175a99cb97",
+     "plan_then": "357de595620ebe94e6f888334da09f4b8ccc8b3c04bf833757a9f35d90d059b6",
+     "plan_now": "a6477531509b5b7d4aade1d52a4a11db1d938ae11082b305195011d710151e63"
     }
    ]
   },
@@ -142072,7 +142076,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T05:42:35Z",
+ "updated_at": "2026-12-01T05:49:43Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -142170,8 +142174,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "20742a25c3679142cb4fa586356907ca119f6f79",
- "starter": "actions",
+ "runner_sha": "4f42eec2a63be71057be12f643ce66175a99cb97",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "9d7617c547c6c88b88414997b95f45d4b055ef99",
