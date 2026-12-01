@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (EXISTS (SELECT 1 FROM payments.free_win WHERE business_id = $1)\n              AND EXISTS (SELECT 1 FROM payments.entity_key o\n                            JOIN payments.free_win w ON w.business_id = o.business_id\n                           WHERE o.kind = $2 AND o.digest = $3 AND o.business_id <> $1))\n           AS \"shared!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "shared!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "9aa5413bd5152159b29e14fabd5cbd7033f24e3be6b3a2bc517aec74cce77c51"
+}
