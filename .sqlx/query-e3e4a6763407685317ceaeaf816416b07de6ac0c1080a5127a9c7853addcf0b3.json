@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE messaging.outbox SET status = 'sending', attempts = attempts + 1, sending_since = COALESCE($3, now()) WHERE id = $1 AND status = 'queued' AND recipient_kind = $2 RETURNING template_id, recipient_id, subject_ids, body",
+  "query": "UPDATE messaging.outbox o SET status = 'sending', attempts = attempts + 1, sending_since = COALESCE($3, now()) WHERE o.id = $1 AND o.status = 'queued' AND o.recipient_kind = $2 AND NOT (o.recipient_kind = 'homeowner' AND o.template_id <> ALL($4::text[]) AND EXISTS (SELECT 1 FROM messaging.outbox c WHERE c.recipient_id = o.recipient_id AND c.recipient_kind = 'homeowner' AND c.id <> o.id AND c.template_id = ANY($5::text[]) AND c.status IN ('queued', 'sending') AND c.created_at <= o.created_at)) RETURNING o.template_id, o.recipient_id, o.subject_ids, o.body",
   "describe": {
     "columns": [
       {
@@ -52,7 +52,9 @@
       "Left": [
         "Uuid",
         "Text",
-        "Timestamptz"
+        "Timestamptz",
+        "TextArray",
+        "TextArray"
       ]
     },
     "nullable": [
@@ -62,5 +64,5 @@
       true
     ]
   },
-  "hash": "4935e8d2890581f26489244ed1df48387ff040b2a1fbba234d59d86dbbd626ee"
+  "hash": "e3e4a6763407685317ceaeaf816416b07de6ac0c1080a5127a9c7853addcf0b3"
 }

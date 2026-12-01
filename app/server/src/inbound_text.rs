@@ -15,7 +15,8 @@
 //! repeat stops here), the sender's lookup (blind index only), `privacy::api::read_inbound_for` (a
 //! homeowner's text, scrubbed with her vault name and the names she stated before, AI-003, AI-020,
 //! D-1752) or `read_inbound` (a business phone's, empty context; the raw `Body` goes no further),
-//! `messaging::api::on_received_text` (an opt-out stops here, CON-008; a homeowner's read that
+//! `messaging::api::on_received_read` (an opt-out stops here, CON-008; the opt-out detector runs
+//! on the raw `Body` first and only its verdict is passed on, D-6192 TR-01; a homeowner's read that
 //! failed on a vault value other than a database or audit error falls back to the empty-context
 //! read for this and the HELP step and then stops before `intake`, D-2088),
 //! `messaging::api::reply_to_help` (HELP, INFO, AYUDA: the reply is queued, also to a listed
@@ -59,7 +60,7 @@
 //! back from Twilio and runs [`rerun`]: the same steps after the inbox insert. A listed sender's
 //! failure (`Halt::Settled`) and a `BadWebhook` delivery are not retried. Each step is safe to run
 //! again: the sender lookup and store are keyed by phone, the reads write audit rows only,
-//! `on_received_text` is retried only when it listed nothing (an `Open` or `Resubscribed` repeat
+//! `on_received_read` is retried only when it listed nothing (an `Open` or `Resubscribed` repeat
 //! writes nothing), the HELP reply, the business auto reply, the paused emergency claim and the
 //! safety call are keyed per inbox row, and SEC-014's count and `receive_raw_reply` share one
 //! savepoint, so a failed `receive_raw_reply` keeps no count. A 911-list first text that opened a
@@ -98,7 +99,7 @@ use askhava_messaging::api::{
     APP_OPT_OUT_WORDS, Detected, EmergencyFacts, FollowUp, HelpSettings, InboundText, InboxError,
     Language, ModeStateError, NewText, OutboxError, Outcome, PROVIDER_OPT_OUT_WORDS,
     ProviderKeyword, RESUBSCRIBE_WORDS, Relation, SendingNumber, detect_opt_out, emergency_plan,
-    enqueue, keyword, listed_by, load_lines, on_received_text, queue_optout_followup,
+    enqueue, keyword, listed_by, load_lines, on_received_read, queue_optout_followup,
     queue_paused_safety, raise_emergency, receive_inbound, receive_status, render, reply_to_help,
     sender_line, spanish_switch,
 };
@@ -590,6 +591,7 @@ async fn handle(
     };
     let h = &switched(ctx, db).await?;
     let (contact, relation) = sender(db, h.vault, from).await?;
+    let raw_opt_out = detect_opt_out(fields.body);
     let (read, unread) = read(h, db, fields.body, (contact, relation)).await?;
     let answer = address_answer(db, (contact, relation), fields.body).await?;
     let words = answer_words(read.text.as_str(), answer);
@@ -603,7 +605,7 @@ async fn handle(
         provider: fields.provider,
         emergency,
     };
-    let resubscribed = screen(h, db, &msg, (to, now)).await?;
+    let resubscribed = screen(h, db, (&msg, raw_opt_out), (to, now)).await?;
     if reach == Reach::Screen || (reach == Reach::Night && !emergency) {
         return Err(Halt::Ends(STOPPED));
     }
@@ -969,14 +971,17 @@ async fn list_names(db: &mut PgConnection, jobs: &[Uuid]) -> Step<Vec<(Uuid, Str
 /// settings are built from it only for a HELP, INFO or AYUDA text (`keyword`), so a bad `To`
 /// never stops any other text (D-1311). A text that carries on answers whether it was the
 /// provider's START that just took the number off the list (`Outcome::Resubscribed`, D-3087).
+/// `raw_opt_out` is the opt-out verdict on her text before the scrub, the only thing of the raw
+/// text passed on (`messaging::api::on_received_read`), so a hidden character the scrub drops or
+/// her address answer never hides a revocation (CON-010, CON-035, D-6192 TR-01, TR-02).
 async fn screen(
     h: &Ctx<'_>,
     db: &mut PgConnection,
-    msg: &InboundText<'_>,
+    (msg, raw_opt_out): (&InboundText<'_>, Option<Detected>),
     (to, now): (&str, Timestamp),
 ) -> Step<bool> {
     let keys = (h.id_secret, h.vault);
-    let outcome = on_received_text(db, keys, msg, now)
+    let outcome = on_received_read(db, keys, (msg, raw_opt_out), now)
         .await
         .map_err(outbox_halt)?;
     let listed = match outcome {
@@ -986,7 +991,7 @@ async fn screen(
                     .await
                     .map_err(|e| settled(consent_halt(e)))?;
             } else {
-                homeowner_opted_out(db, (h.vault, msg), email, now)
+                homeowner_opted_out(db, (h.vault, msg), (email, raw_opt_out), now)
                     .await
                     .map_err(settled)?;
             }
@@ -1041,7 +1046,8 @@ async fn wrote_again(
 
 /// A homeowner's opt-out (CON-028, CON-029, CON-030, D-1229, D-2629), in the delivery's
 /// transaction: with `email` (texting off, suspended or paused, so no text confirmed it) one
-/// confirmation follow-up task, in Spanish for a Spanish opt-out (CON-009); then
+/// confirmation follow-up task, in Spanish for a Spanish opt-out (CON-009, read from the raw
+/// verdict `raw_opt_out` first, D-6192 TR-01); then
 /// `intake::api::on_opt_out`, which pauses her live jobs on a sole CANCEL (withdrawing a waiting
 /// pick) and queues `intake.opted_out_live_job` for T330's handler, when this text is the one
 /// that listed her (`messaging::api::listed_by`); a text from a number listed earlier (a repeat
@@ -1050,11 +1056,12 @@ async fn wrote_again(
 async fn homeowner_opted_out(
     db: &mut PgConnection,
     (vault, msg): (&Vault, &InboundText<'_>),
-    email: bool,
+    (email, raw_opt_out): (bool, Option<Detected>),
     now: Timestamp,
 ) -> Step<()> {
     if email {
-        let spanish = detect_opt_out(msg.text).is_some_and(Detected::spanish);
+        let detected = raw_opt_out.or_else(|| detect_opt_out(msg.text));
+        let spanish = detected.is_some_and(Detected::spanish);
         let language = if spanish { Language::Es } else { Language::En };
         let her = (msg.inbox_id, msg.contact, language);
         queue_optout_followup(db, her, FollowUp::Confirmation, now)
