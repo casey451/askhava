@@ -25,6 +25,7 @@ Builds the two processes from one crate: `server` (the `web` process, Axum) and 
 - SEC-019, SEC-048, D-3641, D-3779: each sign-up identity step acts only for the sign-up its verified `__Host-askhava-signup` cookie names, Guarded by `tests/business_signup_route.rs`. More: `(never 19)` in NOTES.md.
 - SEC-014, BIZ-040, D-3806: sign-up email codes go only to the sign-up mailbox, Guarded by `tests/business_signup_route.rs`. More: `(never 20)` in NOTES.md.
 - SEC-026, SEC-025, D-3669, D-3675: an action link's `GET` keeps nothing (its `use_action_link` rolls back), Guarded by `tests/action_links_route.rs`. More: `(never 21)` in NOTES.md.
+- CON-010, CON-035, D-6216: the opt-out verdict is taken on the raw `Body` before the scrub and only the verdict goes on, never the words: `tests/integration/tests/text_rules_review.rs` (`tr_01_*`, `tr_02_*`).
 - OPS-007: `/healthz` shows no secret or setting (`health.rs`).
 - TD-SEC-41, D-1868, D-2269: `tests/route_wiring.rs` checks only the rows listed in `docs/architecture.md` section 13: a `yes` row must be served by `build_router` and a row naming a task must not be, More: `(never 23)` in NOTES.md.
 - BIZ-025, FEE-014, D-3790 to D-3792: the portal home's "Your numbers" come only from `quote_numbers`, Guarded by `tests/integration/tests/business_numbers.rs`. More: `(never 24)` in NOTES.md.
