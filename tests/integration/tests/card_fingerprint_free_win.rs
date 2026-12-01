@@ -1,5 +1,5 @@
 //! T929 / M01; TD-FEE-08, FEE-011, FEE-014, FEE-036; D-6225, D-151, D-1422.
-//! Real Confirm route and Stripe HTTP adapter; T928-shaped loopback fake, fake data only.
+//! Real Confirm route with an in-process T928-shaped fake Stripe (no network), fake data only.
 //! The late review flag is one `payments.shared_card_free_win` `ops.alert` about the business
 //! whose card save matched another winner's card (T929, D-6265).
 
@@ -8,7 +8,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use askhava_adapters::api::{
-    AdapterMode, CardFacts, CardRead, ConfirmedIntent, IdempotencyKey, SetUpIntent, StripePayments,
+    AdapterError, AdapterMode, CardFacts, CardRead, Charge, ConfirmedIntent, IdempotencyKey,
+    IntentMetadata, PaymentIntent, PaymentsAdapter, SetUpIntent,
 };
 use askhava_businesses::api::{
     Acting, Checks, EmailCheckError, EntityValues, Event, SignUpForm, add_owner, apply,
@@ -24,9 +25,9 @@ use askhava_licensing::api::{
 };
 use askhava_ops::api::Actor;
 use askhava_payments::api::{
-    AUTHORIZATION_TEXT, BusinessId, EntityKey, EntityKind, FreeWinError, Releasable, ReleaseError,
-    ReleaseSink, StripeAccount, StripeWebhook, accept_authorization, fee_terms_in_force,
-    record_card_fingerprint,
+    AUTHORIZATION_TEXT, BusinessId, EntityKey, EntityKind, FreeWinError, IntentStripe, Releasable,
+    ReleaseError, ReleaseSink, StripeAccount, StripeWebhook, accept_authorization,
+    fee_terms_in_force, record_card_fingerprint,
 };
 use askhava_picks::api::{PagePick, page_pick};
 use askhava_portals::api::{
@@ -75,187 +76,196 @@ impl ReleaseSink for Sink {
     }
 }
 
-/// Same adapter calls as server's StripeApproval; no fabricated CardFacts field.
-struct Approval(StripePayments);
-impl ApprovalSecret for Approval {
-    /// Real on-session confirmation.
-    fn confirm_keeping_secret<'a>(
-        &'a self,
-        key: &'a IdempotencyKey,
-        id: &'a str,
-        pm: &'a str,
-    ) -> SecretAnswer<'a> {
-        Box::pin(async move {
-            let answer = self.0.confirm_payment_intent(key, id, pm).await?;
-            Ok((answer.intent, answer.client_secret))
-        })
-    }
-    /// Real saving confirmation.
-    fn confirm_saving<'a>(
-        &'a self,
-        key: &'a IdempotencyKey,
-        id: &'a str,
-        pm: &'a str,
-    ) -> Answer<'a, ConfirmedIntent> {
-        Box::pin(self.0.confirm_payment_intent_saving(key, id, pm))
-    }
-    /// Real Stripe card read.
-    fn read_card<'a>(&'a self, id: &'a str) -> Answer<'a, CardFacts> {
-        Box::pin(self.0.fetch_card_facts(id))
-    }
-    /// Real Stripe card read with the fingerprint, as server's `StripeApproval` (T929).
-    fn read_card_with_fingerprint<'a>(&'a self, id: &'a str) -> Answer<'a, CardRead> {
-        Box::pin(self.0.fetch_card_read(id))
-    }
-    /// Real zero-dollar SetupIntent.
-    fn set_up_card<'a>(
-        &'a self,
-        key: &'a IdempotencyKey,
-        form: &'a [(&'a str, &'a str)],
-        pm: &'a str,
-    ) -> Answer<'a, SetUpIntent> {
-        Box::pin(self.0.set_up_card(key, form, pm))
-    }
-}
-
-use axum::extract::{Path as RoutePath, State};
-use axum::routing::get;
-use axum::{Form, Json};
-use serde_json::{Value, json};
-
-type FormData = HashMap<String, String>;
-
-/// Loopback fixture, shaped like T928's promised card reads. No external network.
+/// In-process fake Stripe state, shaped like T928's promised card reads; no network.
 #[derive(Default)]
 struct Wire {
-    intents: Mutex<HashMap<String, Value>>,
+    intents: Mutex<HashMap<String, PaymentIntent>>,
     charges: Mutex<HashMap<String, String>>,
     setups: AtomicUsize,
     paid: AtomicUsize,
 }
 
-/// Fake Stripe customer.
-async fn customer() -> Json<Value> {
-    Json(json!({"id": format!("cus_{}", Uuid::new_v4().simple())}))
-}
-
-/// Preserve the actual submitted amount, customer and pick metadata.
-async fn open_intent(State(wire): State<Arc<Wire>>, Form(form): Form<FormData>) -> Json<Value> {
-    let id = format!("pi_{}", Uuid::new_v4().simple());
-    let intent = json!({"id": id, "status": "requires_payment_method", "client_secret": "fake929secret",
-        "amount": form["amount"].parse::<i64>().expect("amount"), "currency": "usd",
-        "customer": form["customer"], "metadata": {"pick_id": form["metadata[pick_id]"]},
-        "livemode": false});
-    wire.intents
-        .lock()
-        .expect("intents")
-        .insert(id, intent.clone());
-    Json(intent)
-}
-
-/// Successful charge, unique ID and the actual method attached to the intent.
-async fn charge_intent(
-    State(wire): State<Arc<Wire>>,
-    RoutePath(id): RoutePath<String>,
-    Form(form): Form<FormData>,
-) -> Json<Value> {
-    let mut intents = wire.intents.lock().expect("intents");
-    let value = intents.get_mut(&id).expect("intent");
-    let charge = format!("ch_{}", Uuid::new_v4().simple());
-    wire.charges
-        .lock()
-        .expect("charges")
-        .insert(charge.clone(), form["payment_method"].clone());
-    value["status"] = json!("succeeded");
-    value["latest_charge"] = json!(charge);
-    value["payment_method"] = json!(form["payment_method"]);
-    wire.paid.fetch_add(1, Ordering::SeqCst);
-    Json(value.clone())
-}
-
-/// Read an existing PaymentIntent.
-async fn read_intent(
-    State(wire): State<Arc<Wire>>,
-    RoutePath(id): RoutePath<String>,
-) -> Json<Value> {
-    Json(wire.intents.lock().expect("intents")[&id].clone())
-}
-
-/// SetupIntent saves a card without charging or consuming a free win.
-async fn setup(State(wire): State<Arc<Wire>>, Form(form): Form<FormData>) -> Json<Value> {
-    wire.setups.fetch_add(1, Ordering::SeqCst);
-    Json(json!({"status": "succeeded", "payment_method": form["payment_method"]}))
+/// The fake Stripe the payments code and the Confirm route reach; fake IDs only.
+#[derive(Clone, Default)]
+struct FakeStripe {
+    wire: Arc<Wire>,
 }
 
 /// Distinct method IDs share a fingerprint only for the two same-card vectors.
-fn method(pm: &str) -> Value {
-    let fp = match pm {
+fn fingerprint(pm: &str) -> &'static str {
+    match pm {
         PM_A | PM_B => SHARED,
         PM_C => OTHER,
         _ => panic!("unknown fake method"),
-    };
-    json!({"type": "card", "card": {"brand": "visa", "last4": "4242", "fingerprint": fp}})
-}
-
-/// Fake payment-method response.
-async fn read_method(RoutePath(pm): RoutePath<String>) -> Json<Value> {
-    Json(method(&pm))
-}
-
-/// Fake charge response with Stripe's nested card facts.
-async fn read_charge(
-    State(wire): State<Arc<Wire>>,
-    RoutePath(id): RoutePath<String>,
-) -> Json<Value> {
-    let charges = wire.charges.lock().expect("charges");
-    Json(json!({"payment_method_details": method(&charges[&id])}))
-}
-
-/// Server is scoped to each test and aborted on drop.
-struct Server {
-    stripe: StripePayments,
-    wire: Arc<Wire>,
-    task: tokio::task::JoinHandle<()>,
-}
-impl Drop for Server {
-    /// Stop the loopback fixture.
-    fn drop(&mut self) {
-        self.task.abort();
     }
 }
 
-/// T928 shape, with real adapter decoding; no dependency on unspecified T928 fake-card IDs.
-async fn server() -> Server {
-    let wire = Arc::new(Wire::default());
-    let router = Router::new()
-        .route("/stripe/v1/customers", post(customer))
-        .route("/stripe/v1/payment_intents", post(open_intent))
-        .route(
-            "/stripe/v1/payment_intents/{id}/confirm",
-            post(charge_intent),
-        )
-        .route("/stripe/v1/payment_intents/{id}", get(read_intent))
-        .route("/stripe/v1/setup_intents", post(setup))
-        .route("/stripe/v1/payment_methods/{id}", get(read_method))
-        .route("/stripe/v1/charges/{id}", get(read_charge))
-        .with_state(wire.clone());
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
-        .await
-        .expect("bind");
-    let base = format!("http://{}/stripe", listener.local_addr().expect("addr"));
-    let stripe = StripePayments::new(
-        &base,
-        SecretString::from(format!("sk_test_{}", "e2e".repeat(4))),
-    )
-    .expect("adapter");
-    let task = tokio::spawn(async move {
-        axum::serve(listener, router).await.expect("server");
-    });
-    Server { stripe, wire, task }
+impl FakeStripe {
+    /// Open an intent keeping the actual amount, customer and pick metadata.
+    fn open(&self, customer: &str, amount: u32, pick: &str) -> PaymentIntent {
+        let id = format!("pi_{}", Uuid::new_v4().simple());
+        let intent = PaymentIntent {
+            id: id.clone(),
+            status: "requires_payment_method".to_owned(),
+            amount: i64::from(amount),
+            currency: "usd".to_owned(),
+            customer: customer.to_owned(),
+            metadata: IntentMetadata {
+                pick_id: pick.to_owned(),
+            },
+            livemode: Some(false),
+            latest_charge: None,
+        };
+        let mut intents = self.wire.intents.lock().expect("intents");
+        intents.insert(id, intent.clone());
+        intent
+    }
+
+    /// Successful charge, unique ID and the actual method attached to the intent.
+    fn charge(&self, id: &str, pm: &str) -> PaymentIntent {
+        let mut intents = self.wire.intents.lock().expect("intents");
+        let intent = intents.get_mut(id).expect("intent");
+        let charge = format!("ch_{}", Uuid::new_v4().simple());
+        let mut charges = self.wire.charges.lock().expect("charges");
+        charges.insert(charge.clone(), pm.to_owned());
+        intent.status = "succeeded".to_owned();
+        intent.latest_charge = Some(charge);
+        self.wire.paid.fetch_add(1, Ordering::SeqCst);
+        intent.clone()
+    }
+
+    /// The card read of a `pm_…` or of a charge's method, with its fingerprint.
+    fn card_read(&self, id: &str) -> CardRead {
+        let pm = if id.starts_with("pm_") {
+            id.to_owned()
+        } else {
+            self.wire.charges.lock().expect("charges")[id].clone()
+        };
+        let facts = CardFacts {
+            method_type: "card".to_owned(),
+            brand: "visa".to_owned(),
+            last4: "4242".to_owned(),
+        };
+        let fingerprint = Some(SecretString::from(fingerprint(&pm)));
+        CardRead { facts, fingerprint }
+    }
 }
 
-/// Real Confirm routes, same wiring as T541 with the actual HTTP adapter.
-fn route(pool: &PgPool, stripe: &StripePayments) -> Router {
+impl PaymentsAdapter for FakeStripe {
+    async fn create_customer(&self, _: &IdempotencyKey, _: &str) -> Result<String, AdapterError> {
+        Ok(format!("cus_{}", Uuid::new_v4().simple()))
+    }
+
+    async fn create_payment_intent(
+        &self,
+        _: &IdempotencyKey,
+        charge: Charge<'_>,
+    ) -> Result<PaymentIntent, AdapterError> {
+        Ok(self.open(charge.customer, charge.amount_cents, charge.pick_id))
+    }
+
+    async fn fetch_payment_intent(&self, id: &str) -> Result<PaymentIntent, AdapterError> {
+        Ok(self.wire.intents.lock().expect("intents")[id].clone())
+    }
+
+    async fn create_refund(&self, _: &IdempotencyKey, _: &str) -> Result<String, AdapterError> {
+        Err(AdapterError::NotSent)
+    }
+}
+
+impl IntentStripe for FakeStripe {
+    async fn create_intent(
+        &self,
+        _: &IdempotencyKey,
+        customer: &str,
+        amount_cents: u32,
+        pick: &str,
+    ) -> Result<String, AdapterError> {
+        Ok(self.open(customer, amount_cents, pick).id)
+    }
+
+    async fn confirm_intent(
+        &self,
+        _: &IdempotencyKey,
+        id: &str,
+        pm: &str,
+    ) -> Result<PaymentIntent, AdapterError> {
+        Ok(self.charge(id, pm))
+    }
+}
+
+/// The Confirm route's Stripe calls; no fabricated CardFacts field.
+impl ApprovalSecret for FakeStripe {
+    /// On-session confirmation; a succeeded intent carries no client secret.
+    fn confirm_keeping_secret<'a>(
+        &'a self,
+        _: &'a IdempotencyKey,
+        id: &'a str,
+        pm: &'a str,
+    ) -> SecretAnswer<'a> {
+        let intent = self.charge(id, pm);
+        Box::pin(async move { Ok((intent, None)) })
+    }
+    /// Saving confirmation naming the charged `pm_…`.
+    fn confirm_saving<'a>(
+        &'a self,
+        _: &'a IdempotencyKey,
+        id: &'a str,
+        pm: &'a str,
+    ) -> Answer<'a, ConfirmedIntent> {
+        let intent = self.charge(id, pm);
+        let payment_method = Some(pm.to_owned());
+        Box::pin(async move {
+            Ok(ConfirmedIntent {
+                intent,
+                client_secret: None,
+                payment_method,
+            })
+        })
+    }
+    /// Card read without the fingerprint.
+    fn read_card<'a>(&'a self, id: &'a str) -> Answer<'a, CardFacts> {
+        let read = self.card_read(id);
+        Box::pin(async move { Ok(read.facts) })
+    }
+    /// Card read with the fingerprint, as server's `StripeApproval` (T929).
+    fn read_card_with_fingerprint<'a>(&'a self, id: &'a str) -> Answer<'a, CardRead> {
+        let read = self.card_read(id);
+        Box::pin(async move { Ok(read) })
+    }
+    /// Zero-dollar SetupIntent: saves a card without charging or consuming a free win.
+    fn set_up_card<'a>(
+        &'a self,
+        _: &'a IdempotencyKey,
+        _: &'a [(&'a str, &'a str)],
+        pm: &'a str,
+    ) -> Answer<'a, SetUpIntent> {
+        self.wire.setups.fetch_add(1, Ordering::SeqCst);
+        let payment_method = Some(pm.to_owned());
+        Box::pin(async move {
+            Ok(SetUpIntent {
+                status: "succeeded".to_owned(),
+                payment_method,
+            })
+        })
+    }
+}
+
+/// One test's fake Stripe and its recorded state.
+struct Server {
+    stripe: FakeStripe,
+    wire: Arc<Wire>,
+}
+
+/// A fresh fake Stripe for one test.
+async fn server() -> Server {
+    let stripe = FakeStripe::default();
+    let wire = Arc::clone(&stripe.wire);
+    Server { stripe, wire }
+}
+
+/// Real Confirm routes, same wiring as T541 with the in-process fake Stripe.
+fn route(pool: &PgPool, stripe: &FakeStripe) -> Router {
     let none: [(String, String); 0] = [];
     let hooks = Arc::new(StripeWebhook {
         pool: pool.clone(),
@@ -278,7 +288,7 @@ fn route(pool: &PgPool, stripe: &StripePayments) -> Router {
             launch: now() - SignedDuration::from_hours(24),
             secret: SecretString::from(ID_SECRET),
         }),
-        approval: Arc::new(Approval(stripe.clone())),
+        approval: Arc::new(stripe.clone()),
     })
 }
 
@@ -572,7 +582,7 @@ async fn licensed_keys(db: &mut PgConnection, id: Uuid, n: u8, shared_owner: boo
 /// Sign-up fixture; real entity key handoff with distinct values for each business.
 async fn business(
     pool: &PgPool,
-    stripe: &StripePayments,
+    stripe: &FakeStripe,
     n: u8,
     shared_owner: bool,
 ) -> (Uuid, Uuid, Uuid) {
