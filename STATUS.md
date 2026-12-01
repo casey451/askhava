@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-01T20:10:17Z by runner 1a936dfd676d (actions).
+Updated 2026-12-01T20:12:23Z by runner e2a8680d13aa (actions).
 
 **Building: T734 in progress since 19:49Z; 741 of 886 done; week 67% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 741 of 886 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T734 claimed 19:49Z, lease until 22:52Z; lane 2: T657 claimed 19:07Z, lease until 23:10Z; lane 3: T849 claimed 19:06Z, lease until 22:51Z
+- **Lane:** lane 1: T734 claimed 19:49Z, lease until 23:12Z; lane 2: T657 claimed 19:07Z, lease until 23:10Z; lane 3: T849 claimed 19:06Z, lease until 22:51Z
 - **Week:** 67% used, 58.2M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:09Z, 0 min before this update
+- **Last run:** 20:10Z, 1 min before this update
 - **Keeper:** last ran 18:56Z, next wake 19:16Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 9 problem(s) on tasks still to run (+377 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 10 problem(s) on tasks still to run (+378 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -55,7 +55,6 @@ Updated 2026-12-01T20:10:17Z by runner 1a936dfd676d (actions).
 | T921 | runner (harness): fail closed on sensitive or unknown review | done | 1 | 50 min | 22:25Z |  |
 | T918 | intake: the own-age stop never panics on a cut-off sentence  | done | 1 | 62 min | 21:55Z |  |
 | T849 | server: the e2e web binary serves J1/J2 business time from t | check_failed | 6 | 75 min | 20:43Z |  |
-| T917 | privacy: the scrubber's age guard never lets a phone or addr | done | 2 | 90 min | 20:12Z | Reviewer 2 on head 01222a4bc7afb6c4a84712392fa72ad423ae249f: both earlier findings fixed, but two new findings: / 1. app |
 
 ### Plan and harness merges on main
 - 20:03Z Plan: PF-NEXT8L, T863 widened, migrations renumbered, DRAFTS-19 (D-6325) (#1665)
@@ -77,7 +76,6 @@ Updated 2026-12-01T20:10:17Z by runner 1a936dfd676d (actions).
 - 00:36Z Plan: T849 lists D-6207/D-6208 for its plan-fix requeue (#1617)
 - 00:16Z Plan: T919 plan fix, owns T918's missed-forms test (D-6215) (#1621)
 - 21:59Z Plan: T920 drops its line cite into the shared lib.rs; T849 plan fix (D-6207) (#1615)
-- 20:10Z Plan: T922, T923 texting-rule fixes, vectors first (D-6192) (#1609)
 
 ## Progress (requirements verified)
 
@@ -125,7 +123,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T734 (lease until 2026-12-01T22:52:19Z)
+- T734 (lease until 2026-12-01T23:12:23Z)
 - lane 2: T657 (lease until 2026-12-01T23:10:17Z)
 - lane 3: T849 (lease until 2026-12-01T22:51:09Z)
 
