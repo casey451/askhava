@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T03:47:11Z by runner f06e0f73dfc9 (actions).
+Updated 2026-12-01T03:56:30Z by runner f52f113d0299 (actions).
 
-**Building: T927 in progress since 03:40Z; 724 of 865 done; week 60% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T915 in progress since 03:56Z; 724 of 865 done; week 60% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 724 of 865 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T927 claimed 03:40Z, lease until 06:43Z
-- **Week:** 60% used, 74.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:46Z, 0 min before this update
+- **Lane:** lane 1: T915 claimed 03:56Z, lease until 06:56Z; lane 3: T927 claimed 03:40Z, lease until 06:43Z
+- **Week:** 60% used, 73.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
+- **Last run:** 03:47Z, 8 min before this update
 - **Keeper:** last ran 03:47Z, next wake 06:46Z
 
 ## Needs attention
@@ -46,7 +46,6 @@ Each fix needs a stop row in age_stop_review_false_stops.rs, direct and after th
 | T914 | runner (harness): a merged pull request's run hands over to  | done | 1 | 35 min | 08:43Z |  |
 | T905 | privacy: the scrubber never cuts a stated age after "I'm" as | done | 1 | 58 min | 07:27Z |  |
 | T913 | runner (harness): an unread main is re-read at 10, 20 and 40 | done | 1 | 43 min | 05:14Z |  |
-| T887 | runner (harness): a flat worker budget per attempt, measured | done | 1 | 39 min | 03:55Z |  |
 
 ### Plan and harness merges on main
 - 03:11Z Plan: three lanes (D-6193; Casey: Yes) (#1610)
@@ -99,7 +98,7 @@ Each fix needs a stop row in age_stop_review_false_stops.rs, direct and after th
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-01T03:37:47Z (week)): week: 120.0M used, 74.0M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-13T18:47:42Z.
+- Pacing (session_reading 2026-12-01T03:46:22Z (week)): week: 120.5M used, 73.5M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-13T19:10:53Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -114,7 +113,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T915 (lease until 2026-12-01T06:56:18Z)
 - lane 3: T927 (lease until 2026-12-01T06:43:48Z)
 
 ## Last usage reading
