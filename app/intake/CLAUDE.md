@@ -39,6 +39,5 @@ The layer-7 crate that turns a homeowner's inbound text into a request (`docs/ar
 - A job text goes only on its own request's `sms` record, never another request's of the same contact: `guarded_direct_callers::a_job_text_never_borrows_another_requests_consent`.
 - INT-038 reads every TD-INT-61 own-age form after the scrub and never a duration or comparison: `tests::age_stop_forms::td_int_61_*`; `td_int_20_age_rules` unedited.
 - `age_stop` never panics on any prefix and reads the CR-AGE2 fix rows (D-6195): `tests::age_stop_review_missed::td_int_61_*`.
-- No duration, comparison, possessive or non-age unit stops an adult; one exact correction keeps the lowest tier (D-6210, D-6211, D-6213, D-6214): `tests::age_stop_review_false_stops::td_int_61_*`.
 ## Detail
 Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/intake/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/intake/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
