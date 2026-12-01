@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T10:05:25Z by runner 9892b1dc9bf9 (actions).
+Updated 2026-12-01T10:06:36Z by runner 9bdbb4e49a94 (actions).
 
-**Building: T912 in progress since 09:44Z; 730 of 873 done; week 63% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T912 in progress since 09:44Z; 731 of 873 done; week 63% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 730 of 873 build tasks (owner gates not counted)
+- **Tasks done:** 731 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T912 claimed 09:44Z, lease until 13:05Z
 - **Week:** 63% used, 68.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:04Z, 1 min before this update
+- **Last run:** 10:05Z, 0 min before this update
 - **Keeper:** last ran 10:00Z, next wake 12:52Z
 
 ## Needs attention
@@ -16,13 +16,13 @@ Updated 2026-12-01T10:05:25Z by runner 9892b1dc9bf9 (actions).
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T941 (since 2026-12-01T09:03:17Z, no attempt used; a plan change fixes it): outside ownership: kit/prompts/T941.md. The T941 edit rewrites tests/e2e/j3.ts:323 (`const mark = psql("SELECT clock_timestamp()");`), which kit/prompts/T941.md quotes word for word in its Source lines. So `gen_prompts.py --check` (part of scripts/prehandin.sh) reports `ERROR T941: stale, differs from the template output` once the task's own edit is in; it passes at origin/main. The task cannot regenerate its own protected prompt. Reviewer (opus, head 0ed3954811d789d81390d8a39840f157da4522e2) confirmed the cause. The j3.ts change itself is approved. Fix: plan task regenerates T941's prompt, or the prompt stops quoting that line.; the last pre-hand-in gate before it: pre-hand-in gate red on df93ea3c91fa (bash scripts/prehandin.sh, D-1300):
-- Strict plan check red: 8 problem(s) on tasks still to run (+374 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+374 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T929 | payments and portals: CR-MONEY M01, a saved card's fingerpri | MERGE_PENDING | 1 | 92 min | 09:41Z |  |
-| T940 | tests: three pick text tests turn the stored Spanish switch  | MERGE_PENDING | 1 | 38 min | 09:24Z |  |
+| T940 | tests: three pick text tests turn the stored Spanish switch  | done | 1 | 38 min | 09:24Z |  |
 | T941 | tests: J3's safe-mode STOP step counts opt-outs and confirma | BLOCKED | 1 | 12 min | 09:03Z | PLAN GAP: outside ownership: kit/prompts/T941.md. The T941 edit rewrites tests/e2e/j3.ts:323 (`const mark = psql("SELECT |
 | T919 | intake: the own-age stop keeps the lowest corrected tier and | BLOCKED | 4 | 64 min | 08:36Z | Second reviewer (head 2da652121e445298fcb2769b9ef259897066e043) FINDINGS: new missed stops (child passes as adult; main  |
 | T937 | portals: CR-PORTALS P05 and P06, business step-up freshness  | done | 1 | 104 min | 07:36Z |  |
@@ -77,8 +77,8 @@ Updated 2026-12-01T10:05:25Z by runner 9892b1dc9bf9 (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 431 of 736 (58.6%) · partial 296 · unstarted 9
-**Tasks merged (throughput only):** 730 of 873
+**Requirements verified:** 433 of 736 (58.8%) · partial 294 · unstarted 9
+**Tasks merged (throughput only):** 731 of 873
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -87,7 +87,7 @@ Updated 2026-12-01T10:05:25Z by runner 9892b1dc9bf9 (actions).
 | businesses | 30 | 27 | 1 | 58 |
 | calls | 9 | 16 | 0 | 25 |
 | consent | 19 | 16 | 0 | 35 |
-| fees | 17 | 35 | 0 | 52 |
+| fees | 19 | 33 | 0 | 52 |
 | intake | 11 | 32 | 1 | 44 |
 | job-cards | 15 | 9 | 0 | 24 |
 | licensing | 40 | 8 | 0 | 48 |
@@ -114,7 +114,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 373 of 443 done
+- stage 5: 374 of 443 done
 - stage 6: 0 of 78 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
