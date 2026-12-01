@@ -1,0 +1,73 @@
+{
+  "id": "T918",
+  "slug": "agefix",
+  "title": "intake: repair the 43 confirmed own-age detector defects and preserve all controls",
+  "type": "build",
+  "phase": 1,
+  "stage": "5",
+  "module": "intake",
+  "deps": [
+    "T898",
+    "T917"
+  ],
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "reviewer_model": "claude-opus-5-5",
+  "review_areas": [
+    "privacy",
+    "compliance",
+    "security"
+  ],
+  "owns": [
+    "app/intake/src/age.rs",
+    "app/intake/src/tests/age_stop_review_vectors.rs",
+    "app/privacy/src/scrub.rs"
+  ],
+  "reads": [
+    "docs/spec/intake.md",
+    "docs/spec/ai.md",
+    "docs/architecture/02-intake.md",
+    "docs/brains/rust-production.md",
+    "docs/handoff/drafts/T918.md",
+    "app/intake/src/tests/age_stop_forms.rs",
+    "app/privacy/src/tests/scrub_sentence_end.rs"
+  ],
+  "requirements": [
+    "INT-038",
+    "AI-002"
+  ],
+  "tests": [
+    "TD-INT-61",
+    "TD-AI-34"
+  ],
+  "decisions": [
+    "D-6047",
+    "D-6062",
+    "D-6087",
+    "D-6090",
+    "D-6102",
+    "D-6148",
+    "D-6149",
+    "D-6159",
+    "D-6166"
+  ],
+  "cites": [
+    "app/intake/src/age.rs:696",
+    "app/intake/src/age.rs:797",
+    "app/privacy/src/scrub.rs:755"
+  ],
+  "budget": {
+    "files": 3,
+    "lines": 600,
+    "context_pct": 0
+  },
+  "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+  ],
+  "branch": "claude/task/T918-agefix",
+  "prompt": "kit/prompts/T918.md",
+  "goal": "Child safety (INT-038) and privacy (AI-002): after T898 and T917, repair all 43 mismatches in the 76-row CR-AGE2 matrix reproduced verbatim in the pre-claim draft; preserve the other 33 rows. Fix checked token indexing first; then bounded own-age separators, explicit future birthday/calendar and time phrases, non-future hedged under forms, comparison/duration/range/possessive exclusions, numeric menor precedence, paired quotation and iterative lower-tier correction. Preserve scrubbed line boundaries for AGE2-013 without widening any PII exception; the narrowly scoped scrub.rs edit is a proposed plan amendment and requires owner approval. Never expose raw words. School and grade rules remain T912. No AI, no caller behavior changes, no confirm question. Preserve all previous decisions except the explicitly enumerated proposed amendments in the draft; no new decision ID is invented. Child safety review: two independent Opus review rounds, high-effort Opus worker. Rebase draft anchors after T917.",
+  "acceptance": "All 76 exact rows in docs/handoff/drafts/T918.md pass both direct age_stop and privacy::api::scrub then age_stop with fake data and CommonWords::default(), exact None/Under13/Under18 and no panic. Register new module in shared app/intake/src/tests/mod.rs. Keep every existing test unchanged and passing, including TD-INT-20, TD-INT-61, TD-AI-33/34 and T917 privacy vectors. Run cargo test -p askhava-intake, cargo test -p askhava-privacy and applicable existing child-stop integration checks; verify SMS/web scrubbed seam, emergency-first and no card/purge for adult contrasts. Include truncation, mixed-spacing, false-stop contrasts, vault/remembered words where policy permits, long quote and correction chains, newline contact-redaction tests, and exact row IDs in evidence. If scrubbed inputs lose material, stop and report mismatch; do not weaken privacy or change an existing expectation. Two Opus review rounds; second checks first-round changes. Goal, acceptance and approved TD/decision text win over the draft. Do not claim until T917 merged and dependencies/owner amendments below approved. T912 and T862 must depend on T918."
+}

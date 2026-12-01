@@ -67,8 +67,9 @@ use askhava_jobs::api::{
 };
 use askhava_messaging::api::{
     Audience, EmailClass, Exemption, Language, NewEmail, NewText, Notice, OnDomain, PostalAddress,
-    Recipient, Relation, SendWindow, UPDATE_TEMPLATES, UpdateChannel, enqueue_exempt,
-    homeowner_has_email, queue_email, queue_update_email, render, send_window, update_channel,
+    Recipient, Registry, Relation, SendWindow, UPDATE_TEMPLATES, UpdateChannel, enqueue_exempt,
+    homeowner_has_email, queue_email, queue_update_email, render, send_window, spanish_switch,
+    update_channel,
 };
 use askhava_picks::api::{
     PICK_LAPSED_TEMPLATE, PICK_MOVED_TEMPLATE, backup_text, ended_businesses, lapse_plan,
@@ -84,7 +85,7 @@ use sqlx::{Connection, PgConnection, PgPool};
 
 use crate::models::{self, IntakeError};
 use crate::rules::language_from_code;
-use crate::service::{Queued, may_text};
+use crate::service::{Queued, may_text_request};
 
 /// The TXT-042 template, the one that carries the quote-page link and the counts.
 pub const ALL_QUOTES_IN_TEMPLATE: &str = "all_quotes_in";
@@ -210,7 +211,7 @@ pub enum JobTextSkip {
     MovedOn,
     /// No request names the job.
     NoRequest,
-    /// The homeowner has no consent record (CON-021).
+    /// The job's request has no `sms` consent record of its own (CON-021, D-5848).
     NoConsent,
     /// Her number is on the suppression list (CON-028).
     OptedOut,
@@ -287,10 +288,12 @@ pub async fn job_text_step(
     if !due(db, text).await? {
         return Ok(JobTextStep::Skipped(JobTextSkip::MovedOn));
     }
-    let Some((contact, language)) = homeowner_of(db, text.job).await? else {
+    let Some((conversation, contact, stored)) = homeowner_of(db, text.job).await? else {
         return Ok(JobTextStep::Skipped(JobTextSkip::NoRequest));
     };
-    let way = match way(db, keys, (contact, text.template), now).await? {
+    let language = shown_language(db, text.template, stored).await?;
+    let to = ((conversation, contact), text.template);
+    let way = match way(db, keys, to, now).await? {
         Ok(way) => way,
         Err(skip) => {
             lapsed_by_email(db, keys, text, (contact, &language), now).await?;
@@ -319,7 +322,8 @@ pub(crate) enum Way {
 }
 
 /// TXT-018, TXT-034, CON-021, CON-028, QH-001, QH-003, CON-035, D-5639, D-5640: how `template` to
-/// homeowner `contact` goes at `now`. Only a template in `UPDATE_TEMPLATES` reads her update
+/// homeowner `contact` of request `conversation` goes at `now` (D-5848: the gate reads that
+/// request's own `sms` record, never another request's of the same contact). Only a template in `UPDATE_TEMPLATES` reads her update
 /// channel: `Email` goes by email now, without the text gates or text quiet hours; `Both` goes by
 /// email now when a text gate fails (STOP stops texts only), else as a text, held whole in quiet
 /// hours. Every other channel and template keeps every text gate, the failed gate being the `Err`.
@@ -327,7 +331,7 @@ pub(crate) enum Way {
 pub(crate) async fn way(
     db: &mut PgConnection,
     keys: &JobTextKeys,
-    (contact, template): (Uuid, &str),
+    ((conversation, contact), template): ((Uuid, Uuid), &str),
     now: Timestamp,
 ) -> Result<Result<Way, JobTextSkip>, IntakeError> {
     let channel = if UPDATE_TEMPLATES.contains(&template) {
@@ -340,21 +344,24 @@ pub(crate) async fn way(
     if channel == UpdateChannel::Email {
         return Ok(Ok(Way::EmailOnly));
     }
-    Ok(match text_gate(db, keys, contact, now).await? {
-        Err(_) if channel == UpdateChannel::Both => Ok(Way::EmailOnly),
-        gate => gate.map(Way::Text),
-    })
+    Ok(
+        match text_gate(db, keys, (conversation, contact), now).await? {
+            Err(_) if channel == UpdateChannel::Both => Ok(Way::EmailOnly),
+            gate => gate.map(Way::Text),
+        },
+    )
 }
 
-/// CON-021, CON-028, QH-001, QH-003, QH-006: the text gates for `contact` at `now`: her consent
-/// record, then `send_window` (opted out, not textable, now or held until the window opens).
+/// CON-021, CON-028, QH-001, QH-003, QH-006, D-5848: the text gates for `contact` at `now`: an
+/// `sms` consent record of request `conversation` itself, then `send_window` (opted out, not
+/// textable, now or held until the window opens).
 async fn text_gate(
     db: &mut PgConnection,
     keys: &JobTextKeys,
-    contact: Uuid,
+    (conversation, contact): (Uuid, Uuid),
     now: Timestamp,
 ) -> Result<Result<Option<Timestamp>, JobTextSkip>, IntakeError> {
-    if !may_text(db, contact).await? {
+    if !may_text_request(db, conversation).await? {
         return Ok(Err(JobTextSkip::NoConsent));
     }
     let window = send_window(db, &keys.vault, contact, now)
@@ -423,9 +430,10 @@ pub(crate) async fn first_quote_now(
     job: Uuid,
     now: Timestamp,
 ) -> Result<JobTextStep, IntakeError> {
-    let Some((contact, language)) = homeowner_of(db, job).await? else {
+    let Some((conversation, contact, stored)) = homeowner_of(db, job).await? else {
         return Ok(JobTextStep::Skipped(JobTextSkip::NoRequest));
     };
+    let language = shown_language(db, FIRST_QUOTE_TEMPLATE, stored).await?;
     let row = current(&mut *db, job).await.map_err(|_| IntakeError::Job)?;
     let number = job_number(&mut *db, job)
         .await
@@ -437,7 +445,7 @@ pub(crate) async fn first_quote_now(
         values: json!({ "job": number }),
     };
     let to = (contact, language.as_str());
-    match text_gate(db, keys, contact, now).await? {
+    match text_gate(db, keys, (conversation, contact), now).await? {
         Err(skip) => Ok(JobTextStep::Skipped(skip)),
         Ok(_) if row.emergency => {
             let exemption = Some(Exemption::EmergencyJob);
@@ -559,14 +567,44 @@ async fn due(db: &mut PgConnection, text: &JobText) -> Result<bool, IntakeError>
         .map_err(|_| IntakeError::Job)
 }
 
-/// The homeowner's vault contact ID and the language code of the newest request that opened job
-/// `job` (D-993), open or closed.
+/// TXT-002, TXT-039, D-6192 TR-15: the language code `template` goes out in for a request stored
+/// as `stored`: Spanish only while the stored "Spanish conversations" switch is on or the Spanish
+/// template is marked `spanish_stays_on` (`Registry::language_for`; a template outside the
+/// registry, such as `picks`' texts, has no such mark), else English, read at each text, so a
+/// request stored as Spanish gets English once the switch is off.
+async fn shown_language(
+    db: &mut PgConnection,
+    template: &str,
+    stored: String,
+) -> Result<String, IntakeError> {
+    let wanted = language_from_code(&stored);
+    if wanted == Language::En {
+        return Ok(stored);
+    }
+    let on = spanish_switch(db)
+        .await
+        .map_err(|_| IntakeError::Database)?
+        .is_on();
+    let stays = || {
+        Registry::embedded()
+            .and_then(|r| r.language_for(template, wanted, false))
+            .is_ok_and(|shown| shown == wanted)
+    };
+    Ok(if on || stays() {
+        stored
+    } else {
+        "en".to_owned()
+    })
+}
+
+/// The newest request that opened job `job` (D-993), open or closed: its ID, the homeowner's vault
+/// contact ID and its language code.
 async fn homeowner_of(
     db: &mut PgConnection,
     job: Uuid,
-) -> Result<Option<(Uuid, String)>, IntakeError> {
+) -> Result<Option<(Uuid, Uuid, String)>, IntakeError> {
     sqlx::query!(
-        "SELECT h.contact_id, c.language FROM intake.conversation c \
+        "SELECT c.id, h.contact_id, c.language FROM intake.conversation c \
          JOIN intake.homeowner h ON h.id = c.homeowner_id \
          WHERE c.job_id = $1 OR EXISTS (SELECT 1 FROM intake.intake_answer a \
          WHERE a.conversation_id = c.id AND a.question_id LIKE 'job.%' AND a.choice = $2) \
@@ -576,7 +614,7 @@ async fn homeowner_of(
     )
     .fetch_optional(db)
     .await
-    .map(|r| r.map(|r| (r.contact_id, r.language)))
+    .map(|r| r.map(|r| (r.id, r.contact_id, r.language)))
     .map_err(|_| IntakeError::Database)
 }
 

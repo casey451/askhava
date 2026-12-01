@@ -113,11 +113,12 @@ function homeownerSql(job: string): string {
 /**
  * A new active business with its owner, or the owner of `business`, as CTE `m`. The new business
  * also gets one fresh Active ROC check row of the fixture licence ROC100001 (R-37, Active on
- * tests/fixtures/license_source/roc), dated today in Arizona, so its Confirm press passes the
- * re-check (PICK-020, D-4897) and a daily list run that re-checks it later still finds it Active
- * (LIC-007, LIC-039, D-5657); a given business is left as it is.
+ * tests/fixtures/license_source/roc), checked at `when` (SQL for an instant, `now()` unless
+ * seedPick got `at`) and listed on that instant's Arizona date, so its Confirm press passes the
+ * re-check at the app clock (PICK-020, D-4897, D-5978) and a daily list run that re-checks it later
+ * still finds it Active (LIC-007, LIC-039, D-5657); a given business is left as it is.
  */
-function ownerSql(business: string, existing: boolean): string {
+function ownerSql(business: string, existing: boolean, when: string): string {
   if (existing) return `m AS (SELECT id, business_id FROM businesses.team_member WHERE business_id = '${business}' AND is_owner LIMIT 1)`;
   return `b AS (INSERT INTO businesses.business (id, status, created_at, status_changed_at)
       VALUES ('${business}', 'active', now(), now()) RETURNING id),
@@ -125,7 +126,7 @@ function ownerSql(business: string, existing: boolean): string {
       confirm_and_billing, added_at) SELECT id, gen_random_uuid(), true, true, true, now() FROM b
       RETURNING id, business_id),
     lc AS (INSERT INTO licensing.license_check (business_id, source, license_number, list_date, status, checked_at)
-      SELECT id, 'roc', 'ROC100001', (now() AT TIME ZONE 'America/Phoenix')::date, 'active', now() FROM b)`;
+      SELECT id, 'roc', 'ROC100001', (${when} AT TIME ZONE 'America/Phoenix')::date, 'active', ${when} FROM b)`;
 }
 
 /**
@@ -134,13 +135,14 @@ function ownerSql(business: string, existing: boolean): string {
  * job's kind, PICK-020, D-4897; R-37 covers `plumbing_repair`, D-5657), and a page pick on it with
  * a `feeCents` fee due ($25 unless given). `at` (an instant, such as the app clock's) dates the job's
  * `created_at`, `status_at` and `timer_from` and the pick's `picked_at`, so a timer the daily backstop
- * queues for the job falls after it (D-5809); every other row stays at `now()`, as all four do without it.
+ * queues for the job falls after it (D-5809), and a new business's ROC check (ownerSql, D-5978);
+ * every other row stays at `now()`, as all of them do without it.
  */
 export function seedPick({ business, feeCents = 2500, at }: { business?: string; feeCents?: number; at?: string } = {}): Seeded {
   const [id, pick, job] = [business ?? randomUUID(), randomUUID(), randomUUID()];
   const owner = token();
   const when = at === undefined ? "now()" : `'${at}'::timestamptz`;
-  psql(`WITH ${ownerSql(id, business !== undefined)},
+  psql(`WITH ${ownerSql(id, business !== undefined, when)},
     ${sessionSql(owner.hash, "m")},
     j AS (INSERT INTO jobs.job (id, status, emergency, created_at, status_at, timer_from)
       VALUES ('${job}', 'awaiting_confirm', false, ${when}, ${when}, ${when}) RETURNING id),

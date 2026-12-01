@@ -429,7 +429,9 @@
               "kind": {
                 "enum": [
                   "review",
-                  "plan_gap"
+                  "plan_gap",
+                  "stopped",
+                  "blocked"
                 ]
               },
               "at": {
@@ -643,6 +645,29 @@
           },
           "api_death_requeues": {
             "type": "integer"
+          },
+          "progress": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "at",
+                "attempt",
+                "note"
+              ],
+              "properties": {
+                "at": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "attempt": {
+                  "type": "integer"
+                },
+                "note": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }

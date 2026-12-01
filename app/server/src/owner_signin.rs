@@ -400,7 +400,8 @@ async fn step_up_page(
 /// tries per session, 10 per address an hour, D-4294); a refused try checks no code, ends the
 /// session on the server and is [`owner_signed_out`] with the cookie cleared. A right TOTP code
 /// restarts the 5-minute window; a wrong, old or reused one is `portals`' `auth_failed` event and
-/// the form again, a 400 with no sign-in link (D-3878).
+/// the form again, a 400 with no sign-in link (D-3878). The admission runs before this request
+/// takes its own connection, so a pool of one never waits on itself (D-6248).
 async fn step_up(
     State(owner): State<Owner>,
     Extension(site): Extension<OwnerSite>,
@@ -412,11 +413,12 @@ async fn step_up(
         Ok(principal) => principal,
         Err(refused) => return *refused,
     };
+    let tries = (principal.session(), site.client);
+    let admitted = passed(admit_owner_step_up(&owner.pool, tries, now).await);
     let Ok(mut db) = owner.pool.acquire().await else {
         return failed("database");
     };
-    let tries = (principal.session(), site.client);
-    if !passed(admit_owner_step_up(&owner.pool, tries, now).await) {
+    if !admitted {
         return match owner_sign_out(&mut db, jar).await {
             Ok(jar) => (jar, owner_signed_out()).into_response(),
             Err(_) => failed("owner step-up limit"),

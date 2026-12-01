@@ -162,6 +162,85 @@ def test_bound_says_no_when_the_tree_cannot_be_measured(tmp_path: Path, monkeypa
     assert cache.main(["bound", "--smoke", str(smoke)]) == 0 and capsys.readouterr().out == "save=no\n"
 
 
+def _write(root: Path, rel: str, size: int, mode: int = 0o644) -> Path:
+    (root / rel).parent.mkdir(parents=True, exist_ok=True)
+    (root / rel).write_bytes(b"x" * size)
+    (root / rel).chmod(mode)
+    return root / rel
+
+
+def test_bound_reports_the_tree_by_exclusive_class_and_its_largest_file(tmp_path: Path,
+                                                                        capsys: pytest.CaptureFixture[str]) -> None:
+    """D-6075: each regular file goes to the first class it matches; links are skipped and never followed."""
+    smoke = tmp_path / "smoke"
+    _write(smoke, "debug/deps/suspension_mode-0123", 70, 0o755)
+    _write(smoke, "debug/deps/plain-0123", 3)  # no execute bit: other deps
+    _write(smoke, "debug/deps/libserde-01.rlib", 11, 0o755)
+    _write(smoke, "debug/deps/libserde-01.rmeta", 5)
+    _write(smoke, "debug/deps/serde-01.d", 2, 0o755)
+    _write(smoke, "debug/build/serde-01/build-script-build", 13, 0o755)
+    _write(smoke, "debug/build/x/out/lib.rlib", 4)  # rlib before build
+    _write(smoke, "debug/.fingerprint/serde-01/lib-serde", 7)
+    _write(smoke, "debug/examples/tool", 9, 0o755)  # not in deps: other
+    _write(smoke, "debug/incremental/a/q.bin", 500)  # deleted before the classes
+    outside = _write(tmp_path, "outside/deps/big", 900, 0o755)
+    (smoke / "debug" / "deps" / "link").symlink_to(outside)
+    (smoke / "debug" / "linked").symlink_to(outside.parent, target_is_directory=True)
+    assert cache.bound(smoke, 1 << 40) == "save=yes"
+    line = [x for x in capsys.readouterr().err.splitlines() if x.startswith("smoke build by class:")]
+    assert line == ["smoke build by class: executables 70 bytes in 1 files, rlib 15 bytes in 2 files, "
+                    "rmeta 5 bytes in 1 files, other deps 5 bytes in 2 files, build 13 bytes in 1 files, "
+                    "fingerprint 7 bytes in 1 files, other 9 bytes in 1 files; "
+                    "largest debug/deps/suspension_mode-0123 (70 bytes)"]
+
+
+def test_bound_reports_zero_classes_for_an_empty_tree(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (tmp_path / "smoke").mkdir()
+    assert cache.bound(tmp_path / "smoke", 0) == "save=yes"
+    err = capsys.readouterr().err
+    assert ("smoke build by class: executables 0 bytes in 0 files, rlib 0 bytes in 0 files, rmeta 0 bytes in 0 "
+            "files, other deps 0 bytes in 0 files, build 0 bytes in 0 files, fingerprint 0 bytes in 0 files, "
+            "other 0 bytes in 0 files; no largest file") in err
+
+
+@pytest.mark.parametrize(("cap", "answer"), [(1 << 40, "save=yes"), (299, "save=no")])
+def test_a_class_failure_drops_only_its_line_and_never_changes_save(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                                    capsys: pytest.CaptureFixture[str],
+                                                                    cap: int, answer: str) -> None:
+    smoke = _smoke(tmp_path / "smoke")
+
+    def broken(path: Path, mode: int) -> str:
+        raise ValueError("odd file")
+
+    monkeypatch.setattr(cache, "file_class", broken)
+    assert cache.bound(smoke, cap) == answer
+    err = capsys.readouterr().err
+    assert "smoke build by class:" not in err and "300 bytes after" in err
+    assert cache.main(["bound", "--smoke", str(smoke), "--cap-gib", "1"]) == 0
+    assert capsys.readouterr().out == "save=yes\n"
+
+
+def test_an_unlistable_folder_drops_the_class_line_and_never_changes_save(tmp_path: Path,
+                                                                         monkeypatch: pytest.MonkeyPatch,
+                                                                         capsys: pytest.CaptureFixture[str]) -> None:
+    smoke = _smoke(tmp_path / "smoke")
+    locked = smoke / "debug" / "deps" / "locked"
+    locked.mkdir(parents=True)
+    (locked / "hidden.rlib").write_bytes(b"x" * 50)
+    real = cache.os.scandir
+
+    def scandir(path: Any = ".") -> Any:
+        if isinstance(path, (str, Path)) and Path(path) == locked:
+            raise PermissionError(13, "Permission denied", str(path))
+        return real(path)
+
+    monkeypatch.setattr(cache.os, "scandir", scandir)
+    assert cache.bound(smoke, 1 << 40) == "save=yes"
+    err = capsys.readouterr().err
+    assert "smoke build by class:" not in err and "smoke build classes not measured:" in err
+    assert "Permission denied" in err
+
+
 # ---- drop: a family's superseded entries
 
 

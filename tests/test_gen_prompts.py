@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 from string import Template
@@ -550,3 +551,126 @@ def test_architecture_sections_a_prompt_cites_count_whole(tmp_path: Path) -> Non
     assert gp.cited_sections("see section 5 of the brief") == set()
     assert gp.architecture_bytes(root, None, "architecture section 8") == size[2] + size[8]
     assert gp.architecture_bytes(root, None, "architecture.md sections 7 to 9") == size[2] + size[7] + size[8] + size[9]
+
+
+LONG_GOAL = "Do a fake thing. " * 400  # 6,800 characters, over GOAL_CAP_CHARS (D-6055)
+
+
+def capped_repo(tmp_path: Path, base_goal: str, goal: str, status: str = "QUEUED") -> tuple[Path, Path]:
+    """A git repo whose committed plan has `base_goal`, with `goal` in the working tree, and a state file."""
+    root = make_repo(tmp_path / "repo", [fake_task(goal=base_goal)])
+    assert gp.main(["--root", str(root)]) == 0
+    git = ["git", "-C", str(root), "-c", "user.name=Fake", "-c", "user.email=fake@example.invalid"]
+    subprocess.run([*git, "init", "-q"], check=True)
+    subprocess.run([*git, "add", "-A"], check=True)
+    subprocess.run([*git, "commit", "-q", "-m", "base"], check=True)
+    (root / "kit/tasks.json").write_text(json.dumps({"tasks": [fake_task(goal=goal)]}), encoding="utf-8")
+    assert gp.main(["--root", str(root)]) == 0
+    state = tmp_path / "state.json"
+    state.write_text(json.dumps({"tasks": [{"id": "T900", "status": status}]}), encoding="utf-8")
+    return root, state
+
+
+def capped_check(root: Path, state: Path | str) -> int:
+    return gp.main(["--root", str(root), "--check", "--base", "HEAD", "--state", str(state)])
+
+
+def test_check_prints_each_goal_length(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    root = make_repo(tmp_path, [fake_task(goal="Twelve chars")])
+    assert gp.main(["--root", str(root)]) == 0
+    capsys.readouterr()
+    assert gp.main(["--root", str(root), "--check"]) == 0
+    assert "% of the window, goal 12 chars" in capsys.readouterr().out
+
+
+def test_a_grown_over_cap_queued_goal_fails(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    root, state = capped_repo(tmp_path, LONG_GOAL, LONG_GOAL + "More.")
+    capsys.readouterr()
+    assert capped_check(root, state) == 1
+    out = capsys.readouterr().out
+    assert f"ERROR T900: goal {len(LONG_GOAL) + 5} chars, over the 5500 cap and grown from {len(LONG_GOAL)}" in out
+
+
+def test_a_goal_crossing_the_cap_fails_and_one_at_the_cap_passes(tmp_path: Path) -> None:
+    at_cap = "x" * gp.GOAL_CAP_CHARS
+    root, state = capped_repo(tmp_path / "a", "short", at_cap)
+    assert capped_check(root, state) == 0
+    root, state = capped_repo(tmp_path / "b", "short", at_cap + "x")
+    assert capped_check(root, state) == 1
+
+
+def test_a_new_over_cap_task_the_state_does_not_list_fails(tmp_path: Path) -> None:
+    root, state = capped_repo(tmp_path, "short", LONG_GOAL)
+    state.write_text(json.dumps({"tasks": []}), encoding="utf-8")
+    assert capped_check(root, state) == 1
+
+
+def test_an_unchanged_or_shrunk_over_cap_goal_only_warns(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    root, state = capped_repo(tmp_path / "a", LONG_GOAL, LONG_GOAL)
+    capsys.readouterr()
+    assert capped_check(root, state) == 0
+    assert f"WARN T900: goal {len(LONG_GOAL)} chars, over the 5500 cap (not grown)" in capsys.readouterr().out
+    root, state = capped_repo(tmp_path / "b", LONG_GOAL + "More.", LONG_GOAL)
+    assert capped_check(root, state) == 0
+
+
+def test_a_done_task_over_the_cap_is_ignored(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    root, state = capped_repo(tmp_path, "short", LONG_GOAL, status="DONE")
+    capsys.readouterr()
+    assert capped_check(root, state) == 0
+    assert "WARN" not in capsys.readouterr().out
+
+
+def test_an_unreadable_state_or_base_only_reports(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    root, state = capped_repo(tmp_path, "short", LONG_GOAL)
+    capsys.readouterr()
+    assert capped_check(root, tmp_path / "missing.json") == 0
+    out = capsys.readouterr().out
+    assert f"WARN T900: goal {len(LONG_GOAL)} chars, over the 5500 cap (state or base unread)" in out
+    assert gp.main(["--root", str(root), "--check", "--base", "no-such-ref", "--state", str(state)]) == 0
+    assert "state or base unread" in capsys.readouterr().out
+
+
+def test_the_goal_cap_leaves_every_prompt_byte_identical(tmp_path: Path) -> None:
+    root, state = capped_repo(tmp_path, LONG_GOAL, LONG_GOAL)
+    task = json.loads((root / "kit/tasks.json").read_text(encoding="utf-8"))["tasks"][0]
+    assert capped_check(root, state) == 0
+    rendered = gp.render(Template(TEMPLATE_TEXT), task, gp.load_sources(root))
+    assert (root / "kit/prompts/T900.md").read_text(encoding="utf-8") == rendered
+    assert "chars" not in rendered.replace(LONG_GOAL, "")
+
+
+def test_a_branch_behind_main_is_judged_against_its_merge_base(tmp_path: Path) -> None:
+    """main trims an over-cap goal after this branch forked: the default base (merge base, D-6056) passes."""
+    root, state = capped_repo(tmp_path, LONG_GOAL + "More.", LONG_GOAL + "More.")
+    git = ["git", "-C", str(root), "-c", "user.name=Fake", "-c", "user.email=fake@example.invalid"]
+    subprocess.run([*git, "commit", "-q", "--allow-empty", "-am", "branch"], check=True)
+    fork = subprocess.run([*git, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+    subprocess.run([*git, "checkout", "-q", "-b", "main-side"], check=True)
+    (root / "kit/tasks.json").write_text(json.dumps({"tasks": [fake_task(goal=LONG_GOAL)]}), encoding="utf-8")
+    assert gp.main(["--root", str(root)]) == 0
+    subprocess.run([*git, "commit", "-q", "-am", "trim"], check=True)
+    subprocess.run([*git, "update-ref", "refs/remotes/origin/main", "HEAD"], check=True)
+    subprocess.run([*git, "checkout", "-q", fork], check=True)
+    assert gp.merge_base(root) == fork
+    assert gp.main(["--root", str(root), "--check", "--state", str(state)]) == 0
+    assert gp.main(["--root", str(root), "--check", "--base", "origin/main", "--state", str(state)]) == 1
+
+
+def test_the_default_base_still_fails_this_branchs_own_growth(tmp_path: Path) -> None:
+    root, state = capped_repo(tmp_path, LONG_GOAL, LONG_GOAL + "More.")
+    git = ["git", "-C", str(root)]
+    subprocess.run([*git, "update-ref", "refs/remotes/origin/main", "HEAD"], check=True)
+    assert gp.main(["--root", str(root), "--check", "--state", str(state)]) == 1
+
+
+def test_no_merge_base_or_malformed_entries_only_report(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    root, state = capped_repo(tmp_path, "short", LONG_GOAL)
+    assert gp.merge_base(root) is None
+    capsys.readouterr()
+    assert gp.main(["--root", str(root), "--check", "--state", str(state)]) == 0
+    assert "state or base unread" in capsys.readouterr().out
+    state.write_text(json.dumps({"tasks": [{"status": "DONE"}, "junk", {"id": "T900", "status": "DONE"}]}),
+                     encoding="utf-8")
+    assert capped_check(root, state) == 0
+    assert "WARN" not in capsys.readouterr().out

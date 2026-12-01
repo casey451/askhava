@@ -1,0 +1,287 @@
+//! CR-PORTALS P05 — SEC-038, D-5314, D-5665, D-5699; fake data only.
+#![allow(dead_code, unused_imports)]
+
+use std::net::SocketAddr;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+
+use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+use askhava_businesses::api::{add_owner, create};
+use askhava_core::api::{MIGRATOR, SystemClock};
+use askhava_portals::api::{
+    BUSINESS_STEP_UP_CHECK_ROUTE, BUSINESS_STEP_UP_ROUTE, BUSINESS_STEP_UP_SEND_ROUTE, CodeAddress,
+    CodeFuture, CodeTo, CookieJar, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SensitiveChange,
+    SignIn, SignInAddress, SignInMail, StepUpCodes, business_principal, csrf_token,
+    ensure_pre_session, require_step_up, signin_post, signin_request,
+};
+use askhava_privacy::api::{Vault, mailbox_for};
+use askhava_server::{Hooks, RouterParts, build_router};
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::extract::ConnectInfo;
+use axum::http::{HeaderMap, Method, Request, header};
+use axum::routing::post;
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use secrecy::{ExposeSecret, SecretString};
+use sqlx::{PgConnection, PgPool};
+use tower::ServiceExt;
+
+const HOST: &str = "askhava.test";
+const RIGHT: &str = "246810";
+
+/// Test harness helper.
+fn vault() -> Vault {
+    let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
+    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    Vault::new(&key(0x51), &key(0x61), &url).expect("vault")
+}
+
+/// A fake Verify counting its sends and checks; only [`RIGHT`] is right.
+#[derive(Clone, Default)]
+struct FakeVerify {
+    sends: Arc<AtomicUsize>,
+    checks: Arc<AtomicUsize>,
+}
+
+impl VerifyAdapter for FakeVerify {
+    /// Test stand-in implementation.
+    async fn send_code(
+        &self,
+        _: &IdempotencyKey,
+        _: &str,
+        _: CodeChannel,
+    ) -> Result<String, AdapterError> {
+        self.sends.fetch_add(1, Ordering::SeqCst);
+        Ok("VE0000".to_owned())
+    }
+
+    /// Test stand-in implementation.
+    async fn check_code(&self, _: &str, code: &str) -> Result<bool, AdapterError> {
+        self.checks.fetch_add(1, Ordering::SeqCst);
+        Ok(code == RIGHT)
+    }
+}
+
+/// Every member's code goes to one fake phone.
+struct FakeAddress;
+
+impl CodeAddress for FakeAddress {
+    /// Test stand-in implementation.
+    fn code_to<'a>(
+        &'a self,
+        _: &'a mut PgConnection,
+        _: sqlx::types::Uuid,
+    ) -> CodeFuture<'a, Result<CodeTo, PortalsError>> {
+        Box::pin(async { Ok(CodeTo::Phone(SecretString::from("+19285550123".to_owned()))) })
+    }
+}
+
+/// Test harness helper.
+fn app(pool: &PgPool, verify: &FakeVerify) -> Router {
+    let hooks: Hooks = (None, None, None, None);
+    let secret = SecretString::from("fake-id-secret-0123456789abcdef".to_owned());
+    let codes = StepUpCodes::new(verify.clone(), FakeAddress, secret);
+    let parts = RouterParts::from(hooks).with_step_up(Some(codes));
+    build_router(pool.clone(), Router::new(), parts)
+}
+
+/// Test harness helper.
+fn request(path: &str, jar: &CookieJar, body: &str, ip: u8) -> Request<Body> {
+    let csrf = csrf_token(jar).unwrap_or_default();
+    let cookies: Vec<String> = jar
+        .iter()
+        .map(|c| format!("{}={}", c.name(), c.value()))
+        .collect();
+    let mut request = Request::builder()
+        .method(Method::POST)
+        .uri(path)
+        .header(header::HOST, HOST)
+        .header(header::COOKIE, cookies.join("; "))
+        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .header("sec-fetch-site", "same-origin")
+        .header(header::ORIGIN, format!("https://{HOST}"))
+        .body(Body::from(format!("csrf={csrf}{body}")))
+        .expect("request");
+    let peer = SocketAddr::from(([203, 0, 113, ip], 40_000));
+    request.extensions_mut().insert(ConnectInfo(peer));
+    request
+}
+
+/// The status, the cookies set and the body text.
+async fn answer(app: &Router, request: Request<Body>) -> (u16, Vec<String>, String) {
+    let response = app.clone().oneshot(request).await.expect("answer");
+    let (parts, body) = response.into_parts();
+    let cookies = (parts.headers.get_all(header::SET_COOKIE).iter())
+        .filter_map(|v| v.to_str().ok()?.split(';').next().map(str::to_owned))
+        .filter(|pair| !pair.ends_with('='))
+        .collect();
+    let bytes = to_bytes(body, 1 << 22).await.expect("body");
+    (
+        parts.status.as_u16(),
+        cookies,
+        String::from_utf8_lossy(&bytes).into_owned(),
+    )
+}
+
+/// The one sign-in address of one person; the link it "emails" is kept.
+struct OneMail {
+    to: SignInAddress,
+    sent: Mutex<Option<String>>,
+}
+
+impl SignInMail for OneMail {
+    /// Test stand-in implementation.
+    async fn addresses(
+        &self,
+        _: &mut PgConnection,
+        _: &str,
+    ) -> Result<Vec<SignInAddress>, PortalsError> {
+        Ok(vec![self.to])
+    }
+
+    /// Test stand-in implementation.
+    async fn send_link(
+        &self,
+        _: &mut PgConnection,
+        _: SignInAddress,
+        link: &SecretString,
+    ) -> Result<(), PortalsError> {
+        let token = link.expose_secret().rsplit('/').next().map(str::to_owned);
+        *self.sent.lock().unwrap_or_else(PoisonError::into_inner) = token;
+        Ok(())
+    }
+}
+
+/// A new active business's owner at `address`, signed in through the emailed link.
+async fn owner(pool: &PgPool, address: &str) -> CookieJar {
+    let (mut db, now) = (pool.acquire().await.expect("db"), Timestamp::now());
+    let mailbox = mailbox_for(&mut db, &vault(), address)
+        .await
+        .expect("mailbox");
+    let business = create(&mut db, false, now).await.expect("business");
+    add_owner(&mut db, business, mailbox, now)
+        .await
+        .expect("owner");
+    drop(db);
+    signed_in(pool, SignInAddress { business, mailbox }).await
+}
+
+/// Sign in another independent browser for the same member.
+async fn signed_in(pool: &PgPool, to: SignInAddress) -> CookieJar {
+    let mail = Arc::new(OneMail {
+        to,
+        sent: Mutex::default(),
+    });
+    let routes = Router::new()
+        .route(SIGNIN_ROUTE, post(signin_request::<OneMail>))
+        .route(SIGNIN_LINK_ROUTE, post(signin_post::<OneMail>));
+    let signin =
+        SignIn::new(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail)).into_router(routes);
+    let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
+    answer(
+        &signin,
+        request(SIGNIN_ROUTE, &jar, "&email=zelda%40example.invalid", 1),
+    )
+    .await;
+    let token = mail
+        .sent
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
+    let path = format!("/b/sign-in/{}", token.expect("a link emailed"));
+    let (_, cookies, _) = answer(&signin, request(&path, &jar, "", 1)).await;
+    let mut headers = HeaderMap::new();
+    headers.insert(header::COOKIE, cookies.join("; ").parse().expect("cookies"));
+    CookieJar::from_headers(&headers)
+}
+
+/// Test harness helper.
+async fn send(app: &Router, jar: &CookieJar, ip: u8) -> (u16, String) {
+    let (status, _, text) = answer(
+        app,
+        request(BUSINESS_STEP_UP_SEND_ROUTE, jar, "&return=%2Fb%2Fteam", ip),
+    )
+    .await;
+    (status, text)
+}
+
+/// Test harness helper.
+async fn check(app: &Router, jar: &CookieJar, code: &str) -> (u16, String) {
+    let body = format!("&return=%2Fb%2Fteam&code={code}");
+    let (status, _, text) = answer(app, request(BUSINESS_STEP_UP_CHECK_ROUTE, jar, &body, 9)).await;
+    (status, text)
+}
+
+
+use askhava_portals::api::{BusinessPrincipal, BusinessStepUpScreen, check_step_up_code, send_step_up_code};
+use jiff::SignedDuration;
+
+/// Two browser sessions for the same member, created using the emailed-link harness.
+async fn two(pool: &PgPool) -> (CookieJar, CookieJar) {
+    let mut db = pool.acquire().await.expect("db");
+    let mailbox = mailbox_for(&mut db, &vault(), "zelda@example.invalid").await.expect("mailbox");
+    let business = create(&mut db, false, Timestamp::now()).await.expect("business");
+    add_owner(&mut db, business, mailbox, Timestamp::now()).await.expect("owner");
+    drop(db);
+    let a = signed_in(pool, SignInAddress { business, mailbox }).await;
+    let b = signed_in(pool, SignInAddress { business, mailbox }).await;
+    (a, b)
+}
+/// Read principal for each independent cookie.
+async fn principal(pool: &PgPool, jar: &CookieJar, at: Timestamp) -> BusinessPrincipal {
+    let mut db = pool.acquire().await.expect("db");
+    business_principal(&mut db, jar, at).await.expect("read").expect("session")
+}
+/// The sensitive-change gate is session-specific (SEC-038).
+async fn fresh(pool: &PgPool, who: &BusinessPrincipal, at: Timestamp) -> bool {
+    let mut db = pool.acquire().await.expect("db");
+    require_step_up(&mut db, who, (SensitiveChange::TeamRole, "/b/team"), at).await.is_ok()
+}
+/// Pick the middle of a future bucket, not the wall-clock edge.
+fn bucket_middle() -> Timestamp {
+    let seconds = Timestamp::now().as_second();
+    Timestamp::from_second((seconds.div_euclid(300) + 1) * 300 + 60).expect("time")
+}
+/// D-5314/D-5665: the same member's second session is not fresh after the first succeeds.
+async fn exercise(pool: PgPool, reverse: bool, later: bool) {
+    let verify = FakeVerify::default();
+    let (a, b) = two(&pool).await;
+    let at = bucket_middle();
+    let (a, b) = if reverse { (b, a) } else { (a, b) };
+    let a = principal(&pool, &a, at).await;
+    let b = principal(&pool, &b, at).await;
+    assert_eq!(a.member(), b.member());
+    assert_ne!(a.session(), b.session());
+    let codes = StepUpCodes::new(verify.clone(), FakeAddress, SecretString::from("fake-id-secret-0123456789abcdef"));
+    let sent = send_step_up_code(&pool, Some(&codes), &a, at).await.expect("send");
+    assert!(matches!(sent, BusinessStepUpScreen::Sent));
+    let done = check_step_up_code(&pool, Some(&codes), &a, RIGHT, at).await.expect("check");
+    assert!(matches!(done, BusinessStepUpScreen::Done));
+    assert!(fresh(&pool, &a, at).await);
+    assert!(!fresh(&pool, &b, at).await);
+    let again = send_step_up_code(&pool, Some(&codes), &a, at).await.expect("same session");
+    assert!(matches!(again, BusinessStepUpScreen::Fresh));
+    let next = if later { at + SignedDuration::from_mins(5) } else { at };
+    let second = send_step_up_code(&pool, Some(&codes), &b, next).await.expect("other session");
+    assert!(!fresh(&pool, &b, next).await);
+    assert!(!matches!(second, BusinessStepUpScreen::Fresh), "not this session's factor");
+    if later {
+        assert!(matches!(second, BusinessStepUpScreen::Sent));
+        let done = check_step_up_code(&pool, Some(&codes), &b, RIGHT, next).await.expect("check B");
+        assert!(matches!(done, BusinessStepUpScreen::Done));
+        assert!(fresh(&pool, &b, next).await);
+    }
+}
+/// SEC-038: A first, B denied but must not be shown fresh.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn p05_a_then_b(pool: PgPool) { exercise(pool, false, false).await; }
+/// SEC-038: B first, A denied but must not be shown fresh.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn p05_b_then_a(pool: PgPool) { exercise(pool, true, false).await; }
+/// SEC-038: in a new bucket B can pass its own challenge.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn p05_later_bucket(pool: PgPool) { exercise(pool, false, true).await; }
+// BLOCKED: business_step_up::routes builds a SystemClock internally. The deterministic
+// tests drive the exact public send/check functions and gate rather than sleep across buckets.

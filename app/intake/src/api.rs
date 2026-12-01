@@ -38,8 +38,9 @@ pub use crate::cards_out::{
 };
 pub use crate::closing::{
     CLOSE_MENTION_TEMPLATE, CLOSE_WHICH_TEMPLATE, Closing, JOB_CLOSED_TEMPLATE,
-    JOBS_CLOSED_TEMPLATE, answer_close, close_from_page,
+    JOBS_CLOSED_TEMPLATE, answer_close, answer_close_for_page, close_from_page,
 };
+pub use crate::consent_guard::{Delivery, TextKind, request_text};
 pub use crate::consent_purge::{
     CONSENT_PURGED, CONSENT_SWEEP_KIND, DueNumber, SweepStep, due_number, run_consent_sweep_at,
     schedule_consent_sweep, sweep_consent, sweep_number,
@@ -73,6 +74,7 @@ pub use crate::handlers::{
     queue_call_back, receive_help_email, run_help_request_opened, run_no_reply, run_no_reply_at,
     texting_window,
 };
+pub use crate::handlers::{PageReply, page_reply};
 pub use crate::job_answers::{JobAnswer, job_answers};
 pub use crate::job_language::job_language;
 pub use crate::job_texts::run_job_text_at;
@@ -124,15 +126,15 @@ pub use crate::question_bank::{
     SMELL_ES, asks_smell_kind, keyword_answer, starts_now,
 };
 pub use crate::quote_updates::{QuoteUpdateStep, quote_update_step, run_quote_update_at};
-pub use crate::replies::{RawReply, reads_as_address, receive_raw_reply};
+pub use crate::replies::{RawReply, auto_answer_for_page, reads_as_address, receive_raw_reply};
 pub use crate::replies::{Reply, receive_reply};
 pub use crate::resubscribe::{pause_on_repeat_cancel, restart_after_start};
 pub use crate::routing::{
     COUNT_MANY_TEMPLATE, COUNT_ONE_TEMPLATE, NOT_COVERED_KIND, NOT_COVERED_TEMPLATE,
     OUT_OF_AREA_TEMPLATE, Outcome, PEST_CONTROL, PEST_OFF_TEMPLATE, Request, Routing,
-    SPLIT_TEMPLATE, Town, TownRefused, Why, apply as apply_routing, asks_property_management,
-    check_towns, is_split_reply, move_refused, pest_off_body, recruiting_demand, route,
-    split_request, tell_coverage, trade_is_open,
+    SPLIT_TEMPLATE, Town, TownRefused, Why, apply as apply_routing, apply_for_page,
+    asks_property_management, check_towns, is_split_reply, move_refused, pest_off_body,
+    recruiting_demand, route, split_request, tell_coverage, tell_coverage_for_page, trade_is_open,
 };
 pub use crate::routing_confidence::{
     Decision, HIGH_CONFIDENCE, NOT_CERTAIN, Outgoing, Scored, UnsureReach, after_fit, decide,
@@ -155,6 +157,7 @@ pub use crate::service::{
     receive_text, record_terms_acceptance, release_emergency, safe_hold, sole_cancel,
     terms_acceptances,
 };
+pub use crate::service::{may_text_request, receive_chat};
 pub use crate::summary_step::{
     APPROVED_ACTION, AUTO_SEND_AFTER, AUTO_SENT_ACTION, CARD_EDIT_TEMPLATE, CARD_LINK_TEMPLATE,
     CARD_SHOWN_TEMPLATE, CARD_SLOT, CARD_TIMER_KIND, CARDS_APPROVED_KIND, CardReply, CardStep,
@@ -171,8 +174,8 @@ pub use crate::web_chat::{
 };
 pub use crate::web_chat::{ChatRaw, chat_contact, chat_opt_out, chat_raw_message};
 pub use crate::zip_step::{
-    ZIP_AGAIN_TEMPLATE, ZIP_QUESTION_TEMPLATE, ZipPlace, ZipStep, answer_zip, ask_zip, place_zip,
-    read_zip, zip_body,
+    ZIP_AGAIN_TEMPLATE, ZIP_QUESTION_TEMPLATE, ZipPlace, ZipStep, answer_zip, answer_zip_for_page,
+    ask_zip, ask_zip_for_page, place_zip, read_zip, zip_body,
 };
 
 /// The pure first-reply rules, for the rules bridge and other crates' property tests.

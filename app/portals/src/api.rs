@@ -106,8 +106,10 @@ pub use crate::business_signup::{
 pub use crate::checkin::{CHECK_IN_ROUTE, checkin_routes};
 pub use crate::confirm_pay::CONFIRM_SEND_ROUTE;
 pub use crate::confirm_pay::PressCodes;
+pub use crate::confirm_pay::check_link_code;
 pub use crate::confirm_pay::confirm_page_with_tier;
 pub use crate::confirm_pay::confirm_routes_with;
+pub use crate::confirm_pay::send_link_code;
 pub use crate::confirm_pay::{Answer, SAVE_CODE_LABEL};
 pub use crate::confirm_pay::{
     ApprovalSecret, CARD_OFF_LINE, CONFIRM_ROUTE, ConfirmRoute, ConfirmSettings, FEE_TERMS_LINE,
@@ -122,6 +124,7 @@ pub use crate::confirm_pay::{
 pub use crate::confirm_waiver::{
     ConfirmFee, ConfirmWaiverError, ConfirmedPick, decide_at_confirm, join_dates, release_no_fee,
 };
+pub use crate::data_download::more_held_items;
 pub use crate::data_download::{
     ANSWER_WITHIN, Acted, DATA_CODE_ROUTE, DATA_REQUEST_ROUTE, DOWNLOAD_ROUTE, DataRequest,
     DataRequestKind, DeleteError, HeldItem, RequestError, Section, confirm_request,

@@ -1,0 +1,441 @@
+//! T906; TD-INT-65, INT-038 (D-6062, D-6087, D-6090, D-6102). Fake data only.
+//! Real concurrent PostgreSQL sessions; observe lock waits, never sleep.
+
+use askhava_intake::api::rules::{AgeStop, Inbound, Settings};
+use askhava_intake::api::{
+    JobStart, Opened, RawReply, Reply, TextIn, answer_close, begin_job, receive_raw_reply,
+    stop_if_under_18,
+};
+use askhava_jobs::api::{JobStatus, current};
+use askhava_privacy::api::{NewContact, Vault, store_contact};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use secrecy::SecretString;
+use sqlx::types::Uuid;
+
+type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;
+const LEAK: &str = "my kitchen sink is leaking under the cabinet";
+
+/// Fixed fake clock.
+fn at(minute: i64) -> Timestamp {
+    Timestamp::from_second(1_793_000_000 + minute * 60).expect("time")
+}
+
+/// Fake ID secret.
+fn secret() -> SecretString {
+    SecretString::from("test-only-id-secret-not-a-real-key".to_owned())
+}
+
+/// Fake vault keys.
+fn vault() -> Vault {
+    let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
+    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    Vault::new(&key(0x57), &key(0x58), &url).expect("vault")
+}
+
+/// Fake contact with a reserved 555 phone.
+async fn contact(db: &mut Db, n: u8) -> Uuid {
+    let new = NewContact {
+        phone: Some(SecretString::from(format!("+192855501{n:02}"))),
+        name: Some(SecretString::from("Zelda Canary".to_owned())),
+        address: Some(SecretString::from("12 Test St".to_owned())),
+        ..NewContact::default()
+    };
+    store_contact(db, &vault(), &new).await.expect("contact")
+}
+
+/// A deterministic inbound ID for replay.
+fn text(who: Uuid, words: &str, minute: i64) -> TextIn<'_> {
+    TextIn {
+        inbox_id: Uuid::from_u128(who.as_u128() ^ (0x899_0000 + minute as u128)),
+        contact: who,
+        inbound: Inbound {
+            words,
+            opt_out: false,
+            help: false,
+            emergency: words.contains("gas"),
+            ai_spanish: None,
+        },
+        received_at: at(minute),
+    }
+}
+
+/// Real raw-reply entry used by the SMS route.
+async fn reply(db: &mut Db, msg: &TextIn<'_>) -> Reply {
+    let raw = SecretString::from(msg.inbound.words.to_owned());
+    let v = vault();
+    let keys = RawReply { raw: &raw, vault: &v };
+    receive_raw_reply(db, &secret(), (msg, keys), (Settings::default(), &[]))
+        .await
+        .expect("reply")
+}
+
+/// A real open request.
+async fn request(db: &mut Db, who: Uuid, minute: i64) -> Uuid {
+    let Reply::Handled(got) = reply(db, &text(who, LEAK, minute)).await else {
+        panic!("first reply");
+    };
+    got.conversation.expect("request")
+}
+
+/// Real job creation.
+async fn job(db: &mut Db, req: Uuid, trade: &str, minute: i64) -> Uuid {
+    let start = JobStart {
+        conversation: req,
+        words: LEAK,
+        emergency: false,
+        trade,
+        at: at(minute),
+    };
+    let Opened::Created(id) = begin_job(db, &start).await.expect("job") else {
+        panic!("new job");
+    };
+    id
+}
+
+/// Scalar count for a single fake identifier.
+async fn count(db: &mut Db, sql: &'static str, id: Uuid) -> i64 {
+    sqlx::query_scalar(sql).bind(id).fetch_one(&mut **db).await.expect("count")
+}
+
+/// Seed an answer that is not a job link.
+async fn answer(db: &mut Db, req: Uuid) {
+    sqlx::query("INSERT INTO intake.intake_answer (conversation_id, question_id, choice, answered_at) VALUES ($1, 'how_soon', 'today', now())")
+        .bind(req).execute(&mut **db).await.expect("answer");
+}
+
+/// Read all remaining answer rows.
+async fn answers(db: &mut Db, req: Uuid) -> i64 {
+    count(db, "SELECT count(*) FROM intake.intake_answer WHERE conversation_id = $1", req).await
+}
+
+/// Count age replies independently of the returned queue handle.
+async fn age_replies(db: &mut Db, who: Uuid) -> i64 {
+    count(db, "SELECT count(*) FROM messaging.outbox WHERE recipient_id = $1 AND template_id = 'under_18'", who).await
+}
+
+/// Read durable close state.
+async fn closed(db: &mut Db, req: Uuid) -> bool {
+    sqlx::query_scalar("SELECT closed_at IS NOT NULL FROM intake.conversation WHERE id = $1")
+        .bind(req).fetch_one(&mut **db).await.expect("closed")
+}
+
+/// Seed a historical close with the same removal of job links as the real closer.
+async fn historical_close(db: &mut Db, req: Uuid) {
+    for sql in [
+        "UPDATE intake.conversation SET closed_at = opened_at WHERE id = $1",
+        "DELETE FROM intake.intake_answer WHERE conversation_id = $1 AND question_id LIKE 'job.%'",
+    ] {
+        sqlx::query(sql).bind(req).execute(&mut **db).await.expect("historical close");
+    }
+    assert!(closed(db, req).await);
+}
+
+/// Test-only status fixture; not an operation under test.
+async fn status(db: &mut Db, id: Uuid, value: JobStatus) {
+    sqlx::query("UPDATE jobs.job SET status = $2 WHERE id = $1")
+        .bind(id).bind(value.code()).execute(&mut **db).await.expect("status fixture");
+}
+
+/// Assert the public stop result, including a replay of a closed request.
+async fn stop(db: &mut Db, who: Uuid, req: Uuid, words: &str, minute: i64, tier: AgeStop) {
+    let msg = text(who, words, minute);
+    let got = stop_if_under_18(db, &secret(), &msg, req, false).await.expect("stop");
+    assert_eq!(got.map(|(s, _)| s), Some(tier));
+}
+
+use askhava_jobs::api::move_to;
+use askhava_ops::api::{Actor, alerts_to_push, record_push};
+use sqlx::{Acquire, PgPool};
+use std::time::{Duration, Instant};
+
+/// Get the backend PID before spawning the operation.
+async fn pid(db: &mut Db) -> i32 {
+    sqlx::query_scalar("SELECT pg_backend_pid()").fetch_one(&mut **db).await.expect("pid")
+}
+
+/// Observe B waiting on A, not an unrelated lock. Deadline includes diagnostics (F26).
+async fn wait_blocked(pool: &PgPool, a: i32, b: i32) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        let waiting: bool = sqlx::query_scalar(
+            "SELECT $1 = ANY(pg_blocking_pids($2)) AND EXISTS (SELECT 1 FROM pg_locks WHERE pid = $2 AND NOT granted AND locktype IN ('transactionid', 'tuple'))",
+        ).bind(a).bind(b).fetch_one(pool).await.expect("lock wait");
+        if waiting { return; }
+        if Instant::now() >= deadline {
+            let locks: Vec<String> = sqlx::query_scalar(
+                "SELECT row_to_json(l)::text FROM pg_locks l WHERE pid IN ($1, $2)",
+            ).bind(a).bind(b).fetch_all(pool).await.expect("lock diagnostics");
+            panic!("no observed wait: {locks:?}");
+        }
+        tokio::task::yield_now().await;
+    }
+}
+
+/// A bounded join, not a sleep.
+async fn finish<T>(task: tokio::task::JoinHandle<T>) -> T {
+    tokio::time::timeout(Duration::from_secs(10), task).await.expect("race deadline").expect("task")
+}
+
+/// Check durable final request state and under-13 purge, including non-vacuous answer fixture.
+async fn settled(db: &mut Db, req: Uuid, who: Uuid) {
+    assert!(closed(db, req).await);
+    assert_eq!(answers(db, req).await, 0);
+    assert_eq!(age_replies(db, who).await, 1);
+    let fields: (bool, bool, bool) = sqlx::query_as("SELECT name IS NULL, address IS NULL, phone IS NOT NULL FROM privacy.contact WHERE id = $1").bind(who).fetch_one(&mut **db).await.expect("vault fields");
+    assert_eq!(fields, (true, true, true));
+}
+
+/// Both lock orders for the real closer and the age stop.
+async fn closer_race(pool: PgPool, stop_first: bool) {
+    let mut a = pool.acquire().await.expect("A");
+    let mut b = pool.acquire().await.expect("B");
+    let (ap, bp) = (pid(&mut a).await, pid(&mut b).await);
+    let who = contact(&mut a, 41).await;
+    let req = request(&mut a, who, 0).await;
+    let j = job(&mut a, req, "plumbing", 1).await;
+    answer(&mut a, req).await;
+    let mut tx = a.begin().await.expect("outer A");
+    if stop_first {
+        let got = stop_if_under_18(&mut tx, &secret(), &text(who, "I'm 11", 10), req, false).await.expect("stop");
+        assert!(got.is_some());
+    } else {
+        answer_close(&mut tx, &secret(), &text(who, "CLOSE", 10)).await.expect("close");
+    }
+    let task = tokio::spawn(async move {
+        if stop_first {
+            let (_, queued) = answer_close(&mut b, &secret(), &text(who, "CLOSE", 11)).await.expect("close");
+            assert!(queued.is_none());
+        } else {
+            stop(&mut b, who, req, "I'm 11", 11, AgeStop::Under13).await;
+        }
+    });
+    wait_blocked(&pool, ap, bp).await;
+    tx.commit().await.expect("commit A");
+    finish(task).await;
+    settled(&mut a, req, who).await;
+    assert!(current(&mut a, j).await.expect("job").status.is_final());
+}
+
+/// Closer first; stop waits.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_65_a_close_then_the_stop_still_purges(pool: PgPool) {
+    closer_race(pool, false).await;
+}
+
+/// Stop first; closer waits.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_65_the_stop_then_a_close_finds_it_closed(pool: PgPool) {
+    closer_race(pool, true).await;
+}
+
+/// Begin or split reads open before A commits the stop; B must re-read after the wait.
+async fn begin_race(pool: PgPool, split: bool) {
+    let mut a = pool.acquire().await.expect("A");
+    let mut b = pool.acquire().await.expect("B");
+    let (ap, bp) = (pid(&mut a).await, pid(&mut b).await);
+    let who = contact(&mut a, 42).await;
+    let req = request(&mut a, who, 0).await;
+    answer(&mut a, req).await;
+    let mut tx = a.begin().await.expect("outer A");
+    let got = stop_if_under_18(&mut tx, &secret(), &text(who, "I'm 11", 10), req, false).await.expect("stop");
+    assert!(got.is_some());
+    let task = tokio::spawn(async move {
+        let start = JobStart { conversation: req, words: LEAK, emergency: false, trade: "plumbing", at: at(11) };
+        if split {
+            askhava_intake::api::split_request(&mut b, "SPLIT", &start).await.expect("split")
+        } else {
+            begin_job(&mut b, &start).await.expect("begin")
+        }
+    });
+    wait_blocked(&pool, ap, bp).await;
+    tx.commit().await.expect("commit A");
+    assert_eq!(finish(task).await, Opened::Refused);
+    settled(&mut a, req, who).await;
+    assert_eq!(count(&mut a, "SELECT count(*) FROM intake.request_job WHERE conversation_id = $1", req).await, 0);
+    assert_eq!(count(&mut a, "SELECT count(*) FROM intake.conversation WHERE id = $1 AND job_id IS NOT NULL", req).await, 0);
+    let jobs: i64 = sqlx::query_scalar("SELECT count(*) FROM jobs.job").fetch_one(&mut *a).await.expect("all jobs");
+    assert_eq!(jobs, 0);
+}
+
+/// Job creation waits on stop.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_65_a_begin_job_waiting_on_the_stop_opens_no_job(pool: PgPool) {
+    begin_race(pool, false).await;
+}
+
+/// Job creation waits on stop.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_65_a_split_request_waiting_on_the_stop_opens_no_job(pool: PgPool) {
+    begin_race(pool, true).await;
+}
+
+/// Drive a real guarded move against the stop while the job row is locked.
+async fn moved_race(pool: PgPool, from: JobStatus, to: JobStatus, other: bool) {
+    let mut a = pool.acquire().await.expect("A");
+    let mut b = pool.acquire().await.expect("B");
+    let (ap, bp) = (pid(&mut a).await, pid(&mut b).await);
+    let who = contact(&mut a, 43).await;
+    let first = request(&mut a, who, 0).await;
+    let j = job(&mut a, first, "plumbing", 1).await;
+    let req = if other {
+        historical_close(&mut a, first).await;
+        request(&mut a, who, 3).await
+    } else { first };
+    answer(&mut a, req).await;
+    status(&mut a, j, from).await;
+    let mut tx = a.begin().await.expect("outer A");
+    assert!(move_to(&mut tx, j, (from, to), at(5), Actor::System).await.expect("move").applied().is_some());
+    let task = tokio::spawn(async move {
+        let (words, tier) = if other { ("I'm 15", AgeStop::Under18) } else { ("I'm 11", AgeStop::Under13) };
+        stop(&mut b, who, req, words, 10, tier).await;
+    });
+    wait_blocked(&pool, ap, bp).await;
+    tx.commit().await.expect("commit A");
+    finish(task).await;
+    assert!(closed(&mut a, req).await);
+    assert_eq!(age_replies(&mut a, who).await, 1);
+    if other {
+        assert_eq!(current(&mut a, j).await.expect("paid").status, to);
+        assert_eq!(alerts(&mut a, j).await, 0);
+    } else {
+        settled(&mut a, req, who).await;
+        assert_eq!(current(&mut a, j).await.expect("job").status, JobStatus::Cancelled);
+        assert_eq!(count(&mut a, "SELECT count(*) FROM core.task WHERE kind = 'calls.close_line' AND payload->>'job' = $1::uuid::text AND payload->>'reason' = 'cancelled'", j).await, 1);
+    }
+}
+
+/// Read after race Open → QuotesReady.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_65_a_moved_on_cancel_is_read_again(pool: PgPool) {
+    moved_race(pool, JobStatus::Open, JobStatus::QuotesReady, false).await;
+}
+
+/// Read after race QuotesReady → AwaitingConfirm.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_65_a_quotes_ready_to_awaiting_confirm_cycle_is_cancelled_on_the_re_read(pool: PgPool) {
+    moved_race(pool, JobStatus::QuotesReady, JobStatus::AwaitingConfirm, false).await;
+}
+
+/// Read after race AwaitingConfirm → PaymentPending.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_65_a_job_on_another_request_turned_paid_is_left(pool: PgPool) {
+    moved_race(pool, JobStatus::AwaitingConfirm, JobStatus::PaymentPending, true).await;
+}
+
+/// Count just the open alert for this job with its exact severity and subject kind.
+async fn alerts(db: &mut Db, j: Uuid) -> i64 {
+    count(db, "SELECT count(*) FROM ops.alert WHERE kind = 'intake.age_stop_job_open' AND subject_kind = 'jobs.job' AND subject_id = $1 AND severity = 'high' AND resolved_at IS NULL", j).await
+}
+
+/// F23/F24: refuse cancel updates and count every attempt with a nontransactional sequence.
+/// Last-attempt status injection follows the draft; PostgreSQL behavior must be verified.
+async fn refuse_cancel(db: &mut Db, last: Option<JobStatus>) {
+    sqlx::query("CREATE SEQUENCE public.t906_attempts").execute(&mut **db).await.expect("sequence");
+    sqlx::query("CREATE TABLE public.t906_config (last_n bigint, last_status text)").execute(&mut **db).await.expect("config table");
+    let (n, code) = match last { Some(status) => (Some(i64::try_from(JobStatus::ALL.len() + 1).expect("n")), Some(status.code())), None => (None, None) };
+    sqlx::query("INSERT INTO public.t906_config (last_n, last_status) VALUES ($1, $2)").bind(n).bind(code).execute(&mut **db).await.expect("config");
+    sqlx::query("CREATE FUNCTION public.t906_refuse() RETURNS trigger LANGUAGE plpgsql AS $$ DECLARE n bigint; cfg record; BEGIN IF NEW.status = 'cancelled' AND OLD.status <> 'cancelled' THEN n := nextval('public.t906_attempts'); SELECT last_n, last_status INTO cfg FROM public.t906_config LIMIT 1; IF cfg.last_status IS NOT NULL AND n = cfg.last_n THEN UPDATE jobs.job SET status = cfg.last_status WHERE id = NEW.id; END IF; RETURN NULL; END IF; RETURN NEW; END $$").execute(&mut **db).await.expect("function");
+    sqlx::query("CREATE TRIGGER t906_refuse BEFORE UPDATE ON jobs.job FOR EACH ROW EXECUTE FUNCTION public.t906_refuse()").execute(&mut **db).await.expect("trigger");
+}
+
+/// The first attempt is not a retry (draft reading of F24).
+async fn attempts(db: &mut Db) -> i64 {
+    sqlx::query_scalar("SELECT last_value FROM public.t906_attempts").fetch_one(&mut **db).await.expect("attempts")
+}
+
+/// Prepare one run-out job and a second request only for the other-request case.
+async fn run_out(db: &mut Db, last: Option<JobStatus>, other: bool) -> (Uuid, Uuid, Uuid) {
+    let who = contact(db, 44).await;
+    let first = request(db, who, 0).await;
+    let j = job(db, first, "plumbing", 1).await;
+    let req = if other {
+        historical_close(db, first).await;
+        request(db, who, 3).await
+    } else { first };
+    answer(db, req).await;
+    status(db, j, JobStatus::Open).await;
+    refuse_cancel(db, last).await;
+    stop(db, who, req, "I'm 11", 10, AgeStop::Under13).await;
+    settled(db, req, who).await;
+    assert_eq!(attempts(db).await - 1, JobStatus::ALL.len() as i64);
+    (who, req, j)
+}
+
+/// F24 run-out retry bound.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_65_retries_run_out_the_stop_commits_with_one_alert(mut db: Db) {
+    let (_, _, j) = run_out(&mut db, None, false).await;
+    assert_eq!(current(&mut db, j).await.expect("job").status, JobStatus::Open);
+    assert_eq!(alerts(&mut db, j).await, 1);
+}
+
+/// D-6090 replay while alert open.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_65_the_same_inbound_again_raises_no_second_alert(mut db: Db) {
+    let (who, req, j) = run_out(&mut db, None, false).await;
+    assert_eq!(alerts(&mut db, j).await, 1);
+    stop(&mut db, who, req, "I'm 11", 10, AgeStop::Under13).await;
+    assert_eq!(alerts(&mut db, j).await, 1);
+    assert_eq!(age_replies(&mut db, who).await, 1);
+}
+
+/// F23 last retry changes eligibility.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_65_a_job_final_at_the_last_retry_raises_none(mut db: Db) {
+    let (_, _, j) = run_out(&mut db, Some(JobStatus::Closed), false).await;
+    assert_eq!(current(&mut db, j).await.expect("job").status, JobStatus::Closed);
+    assert_eq!(alerts(&mut db, j).await, 0);
+}
+
+/// F23 last retry changes eligibility.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_65_a_job_payment_pending_on_another_request_at_the_last_retry_raises_none(mut db: Db) {
+    let (_, _, j) = run_out(&mut db, Some(JobStatus::PaymentPending), true).await;
+    assert_eq!(current(&mut db, j).await.expect("job").status, JobStatus::PaymentPending);
+    assert_eq!(alerts(&mut db, j).await, 0);
+}
+
+/// F23 last retry changes eligibility.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_65_a_job_payment_pending_on_the_stopped_request_at_the_last_retry_alerts(mut db: Db) {
+    let (_, _, j) = run_out(&mut db, Some(JobStatus::PaymentPending), false).await;
+    assert_eq!(current(&mut db, j).await.expect("job").status, JobStatus::PaymentPending);
+    assert_eq!(alerts(&mut db, j).await, 1);
+}
+
+/// D-6087 push at once and dedupe.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_65_the_alert_pushes_once(mut db: Db) {
+    let (_, _, j) = run_out(&mut db, None, false).await;
+    let pushed = alerts_to_push(&mut db, at(20)).await.expect("push read");
+    let matching: Vec<_> = pushed.iter().filter(|a| a.kind == "intake.age_stop_job_open" && a.subject_id == Some(j)).collect();
+    assert_eq!(matching.len(), 1);
+    let id = matching[0].id;
+    record_push(&mut db, id, at(20)).await.expect("record push");
+    assert!(!alerts_to_push(&mut db, at(21)).await.expect("push read").iter().any(|a| a.id == id));
+}
+
+/// Order dispatch in-flight reply.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_65_an_order_dispatch_reply_waiting_on_the_stop_queues_nothing(pool: PgPool) {
+    let mut a = pool.acquire().await.expect("A");
+    let mut b = pool.acquire().await.expect("B");
+    let (ap, bp) = (pid(&mut a).await, pid(&mut b).await);
+    let who = contact(&mut a, 45).await;
+    let req = request(&mut a, who, 0).await;
+    answer(&mut a, req).await;
+    let before = count(&mut a, "SELECT count(*) FROM messaging.outbox WHERE recipient_id = $1", who).await;
+    let mut tx = a.begin().await.expect("outer A");
+    let got = stop_if_under_18(&mut tx, &secret(), &text(who, "I'm 11", 10), req, false).await.expect("stop");
+    assert!(got.is_some());
+    let task = tokio::spawn(async move { let _ = reply(&mut b, &text(who, "plumbing", 11)).await; });
+    wait_blocked(&pool, ap, bp).await;
+    tx.commit().await.expect("commit A");
+    finish(task).await;
+    settled(&mut a, req, who).await;
+    assert_eq!(count(&mut a, "SELECT count(*) FROM messaging.outbox WHERE recipient_id = $1", who).await, before + 1);
+    assert_eq!(count(&mut a, "SELECT count(*) FROM intake.request_job WHERE conversation_id = $1", req).await, 0);
+}
+
