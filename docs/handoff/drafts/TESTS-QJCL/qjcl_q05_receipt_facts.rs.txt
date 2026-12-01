@@ -1,0 +1,370 @@
+//! CR-QJCL Q05; TD-PICK-42, TD-PICK-63; PICK-008, PICK-040, PICK-042; D-2632, D-3075, D-3134. Fake data only.
+//! Fixture adapted from accepted_quote_email.rs; independent regression target.
+
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
+use askhava_businesses::api::AccountStatus;
+use askhava_core::api::{Claimed, IdSecret, LinkToken, MIGRATOR, ManualClock};
+use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use askhava_intake::api::{Answer, TextIn, receive_text, record_answer, run_accepted_quote};
+use askhava_jobs::api::quote_token::issue;
+use askhava_jobs::api::{JobStatus, create, move_to, record_job_facts};
+use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use askhava_messaging::api::{AcceptedQuoteSender, MailboxKind};
+use askhava_ops::api::Actor;
+use askhava_payments::api::{EntryKind, LedgerEntry, NewEntry, ledger_append, no_fee_release};
+use askhava_picks::api::{ACCEPTED_QUOTE_KIND, PagePick, Settled, page_pick, settle};
+use askhava_portals::api::quote_page_routes;
+use askhava_privacy::api::{NewContact, Vault, store_contact};
+use askhava_quotes::api::{
+    CardBusiness, CardJob, DayPart, Format, OfferTown, Price, QuoteForm, QuoteRules, parse_quote,
+    send_cards, Submitted, QuoteFacts, TripFee, Parts, Permit, Spanish, submit_quote_with_facts, stored_facts,
+};
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, StatusCode, header};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use secrecy::SecretString;
+use sqlx::PgPool;
+use sqlx::types::Uuid;
+use tower::ServiceExt;
+
+/// 10:00 Arizona.
+const NOW: i64 = 1_793_638_800;
+const WORDS: &str = "Inspect the coil and replace the capacitor";
+
+/// Fixed receipt fixture time.
+fn now() -> Timestamp {
+    Timestamp::from_second(NOW).expect("time")
+}
+
+/// Fake contact vault.
+fn vault() -> Vault {
+    let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
+    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    Vault::new(&key(0x38), &key(0x39), &url).expect("vault")
+}
+
+/// Fake email sender.
+fn sender() -> Arc<AcceptedQuoteSender> {
+    let secret = SecretString::from("fake-email-key-secret-0000000388".to_owned());
+    let postal = (
+        "PO Box 1234, Lake Havasu City, AZ 86405",
+        MailboxKind::PoBox,
+    );
+    Arc::new(AcceptedQuoteSender::new(secret, postal, vault()).expect("sender"))
+}
+
+/// Her vault contact (with `email` or none) and her request naming `job`, in Spanish when `es`.
+async fn her_request(pool: &PgPool, job: Uuid, (email, es): (Option<&str>, bool)) {
+    let mut db = pool.acquire().await.expect("db");
+    let new = NewContact {
+        name: Some(SecretString::from("Zelda Testperson")),
+        phone: Some(SecretString::from(if es {
+            "+19285550189"
+        } else {
+            "+19285550188"
+        })),
+        email: email.map(SecretString::from),
+        address: None,
+        onsite_contact: None,
+    };
+    let contact = store_contact(&mut db, &vault(), &new)
+        .await
+        .expect("contact");
+    let inbound = Inbound {
+        words: "my AC stopped cooling",
+        opt_out: false,
+        help: false,
+        emergency: false,
+        ai_spanish: Some(es),
+    };
+    let text = TextIn {
+        inbox_id: Uuid::new_v4(),
+        contact,
+        inbound,
+        received_at: now(),
+    };
+    let settings = IntakeSettings {
+        spanish_conversations_on: true,
+        safety_call_on: false,
+    };
+    let secret = SecretString::from("test-only-id-secret-not-a-real-key".to_owned());
+    let handled = receive_text(&mut db, &secret, &text, settings)
+        .await
+        .expect("request");
+    let code = job.simple().to_string();
+    let answer = Answer {
+        conversation: handled.conversation.expect("open request"),
+        question: "job.hvac.p0",
+        options: Some(&[(code.as_str(), "fakejob")]),
+        words: "fakejob",
+        reply: (Uuid::new_v4(), now()),
+    };
+    record_answer(&mut db, &answer).await.expect("job named");
+}
+
+/// HVAC card candidate.
+fn card_job() -> CardJob {
+    let job = Job {
+        category: "hvac_repair".to_owned(),
+        job_type: "AC not cooling".to_owned(),
+        license: LicenseKind::Roc,
+        handyman_allowed: false,
+        listed: true,
+    };
+    let town = OfferTown {
+        code: "lake_havasu_city".to_owned(),
+        state: "AZ".to_owned(),
+    };
+    CardJob {
+        towns: vec![town],
+        candidates: vec![job],
+        text: String::new(),
+    }
+}
+
+/// Eligible card recipient.
+fn card_business(id: Uuid) -> CardBusiness {
+    CardBusiness {
+        id,
+        status: AccountStatus::Active,
+        verified: true,
+        towns: BTreeSet::from(["lake_havasu_city".to_owned()]),
+        ticked: BTreeSet::from([("hvac_repair".to_owned(), "AC not cooling".to_owned())]),
+        classes: vec!["R-39".to_owned()],
+        licenses: Holder::default(),
+    }
+}
+
+/// A firm $325 quote with an earliest visit on Nov 9, 2026.
+fn quote_form() -> QuoteForm {
+    let day = jiff::civil::date(2026, 11, 9);
+    QuoteForm {
+        price: Price::Firm(32_500),
+        notes: "Inspect the coil.".to_owned(),
+        original: WORDS.to_owned(),
+        ai_read: false,
+        earliest_visit: Some((day, DayPart::Morning)),
+    }
+}
+
+/// Stores the catalog and records `job`'s facts as its card's candidate, hvac repair and AC not
+/// cooling: not fee-free, the default visit tier, one-time (FEE-005, D-2331).
+async fn facts(db: &mut sqlx::PgConnection, job: Uuid) {
+    askhava_catalog::api::load_embedded(db)
+        .await
+        .expect("catalog");
+    let types = ["AC not cooling".to_owned()];
+    record_job_facts(db, job, "hvac_repair", &types)
+        .await
+        .expect("job facts");
+}
+
+/// The Confirm: the settle on the pick's $0 clearing, committed.
+async fn confirm(pool: &PgPool, (job, pick, business): (Uuid, Uuid, Uuid)) -> Settled {
+    let mut tx = pool.begin().await.expect("tx");
+    let cleared = no_fee_release(&mut tx, pick, (business, job))
+        .await
+        .expect("cleared");
+    let settled = settle(&mut tx, &cleared).await.expect("settled");
+    tx.commit().await.expect("commit");
+    settled
+}
+
+/// The queued accepted-quote tasks, as the worker would claim them.
+async fn accepted_tasks(pool: &PgPool) -> Vec<Claimed> {
+    let rows: Vec<(i64, serde_json::Value)> =
+        sqlx::query_as("SELECT id, payload FROM core.task WHERE kind = $1 ORDER BY id")
+            .bind(ACCEPTED_QUOTE_KIND)
+            .fetch_all(pool)
+            .await
+            .expect("tasks");
+    rows.into_iter()
+        .map(|(id, payload)| Claimed {
+            id,
+            kind: ACCEPTED_QUOTE_KIND.to_owned(),
+            payload,
+            attempts: 1,
+        })
+        .collect()
+}
+
+/// The stored accepted-quote emails: subject, HTML and plain text.
+async fn emails(pool: &PgPool) -> Vec<(String, String, String)> {
+    sqlx::query_as(
+        "SELECT subject, html, plain FROM messaging.email_outbox \
+         WHERE template_id = 'accepted_quote_email'",
+    )
+    .fetch_all(pool)
+    .await
+    .expect("emails")
+}
+
+/// Read the real quote page.
+async fn page(pool: &PgPool, clock: &Arc<ManualClock>, token: &LinkToken) -> (StatusCode, String) {
+    let request = Request::get(format!("/q/{}", token.as_str()))
+        .header(header::HOST, "askhava.test")
+        .body(Body::empty())
+        .expect("request");
+    let app = quote_page_routes(pool.clone(), Arc::clone(clock) as _);
+    let response = app.oneshot(request).await.expect("response");
+    let (parts, body) = response.into_parts();
+    let bytes = to_bytes(body, 1 << 20).await.expect("body");
+    (
+        parts.status,
+        String::from_utf8(bytes.to_vec()).expect("utf8"),
+    )
+}
+
+
+/// Creates the open request and two actual businesses; sends their cards through the module API.
+async fn open_two(pool: &PgPool, es: bool) -> (Uuid, Uuid, Uuid) {
+    let mut db = pool.acquire().await.expect("db");
+    let mut ids = [Uuid::nil(); 2];
+    for id in &mut ids {
+        *id = askhava_businesses::api::create(&mut db, false, now())
+            .await.expect("business");
+        let checks = askhava_businesses::api::Checks { code_done: true, match_passed: true, flagged: false };
+        askhava_businesses::api::apply(&mut db, *id, askhava_businesses::api::Event::Checked(checks), Actor::System, now()).await.expect("active");
+    }
+    ids.sort();
+    let list = "license_number,class,status,issued_on\nROC900039,R-39,Active,2016-01-01\n";
+    askhava_licensing::api::import_roc_list(&mut db, askhava_licensing::api::arizona_day(now()), list).await.expect("ROC list");
+    for id in ids {
+        assert_eq!(askhava_licensing::api::check_license(&mut db, id, "ROC900039").await.expect("check"), askhava_licensing::api::DailyCheck::Active);
+    }
+    let job = create(&mut db, now(), false, Actor::System).await.expect("job");
+    facts(&mut db, job).await;
+    move_to(&mut db, job, (JobStatus::Intake, JobStatus::Open), now(), Actor::System).await.expect("open");
+    let map = ClassMap::shipped().expect("map");
+    let cards = [card_business(ids[0]), card_business(ids[1])];
+    send_cards(&mut db, map, job, &card_job(), &cards, now()).await.expect("cards");
+    drop(db);
+    her_request(pool, job, (Some("zelda@example.invalid"), es)).await;
+    (job, ids[0], ids[1])
+}
+
+/// Parses a firm quote under the same rules as the receipt fixture.
+fn firm(cents: u64, words: &str, visit: (jiff::civil::Date, DayPart)) -> askhava_quotes::api::Quote {
+    let mut form = quote_form();
+    form.price = Price::Firm(cents);
+    form.original = words.to_owned();
+    form.earliest_visit = Some(visit);
+    let rules = QuoteRules { format: Format::Firm, construction_type: true, license: LicenseKind::Roc, handyman: false, certified: false };
+    parse_quote(form, &rules).expect("quote")
+}
+
+/// Uses the production page-pick service and the existing $0 settlement fixture.
+async fn select(pool: &PgPool, job: Uuid, business: Uuid, number: usize) -> (Uuid, Uuid, Uuid) {
+    let mut tx = pool.begin().await.expect("tx");
+    let result = page_pick(&mut tx, (job, false), number, Actor::System, now()).await;
+    let PagePick::Picked(pick) = result.expect("pick") else { panic!("not picked") };
+    tx.commit().await.expect("commit");
+    let key = format!("qjcl.free.{job}");
+    let entry = LedgerEntry::new(NewEntry { kind: EntryKind::FreeFirstWin, business: Some(business), job: Some(job), amount_cents: 0, stripe_id: None, idempotency_key: &key }).expect("entry");
+    let mut db = pool.acquire().await.expect("db");
+    ledger_append(&mut db, &entry).await.expect("ledger");
+    (job, pick, business)
+}
+
+/// Issues a real quote token.
+async fn token(pool: &PgPool, job: Uuid) -> LinkToken {
+    let secret = IdSecret::new(1, SecretString::from("fake-id-secret-for-qjcl-tests-0001")).expect("secret");
+    let mut db = pool.acquire().await.expect("db");
+    issue(&mut db, &secret, job, now()).await.expect("token")
+}
+
+/// Runs the queued worker twice, pinning its idempotency.
+async fn receipt_email(pool: &PgPool) -> (String, String, String) {
+    let tasks = accepted_tasks(pool).await;
+    assert_eq!(tasks.len(), 1);
+    for _ in 0..2 {
+        run_accepted_quote(pool.clone(), Some(sender()), tasks[0].clone()).await.expect("worker");
+    }
+    let mut rows = emails(pool).await;
+    assert_eq!(rows.len(), 1);
+    rows.remove(0)
+}
+
+const OTHER: &str = "Inspect the fan belt instead";
+
+/// Selected structured facts; none is repeated in the business's original words.
+fn selected_facts() -> QuoteFacts {
+    QuoteFacts { trip_fee: TripFee::DoesNotCount, parts: Parts::Extra, permit: Permit::NotIncluded, may_change: true, earliest_visit: (jiff::civil::date(2026, 11, 9), DayPart::Morning), spanish: Spanish::Both }
+}
+
+/// Saves the selected and unselected facts using real quote writes and settles the selected pick.
+async fn with_facts(pool: &PgPool, es: bool) -> Uuid {
+    let (job, a, b) = open_two(pool, es).await;
+    let chosen = selected_facts();
+    let other = QuoteFacts { trip_fee: TripFee::None, parts: Parts::OnSite, permit: Permit::NotNeeded, may_change: false, spanish: Spanish::No, earliest_visit: (jiff::civil::date(2026, 11, 10), DayPart::Evening) };
+    let mut db = pool.acquire().await.expect("db");
+    for (id, cents, words, facts) in [(a, 32500, WORDS, chosen), (b, 42500, OTHER, other)] {
+        let quote = firm(cents, words, facts.earliest_visit);
+        assert_eq!(submit_quote_with_facts(&mut db, (job, id), &quote, &facts, now()).await, Ok(Submitted::Saved));
+        assert_eq!(stored_facts(&mut db, job, id).await, Ok(Some(facts)));
+    }
+    drop(db);
+    let ids = select(pool, job, a, 1).await;
+    assert_eq!(confirm(pool, ids).await, Settled::Moved(job));
+    job
+}
+
+/// Require selected facts by their existing quote-card wording; copy is a proposed reuse, not a new policy.
+fn selected_lines(body: &str, es: bool) {
+    let lines = if es {
+        ["El cargo por venir se descuenta de la reparación: No", "Piezas y materiales: Se cobran aparte", "Permiso: No incluido", "El precio puede cambiar después de que el negocio vea el trabajo: Sí", "en la mañana", "Habla español: Por teléfono y en persona"]
+    } else {
+        ["Trip fee counts toward the repair: No", "Parts and materials: Extra", "Permit: Not included", "Price may change after seeing the job: Yes", "morning", "Speaks Spanish: On the phone and in person"]
+    };
+    for line in lines { assert!(body.contains(line), "missing selected fact: {line}"); }
+}
+
+/// Pin type, amount, date, original and privacy independently of missing fact rendering.
+fn existing_lines(body: &str, es: bool) {
+    let date = if es { "9 nov" } else { "Nov 9" };
+    let kind = if es { "Precio fijo" } else { "Firm price" };
+    assert!(body.contains(kind) && body.contains("$325") && body.contains(WORDS));
+    let long_date = if es { "9 de noviembre" } else { "November 9" };
+    assert!(body.contains(date) || body.contains(long_date));
+    for wrong in [OTHER, "$425", "Estimated on site", "Se calculan en el lugar", "No trip fee", "No cobra por venir", "November 10", "10 de noviembre", "Nov 10", "10 nov", "Zelda", "zelda@example.invalid", "5550188", "5550189"] {
+        assert!(!body.contains(wrong), "unselected fact or private contact");
+    }
+}
+
+/// Page receipt, not the pre-pick card; the entire accepted section must retain its facts.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn q05_page_retains_selected_structured_facts(pool: PgPool) {
+    let job = with_facts(&pool, false).await;
+    let token = token(&pool, job).await;
+    let clock = Arc::new(ManualClock::new(now()));
+    let (status, body) = page(&pool, &clock, &token).await;
+    assert_eq!(status, StatusCode::OK);
+    let start = body.find("id=\"accepted-quote-title\"").expect("receipt heading");
+    let section = &body[start..];
+    let receipt = section.split("</section>").next().expect("receipt section");
+    existing_lines(receipt, false);
+    selected_lines(receipt, false);
+}
+
+/// Shared English/Spanish worker assertion, both HTML and plain text.
+async fn check_email(pool: &PgPool, es: bool) {
+    with_facts(pool, es).await;
+    let (_, html, plain) = receipt_email(pool).await;
+    for body in [&html, &plain] { existing_lines(body, es); selected_lines(body, es); }
+}
+
+/// PICK-042: English email retains all six structured answers.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn q05_english_email_retains_selected_structured_facts(pool: PgPool) {
+    check_email(&pool, false).await;
+}
+
+/// PICK-042: Spanish email retains all six structured answers in her language.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn q05_spanish_email_retains_selected_structured_facts(pool: PgPool) {
+    check_email(&pool, true).await;
+}
