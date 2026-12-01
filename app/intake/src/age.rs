@@ -881,7 +881,8 @@ fn range(t: &Text, k: usize, val: u32) -> bool {
 }
 
 /// The unit at `k` and the position after it; a year unit takes `and M months` or `y M meses`,
-/// and with `old` or `de edad` after the months it is a full unit (D-6237).
+/// and with `old` after the months it is a full unit in the year unit's language, with `de edad`
+/// a full Spanish one, so the Spanish flag `tengo` needs is never lost (D-6237, D-6211).
 fn read_unit(t: &Text, k: usize) -> (Unit, usize) {
     if t.longest(k, NON_AGE.iter().copied()).is_some() {
         return (Unit::NonAge, k);
@@ -902,7 +903,8 @@ fn read_unit(t: &Text, k: usize) -> (Unit, usize) {
     };
     if let Some(m) = months(number(t, end + 1)) {
         if t.is(m, "old") {
-            return (Unit::Age(EN_FULL), m + 1);
+            let spanish = AGE_UNITS[n].1.spanish;
+            return (Unit::Age(AgeUnit::new(true, spanish, false)), m + 1);
         }
         if let Some(e) = t.phrase(m, "de edad") {
             return (Unit::Age(ES_FULL), e);

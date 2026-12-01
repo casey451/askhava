@@ -1,8 +1,8 @@
 //! T919, TD-INT-61 (INT-038; D-6186, D-6237, D-6090): the lowest corrected tier and stop pins.
 //! Fake data only. Each vector is tested directly and after the default privacy scrub. Under the
 //! monotonic rule (D-6237) only the tier rows (CR-AGE2 rows 033 to 038, 043 and 044, and
-//! RULINGS.md section 4's Under13 extras) and the two months-old missed stops change; every
-//! other row passes on main. The false-stop relaxations (CR-AGE2 rows 015 to 019, 021 to 032 and
+//! RULINGS.md section 4's Under13 extras), the months-old missed stops and the `years y M meses de
+//! edad` stops (D-6211) change; every other row passes on main. The false-stop relaxations (CR-AGE2 rows 015 to 019, 021 to 032 and
 //! 042, and the RULINGS None extras) are T934's.
 
 use crate::rules::{AgeStop, age_stop};
@@ -255,6 +255,24 @@ vectors! {
     td_int_61_t919_months_old_teen: "I'm 13 years and 3 months old" => U18;
     td_int_61_t919_months_comparison: "I'm 12 years and 3 months older than my wife" => NO;
     td_int_61_t919_meses_casada: "tengo 12 años y 3 meses de casada" => NO;
+    // Fix round (D-6211): `old` after the months keeps the year unit's Spanish flag for `tengo`.
+    td_int_61_t919_tengo_meses_old: "tengo 12 años y 3 meses old" => U13;
+    td_int_61_t919_tengo_meses_old_dot: "tengo 12 años y 3 meses old." => U13;
+    td_int_61_t919_tengo_dos_meses_old: "tengo 12 años y 2 meses old" => U13;
+    td_int_61_t919_tengo_mes_old: "tengo 12 años y 3 mes old" => U13;
+    td_int_61_t919_tengo_ano_mes_old: "tengo 12 año y 1 mes old" => U13;
+    td_int_61_t919_tengo_anos_old: "tengo 12 anos y 3 meses old" => U13;
+    td_int_61_t919_tengo_anos_months_old: "tengo 12 años and 3 months old" => U13;
+    td_int_61_t919_tengo_como_old: "tengo como 12 años y 3 meses old" => U13;
+    td_int_61_t919_tengo_teen_old: "tengo 15 años y 3 meses old" => U18;
+    td_int_61_t919_tengo_thirteen_old: "tengo 13 años y 3 meses old" => U18;
+    td_int_61_t919_tengo_adult_old: "tengo 18 años y 3 meses old" => NO;
+    td_int_61_t919_tengo_english_old: "tengo 12 years and 3 months old" => NO;
+    td_int_61_t919_im_meses_de_edad: "I'm 12 years y 3 meses de edad" => U13;
+    td_int_61_t919_im_teen_de_edad: "I'm 13 years y 3 meses de edad" => U18;
+    td_int_61_t919_im_adult_de_edad: "I'm 18 years y 3 meses de edad" => NO;
+    td_int_61_t919_tengo_years_de_edad: "tengo 12 years y 3 meses de edad" => U13;
+    td_int_61_t919_tengo_adult_years_de_edad: "tengo 18 years y 3 meses de edad" => NO;
     // ChatGPT second review (T919-VECTORS): every stop row and the None rows D-6237 keeps.
     td_int_61_v001: "soy un menor que necesita ayuda" => U18;
     td_int_61_v002: "soy una menor que necesita ayuda" => U18;
