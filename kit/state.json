@@ -124647,7 +124647,7 @@
     "T890",
     "T941"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 8,
    "slug": "clock-composition",
    "type": "build",
@@ -125096,7 +125096,7 @@
     "why": "auto-merge on #1613 (gh pr merge)",
     "head": "f87fc5c776295baf132eedfc888879e9888da8c7"
    },
-   "last_failure": "PLAN GAP: tests/e2e/j3.ts:323-325 (owned by T118, T841, T847, T890; not T849) takes `mark` from the database's real time (clock_timestamp()), but with T849's clock change (D-5836) the inbound STOP in tests/e2e/j1_homeowner.spec.ts:338 (after the clock was advanced at :219) is stored at the advanced test clock, about 10 hours ahead of real time. j3_operator.spec.ts (late, after j1, D-5955) then counts 2 opt-outs at or after mark instead of 1. Evidence: full e2e on a fresh database, 256 passed, 1 failed: [late] j3_operator.spec.ts:24 step 5, j3.ts:325 Expected \"1\" Received \"2\". Smallest plan change: T849 (or a T890 follow-up) owns tests/e2e/j3.ts and takes mark from the app clock, or filters on the STOP_PHONE event; the outbox check at j3.ts:328 has the same real-time mark. Reviewer confirmed (head 00e55f1aa6e9073cb5a0af993da71037cc5a2c60). Also: kit/prompts/T915.md regenerated in attempt 6 now cites lib.rs:1586 as an unrelated line (real Twilio URL line is lib.rs:1630); under D-6207 drop T915's lib.rs line cite in kit/tasks.json. Rust checks green on the head: fmt, clippy -D warnings, clock_composition 7 passed, core/picks/portals/server tests ok, check_code_docs 0 problems.\nre-queued after plan fix D-6254: PR #1636 merged: T941 counts J3's STOP by delta first; T849 waits for it; work kept on claude/wip/T849-a7",
+   "last_failure": "PLAN GAP: tests/e2e/j3.ts:323-325 (owned by T118, T841, T847, T890; not T849) takes `mark` from the database's real time (clock_timestamp()), but with T849's clock change (D-5836) the inbound STOP in tests/e2e/j1_homeowner.spec.ts:338 (after the clock was advanced at :219) is stored at the advanced test clock, about 10 hours ahead of real time. j3_operator.spec.ts (late, after j1, D-5955) then counts 2 opt-outs at or after mark instead of 1. Evidence: full e2e on a fresh database, 256 passed, 1 failed: [late] j3_operator.spec.ts:24 step 5, j3.ts:325 Expected \"1\" Received \"2\". Smallest plan change: T849 (or a T890 follow-up) owns tests/e2e/j3.ts and takes mark from the app clock, or filters on the STOP_PHONE event; the outbox check at j3.ts:328 has the same real-time mark. Reviewer confirmed (head 00e55f1aa6e9073cb5a0af993da71037cc5a2c60). Also: kit/prompts/T915.md regenerated in attempt 6 now cites lib.rs:1586 as an unrelated line (real Twilio URL line is lib.rs:1630); under D-6207 drop T915's lib.rs line cite in kit/tasks.json. Rust checks green on the head: fmt, clippy -D warnings, clock_composition 7 passed, core/picks/portals/server tests ok, check_code_docs 0 problems.\nre-queued after plan fix D-6254: PR #1636 merged: T941 counts J3's STOP by delta first; T849 waits for it; work kept on claude/wip/T849-a7\nre-queued after plan fix D-6303: Plan fix D-6303 (PR #1656 merged): attempt 8 blocked on review_missing (rule (b)) after the a7 WIP was merged in by hand, not a plan gap. Attempt 9 continues claude/wip/T849-a8 (096b0b7), where the work is done (full e2e 257 passed): merge main, rerun the checks (fmt, clippy, clock_composition and touched crate tests, the full e2e main and late projects), fix only what fails, hand in. Never merge an earlier WIP ref by hand.",
    "runner_closed_prs": [
     1491,
     1494,
@@ -125114,7 +125114,7 @@
      "at": "2026-11-27T07:44:33Z"
     }
    ],
-   "reason": "review_missing on 096b0b77d2e8 (D-3728): not proven reviewed or worker-made\n(b) 00e55f1aa6e9 Merge main into claude/task/T849-clock-composition-a6 for the next attempt (D-583): no --worker-agent transcript holds Git's `[claude/task/T849-clock-composition-a8 <abbrev>]` line for it\n(b) 9d301b03998d Merge main into claude/task/T849-clock-composition-a6 (runner update merge, D-620): no --worker-agent transcript holds Git's `[claude/task/T849-clock-composition-a8 <abbrev>]` line for it\n(b) f87fc5c77629 Merge main into claude/task/T849-clock-composition-a6 (runner update merge, D-620): no --worker-agent transcript holds Git's `[claude/task/T849-clock-composition-a8 <abbrev>]` line for it\n(b) 0823adee1617 T849: T915's prompt regenerated for lib.rs's moved line; attempt 6 logged (D-5905): no --worker-agent transcript holds Git's `[claude/task/T849-clock-composition-a8 <abbrev>]` line for it\n(b) 1f7ba50e95c8 T849: the e2e web binary serves J1/J2 business time from the test-control clock (D-5836, D-5902 to D-5904): no --worker-agent transcript holds Git's `[claude/task/T849-clock-composition-a8 <abbrev>]` line for it",
+   "reason": null,
    "requeues": [
     {
      "at": "2026-11-27T12:14:33Z",
@@ -125180,6 +125180,19 @@
      "plan_head": "5a152c3b342b68d9755f9ef0713a5c88a11a14b5",
      "plan_then": "dfd94cf620896307427742261c2deb8cd063a1f4d303700e10ca96cb4e25fde7",
      "plan_now": "00284c83939154cee75a522b798540f33daf5e60f232bfd5320b15904a66df95"
+    },
+    {
+     "at": "2026-12-01T17:45:17Z",
+     "reason": "Plan fix D-6303 (PR #1656 merged): attempt 8 blocked on review_missing (rule (b)) after the a7 WIP was merged in by hand, not a plan gap. Attempt 9 continues claude/wip/T849-a8 (096b0b7), where the work is done (full e2e 257 passed): merge main, rerun the checks (fmt, clippy, clock_composition and touched crate tests, the full e2e main and late projects), fix only what fails, hand in. Never merge an earlier WIP ref by hand.",
+     "by": "manual-106a832248ac",
+     "was": "review_missing on 096b0b77d2e8 (D-3728): not proven reviewed or worker-made\n(b) 00e55f1aa6e9 Merge main into claude/task/T849-clock-composition-a6 for the next attempt (D-583): no --worker-agent transcript holds Git's `[claude/task/T849-clock-composition-a8 <abbrev>]` line for it\n(b) 9d301b03998d Merge main into claude/task/T849-clock-composition-a6 (runner update merge, D-620): no --worker-agent transcript holds Git's `[claude/task/T849-clock-composition-a8 <abbrev>]` line for it\n(b) f87fc5c77629 Merge main into claude/task/T849-clock-composition-a6 (runner update merge, D-620): no --worker-agent transcript holds Git's `[claude/task/T849-clock-composition-a8 <abbrev>]` line for it\n(b) 0823adee1617 T849: T915's prompt regenerated for lib.rs's moved line; attempt 6 logged (D-5905): no --worker-agent transcript holds Git's `[claude/task/T849-clock-composition-a8 <abbrev>]` line for it\n(b) 1f7ba50e95c8 T849: the e2e web binary serves J1/J2 business time from the test-control clock (D-5836, D-5902 to D-5904): no --worker-agent transcript holds Git's `[claude/task/T849-clock-composition-a8 <abbrev>]` line for it",
+     "attempts": 8,
+     "plan_fix": "D-6303",
+     "plan_since": "2026-12-01T14:41:31Z",
+     "plan_base": "0dfa76a002fb5a104d9783937c68d9cd0b04ae29",
+     "plan_head": "1829596a0c399ed1f9443acea0e74264fb11258b",
+     "plan_then": "00284c83939154cee75a522b798540f33daf5e60f232bfd5320b15904a66df95",
+     "plan_now": "fba8943ff8c34d405a40f0e3762ebe7159b40a27da9bdf3be1ef3c3cfc6e5596"
     }
    ],
    "progress": [
@@ -144377,7 +144390,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T17:43:13Z",
+ "updated_at": "2026-12-01T17:45:17Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -144475,8 +144488,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "7cd479f863661d83d16fe7597708931cc3284161",
- "starter": "actions",
+ "runner_sha": "1829596a0c399ed1f9443acea0e74264fb11258b",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "3d7414e09e7cf1e781d7313ba898311be7653c39",

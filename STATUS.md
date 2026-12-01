@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-01T17:43:13Z by runner 7cd479f86366 (actions).
+Updated 2026-12-01T17:45:17Z by runner 1829596a0c39 (manual).
 
 **Building: T916 in progress since 17:19Z; 738 of 873 done; week 66% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,16 +8,10 @@ Updated 2026-12-01T17:43:13Z by runner 7cd479f86366 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T916 claimed 17:19Z, lease until 20:35Z; lane 2: T920 claimed 17:23Z, lease until 20:43Z; lane 3: T824 claimed 16:34Z, lease until 20:07Z
 - **Week:** 66% used, 60.2M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:42Z, 0 min before this update
+- **Last run:** 17:43Z, 1 min before this update
 - **Keeper:** last ran 16:43Z, next wake 19:40Z
 
 ## Needs attention
-- BLOCKED T849: review_missing on 096b0b77d2e8 (D-3728): not proven reviewed or worker-made
-(b) 00e55f1aa6e9 Merge main into claude/task/T849-clock-composition-a6 for the next attempt (D-583): no --worker-agent transcript holds Git's `[claude/task/T849-clock-composition-a8 <abbrev>]` line for it
-(b) 9d301b03998d Merge main into claude/task/T849-clock-composition-a6 (runner update merge, D-620): no --worker-agent transcript holds Git's `[claude/task/T849-clock-composition-a8 <abbrev>]` line for it
-(b) f87fc5c77629 Merge main into claude/task/T849-clock-composition-a6 (runner update merge, D-620): no --worker-agent transcript holds Git's `[claude/task/T849-clock-composition-a8 <abbrev>]` line for it
-(b) 0823adee1617 T849: T915's prompt regenerated for lib.rs's moved line; attempt 6 logged (D-5905): no --worker-agent transcript holds Git's `[claude/task/T849-clock-composition-a8 <abbrev>]` line for it
-(b) 1f7ba50e95c8 T849: the e2e web binary serves J1/J2 business time from the test-control clock (D-5836, D-5902 to D-5904): no --worker-agent transcript holds Git's `[claude/task/T849-clock-composition-a8 <abbrev>]` line for it
 - BLOCKED T862: Ci: failure; Coverage: cancelled
 Coverage failed at step: Branch coverage (cargo llvm-cov on the pinned nightly)
 test td_pick_71_web_chat_never_picks ... ok
@@ -40,7 +34,7 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: cancel
 ##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 8 problem(s) on tasks still to run (+376 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+376 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -83,6 +77,7 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: cancel
 | T917 | privacy: the scrubber's age guard never lets a phone or addr | QUEUED | 1 | 66 min | 18:32Z |  |
 
 ### Plan and harness merges on main
+- 17:45Z Plan: T849 a9 (D-6303); TESTS-CALLS and review rulings (D-6304); PF-NEXT8J (D-6305); PF-NEXT8K (D-6311) (#1656)
 - 12:54Z Plan: PF-NEXT8I fixes, T862 allowlist, T923 finish plan, STEPUP closed (D-6292 to D-6297) (#1649)
 - 11:44Z Plan: T941 cites the J3 test, not the line it rewrites (D-6286) (#1646)
 - 08:55Z Plan: T919 re-planned after attempt 4's review (boundary pins); T912 runs first (D-6275) (#1641)
@@ -106,31 +101,31 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: cancel
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 435 of 736 (59.1%) · partial 292 · unstarted 9
+**Requirements verified:** 309 of 736 (42.0%) · partial 418 · unstarted 9
 **Tasks merged (throughput only):** 738 of 873
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 29 | 6 | 0 | 35 |
-| ai | 9 | 17 | 3 | 29 |
-| businesses | 30 | 27 | 1 | 58 |
-| calls | 9 | 16 | 0 | 25 |
-| consent | 19 | 16 | 0 | 35 |
-| fees | 19 | 33 | 0 | 52 |
-| intake | 11 | 32 | 1 | 44 |
-| job-cards | 15 | 9 | 0 | 24 |
-| licensing | 40 | 8 | 0 | 48 |
-| lifecycle | 21 | 7 | 0 | 28 |
-| messaging | 24 | 21 | 0 | 45 |
-| ops-recovery | 36 | 17 | 1 | 54 |
-| privacy | 8 | 23 | 0 | 31 |
-| quiet-hours | 4 | 5 | 0 | 9 |
-| quotes-pick | 35 | 21 | 0 | 56 |
+| accessibility | 18 | 17 | 0 | 35 |
+| ai | 7 | 19 | 3 | 29 |
+| businesses | 20 | 37 | 1 | 58 |
+| calls | 7 | 18 | 0 | 25 |
+| consent | 12 | 23 | 0 | 35 |
+| fees | 18 | 34 | 0 | 52 |
+| intake | 10 | 33 | 1 | 44 |
+| job-cards | 11 | 13 | 0 | 24 |
+| licensing | 29 | 19 | 0 | 48 |
+| lifecycle | 18 | 10 | 0 | 28 |
+| messaging | 22 | 23 | 0 | 45 |
+| ops-recovery | 16 | 37 | 1 | 54 |
+| privacy | 5 | 26 | 0 | 31 |
+| quiet-hours | 2 | 7 | 0 | 9 |
+| quotes-pick | 25 | 31 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 21 | 31 | 3 | 55 |
-| terms | 35 | 0 | 0 | 35 |
-| website | 29 | 1 | 0 | 30 |
-| wording | 31 | 1 | 0 | 32 |
+| security | 8 | 44 | 3 | 55 |
+| terms | 28 | 7 | 0 | 35 |
+| website | 16 | 14 | 0 | 30 |
+| wording | 27 | 5 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
