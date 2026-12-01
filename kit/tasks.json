@@ -36122,7 +36122,7 @@
    "id": "T131",
    "slug": "sandbox-twilio-voice-verify",
    "title": "Twilio voice and Verify sandbox behind the adapters",
-   "goal": "The Twilio voice and Verify sandbox clients sit behind the same adapter traits as the stand-ins, so masked calls from the fixed pool (never recorded, never buying numbers) and Verify codes pass their contract tests against the sandbox (CALL-001, CALL-002, CALL-006, CALL-017). Nov 11 vendor-double review batch 4, F3 and F10 (D-2762, D-2769): (1) in sandbox mode, a Calls create with T378's script, `StatusCallback`, `StatusCallbackEvent` and detection parameters is accepted and one with none of `Url`, `Twiml`, `ApplicationSid` is refused, both recorded in the decision; (2) Verify fidelity (https://twilio.com/docs/verify/api): `stand_ins/twilio.py`'s `start_verification` (`stand_ins/twilio.py:367`) answers a send to the same `To` and channel while a pending verification is under 10 minutes old with that verification (same SID, same code, check attempts kept), refuses a sixth send of one verification with 60203 and a sixth check with 60202 (both 429), and refuses the email channel unless the stand-in's Verify service has an email integration (on by default, a control turns it off; the control goes in `stand_ins/server.py`'s `ROUTES` table, owned here because T133 and T134 also add routes there, D-2821); `app/adapters/src/verify.rs` maps 60202 and 60203 to a typed too-many-tries error that T382's callers turn into a cooldown (any other error unchanged); `tests/contract/test_sandbox_t131.py` records what the real Verify service does on a resend within 10 minutes and on the email channel without and, once Casey has set it up (T122's item), with the SendGrid integration; a case that cannot run yet is reported as not run, never as passed, and listed in `docs/for-casey-review.md`. Plan change D-5676 (token efficiency and phase-2 pre-flight, checked on `main` 025855b2): `AdapterError` (`app/adapters/src/base.rs:61` to `:91`) has no too-many-tries variant and `base.rs` is not this task's, so the typed check is a method: `verify.rs` adds an inherent `pub fn is_too_many_tries(&self) -> bool` on `AdapterError` (true for `Vendor` code 60202 or 60203), which callers reach through the existing `AdapterError` export in `app/adapters/src/api.rs`; `base.rs` and its variants are unchanged, and T382's callers test the error with it. The `start_verification` cite is refreshed. Plan change D-6053 (CR-T871 follow-up, verified by Opus on `main` e3b0b93e): `start_verification` refuses any `To` that is not E.164 with 60200 (`stand_ins/twilio.py:66`, `:368` to `:369`) before it reads the channel, so every email Verify send fails in the twin (the link email code, email-only device codes, the identity email step, picks' email code); it accepts a `To` that is an email address when `Channel=email` (Twilio Verify's email channel; an email `To` on `sms` or `call` stays 60200), and models the 10-minute code life: a check after 10 minutes finds no pending verification (20404, as an unknown one does, `check_verification`, `:377`). Stand-in tests for both in the new `tests/contract/test_stand_in_verify_email.py`; `tests/contract/test_twilio_contract.py`'s Verify cases pass unchanged. D-6246: record Verify's measured behaviour for a second send to the same destination (reuse or replace the pending code) and whether a pending verification can be cancelled by SID, in `docs/decisions.md`, for T939.",
+   "goal": "The Twilio voice and Verify sandbox clients sit behind the same adapter traits as the stand-ins, so masked calls from the fixed pool (never recorded, never buying numbers) and Verify codes pass their contract tests against the sandbox (CALL-001, CALL-002, CALL-006, CALL-017). Nov 11 vendor-double review batch 4, F3 and F10 (D-2762, D-2769): (1) in sandbox mode, a Calls create with T378's script, `StatusCallback`, `StatusCallbackEvent` and detection parameters is accepted and one with none of `Url`, `Twiml`, `ApplicationSid` is refused, both recorded in the decision; (2) Verify fidelity (https://twilio.com/docs/verify/api): `stand_ins/twilio.py`'s `start_verification` (`stand_ins/twilio.py:367`) answers a send to the same `To` and channel while a pending verification is under 10 minutes old with that verification (same SID, same code, check attempts kept), refuses a sixth send of one verification with 60203 and a sixth check with 60202 (both 429), and refuses the email channel unless the stand-in's Verify service has an email integration (on by default, a control turns it off; the control goes in `stand_ins/server.py`'s `ROUTES` table, owned here because T133 and T134 also add routes there, D-2821); `app/adapters/src/verify.rs` maps 60202 and 60203 to a typed too-many-tries error that T382's callers turn into a cooldown (any other error unchanged); `tests/contract/test_sandbox_t131.py` records what the real Verify service does on a resend within 10 minutes and on the email channel without and, once Casey has set it up (T122's item), with the SendGrid integration; a case that cannot run yet is reported as not run, never as passed, and listed in `docs/for-casey-review.md`. Plan change D-5676 (token efficiency and phase-2 pre-flight, checked on `main` 025855b2): `AdapterError` (`app/adapters/src/base.rs:61` to `:91`) has no too-many-tries variant and `base.rs` is not this task's, so the typed check is a method: `verify.rs` adds an inherent `pub fn is_too_many_tries(&self) -> bool` on `AdapterError` (true for `Vendor` code 60202 or 60203), which callers reach through the existing `AdapterError` export in `app/adapters/src/api.rs`; `base.rs` and its variants are unchanged, and T382's callers test the error with it. The `start_verification` cite is refreshed. Plan change D-6053 (CR-T871 follow-up, verified by Opus on `main` e3b0b93e): `start_verification` refuses any `To` that is not E.164 with 60200 (`stand_ins/twilio.py:66`, `:368` to `:369`) before it reads the channel, so every email Verify send fails in the twin (the link email code, email-only device codes, the identity email step, picks' email code); it accepts a `To` that is an email address when `Channel=email` (Twilio Verify's email channel; an email `To` on `sms` or `call` stays 60200), and models the 10-minute code life: a check after 10 minutes finds no pending verification (20404, as an unknown one does, `check_verification`, `:377`). Stand-in tests for both in the new `tests/contract/test_stand_in_verify_email.py`; `tests/contract/test_twilio_contract.py`'s Verify cases pass unchanged. D-6246: record Verify's measured behaviour for a second send to the same destination (reuse or replace the pending code) and whether a pending verification can be cancelled by SID, in `docs/decisions.md`, for T939, and makes `stand_ins/twilio.py` model the measured reuse or replace and `POST Verifications/{Sid}` `Status=canceled`.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -54861,7 +54861,7 @@
    "id": "T821",
    "slug": "consent-purge-start-help",
    "title": "messaging, ops and intake: the 5-year purge drops an old START and the number's help-keyword and help-request rows",
-   "goal": "Plan change D-5399 (privacy review job 14, findings P4 and P5, Fable's choices (b) and 5 years for Casey under D-305; CON-022, CON-036; supersedes D-3753 in part; TD-CON-30 gains cases). (1) P4: `messaging.purge_expired_optout_events` (`migrations/0195_messaging_consent_purge.sql:46` to `:62`) always keeps the number's newest event, so a START older than 5 years is kept for ever although CON-022 keeps STOP, HELP and START events only 5 years after the last message. The new `migrations/0229_consent_purge_start_help.sql` replaces the function (`CREATE OR REPLACE`, same signature, grants and strict database-clock comparisons) so the newest event is kept past the cut-off only when its `action` is `opt_out`; an event a suppression row references is kept as now. Every DONE TD-CON-30 case (`tests/integration/tests/consent_purge.rs`, T321 and T563) seeds only `opt_out` events and passes unchanged. (2) P5: `ops.help_keyword` and `ops.help_request` (`migrations/0194_help_requests.sql:10`, `:36`) keep a number's help rows for ever. The same migration adds a `SECURITY DEFINER` function `ops.forget_help_of_contact(uuid)` (set `search_path`, `REVOKE ALL ... FROM PUBLIC`, `GRANT EXECUTE` to `askhava_app` only, as `0195` does) that deletes the contact's `help_keyword` row and its homeowner `help_request` rows with the rows that reference them (`ops.help_message`, append-only for the app role, `0194:34`, and T742's `0225` table) and returns the deleted request IDs; the app role gets no DELETE grant (D-5399 round 1). A new `ops::api::forget_help_of_contact(conn, contact)` in the new `app/ops/src/help_forget.rs` (one line in the shared `ops::api`) calls it; `app/intake/src/consent_purge.rs`'s per-number purge calls it in its transaction (plan change D-5420, job 18 pre-flight: the function deletes only rows whose latest activity is before `now() - interval '1827 days'` on the database clock, and `sweep_number` calls it only when `phone_due` is true, `consent_purge.rs:111` to `:138`, though it calls `purge_rows` regardless, `:122`; a test keeps the help rows of a waiting contact, `intake.consent_phone_wait`, whose help request is a day old), so they go with the 5-year consent records, with audit rows of IDs only. Help requests asked by email (no contact) are not reached and are a logged gap. Check the next free migration number at claim (V9). Tests in the new `tests/integration/tests/consent_purge_start_help.rs` (PostgreSQL, database clock, fake data only): a newest START at 1,827 days and a minute goes, a newest opt-out stays, a START at 1,826 days stays; help rows go at 1,827 days and stay at 1,826; another number's rows stay. Privacy: Opus worker and review. Update the `messaging`, `ops` and `intake` notes and `docs/decisions.md`. Plan change D-5848: the migration is `0229_consent_purge_start_help.sql` (T862 takes `0218`); earlier numbers are history.",
+   "goal": "Plan change D-5399 (privacy review job 14, findings P4 and P5, Fable's choices (b) and 5 years for Casey under D-305; CON-022, CON-036; supersedes D-3753 in part; TD-CON-30 gains cases). (1) P4: `messaging.purge_expired_optout_events` (`migrations/0195_messaging_consent_purge.sql:46` to `:62`) always keeps the number's newest event, so a START older than 5 years is kept for ever although CON-022 keeps STOP, HELP and START events only 5 years after the last message. The new `migrations/0229_consent_purge_start_help.sql` replaces the function (`CREATE OR REPLACE`, same signature, grants and strict database-clock comparisons) so the newest event is kept past the cut-off only when its `action` is `opt_out`; an event a suppression row references is kept as now. Every DONE TD-CON-30 case (`tests/integration/tests/consent_purge.rs`, T321 and T563) seeds only `opt_out` events and passes unchanged. (2) P5: `ops.help_keyword` and `ops.help_request` (`migrations/0194_help_requests.sql:10`, `:36`) keep a number's help rows for ever. The same migration adds a `SECURITY DEFINER` function `ops.forget_help_of_contact(uuid)` (set `search_path`, `REVOKE ALL ... FROM PUBLIC`, `GRANT EXECUTE` to `askhava_app` only, as `0195` does) that deletes the contact's `help_keyword` row and its homeowner `help_request` rows with the rows that reference them (`ops.help_message`, append-only for the app role, `0194:34`, and T742's `0226` table) and returns the deleted request IDs; the app role gets no DELETE grant (D-5399 round 1). A new `ops::api::forget_help_of_contact(conn, contact)` in the new `app/ops/src/help_forget.rs` (one line in the shared `ops::api`) calls it; `app/intake/src/consent_purge.rs`'s per-number purge calls it in its transaction (plan change D-5420, job 18 pre-flight: the function deletes only rows whose latest activity is before `now() - interval '1827 days'` on the database clock, and `sweep_number` calls it only when `phone_due` is true, `consent_purge.rs:111` to `:138`, though it calls `purge_rows` regardless, `:122`; a test keeps the help rows of a waiting contact, `intake.consent_phone_wait`, whose help request is a day old), so they go with the 5-year consent records, with audit rows of IDs only. Help requests asked by email (no contact) are not reached and are a logged gap. Check the next free migration number at claim (V9). Tests in the new `tests/integration/tests/consent_purge_start_help.rs` (PostgreSQL, database clock, fake data only): a newest START at 1,827 days and a minute goes, a newest opt-out stays, a START at 1,826 days stays; help rows go at 1,827 days and stay at 1,826; another number's rows stay. Privacy: Opus worker and review. Update the `messaging`, `ops` and `intake` notes and `docs/decisions.md`. Plan change D-5848: the migration is `0229_consent_purge_start_help.sql` (T862 takes `0218`); earlier numbers are history.",
    "type": "build",
    "phase": 2,
    "stage": "6",
@@ -60274,6 +60274,7 @@
     "app/server/src/homeowner_portal.rs",
     "app/intake/src/photos.rs",
     "app/intake/src/api.rs",
+    "app/server/tests/photo_upload_route.rs",
     "app/server/tests/photo_answer_binding.rs"
    ],
    "reads": [
@@ -60296,9 +60297,9 @@
    ],
    "cites": [],
    "budget": {
-    "files": 6,
+    "files": 7,
     "lines": 500,
-    "context_pct": 20
+    "context_pct": 26
    },
    "checks": [
     "Ci",
@@ -60307,7 +60308,7 @@
    ],
    "branch": "claude/task/T935-photo-answer-bound-to-preview",
    "prompt": "kit/prompts/T935.md",
-   "acceptance": "`app/server/tests/photo_answer_binding.rs` passes against PostgreSQL: stale yes, stale remove, double yes and double remove act only on the viewed photo or are refused, the later photo stays unconfirmed and off the card; current-preview, wrong-job and card-already-shown controls hold; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6246: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-PORTALS/photo_answer_binding.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-PORTALS/run-results-on-main.txt`: every red vector fails on its assertion, every control passes). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+   "acceptance": "`app/server/tests/photo_answer_binding.rs` passes against PostgreSQL: stale yes, stale remove, double yes and double remove act only on the viewed photo or are refused, the later photo stays unconfirmed and off the card; current-preview, wrong-job and card-already-shown controls hold; existing photo-answer posts in `photo_upload_route.rs` and `homeowner_portal.rs`'s form test gain only the previewed photo's field (D-6246 spec change); no assertion is removed or weakened, and a press without the field is refused; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6246: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-PORTALS/photo_answer_binding.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-PORTALS/run-results-on-main.txt`: every red vector fails on its assertion, every control passes). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
   },
   {
    "id": "T936",
@@ -60376,7 +60377,7 @@
    "id": "T937",
    "slug": "step-up-session-fresh-and-fields",
    "title": "portals: CR-PORTALS P05 and P06, business step-up freshness is per session and its forms refuse duplicate fields",
-   "goal": "Plan change D-6246 (Fable's CR-PORTALS rulings, P05 and P06, reproduced on main). P05: the step-up send screen shows Fresh when any session of the member passed in the bucket, so session B sees Fresh on A's code yet stays refused. Freshness is session-bound everywhere: Fresh only when `has_fresh_step_up` holds for the current session; the send record is keyed by member, session and bucket, so B gets its own code in the same bucket; SEC-014 per-person caps unchanged; one fresh session per member, newest wins (D-5665's single column, no migration); a displaced session in the same bucket gets an explicit wait screen, never Fresh and never a database error. P06: the step-up send and check forms' hand parser lets a repeated `csrf`, `return` or `code` field overwrite the first; any duplicate or unknown field is refused (422) before any counter, Verify or session effect (SEC-010). Update `docs/decisions.md` and the portals `CLAUDE.md`.",
+   "goal": "Plan change D-6246 (Fable's CR-PORTALS rulings, P05 and P06, reproduced on main). P05: the step-up send screen shows Fresh when any session of the member passed in the bucket, so session B sees Fresh on A's code yet stays refused. Freshness on the step-up page and its send and check is session-bound: Fresh only when `has_fresh_step_up` holds for the current session; the send record is keyed by member, session and bucket, so B gets its own code in the same bucket; SEC-014 per-person caps unchanged; one fresh session per member, newest wins (D-5665's single column, no migration); a displaced session in the same bucket gets an explicit wait screen, never Fresh and never a database error. P06: the step-up send and check forms' hand parser lets a repeated `csrf`, `return` or `code` field overwrite the first; any duplicate or unknown field is refused (422) before any counter, Verify or session effect (SEC-010). Update `docs/decisions.md` and the portals `CLAUDE.md`.",
    "type": "build",
    "phase": 1,
    "stage": "5",
@@ -60396,6 +60397,7 @@
    "owns": [
     "app/portals/src/step_up_page.rs",
     "app/server/src/business_step_up.rs",
+    "app/portals/templates/business_step_up.html",
     "app/server/tests/step_up_two_sessions.rs",
     "app/server/tests/step_up_duplicate_fields.rs"
    ],
@@ -60416,11 +60418,13 @@
    "decisions": [
     "D-6225",
     "D-6246",
-    "D-6239"
+    "D-6239",
+    "D-5665",
+    "D-5314"
    ],
    "cites": [],
    "budget": {
-    "files": 4,
+    "files": 5,
     "lines": 500,
     "context_pct": 13
    },
@@ -60431,7 +60435,7 @@
    ],
    "branch": "claude/task/T937-step-up-session-fresh-and-fields",
    "prompt": "kit/prompts/T937.md",
-   "acceptance": "`app/server/tests/step_up_two_sessions.rs` and `step_up_duplicate_fields.rs` pass against PostgreSQL. Correction toward the ruling: the P05 tests also assert that B's same-bucket send yields a code, B's check passes, and A is then not fresh; P06 stays at 422 before any counter, Verify or session effect, in both field orders; the normal-form and unknown-field controls hold. No existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6246: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-PORTALS/step_up_two_sessions.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-PORTALS/run-results-on-main.txt`: every red vector fails on its assertion, every control passes). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do. The second file is `docs/handoff/drafts/TESTS-PORTALS/step_up_duplicate_fields.rs.txt`, under the same rule."
+   "acceptance": "`app/server/tests/step_up_two_sessions.rs` and `step_up_duplicate_fields.rs` pass against PostgreSQL. Correction toward the ruling: the P05 tests also assert that B's same-bucket send yields a code, B's check passes, and A is then not fresh; P06 stays at 422 before any counter, Verify or session effect, in both field orders; the normal-form and unknown-field controls hold. A session whose sent, unused record predates another session's pass in the bucket gets the wait screen on send and check, never Sent, Wrong or Fresh, and can get a code in the next bucket; tested as an addition. No existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6246: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-PORTALS/step_up_two_sessions.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-PORTALS/run-results-on-main.txt`: every red vector fails on its assertion, every control passes). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do. The second file is `docs/handoff/drafts/TESTS-PORTALS/step_up_duplicate_fields.rs.txt`, under the same rule."
   },
   {
    "id": "T938",
@@ -60501,7 +60505,9 @@
    "module": "portals",
    "deps": [
     "T131",
-    "T936"
+    "T936",
+    "T870",
+    "T132"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -60514,6 +60520,10 @@
     "app/portals/src/code_challenge.rs",
     "app/adapters/src/verify.rs",
     "app/adapters/src/twilio_verify.rs",
+    "migrations/0230_portals_challenge_verify_sid.sql",
+    "app/portals/src/homeowner_portal.rs",
+    "app/portals/src/data_download.rs",
+    "app/portals/src/confirm_pay.rs",
     "app/server/tests/code_purpose_overlap.rs"
    ],
    "reads": [
@@ -60537,9 +60547,9 @@
    ],
    "cites": [],
    "budget": {
-    "files": 4,
+    "files": 8,
     "lines": 500,
-    "context_pct": 10
+    "context_pct": 31
    },
    "checks": [
     "Ci",
@@ -60548,7 +60558,7 @@
    ],
    "branch": "claude/task/T939-verify-one-challenge-per-destination",
    "prompt": "kit/prompts/T939.md",
-   "acceptance": "`app/server/tests/code_purpose_overlap.rs` passes: its six red vectors go green under cancel-and-supersede with no assertion change once the Verify stand-in supports cancel (a `stand_ins/` harness change that lands first, through a harness task with Opus review); controls hold; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6246: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-PORTALS/code_purpose_overlap.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-PORTALS/run-results-on-main.txt`: every red vector fails on its assertion, every control passes). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+   "acceptance": "`app/server/tests/code_purpose_overlap.rs` passes: its six red vectors go green under cancel-and-supersede with no assertion change once cancel exists: `VerifyAdapter` gains `cancel` with a default body (36 impls exist); the draft's `FakeVerify` gains a `cancel` that drops the pending entry by SID, with no assertion change; T131 adds the cancel in `stand_ins/twilio.py`. The SID is stored by `migrations/0230_portals_challenge_verify_sid.sql`; controls hold; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6246: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-PORTALS/code_purpose_overlap.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-PORTALS/run-results-on-main.txt`: every red vector fails on its assertion, every control passes). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
   },
   {
    "id": "T920",
