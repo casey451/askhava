@@ -60675,10 +60675,11 @@
    "decisions": [
     "D-5955",
     "D-5285",
-    "D-6254"
+    "D-6254",
+    "D-6286"
    ],
    "cites": [
-    "tests/e2e/j3.ts:323"
+    "tests/e2e/j3_operator.spec.ts:24"
    ],
    "budget": {
     "files": 1,
