@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-01T09:41:50Z by runner aebc3e3801cd (actions).
+Updated 2026-12-01T09:42:31Z by runner aebc3e3801cd (actions).
 
-**Building: T929 in progress since 08:09Z; 730 of 873 done; week 63% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 09:41Z; 730 of 873 done; week 63% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 730 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T929 claimed 08:09Z, lease until 12:20Z
+- **Lane:** idle since 09:41Z (no task in progress)
 - **Week:** 63% used, 67.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 09:28Z, 13 min before this update
 - **Keeper:** last ran 09:28Z, next wake 09:48Z
@@ -21,6 +21,7 @@ Updated 2026-12-01T09:41:50Z by runner aebc3e3801cd (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T929 | payments and portals: CR-MONEY M01, a saved card's fingerpri | MERGE_PENDING | 1 | 92 min | 09:41Z |  |
 | T940 | tests: three pick text tests turn the stored Spanish switch  | MERGE_PENDING | 1 | 38 min | 09:24Z |  |
 | T941 | tests: J3's safe-mode STOP step counts opt-outs and confirma | BLOCKED | 1 | 12 min | 09:03Z | PLAN GAP: outside ownership: kit/prompts/T941.md. The T941 edit rewrites tests/e2e/j3.ts:323 (`const mark = psql("SELECT |
 | T919 | intake: the own-age stop keeps the lowest corrected tier and | BLOCKED | 4 | 64 min | 08:36Z | Second reviewer (head 2da652121e445298fcb2769b9ef259897066e043) FINDINGS: new missed stops (child passes as adult; main  |
@@ -121,7 +122,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T929 (lease until 2026-12-01T12:20:37Z)
 
 ## Last usage reading
-- {"task": "T940", "at": "2026-12-01T09:24:33Z", "input_tokens": 49, "cache_read_input_tokens": 765168, "cache_creation_input_tokens": 70837, "output_tokens": 10198}
+- {"task": "T929", "at": "2026-12-01T09:41:47Z", "output_tokens": 61894, "cache_creation_input_tokens": 296714, "input_tokens": 229, "cache_read_input_tokens": 8492793}
