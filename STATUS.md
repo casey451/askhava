@@ -1,17 +1,23 @@
 # Ask Hava build status
 
-Updated 2026-12-01T15:28:33Z by runner 096b0b77d2e8 (actions).
+Updated 2026-12-01T15:29:10Z by runner 096b0b77d2e8 (actions).
 
-**Building: T849 in progress since 14:41Z; 736 of 873 done; week 65% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T862 in progress since 15:15Z; 736 of 873 done; week 65% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 736 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T849 claimed 14:41Z, lease until 18:25Z; lane 2: T862 claimed 15:15Z, lease until 18:20Z
+- **Lane:** lane 2: T862 claimed 15:15Z, lease until 18:20Z
 - **Week:** 65% used, 63.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:28Z, 0 min before this update
+- **Last run:** 15:28Z, 1 min before this update
 - **Keeper:** last ran 15:27Z, next wake 18:23Z
 
 ## Needs attention
+- BLOCKED T849: review_missing on 096b0b77d2e8 (D-3728): not proven reviewed or worker-made
+(b) 00e55f1aa6e9 Merge main into claude/task/T849-clock-composition-a6 for the next attempt (D-583): no --worker-agent transcript holds Git's `[claude/task/T849-clock-composition-a8 <abbrev>]` line for it
+(b) 9d301b03998d Merge main into claude/task/T849-clock-composition-a6 (runner update merge, D-620): no --worker-agent transcript holds Git's `[claude/task/T849-clock-composition-a8 <abbrev>]` line for it
+(b) f87fc5c77629 Merge main into claude/task/T849-clock-composition-a6 (runner update merge, D-620): no --worker-agent transcript holds Git's `[claude/task/T849-clock-composition-a8 <abbrev>]` line for it
+(b) 0823adee1617 T849: T915's prompt regenerated for lib.rs's moved line; attempt 6 logged (D-5905): no --worker-agent transcript holds Git's `[claude/task/T849-clock-composition-a8 <abbrev>]` line for it
+(b) 1f7ba50e95c8 T849: the e2e web binary serves J1/J2 business time from the test-control clock (D-5836, D-5902 to D-5904): no --worker-agent transcript holds Git's `[claude/task/T849-clock-composition-a8 <abbrev>]` line for it
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - Strict plan check red: 9 problem(s) on tasks still to run (+370 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
@@ -19,6 +25,7 @@ Updated 2026-12-01T15:28:33Z by runner 096b0b77d2e8 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T849 | server: the e2e web binary serves J1/J2 business time from t | BLOCKED | 8 | 46 min | 15:27Z | PLAN GAP: tests/e2e/j3.ts:323-325 (owned by T118, T841, T847, T890; not T849) takes `mark` from the database's real time |
 | T923 | messaging and intake: CR-TEXT-RULES send-path and quiet-hour | MERGE_PENDING | 3 | 63 min | 15:13Z | Budget stop after the fix round. Reviewer 1 finding (fixed in c833f0e74, not re-reviewed): app/intake/src/handlers.rs te |
 | T919 | intake: the own-age stop keeps the lowest corrected tier and | done | 5 | 100 min | 14:25Z | Second reviewer (head 2da652121e445298fcb2769b9ef259897066e043) FINDINGS: new missed stops (child passes as adult; main  |
 | T893 | intake: the web page's ZIP step checks the chat session befo | done | 1 | 51 min | 13:34Z |  |
@@ -36,7 +43,7 @@ Updated 2026-12-01T15:28:33Z by runner 096b0b77d2e8 (actions).
 | T928 | stand-ins: the Stripe stand-in reports a card fingerprint on | done | 1 | 45 min | 07:28Z |  |
 | T938 | portals: CR-PORTALS P04, owner sign-in and step-up never wai | done | 1 | 56 min | 06:24Z |  |
 | T915 | Harness: signed synthetic MMS and a worker fetch confined to | done | 1 | 53 min | 06:03Z |  |
-| T849 | server: the e2e web binary serves J1/J2 business time from t | BLOCKED | 7 | 26 min | 05:39Z | PLAN GAP: tests/e2e/j3.ts:323-325 (owned by T118, T841, T847, T890; not T849) takes `mark` from the database's real time |
+| T849 | server: the e2e web binary serves J1/J2 business time from t | BLOCKED | 7 | 26 min | 05:39Z |  |
 | T923 | messaging and intake: CR-TEXT-RULES send-path and quiet-hour | BLOCKED | 1 | 39 min | 05:15Z |  |
 | T915 | Harness: signed synthetic MMS and a worker fetch confined to | resync | 1 | 64 min | 05:00Z |  |
 | T927 | quotes: CR-MONEY M02, the quote writer takes the job lock be | done | 1 | 52 min | 04:32Z |  |
@@ -125,8 +132,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T849 (lease until 2026-12-01T18:25:34Z)
+- nothing
 - lane 2: T862 (lease until 2026-12-01T18:20:35Z)
 
 ## Last usage reading
-- {"task": "T923", "at": "2026-12-01T15:13:26Z", "cache_creation_input_tokens": 106958, "input_tokens": 115, "output_tokens": 17368, "cache_read_input_tokens": 3013152}
+- {"task": "T849", "at": "2026-12-01T15:27:49Z", "input_tokens": 104, "cache_creation_input_tokens": 118906, "output_tokens": 17388, "cache_read_input_tokens": 2366389}
