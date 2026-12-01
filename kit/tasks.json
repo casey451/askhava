@@ -51194,7 +51194,8 @@
     "D-5670",
     "D-5876",
     "D-6040",
-    "D-6117"
+    "D-6117",
+    "D-6221"
    ],
    "cites": [],
    "budget": {
@@ -51209,7 +51210,7 @@
    ],
    "branch": "claude/task/T746-job-answers-shown",
    "prompt": "kit/prompts/T746.md",
-   "acceptance": "`app/server/tests/job_answers_shown.rs` passes through the assembled router; every Quote link, job page and Confirm route test passes unchanged; `Ally` passes; no page shows a contact detail before the share. `ConfirmFacts` gains no field. `app/server/tests/confirm_press_ended.rs` passes; a pick ended before its intent was stored gets exactly one late-success refund; an emergency decline's card-fix window runs on the wall clock; `app/picks/src/press_end.rs` at or above 95% branch coverage (money). D-6117: the Quote link's page (the form view) shows the job's answers; a GET of the Confirm page that creates the intent and a later POST press of an emergency job both store `emergency` true (a GET-then-POST test, failing on `main`); a test whose job answers hold an id two sets share (`leak_where` in a plumbing and a roof job) shows each job its own category's wording; the Confirm answers sit between \"Before you confirm\" and the Card section. `docs/handoff/drafts/T746.md` is an unrun implementation draft (DRAFTS-9, D-6117, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
+   "acceptance": "`app/server/tests/job_answers_shown.rs` passes through the assembled router; every Quote link, job page and Confirm route test passes unchanged; `Ally` passes; no page shows a contact detail before the share. `ConfirmFacts` gains no field. `app/server/tests/confirm_press_ended.rs` passes; a pick ended before its intent was stored gets exactly one late-success refund; an emergency decline's card-fix window runs on the wall clock; `app/picks/src/press_end.rs` at or above 95% branch coverage (money). D-6117: the Quote link's page (the form view) shows the job's answers; a GET of the Confirm page that creates the intent and a later POST press of an emergency job both store `emergency` true (a GET-then-POST test, failing on `main`); a test whose job answers hold an id two sets share (`leak_where` in a plumbing and a roof job) shows each job its own category's wording; the Confirm answers sit between \"Before you confirm\" and the Card section. `docs/handoff/drafts/T746.md` is an unrun implementation draft (DRAFTS-9, D-6117, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6221: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-6/job_answers_shown.rs.txt`, `docs/handoff/drafts/TESTS-6/confirm_press_ended.rs.txt`), and the overseer ran them on main with a local PostgreSQL (job_answers_shown 1 pass and 3 fail; confirm_press_ended 4 pass and 3 fail; every failure is the expected assertion; `docs/handoff/drafts/TESTS-6/run-results-on-main.txt`; open points in `TESTS-6-HANDOFF.md` items 1 to 5). These two ahead-written test files do not count toward the 600-line budget (D-6221). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T747",
@@ -57249,7 +57250,8 @@
    "decisions": [
     "D-5848",
     "D-5972",
-    "D-6145"
+    "D-6145",
+    "D-6221"
    ],
    "cites": [],
    "budget": {
@@ -57264,7 +57266,7 @@
    ],
    "branch": "claude/task/T870-conversation-email-download",
    "prompt": "kit/prompts/T870.md",
-   "acceptance": "Her download carries her own conversation address and no one else's, in the `requests` section and no item when none is on file, the file's seven keys unchanged; the address is read only through T862's own-record read; every existing download and portal test passes unchanged; two Opus review rounds. `docs/handoff/drafts/T870.md` is an unrun implementation draft (DRAFTS-10, D-6145, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
+   "acceptance": "Her download carries her own conversation address and no one else's, in the `requests` section and no item when none is on file, the file's seven keys unchanged; the address is read only through T862's own-record read; every existing download and portal test passes unchanged; two Opus review rounds. `docs/handoff/drafts/T870.md` is an unrun implementation draft (DRAFTS-10, D-6145, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6221: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-7/conversation_email_download.rs.txt`), and the overseer ran it on main with a local PostgreSQL (1 pass, 5 fail because T862's capture was not on main; `docs/handoff/drafts/TESTS-7/run-results-on-main.txt`). Check its T862 table and column names against the merged T862. Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T872",
@@ -57441,7 +57443,8 @@
     "D-5989",
     "D-5997",
     "D-6101",
-    "D-6146"
+    "D-6146",
+    "D-6221"
    ],
    "cites": [],
    "budget": {
@@ -57456,7 +57459,7 @@
    ],
    "branch": "claude/task/T874-page-last-question",
    "prompt": "kit/prompts/T874.md",
-   "acceptance": "The page last question is asked once per request on the page (the page name-and-address ask writes a marker on every ask, as the text one does), keeps the address only in the vault and queues no homeowner text; the text path is unchanged; every existing test passes unchanged; two Opus review rounds. The page age stop closes or purges as the text one does and queues no outbox row. `docs/handoff/drafts/T874.md` is an unrun implementation draft (DRAFTS-11, D-6146, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
+   "acceptance": "The page last question is asked once per request on the page (the page name-and-address ask writes a marker on every ask, as the text one does), keeps the address only in the vault and queues no homeowner text; the text path is unchanged; every existing test passes unchanged; two Opus review rounds. The page age stop closes or purges as the text one does and queues no outbox row. `docs/handoff/drafts/T874.md` is an unrun implementation draft (DRAFTS-11, D-6146, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6221: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-7/web_last_question.rs.txt`); on main it does not compile only because it imports the page API this task adds (names from `docs/handoff/drafts/T874.md`); align the calls, not the assertions, if the API shape differs (`docs/handoff/drafts/TESTS-7/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T875",
@@ -57760,7 +57763,8 @@
     "D-5995",
     "D-5997",
     "D-6037",
-    "D-6146"
+    "D-6146",
+    "D-6221"
    ],
    "cites": [],
    "budget": {
@@ -57775,7 +57779,7 @@
    ],
    "branch": "claude/task/T877-update-email-web-chat",
    "prompt": "kit/prompts/T877.md",
-   "acceptance": "TD-PRIV-33 passes; a 'web_chat' address is stored sealed, one per contact; the source check refuses any other value; `store_update_address`'s signature, callers and tests are unchanged; two Opus review rounds. A replacement takes the new source in both directions. `docs/handoff/drafts/T877.md` is an unrun implementation draft (DRAFTS-11, D-6146, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
+   "acceptance": "TD-PRIV-33 passes; a 'web_chat' address is stored sealed, one per contact; the source check refuses any other value; `store_update_address`'s signature, callers and tests are unchanged; two Opus review rounds. A replacement takes the new source in both directions. `docs/handoff/drafts/T877.md` is an unrun implementation draft (DRAFTS-11, D-6146, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6221: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-7/update_email_web_chat.rs.txt`); on main it does not compile only because it imports `store_web_chat_address`, which this task adds (`docs/handoff/drafts/T877.md`); align the calls, not the assertions, if the API shape differs (`docs/handoff/drafts/TESTS-7/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T892",
@@ -60058,7 +60062,8 @@
    "requirements": [],
    "tests": [],
    "decisions": [
-    "D-6187"
+    "D-6187",
+    "D-6221"
    ],
    "cites": [
     "tests/e2e/webserver.ts:143"
@@ -60075,7 +60080,7 @@
    ],
    "branch": "claude/task/T920-e2e-fake-business-number",
    "prompt": "kit/prompts/T920.md",
-   "acceptance": "The full e2e and a11y suites pass unchanged on the task's head (no existing assertion edited); a short served check in the run log shows the keyed binary starts with the number set and that business texting still reads off until the owner's served switch turns it on; gitleaks and the PII scanner pass. If any existing spec changes behaviour with the number set, that is a `PLAN GAP:` naming the spec line, never an edited assertion."
+   "acceptance": "The full e2e and a11y suites pass unchanged on the task's head (no existing assertion edited); a short served check in the run log shows the keyed binary starts with the number set and that business texting still reads off until the owner's served switch turns it on; gitleaks and the PII scanner pass. If any existing spec changes behaviour with the number set, that is a `PLAN GAP:` naming the spec line, never an edited assertion. D-6221: ChatGPT drafted the one-line change (`docs/handoff/drafts/TESTS-6/webserver.ts.txt`, `ASKHAVA_BUSINESS_NUMBER` \"+12025550199\", which appears nowhere else in the repo); check it, copy it, then run the served check and the suites this acceptance names."
   },
   {
    "id": "T921",
