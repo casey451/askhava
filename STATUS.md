@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T17:04:02Z by runner 95de1bdc3c7b (actions).
+Updated 2026-12-01T17:06:18Z by runner 95de1bdc3c7b (actions).
 
 **Building: T824 in progress since 16:34Z; 737 of 873 done; week 66% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 737 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T824 claimed 16:34Z, lease until 20:04Z
+- **Lane:** lane 3: T824 claimed 16:34Z, lease until 20:06Z
 - **Week:** 66% used, 62.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:44Z, 19 min before this update
+- **Last run:** 17:04Z, 1 min before this update
 - **Keeper:** last ran 16:43Z, next wake 19:40Z
 
 ## Needs attention
@@ -131,7 +131,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T824 (lease until 2026-12-01T20:04:02Z)
+- lane 3: T824 (lease until 2026-12-01T20:06:18Z)
 
 ## Last usage reading
 - {"task": "T902", "at": "2026-12-01T16:30:04Z", "cache_read_input_tokens": 2561319, "output_tokens": 27070, "cache_creation_input_tokens": 111634, "input_tokens": 93}
