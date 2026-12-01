@@ -12856,3 +12856,4 @@
 - 2026-12-01T14:32:22Z runner 42de9f7da4f2 (actions): {}
 - 2026-12-01T14:35:21Z runner 42de9f7da4f2 (actions): {}
 - 2026-12-01T14:40:39Z runner 0dfa76a002fb (actions): {}
+- 2026-12-01T14:41:43Z runner 0dfa76a002fb (actions): {"T849": "QUEUED -> IN_PROGRESS"}; T849 estimated 958k tokens (calibrated); week has 62.9M left (no five-hour budget, D-3056) after 1.1M still running in another lane (session_reading 2026-12-01T14:28:55Z (week)); claimed
