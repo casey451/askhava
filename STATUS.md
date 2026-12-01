@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-01T14:25:12Z by runner a6c76a53b67b (actions).
+Updated 2026-12-01T14:25:49Z by runner a6c76a53b67b (actions).
 
-**Building: T919 in progress since 12:44Z; 735 of 873 done; week 64% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T923 in progress since 14:10Z; 735 of 873 done; week 64% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 735 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T919 claimed 12:44Z, lease until 16:52Z; lane 3: T923 claimed 14:10Z, lease until 17:12Z
+- **Lane:** lane 3: T923 claimed 14:10Z, lease until 17:12Z
 - **Week:** 64% used, 65.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 14:13Z, 12 min before this update
 - **Keeper:** last ran 13:38Z, next wake 16:27Z
@@ -19,6 +19,7 @@ Updated 2026-12-01T14:25:12Z by runner a6c76a53b67b (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T919 | intake: the own-age stop keeps the lowest corrected tier and | MERGE_PENDING | 5 | 100 min | 14:25Z | Second reviewer (head 2da652121e445298fcb2769b9ef259897066e043) FINDINGS: new missed stops (child passes as adult; main  |
 | T893 | intake: the web page's ZIP step checks the chat session befo | done | 1 | 51 min | 13:34Z |  |
 | T941 | tests: J3's safe-mode STOP step counts opt-outs and confirma | done | 2 | 64 min | 12:57Z | PLAN GAP: outside ownership: kit/prompts/T941.md. The T941 edit rewrites tests/e2e/j3.ts:323 (`const mark = psql("SELECT |
 | T893 | intake: the web page's ZIP step checks the chat session befo | resync | 1 | 64 min | 12:29Z |  |
@@ -29,7 +30,7 @@ Updated 2026-12-01T14:25:12Z by runner a6c76a53b67b (actions).
 | T929 | payments and portals: CR-MONEY M01, a saved card's fingerpri | done | 1 | 92 min | 09:41Z |  |
 | T940 | tests: three pick text tests turn the stored Spanish switch  | done | 1 | 38 min | 09:24Z |  |
 | T941 | tests: J3's safe-mode STOP step counts opt-outs and confirma | BLOCKED | 1 | 12 min | 09:03Z |  |
-| T919 | intake: the own-age stop keeps the lowest corrected tier and | BLOCKED | 4 | 64 min | 08:36Z | Second reviewer (head 2da652121e445298fcb2769b9ef259897066e043) FINDINGS: new missed stops (child passes as adult; main  |
+| T919 | intake: the own-age stop keeps the lowest corrected tier and | BLOCKED | 4 | 64 min | 08:36Z |  |
 | T937 | portals: CR-PORTALS P05 and P06, business step-up freshness  | done | 1 | 104 min | 07:36Z |  |
 | T928 | stand-ins: the Stripe stand-in reports a card fingerprint on | done | 1 | 45 min | 07:28Z |  |
 | T938 | portals: CR-PORTALS P04, owner sign-in and step-up never wai | done | 1 | 56 min | 06:24Z |  |
@@ -125,8 +126,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T919 (lease until 2026-12-01T16:52:04Z)
 - lane 3: T923 (lease until 2026-12-01T17:12:34Z)
 
 ## Last usage reading
-- {"task": "T893", "at": "2026-12-01T13:34:05Z", "input_tokens": 47, "output_tokens": 6577, "cache_creation_input_tokens": 54354, "cache_read_input_tokens": 629645}
+- {"task": "T919", "at": "2026-12-01T14:25:10Z", "output_tokens": 72444, "input_tokens": 229, "cache_creation_input_tokens": 279629, "cache_read_input_tokens": 6787797}
