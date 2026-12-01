@@ -133088,6 +133088,11 @@
      "at": "2026-12-01T08:16:25Z",
      "attempt": 1,
      "note": "fix; done: adapter fingerprint read, key record + review alert, Confirm save wiring; next: fmt/clippy/crate tests, docs; tests: card_fingerprint_free_win 8 pass; turns: 45"
+    },
+    {
+     "at": "2026-12-01T08:22:19Z",
+     "attempt": 1,
+     "note": "prehandin; done: fix committed d6bea45ac, crate+related tests green; next: prehandin, ally; tests: card_fingerprint 8/8, related 7 files pass; turns: 60"
     }
    ]
   },
@@ -142651,7 +142656,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T08:16:25Z",
+ "updated_at": "2026-12-01T08:22:19Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -142749,7 +142754,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "64845676cb5cb7f858ef34e5f055e13a19b52cc4",
+ "runner_sha": "d6bea45ac3288733fef3a99b1e3e46e407e9440a",
  "starter": "actions",
  "smoke_runs": [
   {
