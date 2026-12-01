@@ -106,12 +106,12 @@ pub use crate::mode_state::{
     load_lines, queue_paused_safety, record_restore, record_suspension, run_paused_safety,
     set_launch_channel, switch_off, switch_on,
 };
-pub use crate::models::{EmailError, EmailLog, InboxError, OutboxError};
+pub use crate::models::{CONSENT_TEMPLATES, EmailError, EmailLog, InboxError, OutboxError};
 pub use crate::open_cards_digest::{DigestFacts, MIN_LEFT, digest_goes, listable, slot_due};
 pub use crate::optout::{
     FollowUp, InboundText, ListingKey, OPTOUT_FOLLOWUP_KIND, Outcome, RevokeChannel, listed_by,
-    listing_key, on_inbound_text, on_received_text, queue_optout_followup, run_optout_followup,
-    send_checked, still_unlisted, suppress, suppress_indexed, suppress_logged,
+    listing_key, on_inbound_text, on_received_read, on_received_text, queue_optout_followup,
+    run_optout_followup, send_checked, still_unlisted, suppress, suppress_indexed, suppress_logged,
 };
 pub use crate::optout_email::{
     OPTOUT_CONFIRMATION_EMAIL, OPTOUT_WROTE_AGAIN_EMAIL, OptOutEmailSender, WROTE_AGAIN_ACTION,
@@ -151,7 +151,8 @@ pub use crate::rules::{
     APP_OPT_OUT_WORDS, AreaCodes, CONFIRM_WITHIN, CONFIRMATION_TEMPLATE, Channel, Classified,
     Decision, Detected, HELP_TEMPLATE, Held, Kind, Listing, OPT_OUT_PHRASES, Outgoing,
     PROVIDER_OPT_OUT_WORDS, ProviderKeyword, QuietHoursError, RESUBSCRIBE_WORDS, Release,
-    SPANISH_OPT_OUT_WORDS, classify, decide, detect_opt_out, may_send_to, plan_release, retry,
+    SPANISH_OPT_OUT_WORDS, classify, classify_detected, decide, detect_opt_out, may_send_to,
+    plan_release, retry,
 };
 pub use crate::scorecard_inputs::{
     DEFERRAL_ALERT, DEFERRAL_CHECK_KIND, DEFERRAL_LIMIT_PERCENT, EmailDay, WINDOW_DAYS,
