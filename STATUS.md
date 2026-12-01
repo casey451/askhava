@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T22:01:25Z by runner e6131831dfe0 (actions).
+Updated 2026-12-01T22:02:12Z by runner e6131831dfe0 (actions).
 
-**Building: T734 in progress since 19:49Z; 743 of 886 done; week 69% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T954 in progress since 21:33Z; 743 of 886 done; week 69% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 743 of 886 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T734 claimed 19:49Z, lease until 00:31Z; lane 3: T954 claimed 21:33Z, lease until 00:54Z
+- **Lane:** lane 3: T954 claimed 21:33Z, lease until 00:54Z
 - **Week:** 69% used, 56.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:54Z, 6 min before this update
+- **Last run:** 21:54Z, 7 min before this update
 - **Keeper:** last ran 21:54Z, next wake 00:34Z
 
 ## Needs attention
@@ -19,6 +19,7 @@ Updated 2026-12-01T22:01:25Z by runner e6131831dfe0 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T734 | server and adapters: a business can leave in the portal, wit | MERGE_PENDING | 4 | 2 h 11 min | 22:01Z | PLAN GAP: app/portals/templates/business_leave.html:25 owned by T228 and T410, not T734. Smallest plan change: let T734  |
 | T657 | quotes and portals: quote-form and sign-in errors mark the f | done | 4 | 100 min | 20:48Z | Worker stopped with no edits: start smoke exceeded ~20 min. Finding: J3 step 5 owner sign-in (signInOwner, tests/e2e/own |
 | T849 | server: the e2e web binary serves J1/J2 business time from t | done | 9 | 77 min | 20:23Z | PLAN GAP: tests/e2e/j3.ts:323-325 (owned by T118, T841, T847, T890; not T849) takes `mark` from the database's real time |
 | T916 | Server: validate and persist optional Google/Yelp review lin | done | 1 | 94 min | 18:53Z |  |
@@ -123,8 +124,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T734 (lease until 2026-12-02T00:31:15Z)
+- nothing
 - lane 3: T954 (lease until 2026-12-02T00:54:35Z)
 
 ## Last usage reading
-- {"task": "T657", "at": "2026-12-01T20:48:56Z", "cache_read_input_tokens": 3066483, "input_tokens": 148, "output_tokens": 26410, "cache_creation_input_tokens": 161330}
+- {"task": "T734", "at": "2026-12-01T22:01:23Z", "cache_read_input_tokens": 8605370, "output_tokens": 55607, "cache_creation_input_tokens": 371493, "input_tokens": 326}
