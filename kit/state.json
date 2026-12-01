@@ -133687,7 +133687,26 @@
      "attempt": 1,
      "note": "T940 review: diff read, running the three test files"
     }
-   ]
+   ],
+   "reviewed_sha": "9c8aca829e6be2b8e76e63105e7edd9237085847",
+   "review_lease": {
+    "task": "T940",
+    "session": "actions-46607960729",
+    "expires": "2026-12-01T11:52:19Z"
+   },
+   "branch": "claude/task/T940-pick-tests-turn-spanish-on",
+   "head_check_since": null,
+   "update_merges": [
+    {
+     "from": "6115a5c8b77375fed4824b6e1d6240d11a4489c0",
+     "to": "9c8aca829e6be2b8e76e63105e7edd9237085847",
+     "main": "e30ff73aad38ba8bd58653403b030477685d30e5",
+     "how": "hand-in",
+     "at": "2026-12-01T09:24:34Z"
+    }
+   ],
+   "update_waiting_since": null,
+   "update_push_failures": null
   },
   {
    "id": "T941",
@@ -142887,7 +142906,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T09:20:37Z",
+ "updated_at": "2026-12-01T09:24:34Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -142985,7 +143004,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "aebc3e3801cd982075398888b6926220f1decb3b",
+ "runner_sha": "6115a5c8b77375fed4824b6e1d6240d11a4489c0",
  "starter": "actions",
  "smoke_runs": [
   {
