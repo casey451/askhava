@@ -27257,7 +27257,12 @@
     "T906",
     "T924",
     "T925",
-    "T926"
+    "T926",
+    "T927",
+    "T930",
+    "T931",
+    "T932",
+    "T933"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -27398,7 +27403,8 @@
     "T378",
     "T414",
     "T751",
-    "T129"
+    "T129",
+    "T928"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -27423,7 +27429,9 @@
     "T664",
     "T746",
     "T751",
-    "T754"
+    "T754",
+    "T928",
+    "T929"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -27439,7 +27447,8 @@
     "T584",
     "T751",
     "T542",
-    "T812"
+    "T812",
+    "T928"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -27455,7 +27464,8 @@
     "T275",
     "T385",
     "T751",
-    "T779"
+    "T779",
+    "T928"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -32880,7 +32890,13 @@
     "T870",
     "T876",
     "T879",
-    "T926"
+    "T926",
+    "T927",
+    "T929",
+    "T930",
+    "T931",
+    "T932",
+    "T933"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -32918,7 +32934,13 @@
     "T870",
     "T876",
     "T879",
-    "T926"
+    "T926",
+    "T927",
+    "T929",
+    "T930",
+    "T931",
+    "T932",
+    "T933"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -56482,7 +56504,9 @@
    "deps": [
     "T132",
     "T333",
-    "T134"
+    "T134",
+    "T928",
+    "T929"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -56935,7 +56959,8 @@
     "T314",
     "T353",
     "T722",
-    "T754"
+    "T754",
+    "T928"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -56958,7 +56983,8 @@
     "T272",
     "T464",
     "T564",
-    "T812"
+    "T812",
+    "T931"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -102931,7 +102957,8 @@
     "T541",
     "T664",
     "T132",
-    "T380"
+    "T380",
+    "T929"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -110838,7 +110865,8 @@
     "T410",
     "T754",
     "T811",
-    "T657"
+    "T657",
+    "T929"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -132199,6 +132227,181 @@
    "slug": "vault-scrub-name-and-photo-token-fixes",
    "type": "build",
    "stage": "5"
+  },
+  {
+   "id": "T927",
+   "deps": [
+    "T046",
+    "T186",
+    "T057",
+    "T247",
+    "T075",
+    "T342",
+    "T517",
+    "T100",
+    "T293",
+    "T582",
+    "T361"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "quote-edit-lock-first",
+   "type": "build",
+   "stage": "5"
+  },
+  {
+   "id": "T928",
+   "deps": [
+    "T260",
+    "T515",
+    "T275",
+    "T405",
+    "T335",
+    "T377",
+    "T378",
+    "T414",
+    "T167",
+    "T352",
+    "T497",
+    "T751",
+    "T915"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "stripe-stand-in-card-fingerprint",
+   "type": "harness",
+   "stage": "5"
+  },
+  {
+   "id": "T929",
+   "deps": [
+    "T928",
+    "T176",
+    "T057",
+    "T061",
+    "T224",
+    "T075",
+    "T084",
+    "T258",
+    "T260",
+    "T421",
+    "T440",
+    "T515",
+    "T517",
+    "T100",
+    "T232",
+    "T261",
+    "T405",
+    "T335",
+    "T352",
+    "T359",
+    "T587",
+    "T541",
+    "T664",
+    "T754",
+    "T810",
+    "T812",
+    "T854",
+    "T871"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "card-fingerprint-free-win",
+   "type": "build",
+   "stage": "5"
+  },
+  {
+   "id": "T930",
+   "deps": [
+    "T734",
+    "T057",
+    "T075",
+    "T082",
+    "T199",
+    "T517",
+    "T100",
+    "T293",
+    "T373",
+    "T470"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "left-business-notice-gates",
+   "type": "build",
+   "stage": "5"
+  },
+  {
+   "id": "T931",
+   "deps": [
+    "T734",
+    "T057",
+    "T075",
+    "T084",
+    "T194",
+    "T253",
+    "T517",
+    "T100",
+    "T469",
+    "T294",
+    "T269",
+    "T272",
+    "T280",
+    "T464",
+    "T468",
+    "T838",
+    "T812"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "left-business-sign-in",
+   "type": "build",
+   "stage": "5"
+  },
+  {
+   "id": "T932",
+   "deps": [
+    "T925",
+    "T057",
+    "T075",
+    "T076",
+    "T077",
+    "T080",
+    "T435",
+    "T349",
+    "T517",
+    "T100",
+    "T262",
+    "T271",
+    "T311",
+    "T326",
+    "T586"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "call-turn-binding",
+   "type": "build",
+   "stage": "5"
+  },
+  {
+   "id": "T933",
+   "deps": [
+    "T925",
+    "T932",
+    "T057",
+    "T075",
+    "T079",
+    "T517",
+    "T100",
+    "T292",
+    "T326",
+    "T586",
+    "T662"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "line-close-by-line-id",
+   "type": "build",
+   "stage": "5"
   }
  ],
  "owner_waits": [],
@@ -141214,7 +141417,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T03:05:37Z",
+ "updated_at": "2026-12-01T03:08:32Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -141312,7 +141515,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "082329c6170f2e879788aa2caf730098febb4811",
+ "runner_sha": "f06e0f73dfc962e8c0deee530778da037ce4a75e",
  "starter": "actions",
  "smoke_runs": [
   {

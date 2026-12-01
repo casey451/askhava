@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-01T03:05:37Z by runner 082329c6170f (actions).
+Updated 2026-12-01T03:08:32Z by runner f06e0f73dfc9 (actions).
 
 **Idle since 03:02Z; 724 of 865 done; week 60% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-01T03:05:37Z by runner 082329c6170f (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 03:02Z (no task in progress)
 - **Week:** 60% used, 74.8M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:05Z, 0 min before this update
+- **Last run:** 03:06Z, 2 min before this update
 - **Keeper:** last ran 03:05Z, next wake 03:25Z
 
 ## Needs attention
@@ -69,28 +69,28 @@ Each fix needs a stop row in age_stop_review_false_stops.rs, direct and after th
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 450 of 736 (61.1%) · partial 277 · unstarted 9
-**Tasks merged (throughput only):** 724 of 858
+**Requirements verified:** 435 of 736 (59.1%) · partial 292 · unstarted 9
+**Tasks merged (throughput only):** 724 of 865
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
 | accessibility | 30 | 5 | 0 | 35 |
 | ai | 9 | 17 | 3 | 29 |
-| businesses | 35 | 22 | 1 | 58 |
-| calls | 13 | 12 | 0 | 25 |
+| businesses | 30 | 27 | 1 | 58 |
+| calls | 9 | 16 | 0 | 25 |
 | consent | 14 | 21 | 0 | 35 |
-| fees | 21 | 31 | 0 | 52 |
+| fees | 19 | 33 | 0 | 52 |
 | intake | 11 | 32 | 1 | 44 |
 | job-cards | 16 | 8 | 0 | 24 |
 | licensing | 40 | 8 | 0 | 48 |
-| lifecycle | 22 | 6 | 0 | 28 |
+| lifecycle | 21 | 7 | 0 | 28 |
 | messaging | 23 | 22 | 0 | 45 |
 | ops-recovery | 37 | 16 | 1 | 54 |
 | privacy | 10 | 21 | 0 | 31 |
 | quiet-hours | 2 | 7 | 0 | 9 |
-| quotes-pick | 36 | 20 | 0 | 56 |
+| quotes-pick | 34 | 22 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 26 | 26 | 3 | 55 |
+| security | 25 | 27 | 3 | 55 |
 | terms | 35 | 0 | 0 | 35 |
 | website | 29 | 1 | 0 | 30 |
 | wording | 31 | 1 | 0 | 32 |
@@ -106,7 +106,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 367 of 430 done
+- stage 5: 367 of 437 done
 - stage 6: 0 of 76 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
