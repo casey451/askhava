@@ -1,24 +1,25 @@
 # Ask Hava build status
 
-Updated 2026-12-01T07:29:59Z by runner fb28bca0b32c (actions).
+Updated 2026-12-01T07:30:11Z by runner bb63b4abb7c5 (actions).
 
 **Building: T937 in progress since 05:52Z; 728 of 873 done; week 62% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 728 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T937 claimed 05:52Z, lease until 10:29Z; lane 3: T928 claimed 06:43Z, lease until 09:58Z
+- **Lane:** lane 1: T937 claimed 05:52Z, lease until 10:29Z
 - **Week:** 62% used, 69.6M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 07:25Z, 4 min before this update
+- **Last run:** 07:30Z, 0 min before this update
 - **Keeper:** last ran 07:08Z, next wake 10:01Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 7 problem(s) on tasks still to run (+371 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+373 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T928 | stand-ins: the Stripe stand-in reports a card fingerprint on | MERGE_PENDING | 1 | 45 min | 07:28Z |  |
 | T938 | portals: CR-PORTALS P04, owner sign-in and step-up never wai | done | 1 | 56 min | 06:24Z |  |
 | T915 | Harness: signed synthetic MMS and a worker fetch confined to | done | 1 | 53 min | 06:03Z |  |
 | T849 | server: the e2e web binary serves J1/J2 business time from t | BLOCKED | 7 | 26 min | 05:39Z | PLAN GAP: tests/e2e/j3.ts:323-325 (owned by T118, T841, T847, T890; not T849) takes `mark` from the database's real time |
@@ -69,8 +70,8 @@ Updated 2026-12-01T07:29:59Z by runner fb28bca0b32c (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 431 of 736 (58.6%) · partial 296 · unstarted 9
-**Tasks merged (throughput only):** 728 of 872
+**Requirements verified:** 430 of 736 (58.4%) · partial 297 · unstarted 9
+**Tasks merged (throughput only):** 728 of 873
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -85,7 +86,7 @@ Updated 2026-12-01T07:29:59Z by runner fb28bca0b32c (actions).
 | licensing | 40 | 8 | 0 | 48 |
 | lifecycle | 21 | 7 | 0 | 28 |
 | messaging | 24 | 21 | 0 | 45 |
-| ops-recovery | 37 | 16 | 1 | 54 |
+| ops-recovery | 36 | 17 | 1 | 54 |
 | privacy | 8 | 23 | 0 | 31 |
 | quiet-hours | 2 | 7 | 0 | 9 |
 | quotes-pick | 35 | 21 | 0 | 56 |
@@ -114,7 +115,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T937 (lease until 2026-12-01T10:29:59Z)
-- lane 3: T928 (lease until 2026-12-01T09:58:47Z)
 
 ## Last usage reading
-- {"task": "T938", "at": "2026-12-01T06:24:56Z", "cache_creation_input_tokens": 95196, "cache_read_input_tokens": 1482908, "input_tokens": 71, "output_tokens": 12980}
+- {"task": "T928", "at": "2026-12-01T07:28:57Z", "output_tokens": 14797, "input_tokens": 60, "cache_creation_input_tokens": 66583, "cache_read_input_tokens": 1040341}
