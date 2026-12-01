@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T22:17:27Z by runner 1a1a134d5812 (actions).
+Updated 2026-12-01T22:17:58Z by runner 378fd9b1571c (actions).
 
 **Building: T925 in progress since 22:17Z; 743 of 896 done; week 69% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 743 of 896 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T925 claimed 22:17Z, lease until 01:17Z; lane 2: T734 claimed 22:04Z, lease until 01:04Z; lane 3: T954 claimed 21:33Z, lease until 00:54Z
+- **Lane:** lane 1: T925 claimed 22:17Z, lease until 01:17Z; lane 2: T734 claimed 22:04Z, lease until 01:04Z
 - **Week:** 69% used, 54.1M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:08Z, 9 min before this update
+- **Last run:** 22:17Z, 0 min before this update
 - **Keeper:** last ran 22:04Z, next wake 22:24Z
 
 ## Needs attention
@@ -23,6 +23,7 @@ Updated 2026-12-01T22:17:27Z by runner 1a1a134d5812 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T954 | ci (harness): Coverage gets a 60-minute limit with phase tim | MERGE_PENDING | 1 | 41 min | 22:15Z |  |
 | T734 | server and adapters: a business can leave in the portal, wit | resync | 4 | 2 h 11 min | 22:01Z | merging main into the reviewed head conflicts in app/server/src/main.rs; a resync merges it in on this attempt (D-891) |
 | T657 | quotes and portals: quote-form and sign-in errors mark the f | done | 4 | 100 min | 20:48Z | Worker stopped with no edits: start smoke exceeded ~20 min. Finding: J3 step 5 owner sign-in (signInOwner, tests/e2e/own |
 | T849 | server: the e2e web binary serves J1/J2 business time from t | done | 9 | 77 min | 20:23Z | PLAN GAP: tests/e2e/j3.ts:323-325 (owned by T118, T841, T847, T890; not T849) takes `mark` from the database's real time |
@@ -130,7 +131,6 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T925 (lease until 2026-12-02T01:17:02Z)
 - lane 2: T734 (lease until 2026-12-02T01:04:30Z)
-- lane 3: T954 (lease until 2026-12-02T00:54:35Z)
 
 ## Last usage reading
-- {"task": "T734", "at": "2026-12-01T22:01:23Z", "cache_read_input_tokens": 8605370, "output_tokens": 55607, "cache_creation_input_tokens": 371493, "input_tokens": 326}
+- {"task": "T954", "at": "2026-12-01T22:15:52Z", "cache_read_input_tokens": 2218444, "input_tokens": 97, "output_tokens": 22866, "cache_creation_input_tokens": 96161}

@@ -13038,3 +13038,4 @@
 - 2026-12-01T22:16:24Z runner 378fd9b1571c (actions): {}
 - 2026-12-01T22:17:21Z runner 1a1a134d5812 (actions): {"T925": "QUEUED -> IN_PROGRESS"}; T925 estimated 967k tokens (calibrated); week has 54.1M left (no five-hour budget, D-3056) after 1.9M still running in another lane (session_reading 2026-12-01T22:03:05Z (week)); claimed
 - 2026-12-01T22:17:27Z runner 1a1a134d5812 (actions): {}
+- 2026-12-01T22:17:58Z runner 378fd9b1571c (actions): {"T954": "IN_PROGRESS -> MERGE_PENDING"}
