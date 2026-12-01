@@ -7,8 +7,11 @@
 //! For each row, in order: a row queued while the homeowner line was paused, switched off or
 //! suspended (D-2188), and a CON-009 confirmation older than 5 minutes (CON-030), is marked
 //! `expired` with one audit row and never sent; then quiet hours are re-checked at this instant
-//! (`rules::retry`, QH-001, QH-008) unless the row's stored QH-004 exemption still holds, and a hold
-//! sets `not_before` (QH-006) without reaching the carrier; then the row goes through
+//! (`rules::retry`, QH-001, QH-008) unless the row's stored QH-004 exemption still holds at the
+//! row's own send instant (read again per row, never the batch's answer, D-6192 TR-10), and a hold
+//! sets `not_before` (QH-006) without reaching the carrier; a time-zone lookup that failed holds
+//! the row [`RETRY_LAST`] for a retry and only an area code outside the table (or a number that is
+//! not North American) expires it (QH-003, D-6192 TR-12); then the row goes through
 //! `mode::send_on_line` (the line, the `ops` pauses, the suppression list, the 21610 block). A
 //! definite refusal waits for its TXT-014 retry (`retries::record_failure`), and its last one gives
 //! the text up (`retries::give_up`). An unknown outcome is never resent blind: the row becomes
@@ -154,6 +157,7 @@ pub struct OutboxSender<C, G = NoBusiness, P = NoBusiness> {
     postal: Option<PostalAddress>,
     clock: Arc<dyn Clock>,
     areas: AreaCodes,
+    window: WindowCheck,
     business: Option<SendingNumber>,
     gate: G,
     phones: P,
@@ -180,6 +184,7 @@ impl<C> OutboxSender<C> {
             postal,
             clock,
             areas: AreaCodes::embedded()?,
+            window: rules::retry,
             business: None,
             gate: NoBusiness,
             phones: NoBusiness,
@@ -202,6 +207,7 @@ impl<C> OutboxSender<C> {
             postal: self.postal,
             clock: self.clock,
             areas: self.areas,
+            window: self.window,
             business: number,
             gate,
             phones,
@@ -210,7 +216,19 @@ impl<C> OutboxSender<C> {
     }
 }
 
+/// The quiet-hours rule the sender applies to a row's number at its send instant: `rules::retry`
+/// in production; a test passes another to inject a time-zone fault (QH-001, D-6192 TR-12).
+pub type WindowCheck =
+    fn(&AreaCodes, &Outgoing<'_>, Timestamp) -> Result<Decision, QuietHoursError>;
+
 impl<C, G, P> OutboxSender<C, G, P> {
+    /// QH-001, QH-003, D-6192 TR-12: the sender that judges quiet hours with `window` instead of
+    /// `rules::retry`; the composition never calls it, it is the seam a fault test uses.
+    #[must_use]
+    pub fn with_window(self, window: WindowCheck) -> Self {
+        Self { window, ..self }
+    }
+
     /// INT-023, TXT-015, D-4052: the sender whose given-up homeowner texts take their call-back
     /// urgency from `source` (without it every call-back is no-rush).
     #[must_use]
@@ -278,11 +296,15 @@ pub async fn run_send_due<C: SmsAdapter + Sync, G: SendChecks, P: LinePhones>(
     let numbers = (sender.number.clone(), sender.business.clone());
     let lines = load_lines(&mut conn, numbers).await.map_err(|_| FAILED)?;
     let business = lines.line(Audience::Business).sender().is_some();
-    for row in models::due(&mut conn, now, (BATCH, business))
+    for mut row in models::due(&mut conn, now, (BATCH, business))
         .await
         .map_err(|_| FAILED)?
     {
         let now = sender.clock.now();
+        if row.exempt {
+            let fresh = models::still_exempt(&mut conn, row.id, now).await;
+            row.exempt = fresh.unwrap_or(false);
+        }
         if send_one(&mut conn, &sender, (&lines, &row), now)
             .await
             .is_err()
@@ -380,9 +402,10 @@ async fn in_window<C: SmsAdapter + Sync, G, P>(
     (to, phone): (To<'_>, &SecretString),
     now: Timestamp,
 ) -> Result<(), OutboxError> {
-    match quiet_hours(&s.areas, phone.expose_secret(), row.exempt, now) {
+    match quiet_hours((&s.areas, s.window), phone.expose_secret(), row.exempt, now) {
         Ok(Decision::Send) => {}
         Ok(Decision::Hold { until }) => return models::hold(db, row.id, until).await,
+        Err(QuietHoursError::Zone) => return models::hold(db, row.id, now + RETRY_LAST).await,
         Err(_) => return expire(db, row.id).await,
     }
     let keys = (&s.secret, &s.carrier, &s.vault);
@@ -410,10 +433,12 @@ async fn homeowner_phone(
 }
 
 /// QH-001, QH-004, QH-008: whether a row may go at `now`: always while its stored exemption
-/// holds, else by the same rule as a first send (`rules::retry`). A number outside the area-code
-/// table is an error and is never texted (QH-003).
+/// holds, else by `window`, the same rule as a first send (`rules::retry`). A number outside the
+/// area-code table is an error and is never texted (QH-003); a failed time-zone lookup is
+/// [`QuietHoursError::Zone`], which the caller holds, except for an exempt row, which needs no
+/// zone (D-6192 TR-12).
 fn quiet_hours(
-    areas: &AreaCodes,
+    (areas, window): (&AreaCodes, WindowCheck),
     phone: &str,
     exempt: bool,
     now: Timestamp,
@@ -426,8 +451,10 @@ fn quiet_hours(
         after_hours_business: false,
         emergency_emails: false,
     };
-    let decision = rules::retry(areas, &msg, now)?;
-    Ok(if exempt { Decision::Send } else { decision })
+    match window(areas, &msg, now) {
+        Err(QuietHoursError::Zone) | Ok(_) if exempt => Ok(Decision::Send),
+        answer => answer,
+    }
 }
 
 /// D-2188, CON-009, CON-030: a confirmation older than 5 minutes, or any homeowner row but the

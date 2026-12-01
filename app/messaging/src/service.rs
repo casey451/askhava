@@ -253,8 +253,12 @@ fn text_key(
 /// row's stored IDs (TXT-011). A homeowner is checked again against TXT-009 before the row is
 /// claimed, and her number read from the vault; `to` must name the recipient kind the row was
 /// queued for (D-849). Only a `queued` row is claimed, so a row already sent, being sent or in an
-/// unknown state is never handed to the carrier again: `None` (D-558, D-2628). No transaction is
-/// open during the call (R11).
+/// unknown state is never handed to the carrier again: `None` (D-558, D-2628), and a row held to a
+/// `not_before` still ahead of the database's now is not claimed either: `None` (QH-006, D-6192
+/// TR-11). It does no suppression read and no quiet-hours check: only tests call it (it has no
+/// vault for the keyed digests); every production send goes through `optout::send_checked`, which
+/// reads the list before and after the claim (CON-013, D-6240). No transaction is open during the
+/// call (R11).
 ///
 /// # Errors
 ///
