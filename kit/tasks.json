@@ -49552,7 +49552,8 @@
     "D-5670",
     "D-5876",
     "D-6036",
-    "D-6157"
+    "D-6157",
+    "D-6221"
    ],
    "cites": [],
    "budget": {
@@ -49567,7 +49568,7 @@
    ],
    "branch": "claude/task/T723-intake-order-job-unsure",
    "prompt": "kit/prompts/T723.md",
-   "acceptance": "TD-INT-57 passes against PostgreSQL; a request whose job type is still unsure is never told INT-017's not-covered reply while some business in the trade covers a kept job type; the count covers only businesses covering every kept job type; when none covers them all, `job_unsure` goes, the job does not move to Not covered and exactly one `NOT_COVERED_KIND` task with `month_count` at least 1 and no homeowner detail is queued; a later job-type set replaces an earlier one; no stored choice breaks the `intake_answer.choice` check; `job_unsure` passes `check_copy.py` and `check_ai_smell.py` and is in `NOT_UPDATE_TEXTS`; a web request shows `job_unsure` through its page variant with no outbox row; `routing.rs`, `conversation.rs` and `service.rs` are unchanged; the earlier intake order tests pass unchanged. `docs/handoff/drafts/T723.md` is an unrun implementation draft (DRAFTS-13, D-6157, D-6104 ruling 4): this goal, acceptance and the TD rows win over it.",
+   "acceptance": "TD-INT-57 passes against PostgreSQL; a request whose job type is still unsure is never told INT-017's not-covered reply while some business in the trade covers a kept job type; the count covers only businesses covering every kept job type; when none covers them all, `job_unsure` goes, the job does not move to Not covered and exactly one `NOT_COVERED_KIND` task with `month_count` at least 1 and no homeowner detail is queued; a later job-type set replaces an earlier one; no stored choice breaks the `intake_answer.choice` check; `job_unsure` passes `check_copy.py` and `check_ai_smell.py` and is in `NOT_UPDATE_TEXTS`; a web request shows `job_unsure` through its page variant with no outbox row; `routing.rs`, `conversation.rs` and `service.rs` are unchanged; the earlier intake order tests pass unchanged. `docs/handoff/drafts/T723.md` is an unrun implementation draft (DRAFTS-13, D-6157, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6221: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-8/intake_order_job_unsure.rs.txt`), and the overseer ran them on main with a local PostgreSQL (does not compile on main only because it imports T864's `web_dispatch`; `docs/handoff/drafts/TESTS-8/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts.",
    "copy": true
   },
   {
@@ -56553,7 +56554,8 @@
     "D-5848",
     "D-5997",
     "D-6036",
-    "D-6157"
+    "D-6157",
+    "D-6221"
    ],
    "cites": [],
    "budget": {
@@ -56568,7 +56570,7 @@
    ],
    "branch": "claude/task/T859-web-photo-upload",
    "prompt": "kit/prompts/T859.md",
-   "acceptance": "Through a prepared verified page-dispatch fixture, a web request's step 9 takes an uploaded photo on the guarded upload endpoint with no new homeowner outbox rows, bound to its session, request and job; an `sms` request is unchanged; `build_router` does not mount the upload route; confirm and remove act only on the preview's photo ID; every existing test passes unchanged; two Opus review rounds. `docs/handoff/drafts/T859.md` is an unrun implementation draft (DRAFTS-13, D-6157, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
+   "acceptance": "Through a prepared verified page-dispatch fixture, a web request's step 9 takes an uploaded photo on the guarded upload endpoint with no new homeowner outbox rows, bound to its session, request and job; an `sms` request is unchanged; `build_router` does not mount the upload route; confirm and remove act only on the preview's photo ID; every existing test passes unchanged; two Opus review rounds. `docs/handoff/drafts/T859.md` is an unrun implementation draft (DRAFTS-13, D-6157, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6221: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-9/web_chat_photos.rs.txt`), and the overseer ran them on main with a local PostgreSQL (5 pass, 2 expected fail; `docs/handoff/drafts/TESTS-9/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T860",
@@ -57383,7 +57385,8 @@
     "D-5997",
     "D-6036",
     "D-6101",
-    "D-6145"
+    "D-6145",
+    "D-6221"
    ],
    "cites": [],
    "budget": {
@@ -57398,7 +57401,7 @@
    ],
    "branch": "claude/task/T873-page-timing-safety",
    "prompt": "kit/prompts/T873.md",
-   "acceptance": "The page variants return page replies and queue no homeowner text; a page-warned hold has `warned_by` 'page', queues no outbox row and no email, blocks every release until SAFE; the page INT-037 question and answer queue nothing; `hold_911`'s text path records a refused hold as 'none'; `match_reply` asks the guard (`CarrierSafety` on carrier paths); a refused INT-004 still records the hold (`warned_by = 'none'`) and raises the High call-back alert; every existing text-path test passes unchanged; two Opus review rounds. D-6101: a forced `raise_alert_once` failure still commits the hold and its audit and queues exactly one `core.task` keyed by the event's inbox ID; a replay hits the same key, and the task's retry raises the alert. The kind comes from the caller: `CarrierSafety` only when reached from `first_text_in` or `open_request`; `Request` otherwise. D-6145: `app/intake/src/tests/emergency.rs` is owned for fixture setup only: its database cases that send a mid-conversation text to a request with no consent record (td_int_01 and any like it) open the request through the real carrier entry that writes the `sms` consent record (`receive_text`, that is `receive_answer` with `Asked::Other`, as production does) instead of bare `on_text`, with every assertion unchanged; one new case there, kept on bare `on_text`, shows a `Request`-kind 911 text on a request with no record is refused and still records the hold (`warned_by` 'none') and raises the High call-back alert. `docs/handoff/drafts/T873.md` is an unrun implementation draft (DRAFTS-10, D-6145, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
+   "acceptance": "The page variants return page replies and queue no homeowner text; a page-warned hold has `warned_by` 'page', queues no outbox row and no email, blocks every release until SAFE; the page INT-037 question and answer queue nothing; `hold_911`'s text path records a refused hold as 'none'; `match_reply` asks the guard (`CarrierSafety` on carrier paths); a refused INT-004 still records the hold (`warned_by = 'none'`) and raises the High call-back alert; every existing text-path test passes unchanged; two Opus review rounds. D-6101: a forced `raise_alert_once` failure still commits the hold and its audit and queues exactly one `core.task` keyed by the event's inbox ID; a replay hits the same key, and the task's retry raises the alert. The kind comes from the caller: `CarrierSafety` only when reached from `first_text_in` or `open_request`; `Request` otherwise. D-6145: `app/intake/src/tests/emergency.rs` is owned for fixture setup only: its database cases that send a mid-conversation text to a request with no consent record (td_int_01 and any like it) open the request through the real carrier entry that writes the `sms` consent record (`receive_text`, that is `receive_answer` with `Asked::Other`, as production does) instead of bare `on_text`, with every assertion unchanged; one new case there, kept on bare `on_text`, shows a `Request`-kind 911 text on a request with no record is refused and still records the hold (`warned_by` 'none') and raises the High call-back alert. `docs/handoff/drafts/T873.md` is an unrun implementation draft (DRAFTS-10, D-6145, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6221: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-8/web_timing_safety.rs.txt`, `docs/handoff/drafts/TESTS-8/emergency.rs.txt`), and the overseer ran them on main with a local PostgreSQL (emergency.rs 26 pass and 1 expected fail; web_timing_safety does not compile on main only because it imports T864's `web_dispatch`; `docs/handoff/drafts/TESTS-8/run-results-on-main.txt`). The emergency.rs draft switches existing tests from `on_text` to `receive_text` as the D-6145 consent-fixture correction; check that against D-6145 and keep every other existing assertion. Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T874",
@@ -57516,7 +57519,8 @@
     "D-6036",
     "D-6037",
     "D-6101",
-    "D-6146"
+    "D-6146",
+    "D-6221"
    ],
    "cites": [],
    "budget": {
@@ -57531,7 +57535,7 @@
    ],
    "branch": "claude/task/T875-page-card-address-list",
    "prompt": "kit/prompts/T875.md",
-   "acceptance": "A page card commits without `Shown::Texted`; the raw-address path's safety, SAFE and age outcomes land on the page with no outbox rows (age through T874's page age stop); LIST and LISTA on the page answer per ruling 2 before question parsing; `web_list_link` and `web_list_none` exist in English and Spanish; every existing text-path test passes unchanged; two Opus review rounds. On the page path a stored address returns to web dispatch without showing the card; the text path still shows it in the same turn. Both keys are in `NOT_UPDATE_TEXTS` and TD-TXT-25 passes. `docs/handoff/drafts/T875.md` is an unrun implementation draft (DRAFTS-11, D-6146, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6146: each new key's English and Spanish text begins with the `{brand_short}:` prefix every template carries (`app/messaging/src/templates.rs:186` refuses one without it).",
+   "acceptance": "A page card commits without `Shown::Texted`; the raw-address path's safety, SAFE and age outcomes land on the page with no outbox rows (age through T874's page age stop); LIST and LISTA on the page answer per ruling 2 before question parsing; `web_list_link` and `web_list_none` exist in English and Spanish; every existing text-path test passes unchanged; two Opus review rounds. On the page path a stored address returns to web dispatch without showing the card; the text path still shows it in the same turn. Both keys are in `NOT_UPDATE_TEXTS` and TD-TXT-25 passes. `docs/handoff/drafts/T875.md` is an unrun implementation draft (DRAFTS-11, D-6146, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6146: each new key's English and Spanish text begins with the `{brand_short}:` prefix every template carries (`app/messaging/src/templates.rs:186` refuses one without it). D-6221: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-8/web_card_address_list.rs.txt`), and the overseer ran them on main with a local PostgreSQL (does not compile on main only because it imports the API T864, T874 and this task add, with names taken from the drafts; align the calls, not the assertions; `docs/handoff/drafts/TESTS-8/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts.",
    "copy": true
   },
   {
@@ -57580,7 +57584,8 @@
    "decisions": [
     "D-5848",
     "D-6038",
-    "D-6158"
+    "D-6158",
+    "D-6221"
    ],
    "cites": [],
    "budget": {
@@ -57595,7 +57600,7 @@
    ],
    "branch": "claude/task/T894-job-request-resolver",
    "prompt": "kit/prompts/T894.md",
-   "acceptance": "`cargo test -p askhava-integration --test job_request_resolution` passes; `homeowner_of` and `job_homeowner` resolve through `request_of_subject` with no newest-of fallback and no copied query; a quote update never borrows another request's consent; the eligible job text's row is asserted exactly; a second job after a real close resolves through `intake.request_job`; an ambiguous job resolves to none; the changed lines are at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds. `docs/handoff/drafts/T894.md` is an unrun implementation draft (DRAFTS-12, D-6158, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
+   "acceptance": "`cargo test -p askhava-integration --test job_request_resolution` passes; `homeowner_of` and `job_homeowner` resolve through `request_of_subject` with no newest-of fallback and no copied query; a quote update never borrows another request's consent; the eligible job text's row is asserted exactly; a second job after a real close resolves through `intake.request_job`; an ambiguous job resolves to none; the changed lines are at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds. `docs/handoff/drafts/T894.md` is an unrun implementation draft (DRAFTS-12, D-6158, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6221: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-9/job_request_resolution.rs.txt`), and the overseer ran them on main with a local PostgreSQL (4 pass, 4 fail; three are the expected None answers; check whether `second_job_after_real_close` shows the defect or a fixture gap before fixing; `docs/handoff/drafts/TESTS-9/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T895",
@@ -57640,7 +57645,8 @@
     "D-5848",
     "D-6038",
     "D-6039",
-    "D-6157"
+    "D-6157",
+    "D-6221"
    ],
    "cites": [],
    "budget": {
@@ -57655,7 +57661,7 @@
    ],
    "branch": "claude/task/T895-recipient-guard",
    "prompt": "kit/prompts/T895.md",
-   "acceptance": "`cargo test -p askhava-intake recipient_guard` passes; `queue_body` refuses with `NoConsent` and queues nothing when the recipient is not the request's own homeowner contact, both ways with two fake contacts and with a contact ID that is no homeowner's; the matching recipient queues one row; send-time suppression is unchanged; the changed lines are at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds. `docs/handoff/drafts/T895.md` is an unrun implementation draft (DRAFTS-13, D-6157, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
+   "acceptance": "`cargo test -p askhava-intake recipient_guard` passes; `queue_body` refuses with `NoConsent` and queues nothing when the recipient is not the request's own homeowner contact, both ways with two fake contacts and with a contact ID that is no homeowner's; the matching recipient queues one row; send-time suppression is unchanged; the changed lines are at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds. `docs/handoff/drafts/T895.md` is an unrun implementation draft (DRAFTS-13, D-6157, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6221: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-9/recipient_guard.rs.txt`), and the overseer ran them on main with a local PostgreSQL (3 pass, 4 expected fail; it needs one `mod recipient_guard;` line in `app/intake/src/tests/mod.rs` (a shared path); `docs/handoff/drafts/TESTS-9/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T876",
