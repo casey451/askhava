@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T00:03:58Z by runner 0d1f0c763ec4 (manual).
+Updated 2026-12-01T00:04:34Z by runner fa1a3f0a3477 (actions).
 
 **Building: T922 in progress since 23:08Z; 724 of 855 done; week 57% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 724 of 855 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T922 claimed 23:08Z, lease until 03:00Z; lane 2: T862 claimed 23:58Z, lease until 03:01Z
+- **Lane:** lane 1: T922 claimed 23:08Z, lease until 03:04Z; lane 2: T862 claimed 23:58Z, lease until 03:01Z
 - **Week:** 57% used, 78.8M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:03Z, 0 min before this update
+- **Last run:** 00:04Z, 0 min before this update
 - **Keeper:** last ran 23:48Z, next wake 02:34Z
 
 ## Needs attention
@@ -35,7 +35,7 @@ Checks: success, Lint and slow tests: success, Python: failure, Coverage: succes
 - BLOCKED T919: plan gap reported: PLAN GAP: app/intake/src/tests/age_stop_review_missed.rs:157 (T918's test, not owned by T919) pins ("I'm 12, minutes away", U13) in KEPT_UNTIL_T919, checked by td_int_61_age_stop_review_missed_kept_until_t919; kit/prompts/T919.md:9,11 and docs/handoff/drafts/AGEFIX/RULINGS.md:24 require AGE2-017 to return None. Smallest plan change: give T919 ownership of age_stop_review_missed.rs (move that one row to its false-stop rows, with a decisions.md entry). The other three rows stay Under13 (RULINGS.md section 5). Reviewer confirmed.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T919 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 7 problem(s) on tasks still to run (+369 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+369 on DONE tasks); first: T922: measures 48% of the window, over its 45% limit; trim its reads or split it
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -62,34 +62,44 @@ Checks: success, Lint and slow tests: success, Python: failure, Coverage: succes
 
 ### Plan and harness merges on main
 - 21:59Z Plan: T920 drops its line cite into the shared lib.rs; T849 plan fix (D-6207) (#1615)
+- 20:10Z Plan: T922, T923 texting-rule fixes, vectors first (D-6192) (#1609)
+- 19:47Z Plan: T918, T919, T921 in claim_first right after T917 (D-6191) (#1608)
+- 19:37Z Plan: AGEFIX T918/T919 (D-6186); DRAFTS-16 + T920 (D-6187); T921 (D-6188); D-6189 (#1606)
+- 17:49Z Plan: delta re-review on (D-6173); T917 acceptance fixes (D-6174); TOKEN-STUDY rulings (D-6175) (#1603)
+- 15:52Z Plan: DRAFTS-12/13 wired, T915/T916/T917 added, T898 retry findings (D-6157 to D-6166) (#1599)
+- 13:16Z Plan: two lanes (D-6144); DRAFTS-10 and DRAFTS-11 wired (D-6145, D-6146) (#1598)
+- 06:51Z Plan: clear T914's plan gap by dropping D-723 and D-2007 from its decisions (D-6128) (#1592)
+- 04:51Z Plan: Fable efficiency rulings (T914, Sonnet for T880/T761, bundling rule); DRAFTS-5 to 9 wired (D-6115, D-6117) (#1590)
+- 02:36Z Plan: T913, PF-NEXT8F/CR-T910 fixes (D-6103); speed and token plan, DRAFTS-3/4B (D-6104) (#1584)
+- 02:28Z Plan: PF-AGE-V3 and AGE-RECHECK child-safety fixes for T905, T911, T898, T912, T899, T906; DRAFTS-4A (D-6102) (#1582)
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 352 of 736 (47.8%) · partial 375 · unstarted 9
+**Requirements verified:** 467 of 736 (63.5%) · partial 260 · unstarted 9
 **Tasks merged (throughput only):** 724 of 855
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 21 | 14 | 0 | 35 |
-| ai | 7 | 19 | 3 | 29 |
-| businesses | 27 | 30 | 1 | 58 |
-| calls | 17 | 8 | 0 | 25 |
-| consent | 10 | 25 | 0 | 35 |
-| fees | 20 | 32 | 0 | 52 |
-| intake | 10 | 33 | 1 | 44 |
-| job-cards | 15 | 9 | 0 | 24 |
-| licensing | 32 | 16 | 0 | 48 |
-| lifecycle | 21 | 7 | 0 | 28 |
-| messaging | 21 | 24 | 0 | 45 |
-| ops-recovery | 18 | 35 | 1 | 54 |
-| privacy | 9 | 22 | 0 | 31 |
-| quiet-hours | 1 | 8 | 0 | 9 |
-| quotes-pick | 30 | 26 | 0 | 56 |
+| accessibility | 30 | 5 | 0 | 35 |
+| ai | 11 | 15 | 3 | 29 |
+| businesses | 36 | 21 | 1 | 58 |
+| calls | 18 | 7 | 0 | 25 |
+| consent | 14 | 21 | 0 | 35 |
+| fees | 24 | 28 | 0 | 52 |
+| intake | 11 | 32 | 1 | 44 |
+| job-cards | 16 | 8 | 0 | 24 |
+| licensing | 40 | 8 | 0 | 48 |
+| lifecycle | 23 | 5 | 0 | 28 |
+| messaging | 23 | 22 | 0 | 45 |
+| ops-recovery | 37 | 16 | 1 | 54 |
+| privacy | 13 | 18 | 0 | 31 |
+| quiet-hours | 2 | 7 | 0 | 9 |
+| quotes-pick | 38 | 18 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 11 | 41 | 3 | 55 |
-| terms | 29 | 6 | 0 | 35 |
-| website | 16 | 14 | 0 | 30 |
-| wording | 27 | 5 | 0 | 32 |
+| security | 26 | 26 | 3 | 55 |
+| terms | 35 | 0 | 0 | 35 |
+| website | 29 | 1 | 0 | 30 |
+| wording | 31 | 1 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
@@ -109,7 +119,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T922 (lease until 2026-12-01T03:00:28Z)
+- T922 (lease until 2026-12-01T03:04:34Z)
 - lane 2: T862 (lease until 2026-12-01T03:01:10Z)
 
 ## Last usage reading
