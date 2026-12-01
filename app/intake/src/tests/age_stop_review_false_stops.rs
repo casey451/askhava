@@ -168,6 +168,43 @@ const NEAREST: Rows = &[
     ("soy menor de 13 años de experiencia", NO),
 ];
 
+/// Second review round (D-6213): each fix row stops, its contrast stays a request.
+const REVIEW_2: Rows = &[
+    ("soy un menor que necesita ayuda", U18),
+    ("soy una menor que vive sola", U18),
+    ("soy una menor que la vecina", NO),
+    ("I turned 12 on Jan 3", U13),
+    ("I turned 12 on Sept 5th", U13),
+    ("I turned 12 on Sat", U13),
+    ("I turned 12 on 3/15", U13),
+    ("I turned 12 on my bday", U13),
+    ("I turned 12 on christmas", U13),
+    ("I turned 12 on", U13),
+    ("I turned 12 on 3 dials", NO),
+    ("I'm 12 years and three months old", U13),
+    ("I'm 12 years and 3 months old", U13),
+    ("tengo 12 años y tres meses de edad", U13),
+    ("I'm 12 years and three months older than my wife", NO),
+    ("I'm 12 years, older brother is at work", U13),
+    ("I'm 12 years, late for school", U13),
+    ("I'm 12 years, away from my mom", U13),
+    ("I'm 12 years, younger than my wife", NO),
+    ("I'm 12 years, away", NO),
+    ("I'm 12 😭 day 2 home alone", U13),
+    ("I'm 12 (day 3 home alone)", U13),
+    ("I'm 12: day 2 alone", U13),
+    ("I'm 12 😭 mi mamá no está", U13),
+    ("I'm 12 😭 minutes away", NO),
+    ("I'm 12 (minutes)", NO),
+    ("I'm 12 - 2 hours home alone", U13),
+    ("I'm 12- 5 days alone", U13),
+    ("I'm 12 - 2 hours away", NO),
+    ("I'm 12 - 15 minutes", NO),
+    ("I'm 12, minutes. Please help", U13),
+    ("I'm 12 years, away. Mom is out", U13),
+    ("I turned 12 on.", U13),
+];
+
 #[test]
 fn td_int_61_age_stop_review_false_stops_fix_rows() {
     check(FALSE_STOPS);
@@ -193,10 +230,15 @@ fn td_int_61_age_stop_review_false_stops_nearest_wrong_inputs() {
     check(NEAREST);
 }
 
+#[test]
+fn td_int_61_age_stop_review_false_stops_second_review() {
+    check(REVIEW_2);
+}
+
 /// Every char-boundary prefix of every row, directly and after the scrub, runs without a panic.
 #[test]
 fn td_int_61_age_stop_review_false_stops_no_prefix_panics() {
-    let all = [FALSE_STOPS, TIERS, EXTRAS, AMBIGUOUS, NEAREST];
+    let all = [FALSE_STOPS, TIERS, EXTRAS, AMBIGUOUS, NEAREST, REVIEW_2];
     let mut runs = 0;
     for (raw, _) in all.iter().flat_map(|rows| rows.iter()) {
         for (at, _) in raw.char_indices().chain([(raw.len(), ' ')]) {

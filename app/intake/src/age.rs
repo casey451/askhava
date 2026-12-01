@@ -69,18 +69,22 @@ const MONTHS: &[&str] = &[
     "october", "november", "december", "enero", "febrero", "marzo", "abril", "mayo", "junio",
     "julio", "agosto", "septiembre", "setiembre", "octubre", "noviembre", "diciembre",
 ];
-/// Comparison and duration words that end an own-age reading after a bare year unit and a mark
-/// (D-6186), folded.
-#[rustfmt::skip]
-const COMPARE: &[&str] = &[
-    "older", "younger", "into", "behind", "ago", "away", "late", "sober", "married",
-];
 /// Marks that end a sentence: a comparison word after one starts a new clause (D-6186).
 const SENTENCE_END: &[&str] = &[".", "?", "!"];
-/// Weekdays after `on`: a birthday-calendar boundary after `I turned` (D-6186), folded.
+/// Weekdays, month and day abbreviations, birthdays and holidays after `on`: a birthday-calendar
+/// boundary after `I turned` (D-6186, D-6213), folded.
 #[rustfmt::skip]
 const DAYS: &[&str] = &[
-    "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+    "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "mon", "tue",
+    "tues", "wed", "thu", "thur", "thurs", "fri", "sat", "sun", "jan", "feb", "mar", "apr", "jun",
+    "jul", "aug", "sep", "sept", "oct", "nov", "dec", "birthday", "bday", "christmas", "xmas",
+    "easter", "halloween", "thanksgiving",
+];
+/// A Spanish word after `menor que` that names the person compared ("menor que mi hermano").
+#[rustfmt::skip]
+const QUE_PERSON: &[&str] = &[
+    "mi", "mis", "tu", "tus", "su", "sus", "el", "la", "los", "las", "yo", "ella", "ellas",
+    "ellos", "usted", "nuestro", "nuestra", "nuestros", "nuestras",
 ];
 /// The most separator lexemes (a colon or emoji pieces) one bridge crosses (D-6186).
 const MAX_SEPS: usize = 3;
@@ -660,7 +664,10 @@ fn menor_form(t: &Text, j: usize, cut: bool) -> Option<(Option<AgeStop>, usize)>
         let (n, e) = under_claim(t, k + 2, None, cut)?;
         return Some((under_tier(n), e));
     }
-    let generic = (k > j && !t.is(k + 1, "que")) || strict(t, k + 1, false);
+    let compared = t.is(k + 1, "que")
+        && (t.kind(k + 2) == Some(Kind::Cut)
+            || t.word(k + 2).is_some_and(|w| QUE_PERSON.contains(&w)));
+    let generic = (k > j && !compared) || strict(t, k + 1, false);
     generic.then_some((Some(AgeStop::Under18), k + 1))
 }
 
@@ -856,15 +863,12 @@ fn skip_ish(t: &Text, k: usize) -> usize {
 fn no_age_after(t: &Text, k: usize, val: u32) -> bool {
     let non_age = |i| t.longest(i, NON_AGE.iter().copied()).map(|(end, _)| end);
     let comma_tail =
-        t.mark(k) == Some(",") && non_age(k + 1).is_some_and(|e| t.is(e, "away") || e >= t.0.len());
-    let bracket = matches!(t.mark(k), Some("(" | "[")) && non_age(k + 1).is_some();
+        t.mark(k) == Some(",") && non_age(k + 1).is_some_and(|e| duration_tail(t, e, false));
+    let bracket = matches!(t.mark(k), Some("(" | "["))
+        && non_age(k + 1).is_some_and(|e| duration_tail(t, e, true));
     let s = skip_seps(t, k);
-    comma_list(t, k)
-        || comma_unit(t, k)
-        || range(t, k, val)
-        || comma_tail
-        || bracket
-        || (s > k && non_age(s).is_some())
+    let sep_tail = s > k && non_age(s).is_some_and(|e| duration_tail(t, e, false));
+    comma_list(t, k) || comma_unit(t, k) || range(t, k, val) || comma_tail || bracket || sep_tail
 }
 
 /// Whether a bare English year unit is followed, across marks, by a comparison or duration word
@@ -877,7 +881,19 @@ fn compared(t: &Text, unit: Unit, end: usize) -> bool {
     while g < end + MAX_SEPS && t.mark(g).is_some_and(|m| !SENTENCE_END.contains(&m)) {
         g += 1;
     }
-    g > end && t.word(g).is_some_and(|w| COMPARE.contains(&w))
+    let than = (t.is(g, "older") || t.is(g, "younger")) && t.is(g + 1, "than");
+    g > end && (than || (t.is(g, "away") && g + 1 >= t.0.len()))
+}
+
+/// The end of the text or a sentence-end mark at `k`: `I turned N on` may end here (D-6213).
+fn tail_end(t: &Text, k: usize) -> bool {
+    k >= t.0.len() || t.mark(k).is_some_and(|m| SENTENCE_END.contains(&m))
+}
+
+/// After a non-age unit ending at `e`: `away`, the end of the text, or with `bracket` a `)`
+/// (D-6213: "I'm 12 😭 day 2 home alone" stays an age).
+fn duration_tail(t: &Text, e: usize, bracket: bool) -> bool {
+    t.is(e, "away") || e >= t.0.len() || (bracket && t.mark(e) == Some(")"))
 }
 
 /// A run of three or more comma-joined numbers is no age (D-6090).
@@ -906,8 +922,12 @@ fn range(t: &Text, k: usize, val: u32) -> bool {
         return false;
     };
     let unit = matches!(read_unit(t, k + 2).0, Unit::NonAge);
-    let larger = second.text.len() <= 3 && second.text.parse::<u32>().is_ok_and(|v| v > val);
-    dash && (unit || (larger && !t.joined(k) && !t.joined(k + 2)))
+    let away = t
+        .longest(k + 2, NON_AGE.iter().copied())
+        .is_some_and(|(e, _)| t.is(e, "away"));
+    let larger = second.text.parse::<u32>().is_ok_and(|v| v > val);
+    let plain = larger && second.text.len() <= 3 && !t.joined(k) && !t.joined(k + 2);
+    dash && ((unit && (larger || away)) || plain)
 }
 
 /// The unit at `k` and the position after it; a year unit takes `and M months` or `y M meses`.
@@ -931,7 +951,14 @@ fn read_unit(t: &Text, k: usize) -> (Unit, usize) {
             .iter()
             .find_map(|u| t.phrase(m.next, u))
     });
-    (Unit::Age(AGE_UNITS[n].1), more.unwrap_or(end))
+    let unit = AGE_UNITS[n].1;
+    match more {
+        Some(m) if t.is(m, "old") => (Unit::Age(EN_FULL), m + 1),
+        Some(m) => t
+            .phrase(m, "de edad")
+            .map_or((Unit::Age(unit), m), |e| (Unit::Age(ES_FULL), e)),
+        None => (Unit::Age(unit), end),
+    }
 }
 
 /// A joined `'s` then a word right after an age unit ("I'm a 12-year-old's parent"): someone
@@ -1021,13 +1048,21 @@ fn strict(t: &Text, k: usize, turned: bool) -> bool {
     }
 }
 
-/// A weekday, a month, `my birthday` or a day of the month (`the 3rd`, `3rd`) at `k`: `I turned
-/// N on` reads only these (D-6186).
+/// A weekday, a month, a birthday or holiday (`my bday`, `christmas`), a day of the month (`the
+/// 3rd`, `3rd`), a joined date (`3/15`) or the end at `k`: `I turned N on` reads only these
+/// (D-6186, D-6213).
 fn calendar(t: &Text, k: usize) -> bool {
-    t.word(k)
+    let w = if t.is(k, "my") { k + 1 } else { k };
+    let date = t.kind(k) == Some(Kind::Num)
+        && t.joined(k + 1)
+        && matches!(t.mark(k + 1), Some("/" | "-"))
+        && t.joined(k + 2)
+        && t.kind(k + 2) == Some(Kind::Num);
+    t.word(w)
         .is_some_and(|w| DAYS.contains(&w) || MONTHS.contains(&w))
-        || t.phrase(k, "my birthday").is_some()
         || day_of_month(t, if t.is(k, "the") { k + 1 } else { k })
+        || date
+        || tail_end(t, k)
 }
 
 /// A day number 1 to 31 at `k` with a joined ordinal ending (`3rd`, `15th`).
