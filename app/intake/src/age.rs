@@ -1,5 +1,4 @@
-//! The INT-038 own-age check (T898; D-6047, D-6062, D-6087, D-6090, D-6102, D-6147 to D-6151,
-//! D-6210).
+//! The INT-038 own-age check (T898; D-6047, D-6062, D-6087, D-6090, D-6102, D-6147 to D-6151).
 //!
 //! One deterministic grammar, no AI and no confirm question, over the scrubbed words both paths
 //! pass (`rules.rs:31`, `web_chat.rs:126`). The words are cut into lexemes (folded words, digit
@@ -100,9 +99,6 @@ const NUMBERS: &[(&str, u32)] = &[
     ("dieciocho", 18), ("diesiocho", 18), ("diez y seis", 16), ("diez y siete", 17),
     ("diez y ocho", 18),
 ];
-/// Adult number words read only as a first claim before a correction ("I'm nineteen but actually
-/// 12", D-6237), folded; they give no tier themselves.
-const ADULT: &[(&str, u32)] = &[("nineteen", 19), ("diecinueve", 19), ("diesinueve", 19)];
 /// Child nouns of the `soy [un|una] <noun> de N` lead, folded.
 const CHILD_NOUNS: &[&str] = &["nino", "nina", "chico", "chica", "muchacho", "muchacha"];
 /// Words right after a bare `años` that make it a duration (D-6087, D-6102); `en` and `asi`
@@ -492,16 +488,6 @@ fn after_im(t: &Text, lead: usize, out: &mut Vec<AgeStop>) {
     found(t, claim(t, k, c), out);
 }
 
-/// `a minor`, `underage` or `under age` at a strict boundary after `I'm`: adds Under18 and
-/// returns the end of the form, where a correction may follow (INT-038, D-6237).
-fn minor(t: &Text, k: usize, out: &mut Vec<AgeStop>) -> Option<usize> {
-    let end = ["a minor", "underage", "under age"]
-        .iter()
-        .find_map(|m| t.phrase(k, m).filter(|&e| strict(t, e, false)))?;
-    out.push(AgeStop::Under18);
-    Some(end)
-}
-
 /// `under N`, `not N yet` and `not even N` (`yet` optional) after `I'm` (D-6087): adds N's tier
 /// and returns the end of the form, where a correction may follow (INT-038, D-6237).
 fn under_forms(t: &Text, j: usize, cut: bool, out: &mut Vec<AgeStop>) -> Option<usize> {
@@ -625,9 +611,8 @@ fn after_soy(t: &Text, j: usize, out: &mut Vec<AgeStop>) {
     }
 }
 
-/// `menor de edad`, `un menor` or `una menor` (optional `de edad`) and a bare `menor` at a
-/// boundary are Under18; `menor de N` reads as `under N`, also after `un` or `una` (D-6237);
-/// `menor que` is a comparison. Returns the end of the form read (the `de N` one first).
+/// `menor de edad`, `un|una menor` (optional `de edad`), a bare `menor` at a boundary: Under18;
+/// `menor de N` (also after `un|una`, D-6237) is `under N`, its end returned first; no `menor que`
 fn menor_forms(t: &Text, j: usize, cut: bool, out: &mut Vec<AgeStop>) -> Option<usize> {
     let k = if t.is(j, "un") || t.is(j, "una") {
         j + 1
@@ -668,52 +653,6 @@ fn found(t: &Text, claim: Option<(u32, usize)>, out: &mut Vec<AgeStop>) {
         out.extend(tier(age));
         chain(t, end, out);
     }
-}
-
-/// Follows corrections from a claim's end iteratively (a long chain cannot overflow the stack);
-/// each target adds its tier to the one choice, so the lowest valid tier wins (INT-038, D-6237).
-fn chain(t: &Text, mut end: usize, out: &mut Vec<AgeStop>) {
-    while let Some(k) = correction(t, end) {
-        match target(t, k, out) {
-            Some(next) => end = next,
-            None => return,
-        }
-    }
-}
-
-/// The start of a correction's target at `end`: an optional comma, `but` or `pero`, then
-/// `actually`, `really` or `en realidad` (D-6090; the comma, D-6237).
-fn correction(t: &Text, end: usize) -> Option<usize> {
-    let b = end + usize::from(t.mark(end) == Some(","));
-    if !(t.is(b, "but") || t.is(b, "pero")) {
-        return None;
-    }
-    ["actually", "really", "en realidad"]
-        .iter()
-        .find_map(|w| t.phrase(b + 1, w))
-}
-
-/// A correction's target at `k`, after up to two `I'm` hedges: an `under` or `not` form, a
-/// generic minor, a `menor` form, or a number with a full unit or the unitless boundary (N minus
-/// 1 after an N-minus-1 hedge). Adds its tier and returns its end (INT-038, D-6237).
-fn target(t: &Text, k: usize, out: &mut Vec<AgeStop>) -> Option<usize> {
-    let (h, count, minus1) = t.hedges(k, HEDGES, 2);
-    if !minus1 {
-        let form = under_forms(t, h, false, out)
-            .or_else(|| minor(t, h, out))
-            .or_else(|| menor_forms(t, h, false, out));
-        if form.is_some() {
-            return form;
-        }
-    }
-    let c = Ctx {
-        minus1,
-        hedged: count > 0,
-        ..Ctx::default()
-    };
-    let (age, end) = claim(t, h, c)?;
-    out.extend(tier(age));
-    Some(end)
 }
 
 /// One candidate at `j` after a lead: the number, its unit and the boundary after it. `None`
@@ -771,6 +710,52 @@ fn number(t: &Text, j: usize) -> Option<Num> {
     }
 }
 
+/// Follows corrections from a claim's end iteratively (a long chain cannot overflow the stack);
+/// each target adds its tier to the one choice, so the lowest valid tier wins (INT-038, D-6237).
+fn chain(t: &Text, mut end: usize, out: &mut Vec<AgeStop>) {
+    while let Some(k) = correction(t, end) {
+        match target(t, k, out) {
+            Some(next) => end = next,
+            None => return,
+        }
+    }
+}
+
+/// The start of a correction's target at `end`: an optional comma, `but` or `pero`, then
+/// `actually`, `really` or `en realidad` (D-6090; the comma, D-6237).
+fn correction(t: &Text, end: usize) -> Option<usize> {
+    let b = end + usize::from(t.mark(end) == Some(","));
+    if !(t.is(b, "but") || t.is(b, "pero")) {
+        return None;
+    }
+    ["actually", "really", "en realidad"]
+        .iter()
+        .find_map(|w| t.phrase(b + 1, w))
+}
+
+/// A correction's target at `k`, after up to two `I'm` hedges: an `under` or `not` form, a
+/// generic minor, a `menor` form, or a number with a full unit or the unitless boundary (N minus
+/// 1 after an N-minus-1 hedge). Adds its tier and returns its end (INT-038, D-6237).
+fn target(t: &Text, k: usize, out: &mut Vec<AgeStop>) -> Option<usize> {
+    let (h, count, minus1) = t.hedges(k, HEDGES, 2);
+    if !minus1 {
+        let form = under_forms(t, h, false, out)
+            .or_else(|| minor(t, h, out))
+            .or_else(|| menor_forms(t, h, false, out));
+        if form.is_some() {
+            return form;
+        }
+    }
+    let c = Ctx {
+        minus1,
+        hedged: count > 0,
+        ..Ctx::default()
+    };
+    let (age, end) = claim(t, h, c)?;
+    out.extend(tier(age));
+    Some(end)
+}
+
 /// An adult number word at `j` ([`ADULT`]), read only by [`claim`] so a correction after it is
 /// followed (D-6237).
 fn adult(t: &Text, j: usize) -> Option<Num> {
@@ -782,6 +767,20 @@ fn adult(t: &Text, j: usize) -> Option<Num> {
         one: false,
     })
 }
+
+/// `a minor`, `underage` or `under age` at a strict boundary after `I'm`: adds Under18 and
+/// returns the end of the form, where a correction may follow (INT-038, D-6237).
+fn minor(t: &Text, k: usize, out: &mut Vec<AgeStop>) -> Option<usize> {
+    let end = ["a minor", "underage", "under age"]
+        .iter()
+        .find_map(|m| t.phrase(k, m).filter(|&e| strict(t, e, false)))?;
+    out.push(AgeStop::Under18);
+    Some(end)
+}
+
+/// Adult number words read only as a first claim before a correction ("I'm nineteen but actually
+/// 12", D-6237), folded; they give no tier themselves.
+const ADULT: &[(&str, u32)] = &[("nineteen", 19), ("diecinueve", 19), ("diesinueve", 19)];
 
 /// A digit run at `j` (D-6090): a joined comma or point then digits is a decimal (its whole part
 /// counts) unless the comma has exactly three digits after it; a joined `-` or `/` is a range.
