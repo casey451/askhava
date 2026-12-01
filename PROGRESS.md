@@ -13036,3 +13036,4 @@
 - 2026-12-01T22:07:58Z runner 1a1a134d5812 (manual): {}
 - 2026-12-01T22:15:30Z runner 1a1a134d5812 (actions): {"T958": "None -> QUEUED", "T959": "None -> QUEUED", "T960": "None -> QUEUED", "T961": "None -> QUEUED", "T962": "None -> QUEUED", "T955": "None -> QUEUED", "T956": "None -> QUEUED", "T957": "None -> QUEUED", "T963": "None -> QUEUED", "T964": "None -> QUEUED"}
 - 2026-12-01T22:16:24Z runner 378fd9b1571c (actions): {}
+- 2026-12-01T22:17:21Z runner 1a1a134d5812 (actions): {"T925": "QUEUED -> IN_PROGRESS"}; T925 estimated 967k tokens (calibrated); week has 54.1M left (no five-hour budget, D-3056) after 1.9M still running in another lane (session_reading 2026-12-01T22:03:05Z (week)); claimed
