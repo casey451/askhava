@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-01T07:31:55Z by runner 5a152c3b342b (actions).
+Updated 2026-12-01T07:32:21Z by runner 3d7414e09e7c (actions).
 
 **Building: T937 in progress since 05:52Z; 728 of 873 done; week 62% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 728 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T937 claimed 05:52Z, lease until 10:29Z
+- **Lane:** lane 1: T937 claimed 05:52Z, lease until 10:29Z; lane 2: T919 claimed 07:32Z, lease until 10:32Z
 - **Week:** 62% used, 69.6M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 07:31Z, 0 min before this update
 - **Keeper:** last ran 07:31Z, next wake 07:51Z
@@ -14,7 +14,7 @@ Updated 2026-12-01T07:31:55Z by runner 5a152c3b342b (actions).
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 6 problem(s) on tasks still to run (+371 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 6 problem(s) on tasks still to run (+373 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -99,7 +99,7 @@ Updated 2026-12-01T07:31:55Z by runner 5a152c3b342b (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-01T06:26:26Z (week)): week: 124.4M used, 69.6M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-13T21:56:37Z.
+- Pacing (session_reading 2026-12-01T07:30:32Z (week)): week: 124.4M used, 69.6M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-13T23:07:55Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -115,6 +115,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T937 (lease until 2026-12-01T10:29:59Z)
+- lane 2: T919 (lease until 2026-12-01T10:32:09Z)
 
 ## Last usage reading
 - {"task": "T928", "at": "2026-12-01T07:28:57Z", "output_tokens": 14797, "input_tokens": 60, "cache_creation_input_tokens": 66583, "cache_read_input_tokens": 1040341}
