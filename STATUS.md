@@ -1,18 +1,17 @@
 # Ask Hava build status
 
-Updated 2026-12-01T08:46:47Z by runner f8d5eeb47838 (manual).
+Updated 2026-12-01T08:50:20Z by runner 6115a5c8b773 (actions).
 
 **Building: T940 in progress since 08:45Z; 730 of 873 done; week 63% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 730 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T940 claimed 08:45Z, lease until 11:45Z; lane 3: T929 claimed 08:09Z, lease until 11:43Z
+- **Lane:** lane 1: T940 claimed 08:45Z, lease until 11:50Z; lane 3: T929 claimed 08:09Z, lease until 11:43Z
 - **Week:** 63% used, 67.2M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 08:46Z, 0 min before this update
+- **Last run:** 08:46Z, 3 min before this update
 - **Keeper:** last ran 08:39Z, next wake 08:59Z
 
 ## Needs attention
-- CLAIMS STOPPED: nightly success on 9adeeef6d2ed, failures_since_green 0; no stage passed its exit test
 - BLOCKED T919: Second reviewer (head 6ef530b6a3a4224897743b50a995de5b01d98e54) FINDINGS: monotonic rule broken, some own-age stops on main lost.
 age.rs:904 the new months(number(t, end + 1)) branch in read_unit with the strict boundary check at age.rs:682 in claim: word months ("three months") now read past old/de edad, so in a strict-boundary context (cut after I'm/im with no strong lead, or the I have lead) the boundary runs on the word after old; a non-boundary word loses the stop.
 Under13 on main, None on head (directly and after scrub): "I'm [removed] 12 years and three months old looking for a plumber"; "I'm [removed] twelve years and three months old looking for a plumber"; "I'm [removed] 12 yo and three months old looking for a plumber"; "I have 12 years of age and three months old looking for a plumber"; "I have 12 años and three months de edad looking for a plumber"; "im [removed] 10 anos and three months de edad xyz". About 6,384 less protective results in a 593k differential, all from this one cause.
@@ -77,31 +76,31 @@ Prior round's finding (tengo ... meses old) is fixed. but|pero with actually|rea
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
+**Requirements verified:** 431 of 736 (58.6%) · partial 296 · unstarted 9
 **Tasks merged (throughput only):** 730 of 873
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 0 | 35 | 0 | 35 |
-| ai | 0 | 26 | 3 | 29 |
-| businesses | 0 | 57 | 1 | 58 |
-| calls | 0 | 25 | 0 | 25 |
-| consent | 0 | 35 | 0 | 35 |
-| fees | 0 | 52 | 0 | 52 |
-| intake | 0 | 43 | 1 | 44 |
-| job-cards | 0 | 24 | 0 | 24 |
-| licensing | 0 | 48 | 0 | 48 |
-| lifecycle | 0 | 28 | 0 | 28 |
-| messaging | 0 | 45 | 0 | 45 |
-| ops-recovery | 0 | 53 | 1 | 54 |
-| privacy | 0 | 31 | 0 | 31 |
-| quiet-hours | 0 | 9 | 0 | 9 |
-| quotes-pick | 0 | 56 | 0 | 56 |
-| recurring | 0 | 11 | 0 | 11 |
-| security | 0 | 52 | 3 | 55 |
-| terms | 0 | 35 | 0 | 35 |
-| website | 0 | 30 | 0 | 30 |
-| wording | 0 | 32 | 0 | 32 |
+| accessibility | 29 | 6 | 0 | 35 |
+| ai | 9 | 17 | 3 | 29 |
+| businesses | 30 | 27 | 1 | 58 |
+| calls | 9 | 16 | 0 | 25 |
+| consent | 19 | 16 | 0 | 35 |
+| fees | 17 | 35 | 0 | 52 |
+| intake | 11 | 32 | 1 | 44 |
+| job-cards | 15 | 9 | 0 | 24 |
+| licensing | 40 | 8 | 0 | 48 |
+| lifecycle | 21 | 7 | 0 | 28 |
+| messaging | 24 | 21 | 0 | 45 |
+| ops-recovery | 36 | 17 | 1 | 54 |
+| privacy | 8 | 23 | 0 | 31 |
+| quiet-hours | 2 | 7 | 0 | 9 |
+| quotes-pick | 35 | 21 | 0 | 56 |
+| recurring | 10 | 1 | 0 | 11 |
+| security | 21 | 31 | 3 | 55 |
+| terms | 35 | 0 | 0 | 35 |
+| website | 29 | 1 | 0 | 30 |
+| wording | 31 | 1 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
@@ -121,7 +120,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T940 (lease until 2026-12-01T11:45:54Z)
+- T940 (lease until 2026-12-01T11:50:20Z)
 - lane 3: T929 (lease until 2026-12-01T11:43:30Z)
 
 ## Last usage reading
