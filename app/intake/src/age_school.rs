@@ -4,8 +4,9 @@
 //! scrubbed, unfolded words as `age::age_stop`. One deterministic grammar, no AI and no confirm
 //! question (D-6047 A). Each candidate joins the lowest-wins choice in `age::age_stop`.
 //!
-//! The words are cut at whitespace; each token keeps a folded key (marks dropped, so `6.º` is
-//! `6o` and `pick-up` is `pickup`), whether it is capitalised or the scrubber's `[removed]` (a
+//! The words are cut at whitespace, then at an inner `/` or dash (`high-school` reads as `high
+//! school`; `pick-up` and `drop-off` stay one key); each token keeps a folded key (marks dropped,
+//! so `6.º` is `6o` and `pick-up` is `pickup`), whether it is capitalised or the scrubber's `[removed]` (a
 //! name word before a school), and whether a clause ends after it (`,` `.` `;` `!` `?`). A token
 //! with no letters or digits (an emoji, a lone mark) is dropped; a lone clause mark ends the
 //! clause of the word before it.
@@ -65,6 +66,8 @@ const FIRST_PERSON: &[&str] = &["voy", "vengo", "vine", "ando", "estoy", "paso"]
 const ERRAND: &[&str] = &["recoger", "dejar", "por"];
 /// Keys right after a school form that make it a pick-up, not the sender's school (D-6102).
 const PICKUP: &[&str] = &["pickup", "dropoff"];
+/// Dashes that join two words into one token (`high-school`, `5th-grader`, D-6283).
+const DASHES: [char; 4] = ['-', '\u{2010}', '\u{2011}', '\u{2013}'];
 /// Marks that end a clause.
 const CLAUSE_MARKS: [char; 5] = [',', '.', ';', '!', '?'];
 
@@ -81,7 +84,7 @@ pub(crate) fn school_stop(words: &str) -> Option<AgeStop> {
 /// Cuts the scrubbed words into [`Word`]s.
 fn read(words: &str) -> Vec<Word> {
     let mut out: Vec<Word> = Vec::new();
-    for raw in words.split_whitespace() {
+    for raw in words.split_whitespace().flat_map(split_joined) {
         let key = fold(raw).replace(' ', "").replace('º', "o");
         let clause_end = raw.ends_with(CLAUSE_MARKS);
         if key.is_empty() {
@@ -98,6 +101,21 @@ fn read(words: &str) -> Vec<Word> {
         });
     }
     out
+}
+
+/// `raw` cut at each inner `/` and dash, so `high-school` and `school/college` read as two words;
+/// a piece that folds to `pickup` or `dropoff` stays whole (INT-038, D-6283).
+fn split_joined(raw: &str) -> Vec<&str> {
+    raw.split('/')
+        .flat_map(|piece| {
+            let joined = fold(piece).replace(' ', "");
+            if PICKUP.contains(&joined.as_str()) {
+                vec![piece]
+            } else {
+                piece.split(DASHES).collect()
+            }
+        })
+        .collect()
 }
 
 /// The key at `i`, or `""` past the end.
@@ -146,22 +164,23 @@ fn english_at(w: &[Word], i: usize) -> Option<AgeStop> {
         return match key(w, k) {
             "in" if key(w, k + 1) == "the" => en_grade(w, k + 2).map(|(s, _)| s),
             "in" => en_school(w, k + 1, true).map(|(s, _)| s),
-            "attending" => attended(w, k + 1),
+            "attending" => attended(w, k + 1, true),
             "a" => im_a(w, k + 1),
             _ => None,
         };
     }
     match (key(w, i), key(w, i + 1), key(w, i + 2)) {
-        ("i", "go", "to") => attended(w, i + 3),
-        ("i", "attend", _) => attended(w, i + 2),
+        ("i", "go", "to") => attended(w, i + 3, false),
+        ("i", "attend", _) => attended(w, i + 2, false),
         _ => None,
     }
 }
 
 /// After `I go to`, `I attend`, `I'm attending` or `I'm a student at`: up to three name words
-/// (capitalised or `[removed]`), then a school form or `<Name> Elementary`; `to pick`, `to drop`
-/// or `graduation` right after it is no stop (D-6087, D-6102).
-fn attended(w: &[Word], at: usize) -> Option<AgeStop> {
+/// (capitalised or `[removed]`), then a school form or `<Name> Elementary`; `to pick` or `to drop`
+/// right after it is no stop, and `graduation` only when `graduation_ok` (the `I'm attending`
+/// lead; D-6087, D-6102, D-6284).
+fn attended(w: &[Word], at: usize, graduation_ok: bool) -> Option<AgeStop> {
     let form = |k: usize| en_school(w, k, false).or_else(|| named_elementary(w, at, k));
     let mut k = at;
     while k < at + 3 && w.get(k).is_some_and(|x| x.name_like) && form(k).is_none() {
@@ -169,7 +188,7 @@ fn attended(w: &[Word], at: usize) -> Option<AgeStop> {
     }
     let (stop, end) = form(k)?;
     let passes = (key(w, end) == "to" && matches!(key(w, end + 1), "pick" | "drop"))
-        || key(w, end) == "graduation";
+        || (graduation_ok && key(w, end) == "graduation");
     (!passes).then_some(stop)
 }
 
@@ -190,7 +209,7 @@ fn im_a(w: &[Word], k: usize) -> Option<AgeStop> {
         ("freshman" | "sophomore", "in") => {
             (key(w, k + 2) == "high" && key(w, k + 3) == "school").then_some(AgeStop::Under18)
         }
-        ("student", "at" | "in") => attended(w, k + 2),
+        ("student", "at" | "in") => attended(w, k + 2, false),
         _ => None,
     };
     er.or_else(|| {
