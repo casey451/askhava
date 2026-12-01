@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T923",
+ "current": "T912",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -130972,12 +130972,12 @@
     "T917",
     "T918"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 1,
    "slug": "age-stop-school",
    "type": "build",
    "stage": "5",
-   "attempt_started_at": "2026-12-01T09:44:49Z",
+   "attempt_started_at": "2026-12-01T10:37:55Z",
    "lane": "2",
    "decision_ids": [
     6281,
@@ -130986,38 +130986,7 @@
     6284,
     6285
    ],
-   "progress": [
-    {
-     "at": "2026-12-01T10:01:40Z",
-     "attempt": 1,
-     "note": "worker done; done: T912 code+tests committed; next: suites then review; tests: age_stop 315 pass; turns: 35"
-    },
-    {
-     "at": "2026-12-01T10:05:25Z",
-     "attempt": 1,
-     "note": "T912 review: tests pass; probing hyphenated school forms against main"
-    },
-    {
-     "at": "2026-12-01T10:08:00Z",
-     "attempt": 1,
-     "note": "review round 1 found 2 findings; done: worker+reviewer; next: fix-round worker; tests: age_stop 315 pass; turns: 54"
-    },
-    {
-     "at": "2026-12-01T10:10:00Z",
-     "attempt": 1,
-     "note": "fixes; done: split hyphen/slash tokens, graduation only after I'm attending, 17 rows; next: clippy, integration, docs; tests: intake 486 pass; turns: 6"
-    },
-    {
-     "at": "2026-12-01T10:20:18Z",
-     "attempt": 1,
-     "note": "fix round done; done: fix commit 0388b99f3; next: suites then reviewer 2; tests: intake 486 pass; turns: 70"
-    },
-    {
-     "at": "2026-12-01T10:23:12Z",
-     "attempt": 1,
-     "note": "T912 review: tests pass; probing punctuation-joined and to-pick-up forms, two findings likely"
-    }
-   ],
+   "progress": [],
    "last_failure": "Reviewer 2 on head 0388b99f3b32010b00b3deafbf63b7522e3e9132 ended FINDINGS:\n1. app/intake/src/age_school.rs:87: a clause mark with no space after it glues the next word onto the school word; regression from main. \"I'm in high school,my mom is at work\", \"I'm in middle school...my mom is out\", \"I'm in 5th grade:my mom\", \"estoy en la primaria,mi mam\u00e1 no est\u00e1\" give None (should stop). Fix: also cut each token at inner non-alphanumeric marks other than apostrophe or \u00ba/\u00b0 (, . ; : ! ? ( )), a clause mark setting clause_end on the piece before it; add stop rows.\n2. app/intake/src/age_school.rs:190: \"to pick-up\"/\"to pickup\"/\"to drop-off\" after a school form gives a false stop because only key \"pick\"|\"drop\" matches while split_joined keeps \"pickup\" whole. \"I go to elementary school to pick-up my son\" gives Under13 (main: None). Fix: matches!(key(w, end + 1), \"pick\" | \"drop\" | \"pickup\" | \"dropoff\"); add no-stop rows; log the reading in docs/decisions.md.",
    "history": [
     {
@@ -134032,7 +134001,7 @@
    "cache_read_input_tokens": 4965618,
    "cache_creation_input_tokens": 262429
   },
-  "source": "session_reading 2026-12-01T09:59:31Z (week)",
+  "source": "session_reading 2026-12-01T10:26:09Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -143153,7 +143122,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T10:36:38Z",
+ "updated_at": "2026-12-01T10:38:07Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -143254,13 +143223,6 @@
  "runner_sha": "9bdbb4e49a9447a7a13ca54f771f5a825bd87e25",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "eb48261d849180d735a72610731b9bc88696a3f1",
-   "ok": true,
-   "at": "2026-12-01T01:03:18Z",
-   "why": "start routine (background, ancestor of 1e35ea50dea8)",
-   "seconds": 1063
-  },
   {
    "sha": "1e35ea50dea8cd630fea8d518b8edded914dd343",
    "ok": true,
@@ -143408,24 +143370,32 @@
    "why": "start routine (ancestry reuse of e30ff73aad38, 2026-12-01T09:44:49Z)",
    "reused": "2026-12-01T09:44:49Z",
    "base": "e30ff73aad38ba8bd58653403b030477685d30e5"
+  },
+  {
+   "sha": "9bdbb4e49a9447a7a13ca54f771f5a825bd87e25",
+   "ok": true,
+   "at": "2026-12-01T10:37:55Z",
+   "why": "start routine (ancestry reuse of e30ff73aad38, 2026-12-01T09:44:49Z)",
+   "reused": "2026-12-01T09:44:49Z",
+   "base": "e30ff73aad38ba8bd58653403b030477685d30e5"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T923 estimated 1.1M tokens (calibrated); week has 67.2M left (no five-hour budget, D-3056) after 804k still running in another lane (session_reading 2026-12-01T09:59:31Z (week)); claimed",
-  "at": "2026-12-01T10:11:23Z",
+  "last": "T912 estimated 804k tokens (calibrated); week has 66.9M left (no five-hour budget, D-3056) after 1.1M still running in another lane (session_reading 2026-12-01T10:26:09Z (week)); claimed",
+  "at": "2026-12-01T10:37:55Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 126803668,
+    "used": 127142998,
     "budget": 194000000,
-    "left": 67196332,
+    "left": 66857002,
     "resets_at": "2026-12-03T17:00:00Z"
    }
   },
   "remaining_estimate": 350007439,
-  "projected_finish": "2026-12-14T01:17:21Z"
+  "projected_finish": "2026-12-14T01:43:52Z"
  },
  "main_red_history": [
   {

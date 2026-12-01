@@ -12737,3 +12737,4 @@
 - 2026-12-01T10:26:10Z runner 0388b99f3b32 (actions): {}
 - 2026-12-01T10:26:58Z runner e30ff73aad38 (actions): {}
 - 2026-12-01T10:36:38Z runner 9bdbb4e49a94 (actions): {}
+- 2026-12-01T10:38:07Z runner 9bdbb4e49a94 (actions): {"T912": "QUEUED -> IN_PROGRESS"}; T912 estimated 804k tokens (calibrated); week has 66.9M left (no five-hour budget, D-3056) after 1.1M still running in another lane (session_reading 2026-12-01T10:26:09Z (week)); claimed
