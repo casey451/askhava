@@ -1,0 +1,790 @@
+//! TESTS-STEPUP: D-5314/D-6246/D-6255, SEC-024/SEC-038, BIZ-040/BIZ-043.
+//! Real address and Verify routes; fake data only. D-5298 explicitly exempts confirmation
+//! from a second step-up. The `policy_` tests are proposed stricter acceptance vectors,
+//! not evidence that current main violates that decision. No production changes.
+
+use std::net::SocketAddr;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+
+use askhava_adapters::api::{
+    AdapterError, CodeChannel, Email, EmailAdapter, IdempotencyKey, VerifyAdapter,
+};
+use askhava_businesses::api::{
+    Acting, BACKUP_CHANGED_KIND, CHANGED_KIND, NoticePurpose, Roles, add_member, add_owner, create,
+    has_fresh_step_up, notice_addresses, record_session_step_up, record_step_up, step_up_record,
+};
+use askhava_core::api::{MIGRATOR, SystemClock, WorkerId, claim};
+use askhava_messaging::api::{DailyLimit, MailboxCodeSender, MailboxKind};
+use askhava_ops::api::{EXPORT_PAGE_MAX, export_audit};
+use askhava_portals::api::{
+    ADDRESS_CONFIRM_ROUTE, ADDRESS_REQUEST_ROUTE, BACKUP_REMOVE_ROUTE,
+    BUSINESS_STEP_UP_CHECK_ROUTE, BUSINESS_STEP_UP_ROUTE, BUSINESS_STEP_UP_SEND_ROUTE,
+    BusinessPrincipal, CodeAddress, CodeFuture, CodeTo, CookieJar, PortalsError, SIGNIN_LINK_ROUTE,
+    SIGNIN_ROUTE, SignIn, SignInAddress, SignInMail, StepUpCodes, business_principal, csrf_token,
+    ensure_pre_session, signin_post, signin_request,
+};
+use askhava_privacy::api::{Vault, mailbox_for, mailboxes_of};
+use askhava_server::address_changes::AddressParts;
+use askhava_server::{Hooks, RouterParts, build_router};
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::extract::ConnectInfo;
+use axum::http::{HeaderMap, Method, Request, header};
+use axum::routing::post;
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use secrecy::{ExposeSecret, SecretString};
+use sqlx::types::Uuid;
+use sqlx::{PgConnection, PgPool};
+use tower::ServiceExt;
+
+const HOST: &str = "askhava.test";
+const SECRET: &str = "fake-id-secret-for-address-tests-0123456789abcdef";
+
+/// Test vault with fake keys.
+fn vault() -> Vault {
+    let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
+    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    Vault::new(&key(0x52), &key(0x62), &url).expect("vault")
+}
+
+/// Every email the fake provider was handed: (to, text).
+#[derive(Clone, Default)]
+struct FakeMail(Arc<Mutex<Vec<(String, String)>>>);
+
+impl FakeMail {
+    /// Snapshot the fake provider.
+    fn sent(&self) -> Vec<(String, String)> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// The 6-digit code in the last email to `to`.
+    fn code_to(&self, to: &str) -> String {
+        let (_, text) = (self.sent().into_iter().rev())
+            .find(|(t, _)| t == to)
+            .expect("a code emailed");
+        let mut runs = text.split(|c: char| !c.is_ascii_digit());
+        runs.find(|r| r.len() == 6).expect("a code").to_owned()
+    }
+}
+
+impl EmailAdapter for FakeMail {
+    /// Record a delivered fake email.
+    async fn send_email(&self, _: &IdempotencyKey, e: &Email<'_>) -> Result<String, AdapterError> {
+        let mut sent = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        sent.push((e.to.to_owned(), e.text.to_owned()));
+        Ok(format!("re_fake_{}", sent.len()))
+    }
+
+    /// No external provider.
+    async fn remove_suppression(&self, _: &IdempotencyKey, _: &str) -> Result<(), AdapterError> {
+        Ok(())
+    }
+}
+
+/// A fake Verify counting its sends and checks; only [`RIGHT`] is right.
+#[derive(Clone, Default)]
+struct FakeVerify {
+    sends: Arc<AtomicUsize>,
+    checks: Arc<AtomicUsize>,
+}
+
+impl VerifyAdapter for FakeVerify {
+    /// Record a fake Verify send.
+    async fn send_code(
+        &self,
+        _: &IdempotencyKey,
+        _: &str,
+        _: CodeChannel,
+    ) -> Result<String, AdapterError> {
+        self.sends.fetch_add(1, Ordering::SeqCst);
+        Ok("VE0000".to_owned())
+    }
+
+    /// Only the fake right code succeeds.
+    async fn check_code(&self, _: &str, code: &str) -> Result<bool, AdapterError> {
+        self.checks.fetch_add(1, Ordering::SeqCst);
+        Ok(code == RIGHT)
+    }
+}
+
+/// Every member's code goes to one fake phone.
+struct FakeAddress;
+
+impl CodeAddress for FakeAddress {
+    /// Return the fake destination.
+    fn code_to<'a>(
+        &'a self,
+        _: &'a mut PgConnection,
+        _: sqlx::types::Uuid,
+    ) -> CodeFuture<'a, Result<CodeTo, PortalsError>> {
+        Box::pin(async { Ok(CodeTo::Phone(SecretString::from("+19285550123".to_owned()))) })
+    }
+}
+
+const RIGHT: &str = "246810";
+const NEW: &str = "new@example.invalid";
+const SPARE: &str = "spare@example.invalid";
+
+/// Assemble both real route families with the two fake providers.
+fn app(pool: &PgPool, mail: &FakeMail, verify: &FakeVerify) -> Router {
+    let postal = ("PO Box 1234, Faketown, AZ 00000", MailboxKind::PoBox);
+    let limit = DailyLimit::new(100, 90).expect("limit");
+    let secret = || SecretString::from(SECRET.to_owned());
+    let sender = MailboxCodeSender::new(secret(), mail.clone(), postal, limit).expect("mailer");
+    let codes = StepUpCodes::new(verify.clone(), FakeAddress, secret());
+    let hooks: Hooks = (None, None, None, None);
+    let parts = RouterParts::from(hooks)
+        .with_step_up(Some(codes))
+        .with_address_changes(Some(AddressParts::new(vault(), secret(), Some(sender))));
+    build_router(pool.clone(), Router::new(), parts)
+}
+
+/// Build a same-origin CSRF-valid request for the selected browser.
+fn request(path: &str, jar: &CookieJar, body: &str) -> Request<Body> {
+    let csrf = csrf_token(jar).expect("csrf");
+    let cookies: Vec<String> = jar
+        .iter()
+        .map(|c| format!("{}={}", c.name(), c.value()))
+        .collect();
+    let mut request = Request::builder()
+        .method(Method::POST)
+        .uri(path)
+        .header(header::HOST, HOST)
+        .header(header::COOKIE, cookies.join("; "))
+        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .header("sec-fetch-site", "same-origin")
+        .header(header::ORIGIN, format!("https://{HOST}"))
+        .body(Body::from(format!("csrf={csrf}{body}")))
+        .expect("request");
+    let peer = SocketAddr::from(([203, 0, 113, 9], 40_000));
+    request.extensions_mut().insert(ConnectInfo(peer));
+    request
+}
+
+/// An answer as the cases judge it: status, `Location`, `no-store`, body.
+struct Reply {
+    status: u16,
+    location: String,
+    no_store: bool,
+    text: String,
+    cookies: Vec<String>,
+}
+
+/// Collect the route response without logging its body.
+async fn answer(app: &Router, request: Request<Body>) -> Reply {
+    let response = app.clone().oneshot(request).await.expect("answer");
+    let (parts, body) = response.into_parts();
+    let header = |name| {
+        parts
+            .headers
+            .get(name)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("")
+    };
+    let (location, cache) = (
+        header(header::LOCATION).to_owned(),
+        header(header::CACHE_CONTROL),
+    );
+    let cookies = (parts.headers.get_all(header::SET_COOKIE).iter())
+        .filter_map(|v| v.to_str().ok()?.split(';').next().map(str::to_owned))
+        .filter(|pair| !pair.ends_with('='))
+        .collect();
+    let bytes = to_bytes(body, 1 << 22).await.expect("body");
+    Reply {
+        status: parts.status.as_u16(),
+        location,
+        no_store: cache.contains("no-store"),
+        text: String::from_utf8_lossy(&bytes).into_owned(),
+        cookies,
+    }
+}
+
+/// The one sign-in address of one person; the link it "emails" is kept.
+struct OneMail {
+    to: SignInAddress,
+    sent: Mutex<Option<String>>,
+}
+
+impl SignInMail for OneMail {
+    /// Return the fixture member.
+    async fn addresses(
+        &self,
+        _: &mut PgConnection,
+        _: &str,
+    ) -> Result<Vec<SignInAddress>, PortalsError> {
+        Ok(vec![self.to])
+    }
+
+    /// Capture the fixture link.
+    async fn send_link(
+        &self,
+        _: &mut PgConnection,
+        _: SignInAddress,
+        link: &SecretString,
+    ) -> Result<(), PortalsError> {
+        let token = link.expose_secret().rsplit('/').next().map(str::to_owned);
+        *self.sent.lock().unwrap_or_else(PoisonError::into_inner) = token;
+        Ok(())
+    }
+}
+
+/// `to`'s person signed in through `portals`' emailed link (D-1724).
+async fn business_jar(pool: &PgPool, to: SignInAddress) -> CookieJar {
+    let mail = Arc::new(OneMail {
+        to,
+        sent: Mutex::default(),
+    });
+    let routes = Router::new()
+        .route(SIGNIN_ROUTE, post(signin_request::<OneMail>))
+        .route(SIGNIN_LINK_ROUTE, post(signin_post::<OneMail>));
+    let app =
+        SignIn::new(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail)).into_router(routes);
+    let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
+    answer(
+        &app,
+        request(SIGNIN_ROUTE, &jar, "&email=zelda%40example.invalid"),
+    )
+    .await;
+    let token = mail
+        .sent
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
+    let path = format!("/b/sign-in/{}", token.expect("a link emailed"));
+    let pressed = answer(&app, request(&path, &jar, "")).await;
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        header::COOKIE,
+        pressed.cookies.join("; ").parse().expect("cookies"),
+    );
+    CookieJar::from_headers(&headers)
+}
+
+/// A person of a business: acting IDs, sign-in mailbox and signed-in cookies.
+struct Person {
+    by: Acting,
+    mailbox: Uuid,
+    jar: CookieJar,
+}
+
+/// A new business's owner at `address`, or with `owner` a member of that owner's business.
+async fn person(pool: &PgPool, owner: Option<Acting>, address: &str) -> Person {
+    let (mut db, now) = (pool.acquire().await.expect("db"), Timestamp::now());
+    let mailbox = mailbox_for(&mut db, &vault(), address)
+        .await
+        .expect("mailbox");
+    let by = match owner {
+        Some(o) => {
+            let roles = Roles::new(true, false).expect("roles");
+            let member = add_member(&mut db, o, mailbox, roles, now)
+                .await
+                .expect("member");
+            Acting {
+                business: o.business,
+                member,
+            }
+        }
+        None => {
+            let business = create(&mut db, false, now).await.expect("business");
+            let member = add_owner(&mut db, business, mailbox, now)
+                .await
+                .expect("owner");
+            Acting { business, member }
+        }
+    };
+    drop(db);
+    let jar = business_jar(
+        pool,
+        SignInAddress {
+            business: by.business,
+            mailbox,
+        },
+    )
+    .await;
+    Person { by, mailbox, jar }
+}
+
+/// SEC-038, D-5314: `p` passed a Verify code `ago` before now, in the session of `p.jar`.
+async fn stepped_up(pool: &PgPool, p: &Person, ago: SignedDuration) {
+    let (mut db, now) = (pool.acquire().await.expect("db"), Timestamp::now());
+    let at = now.checked_sub(ago).expect("time");
+    let who = business_principal(&mut db, &p.jar, now).await;
+    let id = who.expect("read").expect("signed in").session();
+    let code = record_session_step_up(&mut db, p.by, id, at);
+    code.await.expect("step-up");
+}
+
+/// The form body for `kind`, `member` and `address`.
+fn form(kind: &str, member: Uuid, address: &str) -> String {
+    format!(
+        "&member={member}&kind={kind}&address={}",
+        address.replace('@', "%40")
+    )
+}
+
+/// Post as a particular browser.
+async fn post_own(app: &Router, path: &str, p: &Person, body: &str) -> Reply {
+    answer(app, request(path, &p.jar, body)).await
+}
+
+/// The job-card notice mailboxes of `business` (backups included, BIZ-043).
+async fn card_notices(pool: &PgPool, business: Uuid) -> Vec<Uuid> {
+    let mut db = pool.acquire().await.expect("db");
+    notice_addresses(&mut db, business, NoticePurpose::Cards)
+        .await
+        .expect("notices")
+}
+
+/// Look up an expected opaque mailbox.
+async fn minted(pool: &PgPool, address: &str) -> Uuid {
+    let mut db = pool.acquire().await.expect("db");
+    mailbox_for(&mut db, &vault(), address)
+        .await
+        .expect("mailbox")
+}
+
+/// Audit actions recorded so far.
+async fn actions(pool: &PgPool) -> Vec<String> {
+    let mut db = pool.acquire().await.expect("db");
+    let rows = export_audit(&mut db, 0, EXPORT_PAGE_MAX)
+        .await
+        .expect("audit");
+    rows.into_iter()
+        .map(|row| row.action)
+        .filter(|action| {
+            matches!(action.as_str(),
+                "businesses.notice_change_requested" | "businesses.backup_change_requested"
+                | "businesses.notice_address_changed" | "businesses.backup_changed"
+                | "businesses.backup_removed")
+        })
+        .collect()
+}
+
+/// Both address notification kinds from one claim; never discard one before checking the other.
+async fn queued(pool: &PgPool) -> Vec<String> {
+    let owner = WorkerId::new(pool).await.expect("worker");
+    let later = Timestamp::from_second(1_900_000_000).expect("time");
+    let claimed = claim(pool, owner, later, SignedDuration::from_secs(60), 1000);
+    let claimed = claimed.await.expect("claim").into_iter();
+    claimed
+        .filter(|t| t.kind == CHANGED_KIND || t.kind == BACKUP_CHANGED_KIND)
+        .map(|t| t.kind)
+        .collect()
+}
+
+/// Sign into an independent browser as the same member.
+async fn other_browser(pool: &PgPool, a: &Person) -> Person {
+    let jar = business_jar(pool, SignInAddress {
+        business: a.by.business,
+        mailbox: a.mailbox,
+    }).await;
+    Person { by: a.by, mailbox: a.mailbox, jar }
+}
+
+/// Read the principal behind a real session cookie.
+async fn principal(pool: &PgPool, p: &Person) -> BusinessPrincipal {
+    let mut db = pool.acquire().await.expect("db");
+    business_principal(&mut db, &p.jar, Timestamp::now())
+        .await.expect("principal").expect("signed in")
+}
+
+/// Check freshness using the same public reader as the production gate.
+async fn fresh(pool: &PgPool, p: &Person) -> bool {
+    let who = principal(pool, p).await;
+    let mut db = pool.acquire().await.expect("db");
+    has_fresh_step_up(&mut db, p.by, who.session(), Timestamp::now())
+        .await.expect("freshness")
+}
+
+/// Verify through both served endpoints, not a database shortcut.
+async fn verify_in(pool: &PgPool, app: &Router, p: &Person, verify: &FakeVerify) {
+    let sent = post_own(app, BUSINESS_STEP_UP_SEND_ROUTE, p, "&return=%2Fb%2Fteam").await;
+    assert!(sent.status == 200 && sent.text.contains("step-up-sent"), "Verify send");
+    let body = format!("&return=%2Fb%2Fteam&code={RIGHT}");
+    let done = post_own(app, BUSINESS_STEP_UP_CHECK_ROUTE, p, &body).await;
+    assert!(done.status == 200 && done.text.contains("step-up-done"), "Verify check");
+    assert_eq!(verify.sends.load(Ordering::SeqCst), 1);
+    assert_eq!(verify.checks.load(Ordering::SeqCst), 1);
+    assert!(fresh(pool, p), "the verified browser must be fresh");
+}
+
+/// The independent sessions and actual providers for a vector.
+struct Case {
+    pool: PgPool,
+    app: Router,
+    mail: FakeMail,
+    verify: FakeVerify,
+    a: Person,
+    b: Person,
+}
+
+impl Case {
+    /// Create two real sessions, checking they are distinct and initially not fresh.
+    async fn new(pool: PgPool) -> Self {
+        let a = person(&pool, None, "zelda@example.invalid").await;
+        let b = other_browser(&pool, &a).await;
+        let (pa, pb) = (principal(&pool, &a).await, principal(&pool, &b).await);
+        assert_eq!(pa.member(), pb.member());
+        assert_ne!(pa.session(), pb.session());
+        assert!(!fresh(&pool, &a).await && !fresh(&pool, &b).await);
+        let mail = FakeMail::default();
+        let verify = FakeVerify::default();
+        let app = app(&pool, &mail, &verify);
+        Self { pool, app, mail, verify, a, b }
+    }
+
+    /// A has genuinely verified; B has not.
+    async fn verify_a(&self) {
+        verify_in(&self.pool, &self.app, &self.a, &self.verify).await;
+        assert!(!fresh(&self.pool, &self.b).await);
+    }
+}
+
+/// Compare all observable address effects without reading another crate's tables (TD-SEC-10).
+struct Effects {
+    notices: Vec<Uuid>,
+    audit: Vec<String>,
+    sends: usize,
+}
+
+/// Observe delivery, recipients and address mutation audit entries.
+async fn effects(c: &Case) -> Effects {
+    Effects {
+        notices: card_notices(&c.pool, c.a.by.business).await,
+        audit: actions(&c.pool).await,
+        sends: c.mail.sent().len(),
+    }
+}
+
+/// Refusal is a real step-up redirect, not just an arbitrary failure.
+fn needs_code(r: &Reply) {
+    assert_eq!(r.status, 303, "must require fresh Verify");
+    assert_eq!(
+        r.location,
+        format!("{BUSINESS_STEP_UP_ROUTE}?return=%2Fb%2Faddresses")
+    );
+    assert!(r.no_store);
+}
+
+/// A denied action has no address effects or new notification tasks.
+async fn unchanged(c: &Case, before: Effects, r: &Reply) {
+    let after = effects(c).await;
+    let tasks = queued(&c.pool).await;
+    assert_eq!(after.sends, before.sends, "no new provider sends");
+    assert!(after.notices == before.notices, "notice destinations unchanged");
+    assert!(after.audit == before.audit, "no new address mutation audit");
+    assert!(tasks.is_empty(), "no new change mail queued");
+    needs_code(r);
+}
+
+/// Ask for an address from the selected browser; prove exactly one email to the typed address.
+async fn ask(c: &Case, p: &Person, kind: &str, member: Uuid, address: &str) -> String {
+    let before = c.mail.sent().len();
+    let body = form(kind, member, address);
+    let r = post_own(&c.app, ADDRESS_REQUEST_ROUTE, p, &body).await;
+    assert!(
+        r.status == 200 && r.text.contains("We emailed a 6-digit code"),
+        "request accepted"
+    );
+    let sent = c.mail.sent();
+    assert_eq!(sent.len(), before + 1);
+    assert!(sent[before].0 == address, "only the new address gets the code");
+    c.mail.code_to(address)
+}
+
+/// Submit the exact real emailed code to the confirm route.
+async fn confirm(c: &Case, p: &Person, kind: &str, address: &str, code: &str) -> Reply {
+    let body = format!("{}&code={code}", form(kind, p.by.member, address));
+    post_own(&c.app, ADDRESS_CONFIRM_ROUTE, p, &body).await
+}
+
+/// Create a real verified backup, then drain its original notification using the public queue API.
+async fn established_backup(c: &Case) -> Uuid {
+    let code = ask(c, &c.a, "backup", c.a.by.member, SPARE).await;
+    let r = confirm(c, &c.a, "backup", SPARE, &code).await;
+    assert!(r.status == 200 && r.text.contains("Your backup address now gets"));
+    let spare = minted(&c.pool, SPARE).await;
+    assert_eq!(
+        card_notices(&c.pool, c.a.by.business).await,
+        [c.a.mailbox, spare]
+    );
+    assert_eq!(queued(&c.pool).await, [BACKUP_CHANGED_KIND]);
+    spare
+}
+
+/// A denied request, using real forms and a before/after snapshot.
+async fn denied_request(c: &Case, p: &Person, kind: &str, member: Uuid) {
+    let before = effects(c).await;
+    let body = form(kind, member, NEW);
+    let r = post_own(&c.app, ADDRESS_REQUEST_ROUTE, p, &body).await;
+    unchanged(c, before, &r).await;
+    let mut db = c.pool.acquire().await.expect("db");
+    let found = mailboxes_of(&mut db, &vault(), NEW).await.expect("lookup");
+    assert!(found.is_empty(), "refusal did not mint a mailbox");
+    // BLOCKED: no public read-only pending-row API for exact mailbox_check/backup_address
+    // row inspection in server tests (TD-SEC-10, D-5302). The lookup, audit, recipient,
+    // mail and task assertions above prove the observable refusal effects.
+}
+
+/// A denied removal of an already verified backup.
+async fn denied_remove(c: &Case, p: &Person) {
+    let before = effects(c).await;
+    let body = format!("&member={}", p.by.member);
+    let r = post_own(&c.app, BACKUP_REMOVE_ROUTE, p, &body).await;
+    unchanged(c, before, &r).await;
+}
+
+/// Proposed policy: a valid emailed code from A must not be accepted in unverified B.
+async fn policy_confirm(c: &Case, kind: &str) {
+    let code = ask(c, &c.a, kind, c.a.by.member, NEW).await;
+    assert_eq!(card_notices(&c.pool, c.a.by.business).await, [c.a.mailbox]);
+    let before = effects(c).await;
+    assert!(fresh(&c.pool, &c.a).await);
+    assert!(!fresh(&c.pool, &c.b).await);
+    let r = confirm(c, &c.b, kind, NEW, &code).await;
+    unchanged(c, before, &r).await;
+    // If refused, the exact challenge must still be usable by A.
+    let r = confirm(c, &c.a, kind, NEW, &code).await;
+    assert!(r.status == 200 && !r.text.contains("That code didn't work"));
+    let new = minted(&c.pool, NEW).await;
+    assert!(card_notices(&c.pool, c.a.by.business).await.contains(&new));
+}
+
+/// Seed and verify a session-less legacy row through the documented public API.
+async fn legacy(c: &Case) {
+    let mut db = c.pool.acquire().await.expect("db");
+    record_step_up(&mut db, c.a.by, Timestamp::now()).await.expect("legacy");
+    let (at, session) = step_up_record(&mut db, c.a.by).await.expect("record");
+    assert!(at.is_some() && session.is_none());
+    drop(db);
+    assert!(!fresh(&c.pool, &c.a).await && !fresh(&c.pool, &c.b).await);
+}
+
+/// D-5314: B cannot request the address after A verifies.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn other_session_notice_request_refused(pool: PgPool) {
+    let c = Case::new(pool).await;
+    c.verify_a().await;
+    denied_request(&c, &c.b, "notice", c.a.by.member).await;
+}
+
+/// D-5314: A may request after its own Verify.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn same_session_notice_request_succeeds(pool: PgPool) {
+    let c = Case::new(pool).await;
+    c.verify_a().await;
+    let _code = ask(&c, &c.a, "notice", c.a.by.member, NEW).await;
+    assert_eq!(card_notices(&c.pool, c.a.by.business).await, [c.a.mailbox]);
+    assert!(actions(&c.pool).await.iter().any(|a| a == "businesses.notice_change_requested"));
+    assert!(queued(&c.pool).await.is_empty());
+}
+
+/// No session has a Verify code.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn no_verify_notice_request_refused(pool: PgPool) {
+    let c = Case::new(pool).await;
+    denied_request(&c, &c.a, "notice", c.a.by.member).await;
+}
+
+/// Backdate the existing session-bound record (no sleep).
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn expired_notice_request_refused(pool: PgPool) {
+    let c = Case::new(pool).await;
+    c.verify_a().await;
+    stepped_up(&c.pool, &c.a, SignedDuration::from_mins(6)).await;
+    assert!(!fresh(&c.pool, &c.a).await);
+    denied_request(&c, &c.a, "notice", c.a.by.member).await;
+}
+
+/// D-5314: a legacy session-less record is not fresh for a portal.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn legacy_notice_request_refused(pool: PgPool) {
+    let c = Case::new(pool).await;
+    legacy(&c).await;
+    denied_request(&c, &c.a, "notice", c.a.by.member).await;
+}
+
+/// PROPOSED SPEC CHANGE (D-5298): require B to Verify before confirmation.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn policy_other_session_notice_confirm_refused(pool: PgPool) {
+    let c = Case::new(pool).await;
+    c.verify_a().await;
+    policy_confirm(&c, "notice").await;
+}
+
+/// A confirms the emailed code after its own Verify.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn same_session_notice_confirm_succeeds(pool: PgPool) {
+    let c = Case::new(pool).await;
+    c.verify_a().await;
+    let code = ask(&c, &c.a, "notice", c.a.by.member, NEW).await;
+    let r = confirm(&c, &c.a, "notice", NEW, &code).await;
+    assert!(r.status == 200 && r.text.contains("Done. Your notices now go"));
+    let new = minted(&c.pool, NEW).await;
+    assert_eq!(card_notices(&c.pool, c.a.by.business).await, [new]);
+    assert_eq!(queued(&c.pool).await, [CHANGED_KIND]);
+    assert_eq!(c.mail.sent().len(), 1);
+}
+
+/// D-5314: B cannot request the address after A verifies.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn other_session_backup_request_refused(pool: PgPool) {
+    let c = Case::new(pool).await;
+    c.verify_a().await;
+    denied_request(&c, &c.b, "backup", c.a.by.member).await;
+}
+
+/// D-5314: A may request after its own Verify.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn same_session_backup_request_succeeds(pool: PgPool) {
+    let c = Case::new(pool).await;
+    c.verify_a().await;
+    let _code = ask(&c, &c.a, "backup", c.a.by.member, NEW).await;
+    assert_eq!(card_notices(&c.pool, c.a.by.business).await, [c.a.mailbox]);
+    assert!(actions(&c.pool).await.iter().any(|a| a == "businesses.backup_change_requested"));
+    assert!(queued(&c.pool).await.is_empty());
+}
+
+/// No session has a Verify code.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn no_verify_backup_request_refused(pool: PgPool) {
+    let c = Case::new(pool).await;
+    denied_request(&c, &c.a, "backup", c.a.by.member).await;
+}
+
+/// Backdate the existing session-bound record (no sleep).
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn expired_backup_request_refused(pool: PgPool) {
+    let c = Case::new(pool).await;
+    c.verify_a().await;
+    stepped_up(&c.pool, &c.a, SignedDuration::from_mins(6)).await;
+    assert!(!fresh(&c.pool, &c.a).await);
+    denied_request(&c, &c.a, "backup", c.a.by.member).await;
+}
+
+/// D-5314: a legacy session-less record is not fresh for a portal.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn legacy_backup_request_refused(pool: PgPool) {
+    let c = Case::new(pool).await;
+    legacy(&c).await;
+    denied_request(&c, &c.a, "backup", c.a.by.member).await;
+}
+
+/// PROPOSED SPEC CHANGE (D-5298): require B to Verify before confirmation.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn policy_other_session_backup_confirm_refused(pool: PgPool) {
+    let c = Case::new(pool).await;
+    c.verify_a().await;
+    policy_confirm(&c, "backup").await;
+}
+
+/// A confirms the emailed code after its own Verify.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn same_session_backup_confirm_succeeds(pool: PgPool) {
+    let c = Case::new(pool).await;
+    c.verify_a().await;
+    let code = ask(&c, &c.a, "backup", c.a.by.member, NEW).await;
+    let r = confirm(&c, &c.a, "backup", NEW, &code).await;
+    assert!(r.status == 200 && r.text.contains("Your backup address now gets"));
+    let new = minted(&c.pool, NEW).await;
+    assert_eq!(
+        card_notices(&c.pool, c.a.by.business).await,
+        [c.a.mailbox, new]
+    );
+    assert_eq!(queued(&c.pool).await, [BACKUP_CHANGED_KIND]);
+    assert_eq!(c.mail.sent().len(), 1);
+}
+
+/// B cannot remove a real verified backup.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn other_session_backup_remove_refused(pool: PgPool) {
+    let c = Case::new(pool).await;
+    c.verify_a().await;
+    established_backup(&c).await;
+    denied_remove(&c, &c.b).await;
+}
+
+/// A can remove its verified backup.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn same_session_backup_remove_succeeds(pool: PgPool) {
+    let c = Case::new(pool).await;
+    c.verify_a().await;
+    established_backup(&c).await;
+    let body = format!("&member={}", c.a.by.member);
+    let r = post_own(&c.app, BACKUP_REMOVE_ROUTE, &c.a, &body).await;
+    assert!(r.status == 200 && r.text.contains("removed your backup address"));
+    assert_eq!(card_notices(&c.pool, c.a.by.business).await, [c.a.mailbox]);
+    assert_eq!(queued(&c.pool).await, [BACKUP_CHANGED_KIND]);
+    assert_eq!(c.mail.sent().len(), 1);
+}
+
+/// An expired session-bound record cannot remove a real backup.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn expired_backup_remove_refused(pool: PgPool) {
+    let c = Case::new(pool).await;
+    c.verify_a().await;
+    established_backup(&c).await;
+    stepped_up(&c.pool, &c.a, SignedDuration::from_mins(6)).await;
+    assert!(!fresh(&c.pool, &c.a).await);
+    denied_remove(&c, &c.a).await;
+}
+
+/// Legacy NULL does not unlock removal of a real backup.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn legacy_backup_remove_refused(pool: PgPool) {
+    let c = Case::new(pool).await;
+    c.verify_a().await;
+    established_backup(&c).await;
+    legacy(&c).await;
+    denied_remove(&c, &c.a).await;
+}
+
+/// The owner must Verify in the acting owner session, not the target member session.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn owner_other_member_notice_request_refused(pool: PgPool) {
+    let c = Case::new(pool).await;
+    let target = person(&c.pool, Some(c.a.by), "helper@example.invalid").await;
+    stepped_up(&c.pool, &target, SignedDuration::from_mins(1)).await;
+    assert!(fresh(&c.pool, &target).await);
+    denied_request(&c, &c.b, "notice", target.by.member).await;
+    c.verify_a().await;
+    denied_request(&c, &c.b, "notice", target.by.member).await;
+}
+
+/// The verified owner session can request a change for a current member.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn owner_other_member_notice_request_succeeds(pool: PgPool) {
+    let c = Case::new(pool).await;
+    let target = person(&c.pool, Some(c.a.by), "helper@example.invalid").await;
+    c.verify_a().await;
+    let _code = ask(&c, &c.a, "notice", target.by.member, NEW).await;
+    assert!(card_notices(&c.pool, c.a.by.business).await.contains(&target.mailbox));
+}
+
+/// The owner must Verify in the acting owner session, not the target member session.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn owner_other_member_backup_request_refused(pool: PgPool) {
+    let c = Case::new(pool).await;
+    let target = person(&c.pool, Some(c.a.by), "helper@example.invalid").await;
+    stepped_up(&c.pool, &target, SignedDuration::from_mins(1)).await;
+    assert!(fresh(&c.pool, &target).await);
+    denied_request(&c, &c.b, "backup", target.by.member).await;
+    c.verify_a().await;
+    denied_request(&c, &c.b, "backup", target.by.member).await;
+}
+
+/// The verified owner session can request a change for a current member.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn owner_other_member_backup_request_succeeds(pool: PgPool) {
+    let c = Case::new(pool).await;
+    let target = person(&c.pool, Some(c.a.by), "helper@example.invalid").await;
+    c.verify_a().await;
+    let _code = ask(&c, &c.a, "backup", target.by.member, NEW).await;
+    assert!(card_notices(&c.pool, c.a.by.business).await.contains(&target.mailbox));
+}
