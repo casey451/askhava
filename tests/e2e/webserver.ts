@@ -139,6 +139,9 @@ function appEnv(scratch: string): NodeJS.ProcessEnv {
  * the stand-in's `re_stand_in_` prefix (`stand_ins/server.py`), a fake sending domain and a fake
  * postal line, so the keyed binary's mailers send to the stand-in, whose sent emails T414's control
  * route reads.
+ * T920 (D-6187, D-6317): a fixed fake business sending number from the 555-01xx fiction range, so
+ * business texting can be turned on through the owner's served switch; it still reads off until
+ * then. The homeowner number stays unset (the journeys read queued outbox rows).
  */
 function keyedEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const secrets = keyedSecrets();
@@ -152,6 +155,7 @@ function keyedEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
     ASKHAVA_TWILIO_VERIFY_BASE_URL: `http://127.0.0.1:${String(STAND_IN_PORT)}/twilio`,
     ASKHAVA_MASKED_POOL_SIZE: "1",
     ASKHAVA_MASKED_NUMBERS: "+15005550100",
+    ASKHAVA_BUSINESS_NUMBER: "+12025550199",
     VAULT_KEY: secrets.vaultKey,
     VAULT_INDEX_KEY: secrets.vaultIndexKey,
     ASKHAVA_ADAPTER_MODE_STRIPE: "stand_in",
