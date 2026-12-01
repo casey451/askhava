@@ -17,7 +17,10 @@ use askhava_intake::api::{
     begin_job, job_text_step, receive_text,
 };
 use askhava_jobs::api::{JobStatus, current, move_to, record_job_facts};
-use askhava_messaging::api::{MailboxKind, PostalAddress, RevokeChannel, suppress};
+use askhava_messaging::api::{
+    MailboxKind, PostalAddress, RevokeChannel, SpanishRecords, spanish_template_versions, suppress,
+    turn_spanish_on,
+};
 use askhava_ops::api::Actor;
 use askhava_picks::api::PICK_LAPSED_TEMPLATE;
 use askhava_privacy::api::{NewContact, Vault, store_contact};
@@ -383,9 +386,24 @@ async fn pick_046_a_number_failing_the_area_code_check_gets_one_email_and_no_tex
     assert!(!stored[0].1.contains(NO_AREA_PHONE), "no contact");
 }
 
+/// Turns the stored Spanish switch on with a fake review of every Spanish template (TXT-039).
+async fn spanish_on(db: &mut PgConnection) {
+    let records = SpanishRecords {
+        reviewed_on: Some("2026-11-02".parse().expect("date")),
+        reviewer: "FAKE-T940-REVIEWER".to_owned(),
+        reviewed: spanish_template_versions().expect("versions"),
+        note_on: Some("2026-11-03".parse().expect("date")),
+        note_reference: "FAKE-T940-CAMPAIGN".to_owned(),
+        sample: "FAKE-T940-SAMPLE Hola, recibimos su solicitud.".to_owned(),
+    };
+    let on = turn_spanish_on(db, Uuid::from_u128(0x940), &records, ts(DAY)).await;
+    assert!(on.is_ok(), "switch on");
+}
+
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn pick_046_a_spanish_request_gets_the_spanish_no_other_quote_email(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
+    spanish_on(&mut db).await;
     let her = Her {
         phone: PHONE,
         email: true,
