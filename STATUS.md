@@ -1,26 +1,26 @@
 # Ask Hava build status
 
-Updated 2026-12-01T21:00:17Z by runner 4d61dec81a40 (actions).
+Updated 2026-12-01T21:01:58Z by runner 0499d80d0baa (actions).
 
-**Building: T734 in progress since 19:49Z; 741 of 886 done; week 68% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T734 in progress since 19:49Z; 742 of 886 done; week 68% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 741 of 886 build tasks (owner gates not counted)
+- **Tasks done:** 742 of 886 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T734 claimed 19:49Z, lease until 00:00Z
 - **Week:** 68% used, 58.2M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:59Z, 1 min before this update
+- **Last run:** 21:00Z, 1 min before this update
 - **Keeper:** last ran 20:51Z, next wake 23:52Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 10 problem(s) on tasks still to run (+378 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+378 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T657 | quotes and portals: quote-form and sign-in errors mark the f | MERGE_PENDING | 4 | 100 min | 20:48Z | Worker stopped with no edits: start smoke exceeded ~20 min. Finding: J3 step 5 owner sign-in (signInOwner, tests/e2e/own |
-| T849 | server: the e2e web binary serves J1/J2 business time from t | MERGE_PENDING | 9 | 77 min | 20:23Z | PLAN GAP: tests/e2e/j3.ts:323-325 (owned by T118, T841, T847, T890; not T849) takes `mark` from the database's real time |
+| T849 | server: the e2e web binary serves J1/J2 business time from t | done | 9 | 77 min | 20:23Z | PLAN GAP: tests/e2e/j3.ts:323-325 (owned by T118, T841, T847, T890; not T849) takes `mark` from the database's real time |
 | T916 | Server: validate and persist optional Google/Yelp review lin | done | 1 | 94 min | 18:53Z |  |
 | T920 | e2e harness: a fake business sending number for the keyed we | done | 1 | 59 min | 18:22Z |  |
 | T824 | intake: "Close which?" expires 24 hours after it was asked | done | 1 | 73 min | 17:47Z |  |
@@ -80,8 +80,8 @@ Updated 2026-12-01T21:00:17Z by runner 4d61dec81a40 (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 435 of 736 (59.1%) · partial 292 · unstarted 9
-**Tasks merged (throughput only):** 741 of 873
+**Requirements verified:** 394 of 736 (53.5%) · partial 333 · unstarted 9
+**Tasks merged (throughput only):** 742 of 886
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -90,21 +90,21 @@ Updated 2026-12-01T21:00:17Z by runner 4d61dec81a40 (actions).
 | businesses | 30 | 27 | 1 | 58 |
 | calls | 9 | 16 | 0 | 25 |
 | consent | 19 | 16 | 0 | 35 |
-| fees | 19 | 33 | 0 | 52 |
+| fees | 16 | 36 | 0 | 52 |
 | intake | 11 | 32 | 1 | 44 |
 | job-cards | 15 | 9 | 0 | 24 |
-| licensing | 40 | 8 | 0 | 48 |
+| licensing | 24 | 24 | 0 | 48 |
 | lifecycle | 21 | 7 | 0 | 28 |
 | messaging | 24 | 21 | 0 | 45 |
-| ops-recovery | 36 | 17 | 1 | 54 |
-| privacy | 8 | 23 | 0 | 31 |
+| ops-recovery | 30 | 23 | 1 | 54 |
+| privacy | 4 | 27 | 0 | 31 |
 | quiet-hours | 4 | 5 | 0 | 9 |
-| quotes-pick | 35 | 21 | 0 | 56 |
+| quotes-pick | 26 | 30 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 21 | 31 | 3 | 55 |
+| security | 19 | 33 | 3 | 55 |
 | terms | 35 | 0 | 0 | 35 |
 | website | 29 | 1 | 0 | 30 |
-| wording | 31 | 1 | 0 | 32 |
+| wording | 30 | 2 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
@@ -117,7 +117,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 384 of 444 done
+- stage 5: 385 of 444 done
 - stage 6: 0 of 90 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
