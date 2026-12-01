@@ -273,6 +273,14 @@ vectors! {
     td_int_61_t919_im_adult_de_edad: "I'm 18 years y 3 meses de edad" => NO;
     td_int_61_t919_tengo_years_de_edad: "tengo 12 years y 3 meses de edad" => U13;
     td_int_61_t919_tengo_adult_years_de_edad: "tengo 18 years y 3 meses de edad" => NO;
+    // D-6275: the months-old join never moves main's boundary past `old` or `de edad`.
+    td_int_61_t919_a4_word_months_old: "I'm [removed] 12 years and three months old looking for a plumber" => U13;
+    td_int_61_t919_a4_twelve_months_old: "I'm [removed] twelve years and three months old looking for a plumber" => U13;
+    td_int_61_t919_a4_yo_months_old: "I'm [removed] 12 yo and three months old looking for a plumber" => U13;
+    td_int_61_t919_a4_of_age_months_old: "I have 12 years of age and three months old looking for a plumber" => U13;
+    td_int_61_t919_a4_anos_months_de_edad: "I have 12 años and three months de edad looking for a plumber" => U13;
+    td_int_61_t919_a4_im_anos_de_edad: "im [removed] 10 anos and three months de edad xyz" => U13;
+    td_int_61_t919_a4_adult_months_old: "I'm [removed] 18 years and three months old looking for a plumber" => NO;
     // ChatGPT second review (T919-VECTORS): every stop row and the None rows D-6237 keeps.
     td_int_61_v001: "soy un menor que necesita ayuda" => U18;
     td_int_61_v002: "soy una menor que necesita ayuda" => U18;

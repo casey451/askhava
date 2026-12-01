@@ -640,6 +640,15 @@ fn claim(t: &Text, j: usize, c: Ctx) -> Option<(u32, usize)> {
         return None;
     }
     let (unit, end) = unit_after(t, k);
+    judge(t, &n, unit, end, c).or_else(|| {
+        let (unit, end) = months_old(t, k)?;
+        judge(t, &n, unit, end, c)
+    })
+}
+
+/// Whether the number `n` with `unit` ending at `end` is an age under [`claim`]'s context: the
+/// unit fits the lead, and the boundary after it holds. Returns the age and the end.
+fn judge(t: &Text, n: &Num, unit: Unit, end: usize, c: Ctx) -> Option<(u32, usize)> {
     let age = match unit {
         Unit::NonAge => return None,
         Unit::Age(u) => Some(u),
@@ -856,9 +865,7 @@ fn range(t: &Text, k: usize, val: u32) -> bool {
     dash && larger && plain
 }
 
-/// The unit at `k` and the position after it; a year unit takes `and M months` or `y M meses`,
-/// and with `old` after the months it is a full unit in the year unit's language, with `de edad`
-/// a full Spanish one, so the Spanish flag `tengo` needs is never lost (D-6237, D-6211).
+/// The unit at `k` and the position after it; a year unit takes `and M months` or `y M meses`.
 fn read_unit(t: &Text, k: usize) -> (Unit, usize) {
     if t.longest(k, NON_AGE.iter().copied()).is_some() {
         return (Unit::NonAge, k);
@@ -870,24 +877,36 @@ fn read_unit(t: &Text, k: usize) -> (Unit, usize) {
     let Some((end, n)) = t.longest(k, AGE_UNITS.iter().map(|u| u.0)) else {
         return (Unit::None, k);
     };
-    let joined = t.is(end, "and") || t.is(end, "y");
-    let months = |m: Option<Num>| {
-        let m = m.filter(|_| joined)?;
+    let more = ["and", "y"].iter().find(|w| t.is(end, w)).and_then(|_| {
+        let m = digits(t, end + 1)?;
         ["months", "month", "meses", "mes"]
             .iter()
             .find_map(|u| t.phrase(m.next, u))
-    };
-    if let Some(m) = months(number(t, end + 1)) {
-        if t.is(m, "old") {
-            let spanish = AGE_UNITS[n].1.spanish;
-            return (Unit::Age(AgeUnit::new(true, spanish, false)), m + 1);
-        }
-        if let Some(e) = t.phrase(m, "de edad") {
-            return (Unit::Age(ES_FULL), e);
-        }
-    }
-    let more = months(digits(t, end + 1));
+    });
     (Unit::Age(AGE_UNITS[n].1), more.unwrap_or(end))
+}
+
+/// A second reading of the unit at `k` (or across separators), tried only when [`read_unit`]'s
+/// fails, so it can only add a stop: a year unit, `and|y` M (digits or a word) `months|meses`,
+/// then `old` (a full unit in the year unit's language) or `de edad` (a full Spanish one), ending
+/// after the tail (INT-038, D-6237, D-6275).
+fn months_old(t: &Text, k: usize) -> Option<(Unit, usize)> {
+    let s = skip_seps(t, k);
+    let (end, n) = [s, k]
+        .iter()
+        .find_map(|&i| t.longest(i, AGE_UNITS.iter().map(|u| u.0)))?;
+    if !(t.is(end, "and") || t.is(end, "y")) {
+        return None;
+    }
+    let m = number(t, end + 1)?;
+    let m = ["months", "month", "meses", "mes"]
+        .iter()
+        .find_map(|u| t.phrase(m.next, u))?;
+    if t.is(m, "old") {
+        let unit = AgeUnit::new(true, AGE_UNITS[n].1.spanish, false);
+        return Some((Unit::Age(unit), m + 1));
+    }
+    t.phrase(m, "de edad").map(|e| (Unit::Age(ES_FULL), e))
 }
 
 /// The unit at `k`; across a bounded colon or emoji separator only an age unit is read, so a
