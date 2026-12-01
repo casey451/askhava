@@ -1,28 +1,24 @@
 # Ask Hava build status
 
-Updated 2026-12-01T05:15:50Z by runner f0bb70e8fa58 (actions).
+Updated 2026-12-01T05:16:27Z by runner 7d438d009e48 (manual).
 
-**Building: T849 in progress since 05:13Z; 726 of 865 done; week 62% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T849 in progress since 05:13Z; 726 of 871 done; week 62% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 726 of 865 build tasks (owner gates not counted)
+- **Tasks done:** 726 of 871 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T849 claimed 05:13Z, lease until 08:14Z; lane 3: T915 claimed 05:10Z, lease until 08:10Z
 - **Week:** 62% used, 67.8M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:15Z, 0 min before this update
+- **Last run:** 05:16Z, 0 min before this update
 - **Keeper:** last ran 05:03Z, next wake 07:50Z
 
 ## Needs attention
+- CLAIMS STOPPED: nightly success on 9adeeef6d2ed, failures_since_green 0; no stage passed its exit test
 - BLOCKED T923: plan gap reported: PLAN GAP: outside ownership: tests/integration/tests/pick_ended.rs, tests/integration/tests/pick_lapsed_email.rs, tests/integration/tests/pick_moved_text.rs
 TXT-039 (docs/spec/messaging.md:43) says a homeowner text uses the English template while the stored Spanish switch is off. The three tests expect Spanish job texts without turning the stored switch on (pick_ended.rs:344-369, pick_lapsed_email.rs:387, pick_moved_text.rs:438-441). They passed on main only because of defect TR-15. The T923 goal requires the TR-15 fix, and T923 owns none of them (owners: T328/T471, T446/T599, T471). Run on th; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T923 --plan-fix D-### --reason "..."` (D-2859)
-- BLOCKED T919: Reviewer after fix round (head 15cd2749977271ffcfb3faeb250c3803bb449f0d) FINDINGS: new missed stops (child passes as adult; main stops, branch returns None).
-1 age.rs:978-986 possessive: any 's plus a word other than old counts as possessive even after a bare unit: "I'm 12 year's pls help", "I'm 12yr's and alone", "I'm 12 year's and my mom is at work", "I'm 12 years's and alone" now None (main Under13). Rulings need 's plus a noun; treat as possessive only after a full unit (12-year-old's, 15yo's) or after a bare unit only when a/an precedes the number.
-2 age.rs:918-930 range: dash then smaller count and away drops own age: "I'm 12 - 3 days away from my birthday", "I'm 12 – 2 weeks away from turning 13", "I'm 12 - 2 months away from being 13" now None (main Under13). A smaller-count range needs away at end of text or before . ? !, not followed by from.
-3 age.rs:1068-1091 calendar: "I turned 12 on the fourth of july", "on the first", "on weds", "on cinco de mayo" now None (main Under13). Accept ordinal words first to thirty-first (after the or not) and add weds to DAYS.
-Each fix needs a stop row in age_stop_review_false_stops.rs, direct and after the scrub. Also owned files total about 645 changed lines vs the 600 cap.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T923 (since 2026-12-01T05:15:49Z, no attempt used; a plan change fixes it): outside ownership: tests/integration/tests/pick_ended.rs, tests/integration/tests/pick_lapsed_email.rs, tests/integration/tests/pick_moved_text.rs
-- Strict plan check red: 7 problem(s) on tasks still to run (+373 on DONE tasks); first: T923: measures 46% of the window, over its 45% limit; trim its reads or split it
+- Strict plan check red: 7 problem(s) on tasks still to run (+371 on DONE tasks); first: T923: stored context_pct 37% but it measures 42%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -30,12 +26,12 @@ Each fix needs a stop row in age_stop_review_false_stops.rs, direct and after th
 | T923 | messaging and intake: CR-TEXT-RULES send-path and quiet-hour | BLOCKED | 1 | 39 min | 05:15Z | PLAN GAP: outside ownership: tests/integration/tests/pick_ended.rs, tests/integration/tests/pick_lapsed_email.rs, tests/ |
 | T915 | Harness: signed synthetic MMS and a worker fetch confined to | resync | 1 | 64 min | 05:00Z | merging main into the reviewed head conflicts in kit/prompts/T915.md; a resync merges it in on this attempt (D-891) |
 | T927 | quotes: CR-MONEY M02, the quote writer takes the job lock be | done | 1 | 52 min | 04:32Z |  |
-| T919 | intake: the own-age stop stops purging adults on non-age num | BLOCKED | 3 | 41 min | 03:02Z | Second reviewer (head 2da652121e445298fcb2769b9ef259897066e043) FINDINGS: new missed stops (child passes as adult; main  |
+| T919 | intake: the own-age stop keeps the lowest corrected tier and | BLOCKED | 3 | 41 min | 03:02Z | Second reviewer (head 2da652121e445298fcb2769b9ef259897066e043) FINDINGS: new missed stops (child passes as adult; main  |
 | T922 | messaging, intake and server: CR-TEXT-RULES consent and opt- | done | 2 | 91 min | 02:57Z | review_missing on fa1a3f0a3477 (D-3728): not proven reviewed or worker-made / (b) c6c83ebd1016 T922 review: D-6217 state |
-| T919 | intake: the own-age stop stops purging adults on non-age num | QUEUED | 2 | 46 min | 02:07Z |  |
+| T919 | intake: the own-age stop keeps the lowest corrected tier and | QUEUED | 2 | 46 min | 02:07Z |  |
 | T862 | privacy: the email she types in her own conversation is kept | QUEUED | 2 | 73 min | 01:11Z | Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings: / 1. app/privacy/ |
 | T922 | messaging, intake and server: CR-TEXT-RULES consent and opt- | QUEUED | 1 | 57 min | 00:06Z |  |
-| T919 | intake: the own-age stop stops purging adults on non-age num | BLOCKED | 1 | 2 min | 22:59Z |  |
+| T919 | intake: the own-age stop keeps the lowest corrected tier and | BLOCKED | 1 | 2 min | 22:59Z |  |
 | T921 | runner (harness): fail closed on sensitive or unknown review | done | 1 | 50 min | 22:25Z |  |
 | T918 | intake: the own-age stop never panics on a cut-off sentence  | done | 1 | 62 min | 21:55Z |  |
 | T849 | server: the e2e web binary serves J1/J2 business time from t | check_failed | 6 | 75 min | 20:43Z | PLAN GAP: tests/e2e/j1_homeowner.spec.ts:302 (not owned by T849; the per-IP limit is in app/portals/src/pick_flow.rs:846 |
@@ -74,31 +70,31 @@ Each fix needs a stop row in age_stop_review_false_stops.rs, direct and after th
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 442 of 736 (60.1%) · partial 285 · unstarted 9
-**Tasks merged (throughput only):** 726 of 865
+**Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
+**Tasks merged (throughput only):** 726 of 871
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 30 | 5 | 0 | 35 |
-| ai | 9 | 17 | 3 | 29 |
-| businesses | 30 | 27 | 1 | 58 |
-| calls | 9 | 16 | 0 | 25 |
-| consent | 19 | 16 | 0 | 35 |
-| fees | 19 | 33 | 0 | 52 |
-| intake | 11 | 32 | 1 | 44 |
-| job-cards | 16 | 8 | 0 | 24 |
-| licensing | 40 | 8 | 0 | 48 |
-| lifecycle | 21 | 7 | 0 | 28 |
-| messaging | 24 | 21 | 0 | 45 |
-| ops-recovery | 37 | 16 | 1 | 54 |
-| privacy | 10 | 21 | 0 | 31 |
-| quiet-hours | 2 | 7 | 0 | 9 |
-| quotes-pick | 35 | 21 | 0 | 56 |
-| recurring | 10 | 1 | 0 | 11 |
-| security | 25 | 27 | 3 | 55 |
-| terms | 35 | 0 | 0 | 35 |
-| website | 29 | 1 | 0 | 30 |
-| wording | 31 | 1 | 0 | 32 |
+| accessibility | 0 | 35 | 0 | 35 |
+| ai | 0 | 26 | 3 | 29 |
+| businesses | 0 | 57 | 1 | 58 |
+| calls | 0 | 25 | 0 | 25 |
+| consent | 0 | 35 | 0 | 35 |
+| fees | 0 | 52 | 0 | 52 |
+| intake | 0 | 43 | 1 | 44 |
+| job-cards | 0 | 24 | 0 | 24 |
+| licensing | 0 | 48 | 0 | 48 |
+| lifecycle | 0 | 28 | 0 | 28 |
+| messaging | 0 | 45 | 0 | 45 |
+| ops-recovery | 0 | 53 | 1 | 54 |
+| privacy | 0 | 31 | 0 | 31 |
+| quiet-hours | 0 | 9 | 0 | 9 |
+| quotes-pick | 0 | 56 | 0 | 56 |
+| recurring | 0 | 11 | 0 | 11 |
+| security | 0 | 52 | 3 | 55 |
+| terms | 0 | 35 | 0 | 35 |
+| website | 0 | 30 | 0 | 30 |
+| wording | 0 | 32 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 

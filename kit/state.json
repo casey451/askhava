@@ -132045,7 +132045,7 @@
     "T918",
     "T917"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 3,
    "slug": "age-stop-false-stops-and-tiers",
    "type": "build",
@@ -132058,8 +132058,8 @@
     6213,
     6214
    ],
-   "reason": "Reviewer after fix round (head 15cd2749977271ffcfb3faeb250c3803bb449f0d) FINDINGS: new missed stops (child passes as adult; main stops, branch returns None).\n1 age.rs:978-986 possessive: any 's plus a word other than old counts as possessive even after a bare unit: \"I'm 12 year's pls help\", \"I'm 12yr's and alone\", \"I'm 12 year's and my mom is at work\", \"I'm 12 years's and alone\" now None (main Under13). Rulings need 's plus a noun; treat as possessive only after a full unit (12-year-old's, 15yo's) or after a bare unit only when a/an precedes the number.\n2 age.rs:918-930 range: dash then smaller count and away drops own age: \"I'm 12 - 3 days away from my birthday\", \"I'm 12 \u2013 2 weeks away from turning 13\", \"I'm 12 - 2 months away from being 13\" now None (main Under13). A smaller-count range needs away at end of text or before . ? !, not followed by from.\n3 age.rs:1068-1091 calendar: \"I turned 12 on the fourth of july\", \"on the first\", \"on weds\", \"on cinco de mayo\" now None (main Under13). Accept ordinal words first to thirty-first (after the or not) and add weds to DAYS.\nEach fix needs a stop row in age_stop_review_false_stops.rs, direct and after the scrub. Also owned files total about 645 changed lines vs the 600 cap.",
-   "last_failure": "Second reviewer (head 2da652121e445298fcb2769b9ef259897066e043) FINDINGS: new missed stops (child passes as adult; main stops, branch returns None).\n1 High age.rs:663 menor_form: !t.is(k+1,\"que\") drops every \"un/una menor que\" (\"soy un menor que necesita ayuda\"); only a comparison with a person after que (mi/tu/su/el/la) should drop.\n2 High age.rs:1026 calendar: \"I turned 12 on Jan 3 / Sept 5th / Sat / 3/15 / my bday / christmas / on (end of text)\" now None; abbreviations, numeric dates, bday, end after \"on\" should still count.\n3 High age.rs:928 read_unit: number words in the \"and M months\" join: \"I'm 12 years and three months old\", \"tengo 12 a\u00f1os y tres meses de edad\" now None; keep unit full when old/de edad follows.\n4 Medium age.rs:872 compared: any COMPARE word after a comma ends the reading (\"I'm 12 years, older brother is at work\", \"late for school\", \"away from my mom\"); after a mark older/younger need than, away needs the exact tail.\n5 Medium age.rs:856 no_age_after separator/bracket: \"I'm 12 \ud83d\ude2d day 2 home alone\", \"I'm 12 (day 3 home alone)\", \"I'm 12: day 2 alone\" now None; need a duration tail (away, \")\" or end of text); NON_AGE contains mi.\n6 Medium age.rs:903 range unit branch: \"I'm 12 - 2 hours home alone\", \"I'm 12- 5 days alone\" now None; a smaller count with a unit is a range only with the away tail.\n7 Test coverage: no nearest-wrong rows for these; add one per fix.",
+   "reason": null,
+   "last_failure": "Second reviewer (head 2da652121e445298fcb2769b9ef259897066e043) FINDINGS: new missed stops (child passes as adult; main stops, branch returns None).\n1 High age.rs:663 menor_form: !t.is(k+1,\"que\") drops every \"un/una menor que\" (\"soy un menor que necesita ayuda\"); only a comparison with a person after que (mi/tu/su/el/la) should drop.\n2 High age.rs:1026 calendar: \"I turned 12 on Jan 3 / Sept 5th / Sat / 3/15 / my bday / christmas / on (end of text)\" now None; abbreviations, numeric dates, bday, end after \"on\" should still count.\n3 High age.rs:928 read_unit: number words in the \"and M months\" join: \"I'm 12 years and three months old\", \"tengo 12 a\u00f1os y tres meses de edad\" now None; keep unit full when old/de edad follows.\n4 Medium age.rs:872 compared: any COMPARE word after a comma ends the reading (\"I'm 12 years, older brother is at work\", \"late for school\", \"away from my mom\"); after a mark older/younger need than, away needs the exact tail.\n5 Medium age.rs:856 no_age_after separator/bracket: \"I'm 12 \ud83d\ude2d day 2 home alone\", \"I'm 12 (day 3 home alone)\", \"I'm 12: day 2 alone\" now None; need a duration tail (away, \")\" or end of text); NON_AGE contains mi.\n6 Medium age.rs:903 range unit branch: \"I'm 12 - 2 hours home alone\", \"I'm 12- 5 days alone\" now None; a smaller count with a unit is a range only with the away tail.\n7 Test coverage: no nearest-wrong rows for these; add one per fix.\nre-queued after plan fix D-6237: PR #1630 merged: T919 narrowed to tiers under a monotonic rule (Fable, D-6237); relaxations moved to T934; two missed stops on main added",
    "history": [
     {
      "attempt": 1,
@@ -132145,6 +132145,19 @@
      "plan_head": "e23a03deb96eed013d27279f5bd6ad2910f288e9",
      "plan_then": "04f311cd89cecb05f6c3e1876c2a0c2c39a918fd3ffeaf724b42ac891734ed9e",
      "plan_now": "8d2743d72c7b13cd1093f6163bf7d56131b5f35e8995c597f68ac14176bb8561"
+    },
+    {
+     "at": "2026-12-01T05:16:27Z",
+     "reason": "PR #1630 merged: T919 narrowed to tiers under a monotonic rule (Fable, D-6237); relaxations moved to T934; two missed stops on main added",
+     "by": "manual-794486d65538",
+     "was": "Reviewer after fix round (head 15cd2749977271ffcfb3faeb250c3803bb449f0d) FINDINGS: new missed stops (child passes as adult; main stops, branch returns None).\n1 age.rs:978-986 possessive: any 's plus a word other than old counts as possessive even after a bare unit: \"I'm 12 year's pls help\", \"I'm 12yr's and alone\", \"I'm 12 year's and my mom is at work\", \"I'm 12 years's and alone\" now None (main Under13). Rulings need 's plus a noun; treat as possessive only after a full unit (12-year-old's, 15yo's) or after a bare unit only when a/an precedes the number.\n2 age.rs:918-930 range: dash then smaller count and away drops own age: \"I'm 12 - 3 days away from my birthday\", \"I'm 12 \u2013 2 weeks away from turning 13\", \"I'm 12 - 2 months away from being 13\" now None (main Under13). A smaller-count range needs away at end of text or before . ? !, not followed by from.\n3 age.rs:1068-1091 calendar: \"I turned 12 on the fourth of july\", \"on the first\", \"on weds\", \"on cinco de mayo\" now None (main Under13). Accept ordinal words first to thirty-first (after the or not) and add weds to DAYS.\nEach fix needs a stop row in age_stop_review_false_stops.rs, direct and after the scrub. Also owned files total about 645 changed lines vs the 600 cap.",
+     "attempts": 3,
+     "plan_fix": "D-6237",
+     "plan_since": "2026-12-01T02:21:27Z",
+     "plan_base": "082329c6170f2e879788aa2caf730098febb4811",
+     "plan_head": "7d438d009e4854f63cb54c7e5d783c3c7af8b553",
+     "plan_then": "6911ef5f5051c65c96877c43e5199f9bc98fce08881d42cc6a986eafa4e0c97a",
+     "plan_now": "a88c0e3d9d21f003e7b2f52bd0967d51ecaa7586ae686e51a5782a6a6e3bdc4e"
     }
    ],
    "progress": [
@@ -141890,7 +141903,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T05:15:50Z",
+ "updated_at": "2026-12-01T05:16:27Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -141988,8 +142001,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "f0bb70e8fa58e53b31c7ae7b2b9accd6b1db9a16",
- "starter": "actions",
+ "runner_sha": "7d438d009e4854f63cb54c7e5d783c3c7af8b553",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "c2fac0bedca4afea4d2d0cd29f7107ba53ae9fe8",
