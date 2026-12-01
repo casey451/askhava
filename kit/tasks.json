@@ -34368,7 +34368,10 @@
     "T930",
     "T931",
     "T932",
-    "T933"
+    "T933",
+    "T936",
+    "T937",
+    "T938"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -34428,7 +34431,8 @@
     "D-4925",
     "D-5385",
     "D-5387",
-    "D-6038"
+    "D-6038",
+    "D-6246"
    ],
    "cites": [
     "BUILD_BRIEF.md:488",
@@ -36118,7 +36122,7 @@
    "id": "T131",
    "slug": "sandbox-twilio-voice-verify",
    "title": "Twilio voice and Verify sandbox behind the adapters",
-   "goal": "The Twilio voice and Verify sandbox clients sit behind the same adapter traits as the stand-ins, so masked calls from the fixed pool (never recorded, never buying numbers) and Verify codes pass their contract tests against the sandbox (CALL-001, CALL-002, CALL-006, CALL-017). Nov 11 vendor-double review batch 4, F3 and F10 (D-2762, D-2769): (1) in sandbox mode, a Calls create with T378's script, `StatusCallback`, `StatusCallbackEvent` and detection parameters is accepted and one with none of `Url`, `Twiml`, `ApplicationSid` is refused, both recorded in the decision; (2) Verify fidelity (https://twilio.com/docs/verify/api): `stand_ins/twilio.py`'s `start_verification` (`stand_ins/twilio.py:367`) answers a send to the same `To` and channel while a pending verification is under 10 minutes old with that verification (same SID, same code, check attempts kept), refuses a sixth send of one verification with 60203 and a sixth check with 60202 (both 429), and refuses the email channel unless the stand-in's Verify service has an email integration (on by default, a control turns it off; the control goes in `stand_ins/server.py`'s `ROUTES` table, owned here because T133 and T134 also add routes there, D-2821); `app/adapters/src/verify.rs` maps 60202 and 60203 to a typed too-many-tries error that T382's callers turn into a cooldown (any other error unchanged); `tests/contract/test_sandbox_t131.py` records what the real Verify service does on a resend within 10 minutes and on the email channel without and, once Casey has set it up (T122's item), with the SendGrid integration; a case that cannot run yet is reported as not run, never as passed, and listed in `docs/for-casey-review.md`. Plan change D-5676 (token efficiency and phase-2 pre-flight, checked on `main` 025855b2): `AdapterError` (`app/adapters/src/base.rs:61` to `:91`) has no too-many-tries variant and `base.rs` is not this task's, so the typed check is a method: `verify.rs` adds an inherent `pub fn is_too_many_tries(&self) -> bool` on `AdapterError` (true for `Vendor` code 60202 or 60203), which callers reach through the existing `AdapterError` export in `app/adapters/src/api.rs`; `base.rs` and its variants are unchanged, and T382's callers test the error with it. The `start_verification` cite is refreshed. Plan change D-6053 (CR-T871 follow-up, verified by Opus on `main` e3b0b93e): `start_verification` refuses any `To` that is not E.164 with 60200 (`stand_ins/twilio.py:66`, `:368` to `:369`) before it reads the channel, so every email Verify send fails in the twin (the link email code, email-only device codes, the identity email step, picks' email code); it accepts a `To` that is an email address when `Channel=email` (Twilio Verify's email channel; an email `To` on `sms` or `call` stays 60200), and models the 10-minute code life: a check after 10 minutes finds no pending verification (20404, as an unknown one does, `check_verification`, `:377`). Stand-in tests for both in the new `tests/contract/test_stand_in_verify_email.py`; `tests/contract/test_twilio_contract.py`'s Verify cases pass unchanged.",
+   "goal": "The Twilio voice and Verify sandbox clients sit behind the same adapter traits as the stand-ins, so masked calls from the fixed pool (never recorded, never buying numbers) and Verify codes pass their contract tests against the sandbox (CALL-001, CALL-002, CALL-006, CALL-017). Nov 11 vendor-double review batch 4, F3 and F10 (D-2762, D-2769): (1) in sandbox mode, a Calls create with T378's script, `StatusCallback`, `StatusCallbackEvent` and detection parameters is accepted and one with none of `Url`, `Twiml`, `ApplicationSid` is refused, both recorded in the decision; (2) Verify fidelity (https://twilio.com/docs/verify/api): `stand_ins/twilio.py`'s `start_verification` (`stand_ins/twilio.py:367`) answers a send to the same `To` and channel while a pending verification is under 10 minutes old with that verification (same SID, same code, check attempts kept), refuses a sixth send of one verification with 60203 and a sixth check with 60202 (both 429), and refuses the email channel unless the stand-in's Verify service has an email integration (on by default, a control turns it off; the control goes in `stand_ins/server.py`'s `ROUTES` table, owned here because T133 and T134 also add routes there, D-2821); `app/adapters/src/verify.rs` maps 60202 and 60203 to a typed too-many-tries error that T382's callers turn into a cooldown (any other error unchanged); `tests/contract/test_sandbox_t131.py` records what the real Verify service does on a resend within 10 minutes and on the email channel without and, once Casey has set it up (T122's item), with the SendGrid integration; a case that cannot run yet is reported as not run, never as passed, and listed in `docs/for-casey-review.md`. Plan change D-5676 (token efficiency and phase-2 pre-flight, checked on `main` 025855b2): `AdapterError` (`app/adapters/src/base.rs:61` to `:91`) has no too-many-tries variant and `base.rs` is not this task's, so the typed check is a method: `verify.rs` adds an inherent `pub fn is_too_many_tries(&self) -> bool` on `AdapterError` (true for `Vendor` code 60202 or 60203), which callers reach through the existing `AdapterError` export in `app/adapters/src/api.rs`; `base.rs` and its variants are unchanged, and T382's callers test the error with it. The `start_verification` cite is refreshed. Plan change D-6053 (CR-T871 follow-up, verified by Opus on `main` e3b0b93e): `start_verification` refuses any `To` that is not E.164 with 60200 (`stand_ins/twilio.py:66`, `:368` to `:369`) before it reads the channel, so every email Verify send fails in the twin (the link email code, email-only device codes, the identity email step, picks' email code); it accepts a `To` that is an email address when `Channel=email` (Twilio Verify's email channel; an email `To` on `sms` or `call` stays 60200), and models the 10-minute code life: a check after 10 minutes finds no pending verification (20404, as an unknown one does, `check_verification`, `:377`). Stand-in tests for both in the new `tests/contract/test_stand_in_verify_email.py`; `tests/contract/test_twilio_contract.py`'s Verify cases pass unchanged. D-6246: record Verify's measured behaviour for a second send to the same destination (reuse or replace the pending code) and whether a pending verification can be cancelled by SID, in `docs/decisions.md`, for T939.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -36181,7 +36185,8 @@
     "D-3263",
     "D-4762",
     "D-5676",
-    "D-6053"
+    "D-6053",
+    "D-6246"
    ],
    "cites": [
     "BUILD_BRIEF.md:191"
@@ -36225,7 +36230,8 @@
     "T751",
     "T754",
     "T928",
-    "T929"
+    "T929",
+    "T936"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -36291,7 +36297,8 @@
     "D-2766",
     "D-4349",
     "D-5676",
-    "D-6040"
+    "D-6040",
+    "D-6246"
    ],
    "cites": [
     "BUILD_BRIEF.md:191"
@@ -37215,7 +37222,7 @@
    "id": "T236",
    "slug": "ai-call-budgets",
    "title": "AI-call budgets per conversation and per job, and no AI call before the area check",
-   "goal": "Credit-drain defense for the war games (D-1154): AI-021's global daily cap stays, and below it AI-028's per-step budgets apply: no AI call before the consent text and the area check; 2 readings per inbound message, 1 reword per bank question (at most 8), 1 follow-up, card and project file 1 each plus 1 per EDIT (at most 3), 4 concept prompts, 2 screening calls a photo for at most 3 photos; backstops of 40 calls per conversation per Arizona day and 60 per job, with the card call always reserved so no budget lands on it; a verified web-chat session shares its phone's budget and an unverified one makes no call; quote reads 3 per business per job, outside the job's budget; only the first 1,600 characters of a scrubbed message are sent, while the AI-off card keeps her full scrubbed words. Past a budget the step runs on the AI-off path (INT-021) with nothing said and an `ai.call_stat` row with outcome `budget`; `models::calls_today` (`app/ai/src/models.rs`) excludes `budget` rows as it excludes `daily_cap` rows, so refused calls never use up the AI-021 cap. `IntakeCall` carries the conversation, job, step and (for quote reads) business it is for; the caller in `intake` passes them; the budgets are settings in `AiConfig`; the migration adds the `budget` outcome and the conversation, job, step and business columns to `ai.call_stat`. The global daily cap (AI-021, D-811) becomes an atomic admission: before the provider call, one statement reserves a slot for this Arizona day (a counter row per day updated with `... WHERE used < cap RETURNING`, or an equivalent single-statement reservation) on its own short transaction, so concurrent calls past the cap never reach the transport; a retry of one logical call uses its reservation, an abandoned or timed-out reservation still counts for that day, and the `ai.daily_cap` alert is raised once a day under the same race (D-1757). No database connection or open transaction is held across an AI provider await (AI-029, D-2038): the entry the app calls takes the pool, reads the AI-008 switch and makes the admission and the budget reservations each on its own short connection and releases it, awaits the provider (up to AI-023's timeout, retries and backoff included) with no connection held, then takes a connection again to record the call. With no connection held, every AI-028 budget check is a single-statement reservation like the AI-021 admission (only while the budget has room), so concurrent readings of one message (a duplicate or replayed webhook) cannot pass its 2-reading limit, the 1-reword limit or the per-day and per-job backstops together; a refused reservation makes no call and records outcome `budget`. Intake has no caller that applies a reading yet (`app/intake/src/question_bank.rs` calls only `accept_question`), so this task builds the first one in `app/intake/src/service.rs`: it reads one inbound message through the gated `read_intake` and applies the reading only if the step is still current on the new connection, which means the conversation has no inbound message and no `intake.intake_answer` row newer than the message the call was made for; otherwise the reading is recorded and discarded. Calling that function from the text and web-chat paths is T299's (IC-23, D-2065); the AI writing calls are IC-53's (no owner yet). `app/ai/src/switch.rs` (the gated `read_intake`) is this task's for that change. Other tasks' tests call `read_intake` with a `&mut PgConnection` (`app/ai/src/tests/adapter_calls.rs`, `tests/integration/tests/ai_zero_retention.rs`, `tests/integration/tests/prop_prompt_injection.rs`) and are not this task's to change: keep that form compiling for them as a thin wrapper that no app code calls. AI-029's other half, the inbound-text webhook committing before any AI call, is T299's, which wires the AI reading into the text path (IC-23, D-2065); that path makes no AI call yet. Ordering only: runs after T370, which changes one call in `app/intake/src/service.rs` (D-2703); its migration is `0210_ai_call_budget.sql` (V9, D-2707). Plan change D-3675: the migration is numbered 0209 (it was 0202; D-3881 moved it up one more, so T527's 0208 fits before it; D-3675 made it 0204, D-3722 moved it up one more, D-3750 one more, after T470's `0207_messaging_email_lease.sql`, D-3753 one more, after T480's `0208_messaging_spanish_switch.sql`, and D-3779 one more, because T486 took `0190_catalog_switched_on.sql` and every queued migration from 0190 up moved up one) because T456's `0205_picks_hold_away.sql` and `0206_businesses_away_busy.sql` run before this task in the serial order (`scripts/validate_tasks.py` V9). Plan change D-3883: this task's migration moved up one, to `0210_ai_call_budget.sql`, for T529's `0197_payments_refund_owner.sql` (V9); earlier numbers in this goal are history. Plan change D-4292: this task's migration moves to `migrations/0212_ai_call_budget.sql` for T645's `0210_messaging_web_chat_optout.sql` and `0211_intake_web_chat_language.sql`, which run earlier (V9); earlier numbers in this goal are history. Plan change D-4310: this task's migration moves to `migrations/0213_ai_call_budget.sql` for T653's `0212_licensing_btr_typed_unchecked.sql`, which runs earlier (V9); earlier numbers in this goal are history. Plan change D-4727: this task's migration moves to `migrations/0216_ai_call_budget.sql` for T729's `0215_update_email_choice.sql`, which runs earlier (V9); earlier numbers in this goal are history. Plan change D-5314: this task's migration moves to `migrations/0217_ai_call_budget.sql` for T812's `0216_businesses_step_up_session.sql`, which runs earlier (V9); earlier numbers in this goal are history. Plan change D-5336: this task's migration moves to `migrations/0223_ai_call_budget.sql` for T804's `0216_portals_data_request_link.sql`, which runs earlier (V9); earlier numbers in this goal are history. Plan change D-5676 (token efficiency and phase-2 pre-flight, checked on `main` 025855b2): The line budget is a guide, not a stop (as D-5331); do not stop for size or cut a case, and say the final count in the hand-in. Plan change D-5848: the migration is `0223_ai_call_budget.sql` (T862 takes `0218`); earlier numbers are history.",
+   "goal": "Credit-drain defense for the war games (D-1154): AI-021's global daily cap stays, and below it AI-028's per-step budgets apply: no AI call before the consent text and the area check; 2 readings per inbound message, 1 reword per bank question (at most 8), 1 follow-up, card and project file 1 each plus 1 per EDIT (at most 3), 4 concept prompts, 2 screening calls a photo for at most 3 photos; backstops of 40 calls per conversation per Arizona day and 60 per job, with the card call always reserved so no budget lands on it; a verified web-chat session shares its phone's budget and an unverified one makes no call; quote reads 3 per business per job, outside the job's budget; only the first 1,600 characters of a scrubbed message are sent, while the AI-off card keeps her full scrubbed words. Past a budget the step runs on the AI-off path (INT-021) with nothing said and an `ai.call_stat` row with outcome `budget`; `models::calls_today` (`app/ai/src/models.rs`) excludes `budget` rows as it excludes `daily_cap` rows, so refused calls never use up the AI-021 cap. `IntakeCall` carries the conversation, job, step and (for quote reads) business it is for; the caller in `intake` passes them; the budgets are settings in `AiConfig`; the migration adds the `budget` outcome and the conversation, job, step and business columns to `ai.call_stat`. The global daily cap (AI-021, D-811) becomes an atomic admission: before the provider call, one statement reserves a slot for this Arizona day (a counter row per day updated with `... WHERE used < cap RETURNING`, or an equivalent single-statement reservation) on its own short transaction, so concurrent calls past the cap never reach the transport; a retry of one logical call uses its reservation, an abandoned or timed-out reservation still counts for that day, and the `ai.daily_cap` alert is raised once a day under the same race (D-1757). No database connection or open transaction is held across an AI provider await (AI-029, D-2038): the entry the app calls takes the pool, reads the AI-008 switch and makes the admission and the budget reservations each on its own short connection and releases it, awaits the provider (up to AI-023's timeout, retries and backoff included) with no connection held, then takes a connection again to record the call. With no connection held, every AI-028 budget check is a single-statement reservation like the AI-021 admission (only while the budget has room), so concurrent readings of one message (a duplicate or replayed webhook) cannot pass its 2-reading limit, the 1-reword limit or the per-day and per-job backstops together; a refused reservation makes no call and records outcome `budget`. Intake has no caller that applies a reading yet (`app/intake/src/question_bank.rs` calls only `accept_question`), so this task builds the first one in `app/intake/src/service.rs`: it reads one inbound message through the gated `read_intake` and applies the reading only if the step is still current on the new connection, which means the conversation has no inbound message and no `intake.intake_answer` row newer than the message the call was made for; otherwise the reading is recorded and discarded. Calling that function from the text and web-chat paths is T299's (IC-23, D-2065); the AI writing calls are IC-53's (no owner yet). `app/ai/src/switch.rs` (the gated `read_intake`) is this task's for that change. Other tasks' tests call `read_intake` with a `&mut PgConnection` (`app/ai/src/tests/adapter_calls.rs`, `tests/integration/tests/ai_zero_retention.rs`, `tests/integration/tests/prop_prompt_injection.rs`) and are not this task's to change: keep that form compiling for them as a thin wrapper that no app code calls. AI-029's other half, the inbound-text webhook committing before any AI call, is T299's, which wires the AI reading into the text path (IC-23, D-2065); that path makes no AI call yet. Ordering only: runs after T370, which changes one call in `app/intake/src/service.rs` (D-2703); its migration is `0210_ai_call_budget.sql` (V9, D-2707). Plan change D-3675: the migration is numbered 0209 (it was 0202; D-3881 moved it up one more, so T527's 0208 fits before it; D-3675 made it 0204, D-3722 moved it up one more, D-3750 one more, after T470's `0207_messaging_email_lease.sql`, D-3753 one more, after T480's `0208_messaging_spanish_switch.sql`, and D-3779 one more, because T486 took `0190_catalog_switched_on.sql` and every queued migration from 0190 up moved up one) because T456's `0205_picks_hold_away.sql` and `0206_businesses_away_busy.sql` run before this task in the serial order (`scripts/validate_tasks.py` V9). Plan change D-3883: this task's migration moved up one, to `0210_ai_call_budget.sql`, for T529's `0197_payments_refund_owner.sql` (V9); earlier numbers in this goal are history. Plan change D-4292: this task's migration moves to `migrations/0212_ai_call_budget.sql` for T645's `0210_messaging_web_chat_optout.sql` and `0211_intake_web_chat_language.sql`, which run earlier (V9); earlier numbers in this goal are history. Plan change D-4310: this task's migration moves to `migrations/0213_ai_call_budget.sql` for T653's `0212_licensing_btr_typed_unchecked.sql`, which runs earlier (V9); earlier numbers in this goal are history. Plan change D-4727: this task's migration moves to `migrations/0216_ai_call_budget.sql` for T729's `0215_update_email_choice.sql`, which runs earlier (V9); earlier numbers in this goal are history. Plan change D-5314: this task's migration moves to `migrations/0217_ai_call_budget.sql` for T812's `0216_businesses_step_up_session.sql`, which runs earlier (V9); earlier numbers in this goal are history. Plan change D-5336: this task's migration moves to `migrations/0224_ai_call_budget.sql` for T804's `0216_portals_data_request_link.sql`, which runs earlier (V9); earlier numbers in this goal are history. Plan change D-5676 (token efficiency and phase-2 pre-flight, checked on `main` 025855b2): The line budget is a guide, not a stop (as D-5331); do not stop for size or cut a case, and say the final count in the hand-in. Plan change D-5848: the migration is `0224_ai_call_budget.sql` (T862 takes `0218`); earlier numbers are history.",
    "type": "build",
    "phase": 2,
    "stage": "6",
@@ -37240,7 +37247,7 @@
     "app/ai/src/service.rs",
     "app/ai/src/models.rs",
     "app/ai/src/switch.rs",
-    "migrations/0223_ai_call_budget.sql",
+    "migrations/0224_ai_call_budget.sql",
     "tests/integration/tests/ai_budget.rs",
     "app/intake/src/service.rs"
    ],
@@ -37288,7 +37295,8 @@
     "D-5314",
     "D-5336",
     "D-5676",
-    "D-5848"
+    "D-5848",
+    "D-6246"
    ],
    "cites": [
     "BUILD_BRIEF.md:196",
@@ -38897,7 +38905,8 @@
     "T900",
     "T901",
     "T926",
-    "T934"
+    "T934",
+    "T939"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -47604,7 +47613,8 @@
     "T673",
     "T379",
     "T588",
-    "T746"
+    "T746",
+    "T936"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -47652,7 +47662,8 @@
     "D-2011",
     "D-2412",
     "D-4360",
-    "D-4931"
+    "D-4931",
+    "D-6246"
    ],
    "cites": [],
    "budget": {
@@ -48049,7 +48060,7 @@
    "id": "T685",
    "slug": "missed-cards-email",
    "title": "businesses, quotes and picks: the monthly missed-cards email goes, and the owner can switch it off",
-   "goal": "Plan change D-4361 (unwired sweep orphan 7 and its second pass, `main` 77a49d7cc; BIZ-044, BIZ-025; D-331, D-1994). `missed_email_due` (`app/messaging/src/missed_cards.rs:52`) and `missed_cards_line` (`app/picks/src/open_cards_email.rs:212`) have no caller, and D-1994 left two gaps: no column stores the owner's off switch, and no `quotes` reader gives last month's counts. (1) `migrations/0214_businesses_missed_cards_switch.sql` (headed `businesses`; after T236's `0213`, the dependency on T236 being for that order only, V9): the business's on/off switch for this email, default on; the read and the owner's write in the new `app/businesses/src/missed_cards_switch.rs` (the portal toggle is left to the settings page's owner, T306, noted in its decision). (2) The new `app/quotes/src/month_cards.rs`: last month's cards per business (got, quoted, ended without its quote), Arizona months. (3) The new `app/picks/src/missed_cards_run.rs`: a daily `picks.missed_cards_email` run (registered in the shared `app/server/src/lib.rs`, scheduled in the shared `app/server/src/bin/worker.rs`) that acts only when `first_of_month` holds and sends `missed_cards_line` once per business and month (dedupe key) when `missed_email_due` says so, as an account notice to the owner under the business's consent (CON-019), never marketing. `queue_email` renders only the closed `messaging::Notice` enum (`app/messaging/src/email.rs:151`), so this task adds a `Notice::MissedCards` variant there with its English and Spanish words (after T470 and T684, the queued owners of `email.rs`). Each email is stored with `messaging::api::queue_email` as `EmailClass::Bulk` (`app/messaging/src/email.rs:140` to `:146`, `:390`), never through the business-notice path, which stores every email as non-bulk (`app/messaging/src/business_notices.rs:409`), so above 90% of the day's email limit it waits for the reset (OPS-038). Tests in the new `tests/integration/tests/missed_cards_email.rs` (TD-BIZ-57), PostgreSQL, fake data only. Update `app/picks/NOTES.md`, `app/quotes/NOTES.md`, `app/businesses/NOTES.md` and `docs/decisions.md`. Plan change D-4727: this task's migration moves to `migrations/0217_businesses_missed_cards_switch.sql`, after T236's `0216` and T729's `0215` (V9), and it now follows T730, the owner of `app/messaging/src/email.rs` before it; earlier numbers in this goal are history. Plan change D-5314: this task's migration moves to `migrations/0218_businesses_missed_cards_switch.sql` for T812's `0216_businesses_step_up_session.sql`, which runs earlier (V9); earlier numbers in this goal are history. Plan change D-5336: this task's migration moves to `migrations/0224_businesses_missed_cards_switch.sql` for T804's `0216_portals_data_request_link.sql`, which runs earlier (V9); earlier numbers in this goal are history. Plan change D-5568 (Grok systemic check, verified on main bd3e4e9c): this task writes words a homeowner or business reads, so it is flagged `copy` and its prompt carries the copy steps instead of \"Customer copy: none changed ... stop and report\". Plan change D-5848: the migration is `0224_businesses_missed_cards_switch.sql` (T862 takes `0218`); earlier numbers are history.",
+   "goal": "Plan change D-4361 (unwired sweep orphan 7 and its second pass, `main` 77a49d7cc; BIZ-044, BIZ-025; D-331, D-1994). `missed_email_due` (`app/messaging/src/missed_cards.rs:52`) and `missed_cards_line` (`app/picks/src/open_cards_email.rs:212`) have no caller, and D-1994 left two gaps: no column stores the owner's off switch, and no `quotes` reader gives last month's counts. (1) `migrations/0214_businesses_missed_cards_switch.sql` (headed `businesses`; after T236's `0213`, the dependency on T236 being for that order only, V9): the business's on/off switch for this email, default on; the read and the owner's write in the new `app/businesses/src/missed_cards_switch.rs` (the portal toggle is left to the settings page's owner, T306, noted in its decision). (2) The new `app/quotes/src/month_cards.rs`: last month's cards per business (got, quoted, ended without its quote), Arizona months. (3) The new `app/picks/src/missed_cards_run.rs`: a daily `picks.missed_cards_email` run (registered in the shared `app/server/src/lib.rs`, scheduled in the shared `app/server/src/bin/worker.rs`) that acts only when `first_of_month` holds and sends `missed_cards_line` once per business and month (dedupe key) when `missed_email_due` says so, as an account notice to the owner under the business's consent (CON-019), never marketing. `queue_email` renders only the closed `messaging::Notice` enum (`app/messaging/src/email.rs:151`), so this task adds a `Notice::MissedCards` variant there with its English and Spanish words (after T470 and T684, the queued owners of `email.rs`). Each email is stored with `messaging::api::queue_email` as `EmailClass::Bulk` (`app/messaging/src/email.rs:140` to `:146`, `:390`), never through the business-notice path, which stores every email as non-bulk (`app/messaging/src/business_notices.rs:409`), so above 90% of the day's email limit it waits for the reset (OPS-038). Tests in the new `tests/integration/tests/missed_cards_email.rs` (TD-BIZ-57), PostgreSQL, fake data only. Update `app/picks/NOTES.md`, `app/quotes/NOTES.md`, `app/businesses/NOTES.md` and `docs/decisions.md`. Plan change D-4727: this task's migration moves to `migrations/0217_businesses_missed_cards_switch.sql`, after T236's `0216` and T729's `0215` (V9), and it now follows T730, the owner of `app/messaging/src/email.rs` before it; earlier numbers in this goal are history. Plan change D-5314: this task's migration moves to `migrations/0218_businesses_missed_cards_switch.sql` for T812's `0216_businesses_step_up_session.sql`, which runs earlier (V9); earlier numbers in this goal are history. Plan change D-5336: this task's migration moves to `migrations/0225_businesses_missed_cards_switch.sql` for T804's `0216_portals_data_request_link.sql`, which runs earlier (V9); earlier numbers in this goal are history. Plan change D-5568 (Grok systemic check, verified on main bd3e4e9c): this task writes words a homeowner or business reads, so it is flagged `copy` and its prompt carries the copy steps instead of \"Customer copy: none changed ... stop and report\". Plan change D-5848: the migration is `0225_businesses_missed_cards_switch.sql` (T862 takes `0218`); earlier numbers are history.",
    "type": "build",
    "phase": 2,
    "stage": "6",
@@ -48069,7 +48080,7 @@
    ],
    "owns": [
     "app/messaging/src/email.rs",
-    "migrations/0224_businesses_missed_cards_switch.sql",
+    "migrations/0225_businesses_missed_cards_switch.sql",
     "app/businesses/src/missed_cards_switch.rs",
     "app/quotes/src/month_cards.rs",
     "app/picks/src/missed_cards_run.rs",
@@ -48105,7 +48116,8 @@
     "D-5336",
     "D-5340",
     "D-5568",
-    "D-5848"
+    "D-5848",
+    "D-6246"
    ],
    "cites": [],
    "budget": {
@@ -51046,7 +51058,7 @@
    "id": "T742",
    "slug": "help-email-asker-address",
    "title": "intake, ops and privacy: a help email's sender address is sealed in the vault and tied to its help request, and purged with its words (D-4726)",
-   "goal": "Plan change D-4726 (Opus review round 2). OPS-036 (`docs/spec/ops-recovery.md:40`) answers a help email's asker by email, but nothing keeps the address: `privacy::api::read_inbound_email` returns no sender address by design (`InboundEmail`, `app/privacy/src/reader.rs:171` to `:184`; PRIV-026, only the blind index `sender`), `intake::api::receive_help_email` (`app/intake/src/handlers.rs:820`) opens the request as `Asker::Email` with no ID (`app/ops/src/help_requests.rs:45` to `:54`), and `ops.help_request` forces `asker_id` empty for `email` (`migrations/0194_help_requests.sql:13`). This task, before T740: (1) `app/privacy/src/reader.rs`: a new `privacy::api::help_sender(delivery, ctx) -> Result<SecretString, InboundError>` that verifies the delivery as `read_inbound_email` does (sharing its private parse, no second copy) and returns the `from` address as a `SecretString`, never logged or put in an error. (2) `app/intake/src/handlers.rs`: a new `intake::api::receive_help_email_from(db, vault, (email, sender), at)` for an authenticated help email only (an `OptOutOnly` sender opens nothing and stores nothing, PRIV-026): it stores the address as a new vault contact with `privacy::api::store_contact` (`app/privacy/src/vault.rs:383`; `NewContact { email: Some(sender), ..NewContact::default() }`, sealed like every contact field, PRIV-001; on a bare connection, before the help transaction) and opens the request as a new `ops::api::Asker::EmailFrom(contact)` (code `email`, ID the contact; it never joins another request, as `Email`); `receive_help_email` keeps its signature and behaviour for the help-page form (`app/portals/src/help.rs:384`, which collects no address, so its asker gets no email reply) until T740 moves the form to (6). (3) `migrations/0218_ops_help_email_sender.sql` replaces `ops.help_request`'s `asker_id` check with one that requires an ID for `homeowner` and `business` and allows one or none for `email` (check the next free migration number at claim time; `0215` to `0217` are taken on another plan branch). (4) Retention: the address is kept only as long as the request's words, the TXT-020 cut (`WORDS_KEPT_FOR`, 30 days, `app/privacy/src/message_body.rs:29`): a new daily task in `handlers.rs` (`intake.help_sender_purge`, registered in the shared `app/server/src/lib.rs`, deduplicated per Arizona day) clears, through `privacy::api::purge_contact` (`app/privacy/src/purge.rs:376`), the contact of every `email` request whose newest message is older than that window, and an audit row records each purge; in its transaction it calls `privacy::api::lock_retention_for_purge` first, as the retention purge does (`app/privacy/src/purge.rs:63` to `:69`, D-1839, lock (1) of the retention lock order); after it, T740's page has no address and refuses the email reply. (5) The signed inbound-email route T133 builds hands help emails to `receive_help_email` (D-3155); this task switches that one call to `receive_help_email_from` with `help_sender`'s address; if the call sits in a file this task does not own and that is not a shared path, it is a plan gap to report. Tests in the new `tests/integration/tests/help_email_sender.rs`, PostgreSQL, fake addresses at `example.com` only: an authenticated help email stores one sealed contact whose email reads back under an allowed purpose and opens one `email` request with that ID; an `OptOutOnly` one stores nothing; the help form still opens a request with no ID; no log line, audit row, notification or `privacy.message_body` row holds the address; the purge clears the address after 30 days and not before. The task checks whether `store_contact` writes a per-purpose email blind index for the new contact (on `main` it indexes only the phone, `app/privacy/src/vault.rs:418`); either way it stores the address with no email index, and a test shows that the email opt-out and business-reply lookups by `SenderIndex` never match a help-sender contact (R3, D-4726). `tests/integration/tests/help_requests.rs` passes unchanged. (6) Plan change D-4748 (Fable's decision (7)): the help-page form will collect a required email address (T740 adds the field), so this task also adds `intake::api::receive_help_form_from(db, vault, (email, address), at)`: an address that is not a valid email opens nothing and stores nothing; a valid one is stored exactly as (2) stores a help email's sender (a sealed vault contact with no email blind index, PRIV-001) and purged by (4), and the request opens as `Asker::EmailFrom(contact)`; its cases join `tests/integration/tests/help_email_sender.rs`. Update `app/intake/CLAUDE.md`, `app/privacy/CLAUDE.md`, `app/ops/CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`. Plan change D-5314: this task's migration moves to `migrations/0219_ops_help_email_sender.sql` for T812's `0216_businesses_step_up_session.sql`, which runs earlier (V9); earlier numbers in this goal are history. Plan change D-5336: this task's migration moves to `migrations/0225_ops_help_email_sender.sql` for T804's `0216_portals_data_request_link.sql`, which runs earlier (V9); earlier numbers in this goal are history. Plan change D-5848: the migration is `0225_ops_help_email_sender.sql` (T862 takes `0218`); earlier numbers are history.",
+   "goal": "Plan change D-4726 (Opus review round 2). OPS-036 (`docs/spec/ops-recovery.md:40`) answers a help email's asker by email, but nothing keeps the address: `privacy::api::read_inbound_email` returns no sender address by design (`InboundEmail`, `app/privacy/src/reader.rs:171` to `:184`; PRIV-026, only the blind index `sender`), `intake::api::receive_help_email` (`app/intake/src/handlers.rs:820`) opens the request as `Asker::Email` with no ID (`app/ops/src/help_requests.rs:45` to `:54`), and `ops.help_request` forces `asker_id` empty for `email` (`migrations/0194_help_requests.sql:13`). This task, before T740: (1) `app/privacy/src/reader.rs`: a new `privacy::api::help_sender(delivery, ctx) -> Result<SecretString, InboundError>` that verifies the delivery as `read_inbound_email` does (sharing its private parse, no second copy) and returns the `from` address as a `SecretString`, never logged or put in an error. (2) `app/intake/src/handlers.rs`: a new `intake::api::receive_help_email_from(db, vault, (email, sender), at)` for an authenticated help email only (an `OptOutOnly` sender opens nothing and stores nothing, PRIV-026): it stores the address as a new vault contact with `privacy::api::store_contact` (`app/privacy/src/vault.rs:383`; `NewContact { email: Some(sender), ..NewContact::default() }`, sealed like every contact field, PRIV-001; on a bare connection, before the help transaction) and opens the request as a new `ops::api::Asker::EmailFrom(contact)` (code `email`, ID the contact; it never joins another request, as `Email`); `receive_help_email` keeps its signature and behaviour for the help-page form (`app/portals/src/help.rs:384`, which collects no address, so its asker gets no email reply) until T740 moves the form to (6). (3) `migrations/0218_ops_help_email_sender.sql` replaces `ops.help_request`'s `asker_id` check with one that requires an ID for `homeowner` and `business` and allows one or none for `email` (check the next free migration number at claim time; `0215` to `0217` are taken on another plan branch). (4) Retention: the address is kept only as long as the request's words, the TXT-020 cut (`WORDS_KEPT_FOR`, 30 days, `app/privacy/src/message_body.rs:29`): a new daily task in `handlers.rs` (`intake.help_sender_purge`, registered in the shared `app/server/src/lib.rs`, deduplicated per Arizona day) clears, through `privacy::api::purge_contact` (`app/privacy/src/purge.rs:376`), the contact of every `email` request whose newest message is older than that window, and an audit row records each purge; in its transaction it calls `privacy::api::lock_retention_for_purge` first, as the retention purge does (`app/privacy/src/purge.rs:63` to `:69`, D-1839, lock (1) of the retention lock order); after it, T740's page has no address and refuses the email reply. (5) The signed inbound-email route T133 builds hands help emails to `receive_help_email` (D-3155); this task switches that one call to `receive_help_email_from` with `help_sender`'s address; if the call sits in a file this task does not own and that is not a shared path, it is a plan gap to report. Tests in the new `tests/integration/tests/help_email_sender.rs`, PostgreSQL, fake addresses at `example.com` only: an authenticated help email stores one sealed contact whose email reads back under an allowed purpose and opens one `email` request with that ID; an `OptOutOnly` one stores nothing; the help form still opens a request with no ID; no log line, audit row, notification or `privacy.message_body` row holds the address; the purge clears the address after 30 days and not before. The task checks whether `store_contact` writes a per-purpose email blind index for the new contact (on `main` it indexes only the phone, `app/privacy/src/vault.rs:418`); either way it stores the address with no email index, and a test shows that the email opt-out and business-reply lookups by `SenderIndex` never match a help-sender contact (R3, D-4726). `tests/integration/tests/help_requests.rs` passes unchanged. (6) Plan change D-4748 (Fable's decision (7)): the help-page form will collect a required email address (T740 adds the field), so this task also adds `intake::api::receive_help_form_from(db, vault, (email, address), at)`: an address that is not a valid email opens nothing and stores nothing; a valid one is stored exactly as (2) stores a help email's sender (a sealed vault contact with no email blind index, PRIV-001) and purged by (4), and the request opens as `Asker::EmailFrom(contact)`; its cases join `tests/integration/tests/help_email_sender.rs`. Update `app/intake/CLAUDE.md`, `app/privacy/CLAUDE.md`, `app/ops/CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`. Plan change D-5314: this task's migration moves to `migrations/0219_ops_help_email_sender.sql` for T812's `0216_businesses_step_up_session.sql`, which runs earlier (V9); earlier numbers in this goal are history. Plan change D-5336: this task's migration moves to `migrations/0226_ops_help_email_sender.sql` for T804's `0216_portals_data_request_link.sql`, which runs earlier (V9); earlier numbers in this goal are history. Plan change D-5848: the migration is `0226_ops_help_email_sender.sql` (T862 takes `0218`); earlier numbers are history.",
    "type": "build",
    "phase": 2,
    "stage": "6",
@@ -51070,7 +51082,7 @@
     "app/intake/src/handlers.rs",
     "app/ops/src/help_requests.rs",
     "app/privacy/src/reader.rs",
-    "migrations/0225_ops_help_email_sender.sql",
+    "migrations/0226_ops_help_email_sender.sql",
     "tests/integration/tests/help_email_sender.rs"
    ],
    "reads": [
@@ -51099,7 +51111,8 @@
     "D-5314",
     "D-5336",
     "D-5848",
-    "D-6115"
+    "D-6115",
+    "D-6246"
    ],
    "cites": [],
    "budget": {
@@ -52758,7 +52771,7 @@
    "id": "T785",
    "slug": "dispute-without-due-date",
    "title": "payments: a dispute with no usable evidence date is still recorded and still blocks refunds",
-   "goal": "Plan change D-5081 (external code review of Nov 20, 2026, finding F26; FEE-026, FEE-027; D-2073 (1)). A `charge.dispute.created` whose `evidence_details.due_by` is null is read as unreadable (`app/payments/src/routes.rs`): one High alert with no subject, no `payments.dispute` row and no ledger entry, so FEE-026's refund block never applies and an automatic refund can go out on a disputed charge; D-2073 (1) said Casey records such a dispute by hand, but no screen or caller exists for that. A `due_by` of 0 or below is stored as 1970 and its tasks fire at once. The new `migrations/0219_payments_dispute_due_optional.sql` drops `NOT NULL` from `payments.dispute.due_at`. The webhook route now treats a null, zero, negative or already-past `due_by` as no date and still records the dispute: the dispute row, the ledger entry and the dispute alert are written exactly as for a dated one, so refunds on that pick are blocked and flagged, and only the submit task and the due reminders, which need a date, are skipped; the alert says the evidence date is missing and names the pick, so Casey can act in Stripe. `record_dispute`'s existing signature stays for dated disputes; the undated case is a new entry beside it in `app/payments/src/disputes.rs`, so no done test changes except TD-FEE-43's `td_fee_43_an_unreadable_event_alerts_casey_once`, by logged spec change (D-5164): its unreadable dispute becomes one with no `payment_intent`; the odd refund status, the alert count 2, the no-dispute-row and High assertions stay. Every reader of `payments.dispute.due_at` handles a missing date: the ones in these two files (in `disputes.rs`, `mark_auto_submit` (`:213` to `:224`) neither sets `auto_submit` nor queues a submit task for an undated dispute and answers as for one it did not mark, and `list_disputes` (`:414`) reads `(due_at IS NULL OR due_at >= $1)` so an undated open dispute stays in the digest), `DisputeView.due_at` (now `Option<Timestamp>`, `models.rs`), `dispute_row` in `app/portals/src/owner_portal.rs` (an undated dispute shows `date not given by Stripe` as `due` and, unless submitted, the standing 'You need to counter or accept this one in Stripe.', never the 2-days line; no template change), and `place_dispute_holds` in `app/payments/src/purge.rs`, which this task also owns for that read alone: an undated dispute's PRIV-007 hold counts from `opened_at` in place of the missing date, and the decision entry and `docs/for-casey-review.md` say so. Tests in the new `tests/integration/tests/dispute_no_due_date.rs`, PostgreSQL with the Stripe stand-in's signing, fake data only, the event bodies built in the test: `due_by` null makes one dispute row with no date and one ledger entry, and a later refund on that pick is blocked and flagged; `due_by` 0 and a past date do the same and queue no task due in the past; an undated dispute still places its retention hold; a dated dispute behaves as today; an undated open dispute is listed by `list_disputes` and gets no submit task from `mark_auto_submit`; a negative `due_by` is undated; a null `due_by` raises no `UNREADABLE_EVENT_ALERT`; `disputes_of` returns `None` for the date; the owner refund page line for an undated dispute; and the null, zero, negative and past `due_by` paths and the undated `purge.rs:41` read each get a case (95% branch floor). Every existing dispute and refund test passes unchanged except that one TD-FEE-43 case. It is money code under the `payments` 95% branch floor. The worker updates `td_fee_43_an_unreadable_event_alerts_casey_once`'s doc comment (\"a dispute with no evidence due date\") to match its new body. This task does not touch `kit/plan.lock`. Build notes go to the end of `app/payments/NOTES.md`; update `docs/architecture.md` and `docs/decisions.md`. Plan change D-5252 (job-5 money review findings 2 and 9, verified on `main`; FEE-026, FEE-027; D-2289): (2) a `charge.dispute.created` whose PaymentIntent a `payments.pick_intent` row holds but which has no `payments.charge_evidence` row is not an unknown charge: `record_dispute` (`app/payments/src/disputes.rs:97` to `:106`) answers a new `MoneyEventError::NoEvidence(pick)` there (`models.rs`), and the `Dispatch::Dispute` arm (`app/payments/src/routes.rs:329` to `:337`; `money` at `:431` is synchronous) raises one `raise_alert_once` per pick of a new High alert kind `payments.dispute_no_evidence` (subject the pick; not `FRAUD_WARNING_ALERT` and not `no_evidence_alert`) and answers `Acted::Retry` (500, Stripe resends), the same retry shape as the fraud-warning `NoEvidence` path (`routes.rs:473` to `:477`); a dispute no pick holds keeps today's answer (200, nothing written; TD-FEE-43, D-1754; `td_fee_43_an_unknown_object_changes_nothing`, `tests/integration/tests/stripe_webhook_dispatch.rs:451` to `:505`, passes unchanged), the nightly reconcile's `UNKNOWN_CHARGE_ALERT` already covering it. (9) in `run_dispute_submit` (`disputes.rs:361` to `:398`), after the existing `auto_submit AND submitted_at IS NULL` read finds the row, when its `due_at` is set and `now >= due_at` it makes no Stripe call, raises one High alert of a new kind `payments.dispute_deadline_missed` through `raise_alert_once` (subject the pick) and returns `Ok`. Their cases join `tests/integration/tests/dispute_no_due_date.rs` (a dispute with evidence missing is resent and alerted once; a submit task run after the deadline calls no Stripe and alerts once). Plan change D-5314: this task's migration moves to `migrations/0220_payments_dispute_due_optional.sql` for T812's `0216_businesses_step_up_session.sql`, which runs earlier (V9); earlier numbers in this goal are history. Plan change D-5336: this task's migration moves to `migrations/0226_payments_dispute_due_optional.sql` for T804's `0216_portals_data_request_link.sql`, which runs earlier (V9); earlier numbers in this goal are history. Plan change D-5848: the migration is `0226_payments_dispute_due_optional.sql` (T862 takes `0218`); earlier numbers are history. Plan change D-5888 (MONEY-1 review finding F4, verified; FEE-026, FEE-027): `record_dispute` (`app/payments/src/disputes.rs:97` to `:106`) answers `UnknownCharge`, which `money()` (`app/payments/src/routes.rs:470` to `:474`) acknowledges with 200, also when the pick is known but its charge evidence is not stored yet, so a dispute arriving before the success is recorded is dropped. `UnknownCharge` stays for an unknown or malformed charge, answered as today (TD-FEE-43, `tests/integration/tests/stripe_webhook_dispatch.rs:451` to `:505`; `tests/integration/tests/disputes.rs:280`, `:299`). When a `payments.pick_intent` row names the intent's pick but no `payments.charge_evidence` row exists yet, `record_dispute` returns a new not-yet `MoneyEventError` variant (`app/payments/src/models.rs`) and the route answers retry (`Acted::Retry`, so Stripe resends), raising one High alert on the first such retry through `raise_alert_once` naming the dispute (subject the pick, no homeowner detail), as the fraud route's `NoEvidence` does (`routes.rs:511` to `:514`). Tests in the new `tests/integration/tests/dispute_before_success.rs`, PostgreSQL with the Stripe stand-in's signing, fake data only: a dispute before the success answers retry, writes no dispute row and raises one alert across two deliveries, and once the success is recorded its resend records the dispute, fee and refund block once (fails on `main`).",
+   "goal": "Plan change D-5081 (external code review of Nov 20, 2026, finding F26; FEE-026, FEE-027; D-2073 (1)). A `charge.dispute.created` whose `evidence_details.due_by` is null is read as unreadable (`app/payments/src/routes.rs`): one High alert with no subject, no `payments.dispute` row and no ledger entry, so FEE-026's refund block never applies and an automatic refund can go out on a disputed charge; D-2073 (1) said Casey records such a dispute by hand, but no screen or caller exists for that. A `due_by` of 0 or below is stored as 1970 and its tasks fire at once. The new `migrations/0219_payments_dispute_due_optional.sql` drops `NOT NULL` from `payments.dispute.due_at`. The webhook route now treats a null, zero, negative or already-past `due_by` as no date and still records the dispute: the dispute row, the ledger entry and the dispute alert are written exactly as for a dated one, so refunds on that pick are blocked and flagged, and only the submit task and the due reminders, which need a date, are skipped; the alert says the evidence date is missing and names the pick, so Casey can act in Stripe. `record_dispute`'s existing signature stays for dated disputes; the undated case is a new entry beside it in `app/payments/src/disputes.rs`, so no done test changes except TD-FEE-43's `td_fee_43_an_unreadable_event_alerts_casey_once`, by logged spec change (D-5164): its unreadable dispute becomes one with no `payment_intent`; the odd refund status, the alert count 2, the no-dispute-row and High assertions stay. Every reader of `payments.dispute.due_at` handles a missing date: the ones in these two files (in `disputes.rs`, `mark_auto_submit` (`:213` to `:224`) neither sets `auto_submit` nor queues a submit task for an undated dispute and answers as for one it did not mark, and `list_disputes` (`:414`) reads `(due_at IS NULL OR due_at >= $1)` so an undated open dispute stays in the digest), `DisputeView.due_at` (now `Option<Timestamp>`, `models.rs`), `dispute_row` in `app/portals/src/owner_portal.rs` (an undated dispute shows `date not given by Stripe` as `due` and, unless submitted, the standing 'You need to counter or accept this one in Stripe.', never the 2-days line; no template change), and `place_dispute_holds` in `app/payments/src/purge.rs`, which this task also owns for that read alone: an undated dispute's PRIV-007 hold counts from `opened_at` in place of the missing date, and the decision entry and `docs/for-casey-review.md` say so. Tests in the new `tests/integration/tests/dispute_no_due_date.rs`, PostgreSQL with the Stripe stand-in's signing, fake data only, the event bodies built in the test: `due_by` null makes one dispute row with no date and one ledger entry, and a later refund on that pick is blocked and flagged; `due_by` 0 and a past date do the same and queue no task due in the past; an undated dispute still places its retention hold; a dated dispute behaves as today; an undated open dispute is listed by `list_disputes` and gets no submit task from `mark_auto_submit`; a negative `due_by` is undated; a null `due_by` raises no `UNREADABLE_EVENT_ALERT`; `disputes_of` returns `None` for the date; the owner refund page line for an undated dispute; and the null, zero, negative and past `due_by` paths and the undated `purge.rs:41` read each get a case (95% branch floor). Every existing dispute and refund test passes unchanged except that one TD-FEE-43 case. It is money code under the `payments` 95% branch floor. The worker updates `td_fee_43_an_unreadable_event_alerts_casey_once`'s doc comment (\"a dispute with no evidence due date\") to match its new body. This task does not touch `kit/plan.lock`. Build notes go to the end of `app/payments/NOTES.md`; update `docs/architecture.md` and `docs/decisions.md`. Plan change D-5252 (job-5 money review findings 2 and 9, verified on `main`; FEE-026, FEE-027; D-2289): (2) a `charge.dispute.created` whose PaymentIntent a `payments.pick_intent` row holds but which has no `payments.charge_evidence` row is not an unknown charge: `record_dispute` (`app/payments/src/disputes.rs:97` to `:106`) answers a new `MoneyEventError::NoEvidence(pick)` there (`models.rs`), and the `Dispatch::Dispute` arm (`app/payments/src/routes.rs:329` to `:337`; `money` at `:431` is synchronous) raises one `raise_alert_once` per pick of a new High alert kind `payments.dispute_no_evidence` (subject the pick; not `FRAUD_WARNING_ALERT` and not `no_evidence_alert`) and answers `Acted::Retry` (500, Stripe resends), the same retry shape as the fraud-warning `NoEvidence` path (`routes.rs:473` to `:477`); a dispute no pick holds keeps today's answer (200, nothing written; TD-FEE-43, D-1754; `td_fee_43_an_unknown_object_changes_nothing`, `tests/integration/tests/stripe_webhook_dispatch.rs:451` to `:505`, passes unchanged), the nightly reconcile's `UNKNOWN_CHARGE_ALERT` already covering it. (9) in `run_dispute_submit` (`disputes.rs:361` to `:398`), after the existing `auto_submit AND submitted_at IS NULL` read finds the row, when its `due_at` is set and `now >= due_at` it makes no Stripe call, raises one High alert of a new kind `payments.dispute_deadline_missed` through `raise_alert_once` (subject the pick) and returns `Ok`. Their cases join `tests/integration/tests/dispute_no_due_date.rs` (a dispute with evidence missing is resent and alerted once; a submit task run after the deadline calls no Stripe and alerts once). Plan change D-5314: this task's migration moves to `migrations/0220_payments_dispute_due_optional.sql` for T812's `0216_businesses_step_up_session.sql`, which runs earlier (V9); earlier numbers in this goal are history. Plan change D-5336: this task's migration moves to `migrations/0227_payments_dispute_due_optional.sql` for T804's `0216_portals_data_request_link.sql`, which runs earlier (V9); earlier numbers in this goal are history. Plan change D-5848: the migration is `0227_payments_dispute_due_optional.sql` (T862 takes `0218`); earlier numbers are history. Plan change D-5888 (MONEY-1 review finding F4, verified; FEE-026, FEE-027): `record_dispute` (`app/payments/src/disputes.rs:97` to `:106`) answers `UnknownCharge`, which `money()` (`app/payments/src/routes.rs:470` to `:474`) acknowledges with 200, also when the pick is known but its charge evidence is not stored yet, so a dispute arriving before the success is recorded is dropped. `UnknownCharge` stays for an unknown or malformed charge, answered as today (TD-FEE-43, `tests/integration/tests/stripe_webhook_dispatch.rs:451` to `:505`; `tests/integration/tests/disputes.rs:280`, `:299`). When a `payments.pick_intent` row names the intent's pick but no `payments.charge_evidence` row exists yet, `record_dispute` returns a new not-yet `MoneyEventError` variant (`app/payments/src/models.rs`) and the route answers retry (`Acted::Retry`, so Stripe resends), raising one High alert on the first such retry through `raise_alert_once` naming the dispute (subject the pick, no homeowner detail), as the fraud route's `NoEvidence` does (`routes.rs:511` to `:514`). Tests in the new `tests/integration/tests/dispute_before_success.rs`, PostgreSQL with the Stripe stand-in's signing, fake data only: a dispute before the success answers retry, writes no dispute row and raises one alert across two deliveries, and once the success is recorded its resend records the dispute, fee and refund block once (fails on `main`).",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -52780,7 +52793,7 @@
     "app/payments/src/disputes.rs",
     "app/payments/src/routes.rs",
     "app/payments/src/purge.rs",
-    "migrations/0226_payments_dispute_due_optional.sql",
+    "migrations/0227_payments_dispute_due_optional.sql",
     "tests/integration/tests/dispute_no_due_date.rs",
     "app/payments/src/models.rs",
     "app/portals/src/owner_portal.rs",
@@ -52809,7 +52822,8 @@
     "D-5314",
     "D-5336",
     "D-5848",
-    "D-5888"
+    "D-5888",
+    "D-6246"
    ],
    "cites": [],
    "budget": {
@@ -53254,7 +53268,7 @@
    "id": "T793",
    "slug": "email-quiet-drain",
    "title": "messaging: a non-emergency business notice email carries a quiet flag and the email drain holds it at night",
-   "goal": "Plan change D-5230 (outside code review 3, finding 3, verified by Opus; Fable decided; QH-005, TXT-014). A business notice email held by the night rule can still be sent at night by the email drain, which has no hour check (`drain_one`, `app/messaging/src/email_due.rs:238`). (1) `migrations/0220_messaging_email_quiet.sql` adds a stored per-row quiet flag to the email outbox row (default false; re-check the next free number at claim time against the migration-order rule). (2) A new function in `app/messaging/src/models.rs` sets it; the business-notice path (`app/messaging/src/business_notices.rs`) calls it for each non-emergency business notice email it queues, so `app/messaging/src/email.rs` is not changed and every other email (sign-in links, receipts and anything a person just asked for) is never flagged and never held. (3) `drain_one` holds a flagged row leased outside the 8 a.m. to 8 p.m. Arizona window until the next Arizona opening, without counting a failure (the drain knows no recipient zone, so a flagged row follows the Arizona rule T792 gives an email-only recipient). Emails a person asked for are never held, on QH-004's direct-reply exception. Tests in the new `tests/integration/tests/email_quiet_drain.rs`, PostgreSQL, fake addresses only: a flagged business notice email leased at 9 p.m. is held to the morning and then sent once; an unflagged sign-in email at 9 p.m. goes at once; an emergency notice email is never flagged. Every email drain test passes unchanged. Update `app/messaging/NOTES.md` and `docs/decisions.md`. Plan change D-5314: this task's migration moves to `migrations/0221_messaging_email_quiet.sql` for T812's `0216_businesses_step_up_session.sql`, which runs earlier (V9); earlier numbers in this goal are history. Plan change D-5336: this task's migration moves to `migrations/0227_messaging_email_quiet.sql` for T804's `0216_portals_data_request_link.sql`, which runs earlier (V9); earlier numbers in this goal are history. Plan change D-5848: the migration is `0227_messaging_email_quiet.sql` (T862 takes `0218`); earlier numbers are history.",
+   "goal": "Plan change D-5230 (outside code review 3, finding 3, verified by Opus; Fable decided; QH-005, TXT-014). A business notice email held by the night rule can still be sent at night by the email drain, which has no hour check (`drain_one`, `app/messaging/src/email_due.rs:238`). (1) `migrations/0220_messaging_email_quiet.sql` adds a stored per-row quiet flag to the email outbox row (default false; re-check the next free number at claim time against the migration-order rule). (2) A new function in `app/messaging/src/models.rs` sets it; the business-notice path (`app/messaging/src/business_notices.rs`) calls it for each non-emergency business notice email it queues, so `app/messaging/src/email.rs` is not changed and every other email (sign-in links, receipts and anything a person just asked for) is never flagged and never held. (3) `drain_one` holds a flagged row leased outside the 8 a.m. to 8 p.m. Arizona window until the next Arizona opening, without counting a failure (the drain knows no recipient zone, so a flagged row follows the Arizona rule T792 gives an email-only recipient). Emails a person asked for are never held, on QH-004's direct-reply exception. Tests in the new `tests/integration/tests/email_quiet_drain.rs`, PostgreSQL, fake addresses only: a flagged business notice email leased at 9 p.m. is held to the morning and then sent once; an unflagged sign-in email at 9 p.m. goes at once; an emergency notice email is never flagged. Every email drain test passes unchanged. Update `app/messaging/NOTES.md` and `docs/decisions.md`. Plan change D-5314: this task's migration moves to `migrations/0221_messaging_email_quiet.sql` for T812's `0216_businesses_step_up_session.sql`, which runs earlier (V9); earlier numbers in this goal are history. Plan change D-5336: this task's migration moves to `migrations/0228_messaging_email_quiet.sql` for T804's `0216_portals_data_request_link.sql`, which runs earlier (V9); earlier numbers in this goal are history. Plan change D-5848: the migration is `0228_messaging_email_quiet.sql` (T862 takes `0218`); earlier numbers are history.",
    "deps": [
     "T792",
     "T922",
@@ -53264,7 +53278,7 @@
     "app/messaging/src/email_due.rs",
     "app/messaging/src/models.rs",
     "app/messaging/src/business_notices.rs",
-    "migrations/0227_messaging_email_quiet.sql",
+    "migrations/0228_messaging_email_quiet.sql",
     "tests/integration/tests/email_quiet_drain.rs"
    ],
    "reads": [
@@ -53285,7 +53299,8 @@
     "D-5229",
     "D-5314",
     "D-5336",
-    "D-5848"
+    "D-5848",
+    "D-6246"
    ],
    "budget": {
     "files": 5,
@@ -54846,7 +54861,7 @@
    "id": "T821",
    "slug": "consent-purge-start-help",
    "title": "messaging, ops and intake: the 5-year purge drops an old START and the number's help-keyword and help-request rows",
-   "goal": "Plan change D-5399 (privacy review job 14, findings P4 and P5, Fable's choices (b) and 5 years for Casey under D-305; CON-022, CON-036; supersedes D-3753 in part; TD-CON-30 gains cases). (1) P4: `messaging.purge_expired_optout_events` (`migrations/0195_messaging_consent_purge.sql:46` to `:62`) always keeps the number's newest event, so a START older than 5 years is kept for ever although CON-022 keeps STOP, HELP and START events only 5 years after the last message. The new `migrations/0228_consent_purge_start_help.sql` replaces the function (`CREATE OR REPLACE`, same signature, grants and strict database-clock comparisons) so the newest event is kept past the cut-off only when its `action` is `opt_out`; an event a suppression row references is kept as now. Every DONE TD-CON-30 case (`tests/integration/tests/consent_purge.rs`, T321 and T563) seeds only `opt_out` events and passes unchanged. (2) P5: `ops.help_keyword` and `ops.help_request` (`migrations/0194_help_requests.sql:10`, `:36`) keep a number's help rows for ever. The same migration adds a `SECURITY DEFINER` function `ops.forget_help_of_contact(uuid)` (set `search_path`, `REVOKE ALL ... FROM PUBLIC`, `GRANT EXECUTE` to `askhava_app` only, as `0195` does) that deletes the contact's `help_keyword` row and its homeowner `help_request` rows with the rows that reference them (`ops.help_message`, append-only for the app role, `0194:34`, and T742's `0225` table) and returns the deleted request IDs; the app role gets no DELETE grant (D-5399 round 1). A new `ops::api::forget_help_of_contact(conn, contact)` in the new `app/ops/src/help_forget.rs` (one line in the shared `ops::api`) calls it; `app/intake/src/consent_purge.rs`'s per-number purge calls it in its transaction (plan change D-5420, job 18 pre-flight: the function deletes only rows whose latest activity is before `now() - interval '1827 days'` on the database clock, and `sweep_number` calls it only when `phone_due` is true, `consent_purge.rs:111` to `:138`, though it calls `purge_rows` regardless, `:122`; a test keeps the help rows of a waiting contact, `intake.consent_phone_wait`, whose help request is a day old), so they go with the 5-year consent records, with audit rows of IDs only. Help requests asked by email (no contact) are not reached and are a logged gap. Check the next free migration number at claim (V9). Tests in the new `tests/integration/tests/consent_purge_start_help.rs` (PostgreSQL, database clock, fake data only): a newest START at 1,827 days and a minute goes, a newest opt-out stays, a START at 1,826 days stays; help rows go at 1,827 days and stay at 1,826; another number's rows stay. Privacy: Opus worker and review. Update the `messaging`, `ops` and `intake` notes and `docs/decisions.md`. Plan change D-5848: the migration is `0228_consent_purge_start_help.sql` (T862 takes `0218`); earlier numbers are history.",
+   "goal": "Plan change D-5399 (privacy review job 14, findings P4 and P5, Fable's choices (b) and 5 years for Casey under D-305; CON-022, CON-036; supersedes D-3753 in part; TD-CON-30 gains cases). (1) P4: `messaging.purge_expired_optout_events` (`migrations/0195_messaging_consent_purge.sql:46` to `:62`) always keeps the number's newest event, so a START older than 5 years is kept for ever although CON-022 keeps STOP, HELP and START events only 5 years after the last message. The new `migrations/0229_consent_purge_start_help.sql` replaces the function (`CREATE OR REPLACE`, same signature, grants and strict database-clock comparisons) so the newest event is kept past the cut-off only when its `action` is `opt_out`; an event a suppression row references is kept as now. Every DONE TD-CON-30 case (`tests/integration/tests/consent_purge.rs`, T321 and T563) seeds only `opt_out` events and passes unchanged. (2) P5: `ops.help_keyword` and `ops.help_request` (`migrations/0194_help_requests.sql:10`, `:36`) keep a number's help rows for ever. The same migration adds a `SECURITY DEFINER` function `ops.forget_help_of_contact(uuid)` (set `search_path`, `REVOKE ALL ... FROM PUBLIC`, `GRANT EXECUTE` to `askhava_app` only, as `0195` does) that deletes the contact's `help_keyword` row and its homeowner `help_request` rows with the rows that reference them (`ops.help_message`, append-only for the app role, `0194:34`, and T742's `0225` table) and returns the deleted request IDs; the app role gets no DELETE grant (D-5399 round 1). A new `ops::api::forget_help_of_contact(conn, contact)` in the new `app/ops/src/help_forget.rs` (one line in the shared `ops::api`) calls it; `app/intake/src/consent_purge.rs`'s per-number purge calls it in its transaction (plan change D-5420, job 18 pre-flight: the function deletes only rows whose latest activity is before `now() - interval '1827 days'` on the database clock, and `sweep_number` calls it only when `phone_due` is true, `consent_purge.rs:111` to `:138`, though it calls `purge_rows` regardless, `:122`; a test keeps the help rows of a waiting contact, `intake.consent_phone_wait`, whose help request is a day old), so they go with the 5-year consent records, with audit rows of IDs only. Help requests asked by email (no contact) are not reached and are a logged gap. Check the next free migration number at claim (V9). Tests in the new `tests/integration/tests/consent_purge_start_help.rs` (PostgreSQL, database clock, fake data only): a newest START at 1,827 days and a minute goes, a newest opt-out stays, a START at 1,826 days stays; help rows go at 1,827 days and stay at 1,826; another number's rows stay. Privacy: Opus worker and review. Update the `messaging`, `ops` and `intake` notes and `docs/decisions.md`. Plan change D-5848: the migration is `0229_consent_purge_start_help.sql` (T862 takes `0218`); earlier numbers are history.",
    "type": "build",
    "phase": 2,
    "stage": "6",
@@ -54863,7 +54878,7 @@
     "compliance"
    ],
    "owns": [
-    "migrations/0228_consent_purge_start_help.sql",
+    "migrations/0229_consent_purge_start_help.sql",
     "app/ops/src/help_forget.rs",
     "app/intake/src/consent_purge.rs",
     "tests/integration/tests/consent_purge_start_help.rs"
@@ -54888,7 +54903,8 @@
     "D-3753",
     "D-5399",
     "D-5420",
-    "D-5848"
+    "D-5848",
+    "D-6246"
    ],
    "cites": [],
    "budget": {
@@ -56510,7 +56526,8 @@
     "T864",
     "T873",
     "T874",
-    "T924"
+    "T924",
+    "T935"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -56557,7 +56574,8 @@
     "D-6101",
     "D-6115",
     "D-6146",
-    "D-6209"
+    "D-6209",
+    "D-6246"
    ],
    "cites": [],
    "budget": {
@@ -56633,7 +56651,8 @@
     "D-5997",
     "D-6036",
     "D-6157",
-    "D-6221"
+    "D-6221",
+    "D-6246"
    ],
    "cites": [],
    "budget": {
@@ -56648,7 +56667,7 @@
    ],
    "branch": "claude/task/T859-web-photo-upload",
    "prompt": "kit/prompts/T859.md",
-   "acceptance": "Through a prepared verified page-dispatch fixture, a web request's step 9 takes an uploaded photo on the guarded upload endpoint with no new homeowner outbox rows, bound to its session, request and job; an `sms` request is unchanged; `build_router` does not mount the upload route; confirm and remove act only on the preview's photo ID; every existing test passes unchanged; two Opus review rounds. `docs/handoff/drafts/T859.md` is an unrun implementation draft (DRAFTS-13, D-6157, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6221: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-9/web_chat_photos.rs.txt`), and the overseer ran them on main with a local PostgreSQL (5 pass, 2 expected fail; `docs/handoff/drafts/TESTS-9/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
+   "acceptance": "Through a prepared verified page-dispatch fixture, a web request's step 9 takes an uploaded photo on the guarded upload endpoint with no new homeowner outbox rows, bound to its session, request and job; an `sms` request is unchanged; `build_router` does not mount the upload route; confirm and remove act only on the preview's photo ID; every existing test passes unchanged; two Opus review rounds. `docs/handoff/drafts/T859.md` is an unrun implementation draft (DRAFTS-13, D-6157, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6221: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-9/web_chat_photos.rs.txt`), and the overseer ran them on main with a local PostgreSQL (5 pass, 2 expected fail; `docs/handoff/drafts/TESTS-9/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6246: the chat-page upload uses the same photo-bound press as T935 (the form names the previewed photo; a stale press is refused)."
   },
   {
    "id": "T860",
@@ -57301,7 +57320,8 @@
    "deps": [
     "T862",
     "T820",
-    "T926"
+    "T926",
+    "T935"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -57337,7 +57357,8 @@
     "D-5848",
     "D-5972",
     "D-6145",
-    "D-6221"
+    "D-6221",
+    "D-6246"
    ],
    "cites": [],
    "budget": {
@@ -60224,6 +60245,310 @@
    "branch": "claude/task/T934-age-stop-false-stop-relaxations",
    "prompt": "kit/prompts/T934.md",
    "acceptance": "Every stop pin T919 added (including the round-2 and round-3 vectors in `docs/handoff/drafts/T919-VECTORS/`) still stops; every None-expecting row there and in RULINGS.md sections 4 and 5 whose tail matches a listed form gives None directly and after scrub (rows matching no form stay stopped and are named in the hand-in); a relaxation not in the closed list is a review fail. No prefix panics. `cargo test -p askhava-intake` and `cargo test -p askhava-privacy` pass. Two full Opus review rounds; each reviewer adds adversarial child phrasings for every new form. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do. The hand-in lists a throwaway differential run of `age_stop` on main and on the head (directly, after scrub, every char-boundary prefix) over the same inputs as T919's; every changed result is a None where main stopped and matches a listed form."
+  },
+  {
+   "id": "T935",
+   "slug": "photo-answer-bound-to-preview",
+   "title": "intake and portals: CR-PORTALS P01, a photo yes/remove answer is bound to the photo she previewed",
+   "goal": "Plan change D-6246 (Fable's CR-PORTALS rulings, P01, reproduced on main). The photo preview form's yes/remove press names only the job, and the locked operation takes the newest unconfirmed photo at execution time, so a stale press (second tab or device) confirms or removes a photo she never viewed (INT-044, CARD-013, D-5082, D-5084). The form carries the previewed photo's id; the server checks it against job, homeowner and unconfirmed state under the existing homeowner lock; a stale or repeated press is refused and never selects another photo. Keep the existing cascade, queued object deletion, cross-job and card-shown refusals. Update `docs/decisions.md` and the touched crates' `CLAUDE.md`.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "portals",
+   "deps": [
+    "T926",
+    "T674",
+    "T675",
+    "T827"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "security"
+   ],
+   "owns": [
+    "app/portals/templates/photo_upload.html",
+    "app/portals/src/photo_upload.rs",
+    "app/server/src/homeowner_portal.rs",
+    "app/intake/src/photos.rs",
+    "app/intake/src/api.rs",
+    "app/server/tests/photo_answer_binding.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/security.md",
+    "docs/handoff/drafts/CR-PORTALS/CR-PORTALS-findings.md",
+    "docs/handoff/drafts/TESTS-PORTALS/TESTS-PORTALS-HANDOFF.md",
+    "docs/spec/intake.md"
+   ],
+   "requirements": [
+    "INT-044"
+   ],
+   "tests": [
+    "TD-INT-48"
+   ],
+   "decisions": [
+    "D-6225",
+    "D-6246",
+    "D-6239"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 6,
+    "lines": 500,
+    "context_pct": 20
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T935-photo-answer-bound-to-preview",
+   "prompt": "kit/prompts/T935.md",
+   "acceptance": "`app/server/tests/photo_answer_binding.rs` passes against PostgreSQL: stale yes, stale remove, double yes and double remove act only on the viewed photo or are refused, the later photo stays unconfirmed and off the card; current-preview, wrong-job and card-already-shown controls hold; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6246: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-PORTALS/photo_answer_binding.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-PORTALS/run-results-on-main.txt`: every red vector fails on its assertion, every control passes). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+  },
+  {
+   "id": "T936",
+   "slug": "confirm-code-pick-challenge",
+   "title": "portals: CR-PORTALS P02, a Confirm code is checked against a local challenge bound to its pick and person",
+   "goal": "Plan change D-6246 (Fable's CR-PORTALS rulings, P02, reproduced on main). Both Confirm code checks (signed-in shared-inbox press and the signed-out link) ask Verify by destination and code with no local challenge for the pick, so SEC-055's purpose binding and its five-try, one-use rule do not hold on a money path. Reuse `code_challenge` with new purposes `confirm_press` and `confirm_link`, subject the pick, plus the person: one migration `migrations/0223_portals_confirm_challenge.sql` widens the purpose CHECK and adds a nullable `actor_id uuid`. Send opens or reuses the challenge; check reserves a try before Verify (5 per challenge; a resend never resets them); a right code uses the challenge once, inside the press transaction or the link-consume and session transaction. One-factor Confirm, the 30-minute text session and SEC-027 are unchanged. Known residual, logged in `docs/decisions.md`: two picks with live challenges for one person share the provider code (P03's class, T939). Update the portals `CLAUDE.md`.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "portals",
+   "deps": [
+    "T746",
+    "T346",
+    "T810",
+    "T811",
+    "T871"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "security",
+    "money"
+   ],
+   "owns": [
+    "app/portals/src/confirm_pay.rs",
+    "app/portals/src/code_challenge.rs",
+    "app/server/src/action_links.rs",
+    "migrations/0223_portals_confirm_challenge.sql",
+    "app/server/tests/confirm_code_pick_binding.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/security.md",
+    "docs/handoff/drafts/CR-PORTALS/CR-PORTALS-findings.md",
+    "docs/handoff/drafts/TESTS-PORTALS/TESTS-PORTALS-HANDOFF.md"
+   ],
+   "requirements": [
+    "SEC-055",
+    "SEC-027"
+   ],
+   "tests": [
+    "TD-SEC-60"
+   ],
+   "decisions": [
+    "D-6225",
+    "D-6246",
+    "D-6239"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 5,
+    "lines": 500,
+    "context_pct": 30
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T936-confirm-code-pick-challenge",
+   "prompt": "kit/prompts/T936.md",
+   "acceptance": "`app/server/tests/confirm_code_pick_binding.rs` passes against PostgreSQL: a code sent for one pick reaches no Verify check, session, Confirm, charge or release on another pick, on the shared-inbox press and both link paths; five tries per challenge, resend keeps the count, replay refused; correct-pick and expired-link controls hold. Add, as additions only: a challenge-expiry vector, and five-try, resend and replay on the direct shared-inbox path. No existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6246: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-PORTALS/confirm_code_pick_binding.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-PORTALS/run-results-on-main.txt`: every red vector fails on its assertion, every control passes). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+  },
+  {
+   "id": "T937",
+   "slug": "step-up-session-fresh-and-fields",
+   "title": "portals: CR-PORTALS P05 and P06, business step-up freshness is per session and its forms refuse duplicate fields",
+   "goal": "Plan change D-6246 (Fable's CR-PORTALS rulings, P05 and P06, reproduced on main). P05: the step-up send screen shows Fresh when any session of the member passed in the bucket, so session B sees Fresh on A's code yet stays refused. Freshness is session-bound everywhere: Fresh only when `has_fresh_step_up` holds for the current session; the send record is keyed by member, session and bucket, so B gets its own code in the same bucket; SEC-014 per-person caps unchanged; one fresh session per member, newest wins (D-5665's single column, no migration); a displaced session in the same bucket gets an explicit wait screen, never Fresh and never a database error. P06: the step-up send and check forms' hand parser lets a repeated `csrf`, `return` or `code` field overwrite the first; any duplicate or unknown field is refused (422) before any counter, Verify or session effect (SEC-010). Update `docs/decisions.md` and the portals `CLAUDE.md`.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "portals",
+   "deps": [
+    "T364",
+    "T544",
+    "T812",
+    "T813"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "security"
+   ],
+   "owns": [
+    "app/portals/src/step_up_page.rs",
+    "app/server/src/business_step_up.rs",
+    "app/server/tests/step_up_two_sessions.rs",
+    "app/server/tests/step_up_duplicate_fields.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/security.md",
+    "docs/handoff/drafts/CR-PORTALS/CR-PORTALS-findings.md",
+    "docs/handoff/drafts/TESTS-PORTALS/TESTS-PORTALS-HANDOFF.md"
+   ],
+   "requirements": [
+    "SEC-038",
+    "SEC-010"
+   ],
+   "tests": [
+    "TD-SEC-17",
+    "TD-SEC-05"
+   ],
+   "decisions": [
+    "D-6225",
+    "D-6246",
+    "D-6239"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 4,
+    "lines": 500,
+    "context_pct": 13
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T937-step-up-session-fresh-and-fields",
+   "prompt": "kit/prompts/T937.md",
+   "acceptance": "`app/server/tests/step_up_two_sessions.rs` and `step_up_duplicate_fields.rs` pass against PostgreSQL. Correction toward the ruling: the P05 tests also assert that B's same-bucket send yields a code, B's check passes, and A is then not fresh; P06 stays at 422 before any counter, Verify or session effect, in both field orders; the normal-form and unknown-field controls hold. No existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6246: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-PORTALS/step_up_two_sessions.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-PORTALS/run-results-on-main.txt`: every red vector fails on its assertion, every control passes). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do. The second file is `docs/handoff/drafts/TESTS-PORTALS/step_up_duplicate_fields.rs.txt`, under the same rule."
+  },
+  {
+   "id": "T938",
+   "slug": "owner-auth-pool-nesting",
+   "title": "portals: CR-PORTALS P04, owner sign-in and step-up never wait on a second pool connection while holding one",
+   "goal": "Plan change D-6246 (Fable's CR-PORTALS rulings, P04, reproduced on main). The invalid-passkey path and the owner TOTP step-up take a connection and then call counter admission on the pool, so with a pool of one (an allowed setting) they time out: a 500, a missed auth-failure record, and a wrongful sign-out on step-up. Counter admission runs before the request's connection is taken (or the connection is released first and state revalidated). Keep the passkey account-limit exemption for valid assertions; no Argon2 before the passkey check. Update the portals `CLAUDE.md`.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "portals",
+   "deps": [
+    "T651",
+    "T303"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "security"
+   ],
+   "owns": [
+    "app/portals/src/owner_auth.rs",
+    "app/server/src/owner_signin.rs",
+    "app/server/tests/owner_auth_pool_one.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/security.md",
+    "docs/handoff/drafts/CR-PORTALS/CR-PORTALS-findings.md",
+    "docs/handoff/drafts/TESTS-PORTALS/TESTS-PORTALS-HANDOFF.md"
+   ],
+   "requirements": [
+    "SEC-040",
+    "SEC-043"
+   ],
+   "tests": [
+    "TD-SEC-19"
+   ],
+   "decisions": [
+    "D-6225",
+    "D-6246",
+    "D-6239"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 3,
+    "lines": 500,
+    "context_pct": 15
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T938-owner-auth-pool-nesting",
+   "prompt": "kit/prompts/T938.md",
+   "acceptance": "`app/server/tests/owner_auth_pool_one.rs` passes against PostgreSQL unchanged: with pool max 1 a bad passkey gets the normal refusal with its audit and a valid TOTP step-up succeeds without sign-out; the pool-of-four controls hold. The pool-of-two saturation vector stays unbuilt (no barrier seam). No existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6246: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-PORTALS/owner_auth_pool_one.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-PORTALS/run-results-on-main.txt`: every red vector fails on its assertion, every control passes). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+  },
+  {
+   "id": "T939",
+   "slug": "verify-one-challenge-per-destination",
+   "title": "portals: CR-PORTALS P03, one live code challenge per destination, superseded by cancelling the pending verification",
+   "goal": "Plan change D-6246 (Fable's CR-PORTALS rulings, P03, a Gate C blocker). Overlapping homeowner (and, after T936, Confirm) challenges for one destination are checked by destination and code alone, so the provider's proof for one purpose can satisfy another's challenge if Verify reuses or replaces the pending code. One live challenge per destination (keyed by contact or member id, never a phone), with the verification SID stored: a send for a different purpose or subject cancels the pending verification by SID, ends the older local challenge, then sends fresh. T131 records Verify's measured reuse, replace and cancel behaviour first; if cancel is unsupported, refuse the overlapping send instead. Separate services per purpose are rejected. Update `docs/decisions.md` and the portals `CLAUDE.md`.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "portals",
+   "deps": [
+    "T131",
+    "T936"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "security",
+    "privacy"
+   ],
+   "owns": [
+    "app/portals/src/code_challenge.rs",
+    "app/adapters/src/verify.rs",
+    "app/adapters/src/twilio_verify.rs",
+    "app/server/tests/code_purpose_overlap.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/security.md",
+    "docs/handoff/drafts/CR-PORTALS/CR-PORTALS-findings.md",
+    "docs/handoff/drafts/TESTS-PORTALS/TESTS-PORTALS-HANDOFF.md",
+    "docs/spec/privacy.md"
+   ],
+   "requirements": [
+    "SEC-055",
+    "PRIV-031"
+   ],
+   "tests": [
+    "TD-SEC-60"
+   ],
+   "decisions": [
+    "D-6225",
+    "D-6246",
+    "D-6239"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 4,
+    "lines": 500,
+    "context_pct": 10
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T939-verify-one-challenge-per-destination",
+   "prompt": "kit/prompts/T939.md",
+   "acceptance": "`app/server/tests/code_purpose_overlap.rs` passes: its six red vectors go green under cancel-and-supersede with no assertion change once the Verify stand-in supports cancel (a `stand_ins/` harness change that lands first, through a harness task with Opus review); controls hold; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6246: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-PORTALS/code_purpose_overlap.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-PORTALS/run-results-on-main.txt`: every red vector fails on its assertion, every control passes). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
   },
   {
    "id": "T920",
