@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T20:48:59Z by runner 1a936dfd676d (actions).
+Updated 2026-12-01T20:49:47Z by runner 1a936dfd676d (actions).
 
 **Building: T734 in progress since 19:49Z; 741 of 886 done; week 68% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 741 of 886 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T734 claimed 19:49Z, lease until 23:21Z; lane 2: T657 claimed 19:07Z, lease until 23:42Z
+- **Lane:** lane 1: T734 claimed 19:49Z, lease until 23:21Z
 - **Week:** 68% used, 58.2M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:43Z, 5 min before this update
+- **Last run:** 20:43Z, 6 min before this update
 - **Keeper:** last ran 20:38Z, next wake 23:12Z
 
 ## Needs attention
@@ -19,6 +19,7 @@ Updated 2026-12-01T20:48:59Z by runner 1a936dfd676d (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T657 | quotes and portals: quote-form and sign-in errors mark the f | MERGE_PENDING | 4 | 100 min | 20:48Z | Worker stopped with no edits: start smoke exceeded ~20 min. Finding: J3 step 5 owner sign-in (signInOwner, tests/e2e/own |
 | T849 | server: the e2e web binary serves J1/J2 business time from t | MERGE_PENDING | 9 | 77 min | 20:23Z | PLAN GAP: tests/e2e/j3.ts:323-325 (owned by T118, T841, T847, T890; not T849) takes `mark` from the database's real time |
 | T916 | Server: validate and persist optional Google/Yelp review lin | done | 1 | 94 min | 18:53Z |  |
 | T920 | e2e harness: a fake business sending number for the keyed we | done | 1 | 59 min | 18:22Z |  |
@@ -124,7 +125,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T734 (lease until 2026-12-01T23:21:40Z)
-- lane 2: T657 (lease until 2026-12-01T23:42:41Z)
 
 ## Last usage reading
-- {"task": "T849", "at": "2026-12-01T20:23:52Z", "input_tokens": 84, "output_tokens": 13031, "cache_creation_input_tokens": 122587, "cache_read_input_tokens": 1827634}
+- {"task": "T657", "at": "2026-12-01T20:48:56Z", "cache_read_input_tokens": 3066483, "input_tokens": 148, "output_tokens": 26410, "cache_creation_input_tokens": 161330}
