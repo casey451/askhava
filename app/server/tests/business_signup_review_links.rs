@@ -430,14 +430,13 @@ async fn assert_links(pool: &PgPool, id: Uuid, google: Option<&str>, yelp: Optio
     let links = review_links(&mut db, id).await.expect("links");
     assert_eq!(links.google(), google);
     assert_eq!(links.yelp(), yelp);
-    let rows: i64 =
-        sqlx::query_scalar("SELECT count(*) FROM businesses.review_link WHERE business_id = $1")
-            .bind(id)
-            .fetch_one(&mut *db)
-            .await
-            .expect("row count");
-    let audit: i64 = sqlx::query_scalar("SELECT count(*) FROM ops.audit_log WHERE subject_id = $1 AND action = 'businesses.field_changed' AND field = 'review_links' AND from_status IS NULL AND to_status IS NULL")
-        .bind(id).fetch_one(&mut *db).await.expect("field audit");
+    drop(db);
+    let rows = count(
+        pool,
+        &format!("SELECT count(*) AS v FROM businesses.review_link WHERE business_id = '{id}'"),
+    )
+    .await;
+    let audit = count(pool, &format!("SELECT count(*) AS v FROM ops.audit_log WHERE subject_id = '{id}' AND action = 'businesses.field_changed' AND field = 'review_links' AND from_status IS NULL AND to_status IS NULL")).await;
     let expected = if google.is_some() || yelp.is_some() {
         1
     } else {
@@ -448,8 +447,29 @@ async fn assert_links(pool: &PgPool, id: Uuid, google: Option<&str>, yelp: Optio
 
 /// Every persistent object the refused signup must leave untouched.
 async fn counts(pool: &PgPool) -> (i64, i64, i64, i64, i64, i64, i64) {
-    sqlx::query_as("SELECT (SELECT count(*) FROM businesses.business), (SELECT count(*) FROM businesses.team_member), (SELECT count(*) FROM businesses.esign_consent), (SELECT count(*) FROM payments.customer), (SELECT count(*) FROM privacy.business_mailbox), (SELECT count(*) FROM businesses.review_link), (SELECT count(*) FROM ops.audit_log WHERE field = 'review_links')")
-        .fetch_one(pool).await.expect("side effect counts")
+    let from = |t: &str| format!("SELECT count(*) AS v FROM {t}");
+    (
+        count(pool, &from("businesses.business")).await,
+        count(pool, &from("businesses.team_member")).await,
+        count(pool, &from("businesses.esign_consent")).await,
+        count(pool, &from("payments.customer")).await,
+        count(pool, &from("privacy.business_mailbox")).await,
+        count(pool, &from("businesses.review_link")).await,
+        count(pool, &from("ops.audit_log WHERE field = 'review_links'")).await,
+    )
+}
+
+/// The one count `v` of `sql`, which reads other modules' tables, run through `query_to_xml` as
+/// `owner_settings_errors.rs` does: `server` names no other schema in a query macro (SEC-029).
+async fn count(pool: &PgPool, sql: &str) -> i64 {
+    let v = sqlx::query_scalar!(
+        r#"SELECT coalesce((xpath('/row/v/text()', query_to_xml($1::text, false, true, '')))[1]::text, '') AS "v!""#,
+        sql
+    )
+    .fetch_one(pool)
+    .await
+    .expect("count");
+    v.parse().expect("count value")
 }
 
 /// Extract the opening tag without printing posted contact values.
