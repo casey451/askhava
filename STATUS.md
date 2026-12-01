@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-01T11:12:50Z by runner ad90912e4e9c (actions).
+Updated 2026-12-01T11:13:28Z by runner 9bdbb4e49a94 (actions).
 
 **Building: T912 in progress since 10:37Z; 732 of 873 done; week 64% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -9,7 +9,7 @@ Updated 2026-12-01T11:12:50Z by runner ad90912e4e9c (actions).
 - **Lane:** lane 2: T912 claimed 10:37Z, lease until 14:12Z; lane 3: T862 claimed 10:53Z, lease until 14:03Z
 - **Week:** 64% used, 66.1M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 11:12Z, 0 min before this update
-- **Keeper:** last ran 10:26Z, next wake 10:46Z
+- **Keeper:** last ran 11:12Z, next wake 11:32Z
 
 ## Needs attention
 - BLOCKED T923: over budget: Budget stop after the fix round. Reviewer 1 finding (fixed in c833f0e74, not re-reviewed): app/intake/src/handlers.rs tell used language == Es as the Spanish switch (TR-15 incomplete); now reads the stored switch. Fix-round worker ran only text_send_path_review (7 pass); clippy, fmt --check, cargo test -p askhava-intake, other integration files and scripts/prehandin.sh were NOT run on the new head. Follow-ups: quote_updates.rs:384, closing.rs:258, address_wait.rs:124 have the same pattern (not T923's files).; split the task or fix the plan, then run `python3 -m runner --requeue T923 --plan-fix D-### --reason "..."` (D-6028)
@@ -17,7 +17,7 @@ Updated 2026-12-01T11:12:50Z by runner ad90912e4e9c (actions).
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T941 (since 2026-12-01T09:03:17Z, no attempt used; a plan change fixes it): outside ownership: kit/prompts/T941.md. The T941 edit rewrites tests/e2e/j3.ts:323 (`const mark = psql("SELECT clock_timestamp()");`), which kit/prompts/T941.md quotes word for word in its Source lines. So `gen_prompts.py --check` (part of scripts/prehandin.sh) reports `ERROR T941: stale, differs from the template output` once the task's own edit is in; it passes at origin/main. The task cannot regenerate its own protected prompt. Reviewer (opus, head 0ed3954811d789d81390d8a39840f157da4522e2) confirmed the cause. The j3.ts change itself is approved. Fix: plan task regenerates T941's prompt, or the prompt stops quoting that line.; the last pre-hand-in gate before it: pre-hand-in gate red on df93ea3c91fa (bash scripts/prehandin.sh, D-1300):
-- Strict plan check red: 8 problem(s) on tasks still to run (+374 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+374 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
