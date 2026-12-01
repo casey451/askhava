@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T09:24:34Z by runner 6115a5c8b773 (actions).
+Updated 2026-12-01T09:25:09Z by runner 6115a5c8b773 (actions).
 
-**Building: T940 in progress since 08:45Z; 730 of 873 done; week 63% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T929 in progress since 08:09Z; 730 of 873 done; week 63% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 730 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T940 claimed 08:45Z, lease until 11:52Z; lane 3: T929 claimed 08:09Z, lease until 12:20Z
+- **Lane:** lane 3: T929 claimed 08:09Z, lease until 12:20Z
 - **Week:** 63% used, 67.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:21Z, 3 min before this update
+- **Last run:** 09:21Z, 4 min before this update
 - **Keeper:** last ran 09:06Z, next wake 09:26Z
 
 ## Needs attention
@@ -21,6 +21,7 @@ Updated 2026-12-01T09:24:34Z by runner 6115a5c8b773 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T940 | tests: three pick text tests turn the stored Spanish switch  | MERGE_PENDING | 1 | 38 min | 09:24Z |  |
 | T941 | tests: J3's safe-mode STOP step counts opt-outs and confirma | BLOCKED | 1 | 12 min | 09:03Z | PLAN GAP: outside ownership: kit/prompts/T941.md. The T941 edit rewrites tests/e2e/j3.ts:323 (`const mark = psql("SELECT |
 | T919 | intake: the own-age stop keeps the lowest corrected tier and | BLOCKED | 4 | 64 min | 08:36Z | Second reviewer (head 2da652121e445298fcb2769b9ef259897066e043) FINDINGS: new missed stops (child passes as adult; main  |
 | T937 | portals: CR-PORTALS P05 and P06, business step-up freshness  | done | 1 | 104 min | 07:36Z |  |
@@ -119,8 +120,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T940 (lease until 2026-12-01T11:52:19Z)
+- nothing
 - lane 3: T929 (lease until 2026-12-01T12:20:37Z)
 
 ## Last usage reading
-- {"task": "T941", "at": "2026-12-01T09:03:17Z", "cache_creation_input_tokens": 80186, "input_tokens": 63, "output_tokens": 9541, "cache_read_input_tokens": 714117}
+- {"task": "T940", "at": "2026-12-01T09:24:33Z", "input_tokens": 49, "cache_read_input_tokens": 765168, "cache_creation_input_tokens": 70837, "output_tokens": 10198}
