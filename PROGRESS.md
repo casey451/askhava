@@ -12628,3 +12628,4 @@
 - 2026-12-01T06:32:43Z runner d2e85cbb5cfe (actions): {}
 - 2026-12-01T06:43:04Z runner 5a152c3b342b (actions): {"T941": "None -> QUEUED"}
 - 2026-12-01T06:43:42Z runner 5a152c3b342b (actions): {"T915": "MERGE_PENDING -> DONE"}
+- 2026-12-01T06:44:26Z runner 5a152c3b342b (actions): {"T928": "QUEUED -> IN_PROGRESS"}; T928 estimated 427k tokens (calibrated); week has 69.6M left (no five-hour budget, D-3056) after 382k still running in another lane (session_reading 2026-12-01T06:26:26Z (week)); claimed
