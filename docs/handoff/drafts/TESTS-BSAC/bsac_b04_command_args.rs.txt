@@ -1,0 +1,108 @@
+//! CR-BSAC B04 (SEC-001, SEC-052; OPS-051, D-4701, D-4932).
+//! Command construction only, never spawn; fake data only.
+//! BLOCKED: no public non-spawning builders for all three production paths. The fix must expose
+//! the production builders through `api` with the signatures documented in the handoff, and
+//! register this new test module. No alternative reimplementation of sanitizing is tested here.
+
+use std::path::Path;
+use std::process::Command;
+
+use secrecy::SecretString;
+
+// BLOCKED: proposed API, not present on the supplied main. See handoff for required seam.
+use crate::api::{RestoreError, build_dump_command, build_monthly_command, build_drill_command};
+
+const SENTINEL: &str = "FAKE_SENTINEL";
+const PLAIN: &str = "postgresql://fake@db.example.invalid/db?password=FAKE_SENTINEL";
+const ENCODED: &str = "postgresql://fake@db.example.invalid/db?%70assword=FAKE_SENTINEL";
+const COMBINED: &str = "postgresql://fake:FAKE_SENTINEL_USER@db.example.invalid/db?password=FAKE_SENTINEL";
+const USERINFO: &str = "postgresql://fake:FAKE%5FSENTINEL@db.example.invalid/db?sslmode=require";
+
+#[derive(Clone, Copy)]
+enum Builder { Export, Monthly, Drill }
+
+/// Call the production builder with an inert synthetic binary path, never tool discovery.
+fn build(which: Builder, raw: &str) -> Result<Command, RestoreError> {
+    let url: SecretString = raw.to_owned().into();
+    let program = Path::new("/fake/never-execute");
+    match which {
+        Builder::Export => build_dump_command(program, &url),
+        Builder::Monthly => build_monthly_command(program, &url, Some("throwaway_fake")),
+        Builder::Drill => build_drill_command(program, &url, Path::new("/fake/plain.dump")),
+    }
+}
+
+/// Detect both literal and encoded credential material without displaying the arguments.
+fn has_secret(value: &str) -> bool {
+    value.contains(SENTINEL) || value.contains("FAKE%5FSENTINEL") || value.contains("FAKE%5fSENTINEL")
+}
+
+/// The only permitted environment destination of a normalized password is PGPASSWORD.
+fn no_leak(command: &Command) {
+    assert!(!command.get_args().any(|a| has_secret(&a.to_string_lossy())), "credential in argv");
+    for (name, value) in command.get_envs() {
+        if let Some(value) = value {
+            if has_secret(&value.to_string_lossy()) {
+                assert!(name == "PGPASSWORD", "credential in unintended environment variable");
+            }
+        }
+    }
+}
+
+/// Rejection must be a fixed, non-secret error; a normalized command must not leak secrets.
+fn reject_or_safe(which: Builder, raw: &str) {
+    match build(which, raw) {
+        Ok(cmd) => no_leak(&cmd),
+        Err(e) => {
+            assert_eq!(e, RestoreError::Settings, "credential rejection is a settings error");
+            assert!(!has_secret(&e.to_string()) && !has_secret(&format!("{e:?}")), "error leaked credential");
+        }
+    }
+}
+
+/// Supported userinfo password decodes into PGPASSWORD and the nonsecret option survives.
+fn userinfo_control(which: Builder) {
+    let cmd = build(which, USERINFO).expect("supported userinfo URL");
+    no_leak(&cmd);
+    let password = cmd.get_envs().find(|(key, _)| *key == "PGPASSWORD").and_then(|(_, value)| value);
+    assert!(password.is_some_and(|value| value == SENTINEL), "decoded PGPASSWORD missing");
+    let args: Vec<_> = cmd.get_args().map(|a| a.to_string_lossy()).collect();
+    assert!(args.iter().any(|a| a.contains("sslmode=require")), "permitted option lost");
+}
+
+/// B04 export: plain query credential.
+#[test]
+fn export_plain_query_password_is_safe() { reject_or_safe(Builder::Export, PLAIN); }
+/// B04 export: encoded query name.
+#[test]
+fn export_encoded_query_password_is_safe() { reject_or_safe(Builder::Export, ENCODED); }
+/// B04 export: combined credentials.
+#[test]
+fn export_combined_password_is_safe() { reject_or_safe(Builder::Export, COMBINED); }
+/// B04 export control: userinfo and nonsecret option.
+#[test]
+fn export_userinfo_only_in_child_env() { userinfo_control(Builder::Export); }
+/// B04 monthly restore: plain query credential.
+#[test]
+fn monthly_plain_query_password_is_safe() { reject_or_safe(Builder::Monthly, PLAIN); }
+/// B04 monthly restore: encoded query name.
+#[test]
+fn monthly_encoded_query_password_is_safe() { reject_or_safe(Builder::Monthly, ENCODED); }
+/// B04 monthly restore: combined credentials.
+#[test]
+fn monthly_combined_password_is_safe() { reject_or_safe(Builder::Monthly, COMBINED); }
+/// B04 monthly restore control: userinfo and nonsecret option.
+#[test]
+fn monthly_userinfo_only_in_child_env() { userinfo_control(Builder::Monthly); }
+/// B04 drill: plain query credential.
+#[test]
+fn drill_plain_query_password_is_safe() { reject_or_safe(Builder::Drill, PLAIN); }
+/// B04 drill: encoded query name.
+#[test]
+fn drill_encoded_query_password_is_safe() { reject_or_safe(Builder::Drill, ENCODED); }
+/// B04 drill: combined credentials.
+#[test]
+fn drill_combined_password_is_safe() { reject_or_safe(Builder::Drill, COMBINED); }
+/// B04 drill control: userinfo and nonsecret option.
+#[test]
+fn drill_userinfo_only_in_child_env() { userinfo_control(Builder::Drill); }
