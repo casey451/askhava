@@ -131267,6 +131267,11 @@
      "at": "2026-12-01T04:01:33Z",
      "attempt": 1,
      "note": "rust adapters done; done: python stand-in + contract 75 pass, adapter gate/fetch tests; next: server picture_media test, docs; tests: py 75 pass, adapters 5/5 both modes; turns: 30"
+    },
+    {
+     "at": "2026-12-01T04:26:02Z",
+     "attempt": 1,
+     "note": "worker returned; done: T915 committed; next: suites then reviewer; tests: worker reports pytest 75 and cargo green; turns: n/a"
     }
    ]
   },
@@ -141511,7 +141516,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T04:02:24Z",
+ "updated_at": "2026-12-01T04:26:02Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -141609,7 +141614,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "73fd8eabe2614599120bf54f298085434f323d6c",
+ "runner_sha": "7083227e3230251d78440845a20b1f13b73ddab7",
  "starter": "actions",
  "smoke_runs": [
   {
