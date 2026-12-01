@@ -88,17 +88,15 @@ async fn seeded(pool: &PgPool) -> Uuid {
     record_job_facts(&mut db, job, "plumbing_repair", &["leak repair".to_owned()])
         .await
         .expect("facts");
-    assert_eq!(
-        move_to(
-            &mut db,
-            job,
-            (JobStatus::Intake, JobStatus::Open),
-            at(),
-            Actor::System
-        )
-        .await,
-        Ok(Guarded::Applied(()))
-    );
+    let moved = move_to(
+        &mut db,
+        job,
+        (JobStatus::Intake, JobStatus::Open),
+        at(),
+        Actor::System,
+    )
+    .await;
+    assert_eq!(moved, Ok(Guarded::Applied(())));
     for business in [A, B] {
         sqlx::query("INSERT INTO quotes.job_card (job_id, business_id, handyman, sent_at) VALUES ($1, $2, false, $3)")
             .bind(job).bind(business).bind(at().to_sqlx()).execute(&mut *db).await.expect("card");
@@ -219,17 +217,15 @@ async fn confirm_wins(pool: PgPool, ai: bool) {
     let b_pid = pid(&mut b).await;
     let racer = tokio::spawn(async move { write(&mut b, job, B, 160_000, ai).await });
     let waited = blocked(&pool, b_pid, a_pid, &racer).await;
-    assert_eq!(
-        move_to(
-            &mut a,
-            job,
-            (JobStatus::AwaitingConfirm, JobStatus::PaymentPending),
-            at(),
-            Actor::System
-        )
-        .await,
-        Ok(Guarded::Applied(()))
-    );
+    let moved = move_to(
+        &mut a,
+        job,
+        (JobStatus::AwaitingConfirm, JobStatus::PaymentPending),
+        at(),
+        Actor::System,
+    )
+    .await;
+    assert_eq!(moved, Ok(Guarded::Applied(())));
     a.commit().await.expect("confirm commits");
     let answer = racer.await.expect("submission task");
     assert!(waited, "writer must wait at job lock");
@@ -334,17 +330,15 @@ async fn td_pick_63_close_first_refuses_new_quote(pool: PgPool) {
     let b_pid = pid(&mut b).await;
     let racer = tokio::spawn(async move { write(&mut b, job, B, 160_000, false).await });
     let waited = blocked(&pool, b_pid, a_pid, &racer).await;
-    assert_eq!(
-        move_to(
-            &mut a,
-            job,
-            (JobStatus::QuotesReady, JobStatus::Closed),
-            at(),
-            Actor::System
-        )
-        .await,
-        Ok(Guarded::Applied(()))
-    );
+    let moved = move_to(
+        &mut a,
+        job,
+        (JobStatus::QuotesReady, JobStatus::Closed),
+        at(),
+        Actor::System,
+    )
+    .await;
+    assert_eq!(moved, Ok(Guarded::Applied(())));
     a.commit().await.expect("close commits");
     assert_eq!(racer.await.expect("submission task"), Submitted::NotTaking);
     assert!(waited, "writer waits for the close");
