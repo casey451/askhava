@@ -422,16 +422,18 @@ fn i_leads(t: &Text, i: usize, out: &mut Vec<AgeStop>) {
 fn after_im(t: &Text, lead: usize, out: &mut Vec<AgeStop>) {
     let s = skip_seps(t, lead);
     let (j, cut) = skip_cut(t, s);
-    under_forms(t, j, cut, out);
-    let (k, count, minus1) = t.hedges(j, HEDGES, 2);
-    if count > 0 && !minus1 {
-        under_forms(t, k, cut, out);
+    if let Some(e) = under_forms(t, j, cut, out) {
+        chain(t, e, out);
     }
-    if ["a minor", "underage", "under age"]
-        .iter()
-        .any(|m| t.phrase(k, m).is_some_and(|e| strict(t, e, false)))
+    let (k, count, minus1) = t.hedges(j, HEDGES, 2);
+    if count > 0
+        && !minus1
+        && let Some(e) = under_forms(t, k, cut, out)
     {
-        out.push(AgeStop::Under18);
+        chain(t, e, out);
+    }
+    if let Some(e) = minor(t, k, out) {
+        chain(t, e, out);
     }
     let k = if count == 0 && t.is(k, "age") {
         k + 1
@@ -462,9 +464,10 @@ fn after_im(t: &Text, lead: usize, out: &mut Vec<AgeStop>) {
     found(t, claim(t, k, c), out);
 }
 
-/// `under N`, `not N yet` and `not even N` (`yet` optional) after `I'm` (D-6087).
-fn under_forms(t: &Text, j: usize, cut: bool, out: &mut Vec<AgeStop>) {
-    let n = if t.is(j, "under") {
+/// `under N`, `not N yet` and `not even N` (`yet` optional) after `I'm` (D-6087): adds N's tier
+/// and returns the end of the form, where a correction may follow (INT-038, D-6237).
+fn under_forms(t: &Text, j: usize, cut: bool, out: &mut Vec<AgeStop>) -> Option<usize> {
+    let (n, end) = if t.is(j, "under") {
         under_claim(t, j + 1, Some(false), cut)
     } else if t.phrase(j, "not even").is_some() {
         under_claim(t, j + 2, Some(false), cut)
@@ -472,14 +475,15 @@ fn under_forms(t: &Text, j: usize, cut: bool, out: &mut Vec<AgeStop>) {
         under_claim(t, j + 1, Some(true), cut)
     } else {
         None
-    };
-    out.extend(n.and_then(under_tier));
+    }?;
+    out.extend(under_tier(n));
+    Some(end)
 }
 
 /// The N of an `under`, `not ... yet` or `menor de` form at `k`: a non-age unit drops it; with no
 /// age unit (or after a cut) it needs the strict boundary. `yet`: `Some(true)` needs it,
-/// `Some(false)` skips it, `None` reads none.
-fn under_claim(t: &Text, k: usize, yet: Option<bool>, cut: bool) -> Option<u32> {
+/// `Some(false)` skips it, `None` reads none. Returns N and the end of the form.
+fn under_claim(t: &Text, k: usize, yet: Option<bool>, cut: bool) -> Option<(u32, usize)> {
     let n = number(t, k)?;
     let (unit, mut end) = read_unit(t, n.next);
     match yet {
@@ -492,7 +496,7 @@ fn under_claim(t: &Text, k: usize, yet: Option<bool>, cut: bool) -> Option<u32> 
         Unit::Age(_) => !cut,
         Unit::None => false,
     };
-    (open || strict(t, end, false)).then_some(n.val)
+    (open || strict(t, end, false)).then_some((n.val, end))
 }
 
 /// The Spanish leads: `tengo` (hedges before or after), the `cumplir` leads, `soy` and `mi edad`;
@@ -556,7 +560,9 @@ fn my_age(t: &Text, end: usize, out: &mut Vec<AgeStop>) {
 /// hedge, `un` or `una`, a child noun, `de` and N (a strong lead).
 fn after_soy(t: &Text, j: usize, out: &mut Vec<AgeStop>) {
     let (j, cut) = skip_cut(t, j);
-    menor_forms(t, j, cut, out);
+    if let Some(e) = menor_forms(t, j, cut, out) {
+        chain(t, e, out);
+    }
     if t.is(j, "de") {
         let c = Ctx {
             need: if cut { Need::Any } else { Need::Full },
@@ -581,22 +587,31 @@ fn after_soy(t: &Text, j: usize, out: &mut Vec<AgeStop>) {
     }
 }
 
-/// `menor de edad`, `un menor` or `una menor` (optional `de edad`) and a bare `menor` at a
-/// boundary are Under18; `menor de N` reads as `under N`; `menor que` is a comparison.
-fn menor_forms(t: &Text, j: usize, cut: bool, out: &mut Vec<AgeStop>) {
+/// `menor de edad`, `un|una menor` (optional `de edad`), a bare `menor` at a boundary: Under18;
+/// `menor de N` (also after `un|una`, D-6237) is `under N`, its end returned first; no `menor que`
+fn menor_forms(t: &Text, j: usize, cut: bool, out: &mut Vec<AgeStop>) -> Option<usize> {
     let k = if t.is(j, "un") || t.is(j, "una") {
         j + 1
     } else {
         j
     };
     if !t.is(k, "menor") {
-        return;
+        return None;
     }
-    if t.phrase(k + 1, "de edad").is_some() || k > j || strict(t, k + 1, false) {
+    let edad = t.phrase(k + 1, "de edad");
+    let generic = (edad.is_some() || k > j || strict(t, k + 1, false)).then(|| {
         out.push(AgeStop::Under18);
-    } else if t.is(k + 1, "de") {
-        out.extend(under_claim(t, k + 2, None, cut).and_then(under_tier));
-    }
+        edad.unwrap_or(k + 1)
+    });
+    let of_n = t
+        .is(k + 1, "de")
+        .then(|| under_claim(t, k + 2, None, cut))
+        .flatten();
+    let Some((n, end)) = of_n else {
+        return generic;
+    };
+    out.extend(under_tier(n));
+    Some(end)
 }
 
 /// Skips one scrubber cut: the rest reads as if it were absent, with the strict boundary.
@@ -608,65 +623,27 @@ fn skip_cut(t: &Text, j: usize) -> (usize, bool) {
     }
 }
 
-/// Adds a candidate's tier, then reads a second claim after it: `but|pero (actually|really|en
-/// realidad) N` (D-6090); the lower age decides.
+/// Adds a candidate's tier, then follows the corrections after it (INT-038, D-6090, D-6237).
 fn found(t: &Text, claim: Option<(u32, usize)>, out: &mut Vec<AgeStop>) {
-    let Some((age, end)) = claim else {
-        return;
-    };
-    out.extend(tier(age));
-    if !(t.is(end, "but") || t.is(end, "pero")) {
-        return;
+    if let Some((age, end)) = claim {
+        out.extend(tier(age));
+        chain(t, end, out);
     }
-    let next = ["actually", "really", "en realidad"]
-        .iter()
-        .find_map(|w| t.phrase(end + 1, w));
-    if let Some(k) = next {
-        found(t, claim_at(t, k), out);
-    }
-}
-
-/// A second claim: a full unit or the unitless boundary.
-fn claim_at(t: &Text, k: usize) -> Option<(u32, usize)> {
-    claim(t, k, Ctx::default())
 }
 
 /// One candidate at `j` after a lead: the number, its unit and the boundary after it. `None`
 /// when no age is read there; the age is N minus 1 for the N-minus-1 forms.
 fn claim(t: &Text, j: usize, c: Ctx) -> Option<(u32, usize)> {
-    let n = number(t, j)?;
+    let n = number(t, j).or_else(|| adult(t, j))?;
     let k = skip_ish(t, n.next);
     if comma_list(t, k) || comma_unit(t, k) || range(t, k, n.val) {
         return None;
     }
     let (unit, end) = unit_after(t, k);
-    let age = match unit {
-        Unit::NonAge => return None,
-        Unit::Age(u) => Some(u),
-        Unit::None => None,
-    };
-    let fits = match c.need {
-        Need::Any => true,
-        Need::Spanish => age.is_some_and(|u| u.spanish),
-        Need::Full => age.is_some_and(|u| u.full),
-    };
-    let unitless = age.is_none();
-    if !fits || (unitless && (n.val < 6 || (n.one && !c.hedged))) {
-        return None;
-    }
-    let full = age.is_some_and(|u| u.full);
-    let open = if c.cut {
-        c.strong && full
-    } else {
-        full || c.strong
-    };
-    let ok = if open {
-        !(c.excl && age.is_some_and(|u| u.bare) && excluded(t, end))
-    } else {
-        let b = if c.sep { skip_seps(t, end) } else { end };
-        strict(t, b, c.turned) || clause_phrase(t, end, c)
-    };
-    ok.then(|| (n.val.saturating_sub(u32::from(c.minus1)), end))
+    judge(t, &n, unit, end, c).or_else(|| {
+        let (unit, end) = months_old(t, k)?;
+        judge(t, &n, unit, end, c)
+    })
 }
 
 /// A number at `j`: digits or a number word. `None` for a `#` or `$` number, a thousands comma,
@@ -684,6 +661,29 @@ fn number(t: &Text, j: usize) -> Option<Num> {
         Kind::Num => digits(t, j),
         Kind::Mark | Kind::Cut => None,
     }
+}
+
+/// Follows corrections from a claim's end iteratively (a long chain cannot overflow the stack);
+/// each target adds its tier to the one choice, so the lowest valid tier wins (INT-038, D-6237).
+fn chain(t: &Text, mut end: usize, out: &mut Vec<AgeStop>) {
+    while let Some(k) = correction(t, end) {
+        match target(t, k, out) {
+            Some(next) => end = next,
+            None => return,
+        }
+    }
+}
+
+/// The start of a correction's target at `end`: an optional comma or period, `but` or `pero`,
+/// then `actually`, `really` or `en realidad` (D-6090; the comma, D-6237; the period, D-6213).
+fn correction(t: &Text, end: usize) -> Option<usize> {
+    let b = end + usize::from(matches!(t.mark(end), Some("," | ".")));
+    if !(t.is(b, "but") || t.is(b, "pero")) {
+        return None;
+    }
+    ["actually", "really", "en realidad"]
+        .iter()
+        .find_map(|w| t.phrase(b + 1, w))
 }
 
 /// A digit run at `j` (D-6090): a joined comma or point then digits is a decimal (its whole part
@@ -784,6 +784,100 @@ fn range(t: &Text, k: usize, val: u32) -> bool {
     dash && larger && plain
 }
 
+/// A correction's target at `k`, after an optional comma and up to two `I'm` hedges: an `under`
+/// or `not` form, a generic minor, a `menor` form, `a` before a number with a full unit, or a
+/// number with a full unit or the unitless boundary (N minus 1 after an N-minus-1 hedge). Adds
+/// its tier and returns its end (INT-038, D-6237, D-6213).
+fn target(t: &Text, k: usize, out: &mut Vec<AgeStop>) -> Option<usize> {
+    let k = k + usize::from(t.mark(k) == Some(","));
+    let (h, count, minus1) = t.hedges(k, HEDGES, 2);
+    if !minus1 {
+        let form = under_forms(t, h, false, out)
+            .or_else(|| minor(t, h, out))
+            .or_else(|| menor_forms(t, h, false, out));
+        if form.is_some() {
+            return form;
+        }
+    }
+    let c = Ctx {
+        minus1,
+        hedged: count > 0,
+        ..Ctx::default()
+    };
+    let full = Ctx {
+        need: Need::Full,
+        ..c
+    };
+    let a = t.is(h, "a").then(|| claim(t, h + 1, full)).flatten();
+    let (age, end) = a.or_else(|| claim(t, h, c))?;
+    out.extend(tier(age));
+    Some(end)
+}
+
+/// An adult number word at `j` ([`ADULT`]), read only by [`claim`] so a correction after it is
+/// followed (D-6237).
+fn adult(t: &Text, j: usize) -> Option<Num> {
+    let w = t.word(j)?;
+    let val = ADULT.iter().find(|a| a.0 == w)?.1;
+    Some(Num {
+        val,
+        next: j + 1,
+        one: false,
+    })
+}
+
+/// `a minor`, `underage` or `under age` at a strict boundary after `I'm`: adds Under18 and
+/// returns the end of the form, where a correction may follow (INT-038, D-6237).
+fn minor(t: &Text, k: usize, out: &mut Vec<AgeStop>) -> Option<usize> {
+    let end = ["a minor", "underage", "under age"]
+        .iter()
+        .find_map(|m| t.phrase(k, m).filter(|&e| strict(t, e, false)))?;
+    out.push(AgeStop::Under18);
+    Some(end)
+}
+
+/// Adult number words read only as a first claim before a correction ("I'm nineteen but actually
+/// 12", D-6237; the tens, D-6213), folded; they give no tier themselves.
+#[rustfmt::skip]
+const ADULT: &[(&str, u32)] = &[
+    ("nineteen", 19), ("diecinueve", 19), ("diesinueve", 19), ("twenty", 20), ("veinte", 20),
+    ("thirty", 30), ("treinta", 30), ("forty", 40), ("cuarenta", 40), ("fifty", 50),
+    ("cincuenta", 50), ("sesenta", 60), ("sixty", 60), ("seventy", 70), ("setenta", 70),
+    ("eighty", 80), ("ochenta", 80), ("ninety", 90), ("noventa", 90),
+];
+
+/// Whether the number `n` with `unit` ending at `end` is an age under [`claim`]'s context: the
+/// unit fits the lead, and the boundary after it holds. Returns the age and the end.
+fn judge(t: &Text, n: &Num, unit: Unit, end: usize, c: Ctx) -> Option<(u32, usize)> {
+    let age = match unit {
+        Unit::NonAge => return None,
+        Unit::Age(u) => Some(u),
+        Unit::None => None,
+    };
+    let fits = match c.need {
+        Need::Any => true,
+        Need::Spanish => age.is_some_and(|u| u.spanish),
+        Need::Full => age.is_some_and(|u| u.full),
+    };
+    let unitless = age.is_none();
+    if !fits || (unitless && (n.val < 6 || (n.one && !c.hedged))) {
+        return None;
+    }
+    let full = age.is_some_and(|u| u.full);
+    let open = if c.cut {
+        c.strong && full
+    } else {
+        full || c.strong
+    };
+    let ok = if open {
+        !(c.excl && age.is_some_and(|u| u.bare) && excluded(t, end))
+    } else {
+        let b = if c.sep { skip_seps(t, end) } else { end };
+        strict(t, b, c.turned) || clause_phrase(t, end, c)
+    };
+    ok.then(|| (n.val.saturating_sub(u32::from(c.minus1)), end))
+}
+
 /// The unit at `k` and the position after it; a year unit takes `and M months` or `y M meses`.
 fn read_unit(t: &Text, k: usize) -> (Unit, usize) {
     if t.longest(k, NON_AGE.iter().copied()).is_some() {
@@ -803,6 +897,29 @@ fn read_unit(t: &Text, k: usize) -> (Unit, usize) {
             .find_map(|u| t.phrase(m.next, u))
     });
     (Unit::Age(AGE_UNITS[n].1), more.unwrap_or(end))
+}
+
+/// A second reading of the unit at `k` (or across separators), tried only when [`read_unit`]'s
+/// fails, so it can only add a stop: a year unit, `and|y` M (digits or a word) `months|meses`,
+/// then `old` (a full unit in the year unit's language) or `de edad` (a full Spanish one), ending
+/// after the tail (INT-038, D-6237, D-6275).
+fn months_old(t: &Text, k: usize) -> Option<(Unit, usize)> {
+    let s = skip_seps(t, k);
+    let (end, n) = [s, k]
+        .iter()
+        .find_map(|&i| t.longest(i, AGE_UNITS.iter().map(|u| u.0)))?;
+    if !(t.is(end, "and") || t.is(end, "y")) {
+        return None;
+    }
+    let m = number(t, end + 1)?;
+    let m = ["months", "month", "meses", "mes"]
+        .iter()
+        .find_map(|u| t.phrase(m.next, u))?;
+    if t.is(m, "old") {
+        let unit = AgeUnit::new(true, AGE_UNITS[n].1.spanish, false);
+        return Some((Unit::Age(unit), m + 1));
+    }
+    t.phrase(m, "de edad").map(|e| (Unit::Age(ES_FULL), e))
 }
 
 /// The unit at `k`; across a bounded colon or emoji separator only an age unit is read, so a
