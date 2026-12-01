@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-01T16:31:40Z by runner fe16e45a2315 (actions).
+Updated 2026-12-01T16:32:31Z by runner c6f33ae4b6ae (actions).
 
 **Idle since 16:30Z; 737 of 873 done; week 66% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-01T16:31:40Z by runner fe16e45a2315 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 16:30Z (no task in progress)
 - **Week:** 66% used, 62.6M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:31Z, 0 min before this update
-- **Keeper:** last ran 16:29Z, next wake 16:49Z
+- **Last run:** 16:32Z, 0 min before this update
+- **Keeper:** last ran 16:32Z, next wake 16:52Z
 
 ## Needs attention
 - BLOCKED T849: review_missing on 096b0b77d2e8 (D-3728): not proven reviewed or worker-made
@@ -20,7 +20,7 @@ Updated 2026-12-01T16:31:40Z by runner fe16e45a2315 (actions).
 (b) 1f7ba50e95c8 T849: the e2e web binary serves J1/J2 business time from the test-control clock (D-5836, D-5902 to D-5904): no --worker-agent transcript holds Git's `[claude/task/T849-clock-composition-a8 <abbrev>]` line for it
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 8 problem(s) on tasks still to run (+375 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+374 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
