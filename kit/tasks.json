@@ -31959,7 +31959,8 @@
     "D-5567",
     "D-5670",
     "D-6223",
-    "D-6326"
+    "D-6326",
+    "D-6341"
    ],
    "cites": [],
    "budget": {
@@ -31974,7 +31975,7 @@
    ],
    "branch": "claude/task/T548-browser-tamper",
    "prompt": "kit/prompts/T548.md",
-   "acceptance": "`app/server/tests/browser_tamper.rs` passes; its planted cases (a changed fee, amount, business, quote and pick ID in a form and in a URL, by another signed-in user and beyond the user's rights; a planted sentinel in a served page) are each refused or found, each refusal is logged where its door case names an event, and a validation refusal (422) changes nothing and calls no vendor (D-5670); every other test passes unchanged. D-6223: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-15/browser_tamper.rs.txt`); all 3 pass on main as pins, so check each against TD-SEC-14 and SEC-033 before deciding what is left to fix (`docs/handoff/drafts/TESTS-15/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6326: a pre-claim implementation draft (ChatGPT DRAFTS-20, unrun) is in `docs/handoff/drafts/T548.md`; read it first; this goal, acceptance and the TD rows win over it. Its HOLD notes: `app/server/Cargo.toml` is a shared path, so a narrow dev-dependency line is allowed (a crate not yet in the workspace needs its `docs/decisions.md` new-library entry and cargo-deny); a press or payment-method pin that cannot pass with the owned test alone, or a closed route matrix over 600 lines, is a `PLAN GAP:` naming the remaining cells."
+   "acceptance": "`app/server/tests/browser_tamper.rs` passes; its planted cases (a changed fee, amount, business, quote and pick ID in a form and in a URL, by another signed-in user and beyond the user's rights; a planted sentinel in a served page) are each refused or found, each refusal is logged where its door case names an event, and a validation refusal (422) changes nothing and calls no vendor (D-5670); every other test passes unchanged. D-6223: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-15/browser_tamper.rs.txt`); all 3 pass on main as pins, so check each against TD-SEC-14 and SEC-033 before deciding what is left to fix (`docs/handoff/drafts/TESTS-15/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6326: a pre-claim implementation draft (ChatGPT DRAFTS-20, unrun) is in `docs/handoff/drafts/T548.md`; read it first; this goal, acceptance and the TD rows win over it. Its HOLD notes: `app/server/Cargo.toml` is a shared path, so a narrow dev-dependency line is allowed (a crate not yet in the workspace needs its `docs/decisions.md` new-library entry and cargo-deny); a press or payment-method pin that cannot pass with the owned test alone, or a closed route matrix over 600 lines, is a `PLAN GAP:` naming the remaining cells. D-6341 (PF-NEXT8O O01/O02, Fable, `docs/handoff/drafts/PF-NEXT8O/RULINGS.md`): `press` is an attempt nonce (FEE-016), not a capability. A used press replays its attempt's result with no second confirm call or charge; another pick's or a never-issued well-formed press on the actor's own payable pick is a new attempt that can charge only the server's stored fee, once, subject to FEE-017/FEE-037/FEE-041 (on a pick with a succeeded attempt it answers already-paid with no new attempt row and no Stripe call, `app/payments/src/charge.rs` `before_attempt`), and changes no other pick's rows; either sent to another actor's pick or a pick whose state forbids Confirm is refused with no row change and no Stripe call; a non-UUID is 422 (D-5670). `payment_method` matrix: a non-`pm_` value makes no attempt row and no confirm call; any value on another actor's or a state-forbidden pick is refused with no row and no Stripe call; a different valid card on the actor's own payable pick is lawful and charges exactly the stored fee and, without a fresh code, replaces no saved card (SEC-038); a method attached to another customer is refused by Stripe, cannot be modelled by the stand-in, and is named in the test as unproved here, not a PLAN GAP. D-6341 replaces the goal's no-row/no-Stripe-call assertion for these lawful cells only (a new press on the actor's own payable pick, a different valid card); every refused cell keeps it."
   },
   {
    "id": "T828",
@@ -63419,7 +63420,8 @@
    "tests": [],
    "decisions": [
     "D-6333",
-    "D-6340"
+    "D-6340",
+    "D-6341"
    ],
    "cites": [],
    "budget": {
@@ -63434,14 +63436,14 @@
    ],
    "branch": "claude/task/T956-verify-email-stand-in",
    "prompt": "kit/prompts/T956.md",
-   "acceptance": "New email and attempt-history contract tests pass; existing phone/voice, fault and stand-in contract tests and full Ci/Twin/Ally pass unchanged. Positive real fake email start/check plus failed check recorded; a planted SMS start appears in scoped history even if no carrier SMS exists. No code in history, no real provider, no weakened retry limits. D-6340: ChatGPT wrote this task's test file(s) ahead (TESTS-22: `docs/handoff/drafts/TESTS-22/test_verify_email_attempts.py.txt`; notes in `docs/handoff/drafts/TESTS-22/TESTS-22-HANDOFF.md`), and the overseer ran them (run on main: reds are the email and history vectors, as predicted; `docs/handoff/drafts/TESTS-22/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. Endpoint names and shapes the draft proposes for new stand-in controls are proposals: the goal and D-6333 win. The goal, acceptance and TD rows win over the draft; D-6239 applies to `budget.lines`."
+   "acceptance": "New email and attempt-history contract tests pass; existing phone/voice, fault and stand-in contract tests and full Ci/Twin/Ally pass unchanged. Positive real fake email start/check plus failed check recorded; a planted SMS start appears in scoped history even if no carrier SMS exists. No code in history, no real provider, no weakened retry limits. D-6340: ChatGPT wrote this task's test file(s) ahead (TESTS-22: `docs/handoff/drafts/TESTS-22/test_verify_email_attempts.py.txt`; notes in `docs/handoff/drafts/TESTS-22/TESTS-22-HANDOFF.md`), and the overseer ran them (run on main: reds are the email and history vectors, as predicted; `docs/handoff/drafts/TESTS-22/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. Endpoint names and shapes the draft proposes for new stand-in controls are proposals: the goal and D-6333 win. The goal, acceptance and TD rows win over the draft; D-6239 applies to `budget.lines`. D-6341 (PF-NEXT8O O03/O04, Fable): 'existing control authentication' means the existing `/_stand_in/` convention: loopback-bound, credential-free, fake data only, never in the production image; the history endpoint is not described as authenticated and never returns a code, including a failed check's. Each start gets a distinct run-local monotonic attempt identity that does not depend on map length; repeated same-destination and interleaved-destination starts stay distinct with their channel; missing, approved and exhausted checks are recorded with an honest unbound identity; a channel/destination mismatch is rejected. Existing last-code, attempt-ceiling and approval behaviour and their tests stay unchanged. The history holds only fake destinations; a non-fake destination is rejected."
   },
   {
    "id": "T957",
    "slug": "licence-full-subclass-storage",
    "title": "Licensing: preserve full state-record subclass names",
    "goal": "Plan change D-6333 (M01; Q1 approved): add forward migration `migrations/0225_licensing_full_class.sql` replacing the existing length CHECK on licensing import class_code with the 128-character bound consistently with importer validation; keep nonblank and uniqueness constraints. Never change 0050 or previously imported values. Preserve full recognized state-record subclass name (existing uppercase normalization allowed); do not reinterpret bare/unknown/unreadable subclasses. Audit remaining consumers and stop if a needed change is outside owned paths. Regression vectors import and read recognized cooling and heating subclass names, confirm mapping/eligibility stays narrow, and reject malformed/over-bound and fail closed on bare/unknown classes. Use fake fixture list, no real ROC request. Update docs/decisions.md.",
-   "type": "build",
+   "type": "harness",
    "phase": 1,
    "stage": "5",
    "module": "licensing",
@@ -63463,7 +63465,8 @@
    "owns": [
     "migrations/0225_licensing_full_class.sql",
     "app/licensing/src/imports.rs",
-    "tests/integration/tests/license_full_subclasses.rs"
+    "tests/integration/tests/license_full_subclasses.rs",
+    "app/licensing/src/tests/imports.rs"
    ],
    "reads": [
     "docs/spec/licensing.md",
@@ -63477,11 +63480,12 @@
    "tests": [],
    "decisions": [
     "D-6333",
-    "D-6340"
+    "D-6340",
+    "D-6341"
    ],
    "cites": [],
    "budget": {
-    "files": 3,
+    "files": 4,
     "lines": 250,
     "context_pct": 10
    },
@@ -63492,7 +63496,7 @@
    ],
    "branch": "claude/task/T957-licence-full-subclass-storage",
    "prompt": "kit/prompts/T957.md",
-   "acceptance": "Existing licensing tests stay intact; new importer and database regressions fail on old 16-character bound, pass for exact recognized full cooling and heating classes under 128-character limit, and prove nonblank/uniqueness/over-bound refusal and bare or unmapped class grants nothing. Forward migration passes fresh and upgrade DB checks, cargo test -p askhava-licensing, Ci/Twin/Ally. No cap or mapping weakening. Verify the coordinated reservation renumber and V9 before claim. D-6340: ChatGPT wrote this task's test file(s) ahead (TESTS-22: `docs/handoff/drafts/TESTS-22/license_full_subclasses.rs.txt`; notes in `docs/handoff/drafts/TESTS-22/TESTS-22-HANDOFF.md`), and the overseer ran them (run on main: three reds at the old 16-character cap, one green, as predicted; `docs/handoff/drafts/TESTS-22/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. Endpoint names and shapes the draft proposes for new stand-in controls are proposals: the goal and D-6333 win. The goal, acceptance and TD rows win over the draft; D-6239 applies to `budget.lines`."
+   "acceptance": "Existing licensing tests stay intact; new importer and database regressions fail on old 16-character bound, pass for exact recognized full cooling and heating classes under 128-character limit, and prove nonblank/uniqueness/over-bound refusal and bare or unmapped class grants nothing. Forward migration passes fresh and upgrade DB checks, cargo test -p askhava-licensing, Ci/Twin/Ally. No cap or mapping weakening. Verify the coordinated reservation renumber and V9 before claim. D-6340: ChatGPT wrote this task's test file(s) ahead (TESTS-22: `docs/handoff/drafts/TESTS-22/license_full_subclasses.rs.txt`; notes in `docs/handoff/drafts/TESTS-22/TESTS-22-HANDOFF.md`), and the overseer ran them (run on main: three reds at the old 16-character cap, one green, as predicted; `docs/handoff/drafts/TESTS-22/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. Endpoint names and shapes the draft proposes for new stand-in controls are proposals: the goal and D-6333 win. The goal, acceptance and TD rows win over the draft; D-6239 applies to `budget.lines`. D-6341 (PF-NEXT8O O05): widening the bound breaks `app/licensing/src/tests/imports.rs` `over_long_fields_are_malformed` (a 17-character class expected rejected). This task is a harness task and owns that test: change only that vector's class length from 17 to 129, keeping the 65-character licence-number vector, the `(2, 2)` row/skip counts and every other assertion unchanged. Unknown classes still store but grant nothing (LIC-035). Existing licensing tests stay intact except that one D-6341 vector."
   },
   {
    "id": "T963",
@@ -63583,7 +63587,8 @@
    "tests": [],
    "decisions": [
     "D-6333",
-    "D-6340"
+    "D-6340",
+    "D-6341"
    ],
    "cites": [],
    "budget": {
@@ -63598,7 +63603,7 @@
    ],
    "branch": "claude/task/T964-stripe-post-intent-fault",
    "prompt": "kit/prompts/T964.md",
-   "acceptance": "Existing fault trace or new scoped contract proves real intent then fault, retry key and no unrelated interference; retain all fault tests. Fake data only; all existing assertions and Ci/Twin/Ally stay intact. D-6340: ChatGPT wrote this task's test file(s) ahead (TESTS-22: `docs/handoff/drafts/TESTS-22/test_stripe_post_intent_fault.py.txt`; notes in `docs/handoff/drafts/TESTS-22/TESTS-22-HANDOFF.md`), and the overseer ran them (run on main: the three scoped-fault tests are red, the existing sticky-fault test green, as predicted; `docs/handoff/drafts/TESTS-22/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. Endpoint names and shapes the draft proposes for new stand-in controls are proposals: the goal and D-6333 win. The goal, acceptance and TD rows win over the draft; D-6239 applies to `budget.lines`."
+   "acceptance": "Existing fault trace or new scoped contract proves real intent then fault, retry key and no unrelated interference; retain all fault tests. Fake data only; all existing assertions and Ci/Twin/Ally stay intact. D-6340: ChatGPT wrote this task's test file(s) ahead (TESTS-22: `docs/handoff/drafts/TESTS-22/test_stripe_post_intent_fault.py.txt`; notes in `docs/handoff/drafts/TESTS-22/TESTS-22-HANDOFF.md`), and the overseer ran them (run on main: the three scoped-fault tests are red, the existing sticky-fault test green, as predicted; `docs/handoff/drafts/TESTS-22/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. Endpoint names and shapes the draft proposes for new stand-in controls are proposals: the goal and D-6333 win. The goal, acceptance and TD rows win over the draft; D-6239 applies to `budget.lines`. D-6341 (PF-NEXT8O O07, Fable): the no-edit exit applies only if the existing fault yields every acceptance proof, including the failed Confirm's idempotency key reaching the fake (shown by digest or equality, never printed) and unrelated intents unaffected; otherwise add the scoped fake-only fault that records the attempt before the fault response, leaving the global fault unchanged. Stand-in controls follow the loopback-only convention (D-6341 on T956)."
   }
  ]
 }
