@@ -1,21 +1,21 @@
 # Ask Hava build status
 
-Updated 2026-12-01T22:51:10Z by runner f56e94be9c0c (manual).
+Updated 2026-12-01T22:57:02Z by runner 567b0c1672b2 (actions).
 
 **Building: T925 in progress since 22:17Z; 743 of 896 done; week 69% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 743 of 896 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T925 claimed 22:17Z, lease until 01:43Z; lane 2: T734 claimed 22:04Z, lease until 01:28Z; lane 3: T954 claimed 22:30Z, lease until 01:40Z
+- **Lane:** lane 1: T925 claimed 22:17Z, lease until 01:57Z; lane 2: T734 claimed 22:04Z, lease until 01:28Z; lane 3: T954 claimed 22:30Z, lease until 01:40Z
 - **Week:** 69% used, 53.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:44Z, 6 min before this update
+- **Last run:** 22:51Z, 5 min before this update
 - **Keeper:** last ran 22:19Z, next wake 01:06Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T746 (since 2026-12-01T22:04:30Z, no attempt used; a plan change fixes it): T746: measures 46% of the context window, over its 45% limit
-- Strict plan check red: 9 problem(s) on tasks still to run (+372 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 10 problem(s) on tasks still to run (+372 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -81,7 +81,7 @@ Updated 2026-12-01T22:51:10Z by runner f56e94be9c0c (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 391 of 736 (53.1%) · partial 336 · unstarted 9
+**Requirements verified:** 392 of 736 (53.3%) · partial 335 · unstarted 9
 **Tasks merged (throughput only):** 743 of 896
 
 | Area | Verified | Partial | Unstarted | Total |
@@ -98,7 +98,7 @@ Updated 2026-12-01T22:51:10Z by runner f56e94be9c0c (manual).
 | lifecycle | 21 | 7 | 0 | 28 |
 | messaging | 24 | 21 | 0 | 45 |
 | ops-recovery | 30 | 23 | 1 | 54 |
-| privacy | 3 | 28 | 0 | 31 |
+| privacy | 4 | 27 | 0 | 31 |
 | quiet-hours | 4 | 5 | 0 | 9 |
 | quotes-pick | 26 | 30 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
@@ -125,7 +125,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T925 (lease until 2026-12-02T01:43:37Z)
+- T925 (lease until 2026-12-02T01:57:01Z)
 - lane 2: T734 (lease until 2026-12-02T01:28:15Z)
 - lane 3: T954 (lease until 2026-12-02T01:40:24Z)
 
