@@ -131856,6 +131856,11 @@
      "at": "2026-12-01T05:11:48Z",
      "attempt": 1,
      "note": "stopped: PLAN GAP; done: 6 vectors fixed+green, 3 unowned Spanish-fixture tests now fail vs TXT-039; next: plan change; tests: vectors 6/0, integration 3 fail; turns: 95"
+    },
+    {
+     "at": "2026-12-01T05:12:25Z",
+     "attempt": 1,
+     "note": "worker returned PLAN GAP; done: six vectors fixed uncommitted; next: reviewer confirm gap; tests: 6 vector pass, 3 older pick tests fail; turns: n/a"
     }
    ]
   },
@@ -141856,7 +141861,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T05:11:48Z",
+ "updated_at": "2026-12-01T05:12:25Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
