@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-01T22:04:49Z by runner eae37c2bf5ed (actions).
+Updated 2026-12-01T22:05:28Z by runner f6e6d76ea94f (actions).
 
 **Building: T734 in progress since 22:04Z; 743 of 886 done; week 69% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -9,13 +9,13 @@ Updated 2026-12-01T22:04:49Z by runner eae37c2bf5ed (actions).
 - **Lane:** lane 2: T734 claimed 22:04Z, lease until 01:04Z; lane 3: T954 claimed 21:33Z, lease until 00:54Z
 - **Week:** 69% used, 55.6M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 22:04Z, 0 min before this update
-- **Keeper:** last ran 21:54Z, next wake 00:34Z
+- **Keeper:** last ran 22:04Z, next wake 22:24Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T746 (since 2026-12-01T22:04:30Z, no attempt used; a plan change fixes it): T746: measures 46% of the context window, over its 45% limit
-- Strict plan check red: 9 problem(s) on tasks still to run (+372 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+377 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -81,8 +81,8 @@ Updated 2026-12-01T22:04:49Z by runner eae37c2bf5ed (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 394 of 736 (53.5%) · partial 333 · unstarted 9
-**Tasks merged (throughput only):** 743 of 886
+**Requirements verified:** 435 of 736 (59.1%) · partial 292 · unstarted 9
+**Tasks merged (throughput only):** 743 of 873
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -91,21 +91,21 @@ Updated 2026-12-01T22:04:49Z by runner eae37c2bf5ed (actions).
 | businesses | 30 | 27 | 1 | 58 |
 | calls | 9 | 16 | 0 | 25 |
 | consent | 19 | 16 | 0 | 35 |
-| fees | 16 | 36 | 0 | 52 |
+| fees | 19 | 33 | 0 | 52 |
 | intake | 11 | 32 | 1 | 44 |
 | job-cards | 15 | 9 | 0 | 24 |
-| licensing | 24 | 24 | 0 | 48 |
+| licensing | 40 | 8 | 0 | 48 |
 | lifecycle | 21 | 7 | 0 | 28 |
 | messaging | 24 | 21 | 0 | 45 |
-| ops-recovery | 30 | 23 | 1 | 54 |
-| privacy | 4 | 27 | 0 | 31 |
+| ops-recovery | 36 | 17 | 1 | 54 |
+| privacy | 8 | 23 | 0 | 31 |
 | quiet-hours | 4 | 5 | 0 | 9 |
-| quotes-pick | 26 | 30 | 0 | 56 |
+| quotes-pick | 35 | 21 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 19 | 33 | 3 | 55 |
+| security | 21 | 31 | 3 | 55 |
 | terms | 35 | 0 | 0 | 35 |
 | website | 29 | 1 | 0 | 30 |
-| wording | 30 | 2 | 0 | 32 |
+| wording | 31 | 1 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
