@@ -1049,12 +1049,29 @@ def write_handoff(cfg: cycle.Config, env: GitHubEnv) -> dict[str, Any]:
         own = cycle.attempt_model(task, int(task.get("attempts", 0)), cfg.models)
         info["model_window"] = model_window.handoff_block(mark, own, task.get("reviewer_model"), alias_for)
     if delta_review(ROOT / "kit" / "runner.json"):  # off: no key at all, today's hand-off byte for byte (D-6060)
-        info["delta_review"] = True
+        if delta_review_allowed(cfg.graph, tid):  # nor for a task not cleared for it (D-6188)
+            info["delta_review"] = True
     if effort := handoff_effort(tid, task, bool(env.prepared.get("resync")), effort_tasks(ROOT / "kit" / "runner.json")):
         info["effort"] = effort  # empty list, a retry or a resync: no key at all, today's hand-off (D-6060, D-6061)
     if not env.dry_run:
         (ROOT / HANDOFF).write_text(json.dumps(info), encoding="utf-8")
     return info
+
+
+# The review areas a delta re-review may serve (D-6175 item 1, D-6188): every other area of
+# scripts/validate_tasks.py AREAS (money, privacy, security, recovery, licensing, compliance, the consent alias)
+# and every unknown spelling keeps the full review.
+DELTA_REVIEW_AREAS = frozenset({"accessibility", "docs", "harness"})
+
+
+def delta_review_allowed(graph: list[dict[str, Any]], tid: str) -> bool:
+    """Whether task `tid` may get the delta re-review (D-6175 item 1, D-6188): only when its record in the task
+    graph (never state-only metadata) has `review_areas`, a nonempty list of strings each in DELTA_REVIEW_AREAS,
+    exactly as spelled. A missing record (non-plan work), a missing, empty or malformed list, any non-string,
+    excluded, unknown or differently spelled area is False, so the hand-off has no `delta_review` key."""
+    record = next((t for t in graph if isinstance(t, dict) and t.get("id") == tid), None)
+    areas = record.get("review_areas") if record else None
+    return isinstance(areas, list) and bool(areas) and all(isinstance(a, str) and a in DELTA_REVIEW_AREAS for a in areas)
 
 
 def run(args: argparse.Namespace, cfg: cycle.Config, env: GitHubEnv) -> str:
