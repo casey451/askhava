@@ -10667,7 +10667,7 @@
     "docs/spec/consent.md",
     "docs/spec/messaging.md",
     "docs/spec/quiet-hours.md",
-    "docs/handoff/drafts/TEXT-TESTS/text_rules_review.rs.txt"
+    "docs/handoff/drafts/CR-TEXT-RULES/CR-TEXT-RULES-findings.md"
    ],
    "requirements": [
     "CON-005",
