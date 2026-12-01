@@ -1,39 +1,49 @@
-//! R04 — PRIV-007, PRIV-008; D-1799, D-1801, D-3189.
-//! Fake data only. Draft for unchanged main ec3a284; see handoff.
+//! R04 — PRIV-007, PRIV-008; D-1799, D-1801, D-3189. Fake data only.
+//! A recognized short first text holds words under its request ID without opening a job.
+//! Exercise the real worker registry at 180 and 1,097 days, plus a fresh-draft control.
+//! The request-only three-year maximum is a proposed policy, not yet an explicit rule.
 
-use askhava_core::api::{Clock, Lease, ManualClock, NewTask, Registry, Settings as CoreSettings, WorkerId, claim, enqueue};
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::path::Path;
-use askhava_picks::api::ConfirmSettings;
 
-/// Composition root compiled in place, following `purge_sweeps.rs`.
-#[path = r"../../../app/server/src/lib.rs"]
-#[allow(dead_code, reason = "only the worker registry is called here")]
-mod server;
+use askhava_core::api::{
+    Clock, Lease, MIGRATOR, ManualClock, NewTask, Outcome, Registry, Settings as CoreSettings,
+    WorkerId, claim, enqueue,
+};
+use askhava_intake::api::rules::{Inbound, Settings};
+use askhava_intake::api::{RawReply, Reply, TextIn, receive_raw_reply};
+use askhava_jobs::api::SWEEP_KIND;
+use askhava_picks::api::ConfirmSettings;
 use askhava_privacy::api::{NewContact, Vault, store_contact};
+use askhava_server::{offdb_stream::OffDbStream, worker_registry};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
+use sqlx::postgres::PgPoolOptions;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
-/// Fixture or driver adapted from `job_answers_reader.rs`.
+
+const SECRET: &str = "fake-retention-r04-secret-0123456789";
+const WORDS: &str = "plumbing";
+
+/// Fixed inbound clock; the worker uses the same epoch for its deadline checks.
 fn at(minute: i64) -> Timestamp {
     Timestamp::from_second(1_790_000_000 + minute * 60).expect("time")
 }
 
-/// Fixture or driver adapted from `job_answers_reader.rs`.
+/// An entirely fake contact vault; no network connection is made to its URL.
 fn vault() -> Vault {
     let key = |byte: u8| SecretString::from(format!("1:{}", STANDARD.encode([byte; 32])));
     let url = SecretString::from("postgres://askhava_app@db.invalid:5432/askhava".to_owned());
     Vault::new(&key(0x31), &key(0x41), &url).expect("vault keys")
 }
 
-/// Fixture or driver adapted from `job_answers_reader.rs`.
+/// Store non-null name and email so the day-180 check cannot pass vacuously.
 async fn vault_contact(db: &mut PgConnection) -> Uuid {
     let new = NewContact {
-        name: Some(SecretString::from("Zelda".to_owned())),
+        name: Some(SecretString::from("Zelda Canary".to_owned())),
         phone: Some(SecretString::from("+19285550142".to_owned())),
         email: Some(SecretString::from("zelda@example.invalid".to_owned())),
         address: None,
@@ -42,52 +52,118 @@ async fn vault_contact(db: &mut PgConnection) -> Uuid {
     store_contact(db, &vault(), &new).await.expect("contact")
 }
 
-/// Fixture or driver adapted from `job_answers_reader.rs`.
-async fn cleared(db: &mut PgConnection, contact: Uuid) -> (bool, bool) {
+/// Each worker connection has the real application role, as in `web_chat_stops.rs`.
+async fn app_pool(pool: &PgPool) -> PgPool {
+    PgPoolOptions::new()
+        .max_connections(5)
+        .after_connect(|conn, _| {
+            Box::pin(async move {
+                sqlx::query("SET ROLE askhava_app")
+                    .execute(conn)
+                    .await
+                    .map(|_| ())
+            })
+        })
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .expect("app-role pool")
+}
+
+/// Open a jobless request through the actual carrier-intake entry, without seeding its text rows.
+async fn draft(pool: &PgPool) -> (Uuid, Uuid) {
+    let mut db = pool.acquire().await.expect("db");
+    let contact = vault_contact(&mut db).await;
+    let msg = TextIn {
+        inbox_id: Uuid::from_u128(0x4401),
+        contact,
+        inbound: Inbound {
+            words: WORDS,
+            opt_out: false,
+            help: false,
+            emergency: false,
+            ai_spanish: None,
+        },
+        received_at: at(0),
+    };
+    let raw = SecretString::from(WORDS.to_owned());
+    let vault = vault();
+    let secret = SecretString::from(SECRET.to_owned());
+    let keys = RawReply {
+        raw: &raw,
+        vault: &vault,
+    };
+    let reply = receive_raw_reply(&mut db, &secret, (&msg, keys), (Settings::default(), &[]))
+        .await
+        .expect("inbound");
+    let Reply::Handled(handled) = reply else {
+        panic!("expected handled draft");
+    };
+    (contact, handled.conversation.expect("request"))
+}
+
+/// Check both possible job links and the actual job table in this isolated database.
+async fn assert_jobless(pool: &PgPool, req: Uuid) {
+    let jobless: bool = sqlx::query_scalar(
+        "SELECT job_id IS NULL AND NOT EXISTS (SELECT 1 FROM intake.request_job r \
+         WHERE r.conversation_id = $1) AND NOT EXISTS (SELECT 1 FROM jobs.job) \
+         FROM intake.conversation WHERE id = $1",
+    )
+    .bind(req)
+    .fetch_one(pool)
+    .await
+    .expect("request still exists");
+    assert!(jobless, "fixture must never have opened a job");
+}
+
+/// Count every description associated with the request and its structured answers.
+async fn retained(pool: &PgPool, req: Uuid) -> (i64, i64) {
+    sqlx::query_as(
+        "SELECT (SELECT count(*) FROM quotes.job_description WHERE request_id = $1 OR job_id = $1), \
+         (SELECT count(*) FROM intake.intake_answer WHERE conversation_id = $1)",
+    )
+    .bind(req)
+    .fetch_one(pool)
+    .await
+    .expect("retained counts")
+}
+
+/// Ensure the real first text created request-keyed words and a recognized trade answer.
+async fn assert_fixture(pool: &PgPool, req: Uuid) -> (i64, i64) {
+    assert_jobless(pool, req).await;
+    let held: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM quotes.job_description WHERE request_id = $1 AND job_id = $1) \
+         AND EXISTS (SELECT 1 FROM intake.intake_answer WHERE conversation_id = $1 \
+         AND question_id = 'trade_reading' AND choice = 'plumbing_repair')",
+    )
+    .bind(req)
+    .fetch_one(pool)
+    .await
+    .expect("held words and trade reading");
+    assert!(held, "short recognized text must populate both stores");
+    let counts = retained(pool, req).await;
+    assert!(counts.0 > 0 && counts.1 > 0);
+    counts
+}
+
+/// Required consent evidence is not part of the proposed text purge.
+async fn consents(pool: &PgPool, req: Uuid) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM intake.consent_record WHERE conversation_id = $1")
+        .bind(req)
+        .fetch_one(pool)
+        .await
+        .expect("consent count")
+}
+
+/// Read whether the stored name and email fields have been cleared, without opening either.
+async fn cleared(pool: &PgPool, contact: Uuid) -> (bool, bool) {
     sqlx::query_as("SELECT name IS NULL, email IS NULL FROM privacy.contact WHERE id = $1")
         .bind(contact)
-        .fetch_one(&mut *db)
+        .fetch_one(pool)
         .await
         .expect("contact row")
 }
 
-/// Pool using the production application role.
-async fn app_pool(pool: &PgPool) -> PgPool {
-    sqlx::postgres::PgPoolOptions::new()
-        .max_connections(5)
-        .after_connect(|conn, _| Box::pin(async move { askhava_integration::set_app_role(conn).await }))
-        .connect_with((*pool.connect_options()).clone())
-        .await.expect("app pool")
-}
-
-use askhava_intake::api::{RawReply, TextIn, Reply, receive_raw_reply};
-use askhava_intake::api::rules::{Inbound, Settings};
-
-/// Open a recognized trade-only request through the inbound path.
-async fn draft(pool: &PgPool) -> (Uuid, Uuid) {
-    let mut db = pool.acquire().await.expect("db");
-    let contact = vault_contact(&mut db).await;
-    let words = "plumbing";
-    let msg = TextIn { inbox_id: Uuid::from_u128(0x4401), contact,
-        inbound: Inbound { words, opt_out: false, help: false, emergency: false, ai_spanish: None },
-        received_at: at(0) };
-    let raw = SecretString::from(words.to_owned());
-    let vault = vault();
-    let secret = SecretString::from("fake-retention-r04-secret-0123456789");
-    let reply = receive_raw_reply(&mut db, &secret, (&msg, RawReply { raw: &raw, vault: &vault }),
-        (Settings::default(), &[])).await.expect("inbound");
-    let Reply::Handled(handled) = reply else { panic!("expected handled draft") };
-    (contact, handled.conversation.expect("request"))
-}
-
-/// Count the real request-only description and structured answers.
-async fn retained(pool: &PgPool, req: Uuid) -> (i64, i64) {
-    sqlx::query_as("SELECT (SELECT count(*) FROM quotes.job_description WHERE job_id = $1),
-        (SELECT count(*) FROM intake.intake_answer WHERE conversation_id = $1)")
-        .bind(req).fetch_one(pool).await.expect("retained counts")
-}
-
-/// The composed worker registry, as in `purge_sweeps.rs`.
+/// The real composition root, not a local copy of its modules; no vendor credentials.
 fn registry(clock: Arc<dyn Clock>) -> Registry {
     static NEXT: AtomicUsize = AtomicUsize::new(0);
     let n = NEXT.fetch_add(1, Ordering::Relaxed);
@@ -98,76 +174,102 @@ fn registry(clock: Arc<dyn Clock>) -> Registry {
         ("ASKHAVA_APP_ENV", "dev".to_owned()),
         ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake".into()),
         ("ASKHAVA_STORAGE_BASE_URL", format!("file://{}", dir.display())),
-        ("ASKHAVA_ID_SECRET", "fake-retention-r04-secret-0123456789".into()),
-    ].into_iter().map(|(k, v)| (k.to_owned(), v)).collect();
+        ("ASKHAVA_ID_SECRET", SECRET.into()),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_owned(), v))
+    .collect();
     let settings = CoreSettings::from_pairs(pairs.clone()).expect("settings");
-    let stream = server::offdb_stream::OffDbStream::from_settings(&settings, pairs.clone(), clock)
-        .expect("stream");
-    server::worker_registry(&settings, stream, (None, ConfirmSettings::default()), pairs)
-        .expect("registry")
+    let stream = OffDbStream::from_settings(&settings, pairs.clone(), clock).expect("stream");
+    worker_registry(&settings, stream, (None, ConfirmSettings::default()), pairs).expect("registry")
 }
 
-/// Isolate the retention worker from unrelated intake timers already produced by the fixture.
+/// Isolate unrelated preexisting audit-stream tasks only; never suppress a retention task.
 async fn queue_first_sweep(admin: &PgPool, app: &PgPool, now: Timestamp) {
-    sqlx::query("UPDATE core.task SET done_at = now() WHERE done_at IS NULL")
-        .execute(admin).await.expect("pause unrelated fixture tasks");
+    sqlx::query(
+        "UPDATE core.task SET done_at = now() WHERE done_at IS NULL AND kind = 'ops.offdb_stream'",
+    )
+    .execute(admin)
+    .await
+    .expect("isolate initial audit stream");
     let mut db = app.acquire().await.expect("db");
-    let task = NewTask::new(askhava_jobs::api::SWEEP_KIND, serde_json::json!({}), now);
-    enqueue(&mut db, &task).await.expect("sweep");
+    let task = NewTask::new(SWEEP_KIND, serde_json::json!({}), now);
+    assert!(enqueue(&mut db, &task).await.expect("sweep").is_some());
 }
 
-/// Drain all due work through the composed registry at the worker clock.
+/// Drain due work through the production registry and prove that a real sweep ran.
 async fn drain(pool: &PgPool, registry: &Registry, clock: &ManualClock) {
     let owner = WorkerId::new(pool).await.expect("worker");
+    let mut swept = false;
     for _ in 0..100 {
-        let tasks = claim(pool, owner, clock.now(), SignedDuration::from_secs(60), 50)
-            .await.expect("claim");
-        if tasks.is_empty() { return; }
+        let tasks = claim(pool, owner, clock.now(), Lease::WORKER.length, 50)
+            .await
+            .expect("claim");
+        if tasks.is_empty() {
+            assert!(swept, "daily sweep must actually run at this checkpoint");
+            return;
+        }
         for task in tasks {
-            let outcome = registry.run(pool, clock, owner, task, Lease::WORKER).await.expect("run");
-            assert_eq!(outcome, askhava_core::api::Outcome::Done);
+            swept |= task.kind == SWEEP_KIND;
+            let outcome = registry
+                .run(pool, clock, owner, task, Lease::WORKER)
+                .await
+                .expect("run");
+            assert_eq!(outcome, Outcome::Done, "retention work must succeed");
         }
     }
     panic!("retention drain did not settle");
 }
 
-/// The jobless request should not retain words indefinitely under the proposed maximum.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+/// Proposed maximum: abandon without a job, clear contact at day 180, expire text by day 1097.
+#[sqlx::test(migrator = "MIGRATOR")]
 async fn r04_jobless_text_expires(pool: PgPool) {
     let app = app_pool(&pool).await;
     let (contact, req) = draft(&app).await;
-    let job_id: Option<Uuid> = sqlx::query_scalar("SELECT job_id FROM intake.conversation WHERE id = $1")
-        .bind(req).fetch_one(&pool).await.expect("job link");
-    assert!(job_id.is_none());
-    let before = retained(&pool, req).await;
-    assert!(before.0 > 0 && before.1 > 0, "fixture must hold both kinds");
-    sqlx::query("UPDATE intake.conversation SET closed_at = opened_at WHERE id = $1")
-        .bind(req).execute(&pool).await.expect("synthetic abandonment");
+    let before = assert_fixture(&pool, req).await;
+    let consent = consents(&pool, req).await;
+    assert!(consent > 0, "real consent evidence required");
+    assert_eq!(cleared(&pool, contact).await, (false, false));
+    let changed = sqlx::query("UPDATE intake.conversation SET closed_at = opened_at WHERE id = $1")
+        .bind(req)
+        .execute(&pool)
+        .await
+        .expect("synthetic abandonment");
+    assert_eq!(changed.rows_affected(), 1);
     let start = at(0) + SignedDuration::from_hours(180 * 24);
     let clock = Arc::new(ManualClock::new(start));
     let registry = registry(clock.clone());
     queue_first_sweep(&pool, &app, start).await;
     drain(&app, &registry, &clock).await;
-    let mut db = app.acquire().await.expect("db");
-    assert_eq!(cleared(&mut db, contact).await, (true, true));
-    assert_eq!(retained(&pool, req).await, before);
-    drop(db);
+    assert_eq!(cleared(&pool, contact).await, (true, true));
+    assert_eq!(retained(&pool, req).await, before, "day 180 keeps text");
+    assert_eq!(consents(&pool, req).await, consent);
     clock.advance(SignedDuration::from_hours((1097 - 180) * 24));
     drain(&app, &registry, &clock).await;
-    assert_eq!(retained(&pool, req).await, (0, 0), "proposed jobless text expiry");
+    assert_jobless(&pool, req).await;
+    assert_eq!(consents(&pool, req).await, consent);
+    assert_eq!(
+        retained(&pool, req).await,
+        (0, 0),
+        "jobless text expiry by day 1097"
+    );
 }
 
-/// A fresh draft is not touched by retention sweeps.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+/// A fresh draft must retain its text, contact and consent after the same daily sweep.
+#[sqlx::test(migrator = "MIGRATOR")]
 async fn r04_fresh_draft_kept(pool: PgPool) {
     let app = app_pool(&pool).await;
-    let (_, req) = draft(&app).await;
-    let before = retained(&pool, req).await;
-    assert!(before.0 > 0 && before.1 > 0);
+    let (contact, req) = draft(&app).await;
+    let before = assert_fixture(&pool, req).await;
+    let consent = consents(&pool, req).await;
+    assert!(consent > 0);
+    assert_eq!(cleared(&pool, contact).await, (false, false));
     let clock = Arc::new(ManualClock::new(at(1)));
     let registry = registry(clock.clone());
     queue_first_sweep(&pool, &app, at(1)).await;
     drain(&app, &registry, &clock).await;
+    assert_jobless(&pool, req).await;
     assert_eq!(retained(&pool, req).await, before);
+    assert_eq!(cleared(&pool, contact).await, (false, false));
+    assert_eq!(consents(&pool, req).await, consent);
 }
-// BLOCKED: full held-word transfer/resume control not implemented; fresh-draft control is present.
