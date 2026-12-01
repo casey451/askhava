@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T19:47:01Z by runner a23339a418bd (actions).
+Updated 2026-12-01T19:48:53Z by runner a23339a418bd (actions).
 
 **Building: T657 in progress since 19:07Z; 740 of 873 done; week 67% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 740 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T657 claimed 19:07Z, lease until 22:34Z; lane 3: T849 claimed 19:06Z, lease until 22:47Z
+- **Lane:** lane 2: T657 claimed 19:07Z, lease until 22:34Z; lane 3: T849 claimed 19:06Z, lease until 22:48Z
 - **Week:** 67% used, 59.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 19:46Z, 0 min before this update
+- **Last run:** 19:47Z, 1 min before this update
 - **Keeper:** last ran 18:56Z, next wake 19:16Z
 
 ## Needs attention
@@ -96,7 +96,6 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: cancel
 - 00:16Z Plan: T919 plan fix, owns T918's missed-forms test (D-6215) (#1621)
 - 21:59Z Plan: T920 drops its line cite into the shared lib.rs; T849 plan fix (D-6207) (#1615)
 - 20:10Z Plan: T922, T923 texting-rule fixes, vectors first (D-6192) (#1609)
-- 19:47Z Plan: T918, T919, T921 in claim_first right after T917 (D-6191) (#1608)
 
 ## Progress (requirements verified)
 
@@ -146,7 +145,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - nothing
 - lane 2: T657 (lease until 2026-12-01T22:34:58Z)
-- lane 3: T849 (lease until 2026-12-01T22:47:00Z)
+- lane 3: T849 (lease until 2026-12-01T22:48:53Z)
 
 ## Last usage reading
 - {"task": "T916", "at": "2026-12-01T18:53:58Z", "cache_read_input_tokens": 7537130, "input_tokens": 203, "cache_creation_input_tokens": 251991, "output_tokens": 50399}
