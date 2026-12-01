@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T01:21:41Z by runner 0d1f0c763ec4 (actions).
+Updated 2026-12-01T01:24:22Z by runner 1e35ea50dea8 (actions).
 
 **Building: T919 in progress since 01:21Z; 724 of 858 done; week 58% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 724 of 858 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T919 claimed 01:21Z, lease until 04:21Z
+- **Lane:** lane 1: T919 claimed 01:21Z, lease until 04:24Z
 - **Week:** 58% used, 78.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:20Z, 0 min before this update
+- **Last run:** 01:21Z, 2 min before this update
 - **Keeper:** last ran 01:14Z, next wake 01:34Z
 
 ## Needs attention
@@ -59,26 +59,26 @@ Updated 2026-12-01T01:21:41Z by runner 0d1f0c763ec4 (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 467 of 736 (63.5%) · partial 260 · unstarted 9
-**Tasks merged (throughput only):** 724 of 855
+**Requirements verified:** 450 of 736 (61.1%) · partial 277 · unstarted 9
+**Tasks merged (throughput only):** 724 of 858
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
 | accessibility | 30 | 5 | 0 | 35 |
-| ai | 11 | 15 | 3 | 29 |
-| businesses | 36 | 21 | 1 | 58 |
-| calls | 18 | 7 | 0 | 25 |
+| ai | 9 | 17 | 3 | 29 |
+| businesses | 35 | 22 | 1 | 58 |
+| calls | 13 | 12 | 0 | 25 |
 | consent | 14 | 21 | 0 | 35 |
-| fees | 24 | 28 | 0 | 52 |
+| fees | 21 | 31 | 0 | 52 |
 | intake | 11 | 32 | 1 | 44 |
 | job-cards | 16 | 8 | 0 | 24 |
 | licensing | 40 | 8 | 0 | 48 |
-| lifecycle | 23 | 5 | 0 | 28 |
+| lifecycle | 22 | 6 | 0 | 28 |
 | messaging | 23 | 22 | 0 | 45 |
 | ops-recovery | 37 | 16 | 1 | 54 |
-| privacy | 13 | 18 | 0 | 31 |
+| privacy | 10 | 21 | 0 | 31 |
 | quiet-hours | 2 | 7 | 0 | 9 |
-| quotes-pick | 38 | 18 | 0 | 56 |
+| quotes-pick | 36 | 20 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
 | security | 26 | 26 | 3 | 55 |
 | terms | 35 | 0 | 0 | 35 |
@@ -103,7 +103,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T919 (lease until 2026-12-01T04:21:01Z)
+- T919 (lease until 2026-12-01T04:24:22Z)
 
 ## Last usage reading
 - {"task": "T862", "at": "2026-12-01T01:11:42Z", "cache_creation_input_tokens": 250780, "cache_read_input_tokens": 7599505, "input_tokens": 211, "output_tokens": 64366}
