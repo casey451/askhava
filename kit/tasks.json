@@ -59985,7 +59985,8 @@
    ],
    "owns": [
     "app/intake/src/age.rs",
-    "app/intake/src/tests/age_stop_review_false_stops.rs"
+    "app/intake/src/tests/age_stop_review_false_stops.rs",
+    "app/intake/src/tests/age_stop_review_missed.rs"
    ],
    "reads": [
     "docs/code-docs.md",
@@ -60013,11 +60014,12 @@
     "D-6148",
     "D-6149",
     "D-6150",
-    "D-6186"
+    "D-6186",
+    "D-6215"
    ],
    "cites": [],
    "budget": {
-    "files": 2,
+    "files": 3,
     "lines": 600,
     "context_pct": 20
    },
@@ -60028,7 +60030,7 @@
    ],
    "branch": "claude/task/T919-age-stop-false-stops-and-tiers",
    "prompt": "kit/prompts/T919.md",
-   "acceptance": "Every fix row and extra named in RULINGS.md sections 4 and 5 gives its exact expected result both directly and after scrub (on T917's merged scrubber); T918's tests, every CR-AGE2 control row and every contrast in RULINGS.md still pass; no prefix of any row panics; every existing test passes unchanged; a correction chain of 1,000 hops returns without stack overflow in under one second. `cargo test -p askhava-intake` and `cargo test -p askhava-privacy` pass. A row that cannot be fixed without changing an existing assertion is a `PLAN GAP:` naming both, never a changed expectation. Two full Opus review rounds (this task removes stops)."
+   "acceptance": "Every fix row and extra named in RULINGS.md sections 4 and 5 gives its exact expected result both directly and after scrub (on T917's merged scrubber); T918's tests, every CR-AGE2 control row and every contrast in RULINGS.md still pass; no prefix of any row panics; every existing test passes unchanged; a correction chain of 1,000 hops returns without stack overflow in under one second. `cargo test -p askhava-intake` and `cargo test -p askhava-privacy` pass. A row that cannot be fixed without changing an existing assertion is a `PLAN GAP:` naming both, never a changed expectation. Two full Opus review rounds (this task removes stops). D-6215 (T919 attempt 1's plan gap): T919 also owns T918's `app/intake/src/tests/age_stop_review_missed.rs`; it moves only AGE2-017 (\"I'm 12, minutes away\") from `KEPT_UNTIL_T919` to None as RULINGS.md section 5 requires, and the other three rows there stay Under13; no other line of that file changes."
   },
   {
    "id": "T920",
@@ -60063,8 +60065,7 @@
     "D-6187"
    ],
    "cites": [
-    "tests/e2e/webserver.ts:143",
-    "app/server/src/lib.rs:2480"
+    "tests/e2e/webserver.ts:143"
    ],
    "budget": {
     "files": 1,
