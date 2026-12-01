@@ -75,6 +75,8 @@ const MONTHS: &[&str] = &[
 const COMPARE: &[&str] = &[
     "older", "younger", "into", "behind", "ago", "away", "late", "sober", "married",
 ];
+/// Marks that end a sentence: a comparison word after one starts a new clause (D-6186).
+const SENTENCE_END: &[&str] = &[".", "?", "!"];
 /// Weekdays after `on`: a birthday-calendar boundary after `I turned` (D-6186), folded.
 #[rustfmt::skip]
 const DAYS: &[&str] = &[
@@ -190,6 +192,9 @@ struct Ctx {
     strong: bool,
     /// The unit the lead needs.
     need: Need,
+    /// The whole Spanish exclusion list after a bare `años` (`tengo`, `cumplir` leads); other
+    /// leads read only `de experiencia` (D-6186).
+    excl: bool,
     /// N minus 1 (`almost N`, `I'll be N`).
     minus1: bool,
     /// A `[removed]` came between lead and number: a full unit needs the strict boundary.
@@ -541,7 +546,7 @@ fn under_claim(t: &Text, k: usize, yet: Option<bool>, cut: bool) -> Option<(u32,
     }
     let open = match unit {
         Unit::NonAge => return None,
-        Unit::Age(u) if u.bare && excluded(t, end) => return None,
+        Unit::Age(u) if u.bare && excluded(t, end, false) => return None,
         Unit::Age(u) => u.full && !cut,
         Unit::None => false,
     };
@@ -559,6 +564,7 @@ fn spanish_leads(t: &Text, i: usize, out: &mut Vec<AgeStop>) {
         let (k, count, minus1) = t.hedges(s, TENGO_HEDGES, 2);
         let c = Ctx {
             need: Need::Spanish,
+            excl: true,
             minus1: minus1 || (before && t.is(i - 1, "casi")),
             hedged: count > 0 || before,
             sep: s > i + 1,
@@ -571,6 +577,7 @@ fn spanish_leads(t: &Text, i: usize, out: &mut Vec<AgeStop>) {
         let strong = CUMPLIR[n].1;
         let c = Ctx {
             strong,
+            excl: true,
             minus1: !strong,
             ..Ctx::default()
         };
@@ -688,9 +695,13 @@ fn correction(t: &Text, end: usize) -> Option<AgeStop> {
     while k < end + MAX_SEPS && t.mark(k).is_some() {
         k += 1;
     }
-    let k = ["but actually", "but really", "pero en realidad"]
+    let p = ["but actually", "but really", "pero en realidad"]
         .iter()
         .find_map(|p| t.phrase(k, p))?;
+    let mut k = p;
+    while k < p + MAX_SEPS && t.mark(k).is_some() {
+        k += 1;
+    }
     let (j, count, minus1) = t.hedges(k, HEDGES, 2);
     if let Some((n, _)) = under_form(t, j, false).filter(|_| !minus1) {
         return under_tier(n);
@@ -742,7 +753,7 @@ fn claim(t: &Text, j: usize, c: Ctx) -> Option<(u32, usize)> {
         full || c.strong
     };
     let ok = if open {
-        !(age.is_some_and(|u| u.bare) && excluded(t, end))
+        !(age.is_some_and(|u| u.bare) && excluded(t, end, c.excl))
     } else {
         let b = if c.sep { skip_seps(t, end) } else { end };
         strict(t, b, c.turned) || clause_phrase(t, end, c)
@@ -863,7 +874,7 @@ fn compared(t: &Text, unit: Unit, end: usize) -> bool {
         return false;
     }
     let mut g = end;
-    while g < end + MAX_SEPS && t.mark(g).is_some() {
+    while g < end + MAX_SEPS && t.mark(g).is_some_and(|m| !SENTENCE_END.contains(&m)) {
         g += 1;
     }
     g > end && t.word(g).is_some_and(|w| COMPARE.contains(&w))
@@ -884,9 +895,10 @@ fn comma_unit(t: &Text, k: usize) -> bool {
     number(t, j + 1).is_some_and(|n| matches!(read_unit(t, skip_ish(t, n.next)).0, Unit::NonAge))
 }
 
-/// A range: a `-`, `–`, `—`, `/` or `~` spaced from the number after it (D-6186: joined to the
-/// first or not, "I'm 10– 15 min away"), then a number with a non-age unit, larger or not ("I'm
-/// 15 - 10 minutes away"), or a plain larger number with nothing joined after it ("I'm 10 – 15");
+/// A range: a `-`, `–`, `—`, `/` or `~` spaced from the number after it, then a number with a
+/// non-age unit, larger or not (D-6186: the dash joined to the first or not, "I'm 10– 15 min
+/// away", "I'm 15 - 10 minutes away"), or, with the dash spaced from both (D-6149), a plain
+/// larger number with nothing joined after it ("I'm 10 – 15");
 /// an ordinal, a `#` number or a smaller count is no range ("I'm 12 - 7th grade").
 fn range(t: &Text, k: usize, val: u32) -> bool {
     let dash = matches!(t.mark(k), Some("-" | "–" | "—" | "/" | "~"));
@@ -895,7 +907,7 @@ fn range(t: &Text, k: usize, val: u32) -> bool {
     };
     let unit = matches!(read_unit(t, k + 2).0, Unit::NonAge);
     let larger = second.text.len() <= 3 && second.text.parse::<u32>().is_ok_and(|v| v > val);
-    dash && (unit || (larger && !t.joined(k + 2)))
+    dash && (unit || (larger && !t.joined(k) && !t.joined(k + 2)))
 }
 
 /// The unit at `k` and the position after it; a year unit takes `and M months` or `y M meses`.
@@ -1009,11 +1021,26 @@ fn strict(t: &Text, k: usize, turned: bool) -> bool {
     }
 }
 
-/// A weekday, a month or `my birthday` at `k`: `I turned N on` reads only these (D-6186).
+/// A weekday, a month, `my birthday` or a day of the month (`the 3rd`, `3rd`) at `k`: `I turned
+/// N on` reads only these (D-6186).
 fn calendar(t: &Text, k: usize) -> bool {
     t.word(k)
         .is_some_and(|w| DAYS.contains(&w) || MONTHS.contains(&w))
         || t.phrase(k, "my birthday").is_some()
+        || day_of_month(t, if t.is(k, "the") { k + 1 } else { k })
+}
+
+/// A day number 1 to 31 at `k` with a joined ordinal ending (`3rd`, `15th`).
+fn day_of_month(t: &Text, k: usize) -> bool {
+    let day = t.kind(k) == Some(Kind::Num)
+        && t.0[k]
+            .text
+            .parse::<u32>()
+            .is_ok_and(|d| (1..=31).contains(&d));
+    let suffix = t.joined(k + 1)
+        && t.word(k + 1)
+            .is_some_and(|w| ["st", "nd", "rd", "th"].contains(&w));
+    day && suffix
 }
 
 /// Whether 7 or more digits follow at `k` (a phone number), across marks such as `-` and `.`.
@@ -1038,10 +1065,10 @@ fn ago(t: &Text, k: usize) -> bool {
         .is_some_and(|(end, _)| t.is(end, "ago"))
 }
 
-/// The Spanish exclusions after a bare `años` (D-6087, D-6102): one `ya` skipped, a word of the
-/// direct-follow list right after it, or a gerund or `de experiencia` even after a comma or emoji
-/// (D-6186).
-fn excluded(t: &Text, k: usize) -> bool {
+/// The Spanish exclusions after a bare `años` (D-6087, D-6102): one `ya` skipped, then `de
+/// experiencia` even after a comma or emoji (every lead, D-6186); with `all` (the `tengo` and
+/// `cumplir` leads) also a word of the direct-follow list right after it, or a gerund after marks.
+fn excluded(t: &Text, k: usize, all: bool) -> bool {
     let k = if t.is(k, "ya") { k + 1 } else { k };
     let direct = match t.word(k) {
         Some("en") => !en_allowed(t, k + 1),
@@ -1053,7 +1080,8 @@ fn excluded(t: &Text, k: usize) -> bool {
     while t.mark(g).is_some() {
         g += 1;
     }
-    direct || t.word(g).is_some_and(gerund) || t.phrase(g, "de experiencia").is_some()
+    let word = direct || t.word(g).is_some_and(gerund);
+    (all && word) || t.phrase(g, "de experiencia").is_some()
 }
 
 /// After `en`: `este momento`, `casa`, or `la casa` or `mi casa` then `sola`, `solo` or `solita`.
