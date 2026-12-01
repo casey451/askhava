@@ -34362,7 +34362,12 @@
     "T906",
     "T924",
     "T925",
-    "T926"
+    "T926",
+    "T927",
+    "T930",
+    "T931",
+    "T932",
+    "T933"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -36123,7 +36128,8 @@
     "T378",
     "T414",
     "T751",
-    "T129"
+    "T129",
+    "T928"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -36216,7 +36222,9 @@
     "T664",
     "T746",
     "T751",
-    "T754"
+    "T754",
+    "T928",
+    "T929"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -36315,7 +36323,8 @@
     "T584",
     "T751",
     "T542",
-    "T812"
+    "T812",
+    "T928"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -36415,7 +36424,8 @@
     "T275",
     "T385",
     "T751",
-    "T779"
+    "T779",
+    "T928"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -38997,7 +39007,13 @@
     "T870",
     "T876",
     "T879",
-    "T926"
+    "T926",
+    "T927",
+    "T929",
+    "T930",
+    "T931",
+    "T932",
+    "T933"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -39103,7 +39119,13 @@
     "T870",
     "T876",
     "T879",
-    "T926"
+    "T926",
+    "T927",
+    "T929",
+    "T930",
+    "T931",
+    "T932",
+    "T933"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -40802,7 +40824,9 @@
    "deps": [
     "T132",
     "T333",
-    "T134"
+    "T134",
+    "T928",
+    "T929"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -41153,7 +41177,8 @@
     "T314",
     "T353",
     "T722",
-    "T754"
+    "T754",
+    "T928"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -41574,7 +41599,8 @@
     "T272",
     "T464",
     "T564",
-    "T812"
+    "T812",
+    "T931"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -48301,7 +48327,8 @@
     "T541",
     "T664",
     "T132",
-    "T380"
+    "T380",
+    "T929"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -51169,7 +51196,8 @@
     "T410",
     "T754",
     "T811",
-    "T657"
+    "T657",
+    "T929"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -53484,7 +53512,8 @@
    ],
    "tests": [],
    "decisions": [
-    "D-5255"
+    "D-5255",
+    "D-6225"
    ],
    "budget": {
     "files": 3,
@@ -53493,7 +53522,7 @@
    },
    "branch": "claude/task/T797-refund-status-guards",
    "prompt": "kit/prompts/T797.md",
-   "acceptance": "`tests/integration/tests/refund_status_guard.rs` passes against PostgreSQL, the stale-answer cases failing on `main` before the change; every refund and reconcile test passes unchanged; `app/payments/` keeps its 95% branch floor."
+   "acceptance": "`tests/integration/tests/refund_status_guard.rs` passes against PostgreSQL, the stale-answer cases failing on `main` before the change; every refund and reconcile test passes unchanged; `app/payments/` keeps its 95% branch floor. CR-MONEY M03 (D-6225, `docs/handoff/drafts/CR-MONEY/CR-MONEY-findings.md`): a pending reply is fenced by its try and state as the failed one is, so a late pending answer never resets a succeeded refund or queues a new check."
   },
   {
    "id": "T798",
@@ -60547,6 +60576,565 @@
    "branch": "claude/task/T926-vault-scrub-name-and-photo-token-fixes",
    "prompt": "kit/prompts/T926.md",
    "acceptance": "Every listed vector has an integration test in `tests/integration/tests/vault_scrub_photo_review.rs` (TD-AI-01, TD-AI-19, TD-PRIV-17) that passes: a fake one-letter vault name never reaches the stand-in AI's recorded request unless AI-003 keeps it, `ScrubbedText`'s Debug output holds no words, a photo link opened after a purge or a delete is refused, and a live signed link opened without a session still serves its photo (D-6222: the draft's `v09_signed_out_replay_refused` becomes that pin); each finding is recorded in `docs/decisions.md` as fixed, as not a defect on main or as the spec's reading; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6206: step 1 is done ahead. ChatGPT wrote `tests/integration/tests/vault_scrub_photo_review.rs` (kept as `docs/handoff/drafts/VAULT-TESTS/vault_scrub_photo_review.rs.txt`), and the overseer ran it on main with a local PostgreSQL (V08 one-letter known name reaches the AI and ScrubbedText Debug shows its words, V09 an anonymous request with a live photo token gets the image; the age-word pin, the ordinary-name control and the purge and delete pins pass; check the Debug and bearer-link failures against the spec before fixing (either may be intended), and an intended behaviour becomes a pin under a logged decision; `docs/handoff/drafts/VAULT-TESTS/run-results-on-main.txt`). Copy it to the owned path, check every assertion and harness checkpoint against the spec and the findings, correct a test only toward the spec (never to make a defect pass; a fix that moves the lock may need the race checkpoint moved, see the draft's REVIEW.md), finish the BLOCKED vectors through seams the task adds, then fix the code until all pass. The goal, acceptance and TD rows win over the draft."
+  },
+  {
+   "id": "T927",
+   "slug": "quote-edit-lock-first",
+   "title": "quotes: CR-MONEY M02, the quote writer takes the job lock before its status and edit checks",
+   "goal": "Plan change D-6225 (CR-MONEY/CR-COMMS, Fable's rulings 1 and 5 in `docs/handoff/drafts/CR-COMMS/RULINGS.md`; first in claim order). Finding M02 (the findings table in `docs/handoff/drafts/CR-MONEY/CR-MONEY-findings.md`). `submit_quote` (`app/quotes/src/intake.rs:651` to `:669`) reads the job status and the edit facts on unlocked reads and takes `lock_job` (`:664`) only afterwards and only for a non-AI quote, so a quote edit can overwrite the chosen quote after a pick fixed its fee, and a new quote can land after Confirm or a final move (PICK-051, PICK-001, FEE-005; D-2900, D-2912). Fix in `intake.rs` only: take the job row lock first in the shared writer, for the AI-read branch too, then read the status and the edit facts under it, so every caller of the writer (the live quote-link route through `submit_quote_with_facts`, owned by T687, and `save_quote`) is safe. Step 1, before any fix: write each listed finding's vector as an integration test against unchanged main with fake data only (names like Zelda, streets like 12 Test St, phones 555-01xx, fake `pm_`/`re_`/`CA` IDs) and the stand-ins; a vector that passes unchanged is not a defect, keeps its test as a pin and is logged in `docs/decisions.md`; only failing vectors are fixed. ChatGPT's table is an unrun static review (D-6104 ruling 4): this goal, acceptance, the TD rows and the spec win over it. Races are PostgreSQL tests on separate connections with barriers or row locks, never sleeps (the TD-PICK-59 pattern in `tests/integration/tests/release_fraud_race.rs`). sqlx static-SQL rule: `sqlx::query` takes a `&'static str`, so tests and code use literal SQL or the `query!` macros, never `format!` or `AssertSqlSafe`. Update `docs/decisions.md` (each finding fixed, or a pin with its test) and the crate `CLAUDE.md` files.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "quotes",
+   "deps": [
+    "T046",
+    "T186",
+    "T057",
+    "T247",
+    "T075",
+    "T342",
+    "T517",
+    "T100",
+    "T293",
+    "T582",
+    "T361"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "money",
+    "security"
+   ],
+   "owns": [
+    "app/quotes/src/intake.rs",
+    "tests/integration/tests/quote_edit_lock_race.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/quotes-pick.md",
+    "docs/spec/fees.md",
+    "docs/handoff/drafts/CR-MONEY/CR-MONEY-findings.md",
+    "docs/handoff/drafts/CR-COMMS/RULINGS.md",
+    "tests/integration/tests/release_fraud_race.rs"
+   ],
+   "requirements": [
+    "PICK-051",
+    "PICK-001",
+    "FEE-005"
+   ],
+   "tests": [
+    "TD-PICK-63"
+   ],
+   "decisions": [
+    "D-6225",
+    "D-6104",
+    "D-2900",
+    "D-2912"
+   ],
+   "cites": [
+    "app/quotes/src/intake.rs:651",
+    "app/quotes/src/intake.rs:664"
+   ],
+   "budget": {
+    "files": 2,
+    "lines": 350,
+    "context_pct": 12
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T927-quote-edit-lock-first",
+   "prompt": "kit/prompts/T927.md",
+   "acceptance": "`tests/integration/tests/quote_edit_lock_race.rs` (TD-PICK-63) has M02's two-transaction vectors, both failing on main before the change and passing after: transaction A holds the job row lock and commits a pick (fee $25 on a $400 quote) while B's $1,600 edit waits at the lock: B gets `EditClosed` and the quote stays $400; with the job moved to Payment pending under A's lock, a first quote from another carded business is refused; an AI-read quote waits the same way; an edit with no competing transaction still saves (control); M02 recorded in `docs/decisions.md`; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it."
+  },
+  {
+   "id": "T928",
+   "slug": "stripe-stand-in-card-fingerprint",
+   "title": "stand-ins: the Stripe stand-in reports a card fingerprint on payment methods and charges (CR-MONEY M01, harness part)",
+   "goal": "Plan change D-6225 (CR-MONEY/CR-COMMS, Fable's ruling 3 in `docs/handoff/drafts/CR-COMMS/RULINGS.md`: the stand-in change is a protected-path harness sub-task with Opus review, landed before T929). Finding M01 (`docs/handoff/drafts/CR-MONEY/CR-MONEY-findings.md`) needs Stripe's card fingerprint. The Stripe stand-in's card objects carry only brand and last four (`stand_ins/stripe.py` `_succeed` and `_detach`), and `stand_ins/server.py` serves no `GET /stripe/v1/payment_methods/{id}`, which the adapter's `fetch_card_facts` calls for a `pm_` ID. Add a stable fake `card.fingerprint` to every card the stand-in returns (charge `payment_method_details.card`, payment method objects), derived deterministically from the fake card so two different `pm_` IDs for the same fake card share one fingerprint and a different fake card gets another (a test helper or a known pair of fake methods makes the same-card case), and serve `GET /stripe/v1/payment_methods/{id}` (404 `resource_missing` for an unknown ID) with Stripe's shape. Nothing else of the stand-in changes; every existing stand-in contract test passes unchanged. Fake data only. sqlx static-SQL rule does not apply (Python). Update `docs/decisions.md` and `docs/architecture/07-adapters.md` if it lists the stand-in's routes.",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": "adapters",
+   "deps": [
+    "T260",
+    "T515",
+    "T275",
+    "T405",
+    "T335",
+    "T377",
+    "T378",
+    "T414",
+    "T167",
+    "T352",
+    "T497",
+    "T751",
+    "T915"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "money",
+    "harness",
+    "security"
+   ],
+   "owns": [
+    "stand_ins/stripe.py",
+    "stand_ins/server.py",
+    "tests/contract/test_stripe_card_fingerprint.py"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/fees.md",
+    "docs/architecture/07-adapters.md",
+    "docs/architecture/harness-checks.md",
+    "docs/handoff/drafts/CR-MONEY/CR-MONEY-findings.md",
+    "docs/handoff/drafts/CR-COMMS/RULINGS.md"
+   ],
+   "requirements": [
+    "FEE-011",
+    "FEE-014"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-6225",
+    "D-151",
+    "D-1422"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 3,
+    "lines": 250,
+    "context_pct": 16
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T928-stripe-stand-in-card-fingerprint",
+   "prompt": "kit/prompts/T928.md",
+   "acceptance": "`tests/contract/test_stripe_card_fingerprint.py` passes: the charge and payment-method reads carry `card.fingerprint`; two fake `pm_` IDs for one fake card give the same fingerprint and another card a different one; an unknown `pm_` gets Stripe's 404; every existing contract test under `tests/contract/` passes unchanged; Opus harness review; full Ci, Twin and Ally green. A change that needs a file outside `owns` is a `PLAN GAP:` naming it."
+  },
+  {
+   "id": "T929",
+   "slug": "card-fingerprint-free-win",
+   "title": "payments and portals: CR-MONEY M01, a saved card's fingerprint is recorded and checked before a free first win",
+   "goal": "Plan change D-6225 (CR-MONEY/CR-COMMS, Fable's ruling 3 in `docs/handoff/drafts/CR-COMMS/RULINGS.md`). Finding M01 (`docs/handoff/drafts/CR-MONEY/CR-MONEY-findings.md`): no code produces `EntityKind::CardFingerprint` (`app/payments/src/models.rs:214`, `:228`); sign-up records only ROC, city entity, identity contact and owner name (`app/businesses/src/signup.rs:281` to `:298`), and the Confirm card save builds a `SavedCard` without the fingerprint (`app/portals/src/confirm_pay.rs:2065` to `:2069`), so two accounts with one card can each take a free first win (FEE-011, D-151, D-1422). Fix: (1) the adapter's card read (`fetch_card_facts` in `app/adapters/src/payments.rs`) also returns Stripe's `card.fingerprint` (T928 makes the stand-in report it); keep existing `CardFacts` struct literals in server tests you don't own compiling (a separate read or a constructor, not a new public field they must name); (2) the card save in `confirm_pay.rs` records the fingerprint as an `EntityKind::CardFingerprint` key through `record_entity_keys` (`app/payments/src/free_wins.rs`), digest only, never logged; (3) the free-win gate (ruling 3, D-6225): a free first win needs a saved card whose fingerprint key is recorded and has passed the FEE-011 shared-entity check first, in the Confirm transaction where the waiver runs (`decide_at_confirm`, `app/portals/src/confirm_waiver.rs:107` to `:125`, and `waive_at_confirm`/`win_blocked` in `free_wins.rs`); with no card on file, Confirm asks for a card save (a SetupIntent, FEE-048, no charge) before the free win is granted, and the page says so in plain words. D-6225 logs that this supersedes FEE-036's \"Confirm alone\" for a free first win and the v9.3 blueprint's no-card first win; the changes file does not say a free first win needs no card. A repeat customer (FEE-013) and a fee-free job type (FEE-045) still confirm with no card. Money: Opus, 95% branch floor on `app/payments/`. Step 1, before any fix: write each listed finding's vector as an integration test against unchanged main with fake data only (names like Zelda, streets like 12 Test St, phones 555-01xx, fake `pm_`/`re_`/`CA` IDs) and the stand-ins; a vector that passes unchanged is not a defect, keeps its test as a pin and is logged in `docs/decisions.md`; only failing vectors are fixed. ChatGPT's table is an unrun static review (D-6104 ruling 4): this goal, acceptance, the TD rows and the spec win over it. Races are PostgreSQL tests on separate connections with barriers or row locks, never sleeps (the TD-PICK-59 pattern in `tests/integration/tests/release_fraud_race.rs`). sqlx static-SQL rule: `sqlx::query` takes a `&'static str`, so tests and code use literal SQL or the `query!` macros, never `format!` or `AssertSqlSafe`. Update `docs/decisions.md` (each finding fixed, or a pin with its test) and the crate `CLAUDE.md` files.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "payments",
+   "deps": [
+    "T928",
+    "T176",
+    "T057",
+    "T061",
+    "T224",
+    "T075",
+    "T084",
+    "T258",
+    "T260",
+    "T421",
+    "T440",
+    "T515",
+    "T410",
+    "T517",
+    "T100",
+    "T294",
+    "T232",
+    "T494",
+    "T261",
+    "T405",
+    "T335",
+    "T352",
+    "T359",
+    "T587",
+    "T541",
+    "T664",
+    "T754",
+    "T810",
+    "T812",
+    "T854",
+    "T871"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "money",
+    "security"
+   ],
+   "owns": [
+    "app/adapters/src/payments.rs",
+    "app/portals/src/confirm_pay.rs",
+    "app/portals/src/confirm_waiver.rs",
+    "app/payments/src/free_wins.rs",
+    "app/portals/templates/confirm_pay.html",
+    "tests/integration/tests/card_fingerprint_free_win.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/fees.md",
+    "docs/brains/payments-stripe.md",
+    "docs/handoff/drafts/CR-MONEY/CR-MONEY-findings.md",
+    "docs/handoff/drafts/CR-COMMS/RULINGS.md"
+   ],
+   "requirements": [
+    "FEE-011",
+    "FEE-014",
+    "FEE-036",
+    "FEE-048"
+   ],
+   "tests": [
+    "TD-FEE-08",
+    "TD-FEE-10"
+   ],
+   "decisions": [
+    "D-6225",
+    "D-6104",
+    "D-151",
+    "D-1422",
+    "D-465"
+   ],
+   "cites": [
+    "app/payments/src/models.rs:214",
+    "app/businesses/src/signup.rs:281",
+    "app/portals/src/confirm_pay.rs:2065",
+    "app/portals/src/confirm_waiver.rs:107"
+   ],
+   "budget": {
+    "files": 6,
+    "lines": 600,
+    "context_pct": 30
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T929-card-fingerprint-free-win",
+   "prompt": "kit/prompts/T929.md",
+   "acceptance": "`tests/integration/tests/card_fingerprint_free_win.rs` (TD-FEE-08, TD-FEE-10) passes against PostgreSQL with the stand-in: two eligible businesses with different ROC, city, contact and owner keys save fake methods `pm_A` and `pm_B` for one fake card through the real Confirm card save and confirm picks on distinct jobs: exactly one free first win, the other pays the fixed fee, checked in `payments.entity_key` and `payments.free_win_claim` and the ledger, not only the response; a business with no saved card is asked to save one (no charge) and gets no free win until it does; a repeat-customer or fee-free pick still confirms with no card; no fingerprint, `pm_` ID or digest appears in a log; M01 recorded in `docs/decisions.md`; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it."
+  },
+  {
+   "id": "T930",
+   "slug": "left-business-notice-gates",
+   "title": "server and businesses: CR-COMMS C05 and C07, queued notices check the role for their purpose and a left business gets no text",
+   "goal": "Plan change D-6225 (CR-MONEY/CR-COMMS, Fable's rulings 1, 5 and 7 in `docs/handoff/drafts/CR-COMMS/RULINGS.md`; part B; C06 is T931, split by ruling 5 because T382, which owns its files, is far back in stage 6). Findings C05 and C07 (`docs/handoff/drafts/CR-COMMS/CR-COMMS-findings.md`). (C05) the email drain's `current` (`app/server/src/email_due.rs:90` to `:111`) keeps a row while its mailbox is any current member's main address or a backup for any purpose, so a pick or money email still reaches a member demoted to Cards and quotes (BIZ-019, BIZ-037; D-4673 checked membership, not the role): map the row's template to its `NoticePurpose` and send only to a mailbox that fits that purpose now (the owner, a member whose role fits, or that member's verified backup for that purpose); an account notice goes to main addresses only; an unknown template is `Gone`. (C07) `may_text` (`app/businesses/src/consent.rs:312` to `:327`) joins consent, member and staff phone but not the business's status, so a queued business text can still go after the business left and before the daily purge (BIZ-051): refuse a business that left. Closes the known gap D-3045(4) and, with T931, D-3045(3). Step 1, before any fix: write each listed finding's vector as an integration test against unchanged main with fake data only (names like Zelda, streets like 12 Test St, phones 555-01xx, fake `pm_`/`re_`/`CA` IDs) and the stand-ins; a vector that passes unchanged is not a defect, keeps its test as a pin and is logged in `docs/decisions.md`; only failing vectors are fixed. ChatGPT's table is an unrun static review (D-6104 ruling 4): this goal, acceptance, the TD rows and the spec win over it. Races are PostgreSQL tests on separate connections with barriers or row locks, never sleeps (the TD-PICK-59 pattern in `tests/integration/tests/release_fraud_race.rs`). sqlx static-SQL rule: `sqlx::query` takes a `&'static str`, so tests and code use literal SQL or the `query!` macros, never `format!` or `AssertSqlSafe`. Update `docs/decisions.md` (each finding fixed, or a pin with its test) and the crate `CLAUDE.md` files.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "businesses",
+   "deps": [
+    "T734",
+    "T057",
+    "T075",
+    "T082",
+    "T199",
+    "T517",
+    "T100",
+    "T293",
+    "T373",
+    "T470"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "security"
+   ],
+   "owns": [
+    "app/server/src/email_due.rs",
+    "app/businesses/src/consent.rs",
+    "tests/integration/tests/left_business_notice_gates.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/businesses.md",
+    "docs/spec/messaging.md",
+    "docs/spec/security.md",
+    "docs/handoff/drafts/CR-COMMS/CR-COMMS-findings.md",
+    "docs/handoff/drafts/CR-COMMS/RULINGS.md"
+   ],
+   "requirements": [
+    "BIZ-019",
+    "BIZ-037",
+    "BIZ-051",
+    "BIZ-043",
+    "SEC-024"
+   ],
+   "tests": [
+    "TD-BIZ-14",
+    "TD-PRIV-29"
+   ],
+   "decisions": [
+    "D-6225",
+    "D-6104",
+    "D-3045",
+    "D-4673"
+   ],
+   "cites": [
+    "app/server/src/email_due.rs:90",
+    "app/businesses/src/consent.rs:312"
+   ],
+   "budget": {
+    "files": 3,
+    "lines": 450,
+    "context_pct": 12
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T930-left-business-notice-gates",
+   "prompt": "kit/prompts/T930.md",
+   "acceptance": "`tests/integration/tests/left_business_notice_gates.rs` (TD-BIZ-14, TD-PRIV-29) passes against PostgreSQL with recording transports: a pick or money email queued while member M held Confirm and billing is not sent to M or M's backup after M is changed to Cards and quotes, while a job-card email to M still goes and the owner still gets the money email; a business text queued before the business left is not sent after it left (before any purge) and a second active business's text still goes; C05 and C07 recorded in `docs/decisions.md`, with D-3045(4) closed; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it."
+  },
+  {
+   "id": "T931",
+   "slug": "left-business-sign-in",
+   "title": "businesses and portals: CR-COMMS C06, a business that left gets no sign-in link, link exchange or session",
+   "goal": "Plan change D-6225 (CR-MONEY/CR-COMMS, Fable's rulings 1, 5 and 7 in `docs/handoff/drafts/CR-COMMS/RULINGS.md`; C06 split from part B (T930) by ruling 5, behind only T734, its real dependency; T382, which owns the sign-in files and sits in stage 6, now waits for this task). Finding C06 (`docs/handoff/drafts/CR-COMMS/CR-COMMS-findings.md`): leaving ends sessions and links but leaves member rows current, and the sign-in mailbox lookup `businesses_of_mailbox` (`app/businesses/src/api.rs:224` to `:236`), the principal `business_principal` (`app/portals/src/business_auth.rs:309` to `:335`) and the link exchange (`app/portals/src/business_auth.rs:1176` to `:1185`) never check the business's status, so a business that left can get a new link and session before the retention sweep (BIZ-051, SEC-004). Check business-not-left at mailbox discovery (`app/server/src/business_signin.rs`), at link use and at every principal build, so a leave racing a sign-in never leaves a working session; a mailbox shared with another active business still signs in to that one. Step 1, before any fix: write each listed finding's vector as an integration test against unchanged main with fake data only (names like Zelda, streets like 12 Test St, phones 555-01xx, fake `pm_`/`re_`/`CA` IDs) and the stand-ins; a vector that passes unchanged is not a defect, keeps its test as a pin and is logged in `docs/decisions.md`; only failing vectors are fixed. ChatGPT's table is an unrun static review (D-6104 ruling 4): this goal, acceptance, the TD rows and the spec win over it. Races are PostgreSQL tests on separate connections with barriers or row locks, never sleeps (the TD-PICK-59 pattern in `tests/integration/tests/release_fraud_race.rs`). sqlx static-SQL rule: `sqlx::query` takes a `&'static str`, so tests and code use literal SQL or the `query!` macros, never `format!` or `AssertSqlSafe`. Update `docs/decisions.md` (each finding fixed, or a pin with its test) and the crate `CLAUDE.md` files.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "portals",
+   "deps": [
+    "T734",
+    "T057",
+    "T075",
+    "T084",
+    "T194",
+    "T253",
+    "T517",
+    "T100",
+    "T469",
+    "T294",
+    "T269",
+    "T272",
+    "T280",
+    "T464",
+    "T468",
+    "T838",
+    "T812"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "security",
+    "privacy"
+   ],
+   "owns": [
+    "app/portals/src/business_auth.rs",
+    "app/server/src/business_signin.rs",
+    "app/businesses/src/api.rs",
+    "tests/integration/tests/left_business_sign_in.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/businesses.md",
+    "docs/spec/security.md",
+    "app/portals/src/business_left.rs",
+    "docs/handoff/drafts/CR-COMMS/CR-COMMS-findings.md",
+    "docs/handoff/drafts/CR-COMMS/RULINGS.md"
+   ],
+   "requirements": [
+    "BIZ-051",
+    "SEC-004"
+   ],
+   "tests": [
+    "TD-BIZ-32"
+   ],
+   "decisions": [
+    "D-6225",
+    "D-6104",
+    "D-3045"
+   ],
+   "cites": [
+    "app/businesses/src/api.rs:224",
+    "app/portals/src/business_auth.rs:309",
+    "app/portals/src/business_auth.rs:1176"
+   ],
+   "budget": {
+    "files": 4,
+    "lines": 400,
+    "context_pct": 19
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T931-left-business-sign-in",
+   "prompt": "kit/prompts/T931.md",
+   "acceptance": "`tests/integration/tests/left_business_sign_in.rs` (TD-BIZ-32) passes against PostgreSQL: after the real leave helper runs (fake detach), the same mailbox gets no sign-in link for the business that left, a link issued before the leave gives no session, an old session builds no principal, and a mailbox shared with an active business still signs in to that one; discovery and principal build are tested separately (not only through the purge); C06 recorded in `docs/decisions.md`, with D-3045(3) closed; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it."
+  },
+  {
+   "id": "T932",
+   "slug": "call-turn-binding",
+   "title": "calls: CR-COMMS C02 and C03, a replayed or PIN-requested call turn never re-routes to another line",
+   "goal": "Plan change D-6225 (CR-MONEY/CR-COMMS, Fable's rulings 1, 2, 4, 5 and 6 in `docs/handoff/drafts/CR-COMMS/RULINGS.md`; part A, after T925 and before T933, never in parallel). Findings C02, C03 and C04's pin test (`docs/handoff/drafts/CR-COMMS/CR-COMMS-findings.md`). (C02) `connect` re-routes a replayed turn against the lines open now (`app/calls/src/pins.rs:562` to `:581`) and ignores `insert_call_start` returning false (`app/calls/src/models.rs:290` to `:306`), so a replay of a parent CallSid already started on line A can dial job B's homeowner while `call_start` still names A (SEC-017, CALL-002, CALL-008; D-1836, D-3527): a parent CallSid binds to one line for good; a replay re-bridges only that line while it is open and otherwise hangs up, and never reads another line's contact. (C03) the single-own-line shortcut (`app/calls/src/routing.rs:170` to `:172`) runs before the PIN check, so a call that was asked for a PIN connects the surviving line on wrong or no digits once the other line closes (CALL-003, CALL-004; D-2201): once a call was asked for a PIN, keep that requirement for the call. (C04) accepted residual (D-6225): add only a pin test that a line closed before the routing read gets no Dial or read-back; the in-flight close race equals a call a few ms earlier. C01 (non-A attestation on a linked phone) is not a defect (CALL-002/003 intended; D-6225): no change. The C02 test uses a signed stand-in Twilio fixture with fake numbers and SIDs only, and never prints TwiML. Step 1, before any fix: write each listed finding's vector as an integration test against unchanged main with fake data only (names like Zelda, streets like 12 Test St, phones 555-01xx, fake `pm_`/`re_`/`CA` IDs) and the stand-ins; a vector that passes unchanged is not a defect, keeps its test as a pin and is logged in `docs/decisions.md`; only failing vectors are fixed. ChatGPT's table is an unrun static review (D-6104 ruling 4): this goal, acceptance, the TD rows and the spec win over it. Races are PostgreSQL tests on separate connections with barriers or row locks, never sleeps (the TD-PICK-59 pattern in `tests/integration/tests/release_fraud_race.rs`). sqlx static-SQL rule: `sqlx::query` takes a `&'static str`, so tests and code use literal SQL or the `query!` macros, never `format!` or `AssertSqlSafe`. Update `docs/decisions.md` (each finding fixed, or a pin with its test) and the crate `CLAUDE.md` files.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "calls",
+   "deps": [
+    "T925",
+    "T057",
+    "T075",
+    "T076",
+    "T077",
+    "T080",
+    "T435",
+    "T349",
+    "T517",
+    "T100",
+    "T262",
+    "T271",
+    "T311",
+    "T326",
+    "T586"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "security"
+   ],
+   "owns": [
+    "app/calls/src/pins.rs",
+    "app/calls/src/routing.rs",
+    "app/calls/src/models.rs",
+    "tests/integration/tests/call_turn_binding.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/calls.md",
+    "docs/spec/security.md",
+    "docs/handoff/drafts/CR-COMMS/CR-COMMS-findings.md",
+    "docs/handoff/drafts/CR-COMMS/RULINGS.md"
+   ],
+   "requirements": [
+    "CALL-002",
+    "CALL-003",
+    "CALL-004",
+    "CALL-008",
+    "SEC-017"
+   ],
+   "tests": [
+    "TD-CALL-02",
+    "TD-CALL-13",
+    "TD-CALL-14"
+   ],
+   "decisions": [
+    "D-6225",
+    "D-6104",
+    "D-1836",
+    "D-2201",
+    "D-3527"
+   ],
+   "cites": [
+    "app/calls/src/pins.rs:562",
+    "app/calls/src/models.rs:290",
+    "app/calls/src/routing.rs:170"
+   ],
+   "budget": {
+    "files": 4,
+    "lines": 450,
+    "context_pct": 15
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T932-call-turn-binding",
+   "prompt": "kit/prompts/T932.md",
+   "acceptance": "`tests/integration/tests/call_turn_binding.rs` (TD-CALL-02, TD-CALL-13, TD-CALL-14) passes against PostgreSQL: a replay of a started parent CallSid after line A closed and job B opened on the same number gives no Dial to B and no B contact read, and `call_start` still names A; a call asked for a PIN with two lines, one closing before the digits, gets the wrong-PIN path for wrong or missing digits and connects B only on B's PIN; a line closed before the routing read gets no Dial or read-back (C04 pin); one linked phone with one open line still connects (control); C02, C03, C04 and C01 recorded in `docs/decisions.md`; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it."
+  },
+  {
+   "id": "T933",
+   "slug": "line-close-by-line-id",
+   "title": "jobs and calls: CR-COMMS C08, a queued line close closes only the line it was queued for",
+   "goal": "Plan change D-6225 (CR-MONEY/CR-COMMS, Fable's rulings 1, 4 and 5 in `docs/handoff/drafts/CR-COMMS/RULINGS.md`; part C, after T932, never in parallel). Finding C08 (`docs/handoff/drafts/CR-COMMS/CR-COMMS-findings.md`): the close task's payload names only the job, number and reason (`app/jobs/src/line_close.rs:62`), and the handler (`app/calls/src/close_tasks.rs`, `run_close_line`) closes whatever line is open for the job (`app/calls/src/lifecycle.rs:175` to `:176`, `WHERE job_id = $1 AND closed_at IS NULL`), so a delayed or retried close from an earlier generation can close a replacement line and tell its business of an old cancel (CALL-009, CALL-010; D-4338, D-4398). Close by line id: the task carries the line (or the release generation it was queued for, if `kit/layers.json` keeps jobs from reading calls' tables) and the update closes only that line; a task queued before this change (no line in its payload) keeps today's behaviour once, so queued work still drains. Step 1, before any fix: write each listed finding's vector as an integration test against unchanged main with fake data only (names like Zelda, streets like 12 Test St, phones 555-01xx, fake `pm_`/`re_`/`CA` IDs) and the stand-ins; a vector that passes unchanged is not a defect, keeps its test as a pin and is logged in `docs/decisions.md`; only failing vectors are fixed. ChatGPT's table is an unrun static review (D-6104 ruling 4): this goal, acceptance, the TD rows and the spec win over it. Races are PostgreSQL tests on separate connections with barriers or row locks, never sleeps (the TD-PICK-59 pattern in `tests/integration/tests/release_fraud_race.rs`). sqlx static-SQL rule: `sqlx::query` takes a `&'static str`, so tests and code use literal SQL or the `query!` macros, never `format!` or `AssertSqlSafe`. Update `docs/decisions.md` (each finding fixed, or a pin with its test) and the crate `CLAUDE.md` files.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "calls",
+   "deps": [
+    "T925",
+    "T932",
+    "T057",
+    "T075",
+    "T079",
+    "T517",
+    "T100",
+    "T292",
+    "T326",
+    "T586",
+    "T662"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "security"
+   ],
+   "owns": [
+    "app/jobs/src/line_close.rs",
+    "app/calls/src/close_tasks.rs",
+    "app/calls/src/lifecycle.rs",
+    "tests/integration/tests/line_close_generation.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/calls.md",
+    "kit/layers.json",
+    "tests/integration/tests/line_close_paths.rs",
+    "docs/handoff/drafts/CR-COMMS/CR-COMMS-findings.md",
+    "docs/handoff/drafts/CR-COMMS/RULINGS.md"
+   ],
+   "requirements": [
+    "CALL-009",
+    "CALL-010"
+   ],
+   "tests": [
+    "TD-CALL-05",
+    "TD-CALL-27"
+   ],
+   "decisions": [
+    "D-6225",
+    "D-6104",
+    "D-4338",
+    "D-4398"
+   ],
+   "cites": [
+    "app/jobs/src/line_close.rs:62",
+    "app/calls/src/lifecycle.rs:175"
+   ],
+   "budget": {
+    "files": 4,
+    "lines": 350,
+    "context_pct": 14
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T933-line-close-by-line-id",
+   "prompt": "kit/prompts/T933.md",
+   "acceptance": "`tests/integration/tests/line_close_generation.rs` (TD-CALL-05, TD-CALL-27) passes against PostgreSQL: a close queued for line A, run after A closed another way and line B opened for the same job, leaves B open and sends B's business no notice; the close queued for B closes B exactly once; a payload with no line still closes the job's open line once; `tests/integration/tests/line_close_paths.rs` passes unchanged; C08 recorded in `docs/decisions.md`; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it."
   }
  ]
 }
