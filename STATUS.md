@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T09:45:03Z by runner e30ff73aad38 (actions).
+Updated 2026-12-01T09:49:41Z by runner e30ff73aad38 (actions).
 
 **Building: T912 in progress since 09:44Z; 730 of 873 done; week 63% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 730 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T912 claimed 09:44Z, lease until 12:44Z
+- **Lane:** lane 2: T912 claimed 09:44Z, lease until 12:49Z
 - **Week:** 63% used, 68.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:44Z, 0 min before this update
+- **Last run:** 09:45Z, 4 min before this update
 - **Keeper:** last ran 09:44Z, next wake 10:04Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-01T09:45:03Z by runner e30ff73aad38 (actions).
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T941 (since 2026-12-01T09:03:17Z, no attempt used; a plan change fixes it): outside ownership: kit/prompts/T941.md. The T941 edit rewrites tests/e2e/j3.ts:323 (`const mark = psql("SELECT clock_timestamp()");`), which kit/prompts/T941.md quotes word for word in its Source lines. So `gen_prompts.py --check` (part of scripts/prehandin.sh) reports `ERROR T941: stale, differs from the template output` once the task's own edit is in; it passes at origin/main. The task cannot regenerate its own protected prompt. Reviewer (opus, head 0ed3954811d789d81390d8a39840f157da4522e2) confirmed the cause. The j3.ts change itself is approved. Fix: plan task regenerates T941's prompt, or the prompt stops quoting that line.; the last pre-hand-in gate before it: pre-hand-in gate red on df93ea3c91fa (bash scripts/prehandin.sh, D-1300):
-- Strict plan check red: 7 problem(s) on tasks still to run (+374 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+375 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -122,7 +122,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T912 (lease until 2026-12-01T12:44:49Z)
+- lane 2: T912 (lease until 2026-12-01T12:49:41Z)
 
 ## Last usage reading
 - {"task": "T929", "at": "2026-12-01T09:41:47Z", "output_tokens": 61894, "cache_creation_input_tokens": 296714, "input_tokens": 229, "cache_read_input_tokens": 8492793}
