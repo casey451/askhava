@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T18:54:01Z by runner 52082e7f4d10 (actions).
+Updated 2026-12-01T18:54:42Z by runner 52082e7f4d10 (actions).
 
-**Building: T916 in progress since 17:19Z; 739 of 873 done; week 67% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 18:53Z; 739 of 873 done; week 67% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 739 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T916 claimed 17:19Z, lease until 21:31Z
+- **Lane:** idle since 18:53Z (no task in progress)
 - **Week:** 67% used, 60.2M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:42Z, 11 min before this update
+- **Last run:** 18:42Z, 12 min before this update
 - **Keeper:** last ran 18:30Z, next wake 21:31Z
 
 ## Needs attention
@@ -39,6 +39,7 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: cancel
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T916 | Server: validate and persist optional Google/Yelp review lin | MERGE_PENDING | 1 | 94 min | 18:53Z |  |
 | T920 | e2e harness: a fake business sending number for the keyed we | MERGE_PENDING | 1 | 59 min | 18:22Z |  |
 | T824 | intake: "Close which?" expires 24 hours after it was asked | done | 1 | 73 min | 17:47Z |  |
 | T902 | runner (harness): the gate skips the auto-merge wait when th | done | 1 | 46 min | 16:30Z |  |
@@ -145,7 +146,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T916 (lease until 2026-12-01T21:31:29Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T920", "at": "2026-12-01T18:22:48Z", "cache_read_input_tokens": 2657018, "input_tokens": 126, "cache_creation_input_tokens": 99448, "output_tokens": 21311}
+- {"task": "T916", "at": "2026-12-01T18:53:58Z", "cache_read_input_tokens": 7537130, "input_tokens": 203, "cache_creation_input_tokens": 251991, "output_tokens": 50399}
