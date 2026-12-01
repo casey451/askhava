@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T13:11:49Z by runner 5ac40a3ddc22 (actions).
+Updated 2026-12-01T13:20:25Z by runner 50116960fc74 (actions).
 
 **Building: T893 in progress since 12:42Z; 733 of 873 done; week 64% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 733 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T893 claimed 12:42Z, lease until 15:55Z; lane 2: T919 claimed 12:44Z, lease until 16:11Z
+- **Lane:** lane 1: T893 claimed 12:42Z, lease until 15:55Z; lane 2: T919 claimed 12:44Z, lease until 16:20Z
 - **Week:** 64% used, 64.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 13:11Z, 0 min before this update
+- **Last run:** 13:11Z, 8 min before this update
 - **Keeper:** last ran 13:11Z, next wake 15:58Z
 
 ## Needs attention
@@ -77,7 +77,6 @@ Updated 2026-12-01T13:11:49Z by runner 5ac40a3ddc22 (actions).
 - 19:37Z Plan: AGEFIX T918/T919 (D-6186); DRAFTS-16 + T920 (D-6187); T921 (D-6188); D-6189 (#1606)
 - 17:49Z Plan: delta re-review on (D-6173); T917 acceptance fixes (D-6174); TOKEN-STUDY rulings (D-6175) (#1603)
 - 15:52Z Plan: DRAFTS-12/13 wired, T915/T916/T917 added, T898 retry findings (D-6157 to D-6166) (#1599)
-- 13:16Z Plan: two lanes (D-6144); DRAFTS-10 and DRAFTS-11 wired (D-6145, D-6146) (#1598)
 
 ## Progress (requirements verified)
 
@@ -126,7 +125,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T893 (lease until 2026-12-01T15:55:26Z)
-- lane 2: T919 (lease until 2026-12-01T16:11:19Z)
+- lane 2: T919 (lease until 2026-12-01T16:20:25Z)
 
 ## Last usage reading
 - {"task": "T941", "at": "2026-12-01T12:57:34Z", "cache_creation_input_tokens": 50672, "output_tokens": 10835, "input_tokens": 70, "cache_read_input_tokens": 1037250}
