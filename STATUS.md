@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-01T22:28:44Z by runner 137522d4278e (actions).
+Updated 2026-12-01T22:30:12Z by runner 3cb8aeff7c50 (actions).
 
 **Building: T925 in progress since 22:17Z; 743 of 896 done; week 69% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-01T22:28:44Z by runner 137522d4278e (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T925 claimed 22:17Z, lease until 01:28Z; lane 2: T734 claimed 22:04Z, lease until 01:28Z
 - **Week:** 69% used, 54.1M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:28Z, 0 min before this update
+- **Last run:** 22:28Z, 1 min before this update
 - **Keeper:** last ran 22:19Z, next wake 01:06Z
 
 ## Needs attention
@@ -18,12 +18,12 @@ Updated 2026-12-01T22:28:44Z by runner 137522d4278e (actions).
 - PLAN GAP T955 (since 2026-12-01T22:17:02Z, no attempt used; a plan change fixes it): T955: prompt kit/prompts/T955.md is missing; run scripts/gen_prompts.py; T955: branch claude/task/T955-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
 - PLAN GAP T956 (since 2026-12-01T22:17:02Z, no attempt used; a plan change fixes it): T956: prompt kit/prompts/T956.md is missing; run scripts/gen_prompts.py; T956: branch claude/task/T956-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
 - PLAN GAP T963 (since 2026-12-01T22:17:02Z, no attempt used; a plan change fixes it): T963: prompt kit/prompts/T963.md is missing; run scripts/gen_prompts.py; T963: branch claude/task/T963-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
-- Strict plan check red: 10 problem(s) on tasks still to run (+372 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+372 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T954 | ci (harness): Coverage gets a 60-minute limit with phase tim | MERGE_PENDING | 1 | 41 min | 22:15Z |  |
+| T954 | ci (harness): Coverage gets a 60-minute limit with phase tim | resync | 1 | 41 min | 22:15Z | merging main into the reviewed head conflicts in package-lock.json, package.json; a resync merges it in on this attempt  |
 | T734 | server and adapters: a business can leave in the portal, wit | resync | 4 | 2 h 11 min | 22:01Z | merging main into the reviewed head conflicts in app/server/src/main.rs; a resync merges it in on this attempt (D-891) |
 | T657 | quotes and portals: quote-form and sign-in errors mark the f | done | 4 | 100 min | 20:48Z | Worker stopped with no edits: start smoke exceeded ~20 min. Finding: J3 step 5 owner sign-in (signInOwner, tests/e2e/own |
 | T849 | server: the e2e web binary serves J1/J2 business time from t | done | 9 | 77 min | 20:23Z | PLAN GAP: tests/e2e/j3.ts:323-325 (owned by T118, T841, T847, T890; not T849) takes `mark` from the database's real time |
@@ -84,12 +84,12 @@ Updated 2026-12-01T22:28:44Z by runner 137522d4278e (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 394 of 736 (53.5%) · partial 333 · unstarted 9
-**Tasks merged (throughput only):** 743 of 886
+**Requirements verified:** 392 of 736 (53.3%) · partial 335 · unstarted 9
+**Tasks merged (throughput only):** 743 of 896
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 29 | 6 | 0 | 35 |
+| accessibility | 28 | 7 | 0 | 35 |
 | ai | 9 | 17 | 3 | 29 |
 | businesses | 30 | 27 | 1 | 58 |
 | calls | 9 | 16 | 0 | 25 |
@@ -97,7 +97,7 @@ Updated 2026-12-01T22:28:44Z by runner 137522d4278e (actions).
 | fees | 16 | 36 | 0 | 52 |
 | intake | 11 | 32 | 1 | 44 |
 | job-cards | 15 | 9 | 0 | 24 |
-| licensing | 24 | 24 | 0 | 48 |
+| licensing | 23 | 25 | 0 | 48 |
 | lifecycle | 21 | 7 | 0 | 28 |
 | messaging | 24 | 21 | 0 | 45 |
 | ops-recovery | 30 | 23 | 1 | 54 |
