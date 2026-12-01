@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T21:36:03Z by runner 31ba91e1fb55 (actions).
+Updated 2026-12-01T21:46:10Z by runner eae37c2bf5ed (actions).
 
-**Building: T734 in progress since 19:49Z; 742 of 886 done; week 68% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T734 in progress since 19:49Z; 743 of 886 done; week 68% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 742 of 886 build tasks (owner gates not counted)
+- **Tasks done:** 743 of 886 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T734 claimed 19:49Z, lease until 00:31Z; lane 3: T954 claimed 21:33Z, lease until 00:36Z
 - **Week:** 68% used, 56.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:34Z, 1 min before this update
+- **Last run:** 21:36Z, 9 min before this update
 - **Keeper:** last ran 21:03Z, next wake 21:23Z
 
 ## Needs attention
@@ -19,7 +19,7 @@ Updated 2026-12-01T21:36:03Z by runner 31ba91e1fb55 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T657 | quotes and portals: quote-form and sign-in errors mark the f | MERGE_PENDING | 4 | 100 min | 20:48Z | Worker stopped with no edits: start smoke exceeded ~20 min. Finding: J3 step 5 owner sign-in (signInOwner, tests/e2e/own |
+| T657 | quotes and portals: quote-form and sign-in errors mark the f | done | 4 | 100 min | 20:48Z | Worker stopped with no edits: start smoke exceeded ~20 min. Finding: J3 step 5 owner sign-in (signInOwner, tests/e2e/own |
 | T849 | server: the e2e web binary serves J1/J2 business time from t | done | 9 | 77 min | 20:23Z | PLAN GAP: tests/e2e/j3.ts:323-325 (owned by T118, T841, T847, T890; not T849) takes `mark` from the database's real time |
 | T916 | Server: validate and persist optional Google/Yelp review lin | done | 1 | 94 min | 18:53Z |  |
 | T920 | e2e harness: a fake business sending number for the keyed we | done | 1 | 59 min | 18:22Z |  |
@@ -81,7 +81,7 @@ Updated 2026-12-01T21:36:03Z by runner 31ba91e1fb55 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 394 of 736 (53.5%) · partial 333 · unstarted 9
-**Tasks merged (throughput only):** 742 of 886
+**Tasks merged (throughput only):** 743 of 886
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -117,7 +117,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 385 of 444 done
+- stage 5: 386 of 444 done
 - stage 6: 0 of 90 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
