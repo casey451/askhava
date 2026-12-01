@@ -674,10 +674,10 @@ fn chain(t: &Text, mut end: usize, out: &mut Vec<AgeStop>) {
     }
 }
 
-/// The start of a correction's target at `end`: an optional comma, `but` or `pero`, then
-/// `actually`, `really` or `en realidad` (D-6090; the comma, D-6237).
+/// The start of a correction's target at `end`: an optional comma or period, `but` or `pero`,
+/// then `actually`, `really` or `en realidad` (D-6090; the comma, D-6237; the period, D-6213).
 fn correction(t: &Text, end: usize) -> Option<usize> {
-    let b = end + usize::from(t.mark(end) == Some(","));
+    let b = end + usize::from(matches!(t.mark(end), Some("," | ".")));
     if !(t.is(b, "but") || t.is(b, "pero")) {
         return None;
     }
@@ -784,10 +784,12 @@ fn range(t: &Text, k: usize, val: u32) -> bool {
     dash && larger && plain
 }
 
-/// A correction's target at `k`, after up to two `I'm` hedges: an `under` or `not` form, a
-/// generic minor, a `menor` form, or a number with a full unit or the unitless boundary (N minus
-/// 1 after an N-minus-1 hedge). Adds its tier and returns its end (INT-038, D-6237).
+/// A correction's target at `k`, after an optional comma and up to two `I'm` hedges: an `under`
+/// or `not` form, a generic minor, a `menor` form, `a` before a number with a full unit, or a
+/// number with a full unit or the unitless boundary (N minus 1 after an N-minus-1 hedge). Adds
+/// its tier and returns its end (INT-038, D-6237, D-6213).
 fn target(t: &Text, k: usize, out: &mut Vec<AgeStop>) -> Option<usize> {
+    let k = k + usize::from(t.mark(k) == Some(","));
     let (h, count, minus1) = t.hedges(k, HEDGES, 2);
     if !minus1 {
         let form = under_forms(t, h, false, out)
@@ -802,7 +804,12 @@ fn target(t: &Text, k: usize, out: &mut Vec<AgeStop>) -> Option<usize> {
         hedged: count > 0,
         ..Ctx::default()
     };
-    let (age, end) = claim(t, h, c)?;
+    let full = Ctx {
+        need: Need::Full,
+        ..c
+    };
+    let a = t.is(h, "a").then(|| claim(t, h + 1, full)).flatten();
+    let (age, end) = a.or_else(|| claim(t, h, c))?;
     out.extend(tier(age));
     Some(end)
 }
@@ -830,8 +837,14 @@ fn minor(t: &Text, k: usize, out: &mut Vec<AgeStop>) -> Option<usize> {
 }
 
 /// Adult number words read only as a first claim before a correction ("I'm nineteen but actually
-/// 12", D-6237), folded; they give no tier themselves.
-const ADULT: &[(&str, u32)] = &[("nineteen", 19), ("diecinueve", 19), ("diesinueve", 19)];
+/// 12", D-6237; the tens, D-6213), folded; they give no tier themselves.
+#[rustfmt::skip]
+const ADULT: &[(&str, u32)] = &[
+    ("nineteen", 19), ("diecinueve", 19), ("diesinueve", 19), ("twenty", 20), ("veinte", 20),
+    ("thirty", 30), ("treinta", 30), ("forty", 40), ("cuarenta", 40), ("fifty", 50),
+    ("cincuenta", 50), ("sesenta", 60), ("sixty", 60), ("seventy", 70), ("setenta", 70),
+    ("eighty", 80), ("ochenta", 80), ("ninety", 90), ("noventa", 90),
+];
 
 /// Whether the number `n` with `unit` ending at `end` is an age under [`claim`]'s context: the
 /// unit fits the lead, and the boundary after it holds. Returns the age and the end.

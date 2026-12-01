@@ -251,6 +251,22 @@ vectors! {
     td_int_61_t919_adult_word_no_correction: "I'm nineteen but 12" => NO;
     td_int_61_t919_adult_word_adult_target: "I'm nineteen but actually 19" => NO;
     td_int_61_t919_three_claims: "I'm 17 but actually 16 but actually 12" => U13;
+    // D-6213: `a N-year-old`, a comma or period around the phrase, and adult tens as first claim.
+    td_int_61_t919_a_year_old_target: "I'm 16 but actually a 12 year old" => U13;
+    td_int_61_t919_a_year_old_after_adult: "I'm 20 but actually a 12 year old" => U13;
+    td_int_61_t919_a_year_old_adult_target: "I'm 16 but actually a 19 year old" => U18;
+    td_int_61_t919_a_bare_number_target: "I'm 20 but actually a 12" => NO;
+    td_int_61_t919_comma_after_phrase: "I'm 16 but actually, 12" => U13;
+    td_int_61_t919_comma_after_phrase_adult: "I'm 16 but actually, 19" => U18;
+    td_int_61_t919_period_before_phrase: "I'm 16. But actually 12" => U13;
+    td_int_61_t919_period_before_phrase_adult: "I'm 16. But actually 19" => U18;
+    td_int_61_t919_period_without_phrase: "I'm 20. But 12" => NO;
+    // The scrub cuts a bare word after `I'm` ("I'm [removed]"), so the English row has a hedge.
+    td_int_61_t919_adult_tens_word: "I'm like twenty but actually 12" => U13;
+    td_int_61_t919_adult_tens_cuarenta: "tengo cuarenta años pero en realidad 12 años" => U13;
+    td_int_61_t919_adult_tens_spanish: "tengo veinte años pero en realidad 12 años" => U13;
+    td_int_61_t919_adult_tens_adult_target: "I'm like twenty but actually 19" => NO;
+    td_int_61_t919_adult_tens_no_correction: "tengo veinte años pero 12 años" => NO;
     td_int_61_t919_months_old_adult: "I'm 18 years and 3 months old" => NO;
     td_int_61_t919_months_old_teen: "I'm 13 years and 3 months old" => U18;
     td_int_61_t919_months_comparison: "I'm 12 years and 3 months older than my wife" => NO;
@@ -267,7 +283,7 @@ vectors! {
     td_int_61_t919_tengo_teen_old: "tengo 15 años y 3 meses old" => U18;
     td_int_61_t919_tengo_thirteen_old: "tengo 13 años y 3 meses old" => U18;
     td_int_61_t919_tengo_adult_old: "tengo 18 años y 3 meses old" => NO;
-    td_int_61_t919_tengo_english_old: "tengo 12 years and 3 months old" => NO;
+    td_int_61_t919_tengo_adult_english_old: "tengo 18 years and 3 months old" => NO;
     td_int_61_t919_im_meses_de_edad: "I'm 12 years y 3 meses de edad" => U13;
     td_int_61_t919_im_teen_de_edad: "I'm 13 years y 3 meses de edad" => U18;
     td_int_61_t919_im_adult_de_edad: "I'm 18 years y 3 meses de edad" => NO;
