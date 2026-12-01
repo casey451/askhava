@@ -131676,8 +131676,8 @@
     "T918",
     "T917"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 1,
+   "status": "QUEUED",
+   "attempts": 2,
    "slug": "age-stop-false-stops-and-tiers",
    "type": "build",
    "stage": "5",
@@ -131690,7 +131690,7 @@
     6214
    ],
    "reason": null,
-   "last_failure": "PLAN GAP: app/intake/src/tests/age_stop_review_missed.rs:157 (T918's test, not owned by T919) pins (\"I'm 12, minutes away\", U13) in KEPT_UNTIL_T919, checked by td_int_61_age_stop_review_missed_kept_until_t919; kit/prompts/T919.md:9,11 and docs/handoff/drafts/AGEFIX/RULINGS.md:24 require AGE2-017 to return None. Smallest plan change: give T919 ownership of age_stop_review_missed.rs (move that one row to its false-stop rows, with a decisions.md entry). The other three rows stay Under13 (RULINGS.md section 5). Reviewer confirmed.\nre-queued after plan fix D-6215: PR #1621 merged: T919 now owns age_stop_review_missed.rs and moves only AGE2-017 to None",
+   "last_failure": "Second reviewer (head 2da652121e445298fcb2769b9ef259897066e043) FINDINGS: new missed stops (child passes as adult; main stops, branch returns None).\n1 High age.rs:663 menor_form: !t.is(k+1,\"que\") drops every \"un/una menor que\" (\"soy un menor que necesita ayuda\"); only a comparison with a person after que (mi/tu/su/el/la) should drop.\n2 High age.rs:1026 calendar: \"I turned 12 on Jan 3 / Sept 5th / Sat / 3/15 / my bday / christmas / on (end of text)\" now None; abbreviations, numeric dates, bday, end after \"on\" should still count.\n3 High age.rs:928 read_unit: number words in the \"and M months\" join: \"I'm 12 years and three months old\", \"tengo 12 a\u00f1os y tres meses de edad\" now None; keep unit full when old/de edad follows.\n4 Medium age.rs:872 compared: any COMPARE word after a comma ends the reading (\"I'm 12 years, older brother is at work\", \"late for school\", \"away from my mom\"); after a mark older/younger need than, away needs the exact tail.\n5 Medium age.rs:856 no_age_after separator/bracket: \"I'm 12 \ud83d\ude2d day 2 home alone\", \"I'm 12 (day 3 home alone)\", \"I'm 12: day 2 alone\" now None; need a duration tail (away, \")\" or end of text); NON_AGE contains mi.\n6 Medium age.rs:903 range unit branch: \"I'm 12 - 2 hours home alone\", \"I'm 12- 5 days alone\" now None; a smaller count with a unit is a range only with the away tail.\n7 Test coverage: no nearest-wrong rows for these; add one per fix.",
    "history": [
     {
      "attempt": 1,
@@ -131714,6 +131714,29 @@
        "turns": 5
       }
      }
+    },
+    {
+     "attempt": 2,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 117,
+     "head_sha": "2da652121e445298fcb2769b9ef259897066e043",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-01T01:21:01Z",
+     "ended_at": "2026-12-01T02:07:54Z",
+     "result": "QUEUED",
+     "usage": {
+      "worker": {
+       "tokens": 5147358,
+       "turns": 68
+      },
+      "reviewer": {
+       "tokens": 1429303,
+       "turns": 30
+      }
+     }
     }
    ],
    "requeues": [
@@ -131731,10 +131754,6 @@
      "plan_now": "8d2743d72c7b13cd1093f6163bf7d56131b5f35e8995c597f68ac14176bb8561"
     }
    ],
-   "wip_claim": {
-    "attempt": 2,
-    "remote_sha": ""
-   },
    "progress": [
     {
      "at": "2026-12-01T01:41:23Z",
@@ -132124,12 +132143,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T862",
-   "at": "2026-12-01T01:11:42Z",
-   "cache_creation_input_tokens": 250780,
-   "cache_read_input_tokens": 7599505,
-   "input_tokens": 211,
-   "output_tokens": 64366
+   "task": "T919",
+   "at": "2026-12-01T02:07:54Z",
+   "input_tokens": 193,
+   "cache_read_input_tokens": 6204569,
+   "output_tokens": 75633,
+   "cache_creation_input_tokens": 296266
   },
   "source": "session_reading 2026-12-01T01:13:58Z (week)",
   "by_task": {
@@ -141069,14 +141088,14 @@
     "estimated_bytes": 195309,
     "estimated_tokens": 550799,
     "usage_counting": "message_id",
-    "cache_read_input_tokens": 610687,
-    "output_tokens": 6168,
-    "input_tokens": 31,
-    "cache_creation_input_tokens": 115685,
-    "worker_tokens": 550454,
-    "worker_turns": 10,
-    "reviewer_tokens": 182117,
-    "reviewer_turns": 5,
+    "cache_read_input_tokens": 6815256,
+    "output_tokens": 81801,
+    "input_tokens": 224,
+    "cache_creation_input_tokens": 411951,
+    "worker_tokens": 5697812,
+    "worker_turns": 78,
+    "reviewer_tokens": 1611420,
+    "reviewer_turns": 35,
     "last_model": "claude-opus-5-5"
    },
    "T922": {
@@ -141096,12 +141115,12 @@
   },
   "windows": {
    "five_hour": {
-    "start": "2026-11-30T20:12:22Z",
-    "tokens": 5530785
+    "start": "2026-12-01T02:07:54Z",
+    "tokens": 992548
    },
    "week": {
     "start": "2026-11-26T20:01:04Z",
-    "tokens": 66089259
+    "tokens": 67081807
    }
   },
   "session_reading": {
@@ -141112,7 +141131,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T02:08:23Z",
+ "updated_at": "2026-12-01T02:08:58Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
