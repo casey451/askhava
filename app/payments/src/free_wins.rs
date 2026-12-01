@@ -24,15 +24,22 @@
 //!
 //! Everything runs on the caller's connection, inside its Confirm transaction, never across a
 //! Stripe call (R11). Ledger keys come from the job and business IDs only (SEC-018, JOB-006).
+//!
+//! T929 (D-6225, CR-MONEY M01): the Confirm card save hands Stripe's card fingerprint to
+//! [`record_card_fingerprint`], which stores it as a `card-fingerprint` key (digest only), so
+//! [`waive_at_confirm`]'s `win_blocked` refuses a second business's win on the same card; a card
+//! saved after this business's win that another winner also saved raises one
+//! [`SHARED_CARD_ALERT`] for owner review, and nothing is charged.
 
 use askhava_adapters::api::IdempotencyKey;
+use askhava_ops::api::{Severity, raise_alert_once};
 use jiff::{SignedDuration, Timestamp};
-use secrecy::SecretString;
+use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
 use crate::ledger::{Appended, EntryKind, LedgerEntry, LedgerError, NewEntry, ledger_append};
-use crate::models::{BusinessId, EntityKey, FreeWinError, JoinDates};
+use crate::models::{BusinessId, EntityKey, EntityKind, FreeWinError, JoinDates};
 use crate::rules::PickedFee;
 use crate::service::CONFIRM_FEE_ACTION;
 
@@ -42,6 +49,11 @@ pub const FREE_WIN_WINDOW_DAYS: i64 = 90;
 pub const FREE_WIN_ACTION: &str = "payments.free_first_win";
 /// The idempotency action of a repeat-customer ledger entry (SEC-018, JOB-006).
 pub const REPEAT_ACTION: &str = "payments.repeat_customer";
+/// FEE-011, D-6225: the owner-review alert raised when a business that used its free first win
+/// saves a card another business that used its win also saved (subject: the saving business).
+pub const SHARED_CARD_ALERT: &str = "payments.shared_card_free_win";
+/// The alert subject kind of [`SHARED_CARD_ALERT`]: the business that saved the card.
+const BUSINESS_SUBJECT: &str = "businesses.business";
 
 /// FEE-010, D-152, D-195: true when the sign-up form was submitted strictly before 90 days after
 /// launch, or strictly before 90 days after any of the business's categories was switched on
@@ -94,6 +106,52 @@ pub async fn record_entity_keys(
     .await
     .map_err(|_| FreeWinError::Database)?;
     Ok(())
+}
+
+/// FEE-011, FEE-014, D-151, D-6225 (T929, CR-MONEY M01): records a saved card's Stripe
+/// `fingerprint` as the business's `card-fingerprint` entity key (its keyed digest only; the value
+/// is never stored or logged), through [`record_entity_keys`], in one transaction. When this
+/// business already used its free first win and another business that used its own has the same
+/// key, one [`SHARED_CARD_ALERT`] about this business is raised for owner review (no card data,
+/// no charge, nothing undone); answers whether it was raised (or was already open).
+///
+/// # Errors
+/// [`FreeWinError::EmptyKey`] for a blank fingerprint (nothing written);
+/// [`FreeWinError::Database`] when a statement fails (nothing written).
+pub async fn record_card_fingerprint(
+    conn: &mut PgConnection,
+    secret: &SecretString,
+    business: BusinessId,
+    fingerprint: &SecretString,
+) -> Result<bool, FreeWinError> {
+    let key = EntityKey::new(
+        secret,
+        EntityKind::CardFingerprint,
+        fingerprint.expose_secret(),
+    )?;
+    let mut tx = conn.begin().await.map_err(|_| FreeWinError::Database)?;
+    record_entity_keys(&mut tx, business, std::slice::from_ref(&key)).await?;
+    let shared = sqlx::query_scalar!(
+        r#"SELECT (EXISTS (SELECT 1 FROM payments.free_win WHERE business_id = $1)
+              AND EXISTS (SELECT 1 FROM payments.entity_key o
+                            JOIN payments.free_win w ON w.business_id = o.business_id
+                           WHERE o.kind = $2 AND o.digest = $3 AND o.business_id <> $1))
+           AS "shared!""#,
+        business.0,
+        key.kind().code(),
+        key.digest(),
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(|_| FreeWinError::Database)?;
+    if shared {
+        let subject = (BUSINESS_SUBJECT, business.0);
+        raise_alert_once(&mut tx, SHARED_CARD_ALERT, Severity::Normal, subject)
+            .await
+            .map_err(|_| FreeWinError::Database)?;
+    }
+    tx.commit().await.map_err(|_| FreeWinError::Database)?;
+    Ok(shared)
 }
 
 /// What [`waive_at_confirm`] needs to know about the pick being confirmed.
