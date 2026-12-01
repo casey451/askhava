@@ -5,12 +5,14 @@
 //! and says so, or, with several open jobs, asks "Close which?" with each number and an ALL
 //! option and closes nothing until answered (a lone open number or ALL then answers it; any other
 //! lone number is left to the normal intake; any other reply that closes nothing drops the
-//! question, so it never answers days later, D-5161); a message that only mentions cancelling gets the
+//! question, so it never answers days later, D-5161; nor does one asked 24 hours or more before,
+//! D-5400, D-5585); a message that only mentions cancelling gets the
 //! JOB-023 how-to-close line, naming the open number it holds, and closes nothing. An
 //! opt-out (bare "cancel" included) changes no job (D-005): `messaging` already answered it.
 //! [`close_from_page`] is the quote page's close button. A close moves the job to Cancelled from
 //! any status before Done (JOB-018), with its audit row, and closes the request once every job is
-//! final. `replies::reply_in` calls [`answer_close`] for a clear text in an open request, inside
+//! final. [`answer_close_for_page`] first locks the request and runs `page_reply`'s session
+//! check, so a refused session keeps nothing (D-6086, D-6091). `replies::reply_in` calls [`answer_close`] for a clear text in an open request, inside
 //! the reply's transaction, so its `begin` is a savepoint (D-4051, D-4064).
 
 use askhava_core::api::Guarded;
@@ -19,12 +21,12 @@ use askhava_jobs::api::{
 };
 use askhava_messaging::api::{Language, render};
 use askhava_ops::api::Actor;
-use jiff::Timestamp;
+use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
-use crate::handlers::PageReply;
+use crate::handlers::{PageReply, page_reply};
 use crate::models::{self, IntakeError};
 use crate::routing::{Sink, ToOutbox, ToPage};
 use crate::rules::{
@@ -71,7 +73,7 @@ pub async fn answer_close(
     secret: &SecretString,
     msg: &TextIn<'_>,
 ) -> Result<(Closing, Option<Queued>), IntakeError> {
-    answer_close_with(db, &ToOutbox(secret), msg).await
+    answer_close_with(db, (&ToOutbox(secret), None), msg).await
 }
 
 /// [`answer_close`] for a web chat request (TXT-034, CON-005, D-5848): the same closes, marks and
@@ -80,44 +82,50 @@ pub async fn answer_close(
 ///
 /// # Errors
 ///
-/// As [`answer_close`] (without the outbox); [`IntakeError::UnknownRequest`] for a request that
-/// is not session `session`'s web request, which keeps nothing.
+/// As [`answer_close`] (without the outbox); [`IntakeError::UnknownRequest`] when the sender has
+/// no open request, or it is closed or not session `session`'s web request (checked by
+/// [`page_check`] before any mark or cancel, D-6086, D-6091), which keeps nothing.
 pub async fn answer_close_for_page(
     db: &mut PgConnection,
     session: Uuid,
     msg: &TextIn<'_>,
 ) -> Result<(Closing, Option<PageReply>), IntakeError> {
-    answer_close_with(db, &ToPage(session), msg).await
+    answer_close_with(db, (&ToPage(session), Some(session)), msg).await
 }
 
-/// [`answer_close`] with the reply handed to `sink`.
+/// [`answer_close`] with the reply handed to `sink`; `page` is the chat session on the page path
+/// (`None` on the SMS path, whose early return and lock order are unchanged).
 async fn answer_close_with<S: Sink>(
     db: &mut PgConnection,
-    sink: &S,
+    (sink, page): (&S, Option<Uuid>),
     msg: &TextIn<'_>,
 ) -> Result<(Closing, Option<S::Out>), IntakeError> {
     let in_scope = !msg.inbound.opt_out && !msg.inbound.help;
     let found = models::open_conversation(db, msg.contact).await?;
-    let Some(conversation) = found.filter(|_| in_scope) else {
-        return Ok((Closing::Nothing, None));
+    let Some(conversation) = found.filter(|_| in_scope || page.is_some()) else {
+        return page.map_or(Ok((Closing::Nothing, None)), |_| {
+            Err(IntakeError::UnknownRequest)
+        });
     };
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    if let Some(session) = page {
+        page_check(&mut tx, session, conversation).await?;
+    }
+    if !in_scope {
+        return Ok((Closing::Nothing, None));
+    }
     let (homeowner, _) = models::conversation_state(&mut tx, conversation)
         .await?
         .ok_or(IntakeError::UnknownRequest)?;
     models::lock_homeowner(&mut tx, homeowner).await?;
     let open = open_jobs(&mut tx, conversation).await?;
-    let waiting = models::latest_answer(&mut tx, conversation, WHICH_QUESTION).await?;
+    let at = msg.received_at;
+    let waiting = still_waiting(&mut tx, conversation, at).await?;
     let numbers: Vec<i64> = open.iter().map(|j| j.1).collect();
-    let asked: &[i64] = if waiting.as_deref() == Some("asked") {
-        &numbers
-    } else {
-        &[]
-    };
+    let asked: &[i64] = if waiting { &numbers } else { &[] };
     let reading = close_reading(msg.inbound.words, asked);
     let closing = decide(reading, &numbers, number_named(msg.inbound.words, &numbers));
-    let at = msg.received_at;
-    let mark = which_mark(&closing, waiting.as_deref(), msg.inbound.words);
+    let mark = which_mark(&closing, waiting, msg.inbound.words);
     if let Some(choice) = mark {
         models::insert_plain(&mut tx, conversation, (WHICH_QUESTION, choice), at).await?;
     }
@@ -133,12 +141,51 @@ async fn answer_close_with<S: Sink>(
     Ok((closing, text))
 }
 
+/// TXT-034, CON-005, CON-021 (D-6086, D-6091): the page path's check, run in `tx` before any
+/// mark or cancel. It locks request `conversation` first (the request before the homeowner, as
+/// the web turn does, D-6062) and refuses a closed or missing one, then calls `page_reply`'s
+/// web-request check for chat session `session` (called, not copied); every refusal is
+/// [`IntakeError::UnknownRequest`]. The request is the sender's own (`open_conversation`).
+async fn page_check(
+    tx: &mut PgConnection,
+    session: Uuid,
+    conversation: Uuid,
+) -> Result<(), IntakeError> {
+    if !models::lock_conversation(tx, conversation).await? {
+        return Err(IntakeError::UnknownRequest);
+    }
+    page_reply(
+        tx,
+        (conversation, session),
+        (CLOSE_WHICH_TEMPLATE, String::new()),
+    )
+    .await
+    .map(|_| ())
+}
+
+/// Whether "Close which?" still waits at `now` (JOB-021, D-5400, D-5585, D-5657): the latest
+/// `close_which` mark is `asked` and less than 24 hours old. One asked 24 hours or more before
+/// (inclusive) is no waiting question: the reply is read as if none was asked, and nothing is
+/// written for the old mark.
+async fn still_waiting(
+    db: &mut PgConnection,
+    conversation: Uuid,
+    now: Timestamp,
+) -> Result<bool, IntakeError> {
+    let latest = models::latest_answer(db, conversation, WHICH_QUESTION).await?;
+    if latest.as_deref() != Some("asked") {
+        return Ok(false);
+    }
+    let asked_at = models::latest_answer_time(db, conversation, WHICH_QUESTION).await?;
+    Ok(asked_at.is_some_and(|t| now.duration_since(t) < SignedDuration::from_hours(24)))
+}
+
 /// The `close_which` mark this reply writes, if any (JOB-021, D-1203, D-4777, D-5161): `asked`
-/// when "Close which?" goes; while it waits, `answered` on a close, and `dropped` on a reply that
-/// closes nothing and is not a lone number, so a later lone number or ALL is no longer read as
-/// its answer. A lone number that is not open (a ZIP) leaves the question waiting.
-fn which_mark(closing: &Closing, waiting: Option<&str>, words: &str) -> Option<&'static str> {
-    let asked = waiting == Some("asked");
+/// when "Close which?" goes; while it waits (`asked`, from [`still_waiting`]), `answered` on a
+/// close, and `dropped` on a reply that closes nothing and is not a lone number, so a later lone
+/// number or ALL is no longer read as its answer. A lone number that is not open (a ZIP) leaves
+/// the question waiting.
+fn which_mark(closing: &Closing, asked: bool, words: &str) -> Option<&'static str> {
     match closing {
         Closing::Which(_) => Some("asked"),
         Closing::Closed(_) if asked => Some("answered"),
