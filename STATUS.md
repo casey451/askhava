@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T23:11:13Z by runner 41d63df1e884 (actions).
+Updated 2026-12-01T23:11:55Z by runner 41d63df1e884 (actions).
 
 **Building: T925 in progress since 22:17Z; 743 of 896 done; week 70% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 743 of 896 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T925 claimed 22:17Z, lease until 01:57Z; lane 3: T954 claimed 22:30Z, lease until 01:40Z
+- **Lane:** lane 1: T925 claimed 22:17Z, lease until 01:57Z
 - **Week:** 70% used, 53.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:09Z, 1 min before this update
+- **Last run:** 23:09Z, 2 min before this update
 - **Keeper:** last ran 23:09Z, next wake 01:43Z
 
 ## Needs attention
@@ -20,8 +20,9 @@ Updated 2026-12-01T23:11:13Z by runner 41d63df1e884 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T954 | ci (harness): Coverage gets a 60-minute limit with phase tim | MERGE_PENDING | 1 | 41 min | 23:11Z | merging main into the reviewed head conflicts in package-lock.json, package.json; a resync merges it in on this attempt  |
 | T734 | server and adapters: a business can leave in the portal, wit | MERGE_PENDING | 4 | 62 min | 23:06Z | merging main into the reviewed head conflicts in app/server/src/main.rs; a resync merges it in on this attempt (D-891) |
-| T954 | ci (harness): Coverage gets a 60-minute limit with phase tim | resync | 1 | 41 min | 22:15Z | merging main into the reviewed head conflicts in package-lock.json, package.json; a resync merges it in on this attempt  |
+| T954 | ci (harness): Coverage gets a 60-minute limit with phase tim | resync | 1 | 41 min | 22:15Z |  |
 | T734 | server and adapters: a business can leave in the portal, wit | resync | 4 | 2 h 11 min | 22:01Z |  |
 | T657 | quotes and portals: quote-form and sign-in errors mark the f | done | 4 | 100 min | 20:48Z | Worker stopped with no edits: start smoke exceeded ~20 min. Finding: J3 step 5 owner sign-in (signInOwner, tests/e2e/own |
 | T849 | server: the e2e web binary serves J1/J2 business time from t | done | 9 | 77 min | 20:23Z | PLAN GAP: tests/e2e/j3.ts:323-325 (owned by T118, T841, T847, T890; not T849) takes `mark` from the database's real time |
@@ -126,7 +127,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T925 (lease until 2026-12-02T01:57:01Z)
-- lane 3: T954 (lease until 2026-12-02T01:40:24Z)
 
 ## Last usage reading
-- {"task": "T734", "at": "2026-12-01T23:06:51Z", "output_tokens": 10614, "input_tokens": 73, "cache_read_input_tokens": 1238773, "cache_creation_input_tokens": 74881}
+- {"task": "T954", "at": "2026-12-01T23:11:10Z", "output_tokens": 18088, "cache_creation_input_tokens": 109308, "cache_read_input_tokens": 1418988, "input_tokens": 89}

@@ -136425,7 +136425,7 @@
    "deps": [
     "T902"
    ],
-   "status": "IN_PROGRESS",
+   "status": "MERGE_PENDING",
    "attempts": 0,
    "slug": "ci-coverage-limit-and-rebalance",
    "type": "harness",
@@ -136511,6 +136511,30 @@
        "turns": 23
       }
      }
+    },
+    {
+     "attempt": 1,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 29,
+     "head_sha": "41d63df1e88457602816f34013ffa0d7bee02019",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": true,
+     "started_at": "2026-12-01T22:30:05Z",
+     "ended_at": "2026-12-01T23:11:10Z",
+     "result": "MERGE_PENDING",
+     "usage": {
+      "worker": {
+       "tokens": 429474,
+       "turns": 18
+      },
+      "reviewer": {
+       "tokens": 1116999,
+       "turns": 28
+      }
+     },
+     "resync": true
     }
    ],
    "reviewed_sha": "818583fa9b70c9b8bef3953a365a4703cb9eecc3",
@@ -136523,22 +136547,12 @@
    "branch": "claude/task/T954-ci-coverage-limit-and-rebalance",
    "auto_merge": {
     "enabled": true,
-    "why": "auto-merge on #1673 (gh pr merge)",
-    "head": "378fd9b1571cda686be00091454c61d3e4018f9d"
+    "why": "auto-merge on #1677 (gh pr merge)",
+    "head": "818583fa9b70c9b8bef3953a365a4703cb9eecc3"
    },
    "runner_closed_prs": [
     1673
    ],
-   "resync": {
-    "attempt": 1,
-    "from": "378fd9b1571cda686be00091454c61d3e4018f9d",
-    "main": "3cb8aeff7c50ae19bc9ea1588fad9ce4b076c215",
-    "paths": [
-     "package-lock.json",
-     "package.json"
-    ],
-    "at": "2026-12-01T22:30:05Z"
-   },
    "resyncs": [
     {
      "attempt": 1,
@@ -136552,11 +136566,6 @@
     }
    ],
    "last_failure": "merging main into the reviewed head conflicts in package-lock.json, package.json; a resync merges it in on this attempt (D-891)",
-   "wip_claim": {
-    "attempt": 1,
-    "remote_sha": "378fd9b1571cda686be00091454c61d3e4018f9d"
-   },
-   "head_check_since": null,
    "update_merges": [
     {
      "from": "41d63df1e88457602816f34013ffa0d7bee02019",
@@ -136747,12 +136756,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T734",
-   "at": "2026-12-01T23:06:51Z",
-   "output_tokens": 10614,
-   "input_tokens": 73,
-   "cache_read_input_tokens": 1238773,
-   "cache_creation_input_tokens": 74881
+   "task": "T954",
+   "at": "2026-12-01T23:11:10Z",
+   "output_tokens": 18088,
+   "cache_creation_input_tokens": 109308,
+   "cache_read_input_tokens": 1418988,
+   "input_tokens": 89
   },
   "source": "session_reading 2026-12-01T22:19:13Z (week)",
   "by_task": {
@@ -145930,14 +145939,14 @@
     "estimated_bytes": 148035,
     "estimated_tokens": 421588,
     "usage_counting": "message_id",
-    "cache_read_input_tokens": 2218444,
-    "input_tokens": 97,
-    "output_tokens": 22866,
-    "cache_creation_input_tokens": 96161,
-    "worker_tokens": 1353945,
-    "worker_turns": 28,
-    "reviewer_tokens": 983623,
-    "reviewer_turns": 23,
+    "cache_read_input_tokens": 3637432,
+    "input_tokens": 186,
+    "output_tokens": 40954,
+    "cache_creation_input_tokens": 205469,
+    "worker_tokens": 1783419,
+    "worker_turns": 46,
+    "reviewer_tokens": 2100622,
+    "reviewer_turns": 51,
     "last_model": "claude-opus-5-5"
    },
    "T925": {
@@ -145948,11 +145957,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-01T18:22:48Z",
-    "tokens": 4094269
+    "tokens": 4363652
    },
    "week": {
     "start": "2026-11-26T20:01:04Z",
-    "tokens": 88365166
+    "tokens": 88634549
    }
   },
   "session_reading": {
@@ -145963,7 +145972,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T23:11:13Z",
+ "updated_at": "2026-12-01T23:11:55Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
