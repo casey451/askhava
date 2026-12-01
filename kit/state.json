@@ -136513,11 +136513,11 @@
      }
     }
    ],
-   "reviewed_sha": "378fd9b1571cda686be00091454c61d3e4018f9d",
+   "reviewed_sha": "818583fa9b70c9b8bef3953a365a4703cb9eecc3",
    "review_lease": {
     "task": "T954",
-    "session": "actions-46743634867",
-    "expires": "2026-12-02T00:54:35Z",
+    "session": "actions-46744887300",
+    "expires": "2026-12-02T01:40:24Z",
     "lane": "3"
    },
    "branch": "claude/task/T954-ci-coverage-limit-and-rebalance",
@@ -136526,7 +136526,6 @@
     "why": "auto-merge on #1673 (gh pr merge)",
     "head": "378fd9b1571cda686be00091454c61d3e4018f9d"
    },
-   "merge_turn_since": "2026-12-01T22:30:05Z",
    "runner_closed_prs": [
     1673
    ],
@@ -136553,12 +136552,22 @@
     }
    ],
    "last_failure": "merging main into the reviewed head conflicts in package-lock.json, package.json; a resync merges it in on this attempt (D-891)",
-   "update_waiting_since": null,
-   "update_push_failures": null,
    "wip_claim": {
     "attempt": 1,
     "remote_sha": "378fd9b1571cda686be00091454c61d3e4018f9d"
-   }
+   },
+   "head_check_since": null,
+   "update_merges": [
+    {
+     "from": "41d63df1e88457602816f34013ffa0d7bee02019",
+     "to": "818583fa9b70c9b8bef3953a365a4703cb9eecc3",
+     "main": "f6f24eb389c78062cbe809561ae802b25e9a1656",
+     "how": "hand-in",
+     "at": "2026-12-01T23:11:13Z"
+    }
+   ],
+   "update_waiting_since": null,
+   "update_push_failures": null
   },
   {
    "id": "T958",
@@ -145954,7 +145963,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T23:09:16Z",
+ "updated_at": "2026-12-01T23:11:13Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -146052,7 +146061,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "eae37c2bf5ed2315e070db247a9784d26b143d3b",
+ "runner_sha": "41d63df1e88457602816f34013ffa0d7bee02019",
  "starter": "actions",
  "smoke_runs": [
   {
