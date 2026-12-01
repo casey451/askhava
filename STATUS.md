@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T11:23:12Z by runner b479658298ec (actions).
+Updated 2026-12-01T11:24:43Z by runner ec3a2843396b (actions).
 
-**Building: T912 in progress since 10:37Z; 732 of 873 done; week 64% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T893 in progress since 11:24Z; 732 of 873 done; week 64% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 732 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T912 claimed 10:37Z, lease until 14:15Z; lane 3: T862 claimed 10:53Z, lease until 14:23Z
-- **Week:** 64% used, 66.1M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:21Z, 1 min before this update
+- **Lane:** lane 1: T893 claimed 11:24Z, lease until 14:24Z; lane 2: T912 claimed 10:37Z, lease until 14:15Z; lane 3: T862 claimed 10:53Z, lease until 14:23Z
+- **Week:** 64% used, 63.8M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
+- **Last run:** 11:23Z, 1 min before this update
 - **Keeper:** last ran 11:12Z, next wake 11:32Z
 
 ## Needs attention
@@ -17,7 +17,7 @@ Updated 2026-12-01T11:23:12Z by runner b479658298ec (actions).
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T941 (since 2026-12-01T09:03:17Z, no attempt used; a plan change fixes it): outside ownership: kit/prompts/T941.md. The T941 edit rewrites tests/e2e/j3.ts:323 (`const mark = psql("SELECT clock_timestamp()");`), which kit/prompts/T941.md quotes word for word in its Source lines. So `gen_prompts.py --check` (part of scripts/prehandin.sh) reports `ERROR T941: stale, differs from the template output` once the task's own edit is in; it passes at origin/main. The task cannot regenerate its own protected prompt. Reviewer (opus, head 0ed3954811d789d81390d8a39840f157da4522e2) confirmed the cause. The j3.ts change itself is approved. Fix: plan task regenerates T941's prompt, or the prompt stops quoting that line.; the last pre-hand-in gate before it: pre-hand-in gate red on df93ea3c91fa (bash scripts/prehandin.sh, D-1300):
-- Strict plan check red: 8 problem(s) on tasks still to run (+371 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+374 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -108,7 +108,7 @@ Updated 2026-12-01T11:23:12Z by runner b479658298ec (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-01T10:26:09Z (week)): week: 127.9M used, 66.1M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-14T01:50:40Z.
+- Pacing (session_reading 2026-12-01T11:12:10Z (week)): week: 130.2M used, 63.8M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-14T02:21:33Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -123,7 +123,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T893 (lease until 2026-12-01T14:24:29Z)
 - lane 2: T912 (lease until 2026-12-01T14:15:31Z)
 - lane 3: T862 (lease until 2026-12-01T14:23:12Z)
 
