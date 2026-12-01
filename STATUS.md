@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T05:32:29Z by runner d705209787c5 (actions).
+Updated 2026-12-01T05:35:16Z by runner 7a5f72b478db (actions).
 
 **Building: T849 in progress since 05:13Z; 726 of 871 done; week 62% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 726 of 871 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T849 claimed 05:13Z, lease until 08:29Z; lane 2: T938 claimed 05:28Z, lease until 08:28Z; lane 3: T915 claimed 05:10Z, lease until 08:32Z
+- **Lane:** lane 1: T849 claimed 05:13Z, lease until 08:29Z; lane 2: T938 claimed 05:28Z, lease until 08:35Z; lane 3: T915 claimed 05:10Z, lease until 08:32Z
 - **Week:** 62% used, 68.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:31Z, 1 min before this update
+- **Last run:** 05:32Z, 2 min before this update
 - **Keeper:** last ran 05:17Z, next wake 05:37Z
 
 ## Needs attention
@@ -17,7 +17,7 @@ TXT-039 (docs/spec/messaging.md:43) says a homeowner text uses the English templ
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T923 (since 2026-12-01T05:15:49Z, no attempt used; a plan change fixes it): outside ownership: tests/integration/tests/pick_ended.rs, tests/integration/tests/pick_lapsed_email.rs, tests/integration/tests/pick_moved_text.rs
-- Strict plan check red: 8 problem(s) on tasks still to run (+372 on DONE tasks); first: T923: stored context_pct 37% but it measures 42%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+371 on DONE tasks); first: T923: stored context_pct 37% but it measures 42%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -69,28 +69,28 @@ TXT-039 (docs/spec/messaging.md:43) says a homeowner text uses the English templ
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 442 of 736 (60.1%) · partial 285 · unstarted 9
-**Tasks merged (throughput only):** 726 of 865
+**Requirements verified:** 433 of 736 (58.8%) · partial 294 · unstarted 9
+**Tasks merged (throughput only):** 726 of 871
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 30 | 5 | 0 | 35 |
+| accessibility | 29 | 6 | 0 | 35 |
 | ai | 9 | 17 | 3 | 29 |
 | businesses | 30 | 27 | 1 | 58 |
 | calls | 9 | 16 | 0 | 25 |
 | consent | 19 | 16 | 0 | 35 |
 | fees | 19 | 33 | 0 | 52 |
 | intake | 11 | 32 | 1 | 44 |
-| job-cards | 16 | 8 | 0 | 24 |
+| job-cards | 15 | 9 | 0 | 24 |
 | licensing | 40 | 8 | 0 | 48 |
 | lifecycle | 21 | 7 | 0 | 28 |
 | messaging | 24 | 21 | 0 | 45 |
 | ops-recovery | 37 | 16 | 1 | 54 |
-| privacy | 10 | 21 | 0 | 31 |
+| privacy | 8 | 23 | 0 | 31 |
 | quiet-hours | 2 | 7 | 0 | 9 |
 | quotes-pick | 35 | 21 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 25 | 27 | 3 | 55 |
+| security | 20 | 32 | 3 | 55 |
 | terms | 35 | 0 | 0 | 35 |
 | website | 29 | 1 | 0 | 30 |
 | wording | 31 | 1 | 0 | 32 |
@@ -114,7 +114,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T849 (lease until 2026-12-01T08:29:40Z)
-- lane 2: T938 (lease until 2026-12-01T08:28:20Z)
+- lane 2: T938 (lease until 2026-12-01T08:35:16Z)
 - lane 3: T915 (lease until 2026-12-01T08:32:29Z)
 
 ## Last usage reading
