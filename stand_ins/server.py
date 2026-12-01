@@ -399,6 +399,11 @@ def stripe_detach(s: StandIns, req: Request, m: re.Match[str]) -> Out:
     return (*s.stripe.detach_payment_method(m.group("id"), params, req.headers.get("idempotency-key")), {})
 
 
+def stripe_payment_method(s: StandIns, req: Request, m: re.Match[str]) -> Out:
+    """FEE-011, D-6240: one payment method with its card fingerprint and attached customer."""
+    return (*s.stripe.fetch_payment_method(m.group("id")), {})
+
+
 def stripe_events(s: StandIns, req: Request, m: re.Match[str]) -> Out:
     return (*s.stripe.list_events(req.query.get("type")), {})
 
@@ -473,6 +478,7 @@ ROUTES: list[tuple[str, re.Pattern[str], Handler]] = [
         ("POST", r"/stripe/v1/(?P<kind>customers|setup_intents|payment_intents|refunds)", stripe_create),
         ("POST", PI + r"/(?P<step>confirm|stand_in_authenticate)", stripe_intent_step),
         ("GET", r"/stripe/v1/(payment_intents|setup_intents|customers|refunds)/(?P<id>\w+)", stripe_fetch),
+        ("GET", r"/stripe/v1/payment_methods/(?P<id>pm_\w+)", stripe_payment_method),
         ("POST", r"/stripe/v1/payment_methods/(?P<id>pm_\w+)/detach", stripe_detach),
         ("GET", r"/stripe/v1/events", stripe_events),
         ("GET", r"/stripe/v1/charges", stripe_charges),
