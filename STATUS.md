@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-01T12:19:49Z by runner 8d665acfc551 (actions).
+Updated 2026-12-01T12:29:29Z by runner b0a53871fecd (actions).
 
 **Building: T893 in progress since 11:24Z; 732 of 873 done; week 64% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-01T12:19:49Z by runner 8d665acfc551 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T893 claimed 11:24Z, lease until 14:50Z; lane 3: T941 claimed 11:53Z, lease until 15:19Z
 - **Week:** 64% used, 64.7M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 12:18Z, 1 min before this update
+- **Last run:** 12:20Z, 9 min before this update
 - **Keeper:** last ran 11:58Z, next wake 14:52Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-01T12:19:49Z by runner 8d665acfc551 (actions).
 - BLOCKED T923: over budget: Budget stop after the fix round. Reviewer 1 finding (fixed in c833f0e74, not re-reviewed): app/intake/src/handlers.rs tell used language == Es as the Spanish switch (TR-15 incomplete); now reads the stored switch. Fix-round worker ran only text_send_path_review (7 pass); clippy, fmt --check, cargo test -p askhava-intake, other integration files and scripts/prehandin.sh were NOT run on the new head. Follow-ups: quote_updates.rs:384, closing.rs:258, address_wait.rs:124 have the same pattern (not T923's files).; split the task or fix the plan, then run `python3 -m runner --requeue T923 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 7 problem(s) on tasks still to run (+374 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+373 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -54,7 +54,6 @@ Updated 2026-12-01T12:19:49Z by runner 8d665acfc551 (actions).
 | T898 | intake: the INT-038 age check reads every own-age and school | QUEUED | 1 | 40 min | 15:38Z |  |
 | T903 | runner (harness): the reviewer after a findings round review | done | 1 | 33 min | 14:55Z |  |
 | T908 | runner (harness): a chance red in a test the task never touc | done | 1 | 36 min | 14:01Z |  |
-| T888 | runner (harness): the runner runs E2e and Ally at hand-in wh | done | 1 | 69 min | 12:23Z |  |
 
 ### Plan and harness merges on main
 - 11:44Z Plan: T941 cites the J3 test, not the line it rewrites (D-6286) (#1646)
