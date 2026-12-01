@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-01T04:44:59Z by runner f0bb70e8fa58 (actions).
+Updated 2026-12-01T04:45:46Z by runner f0bb70e8fa58 (actions).
 
 **Building: T915 in progress since 03:56Z; 725 of 865 done; week 62% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-01T04:44:59Z by runner f0bb70e8fa58 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T915 claimed 03:56Z, lease until 07:29Z; lane 2: T923 claimed 04:36Z, lease until 07:38Z
 - **Week:** 62% used, 70.9M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:44Z, 0 min before this update
-- **Keeper:** last ran 04:35Z, next wake 04:55Z
+- **Last run:** 04:45Z, 0 min before this update
+- **Keeper:** last ran 04:45Z, next wake 07:31Z
 
 ## Needs attention
 - BLOCKED T919: Reviewer after fix round (head 15cd2749977271ffcfb3faeb250c3803bb449f0d) FINDINGS: new missed stops (child passes as adult; main stops, branch returns None).
