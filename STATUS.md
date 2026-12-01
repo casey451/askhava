@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-01T05:17:48Z by runner f0bb70e8fa58 (actions).
+Updated 2026-12-01T05:27:01Z by runner 7d438d009e48 (actions).
 
 **Building: T849 in progress since 05:13Z; 726 of 871 done; week 62% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-01T05:17:48Z by runner f0bb70e8fa58 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T849 claimed 05:13Z, lease until 08:14Z; lane 3: T915 claimed 05:10Z, lease until 08:10Z
 - **Week:** 62% used, 67.8M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:17Z, 0 min before this update
+- **Last run:** 05:18Z, 8 min before this update
 - **Keeper:** last ran 05:17Z, next wake 05:37Z
 
 ## Needs attention
@@ -69,28 +69,28 @@ TXT-039 (docs/spec/messaging.md:43) says a homeowner text uses the English templ
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 442 of 736 (60.1%) · partial 285 · unstarted 9
-**Tasks merged (throughput only):** 726 of 865
+**Requirements verified:** 433 of 736 (58.8%) · partial 294 · unstarted 9
+**Tasks merged (throughput only):** 726 of 871
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 30 | 5 | 0 | 35 |
+| accessibility | 29 | 6 | 0 | 35 |
 | ai | 9 | 17 | 3 | 29 |
 | businesses | 30 | 27 | 1 | 58 |
 | calls | 9 | 16 | 0 | 25 |
 | consent | 19 | 16 | 0 | 35 |
 | fees | 19 | 33 | 0 | 52 |
 | intake | 11 | 32 | 1 | 44 |
-| job-cards | 16 | 8 | 0 | 24 |
+| job-cards | 15 | 9 | 0 | 24 |
 | licensing | 40 | 8 | 0 | 48 |
 | lifecycle | 21 | 7 | 0 | 28 |
 | messaging | 24 | 21 | 0 | 45 |
 | ops-recovery | 37 | 16 | 1 | 54 |
-| privacy | 10 | 21 | 0 | 31 |
+| privacy | 8 | 23 | 0 | 31 |
 | quiet-hours | 2 | 7 | 0 | 9 |
 | quotes-pick | 35 | 21 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 25 | 27 | 3 | 55 |
+| security | 20 | 32 | 3 | 55 |
 | terms | 35 | 0 | 0 | 35 |
 | website | 29 | 1 | 0 | 30 |
 | wording | 31 | 1 | 0 | 32 |
@@ -106,8 +106,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 369 of 437 done
-- stage 6: 0 of 76 done
+- stage 5: 369 of 441 done
+- stage 6: 0 of 78 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
 - stage kit: 14 of 15 done
