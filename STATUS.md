@@ -1,28 +1,29 @@
 # Ask Hava build status
 
-Updated 2026-12-01T05:40:58Z by runner 7d438d009e48 (manual).
+Updated 2026-12-01T05:41:23Z by runner 00e55f1aa6e9 (actions).
 
-**Building: T849 in progress since 05:13Z; 726 of 871 done; week 62% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T938 in progress since 05:28Z; 726 of 871 done; week 62% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 726 of 871 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T849 claimed 05:13Z, lease until 08:38Z; lane 2: T938 claimed 05:28Z, lease until 08:35Z; lane 3: T915 claimed 05:10Z, lease until 08:32Z
+- **Lane:** lane 2: T938 claimed 05:28Z, lease until 08:35Z; lane 3: T915 claimed 05:10Z, lease until 08:32Z
 - **Week:** 62% used, 68.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:38Z, 2 min before this update
+- **Last run:** 05:41Z, 0 min before this update
 - **Keeper:** last ran 05:17Z, next wake 05:37Z
 
 ## Needs attention
-- CLAIMS STOPPED: nightly success on 9adeeef6d2ed, failures_since_green 0; no stage passed its exit test
+- BLOCKED T849: plan gap reported: PLAN GAP: tests/e2e/j3.ts:323-325 (owned by T118, T841, T847, T890; not T849) takes `mark` from the database's real time (clock_timestamp()), but with T849's clock change (D-5836) the inbound STOP in tests/e2e/j1_homeowner.spec.ts:338 (after the clock was advanced at :219) is stored at the advanced test clock, about 10 hours ahead of real time. j3_operator.spec.ts (late, after j1, D-5955) then counts 2 opt-outs at or after mark instead of 1. Evidence: full e2e on a fresh database, 256 passed, 1 failed: [late] j3_operator.spec.ts:24 step 5, j3.ts:325 Expected "1" Received "2". Smallest plan cha; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T849 --plan-fix D-### --reason "..."` (D-2859)
 - BLOCKED T923: plan gap reported: PLAN GAP: outside ownership: tests/integration/tests/pick_ended.rs, tests/integration/tests/pick_lapsed_email.rs, tests/integration/tests/pick_moved_text.rs
 TXT-039 (docs/spec/messaging.md:43) says a homeowner text uses the English template while the stored Spanish switch is off. The three tests expect Spanish job texts without turning the stored switch on (pick_ended.rs:344-369, pick_lapsed_email.rs:387, pick_moved_text.rs:438-441). They passed on main only because of defect TR-15. The T923 goal requires the TR-15 fix, and T923 owns none of them (owners: T328/T471, T446/T599, T471). Run on th; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T923 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T923 (since 2026-12-01T05:15:49Z, no attempt used; a plan change fixes it): outside ownership: tests/integration/tests/pick_ended.rs, tests/integration/tests/pick_lapsed_email.rs, tests/integration/tests/pick_moved_text.rs
-- Strict plan check red: 7 problem(s) on tasks still to run (+371 on DONE tasks); first: T923: stored context_pct 37% but it measures 42%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+369 on DONE tasks); first: T923: stored context_pct 37% but it measures 42%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T849 | server: the e2e web binary serves J1/J2 business time from t | BLOCKED | 7 | 26 min | 05:39Z | PLAN GAP: tests/e2e/j3.ts:323-325 (owned by T118, T841, T847, T890; not T849) takes `mark` from the database's real time |
 | T923 | messaging and intake: CR-TEXT-RULES send-path and quiet-hour | BLOCKED | 1 | 39 min | 05:15Z | PLAN GAP: outside ownership: tests/integration/tests/pick_ended.rs, tests/integration/tests/pick_lapsed_email.rs, tests/ |
 | T915 | Harness: signed synthetic MMS and a worker fetch confined to | resync | 1 | 64 min | 05:00Z | merging main into the reviewed head conflicts in kit/prompts/T915.md; a resync merges it in on this attempt (D-891) |
 | T927 | quotes: CR-MONEY M02, the quote writer takes the job lock be | done | 1 | 52 min | 04:32Z |  |
@@ -34,7 +35,7 @@ TXT-039 (docs/spec/messaging.md:43) says a homeowner text uses the English templ
 | T919 | intake: the own-age stop keeps the lowest corrected tier and | BLOCKED | 1 | 2 min | 22:59Z |  |
 | T921 | runner (harness): fail closed on sensitive or unknown review | done | 1 | 50 min | 22:25Z |  |
 | T918 | intake: the own-age stop never panics on a cut-off sentence  | done | 1 | 62 min | 21:55Z |  |
-| T849 | server: the e2e web binary serves J1/J2 business time from t | check_failed | 6 | 75 min | 20:43Z | PLAN GAP: tests/e2e/j1_homeowner.spec.ts:302 (not owned by T849; the per-IP limit is in app/portals/src/pick_flow.rs:846 |
+| T849 | server: the e2e web binary serves J1/J2 business time from t | check_failed | 6 | 75 min | 20:43Z |  |
 | T917 | privacy: the scrubber's age guard never lets a phone or addr | done | 2 | 90 min | 20:12Z | Reviewer 2 on head 01222a4bc7afb6c4a84712392fa72ad423ae249f: both earlier findings fixed, but two new findings: / 1. app |
 | T890 | e2e (harness): j1_homeowner in `late`, `ownerSql` dated at ` | done | 1 | 83 min | 19:00Z |  |
 | T917 | privacy: the scrubber's age guard never lets a phone or addr | QUEUED | 1 | 66 min | 18:32Z |  |
@@ -70,31 +71,31 @@ TXT-039 (docs/spec/messaging.md:43) says a homeowner text uses the English templ
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
-**Tasks merged (throughput only):** 726 of 871
+**Requirements verified:** 442 of 736 (60.1%) · partial 285 · unstarted 9
+**Tasks merged (throughput only):** 726 of 865
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 0 | 35 | 0 | 35 |
-| ai | 0 | 26 | 3 | 29 |
-| businesses | 0 | 57 | 1 | 58 |
-| calls | 0 | 25 | 0 | 25 |
-| consent | 0 | 35 | 0 | 35 |
-| fees | 0 | 52 | 0 | 52 |
-| intake | 0 | 43 | 1 | 44 |
-| job-cards | 0 | 24 | 0 | 24 |
-| licensing | 0 | 48 | 0 | 48 |
-| lifecycle | 0 | 28 | 0 | 28 |
-| messaging | 0 | 45 | 0 | 45 |
-| ops-recovery | 0 | 53 | 1 | 54 |
-| privacy | 0 | 31 | 0 | 31 |
-| quiet-hours | 0 | 9 | 0 | 9 |
-| quotes-pick | 0 | 56 | 0 | 56 |
-| recurring | 0 | 11 | 0 | 11 |
-| security | 0 | 52 | 3 | 55 |
-| terms | 0 | 35 | 0 | 35 |
-| website | 0 | 30 | 0 | 30 |
-| wording | 0 | 32 | 0 | 32 |
+| accessibility | 30 | 5 | 0 | 35 |
+| ai | 9 | 17 | 3 | 29 |
+| businesses | 30 | 27 | 1 | 58 |
+| calls | 9 | 16 | 0 | 25 |
+| consent | 19 | 16 | 0 | 35 |
+| fees | 19 | 33 | 0 | 52 |
+| intake | 11 | 32 | 1 | 44 |
+| job-cards | 16 | 8 | 0 | 24 |
+| licensing | 40 | 8 | 0 | 48 |
+| lifecycle | 21 | 7 | 0 | 28 |
+| messaging | 24 | 21 | 0 | 45 |
+| ops-recovery | 37 | 16 | 1 | 54 |
+| privacy | 10 | 21 | 0 | 31 |
+| quiet-hours | 2 | 7 | 0 | 9 |
+| quotes-pick | 35 | 21 | 0 | 56 |
+| recurring | 10 | 1 | 0 | 11 |
+| security | 25 | 27 | 3 | 55 |
+| terms | 35 | 0 | 0 | 35 |
+| website | 29 | 1 | 0 | 30 |
+| wording | 31 | 1 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
@@ -114,9 +115,9 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T849 (lease until 2026-12-01T08:38:08Z)
+- nothing
 - lane 2: T938 (lease until 2026-12-01T08:35:16Z)
 - lane 3: T915 (lease until 2026-12-01T08:32:29Z)
 
 ## Last usage reading
-- {"task": "T923", "at": "2026-12-01T05:15:49Z", "output_tokens": 62362, "cache_creation_input_tokens": 207494, "cache_read_input_tokens": 12524397, "input_tokens": 224}
+- {"task": "T849", "at": "2026-12-01T05:39:24Z", "input_tokens": 94, "cache_creation_input_tokens": 79813, "cache_read_input_tokens": 2015687, "output_tokens": 15047}
