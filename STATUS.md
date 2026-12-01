@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-01T03:10:07Z by runner f06e0f73dfc9 (actions).
+Updated 2026-12-01T03:15:40Z by runner f06e0f73dfc9 (actions).
 
 **Idle since 03:02Z; 724 of 865 done; week 60% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-01T03:10:07Z by runner f06e0f73dfc9 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 03:02Z (no task in progress)
 - **Week:** 60% used, 74.8M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:09Z, 0 min before this update
+- **Last run:** 03:10Z, 5 min before this update
 - **Keeper:** last ran 03:10Z, next wake 03:30Z
 
 ## Needs attention
@@ -49,6 +49,7 @@ Each fix needs a stop row in age_stop_review_false_stops.rs, direct and after th
 | T887 | runner (harness): a flat worker budget per attempt, measured | done | 1 | 39 min | 03:55Z |  |
 
 ### Plan and harness merges on main
+- 03:11Z Plan: three lanes (D-6193; Casey: Yes) (#1610)
 - 02:58Z Plan: TESTS-18/19 drafts wired into T927, T929, T930, T931, T932 (D-6226) (#1628)
 - 02:41Z Plan: CR-MONEY/CR-COMMS fix tasks T927-T933 (D-6225) (#1626)
 - 02:08Z Plan: TESTS-16/17 journey drafts wired into T532, T852, T853, T533, T119 (D-6224) (#1625)
