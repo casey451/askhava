@@ -1,0 +1,1185 @@
+[
+  {
+    "id": "T942",
+    "slug": "current-quote-eligibility",
+    "title": "quotes and picks: current trade eligibility and lawful handyman Confirm",
+    "goal": "Plan change D-6304 (Fable's CR-QJCL/CR-RETENTION rulings, Q02+Q03, a Gate C blocker). Centralize current per-job eligibility at quote submit/read-back, selection and Confirm (including retry, backup promotion and auto-confirm): use current Active account, holder, category and every candidate job type, current ROC class/freshness and agency attestation, not the historic card alone. Under D-6304 the quote mode controls: only a city-list-matched, current-standing handyman card for a catalog-allowed job, certified, total/top under $1,000, no permit, gas, smoke-alarm or fire-sprinkler work needs no ROC. All other ROC-category quotes retain D-4897 freshness. Recheck inside the transaction that admits the action, before charge, fee or notice. Use quote_rules/intake, picks place/backup and Confirm moves; keep refusals and positive controls. Fix the removed-ROC fixtures on unchanged main and observe the intended red assertions before changing product code. Files: `app/quotes/src/quote_rules.rs`, `app/quotes/src/intake.rs`, `app/quotes/src/api.rs`, `app/picks/src/service.rs`, `app/picks/src/backup_choice.rs`, `app/portals/src/confirm_moves.rs`, `app/server/tests/qjcl_q02_current_eligibility.rs`, `app/server/tests/qjcl_q03_handyman_confirm.rs`, `app/quotes/CLAUDE.md`. Fake data only. Update owned crate documentation; any necessary unowned edit is a PLAN GAP.",
+    "type": "build",
+    "phase": 2,
+    "stage": "6",
+    "module": "quotes",
+    "deps": [
+      "T046",
+      "T054",
+      "T057",
+      "T075",
+      "T100",
+      "T126",
+      "T157",
+      "T186",
+      "T246",
+      "T247",
+      "T287",
+      "T293",
+      "T295",
+      "T318",
+      "T340",
+      "T341",
+      "T342",
+      "T344",
+      "T361",
+      "T382",
+      "T402",
+      "T453",
+      "T517",
+      "T564",
+      "T582",
+      "T654",
+      "T664",
+      "T689",
+      "T927"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "licensing",
+      "money",
+      "privacy",
+      "security"
+    ],
+    "owns": [
+      "app/quotes/src/quote_rules.rs",
+      "app/quotes/src/intake.rs",
+      "app/quotes/src/api.rs",
+      "app/picks/src/service.rs",
+      "app/picks/src/backup_choice.rs",
+      "app/portals/src/confirm_moves.rs",
+      "app/server/tests/qjcl_q02_current_eligibility.rs",
+      "app/server/tests/qjcl_q03_handyman_confirm.rs",
+      "app/quotes/CLAUDE.md"
+    ],
+    "reads": [
+      "docs/code-docs.md",
+      "docs/spec/licensing.md",
+      "docs/spec/quotes-pick.md",
+      "docs/spec/fees.md",
+      "docs/handoff/drafts/CR-QJCL/CR-QJCL-findings.md",
+      "docs/handoff/drafts/CR-QJCL/RULINGS.md",
+      "docs/handoff/drafts/TESTS-QJCL/TESTS-QJCL-HANDOFF.md",
+      "docs/handoff/drafts/TESTS-QJCL/run-results-on-main.txt",
+      "docs/handoff/drafts/TESTS-QJCL/qjcl_q02_current_eligibility.rs.txt",
+      "docs/handoff/drafts/TESTS-QJCL/qjcl_q03_handyman_confirm.rs.txt"
+    ],
+    "requirements": [
+      "PICK-020",
+      "LIC-012",
+      "LIC-043",
+      "LIC-047",
+      "LIC-014",
+      "LIC-019",
+      "LIC-025",
+      "LIC-030",
+      "LIC-031"
+    ],
+    "tests": [
+      "TD-LIC-06",
+      "TD-LIC-08",
+      "TD-LIC-22",
+      "TD-LIC-33",
+      "TD-PICK-09",
+      "TD-PICK-70"
+    ],
+    "decisions": [
+      "D-6304",
+      "D-4897",
+      "D-5017",
+      "D-6239"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 9,
+      "lines": 600,
+      "context_pct": 34
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T942-current-quote-eligibility",
+    "prompt": "kit/prompts/T942.md",
+    "acceptance": "Paused pest and removed-class submit/Confirm refuse without a new quote, charge, release or notice; unaffected eligible trade and valid handyman Confirm succeed; all $1,000, missing certification, city mismatch, gas and permit controls refuse. Removed-ROC fixture setup currently fails on main: correct setup, see the intended assertions red and positive control green first. Exercise page/text/backup/auto-confirm through common admission, not just the helper. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `app/server/tests/qjcl_q02_current_eligibility.rs`, `app/server/tests/qjcl_q03_handyman_confirm.rs` pass. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-QJCL/qjcl_q02_current_eligibility.rs.txt`, `docs/handoff/drafts/TESTS-QJCL/qjcl_q03_handyman_confirm.rs.txt`), and the overseer ran them on main (`docs/handoff/drafts/TESTS-QJCL/run-results-on-main.txt`). Copy them to their owned paths, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+  },
+  {
+    "id": "T943",
+    "slug": "live-license-at-pick",
+    "title": "picks: wire one live ROC lookup into actual pick paths",
+    "goal": "Plan change D-6304 (Fable's CR-QJCL/CR-RETENTION rulings, Q01, a Gate C blocker). After T942, wire check_at_pick to the common production page, text and backup-promotion paths for actual ROC quote modes, using an injectable real LicenseSource at composition. One throttled live lookup before the pick commits, no row lock over external HTTP; revalidate current account, quote binding and eligibility under the commit lock. Active admits, Inactive refuses, Unknown uses the specified fresh daily Active fallback or wait/refusal. No fee, waiting pick, notice or charge on refusal; lawful handyman is not made ROC-dependent. Use service, backup and orchestration callers; preserve idempotent replays and the stored-only Confirm check. Any required stand-in edit is a separate harness plan gap. Files: `app/picks/src/service.rs`, `app/picks/src/backup_choice.rs`, `app/picks/src/confirm.rs`, `app/portals/src/pick_flow.rs`, `app/intake/src/text_pick_reply.rs`, `app/server/src/lib.rs`, `app/picks/src/api.rs`, `tests/integration/tests/qjcl_q01_live_lookup.rs`, `app/picks/CLAUDE.md`. Fake data only. Update owned crate documentation; any necessary unowned edit is a PLAN GAP.",
+    "type": "build",
+    "phase": 2,
+    "stage": "6",
+    "module": "picks",
+    "deps": [
+      "T054",
+      "T055",
+      "T057",
+      "T063",
+      "T075",
+      "T100",
+      "T126",
+      "T134",
+      "T157",
+      "T187",
+      "T190",
+      "T197",
+      "T214",
+      "T246",
+      "T266",
+      "T287",
+      "T295",
+      "T318",
+      "T340",
+      "T341",
+      "T344",
+      "T361",
+      "T363",
+      "T371",
+      "T382",
+      "T402",
+      "T440",
+      "T441",
+      "T517",
+      "T564",
+      "T589",
+      "T654",
+      "T681",
+      "T689",
+      "T728",
+      "T741",
+      "T854",
+      "T863",
+      "T942"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "licensing",
+      "money",
+      "privacy",
+      "security"
+    ],
+    "owns": [
+      "app/picks/src/service.rs",
+      "app/picks/src/backup_choice.rs",
+      "app/picks/src/confirm.rs",
+      "app/portals/src/pick_flow.rs",
+      "app/intake/src/text_pick_reply.rs",
+      "app/server/src/lib.rs",
+      "app/picks/src/api.rs",
+      "tests/integration/tests/qjcl_q01_live_lookup.rs",
+      "app/picks/CLAUDE.md"
+    ],
+    "reads": [
+      "docs/code-docs.md",
+      "docs/spec/licensing.md",
+      "docs/spec/quotes-pick.md",
+      "docs/handoff/drafts/CR-QJCL/CR-QJCL-findings.md",
+      "docs/handoff/drafts/CR-QJCL/RULINGS.md",
+      "docs/handoff/drafts/TESTS-QJCL/TESTS-QJCL-HANDOFF.md",
+      "docs/handoff/drafts/TESTS-QJCL/run-results-on-main.txt",
+      "docs/handoff/drafts/TESTS-QJCL/qjcl_q01_live_lookup.rs.txt"
+    ],
+    "requirements": [
+      "PICK-020",
+      "LIC-007",
+      "LIC-008"
+    ],
+    "tests": [
+      "TD-LIC-04",
+      "TD-LIC-28",
+      "TD-LIC-33",
+      "TD-PICK-09"
+    ],
+    "decisions": [
+      "D-6304",
+      "D-056",
+      "D-4897",
+      "D-6239"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 9,
+      "lines": 600,
+      "context_pct": 34
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T943-live-license-at-pick",
+    "prompt": "kit/prompts/T943.md",
+    "acceptance": "Keep passing pure pins. The page, text and backup production vectors are BLOCKED on main: add an injectable live-source seam, convert them into executable real-path tests (one lookup, fresh Active daily + live Inactive refuses; Active permits; Unknown with and without fresh daily Active; no side effects on refusal). Do not count pins as production proof. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `tests/integration/tests/qjcl_q01_live_lookup.rs` pass. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-QJCL/qjcl_q01_live_lookup.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-QJCL/run-results-on-main.txt`). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+  },
+  {
+    "id": "T944",
+    "slug": "accepted-quote-facts",
+    "title": "quotes: preserve accepted quote number and structured facts in both receipts",
+    "goal": "Plan change D-6304 (Fable's CR-QJCL/CR-RETENTION rulings, Q04+Q05, a Gate C blocker). Use persisted shown_number (never raw list position) for the accepted quote. Extend the accepted read model with the selected quote type, amount, stored structured facts, original words and visit part; carry them through the accepted page template and localized email without private contact details or another quote's facts. Reuse the existing fact reader and price/visit representation, and do not renumber when timestamps tie or quotes become unavailable. Files: `app/quotes/src/api.rs`, `app/portals/src/quote_page.rs`, `app/portals/templates/quote_page.html`, `app/intake/src/accepted_quote.rs`, `app/messaging/src/accepted_quote_email.rs`, `tests/integration/tests/qjcl_q04_receipt_number.rs`, `tests/integration/tests/qjcl_q05_receipt_facts.rs`, `app/quotes/CLAUDE.md`. Fake data only. Update owned crate documentation; any necessary unowned edit is a PLAN GAP.",
+    "type": "build",
+    "phase": 2,
+    "stage": "6",
+    "module": "quotes",
+    "deps": [
+      "T052",
+      "T057",
+      "T075",
+      "T095",
+      "T100",
+      "T126",
+      "T203",
+      "T246",
+      "T294",
+      "T308",
+      "T384",
+      "T388",
+      "T393",
+      "T440",
+      "T441",
+      "T517",
+      "T608",
+      "T729",
+      "T846",
+      "T942"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "privacy",
+      "money",
+      "security"
+    ],
+    "owns": [
+      "app/quotes/src/api.rs",
+      "app/portals/src/quote_page.rs",
+      "app/portals/templates/quote_page.html",
+      "app/intake/src/accepted_quote.rs",
+      "app/messaging/src/accepted_quote_email.rs",
+      "tests/integration/tests/qjcl_q04_receipt_number.rs",
+      "tests/integration/tests/qjcl_q05_receipt_facts.rs",
+      "app/quotes/CLAUDE.md"
+    ],
+    "reads": [
+      "docs/code-docs.md",
+      "docs/spec/quotes-pick.md",
+      "docs/spec/wording.md",
+      "docs/spec/privacy.md",
+      "docs/handoff/drafts/CR-QJCL/CR-QJCL-findings.md",
+      "docs/handoff/drafts/CR-QJCL/RULINGS.md",
+      "docs/handoff/drafts/TESTS-QJCL/TESTS-QJCL-HANDOFF.md",
+      "docs/handoff/drafts/TESTS-QJCL/run-results-on-main.txt",
+      "docs/handoff/drafts/TESTS-QJCL/qjcl_q04_receipt_number.rs.txt",
+      "docs/handoff/drafts/TESTS-QJCL/qjcl_q05_receipt_facts.rs.txt"
+    ],
+    "requirements": [
+      "PICK-008",
+      "PICK-042",
+      "PICK-040",
+      "PICK-054"
+    ],
+    "tests": [
+      "TD-PICK-04",
+      "TD-PICK-42",
+      "TD-PICK-64",
+      "TD-PICK-37"
+    ],
+    "decisions": [
+      "D-6304",
+      "D-244",
+      "D-493",
+      "D-3074",
+      "D-6239"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 8,
+      "lines": 440,
+      "context_pct": 32
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T944-accepted-quote-facts",
+    "prompt": "kit/prompts/T944.md",
+    "acceptance": "Tied received_at with reversed UUIDs keeps the selected shown number, business, price and original words in both surfaces. Nondefault trip fee, parts, permit, may_change, Spanish and visit part appear in the chosen receipt, including English/Spanish email, without PII; no-email control stays intact. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `tests/integration/tests/qjcl_q04_receipt_number.rs`, `tests/integration/tests/qjcl_q05_receipt_facts.rs` pass. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-QJCL/qjcl_q04_receipt_number.rs.txt`, `docs/handoff/drafts/TESTS-QJCL/qjcl_q05_receipt_facts.rs.txt`), and the overseer ran them on main (`docs/handoff/drafts/TESTS-QJCL/run-results-on-main.txt`). Copy them to their owned paths, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+  },
+  {
+    "id": "T945",
+    "slug": "retention-hold-handoff",
+    "title": "privacy: protect the final contact purge from source holds and lost handoffs",
+    "goal": "Plan change D-6304 (Fable's CR-QJCL/CR-RETENTION rulings, R01, a Gate C blocker). After T925, close the source-dispute/complaint to final contact-purge handoff gap. Make qualifying source commits and the final decision synchronize in the established retention-lock order, with a module-owned durable hold/fence and source visibility before a clear; no cross-schema reads or provider calls under locks. A held or pending decision must durably recheck (daily or reliable release event), not consume its last task as Settled. Respect the payment/pick/job ordering of T925 and T274; update lock documentation. Files: `app/payments/src/disputes.rs`, `app/payments/src/purge.rs`, `app/businesses/src/complaints.rs`, `app/businesses/src/complaint_holds.rs`, `app/privacy/src/purge.rs`, `app/intake/src/purge.rs`, `app/server/src/lib.rs`, `tests/integration/tests/retention_r01_hold_handoff.rs`, `app/intake/CLAUDE.md`. Fake data only. Update owned crate documentation; any necessary unowned edit is a PLAN GAP.",
+    "type": "build",
+    "phase": 2,
+    "stage": "6",
+    "module": "intake",
+    "deps": [
+      "T057",
+      "T066",
+      "T075",
+      "T083",
+      "T092",
+      "T100",
+      "T126",
+      "T257",
+      "T274",
+      "T276",
+      "T293",
+      "T314",
+      "T367",
+      "T381",
+      "T398",
+      "T517",
+      "T600",
+      "T722",
+      "T729",
+      "T745",
+      "T757",
+      "T785",
+      "T862",
+      "T925",
+      "T943"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "privacy",
+      "compliance",
+      "money"
+    ],
+    "owns": [
+      "app/payments/src/disputes.rs",
+      "app/payments/src/purge.rs",
+      "app/businesses/src/complaints.rs",
+      "app/businesses/src/complaint_holds.rs",
+      "app/privacy/src/purge.rs",
+      "app/intake/src/purge.rs",
+      "app/server/src/lib.rs",
+      "tests/integration/tests/retention_r01_hold_handoff.rs",
+      "app/intake/CLAUDE.md"
+    ],
+    "reads": [
+      "docs/code-docs.md",
+      "docs/spec/privacy.md",
+      "docs/spec/ops-recovery.md",
+      "docs/spec/lifecycle.md",
+      "docs/handoff/drafts/CR-RETENTION/CR-RETENTION-findings.md",
+      "docs/handoff/drafts/CR-QJCL/RULINGS.md",
+      "docs/handoff/drafts/TESTS-RETENTION/TESTS-RETENTION-HANDOFF.md",
+      "docs/handoff/drafts/TESTS-RETENTION/run-results-on-main.txt",
+      "docs/handoff/drafts/TESTS-RETENTION/retention_r01_hold_handoff.rs.txt"
+    ],
+    "requirements": [
+      "PRIV-007",
+      "PRIV-010"
+    ],
+    "tests": [
+      "TD-PRIV-03",
+      "TD-PRIV-18"
+    ],
+    "decisions": [
+      "D-6304",
+      "D-1799",
+      "D-1839",
+      "D-2152",
+      "D-6194",
+      "D-6239"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 9,
+      "lines": 600,
+      "context_pct": 34
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T945-retention-hold-handoff",
+    "prompt": "kit/prompts/T945.md",
+    "acceptance": "After the real recheck queues the handoff, commit a dispute or qualifying complaint first: contact remains; materialized hold after handoff keeps contact and releasing the hold eventually clears it through normal sweeps. No-hold control clears. Two connections and deterministic barriers, no sleeps. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `tests/integration/tests/retention_r01_hold_handoff.rs` pass. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-RETENTION/retention_r01_hold_handoff.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-RETENTION/run-results-on-main.txt`). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+  },
+  {
+    "id": "T946",
+    "slug": "explicit-delete-intake-data",
+    "title": "intake and portals: explicit deletion removes her answer/property rows",
+    "goal": "Plan change D-6304 (Fable's CR-QJCL/CR-RETENTION rulings, R02, a Gate C blocker). Add a module-owned explicit-delete API in intake and invoke it from delete_her_data within the existing deletion transaction. Remove intake_answer and property rows for every request of her contact and omit them from subsequent download. Retain only CON-022/PRIV-024 consent and opt-out evidence with sealed phone/suppression index, PRIV-010 ID-only ledger/payment/audit/terms records, and rows under active dispute/complaint hold; delete held rows when holds release through durable recheck. Preserve other homeowners, authorization and rollback. Do not reuse the child-only purge blindly. Files: `app/intake/src/purge.rs`, `app/intake/src/models.rs`, `app/intake/src/api.rs`, `app/portals/src/data_download.rs`, `app/privacy/src/purge.rs`, `app/server/tests/retention_r02_explicit_delete.rs`, `app/intake/CLAUDE.md`, `app/portals/CLAUDE.md`. Fake data only. Update owned crate documentation; any necessary unowned edit is a PLAN GAP.",
+    "type": "build",
+    "phase": 2,
+    "stage": "6",
+    "module": "intake",
+    "deps": [
+      "T038",
+      "T039",
+      "T040",
+      "T043",
+      "T048",
+      "T049",
+      "T050",
+      "T057",
+      "T075",
+      "T087",
+      "T092",
+      "T100",
+      "T126",
+      "T156",
+      "T181",
+      "T208",
+      "T251",
+      "T257",
+      "T274",
+      "T276",
+      "T315",
+      "T346",
+      "T367",
+      "T411",
+      "T448",
+      "T517",
+      "T600",
+      "T729",
+      "T745",
+      "T757",
+      "T804",
+      "T820",
+      "T856",
+      "T862",
+      "T870",
+      "T873",
+      "T899",
+      "T939",
+      "T945"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "privacy",
+      "security",
+      "compliance"
+    ],
+    "owns": [
+      "app/intake/src/purge.rs",
+      "app/intake/src/models.rs",
+      "app/intake/src/api.rs",
+      "app/portals/src/data_download.rs",
+      "app/privacy/src/purge.rs",
+      "app/server/tests/retention_r02_explicit_delete.rs",
+      "app/intake/CLAUDE.md",
+      "app/portals/CLAUDE.md"
+    ],
+    "reads": [
+      "docs/code-docs.md",
+      "docs/spec/privacy.md",
+      "docs/spec/consent.md",
+      "docs/spec/intake.md",
+      "docs/handoff/drafts/CR-RETENTION/CR-RETENTION-findings.md",
+      "docs/handoff/drafts/CR-QJCL/RULINGS.md",
+      "docs/handoff/drafts/TESTS-RETENTION/TESTS-RETENTION-HANDOFF.md",
+      "docs/handoff/drafts/TESTS-RETENTION/run-results-on-main.txt",
+      "docs/handoff/drafts/TESTS-RETENTION/retention_r02_explicit_delete.rs.txt"
+    ],
+    "requirements": [
+      "PRIV-011",
+      "PRIV-031",
+      "PRIV-010",
+      "PRIV-024",
+      "CON-022"
+    ],
+    "tests": [
+      "TD-PRIV-03",
+      "TD-PRIV-15",
+      "TD-PRIV-21",
+      "TD-PRIV-27"
+    ],
+    "decisions": [
+      "D-6304",
+      "D-3189",
+      "D-4765",
+      "D-6239"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 8,
+      "lines": 500,
+      "context_pct": 32
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T946-explicit-delete-intake-data",
+    "prompt": "kit/prompts/T946.md",
+    "acceptance": "Explicit authenticated delete clears all her non-held answer/property rows and subsequent download; other homeowner and retained legal evidence survive; a deliberately failed intermediate write rolls back all changes including confirmation. Add hold/release and multiple-request controls. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `app/server/tests/retention_r02_explicit_delete.rs` pass. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-RETENTION/retention_r02_explicit_delete.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-RETENTION/run-results-on-main.txt`). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+  },
+  {
+    "id": "T947",
+    "slug": "contact-lifecycle-fence",
+    "title": "privacy: deletion-generation fence for photos and conversation addresses",
+    "goal": "Plan change D-6304 (Fable's CR-QJCL/CR-RETENTION rulings, R03+E01+E03, a Gate C blocker). D-6322 (including the referenced D-5956 idempotence contract): use one durable deletion generation for per-contact vault writes. Capture generation at admission before asynchronous fetch/parse, take retention/homeowner locks in purge order and recheck at write commit, refusing stale work after committed explicit or retention delete; fresh authorized requests work. Fence picture fetch/upload/screened/concept object commits, and enqueue durable cleanup for any object already uploaded when refused. Conversation email rechecks generation and identical normalized address under lock: no second row or audit; privacy entry point also enforces E02 literal trim/one @/no angle brackets or whitespace before D-5997 shape check. Use a new migration for the generation. No provider call under a DB lock. T862 lands first, T878/T892 caller handles E02 per D-6322. Two-connection barriers, no sleeps. Files: `app/privacy/src/conversation_email.rs`, `app/privacy/src/photos.rs`, `app/privacy/src/media_fetch.rs`, `app/privacy/src/purge.rs`, `migrations/0231_privacy_deletion_generation.sql`, `tests/integration/tests/retention_r03_photo_write.rs`, `app/server/tests/fence_e01_lifecycle.rs`, `tests/integration/tests/fence_e03_idempotence.rs`, `app/privacy/CLAUDE.md`. Fake data only. Update owned crate documentation; any necessary unowned edit is a PLAN GAP.",
+    "type": "build",
+    "phase": 2,
+    "stage": "6",
+    "module": "privacy",
+    "deps": [
+      "T057",
+      "T075",
+      "T090",
+      "T092",
+      "T100",
+      "T126",
+      "T212",
+      "T257",
+      "T273",
+      "T274",
+      "T276",
+      "T354",
+      "T517",
+      "T600",
+      "T674",
+      "T729",
+      "T757",
+      "T862",
+      "T878",
+      "T892",
+      "T899",
+      "T906",
+      "T926",
+      "T945",
+      "T946"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "privacy",
+      "security",
+      "compliance"
+    ],
+    "owns": [
+      "app/privacy/src/conversation_email.rs",
+      "app/privacy/src/photos.rs",
+      "app/privacy/src/media_fetch.rs",
+      "app/privacy/src/purge.rs",
+      "migrations/0231_privacy_deletion_generation.sql",
+      "tests/integration/tests/retention_r03_photo_write.rs",
+      "app/server/tests/fence_e01_lifecycle.rs",
+      "tests/integration/tests/fence_e03_idempotence.rs",
+      "app/privacy/CLAUDE.md"
+    ],
+    "reads": [
+      "docs/code-docs.md",
+      "docs/spec/privacy.md",
+      "docs/spec/intake.md",
+      "docs/spec/quotes-pick.md",
+      "docs/handoff/drafts/CR-RETENTION/CR-RETENTION-findings.md",
+      "docs/handoff/drafts/CR-QJCL/RULINGS.md",
+      "docs/handoff/drafts/CR-T862/RULINGS.md",
+      "docs/handoff/drafts/TESTS-RETENTION/TESTS-RETENTION-HANDOFF.md",
+      "docs/handoff/drafts/TESTS-RETENTION/run-results-on-main.txt",
+      "docs/handoff/drafts/TESTS-RETENTION/retention_r03_photo_write.rs.txt",
+      "docs/handoff/drafts/TESTS-FENCE/TESTS-FENCE-HANDOFF.md",
+      "docs/handoff/drafts/TESTS-FENCE/run-results-on-T862.txt",
+      "docs/handoff/drafts/TESTS-FENCE/fence_e01_lifecycle.rs.txt",
+      "docs/handoff/drafts/TESTS-FENCE/fence_e03_idempotence.rs.txt",
+      "docs/handoff/drafts/CR-T862/CR-T862-findings.md",
+      "docs/handoff/drafts/TESTS-FENCE/fence_e02_literal.rs.txt"
+    ],
+    "requirements": [
+      "PRIV-007",
+      "PRIV-009",
+      "PRIV-011",
+      "PRIV-003",
+      "PRIV-001",
+      "PICK-029",
+      "INT-012",
+      "INT-038",
+      "INT-050"
+    ],
+    "tests": [
+      "TD-PRIV-03",
+      "TD-PRIV-18",
+      "TD-PRIV-04",
+      "TD-INT-59",
+      "TD-PICK-76"
+    ],
+    "decisions": [
+      "D-6304",
+      "D-6322",
+      "D-5997",
+      "D-1793",
+      "D-1841",
+      "D-6239"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 9,
+      "lines": 600,
+      "context_pct": 34
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T947-contact-lifecycle-fence",
+    "prompt": "kit/prompts/T947.md",
+    "acceptance": "Old admitted photo and email work after committed explicit delete/retention purge yields no row, readable address or new audit; object cleanup is durable; fresh controls pass. Concurrent identical first or replacement stores preserve the first row and one audit, different addresses replace. E02 literal control and invalid inputs must be covered at privacy entry (use owned in-file tests, or plan a separate owned test file). Add child-stop and ordinary photo purge boundaries where supported. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `tests/integration/tests/retention_r03_photo_write.rs` pass. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-RETENTION/retention_r03_photo_write.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-RETENTION/run-results-on-main.txt`). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. `app/server/tests/fence_e01_lifecycle.rs`, `tests/integration/tests/fence_e03_idempotence.rs` pass. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-FENCE/fence_e01_lifecycle.rs.txt`, `docs/handoff/drafts/TESTS-FENCE/fence_e03_idempotence.rs.txt`), and the overseer ran them on T862 head 4131c45 (`docs/handoff/drafts/TESTS-FENCE/run-results-on-T862.txt`). Copy them to their owned paths, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+  },
+  {
+    "id": "T948",
+    "slug": "sibling-contact-retention",
+    "title": "intake: wait for every request sibling before clearing shared contact",
+    "goal": "Plan change D-6304 (Fable's CR-QJCL/CR-RETENTION rulings, R05, a Gate C blocker). At the contact stage use the complete union of request_job and legacy conversation.job_id. A same-request sibling that is not final blocks the clear even if no purge task exists. All jobs must be final, each own 180-day deadline elapsed and holds cleared; recheck daily under retention/homeowner locks, including other live requests and pending/failed stages. Keep D-5553 first-job answer-bank retention policy unchanged (R06 accepted residual); R04 excluded pending a valid red test. Files: `app/intake/src/purge.rs`, `app/intake/src/models.rs`, `app/jobs/src/purge_events.rs`, `tests/integration/tests/retention_r05_sibling_contact.rs`, `app/intake/CLAUDE.md`. Fake data only. Update owned crate documentation; any necessary unowned edit is a PLAN GAP.",
+    "type": "build",
+    "phase": 2,
+    "stage": "6",
+    "module": "intake",
+    "deps": [
+      "T038",
+      "T039",
+      "T040",
+      "T043",
+      "T048",
+      "T049",
+      "T050",
+      "T057",
+      "T075",
+      "T092",
+      "T100",
+      "T126",
+      "T156",
+      "T181",
+      "T208",
+      "T251",
+      "T274",
+      "T367",
+      "T517",
+      "T745",
+      "T856",
+      "T873",
+      "T945",
+      "T946",
+      "T947"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "privacy",
+      "compliance"
+    ],
+    "owns": [
+      "app/intake/src/purge.rs",
+      "app/intake/src/models.rs",
+      "app/jobs/src/purge_events.rs",
+      "tests/integration/tests/retention_r05_sibling_contact.rs",
+      "app/intake/CLAUDE.md"
+    ],
+    "reads": [
+      "docs/code-docs.md",
+      "docs/spec/privacy.md",
+      "docs/spec/intake.md",
+      "docs/spec/lifecycle.md",
+      "docs/handoff/drafts/CR-RETENTION/CR-RETENTION-findings.md",
+      "docs/handoff/drafts/CR-QJCL/RULINGS.md",
+      "docs/handoff/drafts/TESTS-RETENTION/TESTS-RETENTION-HANDOFF.md",
+      "docs/handoff/drafts/TESTS-RETENTION/run-results-on-main.txt",
+      "docs/handoff/drafts/TESTS-RETENTION/retention_r05_sibling_contact.rs.txt"
+    ],
+    "requirements": [
+      "PRIV-007",
+      "INT-032"
+    ],
+    "tests": [
+      "TD-PRIV-03",
+      "TD-PRIV-18",
+      "TD-INT-55"
+    ],
+    "decisions": [
+      "D-6304",
+      "D-1799",
+      "D-5553",
+      "D-5647",
+      "D-6239"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 5,
+      "lines": 320,
+      "context_pct": 26
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T948-sibling-contact-retention",
+    "prompt": "kit/prompts/T948.md",
+    "acceptance": "A live sibling prevents clear without a queued stage; different live request, pending sibling and hold controls keep contact; both final and individually aged/hold-free clear on a daily recheck. Add distinct close-date boundary; no change to answer-bank deadline policy. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `tests/integration/tests/retention_r05_sibling_contact.rs` pass. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-RETENTION/retention_r05_sibling_contact.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-RETENTION/run-results-on-main.txt`). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+  },
+  {
+    "id": "T949",
+    "slug": "ambiguous-replay-hold",
+    "title": "recovery: ambiguous replay rows become durably non-sendable",
+    "goal": "Plan change D-6304 (Fable's Gate C rulings, B01, a Gate C blocker). For ambiguous replay matches (and refused matches still sendable), use a messaging-owned durable audited recovery hold, before recording replay success. Keep rows neither sent nor claimable by ordinary sender or direct send; preserve across restarts and repeated replay. Use a new migration for hold state; make both due selection and claim fail closed, with explicit operator adjudication required before release; already terminal rows unchanged. No temporary not_before or false sent mark. Keep replay reporting and unique/unmatched controls. Files: `app/recovery/src/replay.rs`, `app/messaging/src/replay_sent.rs`, `app/messaging/src/models.rs`, `app/messaging/src/service.rs`, `app/messaging/src/api.rs`, `migrations/0232_messaging_replay_hold.sql`, `tests/integration/tests/bsac_b01_replay_hold.rs`, `app/messaging/CLAUDE.md`, `app/recovery/CLAUDE.md`. Fake data only. Update owned crate documentation; any necessary unowned edit is a PLAN GAP.",
+    "type": "build",
+    "phase": 2,
+    "stage": "6",
+    "module": "recovery",
+    "deps": [
+      "T028",
+      "T029",
+      "T057",
+      "T075",
+      "T093",
+      "T094",
+      "T100",
+      "T110",
+      "T126",
+      "T178",
+      "T356",
+      "T447",
+      "T470",
+      "T481",
+      "T517",
+      "T573",
+      "T580",
+      "T730",
+      "T793",
+      "T817",
+      "T922",
+      "T923"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "compliance",
+      "privacy",
+      "recovery"
+    ],
+    "owns": [
+      "app/recovery/src/replay.rs",
+      "app/messaging/src/replay_sent.rs",
+      "app/messaging/src/models.rs",
+      "app/messaging/src/service.rs",
+      "app/messaging/src/api.rs",
+      "migrations/0232_messaging_replay_hold.sql",
+      "tests/integration/tests/bsac_b01_replay_hold.rs",
+      "app/messaging/CLAUDE.md",
+      "app/recovery/CLAUDE.md"
+    ],
+    "reads": [
+      "docs/code-docs.md",
+      "docs/spec/ops-recovery.md",
+      "docs/spec/messaging.md",
+      "docs/handoff/drafts/CR-BSAC/CR-BSAC-findings.md",
+      "docs/handoff/drafts/CR-QJCL/RULINGS.md",
+      "docs/handoff/drafts/TESTS-BSAC/TESTS-BSAC-HANDOFF.md",
+      "docs/handoff/drafts/TESTS-BSAC/run-results-on-main.txt",
+      "docs/handoff/drafts/TESTS-BSAC/bsac_b01_replay_hold.rs.txt"
+    ],
+    "requirements": [
+      "OPS-017",
+      "OPS-019"
+    ],
+    "tests": [
+      "TD-OPS-04"
+    ],
+    "decisions": [
+      "D-6304",
+      "D-2764",
+      "D-4005",
+      "D-6239"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 9,
+      "lines": 550,
+      "context_pct": 34
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T949-ambiguous-replay-hold",
+    "prompt": "kit/prompts/T949.md",
+    "acceptance": "Both ambiguous IDs reported and zero actual carrier attempts after replay and pause lift, direct claim refuses, durable across reopen/replay; uniquely matched marked sent and independently unmatched eligible row sends. Pin refused match and no false sent marker. Count attempts rather than deduplicated acceptances. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `tests/integration/tests/bsac_b01_replay_hold.rs` pass. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-BSAC/bsac_b01_replay_hold.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-BSAC/run-results-on-main.txt`). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+  },
+  {
+    "id": "T950",
+    "slug": "web-chat-code-send-caps",
+    "title": "intake: enforce separate durable web-chat code-send caps",
+    "goal": "Plan change D-6322 (Fable's Gate C rulings, B02, a Gate C blocker). D-6322: carry trusted client IP through the actual number/send route. Admit a code send only under separate durable web_chat.code_sends_per_ip (10 per IP/hour) and web_chat.code_sends_per_number (5 per canonical number/Arizona day, existing intake privacy key convention). Atomically enforce both before Verify, including simultaneous final permits; deny missing/untrusted IP safely and never log the phone. A refusal returns HTTP 200 with D-3744 codes-can't-be-sent-right-now copy and no Verify call. Keep portal counters separate (accepted combined residual 10 per number/day), opt-out checks and CSRF. Inject clock at route composition for deterministic boundary proofs. Files: `app/site/src/chat.rs`, `app/server/src/chat_codes.rs`, `app/server/src/lib.rs`, `app/intake/src/web_chat.rs`, `app/intake/src/limits.rs`, `app/server/tests/bsac_b02_code_send_limits.rs`, `app/intake/CLAUDE.md`, `app/site/CLAUDE.md`. Fake data only. Update owned crate documentation; any necessary unowned edit is a PLAN GAP.",
+    "type": "build",
+    "phase": 2,
+    "stage": "6",
+    "module": "intake",
+    "deps": [
+      "T057",
+      "T075",
+      "T089",
+      "T100",
+      "T103",
+      "T126",
+      "T299",
+      "T317",
+      "T449",
+      "T489",
+      "T517",
+      "T593",
+      "T595",
+      "T645",
+      "T646",
+      "T649",
+      "T656",
+      "T801",
+      "T856",
+      "T858",
+      "T859",
+      "T860",
+      "T864",
+      "T866",
+      "T901",
+      "T939",
+      "T943",
+      "T945",
+      "T946",
+      "T948",
+      "T949"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "security",
+      "privacy",
+      "compliance"
+    ],
+    "owns": [
+      "app/site/src/chat.rs",
+      "app/server/src/chat_codes.rs",
+      "app/server/src/lib.rs",
+      "app/intake/src/web_chat.rs",
+      "app/intake/src/limits.rs",
+      "app/server/tests/bsac_b02_code_send_limits.rs",
+      "app/intake/CLAUDE.md",
+      "app/site/CLAUDE.md"
+    ],
+    "reads": [
+      "docs/code-docs.md",
+      "docs/spec/security.md",
+      "docs/spec/intake.md",
+      "docs/spec/consent.md",
+      "docs/spec/quotes-pick.md",
+      "docs/handoff/drafts/CR-BSAC/CR-BSAC-findings.md",
+      "docs/handoff/drafts/CR-QJCL/RULINGS.md",
+      "docs/handoff/drafts/CR-T862/RULINGS.md",
+      "docs/handoff/drafts/TESTS-BSAC/TESTS-BSAC-HANDOFF.md",
+      "docs/handoff/drafts/TESTS-BSAC/run-results-on-main.txt",
+      "docs/handoff/drafts/TESTS-BSAC/bsac_b02_code_send_limits.rs.txt"
+    ],
+    "requirements": [
+      "SEC-014",
+      "PICK-055"
+    ],
+    "tests": [
+      "TD-SEC-02",
+      "TD-PICK-36"
+    ],
+    "decisions": [
+      "D-6304",
+      "D-6322",
+      "D-3744",
+      "D-6239"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 8,
+      "lines": 440,
+      "context_pct": 32
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T950-web-chat-code-send-caps",
+    "prompt": "kit/prompts/T950.md",
+    "acceptance": "Six provisional red vectors now have approved caps; both controls pass. Verify per-IP and per-canonical-number independently, same-number different sessions, last-permit concurrency, no provider on refusal, opt-out, missing-IP and Arizona day/hour reset with injected clock; portal quota untouched. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `app/server/tests/bsac_b02_code_send_limits.rs` pass. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-BSAC/bsac_b02_code_send_limits.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-BSAC/run-results-on-main.txt`). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+  },
+  {
+    "id": "T951",
+    "slug": "restore-append-only-grants",
+    "title": "recovery: restore checks all append-only tables and effective TRUNCATE",
+    "goal": "Plan change D-6304 (Fable's Gate C rulings, B03, a Gate C blocker). Expand and centralize the restore append-only inventory against current migrations and module contracts, including jobs.status_history and jobs.job_facts, and reject effective app-role UPDATE, DELETE or TRUNCATE on every protected table. Keep ownership/missing-object checks and failed monthly record. Add an inventory consistency pin within owned code; use disposable role-bootstrapped PostgreSQL 16 only, never actual production URLs. Files: `app/recovery/src/restore.rs`, `tests/recovery/tests/bsac_b03_restore_grants.rs`, `app/recovery/NOTES.md`, `app/recovery/CLAUDE.md`. Fake data only. Update owned crate documentation; any necessary unowned edit is a PLAN GAP.",
+    "type": "build",
+    "phase": 2,
+    "stage": "6",
+    "module": "recovery",
+    "deps": [
+      "T057",
+      "T075",
+      "T100",
+      "T126",
+      "T510",
+      "T517",
+      "T648",
+      "T765",
+      "T949"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "security",
+      "recovery"
+    ],
+    "owns": [
+      "app/recovery/src/restore.rs",
+      "tests/recovery/tests/bsac_b03_restore_grants.rs",
+      "app/recovery/NOTES.md",
+      "app/recovery/CLAUDE.md"
+    ],
+    "reads": [
+      "docs/code-docs.md",
+      "docs/spec/ops-recovery.md",
+      "docs/spec/security.md",
+      "docs/handoff/drafts/CR-BSAC/CR-BSAC-findings.md",
+      "docs/handoff/drafts/CR-QJCL/RULINGS.md",
+      "docs/handoff/drafts/TESTS-BSAC/TESTS-BSAC-HANDOFF.md",
+      "docs/handoff/drafts/TESTS-BSAC/run-results-on-main.txt",
+      "docs/handoff/drafts/TESTS-BSAC/bsac_b03_restore_grants.rs.txt"
+    ],
+    "requirements": [
+      "OPS-051",
+      "OPS-013"
+    ],
+    "tests": [
+      "TD-OPS-26",
+      "TD-SEC-34"
+    ],
+    "decisions": [
+      "D-6304",
+      "D-3155",
+      "D-6239"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 4,
+      "lines": 240,
+      "context_pct": 24
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T951-restore-append-only-grants",
+    "prompt": "kit/prompts/T951.md",
+    "acceptance": "Planted DELETE on jobs.status_history, UPDATE on jobs.job_facts and TRUNCATE on protected audit log fail restore and monthly record; clean migrated source passes. Inventory pin detects omissions; preserve role and missing object checks. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `tests/recovery/tests/bsac_b03_restore_grants.rs` pass. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-BSAC/bsac_b03_restore_grants.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-BSAC/run-results-on-main.txt`). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+  },
+  {
+    "id": "T952",
+    "slug": "safe-pg-command-urls",
+    "title": "recovery: reject secrets in database command argv",
+    "goal": "Plan change D-6304 (Fable's Gate C rulings, B04, a Gate C blocker). Extract one shared non-spawning strict database-command URL builder used by backup dump, monthly test restore and operator drill restore. Reject decoded credential-bearing query parameters, conflicting duplicates and unreviewed options with a fixed non-secret error; allow only reviewed non-secret options, no query database override of the throwaway target. Preserve percent-decoded userinfo password only in isolated child PGPASSWORD, never argv, logs or inherited environment. First extract the seam without sanitizer fix and register the draft tests; observe red/green, then repair. Files: `app/recovery/src/backup.rs`, `app/recovery/src/restore.rs`, `app/recovery/src/service.rs`, `app/recovery/src/api.rs`, `app/recovery/src/tests/mod.rs`, `app/recovery/src/tests/bsac_b04_command_args.rs`, `app/recovery/NOTES.md`, `app/recovery/CLAUDE.md`. Fake data only. Update owned crate documentation; any necessary unowned edit is a PLAN GAP.",
+    "type": "build",
+    "phase": 2,
+    "stage": "6",
+    "module": "recovery",
+    "deps": [
+      "T057",
+      "T075",
+      "T100",
+      "T109",
+      "T126",
+      "T206",
+      "T510",
+      "T517",
+      "T648",
+      "T765",
+      "T781",
+      "T949",
+      "T951"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "security",
+      "recovery"
+    ],
+    "owns": [
+      "app/recovery/src/backup.rs",
+      "app/recovery/src/restore.rs",
+      "app/recovery/src/service.rs",
+      "app/recovery/src/api.rs",
+      "app/recovery/src/tests/mod.rs",
+      "app/recovery/src/tests/bsac_b04_command_args.rs",
+      "app/recovery/NOTES.md",
+      "app/recovery/CLAUDE.md"
+    ],
+    "reads": [
+      "docs/code-docs.md",
+      "docs/spec/security.md",
+      "docs/spec/ops-recovery.md",
+      "docs/handoff/drafts/CR-BSAC/CR-BSAC-findings.md",
+      "docs/handoff/drafts/CR-QJCL/RULINGS.md",
+      "docs/handoff/drafts/TESTS-BSAC/TESTS-BSAC-HANDOFF.md",
+      "docs/handoff/drafts/TESTS-BSAC/run-results-on-main.txt",
+      "docs/handoff/drafts/TESTS-BSAC/bsac_b04_command_args.rs.txt"
+    ],
+    "requirements": [
+      "SEC-001",
+      "SEC-052"
+    ],
+    "tests": [],
+    "decisions": [
+      "D-6304",
+      "D-6239"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 8,
+      "lines": 340,
+      "context_pct": 32
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T952-safe-pg-command-urls",
+    "prompt": "kit/prompts/T952.md",
+    "acceptance": "B04 is BLOCKED on main, not run. Extract non-spawning production command builders unchanged first, register the draft module, run its 12 vectors to observe red and positive controls green, then fix. No child/version probe is spawned; literal, encoded and combined query credentials never reach argv, userinfo password only in child env; approved non-secret options and target DB preserved. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `app/recovery/src/tests/bsac_b04_command_args.rs` pass. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-BSAC/bsac_b04_command_args.rs.txt`), but it was BLOCKED, not run (`docs/handoff/drafts/TESTS-BSAC/run-results-on-main.txt`). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do. No directly matching TD row identified; the stated acceptance vectors define completion."
+  },
+  {
+    "id": "T953",
+    "slug": "confirm-get-intent-cleanup",
+    "title": "portals: cancel an unconfirmed intent opened by GET after pick ends",
+    "goal": "Plan change D-6305 (Fable's Gate C rulings, Confirm GET, a Gate C blocker). D-6305 (1): after Confirm GET open_intent returns, reconcile a pick that ended during provider creation and cancel the unconfirmed intent through the existing payment ending contract and an idempotent provider-cancel seam in IntentStripe/intent_http and the adapter (the current trait has create and confirm only); persist an idempotent cleanup/retry obligation if provider state is uncertain. Never return a secret on GET or confirm the intent; do not cancel a live/charging/succeeded intent or weaken POST and off-session guards. Recheck finality after the provider call, no locks across network; preserve late-success reconciliation and normal live GET. T746 covers POST only. Files: `app/portals/src/confirm_pay.rs`, `app/payments/src/charge.rs`, `app/payments/src/payment_hold.rs`, `app/payments/src/intent_http.rs`, `app/adapters/src/payments.rs`, `app/server/tests/confirm_get_ended_intent.rs`, `app/portals/CLAUDE.md`, `app/payments/CLAUDE.md`. Fake data only. Update owned crate documentation; any necessary unowned edit is a PLAN GAP.",
+    "type": "build",
+    "phase": 2,
+    "stage": "6",
+    "module": "portals",
+    "deps": [
+      "T057",
+      "T062",
+      "T075",
+      "T084",
+      "T100",
+      "T126",
+      "T132",
+      "T176",
+      "T189",
+      "T224",
+      "T232",
+      "T258",
+      "T260",
+      "T261",
+      "T263",
+      "T287",
+      "T335",
+      "T352",
+      "T359",
+      "T380",
+      "T405",
+      "T421",
+      "T440",
+      "T515",
+      "T517",
+      "T541",
+      "T623",
+      "T663",
+      "T664",
+      "T689",
+      "T746",
+      "T754",
+      "T810",
+      "T812",
+      "T854",
+      "T867",
+      "T871",
+      "T929",
+      "T936",
+      "T939",
+      "T942",
+      "T943",
+      "T946"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "money",
+      "security"
+    ],
+    "owns": [
+      "app/portals/src/confirm_pay.rs",
+      "app/payments/src/charge.rs",
+      "app/payments/src/payment_hold.rs",
+      "app/payments/src/intent_http.rs",
+      "app/adapters/src/payments.rs",
+      "app/server/tests/confirm_get_ended_intent.rs",
+      "app/portals/CLAUDE.md",
+      "app/payments/CLAUDE.md"
+    ],
+    "reads": [
+      "docs/code-docs.md",
+      "docs/spec/fees.md",
+      "docs/spec/quotes-pick.md",
+      "docs/spec/lifecycle.md",
+      "docs/handoff/drafts/CR-QJCL/RULINGS.md",
+      "docs/handoff/drafts/PF-NEXT8J/PF-NEXT8J-review.md",
+      "docs/handoff/drafts/T746.md"
+    ],
+    "requirements": [
+      "FEE-047",
+      "PICK-020",
+      "PICK-048"
+    ],
+    "tests": [
+      "TD-FEE-32",
+      "TD-FEE-48",
+      "TD-PICK-70"
+    ],
+    "decisions": [
+      "D-6304",
+      "D-6305",
+      "D-6021"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 8,
+      "lines": 400,
+      "context_pct": 32
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T953-confirm-get-intent-cleanup",
+    "prompt": "kit/prompts/T953.md",
+    "acceptance": "Write a new deterministic GET-only barrier test before product fix: pause create, commit pick end, resume, assert cancellation/terminal cleanup once, no client secret, no confirm/charge/release. Live GET and POST/auto-confirm controls stay green; provider failure/retry and concurrent repeat GET do not duplicate intents or cancel valid ones. No supplied draft or run result for I02; record actual red-first result. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it."
+  }
+]
