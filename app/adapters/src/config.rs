@@ -76,6 +76,7 @@ impl MaskedPool {
 /// The Twilio adapters' settings, already checked against the environment.
 #[derive(Debug)]
 pub struct TwilioConfig {
+    environment: Environment,
     mode: AdapterMode,
     api_base: String,
     verify_base: String,
@@ -125,6 +126,7 @@ impl TwilioConfig {
             .account(Vendor::Twilio)
             .ok_or(SettingsError::Missing(ACCOUNT_SID))?;
         Ok(Self {
+            environment,
             mode,
             api_base,
             verify_base,
@@ -136,6 +138,12 @@ impl TwilioConfig {
             verify_service: verify_service(raw.remove(VERIFY_SERVICE))?,
             pool: parse_pool(raw.remove(POOL_SIZE), raw.remove(POOL_NUMBERS))?,
         })
+    }
+
+    /// The validated environment the mode was checked against (SEC-002; T915 stand-in media gate).
+    #[must_use]
+    pub fn environment(&self) -> Environment {
+        self.environment
     }
 
     /// The mode in force (SEC-002).
