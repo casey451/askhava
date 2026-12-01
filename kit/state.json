@@ -132783,11 +132783,6 @@
    ],
    "progress": [
     {
-     "at": "2026-12-01T13:11:19Z",
-     "attempt": 5,
-     "note": "reviewing T919 age.rs diff; setting up differential run"
-    },
-    {
      "at": "2026-12-01T13:20:25Z",
      "attempt": 5,
      "note": "differential 571k inputs: 0 less-protective; running crate tests and lints"
@@ -132811,6 +132806,11 @@
      "at": "2026-12-01T13:47:09Z",
      "attempt": 5,
      "note": "T919 review: diff read, structural monotonic check done, building differential main vs head"
+    },
+    {
+     "at": "2026-12-01T13:52:04Z",
+     "attempt": 5,
+     "note": "T919 review: differential 275k prefixes x3 gave 0 less-protective; tests pass; reviewing tests"
     }
    ],
    "wip_used": true,
@@ -143708,7 +143708,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T13:47:09Z",
+ "updated_at": "2026-12-01T13:52:04Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
