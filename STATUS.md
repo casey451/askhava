@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T22:24:27Z by runner 137522d4278e (actions).
+Updated 2026-12-01T22:26:11Z by runner 137522d4278e (actions).
 
 **Building: T925 in progress since 22:17Z; 743 of 896 done; week 69% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 743 of 896 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T925 claimed 22:17Z, lease until 01:18Z; lane 2: T734 claimed 22:04Z, lease until 01:24Z
+- **Lane:** lane 1: T925 claimed 22:17Z, lease until 01:18Z; lane 2: T734 claimed 22:04Z, lease until 01:26Z
 - **Week:** 69% used, 54.1M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:24Z, 0 min before this update
+- **Last run:** 22:24Z, 1 min before this update
 - **Keeper:** last ran 22:19Z, next wake 01:06Z
 
 ## Needs attention
@@ -60,7 +60,6 @@ Updated 2026-12-01T22:24:27Z by runner 137522d4278e (actions).
 | T862 | privacy: the email she types in her own conversation is kept | QUEUED | 2 | 73 min | 01:11Z |  |
 | T922 | messaging, intake and server: CR-TEXT-RULES consent and opt- | QUEUED | 1 | 57 min | 00:06Z |  |
 | T919 | intake: the own-age stop keeps the lowest corrected tier and | BLOCKED | 1 | 2 min | 22:59Z |  |
-| T921 | runner (harness): fail closed on sensitive or unknown review | done | 1 | 50 min | 22:25Z |  |
 
 ### Plan and harness merges on main
 - 22:01Z Plan: DRAFTS-20 pointers (D-6326) (#1667)
@@ -130,7 +129,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T925 (lease until 2026-12-02T01:18:35Z)
-- lane 2: T734 (lease until 2026-12-02T01:24:27Z)
+- lane 2: T734 (lease until 2026-12-02T01:26:11Z)
 
 ## Last usage reading
 - {"task": "T954", "at": "2026-12-01T22:15:52Z", "cache_read_input_tokens": 2218444, "input_tokens": 97, "output_tokens": 22866, "cache_creation_input_tokens": 96161}
