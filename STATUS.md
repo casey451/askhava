@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-01T22:18:35Z by runner 3cb8aeff7c50 (actions).
+Updated 2026-12-01T22:19:13Z by runner 378fd9b1571c (actions).
 
 **Building: T925 in progress since 22:17Z; 743 of 896 done; week 69% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-01T22:18:35Z by runner 3cb8aeff7c50 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T925 claimed 22:17Z, lease until 01:18Z; lane 2: T734 claimed 22:04Z, lease until 01:04Z
 - **Week:** 69% used, 54.1M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:18Z, 0 min before this update
+- **Last run:** 22:19Z, 0 min before this update
 - **Keeper:** last ran 22:04Z, next wake 22:24Z
 
 ## Needs attention
@@ -85,12 +85,12 @@ Updated 2026-12-01T22:18:35Z by runner 3cb8aeff7c50 (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 392 of 736 (53.3%) · partial 335 · unstarted 9
-**Tasks merged (throughput only):** 743 of 896
+**Requirements verified:** 394 of 736 (53.5%) · partial 333 · unstarted 9
+**Tasks merged (throughput only):** 743 of 886
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 28 | 7 | 0 | 35 |
+| accessibility | 29 | 6 | 0 | 35 |
 | ai | 9 | 17 | 3 | 29 |
 | businesses | 30 | 27 | 1 | 58 |
 | calls | 9 | 16 | 0 | 25 |
@@ -98,7 +98,7 @@ Updated 2026-12-01T22:18:35Z by runner 3cb8aeff7c50 (actions).
 | fees | 16 | 36 | 0 | 52 |
 | intake | 11 | 32 | 1 | 44 |
 | job-cards | 15 | 9 | 0 | 24 |
-| licensing | 23 | 25 | 0 | 48 |
+| licensing | 24 | 24 | 0 | 48 |
 | lifecycle | 21 | 7 | 0 | 28 |
 | messaging | 24 | 21 | 0 | 45 |
 | ops-recovery | 30 | 23 | 1 | 54 |
