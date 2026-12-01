@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T20:23:55Z by runner a23339a418bd (actions).
+Updated 2026-12-01T20:24:35Z by runner a23339a418bd (actions).
 
 **Building: T734 in progress since 19:49Z; 741 of 886 done; week 67% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 741 of 886 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T734 claimed 19:49Z, lease until 23:21Z; lane 2: T657 claimed 19:07Z, lease until 23:10Z; lane 3: T849 claimed 19:06Z, lease until 22:51Z
+- **Lane:** lane 1: T734 claimed 19:49Z, lease until 23:21Z; lane 2: T657 claimed 19:07Z, lease until 23:10Z
 - **Week:** 67% used, 58.2M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:22Z, 1 min before this update
+- **Last run:** 20:22Z, 2 min before this update
 - **Keeper:** last ran 18:56Z, next wake 19:16Z
 
 ## Needs attention
@@ -19,12 +19,13 @@ Updated 2026-12-01T20:23:55Z by runner a23339a418bd (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T849 | server: the e2e web binary serves J1/J2 business time from t | MERGE_PENDING | 9 | 77 min | 20:23Z | PLAN GAP: tests/e2e/j3.ts:323-325 (owned by T118, T841, T847, T890; not T849) takes `mark` from the database's real time |
 | T916 | Server: validate and persist optional Google/Yelp review lin | done | 1 | 94 min | 18:53Z |  |
 | T920 | e2e harness: a fake business sending number for the keyed we | done | 1 | 59 min | 18:22Z |  |
 | T824 | intake: "Close which?" expires 24 hours after it was asked | done | 1 | 73 min | 17:47Z |  |
 | T902 | runner (harness): the gate skips the auto-merge wait when th | done | 1 | 46 min | 16:30Z |  |
 | T862 | privacy: the email she types in her own conversation is kept | check_failed | 4 | 58 min | 16:14Z | Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings: / 1. app/privacy/ |
-| T849 | server: the e2e web binary serves J1/J2 business time from t | BLOCKED | 8 | 46 min | 15:27Z | PLAN GAP: tests/e2e/j3.ts:323-325 (owned by T118, T841, T847, T890; not T849) takes `mark` from the database's real time |
+| T849 | server: the e2e web binary serves J1/J2 business time from t | BLOCKED | 8 | 46 min | 15:27Z |  |
 | T923 | messaging and intake: CR-TEXT-RULES send-path and quiet-hour | done | 3 | 63 min | 15:13Z | Budget stop after the fix round. Reviewer 1 finding (fixed in c833f0e74, not re-reviewed): app/intake/src/handlers.rs te |
 | T919 | intake: the own-age stop keeps the lowest corrected tier and | done | 5 | 100 min | 14:25Z | Second reviewer (head 2da652121e445298fcb2769b9ef259897066e043) FINDINGS: new missed stops (child passes as adult; main  |
 | T893 | intake: the web page's ZIP step checks the chat session befo | done | 1 | 51 min | 13:34Z |  |
@@ -125,7 +126,6 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T734 (lease until 2026-12-01T23:21:40Z)
 - lane 2: T657 (lease until 2026-12-01T23:10:17Z)
-- lane 3: T849 (lease until 2026-12-01T22:51:09Z)
 
 ## Last usage reading
-- {"task": "T916", "at": "2026-12-01T18:53:58Z", "cache_read_input_tokens": 7537130, "input_tokens": 203, "cache_creation_input_tokens": 251991, "output_tokens": 50399}
+- {"task": "T849", "at": "2026-12-01T20:23:52Z", "input_tokens": 84, "output_tokens": 13031, "cache_creation_input_tokens": 122587, "cache_read_input_tokens": 1827634}
