@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-01T20:42:41Z by runner 1a936dfd676d (actions).
+Updated 2026-12-01T20:48:59Z by runner 1a936dfd676d (actions).
 
 **Building: T734 in progress since 19:49Z; 741 of 886 done; week 68% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-01T20:42:41Z by runner 1a936dfd676d (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T734 claimed 19:49Z, lease until 23:21Z; lane 2: T657 claimed 19:07Z, lease until 23:42Z
 - **Week:** 68% used, 58.2M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:39Z, 3 min before this update
+- **Last run:** 20:43Z, 5 min before this update
 - **Keeper:** last ran 20:38Z, next wake 23:12Z
 
 ## Needs attention
@@ -55,7 +55,6 @@ Updated 2026-12-01T20:42:41Z by runner 1a936dfd676d (actions).
 | T919 | intake: the own-age stop keeps the lowest corrected tier and | BLOCKED | 1 | 2 min | 22:59Z |  |
 | T921 | runner (harness): fail closed on sensitive or unknown review | done | 1 | 50 min | 22:25Z |  |
 | T918 | intake: the own-age stop never panics on a cut-off sentence  | done | 1 | 62 min | 21:55Z |  |
-| T849 | server: the e2e web binary serves J1/J2 business time from t | check_failed | 6 | 75 min | 20:43Z |  |
 
 ### Plan and harness merges on main
 - 20:03Z Plan: PF-NEXT8L, T863 widened, migrations renumbered, DRAFTS-19 (D-6325) (#1665)
