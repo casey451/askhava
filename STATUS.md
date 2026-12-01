@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-01T07:38:50Z by runner 467cf86271fd (actions).
+Updated 2026-12-01T07:39:20Z by runner 7d438d009e48 (actions).
 
 **Building: T919 in progress since 07:32Z; 728 of 873 done; week 62% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -9,12 +9,12 @@ Updated 2026-12-01T07:38:50Z by runner 467cf86271fd (actions).
 - **Lane:** lane 2: T919 claimed 07:32Z, lease until 10:38Z
 - **Week:** 62% used, 69.6M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 07:38Z, 0 min before this update
-- **Keeper:** last ran 07:31Z, next wake 07:51Z
+- **Keeper:** last ran 07:38Z, next wake 10:34Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 6 problem(s) on tasks still to run (+374 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+371 on DONE tasks); first: T923: stored context_pct 37% but it measures 42%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -71,8 +71,8 @@ Updated 2026-12-01T07:38:50Z by runner 467cf86271fd (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 430 of 736 (58.4%) · partial 297 · unstarted 9
-**Tasks merged (throughput only):** 728 of 873
+**Requirements verified:** 433 of 736 (58.8%) · partial 294 · unstarted 9
+**Tasks merged (throughput only):** 728 of 871
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -81,13 +81,13 @@ Updated 2026-12-01T07:38:50Z by runner 467cf86271fd (actions).
 | businesses | 30 | 27 | 1 | 58 |
 | calls | 9 | 16 | 0 | 25 |
 | consent | 19 | 16 | 0 | 35 |
-| fees | 17 | 35 | 0 | 52 |
+| fees | 19 | 33 | 0 | 52 |
 | intake | 11 | 32 | 1 | 44 |
 | job-cards | 15 | 9 | 0 | 24 |
 | licensing | 40 | 8 | 0 | 48 |
 | lifecycle | 21 | 7 | 0 | 28 |
 | messaging | 24 | 21 | 0 | 45 |
-| ops-recovery | 36 | 17 | 1 | 54 |
+| ops-recovery | 37 | 16 | 1 | 54 |
 | privacy | 8 | 23 | 0 | 31 |
 | quiet-hours | 2 | 7 | 0 | 9 |
 | quotes-pick | 35 | 21 | 0 | 56 |
