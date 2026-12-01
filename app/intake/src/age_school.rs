@@ -70,6 +70,8 @@ const PICKUP: &[&str] = &["pickup", "dropoff"];
 const DASHES: [char; 4] = ['-', '\u{2010}', '\u{2011}', '\u{2013}'];
 /// Marks that end a clause.
 const CLAUSE_MARKS: [char; 5] = [',', '.', ';', '!', '?'];
+/// Marks that cut a token when a word follows them inside it (`school,my`, D-6285).
+const CUT_MARKS: [char; 8] = [',', '.', ';', ':', '!', '?', '(', ')'];
 
 /// The lowest school or grade stop the sender states in the scrubbed `words` (INT-038,
 /// TD-INT-66): Under13 for kindergarten, grade 1 to 6, elementary school or `primaria`; Under18
@@ -84,9 +86,14 @@ pub(crate) fn school_stop(words: &str) -> Option<AgeStop> {
 /// Cuts the scrubbed words into [`Word`]s.
 fn read(words: &str) -> Vec<Word> {
     let mut out: Vec<Word> = Vec::new();
-    for raw in words.split_whitespace().flat_map(split_joined) {
+    let pieces = words
+        .split_whitespace()
+        .flat_map(cut_marks)
+        .flat_map(split_joined);
+    for raw in pieces {
         let key = fold(raw).replace(' ', "").replace('º', "o");
-        let clause_end = raw.ends_with(CLAUSE_MARKS);
+        let tail = &raw[raw.trim_end_matches(|c: char| !c.is_alphanumeric()).len()..];
+        let clause_end = tail.contains(CLAUSE_MARKS);
         if key.is_empty() {
             if let Some(last) = out.last_mut().filter(|_| raw.contains(CLAUSE_MARKS)) {
                 last.clause_end = true;
@@ -101,6 +108,37 @@ fn read(words: &str) -> Vec<Word> {
         });
     }
     out
+}
+
+/// `raw` cut after each inner run of [`CUT_MARKS`], the run kept on the piece before it, so
+/// `school,my` reads as `school,` and `my` and a clause mark ends that piece's clause; a `.` after
+/// a digit stays when only digits or an ordinal ending follow (`6.º`, `6.o`; INT-038, D-6285).
+fn cut_marks(raw: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut start = 0;
+    let mut chars = raw.char_indices().peekable();
+    while let Some((i, c)) = chars.next() {
+        let next_is_word = chars.peek().is_some_and(|(_, n)| !CUT_MARKS.contains(n));
+        if CUT_MARKS.contains(&c) && next_is_word && !ordinal_dot(raw, i) {
+            let end = i + c.len_utf8();
+            out.push(&raw[start..end]);
+            start = end;
+        }
+    }
+    out.push(&raw[start..]);
+    out
+}
+
+/// Whether the mark at `i` in `raw` is the `.` of a digit ordinal or number (`6.º`, `6.o`, `1.5`).
+fn ordinal_dot(raw: &str, i: usize) -> bool {
+    let after_digit = raw[..i]
+        .chars()
+        .next_back()
+        .is_some_and(|c| c.is_ascii_digit());
+    let rest = fold(&raw[i + 1..]).replace(' ', "").replace('º', "o");
+    raw[i..].starts_with('.')
+        && after_digit
+        && (rest.chars().all(|c| c.is_ascii_digit()) || ES_ENDINGS.contains(&rest.as_str()))
 }
 
 /// `raw` cut at each inner `/` and dash, so `high-school` and `school/college` read as two words;
@@ -177,9 +215,9 @@ fn english_at(w: &[Word], i: usize) -> Option<AgeStop> {
 }
 
 /// After `I go to`, `I attend`, `I'm attending` or `I'm a student at`: up to three name words
-/// (capitalised or `[removed]`), then a school form or `<Name> Elementary`; `to pick` or `to drop`
-/// right after it is no stop, and `graduation` only when `graduation_ok` (the `I'm attending`
-/// lead; D-6087, D-6102, D-6284).
+/// (capitalised or `[removed]`), then a school form or `<Name> Elementary`; `to pick`, `to drop`,
+/// `to pick-up` or `to drop-off` right after it is no stop (D-6285), and `graduation` only when
+/// `graduation_ok` (the `I'm attending` lead; D-6087, D-6102, D-6284).
 fn attended(w: &[Word], at: usize, graduation_ok: bool) -> Option<AgeStop> {
     let form = |k: usize| en_school(w, k, false).or_else(|| named_elementary(w, at, k));
     let mut k = at;
@@ -187,7 +225,8 @@ fn attended(w: &[Word], at: usize, graduation_ok: bool) -> Option<AgeStop> {
         k += 1;
     }
     let (stop, end) = form(k)?;
-    let passes = (key(w, end) == "to" && matches!(key(w, end + 1), "pick" | "drop"))
+    let passes = (key(w, end) == "to"
+        && matches!(key(w, end + 1), "pick" | "drop" | "pickup" | "dropoff"))
         || (graduation_ok && key(w, end) == "graduation");
     (!passes).then_some(stop)
 }
