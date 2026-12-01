@@ -131611,7 +131611,7 @@
     "T918",
     "T917"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 1,
    "slug": "age-stop-false-stops-and-tiers",
    "type": "build",
@@ -131624,8 +131624,8 @@
     6213,
     6214
    ],
-   "reason": "plan gap reported: PLAN GAP: app/intake/src/tests/age_stop_review_missed.rs:157 (T918's test, not owned by T919) pins (\"I'm 12, minutes away\", U13) in KEPT_UNTIL_T919, checked by td_int_61_age_stop_review_missed_kept_until_t919; kit/prompts/T919.md:9,11 and docs/handoff/drafts/AGEFIX/RULINGS.md:24 require AGE2-017 to return None. Smallest plan change: give T919 ownership of age_stop_review_missed.rs (move that one row to its false-stop rows, with a decisions.md entry). The other three rows stay Under13 (RULINGS.md section 5). Reviewer confirmed.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T919 --plan-fix D-### --reason \"...\"` (D-2859)",
-   "last_failure": "PLAN GAP: app/intake/src/tests/age_stop_review_missed.rs:157 (T918's test, not owned by T919) pins (\"I'm 12, minutes away\", U13) in KEPT_UNTIL_T919, checked by td_int_61_age_stop_review_missed_kept_until_t919; kit/prompts/T919.md:9,11 and docs/handoff/drafts/AGEFIX/RULINGS.md:24 require AGE2-017 to return None. Smallest plan change: give T919 ownership of age_stop_review_missed.rs (move that one row to its false-stop rows, with a decisions.md entry). The other three rows stay Under13 (RULINGS.md section 5). Reviewer confirmed.",
+   "reason": null,
+   "last_failure": "PLAN GAP: app/intake/src/tests/age_stop_review_missed.rs:157 (T918's test, not owned by T919) pins (\"I'm 12, minutes away\", U13) in KEPT_UNTIL_T919, checked by td_int_61_age_stop_review_missed_kept_until_t919; kit/prompts/T919.md:9,11 and docs/handoff/drafts/AGEFIX/RULINGS.md:24 require AGE2-017 to return None. Smallest plan change: give T919 ownership of age_stop_review_missed.rs (move that one row to its false-stop rows, with a decisions.md entry). The other three rows stay Under13 (RULINGS.md section 5). Reviewer confirmed.\nre-queued after plan fix D-6215: PR #1621 merged: T919 now owns age_stop_review_missed.rs and moves only AGE2-017 to None",
    "history": [
     {
      "attempt": 1,
@@ -131649,6 +131649,21 @@
        "turns": 5
       }
      }
+    }
+   ],
+   "requeues": [
+    {
+     "at": "2026-12-01T00:16:54Z",
+     "reason": "PR #1621 merged: T919 now owns age_stop_review_missed.rs and moves only AGE2-017 to None",
+     "by": "manual-ba78c8da89fc",
+     "was": "plan gap reported: PLAN GAP: app/intake/src/tests/age_stop_review_missed.rs:157 (T918's test, not owned by T919) pins (\"I'm 12, minutes away\", U13) in KEPT_UNTIL_T919, checked by td_int_61_age_stop_review_missed_kept_until_t919; kit/prompts/T919.md:9,11 and docs/handoff/drafts/AGEFIX/RULINGS.md:24 require AGE2-017 to return None. Smallest plan change: give T919 ownership of age_stop_review_missed.rs (move that one row to its false-stop rows, with a decisions.md entry). The other three rows stay Under13 (RULINGS.md section 5). Reviewer confirmed.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T919 --plan-fix D-### --reason \"...\"` (D-2859)",
+     "attempts": 1,
+     "plan_fix": "D-6215",
+     "plan_since": "2026-11-30T22:56:13Z",
+     "plan_base": "4f1ea11da1bf769b85092549233544bfae03f613",
+     "plan_head": "e23a03deb96eed013d27279f5bd6ad2910f288e9",
+     "plan_then": "04f311cd89cecb05f6c3e1876c2a0c2c39a918fd3ffeaf724b42ac891734ed9e",
+     "plan_now": "8d2743d72c7b13cd1093f6163bf7d56131b5f35e8995c597f68ac14176bb8561"
     }
    ]
   },
@@ -140857,7 +140872,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T00:09:31Z",
+ "updated_at": "2026-12-01T00:16:54Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -140955,8 +140970,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "4f1ea11da1bf769b85092549233544bfae03f613",
- "starter": "actions",
+ "runner_sha": "e23a03deb96eed013d27279f5bd6ad2910f288e9",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "b857fee6535249cad328f9d3919e8543c95b2614",
