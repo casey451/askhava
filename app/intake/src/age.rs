@@ -77,7 +77,7 @@ const DAYS: &[&str] = &[
     "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "mon", "tue",
     "tues", "wed", "thu", "thur", "thurs", "fri", "sat", "sun", "jan", "feb", "mar", "apr", "jun",
     "jul", "aug", "sep", "sept", "oct", "nov", "dec", "birthday", "bday", "christmas", "xmas",
-    "easter", "halloween", "thanksgiving",
+    "easter", "halloween", "thanksgiving", "weekend",
 ];
 /// The most separator lexemes (a colon or emoji pieces) one bridge crosses (D-6186).
 const MAX_SEPS: usize = 3;
@@ -640,7 +640,8 @@ fn after_soy(t: &Text, j: usize, out: &mut Vec<AgeStop>) {
 
 /// The tier and end of a `menor` form at `j`: `menor de edad` is Under18; `menor de N` (also
 /// after `un` or `una`, read first, D-6186) reads as `under N`; then `un menor` or `una menor` and
-/// a bare `menor` at a boundary are Under18; `menor que` is a comparison.
+/// a bare `menor` at a boundary are Under18; `menor que` is a comparison. Each reading
+/// is in [`menor_de`].
 fn menor_form(t: &Text, j: usize, cut: bool) -> Option<(Option<AgeStop>, usize)> {
     let k = if t.is(j, "un") || t.is(j, "una") {
         j + 1
@@ -654,8 +655,7 @@ fn menor_form(t: &Text, j: usize, cut: bool) -> Option<(Option<AgeStop>, usize)>
         return Some((Some(AgeStop::Under18), e));
     }
     if t.is(k + 1, "de") && number(t, k + 2).is_some() {
-        let (n, e) = under_claim(t, k + 2, None, cut)?;
-        return Some((under_tier(n), e));
+        return menor_de(t, k, cut, k > j);
     }
     let compared = t.is(k + 1, "que")
         && (t.kind(k + 2) == Some(Kind::Cut)
@@ -961,14 +961,28 @@ fn read_unit(t: &Text, k: usize) -> (Unit, usize) {
     }
 }
 
+/// `menor de N` with `menor` at `k`: `under N`; when that fails, `un menor` or `una menor` (`un`)
+/// stays Under18 unless N has a non-age unit or `de experiencia` (D-6214).
+fn menor_de(t: &Text, k: usize, cut: bool, un: bool) -> Option<(Option<AgeStop>, usize)> {
+    if let Some((n, e)) = under_claim(t, k + 2, None, cut) {
+        return Some((under_tier(n), e));
+    }
+    let n = number(t, k + 2)?;
+    let (unit, end) = read_unit(t, n.next);
+    let other = no_age_after(t, n.next, n.val) || matches!(unit, Unit::NonAge);
+    let other = other || t.phrase(end, "de experiencia").is_some();
+    (un && !other).then_some((Some(AgeStop::Under18), k + 1))
+}
+
 /// A joined `'s` then a word right after an age unit ("I'm a 12-year-old's parent"): someone
-/// else's age, never an own-age claim (D-6186; any noun, no role list).
+/// else's age, never an own-age claim (D-6186; any noun, no role list). `old` is no noun:
+/// "12 year's old" is a misspelt own age (D-6214).
 fn possessive(t: &Text, end: usize) -> bool {
     matches!(t.mark(end), Some("'" | "’"))
         && t.joined(end)
         && t.is(end + 1, "s")
         && t.joined(end + 1)
-        && t.word(end + 2).is_some()
+        && t.word(end + 2).is_some_and(|w| w != "old")
 }
 
 /// The unit at `k`; across a bounded colon or emoji separator only an age unit is read, so a
@@ -1048,11 +1062,20 @@ fn strict(t: &Text, k: usize, turned: bool) -> bool {
     }
 }
 
-/// A weekday, a month, a birthday or holiday (`my bday`, `christmas`), a day of the month (`the
-/// 3rd`, `3rd`), a joined date (`3/15`) or the end at `k`: `I turned N on` reads only these
-/// (D-6186, D-6213).
+/// A weekday, a month, a birthday or holiday (`my bday`, `christmas`, `the weekend`, `new
+/// years`, `valentine's day`), a day of the month (`the 3rd`, `3rd`, `15 March`), a joined date
+/// (`3/15`) or the end at `k`: `I turned N on` reads only these (D-6186, D-6213, D-6214).
 fn calendar(t: &Text, k: usize) -> bool {
-    let w = if t.is(k, "my") { k + 1 } else { k };
+    let w = if t.is(k, "my") || t.is(k, "the") {
+        k + 1
+    } else {
+        k
+    };
+    let month_day =
+        t.kind(k) == Some(Kind::Num) && t.word(k + 1).is_some_and(|m| MONTHS.contains(&m));
+    let d = if possessive(t, w + 1) { w + 3 } else { w + 1 };
+    let named_day = t.word(w).is_some() && (t.is(d, "day") || t.is(d, "eve"));
+    let holiday = named_day || (t.is(w, "new") && t.word(d).is_some_and(|y| y.starts_with("year")));
     let date = t.kind(k) == Some(Kind::Num)
         && t.joined(k + 1)
         && matches!(t.mark(k + 1), Some("/" | "-"))
@@ -1060,8 +1083,10 @@ fn calendar(t: &Text, k: usize) -> bool {
         && t.kind(k + 2) == Some(Kind::Num);
     t.word(w)
         .is_some_and(|w| DAYS.contains(&w) || MONTHS.contains(&w))
-        || day_of_month(t, if t.is(k, "the") { k + 1 } else { k })
+        || day_of_month(t, w)
         || date
+        || month_day
+        || holiday
         || tail_end(t, k)
 }
 

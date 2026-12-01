@@ -205,6 +205,30 @@ const REVIEW_2: Rows = &[
     ("I turned 12 on.", U13),
 ];
 
+/// Third review round (D-6214): each fix row stops, its contrast stays a request.
+const REVIEW_3: Rows = &[
+    ("soy un menor de 16 y estoy solo en casa", U18),
+    ("soy una menor de 14 y mis papas no estan", U18),
+    ("soy un menor de 16 pero necesito ayuda", U18),
+    ("soy menor de 16 y estoy solo en casa", NO),
+    ("soy un menor de 12 minutos", NO),
+    ("soy un menor de 12 años de experiencia", NO),
+    ("I'm 12 year's old", U13),
+    ("Im 12 years's old", U13),
+    ("I'm 12 yr's old and home alone", U13),
+    ("I'm a 12 year's mom", NO),
+    ("I turned 12 on 15 March", U13),
+    ("I turned 12 on 3 March", U13),
+    ("I turned 12 on the weekend", U13),
+    ("I turned 12 on new years", U13),
+    ("I turned 12 on new year's eve", U13),
+    ("I turned 12 on valentine's day", U13),
+    ("I turned 12 on labor day", U13),
+    ("I turned 12 on the 3 dials", NO),
+    ("I turned 12 on 15 dials", NO),
+    ("I turned 12 on the new dial", NO),
+];
+
 #[test]
 fn td_int_61_age_stop_review_false_stops_fix_rows() {
     check(FALSE_STOPS);
@@ -235,10 +259,23 @@ fn td_int_61_age_stop_review_false_stops_second_review() {
     check(REVIEW_2);
 }
 
+#[test]
+fn td_int_61_age_stop_review_false_stops_third_review() {
+    check(REVIEW_3);
+}
+
 /// Every char-boundary prefix of every row, directly and after the scrub, runs without a panic.
 #[test]
 fn td_int_61_age_stop_review_false_stops_no_prefix_panics() {
-    let all = [FALSE_STOPS, TIERS, EXTRAS, AMBIGUOUS, NEAREST, REVIEW_2];
+    let all = [
+        FALSE_STOPS,
+        TIERS,
+        EXTRAS,
+        AMBIGUOUS,
+        NEAREST,
+        REVIEW_2,
+        REVIEW_3,
+    ];
     let mut runs = 0;
     for (raw, _) in all.iter().flat_map(|rows| rows.iter()) {
         for (at, _) in raw.char_indices().chain([(raw.len(), ' ')]) {
