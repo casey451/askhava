@@ -50609,7 +50609,8 @@
     "D-4441",
     "D-4727",
     "D-5567",
-    "D-5670"
+    "D-5670",
+    "D-6221"
    ],
    "cites": [],
    "budget": {
@@ -50624,7 +50625,7 @@
    ],
    "branch": "claude/task/T736-intake-follow-up-joins",
    "prompt": "kit/prompts/T736.md",
-   "acceptance": "TD-INT-58 passes against PostgreSQL through `receive_raw_reply`; every intake order test passes unchanged."
+   "acceptance": "TD-INT-58 passes against PostgreSQL through `receive_raw_reply`; every intake order test passes unchanged. D-6221: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-11/intake_follow_up_joins.rs.txt`), and the overseer ran it on main with a local PostgreSQL (5 pass, 2 expected fail; `docs/handoff/drafts/TESTS-11/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T737",
@@ -51992,7 +51993,8 @@
    "decisions": [
     "D-4360",
     "D-4777",
-    "D-5670"
+    "D-5670",
+    "D-6221"
    ],
    "cites": [],
    "budget": {
@@ -52007,7 +52009,7 @@
    ],
    "branch": "claude/task/T760-also-job-coverage",
    "prompt": "kit/prompts/T760.md",
-   "acceptance": "`tests/integration/tests/intake_also_coverage.rs` passes against PostgreSQL; every intake order test passes unchanged."
+   "acceptance": "`tests/integration/tests/intake_also_coverage.rs` passes against PostgreSQL; every intake order test passes unchanged. D-6221: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-11/intake_also_coverage.rs.txt`), and the overseer ran it on main with a local PostgreSQL (2 pass, 1 expected fail; `docs/handoff/drafts/TESTS-11/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T761",
@@ -57832,7 +57834,8 @@
     "D-5995",
     "D-5997",
     "D-6037",
-    "D-6039"
+    "D-6039",
+    "D-6221"
    ],
    "cites": [],
    "budget": {
@@ -57847,7 +57850,7 @@
    ],
    "branch": "claude/task/T892-web-update-store",
    "prompt": "kit/prompts/T892.md",
-   "acceptance": "Step 11a's state is stored once per request and a closed 11a is never asked again; one store writes the 'web_chat' update address, the channel (Email or Both) and her conversation address in the caller's one transaction, all or none; a malformed address stores nothing; an under-13 purge after a store leaves no row in `privacy.update_email` or `privacy.conversation_email`; no homeowner outbox row is queued; the new file is at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds."
+   "acceptance": "Step 11a's state is stored once per request and a closed 11a is never asked again; one store writes the 'web_chat' update address, the channel (Email or Both) and her conversation address in the caller's one transaction, all or none; a malformed address stores nothing; an under-13 purge after a store leaves no row in `privacy.update_email` or `privacy.conversation_email`; no homeowner outbox row is queued; the new file is at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds. D-6221: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-11/web_update_store.rs.txt`); on main it does not compile only because it imports APIs that T862 and T874 add; align the calls, not the assertions (`docs/handoff/drafts/TESTS-11/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T878",
