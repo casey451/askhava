@@ -1,21 +1,21 @@
 # Ask Hava build status
 
-Updated 2026-12-01T06:06:41Z by runner 20742a25c367 (actions).
+Updated 2026-12-01T06:21:58Z by runner 7b8264a98c6f (actions).
 
 **Building: T937 in progress since 05:52Z; 726 of 873 done; week 62% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 726 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T937 claimed 05:52Z, lease until 09:01Z; lane 2: T938 claimed 05:28Z, lease until 08:55Z
+- **Lane:** lane 1: T937 claimed 05:52Z, lease until 09:21Z; lane 2: T938 claimed 05:28Z, lease until 08:55Z
 - **Week:** 62% used, 68.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:06Z, 0 min before this update
+- **Last run:** 06:07Z, 14 min before this update
 - **Keeper:** last ran 06:06Z, next wake 08:57Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T940 (since 2026-12-01T05:52:22Z, no attempt used; a plan change fixes it): T940: prompt kit/prompts/T940.md is missing; run scripts/gen_prompts.py; T940: branch claude/task/T940-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
-- Strict plan check red: 7 problem(s) on tasks still to run (+371 on DONE tasks); first: T923: stored context_pct 37% but it measures 42%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+371 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -71,28 +71,28 @@ Updated 2026-12-01T06:06:41Z by runner 20742a25c367 (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 442 of 736 (60.1%) · partial 285 · unstarted 9
-**Tasks merged (throughput only):** 726 of 865
+**Requirements verified:** 431 of 736 (58.6%) · partial 296 · unstarted 9
+**Tasks merged (throughput only):** 726 of 872
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 30 | 5 | 0 | 35 |
+| accessibility | 29 | 6 | 0 | 35 |
 | ai | 9 | 17 | 3 | 29 |
 | businesses | 30 | 27 | 1 | 58 |
 | calls | 9 | 16 | 0 | 25 |
 | consent | 19 | 16 | 0 | 35 |
-| fees | 19 | 33 | 0 | 52 |
+| fees | 17 | 35 | 0 | 52 |
 | intake | 11 | 32 | 1 | 44 |
-| job-cards | 16 | 8 | 0 | 24 |
+| job-cards | 15 | 9 | 0 | 24 |
 | licensing | 40 | 8 | 0 | 48 |
 | lifecycle | 21 | 7 | 0 | 28 |
 | messaging | 24 | 21 | 0 | 45 |
 | ops-recovery | 37 | 16 | 1 | 54 |
-| privacy | 10 | 21 | 0 | 31 |
+| privacy | 8 | 23 | 0 | 31 |
 | quiet-hours | 2 | 7 | 0 | 9 |
 | quotes-pick | 35 | 21 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 25 | 27 | 3 | 55 |
+| security | 20 | 32 | 3 | 55 |
 | terms | 35 | 0 | 0 | 35 |
 | website | 29 | 1 | 0 | 30 |
 | wording | 31 | 1 | 0 | 32 |
@@ -115,7 +115,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T937 (lease until 2026-12-01T09:01:58Z)
+- T937 (lease until 2026-12-01T09:21:58Z)
 - lane 2: T938 (lease until 2026-12-01T08:55:05Z)
 
 ## Last usage reading
