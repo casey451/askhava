@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T13:34:08Z by runner 3476ee15ce47 (actions).
+Updated 2026-12-01T13:35:02Z by runner 3476ee15ce47 (actions).
 
-**Building: T893 in progress since 12:42Z; 733 of 873 done; week 64% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T919 in progress since 12:44Z; 733 of 873 done; week 64% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 733 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T893 claimed 12:42Z, lease until 15:55Z; lane 2: T919 claimed 12:44Z, lease until 16:24Z
+- **Lane:** lane 2: T919 claimed 12:44Z, lease until 16:24Z
 - **Week:** 64% used, 64.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 13:25Z, 8 min before this update
+- **Last run:** 13:25Z, 9 min before this update
 - **Keeper:** last ran 13:11Z, next wake 15:58Z
 
 ## Needs attention
@@ -19,8 +19,9 @@ Updated 2026-12-01T13:34:08Z by runner 3476ee15ce47 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T893 | intake: the web page's ZIP step checks the chat session befo | MERGE_PENDING | 1 | 51 min | 13:34Z | merging main into the reviewed head conflicts in docs/architecture.md; a resync merges it in on this attempt (D-891) |
 | T941 | tests: J3's safe-mode STOP step counts opt-outs and confirma | MERGE_PENDING | 2 | 64 min | 12:57Z | PLAN GAP: outside ownership: kit/prompts/T941.md. The T941 edit rewrites tests/e2e/j3.ts:323 (`const mark = psql("SELECT |
-| T893 | intake: the web page's ZIP step checks the chat session befo | resync | 1 | 64 min | 12:29Z | merging main into the reviewed head conflicts in docs/architecture.md; a resync merges it in on this attempt (D-891) |
+| T893 | intake: the web page's ZIP step checks the chat session befo | resync | 1 | 64 min | 12:29Z |  |
 | T912 | intake: the INT-038 age check reads every own-school and gra | done | 2 | 66 min | 11:44Z | Reviewer 2 on head 0388b99f3b32010b00b3deafbf63b7522e3e9132 ended FINDINGS: / 1. app/intake/src/age_school.rs:87: a clau |
 | T862 | privacy: the email she types in her own conversation is kept | BLOCKED | 3 | 46 min | 11:39Z | Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings: / 1. app/privacy/ |
 | T923 | messaging and intake: CR-TEXT-RULES send-path and quiet-hour | BLOCKED | 2 | 59 min | 11:10Z | Budget stop after the fix round. Reviewer 1 finding (fixed in c833f0e74, not re-reviewed): app/intake/src/handlers.rs te |
@@ -124,8 +125,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T893 (lease until 2026-12-01T15:55:26Z)
+- nothing
 - lane 2: T919 (lease until 2026-12-01T16:24:59Z)
 
 ## Last usage reading
-- {"task": "T941", "at": "2026-12-01T12:57:34Z", "cache_creation_input_tokens": 50672, "output_tokens": 10835, "input_tokens": 70, "cache_read_input_tokens": 1037250}
+- {"task": "T893", "at": "2026-12-01T13:34:05Z", "input_tokens": 47, "output_tokens": 6577, "cache_creation_input_tokens": 54354, "cache_read_input_tokens": 629645}
