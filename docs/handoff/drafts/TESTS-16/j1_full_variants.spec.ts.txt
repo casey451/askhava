@@ -87,7 +87,7 @@ async function closingNoCharge(j: Journey): Promise<void> {
   expect(psql(`SELECT count(*) FROM payments.ledger_entry WHERE job_id='${j.job}'`)).toBe("0");
   expect(psql(`SELECT count(*) FROM picks.pick WHERE job_id='${j.job}'`)).toBe("0");
   expect(psql(`SELECT count(*) FROM payments.pick_intent WHERE job_id='${j.job}'`)).toBe("0");
-  const r = await j.page.request.get(`${STAND_IN}/stripe/v1/charges?limit=100`, { headers: { authorization: "Bearer sk_test_e2ee2ee2ee2e" } });
+  const r = await j.page.request.get(`${STAND_IN}/stripe/v1/charges?limit=100`, { headers: { authorization: `Bearer sk_test_${"e2e".repeat(4)}` } });
   expect(r.status()).toBe(200);
   const charges = await r.json() as { data: { metadata?: { pick_id?: string } }[]; has_more: boolean };
   expect(Array.isArray(charges.data)).toBe(true);

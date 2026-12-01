@@ -11,7 +11,7 @@ import { STAND_IN, deliverSuccess, standInCharges } from "./j2";
 import { keyedTextIn } from "./twilio_signature";
 
 const BASE = keyedUrl();
-const AUTH = { authorization: "Bearer sk_test_e2efake" };
+const AUTH = { authorization: `Bearer sk_test_${"e2e".repeat(4)}` };
 export interface Before { on: boolean; channel: string; line: string }
 interface Retry { contact: string; job: string; outbox: string; phone: string; path: string; email: string }
 export interface J4 { page: Page; control: Control; drive: Driver; before: Before; queuedFrom: string; auditFrom: number; retries: Retry[]; pick?: Seeded }

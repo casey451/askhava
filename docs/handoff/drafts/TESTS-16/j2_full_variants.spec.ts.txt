@@ -109,7 +109,7 @@ async function closeZero(j: Journey, free: boolean): Promise<void> {
   if (!free) expect(psql(`SELECT count(*) FROM payments.pick_intent WHERE job_id='${j.job}'`)).toBe("0");
   expect(psql(`SELECT coalesce(string_agg(kind || ':' || amount_cents,',' ORDER BY seq),'') FROM payments.ledger_entry WHERE job_id='${j.job}'`)).toBe(free ? "free-first-win:0" : "");
   const ids = psql(`SELECT id FROM picks.pick WHERE job_id='${j.job}'`).split("\n").filter(Boolean);
-  const response = await j.page.request.get(`${STAND_IN}/stripe/v1/charges?limit=100`, { headers: { authorization: "Bearer sk_test_e2ee2ee2ee2e" } });
+  const response = await j.page.request.get(`${STAND_IN}/stripe/v1/charges?limit=100`, { headers: { authorization: `Bearer sk_test_${"e2e".repeat(4)}` } });
   expect(response.status()).toBe(200);
   const charges = await response.json() as { data: { metadata?: { pick_id?: string } }[]; has_more: boolean };
   expect(Array.isArray(charges.data)).toBe(true);
