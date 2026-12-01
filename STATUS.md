@@ -1,40 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-01T19:53:02Z by runner b1c8803d6580 (actions).
+Updated 2026-12-01T19:55:44Z by runner f92842f84aec (manual).
 
-**Building: T734 in progress since 19:49Z; 741 of 873 done; week 67% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T734 in progress since 19:49Z; 741 of 886 done; week 67% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 741 of 873 build tasks (owner gates not counted)
+- **Tasks done:** 741 of 886 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T734 claimed 19:49Z, lease until 22:52Z; lane 2: T657 claimed 19:07Z, lease until 22:53Z; lane 3: T849 claimed 19:06Z, lease until 22:51Z
 - **Week:** 67% used, 58.2M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 19:52Z, 0 min before this update
+- **Last run:** 19:53Z, 2 min before this update
 - **Keeper:** last ran 18:56Z, next wake 19:16Z
 
 ## Needs attention
-- BLOCKED T862: Ci: failure; Coverage: cancelled
-Coverage failed at step: Branch coverage (cargo llvm-cov on the pinned nightly)
-test td_pick_71_web_chat_never_picks ... ok
-test td_pick_71_two_jobs_ready_ask_which ... ok
-test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.28s
-     Running tests/voice_confirm_line.rs (target/llvm-cov-target/debug/build/askhava-server/87ee67a0ebe8fe1b/out/voice_confirm_line-87ee67a0ebe8fe1b)
-running 6 tests
-test td_call_17_a_closed_read_back_line_connects_nobody ... ok
-test td_call_17_a_line_opened_after_the_read_back_is_never_connected ... ok
-test td_call_17_a_resent_read_back_turn_reads_back_the_bound_line ... ok
-test td_call_17_a_line_no_longer_the_callers_business_connects_nobody ... ok
-test td_call_17_a_try_that_read_nothing_back_connects_nobody ... ok
-test td_call_17_the_confirm_connects_exactly_the_line_read_back ... ok
-test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.06s
-     Running tests/web_chat_after_code.rs (target/llvm-cov-target/debug/build/askhava-server/d308e3c918ebaf7a/out/web_chat_after_code-d308e3c918ebaf7a)
-running 4 tests
-##[error]The operation was canceled.
-Ci failed at step: All five jobs passed
-Checks: success, Lint and slow tests: success, Python: success, Coverage: cancelled, E2e: success
-##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 9 problem(s) on tasks still to run (+377 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+378 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -78,6 +58,7 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: cancel
 | T917 | privacy: the scrubber's age guard never lets a phone or addr | done | 2 | 90 min | 20:12Z | Reviewer 2 on head 01222a4bc7afb6c4a84712392fa72ad423ae249f: both earlier findings fixed, but two new findings: / 1. app |
 
 ### Plan and harness merges on main
+- 19:55Z Plan: T862 a5 (D-6322); Gate C tasks, CI speed, DRAFTS-18 (D-6323); four lanes (D-6324) (#1663)
 - 17:45Z Plan: T849 a9 (D-6303); TESTS-CALLS and review rulings (D-6304); PF-NEXT8J (D-6305); PF-NEXT8K (D-6311) (#1656)
 - 12:54Z Plan: PF-NEXT8I fixes, T862 allowlist, T923 finish plan, STEPUP closed (D-6292 to D-6297) (#1649)
 - 11:44Z Plan: T941 cites the J3 test, not the line it rewrites (D-6286) (#1646)
@@ -99,31 +80,31 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: cancel
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 435 of 736 (59.1%) · partial 292 · unstarted 9
-**Tasks merged (throughput only):** 741 of 873
+**Requirements verified:** 287 of 736 (39.0%) · partial 440 · unstarted 9
+**Tasks merged (throughput only):** 741 of 886
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 29 | 6 | 0 | 35 |
-| ai | 9 | 17 | 3 | 29 |
-| businesses | 30 | 27 | 1 | 58 |
-| calls | 9 | 16 | 0 | 25 |
-| consent | 19 | 16 | 0 | 35 |
-| fees | 19 | 33 | 0 | 52 |
-| intake | 11 | 32 | 1 | 44 |
-| job-cards | 15 | 9 | 0 | 24 |
-| licensing | 40 | 8 | 0 | 48 |
-| lifecycle | 21 | 7 | 0 | 28 |
-| messaging | 24 | 21 | 0 | 45 |
-| ops-recovery | 36 | 17 | 1 | 54 |
-| privacy | 8 | 23 | 0 | 31 |
-| quiet-hours | 4 | 5 | 0 | 9 |
-| quotes-pick | 35 | 21 | 0 | 56 |
+| accessibility | 18 | 17 | 0 | 35 |
+| ai | 7 | 19 | 3 | 29 |
+| businesses | 20 | 37 | 1 | 58 |
+| calls | 7 | 18 | 0 | 25 |
+| consent | 12 | 23 | 0 | 35 |
+| fees | 15 | 37 | 0 | 52 |
+| intake | 10 | 33 | 1 | 44 |
+| job-cards | 11 | 13 | 0 | 24 |
+| licensing | 21 | 27 | 0 | 48 |
+| lifecycle | 18 | 10 | 0 | 28 |
+| messaging | 22 | 23 | 0 | 45 |
+| ops-recovery | 14 | 39 | 1 | 54 |
+| privacy | 3 | 28 | 0 | 31 |
+| quiet-hours | 2 | 7 | 0 | 9 |
+| quotes-pick | 19 | 37 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 21 | 31 | 3 | 55 |
-| terms | 35 | 0 | 0 | 35 |
-| website | 29 | 1 | 0 | 30 |
-| wording | 31 | 1 | 0 | 32 |
+| security | 8 | 44 | 3 | 55 |
+| terms | 28 | 7 | 0 | 35 |
+| website | 16 | 14 | 0 | 30 |
+| wording | 26 | 6 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 

@@ -126499,7 +126499,7 @@
     "T911",
     "T917"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 4,
    "slug": "conversation-email",
    "type": "build",
@@ -126513,8 +126513,8 @@
     5959,
     5960
    ],
-   "reason": "Ci: failure; Coverage: cancelled\nCoverage failed at step: Branch coverage (cargo llvm-cov on the pinned nightly)\ntest td_pick_71_web_chat_never_picks ... ok\ntest td_pick_71_two_jobs_ready_ask_which ... ok\ntest result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.28s\n     Running tests/voice_confirm_line.rs (target/llvm-cov-target/debug/build/askhava-server/87ee67a0ebe8fe1b/out/voice_confirm_line-87ee67a0ebe8fe1b)\nrunning 6 tests\ntest td_call_17_a_closed_read_back_line_connects_nobody ... ok\ntest td_call_17_a_line_opened_after_the_read_back_is_never_connected ... ok\ntest td_call_17_a_resent_read_back_turn_reads_back_the_bound_line ... ok\ntest td_call_17_a_line_no_longer_the_callers_business_connects_nobody ... ok\ntest td_call_17_a_try_that_read_nothing_back_connects_nobody ... ok\ntest td_call_17_the_confirm_connects_exactly_the_line_read_back ... ok\ntest result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.06s\n     Running tests/web_chat_after_code.rs (target/llvm-cov-target/debug/build/askhava-server/d308e3c918ebaf7a/out/web_chat_after_code-d308e3c918ebaf7a)\nrunning 4 tests\n##[error]The operation was canceled.\nCi failed at step: All five jobs passed\nChecks: success, Lint and slow tests: success, Python: success, Coverage: cancelled, E2e: success\n##[error]Process completed with exit code 1.",
-   "last_failure": "Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings:\n1. app/privacy/src/conversation_email.rs:98 words_of resets open-quote state per line, so a multi-line quotation with the cue on a middle line is captured (The shop wrote: \"Hello,\\nmy email is shop@example.com\\nThanks\"). Carry quote state across lines; add English and Spanish multi-line cases to no_other_address_is_taken.\n2. conversation_email.rs:79-81 second-address check ignores spelled-out addresses (kid at gmail.com, kid at gmail dot com) that scrub::mark_spelled_emails (scrub.rs:1042) recognises; D-5996 says any second address refuses. Refuse on a spelled run too; add both cases as tests.\n3. conversation_email.rs:87 forwarded() only blocks > and Fwd:; FW: and Re: and Spanish RV: are taken. Add FW:/RV: or log a decision.\nre-queued after plan fix D-6292: PR #1649 merged: capture rule narrowed to a whole-message allowlist (Fable); continue from claude/wip/T862-a3",
+   "reason": null,
+   "last_failure": "Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings:\n1. app/privacy/src/conversation_email.rs:98 words_of resets open-quote state per line, so a multi-line quotation with the cue on a middle line is captured (The shop wrote: \"Hello,\\nmy email is shop@example.com\\nThanks\"). Carry quote state across lines; add English and Spanish multi-line cases to no_other_address_is_taken.\n2. conversation_email.rs:79-81 second-address check ignores spelled-out addresses (kid at gmail.com, kid at gmail dot com) that scrub::mark_spelled_emails (scrub.rs:1042) recognises; D-5996 says any second address refuses. Refuse on a spelled run too; add both cases as tests.\n3. conversation_email.rs:87 forwarded() only blocks > and Fwd:; FW: and Re: and Spanish RV: are taken. Add FW:/RV: or log a decision.\nre-queued after plan fix D-6292: PR #1649 merged: capture rule narrowed to a whole-message allowlist (Fable); continue from claude/wip/T862-a3\nre-queued after plan fix D-6322: Plan fix D-6322 (PR #1663 merged): attempt 4 passed both reviews and every check except Coverage, cancelled at its 40-minute limit under runner contention (chance; web_chat_after_code passes in 4 s on the head). Keep the reviewed head on claude/task/T862-conversation-email (4131c45): merge main, rerun the checks, change nothing else unless a check fails, hand in.",
    "history": [
     {
      "attempt": 1,
@@ -126678,6 +126678,19 @@
      "plan_head": "5ac40a3ddc223bd734b3f087ae06c7666a6ee6a4",
      "plan_then": "f491f069e83a3197ebaa59673cb62921cdac4ced05dad1bc65453b18548b2b7c",
      "plan_now": "007760f9a2b3e2236cd2bf78d0da5053368f5742654a5da5900b09660fe479e3"
+    },
+    {
+     "at": "2026-12-01T19:55:44Z",
+     "reason": "Plan fix D-6322 (PR #1663 merged): attempt 4 passed both reviews and every check except Coverage, cancelled at its 40-minute limit under runner contention (chance; web_chat_after_code passes in 4 s on the head). Keep the reviewed head on claude/task/T862-conversation-email (4131c45): merge main, rerun the checks, change nothing else unless a check fails, hand in.",
+     "by": "manual-074ab39362ef",
+     "was": "Ci: failure; Coverage: cancelled\nCoverage failed at step: Branch coverage (cargo llvm-cov on the pinned nightly)\ntest td_pick_71_web_chat_never_picks ... ok\ntest td_pick_71_two_jobs_ready_ask_which ... ok\ntest result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.28s\n     Running tests/voice_confirm_line.rs (target/llvm-cov-target/debug/build/askhava-server/87ee67a0ebe8fe1b/out/voice_confirm_line-87ee67a0ebe8fe1b)\nrunning 6 tests\ntest td_call_17_a_closed_read_back_line_connects_nobody ... ok\ntest td_call_17_a_line_opened_after_the_read_back_is_never_connected ... ok\ntest td_call_17_a_resent_read_back_turn_reads_back_the_bound_line ... ok\ntest td_call_17_a_line_no_longer_the_callers_business_connects_nobody ... ok\ntest td_call_17_a_try_that_read_nothing_back_connects_nobody ... ok\ntest td_call_17_the_confirm_connects_exactly_the_line_read_back ... ok\ntest result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.06s\n     Running tests/web_chat_after_code.rs (target/llvm-cov-target/debug/build/askhava-server/d308e3c918ebaf7a/out/web_chat_after_code-d308e3c918ebaf7a)\nrunning 4 tests\n##[error]The operation was canceled.\nCi failed at step: All five jobs passed\nChecks: success, Lint and slow tests: success, Python: success, Coverage: cancelled, E2e: success\n##[error]Process completed with exit code 1.",
+     "attempts": 4,
+     "plan_fix": "D-6322",
+     "plan_since": "2026-12-01T15:15:54Z",
+     "plan_base": "c6f33ae4b6ae988683580bc19ef63967d22ff935",
+     "plan_head": "f92842f84aec7d3257c3660b089eb58b2cfc5d5a",
+     "plan_then": "007760f9a2b3e2236cd2bf78d0da5053368f5742654a5da5900b09660fe479e3",
+     "plan_now": "9ba16ec2f0ab213513eadcd5728145ba36a1bb4c6a55b189020cc854f848f3b4"
     }
    ],
    "progress": [
@@ -144835,7 +144848,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T19:53:02Z",
+ "updated_at": "2026-12-01T19:55:44Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -144933,8 +144946,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "b1c8803d658081d5bbcaa278f48ac2c76348ef35",
- "starter": "actions",
+ "runner_sha": "f92842f84aec7d3257c3660b089eb58b2cfc5d5a",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "e30ff73aad38ba8bd58653403b030477685d30e5",
