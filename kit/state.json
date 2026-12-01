@@ -109667,12 +109667,11 @@
      }
     }
    ],
-   "reviewed_sha": "f795e4bf0098ddc0bc5b685ae3aef2bdb78abbc1",
+   "reviewed_sha": "e6131831dfe0eb63c3bafd5440ba534db1087d4c",
    "review_lease": {
     "task": "T734",
-    "session": "actions-45972737807",
-    "expires": "2026-11-27T12:27:02Z",
-    "lane": "4"
+    "session": "actions-46706833736",
+    "expires": "2026-12-02T00:31:15Z"
    },
    "branch": "claude/task/T734-business-leave-served",
    "auto_merge": {
@@ -109680,17 +109679,6 @@
     "why": "auto-merge on #1504 (gh pr merge)",
     "head": "f795e4bf0098ddc0bc5b685ae3aef2bdb78abbc1"
    },
-   "update_merges": [
-    {
-     "from": "9e2f05934667b9b70a454dfbd01ae8cbfe90d0fa",
-     "to": "f795e4bf0098ddc0bc5b685ae3aef2bdb78abbc1",
-     "main": "7678ecacb5043be1b3f859b7373db32ceacc063e",
-     "how": "hand-in",
-     "at": "2026-11-27T12:11:21Z"
-    }
-   ],
-   "update_waiting_since": null,
-   "update_push_failures": null,
    "runner_closed_prs": [
     1504
    ],
@@ -109745,7 +109733,8 @@
      "attempt": 4,
      "note": "approved e6131831; done: reviews; next: --after smoke pending; tests: ok; turns: 6"
     }
-   ]
+   ],
+   "head_check_since": null
   },
   {
    "id": "T735",
@@ -145555,7 +145544,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T21:54:37Z",
+ "updated_at": "2026-12-01T22:01:25Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -145653,7 +145642,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "378fd9b1571cda686be00091454c61d3e4018f9d",
+ "runner_sha": "e6131831dfe0eb63c3bafd5440ba534db1087d4c",
  "starter": "actions",
  "smoke_runs": [
   {
