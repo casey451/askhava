@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-01T17:48:15Z by runner 95de1bdc3c7b (actions).
+Updated 2026-12-01T17:50:19Z by runner 95de1bdc3c7b (actions).
 
 **Building: T916 in progress since 17:19Z; 738 of 873 done; week 66% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-01T17:48:15Z by runner 95de1bdc3c7b (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T916 claimed 17:19Z, lease until 20:35Z; lane 2: T920 claimed 17:23Z, lease until 20:43Z
 - **Week:** 66% used, 60.2M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:45Z, 2 min before this update
+- **Last run:** 17:48Z, 1 min before this update
 - **Keeper:** last ran 16:43Z, next wake 19:40Z
 
 ## Needs attention
@@ -98,7 +98,6 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: cancel
 - 20:10Z Plan: T922, T923 texting-rule fixes, vectors first (D-6192) (#1609)
 - 19:47Z Plan: T918, T919, T921 in claim_first right after T917 (D-6191) (#1608)
 - 19:37Z Plan: AGEFIX T918/T919 (D-6186); DRAFTS-16 + T920 (D-6187); T921 (D-6188); D-6189 (#1606)
-- 17:49Z Plan: delta re-review on (D-6173); T917 acceptance fixes (D-6174); TOKEN-STUDY rulings (D-6175) (#1603)
 
 ## Progress (requirements verified)
 
