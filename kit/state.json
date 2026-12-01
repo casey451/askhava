@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T920",
+ "current": "T849",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -124766,13 +124766,13 @@
     "T890",
     "T941"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 8,
    "slug": "clock-composition",
    "type": "build",
    "stage": "5",
-   "attempt_started_at": "2026-12-01T14:41:31Z",
-   "lane": "1",
+   "attempt_started_at": "2026-12-01T19:06:44Z",
+   "lane": "3",
    "decision_ids": [
     5902,
     5903,
@@ -125314,28 +125314,7 @@
      "plan_now": "fba8943ff8c34d405a40f0e3762ebe7159b40a27da9bdf3be1ef3c3cfc6e5596"
     }
    ],
-   "progress": [
-    {
-     "at": "2026-12-01T14:43:15Z",
-     "attempt": 8,
-     "note": "merge wip into a8; done: merged origin/claude/wip/T849-a7, conflicts resolved keeping both; next: rust checks then full e2e; tests: not run; turns: 10"
-    },
-    {
-     "at": "2026-12-01T14:56:41Z",
-     "attempt": 8,
-     "note": "full e2e; done: merge, clock_composition 7 pass, full e2e fresh db 257 passed; next: clippy, docs, commit, prehandin; tests: 257 e2e pass, 7 rust pass; turns: 25"
-    },
-    {
-     "at": "2026-12-01T15:22:29Z",
-     "attempt": 8,
-     "note": "worker done; done: T849 a8 committed; next: suites then reviewer; tests: e2e 257 pass; turns: 3"
-    },
-    {
-     "at": "2026-12-01T15:25:34Z",
-     "attempt": 8,
-     "note": "reviewing T849 src diff done, reading clock_composition tests"
-    }
-   ],
+   "progress": [],
    "update_merges": [
     {
      "from": "0823adee161780215379dc58fec80a6b683f5885",
@@ -135529,7 +135508,7 @@
    "cache_creation_input_tokens": 251991,
    "output_tokens": 50399
   },
-  "source": "session_reading 2026-12-01T16:42:52Z (week)",
+  "source": "session_reading 2026-12-01T18:55:27Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -143848,8 +143827,8 @@
     "last_model": "claude-sonnet-5-5"
    },
    "T849": {
-    "estimated_bytes": 342377,
-    "estimated_tokens": 958000,
+    "estimated_bytes": 342634,
+    "estimated_tokens": 958990,
     "usage_counting": "message_id",
     "cache_creation_input_tokens": 1400949,
     "output_tokens": 320198,
@@ -144720,7 +144699,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T19:06:26Z",
+ "updated_at": "2026-12-01T19:07:01Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -144818,25 +144797,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "f6e6d76ea94f37b09273cfee7526947f48dabb5a",
- "starter": "manual",
+ "runner_sha": "8c3a64d14803ef2dd7683ecf2a85e013cd0f7f90",
+ "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "3d7414e09e7cf1e781d7313ba898311be7653c39",
-   "ok": true,
-   "at": "2026-12-01T07:32:09Z",
-   "why": "start routine (ancestry reuse of 5a152c3b342b, 2026-12-01T06:42:34Z)",
-   "reused": "2026-12-01T06:42:34Z",
-   "base": "5a152c3b342b68d9755f9ef0713a5c88a11a14b5"
-  },
-  {
-   "sha": "64845676cb5cb7f858ef34e5f055e13a19b52cc4",
-   "ok": true,
-   "at": "2026-12-01T08:09:17Z",
-   "why": "start routine (ancestry reuse of 5a152c3b342b, 2026-12-01T06:42:34Z)",
-   "reused": "2026-12-01T06:42:34Z",
-   "base": "5a152c3b342b68d9755f9ef0713a5c88a11a14b5"
-  },
   {
    "sha": "f8d5eeb47838753f093ee828f356dc785e195457",
    "ok": true,
@@ -144978,24 +144941,39 @@
    "why": "start routine (ancestry reuse of 1e24ee4f1809, 2026-12-01T14:09:43Z)",
    "reused": "2026-12-01T14:09:43Z",
    "base": "1e24ee4f1809f5e508c350105ee32c7e7f4d3893"
+  },
+  {
+   "sha": "8c3a64d14803ef2dd7683ecf2a85e013cd0f7f90",
+   "ok": true,
+   "at": "2026-12-01T19:06:13Z",
+   "why": "start routine (pre-session, ancestor of f6e6d76ea94f)",
+   "seconds": 1110
+  },
+  {
+   "sha": "f6e6d76ea94f37b09273cfee7526947f48dabb5a",
+   "ok": true,
+   "at": "2026-12-01T19:06:44Z",
+   "why": "start routine (ancestry reuse of 8c3a64d14803, 2026-12-01T19:06:13Z)",
+   "reused": "2026-12-01T19:06:13Z",
+   "base": "8c3a64d14803ef2dd7683ecf2a85e013cd0f7f90"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T920 estimated 597k tokens (calibrated); week has 60.2M left (no five-hour budget, D-3056) after 1.8M still running in another lane (session_reading 2026-12-01T16:42:52Z (week)); claimed",
-  "at": "2026-12-01T17:23:36Z",
+  "last": "T849 estimated 959k tokens (calibrated); week has 60.0M left (no five-hour budget, D-3056) (session_reading 2026-12-01T18:55:27Z (week)); claimed",
+  "at": "2026-12-01T19:06:44Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 133821725,
+    "used": 134000000,
     "budget": 194000000,
-    "left": 60178275,
+    "left": 59999999,
     "resets_at": "2026-12-03T17:00:00Z"
    }
   },
-  "remaining_estimate": 353865888,
-  "projected_finish": "2026-12-14T11:50:02Z"
+  "remaining_estimate": 347854767,
+  "projected_finish": "2026-12-14T08:20:50Z"
  },
  "main_red_history": [
   {

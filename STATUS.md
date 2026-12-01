@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T19:06:26Z by runner f6e6d76ea94f (manual).
+Updated 2026-12-01T19:07:01Z by runner 8c3a64d14803 (actions).
 
-**Idle since 18:53Z; 740 of 873 done; week 67% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T849 in progress since 19:06Z; 740 of 873 done; week 67% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 740 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 18:53Z (no task in progress)
-- **Week:** 67% used, 60.2M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 19:02Z, 3 min before this update
+- **Lane:** lane 3: T849 claimed 19:06Z, lease until 22:06Z
+- **Week:** 67% used, 60.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
+- **Last run:** 19:06Z, 0 min before this update
 - **Keeper:** last ran 18:56Z, next wake 19:16Z
 
 ## Needs attention
@@ -101,36 +101,36 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: cancel
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 309 of 736 (42.0%) · partial 418 · unstarted 9
+**Requirements verified:** 435 of 736 (59.1%) · partial 292 · unstarted 9
 **Tasks merged (throughput only):** 740 of 873
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 18 | 17 | 0 | 35 |
-| ai | 7 | 19 | 3 | 29 |
-| businesses | 20 | 37 | 1 | 58 |
-| calls | 7 | 18 | 0 | 25 |
-| consent | 12 | 23 | 0 | 35 |
-| fees | 18 | 34 | 0 | 52 |
-| intake | 10 | 33 | 1 | 44 |
-| job-cards | 11 | 13 | 0 | 24 |
-| licensing | 29 | 19 | 0 | 48 |
-| lifecycle | 18 | 10 | 0 | 28 |
-| messaging | 22 | 23 | 0 | 45 |
-| ops-recovery | 16 | 37 | 1 | 54 |
-| privacy | 5 | 26 | 0 | 31 |
-| quiet-hours | 2 | 7 | 0 | 9 |
-| quotes-pick | 25 | 31 | 0 | 56 |
+| accessibility | 29 | 6 | 0 | 35 |
+| ai | 9 | 17 | 3 | 29 |
+| businesses | 30 | 27 | 1 | 58 |
+| calls | 9 | 16 | 0 | 25 |
+| consent | 19 | 16 | 0 | 35 |
+| fees | 19 | 33 | 0 | 52 |
+| intake | 11 | 32 | 1 | 44 |
+| job-cards | 15 | 9 | 0 | 24 |
+| licensing | 40 | 8 | 0 | 48 |
+| lifecycle | 21 | 7 | 0 | 28 |
+| messaging | 24 | 21 | 0 | 45 |
+| ops-recovery | 36 | 17 | 1 | 54 |
+| privacy | 8 | 23 | 0 | 31 |
+| quiet-hours | 4 | 5 | 0 | 9 |
+| quotes-pick | 35 | 21 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 8 | 44 | 3 | 55 |
-| terms | 28 | 7 | 0 | 35 |
-| website | 16 | 14 | 0 | 30 |
-| wording | 27 | 5 | 0 | 32 |
+| security | 21 | 31 | 3 | 55 |
+| terms | 35 | 0 | 0 | 35 |
+| website | 29 | 1 | 0 | 30 |
+| wording | 31 | 1 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-01T16:42:52Z (week)): week: 133.8M used, 60.2M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-14T11:50:02Z.
+- Pacing (session_reading 2026-12-01T18:55:27Z (week)): week: 134.0M used, 60.0M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-14T08:20:50Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -146,6 +146,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
+- lane 3: T849 (lease until 2026-12-01T22:06:44Z)
 
 ## Last usage reading
 - {"task": "T916", "at": "2026-12-01T18:53:58Z", "cache_read_input_tokens": 7537130, "input_tokens": 203, "cache_creation_input_tokens": 251991, "output_tokens": 50399}
