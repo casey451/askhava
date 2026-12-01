@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T05:29:12Z by runner d705209787c5 (actions).
+Updated 2026-12-01T05:29:40Z by runner 00e55f1aa6e9 (actions).
 
 **Building: T849 in progress since 05:13Z; 726 of 871 done; week 62% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 726 of 871 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T849 claimed 05:13Z, lease until 08:27Z; lane 2: T938 claimed 05:28Z, lease until 08:28Z; lane 3: T915 claimed 05:10Z, lease until 08:29Z
+- **Lane:** lane 1: T849 claimed 05:13Z, lease until 08:29Z; lane 2: T938 claimed 05:28Z, lease until 08:28Z; lane 3: T915 claimed 05:10Z, lease until 08:29Z
 - **Week:** 62% used, 68.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:28Z, 0 min before this update
+- **Last run:** 05:29Z, 0 min before this update
 - **Keeper:** last ran 05:17Z, next wake 05:37Z
 
 ## Needs attention
@@ -17,7 +17,7 @@ TXT-039 (docs/spec/messaging.md:43) says a homeowner text uses the English templ
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T923 (since 2026-12-01T05:15:49Z, no attempt used; a plan change fixes it): outside ownership: tests/integration/tests/pick_ended.rs, tests/integration/tests/pick_lapsed_email.rs, tests/integration/tests/pick_moved_text.rs
-- Strict plan check red: 8 problem(s) on tasks still to run (+372 on DONE tasks); first: T923: stored context_pct 37% but it measures 42%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+369 on DONE tasks); first: T923: stored context_pct 37% but it measures 42%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -113,7 +113,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T849 (lease until 2026-12-01T08:27:34Z)
+- T849 (lease until 2026-12-01T08:29:40Z)
 - lane 2: T938 (lease until 2026-12-01T08:28:20Z)
 - lane 3: T915 (lease until 2026-12-01T08:29:12Z)
 
