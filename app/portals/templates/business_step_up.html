@@ -2,7 +2,7 @@
 {#- The business step-up page (T364; SEC-038, A11Y-030, A11Y-031; D-3744, D-4045). A button sends
     a code to the member's own phone or email; the code form checks it. A wrong code puts "Error: "
     in the title and a focused summary first, linked to the field. Every form carries the CSRF
-    token and the same-site path to go back to. Forms post with novalidate and never disable their
+    token and the same-site path to go back to. The wait screen (D-6246) keeps the send form. Forms post with novalidate and never disable their
     button. -#}
 {% block title %}{% if screen == BusinessStepUpScreen::Wrong %}Error: {% endif %}Confirm it's you{% endblock %}
 {% block main %}<h1>Confirm it's you</h1>
@@ -15,6 +15,7 @@
 {% when BusinessStepUpScreen::Done %}<p id="step-up-done" role="status">That worked. You have 5 minutes to make your change. <a href="{{ back }}">Go back to your change</a>.</p>
 {% when BusinessStepUpScreen::Refused %}<p id="step-up-refused" role="status">You've asked for too many codes, so we didn't send or check one. Try again later today. <a href="{{ back }}">Go back to the page you came from</a>.</p>
 {% when BusinessStepUpScreen::Unavailable %}<p id="step-up-unavailable" role="status">We can't send codes right now, so nothing has changed. Try again in a little while. <a href="{{ back }}">Go back to the page you came from</a>.</p>
+{% when BusinessStepUpScreen::Wait %}<p id="step-up-wait" role="status">You just confirmed it's you on another browser or device. We can't send or check a code on this one yet. Wait 5 minutes, then ask for a new code.</p>
 {% when BusinessStepUpScreen::Ask %}{% endmatch %}<p>Some changes need a code first: changing someone's role, removing someone from your team, or changing your monthly limit. We send a code to your own phone, or to your sign-in email if you don't get texts from us. This way nobody else can change your team or your monthly limit.</p>
 {% if code_form %}<form method="post" action="{{ check_route }}" novalidate>
 <input type="hidden" name="csrf" value="{{ csrf }}">

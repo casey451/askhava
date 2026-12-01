@@ -14,6 +14,7 @@ The layer-8 crate for the homeowner, business and owner portals (`docs/architect
 - A notice link opens sign-in for its own person only, Guarded by `tests/integration/tests/notice_signin_link.rs`. More: `(never 8)` in NOTES.md.
 - The feedback share box is unticked on first view, has JOB-017's label, and no page offers a reward or says shown feedback is all of it: `feedback::tests`, `tests/e2e/feedback.spec.ts`.
 - A guarded change without a code from the last 5 minutes is refused and logged, at 4 minutes it passes, at 5:01 it is refused: `tests/security/tests/step_up.rs`.
+- SEC-038, D-6255: the step-up page says Fresh only for the session that passed; another session gets its own code or the Wait screen, never Fresh or a 500: `app/server/tests/step_up_two_sessions.rs`.
 - Billing and CSV equal the ledger's business lines with no PDF; Guarded by `business_portal::tests`. More: `(never 11)` in NOTES.md.
 - The release page prints the first name once, ends the details with the tip, never holds a phone: `job_release::tests`; signed out, nothing: `tests/e2e/business_portal.spec.ts`. More: `(never 12)` in NOTES.md.
 - `refuse_cross_site` is never layered over webhooks (their callers send no `Origin`).
