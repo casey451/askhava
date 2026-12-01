@@ -63,8 +63,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use askama::Template;
 use askhava_adapters::api::{
-    AdapterError, CardFacts, Charge, CodeChannel, ConfirmedIntent, IdempotencyKey, PaymentIntent,
-    PaymentsAdapter, SetUpIntent, VerifyAdapter,
+    AdapterError, CardFacts, CardRead, Charge, CodeChannel, ConfirmedIntent, IdempotencyKey,
+    PaymentIntent, PaymentsAdapter, SetUpIntent, VerifyAdapter,
 };
 use askhava_businesses::api::{ConfirmTerms, confirm_assent_line, members, record_confirm_terms};
 use askhava_core::api::Clock;
@@ -77,8 +77,8 @@ use askhava_payments::api::{
     FreeWinError, IntentStripe, PeriodJob, PickNow, PickedFee, Press, RecurringCap, ReleaseSink,
     SavedCard, Service, SetupIntentRequest, StoredPickFee, StripeRefund, StripeWebhook, Tier,
     VisitTier, Waiver, confirm_and_pay, end_intent_unless_charging, ensure_customer, fee_at_pick,
-    fee_terms_in_force, may_confirm as fee_terms_accepted, open_intent, pick_fee, save_card,
-    saved_cards,
+    fee_terms_in_force, may_confirm as fee_terms_accepted, open_intent, pick_fee,
+    record_card_fingerprint, save_card, saved_cards,
 };
 use askhava_picks::api::{Backup, ChosenTier, cant_take_job, end_for_fee_terms};
 use axum::Extension;
@@ -913,6 +913,18 @@ pub trait ApprovalSecret: Send + Sync {
     /// `pm_…`; by default unavailable.
     fn read_card<'a>(&'a self, _id: &'a str) -> Answer<'a, CardFacts> {
         Box::pin(async { Err(AdapterError::NotSent) })
+    }
+
+    /// FEE-011, D-6225 (T929): [`Self::read_card`] with Stripe's card fingerprint; by default
+    /// that read with no fingerprint (no key recorded). `server`'s Stripe client overrides it.
+    fn read_card_with_fingerprint<'a>(&'a self, id: &'a str) -> Answer<'a, CardRead> {
+        Box::pin(async move {
+            let facts = self.read_card(id).await?;
+            Ok(CardRead {
+                facts,
+                fingerprint: None,
+            })
+        })
     }
 
     /// FEE-048: creates and confirms a $0 Confirm's SetupIntent from `form` with
@@ -1895,7 +1907,14 @@ where
     let (outcome, client, kept) = confirm_once(route, settings, mine, (plan, attempt)).await?;
     let saved = match (&outcome, kept) {
         (ChargeOutcome::Succeeded(_), Some((method, charge))) => {
-            store_reported(route, mine, plan, (&method, &charge), attempt.now).await
+            store_reported(
+                route,
+                mine,
+                plan,
+                (&method, &charge),
+                (attempt.now, &settings.secret),
+            )
+            .await
         }
         _ => false,
     };
@@ -2044,42 +2063,68 @@ where
     else {
         return false;
     };
-    store_reported(route, mine, plan, (&method, &method), attempt.now).await
+    store_reported(route, mine, plan, (&method, &method), (attempt.now, secret)).await
 }
 
 /// FEE-014, FEE-015, SEC-038, D-073: stores `method` from Stripe's own report read for `read`
 /// (the charge, or the method itself), with the FEE-015 authorization accepted `now`; a non-card
 /// method, a bad field or a failed read stores nothing. The `pm_…` is never logged.
+///
+/// FEE-011, D-6225 (T929): a new or changed card's Stripe fingerprint is recorded first as the
+/// business's `card-fingerprint` entity key ([`card_key`]); a card whose key cannot be recorded
+/// is not stored, so no saved card is ever missing its key.
 async fn store_reported<S, R>(
     route: &ConfirmRoute<S, R>,
     mine: &Mine,
     plan: SavePlan,
     (method, read): (&str, &str),
-    now: Timestamp,
+    (now, secret): (Timestamp, &SecretString),
 ) -> bool {
-    let Ok(facts) = route.approval.read_card(read).await else {
+    let Ok(read) = route.approval.read_card_with_fingerprint(read).await else {
         tracing::warn!("saved card: Stripe's card read failed");
         return false;
     };
+    let facts = &read.facts;
     let Ok(card) = SavedCard::new(method, &facts.method_type, &facts.brand, &facts.last4) else {
         return false;
     };
     let Ok(mut db) = route.hooks.pool.acquire().await else {
         return false;
     };
-    let stored = match plan {
-        SavePlan::New => save_card(&mut db, mine.fee.business, &card, now)
-            .await
-            .is_ok(),
-        SavePlan::Change => change_saved_card(&mut db, &mine.who, &card, now)
-            .await
-            .is_ok(),
-        SavePlan::Not | SavePlan::NeedsCode => false,
-    };
+    let keyed = !plan.stores() || card_key(&mut db, secret, mine, read.fingerprint.as_ref()).await;
+    let stored = keyed
+        && match plan {
+            SavePlan::New => save_card(&mut db, mine.fee.business, &card, now)
+                .await
+                .is_ok(),
+            SavePlan::Change => change_saved_card(&mut db, &mine.who, &card, now)
+                .await
+                .is_ok(),
+            SavePlan::Not | SavePlan::NeedsCode => false,
+        };
     if !stored {
         tracing::warn!("saved card: not stored");
     }
     stored
+}
+
+/// FEE-011, D-151, D-6225 (T929): records `fingerprint` as the pick's business's entity key
+/// through `payments::api::record_card_fingerprint` (digest only, a shared card after a free win
+/// flagged for owner review there); `true` when recorded or when Stripe gave none.
+async fn card_key(
+    db: &mut PgConnection,
+    secret: &SecretString,
+    mine: &Mine,
+    fingerprint: Option<&SecretString>,
+) -> bool {
+    let Some(fingerprint) = fingerprint else {
+        return true;
+    };
+    let recorded = record_card_fingerprint(db, secret, mine.fee.business, fingerprint).await;
+    if recorded.is_err() {
+        tracing::warn!("saved card: card key not recorded");
+    }
+    recorded.is_ok()
 }
 
 /// T541 (FEE-014, SEC-038): `reply` with what became of a ticked save box: saved, not saved, or

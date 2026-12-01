@@ -185,7 +185,8 @@ async fn page(State(state): State<StepUp>, jar: CookieJar, Query(q): Query<BackQ
 }
 
 /// The step-up forms: the CSRF token, the path to go back to and, on a check, the code. Any other
-/// field name fails the parse, a 422 that does nothing (SEC-010).
+/// field name, or any field given twice, fails the parse, a 422 that does nothing (SEC-010,
+/// D-6246).
 #[derive(Debug, serde::Deserialize)]
 #[serde(try_from = "Vec<(String, String)>")]
 struct StepUpForm {
@@ -197,22 +198,26 @@ struct StepUpForm {
 impl TryFrom<Vec<(String, String)>> for StepUpForm {
     type Error = String;
 
-    /// Splits the posted pairs; refuses an unknown field name (SEC-010).
+    /// Splits the posted pairs; refuses an unknown field name or a repeated one, whichever value
+    /// comes first (SEC-010, D-6246).
     fn try_from(pairs: Vec<(String, String)>) -> Result<Self, String> {
-        let mut form = Self {
-            csrf: String::new(),
-            back: None,
-            code: String::new(),
-        };
+        let (mut csrf, mut back, mut code) = (None, None, None);
         for (name, value) in pairs {
-            match name.as_str() {
-                "csrf" => form.csrf = value,
-                "return" => form.back = Some(value),
-                "code" => form.code = value,
+            let slot = match name.as_str() {
+                "csrf" => &mut csrf,
+                "return" => &mut back,
+                "code" => &mut code,
                 _ => return Err(format!("unknown field `{name}`")),
+            };
+            if slot.replace(value).is_some() {
+                return Err(format!("repeated field `{name}`"));
             }
         }
-        Ok(form)
+        Ok(Self {
+            csrf: csrf.unwrap_or_default(),
+            back,
+            code: code.unwrap_or_default(),
+        })
     }
 }
 

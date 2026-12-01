@@ -1,0 +1,401 @@
+//! T892 / INT-050, TXT-018, TXT-034, INT-038; D-5995, D-5997, D-6037, D-6039.
+//! No assigned TD row. PostgreSQL, real verified web session; fake data only.
+//! BLOCKED: T892 has no draft or published public state/store API. Three explicit test adapters
+//! below must be wired at claim; they deliberately panic rather than fake a success or use ignores.
+//! T862 and T874's named public APIs are taken from their drafts and may not exist on main.
+use askhava_intake::api::rules::{AgeStop, Inbound, Settings};
+use askhava_intake::api::{
+    ChatError, ChatIn, ChatSettings, Checked, CodeStep, TextIn, chat_message, check_code,
+    send_code, start_chat, stop_if_under_18_for_page,
+};
+use askhava_integration::set_app_role;
+use askhava_messaging::api::{Language, UpdateChannel, update_channel};
+use askhava_privacy::api::{Vault, read_conversation_for_pick_code, read_update_address};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use secrecy::{ExposeSecret, SecretString};
+use sqlx::types::Uuid;
+use sqlx::{Connection, PgConnection};
+type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;
+const RIGHT: &str = "246810";
+const ADDRESS: &str = "zelda@example.com";
+const REPLACEMENT: &str = "zelda.other@example.com";
+/// The fake code step: [`RIGHT`] is the right code; nothing leaves the test.
+struct FakeVerify;
+impl CodeStep for FakeVerify {
+    /// Fake send; no provider.
+    async fn send(&self, _number: &SecretString, _key: &str) -> Result<(), ChatError> {
+        Ok(())
+    }
+    /// Match only the fixture code.
+    async fn check(&self, _number: &SecretString, code: &str) -> Result<bool, ChatError> {
+        Ok(code == RIGHT)
+    }
+}
+/// Fake idempotency secret.
+fn secret() -> SecretString {
+    SecretString::from("test-only-id-secret-not-a-real-key".to_owned())
+}
+/// Fake vault keys.
+fn vault() -> Vault {
+    let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
+    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    Vault::new(&key(0x31), &key(0x32), &url).expect("vault")
+}
+/// Fixture clock.
+fn at(minute: i64) -> Timestamp {
+    let start: Timestamp = "2026-11-02T17:00:00Z".parse().expect("instant");
+    start + jiff::SignedDuration::from_mins(minute)
+}
+/// Fake browser session key.
+fn key(n: u8) -> SecretString {
+    SecretString::from(format!("fake-session-key-{n:02}"))
+}
+/// Session `k`'s fake number, 928 555 01xx.
+fn phone(k: u8) -> String {
+    format!("928-555-01{k:02}")
+}
+/// A verified web-chat request on fake number `phone(k)`: (request, session, contact).
+async fn web(db: &mut PgConnection, k: u8) -> (Uuid, Uuid, Uuid) {
+    let (secret, vault) = (secret(), vault());
+    let session = start_chat(db, &key(k), None, at(0)).await.expect("start");
+    let first = ChatIn {
+        message_id: Uuid::from_u128(0x8570_0000 + u128::from(k)),
+        words: "my sink leaks",
+        received_at: at(1),
+    };
+    let s = ChatSettings {
+        language: Language::En,
+        settings: Settings::default(),
+        ip: None,
+    };
+    chat_message(db, &secret, &key(k), &first, s.settings)
+        .await
+        .expect("message");
+    let number = SecretString::from(phone(k));
+    send_code(db, (&vault, &FakeVerify), &key(k), &number, at(2))
+        .await
+        .expect("send");
+    let checked = check_code(
+        db,
+        (&secret, &vault, &FakeVerify),
+        &key(k),
+        (&number, RIGHT),
+        (s, at(3)),
+    )
+    .await
+    .expect("check");
+    let Checked::Verified(request, _) = checked else {
+        panic!("not verified")
+    };
+    let contact: Uuid =
+        sqlx::query_scalar("SELECT contact_id FROM intake.web_chat_session WHERE id = $1")
+            .bind(session)
+            .fetch_one(&mut *db)
+            .await
+            .expect("contact");
+    (request, session, contact)
+}
+/// Test-side logical marker names, not a claim about T892's Rust API or SQL codes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Mark {
+    Asked,
+    ForEmail,
+    ForBoth,
+    BadAddress,
+    TextUnavailable,
+    Closed,
+}
+/// Apply one state transition through the task's eventual public API.
+async fn mark(_db: &mut PgConnection, _request: Uuid, _message: Uuid, _mark: Mark) {
+    // BLOCKED: kit/prompts/T892.md:9 specifies behavior but not names, arguments, marker codes
+    // or result type. Wire to T892's exported writer; do not implement production logic here.
+    panic!("BLOCKED: wire T892's public state writer");
+}
+/// Read a marker through the task's eventual public state reader.
+async fn has_mark(_db: &mut PgConnection, _request: Uuid, _mark: Mark) -> bool {
+    // BLOCKED: kit/prompts/T892.md:9 has no public state reader signature or state shape.
+    // Map the production result to this test's logical marker; do not query SQL as a substitute.
+    panic!("BLOCKED: wire T892's public state reader");
+}
+/// Drive T892's one store (including shape check) in the caller's connection/transaction.
+async fn store(
+    _db: &mut PgConnection,
+    _contact: Uuid,
+    _typed: &str,
+    _channel: UpdateChannel,
+    _minute: i64,
+) -> bool {
+    // BLOCKED: no T892 draft or store signature; wire its public combined store here, not the
+    // three component calls. Map accepted/rejected to bool; unexpected DB errors must fail.
+    panic!("BLOCKED: wire T892's public combined address store");
+}
+/// Verified web-chat request, session and contact, running under the application role.
+async fn fixture(db: &mut PgConnection, k: u8) -> (Uuid, Uuid, Uuid) {
+    set_app_role(db).await.expect("app role");
+    let ids = web(db, k).await;
+    assert_eq!(outbox(db, ids.2).await, 0, "web fixture has no SMS");
+    ids
+}
+/// Count rows for a request; marker codes are deliberately not guessed.
+async fn markers(db: &mut PgConnection, request: Uuid) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM intake.intake_answer WHERE conversation_id = $1")
+        .bind(request)
+        .fetch_one(db)
+        .await
+        .expect("marker count")
+}
+/// A transition writes one row; the same POST ID and a second distinct POST write no more.
+async fn once(db: &mut PgConnection, request: Uuid, marker: Mark, n: u128) {
+    let before = markers(db, request).await;
+    let mut tx = db.begin().await.expect("caller transaction");
+    assert!(!has_mark(&mut tx, request, marker).await, "not yet stored");
+    mark(&mut tx, request, Uuid::from_u128(n), marker).await;
+    assert!(has_mark(&mut tx, request, marker).await, "read back marker");
+    assert_eq!(markers(&mut tx, request).await, before + 1);
+    mark(&mut tx, request, Uuid::from_u128(n), marker).await;
+    assert_eq!(
+        markers(&mut tx, request).await,
+        before + 1,
+        "same POST no duplicate"
+    );
+    mark(&mut tx, request, Uuid::from_u128(n + 100), marker).await;
+    assert_eq!(
+        markers(&mut tx, request).await,
+        before + 1,
+        "once per request"
+    );
+    tx.commit().await.expect("caller commit");
+    assert!(has_mark(db, request, marker).await, "durable marker");
+    assert_eq!(markers(db, request).await, before + 1);
+}
+/// Count actual homeowner outbox writes, regardless of template or delivery state.
+async fn outbox(db: &mut PgConnection, contact: Uuid) -> i64 {
+    count(db, "SELECT count(*) FROM messaging.outbox WHERE recipient_id = $1 AND recipient_kind = 'homeowner'", contact).await
+}
+/// SQLx 0.9 requires static SQL; every query is a fixed literal.
+async fn count(db: &mut PgConnection, sql: &'static str, id: Uuid) -> i64 {
+    sqlx::query_scalar(sql)
+        .bind(id)
+        .fetch_one(db)
+        .await
+        .expect("count")
+}
+/// Counts of the two address tables and explicit channel row, not default-channel fallbacks.
+async fn rows(db: &mut PgConnection, contact: Uuid) -> (i64, i64, i64) {
+    let updates = count(
+        db,
+        "SELECT count(*) FROM privacy.update_email WHERE contact_id = $1",
+        contact,
+    )
+    .await;
+    let conversation = count(
+        db,
+        "SELECT count(*) FROM privacy.conversation_email WHERE contact_id = $1",
+        contact,
+    )
+    .await;
+    let channel = count(
+        db,
+        "SELECT count(*) FROM messaging.update_channel WHERE recipient_id = $1",
+        contact,
+    )
+    .await;
+    (updates, conversation, channel)
+}
+/// Verify sealed rows, the exact source, and the explicit channel in the current transaction.
+async fn stored(db: &mut PgConnection, contact: Uuid, typed: &str, channel: UpdateChannel) {
+    assert_eq!(rows(db, contact).await, (1, 1, 1));
+    let (source, email): (String, Vec<u8>) =
+        sqlx::query_as("SELECT source, email FROM privacy.update_email WHERE contact_id = $1")
+            .bind(contact)
+            .fetch_one(&mut *db)
+            .await
+            .expect("update row");
+    let conversation: Vec<u8> =
+        sqlx::query_scalar("SELECT email FROM privacy.conversation_email WHERE contact_id = $1")
+            .bind(contact)
+            .fetch_one(&mut *db)
+            .await
+            .expect("conversation row");
+    assert_eq!(source, "web_chat");
+    for sealed in [&email, &conversation] {
+        assert!(sealed.len() > typed.len());
+        assert!(
+            !sealed
+                .windows(typed.len())
+                .any(|part| part == typed.as_bytes()),
+            "not plaintext"
+        );
+    }
+    assert_ne!(email, conversation, "distinct vault ciphertexts");
+    assert_eq!(update_channel(db, contact).await.expect("channel"), channel);
+    assert_eq!(outbox(db, contact).await, 0);
+}
+/// Real authorized readers verify both seals open to the intended value after commit.
+async fn opened(db: &mut PgConnection, contact: Uuid, typed: &str) {
+    let update = read_update_address(db, &vault(), contact)
+        .await
+        .expect("update read")
+        .expect("address");
+    // T862 draft section 2b: read_conversation_for_pick_code and ConversationAddress::into_secret.
+    let conversation = read_conversation_for_pick_code(db, &vault(), contact)
+        .await
+        .expect("conversation read")
+        .expect("address")
+        .into_secret();
+    assert!(
+        update.address.expose_secret() == typed,
+        "correct update address"
+    );
+    assert!(
+        conversation.expose_secret() == typed,
+        "correct conversation address"
+    );
+}
+/// Asked and closed are durable, once-only; a later ask cannot reopen 11a.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn asked_and_closed_once_per_request(mut db: Db) {
+    let (id, _, contact) = fixture(&mut db, 81).await;
+    once(&mut db, id, Mark::Asked, 1).await;
+    once(&mut db, id, Mark::Closed, 2).await;
+    let before = markers(&mut db, id).await;
+    let mut tx = db.begin().await.expect("caller transaction");
+    mark(&mut tx, id, Uuid::from_u128(999), Mark::Asked).await;
+    tx.commit().await.expect("caller commit");
+    assert_eq!(markers(&mut db, id).await, before);
+    assert!(has_mark(&mut db, id, Mark::Closed).await);
+    assert_eq!(outbox(&mut db, contact).await, 0);
+}
+/// The Email prompt is distinguished from the Both prompt, and a retry is a no-op.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn email_prompt_for_email_once(mut db: Db) {
+    let (id, _, contact) = fixture(&mut db, 82).await;
+    once(&mut db, id, Mark::Asked, 1).await;
+    once(&mut db, id, Mark::ForEmail, 2).await;
+    assert!(!has_mark(&mut db, id, Mark::ForBoth).await);
+    assert_eq!(outbox(&mut db, contact).await, 0);
+}
+/// D-6039: the Both prompt is independently persisted and read back.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn email_prompt_for_both_once(mut db: Db) {
+    let (id, _, contact) = fixture(&mut db, 83).await;
+    once(&mut db, id, Mark::Asked, 1).await;
+    once(&mut db, id, Mark::ForBoth, 2).await;
+    assert!(!has_mark(&mut db, id, Mark::ForEmail).await);
+    assert_eq!(outbox(&mut db, contact).await, 0);
+}
+/// The first bad email is remembered once; it is distinct from the closed state.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn bad_address_marker_once(mut db: Db) {
+    let (id, _, contact) = fixture(&mut db, 84).await;
+    once(&mut db, id, Mark::Asked, 1).await;
+    once(&mut db, id, Mark::ForEmail, 2).await;
+    once(&mut db, id, Mark::BadAddress, 3).await;
+    assert!(!has_mark(&mut db, id, Mark::Closed).await);
+    assert_eq!(outbox(&mut db, contact).await, 0);
+}
+/// One extra Text-unavailable reply is recorded, not a second reminder or an outbox row.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn text_unavailable_marker_once(mut db: Db) {
+    let (id, _, contact) = fixture(&mut db, 85).await;
+    once(&mut db, id, Mark::Asked, 1).await;
+    once(&mut db, id, Mark::TextUnavailable, 2).await;
+    assert!(!has_mark(&mut db, id, Mark::Closed).await);
+    assert_eq!(outbox(&mut db, contact).await, 0);
+}
+/// A store commits exactly the three required writes; both seals decrypt to the typed address.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn email_store_commits_three_writes(mut db: Db) {
+    let (_, _, contact) = fixture(&mut db, 86).await;
+    assert_eq!(rows(&mut db, contact).await, (0, 0, 0));
+    let mut tx = db.begin().await.expect("caller transaction");
+    assert!(store(&mut tx, contact, ADDRESS, UpdateChannel::Email, 4).await);
+    stored(&mut tx, contact, ADDRESS, UpdateChannel::Email).await;
+    tx.commit().await.expect("caller commit");
+    stored(&mut db, contact, ADDRESS, UpdateChannel::Email).await;
+    opened(&mut db, contact, ADDRESS).await;
+}
+/// Rolling the caller's transaction back removes all three writes, not merely the addresses.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn caller_rollback_removes_all_three_writes(mut db: Db) {
+    let (_, _, contact) = fixture(&mut db, 87).await;
+    let mut tx = db.begin().await.expect("caller transaction");
+    assert!(store(&mut tx, contact, ADDRESS, UpdateChannel::Both, 4).await);
+    stored(&mut tx, contact, ADDRESS, UpdateChannel::Both).await;
+    tx.rollback().await.expect("caller rollback");
+    assert_eq!(rows(&mut db, contact).await, (0, 0, 0));
+    assert_eq!(outbox(&mut db, contact).await, 0);
+}
+/// Invalid shapes must not write even a channel row, before or after caller commit.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn malformed_addresses_store_nothing(mut db: Db) {
+    let (_, _, contact) = fixture(&mut db, 88).await;
+    let mut tx = db.begin().await.expect("caller transaction");
+    for bad in [
+        "zelda@",
+        "@example.com",
+        "zelda@@example.com",
+        "zelda@example..com",
+        "two words@example.com",
+    ] {
+        assert!(
+            !store(&mut tx, contact, bad, UpdateChannel::Email, 4).await,
+            "invalid shape"
+        );
+        assert_eq!(rows(&mut tx, contact).await, (0, 0, 0));
+    }
+    tx.commit().await.expect("caller commit");
+    assert_eq!(rows(&mut db, contact).await, (0, 0, 0));
+    assert_eq!(outbox(&mut db, contact).await, 0);
+}
+/// Email then Both replaces the address in both tables, with one latest channel per contact.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn latest_explicit_channel_and_address_win(mut db: Db) {
+    let (_, _, contact) = fixture(&mut db, 89).await;
+    for (typed, channel, minute) in [
+        (ADDRESS, UpdateChannel::Email, 4),
+        (REPLACEMENT, UpdateChannel::Both, 5),
+    ] {
+        let mut tx = db.begin().await.expect("caller transaction");
+        assert!(store(&mut tx, contact, typed, channel, minute).await);
+        tx.commit().await.expect("caller commit");
+        stored(&mut db, contact, typed, channel).await;
+        opened(&mut db, contact, typed).await;
+    }
+    let mut tx = db.begin().await.expect("caller transaction");
+    assert!(!store(&mut tx, contact, "zelda@", UpdateChannel::Email, 6).await);
+    tx.commit().await.expect("caller commit");
+    stored(&mut db, contact, REPLACEMENT, UpdateChannel::Both).await;
+    opened(&mut db, contact, REPLACEMENT).await;
+}
+/// Under-13 page age stop deletes both stored addresses without queuing a homeowner text.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn under_13_page_stop_purges_both_addresses(mut db: Db) {
+    let (request, session, contact) = fixture(&mut db, 90).await;
+    let mut tx = db.begin().await.expect("caller transaction");
+    assert!(store(&mut tx, contact, ADDRESS, UpdateChannel::Both, 4).await);
+    tx.commit().await.expect("caller commit");
+    stored(&mut db, contact, ADDRESS, UpdateChannel::Both).await;
+    let msg = TextIn {
+        inbox_id: Uuid::from_u128(0x8920_0001),
+        contact,
+        inbound: Inbound {
+            words: "I'm 12",
+            opt_out: false,
+            help: false,
+            emergency: false,
+            ai_spanish: None,
+        },
+        received_at: at(5),
+    };
+    // Signature from docs/handoff/drafts/T874.md:30-33; unavailable on supplied main.
+    let result = stop_if_under_18_for_page(&mut db, session, &msg, request, false)
+        .await
+        .expect("page age stop");
+    assert!(matches!(result, Some((AgeStop::Under13, _))));
+    let after = rows(&mut db, contact).await;
+    assert_eq!((after.0, after.1), (0, 0), "both addresses purged");
+    assert_eq!(outbox(&mut db, contact).await, 0);
+}

@@ -37,6 +37,8 @@ import hmac
 import json
 import math
 import re
+import struct
+import zlib
 from collections.abc import Callable
 from datetime import UTC, date, datetime
 from email.utils import format_datetime, parsedate_to_datetime
@@ -72,6 +74,27 @@ GSM_EXTENDED = "^{}\\[~]|€"
 MAX_BODY = 1600
 MAX_CHECK_ATTEMPTS = 5
 FINAL_CALL_STATUSES = ("no-answer", "busy", "failed", "canceled")
+CANONICAL_ROOT = "https://api.twilio.com"
+
+
+def _png_chunk(kind: bytes, payload: bytes) -> bytes:
+    """One PNG chunk: big-endian length, type, payload and the CRC-32 of type and payload."""
+    crc = zlib.crc32(kind + payload) & 0xFFFFFFFF
+    return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", crc)
+
+
+def fixture_png() -> bytes:
+    """The deterministic synthetic 640x480 RGB PNG of `picture_fixture` inbound texts (INT-044,
+    T915): a plain colour gradient built with the standard library, never a real photo."""
+    row = bytes(range(0, 256, 8)) * 60
+    rows = b"".join(b"\x00" + row for _ in range(480))
+    header = struct.pack(">IIBBBBB", 640, 480, 8, 2, 0, 0, 0)
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + _png_chunk(b"IHDR", header)
+        + _png_chunk(b"IDAT", zlib.compress(rows, 9))
+        + _png_chunk(b"IEND", b"")
+    )
 
 
 def error(code: int, message: str, status: int = 400) -> Reply:
@@ -217,9 +240,13 @@ class FakeTwilio:
         self.callbacks.append(params)
         return url, params
 
-    def receive(self, frm: str, to: str, body: str, media: list[str] | None = None) -> dict[str, str]:
+    def receive(
+        self, frm: str, to: str, body: str, media: list[str] | None = None, *, fixture: bool = False
+    ) -> dict[str, str]:
         """A homeowner texts us (media: content types of attached pictures); returns the webhook
-        params Twilio posts, with OptOutType when an Advanced Opt-Out keyword matched."""
+        params Twilio posts, with OptOutType when an Advanced Opt-Out keyword matched. With
+        `fixture` each picture is `fixture_png()` (the caller has checked every type is PNG)."""
+        stored = fixture_png() if fixture else b"fake-image-bytes"
         word = body.strip().upper()
         if word in OPT_OUT:
             self.opted_out.add((to, frm))
@@ -232,7 +259,7 @@ class FakeTwilio:
             self.media_count += 1
             media_sid = fake_id("ME", self.media_count, 32)
             path = f"/2010-04-01/Accounts/{self.account_sid}/Messages/{sid}/Media/{media_sid}"
-            self.media[path], self.media_types[path] = b"fake-image-bytes", content_type
+            self.media[path], self.media_types[path] = stored, content_type
             params[f"MediaUrl{n}"], params[f"MediaContentType{n}"] = path, content_type
         self.received[sid] = {
             **self._resource(to, frm, body),

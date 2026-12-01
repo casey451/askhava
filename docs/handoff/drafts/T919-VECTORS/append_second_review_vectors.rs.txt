@@ -1,0 +1,160 @@
+// Append this module to app/intake/src/tests/age_stop_review_false_stops.rs.
+// TD-INT-61 / INT-038 / D-6186: second-review regressions and contrast pairs.
+// Proposed vectors; confirm against the actual reviewer branch and default scrub.
+#[cfg(test)]
+mod second_review_vectors {
+    use crate::rules::{AgeStop, age_stop};
+    use askhava_privacy::api::{CommonWords, Known, NameMemory, scrub};
+
+    const U13: Option<AgeStop> = Some(AgeStop::Under13);
+    const U18: Option<AgeStop> = Some(AgeStop::Under18);
+    const NO: Option<AgeStop> = None;
+
+    fn scrubbed(raw: &str) -> String {
+        let common = CommonWords::default();
+        let known = Known { common: &common, vault_name: None };
+        scrub(raw, &known, &mut NameMemory::default()).as_str().to_owned()
+    }
+
+    fn check(raw: &str, want: Option<AgeStop>) {
+        let words = scrubbed(raw);
+        let direct = age_stop(raw);
+        let after_scrub = age_stop(&words);
+        assert_eq!((direct, after_scrub), (want, want), "raw={raw:?}, scrubbed={words:?}");
+    }
+
+    fn prefixes(raw: &str) {
+        for end in raw.char_indices().map(|(i, _)| i).chain(std::iter::once(raw.len())) {
+            let prefix = &raw[..end];
+            std::hint::black_box(age_stop(prefix));
+            std::hint::black_box(age_stop(&scrubbed(prefix)));
+        }
+    }
+
+    macro_rules! vectors {
+        ($( $name:ident: $raw:literal => $want:ident; )*) => {
+            $(
+                #[test]
+                fn $name() { check($raw, $want); }
+            )*
+            mod truncation {
+                use super::*;
+                $(
+                    #[test]
+                    fn $name() { prefixes($raw); }
+                )*
+            }
+        };
+    }
+
+    vectors! {
+        // Reviewer finding 1.
+        // reported
+        td_int_61_v001: "soy un menor que necesita ayuda" => U18;
+        // new
+        td_int_61_v002: "soy una menor que necesita ayuda" => U18;
+        // binding control
+        td_int_61_v003: "soy un menor que mi hermano" => NO;
+        // new control
+        td_int_61_v004: "soy una menor que mi hermana" => NO;
+        // Reviewer finding 2.
+        // reported
+        td_int_61_v005: "I turned 12 on Jan 3" => U13;
+        // reported
+        td_int_61_v006: "I turned 12 on Sept 5th" => U13;
+        // reported
+        td_int_61_v007: "I turned 12 on Sat" => U13;
+        // reported
+        td_int_61_v008: "I turned 12 on 3/15" => U13;
+        // reported
+        td_int_61_v009: "I turned 12 on my bday" => U13;
+        // reported
+        td_int_61_v010: "I turned 12 on christmas" => U13;
+        // reported
+        td_int_61_v011: "I turned 12 on" => U13;
+        // new
+        td_int_61_v012: "I turned 13 on Jan 3" => U18;
+        // new
+        td_int_61_v013: "I turned 17 on Sat" => U18;
+        // new control
+        td_int_61_v014: "I turned 18 on Jan 3" => NO;
+        // new control
+        td_int_61_v015: "I turned 12 on the dial" => NO;
+        // binding control
+        td_int_61_v016: "I'm going to turn 12 in June on the dial" => NO;
+        // Reviewer finding 3.
+        // reported
+        td_int_61_v017: "I'm 12 years and three months old" => U13;
+        // reported
+        td_int_61_v018: "tengo 12 años y tres meses de edad" => U13;
+        // new
+        td_int_61_v019: "I'm 12 years and 3 months old" => U13;
+        // new
+        td_int_61_v020: "tengo 12 años y 3 meses de edad" => U13;
+        // new
+        td_int_61_v021: "I'm 13 years and three months old" => U18;
+        // new
+        td_int_61_v022: "tengo 17 años y tres meses de edad" => U18;
+        // new control
+        td_int_61_v023: "I'm 18 years and three months old" => NO;
+        // new control
+        td_int_61_v024: "tengo 18 años y tres meses de edad" => NO;
+        // binding control
+        td_int_61_v025: "I'm 12 years and three months into this remodel" => NO;
+        // binding control
+        td_int_61_v026: "tengo 12 años y tres meses de experiencia" => NO;
+        // binding control
+        td_int_61_v027: "I'm 12 years and 3 months into this remodel" => NO;
+        // binding control
+        td_int_61_v028: "tengo 12 años y 3 meses de experiencia" => NO;
+        // Reviewer finding 4.
+        // reported
+        td_int_61_v029: "I'm 12 years, older brother is at work" => U13;
+        // reported
+        td_int_61_v030: "I'm 12 years, late for school" => U13;
+        // reported
+        td_int_61_v031: "I'm 12 years, away from my mom" => U13;
+        // new
+        td_int_61_v032: "I'm 12 years, younger sister is at home" => U13;
+        // binding control
+        td_int_61_v033: "I'm 12 years, older than my wife" => NO;
+        // new control
+        td_int_61_v034: "I'm 12 years, younger than my wife" => NO;
+        // Reviewer finding 5.
+        // reported
+        td_int_61_v035: "I'm 12 😭 day 2 home alone" => U13;
+        // reported
+        td_int_61_v036: "I'm 12 (day 3 home alone)" => U13;
+        // reported
+        td_int_61_v037: "I'm 12: day 2 alone" => U13;
+        // new
+        td_int_61_v038: "I'm 13 😭 day 2 home alone" => U18;
+        // binding control
+        td_int_61_v039: "I am 12 🔑 minutes away" => NO;
+        // binding control
+        td_int_61_v040: "I'm 10 (minutes away)" => NO;
+        // binding control
+        td_int_61_v041: "I'm 12, minutes away" => NO;
+        // binding control
+        td_int_61_v042: "I'm 12, minutes matter when you're home alone" => U13;
+        // Reviewer finding 6.
+        // reported
+        td_int_61_v043: "I'm 12 - 2 hours home alone" => U13;
+        // reported
+        td_int_61_v044: "I'm 12- 5 days alone" => U13;
+        // new
+        td_int_61_v045: "I'm 13 - 2 hours home alone" => U18;
+        // binding control
+        td_int_61_v046: "I'm 15 - 10 minutes away" => NO;
+        // binding control
+        td_int_61_v047: "I'm 15– 10 minutes away" => NO;
+        // binding control
+        td_int_61_v048: "I'm 10 – 15 min away" => NO;
+        // new control
+        td_int_61_v049: "I'm 12 - 2 hours away" => NO;
+        // new control
+        td_int_61_v050: "I'm 12- 5 days away" => NO;
+        // binding control
+        td_int_61_v051: "I'm 12 and 15 minutes away from home" => U13;
+    }
+}

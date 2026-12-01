@@ -13,6 +13,7 @@ use thiserror::Error;
 
 use crate::retention;
 use crate::rules::Listing;
+use crate::service::ANY_HOUR_TEMPLATES;
 use crate::status::DeliveryStatus;
 
 /// Why a `messaging` outbox or directory call failed. No variant carries a value (PRIV-016).
@@ -238,20 +239,36 @@ pub(crate) enum QuietExempt {
 /// the body; `None` when it is not `queued` (sent, being sent, blocked, unknown, expired), so a
 /// row is never handed to the carrier twice (TXT-011, CON-014, D-558, D-2628). It does not read
 /// `not_before`. A kind mismatch is [`OutboxError::RecipientKind`] and changes nothing (D-849).
+/// Consent first (CON-001, CON-005, D-6192 TR-06, TR-07): a homeowner row that is neither a
+/// [`CONSENT_TEMPLATES`] text nor an `ANY_HOUR_TEMPLATES` one (the 911 text and the keyword
+/// replies) is not claimed while a consent text to the same homeowner, queued at or before it, is
+/// still `queued` or `sending`: it stays `queued` (`None`) and goes on a later run, once the
+/// carrier accepted the consent text, so a refused consent text holds her ZIP question too.
 pub(crate) async fn claim(
     db: &mut PgConnection,
     id: Uuid,
     kind: &str,
     at: Option<Timestamp>,
 ) -> Result<Option<Claim>, OutboxError> {
+    let free: Vec<&str> = CONSENT_TEMPLATES
+        .iter()
+        .chain(&ANY_HOUR_TEMPLATES)
+        .copied()
+        .collect();
     let row = sqlx::query!(
-        "UPDATE messaging.outbox SET status = 'sending', attempts = attempts + 1, \
+        "UPDATE messaging.outbox o SET status = 'sending', attempts = attempts + 1, \
          sending_since = COALESCE($3, now()) \
-         WHERE id = $1 AND status = 'queued' AND recipient_kind = $2 \
-         RETURNING template_id, recipient_id, subject_ids, body",
+         WHERE o.id = $1 AND o.status = 'queued' AND o.recipient_kind = $2 \
+         AND NOT (o.recipient_kind = 'homeowner' AND o.template_id <> ALL($4::text[]) \
+         AND EXISTS (SELECT 1 FROM messaging.outbox c WHERE c.recipient_id = o.recipient_id \
+         AND c.recipient_kind = 'homeowner' AND c.id <> o.id AND c.template_id = ANY($5::text[]) \
+         AND c.status IN ('queued', 'sending') AND c.created_at <= o.created_at)) \
+         RETURNING o.template_id, o.recipient_id, o.subject_ids, o.body",
         id,
         kind,
-        at.map(|t| t.to_sqlx()) as _
+        at.map(|t| t.to_sqlx()) as _,
+        &free as &[&str],
+        &CONSENT_TEMPLATES as &[&str]
     )
     .fetch_optional(&mut *db)
     .await
@@ -277,6 +294,11 @@ pub(crate) async fn claim(
         Some(_) => Ok(None),
     }
 }
+
+/// The template IDs of `intake`'s consent texts (CON-031, CALL-022): the texts every other
+/// homeowner text queued with or after them waits behind until the carrier accepted them
+/// ([`claim`], D-6192 TR-06, TR-07), and which [`due`] hands out right after the 911 text.
+pub const CONSENT_TEMPLATES: [&str; 2] = ["consent", "consent_safety_call"];
 
 /// Marks row `id` sent with the carrier's message SID and clears its body, only if it is still
 /// being sent (TXT-011, D-850).
@@ -375,9 +397,11 @@ pub(crate) struct Due {
 }
 
 /// The queued rows whose `not_before` has passed at `now` (or is unset), at most `limit`, oldest
-/// first (QH-006, D-2628): homeowner rows, and with `business` (the business line is open,
-/// TXT-035) business rows too; while it is closed they wait untaken, so they never fill the
-/// batch ahead of a homeowner row (D-3149, D-4898).
+/// first (QH-006, D-2628), rows queued at the same instant (one transaction) in a fixed order:
+/// the 911 text, then the consent text, then the rest by ID (CON-001, D-6192 TR-06, TR-08):
+/// homeowner rows, and with `business` (the business line is open, TXT-035) business rows too;
+/// while it is closed they wait untaken, so they never fill the batch ahead of a homeowner row
+/// (D-3149, D-4898).
 pub(crate) async fn due(
     db: &mut PgConnection,
     now: Timestamp,
@@ -388,10 +412,13 @@ pub(crate) async fn due(
          recipient_kind = 'business' AS \"business!\", \
          COALESCE(quiet_exempt_until > $1, false) AS \"exempt!\" FROM messaging.outbox \
          WHERE status = 'queued' AND (recipient_kind = 'homeowner' OR $3) \
-         AND (not_before IS NULL OR not_before <= $1) ORDER BY created_at LIMIT $2",
+         AND (not_before IS NULL OR not_before <= $1) \
+         ORDER BY created_at, template_id <> 'emergency_911', template_id <> ALL($4::text[]), id \
+         LIMIT $2",
         now.to_sqlx() as _,
         limit,
-        business
+        business,
+        &CONSENT_TEMPLATES as &[&str]
     )
     .fetch_all(db)
     .await

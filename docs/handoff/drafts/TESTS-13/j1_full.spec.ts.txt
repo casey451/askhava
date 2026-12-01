@@ -1,0 +1,18 @@
+// T222 J1, TD-BIZ-22/25 and TD-PRIV-02; D-5836, D-5979, D-6158, D-6165. Fake data only.
+import { test } from "./fixtures";
+import { journey, seedHvac, start, step2Zip, step3Questions, step4Card, step5Quotes, step6Pick, pay, maskedCall, dayThree, closingChecks } from "./j1_full";
+
+test("J1 full SMS journey INT-043 through JOB-017", async ({ page, control }) => {
+  test.setTimeout(240_000);
+  const j = journey(page, control, "+19285550176", "Zelda", "12 Test St");
+  await test.step("CON-005 first consent, no safety or heat", async () => { await start(j, "AC blowing warm air"); });
+  await test.step("INT-016/017 ZIP and eligible coverage", async () => { await seedHvac(j); await step2Zip(j); });
+  await test.step("INT-030/039/044 urgency, questions, signed picture", () => step3Questions(j));
+  await test.step("INT-027/041 CARD-001/013 summary and SEND", () => step4Card(j));
+  await test.step("PICK-053 TXT-016 WORD-005 real ordered quotes", () => step5Quotes(j));
+  await test.step("PICK-049/016/017 share and Verify", () => step6Pick(j));
+  await test.step("PICK-022/023 SEC-017 payment and release", () => pay(j));
+  await test.step("CALL-007 person-placed masked call", () => maskedCall(j));
+  await test.step("JOB-017 PICK-026 day-three DONE and other quoter", () => dayThree(j));
+  await test.step("TD-PRIV-02 TD-BIZ-22/25 closing evidence", () => closingChecks(j));
+});

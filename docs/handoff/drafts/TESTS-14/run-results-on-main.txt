@@ -1,0 +1,5 @@
+TESTS-14 run on main e9f01c1d with local PostgreSQL 16 (database migrated with every migrations/*.sql; --test-threads=2; throwaway worktree). Files rustfmt'ed only.
+T823 intake_second_miss.rs: 2 pass, 10 fail as expected (a second unusable reply still re-asks "how_soon" or "emergency_choice"; "Not sure"/"No sé" not read as an answer; an invalid name and address accepted; the second address miss doesn't stay open).
+T823 name_address_answer.rs: the one edit the goal allows (D-5400/D-5670: the "asked again once" assert_eq! becomes asked.is_empty() and its doc comment); every other test unchanged. 4 pass, 1 fails as expected (td_int_42_..._asks_again: "no third ask").
+T863 pick_code_by_email.rs: 3 pass, 2 fail as expected (td_pick_13_opted_out_conversation_email, td_pick_13_replaced_address_does_not_retarget_check; nothing sent where one email is required).
+T876 cards_out_email.rs: 5 pass, 3 fail as expected (td_txt_40_both_confirmed_no_confirm_link, td_txt_40_email_unconfirmed_and_replay, td_txt_40_email_failure_rolls_back_cards_transaction).

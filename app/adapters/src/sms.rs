@@ -18,8 +18,8 @@ use std::time::Duration;
 
 use secrecy::{ExposeSecret, SecretString};
 
-use crate::base::{AdapterError, IdempotencyKey, TwilioHttp, is_sid};
-use crate::config::TwilioConfig;
+use crate::base::{AdapterError, FetchError, FetchPolicy, IdempotencyKey, TwilioHttp, is_sid};
+use crate::config::{AdapterMode, TwilioConfig};
 
 /// What Twilio said about an accepted text.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
@@ -84,6 +84,40 @@ impl TwilioSms {
         self.status_callback = Some(url);
         self
     }
+
+    /// INT-044, SEC-041 (T915): a picture's bytes from the stand-in. `None` unless the client is
+    /// in stand-in mode, so sandbox and live keep the guarded `fetch_twilio_media`; in stand-in
+    /// mode always `Some`: a refusal when the gate is shut (`AddressRefused`) or `url` is not
+    /// exactly this account's canonical media URL (`BadUrl`), with nothing sent, else the bytes
+    /// from the configured loopback root (10 MiB, 20 seconds), never from `url`'s host.
+    pub async fn fetch_stand_in_media(&self, url: &str) -> Option<Result<Vec<u8>, FetchError>> {
+        if self.http.mode != AdapterMode::StandIn {
+            return None;
+        }
+        if !self.http.stand_in_fetch_allowed() {
+            return Some(Err(FetchError::AddressRefused));
+        }
+        let Some((message, media)) = canonical_media_sids(url, &self.http.account_sid) else {
+            return Some(Err(FetchError::BadUrl));
+        };
+        let policy = FetchPolicy::twilio_media();
+        Some(self.http.get_media(&message, &media, &policy).await)
+    }
+}
+
+/// SEC-041 (T915): the SIDs of exactly
+/// `https://api.twilio.com/2010-04-01/Accounts/{account_sid}/Messages/{MM|SM}/Media/{ME}`, each
+/// SID its prefix and 32 hex digits; any other host, port, credentials, path, query or fragment is
+/// `None`. Stricter than [`media_sids`], which only finds a delete's target.
+fn canonical_media_sids(url: &str, account_sid: &str) -> Option<(String, String)> {
+    let prefix = format!("https://api.twilio.com/2010-04-01/Accounts/{account_sid}/Messages/");
+    let (message, media) = url.strip_prefix(&prefix)?.split_once("/Media/")?;
+    let hex = |id: &str, kind: &str| {
+        id.strip_prefix(kind)
+            .is_some_and(|t| t.len() == 32 && t.bytes().all(|b| b.is_ascii_hexdigit()))
+    };
+    let message_ok = hex(message, "MM") || hex(message, "SM");
+    (message_ok && hex(media, "ME")).then(|| (message.to_owned(), media.to_owned()))
 }
 
 impl SmsAdapter for TwilioSms {
@@ -403,5 +437,196 @@ fn read_answer(status: u16, bytes: &[u8]) -> Result<MessageBody, AdapterError> {
             body: SecretString::from(body),
         })),
         _ => Err(AdapterError::Decode),
+    }
+}
+
+/// INT-044, SEC-041 (T915): the stand-in media read against a recording local Twilio, so each
+/// test sees every request that left, or that none did. Fake SIDs only.
+#[cfg(test)]
+mod tests {
+    use std::io::{BufRead, BufReader, Write};
+    use std::net::{TcpListener, TcpStream};
+    use std::sync::{Arc, Mutex};
+
+    use askhava_core::api::{Settings, TEST_CONTROL_COMPILED};
+
+    use super::*;
+    use crate::api::twilio_clients;
+
+    const AC: &str = "AC00000000000000000000000000000000";
+    const MM: &str = "MM0123456789abcdef0123456789abcdef";
+    const ME: &str = "ME00000000000000000000000000000001";
+    type Seen = Arc<Mutex<Vec<String>>>;
+
+    /// A recording fake Twilio answering `status` and `body`, or nothing for 5 s when `hang`.
+    fn fake(status: &'static str, body: Vec<u8>, hang: bool) -> (String, Seen) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let seen = Seen::default();
+        let record = Arc::clone(&seen);
+        std::thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                answer(stream, &record, status, &body, hang);
+            }
+        });
+        (format!("http://127.0.0.1:{port}/twilio"), seen)
+    }
+
+    /// Records one request head, then answers `status` and `body` (after 5 s when `hang`).
+    fn answer(mut stream: TcpStream, record: &Seen, status: &str, body: &[u8], hang: bool) {
+        let mut head = String::new();
+        let mut reader = BufReader::new(stream.try_clone().unwrap());
+        while reader.read_line(&mut head).is_ok_and(|n| n > 2) {}
+        record.lock().unwrap().push(head);
+        if hang {
+            std::thread::sleep(std::time::Duration::from_secs(5));
+        }
+        let head = format!(
+            "HTTP/1.1 {status}\r\nlocation: http://127.0.0.1:9/x\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
+            body.len()
+        );
+        let _ = stream.write_all(&[head.as_bytes(), body].concat());
+    }
+
+    /// The texting client for `env`, `mode` and API base `base`; `None` if config refuses.
+    fn sms(env: &str, mode: &str, base: &str) -> Option<TwilioSms> {
+        let pool: Vec<String> = (100..110).map(|n| format!("+1500555{n:04}")).collect();
+        let pairs: Vec<(String, String)> = [
+            ("ASKHAVA_APP_ENV", env),
+            ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+            ("ASKHAVA_TWILIO_ACCOUNT_SID", AC),
+            ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+            (
+                "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+                "VA00000000000000000000000000000001",
+            ),
+            ("ASKHAVA_MASKED_NUMBERS", &pool.join(",")),
+            ("ASKHAVA_ADAPTER_MODE_TWILIO", mode),
+            ("ASKHAVA_TWILIO_BASE_URL", base),
+            ("ASKHAVA_TWILIO_VERIFY_BASE_URL", base),
+        ]
+        .iter()
+        .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+        .collect();
+        let settings = Settings::from_pairs(pairs.clone()).ok()?;
+        let config = TwilioConfig::from_settings(&settings, pairs).ok()?;
+        Some(twilio_clients(&config).ok()?.0)
+    }
+
+    fn canonical(message: &str, media: &str) -> String {
+        format!("https://api.twilio.com/2010-04-01/Accounts/{AC}/Messages/{message}/Media/{media}")
+    }
+
+    /// SEC-041: only the exact canonical URL with hex MM/SM and ME SIDs passes.
+    #[test]
+    fn canonical_media_sids_is_exact() {
+        let sm = "SM0123456789ABCDEF0123456789abcdef";
+        assert_eq!(
+            canonical_media_sids(&canonical(MM, ME), AC),
+            Some((MM.into(), ME.into()))
+        );
+        assert!(canonical_media_sids(&canonical(sm, ME), AC).is_some());
+        let other = format!("AC{}", "1".repeat(32));
+        let bad = [
+            canonical(MM, ME).replace("https://", "http://"),
+            canonical(MM, ME).replace("api.twilio.com", "api.twilio.com:443"),
+            canonical(MM, ME).replace("api.twilio.com", "evil.example"),
+            canonical(MM, ME).replace("https://", "https://u:p@"),
+            canonical(MM, ME).replace(AC, &other),
+            canonical(MM, &format!("{ME}.json")),
+            format!("{}?x=1", canonical(MM, ME)),
+            format!("{}#f", canonical(MM, ME)),
+            canonical("MG0123456789abcdef0123456789abcdef", ME),
+            canonical(MM, "ME0000000000000000000000000000000g"),
+            canonical(MM, "ME000000000000000000000000000000001"),
+            canonical(&format!("{MM}/Media/{ME}"), ME),
+            canonical(MM, ME).replace("/Messages/", "/Messages/%2e%2e/"),
+        ];
+        for url in bad {
+            assert_eq!(canonical_media_sids(&url, AC), None, "{url}");
+        }
+    }
+
+    /// The fetch is `None` for sandbox (the real guard runs); in stand-in mode a shut gate (a base
+    /// that is not the literal loopback root; Test and Live in `base::tests`) or a URL that is not
+    /// canonical is a refusal; none of these sends a request.
+    #[tokio::test]
+    async fn stand_in_selector_refuses_without_a_request() {
+        let (base, seen) = fake("200 OK", b"x".to_vec(), false);
+        let url = canonical(MM, ME);
+        let sandbox = sms("ci", "sandbox", &base).unwrap();
+        assert!(sandbox.fetch_stand_in_media(&url).await.is_none());
+        let localhost = base.replace("127.0.0.1", "localhost");
+        for (env, base) in [("ci", localhost.as_str()), ("dev", &format!("{base}/x"))] {
+            let client = sms(env, "stand_in", base).expect(env);
+            let got = client.fetch_stand_in_media(&url).await;
+            assert!(
+                matches!(got, Some(Err(FetchError::AddressRefused))),
+                "{env} {base}"
+            );
+        }
+        let ci = sms("ci", "stand_in", &base).unwrap();
+        let wrong = canonical(MM, ME).replace("api.twilio.com", "127.0.0.1");
+        assert!(matches!(
+            ci.fetch_stand_in_media(&wrong).await,
+            Some(Err(_))
+        ));
+        let got = ci.fetch_stand_in_media(&url).await.unwrap();
+        if !TEST_CONTROL_COMPILED {
+            assert_eq!(got, Err(FetchError::AddressRefused));
+        }
+        assert_eq!(
+            seen.lock().unwrap().len(),
+            usize::from(TEST_CONTROL_COMPILED)
+        );
+    }
+
+    /// With test control built in, the bytes come from the configured root with Basic auth.
+    #[tokio::test]
+    async fn stand_in_media_reads_the_configured_root() {
+        let (base, seen) = fake("200 OK", b"fake-png".to_vec(), false);
+        let got = sms("ci", "stand_in", &base)
+            .unwrap()
+            .fetch_stand_in_media(&canonical(MM, ME))
+            .await;
+        if !TEST_CONTROL_COMPILED {
+            assert_eq!(got, Some(Err(FetchError::AddressRefused)));
+            return;
+        }
+        assert_eq!(got, Some(Ok(b"fake-png".to_vec())));
+        let head = seen.lock().unwrap()[0].to_ascii_lowercase();
+        let path =
+            format!("get /twilio/2010-04-01/accounts/{AC}/messages/{MM}/media/{ME} http/1.1");
+        assert!(head.starts_with(&path.to_ascii_lowercase()), "{head}");
+        assert!(head.contains("authorization: basic "));
+    }
+
+    /// Status, redirect (never followed), the size cap and the timeout are typed refusals.
+    #[tokio::test]
+    async fn get_media_is_bounded() {
+        let small = FetchPolicy::new(&[], 4, std::time::Duration::from_millis(300));
+        let cases = [
+            (
+                "500 Internal Server Error",
+                b"x".to_vec(),
+                false,
+                FetchError::Status(500),
+            ),
+            ("302 Found", Vec::new(), false, FetchError::Status(302)),
+            ("200 OK", b"12345".to_vec(), false, FetchError::TooLarge),
+            ("200 OK", b"1234".to_vec(), true, FetchError::TimedOut),
+        ];
+        for (status, body, hang, want) in cases {
+            let (base, seen) = fake(status, body, hang);
+            let client = sms("ci", "stand_in", &base).unwrap();
+            assert_eq!(client.http.get_media(MM, ME, &small).await, Err(want));
+            assert_eq!(seen.lock().unwrap().len(), 1);
+        }
+        let (base, _) = fake("200 OK", b"1234".to_vec(), false);
+        let client = sms("ci", "stand_in", &base).unwrap();
+        assert_eq!(
+            client.http.get_media(MM, ME, &small).await,
+            Ok(b"1234".to_vec())
+        );
     }
 }

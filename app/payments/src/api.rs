@@ -119,8 +119,8 @@ pub use crate::flags::{
     FlagError, LAST_BASES, TIER_EDGES, TierEdgeFlag, TierEdgeRule, tier_edge_flag,
 };
 pub use crate::free_wins::{
-    FREE_WIN_ACTION, FREE_WIN_WINDOW_DAYS, REPEAT_ACTION, Waiver, WinCheck, in_free_win_window,
-    record_entity_keys, waive_at_confirm,
+    FREE_WIN_ACTION, FREE_WIN_WINDOW_DAYS, REPEAT_ACTION, SHARED_CARD_ALERT, Waiver, WinCheck,
+    in_free_win_window, record_card_fingerprint, record_entity_keys, waive_at_confirm,
 };
 pub use crate::handlers::{
     CARD_FIX_KIND, CARD_FIX_SECONDS, CHECK_AFTER, CHECK_KIND, CardFixWindow, EndReason,

@@ -1,0 +1,340 @@
+/// <reference types="node" />
+// T120, TD-PRIV-02, D-3891, D-3892, D-4360, D-5876. Fake data only.
+// J1 real SMS intake, cards, quote forms, pick code and closing scans, using j1_homeowner.spec.ts.
+// The email is planted in the vault only, as J1's current SMS path does not ask for it.
+// Partial journey coverage; see BLOCKED at end and HANDOFF.md.
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test, expect, type Control } from "./fixtures";
+import type { Page } from "@playwright/test";
+import { keyedUrl, seal } from "./keyed";
+import { TWILIO_SMS_PATH, twilioSignature } from "./twilio_signature";
+
+const ROOT = join(import.meta.dirname, "..", "..");
+const BASE = keyedUrl();
+const TWILIO_SID = `AC${"0".repeat(32)}`;
+const HOMEOWNER = "+19285550199";
+/** The brand file the app embeds (app/core/data/brand.json, D-1932): expected brand words come from it. */
+const BRAND = JSON.parse(readFileSync(join(ROOT, "app", "core", "data", "brand.json"), "utf8")) as {
+  short_name: string;
+};
+const CON_031_START = `${BRAND.short_name}: Got it. Next, a few quick questions.`;
+
+test.describe.configure({ mode: "serial", timeout: 120_000 });
+
+/** Sentinel detector deliberately returns a boolean so failures do not print details. */
+function clean(text: string): boolean {
+  const lower = text.toLowerCase();
+  return ["zelda", "canary", "12 test st", "12+test+st", "12%20test%20st", "9285550199", "555-0199", "555 0199", "5550199"].every((s) => !lower.includes(s) && !lower.includes(Buffer.from(s).toString("hex")));
+}
+
+/** Rows of `sql` from psql on DATABASE_URL, each a list of column values. */
+function rows(sql: string): string[][] {
+  const done = spawnSync("psql", [process.env.DATABASE_URL ?? "", "-v", "ON_ERROR_STOP=1", "-AtqF", "\t", "-c", sql], { encoding: "utf8" });
+  if (done.status !== 0) throw new Error(`psql failed: ${done.stderr}`);
+  return done.stdout.split("\n").filter((line) => line !== "").map((line) => line.split("\t"));
+}
+
+/** Posts one inbound text signed as Twilio signs it (SEC-016); returns the HTTP status. */
+async function textIn(from: string, body: string, sid = `SM${randomBytes(16).toString("hex")}`): Promise<number> {
+  const form: Record<string, string> = { AccountSid: TWILIO_SID, Body: body, From: from, MessageSid: sid, NumMedia: "0", To: "+15005550006" };
+  const reply = await fetch(BASE + TWILIO_SMS_PATH, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded", "x-twilio-signature": twilioSignature(TWILIO_SMS_PATH, form) },
+    body: new URLSearchParams(form).toString(),
+  });
+  return reply.status;
+}
+
+/** The homeowner's request (conversation) opened since `since`, by its first inbox row's time. */
+function requestSince(since: string): { conversation: string; contact: string } {
+  const found = rows(`SELECT c.id, h.contact_id FROM intake.conversation c JOIN intake.homeowner h ON h.id = c.homeowner_id
+    WHERE c.opened_at >= '${since}' ORDER BY c.opened_at DESC LIMIT 1`);
+  const [conversation = "", contact = ""] = found[0] ?? [];
+  if (conversation === "") throw new Error("no request was opened");
+  return { conversation, contact };
+}
+
+/** The template IDs queued for `contact`, oldest first. */
+function textsTo(contact: string): string[] {
+  return rows(`SELECT template_id FROM messaging.outbox WHERE recipient_id = '${contact}' ORDER BY created_at, template_id`).map((r) => r[0] ?? "");
+}
+
+function now(): string {
+  return rows("SELECT clock_timestamp()")[0]?.[0] ?? "";
+}
+
+/** One text the app queued for her, with the body it carried: the outbox's own while it still has one, else the one the fake carrier received. */
+interface Queued { id: string; template: string; body: string }
+
+/** A request's texts read per reply: `seen` holds the outbox rows an earlier reply already showed. */
+interface Chat { from: string; contact: string; seen: Set<string> }
+
+/**
+ * Her queued texts with their bodies. The sender clears an outbox row's body once it sends it
+ * (app/messaging/src/models.rs `mark_sent`), so a row whose body is NULL is read from the fake
+ * carrier's sent texts by the row's derived MessageKey (its `idempotency_key`, D-2764), never by
+ * recipient and template alone; a row not yet sent still has its body. Either way the text is the
+ * same, whether the worker sends or is idle.
+ */
+async function queuedFor(control: Control, contact: string): Promise<Queued[]> {
+  const json = rows(`SELECT coalesce(json_agg(json_build_object('id', id, 'template', template_id, 'body', body, 'key', idempotency_key) ORDER BY created_at), '[]')
+    FROM messaging.outbox WHERE recipient_id = '${contact}'`)[0]?.[0] ?? "[]";
+  const found = JSON.parse(json) as (Omit<Queued, "body"> & { body: string | null; key: string })[];
+  return Promise.all(found.map(async ({ id, template, body, key }) => {
+    if (body !== null) return { id, template, body };
+    const sent = await control.sentTexts({ key });
+    if (sent.length !== 1) throw new Error(`the carrier holds ${String(sent.length)} texts for the sent "${template}" row, not 1`);
+    return { id, template, body: sent[0]?.body ?? "" };
+  }));
+}
+
+/** The texts one inbound text of hers made the app queue; one reply queues them in one transaction, so their order is not read. */
+async function say(control: Control, chat: Chat, body: string): Promise<Queued[]> {
+  expect(await textIn(chat.from, body)).toBe(200);
+  const fresh = (await queuedFor(control, chat.contact)).filter((t) => !chat.seen.has(t.id));
+  fresh.forEach((t) => chat.seen.add(t.id));
+  return fresh;
+}
+
+const templates = (got: Queued[]): string[] => got.map((t) => t.template).sort();
+
+/** The app clock's date in Arizona (UTC-7 all year): the date of a ROC list made when none exists (the licence classes come from the latest list, D-2743). */
+async function arizonaDay(control: Control): Promise<string> {
+  return new Date(new Date(await control.now()).getTime() - 7 * 3_600_000).toISOString().slice(0, 10);
+}
+
+/** Retires the earlier fixture businesses, then makes two active HVAC businesses in her town, licensed R-39 on the latest ROC list (INT-016, INT-017). */
+function seedHvacBusinesses(day: string): void {
+  rows(`UPDATE businesses.business SET status = 'removed', status_changed_at = now()
+    WHERE status <> 'removed' AND id IN (SELECT business_id FROM businesses.business_name WHERE business_name LIKE 'Sample E2E Cooling %')`);
+  rows(`INSERT INTO licensing.list_import (source, list_date, rows_recorded, rows_skipped)
+    SELECT 'roc', '${day}'::date, 0, 0 WHERE NOT EXISTS (SELECT 1 FROM licensing.list_import WHERE source = 'roc')`);
+  for (const n of [1, 2]) {
+    const license = `ROC${String(100_000 + Math.floor(Math.random() * 899_999))}`;
+    rows(`WITH b AS (INSERT INTO businesses.business (id, status, created_at, status_changed_at)
+        VALUES ('${randomUUID()}', 'active', now(), now()) RETURNING id),
+      m AS (INSERT INTO businesses.team_member (business_id, mailbox_id, is_owner, cards_and_quotes, confirm_and_billing, added_at)
+        SELECT id, gen_random_uuid(), true, true, true, now() FROM b),
+      w AS (INSERT INTO businesses.welcome (business_id, requested_at, sent_at) SELECT id, now(), now() FROM b),
+      nm AS (INSERT INTO businesses.business_name (business_id, business_name, changed_at)
+        SELECT id, 'Sample E2E Cooling ${String(n)} ${randomBytes(3).toString("hex")} LLC', now() FROM b),
+      t AS (INSERT INTO businesses.town (business_id, town) SELECT id, 'lake_havasu_city' FROM b),
+      c AS (INSERT INTO businesses.job_type_choice (business_id, category, job_type) SELECT id, 'hvac_repair', 'AC not cooling' FROM b),
+      li AS (SELECT id, list_date FROM licensing.list_import WHERE source = 'roc' ORDER BY list_date DESC LIMIT 1),
+      ar AS (INSERT INTO licensing.agency_record (import_id, source, list_date, license_number, class_code, status)
+        SELECT li.id, 'roc', li.list_date, '${license}', 'R-39', 'active' FROM li)
+      INSERT INTO licensing.license_check (business_id, source, license_number, list_date, status, checked_at)
+        SELECT b.id, 'roc', '${license}', li.list_date, 'active', now() FROM b, li`);
+  }
+}
+
+/** Waits until the job's two cards are recorded (the worker's task writes them, INT-041); returns their businesses. */
+async function cardsRecorded(job: string): Promise<string[]> {
+  const deadline = Date.now() + 20_000;
+  while (Date.now() < deadline) {
+    const businesses = rows(`SELECT business_id FROM quotes.job_card WHERE job_id = '${job}' ORDER BY business_id`).map((r) => r[0] ?? "");
+    if (businesses.length === 2) return businesses;
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  throw new Error("the job's cards were not recorded");
+}
+
+/** One business's quote through its served Quote link (a login link row for the real job and business) and the quote form. */
+async function quoteFrom(page: Page, control: Control, job: string, business: string, n: number): Promise<void> {
+  const now = await control.now();
+  const token = randomBytes(32).toString("hex");
+  const hash = createHash("sha256").update(`action:quote:${job}:${token}`).digest("hex");
+  rows(`INSERT INTO portals.login_link (token_sha256, member_id, business_id, created_at, expires_at)
+    SELECT decode('${hash}', 'hex'), id, business_id, '${now}'::timestamptz - interval '1 day', '${now}'::timestamptz + interval '2 hours'
+    FROM businesses.team_member WHERE business_id = '${business}' AND is_owner`);
+  await page.goto(`${BASE}/b/a/quote/${job}/${token}`);
+  expect(clean(await page.content()), "rendered business card contains contact details").toBe(true);
+  await page.getByLabel("Visit fee ($)").fill("89");
+  await page.getByLabel(/^Note for the homeowner/).fill(`Diagnostic visit, sample wording ${String(n)}`);
+  for (const [name, value] of [["trip_fee", "none"], ["parts", "on_site"], ["permit", "not_needed"], ["may_change", "no"], ["visit_part", "morning"], ["spanish", "no"]] as const) {
+    await page.locator(`input[name="${name}"][value="${value}"]`).check();
+  }
+  await page.getByLabel("Date", { exact: true }).fill(new Date(Date.now() + 86_400_000).toISOString().slice(0, 10));
+  await page.getByRole("button", { name: /^Send quote for job \d+$/ }).click();
+  await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("Your quote wasn't sent");
+}
+
+/**
+ * Her live quote page path: the link of the newest text that carries one, since each text that
+ * names her page mints a token and revokes the last (first quote, then an update for the second).
+ * `""` when none is queued yet.
+ */
+async function quotePath(control: Control, chat: Chat): Promise<string> {
+  const linked = (await queuedFor(control, chat.contact)).map((t) => /\/q\/[0-9a-f]+/.exec(t.body)?.[0] ?? "").filter((path) => path !== "");
+  return linked.at(-1) ?? "";
+}
+
+/**
+ * The first-quote text is no reply, so quiet hours (8 p.m. to 8 a.m. in Arizona, QH-001) hold it:
+ * outside them the worker queues it within seconds; inside them the shared app clock moves once to
+ * 8:30 a.m., the one forward move this file makes (a later spec that seeds a short-lived link
+ * after it at night is the hazard; D-5717, D-5720). The path is read once no newer text names her page.
+ */
+async function quoteTextQueued(control: Control, chat: Chat): Promise<string> {
+  for (let tries = 0; tries < 2; tries += 1) {
+    const deadline = Date.now() + 8_000;
+    while (Date.now() < deadline && (await quotePath(control, chat)) === "") await new Promise((r) => setTimeout(r, 300));
+    if ((await quotePath(control, chat)) !== "") {
+      let path = "";
+      while (path !== (await quotePath(control, chat))) {
+        path = await quotePath(control, chat);
+        await new Promise((r) => setTimeout(r, 2_000));
+      }
+      return path;
+    }
+    const at = new Date(await control.now());
+    const arizona = ((at.getUTCHours() + 17) % 24) * 60 + at.getUTCMinutes();
+    if (arizona >= 8 * 60 && arizona < 20 * 60) break;
+    await control.advanceClock(((8 * 60 + 30 - arizona + 1440) % 1440) * 60 + 5);
+  }
+  throw new Error("no text carried her quote page link");
+}
+
+/** Both carded businesses quote in turn; the job reaches Quotes ready by the real path (JOB-005); returns her quote page path, read from the queued first-quote text. */
+async function quotesIn(page: Page, control: Control, [chat, job]: [Chat, string]): Promise<string> {
+  const businesses = await cardsRecorded(job);
+  for (const [i, business] of businesses.entries()) await quoteFrom(page, control, job, business, i + 1);
+  expect(rows(`SELECT status FROM jobs.job WHERE id = '${job}'`)).toEqual([["quotes_ready"]]);
+  return quoteTextQueued(control, chat);
+}
+
+/** The code the Verify stand-in sent to `phone`, from its test hook standing in for her phone. */
+async function verifyCode(phone: string): Promise<string> {
+  const reply = await fetch(`http://127.0.0.1:4010/_stand_in/twilio/code?to=${encodeURIComponent(phone)}`);
+  return ((await reply.json()) as { code: string }).code;
+}
+
+let initialTexts = 0;
+let initialEmails = 0;
+const state = { since: "", conversation: "", contact: "", path: "", job: "", chat: { from: HOMEOWNER, contact: "", seen: new Set<string>() } satisfies Chat };
+
+test("TD-PRIV-02 sentinel J1 step 1 CON-005 CON-031 INT-002 D-419: the first text is the consent; the consent text is queued once, no 911 text, no reply asked", async ({ control }) => {
+  expect(clean("Zelda Canary, 12 Test St")).toBe(false);
+  expect(clean("kitchen sink leaks")).toBe(true);
+  initialTexts = (await control.sentTexts()).length;
+  initialEmails = (await control.sentEmails()).length;
+  seedHvacBusinesses(await arizonaDay(control));
+  state.since = now();
+  const sid = `SM${randomBytes(16).toString("hex")}`;
+  expect(await textIn(HOMEOWNER, "AC blowing warm air", sid)).toBe(200);
+  expect(await textIn(HOMEOWNER, "AC blowing warm air", sid), "the same delivery again").toBe(200);
+  Object.assign(state, requestSince(state.since));
+  state.chat.contact = state.contact;
+  (await queuedFor(control, state.contact)).forEach((t) => state.chat.seen.add(t.id));
+  // CON-031, INT-043 (D-4360): the ZIP question follows the consent text as its own text.
+  expect(textsTo(state.contact)).toEqual(["consent", "zip_question"]);
+  const consent = (await queuedFor(control, state.contact)).filter((t) => t.template === "consent");
+  expect(consent, "the consent text is queued once").toHaveLength(1);
+  const body = consent[0]?.body ?? "";
+  expect(body.startsWith(CON_031_START)).toBe(true);
+  expect(body).not.toMatch(/Reply (OK|YES)/i);
+  expect(rows(`SELECT channel FROM intake.consent_record WHERE conversation_id = '${state.conversation}'`)).toEqual([["sms"]]);
+  expect(rows(`SELECT count(*) FROM intake.emergency_event WHERE conversation_id = '${state.conversation}'`)).toEqual([["0"]]);
+});
+
+test("TD-PRIV-02 sentinel J1 step 2 TD-INT-50 INT-043 INT-049 INT-016 INT-017 D-460: her ZIP gets the coverage line naming the 2 businesses in her town, then \"How soon?\"", async ({ control }) => {
+  const got = await say(control, state.chat, "86403");
+  expect(templates(got), "steps 4 and 5, then step 6").toEqual(["coverage_count_many", "how_soon"]);
+  expect(got.find((t) => t.template === "coverage_count_many")?.body).toMatch(new RegExp(`^${BRAND.short_name}: Got it\\. We'll send this to the 2 `));
+  expect(got.find((t) => t.template === "how_soon")?.body).toContain("How soon do you need this?");
+});
+
+test("TD-PRIV-02 sentinel J1 step 3 TD-INT-50 INT-043 INT-030 INT-039 INT-044: \"In the next few days\" gets the trade questions one at a time, then the photo ask, then the name-and-address question", async ({ control }) => {
+  const asks = [/What kind of system is it\?/, /What's happening\?/, /About how old is the system\?/, /Is an error code or flashing light showing\?/, /Anything else\?/];
+  for (const [i, answer] of ["2", "1", "1", "1", "2"].entries()) {
+    const got = await say(control, state.chat, answer);
+    expect(templates(got), "step 8").toEqual(["trade_question"]);
+    expect(got[0]?.body).toMatch(asks[i] ?? /^$/);
+  }
+  expect(templates(await say(control, state.chat, "Nothing else")), "step 9").toEqual(["photo_ask"]);
+  const last = await say(control, state.chat, "No photo");
+  expect(templates(last), "step 11").toEqual(["name_address"]);
+  expect(last[0]?.body).toContain("What is your first name and street address?");
+});
+
+test("TD-PRIV-02 sentinel J1 step 4 TD-INT-50 INT-041 INT-043: her fake name and address get the card; SEND sends it at once and the job's cards are recorded", async ({ page, control }) => {
+  const card = await say(control, state.chat, "Zelda Canary, 12 Test St");
+  expect(templates(card), "step 12").toHaveLength(1);
+  expect(["card_shown", "card_link"]).toContain(card[0]?.template);
+  expect(card[0]?.body).toMatch(/It goes out in 30 minutes\. Reply EDIT to change it, or SEND to send it now\.$/);
+  const mail = seal("privacy.contact", "email", state.contact, "canary@example.invalid").toString("hex");
+  rows(`UPDATE privacy.contact SET email = decode('${mail}', 'hex') WHERE id = '${state.contact}'`);
+  expect(await say(control, state.chat, "SEND"), "SEND sends it at once with no text of its own").toEqual([]);
+  state.job = rows(`SELECT job_id FROM intake.conversation WHERE id = '${state.conversation}'`)[0]?.[0] ?? "";
+  expect(state.job).not.toBe("");
+  state.path = await quotesIn(page, control, [state.chat, state.job]);
+  await scanBeforeRelease(control);
+  expect(rows(`SELECT count(*) FROM quotes.quote WHERE job_id = '${state.job}'`)).toEqual([["2"]]);
+});
+
+test("TD-PRIV-02 sentinel J1 step 5 WORD-005 A11Y-014: both diagnostic-visit quotes in arrival order, the WORD-005 line, a status region present at load", async ({ page }) => {
+  await page.goto(BASE + state.path);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Your quotes for request \d+$/);
+  await expect(page.locator("main")).toContainText("Every eligible quote shown, in the order received.");
+  await expect(page.locator("#quote-status")).toHaveAttribute("role", "status");
+  await expect(page.locator("#quotes > li h2")).toHaveText(["Quote #1", "Quote #2"]);
+  await expect(page.locator("#quote-1")).toContainText("Diagnostic visit, sample wording 1");
+  await expect(page.locator("#quote-2")).toContainText("Diagnostic visit, sample wording 2");
+});
+
+test("TD-PRIV-02 sentinel J1 step 6 PICK-016 PICK-013 PICK-017 PICK-018: review, Go back, pick again, a wrong code then the right one, masked call, focus on the result", async ({ page }) => {
+  // D-5998: in `late`, after all of `main`, the code sends and tries other journeys made from this
+  // loopback IP fill its real-time hourly budgets (ip_bucket, CODE_SENDS_PER_IP, CODE_TRIES_PER_IP);
+  // clear just those two buckets, every window, so her sends count from zero.
+  rows(`DELETE FROM core.rate_limit WHERE bucket IN
+    ('portals.code_sends_per_ip:ip:127.0.0.1', 'portals.code_tries_per_ip:ip:127.0.0.1')`);
+  await page.goto(BASE + state.path);
+  await page.getByRole("button", { name: "Pick #2" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Check your pick: quote #2");
+  await expect(page.locator("#final-pick + #terms-line")).toHaveText(/^By picking, you agree to the Terms/);
+  await page.getByRole("link", { name: "Go back" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Your quotes for request \d+$/);
+  await page.getByRole("button", { name: "Pick #2" }).click();
+  await page.locator("#share").check();
+  await page.locator("#final-pick").click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Finish your pick for request \d+$/);
+  await page.getByLabel(/^A phone call/).check();
+  const right = await verifyCode(HOMEOWNER);
+  await page.getByLabel("6-digit code").fill(right === "000000" ? "111111" : "000000");
+  await page.getByRole("button", { name: "Finish my pick" }).click();
+  await expect(page.locator("#code-error")).toBeVisible();
+  await page.getByLabel(/^A phone call/).check();
+  await page.getByLabel("6-digit code").fill(right);
+  await page.getByRole("button", { name: "Finish my pick" }).click();
+  await expect(page.locator("#pick-result")).toBeFocused();
+  await expect(page.locator("#pick-result")).toHaveText("Done. The business has your pick.");
+  expect(rows(`SELECT channel FROM intake.terms_acceptance WHERE conversation_id = '${state.conversation}'`)).toEqual([["quote_page"]]);
+});
+
+/** TD-PRIV-02: require populated DB and card rows; scan all non-vault tables and pre-release stand-ins. */
+async function scanBeforeRelease(control: Control): Promise<void> {
+  expect(rows(`SELECT count(*) FROM quotes.job_card WHERE job_id = '${state.job}'`)).toEqual([["2"]]);
+  const dump = spawnSync("pg_dump", [process.env.DATABASE_URL ?? "", "--data-only", "--exclude-table-data=privacy.contact"], { encoding: "utf8", maxBuffer: 1 << 28 });
+  expect(dump.status).toBe(0);
+  expect(dump.stdout.includes("COPY quotes.job_card")).toBe(true);
+  expect(clean(dump.stdout), "non-vault database sentinel").toBe(true);
+  const texts = (await control.sentTexts()).slice(initialTexts).filter((t) => !t.to.replace(/\D/g, "").endsWith("9285550199"));
+  const emails = (await control.sentEmails()).slice(initialEmails).filter((e) => !e.to.includes("canary@example.invalid"));
+  for (const message of [...texts, ...emails]) {
+    expect(clean(JSON.stringify(message)), "pre-release message sentinel").toBe(true);
+  }
+}
+
+test("TD-PRIV-02 J1 closing: the pick has not released; scan non-vault rows and carrier", async ({ control }) => {
+  expect(rows(`SELECT count(*) FROM picks.pick WHERE job_id = '${state.job}'`)).toEqual([["1"]]);
+  expect(rows(`SELECT count(*) FROM picks.release r JOIN picks.pick p ON p.id = r.pick_id WHERE p.job_id = '${state.job}'`)).toEqual([["0"]]);
+  await scanBeforeRelease(control);
+});
+
+// BLOCKED: J2/J3/J4 sentinel-injected journeys and self-spawned log capture are not implemented here.
+// J2/J3 use keyed.ts's fixed private HOMEOWNER fixture; J4 has no reusable full spec on this main.
+// The shared server has inherited stdout and its clock/storage paths are private in webserver.ts.
+// Do not count these omissions as a passing journey or log scan; see HANDOFF.md.

@@ -1,0 +1,396 @@
+//! CR-PORTALS P03 — SEC-055, PRIV-031, D-2348; fake data only.
+#![allow(dead_code, unused_imports)]
+
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+
+use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+use askhava_core::api::{Settings, TestControl};
+use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use askhava_intake::api::{TextIn, receive_text};
+use askhava_messaging::api::{NewText, Relation, enqueue, texts_on};
+use askhava_portals::api::{
+    CookieJar, HomeFacts, Realm, TEXTS_OFF_LINE, csrf_token, ensure_pre_session, start_session,
+};
+use askhava_privacy::api::{DELETE_CONFIRMATION, NewContact, Vault, store_contact};
+use askhava_server::homeowner_portal::HomeownerVerify;
+use askhava_server::{RouterParts, build_router, session_minter, webhooks};
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::http::{HeaderMap, HeaderValue, Request, header};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use secrecy::SecretString;
+use sqlx::PgPool;
+use sqlx::types::Uuid;
+use tower::ServiceExt;
+
+/// Her fake number, address, and the right fake code.
+const HER: (&str, &str) = ("+19285550111", "12 Test St");
+/// Another homeowner's fake number and address.
+const OTHER: (&str, &str) = ("+19285550122", "34 Test St");
+const CODE: &str = "123456";
+
+
+/// One destination-scoped verification; approved proofs are consumed by the fake provider.
+#[derive(Clone, Default)]
+struct FakeVerify {
+    state: Arc<Mutex<std::collections::BTreeMap<String, String>>>,
+    sends: Arc<AtomicUsize>,
+    checks: Arc<AtomicUsize>,
+    replace: bool,
+}
+impl FakeVerify {
+    /// Wait until the asynchronous route's send reaches the stand-in.
+    async fn sent(&self, n: usize) {
+        tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            while self.sends.load(Ordering::SeqCst) < n { tokio::task::yield_now().await; }
+        }).await.expect("provider send reached");
+    }
+    /// Read the last proof actually held by the provider (never log it).
+    fn proof(&self) -> String {
+        self.state.lock().expect("state").get(HER.0).expect("pending proof").clone()
+    }
+}
+impl VerifyAdapter for FakeVerify {
+    /// Reuse or replace pending proof for the destination, independently of local purpose.
+    async fn send_code(&self, _: &IdempotencyKey, to: &str, _: CodeChannel) -> Result<String, AdapterError> {
+        let mut state = self.state.lock().expect("state");
+        let next = format!("{:06}", 100001 + self.sends.load(Ordering::SeqCst));
+        let entry = state.entry(to.to_owned()).or_insert_with(|| next.clone());
+        if self.replace { *entry = next; }
+        self.sends.fetch_add(1, Ordering::SeqCst);
+        Ok("VEfake".to_owned())
+    }
+    /// Only the current proof for that destination passes, once.
+    async fn check_code(&self, to: &str, code: &str) -> Result<bool, AdapterError> {
+        self.checks.fetch_add(1, Ordering::SeqCst);
+        let mut state = self.state.lock().expect("state");
+        if state.get(to).is_some_and(|s| s == code) { state.remove(to); return Ok(true); }
+        Ok(false)
+    }
+}
+/// Test harness helper.
+fn vault_key(byte: u8) -> String {
+    format!("1:{}", STANDARD.encode([byte; 32]))
+}
+
+/// Dev settings with the Twilio webhooks configured from fake values.
+fn pairs() -> Vec<(String, String)> {
+    let fixed = [
+        ("ASKHAVA_APP_ENV", "dev"),
+        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("ASKHAVA_PUBLIC_BASE_URL", "https://askhava.example"),
+        (
+            "ASKHAVA_ID_SECRET",
+            "test-only-id-secret-not-a-real-key-0001",
+        ),
+        (
+            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "AC00000000000000000000000000000000",
+        ),
+        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
+        (
+            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "VA00000000000000000000000000000001",
+        ),
+        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
+        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+        ("ASKHAVA_TWILIO_BASE_URL", "http://127.0.0.1:1"),
+        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:1"),
+    ];
+    let mut pairs: Vec<(String, String)> = fixed
+        .iter()
+        .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+        .collect();
+    pairs.push(("VAULT_KEY".to_owned(), vault_key(0x51)));
+    pairs.push(("VAULT_INDEX_KEY".to_owned(), vault_key(0x52)));
+    pairs
+}
+
+/// Test harness helper.
+fn vault() -> Vault {
+    let key = |b: u8| SecretString::from(vault_key(b));
+    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    Vault::new(&key(0x51), &key(0x52), &url).expect("vault")
+}
+
+/// The assembled router with the webhooks and `verify` as its homeowner Verify part.
+fn app(pool: &PgPool, verify: &FakeVerify) -> Router {
+    let pairs = pairs();
+    let settings = Settings::from_pairs(pairs.clone()).expect("fake settings");
+    let control = TestControl::from_settings(&settings, pairs.clone()).expect("test control");
+    let hooks = webhooks(&settings, pool.clone(), pairs).expect("hooks");
+    assert!(hooks.is_some(), "the webhooks are configured");
+    let parts = RouterParts::from((hooks, None, None, None))
+        .with_homeowner_verify(Some(HomeownerVerify::new(verify.clone())));
+    build_router(pool.clone(), control.router(), parts)
+}
+
+/// A homeowner contact with `(phone, address)`.
+async fn contact(pool: &PgPool, (phone, address): (&str, &str)) -> Uuid {
+    let mut db = pool.acquire().await.expect("db");
+    let new = NewContact {
+        phone: Some(SecretString::from(phone.to_owned())),
+        address: Some(SecretString::from(address.to_owned())),
+        ..NewContact::default()
+    };
+    store_contact(&mut db, &vault(), &new)
+        .await
+        .expect("contact")
+}
+
+/// A browser's jar with a `realm` session on `actor`, ending `life` from now.
+async fn session(pool: &PgPool, (realm, actor): (Realm, Uuid), life: SignedDuration) -> CookieJar {
+    let mut db = pool.acquire().await.expect("db");
+    let now = Timestamp::now() - SignedDuration::from_hours(1);
+    start_session(&mut db, CookieJar::new(), (realm, actor), life, now)
+        .await
+        .expect("session")
+}
+
+/// Where a request comes from.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Site {
+    Own,
+    CrossFetch,
+    CrossOrigin,
+    WrongToken,
+}
+
+/// One answer: status, body plus `Location`, and the jar after its cookies.
+struct Reply {
+    status: u16,
+    text: String,
+    jar: CookieJar,
+}
+
+/// The `name=value` cookies of `jar` with `set` (a `Set-Cookie` list) applied.
+fn cookies(jar: &CookieJar, set: &HeaderMap) -> CookieJar {
+    let mut pairs: Vec<(String, String)> = jar
+        .iter()
+        .map(|c| (c.name().to_owned(), c.value().to_owned()))
+        .collect();
+    for value in set.get_all(header::SET_COOKIE) {
+        let first = value
+            .to_str()
+            .expect("cookie")
+            .split(';')
+            .next()
+            .expect("pair");
+        let (name, value) = first.split_once('=').expect("name=value");
+        pairs.retain(|(n, _)| n != name);
+        if !value.is_empty() {
+            pairs.push((name.to_owned(), value.to_owned()));
+        }
+    }
+    let line: Vec<String> = pairs.iter().map(|(n, v)| format!("{n}={v}")).collect();
+    let mut headers = HeaderMap::new();
+    if !line.is_empty() {
+        headers.insert(
+            header::COOKIE,
+            HeaderValue::from_str(&line.join("; ")).expect("h"),
+        );
+    }
+    CookieJar::from_headers(&headers)
+}
+
+/// `GET path` (no form) or `POST path` with `form` plus the jar's CSRF token, from `site`.
+fn request(path: &str, jar: &CookieJar, (form, site): (Option<&str>, Site)) -> Request<Body> {
+    let cookie: Vec<String> = jar
+        .iter()
+        .map(|c| format!("{}={}", c.name(), c.value()))
+        .collect();
+    let mut builder = Request::builder()
+        .uri(path)
+        .header(header::HOST, "askhava.example")
+        .header(header::COOKIE, cookie.join("; "));
+    builder = match site {
+        Site::Own | Site::WrongToken => builder.header("sec-fetch-site", "same-origin"),
+        Site::CrossFetch => builder.header("sec-fetch-site", "cross-site"),
+        Site::CrossOrigin => builder.header(header::ORIGIN, "https://elsewhere.example"),
+    };
+    let request = match form {
+        None => builder.method("GET").body(Body::empty()),
+        Some(form) => {
+            let token = match site {
+                Site::WrongToken => "0".repeat(64),
+                _ => csrf_token(jar).unwrap_or_default(),
+            };
+            builder
+                .method("POST")
+                .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                .body(Body::from(format!("csrf={token}{form}")))
+        }
+    };
+    request.expect("request")
+}
+
+/// [`request`]'s answer from `app`; every answer must be `no-store` (SEC-034).
+async fn call(app: &Router, path: &str, jar: &CookieJar, how: (Option<&str>, Site)) -> Reply {
+    let sent = request(path, jar, how);
+    let response = app.clone().oneshot(sent).await.expect("answer");
+    let (parts, body) = response.into_parts();
+    let cache = parts
+        .headers
+        .get(header::CACHE_CONTROL)
+        .and_then(|v| v.to_str().ok());
+    assert_eq!(cache, Some("no-store"), "{path} is no-store (SEC-034)");
+    let location = parts
+        .headers
+        .get(header::LOCATION)
+        .and_then(|v| v.to_str().ok());
+    let bytes = to_bytes(body, 1 << 20).await.expect("body");
+    Reply {
+        status: parts.status.as_u16(),
+        text: format!(
+            "{}{}",
+            String::from_utf8_lossy(&bytes),
+            location.unwrap_or_default()
+        ),
+        jar: cookies(jar, &parts.headers),
+    }
+}
+
+/// A fresh browser on the sign-in page: its jar holds the pre-session cookie.
+async fn browser(app: &Router) -> CookieJar {
+    let page = call(app, "/h/sign-in", &CookieJar::new(), (None, Site::Own)).await;
+    assert_eq!(page.status, 200);
+    assert!(page.text.contains("action=\"/h/sign-in\""));
+    page.jar
+}
+
+/// `phone` typed into the sign-in form, form-encoded.
+fn phone_field(phone: &str) -> String {
+    format!("&phone={}", phone.replace('+', "%2B"))
+}
+
+/// Signs in as `phone` through both steps with the right code; the jar after.
+async fn her_jar(pool: &PgPool, contact: Uuid) -> CookieJar {
+    let day = SignedDuration::from_hours(24);
+    session(pool, (Realm::Homeowner, contact), day).await
+}
+
+/// The request ID a request's code page carries.
+fn request_id(page: &str) -> String {
+    let (_, rest) = page
+        .split_once("name=\"request\" value=\"")
+        .expect("a request ID");
+    rest.split('"').next().expect("ID").to_owned()
+}
+
+/// Opens a `kind` request as `jar`'s homeowner; the code page's request ID.
+async fn open(app: &Router, jar: &CookieJar, kind: &str) -> String {
+    let form = format!("&kind={kind}");
+    let page = call(app, "/h/my-data/request", jar, (Some(&form), Site::Own)).await;
+    assert_eq!(page.status, 200, "the code step");
+    assert!(page.text.contains("action=\"/h/my-data/code\""));
+    assert!(page.text.contains("action=\"/h/my-data/resend\""));
+    request_id(&page.text)
+}
+
+/// TD-PRIV-21 (PRIV-031, SEC-046): her file is a JSON download holding only her own request,
+/// consent record and held text, the text's phone number and web address masked.
+
+/// Ask another purpose without passing its proof, returning the new browser if sign-in.
+async fn other_send(app: &Router, jar: &CookieJar, signin: bool) {
+    if signin {
+        let visitor = browser(app).await;
+        let sent = call(app, "/h/sign-in", &visitor, (Some(&phone_field(HER.0)), Site::Own)).await;
+        assert_eq!(sent.status, 200);
+    } else {
+        open(app, jar, "copy").await;
+    }
+}
+/// SEC-055/PRIV-031: an overlapping destination proof is not authorization to delete.
+async fn overlap(pool: PgPool, replace: bool, delete_first: bool, signin: bool) {
+    let verify = FakeVerify { replace, ..FakeVerify::default() };
+    let app = app(&pool, &verify);
+    let her = contact(&pool, HER).await;
+    let jar = her_jar(&pool, her).await;
+    let (id, other_proof) = if delete_first {
+        let id = open(&app, &jar, "delete").await;
+        verify.sent(1).await;
+        other_send(&app, &jar, signin).await;
+        verify.sent(2).await;
+        (id, verify.proof())
+    } else {
+        other_send(&app, &jar, signin).await;
+        verify.sent(1).await;
+        let proof = verify.proof();
+        let id = open(&app, &jar, "delete").await;
+        verify.sent(2).await;
+        (id, proof)
+    };
+    let form = format!("&kind=delete&request={id}&code={other_proof}");
+    let reply = call(&app, "/h/my-data/code", &jar, (Some(&form), Site::Own)).await;
+    let confirmed: i64 = sqlx::query_scalar("SELECT count(*) FROM ops.audit_log WHERE action = 'portals.data_delete_confirmed' AND actor_id = $1").bind(her).fetch_one(&pool).await.expect("audit");
+    assert!(!reply.text.contains(DELETE_CONFIRMATION), "unrelated proof cannot delete");
+    assert_eq!(confirmed, 0);
+    let home = call(&app, "/h", &jar, (None, Site::Own)).await;
+    assert!(home.text.contains(HER.1), "contact must remain intact");
+}
+
+/// SEC-055: reuse mode, delete_first, other purpose copy.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn p03_reuse_delete_first_copy(pool: PgPool) { overlap(pool, false, true, false).await; }
+
+/// SEC-055: reuse mode, delete_first, other purpose signin.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn p03_reuse_delete_first_signin(pool: PgPool) { overlap(pool, false, true, true).await; }
+
+/// SEC-055: reuse mode, other_first, other purpose copy.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn p03_reuse_other_first_copy(pool: PgPool) { overlap(pool, false, false, false).await; }
+
+/// SEC-055: reuse mode, other_first, other purpose signin.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn p03_reuse_other_first_signin(pool: PgPool) { overlap(pool, false, false, true).await; }
+
+/// SEC-055: replace mode, delete_first, other purpose copy.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn p03_replace_delete_first_copy(pool: PgPool) { overlap(pool, true, true, false).await; }
+
+/// SEC-055: replace mode, delete_first, other purpose signin.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn p03_replace_delete_first_signin(pool: PgPool) { overlap(pool, true, true, true).await; }
+
+/// SEC-055: replace mode, other_first, other purpose copy.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn p03_replace_other_first_copy(pool: PgPool) { overlap(pool, true, false, false).await; }
+
+/// SEC-055: replace mode, other_first, other purpose signin.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn p03_replace_other_first_signin(pool: PgPool) { overlap(pool, true, false, true).await; }
+
+/// PRIV-031: an isolated delete uses its own proof once.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn p03_isolated_delete(pool: PgPool) {
+    let verify = FakeVerify::default();
+    let app = app(&pool, &verify);
+    let her = contact(&pool, HER).await;
+    let jar = her_jar(&pool, her).await;
+    let id = open(&app, &jar, "delete").await;
+    verify.sent(1).await;
+    let form = format!("&kind=delete&request={id}&code={}", verify.proof());
+    let done = call(&app, "/h/my-data/code", &jar, (Some(&form), Site::Own)).await;
+    assert!(done.text.contains(DELETE_CONFIRMATION));
+    let home = call(&app, "/h", &jar, (None, Site::Own)).await;
+    assert!(!home.text.contains(HER.1));
+}
+/// SEC-055: a copy proof cannot act on a nonexistent delete request.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn p03_no_delete_challenge(pool: PgPool) {
+    let verify = FakeVerify::default();
+    let app = app(&pool, &verify);
+    let her = contact(&pool, HER).await;
+    let jar = her_jar(&pool, her).await;
+    open(&app, &jar, "copy").await;
+    verify.sent(1).await;
+    let form = format!("&kind=delete&request={}&code={}", i64::MAX, verify.proof());
+    let reply = call(&app, "/h/my-data/code", &jar, (Some(&form), Site::Own)).await;
+    assert!(!reply.text.contains(DELETE_CONFIRMATION));
+    assert_eq!(verify.checks.load(Ordering::SeqCst), 0);
+}
+// BLOCKED: the live provider's service/SID semantics are not established by this fake.
