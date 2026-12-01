@@ -125275,12 +125275,12 @@
      "wip_dropped": "merging main into claude/wip/T849-a7 conflicted"
     }
    ],
-   "reviewed_sha": "9d301b03998d94f7f16e5200feff35e7118c5ee2",
+   "reviewed_sha": "89e27079eeb23b9b34c17326e93a783c356f60db",
    "review_lease": {
     "task": "T849",
-    "session": "actions-46492641949",
-    "expires": "2026-11-30T23:12:47Z",
-    "lane": "2"
+    "session": "actions-46715270738",
+    "expires": "2026-12-01T22:51:09Z",
+    "lane": "3"
    },
    "branch": "claude/task/T849-clock-composition-a8",
    "auto_merge": {
@@ -125409,35 +125409,25 @@
      "note": "T849 review: diff read, running clock_composition tests and doc checks"
     }
    ],
-   "update_merges": [
-    {
-     "from": "0823adee161780215379dc58fec80a6b683f5885",
-     "to": "f87fc5c776295baf132eedfc888879e9888da8c7",
-     "main": "fa89e2ac98ef3968ea29cfe35324977591b25ae8",
-     "how": "hand-in",
-     "at": "2026-11-30T20:43:11Z"
-    },
-    {
-     "from": "f87fc5c776295baf132eedfc888879e9888da8c7",
-     "to": "9d301b03998d94f7f16e5200feff35e7118c5ee2",
-     "main": "eb04ae1078613a9bd95a1766a0ff06cdb4e926ef",
-     "how": "runner",
-     "checks": {
-      "Twin": "success"
-     },
-     "at": "2026-11-30T20:51:07Z"
-    }
-   ],
-   "update_waiting_since": null,
-   "update_push_failures": null,
-   "merge_turn_since": "2026-11-30T20:51:07Z",
    "wip_used": true,
    "wip_claim": {
     "attempt": 9,
     "remote_sha": "",
     "continued_sha": "096b0b77d2e8ef5f573a4e1af76a1c18db582133",
     "continued_from": "claude/wip/T849-a8"
-   }
+   },
+   "head_check_since": null,
+   "update_merges": [
+    {
+     "from": "a23339a418bdc755e983bc4609ccbbba31edcc1b",
+     "to": "89e27079eeb23b9b34c17326e93a783c356f60db",
+     "main": "0499d80d0baa76e9771e899e8e34cf2272ec2c9c",
+     "how": "hand-in",
+     "at": "2026-12-01T20:23:54Z"
+    }
+   ],
+   "update_waiting_since": null,
+   "update_push_failures": null
   },
   {
    "id": "T850",
@@ -144873,7 +144863,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T20:21:40Z",
+ "updated_at": "2026-12-01T20:23:55Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -144971,7 +144961,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "e2a8680d13aadb13b9e3c9684f485addd906ca75",
+ "runner_sha": "a23339a418bdc755e983bc4609ccbbba31edcc1b",
  "starter": "actions",
  "smoke_runs": [
   {
