@@ -54,8 +54,8 @@ def test_the_kit_setting_is_on_with_its_note() -> None:
     assert entry.delta_review(ROOT / "kit" / "runner.json") is True
 
 
-def _env(rows: list[dict[str, Any]]) -> SimpleNamespace:
-    state = st.claim(st.with_task({"schema": 1, "lease": None, "tasks": []}, "K10"), "K10", "a", NOW)
+def _env(rows: list[dict[str, Any]], **fields: Any) -> SimpleNamespace:  # fields: K10's state entry only
+    state = st.claim(st.with_task({"schema": 1, "lease": None, "tasks": []}, "K10", **fields), "K10", "a", NOW)
     return SimpleNamespace(last_state=state, first_state=state, dry_run=True, prepared={}, starter="actions",
                            runner_sha="x", log=[], write_cycle_log=rows.append, branch_for=lambda tid: f"claude/task/{tid}-x")
 
@@ -64,16 +64,40 @@ def _cfg() -> SimpleNamespace:
     return SimpleNamespace(session="a", graph=[{"id": "K10", "deps": []}], models={}, lanes=1)
 
 
-def _claim(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str | None) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    """A real `main` claim (run stubbed to `handed_off`) with `text` as kit/runner.json: the hand-off and the rows."""
+# T921 (D-6175 item 1, D-6188): on, only a task whose graph record's `review_areas` are a nonempty list of
+# accessibility, docs or harness gets the key; every other, unknown, mixed or missing list has none.
+ON_JSON = '{"delta_review": true}'
+ALLOWED = [["accessibility"], ["docs"], ["harness"], ["accessibility", "docs", "harness"], ["docs", "harness"]]
+# Each excluded area, aliases (compliance covers consent), mixed lists, unknown, case and space variants, malformed.
+DENIED = ([[area] for area in ("money", "privacy", "security", "recovery", "licensing", "compliance", "safety",
+                               "child safety", "child_safety", "consent", "unknown", "Harness", "DOCS", " docs", "docs ", "")]
+          + [["harness", "security"], ["docs", "money"], ["accessibility", "compliance"], ["harness", "Docs"], [],
+             ["harness", 1], [None], [["harness"]], [{"area": "docs"}], None, "harness", {"harness": True}, 1, True])
+
+
+def _areas_cfg(**fields: Any) -> SimpleNamespace:
+    """K10's graph record with `fields`; `_cfg()` above is the original fixture with no `review_areas` (denied)."""
+    return SimpleNamespace(session="a", graph=[{"id": "K10", "deps": [], **fields}], models={}, lanes=1)
+
+
+def _claim(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str | None,
+           cfg: SimpleNamespace | None = None, env: SimpleNamespace | None = None) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """A real `main` claim (run stubbed to `handed_off`) with `text` as kit/runner.json: the hand-off main printed on
+    stdout (checked equal to a direct write_handoff) and the rows. Default task: an explicitly allowed area."""
     _settings(tmp_path, text)
     monkeypatch.setattr(entry, "ROOT", tmp_path)
     rows: list[dict[str, Any]] = []
-    env, cfg = _env(rows), _cfg()
+    cfg = cfg or _areas_cfg(review_areas=["harness"])
+    env = env or _env([])
+    env.write_cycle_log = rows.append
     monkeypatch.setattr(entry, "build", lambda args, outbox: (cfg, env))
     monkeypatch.setattr(entry, "run", lambda args, c, e: "handed_off")
+    lines: list[str] = []
+    monkeypatch.setattr(entry, "print", lines.append, raising=False)  # main's stdout, line by line
     assert entry.main(["--dry-run"]) == 0
-    return entry.write_handoff(cfg, env), rows  # type: ignore[arg-type]  # reason: stand-ins for Config and GitHubEnv
+    printed = json.loads(lines[-1])["handoff"]
+    assert printed == entry.write_handoff(cfg, env)  # type: ignore[arg-type]  # reason: stand-ins for Config and GitHubEnv
+    return printed, rows
 
 
 @pytest.mark.parametrize("text", [None, '{"delta_review": false}', '{"delta_review": "true"}'])
@@ -88,7 +112,7 @@ def test_on_the_hand_off_carries_it_and_the_row_gains_no_key(tmp_path: Path, mon
     assert info["delta_review"] is True and set(info) == TODAY_KEYS | {"delta_review"}
     assert [set(row) for row in rows] == [ROW_KEYS]
     _settings(tmp_path, '{"delta_review": false}')
-    assert "delta_review" not in entry.write_handoff(_cfg(), _env([])), "a later claim with the switch off has no key"  # type: ignore[arg-type]  # reason: stand-ins
+    assert "delta_review" not in entry.write_handoff(_areas_cfg(review_areas=["harness"]), _env([])), "a later claim with the switch off has no key"  # type: ignore[arg-type]  # reason: stand-ins
 
 
 def test_the_hand_off_file_carries_the_key_only_when_on(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -96,10 +120,56 @@ def test_the_hand_off_file_carries_the_key_only_when_on(tmp_path: Path, monkeypa
     (tmp_path / ".git").mkdir()
     env = _env([])
     env.dry_run = False
-    for text, on in (('{"delta_review": true}', True), ("{}", False)):
+    for text, areas, on in ((ON_JSON, ["harness"], True), ("{}", ["harness"], False), (ON_JSON, None, False),
+                            (ON_JSON, ["harness", "security"], False), (ON_JSON, ["Docs"], False)):
         _settings(tmp_path, text)
-        entry.write_handoff(_cfg(), env)  # type: ignore[arg-type]  # reason: stand-ins for Config and GitHubEnv
-        assert ("delta_review" in json.loads((tmp_path / entry.HANDOFF).read_text(encoding="utf-8"))) is on
+        entry.write_handoff(_areas_cfg(review_areas=areas), env)  # type: ignore[arg-type]  # reason: stand-ins for Config and GitHubEnv
+        written = json.loads((tmp_path / entry.HANDOFF).read_text(encoding="utf-8"))
+        assert ("delta_review" in written) is on and written.get("delta_review", True) is True, (text, areas)
+
+
+@pytest.mark.parametrize("areas", ALLOWED)
+def test_on_an_allowed_area_list_carries_the_key(areas: list[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    info, rows = _claim(tmp_path, monkeypatch, ON_JSON, _areas_cfg(review_areas=areas))
+    assert info["delta_review"] is True and set(info) == TODAY_KEYS | {"delta_review"}
+    assert [set(row) for row in rows] == [ROW_KEYS]
+
+
+@pytest.mark.parametrize("areas", DENIED)
+def test_on_a_denied_unknown_or_malformed_list_has_no_key(areas: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    off, off_rows = _claim(tmp_path, monkeypatch, "{}", _areas_cfg(review_areas=areas))
+    info, rows = _claim(tmp_path, monkeypatch, ON_JSON, _areas_cfg(review_areas=areas))
+    assert set(info) == TODAY_KEYS and info == off, "absent, never false; every other field as with the switch off"
+    assert [set(row) for row in rows] == [ROW_KEYS] and rows == off_rows
+
+
+@pytest.mark.parametrize("cfg, env", [
+    (_cfg(), _env([])),  # the original fixture: no review_areas at all
+    (_cfg(), _env([], review_areas=["docs"])),  # state-only areas never clear it
+    (SimpleNamespace(session="a", graph=[{"id": "K11", "deps": [], "review_areas": ["docs"]}], models={}, lanes=1),
+     _env([], review_areas=["docs"])),  # no graph record: non-plan work
+    (SimpleNamespace(session="a", graph=[], models={}, lanes=1), _env([])),
+])
+def test_on_a_missing_record_or_area_has_no_key(cfg: SimpleNamespace, env: SimpleNamespace, tmp_path: Path,
+                                                 monkeypatch: pytest.MonkeyPatch) -> None:
+    info, rows = _claim(tmp_path, monkeypatch, ON_JSON, cfg, env)
+    assert set(info) == TODAY_KEYS and [set(row) for row in rows] == [ROW_KEYS]
+
+
+@pytest.mark.parametrize("text", [None, '{"delta_review": false}', '{"delta_review": "true"}', "{not json", "dir"])
+@pytest.mark.parametrize("areas", [["harness"], ["accessibility", "docs"], ["security"], None])
+def test_off_no_task_carries_the_key(text: str | None, areas: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    if text == "dir":  # unreadable: kit/runner.json is a directory
+        (tmp_path / "kit" / "runner.json").mkdir(parents=True)
+    info, rows = _claim(tmp_path, monkeypatch, None if text == "dir" else text, _areas_cfg(review_areas=areas))
+    assert set(info) == TODAY_KEYS and [set(row) for row in rows] == [ROW_KEYS]
+
+
+def test_the_allowed_set_is_inside_the_validators_areas() -> None:
+    from validate_tasks import AREAS  # scripts/ is on sys.path (conftest)
+
+    assert entry.DELTA_REVIEW_AREAS == {"accessibility", "docs", "harness"} and entry.DELTA_REVIEW_AREAS < AREAS
+    assert not entry.DELTA_REVIEW_AREAS & {"money", "privacy", "security", "recovery", "licensing", "compliance"}
 
 
 # ---- the session prompt
