@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T19:49:34Z by runner f6e6d76ea94f (actions).
+Updated 2026-12-01T19:50:26Z by runner f6e6d76ea94f (actions).
 
-**Building: T657 in progress since 19:07Z; 741 of 873 done; week 67% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T734 in progress since 19:49Z; 741 of 873 done; week 67% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 741 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T657 claimed 19:07Z, lease until 22:34Z; lane 3: T849 claimed 19:06Z, lease until 22:48Z
-- **Week:** 67% used, 59.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 19:49Z, 0 min before this update
+- **Lane:** lane 1: T734 claimed 19:49Z, lease until 22:49Z; lane 2: T657 claimed 19:07Z, lease until 22:34Z; lane 3: T849 claimed 19:06Z, lease until 22:48Z
+- **Week:** 67% used, 58.2M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
+- **Last run:** 19:49Z, 1 min before this update
 - **Keeper:** last ran 18:56Z, next wake 19:16Z
 
 ## Needs attention
@@ -128,7 +128,7 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: cancel
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-01T18:55:27Z (week)): week: 135.0M used, 59.0M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-14T08:04:22Z.
+- Pacing (session_reading 2026-12-01T18:55:27Z (week)): week: 135.8M used, 58.2M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-14T10:25:44Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -143,7 +143,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T734 (lease until 2026-12-01T22:49:28Z)
 - lane 2: T657 (lease until 2026-12-01T22:34:58Z)
 - lane 3: T849 (lease until 2026-12-01T22:48:53Z)
 
