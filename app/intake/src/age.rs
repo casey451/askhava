@@ -670,9 +670,8 @@ fn found(t: &Text, claim: Option<(u32, usize)>, out: &mut Vec<AgeStop>) {
     }
 }
 
-/// Follows corrections from the end of a claim, iteratively (no recursion, so a long chain cannot
-/// overflow the stack): each target adds its tier; since every tier joins one choice, the lowest
-/// valid tier wins (INT-038, D-6237).
+/// Follows corrections from a claim's end iteratively (a long chain cannot overflow the stack);
+/// each target adds its tier to the one choice, so the lowest valid tier wins (INT-038, D-6237).
 fn chain(t: &Text, mut end: usize, out: &mut Vec<AgeStop>) {
     while let Some(k) = correction(t, end) {
         match target(t, k, out) {
