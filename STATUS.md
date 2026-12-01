@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T17:47:29Z by runner 95de1bdc3c7b (actions).
+Updated 2026-12-01T17:48:15Z by runner 95de1bdc3c7b (actions).
 
 **Building: T916 in progress since 17:19Z; 738 of 873 done; week 66% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 738 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T916 claimed 17:19Z, lease until 20:35Z; lane 2: T920 claimed 17:23Z, lease until 20:43Z; lane 3: T824 claimed 16:34Z, lease until 20:07Z
+- **Lane:** lane 1: T916 claimed 17:19Z, lease until 20:35Z; lane 2: T920 claimed 17:23Z, lease until 20:43Z
 - **Week:** 66% used, 60.2M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:45Z, 1 min before this update
+- **Last run:** 17:45Z, 2 min before this update
 - **Keeper:** last ran 16:43Z, next wake 19:40Z
 
 ## Needs attention
@@ -39,6 +39,7 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: cancel
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T824 | intake: "Close which?" expires 24 hours after it was asked | MERGE_PENDING | 1 | 73 min | 17:47Z |  |
 | T902 | runner (harness): the gate skips the auto-merge wait when th | done | 1 | 46 min | 16:30Z |  |
 | T862 | privacy: the email she types in her own conversation is kept | check_failed | 4 | 58 min | 16:14Z | Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings: / 1. app/privacy/ |
 | T849 | server: the e2e web binary serves J1/J2 business time from t | BLOCKED | 8 | 46 min | 15:27Z | PLAN GAP: tests/e2e/j3.ts:323-325 (owned by T118, T841, T847, T890; not T849) takes `mark` from the database's real time |
@@ -147,7 +148,6 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T916 (lease until 2026-12-01T20:35:06Z)
 - lane 2: T920 (lease until 2026-12-01T20:43:13Z)
-- lane 3: T824 (lease until 2026-12-01T20:07:30Z)
 
 ## Last usage reading
-- {"task": "T902", "at": "2026-12-01T16:30:04Z", "cache_read_input_tokens": 2561319, "output_tokens": 27070, "cache_creation_input_tokens": 111634, "input_tokens": 93}
+- {"task": "T824", "at": "2026-12-01T17:47:24Z", "cache_read_input_tokens": 4864228, "cache_creation_input_tokens": 132026, "input_tokens": 136, "output_tokens": 30395}
