@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T05:00:59Z by runner 7083227e3230 (actions).
+Updated 2026-12-01T05:01:38Z by runner 7083227e3230 (actions).
 
-**Building: T915 in progress since 03:56Z; 725 of 865 done; week 62% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T923 in progress since 04:36Z; 725 of 865 done; week 62% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 725 of 865 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T915 claimed 03:56Z, lease until 07:29Z; lane 2: T923 claimed 04:36Z, lease until 07:47Z
+- **Lane:** lane 2: T923 claimed 04:36Z, lease until 07:47Z
 - **Week:** 62% used, 70.9M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:48Z, 12 min before this update
+- **Last run:** 04:48Z, 13 min before this update
 - **Keeper:** last ran 04:45Z, next wake 07:31Z
 
 ## Needs attention
@@ -24,6 +24,7 @@ Each fix needs a stop row in age_stop_review_false_stops.rs, direct and after th
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T915 | Harness: signed synthetic MMS and a worker fetch confined to | MERGE_PENDING | 1 | 64 min | 05:00Z |  |
 | T927 | quotes: CR-MONEY M02, the quote writer takes the job lock be | MERGE_PENDING | 1 | 52 min | 04:32Z |  |
 | T919 | intake: the own-age stop stops purging adults on non-age num | BLOCKED | 3 | 41 min | 03:02Z | Second reviewer (head 2da652121e445298fcb2769b9ef259897066e043) FINDINGS: new missed stops (child passes as adult; main  |
 | T922 | messaging, intake and server: CR-TEXT-RULES consent and opt- | done | 2 | 91 min | 02:57Z | review_missing on fa1a3f0a3477 (D-3728): not proven reviewed or worker-made / (b) c6c83ebd1016 T922 review: D-6217 state |
@@ -113,8 +114,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T915 (lease until 2026-12-01T07:29:34Z)
+- nothing
 - lane 2: T923 (lease until 2026-12-01T07:47:46Z)
 
 ## Last usage reading
-- {"task": "T927", "at": "2026-12-01T04:32:47Z", "input_tokens": 97, "output_tokens": 20146, "cache_creation_input_tokens": 96838, "cache_read_input_tokens": 2118882}
+- {"task": "T915", "at": "2026-12-01T05:00:57Z", "cache_creation_input_tokens": 155434, "input_tokens": 134, "cache_read_input_tokens": 5029214, "output_tokens": 38118}
