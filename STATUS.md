@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T16:14:46Z by runner ce9c7dbdf199 (actions).
+Updated 2026-12-01T16:15:28Z by runner ce9c7dbdf199 (actions).
 
 **Building: T902 in progress since 15:43Z; 736 of 873 done; week 65% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 736 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T902 claimed 15:43Z, lease until 19:01Z; lane 2: T862 claimed 15:15Z, lease until 18:43Z
+- **Lane:** lane 1: T902 claimed 15:43Z, lease until 19:01Z
 - **Week:** 65% used, 62.6M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:13Z, 1 min before this update
+- **Last run:** 16:13Z, 2 min before this update
 - **Keeper:** last ran 15:30Z, next wake 15:50Z
 
 ## Needs attention
@@ -25,6 +25,7 @@ Updated 2026-12-01T16:14:46Z by runner ce9c7dbdf199 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T862 | privacy: the email she types in her own conversation is kept | MERGE_PENDING | 4 | 58 min | 16:14Z | Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings: / 1. app/privacy/ |
 | T849 | server: the e2e web binary serves J1/J2 business time from t | BLOCKED | 8 | 46 min | 15:27Z | PLAN GAP: tests/e2e/j3.ts:323-325 (owned by T118, T841, T847, T890; not T849) takes `mark` from the database's real time |
 | T923 | messaging and intake: CR-TEXT-RULES send-path and quiet-hour | MERGE_PENDING | 3 | 63 min | 15:13Z | Budget stop after the fix round. Reviewer 1 finding (fixed in c833f0e74, not re-reviewed): app/intake/src/handlers.rs te |
 | T919 | intake: the own-age stop keeps the lowest corrected tier and | done | 5 | 100 min | 14:25Z | Second reviewer (head 2da652121e445298fcb2769b9ef259897066e043) FINDINGS: new missed stops (child passes as adult; main  |
@@ -32,7 +33,7 @@ Updated 2026-12-01T16:14:46Z by runner ce9c7dbdf199 (actions).
 | T941 | tests: J3's safe-mode STOP step counts opt-outs and confirma | done | 2 | 64 min | 12:57Z | PLAN GAP: outside ownership: kit/prompts/T941.md. The T941 edit rewrites tests/e2e/j3.ts:323 (`const mark = psql("SELECT |
 | T893 | intake: the web page's ZIP step checks the chat session befo | resync | 1 | 64 min | 12:29Z |  |
 | T912 | intake: the INT-038 age check reads every own-school and gra | done | 2 | 66 min | 11:44Z | Reviewer 2 on head 0388b99f3b32010b00b3deafbf63b7522e3e9132 ended FINDINGS: / 1. app/intake/src/age_school.rs:87: a clau |
-| T862 | privacy: the email she types in her own conversation is kept | BLOCKED | 3 | 46 min | 11:39Z | Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings: / 1. app/privacy/ |
+| T862 | privacy: the email she types in her own conversation is kept | BLOCKED | 3 | 46 min | 11:39Z |  |
 | T923 | messaging and intake: CR-TEXT-RULES send-path and quiet-hour | BLOCKED | 2 | 59 min | 11:10Z |  |
 | T912 | intake: the INT-038 age check reads every own-school and gra | QUEUED | 1 | 39 min | 10:24Z |  |
 | T929 | payments and portals: CR-MONEY M01, a saved card's fingerpri | done | 1 | 92 min | 09:41Z |  |
@@ -131,7 +132,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T902 (lease until 2026-12-01T19:01:38Z)
-- lane 2: T862 (lease until 2026-12-01T18:43:18Z)
 
 ## Last usage reading
-- {"task": "T849", "at": "2026-12-01T15:27:49Z", "input_tokens": 104, "cache_creation_input_tokens": 118906, "output_tokens": 17388, "cache_read_input_tokens": 2366389}
+- {"task": "T862", "at": "2026-12-01T16:14:44Z", "output_tokens": 28694, "cache_creation_input_tokens": 118474, "cache_read_input_tokens": 2140895, "input_tokens": 83}
