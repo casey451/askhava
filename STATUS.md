@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T08:41:58Z by runner 390871cedd8e (actions).
+Updated 2026-12-01T08:43:30Z by runner 390871cedd8e (actions).
 
 **Building: T929 in progress since 08:09Z; 729 of 873 done; week 63% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 729 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T929 claimed 08:09Z, lease until 11:41Z
+- **Lane:** lane 3: T929 claimed 08:09Z, lease until 11:43Z
 - **Week:** 63% used, 69.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 08:40Z, 1 min before this update
+- **Last run:** 08:42Z, 1 min before this update
 - **Keeper:** last ran 08:39Z, next wake 08:59Z
 
 ## Needs attention
@@ -52,7 +52,6 @@ Prior round's finding (tengo ... meses old) is fixed. but|pero with actually|rea
 | T908 | runner (harness): a chance red in a test the task never touc | done | 1 | 36 min | 14:01Z |  |
 | T888 | runner (harness): the runner runs E2e and Ally at hand-in wh | done | 1 | 69 min | 12:23Z |  |
 | T911 | privacy: the street, house and code scans never cross a sent | done | 1 | 71 min | 10:35Z |  |
-| T914 | runner (harness): a merged pull request's run hands over to  | done | 1 | 35 min | 08:43Z |  |
 
 ### Plan and harness merges on main
 - 05:58Z Plan: T941 counts J3's STOP by delta; T849 waits for it (D-6254) (#1636)
@@ -122,7 +121,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T929 (lease until 2026-12-01T11:41:57Z)
+- lane 3: T929 (lease until 2026-12-01T11:43:30Z)
 
 ## Last usage reading
 - {"task": "T919", "at": "2026-12-01T08:36:39Z", "input_tokens": 244, "output_tokens": 85289, "cache_read_input_tokens": 8129210, "cache_creation_input_tokens": 269605}
