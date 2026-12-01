@@ -62382,7 +62382,7 @@
   {
    "id": "T948",
    "slug": "sibling-contact-retention",
-   "title": "intake: wait for every request sibling before clearing shared contact",
+   "title": "intake: wait for every request sibling before clearing shared contact; R04 request-only texts expire",
    "goal": "Plan change D-6304 (Fable's CR-QJCL/CR-RETENTION rulings, R05, a Gate C blocker). At the contact stage use the complete union of request_job and legacy conversation.job_id. A same-request sibling that is not final blocks the clear even if no purge task exists. All jobs must be final, each own 180-day deadline elapsed and holds cleared; recheck daily under retention/homeowner locks, including other live requests and pending/failed stages. Keep D-5553 first-job answer-bank retention policy unchanged (R06 accepted residual); R04 excluded pending a valid red test. Files: `app/intake/src/purge.rs`, `app/intake/src/models.rs`, `app/jobs/src/purge_events.rs`, `tests/integration/tests/retention_r05_sibling_contact.rs`, `app/intake/CLAUDE.md`. Fake data only. Update owned crate documentation; any necessary unowned edit is a PLAN GAP.",
    "type": "build",
    "phase": 2,
@@ -62427,7 +62427,8 @@
     "app/intake/src/models.rs",
     "app/jobs/src/purge_events.rs",
     "tests/integration/tests/retention_r05_sibling_contact.rs",
-    "app/intake/CLAUDE.md"
+    "app/intake/CLAUDE.md",
+    "app/server/tests/retention_r04_jobless_text.rs"
    ],
    "reads": [
     "docs/code-docs.md",
@@ -62458,7 +62459,7 @@
    ],
    "cites": [],
    "budget": {
-    "files": 5,
+    "files": 6,
     "lines": 320,
     "context_pct": 21
    },
@@ -62469,7 +62470,7 @@
    ],
    "branch": "claude/task/T948-sibling-contact-retention",
    "prompt": "kit/prompts/T948.md",
-   "acceptance": "A live sibling prevents clear without a queued stage; different live request, pending sibling and hold controls keep contact; both final and individually aged/hold-free clear on a daily recheck. Add distinct close-date boundary; no change to answer-bank deadline policy. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `tests/integration/tests/retention_r05_sibling_contact.rs` pass. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-RETENTION/retention_r05_sibling_contact.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-RETENTION/run-results-on-main.txt`). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+   "acceptance": "A live sibling prevents clear without a queued stage; different live request, pending sibling and hold controls keep contact; both final and individually aged/hold-free clear on a daily recheck. Add distinct close-date boundary; no change to answer-bank deadline policy. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `tests/integration/tests/retention_r05_sibling_contact.rs` pass. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-RETENTION/retention_r05_sibling_contact.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-RETENTION/run-results-on-main.txt`). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do. D-6323, R04 (RULINGS.md item 5, now run red): `app/server/tests/retention_r04_jobless_text.rs` passes: ChatGPT's `docs/handoff/drafts/TESTS-RETENTION/retention_r04_jobless_text.rs.txt` ran on main (`run-results-r04.txt`: `r04_jobless_text_expires` red, `r04_fresh_draft_kept` green); copy it unchanged, correct it only toward the spec, and give request-only descriptions and answers a three-year purge route in the owned purge code without touching a job's own retention."
   },
   {
    "id": "T949",
