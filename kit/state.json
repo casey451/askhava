@@ -134173,6 +134173,11 @@
      "at": "2026-12-01T11:55:43Z",
      "attempt": 2,
      "note": "verify; done: j3.ts delta change carried from a1, tsc/eslint; next: prehandin; tests: tsc/eslint run; turns: 5"
+    },
+    {
+     "at": "2026-12-01T11:59:46Z",
+     "attempt": 2,
+     "note": "prehandin; done: cross-spawn lock bump D-6276, prehandin green; next: ally; tests: prehandin pass, tsc/eslint pass; turns: 12"
     }
    ],
    "reason": null,
@@ -143383,7 +143388,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T11:59:00Z",
+ "updated_at": "2026-12-01T11:59:46Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -143481,7 +143486,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "576fe9a9e3a78712b4293af6a6a9620e3cdbe341",
+ "runner_sha": "8d665acfc5512c15af502257c28c7e982369eae2",
  "starter": "actions",
  "smoke_runs": [
   {
