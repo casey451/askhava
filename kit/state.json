@@ -131466,6 +131466,11 @@
      "at": "2026-12-01T02:13:26Z",
      "attempt": 2,
      "note": "hand-in; done: fixes committed 6ebeb6f02, prehandin green, ally skipped (Ci runs it); next: hand in; tests: review 10 pass, integration 339 suites ok, crates ok; turns: 80"
+    },
+    {
+     "at": "2026-12-01T02:14:29Z",
+     "attempt": 2,
+     "note": "worker returned; done: T922 fixes committed; next: suites then review; tests: text_rules_review 10 pass; turns: n/a"
     }
    ],
    "last_failure": "review_missing on fa1a3f0a3477 (D-3728): not proven reviewed or worker-made\n(b) c6c83ebd1016 T922 review: D-6217 states that the TR-06 test asserts the new wait, not a pin of main: no --worker-agent transcript holds Git's `[claude/task/T922-text-consent-optout-review-fixes <abbrev>]` line for it",
@@ -141136,7 +141141,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T02:14:06Z",
+ "updated_at": "2026-12-01T02:14:29Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -141234,8 +141239,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "082329c6170f2e879788aa2caf730098febb4811",
- "starter": "manual",
+ "runner_sha": "6ebeb6f02c2028092b5ff538678231c5a58f36d7",
+ "starter": "actions",
  "smoke_runs": [
   {
    "sha": "a066a0ff10dacf80317d2f66d107395314f910b5",
