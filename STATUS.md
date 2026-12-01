@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T22:07:58Z by runner 1a1a134d5812 (manual).
+Updated 2026-12-01T22:15:30Z by runner 1a1a134d5812 (actions).
 
-**Building: T734 in progress since 22:04Z; 743 of 886 done; week 69% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T734 in progress since 22:04Z; 743 of 896 done; week 69% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 743 of 886 build tasks (owner gates not counted)
+- **Tasks done:** 743 of 896 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T734 claimed 22:04Z, lease until 01:04Z; lane 3: T954 claimed 21:33Z, lease until 00:54Z
 - **Week:** 69% used, 55.6M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:06Z, 1 min before this update
+- **Last run:** 22:08Z, 7 min before this update
 - **Keeper:** last ran 22:04Z, next wake 22:24Z
 
 ## Needs attention
@@ -81,7 +81,7 @@ Updated 2026-12-01T22:07:58Z by runner 1a1a134d5812 (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 393 of 736 (53.4%) · partial 334 · unstarted 9
+**Requirements verified:** 394 of 736 (53.5%) · partial 333 · unstarted 9
 **Tasks merged (throughput only):** 743 of 886
 
 | Area | Verified | Partial | Unstarted | Total |
@@ -98,7 +98,7 @@ Updated 2026-12-01T22:07:58Z by runner 1a1a134d5812 (manual).
 | lifecycle | 21 | 7 | 0 | 28 |
 | messaging | 24 | 21 | 0 | 45 |
 | ops-recovery | 30 | 23 | 1 | 54 |
-| privacy | 3 | 28 | 0 | 31 |
+| privacy | 4 | 27 | 0 | 31 |
 | quiet-hours | 4 | 5 | 0 | 9 |
 | quotes-pick | 26 | 30 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
@@ -118,8 +118,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 386 of 444 done
-- stage 6: 0 of 90 done
+- stage 5: 386 of 449 done
+- stage 6: 0 of 95 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
 - stage kit: 14 of 15 done

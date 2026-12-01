@@ -21600,7 +21600,9 @@
     "T675",
     "T850",
     "T861",
-    "T915"
+    "T915",
+    "T955",
+    "T957"
    ],
    "status": "QUEUED",
    "attempts": 3,
@@ -26218,7 +26220,10 @@
     "T841",
     "T801",
     "T861",
-    "T920"
+    "T920",
+    "T955",
+    "T963",
+    "T964"
    ],
    "status": "QUEUED",
    "attempts": 1,
@@ -32874,7 +32879,12 @@
     "T950",
     "T951",
     "T952",
-    "T953"
+    "T953",
+    "T958",
+    "T959",
+    "T960",
+    "T961",
+    "T962"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -81883,7 +81893,8 @@
     "T851",
     "T801",
     "T840",
-    "T863"
+    "T863",
+    "T956"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -125694,7 +125705,8 @@
    "id": "T851",
    "deps": [
     "T850",
-    "T916"
+    "T916",
+    "T955"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -136373,6 +136385,158 @@
      "note": "T954 review: diff read, contract tests 300 passed, npm advisory check"
     }
    ]
+  },
+  {
+   "id": "T958",
+   "deps": [
+    "T299",
+    "T955",
+    "T119",
+    "T532",
+    "T533",
+    "T852",
+    "T853",
+    "T131",
+    "T133",
+    "T134",
+    "T380",
+    "T381"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "journey-sentry-ai-capture",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T959",
+   "deps": [
+    "T853",
+    "T678",
+    "T687",
+    "T731",
+    "T532",
+    "T533"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "handyman-served-certification",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T960",
+   "deps": [
+    "T959",
+    "T678",
+    "T853",
+    "T533",
+    "T532",
+    "T735",
+    "T792",
+    "T793",
+    "T900"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "journey-auxiliary-controls",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T961",
+   "deps": [
+    "T960",
+    "T958",
+    "T222"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "first-turn-order-proof",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T962",
+   "deps": [
+    "T119",
+    "T939",
+    "T958"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "portal-fallback-link",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T955",
+   "deps": [
+    "T920",
+    "T928",
+    "T861",
+    "T536"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "journey-proof-capture",
+   "type": "harness",
+   "stage": "5"
+  },
+  {
+   "id": "T956",
+   "deps": [
+    "T915",
+    "T928"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "verify-email-stand-in",
+   "type": "harness",
+   "stage": "5"
+  },
+  {
+   "id": "T957",
+   "deps": [
+    "T036",
+    "T057",
+    "T075",
+    "T517",
+    "T100",
+    "T936"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "licence-full-subclass-storage",
+   "type": "build",
+   "stage": "5"
+  },
+  {
+   "id": "T963",
+   "deps": [
+    "T101",
+    "T102",
+    "T216",
+    "T609"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "banner-status-role",
+   "type": "build",
+   "stage": "5"
+  },
+  {
+   "id": "T964",
+   "deps": [
+    "T956",
+    "T928",
+    "T497"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "stripe-post-intent-fault",
+   "type": "harness",
+   "stage": "5"
   }
  ],
  "owner_waits": [],
@@ -145602,7 +145766,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T22:07:58Z",
+ "updated_at": "2026-12-01T22:15:30Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -145701,7 +145865,7 @@
   ]
  },
  "runner_sha": "1a1a134d58128cc8182f4e568c25c878515a7cae",
- "starter": "manual",
+ "starter": "actions",
  "smoke_runs": [
   {
    "sha": "9bdbb4e49a9447a7a13ca54f771f5a825bd87e25",
