@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-01T04:47:46Z by runner f0bb70e8fa58 (actions).
+Updated 2026-12-01T05:00:59Z by runner 7083227e3230 (actions).
 
 **Building: T915 in progress since 03:56Z; 725 of 865 done; week 62% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-01T04:47:46Z by runner f0bb70e8fa58 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T915 claimed 03:56Z, lease until 07:29Z; lane 2: T923 claimed 04:36Z, lease until 07:47Z
 - **Week:** 62% used, 70.9M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:46Z, 0 min before this update
+- **Last run:** 04:48Z, 12 min before this update
 - **Keeper:** last ran 04:45Z, next wake 07:31Z
 
 ## Needs attention
@@ -19,7 +19,7 @@ Updated 2026-12-01T04:47:46Z by runner f0bb70e8fa58 (actions).
 Each fix needs a stop row in age_stop_review_false_stops.rs, direct and after the scrub. Also owned files total about 645 changed lines vs the 600 cap.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 7 problem(s) on tasks still to run (+373 on DONE tasks); first: T923: measures 46% of the window, over its 45% limit; trim its reads or split it
+- Strict plan check red: 7 problem(s) on tasks still to run (+370 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -66,7 +66,6 @@ Each fix needs a stop row in age_stop_review_false_stops.rs, direct and after th
 - 15:52Z Plan: DRAFTS-12/13 wired, T915/T916/T917 added, T898 retry findings (D-6157 to D-6166) (#1599)
 - 13:16Z Plan: two lanes (D-6144); DRAFTS-10 and DRAFTS-11 wired (D-6145, D-6146) (#1598)
 - 06:51Z Plan: clear T914's plan gap by dropping D-723 and D-2007 from its decisions (D-6128) (#1592)
-- 04:51Z Plan: Fable efficiency rulings (T914, Sonnet for T880/T761, bundling rule); DRAFTS-5 to 9 wired (D-6115, D-6117) (#1590)
 
 ## Progress (requirements verified)
 
