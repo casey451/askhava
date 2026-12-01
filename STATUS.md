@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-01T01:28:51Z by runner e9f01c1d4aa6 (manual).
+Updated 2026-12-01T01:30:59Z by runner 1e35ea50dea8 (actions).
 
 **Building: T919 in progress since 01:21Z; 724 of 858 done; week 58% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 724 of 858 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T919 claimed 01:21Z, lease until 04:24Z; lane 2: T922 claimed 01:25Z, lease until 04:26Z
+- **Lane:** lane 1: T919 claimed 01:21Z, lease until 04:30Z; lane 2: T922 claimed 01:25Z, lease until 04:26Z
 - **Week:** 58% used, 77.4M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:27Z, 1 min before this update
+- **Last run:** 01:29Z, 1 min before this update
 - **Keeper:** last ran 01:14Z, next wake 01:34Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 6 problem(s) on tasks still to run (+369 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+370 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -60,31 +60,31 @@ Updated 2026-12-01T01:28:51Z by runner e9f01c1d4aa6 (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 315 of 736 (42.8%) · partial 412 · unstarted 9
+**Requirements verified:** 450 of 736 (61.1%) · partial 277 · unstarted 9
 **Tasks merged (throughput only):** 724 of 858
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 18 | 17 | 0 | 35 |
-| ai | 7 | 19 | 3 | 29 |
-| businesses | 23 | 34 | 1 | 58 |
-| calls | 11 | 14 | 0 | 25 |
-| consent | 10 | 25 | 0 | 35 |
-| fees | 20 | 32 | 0 | 52 |
-| intake | 10 | 33 | 1 | 44 |
-| job-cards | 11 | 13 | 0 | 24 |
-| licensing | 29 | 19 | 0 | 48 |
-| lifecycle | 17 | 11 | 0 | 28 |
-| messaging | 21 | 24 | 0 | 45 |
-| ops-recovery | 16 | 37 | 1 | 54 |
-| privacy | 5 | 26 | 0 | 31 |
-| quiet-hours | 1 | 8 | 0 | 9 |
-| quotes-pick | 25 | 31 | 0 | 56 |
+| accessibility | 30 | 5 | 0 | 35 |
+| ai | 9 | 17 | 3 | 29 |
+| businesses | 35 | 22 | 1 | 58 |
+| calls | 13 | 12 | 0 | 25 |
+| consent | 14 | 21 | 0 | 35 |
+| fees | 21 | 31 | 0 | 52 |
+| intake | 11 | 32 | 1 | 44 |
+| job-cards | 16 | 8 | 0 | 24 |
+| licensing | 40 | 8 | 0 | 48 |
+| lifecycle | 22 | 6 | 0 | 28 |
+| messaging | 23 | 22 | 0 | 45 |
+| ops-recovery | 37 | 16 | 1 | 54 |
+| privacy | 10 | 21 | 0 | 31 |
+| quiet-hours | 2 | 7 | 0 | 9 |
+| quotes-pick | 36 | 20 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 10 | 42 | 3 | 55 |
-| terms | 28 | 7 | 0 | 35 |
-| website | 16 | 14 | 0 | 30 |
-| wording | 27 | 5 | 0 | 32 |
+| security | 26 | 26 | 3 | 55 |
+| terms | 35 | 0 | 0 | 35 |
+| website | 29 | 1 | 0 | 30 |
+| wording | 31 | 1 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
@@ -104,7 +104,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T919 (lease until 2026-12-01T04:24:22Z)
+- T919 (lease until 2026-12-01T04:30:59Z)
 - lane 2: T922 (lease until 2026-12-01T04:26:33Z)
 
 ## Last usage reading
