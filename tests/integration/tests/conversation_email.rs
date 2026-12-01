@@ -145,7 +145,7 @@ async fn a_typed_address_is_stored_once_and_sealed(pool: PgPool) {
         for_code(&mut db, a).await.as_deref(),
         Some("pat.example@mail.test")
     );
-    says(&mut db, a, "sorry, my email is: pat.other@mail.test").await;
+    says(&mut db, a, "hi, my email is: pat.other@mail.test").await;
     let second = held(&mut db, a).await;
     assert_ne!(second[0].0, first[0].0, "a new row ID");
     assert_eq!(
@@ -181,10 +181,9 @@ async fn a_cued_spanish_address_is_taken(pool: PgPool) {
     );
 }
 
-/// D-5996, D-5997, D-6091, D-6240, D-5959, D-5960: an uncued, third-party, quoted (across lines
-/// too, past an inch mark), reported, spelled second or forwarded address is never taken, with no
-/// capture audit,
-/// and the scrub still cuts each one.
+/// D-5996, D-5997, D-6292: an uncued, third-party, quoted, reported or forwarded address, a
+/// second address in any spelling, extra text or a hidden character is never taken: no row, no
+/// capture audit, and the scrub still cuts each address.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn an_uncued_quoted_or_forwarded_address_is_never_taken(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
@@ -192,21 +191,28 @@ async fn an_uncued_quoted_or_forwarded_address_is_never_taken(pool: PgPool) {
     for raw in [
         "pat@mail.test",
         "send it to my son at x@example.com",
-        "their email is shop@example.com",
-        "The shop said: \"my email is shop@example.com\"",
-        "El taller dijo: \"mi correo es taller@example.com\"",
-        "> my email is shop@example.com",
-        "Fwd: mi correo es taller@example.com",
+        "The shop emailed me: my email is shop@example.com",
+        "El taller me envió: mi correo es taller@example.com",
+        "The plumber said\nmy email is shop@example.com",
+        "Joe: my email is joe@example.com",
+        "He sent this: my email is shop@example.com",
+        "The shop's text: my email is shop@example.com",
+        "My son asked me to add his: my email is kid@example.com",
         "The shop wrote: \"Hello,\nmy email is shop@example.com\nThanks\"",
         "El taller escribió: \"Hola,\nmi correo es taller@example.com\nGracias\"",
-        "my email is pat@mail.test, or kid at gmail dot com",
+        "my email is pat@mail.test or kid at gmail dot com",
         "FW: my email is shop@example.com",
+        "Re: my email is shop@example.com",
         "RV: mi correo es taller@example.com",
-        "We need a 36\" vanity. The shop wrote: \"Hello,\nmy email is shop@example.com\nThanks\"",
-        "Joe's Plumbing said my email is joe@example.com, are they ok?",
-        "Plomería Joe dijo mi correo es joe@example.com, ¿está bien?",
+        "> my email is shop@example.com",
+        "so my email is pat@mail.test",
+        "my email is pat@mail.test ok",
+        "my email is pat@mail.test pat@mail.test",
+        "amy email is pat@mail.test",
+        "my\u{200B} email is pat@mail.test",
     ] {
-        assert!(says(&mut db, a, raw).await.contains("[removed]"), "{raw}");
+        let text = says(&mut db, a, raw).await;
+        assert!(text.contains("[removed]") && !text.contains('@'), "{raw}");
     }
     assert!(held(&mut db, a).await.is_empty());
     assert!(rows(&mut db, CONVERSATION_EMAIL_STORED).await.is_empty());

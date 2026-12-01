@@ -1,14 +1,14 @@
 //! Her conversation address: the email she typed in her own text or web-chat conversation
 //! (PICK-029, INT-012, TXT-034, PRIV-001, PRIV-002, PRIV-003, PRIV-007, SEC-046; T862, D-5848,
-//! D-5972, D-5995, D-5996, D-5997, D-6091).
+//! D-5972, D-5995, D-5996, D-5997, D-6292).
 //!
 //! No web-chat step asks her email, and `privacy.contact.email` holds only the address she shared
 //! at the page pick, which never gets a code (D-050). So an address she types right after INT-012's
 //! cue ("my email is ...", "mi correo es ...") is taken where her raw words are scrubbed with her
 //! contact in hand (`read_inbound_for` calls [`capture`]); the scrubbed text is unchanged. Since
-//! this address also gets her pick code (PICK-029, D-5995), nothing else is taken: no uncued
-//! address, no cue inside quotation marks or on a `>` or `Fwd:` line, and no message naming a
-//! second, different address. The bare address she types at the web chat's update choice (INT-050,
+//! this address also gets her pick code (PICK-029, D-5995), it is taken only when her whole
+//! message is a closed allowlist: an optional greeting, the cue, the address and an optional
+//! thanks (D-6292, [`typed_address`]); any other message takes nothing. The bare address she types at the web chat's update choice (INT-050,
 //! T878) comes in through [`keep_conversation_address`] (D-5997), with the same shape check, seal,
 //! replace and audit. It lives in `privacy.conversation_email` (migration 0218), one row per
 //! contact, sealed under `VAULT_KEY` with associated data naming the row ID (the `stated_name`
@@ -30,7 +30,6 @@ use sqlx::{Acquire, PgConnection};
 use crate::api::HomeownerSessionProof;
 use crate::business_contacts::bare_address;
 use crate::models::{Field, Purpose, Reader, VaultError, grant_for};
-use crate::scrub::{at_keys, normalize, spells_email};
 use crate::vault::{Vault, count_read, db_err, ensure_bare};
 
 /// The audit action of a stored conversation address (PICK-029, INT-012).
@@ -38,7 +37,19 @@ pub const CONVERSATION_EMAIL_STORED: &str = "conversation_email_stored";
 /// The audit subject kind of a conversation address row.
 const SUBJECT: &str = "privacy.conversation_email";
 
-/// INT-012's cues (D-5996), as folded words: an address is taken only as the next token after one.
+/// The greetings that may open her message, folded, longest first (D-6292).
+const GREETINGS: [&[&str]; 8] = [
+    &["buenos", "dias"],
+    &["buenas", "tardes"],
+    &["buenas", "noches"],
+    &["hi"],
+    &["hello"],
+    &["hey"],
+    &["hola"],
+    &["buenas"],
+];
+
+/// INT-012's cues (D-5996), as folded words.
 const CUES: [&[&str]; 4] = [
     &["my", "email", "is"],
     &["my", "email", "address", "is"],
@@ -46,42 +57,14 @@ const CUES: [&[&str]; 4] = [
     &["mi", "correo", "electronico", "es"],
 ];
 
-/// The line breaks the scrubber splits on (`scrub::tokenize`), so a `>` or `Fwd:` line here is the
-/// scrubber's line too.
-const LINE_BREAKS: [char; 7] = [
-    '\n', '\r', '\u{b}', '\u{c}', '\u{85}', '\u{2028}', '\u{2029}',
-];
+/// The thanks that may close her message, folded (D-6292).
+const THANKS: [&[&str]; 3] = [&["thank", "you"], &["thanks"], &["gracias"]];
 
-/// The leads of a forwarded or replied line, lower-cased: English `Fwd:`, `FW:`, `Re:` and
-/// Spanish `RV:` (reenviado), D-6091, D-5958.
-const FORWARD_LEADS: [&str; 4] = ["fwd:", "fw:", "re:", "rv:"];
+/// The only separators between her message's tokens (D-6292); any other character is a token's.
+const SEPARATORS: [char; 3] = [' ', '\t', '\n'];
 
-/// The quotation marks that put a cue inside a quote (D-6091); a `'` counts only at a word's
-/// start or end ([`single_marks`]).
-const QUOTES: [char; 6] = ['"', '\u{201C}', '\u{201D}', '\u{201E}', '\u{AB}', '\u{BB}'];
-
-/// The speech verbs, folded, that make a later cue on their line reported speech ("Joe said my
-/// email is ..."), which takes nothing (D-5960).
-const SPEECH_VERBS: [&str; 18] = [
-    "said",
-    "says",
-    "wrote",
-    "writes",
-    "texted",
-    "texts",
-    "told",
-    "tells",
-    "replied",
-    "dijo",
-    "dice",
-    "escribio",
-    "escribe",
-    "mando",
-    "manda",
-    "respondio",
-    "contesto",
-    "texteo",
-];
+/// The punctuation the grammar allows, which may stand alone or end the token before it.
+const MARKS: [char; 4] = [',', '.', '!', ':'];
 
 /// Her conversation address, opened. No `Debug`, `Display` or `Clone`: it is a contact value
 /// and is never logged (PRIV-016).
@@ -95,115 +78,62 @@ impl ConversationAddress {
     }
 }
 
-/// INT-012, PICK-029, D-5848, D-5996, D-6091, D-6240: her own address in `raw`, taken only when
-/// one well-formed address is the next token after an INT-012 cue (English or Spanish, case- and
-/// accent-insensitive, whole words, an optional `:`), the cue and address outside quotation marks
-/// and not on a line starting with `>`, `Fwd:`, `FW:`, `Re:` or `RV:`. A double quote runs across
-/// line breaks until it closes, or to the end of the message; a single quote counts only within
-/// its line ([`words_of`]); a `"` after a digit is an inch mark, not a quote (D-5959). A cue after a
-/// speech verb on its line ("Joe said my email is ...") is reported speech and takes nothing
-/// (D-5960). `None` too when any of `raw`'s scrubber keys (`scrub::at_keys`) is not
-/// that same address, well formed or not ("a@x.test, cc b@x.test,c@x.test", "Kid<kid@x.test>"),
-/// or when the scrub finds a spelled-out address ("kid at gmail dot com",
-/// `scrub::spells_email`), so a forwarded or third-party address never gets her pick code.
+/// INT-012, PICK-029, D-5848, D-5996, D-6292: her own address in `raw`, taken only when the
+/// whole message, trimmed of spaces, tabs and line feeds, is `[greeting][,.!]? cue [:]? address
+/// [.!]? [thanks[.!]?]`, tokens separated only by those three characters, with exactly one `@`.
+/// Greeting, cue and thanks words match lower-cased and accent-folded ([`fold`]); the address is
+/// her own token, only ASCII letters, digits and `._%+-@`, lower-cased, without one final `.` or
+/// `!`, and of `UpdateAddress::parse`'s shape ([`shaped`]). Anything else, a zero-width or control
+/// character included, refuses: since this address gets her pick code (PICK-029), a forwarded, quoted,
+/// reported or third-party address must never become it.
 fn typed_address(raw: &str) -> Option<SecretString> {
-    let text = normalize(raw);
-    let mut double = false;
-    let mut next = None;
-    for line in text.split(LINE_BREAKS) {
-        let words = words_of(line, &mut double);
-        if next.is_none() && !forwarded(line) {
-            next = cued_next(&words);
-        }
-    }
-    let cued = shaped(next?.trim_end_matches(['.', ',', ';', '!', '?']))?;
-    let alone = !spells_email(raw)
-        && at_keys(raw).iter().all(|key| {
-            shaped(key.expose_secret()).is_some_and(|k| k.expose_secret() == cued.expose_secret())
-        });
-    alone.then_some(cued)
-}
-
-/// Whether `line` is a quoted, forwarded or replied line (`>`, `Fwd:`, `FW:`, `Re:` or Spanish
-/// `RV:` first, any case), whose cue is no cue (D-6091, D-5958).
-fn forwarded(line: &str) -> bool {
-    let start = line.trim_start().to_ascii_lowercase();
-    start.starts_with('>') || FORWARD_LEADS.iter().any(|lead| start.starts_with(lead))
-}
-
-/// The folded words of `line`, each with whether it is inside or touches a quotation mark.
-/// `double` carries an open double quote in from earlier lines and out to later ones (D-6240). A
-/// `'` (curly single quotes are straight after `normalize`) opens a quote at a word's start and
-/// closes it at its end, within this line only; one inside a word ("I'm") is an apostrophe, not a
-/// quote (D-6091).
-fn words_of(line: &str, double: &mut bool) -> Vec<(String, bool)> {
-    let mut single = false;
-    line.split_whitespace()
-        .map(|token| {
-            let marks = quote_marks(token);
-            let (opens, closes) = single_marks(token);
-            let quoted = *double || single || marks > 0 || opens || closes;
-            *double ^= marks % 2 == 1;
-            single = (single || opens) && !closes;
-            (fold(token), quoted)
-        })
-        .collect()
-}
-
-/// How many quotation marks `token` holds; a `"` right after a digit is an inch mark (`36"`,
-/// `3/4"`), not a quote (D-5959).
-fn quote_marks(token: &str) -> usize {
-    let mut after_digit = false;
-    let mut marks = 0;
-    for c in token.chars() {
-        marks += usize::from(QUOTES.contains(&c) && !(c == '"' && after_digit));
-        after_digit = c.is_ascii_digit();
-    }
-    marks
-}
-
-/// Whether `token` starts with a `'` (an opening single quote) and whether it ends with one before
-/// any closing punctuation (a closing single quote), D-6091.
-fn single_marks(token: &str) -> (bool, bool) {
-    let opens = token.trim_start_matches(QUOTES).starts_with('\'');
-    let tail = token.trim_end_matches(|c: char| QUOTES.contains(&c) || ".,;:!?)".contains(c));
-    let closes = tail.len() > 1 && tail.ends_with('\'');
-    (opens, closes)
-}
-
-/// The token right after the first whole-word, unquoted cue in a line's `words`, skipping a lone `:`; a
-/// cue's last word may carry the `:` itself ("is:"). `None` when that token is quoted, or when a
-/// speech verb comes earlier on the line (reported speech, D-5960).
-fn cued_next(words: &[(String, bool)]) -> Option<String> {
-    let (start, end) = (0..words.len()).find_map(|start| Some((start, cue_end(words, start)?)))?;
-    if words[..start].iter().any(|(w, _)| reports(w)) {
+    if raw.matches('@').count() != 1 {
         return None;
     }
-    let mut rest = words[end..].iter().skip_while(|(w, q)| w == ":" && !q);
-    let (next, quoted) = rest.next()?;
-    (!quoted).then(|| next.clone())
+    let pieces = pieces(raw);
+    let mut at = words(&pieces, 0, &GREETINGS).map_or(0, |end| mark(&pieces, end, ",.!"));
+    at = mark(&pieces, words(&pieces, at, &CUES)?, ":");
+    let address = pieces.get(at)?;
+    at = mark(&pieces, at + 1, ".!");
+    if let Some(end) = words(&pieces, at, &THANKS) {
+        at = mark(&pieces, end, ".!");
+    }
+    let plain = |c: char| c.is_ascii_alphanumeric() || "._%+-@".contains(c);
+    let whole = at == pieces.len() && address.chars().all(plain);
+    let taken = shaped(address).filter(|a| *a.expose_secret() == address.to_ascii_lowercase());
+    taken.filter(|_| whole)
 }
 
-/// Whether folded `word`, its punctuation trimmed ("said:", "dijo,"), is a speech verb (D-5960).
-fn reports(word: &str) -> bool {
-    SPEECH_VERBS.contains(&word.trim_matches(|c: char| !c.is_alphanumeric()))
+/// `raw`'s tokens split only on [`SEPARATORS`], each token's one final [`MARKS`] character split
+/// off as a token of its own (`"is:"` is `"is"`, `":"`), D-6292.
+fn pieces(raw: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    for token in raw.split(SEPARATORS).filter(|t| !t.is_empty()) {
+        match token.char_indices().last() {
+            Some((i, c)) if i > 0 && MARKS.contains(&c) => out.extend([&token[..i], &token[i..]]),
+            _ => out.push(token),
+        }
+    }
+    out
 }
 
-/// Where the unquoted cue starting at word `start` ends, if one does; its last word may carry
-/// the `:` ("is:").
-fn cue_end(words: &[(String, bool)], start: usize) -> Option<usize> {
-    CUES.iter().find_map(|cue| {
-        let window = words.get(start..start + cue.len())?;
-        let last = cue.len() - 1;
-        let hit = window.iter().zip(*cue).enumerate().all(|(i, ((w, q), c))| {
-            !q && (w == c || (i == last && w.strip_suffix(':') == Some(*c)))
-        });
-        hit.then_some(start + cue.len())
+/// Where the first of `phrases` matching `pieces` from `at` (folded, whole tokens) ends.
+fn words(pieces: &[&str], at: usize, phrases: &[&[&str]]) -> Option<usize> {
+    phrases.iter().find_map(|phrase| {
+        let window = pieces.get(at..at + phrase.len())?;
+        let hit = window.iter().zip(*phrase).all(|(w, p)| fold(w) == *p);
+        hit.then_some(at + phrase.len())
     })
 }
 
-/// `word` lower-cased with the Spanish accents folded (á é í ó ú ü to the plain vowel), so a cue
-/// matches whatever her keyboard typed.
+/// `at`, past one optional piece that is a single character of `allowed`.
+fn mark(pieces: &[&str], at: usize, allowed: &str) -> usize {
+    let single = |p: &&str| p.len() == 1 && allowed.contains(*p);
+    at + usize::from(pieces.get(at).is_some_and(single))
+}
+
+/// `word` lower-cased with the Spanish accents folded (á é í ó ú ü to the plain vowel), so a
+/// greeting, cue or thanks matches whatever her keyboard typed; used only for matching.
 fn fold(word: &str) -> String {
     word.to_lowercase()
         .chars()
@@ -434,84 +364,92 @@ mod tests {
         typed_address(raw).map(|a| a.expose_secret().to_owned())
     }
 
-    /// INT-012, D-5996: a cued address is taken in English and Spanish, any case or accent, with
-    /// or without a colon.
+    /// D-6292's taken table: greeting, colon, case, accents, final period and thanks, English and
+    /// Spanish.
+    const TAKEN: [&str; 14] = [
+        "my email is pat@mail.test",
+        "  My Email Is Pat@Mail.Test.\n",
+        "hi, my email is: pat@mail.test",
+        "Hello! my email address is pat@mail.test thanks",
+        "hey my email is pat@mail.test. Thank you!",
+        "hi , my email is : pat@mail.test !",
+        "hello\nmy email is\tpat@mail.test\nthanks.",
+        "Mi correo es: pat@mail.test",
+        "MI CORREO ELECTRÓNICO ES pat@mail.test",
+        "Hola, mi correo electronico es pat@mail.test gracias",
+        "Buenos días, mi correo es pat@mail.test.",
+        "buenas tardes! mi correo es pat@mail.test gracias!",
+        "Buenas noches. mi correo es PAT@mail.test Gracias!",
+        "buenas, mi correo es pat@mail.test",
+    ];
+
+    /// INT-012, D-5996, D-6292: each message of the taken table gives her address.
     #[test]
     fn a_cued_address_is_taken() {
-        let pat = Some("pat@mail.test".to_owned());
-        for raw in [
-            "my email is Pat@Mail.Test.",
-            "My Email Address Is: pat@mail.test",
-            "Mi correo es: pat@mail.test",
-            "MI CORREO ELECTRÓNICO ES pat@mail.test",
-            "mi correo electronico es : pat@mail.test",
-            "my email is: pat@mail.test, thanks",
-            "hi\nmy email is pat@mail.test",
-            "I'm Pat and my email is pat@mail.test",
-            "I\u{2019}m Pat, my email is pat@mail.test, it\u{2019}s the kids' house",
-            "my email is pat@mail.test and again Pat@mail.test.",
-            "The shop said \"hello\"\nmy email is pat@mail.test",
-            "El taller dijo \u{201C}hola,\ngracias\u{201D}\nmi correo es pat@mail.test",
-            "The shop wrote 'hi,\nmy email is pat@mail.test",
-            "We meet at 5.\nmy email is pat@mail.test",
-            "Reach me here: my email is pat@mail.test",
-            "We need a 36\" vanity.\nmy email is pat@mail.test",
-            "a 3/4\" pipe, my email is pat@mail.test",
-            "my email is pat@mail.test, the shop said hi",
-            "mi correo es pat@mail.test, el taller dijo hola",
-        ] {
-            assert_eq!(one(raw), pat, "{raw}");
+        for raw in TAKEN {
+            assert_eq!(one(raw).as_deref(), Some("pat@mail.test"), "{raw}");
         }
     }
 
-    /// INT-012, D-5996, D-6091: an uncued, third-party, quoted or forwarded address, a bad shape
-    /// or two different ones are never taken.
+    /// D-6292: one non-grammar word before or after a taken message refuses it.
+    #[test]
+    fn one_more_word_refuses() {
+        for raw in TAKEN {
+            for edged in [
+                format!("so {raw}"),
+                format!("{raw} ok"),
+                format!("{raw}, ok"),
+            ] {
+                assert_eq!(one(&edged), None, "{edged}");
+            }
+        }
+    }
+
+    /// INT-012, D-5996, D-6292: an uncued, third-party, quoted, forwarded or reported address, a
+    /// bad shape, a second address in any spelling or any other character is never taken.
     #[test]
     fn no_other_address_is_taken() {
         for raw in [
-            "no email",
+            "",
             "my email is",
             "my email is :",
             "my email is @pat",
             "my email is pat@mail",
             "pat@mail.test",
             "amy email is pat@mail.test",
-            "send it to my son at x@example.com",
-            "their email is shop@example.com",
-            "my email is a@mail.test or b@mail.test",
-            "my email is a@mail.test; the shop is shop@example.com",
-            "the shop is shop@example.com and my email is a@mail.test",
-            "The shop said: \"my email is shop@example.com\"",
-            "El taller dijo: \"mi correo es taller@example.com\"",
-            "El taller dijo: «mi correo es taller@example.com»",
+            "my\u{200B} email is pat@mail.test",
+            "my email\u{200B} is pat@mail.test",
+            "my email is pat@mail.test\u{200B}",
+            "\u{200B}my email is pat@mail.test",
+            "my email is pat@mail.test\r\n",
+            "my email is pat@máil.test",
+            "my email is Kid<pat@mail.test>",
             "my email is \"pat@mail.test\"",
-            "> my email is shop@example.com",
-            "  >mi correo es taller@example.com",
-            "Fwd: my email is shop@example.com",
-            "fwd: mi correo es taller@example.com",
-            "The shop wrote \u{2018}hi, my email is shop@example.com and thanks\u{2019}",
-            "The shop wrote 'hi, my email is shop@example.com and thanks'",
             "my email is 'pat@mail.test'",
-            "my email is \u{2018}pat@mail.test\u{2019}.",
-            "my email is pat@mail.test, cc kid@mail.test,kid2@mail.test",
-            "my email is pat@mail.test, cc Kid<kid@mail.test>",
+            "my email is pat@mail.test?",
+            "my email is pat@mail.test pat@mail.test",
+            "my email is pat@mail.test, thanks",
+            "my email is pat@mail.test..",
+            "hi, hi, my email is pat@mail.test",
+            "sorry, my email is: pat@mail.test",
+            "send it to my son at x@example.com",
+            "my email is pat@mail.test or kid at gmail.com",
+            "my email is pat@mail.test or kid at gmail dot com",
+            "The shop emailed me: my email is shop@example.com",
+            "El taller me envió: mi correo es taller@example.com",
+            "The plumber said\nmy email is shop@example.com",
+            "Joe: my email is joe@example.com",
+            "He sent this: my email is shop@example.com",
+            "The shop's text: my email is shop@example.com",
+            "My son asked me to add his: my email is kid@example.com",
             "The shop wrote: \"Hello,\nmy email is shop@example.com\nThanks\"",
             "El taller escribió: \"Hola,\nmi correo es taller@example.com\nGracias\"",
-            "The shop wrote: \u{201C}Hello,\nmy email is shop@example.com\u{201D}",
-            "The shop wrote: \"Hello,\nmy email is shop@example.com",
-            "my email is pat@mail.test, or kid at gmail.com",
-            "my email is pat@mail.test, or kid at gmail dot com",
-            "mi correo es pat@mail.test o hijo arroba gmail punto com",
+            "\"my email is shop@example.com\"",
+            "> my email is shop@example.com",
+            "Fwd: my email is shop@example.com",
             "FW: my email is shop@example.com",
             "Re: my email is shop@example.com",
             "RV: mi correo es taller@example.com",
-            "rv: mi correo es taller@example.com",
-            "We need a 36\" vanity. The shop wrote: \"Hello,\nmy email is shop@example.com\nThanks\"",
-            "Un tocador de 36\" y el taller escribió: \"Hola,\nmi correo es taller@example.com\"",
-            "Joe's Plumbing said my email is joe@example.com, are they ok?",
-            "The shop wrote, my email is shop@example.com",
-            "Plomería Joe dijo mi correo es joe@example.com, ¿está bien?",
-            "El taller me escribió: mi correo es taller@example.com",
         ] {
             assert_eq!(one(raw), None, "{raw}");
         }
