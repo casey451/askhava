@@ -1,0 +1,559 @@
+[
+  {
+    "id": "T955",
+    "slug": "journey-proof-capture",
+    "title": "E2e harness: shared positive-first journey evidence and fake-only capture",
+    "goal": "Plan change D-6327 (M04): implement one shared tests/e2e/journey_proof.ts for J1/J2/J4 and variants, exact outcomes (paid, waived, declined, expired, not reached), explicit capture ranges and stage/surface allowances. Capture unique fake name, phone and formats, address, email as applicable in non-vault DB, web/worker logs, job cards and pre-release business messages; verify positive vault/fixture and expected activity before negative checks. Compare exact semantic notices/recipients, actual provider/ledger amounts, releases and transition-specific audit rows; zero outcomes require exact zero and positive non-money evidence. Bounded per-run scratch capture in webserver.ts, preserve stdout/stderr, no secrets printed, fail missing/truncated capture, clean teardown. Planted sentinels for every supported surface must fail scanner; distinguish authorized post-release from pre-release leaks. No Sentry envelope or AI-stub-input capture in stage 5: log residuals for T958; do not claim full TD-PRIV-02 proof. No production logging/redaction, route, existing assertion or CI-floor changes. Hard PLAN GAP for missing in-scope privacy, consent or money evidence. Update docs/decisions.md.",
+    "type": "harness",
+    "phase": 1,
+    "stage": "5",
+    "module": null,
+    "deps": [
+      "T920",
+      "T928",
+      "T861",
+      "T536"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "harness",
+      "security",
+      "privacy",
+      "money",
+      "recovery"
+    ],
+    "owns": [
+      "tests/e2e/journey_proof.ts",
+      "tests/e2e/journey_proof.spec.ts",
+      "tests/e2e/webserver.ts"
+    ],
+    "reads": [
+      "docs/test-design.md",
+      "tests/security/tests/sentinel_db_logs.rs",
+      "tests/e2e/keyed.ts",
+      "tests/e2e/j2.ts",
+      "stand_ins/ai.py",
+      "app/core/src/logging.rs",
+      "docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md"
+    ],
+    "requirements": [],
+    "tests": [],
+    "decisions": [
+      "D-6327"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 3,
+      "lines": 350,
+      "context_pct": 35
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T955-journey-proof-capture",
+    "prompt": "kit/prompts/T955.md",
+    "acceptance": "Each in-scope capture has positive observation and planted negative control; absent/truncated capture and missing expected audit/message/charge fail. Authorized post-release fixture is not a leak; pre-release equivalent is caught. Verify isolation, no secrets or real network, scratch cleanup, deterministic ranges, exact money/audit comparisons and zero outcomes. New proof tests and full e2e/a11y, Ci/Twin/Ally, gitleaks and PII scanner pass unchanged. Sentry envelopes and AI input are explicitly unproved until T958."
+  },
+  {
+    "id": "T956",
+    "slug": "verify-email-stand-in",
+    "title": "Stand-ins (harness): fake Verify email and attempt evidence",
+    "goal": "Plan change D-6327 (M11; Q5 approved): extend fake Twilio Verify start to accept validated fake email destinations for email channel only while preserving E164 for SMS/call and existing code, retry and approval behavior. Add scoped read-only fake-provider attempt history recording channel, destination, attempt identity and start/check outcome (including failures) without exposing codes in the history; retain existing last-code control and reject wrong channel/destination combinations. Make records per process/run and accessible only via existing stand-in control conventions; no production logging, real destinations or provider calls. Contract tests cover email send/check, wrong code, retry/approval, repeated starts and distinguish email from phone/voice and carrier SMS; no existing assertion changed. Update docs/decisions.md. The existing HTTP control exposes last code only; add a scoped history endpoint to stand_ins/server.py under the existing control authentication, not a production route.",
+    "type": "harness",
+    "phase": 1,
+    "stage": "5",
+    "module": null,
+    "deps": [
+      "T915",
+      "T928"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "harness",
+      "security"
+    ],
+    "owns": [
+      "stand_ins/twilio.py",
+      "stand_ins/server.py",
+      "tests/contract/test_verify_email_attempts.py"
+    ],
+    "reads": [
+      "tests/contract/test_twilio_contract.py",
+      "tests/contract/test_stand_in_server.py",
+      "docs/spec/messaging.md",
+      "kit/prompts/T863.md",
+      "docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md"
+    ],
+    "requirements": [],
+    "tests": [],
+    "decisions": [
+      "D-6327"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 3,
+      "lines": 250,
+      "context_pct": 20
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T956-verify-email-stand-in",
+    "prompt": "kit/prompts/T956.md",
+    "acceptance": "New email and attempt-history contract tests pass; existing phone/voice, fault and stand-in contract tests and full Ci/Twin/Ally pass unchanged. Positive real fake email start/check plus failed check recorded; a planted SMS start appears in scoped history even if no carrier SMS exists. No code in history, no real provider, no weakened retry limits."
+  },
+  {
+    "id": "T957",
+    "slug": "licence-full-subclass-storage",
+    "title": "Licensing: preserve full state-record subclass names",
+    "goal": "Plan change D-6327 (M01; Q1 approved): add forward migration `migrations/0225_licensing_full_class.sql` replacing the existing length CHECK on licensing import class_code with the 128-character bound consistently with importer validation; keep nonblank and uniqueness constraints. Never change 0050 or previously imported values. Preserve full recognized state-record subclass name (existing uppercase normalization allowed); do not reinterpret bare/unknown/unreadable subclasses. Audit remaining consumers and stop if a needed change is outside owned paths. Regression vectors import and read recognized cooling and heating subclass names, confirm mapping/eligibility stays narrow, and reject malformed/over-bound and fail closed on bare/unknown classes. Use fake fixture list, no real ROC request. Update docs/decisions.md.",
+    "type": "build",
+    "phase": 1,
+    "stage": "5",
+    "module": "licensing",
+    "deps": [
+      "T036",
+      "T057",
+      "T075",
+      "T517",
+      "T100",
+      "T936"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "licensing",
+      "security"
+    ],
+    "owns": [
+      "migrations/0225_licensing_full_class.sql",
+      "app/licensing/src/imports.rs",
+      "tests/integration/tests/license_full_subclasses.rs"
+    ],
+    "reads": [
+      "docs/spec/licensing.md",
+      "app/licensing/src/tests/class_map.rs",
+      "migrations/0050_licensing_imports.sql",
+      "docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md"
+    ],
+    "requirements": [
+      "LIC-035"
+    ],
+    "tests": [],
+    "decisions": [
+      "D-6327"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 3,
+      "lines": 250,
+      "context_pct": 20
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T957-licence-full-subclass-storage",
+    "prompt": "kit/prompts/T957.md",
+    "acceptance": "Existing licensing tests stay intact; new importer and database regressions fail on old 16-character bound, pass for exact recognized full cooling and heating classes under 128-character limit, and prove nonblank/uniqueness/over-bound refusal and bare or unmapped class grants nothing. Forward migration passes fresh and upgrade DB checks, cargo test -p askhava-licensing, Ci/Twin/Ally. No cap or mapping weakening. Verify the coordinated reservation renumber and V9 before claim."
+  },
+  {
+    "id": "T958",
+    "slug": "journey-sentry-ai-capture",
+    "title": "Harness: close deferred Sentry and AI journey proof",
+    "goal": "Plan change D-6327: Close M04 residuals after real AI client T299. Add bounded loopback-only Sentry envelope and AI stub input capture, preserve authenticated scoped controls, capture only fake data and no production changes. Extend T955 proof with positive real event/input, planted sentinel controls, exact per-journey attribution, no unexpected pre-release leak; AI input only where reached, AI-off separately. Replay J1/J2/J4 and variants, prove TD-PRIV-02 for every reached surface or keep Gate C blocked; clear scratch. Update docs/decisions.md.",
+    "type": "harness",
+    "phase": 2,
+    "stage": "6",
+    "module": null,
+    "deps": [
+      "T299",
+      "T955",
+      "T119",
+      "T532",
+      "T533",
+      "T852",
+      "T853",
+      "T131",
+      "T133",
+      "T134",
+      "T380",
+      "T381"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "harness",
+      "security",
+      "privacy"
+    ],
+    "owns": [
+      "stand_ins/server.py",
+      "tests/e2e/webserver.ts",
+      "tests/e2e/journey_proof.ts",
+      "tests/e2e/journey_proof.spec.ts",
+      "tests/contract/test_journey_capture.py"
+    ],
+    "reads": [
+      "docs/test-design.md",
+      "stand_ins/ai.py",
+      "app/core/src/logging.rs",
+      "docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md"
+    ],
+    "requirements": [],
+    "tests": [],
+    "decisions": [
+      "D-6327"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 5,
+      "lines": 450,
+      "context_pct": 25
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T958-journey-sentry-ai-capture",
+    "prompt": "kit/prompts/T958.md",
+    "acceptance": "Both positive captures and planted leaks fail/pass correctly; missing/truncated capture fails, no real network; rerun full journeys and close recorded residuals. Fake data only; all existing assertions and Ci/Twin/Ally stay intact."
+  },
+  {
+    "id": "T959",
+    "slug": "handyman-served-certification",
+    "title": "Handyman certification and exact cap through served form",
+    "goal": "Plan change D-6327: Close M09/LIC-036 if missing: render accessible required certification checkbox on the same price screen for every handyman quote, no preset/hidden substitute; reject absent/unchecked via existing rule and preserve CSRF, eligibility and cap. Verify actual $1,000.00 refusal for cap and $999.99 acceptance through UI with certification, no quote on refusal; re-run T853 vector. If landed upstream already meets this, prove it without duplicate code; otherwise add minimal owned fix. Update docs/decisions.md.",
+    "type": "harness",
+    "phase": 2,
+    "stage": "6",
+    "module": null,
+    "deps": [
+      "T853",
+      "T678",
+      "T687",
+      "T731",
+      "T532",
+      "T533"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "harness",
+      "security",
+      "licensing"
+    ],
+    "owns": [
+      "app/portals/templates/business_actions.html",
+      "app/server/src/action_links.rs",
+      "app/portals/src/business_actions.rs",
+      "tests/e2e/j2_full_variants.spec.ts",
+      "app/server/tests/handyman_certification_route.rs"
+    ],
+    "reads": [
+      "docs/spec/licensing.md",
+      "docs/test-design.md"
+    ],
+    "requirements": [
+      "LIC-036"
+    ],
+    "tests": [],
+    "decisions": [
+      "D-6327"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 5,
+      "lines": 350,
+      "context_pct": 25
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T959-handyman-served-certification",
+    "prompt": "kit/prompts/T959.md",
+    "acceptance": "Served checkbox is required each quote, unchecked refusal, exact cap pair and legitimate text-to-form link, no seeded certification. Re-run J2 variants. Fake data only; all existing assertions and Ci/Twin/Ally stay intact."
+  },
+  {
+    "id": "T960",
+    "slug": "journey-auxiliary-controls",
+    "title": "Harness: close deferred reminder and HOLD/Away/BUSY vectors",
+    "goal": "Plan change D-6327: Read D-6327 residual log; trace and drive any missing M02 reminder link, HOLD/Away/BUSY controls using actual delivered member/pick-specific URLs or served controls only as permitted. Never mint token or infer from a route alone. Preserve expiry, one use, scope and no release/charge for non-pay outcomes; if missing producer, add narrowly owned repair in listed files only; otherwise require explicit plan change for any other path before declaring done. Run all affected variants. Update docs/decisions.md.",
+    "type": "harness",
+    "phase": 2,
+    "stage": "6",
+    "module": null,
+    "deps": [
+      "T959",
+      "T678",
+      "T853",
+      "T533",
+      "T532",
+      "T735",
+      "T792",
+      "T793",
+      "T900"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "harness",
+      "security",
+      "money",
+      "privacy"
+    ],
+    "owns": [
+      "app/messaging/src/business_notices.rs",
+      "app/server/src/action_links.rs",
+      "tests/e2e/j1_full.ts",
+      "tests/e2e/j2_full.ts",
+      "tests/e2e/j2_full_variants.spec.ts",
+      "tests/e2e/j1_j2_web_email.spec.ts"
+    ],
+    "reads": [
+      "docs/test-design.md",
+      "docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md"
+    ],
+    "requirements": [],
+    "tests": [],
+    "decisions": [
+      "D-6327"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 6,
+      "lines": 450,
+      "context_pct": 25
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T960-journey-auxiliary-controls",
+    "prompt": "kit/prompts/T960.md",
+    "acceptance": "All logged M02 auxiliary vectors proved through real worker/served flow; wrong member/link and no charge/release controls; no fabricated tokens. Fake data only; all existing assertions and Ci/Twin/Ally stay intact."
+  },
+  {
+    "id": "T961",
+    "slug": "first-turn-order-proof",
+    "title": "Harness: deterministic first-turn ordering residual",
+    "goal": "Plan change D-6327: Close any M03 order residual using actual producer enqueue/send order even with identical timestamps. Observe ordered consent then exact next question without extra confirmation, duplicate SID replay and distinguish delivery from enqueue. Add a bounded fake-only observation seam only if needed in listed paths; no production semantics, sleeps or UUID sorting. If another path is needed require explicit ownership plan change before closure. Update docs/decisions.md.",
+    "type": "harness",
+    "phase": 2,
+    "stage": "6",
+    "module": null,
+    "deps": [
+      "T960",
+      "T958",
+      "T222"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "harness",
+      "security",
+      "privacy"
+    ],
+    "owns": [
+      "tests/e2e/j1_full.ts",
+      "tests/e2e/j1_full.spec.ts",
+      "tests/e2e/journey_proof.ts"
+    ],
+    "reads": [
+      "docs/test-design.md",
+      "docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md"
+    ],
+    "requirements": [],
+    "tests": [],
+    "decisions": [
+      "D-6327"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 3,
+      "lines": 250,
+      "context_pct": 25
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T961-first-turn-order-proof",
+    "prompt": "kit/prompts/T961.md",
+    "acceptance": "Prove real order with equal timestamps; planted reversal fails; no extra confirmation and dedupe. No inaccessible observation claimed. Fake data only; all existing assertions and Ci/Twin/Ally stay intact."
+  },
+  {
+    "id": "T962",
+    "slug": "portal-fallback-link",
+    "title": "Harness: close J4 served portal fallback residual",
+    "goal": "Plan change D-6327: Close M14 missing fallback if logged. Use actual worker-created portal notice and authorized homeowner’s real usable quote link, existing scoped token rules, no DB-row substitute or synthesized URL. If absent implement only scoped display/read integration in owned homeowner portal files, no new contact exposure. Exercise actual worker with/without update email, link usable, wrong homeowner denied, no duplicate notices; re-run J4 with banner preserved. If another path required get ownership ruling. Update docs/decisions.md.",
+    "type": "harness",
+    "phase": 2,
+    "stage": "6",
+    "module": null,
+    "deps": [
+      "T119",
+      "T939",
+      "T958"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "harness",
+      "security",
+      "privacy"
+    ],
+    "owns": [
+      "app/portals/src/homeowner_portal.rs",
+      "app/portals/templates/homeowner_home.html",
+      "tests/e2e/j4.ts",
+      "tests/e2e/j4_outage.spec.ts"
+    ],
+    "reads": [
+      "docs/test-design.md",
+      "migrations/0089_messaging_retries_email.sql"
+    ],
+    "requirements": [],
+    "tests": [],
+    "decisions": [
+      "D-6327"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 4,
+      "lines": 350,
+      "context_pct": 25
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T962-portal-fallback-link",
+    "prompt": "kit/prompts/T962.md",
+    "acceptance": "Prove served usable link, wrong-homeowner refusal, actual email and callback fallback, J4 reconcile. Fake data only; all existing assertions and Ci/Twin/Ally stay intact."
+  },
+  {
+    "id": "T963",
+    "slug": "banner-status-role",
+    "title": "Site: suspension banner status role",
+    "goal": "Plan change D-6327: M14/Q6: add role=\"status\" to existing site-wide suspension banner in site_layout.html, preserve text, existing aria-label and layout. All listed prior owners precede this micro task; snapshot has T609 work but no runner state, so if an owner is still open overseer may instead fold this exact fix into it by plan change. T119 never edits template. Update docs/decisions.md.",
+    "type": "build",
+    "phase": 1,
+    "stage": "5",
+    "module": "site",
+    "deps": [
+      "T101",
+      "T102",
+      "T216",
+      "T609"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "accessibility"
+    ],
+    "owns": [
+      "app/site/templates/site_layout.html"
+    ],
+    "reads": [
+      "docs/spec/accessibility.md",
+      "docs/test-design.md"
+    ],
+    "requirements": [
+      "A11Y-018"
+    ],
+    "tests": [],
+    "decisions": [
+      "D-6327"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 1,
+      "lines": 20,
+      "context_pct": 25
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T963-banner-status-role",
+    "prompt": "kit/prompts/T963.md",
+    "acceptance": "Rendered suspension banner has role=status, unchanged wording and status condition; run existing site and accessibility tests; T119 checks served banner. Fake data only; all existing assertions and Ci/Twin/Ally stay intact."
+  },
+  {
+    "id": "T964",
+    "slug": "stripe-post-intent-fault",
+    "title": "Harness: conditional post-intent Confirm fault",
+    "goal": "Plan change D-6327: Q7/M15: first trace served intent creation and Confirm with existing faults. If it deterministically hits the intended post-intent boundary, record proof and do not change stand-ins. Otherwise add only fake-only scoped fault for that boundary after real intent creation, preserving prior faults, idempotency and provider records. Contract test intent exists, fault hits only intended operation, retry/recovery and unrelated intents unaffected; record attempt idempotency evidence without secrets. T119 must prove exact charge/refund/release and four-hour expiry with real worker; no fake financial rows. Update docs/decisions.md.",
+    "type": "harness",
+    "phase": 1,
+    "stage": "5",
+    "module": null,
+    "deps": [
+      "T956",
+      "T928",
+      "T497"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "harness",
+      "security",
+      "money",
+      "recovery"
+    ],
+    "owns": [
+      "stand_ins/server.py",
+      "stand_ins/stripe.py",
+      "tests/contract/test_stripe_post_intent_fault.py"
+    ],
+    "reads": [
+      "docs/test-design.md",
+      "tests/contract/test_stand_in_faults.py",
+      "tests/contract/test_stripe_confirm.py"
+    ],
+    "requirements": [],
+    "tests": [],
+    "decisions": [
+      "D-6327"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 3,
+      "lines": 180,
+      "context_pct": 25
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T964-stripe-post-intent-fault",
+    "prompt": "kit/prompts/T964.md",
+    "acceptance": "Existing fault trace or new scoped contract proves real intent then fault, retry key and no unrelated interference; retain all fault tests. Fake data only; all existing assertions and Ci/Twin/Ally stay intact."
+  }
+]
