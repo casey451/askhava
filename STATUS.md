@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-01T07:36:37Z by runner fb28bca0b32c (actions).
+Updated 2026-12-01T07:37:17Z by runner fb28bca0b32c (actions).
 
-**Building: T937 in progress since 05:52Z; 728 of 873 done; week 62% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T919 in progress since 07:32Z; 728 of 873 done; week 62% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 728 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T937 claimed 05:52Z, lease until 10:29Z; lane 2: T919 claimed 07:32Z, lease until 10:32Z
+- **Lane:** lane 2: T919 claimed 07:32Z, lease until 10:32Z
 - **Week:** 62% used, 69.6M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 07:32Z, 4 min before this update
 - **Keeper:** last ran 07:31Z, next wake 07:51Z
@@ -19,6 +19,7 @@ Updated 2026-12-01T07:36:37Z by runner fb28bca0b32c (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T937 | portals: CR-PORTALS P05 and P06, business step-up freshness  | MERGE_PENDING | 1 | 104 min | 07:36Z |  |
 | T928 | stand-ins: the Stripe stand-in reports a card fingerprint on | MERGE_PENDING | 1 | 45 min | 07:28Z |  |
 | T938 | portals: CR-PORTALS P04, owner sign-in and step-up never wai | done | 1 | 56 min | 06:24Z |  |
 | T915 | Harness: signed synthetic MMS and a worker fetch confined to | done | 1 | 53 min | 06:03Z |  |
@@ -114,8 +115,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T937 (lease until 2026-12-01T10:29:59Z)
+- nothing
 - lane 2: T919 (lease until 2026-12-01T10:32:09Z)
 
 ## Last usage reading
-- {"task": "T928", "at": "2026-12-01T07:28:57Z", "output_tokens": 14797, "input_tokens": 60, "cache_creation_input_tokens": 66583, "cache_read_input_tokens": 1040341}
+- {"task": "T937", "at": "2026-12-01T07:36:33Z", "cache_creation_input_tokens": 319078, "output_tokens": 70705, "cache_read_input_tokens": 7836970, "input_tokens": 250}
