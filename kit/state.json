@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T925",
+ "current": "T954",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -136390,12 +136390,12 @@
    "deps": [
     "T902"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 0,
    "slug": "ci-coverage-limit-and-rebalance",
    "type": "harness",
    "stage": "5",
-   "attempt_started_at": "2026-12-01T21:33:55Z",
+   "attempt_started_at": "2026-12-01T22:30:05Z",
    "lane": "3",
    "decision_ids": [
     6327,
@@ -136404,28 +136404,7 @@
     6330,
     6331
    ],
-   "progress": [
-    {
-     "at": "2026-12-01T21:36:03Z",
-     "attempt": 1,
-     "note": "commit; done: ci.yml patches 01+02, 60-min pin, D-6327; next: prehandin; tests: 300 pass; turns: 14"
-    },
-    {
-     "at": "2026-12-01T21:49:33Z",
-     "attempt": 1,
-     "note": "hand-in; done: 2 commits, prehandin green, ally skipped (timeout); next: report; tests: 85 pass; turns: 22"
-    },
-    {
-     "at": "2026-12-01T21:50:24Z",
-     "attempt": 1,
-     "note": "worker done; done: T954 two commits; next: suites then review; tests: worker reports green; turns: 1"
-    },
-    {
-     "at": "2026-12-01T21:54:35Z",
-     "attempt": 1,
-     "note": "T954 review: diff read, contract tests 300 passed, npm advisory check"
-    }
-   ],
+   "progress": [],
    "history": [
     {
      "attempt": 1,
@@ -136626,14 +136605,7 @@
    "attempts": 0,
    "slug": "journey-proof-capture",
    "type": "harness",
-   "stage": "5",
-   "plan_gap": {
-    "at": "2026-12-01T22:17:02Z",
-    "problems": [
-     "T955: prompt kit/prompts/T955.md is missing; run scripts/gen_prompts.py",
-     "T955: branch claude/task/T955-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet"
-    ]
-   }
+   "stage": "5"
   },
   {
    "id": "T956",
@@ -136645,14 +136617,7 @@
    "attempts": 0,
    "slug": "verify-email-stand-in",
    "type": "harness",
-   "stage": "5",
-   "plan_gap": {
-    "at": "2026-12-01T22:17:02Z",
-    "problems": [
-     "T956: prompt kit/prompts/T956.md is missing; run scripts/gen_prompts.py",
-     "T956: branch claude/task/T956-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet"
-    ]
-   }
+   "stage": "5"
   },
   {
    "id": "T957",
@@ -136682,14 +136647,7 @@
    "attempts": 0,
    "slug": "banner-status-role",
    "type": "build",
-   "stage": "5",
-   "plan_gap": {
-    "at": "2026-12-01T22:17:02Z",
-    "problems": [
-     "T963: prompt kit/prompts/T963.md is missing; run scripts/gen_prompts.py",
-     "T963: branch claude/task/T963-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet"
-    ]
-   }
+   "stage": "5"
   },
   {
    "id": "T964",
@@ -136737,7 +136695,7 @@
    "output_tokens": 22866,
    "cache_creation_input_tokens": 96161
   },
-  "source": "session_reading 2026-12-01T22:03:05Z (week)",
+  "source": "session_reading 2026-12-01T22:19:13Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -145911,7 +145869,7 @@
    },
    "T954": {
     "estimated_bytes": 148035,
-    "estimated_tokens": 420627,
+    "estimated_tokens": 421588,
     "usage_counting": "message_id",
     "cache_read_input_tokens": 2218444,
     "input_tokens": 97,
@@ -145946,7 +145904,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T22:30:12Z",
+ "updated_at": "2026-12-01T22:30:57Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -146047,14 +146005,6 @@
  "runner_sha": "3cb8aeff7c50ae19bc9ea1588fad9ce4b076c215",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "ec3a2843396ba56f24faee56260c8d1f97a5bbe0",
-   "ok": true,
-   "at": "2026-12-01T10:53:37Z",
-   "why": "start routine (ancestry reuse of e30ff73aad38, 2026-12-01T09:44:49Z)",
-   "reused": "2026-12-01T09:44:49Z",
-   "base": "e30ff73aad38ba8bd58653403b030477685d30e5"
-  },
   {
    "sha": "ec3a2843396ba56f24faee56260c8d1f97a5bbe0",
    "ok": true,
@@ -146203,24 +146153,32 @@
    "why": "start routine (ancestry reuse of 31ba91e1fb55, 2026-12-01T21:33:55Z)",
    "reused": "2026-12-01T21:33:55Z",
    "base": "31ba91e1fb55f859f6b39e4a13f23f3e8941869b"
+  },
+  {
+   "sha": "3cb8aeff7c50ae19bc9ea1588fad9ce4b076c215",
+   "ok": true,
+   "at": "2026-12-01T22:30:05Z",
+   "why": "start routine (ancestry reuse of 31ba91e1fb55, 2026-12-01T21:33:55Z)",
+   "reused": "2026-12-01T21:33:55Z",
+   "base": "31ba91e1fb55f859f6b39e4a13f23f3e8941869b"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T925 estimated 967k tokens (calibrated); week has 54.1M left (no five-hour budget, D-3056) after 1.9M still running in another lane (session_reading 2026-12-01T22:03:05Z (week)); claimed",
-  "at": "2026-12-01T22:17:02Z",
+  "last": "T954 estimated 422k tokens (calibrated); week has 53.5M left (no five-hour budget, D-3056) after 2.5M still running in another lane (session_reading 2026-12-01T22:19:13Z (week)); claimed",
+  "at": "2026-12-01T22:30:05Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 139924992,
+    "used": 140471531,
     "budget": 194000000,
-    "left": 54075008,
+    "left": 53528469,
     "resets_at": "2026-12-03T17:00:00Z"
    }
   },
-  "remaining_estimate": 380800668,
-  "projected_finish": "2026-12-15T16:02:58Z"
+  "remaining_estimate": 381550489,
+  "projected_finish": "2026-12-15T16:54:58Z"
  },
  "main_red_history": [
   {

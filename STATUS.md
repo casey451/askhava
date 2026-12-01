@@ -1,23 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-01T22:30:12Z by runner 3cb8aeff7c50 (actions).
+Updated 2026-12-01T22:30:57Z by runner 3cb8aeff7c50 (actions).
 
 **Building: T925 in progress since 22:17Z; 743 of 896 done; week 69% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 743 of 896 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T925 claimed 22:17Z, lease until 01:28Z; lane 2: T734 claimed 22:04Z, lease until 01:28Z
-- **Week:** 69% used, 54.1M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:28Z, 1 min before this update
+- **Lane:** lane 1: T925 claimed 22:17Z, lease until 01:28Z; lane 2: T734 claimed 22:04Z, lease until 01:28Z; lane 3: T954 claimed 22:30Z, lease until 01:30Z
+- **Week:** 69% used, 53.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
+- **Last run:** 22:28Z, 2 min before this update
 - **Keeper:** last ran 22:19Z, next wake 01:06Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T746 (since 2026-12-01T22:04:30Z, no attempt used; a plan change fixes it): T746: measures 46% of the context window, over its 45% limit
-- PLAN GAP T955 (since 2026-12-01T22:17:02Z, no attempt used; a plan change fixes it): T955: prompt kit/prompts/T955.md is missing; run scripts/gen_prompts.py; T955: branch claude/task/T955-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
-- PLAN GAP T956 (since 2026-12-01T22:17:02Z, no attempt used; a plan change fixes it): T956: prompt kit/prompts/T956.md is missing; run scripts/gen_prompts.py; T956: branch claude/task/T956-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
-- PLAN GAP T963 (since 2026-12-01T22:17:02Z, no attempt used; a plan change fixes it): T963: prompt kit/prompts/T963.md is missing; run scripts/gen_prompts.py; T963: branch claude/task/T963-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
 - Strict plan check red: 9 problem(s) on tasks still to run (+372 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
@@ -113,7 +110,7 @@ Updated 2026-12-01T22:30:12Z by runner 3cb8aeff7c50 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-01T22:03:05Z (week)): week: 139.9M used, 54.1M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-15T16:02:58Z.
+- Pacing (session_reading 2026-12-01T22:19:13Z (week)): week: 140.5M used, 53.5M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-15T16:54:58Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -130,6 +127,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T925 (lease until 2026-12-02T01:28:08Z)
 - lane 2: T734 (lease until 2026-12-02T01:28:15Z)
+- lane 3: T954 (lease until 2026-12-02T01:30:05Z)
 
 ## Last usage reading
 - {"task": "T954", "at": "2026-12-01T22:15:52Z", "cache_read_input_tokens": 2218444, "input_tokens": 97, "output_tokens": 22866, "cache_creation_input_tokens": 96161}
