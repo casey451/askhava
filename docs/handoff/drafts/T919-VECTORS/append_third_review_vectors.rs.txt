@@ -1,0 +1,76 @@
+
+// Round-3 review (head 15cd274): missed stops pinned as stops (D-6237).
+// Append inside the same file; reuses the same check/prefixes pattern.
+#[cfg(test)]
+mod third_review_vectors {
+    use crate::rules::{AgeStop, age_stop};
+    use askhava_privacy::api::{CommonWords, Known, NameMemory, scrub};
+
+    const U13: Option<AgeStop> = Some(AgeStop::Under13);
+
+    fn scrubbed(raw: &str) -> String {
+        let common = CommonWords::default();
+        let known = Known { common: &common, vault_name: None };
+        scrub(raw, &known, &mut NameMemory::default()).as_str().to_owned()
+    }
+
+    fn check(raw: &str) {
+        let words = scrubbed(raw);
+        assert_eq!((age_stop(raw), age_stop(&words)), (U13, U13), "raw={raw:?}, scrubbed={words:?}");
+    }
+
+    #[test]
+    fn td_int_61_v052() {
+        check("I'm 12 year's pls help");
+    }
+
+    #[test]
+    fn td_int_61_v053() {
+        check("I'm 12yr's and alone");
+    }
+
+    #[test]
+    fn td_int_61_v054() {
+        check("I'm 12 year's and my mom is at work");
+    }
+
+    #[test]
+    fn td_int_61_v055() {
+        check("I'm 12 years's and alone");
+    }
+
+    #[test]
+    fn td_int_61_v056() {
+        check("I'm 12 - 3 days away from my birthday");
+    }
+
+    #[test]
+    fn td_int_61_v057() {
+        check("I'm 12 – 2 weeks away from turning 13");
+    }
+
+    #[test]
+    fn td_int_61_v058() {
+        check("I'm 12 - 2 months away from being 13");
+    }
+
+    #[test]
+    fn td_int_61_v059() {
+        check("I turned 12 on the fourth of july");
+    }
+
+    #[test]
+    fn td_int_61_v060() {
+        check("I turned 12 on the first");
+    }
+
+    #[test]
+    fn td_int_61_v061() {
+        check("I turned 12 on weds");
+    }
+
+    #[test]
+    fn td_int_61_v062() {
+        check("I turned 12 on cinco de mayo");
+    }
+}
