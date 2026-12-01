@@ -134101,7 +134101,7 @@
     "T847",
     "T890"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 1,
    "slug": "j3-optout-count-delta",
    "type": "harness",
@@ -134122,22 +134122,8 @@
      "note": "worker done; done: j3.ts delta change committed; next: suites then review; tests: prehandin reported stale-prompt red; turns: 3"
     }
    ],
-   "reason": "plan gap reported: PLAN GAP: outside ownership: kit/prompts/T941.md. The T941 edit rewrites tests/e2e/j3.ts:323 (`const mark = psql(\"SELECT clock_timestamp()\");`), which kit/prompts/T941.md quotes word for word in its Source lines. So `gen_prompts.py --check` (part of scripts/prehandin.sh) reports `ERROR T941: stale, differs from the template output` once the task's own edit is in; it passes at origin/main. The task cannot regenerate its own protected prompt. Reviewer (opus, head 0ed3954811d789d81390d8a39840f157da4522e2) confirmed the cause. The j3.ts change itself is approved. Fix: plan task regenerates T941's ; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T941 --plan-fix D-### --reason \"...\"` (D-2859)",
-   "last_failure": "PLAN GAP: outside ownership: kit/prompts/T941.md. The T941 edit rewrites tests/e2e/j3.ts:323 (`const mark = psql(\"SELECT clock_timestamp()\");`), which kit/prompts/T941.md quotes word for word in its Source lines. So `gen_prompts.py --check` (part of scripts/prehandin.sh) reports `ERROR T941: stale, differs from the template output` once the task's own edit is in; it passes at origin/main. The task cannot regenerate its own protected prompt. Reviewer (opus, head 0ed3954811d789d81390d8a39840f157da4522e2) confirmed the cause. The j3.ts change itself is approved. Fix: plan task regenerates T941's prompt, or the prompt stops quoting that line.; the last pre-hand-in gate before it: pre-hand-in gate red on df93ea3c91fa (bash scripts/prehandin.sh, D-1300):\nT938: about 33889 tokens, 17% of the window, goal 575 chars\nT939: about 60709 tokens, 31% of the window, goal 800 chars\nT940: about 23445 tokens, 12% of the window, goal 769 chars\nT941: about 21092 tokens, 11% of the window, goal 718 chars\nT920: about 52425 tokens, 27% of the window, goal 738 chars\nT921: about 82491 tokens, 42% of the window, goal 2174 chars\nT924: about 51547 tokens, 26% of the window, goal 2423 chars\nT925: about 64454 tokens, 33% of the window, goal 2351 chars\nT926: about 58437 tokens, 30% of the window, goal 2089 chars\nT927: about 25935 tokens, 13% of the window, goal 1799 chars\nT928: about 33443 tokens, 17% of the window, goal 1338 chars\nT929: about 54847 tokens, 28% of the window, goal 2732 chars\nT930: about 23143 tokens, 12% of the window, goal 2199 chars\nT931: about 37359 tokens, 19% of the window, goal 1987 chars\nT932: about 28993 tokens, 15% of the window, goal 2422 chars\nT933: about 26421 tokens, 14% of the window, goal 1905 chars\nWARN T548: goal 5941 chars, over the 5500 cap (not grown)\nWARN T242: goal 13886 chars, over the 5500 cap (not grown)\nWARN T236: goal 6201 chars, over the 5500 cap (not grown)\nWARN T659: goal 6426 chars, over the 5500 cap (not grown)\nWARN T689: goal 7964 chars, over the 5500 cap (not grown)\nWARN T723: goal 7565 chars, over the 5500 cap (not grown)\nWARN T734: goal 5641 chars, over the 5500 cap (not grown)\nWARN T785: goal 7399 chars, over the 5500 cap (not grown)\nWARN T878: goal 8222 chars, over the 5500 cap (not grown)\nERROR T941: stale, differs from the template output\nchecked 873 prompts, 1 problems\nFAILED: gen_prompts --check\n8:58AM INF scanned ~71007690 bytes (71.01 MB) in 2.05s\n8:58AM INF no leaks found",
-   "plan_gap": {
-    "at": "2026-12-01T09:03:17Z",
-    "problems": [
-     "outside ownership: kit/prompts/T941.md. The T941 edit rewrites tests/e2e/j3.ts:323 (`const mark = psql(\"SELECT clock_timestamp()\");`), which kit/prompts/T941.md quotes word for word in its Source lines. So `gen_prompts.py --check` (part of scripts/prehandin.sh) reports `ERROR T941: stale, differs from the template output` once the task's own edit is in; it passes at origin/main. The task cannot regenerate its own protected prompt. Reviewer (opus, head 0ed3954811d789d81390d8a39840f157da4522e2) confirmed the cause. The j3.ts change itself is approved. Fix: plan task regenerates T941's prompt, or the prompt stops quoting that line.; the last pre-hand-in gate before it: pre-hand-in gate red on df93ea3c91fa (bash scripts/prehandin.sh, D-1300):"
-    ],
-    "paths": [
-     "kit/prompts/T941.md. The T941 edit rewrites tests/e2e/j3.ts:323 (`const mark = psql(\"SELECT clock_timestamp()\");`)",
-     "which kit/prompts/T941.md quotes word for word in its Source lines. So `gen_prompts.py --check` (part of scripts/prehandin.sh) reports `ERROR T941: stale",
-     "differs from the template output` once the task's own edit is in; it passes at origin/main. The task cannot regenerate its own protected prompt. Reviewer (opus",
-     "head 0ed3954811d789d81390d8a39840f157da4522e2) confirmed the cause. The j3.ts change itself is approved. Fix: plan task regenerates T941's prompt",
-     "or the prompt stops quoting that line.; the last pre-hand-in gate before it: pre-hand-in gate red on df93ea3c91fa (bash scripts/prehandin.sh",
-     "D-1300):"
-    ]
-   },
+   "reason": null,
+   "last_failure": "PLAN GAP: outside ownership: kit/prompts/T941.md. The T941 edit rewrites tests/e2e/j3.ts:323 (`const mark = psql(\"SELECT clock_timestamp()\");`), which kit/prompts/T941.md quotes word for word in its Source lines. So `gen_prompts.py --check` (part of scripts/prehandin.sh) reports `ERROR T941: stale, differs from the template output` once the task's own edit is in; it passes at origin/main. The task cannot regenerate its own protected prompt. Reviewer (opus, head 0ed3954811d789d81390d8a39840f157da4522e2) confirmed the cause. The j3.ts change itself is approved. Fix: plan task regenerates T941's prompt, or the prompt stops quoting that line.; the last pre-hand-in gate before it: pre-hand-in gate red on df93ea3c91fa (bash scripts/prehandin.sh, D-1300):\nT938: about 33889 tokens, 17% of the window, goal 575 chars\nT939: about 60709 tokens, 31% of the window, goal 800 chars\nT940: about 23445 tokens, 12% of the window, goal 769 chars\nT941: about 21092 tokens, 11% of the window, goal 718 chars\nT920: about 52425 tokens, 27% of the window, goal 738 chars\nT921: about 82491 tokens, 42% of the window, goal 2174 chars\nT924: about 51547 tokens, 26% of the window, goal 2423 chars\nT925: about 64454 tokens, 33% of the window, goal 2351 chars\nT926: about 58437 tokens, 30% of the window, goal 2089 chars\nT927: about 25935 tokens, 13% of the window, goal 1799 chars\nT928: about 33443 tokens, 17% of the window, goal 1338 chars\nT929: about 54847 tokens, 28% of the window, goal 2732 chars\nT930: about 23143 tokens, 12% of the window, goal 2199 chars\nT931: about 37359 tokens, 19% of the window, goal 1987 chars\nT932: about 28993 tokens, 15% of the window, goal 2422 chars\nT933: about 26421 tokens, 14% of the window, goal 1905 chars\nWARN T548: goal 5941 chars, over the 5500 cap (not grown)\nWARN T242: goal 13886 chars, over the 5500 cap (not grown)\nWARN T236: goal 6201 chars, over the 5500 cap (not grown)\nWARN T659: goal 6426 chars, over the 5500 cap (not grown)\nWARN T689: goal 7964 chars, over the 5500 cap (not grown)\nWARN T723: goal 7565 chars, over the 5500 cap (not grown)\nWARN T734: goal 5641 chars, over the 5500 cap (not grown)\nWARN T785: goal 7399 chars, over the 5500 cap (not grown)\nWARN T878: goal 8222 chars, over the 5500 cap (not grown)\nERROR T941: stale, differs from the template output\nchecked 873 prompts, 1 problems\nFAILED: gen_prompts --check\n8:58AM INF scanned ~71007690 bytes (71.01 MB) in 2.05s\n8:58AM INF no leaks found\nre-queued after plan fix D-6286: PR #1646 merged: T941 cites the J3 test, not the j3.ts line it rewrites; continue from claude/wip/T941-a1",
    "history": [
     {
      "attempt": 1,
@@ -134169,7 +134155,22 @@
     "attempt": 1,
     "kind": "plan_gap",
     "at": "2026-12-01T09:03:54Z"
-   }
+   },
+   "requeues": [
+    {
+     "at": "2026-12-01T11:45:03Z",
+     "reason": "PR #1646 merged: T941 cites the J3 test, not the j3.ts line it rewrites; continue from claude/wip/T941-a1",
+     "by": "manual-eb520f4602ef",
+     "was": "plan gap reported: PLAN GAP: outside ownership: kit/prompts/T941.md. The T941 edit rewrites tests/e2e/j3.ts:323 (`const mark = psql(\"SELECT clock_timestamp()\");`), which kit/prompts/T941.md quotes word for word in its Source lines. So `gen_prompts.py --check` (part of scripts/prehandin.sh) reports `ERROR T941: stale, differs from the template output` once the task's own edit is in; it passes at origin/main. The task cannot regenerate its own protected prompt. Reviewer (opus, head 0ed3954811d789d81390d8a39840f157da4522e2) confirmed the cause. The j3.ts change itself is approved. Fix: plan task regenerates T941's ; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T941 --plan-fix D-### --reason \"...\"` (D-2859)",
+     "attempts": 1,
+     "plan_fix": "D-6286",
+     "plan_since": "2026-12-01T08:50:55Z",
+     "plan_base": "f8d5eeb47838753f093ee828f356dc785e195457",
+     "plan_head": "576fe9a9e3a78712b4293af6a6a9620e3cdbe341",
+     "plan_then": "4f8f642ccfc010cb3b8f18b9c9ea5b7bf4075033b3b0ef711f657d685eb54685",
+     "plan_now": "96d8538df63be89cfce432c83a1f4bbe3c24ec9990d75ada9aaa15dbf3777fb7"
+    }
+   ]
   }
  ],
  "owner_waits": [],
@@ -143329,7 +143330,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T11:42:17Z",
+ "updated_at": "2026-12-01T11:45:03Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -143427,8 +143428,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "ec3a2843396ba56f24faee56260c8d1f97a5bbe0",
- "starter": "actions",
+ "runner_sha": "576fe9a9e3a78712b4293af6a6a9620e3cdbe341",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "082329c6170f2e879788aa2caf730098febb4811",
