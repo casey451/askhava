@@ -37255,7 +37255,7 @@
     "app/ai/src/service.rs",
     "app/ai/src/models.rs",
     "app/ai/src/switch.rs",
-    "migrations/0224_ai_call_budget.sql",
+    "migrations/0225_ai_call_budget.sql",
     "tests/integration/tests/ai_budget.rs",
     "app/intake/src/service.rs"
    ],
@@ -37304,7 +37304,8 @@
     "D-5336",
     "D-5676",
     "D-5848",
-    "D-6246"
+    "D-6246",
+    "D-6325"
    ],
    "cites": [
     "BUILD_BRIEF.md:196",
@@ -37322,7 +37323,7 @@
    ],
    "branch": "claude/task/T236-ai-call-budgets",
    "prompt": "kit/prompts/T236.md",
-   "acceptance": "TD-AI-18, TD-AI-20 and TD-AI-21 pass; with a pool of one connection, a slow stand-in AI call in flight through the entry the app calls leaves that connection free for another task; 20 concurrent readings of one message make exactly 2 transport calls; no app code calls a `read_intake` form that takes a held connection."
+   "acceptance": "TD-AI-18, TD-AI-20 and TD-AI-21 pass; with a pool of one connection, a slow stand-in AI call in flight through the entry the app calls leaves that connection free for another task; 20 concurrent readings of one message make exactly 2 transport calls; no app code calls a `read_intake` form that takes a held connection. Plan change D-6325: the migration is `migrations/0225_ai_call_budget.sql` (T863 takes `0222`); any other migration number in this entry is history."
   },
   {
    "id": "T299",
@@ -48100,7 +48101,7 @@
    ],
    "owns": [
     "app/messaging/src/email.rs",
-    "migrations/0225_businesses_missed_cards_switch.sql",
+    "migrations/0226_businesses_missed_cards_switch.sql",
     "app/businesses/src/missed_cards_switch.rs",
     "app/quotes/src/month_cards.rs",
     "app/picks/src/missed_cards_run.rs",
@@ -48137,7 +48138,8 @@
     "D-5340",
     "D-5568",
     "D-5848",
-    "D-6246"
+    "D-6246",
+    "D-6325"
    ],
    "cites": [],
    "budget": {
@@ -48152,7 +48154,7 @@
    ],
    "branch": "claude/task/T685-missed-cards-email",
    "prompt": "kit/prompts/T685.md",
-   "acceptance": "TD-BIZ-57 passes against PostgreSQL; every open-cards and business portal test passes unchanged.",
+   "acceptance": "TD-BIZ-57 passes against PostgreSQL; every open-cards and business portal test passes unchanged. Plan change D-6325: the migration is `migrations/0226_businesses_missed_cards_switch.sql` (T863 takes `0222`); any other migration number in this entry is history.",
    "copy": true
   },
   {
@@ -49637,7 +49639,8 @@
     "D-5876",
     "D-6036",
     "D-6157",
-    "D-6221"
+    "D-6221",
+    "D-6325"
    ],
    "cites": [],
    "budget": {
@@ -49652,7 +49655,7 @@
    ],
    "branch": "claude/task/T723-intake-order-job-unsure",
    "prompt": "kit/prompts/T723.md",
-   "acceptance": "TD-INT-57 passes against PostgreSQL; a request whose job type is still unsure is never told INT-017's not-covered reply while some business in the trade covers a kept job type; the count covers only businesses covering every kept job type; when none covers them all, `job_unsure` goes, the job does not move to Not covered and exactly one `NOT_COVERED_KIND` task with `month_count` at least 1 and no homeowner detail is queued; a later job-type set replaces an earlier one; no stored choice breaks the `intake_answer.choice` check; `job_unsure` passes `check_copy.py` and `check_ai_smell.py` and is in `NOT_UPDATE_TEXTS`; a web request shows `job_unsure` through its page variant with no outbox row; `routing.rs`, `conversation.rs` and `service.rs` are unchanged; the earlier intake order tests pass unchanged. `docs/handoff/drafts/T723.md` is an unrun implementation draft (DRAFTS-13, D-6157, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6221: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-8/intake_order_job_unsure.rs.txt`), and the overseer ran them on main with a local PostgreSQL (does not compile on main only because it imports T864's `web_dispatch`; `docs/handoff/drafts/TESTS-8/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts.",
+   "acceptance": "TD-INT-57 passes against PostgreSQL; a request whose job type is still unsure is never told INT-017's not-covered reply while some business in the trade covers a kept job type; the count covers only businesses covering every kept job type; when none covers them all, `job_unsure` goes, the job does not move to Not covered and exactly one `NOT_COVERED_KIND` task with `month_count` at least 1 and no homeowner detail is queued; a later job-type set replaces an earlier one; no stored choice breaks the `intake_answer.choice` check; `job_unsure` passes `check_copy.py` and `check_ai_smell.py` and is in `NOT_UPDATE_TEXTS`; a web request shows `job_unsure` through its page variant with no outbox row; `routing.rs`, `conversation.rs` and `service.rs` are unchanged; the earlier intake order tests pass unchanged. `docs/handoff/drafts/T723.md` is an unrun implementation draft (DRAFTS-13, D-6157, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6221: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-8/intake_order_job_unsure.rs.txt`), and the overseer ran them on main with a local PostgreSQL (does not compile on main only because it imports T864's `web_dispatch`; `docs/handoff/drafts/TESTS-8/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6325 (PF-NEXT8L, `docs/handoff/drafts/PF-NEXT8L/PF-NEXT8L-review.md`; corrections to ahead-written drafts go only toward the spec): L01: in the owned test file extend the pool scenario through actual bank/photo/address/card approval and real card release, then assert exact recipient business IDs (all-cover business included, partial excluded), no second job, and the full persisted folded set. Complete two-job precedence and picture-no-advance cases using the landed T717/T858/T875 paths; assert no `job_unsure` before the split offer where required. Preserve D-4618's catalog-only pool fallback; never add unnamed gas pool heater. Do not make card-line wording a new requirement: the goal explicitly defers the card-line gap. No ownership expansion demonstrated necessary.",
    "copy": true
   },
   {
@@ -49790,7 +49793,8 @@
     "D-5670",
     "D-5836",
     "D-6037",
-    "D-6221"
+    "D-6221",
+    "D-6325"
    ],
    "cites": [],
    "budget": {
@@ -49805,13 +49809,13 @@
    ],
    "branch": "claude/task/T718-intake-order-second-job-steps",
    "prompt": "kit/prompts/T718.md",
-   "acceptance": "TD-INT-55 passes against PostgreSQL; each live job of a two-job request gets its own trade questions, photos and card, in turn, and \"How soon?\" and the name and address once per request; no business gets the second job's card before its own approval; a rerun of the auto-send task after the approval queues the second job's first question exactly once; `routing.rs`, `conversation.rs`, `service.rs`, `summary_step.rs` and `cards_out.rs` are unchanged; the earlier intake order tests pass unchanged; two jobs of the same design trade each get their own photo, look and describe steps, and the existing photo tests pass unchanged. D-6221: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-10/intake_order_second_job.rs.txt`), and the overseer ran it on main with a local PostgreSQL (34 pass, 8 expected INT-055 failures; `docs/handoff/drafts/TESTS-10/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
+   "acceptance": "TD-INT-55 passes against PostgreSQL; each live job of a two-job request gets its own trade questions, photos and card, in turn, and \"How soon?\" and the name and address once per request; no business gets the second job's card before its own approval; a rerun of the auto-send task after the approval queues the second job's first question exactly once; `routing.rs`, `conversation.rs`, `service.rs`, `summary_step.rs` and `cards_out.rs` are unchanged; the earlier intake order tests pass unchanged; two jobs of the same design trade each get their own photo, look and describe steps, and the existing photo tests pass unchanged. D-6221: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-10/intake_order_second_job.rs.txt`), and the overseer ran it on main with a local PostgreSQL (34 pass, 8 expected INT-055 failures; `docs/handoff/drafts/TESTS-10/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6325 (PF-NEXT8L, `docs/handoff/drafts/PF-NEXT8L/PF-NEXT8L-review.md`; corrections to ahead-written drafts go only toward the spec): L02: require a genuine two-linked-job same-design fixture, using the supported landed opening/link APIs rather than inventing a new homeowner command or a new public feature. If the fixture needs direct legitimate setup for a second same-trade job, label it as setup and drive subsequent stages through the production reply path. Assert distinct job IDs, first-job completion before second start, one photo/look/describe sequence per job, and separate confirmed photo IDs; preserve all legacy single-job marker reads. Check T858/T859's landed consumers before choosing the new representation: if they read literal stage keys outside `photos.rs`/`order_dispatch.rs`, report the specific unowned seam rather than editing it. That consumer conflict cannot be established from the pre-merge snapshot. L03: use the landed marker representation to assert precisely one second-job first-question row with null inbox ID, correct job and step, and matching outbox dedupe subject. Exercise that exact outbox row with the real sender/manual clock before and at 8am (fake delivery only), observe no send before the window and one permitted send at opening. Repeat the timer after approval; assert stable marker/outbox counts and that a subsequent homeowner answer lands on the second job. Do not replace the existing production-registry replay with a pure helper. For an injected late enqueue failure, prove caller transaction rollback of approval/continuation if a feasible fixture is available; do not expand the task merely to introduce a test-only production API."
   },
   {
    "id": "T719",
    "slug": "intake-request-no-reply",
    "title": "intake: a request with no job yet gets INT-019's no-reply wait at request level: a reminder at 24 hours and the close at 72",
-   "goal": "Plan change D-4441 (round-1 review, finding 5; INT-049, INT-019, QH-001; changes file `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:111`). INT-049 says INT-019's no-reply wait still applies while Laftly waits for a usable ZIP (`docs/spec/intake.md:53`), but INT-019's wait is per job (`handlers::schedule_no_reply`, `app/intake/src/handlers.rs:135`), and after T715 and T716 a request can have no job (a first text naming a trade in one or two words, before the ZIP; a request whose words name no trade), so it stays open for ever and takes later texts as step answers. `handlers.rs` is T402's and is not edited. A new `app/intake/src/request_wait.rs` gives a request with no live job INT-019's wait at request level, on `handlers.rs`' pattern: from the request's opening and each heard reply (`conversation::hear` writes the heard row; the walker in `app/intake/src/order_dispatch.rs` queues the pair at the first text and on each reply while the request has no job), a reminder at 24 hours moved into the texting window (QH-001) and a close at 72 hours, each a queued `core.task` whose dedupe key names the request, the step and the start; a run does nothing when the request is closed, has a job (the job's own wait took over) or heard her after the start; each run checks the request's consent record (as `tell`'s `card_allowed` check (`app/intake/src/handlers.rs:356`) does) and `service::may_text`, and sends nothing without them; the close closes the request (`models::close_request`) with its text and an IDs-only audit row in the same transaction (JOB-005, as `routing.rs:331` to `:340`). INT-019's texts name the request number, a job's number, so a request with no job gets two new templates drafted from INT-019's words without it (`request_reminder`, `request_closed_no_reply`, the close keeping INT-019's restart line \"Text us any time and we'll start again.\"; draft copy for the copy panel, WORD-028), in the shared `app/messaging/templates/en.json` and `es.json` (Spanish drafts marked for native-speaker review, TXT-003), passing `scripts/check_copy.py` and `scripts/check_ai_smell.py`, and in `NOT_UPDATE_TEXTS` (`app/quotes/src/update_texts.rs:116`, D-1293). Register the kind in the shared `app/server/src/lib.rs` (one line in `register_handlers`; a shared path, opened only there, D-5979). Tests (TD-INT-56) in the new `tests/integration/tests/request_no_reply.rs`, PostgreSQL, fake data and 555 numbers only, the clock set. Before hand-in, run every test that posts to `/webhooks/twilio/sms` or calls `receive_reply`/`receive_raw_reply`; a failing one not owned here is a plan gap to report. Update `app/intake/CLAUDE.md` and `docs/decisions.md`. Plan change D-5568: the two templates are this task's own copy, so neither the \"Customer copy: none changed\" line nor End step 2's \"stop and report\" covers them: run `scripts/check_ai_smell.py`, the cold read and the copy panel on those two texts. Plan change D-5670 (outside pre-flight, checked on `main` 52bc3014): the `card_allowed` cite is refreshed (`tell`, `app/intake/src/handlers.rs:356`). Plan change D-6037 (PF-NEXT8B): copy the existing Close and Tell wait pattern (`handlers.rs:182` to `:197`, `:308` to `:335`): the held close text is sent only when this wait closed the request, consent and opt-out are checked again and the texting window is checked when the run runs, and each dedupe key is qualified as `queue_step`'s are; a run that finds a heard row after its start queues the next wait from the latest heard time, which covers replies that return before the walker (`app/intake/src/replies.rs:332`, `:538`). A LIST answered before `hear` (`replies.rs:327` to `:330`) restarts neither wait, as for a job's wait today. Before hand-in run the full e2e suite (`tests/e2e`, Playwright projects `main` and then `late`), or report it skipped.",
+   "goal": "Plan change D-4441 (round-1 review, finding 5; INT-049, INT-019, QH-001; changes file `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:111`). INT-049 says INT-019's no-reply wait still applies while Laftly waits for a usable ZIP (`docs/spec/intake.md:53`), but INT-019's wait is per job (`handlers::schedule_no_reply`, `app/intake/src/handlers.rs:135`), and after T715 and T716 a request can have no job (a first text naming a trade in one or two words, before the ZIP; a request whose words name no trade), so it stays open for ever and takes later texts as step answers. `handlers.rs` is T402's and is not edited. A new `app/intake/src/request_wait.rs` gives a request with no live job INT-019's wait at request level, on `handlers.rs`' pattern: from the request's opening and each heard reply (`conversation::hear` writes the heard row; the walker in `app/intake/src/order_dispatch.rs` queues the pair at the first text and on each reply while the request has no job), a reminder at 24 hours moved into the texting window (QH-001) and a close at 72 hours, each a queued `core.task` whose dedupe key names the request, the step and the start; a run does nothing when the request is closed, has a job (the job's own wait took over) or heard her after the start; each run checks `service::may_text_request` for the request (D-6325 L04) and sends nothing without it; the close closes the request (`models::close_request`) with its text and an IDs-only audit row in the same transaction (JOB-005, as `routing.rs:331` to `:340`). INT-019's texts name the request number, a job's number, so a request with no job gets two new templates drafted from INT-019's words without it (`request_reminder`, `request_closed_no_reply`, the close keeping INT-019's restart line \"Text us any time and we'll start again.\"; draft copy for the copy panel, WORD-028), in the shared `app/messaging/templates/en.json` and `es.json` (Spanish drafts marked for native-speaker review, TXT-003), passing `scripts/check_copy.py` and `scripts/check_ai_smell.py`, and in `NOT_UPDATE_TEXTS` (`app/quotes/src/update_texts.rs:116`, D-1293). Register the kind in the shared `app/server/src/lib.rs` (one line in `register_handlers`; a shared path, opened only there, D-5979). Tests (TD-INT-56) in the new `tests/integration/tests/request_no_reply.rs`, PostgreSQL, fake data and 555 numbers only, the clock set. Before hand-in, run every test that posts to `/webhooks/twilio/sms` or calls `receive_reply`/`receive_raw_reply`; a failing one not owned here is a plan gap to report. Update `app/intake/CLAUDE.md` and `docs/decisions.md`. Plan change D-5568: the two templates are this task's own copy, so neither the \"Customer copy: none changed\" line nor End step 2's \"stop and report\" covers them: run `scripts/check_ai_smell.py`, the cold read and the copy panel on those two texts. Plan change D-5670 (outside pre-flight, checked on `main` 52bc3014): the `card_allowed` cite is refreshed (`tell`, `app/intake/src/handlers.rs:356`). Plan change D-6037 (PF-NEXT8B): copy the existing Close and Tell wait pattern (`handlers.rs:182` to `:197`, `:308` to `:335`): the held close text is sent only when this wait closed the request, consent and opt-out are checked again and the texting window is checked when the run runs, and each dedupe key is qualified as `queue_step`'s are; a run that finds a heard row after its start queues the next wait from the latest heard time, which covers replies that return before the walker (`app/intake/src/replies.rs:332`, `:538`). A LIST answered before `hear` (`replies.rs:327` to `:330`) restarts neither wait, as for a job's wait today. Before hand-in run the full e2e suite (`tests/e2e`, Playwright projects `main` and then `late`), or report it skipped.",
    "type": "build",
    "phase": 1,
    "stage": "5",
@@ -49864,7 +49868,8 @@
     "D-5568",
     "D-5670",
     "D-6037",
-    "D-6221"
+    "D-6221",
+    "D-6325"
    ],
    "cites": [],
    "budget": {
@@ -49879,7 +49884,7 @@
    ],
    "branch": "claude/task/T719-intake-request-no-reply",
    "prompt": "kit/prompts/T719.md",
-   "acceptance": "TD-INT-56 passes against PostgreSQL; a request with no job is reminded once at 24 hours inside the texting window and closed at 72 hours with its text (with INT-019's \"Text us any time\" restart line) and an IDs-only audit row, nothing is sent without her consent record or to an opted-out contact, a reply restarts both, a job opening ends them, and a closed request gets nothing; both templates pass `check_copy.py` and `check_ai_smell.py` and are in `NOT_UPDATE_TEXTS`; `handlers.rs` is unchanged; a run that finds a later heard row queues the next wait from it; the earlier intake order tests pass unchanged. D-6221: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-10/request_no_reply.rs.txt`), and the overseer ran it on main with a local PostgreSQL (33 pass, 11 expected INT-056 failures; `docs/handoff/drafts/TESTS-10/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
+   "acceptance": "TD-INT-56 passes against PostgreSQL; a request with no job is reminded once at 24 hours inside the texting window and closed at 72 hours with its text (with INT-019's \"Text us any time\" restart line) and an IDs-only audit row, nothing is sent without her consent record or to an opted-out contact, a reply restarts both, a job opening ends them, and a closed request gets nothing; both templates pass `check_copy.py` and `check_ai_smell.py` and are in `NOT_UPDATE_TEXTS`; `handlers.rs` is unchanged; a run that finds a later heard row queues the next wait from it; the earlier intake order tests pass unchanged. D-6221: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-10/request_no_reply.rs.txt`), and the overseer ran it on main with a local PostgreSQL (33 pass, 11 expected INT-056 failures; `docs/handoff/drafts/TESTS-10/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6325 (PF-NEXT8L, `docs/handoff/drafts/PF-NEXT8L/PF-NEXT8L-review.md`; corrections to ahead-written drafts go only toward the spec): L04: explicitly use `may_text_request(db, conversation)` for every request wait text (remind, immediate close text, held Tell), not contact-wide `may_text` or any-consent `card_allowed` as permission. Retain guarded enqueue and suppression/quiet-window semantics; check on each run. State separately whether an unconsented web-only request may close silently on the clock; if not specified by the existing no-reply contract, seek a narrow ruling, not an SMS exception. Test a real earlier SMS request and a different current web-only request for the same contact, with no new wait-text outbox rows; then add a real inbound on the current request and show its own consent permits the scheduled wait. Account for the pre-T801 legacy opening consent baseline by checking wait-template deltas. No T801 dependency or transport rewrite is needed. L05: name the close audit action and its IDs in `docs/decisions.md`, following the existing IDs-only audit pattern using the existing IDs-only audit pattern; assert one matching audit on the actual request, no free text, no duplicate after replay. Add a held Tell test that preserves current-request consent, closes during quiet hours, changes suppression before the texting window and proves the intended outcome with the real delivery seam. Keep the consent removal case as a distinct control. Specify whether a suppressed row may be queued under the existing sender contract or must not be queued by this handler; preserve the user's no-send requirement either way. If strict no-enqueue is intended, explicitly require that stronger assertion. Use fake phone/contact IDs only. Overseer's ruling on L04's open point: where the no-reply contract would send a wait text and `may_text_request` refuses it, the request closes on the clock without a text; if the contract names a text that must go, report `PLAN GAP:`."
   },
   {
    "id": "T726",
@@ -50700,7 +50705,8 @@
     "D-4727",
     "D-5567",
     "D-5670",
-    "D-6221"
+    "D-6221",
+    "D-6325"
    ],
    "cites": [],
    "budget": {
@@ -50715,7 +50721,7 @@
    ],
    "branch": "claude/task/T736-intake-follow-up-joins",
    "prompt": "kit/prompts/T736.md",
-   "acceptance": "TD-INT-58 passes against PostgreSQL through `receive_raw_reply`; every intake order test passes unchanged. D-6221: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-11/intake_follow_up_joins.rs.txt`), and the overseer ran it on main with a local PostgreSQL (5 pass, 2 expected fail; `docs/handoff/drafts/TESTS-11/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
+   "acceptance": "TD-INT-58 passes against PostgreSQL through `receive_raw_reply`; every intake order test passes unchanged. D-6221: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-11/intake_follow_up_joins.rs.txt`), and the overseer ran it on main with a local PostgreSQL (5 pass, 2 expected fail; `docs/handoff/drafts/TESTS-11/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6325 (PF-NEXT8L, `docs/handoff/drafts/PF-NEXT8L/PF-NEXT8L-review.md`; corrections to ahead-written drafts go only toward the spec): L06: use the existing landed job-description/message association seam to assert the unique safe fixture content was actually retained against the intended job (and not another linked job); pin the persisted association rather than requiring a particular description-rewrite algorithm. Read the existing behavior before settling whether the approved immutable card or only its underlying intake record is updated. For new-job cases verify its input belongs to the new job, not the old one; preserve the pending-question precedence cases. Do not alter an already-approved card just to make the test green. If the product intentionally retains only a request-level heard marker after approval, obtain an explicit clarification of \u201cthe text stays on that job\u201d instead of inventing a second persistence feature."
   },
   {
    "id": "T737",
@@ -51102,7 +51108,7 @@
     "app/intake/src/handlers.rs",
     "app/ops/src/help_requests.rs",
     "app/privacy/src/reader.rs",
-    "migrations/0226_ops_help_email_sender.sql",
+    "migrations/0227_ops_help_email_sender.sql",
     "tests/integration/tests/help_email_sender.rs"
    ],
    "reads": [
@@ -51132,7 +51138,8 @@
     "D-5336",
     "D-5848",
     "D-6115",
-    "D-6246"
+    "D-6246",
+    "D-6325"
    ],
    "cites": [],
    "budget": {
@@ -51147,7 +51154,7 @@
    ],
    "branch": "claude/task/T742-help-email-asker-address",
    "prompt": "kit/prompts/T742.md",
-   "acceptance": "`tests/integration/tests/help_email_sender.rs` passes against PostgreSQL with every listed case; `tests/integration/tests/help_requests.rs` and `tests/integration/tests/read_inbound.rs` pass unchanged; no log line, audit row, notification or kept message holds a sender address; the address is purged after the TXT-020 window. `docs/handoff/drafts/T742.md` is an unrun implementation draft (DRAFTS-7, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
+   "acceptance": "`tests/integration/tests/help_email_sender.rs` passes against PostgreSQL with every listed case; `tests/integration/tests/help_requests.rs` and `tests/integration/tests/read_inbound.rs` pass unchanged; no log line, audit row, notification or kept message holds a sender address; the address is purged after the TXT-020 window. `docs/handoff/drafts/T742.md` is an unrun implementation draft (DRAFTS-7, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. Plan change D-6325: the migration is `migrations/0227_ops_help_email_sender.sql` (T863 takes `0222`); any other migration number in this entry is history."
   },
   {
    "id": "T743",
@@ -52814,7 +52821,7 @@
     "app/payments/src/disputes.rs",
     "app/payments/src/routes.rs",
     "app/payments/src/purge.rs",
-    "migrations/0227_payments_dispute_due_optional.sql",
+    "migrations/0228_payments_dispute_due_optional.sql",
     "tests/integration/tests/dispute_no_due_date.rs",
     "app/payments/src/models.rs",
     "app/portals/src/owner_portal.rs",
@@ -52844,7 +52851,8 @@
     "D-5336",
     "D-5848",
     "D-5888",
-    "D-6246"
+    "D-6246",
+    "D-6325"
    ],
    "cites": [],
    "budget": {
@@ -52859,7 +52867,7 @@
    ],
    "branch": "claude/task/T785-dispute-without-due-date",
    "prompt": "kit/prompts/T785.md",
-   "acceptance": "`tests/integration/tests/dispute_no_due_date.rs` passes against PostgreSQL with every listed case, the null case failing on `main` before the change (no dispute row there); every existing dispute and refund test passes unchanged except that one TD-FEE-43 case; the migration only drops the `NOT NULL`; `app/payments/` stays at or above its branch floor. `tests/integration/tests/dispute_before_success.rs` passes, its before-success case failing on `main` before the change."
+   "acceptance": "`tests/integration/tests/dispute_no_due_date.rs` passes against PostgreSQL with every listed case, the null case failing on `main` before the change (no dispute row there); every existing dispute and refund test passes unchanged except that one TD-FEE-43 case; the migration only drops the `NOT NULL`; `app/payments/` stays at or above its branch floor. `tests/integration/tests/dispute_before_success.rs` passes, its before-success case failing on `main` before the change. Plan change D-6325: the migration is `migrations/0228_payments_dispute_due_optional.sql` (T863 takes `0222`); any other migration number in this entry is history."
   },
   {
    "id": "T789",
@@ -53299,7 +53307,7 @@
     "app/messaging/src/email_due.rs",
     "app/messaging/src/models.rs",
     "app/messaging/src/business_notices.rs",
-    "migrations/0228_messaging_email_quiet.sql",
+    "migrations/0229_messaging_email_quiet.sql",
     "tests/integration/tests/email_quiet_drain.rs"
    ],
    "reads": [
@@ -53321,7 +53329,8 @@
     "D-5314",
     "D-5336",
     "D-5848",
-    "D-6246"
+    "D-6246",
+    "D-6325"
    ],
    "budget": {
     "files": 5,
@@ -53330,7 +53339,7 @@
    },
    "branch": "claude/task/T793-email-quiet-drain",
    "prompt": "kit/prompts/T793.md",
-   "acceptance": "`tests/integration/tests/email_quiet_drain.rs` passes against PostgreSQL, the 9 p.m. case failing on `main` before the change; every email drain, business-notice and email test passes unchanged; the migration only adds the column; clippy and fmt clean."
+   "acceptance": "`tests/integration/tests/email_quiet_drain.rs` passes against PostgreSQL, the 9 p.m. case failing on `main` before the change; every email drain, business-notice and email test passes unchanged; the migration only adds the column; clippy and fmt clean. Plan change D-6325: the migration is `migrations/0229_messaging_email_quiet.sql` (T863 takes `0222`); any other migration number in this entry is history."
   },
   {
    "id": "T794",
@@ -53866,14 +53875,15 @@
     "D-5982",
     "D-5995",
     "D-5997",
-    "D-6221"
+    "D-6221",
+    "D-6325"
    ],
    "budget": {
     "files": 14,
     "lines": 700,
     "context_pct": 45
    },
-   "acceptance": "With texting live the chat opens no request and shows the number with the SMS disclosures; outside it a chat-run request runs on the page with zero texts and her first inbound text gets the consent text; only the listed transport assertions change (`web_chat_stops.rs:391` included); the TXT-041 line shows once on the page through the real code POST; the existing-request cases follow ruling 5; Ally passes. D-6221: step 1 is done ahead. ChatGPT added this task's tests to its eight owned test files (`docs/handoff/drafts/TESTS-12/<file>.txt` for web_chat.rs, web_chat_stops.rs, web_chat_after_code.rs, web_chat.spec.ts, consent_records.rs, consent_per_request.rs, guarded_enqueue.rs, guarded_direct_callers.rs; every existing test kept), and the overseer ran them on main with a local PostgreSQL (10 new t801_ tests fail as expected, everything else passes; `docs/handoff/drafts/TESTS-12/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts.",
+   "acceptance": "With texting live the chat opens no request and shows the number with the SMS disclosures; outside it a chat-run request runs on the page with zero texts and her first inbound text gets the consent text; only the listed transport assertions change (`web_chat_stops.rs:391` included); the TXT-041 line shows once on the page through the real code POST; the existing-request cases follow ruling 5; Ally passes. D-6221: step 1 is done ahead. ChatGPT added this task's tests to its eight owned test files (`docs/handoff/drafts/TESTS-12/<file>.txt` for web_chat.rs, web_chat_stops.rs, web_chat_after_code.rs, web_chat.spec.ts, consent_records.rs, consent_per_request.rs, guarded_enqueue.rs, guarded_direct_callers.rs; every existing test kept), and the overseer ran them on main with a local PostgreSQL (10 new t801_ tests fail as expected, everything else passes; `docs/handoff/drafts/TESTS-12/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6325: a pre-claim implementation draft (ChatGPT DRAFTS-19, unrun) is in `docs/handoff/drafts/T801.md`; read it first; this goal, acceptance and the TD rows win over it.",
    "branch": "claude/task/T801-chat-code-not-optin",
    "prompt": "kit/prompts/T801.md"
   },
@@ -54899,7 +54909,7 @@
     "compliance"
    ],
    "owns": [
-    "migrations/0229_consent_purge_start_help.sql",
+    "migrations/0230_consent_purge_start_help.sql",
     "app/ops/src/help_forget.rs",
     "app/intake/src/consent_purge.rs",
     "tests/integration/tests/consent_purge_start_help.rs"
@@ -54925,7 +54935,8 @@
     "D-5399",
     "D-5420",
     "D-5848",
-    "D-6246"
+    "D-6246",
+    "D-6325"
    ],
    "cites": [],
    "budget": {
@@ -54940,7 +54951,7 @@
    ],
    "branch": "claude/task/T821-consent-purge-start-help",
    "prompt": "kit/prompts/T821.md",
-   "acceptance": "`tests/integration/tests/consent_purge_start_help.rs` passes against PostgreSQL; `tests/integration/tests/consent_purge.rs` passes unchanged; no START row, and no homeowner help row of a swept contact, outlives the cut-off; email and business help retention stay a logged gap; a waiting contact's day-old help rows stay."
+   "acceptance": "`tests/integration/tests/consent_purge_start_help.rs` passes against PostgreSQL; `tests/integration/tests/consent_purge.rs` passes unchanged; no START row, and no homeowner help row of a swept contact, outlives the cut-off; email and business help retention stay a logged gap; a waiting contact's day-old help rows stay. Plan change D-6325: the migration is `migrations/0230_consent_purge_start_help.sql` (T863 takes `0222`); any other migration number in this entry is history. T742's table is in `migrations/0227_ops_help_email_sender.sql`."
   },
   {
    "id": "T822",
@@ -55083,7 +55094,8 @@
     "D-5876",
     "D-6062",
     "D-6101",
-    "D-6223"
+    "D-6223",
+    "D-6325"
    ],
    "cites": [],
    "budget": {
@@ -55098,7 +55110,7 @@
    ],
    "branch": "claude/task/T823-intake-second-miss",
    "prompt": "kit/prompts/T823.md",
-   "acceptance": "`tests/integration/tests/intake_second_miss.rs` passes against PostgreSQL; no intake question is asked a third time for unusable replies (a SAFE re-ask is not counted); the second unusable name-and-address answer still returns `Reply::NameAddress(Taken::Again, handled)` with no texts (its `let Reply::NameAddress(Taken::Again, handled)` match unchanged); after two unusable name-and-address answers a later usable one still goes on to the card; a phone number or a time is never taken as a house number; `name_address_answer.rs` changes only in the `asked again once` `assert_eq!` of `td_int_42_a_street_is_no_hazard_and_no_number_asks_again` (to `asked.is_empty()`) and its doc comment; every other intake, name-and-address and card test passes unchanged. D-6101 (Fable's ruling 1): `intake_second_miss.rs` gains a page case: the second miss on the page ends as the text path does; T801's files and tests are untouched. D-6223: step 1 is done ahead. ChatGPT wrote this task's tests (`docs/handoff/drafts/TESTS-14/intake_second_miss.rs.txt`; `docs/handoff/drafts/TESTS-14/name_address_answer.rs.txt` with only the D-5670 edit), and the overseer ran them on main with a local PostgreSQL (11 expected failures, the rest pass; `docs/handoff/drafts/TESTS-14/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts.",
+   "acceptance": "`tests/integration/tests/intake_second_miss.rs` passes against PostgreSQL; no intake question is asked a third time for unusable replies (a SAFE re-ask is not counted); the second unusable name-and-address answer still returns `Reply::NameAddress(Taken::Again, handled)` with no texts (its `let Reply::NameAddress(Taken::Again, handled)` match unchanged); after two unusable name-and-address answers a later usable one still goes on to the card; a phone number or a time is never taken as a house number; `name_address_answer.rs` changes only in the `asked again once` `assert_eq!` of `td_int_42_a_street_is_no_hazard_and_no_number_asks_again` (to `asked.is_empty()`) and its doc comment; every other intake, name-and-address and card test passes unchanged. D-6101 (Fable's ruling 1): `intake_second_miss.rs` gains a page case: the second miss on the page ends as the text path does; T801's files and tests are untouched. D-6223: step 1 is done ahead. ChatGPT wrote this task's tests (`docs/handoff/drafts/TESTS-14/intake_second_miss.rs.txt`; `docs/handoff/drafts/TESTS-14/name_address_answer.rs.txt` with only the D-5670 edit), and the overseer ran them on main with a local PostgreSQL (11 expected failures, the rest pass; `docs/handoff/drafts/TESTS-14/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6325 (PF-NEXT8L, `docs/handoff/drafts/PF-NEXT8L/PF-NEXT8L-review.md`; corrections to ahead-written drafts go only toward the spec): L07: replace the obsolete BLOCKED instruction with an executable test using T858's landed public verified page-dispatch seam, the same style as its own golden fixture. Capture the existing opening outbox baseline. Drive two unusable replies through the page, assert exactly one re-ask then the specified transition/no extra text and a valid continuation; pin the relevant durable markers and zero new homeowner outbox rows. Test each shared timing/emergency/address policy where reachable, especially address since its raw seam is distinct. Do not require a mounted T801 browser entry or add a new dependency; if a seam is genuinely inaccessible on the prescribed base, identify it precisely for a harness ruling. L08: seed a legitimate earlier eligible check-in for the same fake contact without creating SMS consent for the current verified web request; verify the due state before sending the combined PROBLEM/age first carrier message. Assert one real consent record for this request, the consent text preceding age-stop text using an observed deterministic enqueue sequence (not equal transaction timestamps or UUID sort), no check-in answer/no retained child problem words, and the specified age outcome. Retain a normal adult PROBLEM control showing the check-in fixture is actually reachable. Use the landed T898/T912 age semantics and do not weaken T924 address privacy protections or existing T675 photo steps.",
    "copy": true
   },
   {
@@ -56678,7 +56690,8 @@
     "D-6036",
     "D-6157",
     "D-6221",
-    "D-6246"
+    "D-6246",
+    "D-6325"
    ],
    "cites": [],
    "budget": {
@@ -56693,7 +56706,7 @@
    ],
    "branch": "claude/task/T859-web-photo-upload",
    "prompt": "kit/prompts/T859.md",
-   "acceptance": "Through a prepared verified page-dispatch fixture, a web request's step 9 takes an uploaded photo on the guarded upload endpoint with no new homeowner outbox rows, bound to its session, request and job; an `sms` request is unchanged; `build_router` does not mount the upload route; confirm and remove act only on the preview's photo ID; every existing test passes unchanged; two Opus review rounds. `docs/handoff/drafts/T859.md` is an unrun implementation draft (DRAFTS-13, D-6157, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6221: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-9/web_chat_photos.rs.txt`), and the overseer ran them on main with a local PostgreSQL (5 pass, 2 expected fail; `docs/handoff/drafts/TESTS-9/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6246: the chat-page upload uses the same photo-bound press as T935 (the form names the previewed photo; a stale press is refused)."
+   "acceptance": "Through a prepared verified page-dispatch fixture, a web request's step 9 takes an uploaded photo on the guarded upload endpoint with no new homeowner outbox rows, bound to its session, request and job; an `sms` request is unchanged; `build_router` does not mount the upload route; confirm and remove act only on the preview's photo ID; every existing test passes unchanged; two Opus review rounds. `docs/handoff/drafts/T859.md` is an unrun implementation draft (DRAFTS-13, D-6157, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6221: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-9/web_chat_photos.rs.txt`), and the overseer ran them on main with a local PostgreSQL (5 pass, 2 expected fail; `docs/handoff/drafts/TESTS-9/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6246: the chat-page upload uses the same photo-bound press as T935 (the form names the previewed photo; a stale press is refused). D-6325 (PF-NEXT8L, `docs/handoff/drafts/PF-NEXT8L/PF-NEXT8L-review.md`; corrections to ahead-written drafts go only toward the spec): L09: make the BLOCKED list in `:419\u2013440` mandatory executable cases in the owned `web_chat_photos.rs`, with an explicit fixture-only constructor that mounts the real route and retains the real CSRF guard. Run the full page order to step 9; send valid >64 KiB, confirm the exact displayed photo and continue; assert exact job/request/session association and no new homeowner outbox. Add max and max+1, malformed/repeated fields, token and cross-site refusal with zero writes; wrong-session (same contact), wrong-job, stale form/after card/after handoff and SAFE warning-first cases; upload A then B and prove stale A confirm/remove cannot act on B (D-6246). Use real cleaner/storage with fake bytes, no live provider, and assert absence of unintended photo rows/objects. Keep production `build_router` unmounted and architecture row marked T801. No dummy endpoint and no blanket enlargement of the ordinary form cap. If the required clean tests exceed 500 changed lines, request a measured re-budget before claim rather than drop these vectors. L10: add deterministic barrier/observed-lock cases around the real worker's fetch/processing boundary: queue media for request A, change eligible request/channel or close it before processing resumes, prove no attachment, step advance or success notice on A or B. Retain the positive own-SMS case through successful storage where feasible. For page handoff/upload, exercise both serial orders using actual locking, assert only the permitted request/job/preview mutation and no duplicate, no carrier fallback and no extra homeowner outbox. Don't hold a database lock across external media fetching just to manufacture a test; revalidate under the final write lock. If the predecessor does not expose a testable seam, specify that exact missing seam before re-budgeting. No new race is claimed reproduced by this static review."
   },
   {
    "id": "T860",
@@ -56754,7 +56767,8 @@
     "D-6037",
     "D-6101",
     "D-6146",
-    "D-6221"
+    "D-6221",
+    "D-6325"
    ],
    "cites": [],
    "budget": {
@@ -56769,7 +56783,7 @@
    ],
    "branch": "claude/task/T860-web-card-on-page",
    "prompt": "kit/prompts/T860.md",
-   "acceptance": "A web request's card is shown on the page, its timer starts at render and SEND or EDIT typed there acts on it, with no new homeowner outbox rows; the cards-out notice is stored once in `intake.page_notice` with its original count and shown on her next authorised POST; an `sms` request is unchanged; every existing test passes unchanged; two Opus review rounds. A re-show of the card leaves its timer row and due time unchanged and queues no timer. `cards_out_web` is in `UPDATE_TEXTS` as `Shape::Capped` and TD-TXT-25 passes. D-6101: a retry of the address message that rendered the card re-shows the current revision and leaves the timer unchanged. D-6146: when it wires T875's page raw-address path into `web_dispatch.rs`, a turn while the name-and-address question is open reaches T875's page answer (`Asked::NameAndAddress`, INT-002) before web dispatch's general screen, so a street name such as \"Smoketree Ave\" never opens a 911 hold; a test pins it. D-6221: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-10/web_card_on_page.rs.txt`); on main it does not compile only because it imports APIs that T864 and this task add (names from the drafts); align the calls, not the assertions (`docs/handoff/drafts/TESTS-10/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
+   "acceptance": "A web request's card is shown on the page, its timer starts at render and SEND or EDIT typed there acts on it, with no new homeowner outbox rows; the cards-out notice is stored once in `intake.page_notice` with its original count and shown on her next authorised POST; an `sms` request is unchanged; every existing test passes unchanged; two Opus review rounds. A re-show of the card leaves its timer row and due time unchanged and queues no timer. `cards_out_web` is in `UPDATE_TEXTS` as `Shape::Capped` and TD-TXT-25 passes. D-6101: a retry of the address message that rendered the card re-shows the current revision and leaves the timer unchanged. D-6146: when it wires T875's page raw-address path into `web_dispatch.rs`, a turn while the name-and-address question is open reaches T875's page answer (`Asked::NameAndAddress`, INT-002) before web dispatch's general screen, so a street name such as \"Smoketree Ave\" never opens a 911 hold; a test pins it. D-6221: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-10/web_card_on_page.rs.txt`); on main it does not compile only because it imports APIs that T864 and this task add (names from the drafts); align the calls, not the assertions (`docs/handoff/drafts/TESTS-10/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6325: a pre-claim implementation draft (ChatGPT DRAFTS-19, unrun) is in `docs/handoff/drafts/T860.md`; read it first; this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T861",
@@ -57035,7 +57049,7 @@
    "id": "T863",
    "slug": "pick-code-by-email",
    "title": "portals and site: the pick code goes by email when texting is off, suspended or web-and-email",
-   "goal": "Plan change D-5848 (PKE part 2; Fable's T1 and the narrowed decision e). `start_code` (`app/portals/src/pick_flow.rs:787` to `:838`) routes the pick code by the texting mode: while homeowner texting is not live by T725's predicate (`businesses::api::homeowner_texting_number`) for any reason but the Gate C date not yet reached: switched off, suspended, paused (treated as suspended, D-5848) or in web-and-email mode (TXT-021, TXT-034), or the number is opted out (today `CANT_TEXT`, `:819` to `:824`), the code goes by Verify's email channel (`app/picks/src/email_code.rs`, T095: `code_route`, `send_email_code`, `check_email_code`) to her conversation address (T862's read), with PICK-013's limits; with no conversation address and texting unavailable for a reason other than her opt-out (D-5997, Fable's ruling 4; not before the Gate C date, where the Verify SMS stays), the page offers PICK-013's \"Call me with the code instead\" as the way to get her code: her tap sends a Verify voice call to her verified phone through `send_page_code` with `CodeVia::CallTapped` (`app/picks/src/rules.rs:117` to `:119`, `app/picks/src/service.rs:1210` to `:1213`; no `picks` change), with PICK-013's limits and PICK-055's caps and hours; when the call can't be placed (a cap, or 9 p.m. to 8 a.m.) the page says so and points to laftly.com/help, never asking for an email there; an opted-out homeowner keeps the email code and PICK-030 unchanged and gets no call offer; an opted-out homeowner with no conversation address: the page says the code can't be sent here, shows no email field and no call offer, and PICK-030's \"<n> YES\" from her phone still picks; no text is sent on any branch; the button is in `app/portals/templates/pick_code.html`, owned for it (draft copy, English and Spanish); a Verify SMS to her typed number stays only before the Gate C date, and the opt-out list blocks it. An email typed on the quote page never gets a code (D-050). The check uses the channel and address recorded when the code was sent, never re-derived at check time (test: the mode flips, or the conversation address is replaced, between send and check). The code-sent, empty-code and resend lines (`pick_flow.rs:1110` to `:1113`, `:1255`) name email when the code went by email (draft copy, English and Spanish; test: in email mode the page never says \"text\"). The chat page adds no line asking for her email: ruling 4's call fallback replaces the cards-out email line D-5848 planned (D-5997), and this task does not touch `app/site/src/chat.rs`. Tests in the new `tests/integration/tests/pick_code_by_email.rs` (TD-PICK-13's served half and TD-PICK-76). Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`.",
+   "goal": "Plan change D-5848 (PKE part 2; Fable's T1 and the narrowed decision e). `start_code` (`app/portals/src/pick_flow.rs:787` to `:838`) routes the pick code by the texting mode: while homeowner texting is not live by T725's predicate (`businesses::api::homeowner_texting_number`) for any reason but the Gate C date not yet reached: switched off, suspended, paused (treated as suspended, D-5848) or in web-and-email mode (TXT-021, TXT-034), or the number is opted out (today `CANT_TEXT`, `:819` to `:824`), the code goes by Verify's email channel (`app/picks/src/email_code.rs`, T095: `code_route`, `send_email_code`, `check_email_code`) to her conversation address (T862's read), with PICK-013's limits; with no conversation address and texting unavailable for a reason other than her opt-out (D-5997, Fable's ruling 4; not before the Gate C date, where the Verify SMS stays), the page offers PICK-013's \"Call me with the code instead\" as the way to get her code: her tap sends a Verify voice call to her verified phone through `send_page_code` with `CodeVia::CallTapped` (`app/picks/src/rules.rs:117` to `:119`, `app/picks/src/service.rs:1210` to `:1213`; no `picks` change), with PICK-013's limits and PICK-055's caps and hours; when the call can't be placed (a cap, or 9 p.m. to 8 a.m.) the page says so and points to laftly.com/help, never asking for an email there; an opted-out homeowner keeps the email code and PICK-030 unchanged and gets no call offer; an opted-out homeowner with no conversation address: the page says the code can't be sent here, shows no email field and no call offer, and PICK-030's \"<n> YES\" from her phone still picks; no text is sent on any branch; the button is in `app/portals/templates/pick_code.html`, owned for it (draft copy, English and Spanish); a Verify SMS to her typed number stays only before the Gate C date, and the opt-out list blocks it. An email typed on the quote page never gets a code (D-050). D-6325 (Fable): the check goes by the channel recorded on the attempt, never the current mode; an emailed code is accepted only while her conversation address still matches the attempt's keyed digest (`dest_digest`, HMAC-SHA256 under `ID_SECRET`, label `picks.code_dest`, over the attempt id and the lowercased address; no plaintext, no privacy-crate change), so replacing the address voids outstanding codes (no try counted, no Verify call, she asks for a new code); a mode flip alone does not void a code. `migrations/0222_picks_code_email.sql` widens the channel CHECK to `sms`, `call`, `email`, adds `dest_digest bytea` with `CHECK ((channel = 'email') = (dest_digest IS NOT NULL))`; `insert_code` stores channel and digest, `latest_code` returns them, and `check_code` compares them inside its existing locked transaction (a mismatch is `NoCode`). The code-sent, empty-code and resend lines (`pick_flow.rs:1110` to `:1113`, `:1255`) name email when the code went by email (draft copy, English and Spanish; test: in email mode the page never says \"text\"). The chat page adds no line asking for her email: ruling 4's call fallback replaces the cards-out email line D-5848 planned (D-5997), and this task does not touch `app/site/src/chat.rs`. Tests in the new `tests/integration/tests/pick_code_by_email.rs` (TD-PICK-13's served half and TD-PICK-76). Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`. The digest is HMAC-SHA256 over the `ID_SECRET` version, the label, the attempt id and the address, each length-prefixed as `calls::pins::caller_digest` does (`IdSecret::mac` is private); the attempt id is generated in Rust before the INSERT; `hmac` is added to `app/picks/Cargo.toml` (a workspace crate; a shared path); `check_email_code` and `check_code` take the secret (only owned callers use them).",
    "type": "build",
    "phase": 1,
    "stage": "5",
@@ -57058,7 +57072,10 @@
     "app/portals/src/pick_flow.rs",
     "app/picks/src/email_code.rs",
     "app/portals/templates/pick_code.html",
-    "tests/integration/tests/pick_code_by_email.rs"
+    "tests/integration/tests/pick_code_by_email.rs",
+    "migrations/0222_picks_code_email.sql",
+    "app/picks/src/models.rs",
+    "app/picks/src/service.rs"
    ],
    "reads": [
     "docs/architecture.md",
@@ -57085,13 +57102,14 @@
    "decisions": [
     "D-5848",
     "D-5997",
-    "D-6223"
+    "D-6223",
+    "D-6325"
    ],
    "cites": [],
    "budget": {
-    "files": 4,
-    "lines": 500,
-    "context_pct": 20
+    "files": 7,
+    "lines": 600,
+    "context_pct": 29
    },
    "checks": [
     "Ci",
@@ -57100,7 +57118,7 @@
    ],
    "branch": "claude/task/T863-pick-code-by-email",
    "prompt": "kit/prompts/T863.md",
-   "acceptance": "In web-and-email mode, texting off or suspended, or opted out, the code goes by email to her conversation address and no Verify SMS is sent; otherwise unchanged; two Opus review rounds. With texting off, not opted out and no conversation address, her tapped call gets the code and the pick completes with zero texts and zero emails to her (TD-PICK-76). Opted out with no conversation address, the page says the code can't be sent here, with no email field and no call offer, and \"<n> YES\" from her phone still picks. D-6223: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-14/pick_code_by_email.rs.txt`), and the overseer ran it on main with a local PostgreSQL (3 pass, 2 expected fail; `docs/handoff/drafts/TESTS-14/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts.",
+   "acceptance": "In web-and-email mode, texting off or suspended, or opted out, the code goes by email to her conversation address and no Verify SMS is sent; otherwise unchanged; two Opus review rounds. With texting off, not opted out and no conversation address, her tapped call gets the code and the pick completes with zero texts and zero emails to her (TD-PICK-76). Opted out with no conversation address, the page says the code can't be sent here, with no email field and no call offer, and \"<n> YES\" from her phone still picks. D-6223: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-14/pick_code_by_email.rs.txt`), and the overseer ran it on main with a local PostgreSQL (3 pass, 2 expected fail; `docs/handoff/drafts/TESTS-14/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6325: a pre-claim implementation draft (ChatGPT DRAFTS-19, unrun) is in `docs/handoff/drafts/T863.md`; read it first; this goal, acceptance and the TD rows win over it. D-6325 spec change (CLAUDE.md rule 6, Fable): the ahead-written `td_pick_13_replaced_address_does_not_retarget_check` (`docs/handoff/drafts/TESTS-14/pick_code_by_email.rs.txt:322`) expected the old address to still pass; it now expects refusal with zero Verify checks, then success after a resend to the new address (a replaced address is often a mistyped one). If the change needs more than 600 counted lines (copied draft lines do not count, D-6239), report `PLAN GAP:`.",
    "copy": true
   },
   {
@@ -57845,7 +57863,8 @@
     "D-5989",
     "D-5995",
     "D-5997",
-    "D-6223"
+    "D-6223",
+    "D-6325"
    ],
    "cites": [],
    "budget": {
@@ -57860,7 +57879,7 @@
    ],
    "branch": "claude/task/T876-cards-out-email",
    "prompt": "kit/prompts/T876.md",
-   "acceptance": "TD-TXT-40 passes: a web-only request whose stored update channel is Email or Both with an update address that is not bounced gets one cards-out email, queued inside the cards-out transaction, carrying the confirm link only while the address is unconfirmed; an earlier Email or Both choice still sends after a later SKIP or Text; none with no update address, a bounced one or the channel Text, and none for an `sms` request; replays queue nothing twice; every existing test passes unchanged. D-6223: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-14/cards_out_email.rs.txt`), and the overseer ran it on main with a local PostgreSQL (5 pass, 3 expected fail; `docs/handoff/drafts/TESTS-14/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts.",
+   "acceptance": "TD-TXT-40 passes: a web-only request whose stored update channel is Email or Both with an update address that is not bounced gets one cards-out email, queued inside the cards-out transaction, carrying the confirm link only while the address is unconfirmed; an earlier Email or Both choice still sends after a later SKIP or Text; none with no update address, a bounced one or the channel Text, and none for an `sms` request; replays queue nothing twice; every existing test passes unchanged. D-6223: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-14/cards_out_email.rs.txt`), and the overseer ran it on main with a local PostgreSQL (5 pass, 3 expected fail; `docs/handoff/drafts/TESTS-14/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6325: a pre-claim implementation draft (ChatGPT DRAFTS-19, unrun) is in `docs/handoff/drafts/T876.md`; read it first; this goal, acceptance and the TD rows win over it.",
    "copy": true
   },
   {
@@ -59355,7 +59374,7 @@
    "owns": [
     "app/intake/src/web_chat.rs",
     "app/intake/src/age_purge.rs",
-    "migrations/0222_intake_web_chat_age_stop.sql",
+    "migrations/0223_intake_web_chat_age_stop.sql",
     "app/server/tests/web_age_bar.rs",
     "app/server/tests/web_chat_stops.rs"
    ],
@@ -59386,13 +59405,14 @@
     "D-6047",
     "D-6223",
     "D-6311",
-    "D-6323"
+    "D-6323",
+    "D-6325"
    ],
    "cites": [],
    "budget": {
     "files": 5,
     "lines": 500,
-    "context_pct": 18
+    "context_pct": 22
    },
    "checks": [
     "Ci",
@@ -59401,7 +59421,7 @@
    ],
    "branch": "claude/task/T901-web-age-bar",
    "prompt": "kit/prompts/T901.md",
-   "acceptance": "`cargo test -p askhava-server --test web_age_bar` passes (the unverified-session cases fail on `main`); a stopped session can neither request nor check a code nor open a request, checked on the server; an under-13 stop keeps one marker row with no contact and deletes her other sessions on the web and SMS paths; TD-INT-43 passes unchanged; in `web_chat_stops.rs` only the TD-CON-36 session assertion at `:559` changes (row kept, no contact, flag set, D-6047); two Opus review rounds. D-6223: step 1 is done ahead. ChatGPT wrote this task's tests (`docs/handoff/drafts/TESTS-15/web_age_bar.rs.txt`; `docs/handoff/drafts/TESTS-15/web_chat_stops.rs.txt` with only the D-6047 assertion changed), and the overseer ran them on main with a local PostgreSQL (all new rows fail as expected; `docs/handoff/drafts/TESTS-15/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6311 (PF-NEXT8K, `docs/handoff/drafts/PF-NEXT8K/PF-NEXT8K-review.md`): K09: do not copy the TESTS-15 `web_chat_stops.rs` draft over the landed file: it predates T801 and would undo T801's assertions and tests; move in only the TD-CON-36 marker assertion (draft lines 559 to 568) into the landed function and keep every T801 line; copy `web_age_bar.rs` normally; rerun T801's tests and TD-INT-43 unchanged. K10: add a verified 13-to-17 stop vector (flag and retention as the privacy contract says, then message, send and check again: no Verify call, no new request, no new outbox, the exact age line) and repeat send and check on the detached under-13 marker (it stays detached), with a fresh-session success pin; the stop flag is checked before the existing Verified shortcut and re-read under the lock that opens a request; for a check started before the stop, use a blocked fake Verify and observed barriers, never sleeps, and keep T899's sender lock order. D-6323: a pre-claim implementation draft (ChatGPT DRAFTS-18, unrun) is in `docs/handoff/drafts/T901.md`; read it first; this goal, acceptance and the TD rows win over it."
+   "acceptance": "`cargo test -p askhava-server --test web_age_bar` passes (the unverified-session cases fail on `main`); a stopped session can neither request nor check a code nor open a request, checked on the server; an under-13 stop keeps one marker row with no contact and deletes her other sessions on the web and SMS paths; TD-INT-43 passes unchanged; in `web_chat_stops.rs` only the TD-CON-36 session assertion at `:559` changes (row kept, no contact, flag set, D-6047); two Opus review rounds. D-6223: step 1 is done ahead. ChatGPT wrote this task's tests (`docs/handoff/drafts/TESTS-15/web_age_bar.rs.txt`; `docs/handoff/drafts/TESTS-15/web_chat_stops.rs.txt` with only the D-6047 assertion changed), and the overseer ran them on main with a local PostgreSQL (all new rows fail as expected; `docs/handoff/drafts/TESTS-15/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6311 (PF-NEXT8K, `docs/handoff/drafts/PF-NEXT8K/PF-NEXT8K-review.md`): K09: do not copy the TESTS-15 `web_chat_stops.rs` draft over the landed file: it predates T801 and would undo T801's assertions and tests; move in only the TD-CON-36 marker assertion (draft lines 559 to 568) into the landed function and keep every T801 line; copy `web_age_bar.rs` normally; rerun T801's tests and TD-INT-43 unchanged. K10: add a verified 13-to-17 stop vector (flag and retention as the privacy contract says, then message, send and check again: no Verify call, no new request, no new outbox, the exact age line) and repeat send and check on the detached under-13 marker (it stays detached), with a fresh-session success pin; the stop flag is checked before the existing Verified shortcut and re-read under the lock that opens a request; for a check started before the stop, use a blocked fake Verify and observed barriers, never sleeps, and keep T899's sender lock order. D-6323: a pre-claim implementation draft (ChatGPT DRAFTS-18, unrun) is in `docs/handoff/drafts/T901.md`; read it first; this goal, acceptance and the TD rows win over it. Plan change D-6325: the migration is `migrations/0223_intake_web_chat_age_stop.sql` (T863 takes `0222`); any other migration number in this entry is history."
   },
   {
    "id": "T902",
@@ -60379,7 +60399,7 @@
     "app/portals/src/confirm_pay.rs",
     "app/portals/src/code_challenge.rs",
     "app/server/src/action_links.rs",
-    "migrations/0223_portals_confirm_challenge.sql",
+    "migrations/0224_portals_confirm_challenge.sql",
     "app/server/tests/confirm_code_pick_binding.rs",
     "tests/integration/tests/confirm_terms.rs",
     "tests/integration/tests/link_code_email.rs"
@@ -60402,7 +60422,8 @@
     "D-6246",
     "D-6239",
     "D-6294",
-    "D-6323"
+    "D-6323",
+    "D-6325"
    ],
    "cites": [],
    "budget": {
@@ -60417,7 +60438,7 @@
    ],
    "branch": "claude/task/T936-confirm-code-pick-challenge",
    "prompt": "kit/prompts/T936.md",
-   "acceptance": "`app/server/tests/confirm_code_pick_binding.rs` passes against PostgreSQL: a code sent for one pick reaches no Verify check, session, Confirm, charge or release on another pick, on the shared-inbox press and both link paths; five tries per challenge, resend keeps the count, replay refused; correct-pick and expired-link controls hold. Add, as additions only: a challenge-expiry vector, and five-try, resend and replay on the direct shared-inbox path. No existing test changes except D-6294's adaptations of `confirm_terms.rs` and `link_code_email.rs`; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6246: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-PORTALS/confirm_code_pick_binding.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-PORTALS/run-results-on-main.txt`: every red vector fails on its assertion, every control passes). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do. D-6323: a pre-claim implementation draft (ChatGPT DRAFTS-18, unrun) is in `docs/handoff/drafts/T936.md`; read it first; this goal, acceptance and the TD rows win over it."
+   "acceptance": "`app/server/tests/confirm_code_pick_binding.rs` passes against PostgreSQL: a code sent for one pick reaches no Verify check, session, Confirm, charge or release on another pick, on the shared-inbox press and both link paths; five tries per challenge, resend keeps the count, replay refused; correct-pick and expired-link controls hold. Add, as additions only: a challenge-expiry vector, and five-try, resend and replay on the direct shared-inbox path. No existing test changes except D-6294's adaptations of `confirm_terms.rs` and `link_code_email.rs`; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6246: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-PORTALS/confirm_code_pick_binding.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-PORTALS/run-results-on-main.txt`: every red vector fails on its assertion, every control passes). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do. D-6323: a pre-claim implementation draft (ChatGPT DRAFTS-18, unrun) is in `docs/handoff/drafts/T936.md`; read it first; this goal, acceptance and the TD rows win over it. Plan change D-6325: the migration is `migrations/0224_portals_confirm_challenge.sql` (T863 takes `0222`); any other migration number in this entry is history."
   },
   {
    "id": "T937",
@@ -60566,7 +60587,7 @@
     "app/portals/src/code_challenge.rs",
     "app/adapters/src/verify.rs",
     "app/adapters/src/twilio_verify.rs",
-    "migrations/0230_portals_challenge_verify_sid.sql",
+    "migrations/0231_portals_challenge_verify_sid.sql",
     "app/portals/src/homeowner_portal.rs",
     "app/portals/src/data_download.rs",
     "app/portals/src/confirm_pay.rs",
@@ -60589,7 +60610,8 @@
    "decisions": [
     "D-6225",
     "D-6246",
-    "D-6239"
+    "D-6239",
+    "D-6325"
    ],
    "cites": [],
    "budget": {
@@ -60604,7 +60626,7 @@
    ],
    "branch": "claude/task/T939-verify-one-challenge-per-destination",
    "prompt": "kit/prompts/T939.md",
-   "acceptance": "`app/server/tests/code_purpose_overlap.rs` passes: its six red vectors go green under cancel-and-supersede with no assertion change once cancel exists: `VerifyAdapter` gains `cancel` with a default body (36 impls exist); the draft's `FakeVerify` gains a `cancel` that drops the pending entry by SID, with no assertion change; T131 adds the cancel in `stand_ins/twilio.py`. The SID is stored by `migrations/0230_portals_challenge_verify_sid.sql`; controls hold; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6246: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-PORTALS/code_purpose_overlap.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-PORTALS/run-results-on-main.txt`: every red vector fails on its assertion, every control passes). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+   "acceptance": "`app/server/tests/code_purpose_overlap.rs` passes: its six red vectors go green under cancel-and-supersede with no assertion change once cancel exists: `VerifyAdapter` gains `cancel` with a default body (36 impls exist); the draft's `FakeVerify` gains a `cancel` that drops the pending entry by SID, with no assertion change; T131 adds the cancel in `stand_ins/twilio.py`. The SID is stored by `migrations/0230_portals_challenge_verify_sid.sql`; controls hold; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6246: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-PORTALS/code_purpose_overlap.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-PORTALS/run-results-on-main.txt`: every red vector fails on its assertion, every control passes). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do. Plan change D-6325: the migration is `migrations/0231_portals_challenge_verify_sid.sql` (T863 takes `0222`); any other migration number in this entry is history."
   },
   {
    "id": "T940",
@@ -61476,7 +61498,8 @@
     "D-6104",
     "D-3045",
     "D-4673",
-    "D-6226"
+    "D-6226",
+    "D-6325"
    ],
    "cites": [
     "app/server/src/email_due.rs:90",
@@ -61494,7 +61517,7 @@
    ],
    "branch": "claude/task/T930-left-business-notice-gates",
    "prompt": "kit/prompts/T930.md",
-   "acceptance": "`tests/integration/tests/left_business_notice_gates.rs` (TD-BIZ-14, TD-PRIV-29) passes against PostgreSQL with recording transports: a pick or money email queued while member M held Confirm and billing is not sent to M or M's backup after M is changed to Cards and quotes, while a job-card email to M still goes and the owner still gets the money email; a business text queued before the business left is not sent after it left (before any purge) and a second active business's text still goes; C05 and C07 recorded in `docs/decisions.md`, with D-3045(4) closed; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6226: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-19/left_business_notice_gates.rs.txt`), and the overseer ran it on main with a local PostgreSQL (1 pass, 4 expected fail; `docs/handoff/drafts/TESTS-19/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
+   "acceptance": "`tests/integration/tests/left_business_notice_gates.rs` (TD-BIZ-14, TD-PRIV-29) passes against PostgreSQL with recording transports: a pick or money email queued while member M held Confirm and billing is not sent to M or M's backup after M is changed to Cards and quotes, while a job-card email to M still goes and the owner still gets the money email; a business text queued before the business left is not sent after it left (before any purge) and a second active business's text still goes; C05 and C07 recorded in `docs/decisions.md`, with D-3045(4) closed; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6226: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-19/left_business_notice_gates.rs.txt`), and the overseer ran it on main with a local PostgreSQL (1 pass, 4 expected fail; `docs/handoff/drafts/TESTS-19/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6325: a pre-claim implementation draft (ChatGPT DRAFTS-19, unrun) is in `docs/handoff/drafts/T930.md`; read it first; this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T931",
@@ -61558,7 +61581,8 @@
     "D-6104",
     "D-3045",
     "D-6226",
-    "D-6238"
+    "D-6238",
+    "D-6325"
    ],
    "cites": [
     "app/businesses/src/api.rs:224",
@@ -61577,7 +61601,7 @@
    ],
    "branch": "claude/task/T931-left-business-sign-in",
    "prompt": "kit/prompts/T931.md",
-   "acceptance": "`tests/integration/tests/left_business_sign_in.rs` (TD-BIZ-32) passes against PostgreSQL: after the real leave helper runs (fake detach), the same mailbox gets no sign-in link for the business that left, a link issued before the leave gives no session, an old session builds no principal, and a mailbox shared with an active business still signs in to that one; discovery and principal build are tested separately (not only through the purge); C06 recorded in `docs/decisions.md`, with D-3045(3) closed; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6226: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-19/left_business_sign_in.rs.txt`), and the overseer ran it on main with a local PostgreSQL (4 pass, 5 expected fail; `docs/handoff/drafts/TESTS-19/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
+   "acceptance": "`tests/integration/tests/left_business_sign_in.rs` (TD-BIZ-32) passes against PostgreSQL: after the real leave helper runs (fake detach), the same mailbox gets no sign-in link for the business that left, a link issued before the leave gives no session, an old session builds no principal, and a mailbox shared with an active business still signs in to that one; discovery and principal build are tested separately (not only through the purge); C06 recorded in `docs/decisions.md`, with D-3045(3) closed; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6226: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-19/left_business_sign_in.rs.txt`), and the overseer ran it on main with a local PostgreSQL (4 pass, 5 expected fail; `docs/handoff/drafts/TESTS-19/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6325: a pre-claim implementation draft (ChatGPT DRAFTS-19, unrun) is in `docs/handoff/drafts/T931.md`; read it first; this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T932",
@@ -61645,7 +61669,8 @@
     "D-3527",
     "D-6226",
     "D-6295",
-    "D-6304"
+    "D-6304",
+    "D-6325"
    ],
    "cites": [
     "app/calls/src/models.rs:290"
@@ -61662,7 +61687,7 @@
    ],
    "branch": "claude/task/T932-call-turn-binding",
    "prompt": "kit/prompts/T932.md",
-   "acceptance": "`tests/integration/tests/call_turn_binding.rs` (TD-CALL-02, TD-CALL-13, TD-CALL-14) passes against PostgreSQL: a replay of a started parent CallSid after line A closed and job B opened on the same number gives no Dial to B and no B contact read, and `call_start` still names A; a call asked for a PIN with two lines, one closing before the digits, gets the wrong-PIN path for wrong or missing digits and connects B only on B's PIN; a line closed before the routing read gets no Dial or read-back (C04 pin); one linked phone with one open line still connects (control); C02, C03, C04 and C01 recorded in `docs/decisions.md`; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6226: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-19/call_turn_binding.rs.txt`), and the overseer ran it on main with a local PostgreSQL (5 pass, 4 expected fail; the C02 replay uses a stand-in signed fixture; `docs/handoff/drafts/TESTS-19/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6304: `TESTS-CALLS/call_turn_binding.rs.txt` replaces the TESTS-19 draft (TESTS-19 plus the D-6295 pin); ChatGPT wrote it ahead (`docs/handoff/drafts/TESTS-CALLS/call_turn_binding.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-CALLS/run-results-on-main.txt`: it compiles unchanged, every red fails on its assertion). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft; D-6239 applies to `budget.lines`."
+   "acceptance": "`tests/integration/tests/call_turn_binding.rs` (TD-CALL-02, TD-CALL-13, TD-CALL-14) passes against PostgreSQL: a replay of a started parent CallSid after line A closed and job B opened on the same number gives no Dial to B and no B contact read, and `call_start` still names A; a call asked for a PIN with two lines, one closing before the digits, gets the wrong-PIN path for wrong or missing digits and connects B only on B's PIN; a line closed before the routing read gets no Dial or read-back (C04 pin); one linked phone with one open line still connects (control); C02, C03, C04 and C01 recorded in `docs/decisions.md`; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6226: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-19/call_turn_binding.rs.txt`), and the overseer ran it on main with a local PostgreSQL (5 pass, 4 expected fail; the C02 replay uses a stand-in signed fixture; `docs/handoff/drafts/TESTS-19/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6304: `TESTS-CALLS/call_turn_binding.rs.txt` replaces the TESTS-19 draft (TESTS-19 plus the D-6295 pin); ChatGPT wrote it ahead (`docs/handoff/drafts/TESTS-CALLS/call_turn_binding.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-CALLS/run-results-on-main.txt`: it compiles unchanged, every red fails on its assertion). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft; D-6239 applies to `budget.lines`. D-6325: a pre-claim implementation draft (ChatGPT DRAFTS-19, unrun) is in `docs/handoff/drafts/T932.md`; read it first; this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T933",
@@ -61721,7 +61746,8 @@
     "D-4338",
     "D-4398",
     "D-6295",
-    "D-6304"
+    "D-6304",
+    "D-6325"
    ],
    "cites": [],
    "budget": {
@@ -61736,7 +61762,7 @@
    ],
    "branch": "claude/task/T933-line-close-by-line-id",
    "prompt": "kit/prompts/T933.md",
-   "acceptance": "`tests/integration/tests/line_close_generation.rs` (TD-CALL-05, TD-CALL-27) passes against PostgreSQL: a close queued for line A, run after A closed another way and line B opened for the same job, leaves B open and sends B's business no notice; the close queued for B closes B exactly once; a line assigned at `queued_at` or at `queued_at + 5 s` closes and one at `+ 6 s` stays open; a payload with no `queued_at` still closes the job's open line once and a malformed one closes nothing; `tests/integration/tests/line_close_paths.rs` passes unchanged; C08 recorded in `docs/decisions.md`; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6304: ChatGPT wrote this test file ahead (`docs/handoff/drafts/TESTS-CALLS/line_close_generation.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-CALLS/run-results-on-main.txt`: it compiles unchanged, every red fails on its assertion). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft; D-6239 applies to `budget.lines`."
+   "acceptance": "`tests/integration/tests/line_close_generation.rs` (TD-CALL-05, TD-CALL-27) passes against PostgreSQL: a close queued for line A, run after A closed another way and line B opened for the same job, leaves B open and sends B's business no notice; the close queued for B closes B exactly once; a line assigned at `queued_at` or at `queued_at + 5 s` closes and one at `+ 6 s` stays open; a payload with no `queued_at` still closes the job's open line once and a malformed one closes nothing; `tests/integration/tests/line_close_paths.rs` passes unchanged; C08 recorded in `docs/decisions.md`; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6304: ChatGPT wrote this test file ahead (`docs/handoff/drafts/TESTS-CALLS/line_close_generation.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-CALLS/run-results-on-main.txt`: it compiles unchanged, every red fails on its assertion). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft; D-6239 applies to `budget.lines`. D-6325: a pre-claim implementation draft (ChatGPT DRAFTS-19, unrun) is in `docs/handoff/drafts/T933.md`; read it first; this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T942",
@@ -62313,7 +62339,7 @@
     "app/privacy/src/photos.rs",
     "app/privacy/src/media_fetch.rs",
     "app/privacy/src/purge.rs",
-    "migrations/0231_privacy_deletion_generation.sql",
+    "migrations/0232_privacy_deletion_generation.sql",
     "tests/integration/tests/retention_r03_photo_write.rs",
     "app/server/tests/fence_e01_lifecycle.rs",
     "tests/integration/tests/fence_e03_idempotence.rs",
@@ -62362,7 +62388,8 @@
     "D-5997",
     "D-1793",
     "D-1841",
-    "D-6239"
+    "D-6239",
+    "D-6325"
    ],
    "cites": [],
    "budget": {
@@ -62377,7 +62404,7 @@
    ],
    "branch": "claude/task/T947-contact-lifecycle-fence",
    "prompt": "kit/prompts/T947.md",
-   "acceptance": "Old admitted photo and email work after committed explicit delete/retention purge yields no row, readable address or new audit; object cleanup is durable; fresh controls pass. Concurrent identical first or replacement stores preserve the first row and one audit, different addresses replace. `tests/integration/tests/fence_e02_literal.rs` passes (ChatGPT's `docs/handoff/drafts/TESTS-FENCE/fence_e02_literal.rs.txt`, run on T862 head 4131c45: 6 red, literal control green); copy it unchanged first. Add child-stop and ordinary photo purge boundaries where supported. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `tests/integration/tests/retention_r03_photo_write.rs` pass. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-RETENTION/retention_r03_photo_write.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-RETENTION/run-results-on-main.txt`). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. `app/server/tests/fence_e01_lifecycle.rs`, `tests/integration/tests/fence_e03_idempotence.rs` pass. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-FENCE/fence_e01_lifecycle.rs.txt`, `docs/handoff/drafts/TESTS-FENCE/fence_e03_idempotence.rs.txt`), and the overseer ran them on T862 head 4131c45 (`docs/handoff/drafts/TESTS-FENCE/run-results-on-T862.txt`). Copy them to their owned paths, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+   "acceptance": "Old admitted photo and email work after committed explicit delete/retention purge yields no row, readable address or new audit; object cleanup is durable; fresh controls pass. Concurrent identical first or replacement stores preserve the first row and one audit, different addresses replace. `tests/integration/tests/fence_e02_literal.rs` passes (ChatGPT's `docs/handoff/drafts/TESTS-FENCE/fence_e02_literal.rs.txt`, run on T862 head 4131c45: 6 red, literal control green); copy it unchanged first. Add child-stop and ordinary photo purge boundaries where supported. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `tests/integration/tests/retention_r03_photo_write.rs` pass. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-RETENTION/retention_r03_photo_write.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-RETENTION/run-results-on-main.txt`). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. `app/server/tests/fence_e01_lifecycle.rs`, `tests/integration/tests/fence_e03_idempotence.rs` pass. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-FENCE/fence_e01_lifecycle.rs.txt`, `docs/handoff/drafts/TESTS-FENCE/fence_e03_idempotence.rs.txt`), and the overseer ran them on T862 head 4131c45 (`docs/handoff/drafts/TESTS-FENCE/run-results-on-T862.txt`). Copy them to their owned paths, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do. Plan change D-6325: the migration is `migrations/0232_privacy_deletion_generation.sql` (T863 takes `0222`); any other migration number in this entry is history."
   },
   {
    "id": "T948",
@@ -62519,7 +62546,7 @@
     "app/messaging/src/models.rs",
     "app/messaging/src/service.rs",
     "app/messaging/src/api.rs",
-    "migrations/0232_messaging_replay_hold.sql",
+    "migrations/0233_messaging_replay_hold.sql",
     "tests/integration/tests/bsac_b01_replay_hold.rs",
     "app/messaging/CLAUDE.md",
     "app/recovery/CLAUDE.md"
@@ -62545,7 +62572,8 @@
     "D-6304",
     "D-2764",
     "D-4005",
-    "D-6239"
+    "D-6239",
+    "D-6325"
    ],
    "cites": [],
    "budget": {
@@ -62560,7 +62588,7 @@
    ],
    "branch": "claude/task/T949-ambiguous-replay-hold",
    "prompt": "kit/prompts/T949.md",
-   "acceptance": "Both ambiguous IDs reported and zero actual carrier attempts after replay and pause lift, direct claim refuses, durable across reopen/replay; uniquely matched marked sent and independently unmatched eligible row sends. Pin refused match and no false sent marker. Count attempts rather than deduplicated acceptances. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `tests/integration/tests/bsac_b01_replay_hold.rs` pass. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-BSAC/bsac_b01_replay_hold.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-BSAC/run-results-on-main.txt`). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+   "acceptance": "Both ambiguous IDs reported and zero actual carrier attempts after replay and pause lift, direct claim refuses, durable across reopen/replay; uniquely matched marked sent and independently unmatched eligible row sends. Pin refused match and no false sent marker. Count attempts rather than deduplicated acceptances. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `tests/integration/tests/bsac_b01_replay_hold.rs` pass. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-BSAC/bsac_b01_replay_hold.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-BSAC/run-results-on-main.txt`). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do. Plan change D-6325: the migration is `migrations/0233_messaging_replay_hold.sql` (T863 takes `0222`); any other migration number in this entry is history."
   },
   {
    "id": "T950",
