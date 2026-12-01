@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T04:32:50Z by runner 73fd8eabe261 (actions).
+Updated 2026-12-01T04:33:29Z by runner 73fd8eabe261 (actions).
 
 **Building: T915 in progress since 03:56Z; 725 of 865 done; week 60% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 725 of 865 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T915 claimed 03:56Z, lease until 07:29Z; lane 3: T927 claimed 03:40Z, lease until 07:02Z
+- **Lane:** lane 1: T915 claimed 03:56Z, lease until 07:29Z
 - **Week:** 60% used, 73.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:30Z, 2 min before this update
+- **Last run:** 04:30Z, 3 min before this update
 - **Keeper:** last ran 03:47Z, next wake 06:46Z
 
 ## Needs attention
@@ -24,6 +24,7 @@ Each fix needs a stop row in age_stop_review_false_stops.rs, direct and after th
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T927 | quotes: CR-MONEY M02, the quote writer takes the job lock be | MERGE_PENDING | 1 | 52 min | 04:32Z |  |
 | T919 | intake: the own-age stop stops purging adults on non-age num | BLOCKED | 3 | 41 min | 03:02Z | Second reviewer (head 2da652121e445298fcb2769b9ef259897066e043) FINDINGS: new missed stops (child passes as adult; main  |
 | T922 | messaging, intake and server: CR-TEXT-RULES consent and opt- | done | 2 | 91 min | 02:57Z | review_missing on fa1a3f0a3477 (D-3728): not proven reviewed or worker-made / (b) c6c83ebd1016 T922 review: D-6217 state |
 | T919 | intake: the own-age stop stops purging adults on non-age num | QUEUED | 2 | 46 min | 02:07Z |  |
@@ -114,7 +115,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T915 (lease until 2026-12-01T07:29:34Z)
-- lane 3: T927 (lease until 2026-12-01T07:02:24Z)
 
 ## Last usage reading
-- {"task": "T919", "at": "2026-12-01T03:02:59Z", "output_tokens": 55548, "input_tokens": 186, "cache_read_input_tokens": 4509832, "cache_creation_input_tokens": 213178}
+- {"task": "T927", "at": "2026-12-01T04:32:47Z", "input_tokens": 97, "output_tokens": 20146, "cache_creation_input_tokens": 96838, "cache_read_input_tokens": 2118882}
