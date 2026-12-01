@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T923",
+ "current": "T915",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -131245,12 +131245,12 @@
     "T783",
     "T751"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 0,
    "slug": "real-fake-mms-inbound",
    "type": "harness",
    "stage": "5",
-   "attempt_started_at": "2026-12-01T03:56:18Z",
+   "attempt_started_at": "2026-12-01T05:10:30Z",
    "decision_ids": [
     6232,
     6233,
@@ -131258,23 +131258,7 @@
     6235,
     6236
    ],
-   "progress": [
-    {
-     "at": "2026-12-01T04:01:33Z",
-     "attempt": 1,
-     "note": "rust adapters done; done: python stand-in + contract 75 pass, adapter gate/fetch tests; next: server picture_media test, docs; tests: py 75 pass, adapters 5/5 both modes; turns: 30"
-    },
-    {
-     "at": "2026-12-01T04:26:02Z",
-     "attempt": 1,
-     "note": "worker returned; done: T915 committed; next: suites then reviewer; tests: worker reports pytest 75 and cargo green; turns: n/a"
-    },
-    {
-     "at": "2026-12-01T04:29:34Z",
-     "attempt": 1,
-     "note": "reviewer read the full T915 diff; running contract and Rust tests in both feature modes"
-    }
-   ],
+   "progress": [],
    "history": [
     {
      "attempt": 1,
@@ -131375,7 +131359,8 @@
    ],
    "last_failure": "merging main into the reviewed head conflicts in kit/prompts/T915.md; a resync merges it in on this attempt (D-891)",
    "update_waiting_since": null,
-   "update_push_failures": null
+   "update_push_failures": null,
+   "lane": "3"
   },
   {
    "id": "T916",
@@ -132849,7 +132834,7 @@
    "cache_read_input_tokens": 5029214,
    "output_tokens": 38118
   },
-  "source": "session_reading 2026-12-01T04:35:03Z (week)",
+  "source": "session_reading 2026-12-01T05:02:20Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -141826,8 +141811,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T915": {
-    "estimated_bytes": 377840,
-    "estimated_tokens": 1065562,
+    "estimated_bytes": 378553,
+    "estimated_tokens": 1067573,
     "usage_counting": "message_id",
     "cache_creation_input_tokens": 155434,
     "input_tokens": 134,
@@ -141862,7 +141847,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T05:05:47Z",
+ "updated_at": "2026-12-01T05:10:43Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -141963,14 +141948,6 @@
  "runner_sha": "20742a25c3679142cb4fa586356907ca119f6f79",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "b423d9e832ae85a37d7faff27a61c2fc1dede2d1",
-   "ok": true,
-   "at": "2026-11-30T15:42:06Z",
-   "why": "start routine (ancestry reuse of a066a0ff10da, 2026-11-30T13:03:27Z)",
-   "reused": "2026-11-30T13:03:27Z",
-   "base": "a066a0ff10dacf80317d2f66d107395314f910b5"
-  },
   {
    "sha": "b423d9e832ae85a37d7faff27a61c2fc1dede2d1",
    "ok": true,
@@ -142117,24 +142094,32 @@
    "why": "start routine (ancestry reuse of 07518f94316f, 2026-12-01T03:39:42Z)",
    "reused": "2026-12-01T03:39:42Z",
    "base": "07518f94316f2da7d3a9d4a91eb90f49d868ce5c"
+  },
+  {
+   "sha": "20742a25c3679142cb4fa586356907ca119f6f79",
+   "ok": true,
+   "at": "2026-12-01T05:10:30Z",
+   "why": "start routine (ancestry reuse of 07518f94316f, 2026-12-01T03:39:42Z)",
+   "reused": "2026-12-01T03:39:42Z",
+   "base": "07518f94316f2da7d3a9d4a91eb90f49d868ce5c"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T923 estimated 1.2M tokens (calibrated); week has 70.9M left (no five-hour budget, D-3056) after 1.1M still running in another lane (session_reading 2026-12-01T04:35:03Z (week)); claimed",
-  "at": "2026-12-01T04:36:35Z",
+  "last": "T915 estimated 1.1M tokens (calibrated); week has 68.8M left (no five-hour budget, D-3056) after 1.2M still running in another lane (session_reading 2026-12-01T05:02:20Z (week)); claimed",
+  "at": "2026-12-01T05:10:30Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 123065562,
+    "used": 125156530,
     "budget": 194000000,
-    "left": 70934438,
+    "left": 68843470,
     "resets_at": "2026-12-03T17:00:00Z"
    }
   },
-  "remaining_estimate": 351996487,
-  "projected_finish": "2026-12-13T21:25:53Z"
+  "remaining_estimate": 349075125,
+  "projected_finish": "2026-12-13T19:28:01Z"
  },
  "main_red_history": [
   {
