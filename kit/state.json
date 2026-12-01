@@ -131734,8 +131734,8 @@
     "T918",
     "T917"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 2,
+   "status": "BLOCKED",
+   "attempts": 3,
    "slug": "age-stop-false-stops-and-tiers",
    "type": "build",
    "stage": "5",
@@ -131747,7 +131747,7 @@
     6213,
     6214
    ],
-   "reason": null,
+   "reason": "Reviewer after fix round (head 15cd2749977271ffcfb3faeb250c3803bb449f0d) FINDINGS: new missed stops (child passes as adult; main stops, branch returns None).\n1 age.rs:978-986 possessive: any 's plus a word other than old counts as possessive even after a bare unit: \"I'm 12 year's pls help\", \"I'm 12yr's and alone\", \"I'm 12 year's and my mom is at work\", \"I'm 12 years's and alone\" now None (main Under13). Rulings need 's plus a noun; treat as possessive only after a full unit (12-year-old's, 15yo's) or after a bare unit only when a/an precedes the number.\n2 age.rs:918-930 range: dash then smaller count and away drops own age: \"I'm 12 - 3 days away from my birthday\", \"I'm 12 \u2013 2 weeks away from turning 13\", \"I'm 12 - 2 months away from being 13\" now None (main Under13). A smaller-count range needs away at end of text or before . ? !, not followed by from.\n3 age.rs:1068-1091 calendar: \"I turned 12 on the fourth of july\", \"on the first\", \"on weds\", \"on cinco de mayo\" now None (main Under13). Accept ordinal words first to thirty-first (after the or not) and add weds to DAYS.\nEach fix needs a stop row in age_stop_review_false_stops.rs, direct and after the scrub. Also owned files total about 645 changed lines vs the 600 cap.",
    "last_failure": "Second reviewer (head 2da652121e445298fcb2769b9ef259897066e043) FINDINGS: new missed stops (child passes as adult; main stops, branch returns None).\n1 High age.rs:663 menor_form: !t.is(k+1,\"que\") drops every \"un/una menor que\" (\"soy un menor que necesita ayuda\"); only a comparison with a person after que (mi/tu/su/el/la) should drop.\n2 High age.rs:1026 calendar: \"I turned 12 on Jan 3 / Sept 5th / Sat / 3/15 / my bday / christmas / on (end of text)\" now None; abbreviations, numeric dates, bday, end after \"on\" should still count.\n3 High age.rs:928 read_unit: number words in the \"and M months\" join: \"I'm 12 years and three months old\", \"tengo 12 a\u00f1os y tres meses de edad\" now None; keep unit full when old/de edad follows.\n4 Medium age.rs:872 compared: any COMPARE word after a comma ends the reading (\"I'm 12 years, older brother is at work\", \"late for school\", \"away from my mom\"); after a mark older/younger need than, away needs the exact tail.\n5 Medium age.rs:856 no_age_after separator/bracket: \"I'm 12 \ud83d\ude2d day 2 home alone\", \"I'm 12 (day 3 home alone)\", \"I'm 12: day 2 alone\" now None; need a duration tail (away, \")\" or end of text); NON_AGE contains mi.\n6 Medium age.rs:903 range unit branch: \"I'm 12 - 2 hours home alone\", \"I'm 12- 5 days alone\" now None; a smaller count with a unit is a range only with the away tail.\n7 Test coverage: no nearest-wrong rows for these; add one per fix.",
    "history": [
     {
@@ -131795,6 +131795,30 @@
        "turns": 30
       }
      }
+    },
+    {
+     "attempt": 3,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 103,
+     "head_sha": "15cd2749977271ffcfb3faeb250c3803bb449f0d",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-01T02:21:27Z",
+     "ended_at": "2026-12-01T03:02:59Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 3174206,
+       "turns": 58
+      },
+      "reviewer": {
+       "tokens": 1604538,
+       "turns": 38
+      }
+     },
+     "continued_from": "claude/wip/T919-a2"
     }
    ],
    "requeues": [
@@ -131844,12 +131868,6 @@
      "note": "probes done, running intake tests and lints"
     }
    ],
-   "wip_claim": {
-    "attempt": 3,
-    "remote_sha": "",
-    "continued_sha": "2da652121e445298fcb2769b9ef259897066e043",
-    "continued_from": "claude/wip/T919-a2"
-   },
    "wip_used": true,
    "wip": {
     "ref": "claude/wip/T919-a3",
@@ -132208,12 +132226,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T922",
-   "at": "2026-12-01T02:57:15Z",
-   "cache_creation_input_tokens": 242219,
-   "output_tokens": 63140,
-   "input_tokens": 240,
-   "cache_read_input_tokens": 12331327
+   "task": "T919",
+   "at": "2026-12-01T03:02:59Z",
+   "output_tokens": 55548,
+   "input_tokens": 186,
+   "cache_read_input_tokens": 4509832,
+   "cache_creation_input_tokens": 213178
   },
   "source": "session_reading 2026-12-01T02:11:29Z (week)",
   "by_task": {
@@ -141153,14 +141171,14 @@
     "estimated_bytes": 197048,
     "estimated_tokens": 555703,
     "usage_counting": "message_id",
-    "cache_read_input_tokens": 6815256,
-    "output_tokens": 81801,
-    "input_tokens": 224,
-    "cache_creation_input_tokens": 411951,
-    "worker_tokens": 5697812,
-    "worker_turns": 78,
-    "reviewer_tokens": 1611420,
-    "reviewer_turns": 35,
+    "cache_read_input_tokens": 11325088,
+    "output_tokens": 137349,
+    "input_tokens": 410,
+    "cache_creation_input_tokens": 625129,
+    "worker_tokens": 8872018,
+    "worker_turns": 136,
+    "reviewer_tokens": 3215958,
+    "reviewer_turns": 73,
     "last_model": "claude-opus-5-5"
    },
    "T922": {
@@ -141181,11 +141199,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-01T02:07:54Z",
-    "tokens": 2531279
+    "tokens": 3251174
    },
    "week": {
     "start": "2026-11-26T20:01:04Z",
-    "tokens": 68620538
+    "tokens": 69340433
    }
   },
   "session_reading": {
@@ -141196,7 +141214,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T03:03:33Z",
+ "updated_at": "2026-12-01T03:04:07Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
