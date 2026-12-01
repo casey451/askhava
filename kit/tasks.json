@@ -34374,7 +34374,8 @@
     "T936",
     "T937",
     "T938",
-    "T940"
+    "T940",
+    "T941"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -55797,7 +55798,8 @@
     "T854",
     "T847",
     "T861",
-    "T890"
+    "T890",
+    "T941"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -55842,7 +55844,8 @@
     "D-6039",
     "D-6115",
     "D-6207",
-    "D-6208"
+    "D-6208",
+    "D-6254"
    ],
    "cites": [],
    "budget": {
@@ -60625,6 +60628,66 @@
    "branch": "claude/task/T940-pick-tests-turn-spanish-on",
    "prompt": "kit/prompts/T940.md",
    "acceptance": "The three named tests set the stored Spanish switch on before the Spanish request and keep every assertion unchanged (no assertion removed, loosened or re-pointed; the change is a precondition toward TXT-039, logged as D-6253); each passes on main and, per T923's reviewer, on T923's TR-15 fix. Every other test in the three files is unchanged. `cargo test -p askhava-integration --test pick_ended --test pick_lapsed_email --test pick_moved_text` passes; full Ci, Twin and Ally green."
+  },
+  {
+   "id": "T941",
+   "slug": "j3-optout-count-delta",
+   "title": "tests: J3's safe-mode STOP step counts opt-outs and confirmations by before-and-after delta, not a real-time mark",
+   "goal": "Plan change D-6254 (T849 attempt 7's plan gap). `textsStillGo` in `tests/e2e/j3.ts` takes `mark` from the database's real time (`clock_timestamp()`) and counts opt-out events and opt-out confirmations at or after it. Once T849 serves business time from the test-control clock (D-5836), the J1 run's earlier STOP is stored at the advanced test clock, about 10 hours ahead of real time, so the late J3 run counts 2 opt-outs instead of 1. Count instead by delta: read both counts (`messaging.optout_event` with `action = 'opt_out'`, and `messaging.outbox` with `template_id = 'opt_out_confirmation'`) before the STOP and expect exactly one more opt-out and no more confirmations after it. Test-only; nothing else changes.",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T118",
+    "T841",
+    "T847",
+    "T890"
+   ],
+   "model": "claude-sonnet-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "compliance"
+   ],
+   "owns": [
+    "tests/e2e/j3.ts"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/consent.md",
+    "docs/spec/ops-recovery.md",
+    "tests/e2e/j3_operator.spec.ts",
+    "tests/e2e/j1_homeowner.spec.ts"
+   ],
+   "requirements": [
+    "CON-009",
+    "OPS-001"
+   ],
+   "tests": [
+    "J3"
+   ],
+   "decisions": [
+    "D-5955",
+    "D-5285",
+    "D-6254"
+   ],
+   "cites": [
+    "tests/e2e/j3.ts:323"
+   ],
+   "budget": {
+    "files": 1,
+    "lines": 60,
+    "context_pct": 12
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T941-j3-optout-count-delta",
+   "prompt": "kit/prompts/T941.md",
+   "acceptance": "`textsStillGo` asserts the opt-out count rises by exactly 1 and the confirmation count by 0 across the STOP, with no time mark; every other step of `tests/e2e/j3.ts` is unchanged; the full e2e suite (main and late projects) passes on main; eslint and `tsc --noEmit` clean. The assertions keep their meaning (one opt-out taken, no text confirmation under web-and-email, D-5285); logged as D-6254."
   },
   {
    "id": "T920",
