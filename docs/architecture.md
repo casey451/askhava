@@ -296,6 +296,8 @@ Moved verbatim to `docs/architecture/07-adapters.md` (the runner's logic paragra
 
 Moved verbatim to `docs/architecture/08-contact-vault.md` (D-6022). New notes for this section go here, below this line, until T885.
 
+**As built (T862, D-5848, D-5956, D-5972, D-5995 to D-5997, D-6091):** her conversation address lives in `privacy.conversation_email` (`migrations/0218_privacy_conversation_email.sql`, `app/privacy/src/conversation_email.rs`): one row per contact, sealed under `VAULT_KEY` with the row ID in its associated data (the `stated_name` sealing, as `update_email`), `ON DELETE CASCADE` from the contact. Two writers only: `read_inbound_for` keeps an address that is the next token after INT-012's cue ("my email is", "mi correo es", their "address"/"electrónico" forms), never one in quotation marks, on a `>` or `Fwd:` line, or in a message naming a second address; and `privacy::api::keep_conversation_address(tx, vault, contact, typed)` keeps the bare address typed at the web chat's update choice (T892's store, inside T878's transaction). A new address replaces the row with a new ID and one `conversation_email_stored` audit row (field name only). Two readers: `read_conversation_for_pick_code` (`picks`, `(Picks, PickCode)`, whose field list stays `[Phone]`) and `read_own_conversation_email` (her `HomeownerSessionProof`, `(PortalsHomeowner, OwnRecord)`, for T870's download); each audits and counts before the address leaves, on a bare connection. `purge_contact` deletes the row; `rotate_batch` does not re-seal it yet (as `update_email`).
+
 ## 9. Environments and deployment shape
 
 Moved verbatim to `docs/architecture/09-environments.md` (D-6022). New notes for this section go here, below this line, until T885.

@@ -38,6 +38,7 @@ use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
+use crate::conversation_email::forget_conversation_email;
 use crate::message_body::delete_job_words;
 use crate::models::{HoldSource, VaultError};
 use crate::update_email::forget_update_address;
@@ -430,8 +431,9 @@ pub async fn purge_contact(db: &mut PgConnection, id: Uuid) -> Result<bool, Vaul
     Ok(cleared > 0)
 }
 
-/// PRIV-007, AI-020, D-1752, D-4727: deletes contact `id`'s stated names and her quote-page update
-/// address (`privacy.update_email`, TXT-018), which the contact row's nulled fields would never
+/// PRIV-007, AI-020, D-1752, D-4727, D-5848: deletes contact `id`'s stated names, her quote-page
+/// update address (`privacy.update_email`, TXT-018) and her conversation address
+/// (`privacy.conversation_email`, PICK-029), which the contact row's nulled fields would never
 /// cascade to; how many rows went.
 ///
 /// # Errors
@@ -442,7 +444,8 @@ async fn forget_said(db: &mut PgConnection, id: Uuid) -> Result<u64, VaultError>
         .await
         .map_err(db_err)?
         .rows_affected();
-    Ok(stated + forget_update_address(db, id).await?)
+    let update = forget_update_address(&mut *db, id).await?;
+    Ok(stated + update + forget_conversation_email(db, id).await?)
 }
 
 /// PRIV-011, D-214: "Delete my data" for contact `id` and the jobs the caller found for it: the

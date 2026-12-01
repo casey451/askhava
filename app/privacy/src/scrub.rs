@@ -582,6 +582,19 @@ pub fn scrub(raw: &str, known: &Known<'_>, memory: &mut NameMemory) -> ScrubbedT
     }
 }
 
+/// The tokens of `raw` holding an `@`, each in the scrubber's own key form ([`key_of`]: NFKC,
+/// percent-decoded once, `(at)` and `(dot)` read, lower-cased, edge punctuation trimmed), so the
+/// conversation address capture sees what the scrub cuts (INT-012, PICK-029, D-5848). Plaintext
+/// that never leaves `privacy`.
+pub(crate) fn at_keys(raw: &str) -> Vec<SecretString> {
+    normalize(raw)
+        .split_whitespace()
+        .map(key_of)
+        .filter(|k| k.contains('@'))
+        .map(SecretString::from)
+        .collect()
+}
+
 /// NFKC, Cf characters dropped, other-script digits as ASCII, curly apostrophes straight, the
 /// Unicode hyphens, en and em dashes and minus sign as `-` ("12–34" is a code, AI-020, D-6166).
 pub(crate) fn normalize(raw: &str) -> String {
