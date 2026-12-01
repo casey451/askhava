@@ -126416,6 +126416,11 @@
      "at": "2026-12-01T15:39:29Z",
      "attempt": 4,
      "note": "worker done; done: T862 allowlist commit; next: suites then review; tests: unit/integration pass; turns: 1"
+    },
+    {
+     "at": "2026-12-01T15:43:18Z",
+     "attempt": 4,
+     "note": "reviewing T862 integration tests after module and docs"
     }
    ],
    "wip_used": true,
@@ -143943,7 +143948,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T15:42:18Z",
+ "updated_at": "2026-12-01T15:43:18Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -144041,7 +144046,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "c6f33ae4b6ae988683580bc19ef63967d22ff935",
+ "runner_sha": "ce9c7dbdf199f1935b7ce9655676a2bb094c6fbf",
  "starter": "actions",
  "smoke_runs": [
   {
