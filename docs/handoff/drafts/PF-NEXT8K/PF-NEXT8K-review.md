@@ -1,0 +1,123 @@
+# PF-NEXT8K — independent pre-flight plan-gap review
+
+**Base:** supplied repository snapshot in PF-NEXT8K.zip; README does not identify a base SHA. **Review:** static inspection of the eight prompts, task graph, relevant source, decisions, ahead-written tests and historical run logs. No new Rust, PostgreSQL, coverage or CI runs; no repository changes; no external sources. OK means no blocking plan gap demonstrated, not a green hand-in. GAP includes incomplete mandatory proofs repairable within owned paths, distinguished from contradictions requiring a plan ruling.
+
+## 1. Disposition
+
+| Task | Disposition |
+|---|---|
+| T926 | GAP K01, K02 |
+| T880 | OK — coordinate K03 with T870 |
+| T870 | GAP K03 |
+| T894 | OK — validate closed-job baseline |
+| T895 | OK |
+| T899 | GAP K04, K05 |
+| T892 | GAP K06, K07, K08 |
+| T901 | GAP K09, K10 |
+
+**Order of intervention:** K06 is a definite claim-order/test-fixture contradiction; K03 prevents a foreseeable security scan failure; K09 prevents reverting a predecessor's tests. K01 is a fixed-decision reconciliation. K02, K04–K05, K07–K08 and K10 are test-proof repairs and must not be used to expand product scope unnecessarily.
+
+## 2. Findings
+
+### K01 | T926 | Kind 2 — preserve the fixed opt-out and school-word exceptions, not just the age-word example
+
+**Evidence:** `kit/prompts/T926.md:9,11` singles out the fixed age-word exception, while naming the never-a-name exclusions as part of V08. `docs/spec/ai.md:7` (AI-003) explicitly preserves the fixed age **and school** words. `docs/decisions.md:1573` (D-2621) and `:1868` (D-3276) independently protect the English and Spanish opt-out, HELP and START words from being removed as names. `app/privacy/src/scrub.rs:1415–1437` documents and implements all three exclusions as well as the unrelated minimum-length filter. `docs/handoff/drafts/VAULT-TESTS/vault_scrub_photo_review.rs.txt:193–212` tests a one-letter name, an age-word pin and an ordinary name, not a protected opt-out/school-word name.
+
+**Why it fails:** the broad instruction to fix known-name skips could be read as removing the complete `retain` predicate. Doing so would hide consent/age-stop words that earlier decisions deliberately preserve. The new one-letter vector does not require that change. A green ordinary-name and single-letter suite alone would not detect loss of the other protections.
+
+**Smallest plan change:** explicitly limit the name-filter change to the unprotected minimum-length condition and any other independently demonstrated defect that does not violate D-2621, D-3276 or AI-003. Add fake vault-name pins from the actual `READ_WORDS` and `NEVER_A_NAME` lists, with a positive ordinary-name control. Keep consent and age suites unchanged; record intentional exceptions as pins, not defects. No spec change is needed for the one-letter vector.
+
+### K02 | T926 | Kind 5 — V09 draft still asserts the forbidden outcome; served positive and refusal proofs must be reconciled
+
+**Evidence:** `docs/decisions.md:3150` (D-6222) and `kit/prompts/T926.md:9,11` explicitly preserve anonymous access with a live signed token. `docs/handoff/drafts/VAULT-TESTS/vault_scrub_photo_review.rs.txt:228–247` asserts no image, 401/403/404 and zero opens for precisely that case. `:252–272` tests deletion/purge using the vault function directly. `app/privacy/src/photos.rs:470–490` reads the live row, then storage and audit; `app/server/src/homeowner_portal.rs:1328–1333` translates the result to HTTP.
+
+**Why it fails:** the archived anonymous failure is expected behavior under the newer ruling. The draft already passes the sequential purge/delete pins on its old base (`VAULT-TESTS/run-results-on-main.txt`, final section). Treating all three historical reds as defects would violate D-6222. The old draft's blocked viewer-binding vector is explicitly no longer an acceptance target. The direct negative tests do not prove the HTTP response or its absence of image bytes after deletion.
+
+**Smallest plan change:** make the authorized test correction explicit: rename the anonymous case to a live signed-link pin, assert HTTP 200, exact fixture bytes, image content type and one successful open audit. Add served negative cases for the same tokens after purge/delete (404, no image bytes, no new successful open audit) while retaining the direct pins. Re-anchor the liveness check to the actual landed row-deletion semantics; do not invent a soft-delete field or viewer-binding API. If a concurrent deletion during storage read must also be serialized, specify that separately and test an observed barrier; the supplied sequential vectors cannot establish it. No such concurrency guarantee is claimed here.
+
+### K03 | T870 | Kind 2 / 3 — direct server vault call in the implementation draft conflicts with T880's reader restriction
+
+**Evidence:** `kit/prompts/T880.md:9,11` permits `read_own_conversation_email` only in `portals` (outside privacy). `docs/handoff/drafts/TESTS-12/vault_readers.rs.txt:149–157,174–193,337–354` scans all `app` Rust sources by crate and rejects that reader in unlisted crates, including server. `docs/handoff/drafts/T870.md:21,29,40` places the direct T862 read in `held_file` in `app/server/src/homeowner_portal.rs`. `kit/prompts/T870.md:9` also requires the read through T862's own-record proof, but owns both server `homeowner_portal.rs` and portals `data_download.rs` (`kit/tasks.json:57323` entry). The established pattern is `app/portals/src/homeowner_portal.rs:291`, calling `read_own_contact` in portals. `app/portals/src/api.rs:127–128` already exports data-download helpers and is shared.
+
+**Why it fails:** following the unrun T870 draft literally would produce a scan violation when T880 is present, even if the correct proof and output are used. T880 and T870 need not be serial for this to matter: whichever merges second can see red CI. This is a draft/composition mismatch, not an inherent ownership impossibility in T870.
+
+**Smallest plan change:** amend the T870 draft and acceptance to require the actual `read_own_conversation_email` call in owned `app/portals/src/data_download.rs`. Expose a narrow proof-taking export-item helper via shared `app/portals/src/api.rs`; server passes the existing authenticated proof and vault and receives the already constructed `HeldItem` (or None). Preserve fixed errors and one audited read for the entire export. Never widen T880's allowlist or use a raw SQL bypass. Add a planted `server` case in T880's owned scan test for clarity; the current scan already rejects it. Both orders are safe after this repair.
+
+### K04 | T899 | Kind 5 — mandatory page stop has no executable sender-wide vector
+
+**Evidence:** `kit/prompts/T899.md:9,11` requires T874's real page stop to use the shared sender-wide core, with cancellation, purge and zero homeowner outbox. `docs/handoff/drafts/TESTS-1/under_13_purge_sender.rs.txt:443–445` is only a BLOCKED comment, and `docs/handoff/drafts/TESTS-1/HANDOFF.md:19` confirms that the required case was not written. T874 is an explicit predecessor (`kit/tasks.json:59032` entry); its public page seam is the intended caller (`kit/prompts/T874.md:9`).
+
+**Why it fails:** all existing 21 tests could turn green while the page path still purges just the current request or queues an SMS. The historical 10 pass/11 fail result is not evidence that the page path ran. No new API outside the scope of T899 is demonstrated necessary.
+
+**Smallest plan change:** require an actual test in the owned integration file using T874's landed public page-stop entry with a verified page fixture, a current and a historical request, an own non-final job and an exempt paid-stage job on the other request. Assert both requests' applicable purge/cancel outcomes, exempt job treatment and zero **new** homeowner outbox rows. Compare against the fixture's pre-stop baseline, not an assumed zero at this pre-T801 claim base. Do not substitute the SMS service. Assert Under13 and preserve another homeowner as a control.
+
+### K05 | T899 | Kind 5 — bare HELP/STOP and emergency ordering are weaker than the required path proof
+
+**Evidence:** `kit/prompts/T899.md:9` requires bare HELP and bare STOP not to trigger age stop and emergency-first behavior. `docs/handoff/drafts/TESTS-1/under_13_purge_sender.rs.txt:375–387` checks only first and last templates; `:392–406` calls `keyword` and `age_stop` on bare HELP/STOP, but drives only the combined help-with-age message through the reply path. `docs/handoff/drafts/TESTS-1/HANDOFF.md:20` acknowledges the missing full routing path.
+
+**Why it fails:** the two pure classifiers can be correct while the real keyword route triggers an unintended purge or the emergency turn queues duplicate or unexpected texts. A green test here does not prove the named transport-level outcome. Conversely, STOP has legitimate suppression effects and must not be tested as if it were a no-op.
+
+**Smallest plan change:** require the bare controls through the highest real production entry available to the owned integration test, using the established fake server fixture if necessary. Assert no age-stop audit/purge or age reply and retain the normal HELP/STOP effects. Verify emergency-first template sequence, counts and persisted/outbox effects against INT-002/004 and the landed predecessor contract, not just endpoint positions. If the only missing composition seam is outside owns, report that precise seam and request a harness path rather than rewriting an earlier test.
+
+### K06 | T892 | Kind 4 / 5 — test setup requires the later T801 transport switch (adding a dependency would cycle)
+
+**Evidence:** `docs/handoff/drafts/TESTS-11/web_update_store.rs.txt:60–98,135–139` calls real `check_code` and demands a zero absolute homeowner-outbox count before testing any T892 behavior. `app/intake/src/web_chat.rs:779–794` currently queues the opening consent text. `kit/prompts/T801.md:9,11` assigns removal of that text to T801; `kit/tasks.json:53799,57910,57973` entries establish T801 depends on T878, which depends on T892. T892 does not have T801 in its transitive prerequisites. `TESTS-11/run-results-on-main.txt:6` reports compilation blocked by missing T862/T874 imports, not a successful fixture run. The same later transport dependency is visible in `TESTS-12/run-results-on-main.txt:3` for T878.
+
+**Why it fails:** on the prescribed predecessor base the fixture expects behavior that this task neither owns nor can wait for without a cycle. Even if T862 and T874 land and all three T892 adapters are implemented, tests can stop at the zero-outbox fixture before exercising the storage API. This is a demonstrable baseline mismatch, not a reproduced T892 product defect.
+
+**Smallest plan change:** either build an isolated legitimate page-request fixture without opening a legacy consent outbox, or capture the actual opening outbox baseline and require zero **delta** from every T892 state/store operation and its page stop. For a captured baseline retain exact existing row IDs/templates and assert no new homeowner row. T801 remains responsible for the absolute zero from opening onward. Do not add a T892→T801 dependency, modify `web_chat.rs`, delete legitimate baseline rows to hide the mismatch, or weaken the zero-new-outbox requirement.
+
+### K07 | T892 | Kind 5 — the ahead suite is not executable merely by aligning predecessor imports
+
+**Evidence:** `kit/prompts/T892.md:11` says the draft does not compile on main only because of T862/T874 imports and says align calls. `docs/handoff/drafts/TESTS-11/web_update_store.rs.txt:111–132` has three deliberate panic adapters (`mark`, `has_mark`, `store`); every vector uses them. `docs/handoff/drafts/TESTS-11/TESTS-11-HANDOFF.md:3` explicitly calls the suite non-runnable. `kit/prompts/T892.md:9` assigns the new state and store API to this task; `kit/tasks.json:57910` entry owns both implementation and integration test.
+
+**Why it fails:** once imports resolve, the suite still cannot exercise any product assertion until the adapters are implemented. This is expected for a task creating a new API, but is not a valid red-before test result and the acceptance pointer should not imply otherwise. A test adapter that implements the three writes itself would make the tests vacuous.
+
+**Smallest plan change:** amend the acceptance pointer to explicitly require wiring all three adapters to the actual public T892 API, exported via shared intake `api.rs`/`lib.rs`. Establish the API and executable state/store vectors before fixing product semantics, distinguishing missing-interface and fixture failures from observed product assertion failures. No test-side SQL implementation of the actual state writer, reader or combined store. Keep the specified 95% branch floor.
+
+### K08 | T892 | Kind 5 — atomicity proof covers caller rollback, not late store failure
+
+**Evidence:** `kit/prompts/T892.md:9,11` requires three writes, all or none, in the caller's transaction; invalid input writes nothing. `docs/handoff/drafts/TESTS-11/web_update_store.rs.txt:310–329` proves successful commit and explicit caller rollback; `:333–351` proves malformed inputs are refused. `docs/handoff/drafts/TESTS-11/TESTS-11-HANDOFF.md` (branch coverage paragraph) explicitly records the omitted late-write failure case.
+
+**Why it fails:** a store that swallows a failing second or third write, leaving a prior write committed or allowing a successful partial result, could satisfy the success, explicit rollback and malformed-input cases. No failing late-write behavior is reproduced in this snapshot; the gap concerns proof of the all-or-none contract. Sequential state retries also do not by themselves establish concurrent POST idempotency.
+
+**Smallest plan change:** add an isolated DB fixture that fails a late write after witnessing an earlier write, assert the real combined API reports failure, then exercise the intended caller rollback and prove both address tables and channel unchanged (including a pre-existing valid row control). A valid retry must succeed exactly once. Do not require a transaction that PostgreSQL marked failed to commit; the caller owns rollback. If the API returns recoverable validation failure rather than a database error, prove it cannot leave a partial write in a commit-capable transaction. If concurrent POST idempotency is required by the landed state design, force two competing writes with distinct message IDs and verify the once-per-request constraint. Do not add a new transaction owner to the storage helper.
+
+### K09 | T901 | Kind 1 / 2 — copying TESTS-15's whole existing test file would undo T801
+
+**Evidence:** `kit/prompts/T901.md:9,11` allows only the TD-CON-36 session assertion to change in `app/server/tests/web_chat_stops.rs`, after T801. `kit/prompts/T801.md:9` changes numerous transport assertions in that same file; its ahead draft `docs/handoff/drafts/TESTS-12/web_chat_stops.rs.txt:615–642` also adds `t801_age_stop_is_page_only` and `t801_normal_message_has_a_page_reply_not_stop`. TESTS-15's older full-file version still asserts `ours(&page).is_empty()` at `:391`, and its marker change is at `:559–568`. The T901 acceptance literally says copy each draft to its owned path. T801 is a direct dependency (`kit/tasks.json:59307` entry).
+
+**Why it fails:** overwriting the landed file would discard T801's changes and tests, contrary to the explicit one-assertion rule, even though the file is owned by this harness. The archived TESTS-15 run is from before the required predecessor transport change. This is a deterministic merge-instruction conflict, not authorization to weaken tests.
+
+**Smallest plan change:** replace the existing-file copy instruction with a surgical semantic transplant of only the marker assertion from `:559–568` into the landed TD-CON-36 function. Copy the new `web_age_bar.rs` normally. Preserve every T801 assertion and added vector, and check the actual diff against the claim base; do not restore old formatting or other text. Re-run T801's existing tests and TD-INT-43 unchanged. No dependency or ownership expansion needed.
+
+### K10 | T901 | Kind 5 — verified under-18 marker and cleared-session retry paths are under-proven
+
+**Evidence:** `kit/prompts/T901.md:9,11` requires a stopped session, verified or not, to be barred from all future turns/code operations for its lifetime; under-13 detaches the marker. `docs/handoff/drafts/TESTS-15/web_age_bar.rs.txt:301–357` checks direct send/check refusal only on unverified sessions. `:401–413,445–458` checks post-code under-13 marker and later message, but does not attempt send/check on that detached marker. No post-code 13-to-17 case exercises retention and repeat code checks in the seven tests. `app/intake/src/web_chat.rs:687–690` currently returns Verified immediately when the session contains a conversation, before any further check; `:629–632` takes a separate send shortcut. `:705–711` uses a previously read session across Verify and request-opening transaction.
+
+**Why it fails:** a fix confined to unverified sessions or under-13 cleanup could leave a verified 13-to-17 session's code check returning Verified or reopening normal turn behavior. A detached marker could also be reattached by a future send path if the new flag is not checked everywhere. The current sequential vectors do not prove a code-check started before a stop cannot open a request after that stop commits. The race is a prospective proof concern, not an executed reproduction on the post-T801 base.
+
+**Smallest plan change:** add a verified 13-to-17 stop vector, assert flag and retention behavior under the approved privacy contract, then drive message, send and check again; assert no Verify invocation, no new request, no new outbox and the exact age line. Repeat code operations against the detached under-13 marker and prove it stays detached; pin fresh-session success. Require the flag guard before the existing Verified shortcut and re-read under the transaction/lock that opens a request. If serialization is required, drive a blocked fake Verify adapter, commit the age stop, resume the check and prove refusal; use observed barriers, not sleeps. Coordinate lock ordering with T899's sender lock; do not expand ownership without an actual seam failure.
+
+## 3. Anchors only (not additional gaps)
+
+| Task | Builder anchor |
+|---|---|
+| T926 | `app/privacy/src/scrub.rs:495–507` is the Debug wrapper; actual name filtering is `:1419–1443`, not the prompt's `:560–579` dispatcher. Preserve private construction and `NameMemory` redacted Debug (`:538–542`). `photos.rs:461–490` and `homeowner_portal.rs:1328` match the current open path. D-6222 resolves viewer binding. |
+| T880 | `TESTS-12/vault_readers.rs.txt:27–28,324–365` contains both new entries and planted tests, including business-realm and hidden-mention controls. Recheck reader names after T862. The historical 8 pass precedes T862; scan the real merged code. Do not alter the existing privacy exemption or old allowlists. |
+| T870 | Both GET and copy-code POST are covered by `TESTS-7/conversation_email_download.rs.txt:254–330`; preserve both, seven keys, exact once and wrong-realm controls. Verify T862's actual ciphertext column and audit shape before the corruption test (`:376–399`). Use a documented export timestamp if the public reader has no capture timestamp. The old 399-line draft count is not by itself a budget gap (D-6239). |
+| T894 | The old resolver `job_texts.rs:569–586,609–623` and single canonical resolver `handlers.rs:430–450` are in owned files; keep `models::request_of_job` unchanged. `TESTS-9/job_request_resolution.rs.txt:116–129,239–257,283–313` uses real `begin_job` and numbered CLOSE, checks two durable links, no legacy markers and closed request before the queue assertion. The historical `Skipped(NoRequest)` is consistent with the demonstrated old lookup after those checks; verify actual event eligibility and post-T923 consent policy on claim base. The exact row assertion at `:167–184` is stronger than a mere not-NoConsent test. |
+| T895 | `handlers.rs:396–418` and `models.rs:921–934` provide the intended within-crate seam. Use `models::recipient(db, request).await?.map(|r| r.0) != Some(recipient)` (the lookup returns Result, not just Option). Propagate database errors; do not turn them into a matching recipient or fall back. `TESTS-9/run-results-on-main.txt:2` records the counter-based fake UUID fix; retain it. The registration file is shared. |
+| T899 | `TESTS-1/under_13_purge_sender.rs.txt:219–315` covers own vs other jobs, both age tiers and durable second-job cases. `:345–354` pins duplicate same-inbound behavior after `close_if_done`. The fault vector at `:425–440` needs actual purge order/checkpoint verified, not a fabricated rollback claim. T906 owns the MovedOn retry and begin-job recheck. Preserve the authorized TD-INT-20 exception only and adapt the T874 call to its actual landed signature. |
+| T892 | `TESTS-11/web_update_store.rs.txt:259–305` has separate Email/Both markers and closed-state retry controls; `:355–400` covers replacement and purge after adapter repair. T877 and T862 supply the two stores; do not put reply copy or the web dispatch switch in this task. The integration fixture's imports are not evidence of an unauthorized production caller: tests/integration is outside the `app` source scan. |
+| T901 | T801 explicitly permits a second verified session on a web-only request (`kit/prompts/T801.md:9`); the two-session fixture at `TESTS-15/web_age_bar.rs.txt:385–396` is therefore plausible on claim base. Ensure the SMS vector at `:417–440` reaches the actual sender-wide stop rather than merely the first-carrier consent path. Inspect the marker row for remaining session metadata and ensure no age or words are stored; preserve expiry and the accepted IDs-only behavior. |
+
+## 4. Cross-task checks and limitations
+
+- Computed transitive dependency closures from the complete `kit/tasks.json` task list. Among these eight, overlapping owned files are ordered: T926→T870 (server homeowner portal), T894→T895 (handlers), T899→T901 (age_purge). T862 precedes both T880 and T870; no ordering between T880 and T870 is necessary if K03 is repaired. T892 precedes T878 and T801; adding T801 as a predecessor of T892 is a cycle. T801 precedes T901; K09 is essential. This is a graph check, not a live claim-state check.
+- Shared API/library registration, documentation and the in-crate `tests/mod.rs` edits are permitted by `kit/tasks.json`'s shared paths. No new prohibited production layer edge is necessary for the proposed corrections; the T870 helper stays in portals, with privacy below it (`kit/layers.json`). The T895 helper remains inside intake.
+- The context budgets recorded in `kit/prompts/T926.md:55`, `T880.md:49`, `T870.md:55`, `T894.md:54`, `T895.md:52`, `T899.md:56`, `T892.md:51` and `T901.md:56` are respectively 27%, 15%, 32%, 22%, 14%, 23%, 10% and 18%, all below the requested warning thresholds. These are plan figures, not actual token measurements; newly landed reads and ahead-test material will increase actual context use. Seven tasks have empty formal cites arrays; T926 has five, whose historical symbols should be rechecked after dependencies. No definite self-rewriting formal quote identified. Narrative historical anchors should be located by symbol.
+- D-6239 (`docs/decisions.md:3165`) exempts unchanged copied ahead-written test lines from the changed-line budget. Do not flag T870 (399 lines), T899 (559), T892 (401) or T901 (458) merely because their draft test file is large. Corrections, product and other new lines still count. Actual branch coverage and final size cannot be certified before build.
+- The main snapshot and archived run logs are the only evidence. No retained branches, live runner state, git commit history, database execution or CI artifacts were inspected. Predecessor APIs and actual claim-base fixture behavior must be rechecked after merge. No claim of exhaustive whole-repo audit or green tests. Findings distinguish historical test failures from static proof gaps; the budget and race recommendations are not new runtime reproductions.
+
+**Verdict:** repair K06 before T892 can use its ahead suite, K03 before T870 is built, and K09 before T901 copies its tests. Explicitly preserve the fixed privacy/consent decisions in K01 and K02. Complete the missing page-path and atomicity vectors instead of treating historical green/red totals as complete acceptance. T880, T894 and T895 can proceed when their dependencies and named baseline checks allow. Do not weaken existing passing assertions beyond the specifically authorized changes.
