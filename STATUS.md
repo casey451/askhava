@@ -1,10 +1,10 @@
 # Ask Hava build status
 
-Updated 2026-12-01T13:42:30Z by runner a6c76a53b67b (actions).
+Updated 2026-12-01T13:43:13Z by runner 1e24ee4f1809 (actions).
 
-**Building: T919 in progress since 12:44Z; 733 of 873 done; week 64% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T919 in progress since 12:44Z; 734 of 873 done; week 64% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 733 of 873 build tasks (owner gates not counted)
+- **Tasks done:** 734 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T919 claimed 12:44Z, lease until 16:42Z
 - **Week:** 64% used, 64.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
@@ -20,7 +20,7 @@ Updated 2026-12-01T13:42:30Z by runner a6c76a53b67b (actions).
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T893 | intake: the web page's ZIP step checks the chat session befo | MERGE_PENDING | 1 | 51 min | 13:34Z | merging main into the reviewed head conflicts in docs/architecture.md; a resync merges it in on this attempt (D-891) |
-| T941 | tests: J3's safe-mode STOP step counts opt-outs and confirma | MERGE_PENDING | 2 | 64 min | 12:57Z | PLAN GAP: outside ownership: kit/prompts/T941.md. The T941 edit rewrites tests/e2e/j3.ts:323 (`const mark = psql("SELECT |
+| T941 | tests: J3's safe-mode STOP step counts opt-outs and confirma | done | 2 | 64 min | 12:57Z | PLAN GAP: outside ownership: kit/prompts/T941.md. The T941 edit rewrites tests/e2e/j3.ts:323 (`const mark = psql("SELECT |
 | T893 | intake: the web page's ZIP step checks the chat session befo | resync | 1 | 64 min | 12:29Z |  |
 | T912 | intake: the INT-038 age check reads every own-school and gra | done | 2 | 66 min | 11:44Z | Reviewer 2 on head 0388b99f3b32010b00b3deafbf63b7522e3e9132 ended FINDINGS: / 1. app/intake/src/age_school.rs:87: a clau |
 | T862 | privacy: the email she types in her own conversation is kept | BLOCKED | 3 | 46 min | 11:39Z | Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings: / 1. app/privacy/ |
@@ -82,7 +82,7 @@ Updated 2026-12-01T13:42:30Z by runner a6c76a53b67b (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 433 of 736 (58.8%) · partial 294 · unstarted 9
-**Tasks merged (throughput only):** 733 of 873
+**Tasks merged (throughput only):** 734 of 873
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -118,7 +118,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 376 of 443 done
+- stage 5: 377 of 443 done
 - stage 6: 0 of 78 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
