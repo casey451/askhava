@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-01T11:48:35Z by runner b0a53871fecd (actions).
+Updated 2026-12-01T11:49:11Z by runner 9bdbb4e49a94 (actions).
 
 **Building: T893 in progress since 11:24Z; 732 of 873 done; week 64% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -9,14 +9,14 @@ Updated 2026-12-01T11:48:35Z by runner b0a53871fecd (actions).
 - **Lane:** lane 1: T893 claimed 11:24Z, lease until 14:48Z
 - **Week:** 64% used, 63.8M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 11:48Z, 0 min before this update
-- **Keeper:** last ran 11:42Z, next wake 12:02Z
+- **Keeper:** last ran 11:48Z, next wake 12:08Z
 
 ## Needs attention
 - BLOCKED T862: Reviewer 3 on head c84e279ab9ea4ee1db7e87365f5b18f67b5f3bb3: inch-mark and reported-speech fixes confirmed. New finding: app/privacy/src/conversation_email.rs:63-84 and :177-180 reported-speech guard is a closed verb list checked only on the cue's own line; these still store a third-party address: "The shop emailed me: my email is shop@example.com"; "El taller me envió: mi correo es taller@example.com"; "The plumber said\nmy email is joe@example.com"; "Joe: my email is joe@example.com"; "He sent this: my email is shop@example.com"; "The shop's text: my email is shop@example.com"; "My son asked me to add his: my email is kid@example.com". Fix: check speech verbs across the whole message before the cue (add emailed, messaged, sent, asked, envió, mandó, puso), or refuse a cue after any word ending in ':' (changes the "Reach me here: my email is" case; log in docs/decisions.md); add probes to no_other_address_is_taken and the integration tests.
 - BLOCKED T923: over budget: Budget stop after the fix round. Reviewer 1 finding (fixed in c833f0e74, not re-reviewed): app/intake/src/handlers.rs tell used language == Es as the Spanish switch (TR-15 incomplete); now reads the stored switch. Fix-round worker ran only text_send_path_review (7 pass); clippy, fmt --check, cargo test -p askhava-intake, other integration files and scripts/prehandin.sh were NOT run on the new head. Follow-ups: quote_updates.rs:384, closing.rs:258, address_wait.rs:124 have the same pattern (not T923's files).; split the task or fix the plan, then run `python3 -m runner --requeue T923 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 8 problem(s) on tasks still to run (+373 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+374 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
