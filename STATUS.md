@@ -1,17 +1,18 @@
 # Ask Hava build status
 
-Updated 2026-12-01T11:40:09Z by runner c84e279ab9ea (actions).
+Updated 2026-12-01T11:40:42Z by runner c84e279ab9ea (actions).
 
 **Building: T893 in progress since 11:24Z; 732 of 873 done; week 64% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 732 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T893 claimed 11:24Z, lease until 14:36Z; lane 2: T912 claimed 10:37Z, lease until 14:15Z; lane 3: T862 claimed 10:53Z, lease until 14:38Z
+- **Lane:** lane 1: T893 claimed 11:24Z, lease until 14:36Z; lane 2: T912 claimed 10:37Z, lease until 14:15Z
 - **Week:** 64% used, 63.8M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:39Z, 0 min before this update
+- **Last run:** 11:39Z, 1 min before this update
 - **Keeper:** last ran 11:12Z, next wake 11:32Z
 
 ## Needs attention
+- BLOCKED T862: Reviewer 3 on head c84e279ab9ea4ee1db7e87365f5b18f67b5f3bb3: inch-mark and reported-speech fixes confirmed. New finding: app/privacy/src/conversation_email.rs:63-84 and :177-180 reported-speech guard is a closed verb list checked only on the cue's own line; these still store a third-party address: "The shop emailed me: my email is shop@example.com"; "El taller me envió: mi correo es taller@example.com"; "The plumber said\nmy email is joe@example.com"; "Joe: my email is joe@example.com"; "He sent this: my email is shop@example.com"; "The shop's text: my email is shop@example.com"; "My son asked me to add his: my email is kid@example.com". Fix: check speech verbs across the whole message before the cue (add emailed, messaged, sent, asked, envió, mandó, puso), or refuse a cue after any word ending in ':' (changes the "Reach me here: my email is" case; log in docs/decisions.md); add probes to no_other_address_is_taken and the integration tests.
 - BLOCKED T923: over budget: Budget stop after the fix round. Reviewer 1 finding (fixed in c833f0e74, not re-reviewed): app/intake/src/handlers.rs tell used language == Es as the Spanish switch (TR-15 incomplete); now reads the stored switch. Fix-round worker ran only text_send_path_review (7 pass); clippy, fmt --check, cargo test -p askhava-intake, other integration files and scripts/prehandin.sh were NOT run on the new head. Follow-ups: quote_updates.rs:384, closing.rs:258, address_wait.rs:124 have the same pattern (not T923's files).; split the task or fix the plan, then run `python3 -m runner --requeue T923 --plan-fix D-### --reason "..."` (D-6028)
 - BLOCKED T941: plan gap reported: PLAN GAP: outside ownership: kit/prompts/T941.md. The T941 edit rewrites tests/e2e/j3.ts:323 (`const mark = psql("SELECT clock_timestamp()");`), which kit/prompts/T941.md quotes word for word in its Source lines. So `gen_prompts.py --check` (part of scripts/prehandin.sh) reports `ERROR T941: stale, differs from the template output` once the task's own edit is in; it passes at origin/main. The task cannot regenerate its own protected prompt. Reviewer (opus, head 0ed3954811d789d81390d8a39840f157da4522e2) confirmed the cause. The j3.ts change itself is approved. Fix: plan task regenerates T941's ; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T941 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
@@ -22,6 +23,7 @@ Updated 2026-12-01T11:40:09Z by runner c84e279ab9ea (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T862 | privacy: the email she types in her own conversation is kept | BLOCKED | 3 | 46 min | 11:39Z | Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings: / 1. app/privacy/ |
 | T923 | messaging and intake: CR-TEXT-RULES send-path and quiet-hour | BLOCKED | 2 | 59 min | 11:10Z | Budget stop after the fix round. Reviewer 1 finding (fixed in c833f0e74, not re-reviewed): app/intake/src/handlers.rs te |
 | T912 | intake: the INT-038 age check reads every own-school and gra | QUEUED | 1 | 39 min | 10:24Z | Reviewer 2 on head 0388b99f3b32010b00b3deafbf63b7522e3e9132 ended FINDINGS: / 1. app/intake/src/age_school.rs:87: a clau |
 | T929 | payments and portals: CR-MONEY M01, a saved card's fingerpri | done | 1 | 92 min | 09:41Z |  |
@@ -39,7 +41,7 @@ Updated 2026-12-01T11:40:09Z by runner c84e279ab9ea (actions).
 | T919 | intake: the own-age stop keeps the lowest corrected tier and | BLOCKED | 3 | 41 min | 03:02Z |  |
 | T922 | messaging, intake and server: CR-TEXT-RULES consent and opt- | done | 2 | 91 min | 02:57Z | review_missing on fa1a3f0a3477 (D-3728): not proven reviewed or worker-made / (b) c6c83ebd1016 T922 review: D-6217 state |
 | T919 | intake: the own-age stop keeps the lowest corrected tier and | QUEUED | 2 | 46 min | 02:07Z |  |
-| T862 | privacy: the email she types in her own conversation is kept | QUEUED | 2 | 73 min | 01:11Z | Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings: / 1. app/privacy/ |
+| T862 | privacy: the email she types in her own conversation is kept | QUEUED | 2 | 73 min | 01:11Z |  |
 | T922 | messaging, intake and server: CR-TEXT-RULES consent and opt- | QUEUED | 1 | 57 min | 00:06Z |  |
 | T919 | intake: the own-age stop keeps the lowest corrected tier and | BLOCKED | 1 | 2 min | 22:59Z |  |
 | T921 | runner (harness): fail closed on sensitive or unknown review | done | 1 | 50 min | 22:25Z |  |
@@ -125,7 +127,6 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T893 (lease until 2026-12-01T14:36:51Z)
 - lane 2: T912 (lease until 2026-12-01T14:15:31Z)
-- lane 3: T862 (lease until 2026-12-01T14:38:45Z)
 
 ## Last usage reading
-- {"task": "T923", "at": "2026-12-01T11:10:24Z", "cache_read_input_tokens": 13416977, "input_tokens": 265, "output_tokens": 72525, "cache_creation_input_tokens": 285026}
+- {"task": "T862", "at": "2026-12-01T11:39:39Z", "input_tokens": 162, "output_tokens": 43811, "cache_read_input_tokens": 3744610, "cache_creation_input_tokens": 181429}
