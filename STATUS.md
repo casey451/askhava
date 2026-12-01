@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-01T02:06:51Z by runner 2da652121e44 (actions).
+Updated 2026-12-01T02:08:23Z by runner 2da652121e44 (actions).
 
 **Building: T919 in progress since 01:21Z; 724 of 858 done; week 58% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-01T02:06:51Z by runner 2da652121e44 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T919 claimed 01:21Z, lease until 05:06Z; lane 2: T922 claimed 01:25Z, lease until 04:44Z
 - **Week:** 58% used, 77.4M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:04Z, 2 min before this update
+- **Last run:** 02:07Z, 1 min before this update
 - **Keeper:** last ran 01:14Z, next wake 01:34Z
 
 ## Needs attention
@@ -42,6 +42,7 @@ Updated 2026-12-01T02:06:51Z by runner 2da652121e44 (actions).
 | T889 | runner (harness): the over-budget and suites-failed outcomes | done | 1 | 29 min | 02:38Z |  |
 
 ### Plan and harness merges on main
+- 02:08Z Plan: TESTS-16/17 journey drafts wired into T532, T852, T853, T533, T119 (D-6224) (#1625)
 - 01:40Z Plan: TESTS-14/15 drafts wired into T823, T863, T876, T901, T548, T120 (D-6223) (#1624)
 - 01:25Z Plan: tests-first drafts wired into 36 tasks (D-6209, D-6200, D-6221; replaces #1619, #1614) (#1623)
 - 00:52Z plan: CR-VAULT review tasks T924, T925, T926 (D-6194) (#1612)
