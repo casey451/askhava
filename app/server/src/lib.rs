@@ -473,6 +473,14 @@ impl ApprovalSecret for StripeApproval {
         Box::pin(self.0.fetch_card_facts(id))
     }
 
+    /// FEE-011, D-6225 (T929): the same read with Stripe's card fingerprint.
+    fn read_card_with_fingerprint<'a>(
+        &'a self,
+        id: &'a str,
+    ) -> Answer<'a, askhava_adapters::api::CardRead> {
+        Box::pin(self.0.fetch_card_read(id))
+    }
+
     /// FEE-048, T541: a $0 Confirm's off-session SetupIntent, created and confirmed.
     fn set_up_card<'a>(
         &'a self,

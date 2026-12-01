@@ -17,8 +17,9 @@ LOCAL_CONFIG_KEYS or whose `info/attributes` says anything (`repo_refusal`, D-47
 neither hide a line from a scanner nor run worker code. Every read a `.gitattributes` could change takes its
 attributes from main's tree (`attr_source`), never the working tree (D-4800); gitleaks reads a fresh worktree of the
 head, which holds no untracked file.
-`GitHubEnv.wip_check`, `push_wip`, `wip_refs`, `delete_wip_ref` and `prepare_branch` use this module; nothing here
-touches the network. Standard library only.
+`GitHubEnv.wip_check`, `push_wip`, `wip_refs`, `delete_wip_ref` and `prepare_branch` use this module, and
+`runner/cycle.py` asks `descends` whether a head kept over origin's task branch or a continued WIP is ahead of
+that recorded sha (D-6020); nothing here touches the network. Standard library only.
 """
 
 from __future__ import annotations
@@ -38,7 +39,8 @@ from pathlib import Path, PurePosixPath
 from types import ModuleType
 
 WIP_REF = re.compile(r"claude/wip/(T[0-9]+[A-Za-z]?)-a([0-9]+)", re.ASCII)  # a WIP ref (D-4720)
-WIP_SCAN_SECONDS = 120  # the one time bound of a whole scan; past it the head is refused (D-4720)
+FULL_SHA = re.compile(r"[0-9a-f]{40}", re.ASCII)  # a commit name `descends` accepts: never an option or a ref
+WIP_SCAN_SECONDS = 120 # the one time bound of a whole scan; past it the head is refused (D-4720)
 PII_FILES = ("scripts/pii_scan.py", "scripts/brand.py", "app/core/data/brand.json")  # main's PII scanner and its brand
 GITLEAKS_FILES = (".gitleaks.toml", ".gitleaksignore")  # main's gitleaks config, when main has one
 GITLEAKS_FLAGS = ("--no-banner", "--redact", "--exit-code", "1")
@@ -110,6 +112,24 @@ def git_read(root: Path, *args: str, check: bool = True, deadline: float | None 
     if code != 0 and check:
         raise Refused(f"git {' '.join(args[:2])} failed (exit {code}): {err.strip()[:160]}")
     return ("" if code else out) if "-z" in args else (out.strip() if code == 0 else "")
+
+
+def descends(root: Path, base: str, head: str, run: Bounded = run_bounded) -> str:
+    """'' when the commit `head` is ahead of `base` and `base` is its ancestor (`git merge-base --is-ancestor` in
+    `root`, in `git_env()`, within 60 seconds), else a one-line reason: a name that is not a full sha, the head
+    equal to the base, not a descendant, or any git error or timeout. A head kept on a WIP ref when origin had
+    the task branch or the attempt continued a WIP must descend from that recorded sha (D-6020, D-6035)."""
+    if not (FULL_SHA.fullmatch(base) and FULL_SHA.fullmatch(head)):
+        return "the head or its ancestry base is not a full commit sha"
+    if base == head:
+        return f"the head is not ahead of {base[:12]}"
+    try:
+        code, _, err = run(["git", "merge-base", "--is-ancestor", base, head], root, 60.0)
+    except (Refused, OSError) as exc:
+        return f"the ancestry check failed: {str(exc)[:160]}"
+    if code == 1:
+        return f"the head does not descend from {base[:12]}"
+    return "" if code == 0 else f"git merge-base failed (exit {code}): {err.strip()[:160]}"
 
 
 def z_paths(output: str) -> list[str]:

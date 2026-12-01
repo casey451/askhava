@@ -1,0 +1,40 @@
+# TESTS-CALLS run on main d808b92 (overseer, Dec 1 2026 16:10Z)
+
+Local PostgreSQL 16, --test-threads=2; both files copied unchanged to tests/integration/tests/ and compile. T932 and T933 are not built yet, so the reds are the defects they fix; each fails on its assertion, not in setup.
+
+```
+== call_turn_binding-732fdd42093019f6
+test c02_closed_binding_never_reads_or_dials_b ... FAILED
+test c01_linked_single_line_non_a_still_connects ... ok
+test c02_open_binding_survives_new_line ... FAILED
+test c03_correct_surviving_pin ... ok
+test c03_missing_digits_after_close ... FAILED
+test c03_wrong_digits_after_close ... FAILED
+test c04_close_before_route_reads_nothing ... ok
+test inbound_voice::tests::sec_010_parse_reads_the_queries_this_route_writes ... ok
+test inbound_voice::tests::sec_010_parse_refuses_an_unknown_and_a_repeated_key ... ok
+test d6295_replayed_first_turn_still_requires_pin_on_try_one ... FAILED
+thread 'c02_closed_binding_never_reads_or_dials_b' (17915) panicked at tests/integration/tests/call_turn_binding.rs:267:5:
+thread 'c02_open_binding_survives_new_line' (17925) panicked at tests/integration/tests/call_turn_binding.rs:240:5:
+thread 'c03_missing_digits_after_close' (17934) panicked at tests/integration/tests/call_turn_binding.rs:314:9:
+thread 'c03_wrong_digits_after_close' (17940) panicked at tests/integration/tests/call_turn_binding.rs:314:9:
+thread 'd6295_replayed_first_turn_still_requires_pin_on_try_one' (17950) panicked at tests/integration/tests/call_turn_binding.rs:405:5:
+test result: FAILED. 5 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.72s
+== line_close_generation-f6bfa19f616fa622
+test c08_five_seconds_is_inclusive ... ok
+test c08_equal_queue_time_closes ... ok
+test c08_malformed_timestamp_closes_nothing ... FAILED
+test c08_legacy_payload_closes_once ... ok
+test c08_null_timestamp_closes_nothing ... FAILED
+test c08_producer_uses_mover_time_and_rolls_back ... FAILED
+test c08_six_seconds_is_outside_grace ... FAILED
+test c08_stale_cancel_cannot_notify_replacement_business ... FAILED
+test c08_two_moves_close_only_their_generation ... FAILED
+thread 'c08_malformed_timestamp_closes_nothing' (17979) panicked at tests/integration/tests/line_close_generation.rs:450:9:
+thread 'c08_null_timestamp_closes_nothing' (17990) panicked at tests/integration/tests/line_close_generation.rs:450:9:
+thread 'c08_producer_uses_mover_time_and_rolls_back' (17993) panicked at tests/integration/tests/line_close_generation.rs:348:5:
+thread 'c08_six_seconds_is_outside_grace' (17999) panicked at tests/integration/tests/line_close_generation.rs:450:9:
+thread 'c08_stale_cancel_cannot_notify_replacement_business' (18001) panicked at tests/integration/tests/line_close_generation.rs:413:5:
+thread 'c08_two_moves_close_only_their_generation' (18011) panicked at tests/integration/tests/line_close_generation.rs:380:5:
+test result: FAILED. 3 passed; 6 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.87s
+```

@@ -12,6 +12,14 @@
 //! record gets both texts; the reminder goes once per job (the outbox key over template, contact
 //! and job).
 //!
+//! T857 (CON-021, CON-007, CON-005, TXT-034, D-5848): [`queue_body`] is the one guarded sink of
+//! request texts (`conversation::queue_text` renders and calls it). It resolves the request from
+//! `subject[0]` only (a request ID, or a job ID through `intake.request_job`, closed requests
+//! included; never by contact) and asks T856's guard (`consent_guard::may_queue`): an `sms` request
+//! goes to the outbox, a `web_chat`-only request too under the guard's chat exemption until T801,
+//! anything else is refused with nothing queued. [`page_reply`] is web dispatch's sink: a web
+//! request's reply returned as [`PageReply`] for the page, never an outbox row.
+//!
 //! INT-021: intake never calls the AI (no `askhava-ai` dependency, D-1030), so every step already
 //! runs at once on the AI-off path: keyword rules and the fixed questions, no hold, no "we have
 //! your message" text, no retry. TXT-031: [`answer_list`] answers LIST or LISTA with `quotes`' LIST
@@ -37,6 +45,7 @@ use askhava_core::api::{
 use askhava_jobs::api::{JobRow, JobStatus, current, job_number, move_to, restart_timer};
 use askhava_messaging::api::{
     HelpNotice, Language, NewText, Relation, enqueue, last_text, queue_help_notice, render,
+    spanish_switch,
 };
 use askhava_ops::api::{
     Actor, Asker, HelpLimits, HelpOpened, NewAlert, Severity, help_keyword_recent,
@@ -52,9 +61,10 @@ use serde_json::{Value, json};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 
+use crate::consent_guard::{TextKind, may_queue};
 use crate::models::{self, IntakeError};
 use crate::rules::language_from_code;
-use crate::service::{Queued, TextIn, card_allowed};
+use crate::service::{Queued, TextIn};
 
 /// The `core.task` kind of a job's no-reply step (INT-019).
 pub const NO_REPLY_KIND: &str = "intake.no_reply";
@@ -345,15 +355,18 @@ async fn close_if_done(
         .map(|_| ())
 }
 
-/// Queues `template` about the job to the request's homeowner, only with a consent record
-/// (CON-007, D-419), in the request's language.
+/// Queues `template` about the job to the request's homeowner, only when the consent guard lets
+/// a request text go: her own `sms` record, or T856's chat exemption for a `web_chat`-only request
+/// (CON-007, CON-021, D-419, D-5848), in the request's language while the stored "Spanish
+/// conversations" switch is on (TXT-002, TXT-039, D-6192 TR-15: `render` keeps Spanish when off
+/// only for a `spanish_stays_on` template), so a Spanish request gets English once it is off.
 async fn tell(
     db: &mut PgConnection,
     secret: &SecretString,
     wait: &Wait,
     template: &'static str,
 ) -> Result<Option<Queued>, IntakeError> {
-    if !card_allowed(db, wait.conversation).await? {
+    if !may_queue(db, wait.conversation, TextKind::Request).await? {
         return Ok(None);
     }
     let Some((contact, code)) = models::recipient(db, wait.conversation).await? else {
@@ -364,7 +377,7 @@ async fn tell(
         .map_err(|_| IntakeError::Job)?
         .to_string();
     let language = language_from_code(&code);
-    let spanish = language == Language::Es;
+    let spanish = language == Language::Es && spanish_on(db).await?;
     let body = render(template, language, spanish, &[("job", &number)])
         .map_err(|_| IntakeError::Template)?
         .body;
@@ -374,8 +387,23 @@ async fn tell(
         .map(Some)
 }
 
+/// TXT-039, D-6192 TR-15: whether the stored "Spanish conversations" switch is on now.
+async fn spanish_on(db: &mut PgConnection) -> Result<bool, IntakeError> {
+    spanish_switch(db)
+        .await
+        .map(|switch| switch.is_on())
+        .map_err(|_| IntakeError::Database)
+}
+
 /// Queues `body` from `template` to the request's homeowner `recipient` about `subject`
-/// (TXT-011: the outbox key is over template, recipient and subject).
+/// (TXT-011: the outbox key is over template, recipient and subject), only after T856's guard
+/// (CON-021, CON-007, D-5848): the request is `subject[0]`'s ([`request_of_subject`], never found
+/// by contact) and `consent_guard::may_queue` must allow it; otherwise nothing is queued.
+///
+/// # Errors
+///
+/// [`IntakeError::NoConsent`] when no one request is found or the guard refuses it;
+/// [`IntakeError::Outbox`] when the outbox fails; [`IntakeError::Database`].
 pub(crate) async fn queue_body(
     db: &mut PgConnection,
     secret: &SecretString,
@@ -383,6 +411,12 @@ pub(crate) async fn queue_body(
     subject: &[Uuid],
     body: &str,
 ) -> Result<Queued, IntakeError> {
+    let Some(request) = request_of_subject(db, subject).await? else {
+        return Err(IntakeError::NoConsent);
+    };
+    if !may_queue(db, request, TextKind::Request).await? {
+        return Err(IntakeError::NoConsent);
+    }
     let text = NewText {
         template_id: template,
         subject,
@@ -396,6 +430,78 @@ pub(crate) async fn queue_body(
     Ok(Queued {
         outbox_id,
         template,
+    })
+}
+
+/// D-5848, CON-021: the one request a text's `subject` is about, from `subject[0]` alone: a
+/// request ID, or a job ID mapped to the request that opened it (`intake.request_job`, kept after
+/// a close, or the request's first job). `None` for an empty subject, any other ID (an inbox-only
+/// subject is `service`'s business reply, never this sink's) or a job two requests name, so the
+/// caller refuses (fail closed). Never resolved by contact.
+async fn request_of_subject(
+    db: &mut PgConnection,
+    subject: &[Uuid],
+) -> Result<Option<Uuid>, IntakeError> {
+    let Some(&first) = subject.first() else {
+        return Ok(None);
+    };
+    let found = sqlx::query_scalar!(
+        r#"SELECT r.id AS "id!" FROM (SELECT id FROM intake.conversation WHERE id = $1
+           UNION SELECT conversation_id FROM intake.request_job WHERE job_id = $1
+           UNION SELECT id FROM intake.conversation WHERE job_id = $1) r LIMIT 2"#,
+        first
+    )
+    .fetch_all(db)
+    .await
+    .map_err(|_| IntakeError::Database)?;
+    Ok(match found.as_slice() {
+        [one] => Some(*one),
+        _ => None,
+    })
+}
+
+/// One reply for the web chat page to show, never an outbox row (TXT-034, CON-005, D-5848).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PageReply {
+    /// The request it answers.
+    pub conversation: Uuid,
+    /// The template it was rendered from.
+    pub template: &'static str,
+    /// The rendered words.
+    pub body: String,
+}
+
+/// TXT-034, CON-005, CON-021, D-5848: the reply `body` from `template` for web dispatch to show
+/// on the page of request `conversation` in chat session `session`; nothing is queued. Only a
+/// web request passes: one with a `web_chat` consent record of this session and no `sms`
+/// record (after her first text the request goes on by text). Anything else shows nothing.
+///
+/// # Errors
+///
+/// [`IntakeError::UnknownRequest`] for any other request or session, or
+/// [`IntakeError::Database`].
+pub async fn page_reply(
+    db: &mut PgConnection,
+    (conversation, session): (Uuid, Uuid),
+    (template, body): (&'static str, String),
+) -> Result<PageReply, IntakeError> {
+    let web = sqlx::query_scalar!(
+        "SELECT EXISTS (SELECT 1 FROM intake.consent_record WHERE conversation_id = $1 \
+         AND channel = 'web_chat' AND web_chat_session = $2) AND NOT EXISTS (SELECT 1 \
+         FROM intake.consent_record WHERE conversation_id = $1 AND channel = 'sms') AS \"ok!\"",
+        conversation,
+        session
+    )
+    .fetch_one(db)
+    .await
+    .map_err(|_| IntakeError::Database)?;
+    if !web {
+        return Err(IntakeError::UnknownRequest);
+    }
+    Ok(PageReply {
+        conversation,
+        template,
+        body,
     })
 }
 

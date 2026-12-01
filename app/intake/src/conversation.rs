@@ -6,7 +6,9 @@
 //! rules are in [`crate::rules`]; this file is the database side. [`begin_job`] is the one
 //! job-opening path: the first job of a request, and the second job after an ALSO reply (INT-032;
 //! the two-trade detection and the reply are T042's). [`stop_if_under_18`] sends the one INT-038
-//! reply and closes the request. The name-and-address answer goes to the vault and nowhere else
+//! reply and closes the request; when the consent guard refuses that reply, the close, the job
+//! cancels and an under-13 purge still commit (D-5982). The name-and-address answer goes to the
+//! vault and nowhere else
 //! (INT-027, D-146): nothing in this file touches an AI. A new job's no-reply wait and each
 //! reply's restart of it are `handlers`' (INT-019).
 //!
@@ -18,7 +20,7 @@
 
 use askhava_core::api::Guarded;
 use askhava_jobs::api::{JobStatus, LineCloseReason, create, current, move_to, queue_line_close};
-use askhava_messaging::api::{Language, NewText, Relation, enqueue, render};
+use askhava_messaging::api::{Language, render};
 use askhava_ops::api::{Actor, AuditEntry, Change, audit};
 use askhava_privacy::api::{Vault, purge_contact, purge_photos, set_name_address};
 use jiff::{SignedDuration, Timestamp};
@@ -27,7 +29,7 @@ use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
 use crate::address_wait::address_arrived;
-use crate::handlers::{restart_no_reply, schedule_no_reply};
+use crate::handlers::{queue_body, restart_no_reply, schedule_no_reply};
 use crate::models::{self, IntakeError};
 use crate::order::{Path, Step, order};
 use crate::rules::{
@@ -282,17 +284,23 @@ pub async fn record_answer(
 /// earlier request is left as it is. The reply goes once: a closed request gets none. The caller
 /// screens for an emergency first (INT-002), so its 911 text is already queued before this one.
 ///
+/// D-5982 (child safety): the text is `None` only when the consent guard refused it with
+/// [`IntakeError::NoConsent`] (mapped by `text_unless_refused`); the close, the job cancels, the
+/// under-13 purge and the audit row then commit all the same. It never answers `Ok(None)` for a
+/// stated age under 18 because of a refusal, never makes a [`Queued`] and never skips the guard.
+///
 /// # Errors
 ///
 /// [`IntakeError::Template`], [`IntakeError::Outbox`], [`IntakeError::Audit`], [`IntakeError::Job`],
 /// [`IntakeError::Vault`], [`IntakeError::Quotes`] or [`IntakeError::Database`]; nothing is kept.
+/// Never [`IntakeError::NoConsent`].
 pub async fn stop_if_under_18(
     db: &mut PgConnection,
     secret: &SecretString,
     msg: &TextIn<'_>,
     conversation: Uuid,
     spanish_on: bool,
-) -> Result<Option<(AgeStop, Queued)>, IntakeError> {
+) -> Result<Option<(AgeStop, Option<Queued>)>, IntakeError> {
     let Some(stop) = age_stop(msg.inbound.words) else {
         return Ok(None);
     };
@@ -318,7 +326,8 @@ pub async fn stop_if_under_18(
         &subject,
         spanish_on,
     )
-    .await?;
+    .await;
+    let queued = text_unless_refused(queued)?;
     if stop == AgeStop::Under13 {
         purge_child(&mut tx, (conversation, homeowner), msg, &jobs).await?;
     }
@@ -334,6 +343,25 @@ pub async fn stop_if_under_18(
         .map_err(|_| IntakeError::Audit)?;
     tx.commit().await.map_err(|_| IntakeError::Database)?;
     Ok(Some((stop, queued)))
+}
+
+/// INT-038, PRIV-008, D-5982: the age stop's text as [`stop_if_under_18`] keeps it. A queued
+/// text passes through; a text the consent guard refused ([`IntakeError::NoConsent`]) is `None`,
+/// so the close, the job cancels, the under-13 purge and the audit row still commit; every other
+/// error stays an error, so the stop rolls back. It never makes a [`Queued`] and never asks or
+/// skips the guard.
+///
+/// # Errors
+///
+/// Every error of `sent` other than [`IntakeError::NoConsent`], unchanged.
+pub(crate) fn text_unless_refused(
+    sent: Result<Queued, IntakeError>,
+) -> Result<Option<Queued>, IntakeError> {
+    match sent {
+        Ok(queued) => Ok(Some(queued)),
+        Err(IntakeError::NoConsent) => Ok(None),
+        Err(other) => Err(other),
+    }
 }
 
 /// INT-038, PRIV-007, PRIV-008, D-4142, D-4294: under 13, each of `jobs` (the request's jobs,
@@ -581,7 +609,12 @@ async fn within_retention(
     Ok(false)
 }
 
-/// Renders and queues one text to `recipient` under `subject` (TXT-011).
+/// Renders one text to `recipient` under `subject` (TXT-011) and queues it through
+/// `handlers::queue_body`, so T856's guard decides it (CON-021, CON-007, D-5848).
+///
+/// # Errors
+///
+/// [`IntakeError::Template`], or `queue_body`'s.
 pub(crate) async fn queue_text(
     db: &mut PgConnection,
     secret: &SecretString,
@@ -593,20 +626,7 @@ pub(crate) async fn queue_text(
     let body = render(template, language, spanish_on, &[])
         .map_err(|_| IntakeError::Template)?
         .body;
-    let text = NewText {
-        template_id: template,
-        subject,
-        recipient,
-        relation: Relation::OpenRequest,
-        body: &body,
-    };
-    let (outbox_id, _) = enqueue(db, secret, &text)
-        .await
-        .map_err(|_| IntakeError::Outbox)?;
-    Ok(Queued {
-        outbox_id,
-        template,
-    })
+    queue_body(db, secret, (recipient, template), subject, &body).await
 }
 
 /// The CON-001 reply to a business owner's message, with the sign-up link (INT-020, D-132).

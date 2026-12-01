@@ -37,6 +37,8 @@ The layer-3 crate that sends and receives messages (`docs/architecture.md` secti
 - Rekeying removes only re-indexed rows and logs no phone or digest: `tests/integration/tests/suppression_rekey.rs` (T743). More: `(never 31)` in NOTES.md.
 - A queued email gets one provider call per lease: `tests/integration/tests/email_due.rs` (T470). More: `(never 32)` in NOTES.md.
 - A business row is sent only from the business number after `may_text`: `tests/integration/tests/outbox_business_rows.rs` (T573). More: `(never 33)` in NOTES.md.
+- CON-001, CON-005, D-6217: no homeowner text but the 911 text and keyword replies is claimed while her consent text queued with or before it is unsent: `tests/integration/tests/text_rules_review.rs` (`tr_06_*`, `tr_07_*`).
+- QH-006, QH-001, D-6192: no row is claimed before its `not_before` on any path, an exemption is re-read at each row's send and a zone fault holds, never expires: `tests/integration/tests/text_send_path_review.rs` (`tr_10_*`, `tr_11_*`, `tr_12_*`).
 - `suppress_indexed` lists only by the digests given, in the caller's transaction: `app/server/tests/web_chat_stops.rs`. More: `(never 34)` in NOTES.md.
 - Only `UPDATE_TEMPLATES` rows are emailed as updates, only to the update address: `tests/integration/tests/update_email_sends.rs` (T730). More: `(never 35)` in NOTES.md.
 

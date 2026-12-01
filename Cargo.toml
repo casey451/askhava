@@ -86,4 +86,7 @@ missing_panics_doc = "deny"
 allow_attributes_without_reason = "deny"
 
 [profile.dev]
-debug = "line-tables-only"
+# No debug info in dev builds and tests, so the smoke tree fits its cache cap (D-6075, superseding D-693's
+# line tables): panics keep file and line, backtraces keep function names only.
+debug = false
+strip = "debuginfo"
