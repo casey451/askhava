@@ -12841,3 +12841,4 @@
 - 2026-12-01T13:47:09Z runner a6c76a53b67b (actions): {}
 - 2026-12-01T13:52:04Z runner a6c76a53b67b (actions): {}
 - 2026-12-01T14:10:22Z runner 1e24ee4f1809 (actions): {"T893": "MERGE_PENDING -> DONE"}
+- 2026-12-01T14:11:18Z runner 1e24ee4f1809 (actions): {"T923": "QUEUED -> IN_PROGRESS"}; T923 estimated 1.1M tokens (calibrated); week has 65.5M left (no five-hour budget, D-3056) after 522k still running in another lane (session_reading 2026-12-01T13:37:26Z (week)); claimed

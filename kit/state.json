@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T919",
+ "current": "T923",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -132400,13 +132400,13 @@
     "T803",
     "T940"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 2,
    "slug": "text-send-path-review-fixes",
    "type": "build",
    "stage": "5",
-   "attempt_started_at": "2026-12-01T10:11:23Z",
-   "lane": "1",
+   "attempt_started_at": "2026-12-01T14:10:14Z",
+   "lane": "3",
    "decision_ids": [
     6241,
     6242,
@@ -132414,38 +132414,7 @@
     6244,
     6245
    ],
-   "progress": [
-    {
-     "at": "2026-12-01T11:00:19Z",
-     "attempt": 2,
-     "note": "worker done; done: worker committed 0ca6ec095; next: suites then reviewer; tests: worker green; turns: 1"
-    },
-    {
-     "at": "2026-12-01T11:04:07Z",
-     "attempt": 2,
-     "note": "review diff; done: read code diff messaging+intake; next: tests file, run tests; tests: not run; turns: 12"
-    },
-    {
-     "at": "2026-12-01T11:05:05Z",
-     "attempt": 2,
-     "note": "review; done: diff read, text_send_path_review 6/6 pass; next: related integration tests; tests: 6 pass 0 fail; turns: 24"
-    },
-    {
-     "at": "2026-12-01T11:06:12Z",
-     "attempt": 2,
-     "note": "review findings; done: reviewer 1 FINDINGS (handlers.rs tell, TR-15); next: fix-round worker; tests: worker green; turns: 2"
-    },
-    {
-     "at": "2026-12-01T11:08:54Z",
-     "attempt": 2,
-     "note": "fix round; done: tell reads Spanish switch + test + docs; next: checks; tests: text_send_path_review 7 pass; turns: 20"
-    },
-    {
-     "at": "2026-12-01T11:09:44Z",
-     "attempt": 2,
-     "note": "fix round returned; done: fix commit c833f0e74; next: hand in over_budget; tests: only text_send_path_review 7 pass; turns: 3"
-    }
-   ],
+   "progress": [],
    "reason": null,
    "last_failure": "Budget stop after the fix round. Reviewer 1 finding (fixed in c833f0e74, not re-reviewed): app/intake/src/handlers.rs tell used language == Es as the Spanish switch (TR-15 incomplete); now reads the stored switch. Fix-round worker ran only text_send_path_review (7 pass); clippy, fmt --check, cargo test -p askhava-intake, other integration files and scripts/prehandin.sh were NOT run on the new head. Follow-ups: quote_updates.rs:384, closing.rs:258, address_wait.rs:124 have the same pattern (not T923's files).\nre-queued after plan fix D-6293: PR #1649 merged: finish the kept head claude/wip/T923-a2 (checks and review only)",
    "history": [
@@ -134640,7 +134609,7 @@
    "cache_creation_input_tokens": 54354,
    "cache_read_input_tokens": 629645
   },
-  "source": "session_reading 2026-12-01T12:31:14Z (week)",
+  "source": "session_reading 2026-12-01T13:37:26Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -143631,8 +143600,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T923": {
-    "estimated_bytes": 408493,
-    "estimated_tokens": 1142998,
+    "estimated_bytes": 409444,
+    "estimated_tokens": 1145659,
     "usage_counting": "message_id",
     "output_tokens": 134887,
     "cache_creation_input_tokens": 492520,
@@ -143775,7 +143744,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T14:10:22Z",
+ "updated_at": "2026-12-01T14:11:18Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -143876,22 +143845,6 @@
  "runner_sha": "1e24ee4f1809f5e508c350105ee32c7e7f4d3893",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "f52f113d029918f5b799fe92ea37de9626e9da32",
-   "ok": true,
-   "at": "2026-12-01T03:56:18Z",
-   "why": "start routine (ancestry reuse of 07518f94316f, 2026-12-01T03:39:42Z)",
-   "reused": "2026-12-01T03:39:42Z",
-   "base": "07518f94316f2da7d3a9d4a91eb90f49d868ce5c"
-  },
-  {
-   "sha": "f0bb70e8fa58e53b31c7ae7b2b9accd6b1db9a16",
-   "ok": true,
-   "at": "2026-12-01T04:36:35Z",
-   "why": "start routine (ancestry reuse of 07518f94316f, 2026-12-01T03:39:42Z)",
-   "reused": "2026-12-01T03:39:42Z",
-   "base": "07518f94316f2da7d3a9d4a91eb90f49d868ce5c"
-  },
   {
    "sha": "20742a25c3679142cb4fa586356907ca119f6f79",
    "ok": true,
@@ -144033,24 +143986,39 @@
    "why": "start routine (ancestry reuse of e30ff73aad38, 2026-12-01T09:44:49Z)",
    "reused": "2026-12-01T09:44:49Z",
    "base": "e30ff73aad38ba8bd58653403b030477685d30e5"
+  },
+  {
+   "sha": "1e24ee4f1809f5e508c350105ee32c7e7f4d3893",
+   "ok": true,
+   "at": "2026-12-01T14:09:43Z",
+   "why": "start routine (pre-session, ancestor of 0dfa76a002fb)",
+   "seconds": 1878
+  },
+  {
+   "sha": "0dfa76a002fb5a104d9783937c68d9cd0b04ae29",
+   "ok": true,
+   "at": "2026-12-01T14:10:14Z",
+   "why": "start routine (ancestry reuse of 1e24ee4f1809, 2026-12-01T14:09:43Z)",
+   "reused": "2026-12-01T14:09:43Z",
+   "base": "1e24ee4f1809f5e508c350105ee32c7e7f4d3893"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T919 estimated 522k tokens (calibrated); week has 64.5M left (no five-hour budget, D-3056) after 1.5M still running in another lane (session_reading 2026-12-01T12:31:14Z (week)); claimed",
-  "at": "2026-12-01T12:44:22Z",
+  "last": "T923 estimated 1.1M tokens (calibrated); week has 65.5M left (no five-hour budget, D-3056) after 522k still running in another lane (session_reading 2026-12-01T13:37:26Z (week)); claimed",
+  "at": "2026-12-01T14:10:14Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 129521174,
+    "used": 128521754,
     "budget": 194000000,
-    "left": 64478826,
+    "left": 65478246,
     "resets_at": "2026-12-03T17:00:00Z"
    }
   },
-  "remaining_estimate": 352257054,
-  "projected_finish": "2026-12-14T05:47:12Z"
+  "remaining_estimate": 348360195,
+  "projected_finish": "2026-12-14T03:50:36Z"
  },
  "main_red_history": [
   {
