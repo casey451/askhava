@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T17:07:30Z by runner 95de1bdc3c7b (actions).
+Updated 2026-12-01T17:13:24Z by runner 4ce33f5a6c46 (actions).
 
-**Building: T824 in progress since 16:34Z; 737 of 873 done; week 66% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T824 in progress since 16:34Z; 738 of 873 done; week 66% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 737 of 873 build tasks (owner gates not counted)
+- **Tasks done:** 738 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T824 claimed 16:34Z, lease until 20:07Z
 - **Week:** 66% used, 62.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:06Z, 0 min before this update
+- **Last run:** 17:08Z, 5 min before this update
 - **Keeper:** last ran 16:43Z, next wake 19:40Z
 
 ## Needs attention
@@ -18,15 +18,35 @@ Updated 2026-12-01T17:07:30Z by runner 95de1bdc3c7b (actions).
 (b) f87fc5c77629 Merge main into claude/task/T849-clock-composition-a6 (runner update merge, D-620): no --worker-agent transcript holds Git's `[claude/task/T849-clock-composition-a8 <abbrev>]` line for it
 (b) 0823adee1617 T849: T915's prompt regenerated for lib.rs's moved line; attempt 6 logged (D-5905): no --worker-agent transcript holds Git's `[claude/task/T849-clock-composition-a8 <abbrev>]` line for it
 (b) 1f7ba50e95c8 T849: the e2e web binary serves J1/J2 business time from the test-control clock (D-5836, D-5902 to D-5904): no --worker-agent transcript holds Git's `[claude/task/T849-clock-composition-a8 <abbrev>]` line for it
+- BLOCKED T862: Ci: failure; Coverage: cancelled
+Coverage failed at step: Branch coverage (cargo llvm-cov on the pinned nightly)
+test td_pick_71_web_chat_never_picks ... ok
+test td_pick_71_two_jobs_ready_ask_which ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.28s
+     Running tests/voice_confirm_line.rs (target/llvm-cov-target/debug/build/askhava-server/87ee67a0ebe8fe1b/out/voice_confirm_line-87ee67a0ebe8fe1b)
+running 6 tests
+test td_call_17_a_closed_read_back_line_connects_nobody ... ok
+test td_call_17_a_line_opened_after_the_read_back_is_never_connected ... ok
+test td_call_17_a_resent_read_back_turn_reads_back_the_bound_line ... ok
+test td_call_17_a_line_no_longer_the_callers_business_connects_nobody ... ok
+test td_call_17_a_try_that_read_nothing_back_connects_nobody ... ok
+test td_call_17_the_confirm_connects_exactly_the_line_read_back ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.06s
+     Running tests/web_chat_after_code.rs (target/llvm-cov-target/debug/build/askhava-server/d308e3c918ebaf7a/out/web_chat_after_code-d308e3c918ebaf7a)
+running 4 tests
+##[error]The operation was canceled.
+Ci failed at step: All five jobs passed
+Checks: success, Lint and slow tests: success, Python: success, Coverage: cancelled, E2e: success
+##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 9 problem(s) on tasks still to run (+375 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+376 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T902 | runner (harness): the gate skips the auto-merge wait when th | MERGE_PENDING | 1 | 46 min | 16:30Z |  |
-| T862 | privacy: the email she types in her own conversation is kept | MERGE_PENDING | 4 | 58 min | 16:14Z | Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings: / 1. app/privacy/ |
+| T902 | runner (harness): the gate skips the auto-merge wait when th | done | 1 | 46 min | 16:30Z |  |
+| T862 | privacy: the email she types in her own conversation is kept | check_failed | 4 | 58 min | 16:14Z | Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings: / 1. app/privacy/ |
 | T849 | server: the e2e web binary serves J1/J2 business time from t | BLOCKED | 8 | 46 min | 15:27Z | PLAN GAP: tests/e2e/j3.ts:323-325 (owned by T118, T841, T847, T890; not T849) takes `mark` from the database's real time |
 | T923 | messaging and intake: CR-TEXT-RULES send-path and quiet-hour | done | 3 | 63 min | 15:13Z | Budget stop after the fix round. Reviewer 1 finding (fixed in c833f0e74, not re-reviewed): app/intake/src/handlers.rs te |
 | T919 | intake: the own-age stop keeps the lowest corrected tier and | done | 5 | 100 min | 14:25Z | Second reviewer (head 2da652121e445298fcb2769b9ef259897066e043) FINDINGS: new missed stops (child passes as adult; main  |
@@ -87,7 +107,7 @@ Updated 2026-12-01T17:07:30Z by runner 95de1bdc3c7b (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 435 of 736 (59.1%) · partial 292 · unstarted 9
-**Tasks merged (throughput only):** 737 of 873
+**Tasks merged (throughput only):** 738 of 873
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -123,7 +143,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 380 of 443 done
+- stage 5: 381 of 443 done
 - stage 6: 0 of 78 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done

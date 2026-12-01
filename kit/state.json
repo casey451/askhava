@@ -126320,8 +126320,8 @@
     "T911",
     "T917"
    ],
-   "status": "MERGE_PENDING",
-   "attempts": 3,
+   "status": "BLOCKED",
+   "attempts": 4,
    "slug": "conversation-email",
    "type": "build",
    "stage": "5",
@@ -126334,7 +126334,7 @@
     5959,
     5960
    ],
-   "reason": null,
+   "reason": "Ci: failure; Coverage: cancelled\nCoverage failed at step: Branch coverage (cargo llvm-cov on the pinned nightly)\ntest td_pick_71_web_chat_never_picks ... ok\ntest td_pick_71_two_jobs_ready_ask_which ... ok\ntest result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.28s\n     Running tests/voice_confirm_line.rs (target/llvm-cov-target/debug/build/askhava-server/87ee67a0ebe8fe1b/out/voice_confirm_line-87ee67a0ebe8fe1b)\nrunning 6 tests\ntest td_call_17_a_closed_read_back_line_connects_nobody ... ok\ntest td_call_17_a_line_opened_after_the_read_back_is_never_connected ... ok\ntest td_call_17_a_resent_read_back_turn_reads_back_the_bound_line ... ok\ntest td_call_17_a_line_no_longer_the_callers_business_connects_nobody ... ok\ntest td_call_17_a_try_that_read_nothing_back_connects_nobody ... ok\ntest td_call_17_the_confirm_connects_exactly_the_line_read_back ... ok\ntest result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.06s\n     Running tests/web_chat_after_code.rs (target/llvm-cov-target/debug/build/askhava-server/d308e3c918ebaf7a/out/web_chat_after_code-d308e3c918ebaf7a)\nrunning 4 tests\n##[error]The operation was canceled.\nCi failed at step: All five jobs passed\nChecks: success, Lint and slow tests: success, Python: success, Coverage: cancelled, E2e: success\n##[error]Process completed with exit code 1.",
    "last_failure": "Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings:\n1. app/privacy/src/conversation_email.rs:98 words_of resets open-quote state per line, so a multi-line quotation with the cue on a middle line is captured (The shop wrote: \"Hello,\\nmy email is shop@example.com\\nThanks\"). Carry quote state across lines; add English and Spanish multi-line cases to no_other_address_is_taken.\n2. conversation_email.rs:79-81 second-address check ignores spelled-out addresses (kid at gmail.com, kid at gmail dot com) that scrub::mark_spelled_emails (scrub.rs:1042) recognises; D-5996 says any second address refuses. Refuse on a spelled run too; add both cases as tests.\n3. conversation_email.rs:87 forwarded() only blocks > and Fwd:; FW: and Re: and Spanish RV: are taken. Add FW:/RV: or log a decision.\nre-queued after plan fix D-6292: PR #1649 merged: capture rule narrowed to a whole-message allowlist (Fable); continue from claude/wip/T862-a3",
    "history": [
     {
@@ -126412,13 +126412,54 @@
      "model": "claude-opus-5-5",
      "model_evidence_count": 43,
      "head_sha": "ce9c7dbdf199f1935b7ce9655676a2bb094c6fbf",
-     "pr": null,
-     "checks": null,
+     "pr": 1658,
+     "checks": [
+      {
+       "name": "Ci",
+       "conclusion": "failure"
+      },
+      {
+       "name": "Python",
+       "conclusion": "success"
+      },
+      {
+       "name": "Lint and slow tests",
+       "conclusion": "success"
+      },
+      {
+       "name": "Coverage",
+       "conclusion": "cancelled"
+      },
+      {
+       "name": "E2e",
+       "conclusion": "success"
+      },
+      {
+       "name": "Checks",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ally",
+       "conclusion": "success"
+      },
+      {
+       "name": "CodeRabbit",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "Twin",
+       "conclusion": "success"
+      },
+      {
+       "name": "auto-pr",
+       "conclusion": "success"
+      }
+     ],
      "reviewer_model": "claude-opus-5-5",
      "path_check_ok": true,
      "started_at": "2026-12-01T15:15:54Z",
      "ended_at": "2026-12-01T16:14:44Z",
-     "result": "MERGE_PENDING",
+     "result": "check_failed",
      "usage": {
       "worker": {
        "tokens": 1451184,
@@ -130027,7 +130068,7 @@
     "T903",
     "T904"
    ],
-   "status": "MERGE_PENDING",
+   "status": "DONE",
    "attempts": 0,
    "slug": "merge-wait-skip",
    "type": "harness",
@@ -130068,13 +130109,70 @@
      "model": "claude-opus-5-5",
      "model_evidence_count": 70,
      "head_sha": "fe16e45a2315dfa14b384069b06c0e869135bb83",
-     "pr": null,
-     "checks": null,
+     "pr": 1659,
+     "checks": [
+      {
+       "name": "backup lane ${{ needs.gate.outputs.lane }}",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "keeper",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "gate",
+       "conclusion": "success"
+      },
+      {
+       "name": "Governance",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ci",
+       "conclusion": "success"
+      },
+      {
+       "name": "CodeRabbit",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "Python",
+       "conclusion": "success"
+      },
+      {
+       "name": "E2e",
+       "conclusion": "success"
+      },
+      {
+       "name": "Checks",
+       "conclusion": "success"
+      },
+      {
+       "name": "Lint and slow tests",
+       "conclusion": "success"
+      },
+      {
+       "name": "Coverage",
+       "conclusion": "success"
+      },
+      {
+       "name": "auto-pr",
+       "conclusion": "success"
+      },
+      {
+       "name": "Twin",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ally",
+       "conclusion": "success"
+      }
+     ],
      "reviewer_model": "claude-opus-5-5",
      "path_check_ok": true,
      "started_at": "2026-12-01T15:43:32Z",
      "ended_at": "2026-12-01T16:30:04Z",
-     "result": "MERGE_PENDING",
+     "result": "done",
      "usage": {
       "worker": {
        "tokens": 2258624,
@@ -130109,7 +130207,17 @@
     }
    ],
    "update_waiting_since": null,
-   "update_push_failures": null
+   "update_push_failures": null,
+   "merged_sha": "4ce33f5a6c46225037fef8bfddcba7cbea4e3206",
+   "merged_at": "2026-12-01T17:09:01Z",
+   "files": [
+    ".github/workflows/backup-runner.yml",
+    "docs/architecture.md",
+    "docs/decisions.md",
+    "kit/prompts/T921.md",
+    "runner/merge_wait.py",
+    "tests/test_runner_merge_wait.py"
+   ]
   },
   {
    "id": "T903",
@@ -144207,7 +144315,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T17:07:30Z",
+ "updated_at": "2026-12-01T17:13:24Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -144305,7 +144413,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "95de1bdc3c7b5ce01516adf5c1f789e0453f61c8",
+ "runner_sha": "4ce33f5a6c46225037fef8bfddcba7cbea4e3206",
  "starter": "actions",
  "smoke_runs": [
   {
