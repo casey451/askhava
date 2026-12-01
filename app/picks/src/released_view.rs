@@ -128,7 +128,7 @@ pub async fn released_view(
 /// D-6238 (PICK-024, BIZ-043, PRIV-005): in transaction `tx`, bounds every lock wait by
 /// [`AUTHORIZE_WAIT`], share-locks pick `pick`'s row, then (through
 /// `businesses::api::lock_member_seat`) the person's member row, and answers [`viewable`]'s
-/// binding decided on the locked seat. Lock order payment, pick, job, member: this takes the
+/// binding decided on the locked seat (an unknown pick has no binding). Lock order payment, pick, job, member: this takes the
 /// last two it needs (pick, member) in that order.
 async fn authorize(
     tx: &mut PgConnection,
@@ -139,13 +139,10 @@ async fn authorize(
         .execute(&mut *tx)
         .await
         .map_err(|_| PicksError::Database)?;
-    let locked = sqlx::query_scalar!("SELECT id FROM picks.pick WHERE id = $1 FOR SHARE", pick)
+    sqlx::query_scalar!("SELECT id FROM picks.pick WHERE id = $1 FOR SHARE", pick)
         .fetch_optional(&mut *tx)
         .await
         .map_err(|_| PicksError::Database)?;
-    if locked.is_none() {
-        return Ok(None);
-    }
     decide(tx, who, pick, true).await
 }
 
