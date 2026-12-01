@@ -1,0 +1,1 @@
+Checked on main d5637aa3 with the TESTS-13 journey drafts (j1_full*, j2_full*, keyed.ts, j2.ts) in place, since these specs build on them: `npx tsc --noEmit` passes and `npx eslint` reports no problems on every file. Not run here: the journeys need the keyed binary and run in CI (E2e, Ally).

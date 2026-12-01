@@ -1,0 +1,168 @@
+/// <reference types="node" />
+// T852 J1, TD-INT-50, TD-PRIV-02, TD-BIZ-22/25; TXT-002/039, D-436, D-5836,
+// D-5848, D-5918, D-6187. Fake data only; queued homeowner texts, never carrier delivery required.
+import { randomUUID } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import type { Page } from "@playwright/test";
+import { test, expect } from "./fixtures";
+import { journey, start, say, messages, jobOf, text, type Journey } from "./j1_full";
+import { keyedUrl, psql } from "./keyed";
+import { ownerCode, signInOwner } from "./owner_session";
+import { STAND_IN } from "./j2";
+
+test.setTimeout(240_000);
+const BRAND = JSON.parse(readFileSync("app/core/data/brand.json", "utf8")) as { short_name: string; display_name: string; domain: string };
+const ES = JSON.parse(readFileSync("app/messaging/templates/es.json", "utf8")) as Record<string, { text: string }>;
+
+/** Open the served owner switch after a real fresh factor. */
+async function settings(p: Page): Promise<void> {
+  await signInOwner(p, keyedUrl());
+  await p.getByLabel("Code", { exact: true }).fill(await ownerCode());
+  await p.getByRole("button", { name: "Check code" }).click();
+  await expect(p.locator("#step-up-done")).toContainText("That worked");
+  await p.goto(`${keyedUrl()}/owner/settings`);
+}
+
+/** Enable via the served form with clearly synthetic test-only facts, not launch approval. */
+async function spanishOn(p: Page, at: string): Promise<void> {
+  const day = at.slice(0, 10);
+  const versions = await p.locator("#spanish-versions-list li").allTextContents();
+  expect(versions.length).toBeGreaterThan(0);
+  await p.locator("#spanish-reviewed-on").fill(day);
+  await p.locator("#spanish-reviewer").fill("Zelda synthetic test reviewer");
+  await p.locator("#spanish-versions").fill(versions.join("\n"));
+  await p.locator("#spanish-note-on").fill(day);
+  await p.locator("#spanish-note-reference").fill("TEST-FIXTURE-ONLY");
+  await p.locator("#spanish-sample").fill("Laftly: Recibido. Ahora, unas preguntas.");
+  await p.getByRole("button", { name: "Turn Spanish conversations on" }).click();
+  // BLOCKED if the served page refuses the synthetic review facts; never mutate the switch directly.
+  await expect(p.locator("#spanish-state"), "PLAN GAP: owner_settings.html:52-79 if fixture review refused").toContainText("are on");
+}
+
+/** Initial matching business only, modeled on intake_order_paths.spec.ts:37-61; no job rows. */
+function candidate(category: string, kind: string, cls: string, at: string): string {
+  const id = randomUUID();
+  const license = `ROC${String(100000 + Math.floor(Math.random() * 899999))}`;
+  psql(`INSERT INTO licensing.list_import (source,list_date,rows_recorded,rows_skipped)
+    SELECT 'roc', ('${at}'::timestamptz AT TIME ZONE 'America/Phoenix')::date,0,0 WHERE NOT EXISTS (SELECT 1 FROM licensing.list_import WHERE source='roc')`);
+  psql(`WITH b AS (INSERT INTO businesses.business (id,status,created_at,status_changed_at,speaks_spanish) VALUES ('${id}','active','${at}','${at}',true) RETURNING id),
+    m AS (INSERT INTO businesses.team_member (business_id,mailbox_id,is_owner,cards_and_quotes,confirm_and_billing,added_at) SELECT id,gen_random_uuid(),true,true,true,'${at}' FROM b),
+    w AS (INSERT INTO businesses.welcome (business_id,requested_at,sent_at) SELECT id,'${at}','${at}' FROM b),
+    n AS (INSERT INTO businesses.business_name (business_id,business_name,changed_at) SELECT id,'Example T852 ${id}','${at}' FROM b),
+    t AS (INSERT INTO businesses.town (business_id,town) SELECT id,'lake_havasu_city' FROM b),
+    c AS (INSERT INTO businesses.job_type_choice (business_id,category,job_type) SELECT id,'${category}','${kind}' FROM b),
+    li AS (SELECT id,list_date FROM licensing.list_import WHERE source='roc' ORDER BY list_date DESC LIMIT 1),
+    ar AS (INSERT INTO licensing.agency_record (import_id,source,list_date,license_number,class_code,status) SELECT id,'roc',list_date,'${license}','${cls}','active' FROM li)
+    INSERT INTO licensing.license_check (business_id,source,license_number,list_date,status,checked_at) SELECT b.id,'roc','${license}',li.list_date,'active','${at}' FROM b,li`);
+  return id;
+}
+
+/** Restore the isolated candidate, not any other business's state. */
+function retire(id: string): void {
+  psql(`UPDATE businesses.business SET status='removed', pause_reason=NULL,status_changed_at=now() WHERE id='${id}'`);
+}
+
+/** Real ZIP followed by coverage and urgency, allowing one or multiple actual eligible businesses. */
+async function zip(j: Journey): Promise<void> {
+  await text(j, "86403");
+  const fresh = (await messages(j)).filter((m) => !j.seen.has(m.id));
+  fresh.forEach((m) => j.seen.add(m.id));
+  expect(fresh.length).toBe(2);
+  expect(fresh.filter((m) => /^coverage_count_(one|many)$/.test(m.template))).toHaveLength(1);
+  expect(fresh.filter((m) => m.template === "how_soon")).toHaveLength(1);
+  j.job = jobOf(j);
+}
+
+/** Positive audit, vault and outbox evidence, exact no-charge reconciliation for a partial journey. */
+async function closingNoCharge(j: Journey): Promise<void> {
+  const m = await messages(j);
+  expect(m.length).toBeGreaterThan(2);
+  expect(m.every((x) => x.key.length > 0)).toBe(true);
+  expect(new Set(m.map((x) => x.key)).size).toBe(m.length);
+  expect(psql(`SELECT count(*) FROM (SELECT template_id,recipient_id,subject_ids FROM messaging.outbox WHERE recipient_id='${j.contact}' GROUP BY 1,2,3 HAVING count(*)>1) d`)).toBe("0");
+  expect(psql(`SELECT count(*) FROM ops.audit_log WHERE subject_kind='jobs.job' AND subject_id='${j.job}' AND action='created'`)).toBe("1");
+  const moves = psql(`SELECT from_status || '|' || to_status FROM jobs.status_history WHERE job_id='${j.job}' ORDER BY id`);
+  expect(psql(`SELECT from_status || '|' || to_status FROM ops.audit_log WHERE subject_kind='jobs.job' AND subject_id='${j.job}' AND from_status IS NOT NULL ORDER BY id`)).toBe(moves);
+  expect(psql(`SELECT count(*) FROM payments.ledger_entry WHERE job_id='${j.job}'`)).toBe("0");
+  expect(psql(`SELECT count(*) FROM picks.pick WHERE job_id='${j.job}'`)).toBe("0");
+  expect(psql(`SELECT count(*) FROM payments.pick_intent WHERE job_id='${j.job}'`)).toBe("0");
+  const r = await j.page.request.get(`${STAND_IN}/stripe/v1/charges?limit=100`, { headers: { authorization: "Bearer sk_test_e2ee2ee2ee2e" } });
+  expect(r.status()).toBe(200);
+  const charges = await r.json() as { data: { metadata?: { pick_id?: string } }[]; has_more: boolean };
+  expect(Array.isArray(charges.data)).toBe(true);
+  expect(charges.has_more).toBe(false);
+  const picks = psql(`SELECT id FROM picks.pick WHERE job_id='${j.job}'`).split("\n").filter(Boolean);
+  expect(charges.data.filter((c) => picks.includes(c.metadata?.pick_id ?? ""))).toHaveLength(0);
+  expect(psql(`SELECT count(*) FROM privacy.contact WHERE id='${j.contact}' AND phone IS NOT NULL`)).toBe("1");
+  const dump = spawnSync("pg_dump", [process.env.DATABASE_URL ?? "", "--data-only"], { encoding: "utf8", maxBuffer: 1 << 28 });
+  expect(dump.status).toBe(0);
+  for (const sentinel of [j.from, j.from.slice(2)]) expect(dump.stdout.includes(sentinel), "sentinel outside vault").toBe(false);
+  // BLOCKED: T222 closing proof also needs web/worker log access, not exposed by this harness.
+}
+
+/** Check that every queued row in this Spanish slice is localized, with exact fixed-text pins. */
+async function spanishEvidence(j: Journey): Promise<void> {
+  const m = await messages(j);
+  expect(m.length).toBeGreaterThanOrEqual(4);
+  expect(psql(`SELECT language FROM intake.conversation WHERE id='${j.conversation}'`)).toBe("es");
+  const exact = ES.consent?.text;
+  if (!exact) throw new Error("Spanish consent template missing");
+  const consent = exact.replaceAll("{brand_short}", BRAND.short_name).replaceAll("{brand}", BRAND.display_name).replaceAll("{domain}", BRAND.domain);
+  expect(m.find((x) => x.template === "consent")?.body).toBe(consent);
+  expect(m.find((x) => x.template === "zip_question")?.body).toContain("¿Cuál es el código postal de donde es el trabajo?");
+  expect(m.find((x) => x.template === "how_soon")?.body).toContain("¿Para cuándo lo necesita?");
+  expect(m.find((x) => /^coverage_count_(one|many)$/.test(x.template))?.body).toContain("Listo. Vamos a enviar su solicitud");
+  expect(m.some((x) => x.template === "spanish_not_yet")).toBe(false);
+  // zip_question is intake-local copy (zip_step.rs:40), not in es.json; language metadata can be NULL for such rows.
+  expect(psql(`SELECT count(*) FROM messaging.outbox WHERE recipient_id='${j.contact}' AND language='en'`)).toBe("0");
+}
+
+test("TXT-002 TXT-039 Spanish homeowner, served switch and exact localized intake", async ({ page, control, browser }) => {
+  const owner = await browser.newContext();
+  const p = await owner.newPage();
+  const j = journey(page, control, "+19285550164", "Zelda", "19 Test St");
+  const id = candidate("hvac_repair", "AC not cooling", "R-39", await control.now());
+  let wasOn: boolean | undefined;
+  try {
+    await settings(p);
+    wasOn = (await p.locator("#spanish-state").innerText()).includes("are on");
+    if (!wasOn) await spanishOn(p, await control.now());
+    await start(j, "Mi aire acondicionado no enfría");
+    await zip(j);
+    await spanishEvidence(j);
+    await closingNoCharge(j);
+    // BLOCKED: TESTS-13 j1_full.ts:137-188 hardcodes English question/coverage/summary assertions;
+    // there is no localized core driver. Require a locale seam before continuing, never copy the core.
+    throw new Error("PLAN GAP: j1_full.ts:137-188 requires locale-aware full-journey assertions");
+  } finally {
+    if (wasOn === false) {
+      await settings(p);
+      const off = p.getByRole("button", { name: "Turn Spanish conversations off" });
+      if (await off.isVisible()) await off.click();
+      await expect(p.locator("#spanish-state")).toContainText("are off");
+    }
+    retire(id);
+    await owner.close();
+  }
+});
+
+for (const v of [
+  { phrase: "pipe burst", from: "+19285550165", category: "plumbing_repair", kind: "leak repair", cls: "R-37" },
+  { phrase: "AC died, 92 inside", from: "+19285550166", category: "hvac_repair", kind: "AC not cooling", cls: "R-39" },
+]) {
+  test(`D-436 TD-INT-50 ${v.phrase}: no safety text; urgent choice`, async ({ page, control }) => {
+    const j = journey(page, control, v.from, "Zelda", "20 Test St");
+    const id = candidate(v.category, v.kind, v.cls, await control.now());
+    try {
+      await start(j, v.phrase);
+      await zip(j);
+      // start() moves to daytime; exact fresh reply guards against the wrong safety path.
+      await say(j, "1", ["emergency_choice"]);
+      expect((await messages(j)).some((x) => /emergency_911|heat|safety/.test(x.template))).toBe(false);
+      expect(psql(`SELECT count(*) FROM intake.emergency_event WHERE conversation_id='${j.conversation}'`)).toBe("0");
+      expect(psql(`SELECT category FROM jobs.job_facts WHERE job_id='${j.job}' ORDER BY seq DESC LIMIT 1`)).toBe(v.category);
+      await closingNoCharge(j);
+    } finally { retire(id); }
+  });
+}
