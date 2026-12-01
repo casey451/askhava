@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T16:17:54Z by runner c6f33ae4b6ae (actions).
+Updated 2026-12-01T16:27:54Z by runner d808b92dde48 (actions).
 
-**Building: T902 in progress since 15:43Z; 736 of 873 done; week 66% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T902 in progress since 15:43Z; 737 of 873 done; week 66% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 736 of 873 build tasks (owner gates not counted)
+- **Tasks done:** 737 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T902 claimed 15:43Z, lease until 19:01Z
 - **Week:** 66% used, 62.6M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:17Z, 0 min before this update
+- **Last run:** 16:18Z, 9 min before this update
 - **Keeper:** last ran 16:17Z, next wake 19:03Z
 
 ## Needs attention
@@ -27,7 +27,7 @@ Updated 2026-12-01T16:17:54Z by runner c6f33ae4b6ae (actions).
 |---|---|---|---|---|---|---|
 | T862 | privacy: the email she types in her own conversation is kept | MERGE_PENDING | 4 | 58 min | 16:14Z | Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings: / 1. app/privacy/ |
 | T849 | server: the e2e web binary serves J1/J2 business time from t | BLOCKED | 8 | 46 min | 15:27Z | PLAN GAP: tests/e2e/j3.ts:323-325 (owned by T118, T841, T847, T890; not T849) takes `mark` from the database's real time |
-| T923 | messaging and intake: CR-TEXT-RULES send-path and quiet-hour | MERGE_PENDING | 3 | 63 min | 15:13Z | Budget stop after the fix round. Reviewer 1 finding (fixed in c833f0e74, not re-reviewed): app/intake/src/handlers.rs te |
+| T923 | messaging and intake: CR-TEXT-RULES send-path and quiet-hour | done | 3 | 63 min | 15:13Z | Budget stop after the fix round. Reviewer 1 finding (fixed in c833f0e74, not re-reviewed): app/intake/src/handlers.rs te |
 | T919 | intake: the own-age stop keeps the lowest corrected tier and | done | 5 | 100 min | 14:25Z | Second reviewer (head 2da652121e445298fcb2769b9ef259897066e043) FINDINGS: new missed stops (child passes as adult; main  |
 | T893 | intake: the web page's ZIP step checks the chat session befo | done | 1 | 51 min | 13:34Z |  |
 | T941 | tests: J3's safe-mode STOP step counts opt-outs and confirma | done | 2 | 64 min | 12:57Z | PLAN GAP: outside ownership: kit/prompts/T941.md. The T941 edit rewrites tests/e2e/j3.ts:323 (`const mark = psql("SELECT |
@@ -61,7 +61,6 @@ Updated 2026-12-01T16:17:54Z by runner c6f33ae4b6ae (actions).
 | T890 | e2e (harness): j1_homeowner in `late`, `ownerSql` dated at ` | done | 1 | 83 min | 19:00Z |  |
 | T917 | privacy: the scrubber's age guard never lets a phone or addr | QUEUED | 1 | 66 min | 18:32Z |  |
 | T898 | intake: the INT-038 age check reads every own-age and school | done | 2 | 57 min | 16:46Z | Second reviewer (head 5ed57f061ff6e5aa60039ffefa03b0a4d6eea025) finding: app/intake/src/age.rs:601 (strict_end) and AFTE |
-| T904 | runner (harness): the hand-off carries effort for the worker | done | 1 | 37 min | 16:19Z |  |
 
 ### Plan and harness merges on main
 - 12:54Z Plan: PF-NEXT8I fixes, T862 allowlist, T923 finish plan, STEPUP closed (D-6292 to D-6297) (#1649)
@@ -87,8 +86,8 @@ Updated 2026-12-01T16:17:54Z by runner c6f33ae4b6ae (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 433 of 736 (58.8%) · partial 294 · unstarted 9
-**Tasks merged (throughput only):** 736 of 873
+**Requirements verified:** 435 of 736 (59.1%) · partial 292 · unstarted 9
+**Tasks merged (throughput only):** 737 of 873
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -105,7 +104,7 @@ Updated 2026-12-01T16:17:54Z by runner c6f33ae4b6ae (actions).
 | messaging | 24 | 21 | 0 | 45 |
 | ops-recovery | 36 | 17 | 1 | 54 |
 | privacy | 8 | 23 | 0 | 31 |
-| quiet-hours | 2 | 7 | 0 | 9 |
+| quiet-hours | 4 | 5 | 0 | 9 |
 | quotes-pick | 35 | 21 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
 | security | 21 | 31 | 3 | 55 |
@@ -124,7 +123,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 379 of 443 done
+- stage 5: 380 of 443 done
 - stage 6: 0 of 78 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
