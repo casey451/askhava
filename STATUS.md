@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-01T06:03:46Z by runner d705209787c5 (actions).
+Updated 2026-12-01T06:04:24Z by runner d705209787c5 (actions).
 
 **Building: T937 in progress since 05:52Z; 726 of 872 done; week 62% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 726 of 872 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T937 claimed 05:52Z, lease until 09:01Z; lane 2: T938 claimed 05:28Z, lease until 08:55Z; lane 3: T915 claimed 05:10Z, lease until 08:32Z
+- **Lane:** lane 1: T937 claimed 05:52Z, lease until 09:01Z; lane 2: T938 claimed 05:28Z, lease until 08:55Z
 - **Week:** 62% used, 68.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 06:02Z, 1 min before this update
 - **Keeper:** last ran 05:42Z, next wake 06:02Z
@@ -20,9 +20,10 @@ Updated 2026-12-01T06:03:46Z by runner d705209787c5 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T915 | Harness: signed synthetic MMS and a worker fetch confined to | MERGE_PENDING | 1 | 53 min | 06:03Z | merging main into the reviewed head conflicts in kit/prompts/T915.md; a resync merges it in on this attempt (D-891) |
 | T849 | server: the e2e web binary serves J1/J2 business time from t | BLOCKED | 7 | 26 min | 05:39Z | PLAN GAP: tests/e2e/j3.ts:323-325 (owned by T118, T841, T847, T890; not T849) takes `mark` from the database's real time |
 | T923 | messaging and intake: CR-TEXT-RULES send-path and quiet-hour | BLOCKED | 1 | 39 min | 05:15Z | PLAN GAP: outside ownership: tests/integration/tests/pick_ended.rs, tests/integration/tests/pick_lapsed_email.rs, tests/ |
-| T915 | Harness: signed synthetic MMS and a worker fetch confined to | resync | 1 | 64 min | 05:00Z | merging main into the reviewed head conflicts in kit/prompts/T915.md; a resync merges it in on this attempt (D-891) |
+| T915 | Harness: signed synthetic MMS and a worker fetch confined to | resync | 1 | 64 min | 05:00Z |  |
 | T927 | quotes: CR-MONEY M02, the quote writer takes the job lock be | done | 1 | 52 min | 04:32Z |  |
 | T919 | intake: the own-age stop keeps the lowest corrected tier and | BLOCKED | 3 | 41 min | 03:02Z | Second reviewer (head 2da652121e445298fcb2769b9ef259897066e043) FINDINGS: new missed stops (child passes as adult; main  |
 | T922 | messaging, intake and server: CR-TEXT-RULES consent and opt- | done | 2 | 91 min | 02:57Z | review_missing on fa1a3f0a3477 (D-3728): not proven reviewed or worker-made / (b) c6c83ebd1016 T922 review: D-6217 state |
@@ -116,7 +117,6 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T937 (lease until 2026-12-01T09:01:58Z)
 - lane 2: T938 (lease until 2026-12-01T08:55:05Z)
-- lane 3: T915 (lease until 2026-12-01T08:32:29Z)
 
 ## Last usage reading
-- {"task": "T849", "at": "2026-12-01T05:39:24Z", "input_tokens": 94, "cache_creation_input_tokens": 79813, "cache_read_input_tokens": 2015687, "output_tokens": 15047}
+- {"task": "T915", "at": "2026-12-01T06:03:44Z", "cache_read_input_tokens": 836405, "input_tokens": 51, "cache_creation_input_tokens": 70138, "output_tokens": 9146}
