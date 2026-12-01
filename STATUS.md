@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-01T16:30:40Z by runner fe16e45a2315 (actions).
+Updated 2026-12-01T16:30:55Z by runner fe16e45a2315 (actions).
 
-**Building: T902 in progress since 15:43Z; 737 of 873 done; week 66% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 16:30Z; 737 of 873 done; week 66% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 737 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T902 claimed 15:43Z, lease until 19:01Z
+- **Lane:** idle since 16:30Z (no task in progress)
 - **Week:** 66% used, 62.6M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 16:30Z, 0 min before this update
 - **Keeper:** last ran 16:29Z, next wake 16:49Z
@@ -25,6 +25,7 @@ Updated 2026-12-01T16:30:40Z by runner fe16e45a2315 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T902 | runner (harness): the gate skips the auto-merge wait when th | MERGE_PENDING | 1 | 46 min | 16:30Z |  |
 | T862 | privacy: the email she types in her own conversation is kept | MERGE_PENDING | 4 | 58 min | 16:14Z | Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings: / 1. app/privacy/ |
 | T849 | server: the e2e web binary serves J1/J2 business time from t | BLOCKED | 8 | 46 min | 15:27Z | PLAN GAP: tests/e2e/j3.ts:323-325 (owned by T118, T841, T847, T890; not T849) takes `mark` from the database's real time |
 | T923 | messaging and intake: CR-TEXT-RULES send-path and quiet-hour | done | 3 | 63 min | 15:13Z | Budget stop after the fix round. Reviewer 1 finding (fixed in c833f0e74, not re-reviewed): app/intake/src/handlers.rs te |
@@ -130,7 +131,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T902 (lease until 2026-12-01T19:01:38Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T862", "at": "2026-12-01T16:14:44Z", "output_tokens": 28694, "cache_creation_input_tokens": 118474, "cache_read_input_tokens": 2140895, "input_tokens": 83}
+- {"task": "T902", "at": "2026-12-01T16:30:04Z", "cache_read_input_tokens": 2561319, "output_tokens": 27070, "cache_creation_input_tokens": 111634, "input_tokens": 93}
