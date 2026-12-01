@@ -16780,7 +16780,8 @@
     "D-5664",
     "D-5836",
     "D-5848",
-    "D-5918"
+    "D-5918",
+    "D-6224"
    ],
    "cites": [],
    "budget": {
@@ -16794,7 +16795,8 @@
     "Ally"
    ],
    "branch": "claude/task/T533-journeys-web-email",
-   "prompt": "kit/prompts/T533.md"
+   "prompt": "kit/prompts/T533.md",
+   "acceptance": "D-6224: step 1 is done ahead. ChatGPT drafted this task's spec files (`docs/handoff/drafts/TESTS-17/j1_j2_web_email.spec.ts.txt`); on main, with the TESTS-13 journey drafts in place, they pass `tsc --noEmit` and eslint, and they run only in CI (`docs/handoff/drafts/TESTS-17/run-results-on-main.txt`; helper names from T222's and T851's drafts, so align the imports with the merged journeys). Copy each to its owned path, check every step against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix what fails in CI. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T532",
@@ -16840,7 +16842,8 @@
     "D-3889",
     "D-3892",
     "D-5836",
-    "D-5918"
+    "D-5918",
+    "D-6224"
    ],
    "cites": [],
    "budget": {
@@ -16854,7 +16857,8 @@
     "Ally"
    ],
    "branch": "claude/task/T532-journeys-full-keyboard",
-   "prompt": "kit/prompts/T532.md"
+   "prompt": "kit/prompts/T532.md",
+   "acceptance": "D-6224: step 1 is done ahead. ChatGPT drafted this task's spec files (`docs/handoff/drafts/TESTS-16/j_full_keyboard.spec.ts.txt`); on main, with the TESTS-13 journey drafts in place, they pass `tsc --noEmit` and eslint, and they run only in CI (`docs/handoff/drafts/TESTS-16/run-results-on-main.txt`; helper names from T222's and T851's drafts, so align the imports with the merged journeys). Copy each to its owned path, check every step against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix what fails in CI. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T104",
@@ -31776,7 +31780,8 @@
     "D-3893",
     "D-5553",
     "D-5657",
-    "D-5716"
+    "D-5716",
+    "D-6224"
    ],
    "cites": [],
    "budget": {
@@ -31790,7 +31795,8 @@
     "Ally"
    ],
    "branch": "claude/task/T119-e2e-j4-outage",
-   "prompt": "kit/prompts/T119.md"
+   "prompt": "kit/prompts/T119.md",
+   "acceptance": "D-6224: step 1 is done ahead. ChatGPT drafted this task's spec files (`docs/handoff/drafts/TESTS-17/j4_outage.spec.ts.txt`, `docs/handoff/drafts/TESTS-17/j4_keyboard.spec.ts.txt`, `docs/handoff/drafts/TESTS-17/j4.ts.txt`, `docs/handoff/drafts/TESTS-17/webserver.ts.txt`); on main, with the TESTS-13 journey drafts in place, they pass `tsc --noEmit` and eslint, and they run only in CI (`docs/handoff/drafts/TESTS-17/run-results-on-main.txt`; helper names from T222's and T851's drafts, so align the imports with the merged journeys). Copy each to its owned path, check every step against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix what fails in CI. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T120",
@@ -55960,7 +55966,8 @@
     "D-5836",
     "D-5848",
     "D-5918",
-    "D-6187"
+    "D-6187",
+    "D-6224"
    ],
    "cites": [],
    "budget": {
@@ -55975,7 +55982,7 @@
    ],
    "branch": "claude/task/T852-journey-j1-variants",
    "prompt": "kit/prompts/T852.md",
-   "acceptance": "`docs/handoff/drafts/T852.md` is an unrun implementation draft (DRAFTS-16, D-6187, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6187 (DRAFTS-16 852-01, 852-02): the harness sets no homeowner number, so a homeowner text is proven by the row the app queued in `messaging.outbox` (body from the row or the fake carrier by MessageKey), as T222 and `tests/e2e/j1_homeowner.spec.ts:9` do; carrier delivery is not required. For the urgent variants (b) and (c), the positive status evidence is either the request's creation audit row or the audited transitions of driving on through the served emergency path; never a fabricated transition."
+   "acceptance": "`docs/handoff/drafts/T852.md` is an unrun implementation draft (DRAFTS-16, D-6187, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6187 (DRAFTS-16 852-01, 852-02): the harness sets no homeowner number, so a homeowner text is proven by the row the app queued in `messaging.outbox` (body from the row or the fake carrier by MessageKey), as T222 and `tests/e2e/j1_homeowner.spec.ts:9` do; carrier delivery is not required. For the urgent variants (b) and (c), the positive status evidence is either the request's creation audit row or the audited transitions of driving on through the served emergency path; never a fabricated transition. D-6224: step 1 is done ahead. ChatGPT drafted this task's spec files (`docs/handoff/drafts/TESTS-16/j1_full_variants.spec.ts.txt`); on main, with the TESTS-13 journey drafts in place, they pass `tsc --noEmit` and eslint, and they run only in CI (`docs/handoff/drafts/TESTS-16/run-results-on-main.txt`; helper names from T222's and T851's drafts, so align the imports with the merged journeys). Copy each to its owned path, check every step against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix what fails in CI. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T853",
@@ -56028,7 +56035,8 @@
     "D-5836",
     "D-5848",
     "D-5918",
-    "D-6187"
+    "D-6187",
+    "D-6224"
    ],
    "cites": [],
    "budget": {
@@ -56043,7 +56051,7 @@
    ],
    "branch": "claude/task/T853-journey-j2-variants",
    "prompt": "kit/prompts/T853.md",
-   "acceptance": "`docs/handoff/drafts/T853.md` is an unrun implementation draft (DRAFTS-16, D-6187, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6187 (853-01): T920 gives the keyed binary and worker a fake business sending number; business texting is turned on only through the served owner control and restored after."
+   "acceptance": "`docs/handoff/drafts/T853.md` is an unrun implementation draft (DRAFTS-16, D-6187, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6187 (853-01): T920 gives the keyed binary and worker a fake business sending number; business texting is turned on only through the served owner control and restored after. D-6224: step 1 is done ahead. ChatGPT drafted this task's spec files (`docs/handoff/drafts/TESTS-16/j2_full_variants.spec.ts.txt`); on main, with the TESTS-13 journey drafts in place, they pass `tsc --noEmit` and eslint, and they run only in CI (`docs/handoff/drafts/TESTS-16/run-results-on-main.txt`; helper names from T222's and T851's drafts, so align the imports with the merged journeys). Copy each to its owned path, check every step against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix what fails in CI. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T854",
