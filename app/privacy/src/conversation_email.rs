@@ -30,7 +30,7 @@ use sqlx::{Acquire, PgConnection};
 use crate::api::HomeownerSessionProof;
 use crate::business_contacts::bare_address;
 use crate::models::{Field, Purpose, Reader, VaultError, grant_for};
-use crate::scrub::{at_keys, normalize};
+use crate::scrub::{at_keys, normalize, spells_email};
 use crate::vault::{Vault, count_read, db_err, ensure_bare};
 
 /// The audit action of a stored conversation address (PICK-029, INT-012).
@@ -45,6 +45,16 @@ const CUES: [&[&str]; 4] = [
     &["mi", "correo", "es"],
     &["mi", "correo", "electronico", "es"],
 ];
+
+/// The line breaks the scrubber splits on (`scrub::tokenize`), so a `>` or `Fwd:` line here is the
+/// scrubber's line too.
+const LINE_BREAKS: [char; 7] = [
+    '\n', '\r', '\u{b}', '\u{c}', '\u{85}', '\u{2028}', '\u{2029}',
+];
+
+/// The leads of a forwarded or replied line, lower-cased: English `Fwd:`, `FW:`, `Re:` and
+/// Spanish `RV:` (reenviado), D-6091, D-5958.
+const FORWARD_LEADS: [&str; 4] = ["fwd:", "fw:", "re:", "rv:"];
 
 /// The quotation marks that put a cue inside a quote (D-6091); a `'` counts only at a word's
 /// start or end ([`single_marks`]).
@@ -62,47 +72,53 @@ impl ConversationAddress {
     }
 }
 
-/// INT-012, PICK-029, D-5848, D-5996, D-6091: her own address in `raw`, taken only when one
-/// well-formed address is the next token after an INT-012 cue (English or Spanish, case- and
+/// INT-012, PICK-029, D-5848, D-5996, D-6091, D-6240: her own address in `raw`, taken only when
+/// one well-formed address is the next token after an INT-012 cue (English or Spanish, case- and
 /// accent-insensitive, whole words, an optional `:`), the cue and address outside quotation marks
-/// (double or single, curly or straight) and not on a line starting with `>` or `Fwd:`. `None` too
-/// when any of `raw`'s scrubber keys (`scrub::at_keys`) is not that same address, well formed or
-/// not ("a@x.test, cc b@x.test,c@x.test", "Kid<kid@x.test>"), so a forwarded or third-party
-/// address never gets her pick code.
+/// and not on a line starting with `>`, `Fwd:`, `FW:`, `Re:` or `RV:`. A double quote runs across
+/// line breaks until it closes, or to the end of the message; a single quote counts only within
+/// its line ([`words_of`]). `None` too when any of `raw`'s scrubber keys (`scrub::at_keys`) is not
+/// that same address, well formed or not ("a@x.test, cc b@x.test,c@x.test", "Kid<kid@x.test>"),
+/// or when the scrub finds a spelled-out address ("kid at gmail dot com",
+/// `scrub::spells_email`), so a forwarded or third-party address never gets her pick code.
 fn typed_address(raw: &str) -> Option<SecretString> {
     let text = normalize(raw);
-    let next = text
-        .lines()
-        .filter(|line| !forwarded(line))
-        .find_map(cued_next)?;
-    let cued = shaped(next.trim_end_matches(['.', ',', ';', '!', '?']))?;
-    let alone = at_keys(raw).iter().all(|key| {
-        shaped(key.expose_secret()).is_some_and(|k| k.expose_secret() == cued.expose_secret())
-    });
+    let mut double = false;
+    let mut next = None;
+    for line in text.split(LINE_BREAKS) {
+        let words = words_of(line, &mut double);
+        if next.is_none() && !forwarded(line) {
+            next = cued_next(&words);
+        }
+    }
+    let cued = shaped(next?.trim_end_matches(['.', ',', ';', '!', '?']))?;
+    let alone = !spells_email(raw)
+        && at_keys(raw).iter().all(|key| {
+            shaped(key.expose_secret()).is_some_and(|k| k.expose_secret() == cued.expose_secret())
+        });
     alone.then_some(cued)
 }
 
-/// Whether `line` is a quoted or forwarded line (`>` or `Fwd:` first), whose cue is no cue
-/// (D-6091).
+/// Whether `line` is a quoted, forwarded or replied line (`>`, `Fwd:`, `FW:`, `Re:` or Spanish
+/// `RV:` first, any case), whose cue is no cue (D-6091, D-5958).
 fn forwarded(line: &str) -> bool {
-    let start = line.trim_start();
-    start.starts_with('>')
-        || start
-            .get(..4)
-            .is_some_and(|lead| lead.eq_ignore_ascii_case("fwd:"))
+    let start = line.trim_start().to_ascii_lowercase();
+    start.starts_with('>') || FORWARD_LEADS.iter().any(|lead| start.starts_with(lead))
 }
 
-/// The folded words of `line`, each with whether it is inside or touches a quotation mark. A
+/// The folded words of `line`, each with whether it is inside or touches a quotation mark.
+/// `double` carries an open double quote in from earlier lines and out to later ones (D-6240). A
 /// `'` (curly single quotes are straight after `normalize`) opens a quote at a word's start and
-/// closes it at its end; one inside a word ("I'm") is an apostrophe, not a quote (D-6091).
-fn words_of(line: &str) -> Vec<(String, bool)> {
-    let (mut double, mut single) = (false, false);
+/// closes it at its end, within this line only; one inside a word ("I'm") is an apostrophe, not a
+/// quote (D-6091).
+fn words_of(line: &str, double: &mut bool) -> Vec<(String, bool)> {
+    let mut single = false;
     line.split_whitespace()
         .map(|token| {
             let marks = token.chars().filter(|c| QUOTES.contains(c)).count();
             let (opens, closes) = single_marks(token);
-            let quoted = double || single || marks > 0 || opens || closes;
-            double ^= marks % 2 == 1;
+            let quoted = *double || single || marks > 0 || opens || closes;
+            *double ^= marks % 2 == 1;
             single = (single || opens) && !closes;
             (fold(token), quoted)
         })
@@ -118,11 +134,10 @@ fn single_marks(token: &str) -> (bool, bool) {
     (opens, closes)
 }
 
-/// The token right after the first whole-word, unquoted cue in `line`, skipping a lone `:`; a
+/// The token right after the first whole-word, unquoted cue in a line's `words`, skipping a lone `:`; a
 /// cue's last word may carry the `:` itself ("is:"). `None` when that token is quoted.
-fn cued_next(line: &str) -> Option<String> {
-    let words = words_of(line);
-    let end = (0..words.len()).find_map(|start| cue_end(&words, start))?;
+fn cued_next(words: &[(String, bool)]) -> Option<String> {
+    let end = (0..words.len()).find_map(|start| cue_end(words, start))?;
     let mut rest = words[end..].iter().skip_while(|(w, q)| w == ":" && !q);
     let (next, quoted) = rest.next()?;
     (!quoted).then(|| next.clone())
@@ -389,6 +404,11 @@ mod tests {
             "I'm Pat and my email is pat@mail.test",
             "I\u{2019}m Pat, my email is pat@mail.test, it\u{2019}s the kids' house",
             "my email is pat@mail.test and again Pat@mail.test.",
+            "The shop said \"hello\"\nmy email is pat@mail.test",
+            "El taller dijo \u{201C}hola,\ngracias\u{201D}\nmi correo es pat@mail.test",
+            "The shop wrote 'hi,\nmy email is pat@mail.test",
+            "We meet at 5.\nmy email is pat@mail.test",
+            "Reach me here: my email is pat@mail.test",
         ] {
             assert_eq!(one(raw), pat, "{raw}");
         }
@@ -425,6 +445,17 @@ mod tests {
             "my email is \u{2018}pat@mail.test\u{2019}.",
             "my email is pat@mail.test, cc kid@mail.test,kid2@mail.test",
             "my email is pat@mail.test, cc Kid<kid@mail.test>",
+            "The shop wrote: \"Hello,\nmy email is shop@example.com\nThanks\"",
+            "El taller escribió: \"Hola,\nmi correo es taller@example.com\nGracias\"",
+            "The shop wrote: \u{201C}Hello,\nmy email is shop@example.com\u{201D}",
+            "The shop wrote: \"Hello,\nmy email is shop@example.com",
+            "my email is pat@mail.test, or kid at gmail.com",
+            "my email is pat@mail.test, or kid at gmail dot com",
+            "mi correo es pat@mail.test o hijo arroba gmail punto com",
+            "FW: my email is shop@example.com",
+            "Re: my email is shop@example.com",
+            "RV: mi correo es taller@example.com",
+            "rv: mi correo es taller@example.com",
         ] {
             assert_eq!(one(raw), None, "{raw}");
         }

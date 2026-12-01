@@ -595,6 +595,17 @@ pub(crate) fn at_keys(raw: &str) -> Vec<SecretString> {
         .collect()
 }
 
+/// Whether `raw` holds an address the scrub cuts as spelled out ("kid at gmail.com", "kid at gmail
+/// dot com", "kid @ gmail.com"), so the conversation address capture refuses a message naming a
+/// second address in any spelling (INT-012, PICK-029, D-5996).
+pub(crate) fn spells_email(raw: &str) -> bool {
+    let tokens = tokenize(&normalize(raw));
+    let guard = vec![false; tokens.len()];
+    let mut cut = vec![false; tokens.len()];
+    mark_spelled_emails(&tokens, &guard, &mut cut);
+    cut.contains(&true)
+}
+
 /// NFKC, Cf characters dropped, other-script digits as ASCII, curly apostrophes straight, the
 /// Unicode hyphens, en and em dashes and minus sign as `-` ("12–34" is a code, AI-020, D-6166).
 pub(crate) fn normalize(raw: &str) -> String {

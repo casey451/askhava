@@ -181,7 +181,8 @@ async fn a_cued_spanish_address_is_taken(pool: PgPool) {
     );
 }
 
-/// D-5996, D-5997, D-6091: an uncued, third-party, quoted or forwarded address is never taken,
+/// D-5996, D-5997, D-6091, D-6240: an uncued, third-party, quoted (across lines too), spelled
+/// second or forwarded address is never taken, with no capture audit,
 /// and the scrub still cuts each one.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn an_uncued_quoted_or_forwarded_address_is_never_taken(pool: PgPool) {
@@ -195,6 +196,11 @@ async fn an_uncued_quoted_or_forwarded_address_is_never_taken(pool: PgPool) {
         "El taller dijo: \"mi correo es taller@example.com\"",
         "> my email is shop@example.com",
         "Fwd: mi correo es taller@example.com",
+        "The shop wrote: \"Hello,\nmy email is shop@example.com\nThanks\"",
+        "El taller escribió: \"Hola,\nmi correo es taller@example.com\nGracias\"",
+        "my email is pat@mail.test, or kid at gmail dot com",
+        "FW: my email is shop@example.com",
+        "RV: mi correo es taller@example.com",
     ] {
         assert!(says(&mut db, a, raw).await.contains("[removed]"), "{raw}");
     }
