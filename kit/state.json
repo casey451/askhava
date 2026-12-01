@@ -124567,7 +124567,7 @@
     "T861",
     "T890"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 6,
    "slug": "clock-composition",
    "type": "build",
@@ -124969,7 +124969,7 @@
     "why": "auto-merge on #1613 (gh pr merge)",
     "head": "f87fc5c776295baf132eedfc888879e9888da8c7"
    },
-   "last_failure": "PLAN GAP: tests/e2e/j1_homeowner.spec.ts:302 (not owned by T849; the per-IP limit is in app/portals/src/pick_flow.rs:846-858, also not owned) has J1 step 6 failing in the late project. D-5955 moved j1_homeowner.spec.ts into late, so it runs after every main spec in the same real hour; the pick page counts per-IP code sends at real_now() (D-5836), CODE_SENDS_PER_IP allows 10 an hour (app/portals/src/limits.rs:34), all e2e requests come from 127.0.0.1, so the budget is gone by step 6 and the send is refused (pick_flow.rs:825); #pick-result never appears and j1_homeowner.spec.ts:321 toBeFocused fails. Passes alone (11/11); fails in full runs (2 local, 1 Ci). Smallest plan change: T849 owns j1_homeowner.spec.ts and clears this IP's portals.code_sends_per_ip and code_tries_per_ip buckets in core.rate_limit before step 6, or per-spec client IPs. Reviewer confirmed. D-5978 fix (keyed.ts, j3.ts, D-5905) is committed at 5c0500c3d and approved.\nre-queued after plan fix D-5998: D-5998 (PR #1529, merged 6eeb54f): T849 owns j1_homeowner.spec.ts and clears 127.0.0.1's two pick-code buckets before J1 step 6; the a5 commit 5c0500c3d was never pushed, so attempt 6 starts at claude/task/T849-clock-composition-a3 182ad72, redoes the D-5978 fix, then runs full e2e main+late",
+   "last_failure": "PLAN GAP: tests/e2e/j1_homeowner.spec.ts:302 (not owned by T849; the per-IP limit is in app/portals/src/pick_flow.rs:846-858, also not owned) has J1 step 6 failing in the late project. D-5955 moved j1_homeowner.spec.ts into late, so it runs after every main spec in the same real hour; the pick page counts per-IP code sends at real_now() (D-5836), CODE_SENDS_PER_IP allows 10 an hour (app/portals/src/limits.rs:34), all e2e requests come from 127.0.0.1, so the budget is gone by step 6 and the send is refused (pick_flow.rs:825); #pick-result never appears and j1_homeowner.spec.ts:321 toBeFocused fails. Passes alone (11/11); fails in full runs (2 local, 1 Ci). Smallest plan change: T849 owns j1_homeowner.spec.ts and clears this IP's portals.code_sends_per_ip and code_tries_per_ip buckets in core.rate_limit before step 6, or per-spec client IPs. Reviewer confirmed. D-5978 fix (keyed.ts, j3.ts, D-5905) is committed at 5c0500c3d and approved.\nre-queued after plan fix D-5998: D-5998 (PR #1529, merged 6eeb54f): T849 owns j1_homeowner.spec.ts and clears 127.0.0.1's two pick-code buckets before J1 step 6; the a5 commit 5c0500c3d was never pushed, so attempt 6 starts at claude/task/T849-clock-composition-a3 182ad72, redoes the D-5978 fix, then runs full e2e main+late\nre-queued after plan fix D-6207: PR #1617 merged: T849 lists D-6207/D-6208; its stale lib.rs line cite is gone (T920 plan, #1615)",
    "runner_closed_prs": [
     1491,
     1494,
@@ -124986,7 +124986,7 @@
      "at": "2026-11-27T07:44:33Z"
     }
    ],
-   "reason": "Ci: failure; Python: failure\nPython failed at step: Unit, contract and drill tests (pytest)\nWARN T799: goal 7173 chars, over the 5500 cap (state or base unread)\nWARN T817: goal 9356 chars, over the 5500 cap (state or base unread)\nWARN T820: goal 6941 chars, over the 5500 cap (state or base unread)\nWARN T843: goal 13750 chars, over the 5500 cap (state or base unread)\nWARN T856: goal 5669 chars, over the 5500 cap (state or base unread)\nWARN T867: goal 6176 chars, over the 5500 cap (state or base unread)\nWARN T878: goal 8222 chars, over the 5500 cap (state or base unread)\nERROR T920: stale, differs from the template output\nchecked 855 prompts, 1 problems\n=========================== short test summary info ============================\nFAILED tests/test_gen_prompts.py::test_real_prompts_are_current - AssertionError: assert 1 == 0\n +  where 1 = <function main at 0x722ceb4f0cc0>(['--root', '/home/runner/work/askhava/askhava', '--check'])\n +    where <function main at 0x722ceb4f0cc0> = gp.main\n1 failed, 6314 passed, 20 skipped in 333.99s (0:05:33)\n##[error]Process completed with exit code 1.\nCi failed at step: All five jobs passed\nChecks: success, Lint and slow tests: success, Python: failure, Coverage: success, E2e: success\n##[error]Process completed with exit code 1.",
+   "reason": null,
    "requeues": [
     {
      "at": "2026-11-27T12:14:33Z",
@@ -125026,6 +125026,19 @@
      "plan_head": "6eeb54fb48746c1c67b7b64eae15108476f43afe",
      "plan_then": "1af09bbda23e4fddba82ab853772da923f5804878547d95d0f15b990604fb24e",
      "plan_now": "5dc7085be653780225a75f9cffa37a6c82eb2765691539b0a9359ed09df2f95c"
+    },
+    {
+     "at": "2026-12-01T00:36:13Z",
+     "reason": "PR #1617 merged: T849 lists D-6207/D-6208; its stale lib.rs line cite is gone (T920 plan, #1615)",
+     "by": "manual-e3e5679ba862",
+     "was": "Ci: failure; Python: failure\nPython failed at step: Unit, contract and drill tests (pytest)\nWARN T799: goal 7173 chars, over the 5500 cap (state or base unread)\nWARN T817: goal 9356 chars, over the 5500 cap (state or base unread)\nWARN T820: goal 6941 chars, over the 5500 cap (state or base unread)\nWARN T843: goal 13750 chars, over the 5500 cap (state or base unread)\nWARN T856: goal 5669 chars, over the 5500 cap (state or base unread)\nWARN T867: goal 6176 chars, over the 5500 cap (state or base unread)\nWARN T878: goal 8222 chars, over the 5500 cap (state or base unread)\nERROR T920: stale, differs from the template output\nchecked 855 prompts, 1 problems\n=========================== short test summary info ============================\nFAILED tests/test_gen_prompts.py::test_real_prompts_are_current - AssertionError: assert 1 == 0\n +  where 1 = <function main at 0x722ceb4f0cc0>(['--root', '/home/runner/work/askhava/askhava', '--check'])\n +    where <function main at 0x722ceb4f0cc0> = gp.main\n1 failed, 6314 passed, 20 skipped in 333.99s (0:05:33)\n##[error]Process completed with exit code 1.\nCi failed at step: All five jobs passed\nChecks: success, Lint and slow tests: success, Python: failure, Coverage: success, E2e: success\n##[error]Process completed with exit code 1.",
+     "attempts": 6,
+     "plan_fix": "D-6207",
+     "plan_since": "2026-11-30T19:27:35Z",
+     "plan_base": "f4f0091f9d9a56bc95dcb9a357a7d10557945faf",
+     "plan_head": "eb48261d849180d735a72610731b9bc88696a3f1",
+     "plan_then": "829699f5dc8061f7e60d3ec3cc5ea11fcddc871fbd45161a42612394bfc2b1ba",
+     "plan_now": "dfd94cf620896307427742261c2deb8cd063a1f4d303700e10ca96cb4e25fde7"
     }
    ],
    "progress": [
@@ -140877,7 +140890,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T00:23:51Z",
+ "updated_at": "2026-12-01T00:36:13Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -140975,7 +140988,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "e23a03deb96eed013d27279f5bd6ad2910f288e9",
+ "runner_sha": "eb48261d849180d735a72610731b9bc88696a3f1",
  "starter": "manual",
  "smoke_runs": [
   {
