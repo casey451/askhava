@@ -4,9 +4,9 @@
 // signed-in owner walks the step-up page (the stand-in Verify code for the owner's linked fake
 // phone), opens the served leave screen and presses its button. Her saved card was attached to a
 // customer at the stand-in first (a customer and a setup intent, as Stripe saves a card). With
-// the `stripe_detach` fault off the card is detached at the stand-in (a second detach is refused
-// as not attached); with it on (every detach answers Stripe's 500) the leave still completes, the
-// card stays marked removed and it is still attached at the stand-in, the one detach the leave
+// the `stripe_detach` fault off the card is detached at the stand-in (`GET /v1/payment_methods/{pm}`
+// answers `customer` null, D-6240); with it on (every detach answers Stripe's 500) the leave still
+// completes, the card stays marked removed and the same read still names its customer, the one detach the leave
 // counted as failed (the count and its one log line are `app/server/tests/business_leave_route.rs`'
 // and `portals::business_left`'s). Each screen passes axe. The seed goes through psql on
 // DATABASE_URL (`keyed.ts`): a fake active business, its owner with a linked fake 555-01xx phone
@@ -52,10 +52,11 @@ async function attachAtStandIn(request: APIRequestContext, card: string): Promis
   return id;
 }
 
-/** A detach sent straight to the stand-in: its status (200 while attached, 400 once detached). */
-async function detachStatus(request: APIRequestContext, card: string): Promise<number> {
-  const reply = await request.post(`${STRIPE}/payment_methods/${card}/detach`, { headers: STRIPE_AUTH, form: {} });
-  return reply.status();
+/** The customer `card` is attached to at the stand-in (`GET /v1/payment_methods/{pm}`, D-6240); null once detached. */
+async function attachedCustomer(request: APIRequestContext, card: string): Promise<string | null> {
+  const reply = await request.get(`${STRIPE}/payment_methods/${card}`, { headers: STRIPE_AUTH });
+  expect(reply.status()).toBe(200);
+  return ((await reply.json()) as { customer: string | null }).customer;
 }
 
 /** The fake business: its owner's session (`hash`), texting line `phone` and saved `card`; its ID. */
@@ -118,9 +119,10 @@ test("TD-BIZ-62: leaving through the served pages detaches the saved card at the
   const [card, phone, owner] = ["pm_card_chargeCustomerFail", "+19285550175", token()];
   const customer = await attachAtStandIn(request, card);
   const business = seedOwner(owner.hash, phone, card, customer);
+  expect(await attachedCustomer(request, card), "attached before the leave").toBe(customer);
   await leaveThroughPages(page, owner.value, phone);
   expect(leftState(business, card), "left, card marked removed").toBe("removed|true");
-  expect(await detachStatus(request, card), "already detached at the stand-in").toBe(400);
+  expect(await attachedCustomer(request, card), "detached at the stand-in").toBeNull();
 });
 
 test("TD-BIZ-62: with every detach failing the leave still completes and the card stays removed", async ({ page, request, control }) => {
@@ -131,6 +133,6 @@ test("TD-BIZ-62: with every detach failing the leave still completes and the car
   await control.setFaults(fail);
   await leaveThroughPages(page, owner.value, phone);
   expect(leftState(business, card), "left, card marked removed").toBe("removed|true");
+  expect(await attachedCustomer(request, card), "the failed detach left it attached").toBe(customer);
   await control.clearFaults();
-  expect(await detachStatus(request, card), "the failed detach left it attached").toBe(200);
 });

@@ -8,8 +8,8 @@
 //! backup) and two saved cards. People sign in through `portals`' emailed-link sign-in and jobs are
 //! carded, quoted and picked through module APIs, as `cant_take_route.rs` does (`server` reads no
 //! module's table, TD-SEC-10); step-ups are recorded with `record_session_step_up` in the session
-//! that then acts (D-5314). The ledger rows a leave keeps are TD-BIZ-32's
-//! (`tests/integration/tests/business_leaving.rs`). The stand-in Stripe half of
+//! that then acts (D-5314); the ledger row a leave keeps is booked with `payments`'
+//! `ledger_append` and read back with `ledger_totals`. The stand-in Stripe half of
 //! TD-BIZ-62 is `tests/e2e/business_leave.spec.ts`. Fake IDs, card IDs and wording only.
 
 use std::collections::BTreeSet;
@@ -20,15 +20,19 @@ use askhava_adapters::api::{
     AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter, StripeCardDetach,
 };
 use askhava_businesses::api::{
-    AccountStatus, Acting, Checks, Event, PAUSE_ASK_AFTER_DAYS, Roles, add_member, add_owner,
-    apply, create, pause_ask_due, pause_self, reason_asked, record_session_step_up,
+    AccountStatus, Acting, Business, Checks, Event, JobTypeChoice, PAUSE_ASK_AFTER_DAYS,
+    PauseReason, Roles, add_member, add_owner, apply, business, create, job_types, pause_ask_due,
+    pause_self, reason_asked, record_session_step_up, towns,
 };
 use askhava_catalog::api::load_embedded;
 use askhava_core::api::{MIGRATOR, SystemClock, unfinished};
 use askhava_jobs::api::{JobStatus, TEXT_KIND, create as create_job, move_to, record_job_facts};
 use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
 use askhava_ops::api::Actor;
-use askhava_payments::api::{BusinessId, SavedCard, ensure_customer, save_card, saved_card_of};
+use askhava_payments::api::{
+    BusinessId, EntryKind, LedgerEntry, LedgerTotals, NewEntry, SavedCard, ensure_customer,
+    ledger_append, ledger_totals, save_card, saved_card_of,
+};
 use askhava_picks::api::{
     PICK_LAPSED_TEMPLATE, PICK_MOVED_TEMPLATE, PagePick, bind_backup, choose_backup, page_pick,
     waiting_picks_of,
@@ -438,6 +442,26 @@ async fn td_biz_62_a_stale_code_answers_the_step_up_form(pool: PgPool) {
     assert_eq!(detached, 0);
 }
 
+/// Books one fake `charge` ledger row for `who` on `job` (FEE-028), as a confirmed pick would.
+async fn charged(db: &mut PgConnection, who: Acting, job: Uuid) {
+    let entry = LedgerEntry::new(NewEntry {
+        kind: EntryKind::Charge,
+        business: Some(who.business),
+        job: Some(job),
+        amount_cents: 7_500,
+        stripe_id: Some("ch_FakeT734"),
+        idempotency_key: "charge.fake-t734",
+    });
+    let appended = ledger_append(db, &entry.expect("entry")).await;
+    appended.expect("ledger row");
+}
+
+/// `job`'s ledger totals over the last day and the next.
+async fn ledger_of(db: &mut PgConnection, job: Uuid) -> Option<LedgerTotals> {
+    let totals = ledger_totals(db, &[job], ago(24 * 60), ago(-24 * 60)).await;
+    totals.expect("ledger read")
+}
+
 /// What a completed leave must show: `job`'s quote by `who` withdrawn, no saved card left, and
 /// the session gone (its `GET` is the signed-out answer).
 async fn has_left(
@@ -457,13 +481,19 @@ async fn has_left(
 /// TD-BIZ-62 (BIZ-051, PICK-047, PICK-046, PICK-051, SEC-038): the owner with a fresh code
 /// leaves with a reason: quotes withdrawn, pick A moved to her backup with PICK-047's text, pick B
 /// with PICK-046's, both cards detached and marked removed, every session ended and the cookie
-/// cleared.
+/// cleared, and the ledger row kept unchanged.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_biz_62_the_owner_leaves_with_a_reason(pool: PgPool) {
     let (who, jar, session) = owner(&pool).await;
     let (a, pick_a, pick_b, backup) = waiting(&pool, who).await;
     cards(&pool, who).await;
     let mut db = pool.acquire().await.expect("db");
+    charged(&mut db, who, a).await;
+    let ledger = ledger_of(&mut db, a).await;
+    assert_eq!(
+        ledger.map(|t| (t.paid_introductions, t.fees_cents)),
+        Some((1, 7_500))
+    );
     let (detach, seen) = fake_detach(true);
     let app = app(&pool, detach);
     let code = record_session_step_up(&mut db, who, session, ago(1));
@@ -491,6 +521,7 @@ async fn td_biz_62_the_owner_leaves_with_a_reason(pool: PgPool) {
     let moved = waiting_picks_of(&mut db, backup).await.expect("waiting");
     assert_eq!(moved.len(), 1, "the backup has the pick");
     assert!(reason_asked(&mut db, who.business).await.expect("read"));
+    assert_eq!(ledger_of(&mut db, a).await, ledger, "ledger rows kept");
 }
 
 /// TD-BIZ-62 (BIZ-051, D-5670): a member who is not the owner, even with a fresh code, gets a 303
@@ -601,6 +632,14 @@ async fn td_biz_62_a_detach_failure_still_leaves(pool: PgPool) {
     has_left(&app, (&mut db, &jar), who, a).await;
 }
 
+/// What routing reads of `id`: its record (status, pause reason, overflow, hours), towns and job
+/// types (BIZ-054: the pause answer changes none of it).
+async fn routing(db: &mut PgConnection, id: Uuid) -> (Business, Vec<String>, Vec<JobTypeChoice>) {
+    let record = business(db, id).await.expect("record");
+    let served = towns(db, id).await.expect("towns");
+    (record, served, job_types(db, id).await.expect("job types"))
+}
+
 /// TD-BIZ-62 (BIZ-054, D-463): no pause, no question (303 home); after the business's own pause
 /// past 14 days the owner sees it once, its answer is stored and changes nothing else, and a
 /// "Cards and quotes"-only member is never shown it.
@@ -623,6 +662,12 @@ async fn td_biz_62_the_pause_question_shows_once(pool: PgPool) {
     let page = answer(&app, get(&jar)).await;
     assert_eq!((page.status, page.no_store), (200, true));
     assert!(page.text.contains("over 2 weeks"), "{}", page.text);
+    let before = routing(&mut db, who.business).await;
+    let paused = (before.0.status, before.0.pause_reason);
+    assert_eq!(
+        paused,
+        (AccountStatus::Paused, Some(PauseReason::SelfPaused))
+    );
     let post = request(&Method::POST, PAUSE, &jar, "&reason=busy&other=");
     let sent = answer(&app, post).await;
     assert_eq!((sent.status, sent.location.as_deref()), (303, Some("/b")));
@@ -635,6 +680,8 @@ async fn td_biz_62_the_pause_question_shows_once(pool: PgPool) {
     )
     .await;
     assert!(!due.expect("read"), "asked once, still paused");
+    let after = routing(&mut db, who.business).await;
+    assert_eq!(after, before, "the answer changes no routing");
     let again = answer(&app, get(&jar)).await;
     assert_eq!(again.status, 303, "asked once");
     let home = answer(&app, request(&Method::GET, "/b", &jar, "")).await;
