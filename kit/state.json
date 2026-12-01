@@ -98294,6 +98294,11 @@
      "at": "2026-12-01T19:17:44Z",
      "attempt": 4,
      "note": "tests; done: price_fields 3/3 pass, portal_form_errors 5/5 pass; next: build browser JS and rerun e2e incl J3; tests: e2e 238 pass 12 fail (unbuilt JS, untouched specs); turns: 14"
+    },
+    {
+     "at": "2026-12-01T19:28:22Z",
+     "attempt": 4,
+     "note": "prehandin; done: full e2e 262/262 pass on fresh DB incl J3 and portal_form_errors; next: prehandin and --ally; tests: price_fields 3/3, e2e 262/262; turns: 22"
     }
    ]
   },
@@ -144721,7 +144726,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T19:17:44Z",
+ "updated_at": "2026-12-01T19:28:22Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
