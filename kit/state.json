@@ -124614,7 +124614,7 @@
     "T861",
     "T890"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 7,
    "slug": "clock-composition",
    "type": "build",
@@ -125039,7 +125039,7 @@
     "why": "auto-merge on #1613 (gh pr merge)",
     "head": "f87fc5c776295baf132eedfc888879e9888da8c7"
    },
-   "last_failure": "PLAN GAP: tests/e2e/j3.ts:323-325 (owned by T118, T841, T847, T890; not T849) takes `mark` from the database's real time (clock_timestamp()), but with T849's clock change (D-5836) the inbound STOP in tests/e2e/j1_homeowner.spec.ts:338 (after the clock was advanced at :219) is stored at the advanced test clock, about 10 hours ahead of real time. j3_operator.spec.ts (late, after j1, D-5955) then counts 2 opt-outs at or after mark instead of 1. Evidence: full e2e on a fresh database, 256 passed, 1 failed: [late] j3_operator.spec.ts:24 step 5, j3.ts:325 Expected \"1\" Received \"2\". Smallest plan change: T849 (or a T890 follow-up) owns tests/e2e/j3.ts and takes mark from the app clock, or filters on the STOP_PHONE event; the outbox check at j3.ts:328 has the same real-time mark. Reviewer confirmed (head 00e55f1aa6e9073cb5a0af993da71037cc5a2c60). Also: kit/prompts/T915.md regenerated in attempt 6 now cites lib.rs:1586 as an unrelated line (real Twilio URL line is lib.rs:1630); under D-6207 drop T915's lib.rs line cite in kit/tasks.json. Rust checks green on the head: fmt, clippy -D warnings, clock_composition 7 passed, core/picks/portals/server tests ok, check_code_docs 0 problems.",
+   "last_failure": "PLAN GAP: tests/e2e/j3.ts:323-325 (owned by T118, T841, T847, T890; not T849) takes `mark` from the database's real time (clock_timestamp()), but with T849's clock change (D-5836) the inbound STOP in tests/e2e/j1_homeowner.spec.ts:338 (after the clock was advanced at :219) is stored at the advanced test clock, about 10 hours ahead of real time. j3_operator.spec.ts (late, after j1, D-5955) then counts 2 opt-outs at or after mark instead of 1. Evidence: full e2e on a fresh database, 256 passed, 1 failed: [late] j3_operator.spec.ts:24 step 5, j3.ts:325 Expected \"1\" Received \"2\". Smallest plan change: T849 (or a T890 follow-up) owns tests/e2e/j3.ts and takes mark from the app clock, or filters on the STOP_PHONE event; the outbox check at j3.ts:328 has the same real-time mark. Reviewer confirmed (head 00e55f1aa6e9073cb5a0af993da71037cc5a2c60). Also: kit/prompts/T915.md regenerated in attempt 6 now cites lib.rs:1586 as an unrelated line (real Twilio URL line is lib.rs:1630); under D-6207 drop T915's lib.rs line cite in kit/tasks.json. Rust checks green on the head: fmt, clippy -D warnings, clock_composition 7 passed, core/picks/portals/server tests ok, check_code_docs 0 problems.\nre-queued after plan fix D-6254: PR #1636 merged: T941 counts J3's STOP by delta first; T849 waits for it; work kept on claude/wip/T849-a7",
    "runner_closed_prs": [
     1491,
     1494,
@@ -125057,7 +125057,7 @@
      "at": "2026-11-27T07:44:33Z"
     }
    ],
-   "reason": "plan gap reported: PLAN GAP: tests/e2e/j3.ts:323-325 (owned by T118, T841, T847, T890; not T849) takes `mark` from the database's real time (clock_timestamp()), but with T849's clock change (D-5836) the inbound STOP in tests/e2e/j1_homeowner.spec.ts:338 (after the clock was advanced at :219) is stored at the advanced test clock, about 10 hours ahead of real time. j3_operator.spec.ts (late, after j1, D-5955) then counts 2 opt-outs at or after mark instead of 1. Evidence: full e2e on a fresh database, 256 passed, 1 failed: [late] j3_operator.spec.ts:24 step 5, j3.ts:325 Expected \"1\" Received \"2\". Smallest plan cha; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T849 --plan-fix D-### --reason \"...\"` (D-2859)",
+   "reason": null,
    "requeues": [
     {
      "at": "2026-11-27T12:14:33Z",
@@ -125110,6 +125110,19 @@
      "plan_head": "eb48261d849180d735a72610731b9bc88696a3f1",
      "plan_then": "829699f5dc8061f7e60d3ec3cc5ea11fcddc871fbd45161a42612394bfc2b1ba",
      "plan_now": "dfd94cf620896307427742261c2deb8cd063a1f4d303700e10ca96cb4e25fde7"
+    },
+    {
+     "at": "2026-12-01T05:59:05Z",
+     "reason": "PR #1636 merged: T941 counts J3's STOP by delta first; T849 waits for it; work kept on claude/wip/T849-a7",
+     "by": "manual-f66ea825c6fc",
+     "was": "plan gap reported: PLAN GAP: tests/e2e/j3.ts:323-325 (owned by T118, T841, T847, T890; not T849) takes `mark` from the database's real time (clock_timestamp()), but with T849's clock change (D-5836) the inbound STOP in tests/e2e/j1_homeowner.spec.ts:338 (after the clock was advanced at :219) is stored at the advanced test clock, about 10 hours ahead of real time. j3_operator.spec.ts (late, after j1, D-5955) then counts 2 opt-outs at or after mark instead of 1. Evidence: full e2e on a fresh database, 256 passed, 1 failed: [late] j3_operator.spec.ts:24 step 5, j3.ts:325 Expected \"1\" Received \"2\". Smallest plan cha; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T849 --plan-fix D-### --reason \"...\"` (D-2859)",
+     "attempts": 7,
+     "plan_fix": "D-6254",
+     "plan_since": "2026-12-01T05:13:13Z",
+     "plan_base": "20742a25c3679142cb4fa586356907ca119f6f79",
+     "plan_head": "5a152c3b342b68d9755f9ef0713a5c88a11a14b5",
+     "plan_then": "dfd94cf620896307427742261c2deb8cd063a1f4d303700e10ca96cb4e25fde7",
+     "plan_now": "00284c83939154cee75a522b798540f33daf5e60f232bfd5320b15904a66df95"
     }
    ],
    "progress": [
@@ -142125,7 +142138,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T05:55:05Z",
+ "updated_at": "2026-12-01T05:59:05Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -142223,8 +142236,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "7a5f72b478dba86288548787739fcaf14bce4bbb",
- "starter": "actions",
+ "runner_sha": "5a152c3b342b68d9755f9ef0713a5c88a11a14b5",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "39cd63a23d06d92c458488e7a761f9dac16aa11e",
