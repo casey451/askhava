@@ -624,12 +624,14 @@ pub enum Submitted {
 /// card's 24 hours are still open and the job takes quotes (an edit only before any pick,
 /// PICK-051), confirmed unless the AI read it
 /// (PICK-006, D-149), and schedules the every-window-ended check (TXT-042, JOB-025). One
-/// transaction; a Confirm committed after the status read orders as just after this quote (D-1051).
-/// A quote confirmed at once first calls `jobs::api::first_quote` (after the checks, before the
-/// quote row, so the job lock comes first, D-1051): an Open or No quotes yet job moves to Quotes
+/// transaction. M02, FEE-005, D-6227: every quote, AI-read or not, takes the job's row lock
+/// before it reads the status and the edit facts, so a pick, Confirm or final move committed
+/// while it waits is seen: a late edit gets `EditClosed`, a late first quote `NotTaking`.
+/// A quote confirmed at once then calls `jobs::api::first_quote` (before the quote row,
+/// D-1051): an Open or No quotes yet job moves to Quotes
 /// ready with the one first-quote text, rolled back with the quote on any error; in any other
-/// status nothing moves (JOB-009, JOB-011, TXT-016, D-1517). A confirmed quote takes the job's row
-/// lock first and gets its shown number, kept from then on, in the upsert (PICK-008, D-2632); one
+/// status nothing moves (JOB-009, JOB-011, TXT-016, D-1517). A confirmed quote gets its shown
+/// number, kept from then on, in the upsert (PICK-008, D-2632); one
 /// newly shown on a job already Quotes ready queues the count-update event (TXT-017, D-4052).
 ///
 /// # Errors
@@ -648,20 +650,17 @@ pub async fn submit_quote(
     if !window_open(sent_at, now) {
         return Ok(Submitted::WindowClosed);
     }
-    let status = askhava_jobs::api::current(&mut tx, job)
-        .await
-        .map_err(|_| QuotesError::Job)?;
-    if !status.status.takes_quotes() {
+    let locked = lock_job(&mut tx, job).await?;
+    if !locked.takes_quotes() {
         return Ok(Submitted::NotTaking);
     }
     let (edit, picked) = models::edit_facts(&mut tx, job, business).await?;
-    if edit && (picked || !status.status.takes_quote_edits()) {
+    if edit && (picked || !locked.takes_quote_edits()) {
         return Ok(Submitted::EditClosed);
     }
     let shown = if quote.form.ai_read {
         None
     } else {
-        let locked = lock_job(&mut tx, job).await?;
         let was_shown = count_update::shown_now(&mut tx, job, business).await?;
         first_quote(&mut tx, job, now).await?;
         Some((locked, was_shown))

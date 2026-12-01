@@ -292,9 +292,13 @@ Timers that are not job statuses but still bound every wait: each job card's 24-
 
 Moved verbatim to `docs/architecture/07-adapters.md` (the runner's logic paragraph: `docs/architecture/harness-runner.md`) (D-6022). New notes for this section go here, below this line, until T885.
 
+- Stand-in picture texts (D-6232, T915; INT-044, SEC-041): `/_stand_in/twilio/inbound` with `picture_fixture: true` and `media` a nonempty list of `image/png` stores a deterministic synthetic 640x480 RGB PNG (`stand_ins.twilio.fixture_png`, standard library only) per picture, sends `https://api.twilio.com` plus the media path as `MediaUrl{n}` and signs those final fields over the request's `url`; any other flag or media value is a 400 that changes nothing, and an absent or false flag is the legacy local URL and placeholder bytes. `TwilioPictureMedia::fetch_media` first asks `TwilioSms::fetch_stand_in_media`: `None` outside stand-in mode (sandbox and live keep `privacy`'s `fetch_twilio_media`); in stand-in mode the read runs only with `core::test_control` compiled, a Dev or Ci environment (`TwilioConfig::environment`) and the API base exactly `http://127.0.0.1[:port]/twilio`, and only for this account's exact canonical media URL with hex `MM`/`SM` and `ME` SIDs; it GETs the configured root (never the URL's host) with Basic auth through the no-redirect, no-proxy vendor client, read by `read_capped` under `FetchPolicy::twilio_media` (10 MiB, 20 s); anything else is a typed `FetchError` with nothing sent.
+
 ## 8. Contact vault data flow
 
 Moved verbatim to `docs/architecture/08-contact-vault.md` (D-6022). New notes for this section go here, below this line, until T885.
+
+- D-6216 (T922): besides `privacy`'s reader, the inbound route runs `messaging::api::detect_opt_out` on the raw `Body` before the scrub and passes on only its verdict (`messaging::api::on_received_read`), never the raw words, so a hidden character the scrub drops or an address answer cannot hide a revocation; this narrows D-868 and section 3's "only code to see raw homeowner text" (wording left for a plan change).
 
 ## 9. Environments and deployment shape
 

@@ -1,0 +1,20 @@
+# TESTS-PORTALS run on main f52f113d (overseer, Dec 1 2026 04:35Z)
+
+Local PostgreSQL 16, cargo -j 6, --test-threads=2; files copied unchanged to app/server/tests/. All six compile unchanged. Every predicted FAIL fails on an assertion (defect reproduced) and every PASS control passes: the results match the handoff matrix exactly.
+
+```
+== photo_answer_binding
+    p01_double_remove     p01_double_yes     p01_stale_remove     p01_stale_yes test result: FAILED. 3 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.36s 
+== confirm_code_pick_binding
+    p02_link_five_tries     p02_link_resend_five_tries     p02_shared_inbox_wrong_pick     p02_shared_link_wrong_pick     p02_signed_out_wrong_pick test result: FAILED. 3 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.36s 
+== code_purpose_overlap
+    p03_replace_delete_first_copy     p03_replace_delete_first_signin     p03_reuse_delete_first_copy     p03_reuse_delete_first_signin     p03_reuse_other_first_copy     p03_reuse_other_first_signin test result: FAILED. 4 passed; 6 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.96s 
+== owner_auth_pool_one
+    p04_one_invalid_passkey     p04_one_totp_step_up test result: FAILED. 2 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.67s 
+== step_up_two_sessions
+    p05_a_then_b     p05_b_then_a test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.60s 
+== step_up_duplicate_fields
+    p06_check_code_bad_first     p06_check_code_good_first     p06_check_csrf_bad_first     p06_check_csrf_good_first     p06_check_return_bad_first     p06_check_return_good_first     p06_send_code_bad_first     p06_send_code_good_first     p06_send_csrf_bad_first     p06_send_csrf_good_first     p06_send_return_bad_first     p06_send_return_good_first test result: FAILED. 3 passed; 12 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.27s 
+```
+
+Failure messages: P01 'unviewed B must not be removed' / confirmed B; P02 tuple asserts (Verify reached, session/consume on wrong pick, try counts); P03 'unrelated proof cannot delete' (conditional on the modeled provider reuse/replace); P04 500 and 401 on pool of one; P05 'not this session's factor'; P06 200/403 where a duplicate field must fail parsing.
