@@ -132322,7 +132322,7 @@
     "T803",
     "T940"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 2,
    "slug": "text-send-path-review-fixes",
    "type": "build",
@@ -132368,8 +132368,8 @@
      "note": "fix round returned; done: fix commit c833f0e74; next: hand in over_budget; tests: only text_send_path_review 7 pass; turns: 3"
     }
    ],
-   "reason": "over budget: Budget stop after the fix round. Reviewer 1 finding (fixed in c833f0e74, not re-reviewed): app/intake/src/handlers.rs tell used language == Es as the Spanish switch (TR-15 incomplete); now reads the stored switch. Fix-round worker ran only text_send_path_review (7 pass); clippy, fmt --check, cargo test -p askhava-intake, other integration files and scripts/prehandin.sh were NOT run on the new head. Follow-ups: quote_updates.rs:384, closing.rs:258, address_wait.rs:124 have the same pattern (not T923's files).; split the task or fix the plan, then run `python3 -m runner --requeue T923 --plan-fix D-### --reason \"...\"` (D-6028)",
-   "last_failure": "Budget stop after the fix round. Reviewer 1 finding (fixed in c833f0e74, not re-reviewed): app/intake/src/handlers.rs tell used language == Es as the Spanish switch (TR-15 incomplete); now reads the stored switch. Fix-round worker ran only text_send_path_review (7 pass); clippy, fmt --check, cargo test -p askhava-intake, other integration files and scripts/prehandin.sh were NOT run on the new head. Follow-ups: quote_updates.rs:384, closing.rs:258, address_wait.rs:124 have the same pattern (not T923's files).",
+   "reason": null,
+   "last_failure": "Budget stop after the fix round. Reviewer 1 finding (fixed in c833f0e74, not re-reviewed): app/intake/src/handlers.rs tell used language == Es as the Spanish switch (TR-15 incomplete); now reads the stored switch. Fix-round worker ran only text_send_path_review (7 pass); clippy, fmt --check, cargo test -p askhava-intake, other integration files and scripts/prehandin.sh were NOT run on the new head. Follow-ups: quote_updates.rs:384, closing.rs:258, address_wait.rs:124 have the same pattern (not T923's files).\nre-queued after plan fix D-6293: PR #1649 merged: finish the kept head claude/wip/T923-a2 (checks and review only)",
    "history": [
     {
      "attempt": 1,
@@ -132432,6 +132432,19 @@
      "plan_head": "4f42eec2a63be71057be12f643ce66175a99cb97",
      "plan_then": "357de595620ebe94e6f888334da09f4b8ccc8b3c04bf833757a9f35d90d059b6",
      "plan_now": "a6477531509b5b7d4aade1d52a4a11db1d938ae11082b305195011d710151e63"
+    },
+    {
+     "at": "2026-12-01T12:55:05Z",
+     "reason": "PR #1649 merged: finish the kept head claude/wip/T923-a2 (checks and review only)",
+     "by": "manual-bfebeb3deb6e",
+     "was": "over budget: Budget stop after the fix round. Reviewer 1 finding (fixed in c833f0e74, not re-reviewed): app/intake/src/handlers.rs tell used language == Es as the Spanish switch (TR-15 incomplete); now reads the stored switch. Fix-round worker ran only text_send_path_review (7 pass); clippy, fmt --check, cargo test -p askhava-intake, other integration files and scripts/prehandin.sh were NOT run on the new head. Follow-ups: quote_updates.rs:384, closing.rs:258, address_wait.rs:124 have the same pattern (not T923's files).; split the task or fix the plan, then run `python3 -m runner --requeue T923 --plan-fix D-### --reason \"...\"` (D-6028)",
+     "attempts": 2,
+     "plan_fix": "D-6293",
+     "plan_since": "2026-12-01T10:11:23Z",
+     "plan_base": "9bdbb4e49a9447a7a13ca54f771f5a825bd87e25",
+     "plan_head": "5ac40a3ddc223bd734b3f087ae06c7666a6ee6a4",
+     "plan_then": "a6477531509b5b7d4aade1d52a4a11db1d938ae11082b305195011d710151e63",
+     "plan_now": "6da921ced465108f873652181d89118e5e89e5c78af7908101407921cbb8581f"
     }
    ],
    "wip": {
@@ -143552,7 +143565,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T12:54:38Z",
+ "updated_at": "2026-12-01T12:55:05Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
