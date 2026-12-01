@@ -16706,7 +16706,8 @@
     "D-5836",
     "D-5848",
     "D-6158",
-    "D-6165"
+    "D-6165",
+    "D-6221"
    ],
    "cites": [],
    "budget": {
@@ -16721,7 +16722,7 @@
    ],
    "branch": "claude/task/T222-journeys-full-variants",
    "prompt": "kit/prompts/T222.md",
-   "acceptance": "Each step in `tests/e2e/j1_full.ts` takes a `Driver`, default `MOUSE`. `docs/handoff/drafts/T222.md` is an unrun implementation draft (DRAFTS-12, D-6158, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6165: the picture-text step uses T915's opt-in fixture mode of the Twilio stand-in's inbound control and sends its returned signed fields unchanged; no seeded photo rows or mocked media."
+   "acceptance": "Each step in `tests/e2e/j1_full.ts` takes a `Driver`, default `MOUSE`. `docs/handoff/drafts/T222.md` is an unrun implementation draft (DRAFTS-12, D-6158, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6165: the picture-text step uses T915's opt-in fixture mode of the Twilio stand-in's inbound control and sends its returned signed fields unchanged; no seeded photo rows or mocked media. D-6221: step 1 is done ahead. ChatGPT drafted this task's journey (`docs/handoff/drafts/TESTS-13/j1_full.spec.ts.txt`, `docs/handoff/drafts/TESTS-13/j1_full.ts.txt`; typechecks on main; eslint errors to fix mechanically are listed in `docs/handoff/drafts/TESTS-13/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T533",
@@ -53784,14 +53785,15 @@
     "D-5848",
     "D-5982",
     "D-5995",
-    "D-5997"
+    "D-5997",
+    "D-6221"
    ],
    "budget": {
     "files": 14,
     "lines": 700,
     "context_pct": 45
    },
-   "acceptance": "With texting live the chat opens no request and shows the number with the SMS disclosures; outside it a chat-run request runs on the page with zero texts and her first inbound text gets the consent text; only the listed transport assertions change (`web_chat_stops.rs:391` included); the TXT-041 line shows once on the page through the real code POST; the existing-request cases follow ruling 5; Ally passes.",
+   "acceptance": "With texting live the chat opens no request and shows the number with the SMS disclosures; outside it a chat-run request runs on the page with zero texts and her first inbound text gets the consent text; only the listed transport assertions change (`web_chat_stops.rs:391` included); the TXT-041 line shows once on the page through the real code POST; the existing-request cases follow ruling 5; Ally passes. D-6221: step 1 is done ahead. ChatGPT added this task's tests to its eight owned test files (`docs/handoff/drafts/TESTS-12/<file>.txt` for web_chat.rs, web_chat_stops.rs, web_chat_after_code.rs, web_chat.spec.ts, consent_records.rs, consent_per_request.rs, guarded_enqueue.rs, guarded_direct_callers.rs; every existing test kept), and the overseer ran them on main with a local PostgreSQL (10 new t801_ tests fail as expected, everything else passes; `docs/handoff/drafts/TESTS-12/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts.",
    "branch": "claude/task/T801-chat-code-not-optin",
    "prompt": "kit/prompts/T801.md"
   },
@@ -55826,7 +55828,8 @@
    "tests": [],
    "decisions": [
     "D-5836",
-    "D-6145"
+    "D-6145",
+    "D-6221"
    ],
    "cites": [],
    "budget": {
@@ -55841,7 +55844,7 @@
    ],
    "branch": "claude/task/T850-e2e-clock-seeds",
    "prompt": "kit/prompts/T850.md",
-   "acceptance": "T098, T099 and J3 pass unchanged; every seed helper called without the new option stores exactly what it stored before; T847's `seedPick(at)` keeps its four columns; sessions, Stripe signing and owner seeds stay on real time; only the two owned files change. `docs/handoff/drafts/T850.md` is an unrun implementation draft (DRAFTS-10, D-6145, D-6104 ruling 4): this goal, acceptance and the TD rows win over it."
+   "acceptance": "T098, T099 and J3 pass unchanged; every seed helper called without the new option stores exactly what it stored before; T847's `seedPick(at)` keeps its four columns; sessions, Stripe signing and owner seeds stay on real time; only the two owned files change. `docs/handoff/drafts/T850.md` is an unrun implementation draft (DRAFTS-10, D-6145, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6221: step 1 is done ahead. ChatGPT drafted this task's seed-option change (`docs/handoff/drafts/TESTS-13/keyed.ts.txt`, `docs/handoff/drafts/TESTS-13/j2.ts.txt`; typechecks on main; `docs/handoff/drafts/TESTS-13/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T851",
@@ -55893,7 +55896,8 @@
     "D-5836",
     "D-5918",
     "D-6158",
-    "D-6165"
+    "D-6165",
+    "D-6221"
    ],
    "cites": [],
    "budget": {
@@ -55908,7 +55912,7 @@
    ],
    "branch": "claude/task/T851-journey-j2-full-core",
    "prompt": "kit/prompts/T851.md",
-   "acceptance": "Each step in `tests/e2e/j2_full.ts` takes a `Driver`, default `MOUSE`. `docs/handoff/drafts/T851.md` is an unrun implementation draft (DRAFTS-12, D-6158, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6165: step 2 types T916's declared fake Google and Yelp fixture links into the served sign-up and asserts both are saved after activation; no seeded rows and no outside network."
+   "acceptance": "Each step in `tests/e2e/j2_full.ts` takes a `Driver`, default `MOUSE`. `docs/handoff/drafts/T851.md` is an unrun implementation draft (DRAFTS-12, D-6158, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6165: step 2 types T916's declared fake Google and Yelp fixture links into the served sign-up and asserts both are saved after activation; no seeded rows and no outside network. D-6221: step 1 is done ahead. ChatGPT drafted this task's journey (`docs/handoff/drafts/TESTS-13/j2_full.spec.ts.txt`, `docs/handoff/drafts/TESTS-13/j2_full.ts.txt`; typechecks on main; eslint errors to fix mechanically are listed in `docs/handoff/drafts/TESTS-13/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T852",
@@ -57941,7 +57945,8 @@
     "D-5997",
     "D-6037",
     "D-6039",
-    "D-6101"
+    "D-6101",
+    "D-6221"
    ],
    "cites": [],
    "budget": {
@@ -57956,7 +57961,7 @@
    ],
    "branch": "claude/task/T878-web-update-choice",
    "prompt": "kit/prompts/T878.md",
-   "acceptance": "TD-INT-59 and TD-INT-60 pass; on the regular path the card and then the question come in one reply, and her next reply settles step 11a, except the email prompt and the one reply after texts-unavailable, and 11a never holds the card (an unrecognised reply closes it and acts on the card); it is asked once per request and queues no homeowner text; a stored address goes through T892's one store; no number typed on the page is texted and no consent is recorded by the choice; Text and SKIP set nothing and never erase an email channel; an opt-out word or an age stop at either prompt sets nothing; the ten copy keys exist in English and Spanish (draft) and are in `NOT_UPDATE_TEXTS`, and TD-TXT-25 passes; every existing test passes unchanged; two Opus review rounds. D-6101: an exact-ID retry at either prompt sets nothing new, re-stores nothing and reopens nothing.",
+   "acceptance": "TD-INT-59 and TD-INT-60 pass; on the regular path the card and then the question come in one reply, and her next reply settles step 11a, except the email prompt and the one reply after texts-unavailable, and 11a never holds the card (an unrecognised reply closes it and acts on the card); it is asked once per request and queues no homeowner text; a stored address goes through T892's one store; no number typed on the page is texted and no consent is recorded by the choice; Text and SKIP set nothing and never erase an email channel; an opt-out word or an age stop at either prompt sets nothing; the ten copy keys exist in English and Spanish (draft) and are in `NOT_UPDATE_TEXTS`, and TD-TXT-25 passes; every existing test passes unchanged; two Opus review rounds. D-6101: an exact-ID retry at either prompt sets nothing new, re-stores nothing and reopens nothing. D-6221: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-12/web_update_choice.rs.txt`); it compiles on main, but its shared setup requires the no-text web code check that T801 adds, so re-run it on the claim base before trusting any result (`docs/handoff/drafts/TESTS-12/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts.",
    "copy": true
   },
   {
@@ -58045,7 +58050,8 @@
    "tests": [],
    "decisions": [
     "D-5996",
-    "D-6115"
+    "D-6115",
+    "D-6221"
    ],
    "cites": [],
    "budget": {
@@ -58060,7 +58066,7 @@
    ],
    "branch": "claude/task/T880-vault-readers-conversation-email",
    "prompt": "kit/prompts/T880.md",
-   "acceptance": "`cargo test -p askhava-security --test vault_readers` passes with the two new entries, and a planted source naming either read outside its allowed crate fails the scan; no existing entry or rule is weakened."
+   "acceptance": "`cargo test -p askhava-security --test vault_readers` passes with the two new entries, and a planted source naming either read outside its allowed crate fails the scan; no existing entry or rule is weakened. D-6221: step 1 is done ahead. ChatGPT wrote this task's change to `tests/security/tests/vault_readers.rs` (`docs/handoff/drafts/TESTS-12/vault_readers.rs.txt`: the two T862 readers added to the scan list; 8 pass on main; `docs/handoff/drafts/TESTS-12/run-results-on-main.txt`); check the reader names against the merged T862. Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T881",
