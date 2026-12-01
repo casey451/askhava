@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-01T03:04:52Z by runner 15cd27499772 (actions).
+Updated 2026-12-01T03:05:37Z by runner 082329c6170f (actions).
 
 **Idle since 03:02Z; 724 of 865 done; week 60% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-01T03:04:52Z by runner 15cd27499772 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 03:02Z (no task in progress)
 - **Week:** 60% used, 74.8M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:04Z, 0 min before this update
-- **Keeper:** last ran 02:59Z, next wake 06:00Z
+- **Last run:** 03:05Z, 0 min before this update
+- **Keeper:** last ran 03:05Z, next wake 03:25Z
 
 ## Needs attention
 - BLOCKED T919: Reviewer after fix round (head 15cd2749977271ffcfb3faeb250c3803bb449f0d) FINDINGS: new missed stops (child passes as adult; main stops, branch returns None).
