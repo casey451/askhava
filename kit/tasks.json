@@ -60723,8 +60723,8 @@
   {
    "id": "T929",
    "slug": "card-fingerprint-free-win",
-   "title": "payments and portals: CR-MONEY M01, a saved card's fingerprint is recorded and checked before a free first win",
-   "goal": "Plan change D-6225 (CR-MONEY/CR-COMMS, Fable's ruling 3 in `docs/handoff/drafts/CR-COMMS/RULINGS.md`). Finding M01 (`docs/handoff/drafts/CR-MONEY/CR-MONEY-findings.md`): no code produces `EntityKind::CardFingerprint` (`app/payments/src/models.rs:214`, `:228`); sign-up records only ROC, city entity, identity contact and owner name (`app/businesses/src/signup.rs:281` to `:298`), and the Confirm card save builds a `SavedCard` without the fingerprint (`app/portals/src/confirm_pay.rs:2065` to `:2069`), so two accounts with one card can each take a free first win (FEE-011, D-151, D-1422). Fix: (1) the adapter's card read (`fetch_card_facts` in `app/adapters/src/payments.rs`) also returns Stripe's `card.fingerprint` (T928 makes the stand-in report it); keep existing `CardFacts` struct literals in server tests you don't own compiling (a separate read or a constructor, not a new public field they must name); (2) the card save in `confirm_pay.rs` records the fingerprint as an `EntityKind::CardFingerprint` key through `record_entity_keys` (`app/payments/src/free_wins.rs`), digest only, never logged; (3) the free-win gate (ruling 3, D-6225): a free first win needs a saved card whose fingerprint key is recorded and has passed the FEE-011 shared-entity check first, in the Confirm transaction where the waiver runs (`decide_at_confirm`, `app/portals/src/confirm_waiver.rs:107` to `:125`, and `waive_at_confirm`/`win_blocked` in `free_wins.rs`); with no card on file, Confirm asks for a card save (a SetupIntent, FEE-048, no charge) before the free win is granted, and the page says so in plain words. D-6225 logs that this supersedes FEE-036's \"Confirm alone\" for a free first win and the v9.3 blueprint's no-card first win; the changes file does not say a free first win needs no card. A repeat customer (FEE-013) and a fee-free job type (FEE-045) still confirm with no card. Money: Opus, 95% branch floor on `app/payments/`. Step 1, before any fix: write each listed finding's vector as an integration test against unchanged main with fake data only (names like Zelda, streets like 12 Test St, phones 555-01xx, fake `pm_`/`re_`/`CA` IDs) and the stand-ins; a vector that passes unchanged is not a defect, keeps its test as a pin and is logged in `docs/decisions.md`; only failing vectors are fixed. ChatGPT's table is an unrun static review (D-6104 ruling 4): this goal, acceptance, the TD rows and the spec win over it. Races are PostgreSQL tests on separate connections with barriers or row locks, never sleeps (the TD-PICK-59 pattern in `tests/integration/tests/release_fraud_race.rs`). sqlx static-SQL rule: `sqlx::query` takes a `&'static str`, so tests and code use literal SQL or the `query!` macros, never `format!` or `AssertSqlSafe`. Update `docs/decisions.md` (each finding fixed, or a pin with its test) and the crate `CLAUDE.md` files.",
+   "title": "payments and portals: CR-MONEY M01, a saved card's fingerprint is recorded as an entity key and checked in the free-win claim",
+   "goal": "Plan change D-6225 (CR-MONEY/CR-COMMS, Fable's ruling 3 (revised, after FEE-036 was found) in `docs/handoff/drafts/CR-COMMS/RULINGS.md`). Finding M01 (`docs/handoff/drafts/CR-MONEY/CR-MONEY-findings.md`): no code produces `EntityKind::CardFingerprint` (`app/payments/src/models.rs:214`, `:228`); sign-up records only ROC, city entity, identity contact and owner name (`app/businesses/src/signup.rs:281` to `:298`), and the Confirm card save builds a `SavedCard` without the fingerprint (`app/portals/src/confirm_pay.rs:2065` to `:2069`), so two accounts with one card can each take a free first win (FEE-011, D-151, D-1422). Fix: (1) the adapter's card read (`fetch_card_facts` in `app/adapters/src/payments.rs`) also returns Stripe's `card.fingerprint` (T928 makes the stand-in report it); keep existing `CardFacts` struct literals in server tests you don't own compiling (a separate read or a constructor, not a new public field they must name); (2) every card save in `confirm_pay.rs` (new and changed card) records the fingerprint as an `EntityKind::CardFingerprint` key through `record_entity_keys` (`app/payments/src/free_wins.rs`), digest only, never logged; (3) the free-win claim (`waive_at_confirm`/`win_blocked` in `free_wins.rs`) checks that key whenever one exists, so a second business with the same card gets no free win. FEE-036 stands: a no-fee pick still confirms by Confirm alone with no card step, and a business with no card on file is still gated by its other entity keys (ROC, city entity, identity contact, owner name). (4) A card saved after a free win whose fingerprint matches an entity that already took one is recorded and flagged for owner review (an alert or review row, no card data); there is no automatic retroactive charge. Money: Opus, 95% branch floor on `app/payments/`. Step 1, before any fix: write each listed finding's vector as an integration test against unchanged main with fake data only (names like Zelda, streets like 12 Test St, phones 555-01xx, fake `pm_`/`re_`/`CA` IDs) and the stand-ins; a vector that passes unchanged is not a defect, keeps its test as a pin and is logged in `docs/decisions.md`; only failing vectors are fixed. ChatGPT's table is an unrun static review (D-6104 ruling 4): this goal, acceptance, the TD rows and the spec win over it. Races are PostgreSQL tests on separate connections with barriers or row locks, never sleeps (the TD-PICK-59 pattern in `tests/integration/tests/release_fraud_race.rs`). sqlx static-SQL rule: `sqlx::query` takes a `&'static str`, so tests and code use literal SQL or the `query!` macros, never `format!` or `AssertSqlSafe`. Update `docs/decisions.md` (each finding fixed, or a pin with its test) and the crate `CLAUDE.md` files.",
    "type": "build",
    "phase": 1,
    "stage": "5",
@@ -60742,12 +60742,9 @@
     "T421",
     "T440",
     "T515",
-    "T410",
     "T517",
     "T100",
-    "T294",
     "T232",
-    "T494",
     "T261",
     "T405",
     "T335",
@@ -60772,9 +60769,7 @@
    "owns": [
     "app/adapters/src/payments.rs",
     "app/portals/src/confirm_pay.rs",
-    "app/portals/src/confirm_waiver.rs",
     "app/payments/src/free_wins.rs",
-    "app/portals/templates/confirm_pay.html",
     "tests/integration/tests/card_fingerprint_free_win.rs"
    ],
    "reads": [
@@ -60786,30 +60781,25 @@
    ],
    "requirements": [
     "FEE-011",
-    "FEE-014",
-    "FEE-036",
-    "FEE-048"
+    "FEE-014"
    ],
    "tests": [
-    "TD-FEE-08",
-    "TD-FEE-10"
+    "TD-FEE-08"
    ],
    "decisions": [
     "D-6225",
     "D-6104",
     "D-151",
-    "D-1422",
-    "D-465"
+    "D-1422"
    ],
    "cites": [
     "app/payments/src/models.rs:214",
     "app/businesses/src/signup.rs:281",
-    "app/portals/src/confirm_pay.rs:2065",
-    "app/portals/src/confirm_waiver.rs:107"
+    "app/portals/src/confirm_pay.rs:2065"
    ],
    "budget": {
-    "files": 6,
-    "lines": 600,
+    "files": 4,
+    "lines": 450,
     "context_pct": 30
    },
    "checks": [
@@ -60819,7 +60809,7 @@
    ],
    "branch": "claude/task/T929-card-fingerprint-free-win",
    "prompt": "kit/prompts/T929.md",
-   "acceptance": "`tests/integration/tests/card_fingerprint_free_win.rs` (TD-FEE-08, TD-FEE-10) passes against PostgreSQL with the stand-in: two eligible businesses with different ROC, city, contact and owner keys save fake methods `pm_A` and `pm_B` for one fake card through the real Confirm card save and confirm picks on distinct jobs: exactly one free first win, the other pays the fixed fee, checked in `payments.entity_key` and `payments.free_win_claim` and the ledger, not only the response; a business with no saved card is asked to save one (no charge) and gets no free win until it does; a repeat-customer or fee-free pick still confirms with no card; no fingerprint, `pm_` ID or digest appears in a log; M01 recorded in `docs/decisions.md`; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it."
+   "acceptance": "`tests/integration/tests/card_fingerprint_free_win.rs` (TD-FEE-08) passes against PostgreSQL with the stand-in: two eligible businesses with different ROC, city, contact and owner keys save fake methods `pm_A` and `pm_B` for one fake card through the real Confirm card save and confirm picks on distinct jobs: exactly one free first win, the other pays the fixed fee, checked in `payments.entity_key`, `payments.free_win_claim` and the ledger, not only the response; a business with no saved card still confirms a free first win by Confirm alone, gated by its other keys; a card saved after a free win that matches an entity which already took one is recorded and flagged for review, with no charge; no fingerprint, `pm_` ID or digest appears in a log; M01 recorded in `docs/decisions.md`; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it."
   },
   {
    "id": "T930",
