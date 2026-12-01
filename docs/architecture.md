@@ -182,7 +182,7 @@ wargames/            the Phase 2 war games (Python, standard library): personas,
 Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/architecture/02-ai.md`, `docs/architecture/02-businesses.md`, `docs/architecture/02-calls.md`, `docs/architecture/02-core.md`, `docs/architecture/02-intake.md`, `docs/architecture/02-jobs.md`, `docs/architecture/02-messaging.md`, `docs/architecture/02-ops.md`, `docs/architecture/02-payments.md`, `docs/architecture/02-picks.md`, `docs/architecture/02-portals.md`, `docs/architecture/02-quotes.md`, `docs/architecture/02-server.md`, `docs/architecture/02-site.md` (D-6022). New notes go here, below this line, until T885.
 
 - Direct callers and background gates (T865, D-6029): `intake`'s `routing::apply`/`tell_coverage`, `closing::answer_close`, `zip_step::ask_zip`/`answer_zip` and the help auto-answer hand every reply to a private `Sink` (guarded `queue_body`, or `page_reply` for the `..._for_page` variants, which return `PageReply` and queue nothing); the job and quote-update text gates ask `service::may_text_request` for the job's own request.
-- INT-038 own-age grammar (T898, D-6147): `intake`'s `age.rs` holds `age_stop` (re-exported by `rules.rs`, so no caller changed); a deterministic lexer and grammar over the scrubbed words, no AI, the lowest stated age or school form deciding.
+- INT-038 own-age grammar (T898, D-6147): `intake`'s `age.rs` holds `age_stop` (re-exported by `rules.rs`, so no caller changed); a deterministic lexer and grammar over the scrubbed words, no AI, the lowest stated age or school form deciding; the school and grade forms are `age_school.rs` (T912, D-6281).
 
 
 ## 3. Modules, what each owns, and its tables
