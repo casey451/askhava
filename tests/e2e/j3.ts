@@ -320,12 +320,16 @@ async function textsStillGo(j: J3): Promise<void> {
   await j.drive.press(page.getByRole("button", { name: "Send" }));
   await expect(page.locator("main ol")).toContainText(SAFETY_TEXT);
   await page.context().close();
-  const mark = psql("SELECT clock_timestamp()");
+  // D-6254: counted by before-and-after delta, as the test clock can put stored times ahead of real time.
+  const optOuts = () => Number(psql("SELECT count(*) FROM messaging.optout_event WHERE action = 'opt_out'"));
+  const confirmations = () => Number(psql("SELECT count(*) FROM messaging.outbox WHERE template_id = 'opt_out_confirmation'"));
+  const optOutsBefore = optOuts();
+  const confirmationsBefore = confirmations();
   expect(await keyedTextIn(STOP_PHONE, "STOP")).toBe(200);
-  expect(psql(`SELECT count(*) FROM messaging.optout_event WHERE action = 'opt_out' AND effective_at >= '${mark}'`)).toBe("1");
+  expect(optOuts() - optOutsBefore).toBe(1);
   // D-5285: under web-and-email the homeowner line is closed, so the CON-009 confirmation is not
   // queued as a text (CON-030, D-2629, `app/messaging/src/optout.rs` `confirm`).
-  expect(psql(`SELECT count(*) FROM messaging.outbox WHERE template_id = 'opt_out_confirmation' AND created_at >= '${mark}'`)).toBe("0");
+  expect(confirmations() - confirmationsBefore).toBe(0);
 }
 
 /** OPS-024: a Confirm and pay press in safe mode is refused with the "try again" line and charges nothing. */
