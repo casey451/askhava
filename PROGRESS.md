@@ -12682,3 +12682,4 @@
 - 2026-12-01T08:45:43Z runner f8d5eeb47838 (actions): {"T937": "MERGE_PENDING -> DONE"}
 - 2026-12-01T08:46:08Z runner f8d5eeb47838 (actions): {"T940": "QUEUED -> IN_PROGRESS"}; T940 estimated 215k tokens (calibrated); week has 67.2M left (no five-hour budget, D-3056) after 761k still running in another lane (session_reading 2026-12-01T08:38:48Z (week)); claimed
 - 2026-12-01T08:46:33Z runner f8d5eeb47838 (actions): {}
+- 2026-12-01T08:46:47Z runner f8d5eeb47838 (manual): {}
