@@ -159,7 +159,8 @@ pub async fn on_inbound_text(
     msg: &InboundText<'_>,
     now: Timestamp,
 ) -> Result<Outcome, OutboxError> {
-    apply_inbound(db, keys, msg, (now, MissingInbox::ReceivedNow)).await
+    let detected = rules::detect_opt_out(msg.text);
+    apply_inbound(db, keys, (msg, detected), (now, MissingInbox::ReceivedNow)).await
 }
 
 /// [`on_inbound_text`] for the real inbound path, its delivery and `inbound_retry`'s rerun
@@ -177,7 +178,27 @@ pub async fn on_received_text(
     msg: &InboundText<'_>,
     now: Timestamp,
 ) -> Result<Outcome, OutboxError> {
-    apply_inbound(db, keys, msg, (now, MissingInbox::FailClosed)).await
+    on_received_read(db, keys, (msg, None), now).await
+}
+
+/// [`on_received_text`] with `raw_opt_out`, the verdict of [`rules::detect_opt_out`] on the text
+/// before the scrub, which the inbound route takes in its own non-logging read and passes on
+/// alone, never the raw words (CON-008, CON-010, CON-035, D-6192 TR-01, TR-02): it is an opt-out
+/// when either the raw verdict or the scrubbed words in `msg.text` read as one, so a hidden
+/// character the scrub drops ("stop\u{200B}texting me") or an address answer the route hides
+/// from the later steps never erases a revocation; the raw verdict wins when both read one.
+///
+/// # Errors
+///
+/// As [`on_received_text`].
+pub async fn on_received_read(
+    db: &mut PgConnection,
+    keys: (&SecretString, &Vault),
+    (msg, raw_opt_out): (&InboundText<'_>, Option<rules::Detected>),
+    now: Timestamp,
+) -> Result<Outcome, OutboxError> {
+    let detected = raw_opt_out.or_else(|| rules::detect_opt_out(msg.text));
+    apply_inbound(db, keys, (msg, detected), (now, MissingInbox::FailClosed)).await
 }
 
 /// What a START does when its `messaging.inbox` row is missing (D-5383, D-5388).
@@ -189,12 +210,12 @@ enum MissingInbox {
     FailClosed,
 }
 
-/// The shared body of [`on_inbound_text`] and [`on_received_text`] (CON-008 to CON-011, CON-013,
-/// CON-015 to CON-017, CON-030, CON-035, D-5383).
+/// The shared body of [`on_inbound_text`] and [`on_received_read`] (CON-008 to CON-011, CON-013,
+/// CON-015 to CON-017, CON-030, CON-035, D-5383), classified from the opt-out verdict `detected`.
 async fn apply_inbound(
     db: &mut PgConnection,
     (secret, vault): (&SecretString, &Vault),
-    msg: &InboundText<'_>,
+    (msg, detected): (&InboundText<'_>, Option<rules::Detected>),
     (now, missing): (Timestamp, MissingInbox),
 ) -> Result<Outcome, OutboxError> {
     let digests = digests(vault, msg.phone)?;
@@ -202,7 +223,7 @@ async fn apply_inbound(
     record_contact(&mut tx, msg, now).await?;
     lock_number(&mut tx, &digests).await?;
     let listed = models::listing(&mut tx, &digests).await?.is_some();
-    let outcome = match rules::classify(msg.text, msg.provider) {
+    let outcome = match rules::classify_detected(detected, msg.provider) {
         Classified::OptOut {
             detected,
             by_provider,

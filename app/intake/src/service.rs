@@ -20,7 +20,10 @@
 
 use askhava_core::api::{NewTask, enqueue as enqueue_task};
 use askhava_jobs::api::{current, mark_emergency};
-use askhava_messaging::api::{Language, NewText, Relation, enqueue, render};
+use askhava_messaging::api::{
+    Detected, Exemption, Language, NewText, Relation, detect_opt_out, enqueue, enqueue_exempt,
+    render,
+};
 use askhava_ops::api::{Actor, AuditEntry, Change, audit};
 use askhava_picks::api::{
     PicksError, TextPickDone, TextPickIn, terms_line, text_pick, withdraw_paused,
@@ -40,7 +43,7 @@ use crate::models::{
 };
 use crate::rules::{
     CONSENT_CALL_TEMPLATE, CONSENT_TEMPLATE, DISCLOSURE_TEMPLATE, Inbound, Plan, SAFETY_TEMPLATE,
-    Send, Settings, Then, consent_language, fold, language_code, language_from_code, plan,
+    Send, Settings, Then, consent_language, language_code, language_from_code, plan,
     wanted_language,
 };
 
@@ -446,7 +449,8 @@ async fn open_request(
             }
         };
         request_text(tx, Some(id), kind).await?;
-        texts.push(queue(tx, step, (template, language), &subject, &[]).await?);
+        let reply = consent_exemption(template, msg.received_at);
+        texts.push(queue_as(tx, step, (template, language), (&subject, &[]), reply).await?);
     }
     let screened = match step.check {
         Check::Match(hazard) => record_match(tx, step, id, hazard).await?,
@@ -457,6 +461,13 @@ async fn open_request(
     Ok(Some(handled(Some(id), texts, decided.then, screened)))
 }
 
+/// CON-001, QH-004, D-6192 TR-08: the consent text that opens a request is a direct reply to her
+/// own first text, so it goes at any hour for 15 minutes from `inbound_at`, right after a night
+/// 911 text instead of the next morning; every other text of the plan is stored as before.
+fn consent_exemption(template: &str, inbound_at: Timestamp) -> Option<Exemption> {
+    is_consent(template).then_some(Exemption::DirectReply { inbound_at })
+}
+
 /// Renders and queues one text to the message's sender under `subject` (TXT-011).
 async fn queue(
     tx: &mut PgConnection,
@@ -464,6 +475,18 @@ async fn queue(
     (template, language): (&'static str, Language),
     subject: &[Uuid],
     values: &[(&str, &str)],
+) -> Result<Queued, IntakeError> {
+    queue_as(tx, step, (template, language), (subject, values), None).await
+}
+
+/// [`queue`] with the QH-004 exemption `exemption` stored on the row when set
+/// (`messaging::api::enqueue_exempt`), as for the consent text of a new request (D-6192 TR-08).
+async fn queue_as(
+    tx: &mut PgConnection,
+    step: &Step<'_, '_>,
+    (template, language): (&'static str, Language),
+    (subject, values): (&[Uuid], &[(&str, &str)]),
+    exemption: Option<Exemption>,
 ) -> Result<Queued, IntakeError> {
     let spanish_on = step.settings.spanish_conversations_on;
     let body = render(template, language, spanish_on, values)
@@ -476,9 +499,11 @@ async fn queue(
         relation: Relation::OpenRequest,
         body: &body,
     };
-    let (outbox_id, _) = enqueue(tx, step.secret, &text)
-        .await
-        .map_err(|_| IntakeError::Outbox)?;
+    let queued = match exemption {
+        Some(exemption) => enqueue_exempt(tx, step.secret, &text, exemption).await,
+        None => enqueue(tx, step.secret, &text).await,
+    };
+    let (outbox_id, _) = queued.map_err(|_| IntakeError::Outbox)?;
     Ok(Queued {
         outbox_id,
         template,
@@ -1165,10 +1190,16 @@ pub struct OptOutJobs {
     pub task: Option<i64>,
 }
 
-/// Whether `words` is only CANCEL or CANCELAR, in any case or punctuation (CON-029, D-129).
+/// Whether `words` is only CANCEL or CANCELAR, in any case or punctuation (CON-029, D-129), read
+/// by `messaging`'s own opt-out detector, so every text it lists as the sole word CANCEL or
+/// CANCELAR ("C A N C E L", a hidden character inside the word) also pauses her jobs: one
+/// normalization, never a second one that drifts from the listing (CON-008, D-6192 TR-13).
 #[must_use]
 pub fn sole_cancel(words: &str) -> bool {
-    matches!(fold(words).as_str(), "cancel" | "cancelar")
+    matches!(
+        detect_opt_out(words),
+        Some(Detected::Word("cancel" | "cancelar"))
+    )
 }
 
 /// Handles an opt-out text `messaging` has already listed and confirmed (CON-012, CON-028, CON-029,
