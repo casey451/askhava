@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T04:28:50Z by runner f0bb70e8fa58 (actions).
+Updated 2026-12-01T04:29:34Z by runner 7083227e3230 (actions).
 
 **Building: T915 in progress since 03:56Z; 725 of 865 done; week 60% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 725 of 865 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T915 claimed 03:56Z, lease until 07:27Z; lane 3: T927 claimed 03:40Z, lease until 07:02Z
+- **Lane:** lane 1: T915 claimed 03:56Z, lease until 07:29Z; lane 3: T927 claimed 03:40Z, lease until 07:02Z
 - **Week:** 60% used, 73.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:28Z, 0 min before this update
+- **Last run:** 04:29Z, 0 min before this update
 - **Keeper:** last ran 03:47Z, next wake 06:46Z
 
 ## Needs attention
@@ -19,7 +19,7 @@ Updated 2026-12-01T04:28:50Z by runner f0bb70e8fa58 (actions).
 Each fix needs a stop row in age_stop_review_false_stops.rs, direct and after the scrub. Also owned files total about 645 changed lines vs the 600 cap.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 7 problem(s) on tasks still to run (+371 on DONE tasks); first: T923: stored context_pct 37% but it measures 42%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+370 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -113,7 +113,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T915 (lease until 2026-12-01T07:27:49Z)
+- T915 (lease until 2026-12-01T07:29:34Z)
 - lane 3: T927 (lease until 2026-12-01T07:02:24Z)
 
 ## Last usage reading
