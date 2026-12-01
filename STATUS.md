@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T05:03:03Z by runner f52f113d0299 (actions).
+Updated 2026-12-01T05:05:47Z by runner 20742a25c367 (actions).
 
-**Building: T923 in progress since 04:36Z; 725 of 865 done; week 62% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T923 in progress since 04:36Z; 726 of 865 done; week 62% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 725 of 865 build tasks (owner gates not counted)
+- **Tasks done:** 726 of 865 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T923 claimed 04:36Z, lease until 07:47Z
 - **Week:** 62% used, 70.9M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:02Z, 0 min before this update
+- **Last run:** 05:03Z, 2 min before this update
 - **Keeper:** last ran 05:03Z, next wake 07:50Z
 
 ## Needs attention
@@ -19,13 +19,13 @@ Updated 2026-12-01T05:03:03Z by runner f52f113d0299 (actions).
 Each fix needs a stop row in age_stop_review_false_stops.rs, direct and after the scrub. Also owned files total about 645 changed lines vs the 600 cap.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 6 problem(s) on tasks still to run (+369 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+371 on DONE tasks); first: T923: stored context_pct 37% but it measures 42%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T915 | Harness: signed synthetic MMS and a worker fetch confined to | MERGE_PENDING | 1 | 64 min | 05:00Z |  |
-| T927 | quotes: CR-MONEY M02, the quote writer takes the job lock be | MERGE_PENDING | 1 | 52 min | 04:32Z |  |
+| T915 | Harness: signed synthetic MMS and a worker fetch confined to | resync | 1 | 64 min | 05:00Z | merging main into the reviewed head conflicts in kit/prompts/T915.md; a resync merges it in on this attempt (D-891) |
+| T927 | quotes: CR-MONEY M02, the quote writer takes the job lock be | done | 1 | 52 min | 04:32Z |  |
 | T919 | intake: the own-age stop stops purging adults on non-age num | BLOCKED | 3 | 41 min | 03:02Z | Second reviewer (head 2da652121e445298fcb2769b9ef259897066e043) FINDINGS: new missed stops (child passes as adult; main  |
 | T922 | messaging, intake and server: CR-TEXT-RULES consent and opt- | done | 2 | 91 min | 02:57Z | review_missing on fa1a3f0a3477 (D-3728): not proven reviewed or worker-made / (b) c6c83ebd1016 T922 review: D-6217 state |
 | T919 | intake: the own-age stop stops purging adults on non-age num | QUEUED | 2 | 46 min | 02:07Z |  |
@@ -70,8 +70,8 @@ Each fix needs a stop row in age_stop_review_false_stops.rs, direct and after th
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 441 of 736 (59.9%) · partial 286 · unstarted 9
-**Tasks merged (throughput only):** 725 of 865
+**Requirements verified:** 442 of 736 (60.1%) · partial 285 · unstarted 9
+**Tasks merged (throughput only):** 726 of 865
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -89,7 +89,7 @@ Each fix needs a stop row in age_stop_review_false_stops.rs, direct and after th
 | ops-recovery | 37 | 16 | 1 | 54 |
 | privacy | 10 | 21 | 0 | 31 |
 | quiet-hours | 2 | 7 | 0 | 9 |
-| quotes-pick | 34 | 22 | 0 | 56 |
+| quotes-pick | 35 | 21 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
 | security | 25 | 27 | 3 | 55 |
 | terms | 35 | 0 | 0 | 35 |
@@ -107,7 +107,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 368 of 437 done
+- stage 5: 369 of 437 done
 - stage 6: 0 of 76 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
