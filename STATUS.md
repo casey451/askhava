@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-01T04:45:46Z by runner f0bb70e8fa58 (actions).
+Updated 2026-12-01T04:46:34Z by runner f0bb70e8fa58 (manual).
 
 **Building: T915 in progress since 03:56Z; 725 of 865 done; week 62% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,10 +8,11 @@ Updated 2026-12-01T04:45:46Z by runner f0bb70e8fa58 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T915 claimed 03:56Z, lease until 07:29Z; lane 2: T923 claimed 04:36Z, lease until 07:38Z
 - **Week:** 62% used, 70.9M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:45Z, 0 min before this update
+- **Last run:** 04:46Z, 0 min before this update
 - **Keeper:** last ran 04:45Z, next wake 07:31Z
 
 ## Needs attention
+- CLAIMS STOPPED: nightly success on 9adeeef6d2ed, failures_since_green 0; no stage passed its exit test
 - BLOCKED T919: Reviewer after fix round (head 15cd2749977271ffcfb3faeb250c3803bb449f0d) FINDINGS: new missed stops (child passes as adult; main stops, branch returns None).
 1 age.rs:978-986 possessive: any 's plus a word other than old counts as possessive even after a bare unit: "I'm 12 year's pls help", "I'm 12yr's and alone", "I'm 12 year's and my mom is at work", "I'm 12 years's and alone" now None (main Under13). Rulings need 's plus a noun; treat as possessive only after a full unit (12-year-old's, 15yo's) or after a bare unit only when a/an precedes the number.
 2 age.rs:918-930 range: dash then smaller count and away drops own age: "I'm 12 - 3 days away from my birthday", "I'm 12 – 2 weeks away from turning 13", "I'm 12 - 2 months away from being 13" now None (main Under13). A smaller-count range needs away at end of text or before . ? !, not followed by from.
@@ -70,31 +71,31 @@ Each fix needs a stop row in age_stop_review_false_stops.rs, direct and after th
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 441 of 736 (59.9%) · partial 286 · unstarted 9
+**Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
 **Tasks merged (throughput only):** 725 of 865
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 30 | 5 | 0 | 35 |
-| ai | 9 | 17 | 3 | 29 |
-| businesses | 30 | 27 | 1 | 58 |
-| calls | 9 | 16 | 0 | 25 |
-| consent | 19 | 16 | 0 | 35 |
-| fees | 19 | 33 | 0 | 52 |
-| intake | 11 | 32 | 1 | 44 |
-| job-cards | 16 | 8 | 0 | 24 |
-| licensing | 40 | 8 | 0 | 48 |
-| lifecycle | 21 | 7 | 0 | 28 |
-| messaging | 24 | 21 | 0 | 45 |
-| ops-recovery | 37 | 16 | 1 | 54 |
-| privacy | 10 | 21 | 0 | 31 |
-| quiet-hours | 2 | 7 | 0 | 9 |
-| quotes-pick | 34 | 22 | 0 | 56 |
-| recurring | 10 | 1 | 0 | 11 |
-| security | 25 | 27 | 3 | 55 |
-| terms | 35 | 0 | 0 | 35 |
-| website | 29 | 1 | 0 | 30 |
-| wording | 31 | 1 | 0 | 32 |
+| accessibility | 0 | 35 | 0 | 35 |
+| ai | 0 | 26 | 3 | 29 |
+| businesses | 0 | 57 | 1 | 58 |
+| calls | 0 | 25 | 0 | 25 |
+| consent | 0 | 35 | 0 | 35 |
+| fees | 0 | 52 | 0 | 52 |
+| intake | 0 | 43 | 1 | 44 |
+| job-cards | 0 | 24 | 0 | 24 |
+| licensing | 0 | 48 | 0 | 48 |
+| lifecycle | 0 | 28 | 0 | 28 |
+| messaging | 0 | 45 | 0 | 45 |
+| ops-recovery | 0 | 53 | 1 | 54 |
+| privacy | 0 | 31 | 0 | 31 |
+| quiet-hours | 0 | 9 | 0 | 9 |
+| quotes-pick | 0 | 56 | 0 | 56 |
+| recurring | 0 | 11 | 0 | 11 |
+| security | 0 | 52 | 3 | 55 |
+| terms | 0 | 35 | 0 | 35 |
+| website | 0 | 30 | 0 | 30 |
+| wording | 0 | 32 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
