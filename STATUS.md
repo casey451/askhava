@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-01T21:52:41Z by runner 378fd9b1571c (actions).
+Updated 2026-12-01T21:52:52Z by runner eae37c2bf5ed (manual).
 
 **Building: T734 in progress since 19:49Z; 743 of 886 done; week 68% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -80,7 +80,7 @@ Updated 2026-12-01T21:52:41Z by runner 378fd9b1571c (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 394 of 736 (53.5%) · partial 333 · unstarted 9
+**Requirements verified:** 393 of 736 (53.4%) · partial 334 · unstarted 9
 **Tasks merged (throughput only):** 743 of 886
 
 | Area | Verified | Partial | Unstarted | Total |
@@ -97,7 +97,7 @@ Updated 2026-12-01T21:52:41Z by runner 378fd9b1571c (actions).
 | lifecycle | 21 | 7 | 0 | 28 |
 | messaging | 24 | 21 | 0 | 45 |
 | ops-recovery | 30 | 23 | 1 | 54 |
-| privacy | 4 | 27 | 0 | 31 |
+| privacy | 3 | 28 | 0 | 31 |
 | quiet-hours | 4 | 5 | 0 | 9 |
 | quotes-pick | 26 | 30 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
