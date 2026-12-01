@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT l.id, l.token_sha256, l.used_at IS NOT NULL AS \"used!\",\n           EXISTS (SELECT 1 FROM portals.code_try t\n                   WHERE t.link_id = l.id AND t.outcome = 'right') AS \"right!\"\n           FROM portals.login_link l\n           WHERE l.token_sha256 = ANY($1) AND l.member_id = $2 AND l.expires_at > $3",
+  "query": "SELECT l.id, l.token_sha256, l.expires_at, l.used_at IS NOT NULL AS \"used!\",\n           EXISTS (SELECT 1 FROM portals.code_try t\n                   WHERE t.link_id = l.id AND t.outcome = 'right') AS \"right!\"\n           FROM portals.login_link l\n           WHERE l.token_sha256 = ANY($1) AND l.member_id = $2 AND l.expires_at > $3",
   "describe": {
     "columns": [
       {
@@ -27,12 +27,23 @@
       },
       {
         "ordinal": 2,
+        "name": "expires_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "portals.login_link",
+            "name": "expires_at"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
         "name": "used!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "right!",
         "type_info": "Bool",
         "origin": "Expression"
@@ -48,9 +59,10 @@
     "nullable": [
       false,
       false,
+      false,
       null,
       null
     ]
   },
-  "hash": "4151d08863b0e373c44a6ccc690ce68969ed1cc57e52832c228b3d74c61a9f3e"
+  "hash": "f7ab80a7e87f2610e58dd91b919d61a4b0357723f0e7bbf959c34545abda0670"
 }

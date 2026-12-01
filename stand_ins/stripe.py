@@ -24,6 +24,11 @@ A card is attached to its customer once a SetupIntent or PaymentIntent with it s
 detach_payment_method (BIZ-051, D-4749) answers that payment method with customer null, an
 unknown one Stripe's 404 resource_missing and a card not attached Stripe's 400
 payment_method_unexpected_state, once per idempotency key like every other call.
+Every card the stand-in returns (a charge's payment_method_details.card, a payment method)
+carries card.fingerprint (FEE-011, D-6225): a fake 16-hex value derived from the fake card, so
+pm_card_visa and pm_card_us (Stripe's two test methods for one card) share it and every other
+card gets its own. fetch_payment_method serves GET /v1/payment_methods/{pm} with customer the
+attached customer, null before an attach and after a detach (D-6240); an unknown ID is a 404.
 Webhook header: Stripe-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>.<payload>")>.
 """
 
@@ -48,7 +53,14 @@ DECLINES = {
         "This payment required an authentication step.",
     ),
 }
-KNOWN_METHODS = {"pm_card_visa", *DECLINES}
+CARDS = {
+    "pm_card_visa": "fake-visa-success",
+    "pm_card_us": "fake-visa-success",
+    "pm_card_chargeDeclined": "fake-visa-declined",
+    "pm_card_chargeCustomerFail": "fake-visa-customer-fail",
+    "pm_card_authenticationRequired": "fake-visa-three-d-secure",
+}
+KNOWN_METHODS = set(CARDS)
 THREE_D_SECURE = "pm_card_authenticationRequired"
 AUTH_FAILED = (
     "payment_intent_authentication_failure",
@@ -66,6 +78,13 @@ def error(kind: str, code: str, message: str, status: int = 400, param: str | No
     if param:
         body["param"] = param
     return status, {"error": body}
+
+
+def card(method: str, **extra: Any) -> dict[str, Any]:
+    """FEE-011 (D-6225): the card Stripe reports for a known test `method`, with a stable fake
+    `fingerprint` shared by every method for the same fake card."""
+    digest = hashlib.sha256(f"stand-in-card:{CARDS[method]}".encode()).hexdigest()
+    return {"brand": "visa", "last4": "4242", "fingerprint": digest[:16], **extra}
 
 
 def sign_payload(secret: str, payload: str, timestamp: int) -> str:
@@ -219,7 +238,7 @@ class FakeStripe:
         """Pays the intent: its charge is stored under its own `ch_` ID, which `latest_charge`
         names; `card.three_d_secure` is null unless the bank's 3-D Secure step ran (D-3118)."""
         charge_id = "ch_" + pi["id"].removeprefix("pi_")
-        card = {"brand": "visa", "last4": "4242", "three_d_secure": three_d_secure}
+        details = card(pi["payment_method"], three_d_secure=three_d_secure)
         txn_id = "txn_" + pi["id"].removeprefix("pi_")
         fee = round(pi["amount"] * 0.029) + 30
         self.objects[txn_id] = {
@@ -245,7 +264,7 @@ class FakeStripe:
             "disputed": False,
             "metadata": dict(pi.get("metadata") or {}),
             "balance_transaction": txn_id,
-            "payment_method_details": {"type": "card", "card": card},
+            "payment_method_details": {"type": "card", "card": details},
         }
         pi.update(
             status="succeeded",
@@ -331,8 +350,17 @@ class FakeStripe:
                 "The payment method you provided is not attached to a customer so detachment is impossible.",
             )
         self.attached[method] = None
-        card = {"brand": "visa", "last4": "4242"}
-        return 200, {"id": method, "object": "payment_method", "type": "card", "card": card, "customer": None}
+        return self.fetch_payment_method(method)
+
+    def fetch_payment_method(self, method: str) -> Reply:
+        """FEE-011, D-6240: `GET /v1/payment_methods/{pm}`: the card with its fingerprint and the
+        attached customer (null when none); an unknown ID is Stripe's 404 `resource_missing`."""
+        if method not in CARDS:
+            return error(
+                "invalid_request_error", "resource_missing", f"No such PaymentMethod: '{method}'", 404, "payment_method"
+            )
+        customer = self.attached.get(method)
+        return 200, {"id": method, "object": "payment_method", "type": "card", "card": card(method), "customer": customer}
 
     def create_refund(self, params: dict[str, Any], idempotency_key: str | None = None) -> Reply:
         return self._once(idempotency_key, params, lambda: self._refund(params))
