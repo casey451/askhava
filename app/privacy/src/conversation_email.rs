@@ -46,7 +46,8 @@ const CUES: [&[&str]; 4] = [
     &["mi", "correo", "electronico", "es"],
 ];
 
-/// The quotation marks that put a cue inside a quote (D-6091); the apostrophe is not one.
+/// The quotation marks that put a cue inside a quote (D-6091); a `'` counts only at a word's
+/// start or end ([`single_marks`]).
 const QUOTES: [char; 6] = ['"', '\u{201C}', '\u{201D}', '\u{201E}', '\u{AB}', '\u{BB}'];
 
 /// Her conversation address, opened. No `Debug`, `Display` or `Clone`: it is a contact value
@@ -64,38 +65,21 @@ impl ConversationAddress {
 /// INT-012, PICK-029, D-5848, D-5996, D-6091: her own address in `raw`, taken only when one
 /// well-formed address is the next token after an INT-012 cue (English or Spanish, case- and
 /// accent-insensitive, whole words, an optional `:`), the cue and address outside quotation marks
-/// and not on a line starting with `>` or `Fwd:`. `None` too when `raw` names any second,
-/// different address, so a forwarded or third-party address never gets her pick code.
+/// (double or single, curly or straight) and not on a line starting with `>` or `Fwd:`. `None` too
+/// when any of `raw`'s scrubber keys (`scrub::at_keys`) is not that same address, well formed or
+/// not ("a@x.test, cc b@x.test,c@x.test", "Kid<kid@x.test>"), so a forwarded or third-party
+/// address never gets her pick code.
 fn typed_address(raw: &str) -> Option<SecretString> {
-    let only = sole_address(raw)?;
     let text = normalize(raw);
     let next = text
         .lines()
         .filter(|line| !forwarded(line))
         .find_map(cued_next)?;
     let cued = shaped(next.trim_end_matches(['.', ',', ';', '!', '?']))?;
-    (cued.expose_secret() == only.expose_secret()).then_some(cued)
-}
-
-/// The one distinct well-formed address among `raw`'s scrubber keys (`scrub::at_keys`), or `None`
-/// when there is none or more than one (D-5996).
-fn sole_address(raw: &str) -> Option<SecretString> {
-    let mut all: Vec<SecretString> = Vec::new();
-    for key in at_keys(raw) {
-        let Some(address) = shaped(key.expose_secret()) else {
-            continue;
-        };
-        if !all
-            .iter()
-            .any(|a| a.expose_secret() == address.expose_secret())
-        {
-            all.push(address);
-        }
-    }
-    let [_] = all.as_slice() else {
-        return None;
-    };
-    all.pop()
+    let alone = at_keys(raw).iter().all(|key| {
+        shaped(key.expose_secret()).is_some_and(|k| k.expose_secret() == cued.expose_secret())
+    });
+    alone.then_some(cued)
 }
 
 /// Whether `line` is a quoted or forwarded line (`>` or `Fwd:` first), whose cue is no cue
@@ -108,17 +92,30 @@ fn forwarded(line: &str) -> bool {
             .is_some_and(|lead| lead.eq_ignore_ascii_case("fwd:"))
 }
 
-/// The folded words of `line`, each with whether it is inside or touches a quotation mark.
+/// The folded words of `line`, each with whether it is inside or touches a quotation mark. A
+/// `'` (curly single quotes are straight after `normalize`) opens a quote at a word's start and
+/// closes it at its end; one inside a word ("I'm") is an apostrophe, not a quote (D-6091).
 fn words_of(line: &str) -> Vec<(String, bool)> {
-    let mut open = false;
+    let (mut double, mut single) = (false, false);
     line.split_whitespace()
         .map(|token| {
             let marks = token.chars().filter(|c| QUOTES.contains(c)).count();
-            let quoted = open || marks > 0;
-            open ^= marks % 2 == 1;
+            let (opens, closes) = single_marks(token);
+            let quoted = double || single || marks > 0 || opens || closes;
+            double ^= marks % 2 == 1;
+            single = (single || opens) && !closes;
             (fold(token), quoted)
         })
         .collect()
+}
+
+/// Whether `token` starts with a `'` (an opening single quote) and whether it ends with one before
+/// any closing punctuation (a closing single quote), D-6091.
+fn single_marks(token: &str) -> (bool, bool) {
+    let opens = token.trim_start_matches(QUOTES).starts_with('\'');
+    let tail = token.trim_end_matches(|c: char| QUOTES.contains(&c) || ".,;:!?)".contains(c));
+    let closes = tail.len() > 1 && tail.ends_with('\'');
+    (opens, closes)
 }
 
 /// The token right after the first whole-word, unquoted cue in `line`, skipping a lone `:`; a
@@ -389,6 +386,9 @@ mod tests {
             "mi correo electronico es : pat@mail.test",
             "my email is: pat@mail.test, thanks",
             "hi\nmy email is pat@mail.test",
+            "I'm Pat and my email is pat@mail.test",
+            "I\u{2019}m Pat, my email is pat@mail.test, it\u{2019}s the kids' house",
+            "my email is pat@mail.test and again Pat@mail.test.",
         ] {
             assert_eq!(one(raw), pat, "{raw}");
         }
@@ -419,6 +419,12 @@ mod tests {
             "  >mi correo es taller@example.com",
             "Fwd: my email is shop@example.com",
             "fwd: mi correo es taller@example.com",
+            "The shop wrote \u{2018}hi, my email is shop@example.com and thanks\u{2019}",
+            "The shop wrote 'hi, my email is shop@example.com and thanks'",
+            "my email is 'pat@mail.test'",
+            "my email is \u{2018}pat@mail.test\u{2019}.",
+            "my email is pat@mail.test, cc kid@mail.test,kid2@mail.test",
+            "my email is pat@mail.test, cc Kid<kid@mail.test>",
         ] {
             assert_eq!(one(raw), None, "{raw}");
         }
