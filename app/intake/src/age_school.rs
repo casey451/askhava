@@ -7,9 +7,10 @@
 //! The words are cut at whitespace, then at an inner `/` or dash (`high-school` reads as `high
 //! school`; `pick-up` and `drop-off` stay one key); each token keeps a folded key (marks dropped,
 //! so `6.º` is `6o` and `pick-up` is `pickup`), whether it is capitalised or the scrubber's `[removed]` (a
-//! name word before a school), and whether a clause ends after it (`,` `.` `;` `!` `?`). A token
-//! with no letters or digits (an emoji, a lone mark) is dropped; a lone clause mark ends the
-//! clause of the word before it.
+//! name word before a school), and whether a clause ends after it (`,` `.` `;` `:` `!` `?` `(` `)`, a dash, an emoji or other
+//! non-ASCII mark but a quote). A token is also cut after any inner run of marks (`school😭my`).
+//! A token with no letters or digits (an emoji, a lone mark) is dropped; if it ends a clause, it
+//! ends the clause of the word before it.
 
 use crate::age::{AgeStop, HEDGES, gerund};
 use crate::rules::fold;
@@ -68,10 +69,13 @@ const ERRAND: &[&str] = &["recoger", "dejar", "por"];
 const PICKUP: &[&str] = &["pickup", "dropoff"];
 /// Dashes that join two words into one token (`high-school`, `5th-grader`, D-6283).
 const DASHES: [char; 4] = ['-', '\u{2010}', '\u{2011}', '\u{2013}'];
-/// Marks that end a clause.
-const CLAUSE_MARKS: [char; 5] = [',', '.', ';', '!', '?'];
-/// Marks that cut a token when a word follows them inside it (`school,my`, D-6285).
-const CUT_MARKS: [char; 8] = [',', '.', ';', ':', '!', '?', '(', ')'];
+/// ASCII marks that end a clause; any other non-ASCII mark but [`QUIET`] ends one too (an emoji,
+/// an em dash, `¿`, D-6285).
+const CLAUSE_MARKS: [char; 9] = [',', '.', ';', ':', '!', '?', '(', ')', '-'];
+/// Non-ASCII marks that end no clause: quotes and the degree sign of `6°`.
+const QUIET: [char; 7] = [
+    '\u{2018}', '\u{2019}', '\u{201C}', '\u{201D}', '«', '»', '°',
+];
 
 /// The lowest school or grade stop the sender states in the scrubbed `words` (INT-038,
 /// TD-INT-66): Under13 for kindergarten, grade 1 to 6, elementary school or `primaria`; Under18
@@ -88,14 +92,15 @@ fn read(words: &str) -> Vec<Word> {
     let mut out: Vec<Word> = Vec::new();
     let pieces = words
         .split_whitespace()
-        .flat_map(cut_marks)
+        .flat_map(split_removed)
+        .flat_map(|p| if p == REMOVED { vec![p] } else { cut_marks(p) })
         .flat_map(split_joined);
     for raw in pieces {
         let key = fold(raw).replace(' ', "").replace('º', "o");
         let tail = &raw[raw.trim_end_matches(|c: char| !c.is_alphanumeric()).len()..];
-        let clause_end = tail.contains(CLAUSE_MARKS);
+        let clause_end = ends_clause(tail);
         if key.is_empty() {
-            if let Some(last) = out.last_mut().filter(|_| raw.contains(CLAUSE_MARKS)) {
+            if let Some(last) = out.last_mut().filter(|_| ends_clause(raw)) {
                 last.clause_end = true;
             }
             continue;
@@ -110,19 +115,55 @@ fn read(words: &str) -> Vec<Word> {
     out
 }
 
-/// `raw` cut after each inner run of [`CUT_MARKS`], the run kept on the piece before it, so
-/// `school,my` reads as `school,` and `my` and a clause mark ends that piece's clause; a `.` after
-/// a digit stays when only digits or an ordinal ending follow (`6.º`, `6.o`; INT-038, D-6285).
+/// Whether a run of marks ends a clause: it holds a [`CLAUSE_MARKS`] mark, or a non-ASCII mark
+/// not in [`QUIET`] (an emoji, an em dash; INT-038, D-6285).
+fn ends_clause(marks: &str) -> bool {
+    marks
+        .chars()
+        .any(|c| CLAUSE_MARKS.contains(&c) || !(c.is_ascii() || QUIET.contains(&c)))
+}
+
+/// `raw` cut before and after each scrubber [`REMOVED`] inside it, so the cut stays one word.
+fn split_removed(raw: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut rest = raw;
+    while let Some(at) = rest.find(REMOVED) {
+        let end = at + REMOVED.len();
+        out.extend(
+            [&rest[..at], &rest[at..end]]
+                .into_iter()
+                .filter(|p| !p.is_empty()),
+        );
+        rest = &rest[end..];
+    }
+    if !rest.is_empty() || out.is_empty() {
+        out.push(rest);
+    }
+    out
+}
+
+/// Whether `c` is part of a word: a letter, a digit or an apostrophe (`I'm`).
+fn is_word(c: char) -> bool {
+    c.is_alphanumeric() || matches!(c, '\'' | '\u{2019}')
+}
+
+/// `raw` cut after each run of non-word marks a word follows (an emoji, a quote, `,`), the run kept
+/// on the piece before it, so `school😭my` reads as `school😭` and `my`. A run of only `/` and
+/// dashes is left to [`split_joined`]; a `.` after a digit stays when only digits or an ordinal
+/// ending follow (`6.º`, `6.o`, `1.5`; INT-038, D-6285).
 fn cut_marks(raw: &str) -> Vec<&str> {
     let mut out = Vec::new();
-    let mut start = 0;
-    let mut chars = raw.char_indices().peekable();
-    while let Some((i, c)) = chars.next() {
-        let next_is_word = chars.peek().is_some_and(|(_, n)| !CUT_MARKS.contains(n));
-        if CUT_MARKS.contains(&c) && next_is_word && !ordinal_dot(raw, i) {
-            let end = i + c.len_utf8();
-            out.push(&raw[start..end]);
-            start = end;
+    let (mut start, mut run) = (0, None);
+    for (i, c) in raw.char_indices() {
+        if !is_word(c) {
+            run = run.or(Some(i));
+            continue;
+        }
+        let Some(r) = run.take() else { continue };
+        let joiner = raw[r..i].chars().all(|m| m == '/' || DASHES.contains(&m));
+        if !joiner && !ordinal_dot(raw, r) {
+            out.push(&raw[start..i]);
+            start = i;
         }
     }
     out.push(&raw[start..]);
@@ -131,18 +172,20 @@ fn cut_marks(raw: &str) -> Vec<&str> {
 
 /// Whether the mark at `i` in `raw` is the `.` of a digit ordinal or number (`6.º`, `6.o`, `1.5`).
 fn ordinal_dot(raw: &str, i: usize) -> bool {
+    if !raw[i..].starts_with('.') {
+        return false;
+    }
     let after_digit = raw[..i]
         .chars()
         .next_back()
         .is_some_and(|c| c.is_ascii_digit());
     let rest = fold(&raw[i + 1..]).replace(' ', "").replace('º', "o");
-    raw[i..].starts_with('.')
-        && after_digit
-        && (rest.chars().all(|c| c.is_ascii_digit()) || ES_ENDINGS.contains(&rest.as_str()))
+    after_digit && (rest.chars().all(|c| c.is_ascii_digit()) || ES_ENDINGS.contains(&rest.as_str()))
 }
 
-/// `raw` cut at each inner `/` and dash, so `high-school` and `school/college` read as two words;
-/// a piece that folds to `pickup` or `dropoff` stays whole (INT-038, D-6283).
+/// `raw` cut at each inner `/` and after each dash, so `high-school` and `school/college` read as
+/// two words and the dash ends its piece's clause (`primaria-mi`); a piece that folds to `pickup`
+/// or `dropoff` stays whole (INT-038, D-6283, D-6285).
 fn split_joined(raw: &str) -> Vec<&str> {
     raw.split('/')
         .flat_map(|piece| {
@@ -150,7 +193,7 @@ fn split_joined(raw: &str) -> Vec<&str> {
             if PICKUP.contains(&joined.as_str()) {
                 vec![piece]
             } else {
-                piece.split(DASHES).collect()
+                piece.split_inclusive(DASHES).collect()
             }
         })
         .collect()
