@@ -12483,3 +12483,4 @@
 - 2026-12-01T01:25:40Z runner 1e35ea50dea8 (actions): {"T922": "QUEUED -> IN_PROGRESS"}; T922 estimated 1.2M tokens (calibrated); week has 77.4M left (no five-hour budget, D-3056) after 551k still running in another lane (session_reading 2026-12-01T01:13:58Z (week)); claimed
 - 2026-12-01T01:25:46Z runner 1e35ea50dea8 (actions): {}
 - 2026-12-01T01:26:33Z runner e9f01c1d4aa6 (actions): {}
+- 2026-12-01T01:28:51Z runner e9f01c1d4aa6 (manual): {}
