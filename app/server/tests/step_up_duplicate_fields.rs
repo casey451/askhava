@@ -210,24 +210,26 @@ async fn check(app: &Router, jar: &CookieJar, code: &str) -> (u16, String) {
 
 /// Snapshot the counters and challenge/try/session state before a malformed request.
 async fn snapshot(pool: &PgPool) -> (i64, i64, i64, i64) {
-    let hits: i64 =
-        sqlx::query_scalar("SELECT COALESCE(sum(hits), 0)::bigint FROM core.rate_limit")
-            .fetch_one(pool)
-            .await
-            .expect("limits");
-    let links: i64 = sqlx::query_scalar("SELECT count(*) FROM portals.login_link")
-        .fetch_one(pool)
-        .await
-        .expect("links");
-    let tries: i64 = sqlx::query_scalar("SELECT count(*) FROM portals.code_try")
-        .fetch_one(pool)
-        .await
-        .expect("tries");
-    let sessions: i64 = sqlx::query_scalar("SELECT count(*) FROM portals.session")
-        .fetch_one(pool)
-        .await
-        .expect("sessions");
-    (hits, links, tries, sessions)
+    let hits = count(
+        pool,
+        "SELECT COALESCE(sum(hits), 0)::bigint AS v FROM core.rate_limit",
+    );
+    let links = count(pool, "SELECT count(*) AS v FROM portals.login_link");
+    let tries = count(pool, "SELECT count(*) AS v FROM portals.code_try");
+    let sessions = count(pool, "SELECT count(*) AS v FROM portals.session");
+    (hits.await, links.await, tries.await, sessions.await)
+}
+
+/// The single number `sql` reads, through `query_to_xml` as `help_forms_route.rs`'s
+/// `refusals` reads (the same compiled query).
+async fn count(pool: &PgPool, sql: &str) -> i64 {
+    let v = sqlx::query_scalar!(
+        r#"SELECT coalesce((xpath('/row/v/text()', query_to_xml($1::text, false, true, '')))[1]::text, '') AS "v!""#,
+        sql
+    )
+    .fetch_one(pool)
+    .await;
+    v.expect("value").parse().expect("number")
 }
 
 /// The posted form: `field` twice (bad first unless `reverse`), then every other field once.
