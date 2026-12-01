@@ -132449,7 +132449,8 @@
     }
    ],
    "update_waiting_since": null,
-   "update_push_failures": null
+   "update_push_failures": null,
+   "merge_turn_since": "2026-12-01T19:01:44Z"
   },
   {
    "id": "T917",
@@ -133636,7 +133637,7 @@
    "deps": [
     "T536"
    ],
-   "status": "MERGE_PENDING",
+   "status": "DONE",
    "attempts": 0,
    "slug": "e2e-fake-business-number",
    "type": "harness",
@@ -133673,13 +133674,70 @@
      "model": "claude-opus-5-5",
      "model_evidence_count": 67,
      "head_sha": "7cd479f863661d83d16fe7597708931cc3284161",
-     "pr": null,
-     "checks": null,
+     "pr": 1662,
+     "checks": [
+      {
+       "name": "backup lane ${{ needs.gate.outputs.lane }}",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "keeper",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "gate",
+       "conclusion": "success"
+      },
+      {
+       "name": "Governance",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ci",
+       "conclusion": "success"
+      },
+      {
+       "name": "E2e",
+       "conclusion": "success"
+      },
+      {
+       "name": "Python",
+       "conclusion": "success"
+      },
+      {
+       "name": "Coverage",
+       "conclusion": "success"
+      },
+      {
+       "name": "Lint and slow tests",
+       "conclusion": "success"
+      },
+      {
+       "name": "Checks",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ally",
+       "conclusion": "success"
+      },
+      {
+       "name": "CodeRabbit",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "auto-pr",
+       "conclusion": "success"
+      },
+      {
+       "name": "Twin",
+       "conclusion": "success"
+      }
+     ],
      "reviewer_model": "claude-opus-5-5",
      "path_check_ok": true,
      "started_at": "2026-12-01T17:23:36Z",
      "ended_at": "2026-12-01T18:22:48Z",
-     "result": "MERGE_PENDING",
+     "result": "done",
      "usage": {
       "worker": {
        "tokens": 1970641,
@@ -133722,7 +133780,14 @@
    ],
    "update_waiting_since": null,
    "update_push_failures": null,
-   "merge_turn_since": "2026-12-01T18:35:07Z"
+   "merge_turn_since": "2026-12-01T18:35:07Z",
+   "merged_sha": "f6e6d76ea94f37b09273cfee7526947f48dabb5a",
+   "merged_at": "2026-12-01T18:52:13Z",
+   "files": [
+    "docs/decisions.md",
+    "kit/prompts/T915.md",
+    "tests/e2e/webserver.ts"
+   ]
   },
   {
    "id": "T921",
@@ -144655,7 +144720,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T18:56:18Z",
+ "updated_at": "2026-12-01T19:01:49Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -144753,7 +144818,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "4ce33f5a6c46225037fef8bfddcba7cbea4e3206",
+ "runner_sha": "f6e6d76ea94f37b09273cfee7526947f48dabb5a",
  "starter": "actions",
  "smoke_runs": [
   {
