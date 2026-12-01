@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T06:43:04Z by runner 5a152c3b342b (actions).
+Updated 2026-12-01T06:43:42Z by runner 5a152c3b342b (actions).
 
-**Building: T937 in progress since 05:52Z; 726 of 873 done; week 62% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T937 in progress since 05:52Z; 727 of 873 done; week 62% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 726 of 873 build tasks (owner gates not counted)
+- **Tasks done:** 727 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T937 claimed 05:52Z, lease until 09:32Z
 - **Week:** 62% used, 68.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:33Z, 9 min before this update
+- **Last run:** 06:33Z, 10 min before this update
 - **Keeper:** last ran 06:27Z, next wake 09:27Z
 
 ## Needs attention
@@ -21,7 +21,7 @@ Updated 2026-12-01T06:43:04Z by runner 5a152c3b342b (actions).
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T938 | portals: CR-PORTALS P04, owner sign-in and step-up never wai | MERGE_PENDING | 1 | 56 min | 06:24Z |  |
-| T915 | Harness: signed synthetic MMS and a worker fetch confined to | MERGE_PENDING | 1 | 53 min | 06:03Z | merging main into the reviewed head conflicts in kit/prompts/T915.md; a resync merges it in on this attempt (D-891) |
+| T915 | Harness: signed synthetic MMS and a worker fetch confined to | done | 1 | 53 min | 06:03Z |  |
 | T849 | server: the e2e web binary serves J1/J2 business time from t | BLOCKED | 7 | 26 min | 05:39Z | PLAN GAP: tests/e2e/j3.ts:323-325 (owned by T118, T841, T847, T890; not T849) takes `mark` from the database's real time |
 | T923 | messaging and intake: CR-TEXT-RULES send-path and quiet-hour | BLOCKED | 1 | 39 min | 05:15Z | PLAN GAP: outside ownership: tests/integration/tests/pick_ended.rs, tests/integration/tests/pick_lapsed_email.rs, tests/ |
 | T915 | Harness: signed synthetic MMS and a worker fetch confined to | resync | 1 | 64 min | 05:00Z |  |
@@ -73,7 +73,7 @@ Updated 2026-12-01T06:43:04Z by runner 5a152c3b342b (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 430 of 736 (58.4%) · partial 297 · unstarted 9
-**Tasks merged (throughput only):** 726 of 873
+**Tasks merged (throughput only):** 727 of 873
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -109,7 +109,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 369 of 443 done
+- stage 5: 370 of 443 done
 - stage 6: 0 of 78 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
