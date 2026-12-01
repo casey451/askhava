@@ -10667,8 +10667,7 @@
     "docs/spec/consent.md",
     "docs/spec/messaging.md",
     "docs/spec/quiet-hours.md",
-    "docs/handoff/drafts/CR-TEXT-RULES/CR-TEXT-RULES-findings.md",
-    "docs/handoff/drafts/CR-TEXT-RULES/run-results-on-main-7215811.txt"
+    "docs/handoff/drafts/CR-TEXT-RULES/CR-TEXT-RULES-findings.md"
    ],
    "requirements": [
     "CON-005",
@@ -10686,7 +10685,8 @@
    "decisions": [
     "D-6104",
     "D-6192",
-    "D-868"
+    "D-868",
+    "D-6200"
    ],
    "cites": [
     "app/server/src/inbound_text.rs:600",
@@ -10695,7 +10695,7 @@
    "budget": {
     "files": 9,
     "lines": 600,
-    "context_pct": 44
+    "context_pct": 43
    },
    "checks": [
     "Ci",
@@ -10704,7 +10704,7 @@
    ],
    "branch": "claude/task/T922-text-consent-optout-review-fixes",
    "prompt": "kit/prompts/T922.md",
-   "acceptance": "Every listed vector has an integration test in `tests/integration/tests/text_rules_review.rs` (TD-CON-04, TD-CON-05, TD-CON-20, TD-TXT-03) that passes; each finding is recorded in `docs/decisions.md` as fixed or as not a defect on main with its test; no existing test changes (TR-09's test stays as it is and its spec reading is reported); the raw inbound text is never logged or stored; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it."
+   "acceptance": "Every listed vector has an integration test in `tests/integration/tests/text_rules_review.rs` (TD-CON-04, TD-CON-05, TD-CON-20, TD-TXT-03) that passes; each finding is recorded in `docs/decisions.md` as fixed or as not a defect on main with its test; no existing test changes (TR-09's test stays as it is and its spec reading is reported); the raw inbound text is never logged or stored; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6200: step 1 is done ahead. ChatGPT wrote `tests/integration/tests/text_rules_review.rs` (kept as `docs/handoff/drafts/TEXT-TESTS/text_rules_review.rs.txt`), and the overseer ran it against main with a local PostgreSQL (TR-01, 02, 06, 07, 08 and 13 fail on main (real defects); the TR-03 and TR-14 pins pass; `docs/handoff/drafts/TEXT-TESTS/run-results-on-main.txt`). Copy it to the owned path, check every assertion against the spec and the findings, correct any test that is wrong (never to make a defect pass), then fix the code until all pass. The goal, acceptance and the TD rows win over the draft."
   },
   {
    "id": "T923",
@@ -10751,7 +10751,8 @@
     "docs/spec/quiet-hours.md",
     "docs/handoff/drafts/CR-TEXT-RULES/CR-TEXT-RULES-findings.md",
     "docs/handoff/drafts/CR-TEXT-RULES/run-results-on-main-7215811.txt",
-    "tests/integration/tests/text_rules_review.rs"
+    "tests/integration/tests/text_rules_review.rs",
+    "docs/handoff/drafts/TEXT-TESTS/text_send_path_review.rs.txt"
    ],
    "requirements": [
     "QH-001",
@@ -10764,7 +10765,8 @@
     "TD-TXT-04"
    ],
    "decisions": [
-    "D-6192"
+    "D-6192",
+    "D-6200"
    ],
    "cites": [],
    "budget": {
@@ -10779,7 +10781,7 @@
    ],
    "branch": "claude/task/T923-text-send-path-review-fixes",
    "prompt": "kit/prompts/T923.md",
-   "acceptance": "Every listed vector has an integration test in `tests/integration/tests/text_send_path_review.rs` (TD-QH-01, TD-TXT-04) that passes; each finding is recorded as fixed or as not a defect on main; no existing test changes; no text is sent outside the window, before `not_before` or to a listed number on any path; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it."
+   "acceptance": "Every listed vector has an integration test in `tests/integration/tests/text_send_path_review.rs` (TD-QH-01, TD-TXT-04) that passes; each finding is recorded as fixed or as not a defect on main; no existing test changes; no text is sent outside the window, before `not_before` or to a listed number on any path; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6200: step 1 is done ahead. ChatGPT wrote `tests/integration/tests/text_send_path_review.rs` (kept as `docs/handoff/drafts/TEXT-TESTS/text_send_path_review.rs.txt`), and the overseer ran it against main with a local PostgreSQL (TR-05, 10, 11, 15 and 16 fail on main (real defects); TR-12 is marked BLOCKED until this task adds a fault-injection seam for the zone lookup; `docs/handoff/drafts/TEXT-TESTS/run-results-on-main.txt`). Copy it to the owned path, check every assertion against the spec and the findings, correct any test that is wrong (never to make a defect pass), then fix the code until all pass. The goal, acceptance and the TD rows win over the draft."
   },
   {
    "id": "T704",
