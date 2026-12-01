@@ -1,0 +1,36 @@
+# TESTS-GATEC2 run on main 1829596 (overseer, Dec 1 2026 19:20Z)
+
+Local PostgreSQL 16, --test-threads=2, both in app/server/tests/. The Q02 file compiles unchanged; the GET-intent file needed one mechanical fix (seven `intent_open(..)` calls in `assert!` lacked `.await`; added, nothing else changed). All twelve tests match ChatGPT's predictions: Q02 now fails on its assertions, not setup (a paused pest licence and a removed ROC class both still submit and still charge; the covered-class and unpaused controls pass); the GET-intent file has its one red (an ended pick keeps an open intent after the Confirm GET's create) and five controls green.
+
+```
+== q02
+test q02_paused_pest_cannot_confirm ... FAILED
+test q02_covered_roc_class_can_confirm ... ok
+test q02_paused_pest_cannot_submit ... FAILED
+test q02_removed_roc_class_cannot_confirm ... FAILED
+test q02_removed_roc_class_cannot_submit ... FAILED
+test q02_unpaused_pest_can_confirm ... ok
+
+thread 'q02_paused_pest_cannot_confirm' (916) panicked at app/server/tests/qjcl_q02_current_eligibility.rs:587:5:
+assertion `left == right` failed: no charge
+thread 'q02_paused_pest_cannot_submit' (926) panicked at app/server/tests/qjcl_q02_current_eligibility.rs:637:5:
+assertion failed: askhava_quotes::api::page_quotes(&mut db,
+thread 'q02_removed_roc_class_cannot_confirm' (929) panicked at app/server/tests/qjcl_q02_current_eligibility.rs:587:5:
+assertion `left == right` failed: no charge
+thread 'q02_removed_roc_class_cannot_submit' (937) panicked at app/server/tests/qjcl_q02_current_eligibility.rs:637:5:
+assertion failed: askhava_quotes::api::page_quotes(&mut db,
+test result: FAILED. 2 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.25s
+
+== get_intent
+test ended_after_get_refuses_auto_confirm ... ok
+test ended_after_get_refuses_post ... ok
+test live_get_allows_armed_auto_confirm ... ok
+test get_ending_during_create_leaves_no_open_intent ... FAILED
+test live_get_keeps_one_intent ... ok
+test live_get_then_post_charges_once ... ok
+
+thread 'get_ending_during_create_leaves_no_open_intent' (966) panicked at app/server/tests/confirm_get_intent_cleanup.rs:643:5:
+ended pick still has an open intent
+test result: FAILED. 5 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.90s
+
+```
