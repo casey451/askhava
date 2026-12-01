@@ -1,0 +1,442 @@
+//! T859; TD-INT-27, TD-INT-48, TD-INT-49, TD-SEC-72, TD-SEC-73, TD-CON-03;
+//! INT-044, TXT-034, SEC-042, CON-021; D-5848, D-5989, D-5997, D-6036, D-6157.
+//! Fake data only. The legacy router and carrier path are real. The fixture-only
+//! verified page-dispatch router is not in the supplied snapshot; see BLOCKED vectors below.
+
+use std::sync::{
+    Arc,
+    atomic::{AtomicUsize, Ordering},
+};
+
+use askhava_core::api::{Claimed, MIGRATOR};
+use askhava_intake::api::rules::{Inbound, Settings};
+use askhava_intake::api::{
+    ChatError, ChatSettings, Checked, CodeStep, JobStart, Opened, PHOTO_REASK_TEMPLATE,
+    PICTURE_TEXT_KIND, PhotoText, PictureKeys, PictureSource, TextIn, begin_job, check_code,
+    may_text_request, note_picture_text, photo_text, picture_payload, receive_text,
+    run_picture_text_at, send_code, start_chat,
+};
+use askhava_messaging::api::Language;
+use askhava_privacy::api::{MediaState, PhotoError, PhotoTaken, PictureText, Vault, job_photos};
+use askhava_server::{RouterParts, build_router};
+use axum::{
+    Router,
+    body::{Body, to_bytes},
+    http::{Request, StatusCode, header},
+};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use secrecy::SecretString;
+use sqlx::{PgConnection, PgPool, types::Uuid};
+use tower::ServiceExt;
+
+// BLOCKED: the draft proposes this path; bind to the landed route constant at claim.
+const UPLOAD: &str = "/request/photos";
+const PRE: &str = "__Host-askhava-pre";
+const WORDS: &str = "my kitchen sink leaks";
+
+/// Fixed fake key.
+fn secret() -> SecretString {
+    SecretString::from("test-only-id-secret-not-a-real-key-0859".to_owned())
+}
+
+/// Fake vault, same construction as web_chat_stops.rs.
+fn vault() -> Vault {
+    let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
+    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    Vault::new(&key(0x36), &key(0x63), &url).expect("vault")
+}
+
+/// Fake code verifier that never calls a vendor.
+struct FakeCode;
+impl CodeStep for FakeCode {
+    /// Accept a fake send.
+    async fn send(&self, _: &SecretString, _: &str) -> Result<(), ChatError> {
+        Ok(())
+    }
+    /// Accept the known test code only.
+    async fn check(&self, _: &SecretString, code: &str) -> Result<bool, ChatError> {
+        Ok(code == "123456")
+    }
+}
+
+/// Existing verified session path, not the missing prepared step-9 dispatcher.
+async fn web(db: &mut PgConnection) -> (Uuid, Uuid) {
+    let key = SecretString::from("0123456789abcdef0123456789abcdef".to_owned());
+    let number = SecretString::from("+19285550159".to_owned());
+    let vault = vault();
+    let now = Timestamp::now();
+    let session = start_chat(db, &key, None, now).await.expect("session");
+    assert_eq!(
+        send_code(db, (&vault, &FakeCode), &key, &number, now).await,
+        Ok(true)
+    );
+    let settings = ChatSettings {
+        language: Language::En,
+        settings: Settings::default(),
+        ip: None,
+    };
+    let checked = check_code(
+        db,
+        (&secret(), &vault, &FakeCode),
+        &key,
+        (&number, "123456"),
+        (settings, now),
+    )
+    .await
+    .expect("check");
+    let Checked::Verified(request, _) = checked else {
+        panic!("verified");
+    };
+    let contact: Uuid =
+        sqlx::query_scalar("SELECT contact_id FROM intake.web_chat_session WHERE id = $1")
+            .bind(session)
+            .fetch_one(db)
+            .await
+            .expect("contact");
+    (request, contact)
+}
+
+/// One fake carrier-shaped input for the real photo reply API.
+fn msg(contact: Uuid) -> TextIn<'static> {
+    TextIn {
+        inbox_id: Uuid::new_v4(),
+        contact,
+        inbound: Inbound {
+            words: WORDS,
+            opt_out: false,
+            help: false,
+            emergency: false,
+            ai_spanish: None,
+        },
+        received_at: Timestamp::now(),
+    }
+}
+
+/// Total rows, including unintended recipients.
+async fn rows(db: &mut PgConnection) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM messaging.outbox")
+        .fetch_one(db)
+        .await
+        .expect("rows")
+}
+
+/// Web photo replies never fall back to SMS, even during the legacy chat exemption.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn web_photo_text_queues_no_sms(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (request, contact) = web(&mut db).await;
+    assert!(!may_text_request(&mut db, request).await.expect("consent"));
+    let before = rows(&mut db).await;
+    let result = photo_text(
+        &mut db,
+        &secret(),
+        (&msg(contact), request),
+        PhotoText::ReAsk,
+        false,
+    )
+    .await
+    .expect("reply");
+    assert!(result.is_none());
+    assert_eq!(rows(&mut db).await, before);
+}
+
+/// Positive control: a carrier request's photo reply still queues its original template.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn sms_photo_text_unchanged(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let contact = Uuid::new_v4();
+    let request = receive_text(&mut db, &secret(), &msg(contact), Settings::default())
+        .await
+        .expect("open")
+        .conversation
+        .expect("request");
+    assert!(may_text_request(&mut db, request).await.expect("consent"));
+    let before = rows(&mut db).await;
+    let queued = photo_text(
+        &mut db,
+        &secret(),
+        (&msg(contact), request),
+        PhotoText::ReAsk,
+        false,
+    )
+    .await
+    .expect("reply")
+    .expect("text");
+    let row: (String, Uuid) =
+        sqlx::query_as("SELECT template_id, recipient_id FROM messaging.outbox WHERE id = $1")
+            .bind(queued.outbox_id)
+            .fetch_one(&mut *db)
+            .await
+            .expect("row");
+    assert_eq!(row, (PHOTO_REASK_TEMPLATE.to_owned(), contact));
+    assert_eq!(rows(&mut db).await, before + 1);
+}
+
+/// Existing assembled router, intentionally without an opt-in photo route.
+fn router(pool: &PgPool) -> Router {
+    build_router(
+        pool.clone(),
+        Router::new(),
+        RouterParts::from((None, None, None, None)),
+    )
+}
+
+/// HTTP against the assembled router, retaining its cross-site middleware.
+async fn send(
+    app: &Router,
+    method: &str,
+    path: &str,
+    cookie: &str,
+    site: &str,
+    content_type: &str,
+    body: Vec<u8>,
+) -> axum::response::Response {
+    let request = Request::builder()
+        .method(method)
+        .uri(path)
+        .header(header::HOST, "askhava.test")
+        .header(header::COOKIE, cookie)
+        .header("sec-fetch-site", site)
+        .header(header::CONTENT_TYPE, content_type)
+        .body(Body::from(body))
+        .expect("request");
+    app.clone().oneshot(request).await.expect("response")
+}
+
+/// Browser's actual pre-session token and cookie from GET /request.
+async fn browser(app: &Router) -> (String, String) {
+    let page = send(
+        app,
+        "GET",
+        "/request",
+        "",
+        "same-origin",
+        "application/x-www-form-urlencoded",
+        vec![],
+    )
+    .await;
+    assert_eq!(page.status(), StatusCode::OK);
+    let cookie = page
+        .headers()
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .filter_map(|h| h.to_str().ok()?.split(';').next())
+        .find(|s| s.starts_with(PRE))
+        .expect("cookie")
+        .to_owned();
+    let body = to_bytes(page.into_body(), 1 << 20).await.expect("body");
+    let body = String::from_utf8(body.to_vec()).expect("html");
+    let token = body
+        .split("name=\"csrf\" value=\"")
+        .nth(1)
+        .and_then(|s| s.split('"').next())
+        .expect("token");
+    (cookie, token.to_owned())
+}
+
+/// The ordinary form cap is not expanded for multipart uploads.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn ordinary_request_keeps_64k_cap(pool: PgPool) {
+    let app = router(&pool);
+    let (cookie, token) = browser(&app).await;
+    let body = format!("csrf={token}&words={}", "x".repeat(65_537));
+    let mut db = pool.acquire().await.expect("db");
+    let before = rows(&mut db).await;
+    let answer = send(
+        &app,
+        "POST",
+        "/request",
+        &cookie,
+        "same-origin",
+        "application/x-www-form-urlencoded",
+        body.into_bytes(),
+    )
+    .await;
+    assert_eq!(answer.status(), StatusCode::PAYLOAD_TOO_LARGE);
+    assert_eq!(rows(&mut db).await, before);
+}
+
+/// The cross-site guard remains outside the body cap on the ordinary route.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn ordinary_cross_site_still_refused(pool: PgPool) {
+    let app = router(&pool);
+    let (cookie, token) = browser(&app).await;
+    let body = format!("csrf={token}&words={}", "x".repeat(65_537));
+    let mut db = pool.acquire().await.expect("db");
+    let before = rows(&mut db).await;
+    let answer = send(
+        &app,
+        "POST",
+        "/request",
+        &cookie,
+        "cross-site",
+        "application/x-www-form-urlencoded",
+        body.into_bytes(),
+    )
+    .await;
+    assert_eq!(answer.status(), StatusCode::FORBIDDEN);
+    assert_eq!(rows(&mut db).await, before);
+}
+
+/// D-6036: the proposed upload route must not be mounted in build_router before T801.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn default_router_does_not_mount_upload(pool: PgPool) {
+    let app = router(&pool);
+    let (cookie, token) = browser(&app).await;
+    let body = format!("csrf={token}");
+    let answer = send(
+        &app,
+        "POST",
+        UPLOAD,
+        &cookie,
+        "same-origin",
+        "application/x-www-form-urlencoded",
+        body.into_bytes(),
+    )
+    .await;
+    assert_eq!(answer.status(), StatusCode::NOT_FOUND);
+}
+
+/// Count calls at the real carrier worker's existing PictureSource boundary.
+#[derive(Default)]
+struct Spy {
+    takes: AtomicUsize,
+}
+impl PictureSource for Spy {
+    /// Return an undecodable-media outcome without a vendor or object write.
+    async fn take(
+        &self,
+        _: &mut PgConnection,
+        _: Uuid,
+        _: &str,
+        _: (u32, Timestamp),
+    ) -> Result<PictureText, PhotoError> {
+        self.takes.fetch_add(1, Ordering::SeqCst);
+        Ok(PictureText {
+            taken: PhotoTaken::ReAsk,
+            media: MediaState::Deleted,
+        })
+    }
+    /// Pretend the fake provider removed the media.
+    async fn discard(&self, _: &str) -> bool {
+        true
+    }
+}
+
+/// Open a job with the real intake job-opening API.
+async fn job(db: &mut PgConnection, request: Uuid) -> Uuid {
+    let start = JobStart {
+        conversation: request,
+        words: WORDS,
+        emergency: false,
+        trade: "plumbing",
+        at: Timestamp::now(),
+    };
+    let Opened::Created(job) = begin_job(db, &start).await.expect("job") else {
+        panic!("new job");
+    };
+    job
+}
+
+/// Mark and dispatch a real picture task on this request's exact inbox marker.
+async fn picture(pool: &PgPool, db: &mut PgConnection, contact: Uuid) -> usize {
+    let now = Timestamp::now();
+    let inbox = Uuid::new_v4();
+    assert!(
+        note_picture_text(db, contact, inbox, now)
+            .await
+            .expect("marker")
+    );
+    let payload = picture_payload(
+        inbox,
+        "MM00000000000000000000000000000859",
+        &["ME00000000000000000000000000000859"],
+    );
+    let task = Claimed {
+        id: 859,
+        kind: PICTURE_TEXT_KIND.to_owned(),
+        payload,
+        attempts: 1,
+    };
+    let keys = Arc::new(PictureKeys {
+        source: Spy::default(),
+        secret: secret(),
+    });
+    run_picture_text_at(pool.clone(), Arc::clone(&keys), task, now)
+        .await
+        .expect("worker");
+    keys.source.takes.load(Ordering::SeqCst)
+}
+
+/// An earlier SMS record on the same contact must not admit a current web-only picture task.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn carrier_picture_never_borrows_sms(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (request, contact) = web(&mut db).await;
+    let job = job(&mut db, request).await;
+    // Historical fixture only: the old closed request and its distinct SMS record.
+    let old: Uuid = sqlx::query_scalar("INSERT INTO intake.conversation (homeowner_id, language, first_inbox_id, consent_template, consent_sent_at, opened_at, closed_at) SELECT homeowner_id, 'en', $2, 'consent', now() - interval '1 day', now() - interval '1 day', now() - interval '1 day' FROM intake.conversation WHERE id = $1 RETURNING id")
+        .bind(request).bind(Uuid::new_v4()).fetch_one(&mut *db).await.expect("old request");
+    sqlx::query("INSERT INTO intake.consent_record (homeowner_id, conversation_id, channel, inbox_id, consent_version, consented_at) SELECT homeowner_id, id, 'sms', first_inbox_id, 'consent', opened_at FROM intake.conversation WHERE id = $1")
+        .bind(old).execute(&mut *db).await.expect("old consent");
+    assert!(may_text_request(&mut db, old).await.expect("old consent"));
+    assert!(
+        !may_text_request(&mut db, request)
+            .await
+            .expect("web consent")
+    );
+    let before = rows(&mut db).await;
+    let photos = job_photos(&mut db, job).await.expect("photos before");
+    assert_eq!(
+        picture(&pool, &mut db, contact).await,
+        0,
+        "web-only request cannot reach media source"
+    );
+    assert_eq!(
+        job_photos(&mut db, job).await.expect("photos after"),
+        photos
+    );
+    assert_eq!(rows(&mut db).await, before);
+}
+
+/// Eligible carrier media must still reach the source exactly once.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn carrier_picture_own_sms_reaches_source(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let contact = Uuid::new_v4();
+    let request = receive_text(&mut db, &secret(), &msg(contact), Settings::default())
+        .await
+        .expect("open")
+        .conversation
+        .expect("request");
+    job(&mut db, request).await;
+    assert!(may_text_request(&mut db, request).await.expect("consent"));
+    assert_eq!(picture(&pool, &mut db, contact).await, 1);
+}
+
+// BLOCKED: T858/T875 prepared page dispatcher and T859 opt-in guarded upload route
+// do not exist, and the draft gives no callable signatures or final field names.
+// Do NOT substitute a dummy handler or silently exercise the homeowner portal.
+// The following endpoint vectors must be bound to the real guarded fixture at claim:
+// step9_happy: walk the golden order to step 9; valid image >64 KiB -> exact job
+//   preview, photo row +1, no outbox row; confirm ID, next question in golden order.
+// limit: valid image at limit, limit+1 image, and over-envelope -> latter two no writes.
+// malformed_boundary, repeated_csrf, repeated_photo, repeated_job, missing_field,
+//   unknown_field, mixed_file_action: refuse, zero attachment/answer/outbox delta.
+// wrong_csrf, missing_csrf, cross_site_valid_csrf: HTTP 403, one csrf event, no writes.
+// same_contact_other_session, wrong_request, wrong_job, unverified_key: refuse
+//   before storage, no page data or rows from the other request.
+// stale_preview_confirm, stale_preview_remove: upload A then B; post A's ID; B
+//   unchanged; only exact live ID acts; repeated exact action does not duplicate.
+// after_card, after_close, after_step10, after_sms_handoff: stale form no mutation.
+// handoff_then_upload, upload_then_handoff: coordinate via observed homeowner lock
+//   or barrier; no sleeps. Verify serial outcome and no carrier fallback.
+// safe_hold_warning_first: page-warned hold, upload and actions refused, INT-004
+//   first; after SAFE and a fresh current form valid upload works.
+// malformed_image, heic, too_small, too_many_pixels: real cleaner, expected notices,
+//   no attachment or raw stored object; replay same message no second photo.
+// failed_commit: no success preview, retain existing orphan cleanup contract.
+// BLOCKED: exact carrier processing revalidation race needs a landed lock seam;
+//   the Spy above only establishes the early per-request gate, not attachment races.
