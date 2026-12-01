@@ -131360,7 +131360,11 @@
    "last_failure": "merging main into the reviewed head conflicts in kit/prompts/T915.md; a resync merges it in on this attempt (D-891)",
    "update_waiting_since": null,
    "update_push_failures": null,
-   "lane": "3"
+   "lane": "3",
+   "wip_claim": {
+    "attempt": 1,
+    "remote_sha": "7083227e3230251d78440845a20b1f13b73ddab7"
+   }
   },
   {
    "id": "T916",
@@ -141847,7 +141851,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T05:10:43Z",
+ "updated_at": "2026-12-01T05:11:15Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
