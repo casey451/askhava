@@ -1,0 +1,107 @@
+[
+  {
+    "id": "T942",
+    "acceptance_append": "D-6328 (PF-GATEC, `docs/handoff/drafts/PF-GATEC/PF-GATEC-review.md`): G01/G02 are pre-claim PLAN GAPs: Fable must approve the auto-confirm admission scope and the durable selected-quote mode/certification contract (including legacy and edits); see PLAN-GATEC-FIX-questions.md. Do not claim or declare acceptance on the portal-only path or infer certification from a historic card. Recheck current eligibility in the transaction admitting each action, including the actual armed off-session tick; no payments-to-quotes/licensing dependency, no provider call under locks, preserve the sole off-session caller. G03: use the corrected TESTS-GATEC2 Q02 (not the superseded TESTS-QJCL Q02); check actual submit/read-back result and exact quote, facts and first-quote notice deltas, distinguishing refusal to create from hiding an existing quote. Exercise normal and AI-read submit/confirm, page and text selection, actual backup promotion and an armed auto-confirm after intervening loss of eligibility; refused actions create no new quote/fee attempt/charge/release/notice as applicable, with zero off-session calls on refused auto-confirm. Valid current ROC and certified handyman controls must succeed through actual submit/read-back/selection/Confirm; add missing certification and mode-change controls, preserving all gas, permit, city, exclusive $1,000 total/top and other existing refusal pins. No forged valid quotes or controls that never reach admission. Any scope split must precede T943/T237 and respect the existing dependency and ownership rules.",
+    "decisions_add": [
+      "D-6328"
+    ]
+  },
+  {
+    "id": "T943",
+    "acceptance_append": "D-6328 (PF-GATEC, `docs/handoff/drafts/PF-GATEC/PF-GATEC-review.md`): G04: before claim identify the concrete injectable LicenseSource composition (generic or narrow object-safe adapter; the current RPIT trait is not a naive dyn trait), and inventory the landed page, tier-page, text and backup callers. Record any needed unowned constructor/caller or protected stand-in edit as PLAN GAP; no optional production bypass. A legacy constructor, if retained, must fail closed for ROC modes without a source. Use one counted live lookup per new admission outside the locked transaction, then revalidate binding/account/eligibility in the commit transaction. Exercise every real path with Active, Inactive, Unknown with fresh daily Active, and Unknown without that fallback; pause the fake lookup and change binding/account before commit, assert refusal and no side effects. Replay cannot duplicate charge/fee/notice or an admitted pick; lawful handyman uses zero live ROC calls. Preserve pure pins; a local fake is not evidence of HTTP composition. Read shared composition only on demand under D-6323; never edit protected paths in T943.",
+    "decisions_add": [
+      "D-6328"
+    ]
+  },
+  {
+    "id": "T944",
+    "acceptance_append": "D-6328 (PF-GATEC, `docs/handoff/drafts/PF-GATEC/PF-GATEC-review.md`): Preservation only (no new gap): tie vectors must use persisted shown_number, not UUID ordering; retain the selected-quote facts and both locale controls. Preserve the existing no-email control in tests/integration/tests/accepted_quote_email.rs unchanged; do not acquire or modify that earlier-owned test.",
+    "decisions_add": [
+      "D-6328"
+    ]
+  },
+  {
+    "id": "T945",
+    "acceptance_append": "D-6328 (PF-GATEC, `docs/handoff/drafts/PF-GATEC/PF-GATEC-review.md`): G05: document a common source-commit/final-purge synchronization protocol consistent with T925/T274 lock order, with a legal module-owned/composition or core coordination seam; no cross-schema read, businesses-to-privacy dependency or provider call under locks. Two real connections and barriers prove both source-first (including source committed before hold materialization) and purge-first serial orders, with outcome checked against the committed order and no-hold control. Run the actual composed Registry claim/finish path: held/pending processing finishes its predecessor and leaves one durable pending successor, not Settled without work; reopen worker, release via real release path, advance clock and run normal sweeps until eligible contact clears once. Preserve source-before-scan. If needed common lock/API/migration is unowned, name it as PLAN GAP before claim; do not exceed the context/line ceiling.",
+    "decisions_add": [
+      "D-6328"
+    ]
+  },
+  {
+    "id": "T946",
+    "acceptance_append": "D-6328 (PF-GATEC, `docs/handoff/drafts/PF-GATEC/PF-GATEC-review.md`): G06: use actual authenticated explicit delete and subsequent download with two requests of the contact (include legacy/jobless where supported), unrelated homeowner, qualifying hold, real consent/suppression evidence and IDs-only legal/financial evidence. Assert exact before/after inventories: non-held intake answers/properties removed, only specified held/legal evidence remains, unrelated contact unchanged; release through normal path and run durable worker until held deferred rows disappear without removing retained legal evidence. Inject late failure after new delete mutations but before outer commit; compare all affected inventories including earlier quote/feedback effects, confirmation audit and scheduled work. If landed T945 recheck cannot represent explicit deletion separately from ordinary answer expiry, stop as PLAN GAP for durable worker/schema scope (no in-memory flag). No weakening of existing rollback/download assertions.",
+    "decisions_add": [
+      "D-6328"
+    ]
+  },
+  {
+    "id": "T947",
+    "acceptance_append": "D-6328 (PF-GATEC, `docs/handoff/drafts/PF-GATEC/PF-GATEC-review.md`): G07 is a pre-claim PLAN GAP: obtain Fable approval of the privacy-owned association or opaque owner/composition admission-token design, and ordered API/caller scope after inspecting landed T862/T878/T892, picture worker, web multipart upload, screened and concept callers. Bind the actual contact, job and generation before any asynchronous fetch/decode/parse; never use a per-job-only generation, cross-schema privacy lookup or capture after fetch. Increment generation in the deletion transaction even for phone-only/already-empty contact data; no network under locks. G08: add deterministic barriers before fetch/decode and screened/concept output and at object put, for explicit and retention delete in both serial orders, same contact with multiple requests/jobs and genuinely fresh authorized control. Stale work creates no new readable row/link/audit; uploaded orphan cleanup is durably enqueued, survives reopened worker and executes via real Registry claim/finish, not direct handler only. Exercise child-stop and ordinary photo expiry through landed paths; name any blocked seam as PLAN GAP rather than claim coverage. Preserve E01 phone-only/empty-address, E03 identical first/replacement concurrency, E02 literal privacy-entry refusal and T878/T892 caller duties; a moved email barrier must preserve its outcome. Use D-6325 migration 0232; split before claim if ten-file or line limits preclude complete caller coverage.",
+    "goal_replace": [
+      {
+        "old": "migrations/0231_privacy_deletion_generation.sql",
+        "new": "migrations/0232_privacy_deletion_generation.sql"
+      }
+    ],
+    "decisions_add": [
+      "D-6328"
+    ]
+  },
+  {
+    "id": "T948",
+    "acceptance_append": "D-6328 (PF-GATEC, `docs/handoff/drafts/PF-GATEC/PF-GATEC-review.md`): G09: test a same-request sibling with no queued stage and a distinct later final date, immediately before and at/after its own 180-day boundary; drive real Registry stage/daily recheck chain and hold release to eventual clear. Add legacy-only conversation.job_id and union/dedup controls. For R04 exercise ordinary scheduled jobless expiry at the approved three-year boundary (obtain exact origin/calendar convention if absent, not merely day 1097) and a request later linked to a real job that keeps job-governed records. Preserve fresh jobless control, R06/D-5553 and first-job answer-bank policy; do not change earlier-owned tests.",
+    "goal_replace": [
+      {
+        "old": "R04 excluded pending a valid red test.",
+        "new": "R04 included per D-6323: request-only text/answers expire by the three-year route without changing job retention."
+      }
+    ],
+    "decisions_add": [
+      "D-6328"
+    ]
+  },
+  {
+    "id": "T949",
+    "acceptance_append": "D-6328 (PF-GATEC, `docs/handoff/drafts/PF-GATEC/PF-GATEC-review.md`): G10: assert each ambiguous or refused-match still-sendable row enters durable non-sendable recovery hold, with no false sent timestamp/SID/delivery evidence and one IDs-only hold audit; retain actual carrier-attempt counts, unique/unmatched controls, and unchanged already-terminal row. Test ordinary stale recovery, restart and repeat replay cannot release hold. Explicit authorized operator adjudication alone can release; prove legitimate operator and unauthorized/ordinary reset controls using landed seam; if none exists, Fable must rule supported mechanism and exact scope before claim (no generic queued reset or ad hoc SQL). Obtain per-case red/green proof on the actual base; summary totals are not assertion transcripts. Migration 0233 per D-6325.",
+    "goal_replace": [
+      {
+        "old": "migrations/0232_messaging_replay_hold.sql",
+        "new": "migrations/0233_messaging_replay_hold.sql"
+      }
+    ],
+    "decisions_add": [
+      "D-6328"
+    ]
+  },
+  {
+    "id": "T950",
+    "acceptance_append": "D-6328 (PF-GATEC, `docs/handoff/drafts/PF-GATEC/PF-GATEC-review.md`): G11: exercise actual mounted send route with injected clock, missing trusted identity, spoofed untrusted header and valid trusted IP; prove exact hourly and Arizona-midnight boundaries, canonical number variants and independent portal quotas. Refusals return HTTP 200 with D-3744 copy, zero Verify call and no raw phone in logs; preserve opt-out and CSRF. Race simultaneous last permits for both buckets; Fable must confirm whether atomic enforcement also means all-or-none permit spending (recommended), then pin both persisted counter deltas after refusal to the approved contract; no silent choice or change of caps. Obtain per-case red/green proof, not only archived summary; supporting material on demand at 44% recorded context.",
+    "decisions_add": [
+      "D-6328"
+    ]
+  },
+  {
+    "id": "T951",
+    "acceptance_append": "D-6328 (PF-GATEC, `docs/handoff/drafts/PF-GATEC/PF-GATEC-review.md`): Independent inventory pin (preserve existing controls): derive and review the expected protected-table inventory separately from current migrations and module contracts; do not compare the implementation constant to itself. Prove effective/inherited app-role UPDATE, DELETE and TRUNCATE grants fail, and clean role-bootstrapped source passes; keep missing-object and ownership checks and failed monthly record. No production URLs.",
+    "decisions_add": [
+      "D-6328"
+    ]
+  },
+  {
+    "id": "T952",
+    "acceptance_append": "D-6328 (PF-GATEC, `docs/handoff/drafts/PF-GATEC/PF-GATEC-review.md`): G12: B04 remains BLOCKED/unrun on main; first extract/register the actual non-spawning builders without repairing the sanitizer, run the original twelve vectors and record actual reds/controls, then strengthen all nine query-credential vectors to require fixed non-secret rejection (not successful sanitization or transfer to PGPASSWORD). Add decoded-key duplicates/conflicts, unreviewed options, query database/connection target overrides and positive reviewed non-secret options with exact disposable DB destination. Exercise all actual builders used by backup/export, monthly dump/restore/psql and operator drill, not test replicas. Percent-decoded userinfo password only in isolated child PGPASSWORD; inherited environment cleared; no credential argv/log/error or process/version probe, no real DB URL. Do not weaken original pins.",
+    "decisions_add": [
+      "D-6328"
+    ]
+  },
+  {
+    "id": "T953",
+    "acceptance_append": "D-6328 (PF-GATEC, `docs/handoff/drafts/PF-GATEC/PF-GATEC-review.md`): G13 is a pre-claim PLAN GAP: Fable must approve a payment-owned durable retry state/handler and reachable composition/registration (existing state+queue if sufficient, otherwise scoped migration), and compatible fail-closed IntentStripe extension or ordered harness fixes for prior fake implementations. No success-no-op, no local-only ending as remote proof. T965 supplies separate protected HTTP stand-in cancellation contract; use the actual adapter against it, not just a local fake. G14: keep original local red and five controls; count provider create requests separately from distinct intent IDs, cancellation attempts and effective remote cancellations; use deterministic two-GET and end-before/after-create barriers, require one provider identity (same-key repeats if allowed), one effective cancellation or verified already-cancelled outcome, no GET secret/confirm/charge/release, and no cancel of live/charging/succeeded intents. Failed/unknown response leaves one durable pending obligation across repeat GET and reopen; run actual registered worker to idempotent terminal reconciliation, never blind cancel of valid intent. Preserve late-success and POST/off-session guards; no locks across HTTP. Name any additional unowned state, registration, adapter-test or earlier fake paths as PLAN GAP; split before claim if needed.",
+    "deps_add": [
+      "T965"
+    ],
+    "decisions_add": [
+      "D-6328"
+    ]
+  }
+]
