@@ -133162,7 +133162,26 @@
      "attempt": 1,
      "note": "waiting on runner smoke; done: reviewed and fixed; next: --after verdict; tests: targeted pass; turns: n/a"
     }
-   ]
+   ],
+   "reviewed_sha": "8242c9ac73a812ee792b5a2907d17a85653c2464",
+   "review_lease": {
+    "task": "T937",
+    "session": "actions-46584797641",
+    "expires": "2026-12-01T10:29:59Z"
+   },
+   "branch": "claude/task/T937-step-up-session-fresh-and-fields",
+   "head_check_since": null,
+   "update_merges": [
+    {
+     "from": "fb28bca0b32c00220f1772ffb09bf8e8442e137c",
+     "to": "8242c9ac73a812ee792b5a2907d17a85653c2464",
+     "main": "3d7414e09e7cf1e781d7313ba898311be7653c39",
+     "how": "hand-in",
+     "at": "2026-12-01T07:36:37Z"
+    }
+   ],
+   "update_waiting_since": null,
+   "update_push_failures": null
   },
   {
    "id": "T938",
@@ -142460,7 +142479,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T07:32:27Z",
+ "updated_at": "2026-12-01T07:36:37Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -142558,7 +142577,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "3d7414e09e7cf1e781d7313ba898311be7653c39",
+ "runner_sha": "fb28bca0b32c00220f1772ffb09bf8e8442e137c",
  "starter": "actions",
  "smoke_runs": [
   {
