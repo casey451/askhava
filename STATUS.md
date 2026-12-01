@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-01T09:59:32Z by runner e30ff73aad38 (actions).
+Updated 2026-12-01T10:00:10Z by runner e30ff73aad38 (actions).
 
 **Building: T912 in progress since 09:44Z; 730 of 873 done; week 63% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -9,7 +9,7 @@ Updated 2026-12-01T09:59:32Z by runner e30ff73aad38 (actions).
 - **Lane:** lane 2: T912 claimed 09:44Z, lease until 12:49Z
 - **Week:** 63% used, 68.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 09:59Z, 0 min before this update
-- **Keeper:** last ran 09:55Z, next wake 12:52Z
+- **Keeper:** last ran 10:00Z, next wake 12:52Z
 
 ## Needs attention
 - BLOCKED T941: plan gap reported: PLAN GAP: outside ownership: kit/prompts/T941.md. The T941 edit rewrites tests/e2e/j3.ts:323 (`const mark = psql("SELECT clock_timestamp()");`), which kit/prompts/T941.md quotes word for word in its Source lines. So `gen_prompts.py --check` (part of scripts/prehandin.sh) reports `ERROR T941: stale, differs from the template output` once the task's own edit is in; it passes at origin/main. The task cannot regenerate its own protected prompt. Reviewer (opus, head 0ed3954811d789d81390d8a39840f157da4522e2) confirmed the cause. The j3.ts change itself is approved. Fix: plan task regenerates T941's ; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T941 --plan-fix D-### --reason "..."` (D-2859)
