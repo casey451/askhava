@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T11:47:52Z by runner ad90912e4e9c (actions).
+Updated 2026-12-01T11:48:35Z by runner b0a53871fecd (actions).
 
 **Building: T893 in progress since 11:24Z; 732 of 873 done; week 64% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 732 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T893 claimed 11:24Z, lease until 14:46Z
+- **Lane:** lane 1: T893 claimed 11:24Z, lease until 14:48Z
 - **Week:** 64% used, 63.8M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:46Z, 1 min before this update
+- **Last run:** 11:48Z, 0 min before this update
 - **Keeper:** last ran 11:42Z, next wake 12:02Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-01T11:47:52Z by runner ad90912e4e9c (actions).
 - BLOCKED T923: over budget: Budget stop after the fix round. Reviewer 1 finding (fixed in c833f0e74, not re-reviewed): app/intake/src/handlers.rs tell used language == Es as the Spanish switch (TR-15 incomplete); now reads the stored switch. Fix-round worker ran only text_send_path_review (7 pass); clippy, fmt --check, cargo test -p askhava-intake, other integration files and scripts/prehandin.sh were NOT run on the new head. Follow-ups: quote_updates.rs:384, closing.rs:258, address_wait.rs:124 have the same pattern (not T923's files).; split the task or fix the plan, then run `python3 -m runner --requeue T923 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 8 problem(s) on tasks still to run (+374 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+373 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -125,7 +125,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T893 (lease until 2026-12-01T14:46:01Z)
+- T893 (lease until 2026-12-01T14:48:35Z)
 
 ## Last usage reading
 - {"task": "T912", "at": "2026-12-01T11:44:51Z", "cache_read_input_tokens": 3130452, "input_tokens": 147, "output_tokens": 54065, "cache_creation_input_tokens": 214854}
