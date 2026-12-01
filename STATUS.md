@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T15:55:43Z by runner d808b92dde48 (manual).
+Updated 2026-12-01T15:56:11Z by runner fe16e45a2315 (actions).
 
 **Building: T902 in progress since 15:43Z; 736 of 873 done; week 65% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 736 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T902 claimed 15:43Z, lease until 18:54Z; lane 2: T862 claimed 15:15Z, lease until 18:43Z
+- **Lane:** lane 1: T902 claimed 15:43Z, lease until 18:56Z; lane 2: T862 claimed 15:15Z, lease until 18:43Z
 - **Week:** 65% used, 62.6M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:55Z, 0 min before this update
+- **Last run:** 15:56Z, 0 min before this update
 - **Keeper:** last ran 15:30Z, next wake 15:50Z
 
 ## Needs attention
@@ -20,7 +20,7 @@ Updated 2026-12-01T15:55:43Z by runner d808b92dde48 (manual).
 (b) 1f7ba50e95c8 T849: the e2e web binary serves J1/J2 business time from the test-control clock (D-5836, D-5902 to D-5904): no --worker-agent transcript holds Git's `[claude/task/T849-clock-composition-a8 <abbrev>]` line for it
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 8 problem(s) on tasks still to run (+374 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+375 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -130,7 +130,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T902 (lease until 2026-12-01T18:54:42Z)
+- T902 (lease until 2026-12-01T18:56:11Z)
 - lane 2: T862 (lease until 2026-12-01T18:43:18Z)
 
 ## Last usage reading
