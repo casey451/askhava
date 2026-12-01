@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-01T11:41:28Z by runner c84e279ab9ea (actions).
+Updated 2026-12-01T11:42:17Z by runner ec3a2843396b (actions).
 
 **Building: T893 in progress since 11:24Z; 732 of 873 done; week 64% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -9,7 +9,7 @@ Updated 2026-12-01T11:41:28Z by runner c84e279ab9ea (actions).
 - **Lane:** lane 1: T893 claimed 11:24Z, lease until 14:36Z; lane 2: T912 claimed 10:37Z, lease until 14:15Z
 - **Week:** 64% used, 63.8M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 11:41Z, 0 min before this update
-- **Keeper:** last ran 11:12Z, next wake 11:32Z
+- **Keeper:** last ran 11:42Z, next wake 12:02Z
 
 ## Needs attention
 - BLOCKED T862: Reviewer 3 on head c84e279ab9ea4ee1db7e87365f5b18f67b5f3bb3: inch-mark and reported-speech fixes confirmed. New finding: app/privacy/src/conversation_email.rs:63-84 and :177-180 reported-speech guard is a closed verb list checked only on the cue's own line; these still store a third-party address: "The shop emailed me: my email is shop@example.com"; "El taller me envió: mi correo es taller@example.com"; "The plumber said\nmy email is joe@example.com"; "Joe: my email is joe@example.com"; "He sent this: my email is shop@example.com"; "The shop's text: my email is shop@example.com"; "My son asked me to add his: my email is kid@example.com". Fix: check speech verbs across the whole message before the cue (add emailed, messaged, sent, asked, envió, mandó, puso), or refuse a cue after any word ending in ':' (changes the "Reach me here: my email is" case; log in docs/decisions.md); add probes to no_other_address_is_taken and the integration tests.
@@ -18,7 +18,7 @@ Updated 2026-12-01T11:41:28Z by runner c84e279ab9ea (actions).
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T941 (since 2026-12-01T09:03:17Z, no attempt used; a plan change fixes it): outside ownership: kit/prompts/T941.md. The T941 edit rewrites tests/e2e/j3.ts:323 (`const mark = psql("SELECT clock_timestamp()");`), which kit/prompts/T941.md quotes word for word in its Source lines. So `gen_prompts.py --check` (part of scripts/prehandin.sh) reports `ERROR T941: stale, differs from the template output` once the task's own edit is in; it passes at origin/main. The task cannot regenerate its own protected prompt. Reviewer (opus, head 0ed3954811d789d81390d8a39840f157da4522e2) confirmed the cause. The j3.ts change itself is approved. Fix: plan task regenerates T941's prompt, or the prompt stops quoting that line.; the last pre-hand-in gate before it: pre-hand-in gate red on df93ea3c91fa (bash scripts/prehandin.sh, D-1300):
-- Strict plan check red: 8 problem(s) on tasks still to run (+371 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+374 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
