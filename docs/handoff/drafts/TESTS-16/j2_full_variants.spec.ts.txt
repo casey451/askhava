@@ -1,0 +1,303 @@
+/// <reference types="node" />
+// T853 J2, TD-BIZ-22/25, TD-PRIV-02, W24/W26; TXT-035/036, PICK-037/046,
+// LIC-019, FEE-010/012; D-5836, D-5848, D-5918, D-6187. Fake data only.
+import { randomBytes, randomUUID } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import { test, expect } from "./fixtures";
+import type { Page } from "@playwright/test";
+import { journey, faucet, mail, openBusiness, fillQuote, notice, messages, pathFrom, pickQuote, pay, closingChecks, type Journey, type Candidate } from "./j2_full";
+import { keyedUrl, psql, seal, blindIndex, serve } from "./keyed";
+import { deliverSuccess, plumbingOnBeforeLaunch, standInCharges, standInCode, STAND_IN, storeRocList } from "./j2";
+import { ownerCode, signInOwner } from "./owner_session";
+import { MOUSE, type Driver } from "./j3";
+
+test.setTimeout(240_000);
+const BASE = keyedUrl();
+const BUSINESS_FROM = "+12025550199"; // T920 / D-6221, TESTS-6 draft.
+
+/** Fixture identity only. No job, quote, pick, session, authorization or release is seeded. */
+function seed(at: string, joined: string, both: boolean, phone: string, handyman = false): Candidate {
+  const id = randomUUID(), mailbox = randomUUID(), member = randomUUID(), line = randomUUID();
+  const email = `t853-${randomBytes(8).toString("hex")}@example.invalid`;
+  const license = `ROC${String(100000 + Math.floor(Math.random() * 899999))}`;
+  const bytes = (table: string, column: string, key: string, value: string): string => `decode('${seal(table,column,key,value).toString("hex")}','hex')`;
+  storeRocList(at);
+  psql(`WITH b AS (INSERT INTO businesses.business (id,status,created_at,status_changed_at) VALUES ('${id}','active','${at}','${at}') RETURNING id),
+    m AS (INSERT INTO businesses.team_member (id,business_id,mailbox_id,is_owner,cards_and_quotes,confirm_and_billing,added_at) SELECT '${member}',id,'${mailbox}',true,true,true,'${at}' FROM b),
+    v AS (INSERT INTO privacy.business_mailbox (id,address) VALUES ('${mailbox}',${bytes("privacy.business_mailbox","address",mailbox,email)})),
+    ix AS (INSERT INTO privacy.business_mailbox_index (purpose,key_version,digest,mailbox_id) VALUES ('email',1,decode('${blindIndex("email",email).toString("hex")}','hex'),'${mailbox}')),
+    w AS (INSERT INTO businesses.welcome (business_id,requested_at,sent_at) SELECT id,'${at}','${at}' FROM b),
+    n AS (INSERT INTO businesses.business_name (business_id,business_name,changed_at) SELECT id,'Example T853 Plumbing','${at}' FROM b),
+    s AS (INSERT INTO businesses.signup (business_id,mailbox_id,code_done,match_passed,submitted_at) SELECT id,'${mailbox}',true,true,'${joined}' FROM b),
+    t AS (INSERT INTO businesses.town (business_id,town) SELECT id,'lake_havasu_city' FROM b),
+    c AS (INSERT INTO businesses.job_type_choice (business_id,category,job_type) SELECT id,'plumbing_repair','faucet replacement' FROM b),
+    li AS (SELECT id,list_date FROM licensing.list_import WHERE source='roc' ORDER BY list_date DESC LIMIT 1),
+    ar AS (INSERT INTO licensing.agency_record (import_id,source,list_date,license_number,class_code,status) SELECT id,'roc',list_date,'${license}','R-37','active' FROM li)
+    INSERT INTO licensing.license_check (business_id,source,license_number,list_date,status,checked_at) SELECT b.id,'roc','${license}',li.list_date,'active','${at}' FROM b,li WHERE ${handyman ? 'false' : 'true'}`);
+  psql(`WITH p AS (INSERT INTO businesses.staff_phone (id,business_id,linked_by,is_main,linked_at,approved_at) VALUES ('${line}','${id}','${member}',true,'${at}','${at}') RETURNING id),
+    v AS (INSERT INTO privacy.staff_phone (line_id,number) SELECT id,${bytes("privacy.staff_phone","number",line,phone)} FROM p)
+    INSERT INTO businesses.esign_consent (business_id,member_id,channel,wording_version,consented_at,line_id) SELECT '${id}','${member}','text','con019-v1','${at}',id FROM p`);
+  psql(`INSERT INTO businesses.esign_consent (business_id,member_id,channel,wording_version,consented_at) VALUES ('${id}','${member}','email','con019-v1','${at}')`);
+  psql(`INSERT INTO businesses.mailbox_check (business_id,mailbox_id,open,sent_at,window_at,verified_at) VALUES ('${id}','${mailbox}',false,'${at}','${at}','${at}')`);
+  if (handyman) {
+    const city = `CITY${randomBytes(5).toString("hex")}`;
+    const name = `Example T853 Handyman ${randomBytes(4).toString("hex")}`;
+    psql(`UPDATE businesses.signup SET trades=ARRAY['handyman'] WHERE business_id='${id}'`);
+    psql(`UPDATE businesses.business_name SET business_name='${name}',city_license_number='${city}' WHERE business_id='${id}'`);
+    psql(`INSERT INTO licensing.list_import (source,list_date,rows_recorded,rows_skipped) SELECT 'city',('${at}'::timestamptz AT TIME ZONE 'America/Phoenix')::date,0,0 WHERE NOT EXISTS (SELECT 1 FROM licensing.list_import WHERE source='city')`);
+    psql(`INSERT INTO licensing.city_license_entry (import_id,source,list_date,license_number,business_name) SELECT id,'city',list_date,'${city}','${name}' FROM licensing.list_import WHERE source='city' ORDER BY list_date DESC LIMIT 1`);
+  }
+  if (both) psql(`INSERT INTO businesses.notice_channel (business_id,channel,changed_at) VALUES ('${id}','both','${at}')`);
+  return { id, email, phone };
+}
+
+/** Retire only this test's initial business fixture. */
+function retire(b: Candidate): void {
+  psql(`UPDATE businesses.business SET status='removed',pause_reason=NULL,status_changed_at=now() WHERE id='${b.id}'`);
+}
+
+/** Fresh owner factor and real settings page. */
+async function settings(p: Page): Promise<void> {
+  await signInOwner(p, BASE);
+  await p.getByLabel("Code", { exact: true }).fill(await ownerCode());
+  await p.getByRole("button", { name: "Check code" }).click();
+  await expect(p.locator("#step-up-done")).toContainText("That worked");
+  await p.goto(`${BASE}/owner/settings`);
+}
+
+/** File clearly synthetic provider facts only in the isolated test DB and enable via the form. */
+async function businessOn(p: Page, at: string): Promise<void> {
+  if (!(await p.locator("#business-texting-state").innerText()).includes("you can turn it on")) {
+    await p.locator("#business-date").fill(at.slice(0, 10));
+    await p.locator("#business-reference").fill("TEST-FIXTURE-ONLY");
+    await p.locator("#business-answer-text").fill("Synthetic stand-in approval for automated business texts only.");
+    await p.locator("#business-yes").check();
+    await p.locator("#business-campaign").fill("TEST-CAMPAIGN-ONLY");
+    await p.getByRole("button", { name: "Save the provider's answer" }).click();
+  }
+  await p.getByRole("button", { name: "Turn business texting on" }).click();
+  await expect(p.locator("#business-texting-state")).toContainText("is on");
+}
+
+/** Real served quote and homeowner pick; not firmQuote's incompatible email-only assertion. */
+async function quotePick(j: Journey, b: Candidate): Promise<void> {
+  await faucet(j);
+  const card = await mail(j, b.email, (e) => /Quote by/i.test(e.subject + e.text));
+  await openBusiness(j, b, card);
+  await j.page.getByRole("link", { name: "Send a quote" }).click();
+  await fillQuote(j, false, "Install the supplied fixture");
+  expect(psql(`SELECT format || '|' || amount_cents FROM quotes.quote WHERE job_id='${j.job}' AND business_id='${b.id}'`)).toBe("firm|65000");
+  const first = await notice(j, "first_quote");
+  j.path = pathFrom(first.body ?? "", /\/q\/[0-9a-f]+/);
+  const latest = (await messages(j)).filter((m) => /\/q\/[0-9a-f]+/.test(m.body ?? "")).at(-1);
+  if (latest) j.path = pathFrom(latest.body ?? "", /\/q\/[0-9a-f]+/);
+  await pickQuote(j, 1);
+  await mail(j, b.email, (e) => /Accept by/i.test(e.subject + e.text));
+  expect(psql(`SELECT amount_cents FROM payments.pick_fee WHERE pick_id='${j.pick}'`)).toBe("7500");
+}
+
+/** Positive outbox, audit and vault evidence for no-charge and free-win paths. */
+async function closeZero(j: Journey, free: boolean): Promise<void> {
+  const m = await messages(j);
+  expect(m.length).toBeGreaterThan(0);
+  expect(new Set(m.map((x) => x.key)).size).toBe(m.length);
+  expect(psql(`SELECT count(*) FROM (SELECT template_id,recipient_id,subject_ids FROM messaging.outbox WHERE recipient_id='${j.contact}' GROUP BY 1,2,3 HAVING count(*)>1) d`)).toBe("0");
+  const moves = psql(`SELECT from_status || '|' || to_status FROM jobs.status_history WHERE job_id='${j.job}' ORDER BY id`);
+  expect(moves).toContain("intake|open");
+  expect(psql(`SELECT from_status || '|' || to_status FROM ops.audit_log WHERE subject_kind='jobs.job' AND subject_id='${j.job}' AND from_status IS NOT NULL ORDER BY id`)).toBe(moves);
+  expect(psql(`SELECT count(*) FROM privacy.contact WHERE id='${j.contact}' AND phone IS NOT NULL AND name IS NOT NULL AND address IS NOT NULL`)).toBe("1");
+  if (!free) expect(psql(`SELECT count(*) FROM payments.pick_intent WHERE job_id='${j.job}'`)).toBe("0");
+  expect(psql(`SELECT coalesce(string_agg(kind || ':' || amount_cents,',' ORDER BY seq),'') FROM payments.ledger_entry WHERE job_id='${j.job}'`)).toBe(free ? "free-first-win:0" : "");
+  const ids = psql(`SELECT id FROM picks.pick WHERE job_id='${j.job}'`).split("\n").filter(Boolean);
+  const response = await j.page.request.get(`${STAND_IN}/stripe/v1/charges?limit=100`, { headers: { authorization: `Bearer sk_test_${"e2e".repeat(4)}` } });
+  expect(response.status()).toBe(200);
+  const charges = await response.json() as { data: { metadata?: { pick_id?: string } }[]; has_more: boolean };
+  expect(Array.isArray(charges.data)).toBe(true);
+  expect(charges.has_more).toBe(false);
+  expect(charges.data.filter((x) => ids.includes(x.metadata?.pick_id ?? ""))).toHaveLength(0);
+  const dump = spawnSync("pg_dump", [process.env.DATABASE_URL ?? "", "--data-only"], { encoding: "utf8", maxBuffer: 1 << 28 });
+  expect(dump.status).toBe(0);
+  for (const sentinel of [j.from, j.from.slice(2), j.address]) expect(dump.stdout.includes(sentinel), "sentinel outside vault").toBe(false);
+  // BLOCKED: no readable web/worker logs in existing harness.
+}
+
+/** Wait for actual business SMS and pin sender, unique SIDs and absence of contact fields. */
+async function bothEvidence(j: Journey, b: Candidate): Promise<void> {
+  const number = psql(`SELECT number FROM jobs.job_number WHERE job_id='${j.job}'`);
+  expect(number).toMatch(/^\d+$/);
+  await expect.poll(async () => (await j.control.sentTexts({ to: b.phone })).filter((m) => m.body.includes(number)).length, { timeout: 30_000 }).toBeGreaterThanOrEqual(2);
+  const sms = (await j.control.sentTexts({ to: b.phone })).filter((m) => m.body.includes(number));
+  expect(sms.some((m) => /quote/i.test(m.body))).toBe(true);
+  expect(sms.some((m) => /pick|accept/i.test(m.body))).toBe(true);
+  expect(sms.every((m) => m.from === BUSINESS_FROM)).toBe(true);
+  expect(new Set(sms.map((m) => m.sid)).size).toBe(sms.length);
+  for (const m of sms) for (const sentinel of [j.from, j.from.slice(2), j.name, j.address]) expect(m.body.includes(sentinel), "contact in pre-release notice").toBe(false);
+}
+
+test("TXT-035 TXT-036 business both channels, card and pick without contact", async ({ page, control, browser }) => {
+  const j = journey(page, control, "+19285550167", "Zelda", "21 Test St");
+  const ctx = await browser.newContext();
+  const owner = await ctx.newPage();
+  const b = seed(await control.now(), await control.now(), true, "+19285550187");
+  j.businesses = [b];
+  let wasOn: boolean | undefined;
+  try {
+    await settings(owner);
+    wasOn = (await owner.locator("#business-texting-state").innerText()).includes("is on");
+    if (!wasOn) await businessOn(owner, await control.now());
+    await quotePick(j, b);
+    await bothEvidence(j, b);
+    await closeZero(j, false);
+  } finally {
+    if (wasOn === false) {
+      await settings(owner);
+      const off = owner.getByRole("button", { name: "Turn business texting off" });
+      if (await off.isVisible()) await off.click();
+      await expect(owner.locator("#business-texting-state")).toContainText("is off");
+    }
+    retire(b);
+    await ctx.close();
+  }
+});
+
+/** Advance to the worker's persisted scheduled instant, never backwards. */
+async function advanceTo(j: Journey, at: string): Promise<void> {
+  const seconds = Math.ceil((Date.parse(at) - Date.parse(await j.control.now())) / 1000);
+  expect(Number.isFinite(seconds)).toBe(true);
+  expect(seconds).toBeGreaterThanOrEqual(0);
+  if (seconds > 0) await j.control.advanceClock(seconds);
+}
+
+/** Actual reminder scheduled by notice delivery, not an invented one-hour wall clock. */
+async function reminder(j: Journey, b: Candidate): Promise<void> {
+  await expect.poll(() => psql(`SELECT coalesce(confirm_due::text,'') FROM picks.pick WHERE id='${j.pick}'`)).not.toBe("");
+  const at = psql(`SELECT min(run_at) FROM core.task WHERE kind='picks.confirm_reminder' AND payload->>'pick'='${j.pick}' AND done_at IS NULL`);
+  expect(at).not.toBe("");
+  const start = Number(psql(`SELECT payload->>'start' FROM core.task WHERE kind='picks.confirm_reminder' AND payload->>'pick'='${j.pick}' AND done_at IS NULL ORDER BY run_at LIMIT 1`));
+  expect(Number.isFinite(start) && start > 0).toBe(true);
+  // Daytime same-day run: one business hour is 3600 seconds. If the notice is near closing,
+  // calculate the forward business-time difference across the 8 p.m.–8 a.m. quiet interval.
+  const localHour = new Date(start * 1000 - 7 * 3600_000).getUTCHours();
+  if (localHour >= 8 && localHour < 19) expect(Date.parse(at) - start * 1000).toBe(3600_000);
+  const prior = await j.control.sentEmails({ to: b.email });
+  expect(prior.some((e) => /Reminder: accept job/i.test(e.subject))).toBe(false);
+  await advanceTo(j, at);
+  const email = await mail(j, b.email, (e) => /Reminder: accept job/i.test(e.subject));
+  expect(prior.some((e) => e.id === email.id)).toBe(false);
+  expect(psql(`SELECT count(*) FROM picks.confirm_reminder WHERE pick_id='${j.pick}'`)).toBe("1");
+  // BLOCKED if reminder has no real Confirm URL. Do not reuse the original email to claim this step.
+  const path = pathFrom(email.text + " " + email.html, /\/b\/a\/confirm\/[a-z0-9/-]+/);
+  await j.page.context().clearCookies();
+  await serve(j.page, "pm_card_visa");
+  await j.page.goto(BASE + path);
+  await expect(j.page.getByRole("button", { name: /^Confirm/ })).toBeVisible();
+  await j.page.getByRole("button", { name: /^Confirm/ }).click();
+  await j.page.getByLabel("6-digit code").fill(standInCode(b.phone));
+  await j.page.getByRole("button", { name: "Continue" }).click();
+  await expect(j.page.locator("#fee-line")).toContainText("$75");
+  await j.page.locator("#save-card").check();
+  await j.page.getByRole("button", { name: "Confirm and pay $75" }).click();
+  await expect(j.page.locator("#confirm-status")).toContainText("Payment sent");
+  expect(await deliverSuccess(j.page.request, j.pick)).toBe(200);
+  await expect.poll(() => psql(`SELECT status FROM picks.pick WHERE id='${j.pick}'`), { timeout: 30_000 }).toBe("paid");
+  j.fee = 7500;
+  await closingChecks(j);
+}
+
+test("PICK-037 misses initial email, gets first business-hour reminder and confirms", async ({ page, control }) => {
+  const j = journey(page, control, "+19285550168", "Zelda", "22 Test St");
+  const b = seed(await control.now(), await control.now(), false, "+19285550188");
+  j.businesses = [b];
+  try { await quotePick(j, b); await reminder(j, b); } finally { retire(b); }
+});
+
+test("PICK-046 lapse and 1 YES picks remaining quote", async ({ page, control }) => {
+  const j = journey(page, control, "+19285550169", "Zelda", "23 Test St");
+  const b = seed(await control.now(), await control.now(), false, "+19285550189");
+  j.businesses = [b];
+  try {
+    await quotePick(j, b);
+    await expect.poll(() => psql(`SELECT coalesce(confirm_due::text,'') FROM picks.pick WHERE id='${j.pick}'`)).not.toBe("");
+    await advanceTo(j, psql(`SELECT confirm_due FROM picks.pick WHERE id='${j.pick}'`));
+    await expect.poll(() => psql(`SELECT status FROM picks.pick WHERE id='${j.pick}'`), { timeout: 30_000 }).toBe("expired");
+    expect(psql(`SELECT count(*) FROM picks.release WHERE pick_id='${j.pick}'`)).toBe("0");
+    await closeZero(j, false);
+    // BLOCKED: draft faucet() asserts exactly one candidate and pickQuote() asserts a single pick;
+    // the two-quote/lapse repick needs a multi-candidate helper. No invented quote or backup.
+    throw new Error("PLAN GAP: j2_full.ts:147-181,310-330 need two real quotes and repick support");
+  } finally { retire(b); }
+});
+
+/** Use the real quote helper with only the variant price changed. */
+function priceDriver(amount: string): Driver {
+  return { ...MOUSE, async type(target, value) {
+    await MOUSE.type(target, (await target.getAttribute("name")) === "amount" ? amount : value);
+  } };
+}
+
+test("LIC-019 W26 handyman quote at exactly $1,000 refused", async ({ page, control }) => {
+  const j = journey(page, control, "+19285550170", "Zelda", "24 Test St");
+  const b = seed(await control.now(), await control.now(), false, "+19285550192", true);
+  j.businesses = [b];
+  try {
+    await faucet(j);
+    expect(psql(`SELECT handyman FROM quotes.job_card WHERE job_id='${j.job}' AND business_id='${b.id}'`)).toBe("t");
+    const card = await mail(j, b.email, (e) => /Quote by/i.test(e.subject + e.text));
+    await openBusiness(j, b, card);
+    await page.getByRole("link", { name: "Send a quote" }).click();
+    const cert = page.locator('input[name="certified"]');
+    // BLOCKED on this snapshot: business_actions.html:96-181 omits the certification box,
+    // though action_links.rs:486/1443 reads certified. Do not submit with fabricated certification.
+    await expect(cert, "PLAN GAP: business_actions.html:96-181 missing handyman certification input").toBeVisible();
+    await cert.check();
+    await fillQuote(j, false, "Install the supplied fixture", priceDriver("1000.00"));
+    await expect(page.getByRole("main")).toContainText("Please bring your quote under $1,000 to send it.");
+    expect(psql(`SELECT count(*) FROM quotes.quote WHERE job_id='${j.job}' AND business_id='${b.id}'`)).toBe("0");
+    await cert.check();
+    await fillQuote(j, false, "Install the supplied fixture", priceDriver("999.99"));
+    expect(psql(`SELECT amount_cents FROM quotes.quote WHERE job_id='${j.job}' AND business_id='${b.id}'`)).toBe("99999");
+    await closeZero(j, false);
+  } finally { retire(b); }
+});
+
+/** Free Confirm via actual pick email, never seeded authorization or session. */
+async function freeConfirm(j: Journey, b: Candidate): Promise<void> {
+  const email = await mail(j, b.email, (e) => /Accept by/i.test(e.subject + e.text));
+  const path = pathFrom(email.text + " " + email.html, /\/b\/a\/confirm\/[a-z0-9/-]+/);
+  await j.page.context().clearCookies();
+  await serve(j.page, "pm_card_visa");
+  await j.page.goto(BASE + path);
+  await j.page.getByRole("button", { name: /^Confirm/ }).click();
+  await j.page.getByLabel("6-digit code").fill(standInCode(b.phone));
+  await j.page.getByRole("button", { name: "Continue" }).click();
+  await expect(j.page.locator("#fee-line")).toHaveText("No fee is due for this job.");
+  await j.page.getByRole("button", { name: "Confirm", exact: true }).click();
+  // BLOCKED if current card authorization is required without a served way to record it for $0.
+  await expect.poll(() => psql(`SELECT status FROM picks.pick WHERE id='${j.pick}'`), { timeout: 30_000, message: "PLAN GAP if free Confirm needs unavailable served authorization: payments/service.rs:344" }).toBe("free");
+  expect(psql(`SELECT waived_cents FROM payments.free_win WHERE business_id='${b.id}' AND job_id='${j.job}'`)).toBe("7500");
+  expect(psql(`SELECT basis FROM picks.release WHERE pick_id='${j.pick}'`)).toBe("no_fee");
+  await closeZero(j, true);
+}
+
+for (const v of [
+  { title: "FEE-012 W24 free first win, $75 waived", joined: "2026-02-01T17:00:00Z", from: "+19285550171", phone: "+19285550190", free: true },
+  { title: "FEE-010 after day 90 pays $75", joined: "2026-05-01T17:00:00Z", from: "+19285550172", phone: "+19285550191", free: false },
+]) {
+  test(v.title, async ({ page, control }) => {
+    const j = journey(page, control, v.from, "Zelda", "25 Test St");
+    plumbingOnBeforeLaunch();
+    const b = seed(await control.now(), v.joined, false, v.phone);
+    j.businesses = [b];
+    try {
+      await quotePick(j, b);
+      expect(psql(`SELECT count(*) FROM payments.free_win WHERE business_id='${b.id}'`)).toBe("0");
+      if (v.free) await freeConfirm(j, b);
+      else {
+        await pay(j);
+        expect(await standInCharges(page.request, j.pick)).toEqual([7500]);
+        expect(psql(`SELECT count(*) FROM payments.free_win WHERE business_id='${b.id}'`)).toBe("0");
+        await closingChecks(j);
+      }
+    } finally { retire(b); }
+  });
+}
