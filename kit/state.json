@@ -130972,8 +130972,8 @@
     "T917",
     "T918"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 0,
+   "status": "QUEUED",
+   "attempts": 1,
    "slug": "age-stop-school",
    "type": "build",
    "stage": "5",
@@ -130986,10 +130986,6 @@
     6284,
     6285
    ],
-   "wip_claim": {
-    "attempt": 1,
-    "remote_sha": ""
-   },
    "progress": [
     {
      "at": "2026-12-01T10:01:40Z",
@@ -131020,6 +131016,32 @@
      "at": "2026-12-01T10:23:12Z",
      "attempt": 1,
      "note": "T912 review: tests pass; probing punctuation-joined and to-pick-up forms, two findings likely"
+    }
+   ],
+   "last_failure": "Reviewer 2 on head 0388b99f3b32010b00b3deafbf63b7522e3e9132 ended FINDINGS:\n1. app/intake/src/age_school.rs:87: a clause mark with no space after it glues the next word onto the school word; regression from main. \"I'm in high school,my mom is at work\", \"I'm in middle school...my mom is out\", \"I'm in 5th grade:my mom\", \"estoy en la primaria,mi mam\u00e1 no est\u00e1\" give None (should stop). Fix: also cut each token at inner non-alphanumeric marks other than apostrophe or \u00ba/\u00b0 (, . ; : ! ? ( )), a clause mark setting clause_end on the piece before it; add stop rows.\n2. app/intake/src/age_school.rs:190: \"to pick-up\"/\"to pickup\"/\"to drop-off\" after a school form gives a false stop because only key \"pick\"|\"drop\" matches while split_joined keeps \"pickup\" whole. \"I go to elementary school to pick-up my son\" gives Under13 (main: None). Fix: matches!(key(w, end + 1), \"pick\" | \"drop\" | \"pickup\" | \"dropoff\"); add no-stop rows; log the reading in docs/decisions.md.",
+   "history": [
+    {
+     "attempt": 1,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 84,
+     "head_sha": "0388b99f3b32010b00b3deafbf63b7522e3e9132",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-01T09:44:49Z",
+     "ended_at": "2026-12-01T10:24:16Z",
+     "result": "QUEUED",
+     "usage": {
+      "worker": {
+       "tokens": 3669066,
+       "turns": 50
+      },
+      "reviewer": {
+       "tokens": 1617429,
+       "turns": 33
+      }
+     }
     }
    ],
    "wip": {
@@ -133998,12 +134020,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T929",
-   "at": "2026-12-01T09:41:47Z",
-   "output_tokens": 61894,
-   "cache_creation_input_tokens": 296714,
-   "input_tokens": 229,
-   "cache_read_input_tokens": 8492793
+   "task": "T912",
+   "at": "2026-12-01T10:24:16Z",
+   "output_tokens": 58282,
+   "input_tokens": 166,
+   "cache_read_input_tokens": 4965618,
+   "cache_creation_input_tokens": 262429
   },
   "source": "session_reading 2026-12-01T09:59:31Z (week)",
   "by_task": {
@@ -143095,17 +143117,27 @@
    },
    "T912": {
     "estimated_bytes": 287221,
-    "estimated_tokens": 803668
+    "estimated_tokens": 803668,
+    "usage_counting": "message_id",
+    "output_tokens": 58282,
+    "input_tokens": 166,
+    "cache_read_input_tokens": 4965618,
+    "cache_creation_input_tokens": 262429,
+    "worker_tokens": 3669066,
+    "worker_turns": 50,
+    "reviewer_tokens": 1617429,
+    "reviewer_turns": 33,
+    "last_model": "claude-opus-5-5"
    }
   },
   "windows": {
    "five_hour": {
     "start": "2026-12-01T07:36:33Z",
-    "tokens": 3868706
+    "tokens": 4686144
    },
    "week": {
     "start": "2026-11-26T20:01:04Z",
-    "tokens": 76658742
+    "tokens": 77476180
    }
   },
   "session_reading": {
@@ -143116,7 +143148,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T10:24:45Z",
+ "updated_at": "2026-12-01T10:25:20Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
