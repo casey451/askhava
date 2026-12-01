@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-01T12:58:17Z by runner 8d665acfc551 (actions).
+Updated 2026-12-01T12:58:29Z by runner 8d665acfc551 (actions).
 
 **Building: T893 in progress since 12:42Z; 733 of 873 done; week 64% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 733 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T893 claimed 12:42Z, lease until 15:55Z; lane 2: T919 claimed 12:44Z, lease until 15:57Z; lane 3: T941 claimed 11:53Z, lease until 15:19Z
+- **Lane:** lane 1: T893 claimed 12:42Z, lease until 15:55Z; lane 2: T919 claimed 12:44Z, lease until 15:57Z
 - **Week:** 64% used, 64.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 12:58Z, 0 min before this update
 - **Keeper:** last ran 12:32Z, next wake 15:22Z
@@ -19,6 +19,7 @@ Updated 2026-12-01T12:58:17Z by runner 8d665acfc551 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T941 | tests: J3's safe-mode STOP step counts opt-outs and confirma | MERGE_PENDING | 2 | 64 min | 12:57Z | PLAN GAP: outside ownership: kit/prompts/T941.md. The T941 edit rewrites tests/e2e/j3.ts:323 (`const mark = psql("SELECT |
 | T893 | intake: the web page's ZIP step checks the chat session befo | resync | 1 | 64 min | 12:29Z | merging main into the reviewed head conflicts in docs/architecture.md; a resync merges it in on this attempt (D-891) |
 | T912 | intake: the INT-038 age check reads every own-school and gra | done | 2 | 66 min | 11:44Z | Reviewer 2 on head 0388b99f3b32010b00b3deafbf63b7522e3e9132 ended FINDINGS: / 1. app/intake/src/age_school.rs:87: a clau |
 | T862 | privacy: the email she types in her own conversation is kept | BLOCKED | 3 | 46 min | 11:39Z | Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings: / 1. app/privacy/ |
@@ -26,7 +27,7 @@ Updated 2026-12-01T12:58:17Z by runner 8d665acfc551 (actions).
 | T912 | intake: the INT-038 age check reads every own-school and gra | QUEUED | 1 | 39 min | 10:24Z |  |
 | T929 | payments and portals: CR-MONEY M01, a saved card's fingerpri | done | 1 | 92 min | 09:41Z |  |
 | T940 | tests: three pick text tests turn the stored Spanish switch  | done | 1 | 38 min | 09:24Z |  |
-| T941 | tests: J3's safe-mode STOP step counts opt-outs and confirma | BLOCKED | 1 | 12 min | 09:03Z | PLAN GAP: outside ownership: kit/prompts/T941.md. The T941 edit rewrites tests/e2e/j3.ts:323 (`const mark = psql("SELECT |
+| T941 | tests: J3's safe-mode STOP step counts opt-outs and confirma | BLOCKED | 1 | 12 min | 09:03Z |  |
 | T919 | intake: the own-age stop keeps the lowest corrected tier and | BLOCKED | 4 | 64 min | 08:36Z | Second reviewer (head 2da652121e445298fcb2769b9ef259897066e043) FINDINGS: new missed stops (child passes as adult; main  |
 | T937 | portals: CR-PORTALS P05 and P06, business step-up freshness  | done | 1 | 104 min | 07:36Z |  |
 | T928 | stand-ins: the Stripe stand-in reports a card fingerprint on | done | 1 | 45 min | 07:28Z |  |
@@ -126,7 +127,6 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T893 (lease until 2026-12-01T15:55:26Z)
 - lane 2: T919 (lease until 2026-12-01T15:57:40Z)
-- lane 3: T941 (lease until 2026-12-01T15:19:49Z)
 
 ## Last usage reading
-- {"task": "T893", "at": "2026-12-01T12:29:26Z", "output_tokens": 18733, "input_tokens": 95, "cache_read_input_tokens": 2514493, "cache_creation_input_tokens": 118589}
+- {"task": "T941", "at": "2026-12-01T12:57:34Z", "cache_creation_input_tokens": 50672, "output_tokens": 10835, "input_tokens": 70, "cache_read_input_tokens": 1037250}
