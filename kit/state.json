@@ -133721,7 +133721,14 @@
      "attempt": 1,
      "note": "worker done; done: j3.ts delta change committed; next: suites then review; tests: prehandin reported stale-prompt red; turns: 3"
     }
-   ]
+   ],
+   "wip": {
+    "ref": "claude/wip/T941-a1",
+    "sha": "0ed3954811d789d81390d8a39840f157da4522e2",
+    "attempt": 1,
+    "kind": "plan_gap",
+    "at": "2026-12-01T09:03:54Z"
+   }
   }
  ],
  "owner_waits": [],
@@ -142833,7 +142840,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T09:02:26Z",
+ "updated_at": "2026-12-01T09:03:55Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
