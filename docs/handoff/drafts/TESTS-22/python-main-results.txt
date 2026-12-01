@@ -1,0 +1,175 @@
+F..F...F..FFFF.FFF                                                       [100%]
+=================================== FAILURES ===================================
+__________________ test_email_start_wrong_code_then_approval ___________________
+
+base = 'http://127.0.0.1:40073'
+
+    def test_email_start_wrong_code_then_approval(base: str) -> None:
+        """Email Verify works through real fake HTTP, preserving approval semantics."""
+        status, pending = start(base, EMAIL, "email")
+>       assert status == 201
+E       assert 400 == 201
+
+tests/contract/test_verify_email_attempts.py:53: AssertionError
+________ test_wrong_channel_destination_is_refused[+19285550142-email] _________
+
+base = 'http://127.0.0.1:36051', to = '+19285550142', channel = 'email'
+
+    @pytest.mark.parametrize(("to", "channel"), [(EMAIL, "sms"), (EMAIL, "call"), (HOMEOWNER, "email"),
+        ("not-an-email", "email"), ("zelda@", "email"), (EMAIL, "fax")])
+    def test_wrong_channel_destination_is_refused(base: str, to: str, channel: str) -> None:
+        """Email only on email channel, E164 only on SMS/call."""
+        status, error = start(base, to, channel)
+>       assert status == 400
+E       assert 201 == 400
+
+tests/contract/test_verify_email_attempts.py:70: AssertionError
+_______ test_retry_limit_and_restart[zelda.verify@example.invalid-email] _______
+
+base = 'http://127.0.0.1:38425', to = 'zelda.verify@example.invalid'
+channel = 'email'
+
+    @pytest.mark.parametrize(("to", "channel"), [(EMAIL, "email"), (HOMEOWNER, "sms"), (HOMEOWNER, "call")])
+    def test_retry_limit_and_restart(base: str, to: str, channel: str) -> None:
+        """A bounded failed-check sequence cannot approve until a fresh start."""
+>       assert start(base, to, channel)[0] == 201
+E       assert 400 == 201
+
+tests/contract/test_verify_email_attempts.py:77: AssertionError
+__________ test_history_records_failures_approval_and_repeated_starts __________
+
+base = 'http://127.0.0.1:34157'
+
+    def test_history_records_failures_approval_and_repeated_starts(base: str) -> None:
+        """Scoped evidence cannot omit failed checks or expose last codes."""
+>       assert start(base, EMAIL, "email")[0] == 201
+E       assert 400 == 201
+
+tests/contract/test_verify_email_attempts.py:91: AssertionError
+_____________ test_planted_verify_sms_and_call_are_not_carrier_sms _____________
+
+base = 'http://127.0.0.1:37157'
+
+    def test_planted_verify_sms_and_call_are_not_carrier_sms(base: str) -> None:
+        """History observes Verify activity even when carrier message list is empty."""
+        assert start(base, HOMEOWNER, "sms")[0] == 201
+        assert start(base, HOMEOWNER, "call")[0] == 201
+        status, carrier, _ = tw(base, "GET", MSGS)
+        assert status == 200 and carrier["messages"] == []
+>       rows = history(base, HOMEOWNER)
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/contract/test_verify_email_attempts.py:117: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+base = 'http://127.0.0.1:37157', to = '+19285550142'
+
+    def history(base: str, to: str) -> list[dict[str, Any]]:
+        """Read the proposed scoped control; red until T956 implements it."""
+        status, body, _ = call(base, "GET", HISTORY + "?" + urlencode({"to": to}))
+>       assert status == 200, "Verify history control is required"
+E       AssertionError: Verify history control is required
+E       assert 404 == 200
+
+tests/contract/test_verify_email_attempts.py:46: AssertionError
+__________________ test_history_is_scoped_read_only_and_fresh __________________
+
+base = 'http://127.0.0.1:34661'
+
+    def test_history_is_scoped_read_only_and_fresh(base: str) -> None:
+        """Each server fixture begins with no history; no unscoped or mutation control."""
+>       assert history(base, HOMEOWNER) == []
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/contract/test_verify_email_attempts.py:124: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+base = 'http://127.0.0.1:34661', to = '+19285550142'
+
+    def history(base: str, to: str) -> list[dict[str, Any]]:
+        """Read the proposed scoped control; red until T956 implements it."""
+        status, body, _ = call(base, "GET", HISTORY + "?" + urlencode({"to": to}))
+>       assert status == 200, "Verify history control is required"
+E       AssertionError: Verify history control is required
+E       assert 404 == 200
+
+tests/contract/test_verify_email_attempts.py:46: AssertionError
+______________ test_history_records_exhausted_and_rejected_checks ______________
+
+base = 'http://127.0.0.1:46665'
+
+    def test_history_records_exhausted_and_rejected_checks(base: str) -> None:
+        """Failed retries and checks after approval/exhaustion remain visible."""
+        assert start(base, HOMEOWNER, "sms")[0] == 201
+        for _ in range(twilio.MAX_CHECK_ATTEMPTS):
+            assert check(base, HOMEOWNER, "x")[0] == 200
+        assert check(base, HOMEOWNER, last_code(base, HOMEOWNER))[0] == 429
+>       rows = history(base, HOMEOWNER)
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/contract/test_verify_email_attempts.py:136: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+base = 'http://127.0.0.1:46665', to = '+19285550142'
+
+    def history(base: str, to: str) -> list[dict[str, Any]]:
+        """Read the proposed scoped control; red until T956 implements it."""
+        status, body, _ = call(base, "GET", HISTORY + "?" + urlencode({"to": to}))
+>       assert status == 200, "Verify history control is required"
+E       AssertionError: Verify history control is required
+E       assert 404 == 200
+
+tests/contract/test_verify_email_attempts.py:46: AssertionError
+______ test_scoped_confirm_fault_leaves_other_intent_and_reads_untouched _______
+
+base = 'http://127.0.0.1:37573'
+
+    def test_scoped_confirm_fault_leaves_other_intent_and_reads_untouched(base: str) -> None:
+        """Proposed seam targets only Confirm of an already-created intent."""
+        target = intent(base, "fake-target-22")
+        other = intent(base, "fake-other-22")
+        assert fetch(base, target)["amount_received"] == 0
+>       assert call(base, "POST", FAULT, body={"payment_intent": target, "fault": "unavailable"})[0] == 200
+E       assert 404 == 200
+
+tests/contract/test_stripe_post_intent_fault.py:82: AssertionError
+________ test_attempt_evidence_records_exact_retry_key_without_secrets _________
+
+base = 'http://127.0.0.1:43997'
+
+    def test_attempt_evidence_records_exact_retry_key_without_secrets(base: str) -> None:
+        """The proposed attempt reader distinguishes rejected and accepted retries."""
+        pi = intent(base, "fake-proof-22")
+        key = "fake-proof-confirm-22"
+>       assert call(base, "POST", FAULT, body={"payment_intent": pi, "fault": "unavailable"})[0] == 200
+E       assert 404 == 200
+
+tests/contract/test_stripe_post_intent_fault.py:103: AssertionError
+______________ test_scope_cannot_be_armed_for_nonexistent_intent _______________
+
+base = 'http://127.0.0.1:46499'
+
+    def test_scope_cannot_be_armed_for_nonexistent_intent(base: str) -> None:
+        """No pre-intent fault or global fallback from unknown target."""
+        assert call(base, "POST", FAULT, body={"payment_intent": "pi_fake_missing", "fault": "unavailable"})[0] == 404
+        pi = intent(base, "fake-unrelated-22")
+        # Positive endpoint control prevents a missing route from passing this vector.
+>       assert call(base, "POST", FAULT, body={"payment_intent": pi, "fault": "unavailable"})[0] == 200
+E       assert 404 == 200
+
+tests/contract/test_stripe_post_intent_fault.py:124: AssertionError
+=========================== short test summary info ============================
+FAILED tests/contract/test_verify_email_attempts.py::test_email_start_wrong_code_then_approval - assert 400 == 201
+FAILED tests/contract/test_verify_email_attempts.py::test_wrong_channel_destination_is_refused[+19285550142-email] - assert 201 == 400
+FAILED tests/contract/test_verify_email_attempts.py::test_retry_limit_and_restart[zelda.verify@example.invalid-email] - assert 400 == 201
+FAILED tests/contract/test_verify_email_attempts.py::test_history_records_failures_approval_and_repeated_starts - assert 400 == 201
+FAILED tests/contract/test_verify_email_attempts.py::test_planted_verify_sms_and_call_are_not_carrier_sms - AssertionError: Verify history control is required
+assert 404 == 200
+FAILED tests/contract/test_verify_email_attempts.py::test_history_is_scoped_read_only_and_fresh - AssertionError: Verify history control is required
+assert 404 == 200
+FAILED tests/contract/test_verify_email_attempts.py::test_history_records_exhausted_and_rejected_checks - AssertionError: Verify history control is required
+assert 404 == 200
+FAILED tests/contract/test_stripe_post_intent_fault.py::test_scoped_confirm_fault_leaves_other_intent_and_reads_untouched - assert 404 == 200
+FAILED tests/contract/test_stripe_post_intent_fault.py::test_attempt_evidence_records_exact_retry_key_without_secrets - assert 404 == 200
+FAILED tests/contract/test_stripe_post_intent_fault.py::test_scope_cannot_be_armed_for_nonexistent_intent - assert 404 == 200
+10 failed, 8 passed in 1.17s
