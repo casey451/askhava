@@ -239,7 +239,7 @@ pub async fn businesses_of_mailbox(
 /// `member`'s row in `business` (`SELECT ... FOR SHARE`) and returns that current member, or `None`
 /// when they are not (removed, or never on its team). A removal or role change waits on the lock,
 /// so a released re-view deciding on this seat commits before it or reads the change. Lock order:
-/// payment, pick, job, member; callers take it last.
+/// pick, payment (`pick_intent`), job, member; callers take it last.
 ///
 /// # Errors
 ///
