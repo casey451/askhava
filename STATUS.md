@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-01T06:06:01Z by runner d705209787c5 (actions).
+Updated 2026-12-01T06:06:41Z by runner 20742a25c367 (actions).
 
 **Building: T937 in progress since 05:52Z; 726 of 873 done; week 62% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,14 +8,14 @@ Updated 2026-12-01T06:06:01Z by runner d705209787c5 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T937 claimed 05:52Z, lease until 09:01Z; lane 2: T938 claimed 05:28Z, lease until 08:55Z
 - **Week:** 62% used, 68.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:04Z, 1 min before this update
-- **Keeper:** last ran 05:42Z, next wake 06:02Z
+- **Last run:** 06:06Z, 0 min before this update
+- **Keeper:** last ran 06:06Z, next wake 08:57Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T940 (since 2026-12-01T05:52:22Z, no attempt used; a plan change fixes it): T940: prompt kit/prompts/T940.md is missing; run scripts/gen_prompts.py; T940: branch claude/task/T940-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
-- Strict plan check red: 8 problem(s) on tasks still to run (+372 on DONE tasks); first: T923: stored context_pct 37% but it measures 42%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+371 on DONE tasks); first: T923: stored context_pct 37% but it measures 42%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
