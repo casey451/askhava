@@ -1,0 +1,101 @@
+/// <reference types="node" />
+// T734, TD-BIZ-62, D-5670/D-4748/D-5972: served leave with a genuinely attached
+// Stripe stand-in card, session-bound fresh code and a real browser form. Fake data only.
+import { randomUUID } from "node:crypto";
+import type { APIRequestContext, Page } from "@playwright/test";
+import { test, expect, type Faults } from "./fixtures";
+import { axeScan } from "../a11y/fixtures";
+import { keyedUrl, psql, sessionSql, signIn, token } from "./keyed";
+
+const STRIPE = "http://127.0.0.1:4010/stripe/v1";
+const AUTH = { authorization: "Bearer sk_test_fake" };
+
+
+/** Attach a fake card using the stand-in's actual supported API. */
+async function attach(request: APIRequestContext, card: string): Promise<string> {
+  const customer = await request.post(`${STRIPE}/customers`, { headers: AUTH, form: { email: "zelda@example.invalid" } });
+  expect(customer.ok()).toBe(true);
+  const { id } = await customer.json() as { id: string };
+  expect(id).toMatch(/^cus_[a-zA-Z0-9_]+$/);
+  const setup = await request.post(`${STRIPE}/setup_intents`, {
+    headers: AUTH, form: { customer: id, payment_method: card, usage: "off_session" },
+  });
+  expect(setup.ok()).toBe(true);
+  expect(await setup.json()).toMatchObject({ status: "succeeded", customer: id, payment_method: card });
+  return id;
+}
+
+/** Seed fake business, saved card and actual session; the step-up is bound to this session. */
+function seed(customer: string, card: string): { business: string; session: string } {
+  const [business, owner, auth] = [randomUUID(), randomUUID(), randomUUID()];
+  const session = token();
+  psql(`WITH b AS (INSERT INTO businesses.business (id, status, created_at, status_changed_at)
+      VALUES ('${business}', 'active', now(), now()) RETURNING id),
+    m AS (INSERT INTO businesses.team_member (id, business_id, mailbox_id, is_owner, cards_and_quotes,
+      confirm_and_billing, added_at) SELECT '${owner}', id, gen_random_uuid(), true, true, true, now()
+      FROM b RETURNING id, business_id),
+    ${sessionSql(session.hash, "m")}
+    SELECT 1`);
+  psql(`UPDATE businesses.team_member SET step_up_at = now(), step_up_session =
+    (SELECT id FROM portals.session WHERE token_sha256 = decode('${session.hash}', 'hex')) WHERE id = '${owner}'`);
+  psql(`INSERT INTO payments.customer (business_id, stripe_customer_id) VALUES ('${business}', '${customer}');
+    INSERT INTO payments.card_authorization (id, business_id, version, text, accepted_at)
+      VALUES ('${auth}', '${business}', 1, 'Fake card authorization', now());
+    INSERT INTO payments.payment_method (stripe_payment_method_id, business_id, authorization_id,
+      method_type, usage, brand, last4, saved_at)
+      VALUES ('${card}', '${business}', '${auth}', 'card', 'off_session', 'visa', '4242', now())`);
+  return { business, session: session.value };
+}
+
+/** Leave using only the served form and assert browser and stored lifecycle results. */
+async function leave(page: Page, business: string, session: string): Promise<void> {
+  await signIn(page, session);
+  await page.goto(`${keyedUrl()}/b`);
+  await expect(page.locator('a[href="/b/leave"]')).toBeVisible();
+  await expect(page.locator('a[href="/b/pause-reason"]')).toBeVisible();
+  await page.locator('a[href="/b/leave"]').click();
+  await expect(page.locator("#leave-effects")).toBeVisible();
+  await expect(page.locator('link[href="/static/portals/forms.css"]')).toHaveCount(1);
+  await expect(page.getByRole("radio")).toHaveCount(6);
+  for (const radio of await page.getByRole("radio").all()) await expect(radio).not.toBeChecked();
+  expect((await axeScan(page)).violations).toEqual([]);
+  await page.locator("#reason-busy").check();
+  const result = page.waitForResponse(r => r.request().method() === "POST" && new URL(r.url()).pathname === "/b/leave");
+  await page.locator('form[action="/b/leave"] button[type="submit"]').click();
+  const response = await result;
+  expect(response.status()).toBe(200);
+  expect(response.headers()["cache-control"]).toContain("no-store");
+  await expect(page.locator("#left")).toBeVisible();
+  expect((await axeScan(page)).violations).toEqual([]);
+  expect(psql(`SELECT status FROM businesses.business WHERE id = '${business}'`)).toBe("removed");
+  expect(psql(`SELECT choice FROM businesses.leave_reason WHERE business_id = '${business}'`)).toBe("busy");
+  expect(psql(`SELECT count(*) FROM payments.payment_method WHERE business_id = '${business}' AND removed_at IS NOT NULL`)).toBe("1");
+  expect(psql(`SELECT count(*) FROM portals.business_session bs JOIN portals.session s ON s.id = bs.session_id WHERE bs.business_id = '${business}'`)).toBe("0");
+  expect((await page.context().cookies()).some(c => c.name === "__Host-askhava-session")).toBe(false);
+  await signIn(page, session);
+  const replay = await page.request.get(`${keyedUrl()}/b/leave`, { maxRedirects: 0 });
+  expect(replay.status()).toBeGreaterThanOrEqual(400);
+  expect(await replay.text()).not.toContain('id="leave-effects"');
+}
+
+// The stand-in shares a finite set of payment-method IDs; execute serially and remove only
+// distinct fake IDs for the two cases. No destructive detach as readback.
+test.describe.configure({ mode: "serial" });
+for (const fault of [false, true]) {
+  test(`TD-BIZ-62 leave ${fault ? "completes despite Stripe detach failure" : "detaches saved cards with no failure"}`, async ({ page, request, control }) => {
+    await control.clearFaults();
+    const card = fault ? "pm_card_authenticationRequired" : "pm_card_visa";
+    const customer = await attach(request, card);
+    const { business, session } = seed(customer, card);
+    try {
+      if (fault) await control.setFaults({ stripe_detach: "fail" } as Faults);
+      await leave(page, business, session);
+      // BLOCKED: stand-in has no read-only attachment-state endpoint and webserver has no scoped
+      // log reader. Prove attached[pm] is null on success, remains customer on failure, and one
+      // aggregated warning (failed=1) only on failure; do not infer from local removal or issue
+      // a second destructive detach. See draft T734 P1, and handoff report.
+    } finally {
+      await control.clearFaults();
+    }
+  });
+}

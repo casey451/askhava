@@ -1,0 +1,4 @@
+TESTS-8 run on main e23a03de with local PostgreSQL 16 (database migrated with every migrations/*.sql; --test-threads=2; throwaway worktree). Files only rustfmt'ed.
+T873 app/intake/src/tests/emergency.rs (full file; existing tests switched from on_text to receive_text as the D-6145 carrier-consent fixture correction, which the reviewer checks): 26 passed, 1 failed: the new request_without_consent_still_holds_and_alerts (a request with no consent record still queues a safety text; expected red).
+T873 web_timing_safety.rs, T723 intake_order_job_unsure.rs: do not compile on main only because they import askhava_intake::api::web_dispatch (T864 adds it). Expected.
+T875 web_card_address_list.rs: does not compile on main only because it imports web_dispatch (T864) and PageCard, page_card_step, PageAddress, answer_name_address_for_page (T874/T875 add them; names from the drafts). Expected.

@@ -1,0 +1,4 @@
+TESTS-19 run on main 47db8740 with local PostgreSQL 16 (same setup). Files rustfmt'ed only.
+T930 left_business_notice_gates.rs: 1 pass, 4 fail as expected (C05 money and pick notices to a demoted member, account notice via backup, C07 left business's text still "sent").
+T931 left_business_sign_in.rs: 4 pass, 5 fail as expected (C06: left business still gets a link, mailbox discovery includes it, stale session keeps a principal).
+T932 call_turn_binding.rs: 5 pass, 4 fail as expected (C02 replay dials another line; C03 wrong or missing digits connect after a line closes). The C02 replay is built from a stand-in signed fixture (fake data).
