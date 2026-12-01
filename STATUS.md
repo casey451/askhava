@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T04:01:33Z by runner f52f113d0299 (actions).
+Updated 2026-12-01T04:02:24Z by runner 73fd8eabe261 (actions).
 
 **Building: T915 in progress since 03:56Z; 724 of 865 done; week 60% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 724 of 865 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T915 claimed 03:56Z, lease until 07:01Z; lane 3: T927 claimed 03:40Z, lease until 07:00Z
+- **Lane:** lane 1: T915 claimed 03:56Z, lease until 07:01Z; lane 3: T927 claimed 03:40Z, lease until 07:02Z
 - **Week:** 60% used, 73.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:01Z, 0 min before this update
+- **Last run:** 04:02Z, 0 min before this update
 - **Keeper:** last ran 03:47Z, next wake 06:46Z
 
 ## Needs attention
@@ -19,7 +19,7 @@ Updated 2026-12-01T04:01:33Z by runner f52f113d0299 (actions).
 Each fix needs a stop row in age_stop_review_false_stops.rs, direct and after the scrub. Also owned files total about 645 changed lines vs the 600 cap.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 8 problem(s) on tasks still to run (+371 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 6 problem(s) on tasks still to run (+369 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -114,7 +114,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T915 (lease until 2026-12-01T07:01:33Z)
-- lane 3: T927 (lease until 2026-12-01T07:00:39Z)
+- lane 3: T927 (lease until 2026-12-01T07:02:24Z)
 
 ## Last usage reading
 - {"task": "T919", "at": "2026-12-01T03:02:59Z", "output_tokens": 55548, "input_tokens": 186, "cache_read_input_tokens": 4509832, "cache_creation_input_tokens": 213178}
