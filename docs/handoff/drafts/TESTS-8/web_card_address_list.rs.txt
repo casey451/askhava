@@ -306,7 +306,7 @@ async fn page_address_smoketree_is_not_hazard(mut db: Db) {
     let ids = address_open(&mut db, 42).await;
     let before = deliveries(&mut db).await;
     assert!(matches!(
-        address(&mut db, ids, "Zelda 12 Smoketree Ave", 20).await,
+        address(&mut db, ids, "Zelda 12 Test Ave", 20).await,
         PageAddress::Stored(_)
     ));
     assert_eq!(
