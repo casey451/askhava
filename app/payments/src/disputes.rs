@@ -137,6 +137,30 @@ pub async fn record_dispute(
     Ok(true)
 }
 
+/// PICK-022, PRIV-005, FEE-050, D-6194 V04 (T925): in the caller's transaction, share-locks pick
+/// `pick`'s `pick_intent` row (`FOR SHARE`; [`record_dispute`] takes it `FOR UPDATE`), then
+/// answers whether a dispute is recorded for the pick; a pick with no intent (a $0 fee decision)
+/// has no charge to dispute and answers `false`. The release claim asks it under the pick's lock
+/// (pick before `pick_intent`, as the fraud end and "Can't take it"), so a dispute that committed
+/// first ends the claim and one that waits on the claim's lock commits after the release.
+///
+/// # Errors
+/// [`MoneyEventError::Database`].
+pub async fn charge_disputed(conn: &mut PgConnection, pick: Uuid) -> Result<bool, MoneyEventError> {
+    db(sqlx::query_scalar!(
+        "SELECT pick_id FROM payments.pick_intent WHERE pick_id = $1 FOR SHARE",
+        pick
+    )
+    .fetch_optional(&mut *conn)
+    .await)?;
+    db(sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM payments.dispute WHERE pick_id = $1) AS "disputed!""#,
+        pick
+    )
+    .fetch_one(conn)
+    .await)
+}
+
 /// Queues the [`SUBMIT_KIND`] task of dispute `id` at `at`, once per `suffix`.
 async fn queue_submit(
     conn: &mut PgConnection,

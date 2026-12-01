@@ -17,10 +17,12 @@
 //! or masked line, and may repeat. After the PRIV-007 purge or "Delete my data" the answer is
 //! [`ViewAnswer::Removed`] and nothing is opened.
 
-use askhava_businesses::api::members;
+use std::time::Duration;
+
+use askhava_businesses::api::{TeamMember, lock_member_seat, members};
 use askhava_privacy::api::{BusinessSessionProof, Field, Vault, VaultError, read_released};
 use sqlx::types::Uuid;
-use sqlx::{PgConnection, PgPool};
+use sqlx::{Acquire, PgConnection, PgPool};
 
 use crate::models::{self, PicksError, ReleaseBinding};
 use crate::release::{EMAIL_CHOSEN_FIELDS, RELEASE_FIELDS, ReleaseView};
@@ -79,15 +81,26 @@ pub enum ViewAnswer {
     NotFound,
 }
 
+/// How long [`released_view`] waits for its second, authorizing connection and, inside it, for
+/// any row lock (`SET LOCAL lock_timeout`) before failing closed (D-6238).
+const AUTHORIZE_WAIT: Duration = Duration::from_secs(2);
+
 /// Shows released pick `pick` again to the business person `proof` names (PICK-022 to PICK-024,
 /// PRIV-003, PRIV-005, BIZ-037, BIZ-043, SEC-046, D-1739); see the module docs. The vault is read
 /// on a bare pooled connection, outside any transaction (D-753), and nothing is written but the
-/// vault's own audited read rows.
+/// vault's own audited read rows. D-6238 (D-6194 V05): after the pre-check on that bare
+/// connection, a second connection (waited for at most [`AUTHORIZE_WAIT`], holding no lock while
+/// it waits) locks the pick row, then the member row, `FOR SHARE` and re-runs the rule on what it
+/// locked ([`authorize`]); the vault is read while those locks hold and they are released at the
+/// commit, so a demotion, removal or refused status that committed first gives `NotFound` with no
+/// vault read, and one that waits commits after the view.
 ///
 /// # Errors
 ///
-/// [`PicksError::Database`] for a failed statement, a failed team read or a failed vault read
-/// (which `privacy` has already audited or alerted).
+/// [`PicksError::Database`] for a failed statement, a failed team read, a failed vault read
+/// (which `privacy` has already audited or alerted), a second connection not had within
+/// [`AUTHORIZE_WAIT`], a lock wait past it, or a failed commit (the read's audit row stands; no
+/// details are returned).
 pub async fn released_view(
     pool: &PgPool,
     vault: &Vault,
@@ -96,10 +109,44 @@ pub async fn released_view(
 ) -> Result<ViewAnswer, PicksError> {
     let mut conn = pool.acquire().await.map_err(|_| PicksError::Database)?;
     let who = (proof.person(), proof.business());
-    match viewable(&mut conn, who, pick).await? {
-        Some(bound) => open(&mut conn, vault, proof, (pick, &bound)).await,
-        None => Ok(ViewAnswer::NotFound),
+    if viewable(&mut conn, who, pick).await?.is_none() {
+        return Ok(ViewAnswer::NotFound);
     }
+    let mut second = tokio::time::timeout(AUTHORIZE_WAIT, pool.acquire())
+        .await
+        .map_err(|_| PicksError::Database)?
+        .map_err(|_| PicksError::Database)?;
+    let mut tx = second.begin().await.map_err(|_| PicksError::Database)?;
+    let Some(bound) = authorize(&mut tx, who, pick).await? else {
+        return Ok(ViewAnswer::NotFound);
+    };
+    let answer = open(&mut conn, vault, proof, (pick, &bound)).await?;
+    tx.commit().await.map_err(|_| PicksError::Database)?;
+    Ok(answer)
+}
+
+/// D-6238 (PICK-024, BIZ-043, PRIV-005): in transaction `tx`, bounds every lock wait by
+/// [`AUTHORIZE_WAIT`], share-locks pick `pick`'s row, then (through
+/// `businesses::api::lock_member_seat`) the person's member row, and answers [`viewable`]'s
+/// binding decided on the locked seat. Lock order payment, pick, job, member: this takes the
+/// last two it needs (pick, member) in that order.
+async fn authorize(
+    tx: &mut PgConnection,
+    who: (Uuid, Uuid),
+    pick: Uuid,
+) -> Result<Option<ReleaseBinding>, PicksError> {
+    sqlx::query!("SET LOCAL lock_timeout = '2s'")
+        .execute(&mut *tx)
+        .await
+        .map_err(|_| PicksError::Database)?;
+    let locked = sqlx::query_scalar!("SELECT id FROM picks.pick WHERE id = $1 FOR SHARE", pick)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(|_| PicksError::Database)?;
+    if locked.is_none() {
+        return Ok(None);
+    }
+    decide(tx, who, pick, true).await
 }
 
 /// The release binding of `pick` when [`may_view`] lets `person` of `business` see it, else
@@ -107,18 +154,29 @@ pub async fn released_view(
 /// D-1739).
 pub(crate) async fn viewable(
     conn: &mut PgConnection,
+    who: (Uuid, Uuid),
+    pick: Uuid,
+) -> Result<Option<ReleaseBinding>, PicksError> {
+    decide(conn, who, pick, false).await
+}
+
+/// [`viewable`]'s rule, the seat read through `businesses::api::members`, or share-locked through
+/// `businesses::api::lock_member_seat` when `locked` (D-6238).
+async fn decide(
+    conn: &mut PgConnection,
     (person, business): (Uuid, Uuid),
     pick: Uuid,
+    locked: bool,
 ) -> Result<Option<ReleaseBinding>, PicksError> {
     let codes = release_shown_codes();
     let Some(bound) = models::release_binding(conn, pick, &codes).await? else {
         return Ok(None);
     };
     let same_business = bound.business == business;
-    let seat = if same_business {
-        seat_of(conn, bound.business, person).await?
-    } else {
-        Seat::Absent
+    let seat = match (same_business, locked) {
+        (false, _) => Seat::Absent,
+        (true, false) => seat_of(conn, bound.business, person).await?,
+        (true, true) => locked_seat(conn, bound.business, person).await?,
     };
     let facts = ViewFacts {
         same_business,
@@ -141,15 +199,31 @@ async fn seat_of(
     Ok(team
         .iter()
         .find(|m| m.id == person)
-        .map_or(Seat::Absent, |m| {
-            if m.owner {
-                Seat::Owner
-            } else {
-                Seat::Member {
-                    confirm_and_billing: m.roles.confirm_and_billing(),
-                }
-            }
-        }))
+        .map_or(Seat::Absent, seat))
+}
+
+/// `person`'s seat in `business`, its member row share-locked until the transaction ends
+/// (`businesses::api::lock_member_seat`, D-6238).
+async fn locked_seat(
+    tx: &mut PgConnection,
+    business: Uuid,
+    person: Uuid,
+) -> Result<Seat, PicksError> {
+    let member = lock_member_seat(tx, business, person)
+        .await
+        .map_err(|_| PicksError::Database)?;
+    Ok(member.as_ref().map_or(Seat::Absent, seat))
+}
+
+/// A current member's [`Seat`] (BIZ-023, BIZ-043).
+fn seat(m: &TeamMember) -> Seat {
+    if m.owner {
+        Seat::Owner
+    } else {
+        Seat::Member {
+            confirm_and_billing: m.roles.confirm_and_billing(),
+        }
+    }
 }
 
 /// Opens the bound contact's name and address, and the email only when she chose email contact
