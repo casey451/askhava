@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-01T06:25:31Z by runner 7a5f72b478db (actions).
+Updated 2026-12-01T06:25:43Z by runner 7a5f72b478db (actions).
 
 **Building: T937 in progress since 05:52Z; 726 of 873 done; week 62% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 726 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T937 claimed 05:52Z, lease until 09:24Z; lane 2: T938 claimed 05:28Z, lease until 08:55Z
+- **Lane:** lane 1: T937 claimed 05:52Z, lease until 09:24Z
 - **Week:** 62% used, 68.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 06:25Z, 0 min before this update
 - **Keeper:** last ran 06:06Z, next wake 08:57Z
@@ -20,6 +20,7 @@ Updated 2026-12-01T06:25:31Z by runner 7a5f72b478db (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T938 | portals: CR-PORTALS P04, owner sign-in and step-up never wai | MERGE_PENDING | 1 | 56 min | 06:24Z |  |
 | T915 | Harness: signed synthetic MMS and a worker fetch confined to | MERGE_PENDING | 1 | 53 min | 06:03Z | merging main into the reviewed head conflicts in kit/prompts/T915.md; a resync merges it in on this attempt (D-891) |
 | T849 | server: the e2e web binary serves J1/J2 business time from t | BLOCKED | 7 | 26 min | 05:39Z | PLAN GAP: tests/e2e/j3.ts:323-325 (owned by T118, T841, T847, T890; not T849) takes `mark` from the database's real time |
 | T923 | messaging and intake: CR-TEXT-RULES send-path and quiet-hour | BLOCKED | 1 | 39 min | 05:15Z | PLAN GAP: outside ownership: tests/integration/tests/pick_ended.rs, tests/integration/tests/pick_lapsed_email.rs, tests/ |
@@ -116,7 +117,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T937 (lease until 2026-12-01T09:24:38Z)
-- lane 2: T938 (lease until 2026-12-01T08:55:05Z)
 
 ## Last usage reading
-- {"task": "T915", "at": "2026-12-01T06:03:44Z", "cache_read_input_tokens": 836405, "input_tokens": 51, "cache_creation_input_tokens": 70138, "output_tokens": 9146}
+- {"task": "T938", "at": "2026-12-01T06:24:56Z", "cache_creation_input_tokens": 95196, "cache_read_input_tokens": 1482908, "input_tokens": 71, "output_tokens": 12980}
