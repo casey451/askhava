@@ -20,9 +20,9 @@ use askhava_adapters::api::{
     AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter, StripeCardDetach,
 };
 use askhava_businesses::api::{
-    AccountStatus, Acting, Business, Checks, Event, JobTypeChoice, PAUSE_ASK_AFTER_DAYS,
-    PauseReason, Roles, add_member, add_owner, apply, business, create, job_types, pause_ask_due,
-    pause_self, reason_asked, record_session_step_up, towns,
+    AccountStatus, Acting, Business, Checks, Event, JobTypeChoice, PAUSE_ASK_AFTER_DAYS, Roles,
+    add_member, add_owner, apply, business, create, job_types, pause_ask_due, pause_self,
+    reason_asked, record_session_step_up, towns,
 };
 use askhava_catalog::api::load_embedded;
 use askhava_core::api::{MIGRATOR, SystemClock, unfinished};
@@ -663,11 +663,8 @@ async fn td_biz_62_the_pause_question_shows_once(pool: PgPool) {
     assert_eq!((page.status, page.no_store), (200, true));
     assert!(page.text.contains("over 2 weeks"), "{}", page.text);
     let before = routing(&mut db, who.business).await;
-    let paused = (before.0.status, before.0.pause_reason);
-    assert_eq!(
-        paused,
-        (AccountStatus::Paused, Some(PauseReason::SelfPaused))
-    );
+    let paused = before.0.status.asks_pause_reason(before.0.pause_reason);
+    assert!(paused, "self-paused before the answer");
     let post = request(&Method::POST, PAUSE, &jar, "&reason=busy&other=");
     let sent = answer(&app, post).await;
     assert_eq!((sent.status, sent.location.as_deref()), (303, Some("/b")));
