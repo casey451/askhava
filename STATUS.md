@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-01T12:29:29Z by runner b0a53871fecd (actions).
+Updated 2026-12-01T12:30:19Z by runner b0a53871fecd (actions).
 
-**Building: T893 in progress since 11:24Z; 732 of 873 done; week 64% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T941 in progress since 11:53Z; 732 of 873 done; week 64% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 732 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T893 claimed 11:24Z, lease until 14:50Z; lane 3: T941 claimed 11:53Z, lease until 15:19Z
+- **Lane:** lane 3: T941 claimed 11:53Z, lease until 15:19Z
 - **Week:** 64% used, 64.7M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 12:20Z, 9 min before this update
 - **Keeper:** last ran 11:58Z, next wake 14:52Z
@@ -21,6 +21,7 @@ Updated 2026-12-01T12:29:29Z by runner b0a53871fecd (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T893 | intake: the web page's ZIP step checks the chat session befo | MERGE_PENDING | 1 | 64 min | 12:29Z |  |
 | T912 | intake: the INT-038 age check reads every own-school and gra | MERGE_PENDING | 2 | 66 min | 11:44Z | Reviewer 2 on head 0388b99f3b32010b00b3deafbf63b7522e3e9132 ended FINDINGS: / 1. app/intake/src/age_school.rs:87: a clau |
 | T862 | privacy: the email she types in her own conversation is kept | BLOCKED | 3 | 46 min | 11:39Z | Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings: / 1. app/privacy/ |
 | T923 | messaging and intake: CR-TEXT-RULES send-path and quiet-hour | BLOCKED | 2 | 59 min | 11:10Z | Budget stop after the fix round. Reviewer 1 finding (fixed in c833f0e74, not re-reviewed): app/intake/src/handlers.rs te |
@@ -124,8 +125,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T893 (lease until 2026-12-01T14:50:37Z)
+- nothing
 - lane 3: T941 (lease until 2026-12-01T15:19:49Z)
 
 ## Last usage reading
-- {"task": "T912", "at": "2026-12-01T11:44:51Z", "cache_read_input_tokens": 3130452, "input_tokens": 147, "output_tokens": 54065, "cache_creation_input_tokens": 214854}
+- {"task": "T893", "at": "2026-12-01T12:29:26Z", "output_tokens": 18733, "input_tokens": 95, "cache_read_input_tokens": 2514493, "cache_creation_input_tokens": 118589}
