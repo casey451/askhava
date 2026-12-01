@@ -296,7 +296,7 @@ Moved verbatim to `docs/architecture/07-adapters.md` (the runner's logic paragra
 
 Moved verbatim to `docs/architecture/08-contact-vault.md` (D-6022). New notes for this section go here, below this line, until T885.
 
-- D-6216 (T922): besides `privacy`'s reader, the inbound route runs `messaging::api::detect_opt_out` on the raw `Body` before the scrub and passes on only its verdict (`messaging::api::on_received_read`), never the raw words, so a hidden character the scrub drops or an address answer cannot hide a revocation; this partly supersedes D-868 and section 3's "only code to see raw homeowner text" (wording left for a plan change).
+- D-6216 (T922): besides `privacy`'s reader, the inbound route runs `messaging::api::detect_opt_out` on the raw `Body` before the scrub and passes on only its verdict (`messaging::api::on_received_read`), never the raw words, so a hidden character the scrub drops or an address answer cannot hide a revocation; this narrows D-868 and section 3's "only code to see raw homeowner text" (wording left for a plan change).
 
 ## 9. Environments and deployment shape
 
