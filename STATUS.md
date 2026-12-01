@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T22:57:02Z by runner 567b0c1672b2 (actions).
+Updated 2026-12-01T23:01:03Z by runner 137522d4278e (actions).
 
 **Building: T925 in progress since 22:17Z; 743 of 896 done; week 69% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 743 of 896 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T925 claimed 22:17Z, lease until 01:57Z; lane 2: T734 claimed 22:04Z, lease until 01:28Z; lane 3: T954 claimed 22:30Z, lease until 01:40Z
+- **Lane:** lane 1: T925 claimed 22:17Z, lease until 01:57Z; lane 2: T734 claimed 22:04Z, lease until 02:01Z; lane 3: T954 claimed 22:30Z, lease until 01:40Z
 - **Week:** 69% used, 53.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:51Z, 5 min before this update
+- **Last run:** 22:57Z, 3 min before this update
 - **Keeper:** last ran 22:19Z, next wake 01:06Z
 
 ## Needs attention
@@ -56,7 +56,6 @@ Updated 2026-12-01T22:57:02Z by runner 567b0c1672b2 (actions).
 | T919 | intake: the own-age stop keeps the lowest corrected tier and | QUEUED | 2 | 46 min | 02:07Z |  |
 | T862 | privacy: the email she types in her own conversation is kept | QUEUED | 2 | 73 min | 01:11Z |  |
 | T922 | messaging, intake and server: CR-TEXT-RULES consent and opt- | QUEUED | 1 | 57 min | 00:06Z |  |
-| T919 | intake: the own-age stop keeps the lowest corrected tier and | BLOCKED | 1 | 2 min | 22:59Z |  |
 
 ### Plan and harness merges on main
 - 22:01Z Plan: DRAFTS-20 pointers (D-6326) (#1667)
@@ -81,12 +80,12 @@ Updated 2026-12-01T22:57:02Z by runner 567b0c1672b2 (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 392 of 736 (53.3%) · partial 335 · unstarted 9
-**Tasks merged (throughput only):** 743 of 896
+**Requirements verified:** 394 of 736 (53.5%) · partial 333 · unstarted 9
+**Tasks merged (throughput only):** 743 of 886
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 28 | 7 | 0 | 35 |
+| accessibility | 29 | 6 | 0 | 35 |
 | ai | 9 | 17 | 3 | 29 |
 | businesses | 30 | 27 | 1 | 58 |
 | calls | 9 | 16 | 0 | 25 |
@@ -94,7 +93,7 @@ Updated 2026-12-01T22:57:02Z by runner 567b0c1672b2 (actions).
 | fees | 16 | 36 | 0 | 52 |
 | intake | 11 | 32 | 1 | 44 |
 | job-cards | 15 | 9 | 0 | 24 |
-| licensing | 23 | 25 | 0 | 48 |
+| licensing | 24 | 24 | 0 | 48 |
 | lifecycle | 21 | 7 | 0 | 28 |
 | messaging | 24 | 21 | 0 | 45 |
 | ops-recovery | 30 | 23 | 1 | 54 |
@@ -126,7 +125,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T925 (lease until 2026-12-02T01:57:01Z)
-- lane 2: T734 (lease until 2026-12-02T01:28:15Z)
+- lane 2: T734 (lease until 2026-12-02T02:01:02Z)
 - lane 3: T954 (lease until 2026-12-02T01:40:24Z)
 
 ## Last usage reading
