@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T16:43:36Z by runner 94b9f71ddd27 (actions).
+Updated 2026-12-01T17:04:02Z by runner 95de1bdc3c7b (actions).
 
 **Building: T824 in progress since 16:34Z; 737 of 873 done; week 66% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 737 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T824 claimed 16:34Z, lease until 19:38Z
+- **Lane:** lane 3: T824 claimed 16:34Z, lease until 20:04Z
 - **Week:** 66% used, 62.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:43Z, 0 min before this update
+- **Last run:** 16:44Z, 19 min before this update
 - **Keeper:** last ran 16:43Z, next wake 19:40Z
 
 ## Needs attention
@@ -20,7 +20,7 @@ Updated 2026-12-01T16:43:36Z by runner 94b9f71ddd27 (actions).
 (b) 1f7ba50e95c8 T849: the e2e web binary serves J1/J2 business time from the test-control clock (D-5836, D-5902 to D-5904): no --worker-agent transcript holds Git's `[claude/task/T849-clock-composition-a8 <abbrev>]` line for it
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 8 problem(s) on tasks still to run (+375 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+375 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -61,7 +61,6 @@ Updated 2026-12-01T16:43:36Z by runner 94b9f71ddd27 (actions).
 | T917 | privacy: the scrubber's age guard never lets a phone or addr | done | 2 | 90 min | 20:12Z | Reviewer 2 on head 01222a4bc7afb6c4a84712392fa72ad423ae249f: both earlier findings fixed, but two new findings: / 1. app |
 | T890 | e2e (harness): j1_homeowner in `late`, `ownerSql` dated at ` | done | 1 | 83 min | 19:00Z |  |
 | T917 | privacy: the scrubber's age guard never lets a phone or addr | QUEUED | 1 | 66 min | 18:32Z |  |
-| T898 | intake: the INT-038 age check reads every own-age and school | done | 2 | 57 min | 16:46Z | Second reviewer (head 5ed57f061ff6e5aa60039ffefa03b0a4d6eea025) finding: app/intake/src/age.rs:601 (strict_end) and AFTE |
 
 ### Plan and harness merges on main
 - 12:54Z Plan: PF-NEXT8I fixes, T862 allowlist, T923 finish plan, STEPUP closed (D-6292 to D-6297) (#1649)
@@ -132,7 +131,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T824 (lease until 2026-12-01T19:38:08Z)
+- lane 3: T824 (lease until 2026-12-01T20:04:02Z)
 
 ## Last usage reading
 - {"task": "T902", "at": "2026-12-01T16:30:04Z", "cache_read_input_tokens": 2561319, "output_tokens": 27070, "cache_creation_input_tokens": 111634, "input_tokens": 93}
