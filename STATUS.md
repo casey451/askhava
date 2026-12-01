@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T21:52:13Z by runner eae37c2bf5ed (manual).
+Updated 2026-12-01T21:52:41Z by runner 378fd9b1571c (actions).
 
 **Building: T734 in progress since 19:49Z; 743 of 886 done; week 68% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 743 of 886 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T734 claimed 19:49Z, lease until 00:31Z; lane 3: T954 claimed 21:33Z, lease until 00:50Z
+- **Lane:** lane 1: T734 claimed 19:49Z, lease until 00:31Z; lane 3: T954 claimed 21:33Z, lease until 00:52Z
 - **Week:** 68% used, 56.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:50Z, 1 min before this update
+- **Last run:** 21:52Z, 0 min before this update
 - **Keeper:** last ran 21:03Z, next wake 21:23Z
 
 ## Needs attention
@@ -80,7 +80,7 @@ Updated 2026-12-01T21:52:13Z by runner eae37c2bf5ed (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 393 of 736 (53.4%) · partial 334 · unstarted 9
+**Requirements verified:** 394 of 736 (53.5%) · partial 333 · unstarted 9
 **Tasks merged (throughput only):** 743 of 886
 
 | Area | Verified | Partial | Unstarted | Total |
@@ -97,7 +97,7 @@ Updated 2026-12-01T21:52:13Z by runner eae37c2bf5ed (manual).
 | lifecycle | 21 | 7 | 0 | 28 |
 | messaging | 24 | 21 | 0 | 45 |
 | ops-recovery | 30 | 23 | 1 | 54 |
-| privacy | 3 | 28 | 0 | 31 |
+| privacy | 4 | 27 | 0 | 31 |
 | quiet-hours | 4 | 5 | 0 | 9 |
 | quotes-pick | 26 | 30 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
@@ -125,7 +125,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T734 (lease until 2026-12-02T00:31:15Z)
-- lane 3: T954 (lease until 2026-12-02T00:50:24Z)
+- lane 3: T954 (lease until 2026-12-02T00:52:41Z)
 
 ## Last usage reading
 - {"task": "T657", "at": "2026-12-01T20:48:56Z", "cache_read_input_tokens": 3066483, "input_tokens": 148, "output_tokens": 26410, "cache_creation_input_tokens": 161330}
