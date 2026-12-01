@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T02:46:04Z by runner 47db8740a6f2 (manual).
+Updated 2026-12-01T02:55:36Z by runner 15cd27499772 (actions).
 
 **Building: T919 in progress since 02:21Z; 724 of 865 done; week 59% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 724 of 865 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T919 claimed 02:21Z, lease until 05:44Z; lane 2: T922 claimed 01:25Z, lease until 05:18Z
+- **Lane:** lane 1: T919 claimed 02:21Z, lease until 05:55Z; lane 2: T922 claimed 01:25Z, lease until 05:18Z
 - **Week:** 59% used, 74.8M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:45Z, 0 min before this update
+- **Last run:** 02:46Z, 9 min before this update
 - **Keeper:** last ran 02:12Z, next wake 02:32Z
 
 ## Needs attention
@@ -61,31 +61,31 @@ Updated 2026-12-01T02:46:04Z by runner 47db8740a6f2 (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 304 of 736 (41.3%) · partial 423 · unstarted 9
-**Tasks merged (throughput only):** 724 of 865
+**Requirements verified:** 450 of 736 (61.1%) · partial 277 · unstarted 9
+**Tasks merged (throughput only):** 724 of 858
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 18 | 17 | 0 | 35 |
-| ai | 7 | 19 | 3 | 29 |
-| businesses | 20 | 37 | 1 | 58 |
-| calls | 7 | 18 | 0 | 25 |
-| consent | 10 | 25 | 0 | 35 |
-| fees | 18 | 34 | 0 | 52 |
-| intake | 10 | 33 | 1 | 44 |
-| job-cards | 11 | 13 | 0 | 24 |
-| licensing | 29 | 19 | 0 | 48 |
-| lifecycle | 17 | 11 | 0 | 28 |
-| messaging | 21 | 24 | 0 | 45 |
-| ops-recovery | 16 | 37 | 1 | 54 |
-| privacy | 5 | 26 | 0 | 31 |
-| quiet-hours | 1 | 8 | 0 | 9 |
-| quotes-pick | 24 | 32 | 0 | 56 |
+| accessibility | 30 | 5 | 0 | 35 |
+| ai | 9 | 17 | 3 | 29 |
+| businesses | 35 | 22 | 1 | 58 |
+| calls | 13 | 12 | 0 | 25 |
+| consent | 14 | 21 | 0 | 35 |
+| fees | 21 | 31 | 0 | 52 |
+| intake | 11 | 32 | 1 | 44 |
+| job-cards | 16 | 8 | 0 | 24 |
+| licensing | 40 | 8 | 0 | 48 |
+| lifecycle | 22 | 6 | 0 | 28 |
+| messaging | 23 | 22 | 0 | 45 |
+| ops-recovery | 37 | 16 | 1 | 54 |
+| privacy | 10 | 21 | 0 | 31 |
+| quiet-hours | 2 | 7 | 0 | 9 |
+| quotes-pick | 36 | 20 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 9 | 43 | 3 | 55 |
-| terms | 28 | 7 | 0 | 35 |
-| website | 16 | 14 | 0 | 30 |
-| wording | 27 | 5 | 0 | 32 |
+| security | 26 | 26 | 3 | 55 |
+| terms | 35 | 0 | 0 | 35 |
+| website | 29 | 1 | 0 | 30 |
+| wording | 31 | 1 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
@@ -105,7 +105,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T919 (lease until 2026-12-01T05:44:41Z)
+- T919 (lease until 2026-12-01T05:55:36Z)
 - lane 2: T922 (lease until 2026-12-01T05:18:49Z)
 
 ## Last usage reading
