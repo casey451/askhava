@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T02:41:25Z by runner f7f9c2da35cd (actions).
+Updated 2026-12-01T02:44:41Z by runner f7f9c2da35cd (actions).
 
-**Building: T919 in progress since 02:21Z; 724 of 858 done; week 59% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T919 in progress since 02:21Z; 724 of 865 done; week 59% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 724 of 858 build tasks (owner gates not counted)
+- **Tasks done:** 724 of 865 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T919 claimed 02:21Z, lease until 05:41Z; lane 2: T922 claimed 01:25Z, lease until 05:18Z
+- **Lane:** lane 1: T919 claimed 02:21Z, lease until 05:44Z; lane 2: T922 claimed 01:25Z, lease until 05:18Z
 - **Week:** 59% used, 74.8M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:41Z, 0 min before this update
+- **Last run:** 02:41Z, 2 min before this update
 - **Keeper:** last ran 02:12Z, next wake 02:32Z
 
 ## Needs attention
@@ -42,6 +42,7 @@ Updated 2026-12-01T02:41:25Z by runner f7f9c2da35cd (actions).
 | T887 | runner (harness): a flat worker budget per attempt, measured | done | 1 | 39 min | 03:55Z |  |
 
 ### Plan and harness merges on main
+- 02:41Z Plan: CR-MONEY/CR-COMMS fix tasks T927-T933 (D-6225) (#1626)
 - 02:08Z Plan: TESTS-16/17 journey drafts wired into T532, T852, T853, T533, T119 (D-6224) (#1625)
 - 01:40Z Plan: TESTS-14/15 drafts wired into T823, T863, T876, T901, T548, T120 (D-6223) (#1624)
 - 01:25Z Plan: tests-first drafts wired into 36 tasks (D-6209, D-6200, D-6221; replaces #1619, #1614) (#1623)
@@ -104,7 +105,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T919 (lease until 2026-12-01T05:41:25Z)
+- T919 (lease until 2026-12-01T05:44:41Z)
 - lane 2: T922 (lease until 2026-12-01T05:18:49Z)
 
 ## Last usage reading
