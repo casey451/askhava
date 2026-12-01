@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T04:26:02Z by runner 7083227e3230 (actions).
+Updated 2026-12-01T04:27:49Z by runner 7083227e3230 (actions).
 
 **Building: T915 in progress since 03:56Z; 724 of 865 done; week 60% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 724 of 865 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T915 claimed 03:56Z, lease until 07:26Z; lane 3: T927 claimed 03:40Z, lease until 07:02Z
+- **Lane:** lane 1: T915 claimed 03:56Z, lease until 07:27Z; lane 3: T927 claimed 03:40Z, lease until 07:02Z
 - **Week:** 60% used, 73.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:02Z, 23 min before this update
+- **Last run:** 04:26Z, 1 min before this update
 - **Keeper:** last ran 03:47Z, next wake 06:46Z
 
 ## Needs attention
@@ -113,7 +113,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T915 (lease until 2026-12-01T07:26:02Z)
+- T915 (lease until 2026-12-01T07:27:49Z)
 - lane 3: T927 (lease until 2026-12-01T07:02:24Z)
 
 ## Last usage reading
