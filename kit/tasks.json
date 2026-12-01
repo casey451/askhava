@@ -61611,7 +61611,8 @@
     "D-2201",
     "D-3527",
     "D-6226",
-    "D-6295"
+    "D-6295",
+    "D-6304"
    ],
    "cites": [
     "app/calls/src/models.rs:290"
@@ -61628,7 +61629,7 @@
    ],
    "branch": "claude/task/T932-call-turn-binding",
    "prompt": "kit/prompts/T932.md",
-   "acceptance": "`tests/integration/tests/call_turn_binding.rs` (TD-CALL-02, TD-CALL-13, TD-CALL-14) passes against PostgreSQL: a replay of a started parent CallSid after line A closed and job B opened on the same number gives no Dial to B and no B contact read, and `call_start` still names A; a call asked for a PIN with two lines, one closing before the digits, gets the wrong-PIN path for wrong or missing digits and connects B only on B's PIN; a line closed before the routing read gets no Dial or read-back (C04 pin); one linked phone with one open line still connects (control); C02, C03, C04 and C01 recorded in `docs/decisions.md`; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6226: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-19/call_turn_binding.rs.txt`), and the overseer ran it on main with a local PostgreSQL (5 pass, 4 expected fail; the C02 replay uses a stand-in signed fixture; `docs/handoff/drafts/TESTS-19/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
+   "acceptance": "`tests/integration/tests/call_turn_binding.rs` (TD-CALL-02, TD-CALL-13, TD-CALL-14) passes against PostgreSQL: a replay of a started parent CallSid after line A closed and job B opened on the same number gives no Dial to B and no B contact read, and `call_start` still names A; a call asked for a PIN with two lines, one closing before the digits, gets the wrong-PIN path for wrong or missing digits and connects B only on B's PIN; a line closed before the routing read gets no Dial or read-back (C04 pin); one linked phone with one open line still connects (control); C02, C03, C04 and C01 recorded in `docs/decisions.md`; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6226: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-19/call_turn_binding.rs.txt`), and the overseer ran it on main with a local PostgreSQL (5 pass, 4 expected fail; the C02 replay uses a stand-in signed fixture; `docs/handoff/drafts/TESTS-19/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6304: ChatGPT wrote this test file ahead (`docs/handoff/drafts/TESTS-CALLS/call_turn_binding.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-CALLS/run-results-on-main.txt`: it compiles unchanged, every red fails on its assertion). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft; D-6239 applies to `budget.lines`."
   },
   {
    "id": "T933",
@@ -61686,7 +61687,8 @@
     "D-6104",
     "D-4338",
     "D-4398",
-    "D-6295"
+    "D-6295",
+    "D-6304"
    ],
    "cites": [],
    "budget": {
@@ -61701,7 +61703,7 @@
    ],
    "branch": "claude/task/T933-line-close-by-line-id",
    "prompt": "kit/prompts/T933.md",
-   "acceptance": "`tests/integration/tests/line_close_generation.rs` (TD-CALL-05, TD-CALL-27) passes against PostgreSQL: a close queued for line A, run after A closed another way and line B opened for the same job, leaves B open and sends B's business no notice; the close queued for B closes B exactly once; a line assigned at `queued_at` or at `queued_at + 5 s` closes and one at `+ 6 s` stays open; a payload with no `queued_at` still closes the job's open line once and a malformed one closes nothing; `tests/integration/tests/line_close_paths.rs` passes unchanged; C08 recorded in `docs/decisions.md`; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it."
+   "acceptance": "`tests/integration/tests/line_close_generation.rs` (TD-CALL-05, TD-CALL-27) passes against PostgreSQL: a close queued for line A, run after A closed another way and line B opened for the same job, leaves B open and sends B's business no notice; the close queued for B closes B exactly once; a line assigned at `queued_at` or at `queued_at + 5 s` closes and one at `+ 6 s` stays open; a payload with no `queued_at` still closes the job's open line once and a malformed one closes nothing; `tests/integration/tests/line_close_paths.rs` passes unchanged; C08 recorded in `docs/decisions.md`; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6304: ChatGPT wrote this test file ahead (`docs/handoff/drafts/TESTS-CALLS/line_close_generation.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-CALLS/run-results-on-main.txt`: it compiles unchanged, every red fails on its assertion). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft; D-6239 applies to `budget.lines`."
   }
  ]
 }
