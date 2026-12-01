@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-01T09:51:46Z by runner e30ff73aad38 (manual).
+Updated 2026-12-01T09:54:44Z by runner e30ff73aad38 (actions).
 
 **Building: T912 in progress since 09:44Z; 730 of 873 done; week 63% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-01T09:51:46Z by runner e30ff73aad38 (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T912 claimed 09:44Z, lease until 12:49Z
 - **Week:** 63% used, 68.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:50Z, 1 min before this update
+- **Last run:** 09:54Z, 0 min before this update
 - **Keeper:** last ran 09:44Z, next wake 10:04Z
 
 ## Needs attention
@@ -77,7 +77,7 @@ Updated 2026-12-01T09:51:46Z by runner e30ff73aad38 (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 430 of 736 (58.4%) · partial 297 · unstarted 9
+**Requirements verified:** 431 of 736 (58.6%) · partial 296 · unstarted 9
 **Tasks merged (throughput only):** 730 of 873
 
 | Area | Verified | Partial | Unstarted | Total |
@@ -94,7 +94,7 @@ Updated 2026-12-01T09:51:46Z by runner e30ff73aad38 (manual).
 | lifecycle | 21 | 7 | 0 | 28 |
 | messaging | 24 | 21 | 0 | 45 |
 | ops-recovery | 36 | 17 | 1 | 54 |
-| privacy | 7 | 24 | 0 | 31 |
+| privacy | 8 | 23 | 0 | 31 |
 | quiet-hours | 2 | 7 | 0 | 9 |
 | quotes-pick | 35 | 21 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
