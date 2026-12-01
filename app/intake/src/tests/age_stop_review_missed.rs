@@ -154,7 +154,6 @@ const CONTROLS: Rows = &[
 
 /// Rows T919 may change that still read Under13 here (vectors 017 and 020, RULINGS.md section 5).
 const KEPT_UNTIL_T919: Rows = &[
-    ("I'm 12, minutes away", U13),
     ("I'm 12 and 15 minutes away", U13),
     ("I'm 12 and 15 minutes away from home", U13),
     ("I'm 12, minutes matter when you're home alone", U13),
