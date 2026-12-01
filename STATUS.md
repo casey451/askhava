@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T19:52:19Z by runner e2a8680d13aa (actions).
+Updated 2026-12-01T19:52:37Z by runner b1c8803d6580 (actions).
 
 **Building: T734 in progress since 19:49Z; 741 of 873 done; week 67% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 741 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T734 claimed 19:49Z, lease until 22:52Z; lane 2: T657 claimed 19:07Z, lease until 22:34Z; lane 3: T849 claimed 19:06Z, lease until 22:51Z
+- **Lane:** lane 1: T734 claimed 19:49Z, lease until 22:52Z; lane 2: T657 claimed 19:07Z, lease until 22:52Z; lane 3: T849 claimed 19:06Z, lease until 22:51Z
 - **Week:** 67% used, 58.2M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 19:51Z, 0 min before this update
+- **Last run:** 19:52Z, 0 min before this update
 - **Keeper:** last ran 18:56Z, next wake 19:16Z
 
 ## Needs attention
@@ -34,7 +34,7 @@ Checks: success, Lint and slow tests: success, Python: success, Coverage: cancel
 ##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 10 problem(s) on tasks still to run (+378 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+377 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -144,7 +144,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T734 (lease until 2026-12-01T22:52:19Z)
-- lane 2: T657 (lease until 2026-12-01T22:34:58Z)
+- lane 2: T657 (lease until 2026-12-01T22:52:37Z)
 - lane 3: T849 (lease until 2026-12-01T22:51:09Z)
 
 ## Last usage reading
