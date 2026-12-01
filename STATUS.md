@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-01T03:46:22Z by runner f06e0f73dfc9 (actions).
+Updated 2026-12-01T03:47:11Z by runner f06e0f73dfc9 (actions).
 
 **Building: T927 in progress since 03:40Z; 724 of 865 done; week 60% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -9,7 +9,7 @@ Updated 2026-12-01T03:46:22Z by runner f06e0f73dfc9 (actions).
 - **Lane:** lane 3: T927 claimed 03:40Z, lease until 06:43Z
 - **Week:** 60% used, 74.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 03:46Z, 0 min before this update
-- **Keeper:** last ran 03:38Z, next wake 03:58Z
+- **Keeper:** last ran 03:47Z, next wake 06:46Z
 
 ## Needs attention
 - BLOCKED T919: Reviewer after fix round (head 15cd2749977271ffcfb3faeb250c3803bb449f0d) FINDINGS: new missed stops (child passes as adult; main stops, branch returns None).
