@@ -132414,7 +132414,13 @@
     6244,
     6245
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-01T14:12:34Z",
+     "attempt": 3,
+     "note": "checks; done: switched to kept head; next: clippy fmt tests; tests: not run; turns: 5"
+    }
+   ],
    "reason": null,
    "last_failure": "Budget stop after the fix round. Reviewer 1 finding (fixed in c833f0e74, not re-reviewed): app/intake/src/handlers.rs tell used language == Es as the Spanish switch (TR-15 incomplete); now reads the stored switch. Fix-round worker ran only text_send_path_review (7 pass); clippy, fmt --check, cargo test -p askhava-intake, other integration files and scripts/prehandin.sh were NOT run on the new head. Follow-ups: quote_updates.rs:384, closing.rs:258, address_wait.rs:124 have the same pattern (not T923's files).\nre-queued after plan fix D-6293: PR #1649 merged: finish the kept head claude/wip/T923-a2 (checks and review only)",
    "history": [
@@ -143744,7 +143750,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T14:11:54Z",
+ "updated_at": "2026-12-01T14:12:34Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -143842,7 +143848,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "1e24ee4f1809f5e508c350105ee32c7e7f4d3893",
+ "runner_sha": "42de9f7da4f24ab073c3388460b2a89798fc73f0",
  "starter": "actions",
  "smoke_runs": [
   {
