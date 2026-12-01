@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-01T02:11:30Z by runner 2da652121e44 (actions).
+Updated 2026-12-01T02:12:18Z by runner 0d1f0c763ec4 (actions).
 
 **Building: T922 in progress since 01:25Z; 724 of 858 done; week 59% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-01T02:11:30Z by runner 2da652121e44 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T922 claimed 01:25Z, lease until 04:44Z
 - **Week:** 59% used, 77.4M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:09Z, 2 min before this update
-- **Keeper:** last ran 01:14Z, next wake 01:34Z
+- **Last run:** 02:12Z, 0 min before this update
+- **Keeper:** last ran 02:12Z, next wake 02:32Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
@@ -63,26 +63,26 @@ Updated 2026-12-01T02:11:30Z by runner 2da652121e44 (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 450 of 736 (61.1%) · partial 277 · unstarted 9
-**Tasks merged (throughput only):** 724 of 858
+**Requirements verified:** 467 of 736 (63.5%) · partial 260 · unstarted 9
+**Tasks merged (throughput only):** 724 of 855
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
 | accessibility | 30 | 5 | 0 | 35 |
-| ai | 9 | 17 | 3 | 29 |
-| businesses | 35 | 22 | 1 | 58 |
-| calls | 13 | 12 | 0 | 25 |
+| ai | 11 | 15 | 3 | 29 |
+| businesses | 36 | 21 | 1 | 58 |
+| calls | 18 | 7 | 0 | 25 |
 | consent | 14 | 21 | 0 | 35 |
-| fees | 21 | 31 | 0 | 52 |
+| fees | 24 | 28 | 0 | 52 |
 | intake | 11 | 32 | 1 | 44 |
 | job-cards | 16 | 8 | 0 | 24 |
 | licensing | 40 | 8 | 0 | 48 |
-| lifecycle | 22 | 6 | 0 | 28 |
+| lifecycle | 23 | 5 | 0 | 28 |
 | messaging | 23 | 22 | 0 | 45 |
 | ops-recovery | 37 | 16 | 1 | 54 |
-| privacy | 10 | 21 | 0 | 31 |
+| privacy | 13 | 18 | 0 | 31 |
 | quiet-hours | 2 | 7 | 0 | 9 |
-| quotes-pick | 36 | 20 | 0 | 56 |
+| quotes-pick | 38 | 18 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
 | security | 26 | 26 | 3 | 55 |
 | terms | 35 | 0 | 0 | 35 |
