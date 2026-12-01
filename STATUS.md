@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T00:04:34Z by runner fa1a3f0a3477 (actions).
+Updated 2026-12-01T00:06:49Z by runner fa1a3f0a3477 (actions).
 
-**Building: T922 in progress since 23:08Z; 724 of 855 done; week 57% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T862 in progress since 23:58Z; 724 of 855 done; week 57% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 724 of 855 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T922 claimed 23:08Z, lease until 03:04Z; lane 2: T862 claimed 23:58Z, lease until 03:01Z
+- **Lane:** lane 2: T862 claimed 23:58Z, lease until 03:01Z
 - **Week:** 57% used, 78.8M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:04Z, 0 min before this update
+- **Last run:** 00:05Z, 1 min before this update
 - **Keeper:** last ran 23:48Z, next wake 02:34Z
 
 ## Needs attention
@@ -40,6 +40,7 @@ Checks: success, Lint and slow tests: success, Python: failure, Coverage: succes
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T922 | messaging, intake and server: CR-TEXT-RULES consent and opt- | QUEUED | 1 | 57 min | 00:06Z | review_missing on fa1a3f0a3477 (D-3728): not proven reviewed or worker-made / (b) c6c83ebd1016 T922 review: D-6217 state |
 | T919 | intake: the own-age stop stops purging adults on non-age num | BLOCKED | 1 | 2 min | 22:59Z | PLAN GAP: app/intake/src/tests/age_stop_review_missed.rs:157 (T918's test, not owned by T919) pins ("I'm 12, minutes awa |
 | T921 | runner (harness): fail closed on sensitive or unknown review | done | 1 | 50 min | 22:25Z |  |
 | T918 | intake: the own-age stop never panics on a cut-off sentence  | done | 1 | 62 min | 21:55Z |  |
@@ -119,8 +120,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T922 (lease until 2026-12-01T03:04:34Z)
+- nothing
 - lane 2: T862 (lease until 2026-12-01T03:01:10Z)
 
 ## Last usage reading
-- {"task": "T919", "at": "2026-11-30T22:59:07Z", "cache_read_input_tokens": 610687, "output_tokens": 6168, "input_tokens": 31, "cache_creation_input_tokens": 115685}
+- {"task": "T922", "at": "2026-12-01T00:06:48Z", "input_tokens": 301, "output_tokens": 84765, "cache_read_input_tokens": 15125913, "cache_creation_input_tokens": 301566}
