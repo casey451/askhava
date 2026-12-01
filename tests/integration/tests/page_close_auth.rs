@@ -8,6 +8,7 @@ use askhava_intake::api::{
 };
 use askhava_jobs::api::{current, job_number};
 use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -494,4 +495,57 @@ async fn refuses_original_session_after_sms_takeover(pool: PgPool) {
         denied(&mut db, session, contact, words, minute).await;
     }
     assert!(open(&mut db, request).await);
+}
+
+/// Waits (bounded) until backend `pid` is blocked by backend `holder`, as `consent_races.rs` does.
+async fn blocked_by(pool: &PgPool, pid: i32, holder: i32) {
+    for _ in 0..200 {
+        let blocked: bool = sqlx::query_scalar("SELECT $2 = ANY (pg_blocking_pids($1))")
+            .bind(pid)
+            .bind(holder)
+            .fetch_one(pool)
+            .await
+            .expect("pg_blocking_pids");
+        if blocked {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+    }
+    panic!("the page close never waited on the request lock");
+}
+
+/// A request closed after the page call found it, while it waits on the request lock, is refused
+/// by `lock_conversation` (D-6091): no mark, no cancel.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn request_closed_while_page_waits_refuses(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (request, session, contact, jobs) = web_asked(&mut db, 71).await;
+    let backend = "SELECT pg_backend_pid()";
+    let mut holder = pool.begin().await.expect("holder");
+    let holder_pid: i32 = sqlx::query_scalar(backend)
+        .fetch_one(&mut *holder)
+        .await
+        .expect("pid");
+    sqlx::query("UPDATE intake.conversation SET closed_at = $2 WHERE id = $1")
+        .bind(request)
+        .bind(at(11).to_sqlx())
+        .execute(&mut *holder)
+        .await
+        .expect("close");
+    let mut conn = pool.acquire().await.expect("conn");
+    let pid: i32 = sqlx::query_scalar(backend)
+        .fetch_one(&mut *conn)
+        .await
+        .expect("pid");
+    let waiting = tokio::spawn(async move {
+        answer_close_for_page(&mut conn, session, &text(contact, "ALL", 12)).await
+    });
+    blocked_by(&pool, pid, holder_pid).await;
+    holder.commit().await.expect("commit");
+    let done = waiting.await.expect("task");
+    assert_eq!(done.err(), Some(IntakeError::UnknownRequest));
+    choices(&mut db, request, &["asked"]).await;
+    for (job, _) in jobs {
+        assert_eq!(status(&mut db, job).await, "intake");
+    }
 }
