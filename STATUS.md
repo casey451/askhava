@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T05:13:34Z by runner 20742a25c367 (actions).
+Updated 2026-12-01T05:13:41Z by runner f0bb70e8fa58 (actions).
 
 **Building: T849 in progress since 05:13Z; 726 of 865 done; week 62% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 726 of 865 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T849 claimed 05:13Z, lease until 08:13Z; lane 2: T923 claimed 04:36Z, lease until 08:12Z; lane 3: T915 claimed 05:10Z, lease until 08:10Z
+- **Lane:** lane 1: T849 claimed 05:13Z, lease until 08:13Z; lane 2: T923 claimed 04:36Z, lease until 08:13Z; lane 3: T915 claimed 05:10Z, lease until 08:10Z
 - **Week:** 62% used, 67.8M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:12Z, 0 min before this update
+- **Last run:** 05:13Z, 0 min before this update
 - **Keeper:** last ran 05:03Z, next wake 07:50Z
 
 ## Needs attention
@@ -19,7 +19,7 @@ Updated 2026-12-01T05:13:34Z by runner 20742a25c367 (actions).
 Each fix needs a stop row in age_stop_review_false_stops.rs, direct and after the scrub. Also owned files total about 645 changed lines vs the 600 cap.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 7 problem(s) on tasks still to run (+371 on DONE tasks); first: T923: stored context_pct 37% but it measures 42%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+373 on DONE tasks); first: T923: measures 46% of the window, over its 45% limit; trim its reads or split it
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -115,7 +115,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T849 (lease until 2026-12-01T08:13:13Z)
-- lane 2: T923 (lease until 2026-12-01T08:12:25Z)
+- lane 2: T923 (lease until 2026-12-01T08:13:41Z)
 - lane 3: T915 (lease until 2026-12-01T08:10:30Z)
 
 ## Last usage reading
