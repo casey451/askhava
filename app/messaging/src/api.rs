@@ -120,6 +120,7 @@ pub use crate::optout_email::{
 pub use crate::optout_records::{OptOutRecord, optout_records};
 pub use crate::outbox_sender::UrgencyRead;
 pub use crate::outbox_sender::UrgencySource;
+pub use crate::outbox_sender::WindowCheck;
 pub use crate::outbox_sender::{
     CLOSE_TEXTS, EXPIRED_ACTION, LinePhones, NoBusiness,
     OUTCOME_UNKNOWN_ALERT as SEND_OUTCOME_UNKNOWN_ALERT, OutboxSender, PhoneUnread, SEND_DUE_KIND,

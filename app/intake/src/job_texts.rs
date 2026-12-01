@@ -67,8 +67,9 @@ use askhava_jobs::api::{
 };
 use askhava_messaging::api::{
     Audience, EmailClass, Exemption, Language, NewEmail, NewText, Notice, OnDomain, PostalAddress,
-    Recipient, Relation, SendWindow, UPDATE_TEMPLATES, UpdateChannel, enqueue_exempt,
-    homeowner_has_email, queue_email, queue_update_email, render, send_window, update_channel,
+    Recipient, Registry, Relation, SendWindow, UPDATE_TEMPLATES, UpdateChannel, enqueue_exempt,
+    homeowner_has_email, queue_email, queue_update_email, render, send_window, spanish_switch,
+    update_channel,
 };
 use askhava_picks::api::{
     PICK_LAPSED_TEMPLATE, PICK_MOVED_TEMPLATE, backup_text, ended_businesses, lapse_plan,
@@ -287,9 +288,10 @@ pub async fn job_text_step(
     if !due(db, text).await? {
         return Ok(JobTextStep::Skipped(JobTextSkip::MovedOn));
     }
-    let Some((conversation, contact, language)) = homeowner_of(db, text.job).await? else {
+    let Some((conversation, contact, stored)) = homeowner_of(db, text.job).await? else {
         return Ok(JobTextStep::Skipped(JobTextSkip::NoRequest));
     };
+    let language = shown_language(db, text.template, stored).await?;
     let to = ((conversation, contact), text.template);
     let way = match way(db, keys, to, now).await? {
         Ok(way) => way,
@@ -428,9 +430,10 @@ pub(crate) async fn first_quote_now(
     job: Uuid,
     now: Timestamp,
 ) -> Result<JobTextStep, IntakeError> {
-    let Some((conversation, contact, language)) = homeowner_of(db, job).await? else {
+    let Some((conversation, contact, stored)) = homeowner_of(db, job).await? else {
         return Ok(JobTextStep::Skipped(JobTextSkip::NoRequest));
     };
+    let language = shown_language(db, FIRST_QUOTE_TEMPLATE, stored).await?;
     let row = current(&mut *db, job).await.map_err(|_| IntakeError::Job)?;
     let number = job_number(&mut *db, job)
         .await
@@ -562,6 +565,36 @@ async fn due(db: &mut PgConnection, text: &JobText) -> Result<bool, IntakeError>
     text_due(db, text.job, text.version)
         .await
         .map_err(|_| IntakeError::Job)
+}
+
+/// TXT-002, TXT-039, D-6192 TR-15: the language code `template` goes out in for a request stored
+/// as `stored`: Spanish only while the stored "Spanish conversations" switch is on or the Spanish
+/// template is marked `spanish_stays_on` (`Registry::language_for`; a template outside the
+/// registry, such as `picks`' texts, has no such mark), else English, read at each text, so a
+/// request stored as Spanish gets English once the switch is off.
+async fn shown_language(
+    db: &mut PgConnection,
+    template: &str,
+    stored: String,
+) -> Result<String, IntakeError> {
+    let wanted = language_from_code(&stored);
+    if wanted == Language::En {
+        return Ok(stored);
+    }
+    let on = spanish_switch(db)
+        .await
+        .map_err(|_| IntakeError::Database)?
+        .is_on();
+    let stays = || {
+        Registry::embedded()
+            .and_then(|r| r.language_for(template, wanted, false))
+            .is_ok_and(|shown| shown == wanted)
+    };
+    Ok(if on || stays() {
+        stored
+    } else {
+        "en".to_owned()
+    })
 }
 
 /// The newest request that opened job `job` (D-993), open or closed: its ID, the homeowner's vault
