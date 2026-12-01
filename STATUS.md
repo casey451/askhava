@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T01:24:22Z by runner 1e35ea50dea8 (actions).
+Updated 2026-12-01T01:25:40Z by runner 1e35ea50dea8 (actions).
 
 **Building: T919 in progress since 01:21Z; 724 of 858 done; week 58% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 724 of 858 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T919 claimed 01:21Z, lease until 04:24Z
-- **Week:** 58% used, 78.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:21Z, 2 min before this update
+- **Lane:** lane 1: T919 claimed 01:21Z, lease until 04:24Z; lane 2: T922 claimed 01:25Z, lease until 04:25Z
+- **Week:** 58% used, 77.4M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
+- **Last run:** 01:24Z, 0 min before this update
 - **Keeper:** last ran 01:14Z, next wake 01:34Z
 
 ## Needs attention
@@ -42,6 +42,7 @@ Updated 2026-12-01T01:24:22Z by runner 1e35ea50dea8 (actions).
 | T889 | runner (harness): the over-budget and suites-failed outcomes | done | 1 | 29 min | 02:38Z |  |
 
 ### Plan and harness merges on main
+- 01:25Z Plan: tests-first drafts wired into 36 tasks (D-6209, D-6200, D-6221; replaces #1619, #1614) (#1623)
 - 00:52Z plan: CR-VAULT review tasks T924, T925, T926 (D-6194) (#1612)
 - 00:36Z Plan: T849 lists D-6207/D-6208 for its plan-fix requeue (#1617)
 - 00:16Z Plan: T919 plan fix, owns T918's missed-forms test (D-6215) (#1621)
@@ -88,7 +89,7 @@ Updated 2026-12-01T01:24:22Z by runner 1e35ea50dea8 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-01T01:13:58Z (week)): week: 116.0M used, 78.0M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-13T07:48:58Z.
+- Pacing (session_reading 2026-12-01T01:13:58Z (week)): week: 116.6M used, 77.4M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-13T08:39:34Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -104,6 +105,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T919 (lease until 2026-12-01T04:24:22Z)
+- lane 2: T922 (lease until 2026-12-01T04:25:24Z)
 
 ## Last usage reading
 - {"task": "T862", "at": "2026-12-01T01:11:42Z", "cache_creation_input_tokens": 250780, "cache_read_input_tokens": 7599505, "input_tokens": 211, "output_tokens": 64366}
