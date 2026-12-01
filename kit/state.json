@@ -125128,7 +125128,13 @@
      "plan_now": "00284c83939154cee75a522b798540f33daf5e60f232bfd5320b15904a66df95"
     }
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-01T14:43:15Z",
+     "attempt": 8,
+     "note": "merge wip into a8; done: merged origin/claude/wip/T849-a7, conflicts resolved keeping both; next: rust checks then full e2e; tests: not run; turns: 10"
+    }
+   ],
    "update_merges": [
     {
      "from": "0823adee161780215379dc58fec80a6b683f5885",
@@ -143791,7 +143797,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T14:42:28Z",
+ "updated_at": "2026-12-01T14:43:15Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -143889,7 +143895,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "0dfa76a002fb5a104d9783937c68d9cd0b04ae29",
+ "runner_sha": "6a34ac870934ceef8aaa82f836f9274b93972b61",
  "starter": "actions",
  "smoke_runs": [
   {
