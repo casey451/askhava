@@ -71,20 +71,13 @@ const MONTHS: &[&str] = &[
 ];
 /// Marks that end a sentence: a comparison word after one starts a new clause (D-6186).
 const SENTENCE_END: &[&str] = &[".", "?", "!"];
-/// Weekdays, month and day abbreviations, birthdays and holidays after `on`: a birthday-calendar
-/// boundary after `I turned` (D-6186, D-6213), folded.
+/// Calendar words after `on` that `I turned N on` reads as a boundary (D-6186, D-6213), folded.
 #[rustfmt::skip]
 const DAYS: &[&str] = &[
     "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "mon", "tue",
     "tues", "wed", "thu", "thur", "thurs", "fri", "sat", "sun", "jan", "feb", "mar", "apr", "jun",
     "jul", "aug", "sep", "sept", "oct", "nov", "dec", "birthday", "bday", "christmas", "xmas",
     "easter", "halloween", "thanksgiving",
-];
-/// A Spanish word after `menor que` that names the person compared ("menor que mi hermano").
-#[rustfmt::skip]
-const QUE_PERSON: &[&str] = &[
-    "mi", "mis", "tu", "tus", "su", "sus", "el", "la", "los", "las", "yo", "ella", "ellas",
-    "ellos", "usted", "nuestro", "nuestra", "nuestros", "nuestras",
 ];
 /// The most separator lexemes (a colon or emoji pieces) one bridge crosses (D-6186).
 const MAX_SEPS: usize = 3;
@@ -870,6 +863,13 @@ fn no_age_after(t: &Text, k: usize, val: u32) -> bool {
     let sep_tail = s > k && non_age(s).is_some_and(|e| duration_tail(t, e, false));
     comma_list(t, k) || comma_unit(t, k) || range(t, k, val) || comma_tail || bracket || sep_tail
 }
+
+/// A Spanish word after `menor que` that names the person compared ("menor que mi hermano").
+#[rustfmt::skip]
+const QUE_PERSON: &[&str] = &[
+    "mi", "mis", "tu", "tus", "su", "sus", "el", "la", "los", "las", "yo", "ella", "ellas",
+    "ellos", "usted", "nuestro", "nuestra", "nuestros", "nuestras",
+];
 
 /// Whether a bare English year unit is followed, across marks, by a comparison or duration word
 /// ("I'm 12 years, older than my wife", D-6186).
