@@ -2,7 +2,8 @@
 # GitHub Action (subscription token, not pay-per-use) with RUNNER_STARTER=actions, so every state
 # commit names this starter. Off unless kit/state.json on claude/kit-state has "backup_runner": "on"
 # AND the secret CLAUDE_CODE_OAUTH_TOKEN is set. Starts the moment `ci` finishes on a task branch (the
-# gate then waits for the task's auto-merge, which lands once Governance follows), on every
+# gate then waits for the task's auto-merge, which lands once Governance follows, but runs at once when
+# the pull request is behind main or has a conflict, D-6053), on every
 # PR merged into main by a person, by hand, and hourly as a safety net; a cycle that clears a red main
 # or a false red starts the next one at once (D-500). So the next task starts within minutes of the
 # last one finishing, never on a fixed clock (BUILD_BRIEF.md:213).
@@ -191,10 +192,25 @@ jobs:
             exit 0
           fi
           if [ "$CONCLUSION" != "success" ]; then echo "checks ${CONCLUSION}: run now"; exit 0; fi
+          # Each round reads the pull request's number from the list, then its state, merged flag and
+          # mergeable_state from pulls/{number}; runner/merge_wait.py answers run or wait (D-6053). Behind main
+          # or a conflict runs now; a failed call, an odd value or a helper error waits (D-6061).
           for _ in $(seq 1 60); do
-            state="$(gh api "repos/${GITHUB_REPOSITORY}/pulls?head=${GITHUB_REPOSITORY_OWNER}:${BRANCH}&state=all&per_page=1" \
-              --jq '.[0] | if .merged_at then "merged" else .state end' 2>/dev/null || echo unknown)"
-            [ "$state" = "open" ] || { echo "PR ${state}: run now"; exit 0; }
+            rc=0
+            number="$(gh api "repos/${GITHUB_REPOSITORY}/pulls?head=${GITHUB_REPOSITORY_OWNER}:${BRANCH}&state=all&per_page=1" \
+              --jq 'if length == 0 then "none" else .[0].number end' 2>/dev/null)" || rc=$?
+            if [ "$rc" = "0" ] && [ "$number" = "none" ]; then echo "no pull request: run now"; exit 0; fi
+            if [ "$rc" = "0" ] && [[ "$number" =~ ^[1-9][0-9]*$ ]]; then
+              detail="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${number}" \
+                --jq '[.state // "unknown", (.merged | tostring), .mergeable_state // "unknown"] | join(" ")' 2>/dev/null)" || rc=$?
+            fi
+            if [ "$rc" = "0" ] && [ -n "${detail:-}" ]; then
+              state="" merged="" mergeable=""
+              read -r state merged mergeable <<< "$detail"
+              answer="$(python3 -m runner.merge_wait "$CONCLUSION" "$state" "$merged" "$mergeable" 2>/dev/null)" || answer="wait"
+              if [ "$answer" = "run" ]; then echo "PR ${state} (${mergeable:-unknown}): run now"; exit 0; fi
+            fi
+            detail=""
             sleep 15
           done
           echo "PR still open after fifteen minutes: run anyway"
