@@ -12506,3 +12506,4 @@
 - 2026-12-01T02:14:29Z runner 6ebeb6f02c20 (actions): {}
 - 2026-12-01T02:16:20Z runner 6ebeb6f02c20 (actions): {}
 - 2026-12-01T02:18:49Z runner 6ebeb6f02c20 (actions): {}
+- 2026-12-01T02:21:42Z runner 082329c6170f (actions): {"T919": "QUEUED -> IN_PROGRESS"}; T919 estimated 556k tokens (calibrated); week has 74.8M left (no five-hour budget, D-3056) after 1.2M still running in another lane (session_reading 2026-12-01T02:11:29Z (week)); claimed

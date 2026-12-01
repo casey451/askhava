@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T922",
+ "current": "T919",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -131691,12 +131691,12 @@
     "T918",
     "T917"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 2,
    "slug": "age-stop-false-stops-and-tiers",
    "type": "build",
    "stage": "5",
-   "attempt_started_at": "2026-12-01T01:21:01Z",
+   "attempt_started_at": "2026-12-01T02:21:27Z",
    "decision_ids": [
     6210,
     6211,
@@ -131769,38 +131769,7 @@
      "plan_now": "8d2743d72c7b13cd1093f6163bf7d56131b5f35e8995c597f68ac14176bb8561"
     }
    ],
-   "progress": [
-    {
-     "at": "2026-12-01T01:41:23Z",
-     "attempt": 2,
-     "note": "worker returned; done: T919 worker committed; next: suites then reviewer; tests: intake 178 pass; turns: 1"
-    },
-    {
-     "at": "2026-12-01T01:46:11Z",
-     "attempt": 2,
-     "note": "T919 review: probes done, found missed-stop regressions, running crate tests"
-    },
-    {
-     "at": "2026-12-01T01:49:20Z",
-     "attempt": 2,
-     "note": "fix round; done: 5 findings fixed, rows added; next: checks; tests: intake 178 pass; turns: 14"
-    },
-    {
-     "at": "2026-12-01T02:01:48Z",
-     "attempt": 2,
-     "note": "fix round returned; done: 5 findings fixed; next: suites then reviewer 2; tests: intake 178 pass; turns: 2"
-    },
-    {
-     "at": "2026-12-01T02:03:45Z",
-     "attempt": 2,
-     "note": "T919 review: read diff, probing counterexamples next"
-    },
-    {
-     "at": "2026-12-01T02:06:51Z",
-     "attempt": 2,
-     "note": "T919 review: probes done, writing findings"
-    }
-   ],
+   "progress": [],
    "wip": {
     "ref": "claude/wip/T919-a2",
     "sha": "2da652121e445298fcb2769b9ef259897066e043",
@@ -132165,7 +132134,7 @@
    "output_tokens": 75633,
    "cache_creation_input_tokens": 296266
   },
-  "source": "session_reading 2026-12-01T01:13:58Z (week)",
+  "source": "session_reading 2026-12-01T02:11:29Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -141100,8 +141069,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T919": {
-    "estimated_bytes": 195309,
-    "estimated_tokens": 550799,
+    "estimated_bytes": 197048,
+    "estimated_tokens": 555703,
     "usage_counting": "message_id",
     "cache_read_input_tokens": 6815256,
     "output_tokens": 81801,
@@ -141146,7 +141115,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T02:18:49Z",
+ "updated_at": "2026-12-01T02:21:42Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -141244,16 +141213,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "6ebeb6f02c2028092b5ff538678231c5a58f36d7",
+ "runner_sha": "082329c6170f2e879788aa2caf730098febb4811",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "a066a0ff10dacf80317d2f66d107395314f910b5",
-   "ok": true,
-   "at": "2026-11-30T13:03:27Z",
-   "why": "start routine (pre-session, ancestor of 4c361cfd9d34)",
-   "seconds": 1766
-  },
   {
    "sha": "4c361cfd9d340e9474dfbe619e4038495b17bb55",
    "ok": true,
@@ -141401,24 +141363,32 @@
    "why": "start routine (ancestry reuse of 1e35ea50dea8, 2026-12-01T01:21:01Z)",
    "reused": "2026-12-01T01:21:01Z",
    "base": "1e35ea50dea8cd630fea8d518b8edded914dd343"
+  },
+  {
+   "sha": "082329c6170f2e879788aa2caf730098febb4811",
+   "ok": true,
+   "at": "2026-12-01T02:21:27Z",
+   "why": "start routine (ancestry reuse of 1e35ea50dea8, 2026-12-01T01:21:01Z)",
+   "reused": "2026-12-01T01:21:01Z",
+   "base": "1e35ea50dea8cd630fea8d518b8edded914dd343"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T922 estimated 1.2M tokens (calibrated); week has 77.4M left (no five-hour budget, D-3056) after 551k still running in another lane (session_reading 2026-12-01T01:13:58Z (week)); claimed",
-  "at": "2026-12-01T01:25:24Z",
+  "last": "T919 estimated 556k tokens (calibrated); week has 74.8M left (no five-hour budget, D-3056) after 1.2M still running in another lane (session_reading 2026-12-01T02:11:29Z (week)); claimed",
+  "at": "2026-12-01T02:21:27Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 116550798,
+    "used": 119201676,
     "budget": 194000000,
-    "left": 77449201,
+    "left": 74798324,
     "resets_at": "2026-12-03T17:00:00Z"
    }
   },
-  "remaining_estimate": 340927515,
-  "projected_finish": "2026-12-13T08:39:34Z"
+  "remaining_estimate": 345810657,
+  "projected_finish": "2026-12-13T13:49:21Z"
  },
  "main_red_history": [
   {

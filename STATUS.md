@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-01T02:18:49Z by runner 6ebeb6f02c20 (actions).
+Updated 2026-12-01T02:21:42Z by runner 082329c6170f (actions).
 
-**Building: T922 in progress since 01:25Z; 724 of 858 done; week 59% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T919 in progress since 02:21Z; 724 of 858 done; week 59% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 724 of 858 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T922 claimed 01:25Z, lease until 05:18Z
-- **Week:** 59% used, 77.4M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:16Z, 1 min before this update
+- **Lane:** lane 1: T919 claimed 02:21Z, lease until 05:21Z; lane 2: T922 claimed 01:25Z, lease until 05:18Z
+- **Week:** 59% used, 74.8M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
+- **Last run:** 02:19Z, 2 min before this update
 - **Keeper:** last ran 02:12Z, next wake 02:32Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 8 problem(s) on tasks still to run (+370 on DONE tasks); first: T922: measures 47% of the window, over its 45% limit; trim its reads or split it
+- Strict plan check red: 6 problem(s) on tasks still to run (+369 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -92,7 +92,7 @@ Updated 2026-12-01T02:18:49Z by runner 6ebeb6f02c20 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-01T01:13:58Z (week)): week: 116.6M used, 77.4M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-13T08:39:34Z.
+- Pacing (session_reading 2026-12-01T02:11:29Z (week)): week: 119.2M used, 74.8M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-13T13:49:21Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -107,7 +107,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T919 (lease until 2026-12-01T05:21:27Z)
 - lane 2: T922 (lease until 2026-12-01T05:18:49Z)
 
 ## Last usage reading
