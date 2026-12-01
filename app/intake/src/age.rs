@@ -646,38 +646,6 @@ fn claim(t: &Text, j: usize, c: Ctx) -> Option<(u32, usize)> {
     })
 }
 
-/// Whether the number `n` with `unit` ending at `end` is an age under [`claim`]'s context: the
-/// unit fits the lead, and the boundary after it holds. Returns the age and the end.
-fn judge(t: &Text, n: &Num, unit: Unit, end: usize, c: Ctx) -> Option<(u32, usize)> {
-    let age = match unit {
-        Unit::NonAge => return None,
-        Unit::Age(u) => Some(u),
-        Unit::None => None,
-    };
-    let fits = match c.need {
-        Need::Any => true,
-        Need::Spanish => age.is_some_and(|u| u.spanish),
-        Need::Full => age.is_some_and(|u| u.full),
-    };
-    let unitless = age.is_none();
-    if !fits || (unitless && (n.val < 6 || (n.one && !c.hedged))) {
-        return None;
-    }
-    let full = age.is_some_and(|u| u.full);
-    let open = if c.cut {
-        c.strong && full
-    } else {
-        full || c.strong
-    };
-    let ok = if open {
-        !(c.excl && age.is_some_and(|u| u.bare) && excluded(t, end))
-    } else {
-        let b = if c.sep { skip_seps(t, end) } else { end };
-        strict(t, b, c.turned) || clause_phrase(t, end, c)
-    };
-    ok.then(|| (n.val.saturating_sub(u32::from(c.minus1)), end))
-}
-
 /// A number at `j`: digits or a number word. `None` for a `#` or `$` number, a thousands comma,
 /// a joined range or more than three digits. `N 1/2`, `N½` and `N and a half` read N.
 fn number(t: &Text, j: usize) -> Option<Num> {
@@ -717,55 +685,6 @@ fn correction(t: &Text, end: usize) -> Option<usize> {
         .iter()
         .find_map(|w| t.phrase(b + 1, w))
 }
-
-/// A correction's target at `k`, after up to two `I'm` hedges: an `under` or `not` form, a
-/// generic minor, a `menor` form, or a number with a full unit or the unitless boundary (N minus
-/// 1 after an N-minus-1 hedge). Adds its tier and returns its end (INT-038, D-6237).
-fn target(t: &Text, k: usize, out: &mut Vec<AgeStop>) -> Option<usize> {
-    let (h, count, minus1) = t.hedges(k, HEDGES, 2);
-    if !minus1 {
-        let form = under_forms(t, h, false, out)
-            .or_else(|| minor(t, h, out))
-            .or_else(|| menor_forms(t, h, false, out));
-        if form.is_some() {
-            return form;
-        }
-    }
-    let c = Ctx {
-        minus1,
-        hedged: count > 0,
-        ..Ctx::default()
-    };
-    let (age, end) = claim(t, h, c)?;
-    out.extend(tier(age));
-    Some(end)
-}
-
-/// An adult number word at `j` ([`ADULT`]), read only by [`claim`] so a correction after it is
-/// followed (D-6237).
-fn adult(t: &Text, j: usize) -> Option<Num> {
-    let w = t.word(j)?;
-    let val = ADULT.iter().find(|a| a.0 == w)?.1;
-    Some(Num {
-        val,
-        next: j + 1,
-        one: false,
-    })
-}
-
-/// `a minor`, `underage` or `under age` at a strict boundary after `I'm`: adds Under18 and
-/// returns the end of the form, where a correction may follow (INT-038, D-6237).
-fn minor(t: &Text, k: usize, out: &mut Vec<AgeStop>) -> Option<usize> {
-    let end = ["a minor", "underage", "under age"]
-        .iter()
-        .find_map(|m| t.phrase(k, m).filter(|&e| strict(t, e, false)))?;
-    out.push(AgeStop::Under18);
-    Some(end)
-}
-
-/// Adult number words read only as a first claim before a correction ("I'm nineteen but actually
-/// 12", D-6237), folded; they give no tier themselves.
-const ADULT: &[(&str, u32)] = &[("nineteen", 19), ("diecinueve", 19), ("diesinueve", 19)];
 
 /// A digit run at `j` (D-6090): a joined comma or point then digits is a decimal (its whole part
 /// counts) unless the comma has exactly three digits after it; a joined `-` or `/` is a range.
@@ -863,6 +782,87 @@ fn range(t: &Text, k: usize, val: u32) -> bool {
     let larger = second.text.len() <= 3 && second.text.parse::<u32>().is_ok_and(|v| v > val);
     let plain = !t.joined(k + 2) || matches!(read_unit(t, k + 2).0, Unit::NonAge);
     dash && larger && plain
+}
+
+/// A correction's target at `k`, after up to two `I'm` hedges: an `under` or `not` form, a
+/// generic minor, a `menor` form, or a number with a full unit or the unitless boundary (N minus
+/// 1 after an N-minus-1 hedge). Adds its tier and returns its end (INT-038, D-6237).
+fn target(t: &Text, k: usize, out: &mut Vec<AgeStop>) -> Option<usize> {
+    let (h, count, minus1) = t.hedges(k, HEDGES, 2);
+    if !minus1 {
+        let form = under_forms(t, h, false, out)
+            .or_else(|| minor(t, h, out))
+            .or_else(|| menor_forms(t, h, false, out));
+        if form.is_some() {
+            return form;
+        }
+    }
+    let c = Ctx {
+        minus1,
+        hedged: count > 0,
+        ..Ctx::default()
+    };
+    let (age, end) = claim(t, h, c)?;
+    out.extend(tier(age));
+    Some(end)
+}
+
+/// An adult number word at `j` ([`ADULT`]), read only by [`claim`] so a correction after it is
+/// followed (D-6237).
+fn adult(t: &Text, j: usize) -> Option<Num> {
+    let w = t.word(j)?;
+    let val = ADULT.iter().find(|a| a.0 == w)?.1;
+    Some(Num {
+        val,
+        next: j + 1,
+        one: false,
+    })
+}
+
+/// `a minor`, `underage` or `under age` at a strict boundary after `I'm`: adds Under18 and
+/// returns the end of the form, where a correction may follow (INT-038, D-6237).
+fn minor(t: &Text, k: usize, out: &mut Vec<AgeStop>) -> Option<usize> {
+    let end = ["a minor", "underage", "under age"]
+        .iter()
+        .find_map(|m| t.phrase(k, m).filter(|&e| strict(t, e, false)))?;
+    out.push(AgeStop::Under18);
+    Some(end)
+}
+
+/// Adult number words read only as a first claim before a correction ("I'm nineteen but actually
+/// 12", D-6237), folded; they give no tier themselves.
+const ADULT: &[(&str, u32)] = &[("nineteen", 19), ("diecinueve", 19), ("diesinueve", 19)];
+
+/// Whether the number `n` with `unit` ending at `end` is an age under [`claim`]'s context: the
+/// unit fits the lead, and the boundary after it holds. Returns the age and the end.
+fn judge(t: &Text, n: &Num, unit: Unit, end: usize, c: Ctx) -> Option<(u32, usize)> {
+    let age = match unit {
+        Unit::NonAge => return None,
+        Unit::Age(u) => Some(u),
+        Unit::None => None,
+    };
+    let fits = match c.need {
+        Need::Any => true,
+        Need::Spanish => age.is_some_and(|u| u.spanish),
+        Need::Full => age.is_some_and(|u| u.full),
+    };
+    let unitless = age.is_none();
+    if !fits || (unitless && (n.val < 6 || (n.one && !c.hedged))) {
+        return None;
+    }
+    let full = age.is_some_and(|u| u.full);
+    let open = if c.cut {
+        c.strong && full
+    } else {
+        full || c.strong
+    };
+    let ok = if open {
+        !(c.excl && age.is_some_and(|u| u.bare) && excluded(t, end))
+    } else {
+        let b = if c.sep { skip_seps(t, end) } else { end };
+        strict(t, b, c.turned) || clause_phrase(t, end, c)
+    };
+    ok.then(|| (n.val.saturating_sub(u32::from(c.minus1)), end))
 }
 
 /// The unit at `k` and the position after it; a year unit takes `and M months` or `y M meses`.
