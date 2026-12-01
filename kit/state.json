@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T912",
+ "current": "T923",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -132021,13 +132021,13 @@
     "T803",
     "T940"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 1,
    "slug": "text-send-path-review-fixes",
    "type": "build",
    "stage": "5",
-   "attempt_started_at": "2026-12-01T04:36:35Z",
-   "lane": "2",
+   "attempt_started_at": "2026-12-01T10:11:23Z",
+   "lane": "1",
    "decision_ids": [
     6241,
     6242,
@@ -132035,33 +132035,7 @@
     6244,
     6245
    ],
-   "progress": [
-    {
-     "at": "2026-12-01T04:38:26Z",
-     "attempt": 1,
-     "note": "step 1 vectors; done: draft copied, all 6 fail on main; next: read sender code; tests: 0 pass 6 fail; turns: 14"
-    },
-    {
-     "at": "2026-12-01T04:47:46Z",
-     "attempt": 1,
-     "note": "fixes; done: TR-05/10/11/12/15/16 fixed, vectors file 6/6 green; next: fmt, clippy, wider tests, docs; tests: 6 pass 0 fail; turns: 60"
-    },
-    {
-     "at": "2026-12-01T05:11:48Z",
-     "attempt": 1,
-     "note": "stopped: PLAN GAP; done: 6 vectors fixed+green, 3 unowned Spanish-fixture tests now fail vs TXT-039; next: plan change; tests: vectors 6/0, integration 3 fail; turns: 95"
-    },
-    {
-     "at": "2026-12-01T05:12:25Z",
-     "attempt": 1,
-     "note": "worker returned PLAN GAP; done: six vectors fixed uncommitted; next: reviewer confirm gap; tests: 6 vector pass, 3 older pick tests fail; turns: n/a"
-    },
-    {
-     "at": "2026-12-01T05:15:02Z",
-     "attempt": 1,
-     "note": "reviewer: T923 TR-15 ownership check, running pick_ended test"
-    }
-   ],
+   "progress": [],
    "reason": null,
    "last_failure": "PLAN GAP: outside ownership: tests/integration/tests/pick_ended.rs, tests/integration/tests/pick_lapsed_email.rs, tests/integration/tests/pick_moved_text.rs\nTXT-039 (docs/spec/messaging.md:43) says a homeowner text uses the English template while the stored Spanish switch is off. The three tests expect Spanish job texts without turning the stored switch on (pick_ended.rs:344-369, pick_lapsed_email.rs:387, pick_moved_text.rs:438-441). They passed on main only because of defect TR-15. The T923 goal requires the TR-15 fix, and T923 owns none of them (owners: T328/T471, T446/T599, T471). Run on the T923 worktree, each fails one test: td_pick_54_a_spanish_request_gets_the_spanish_text, pick_046_a_spanish_request_gets_the_spanish_no_other_quote_email, pick_047_a_spanish_request_gets_the_spanish_text. Smallest plan change: let T923 own those three tests so each fixture turns the stored switch on (turn_spanish_on). The reviewer confirmed this. All six vectors (TR-05, TR-10, TR-11, TR-12, TR-15, TR-16) pass; the work was left uncommitted because of the plan gap.\nre-queued after plan fix D-6253: PR #1635 merged: T940 turns the Spanish switch on in the three pick tests first; T923 waits for it",
    "history": [
@@ -134014,7 +133988,7 @@
    "input_tokens": 229,
    "cache_read_input_tokens": 8492793
   },
-  "source": "session_reading 2026-12-01T09:43:16Z (week)",
+  "source": "session_reading 2026-12-01T09:59:31Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -143005,8 +142979,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T923": {
-    "estimated_bytes": 407027,
-    "estimated_tokens": 1156530,
+    "estimated_bytes": 408493,
+    "estimated_tokens": 1142998,
     "usage_counting": "message_id",
     "output_tokens": 62362,
     "cache_creation_input_tokens": 207494,
@@ -143125,7 +143099,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T10:10:00Z",
+ "updated_at": "2026-12-01T10:11:35Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -143223,17 +143197,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "9892b1dc9bf9af137f9cced3534f7a235d0e137f",
+ "runner_sha": "9bdbb4e49a9447a7a13ca54f771f5a825bd87e25",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "0d1f0c763ec40bb5075be410343b9a887ee90095",
-   "ok": true,
-   "at": "2026-11-30T23:58:20Z",
-   "why": "start routine (ancestry reuse of fa89e2ac98ef, 2026-11-30T20:52:58Z)",
-   "reused": "2026-11-30T20:52:58Z",
-   "base": "fa89e2ac98ef3968ea29cfe35324977591b25ae8"
-  },
   {
    "sha": "eb48261d849180d735a72610731b9bc88696a3f1",
    "ok": true,
@@ -143380,24 +143346,32 @@
    "at": "2026-12-01T09:44:49Z",
    "why": "start routine (pre-session)",
    "seconds": 1104
+  },
+  {
+   "sha": "9bdbb4e49a9447a7a13ca54f771f5a825bd87e25",
+   "ok": true,
+   "at": "2026-12-01T10:11:23Z",
+   "why": "start routine (ancestry reuse of e30ff73aad38, 2026-12-01T09:44:49Z)",
+   "reused": "2026-12-01T09:44:49Z",
+   "base": "e30ff73aad38ba8bd58653403b030477685d30e5"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T912 estimated 804k tokens (calibrated); week has 68.0M left (no five-hour budget, D-3056) (session_reading 2026-12-01T09:43:16Z (week)); claimed",
-  "at": "2026-12-01T09:44:49Z",
+  "last": "T923 estimated 1.1M tokens (calibrated); week has 67.2M left (no five-hour budget, D-3056) after 804k still running in another lane (session_reading 2026-12-01T09:59:31Z (week)); claimed",
+  "at": "2026-12-01T10:11:23Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 126000000,
+    "used": 126803668,
     "budget": 194000000,
-    "left": 68000000,
+    "left": 67196332,
     "resets_at": "2026-12-03T17:00:00Z"
    }
   },
-  "remaining_estimate": 350252565,
-  "projected_finish": "2026-12-14T01:03:30Z"
+  "remaining_estimate": 350007439,
+  "projected_finish": "2026-12-14T01:17:21Z"
  },
  "main_red_history": [
   {
