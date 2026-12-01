@@ -183,7 +183,7 @@ Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/archi
 
 - Direct callers and background gates (T865, D-6029): `intake`'s `routing::apply`/`tell_coverage`, `closing::answer_close`, `zip_step::ask_zip`/`answer_zip` and the help auto-answer hand every reply to a private `Sink` (guarded `queue_body`, or `page_reply` for the `..._for_page` variants, which return `PageReply` and queue nothing); the job and quote-update text gates ask `service::may_text_request` for the job's own request.
 - Page ZIP step check (T893, D-6038, D-6039, D-6287): `zip_step::ask_zip_for_page` and `answer_zip_for_page` open one transaction and first run the private `page_request_check`: `models::lock_conversation` (request before homeowner, as the takeover; closed or missing refuses), then `handlers::page_reply`'s web-request check (called, not copied), then `models::recipient` must name `msg.contact`; any refusal is `UnknownRequest` with no property, `zip` marker, close or audit row kept. The SMS variants are unchanged.
-- INT-038 own-age grammar (T898, D-6147): `intake`'s `age.rs` holds `age_stop` (re-exported by `rules.rs`, so no caller changed); a deterministic lexer and grammar over the scrubbed words, no AI, the lowest stated age or school form deciding.
+- INT-038 own-age grammar (T898, D-6147): `intake`'s `age.rs` holds `age_stop` (re-exported by `rules.rs`, so no caller changed); a deterministic lexer and grammar over the scrubbed words, no AI, the lowest stated age or school form deciding; the school and grade forms are `age_school.rs` (T912, D-6281).
 
 
 ## 3. Modules, what each owns, and its tables

@@ -38,6 +38,7 @@ The layer-7 crate that turns a homeowner's inbound text into a request (`docs/ar
 
 - A job text goes only on its own request's `sms` record, never another request's of the same contact: `guarded_direct_callers::a_job_text_never_borrows_another_requests_consent`.
 - INT-038 reads every TD-INT-61 own-age form after the scrub and never a duration or comparison: `tests::age_stop_forms::td_int_61_*`; `td_int_20_age_rules` unedited.
+- INT-038 reads every TD-INT-66 own-school and grade form after an own-school lead, never a school named without one: `tests::age_stop_school::td_int_66_*`.
 - `age_stop` never panics on any prefix and reads the CR-AGE2 fix rows (D-6195): `tests::age_stop_review_missed::td_int_61_*`.
 - The page ZIP step keeps nothing for a wrong session, an `sms` request, another web request, another contact or a closed request: `tests/integration/tests/page_zip_auth.rs` (T893, D-6038).
 ## Detail
