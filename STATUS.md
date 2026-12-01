@@ -1,17 +1,22 @@
 # Ask Hava build status
 
-Updated 2026-12-01T08:37:20Z by runner 6ef530b6a3a4 (actions).
+Updated 2026-12-01T08:37:55Z by runner 6ef530b6a3a4 (actions).
 
-**Building: T919 in progress since 07:32Z; 729 of 873 done; week 62% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T929 in progress since 08:09Z; 729 of 873 done; week 62% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 729 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T919 claimed 07:32Z, lease until 11:34Z; lane 3: T929 claimed 08:09Z, lease until 11:22Z
+- **Lane:** lane 3: T929 claimed 08:09Z, lease until 11:22Z
 - **Week:** 62% used, 69.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 08:35Z, 1 min before this update
+- **Last run:** 08:35Z, 2 min before this update
 - **Keeper:** last ran 07:49Z, next wake 10:50Z
 
 ## Needs attention
+- BLOCKED T919: Second reviewer (head 6ef530b6a3a4224897743b50a995de5b01d98e54) FINDINGS: monotonic rule broken, some own-age stops on main lost.
+age.rs:904 the new months(number(t, end + 1)) branch in read_unit with the strict boundary check at age.rs:682 in claim: word months ("three months") now read past old/de edad, so in a strict-boundary context (cut after I'm/im with no strong lead, or the I have lead) the boundary runs on the word after old; a non-boundary word loses the stop.
+Under13 on main, None on head (directly and after scrub): "I'm [removed] 12 years and three months old looking for a plumber"; "I'm [removed] twelve years and three months old looking for a plumber"; "I'm [removed] 12 yo and three months old looking for a plumber"; "I have 12 years of age and three months old looking for a plumber"; "I have 12 años and three months de edad looking for a plumber"; "im [removed] 10 anos and three months de edad xyz". About 6,384 less protective results in a 593k differential, all from this one cause.
+Fix: keep main's boundary too (read_unit also returns the end before the tail, or claim accepts the strict boundary at either end when the form is not open). Add these rows as stop pins, directly and after scrub.
+Prior round's finding (tengo ... meses old) is fixed. but|pero with actually|really|en realidad in any pairing (D-6210) judged correct.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - Strict plan check red: 6 problem(s) on tasks still to run (+373 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
@@ -19,6 +24,7 @@ Updated 2026-12-01T08:37:20Z by runner 6ef530b6a3a4 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T919 | intake: the own-age stop keeps the lowest corrected tier and | BLOCKED | 4 | 64 min | 08:36Z | Second reviewer (head 2da652121e445298fcb2769b9ef259897066e043) FINDINGS: new missed stops (child passes as adult; main  |
 | T937 | portals: CR-PORTALS P05 and P06, business step-up freshness  | MERGE_PENDING | 1 | 104 min | 07:36Z |  |
 | T928 | stand-ins: the Stripe stand-in reports a card fingerprint on | done | 1 | 45 min | 07:28Z |  |
 | T938 | portals: CR-PORTALS P04, owner sign-in and step-up never wai | done | 1 | 56 min | 06:24Z |  |
@@ -27,7 +33,7 @@ Updated 2026-12-01T08:37:20Z by runner 6ef530b6a3a4 (actions).
 | T923 | messaging and intake: CR-TEXT-RULES send-path and quiet-hour | BLOCKED | 1 | 39 min | 05:15Z | PLAN GAP: outside ownership: tests/integration/tests/pick_ended.rs, tests/integration/tests/pick_lapsed_email.rs, tests/ |
 | T915 | Harness: signed synthetic MMS and a worker fetch confined to | resync | 1 | 64 min | 05:00Z |  |
 | T927 | quotes: CR-MONEY M02, the quote writer takes the job lock be | done | 1 | 52 min | 04:32Z |  |
-| T919 | intake: the own-age stop keeps the lowest corrected tier and | BLOCKED | 3 | 41 min | 03:02Z | Second reviewer (head 2da652121e445298fcb2769b9ef259897066e043) FINDINGS: new missed stops (child passes as adult; main  |
+| T919 | intake: the own-age stop keeps the lowest corrected tier and | BLOCKED | 3 | 41 min | 03:02Z |  |
 | T922 | messaging, intake and server: CR-TEXT-RULES consent and opt- | done | 2 | 91 min | 02:57Z | review_missing on fa1a3f0a3477 (D-3728): not proven reviewed or worker-made / (b) c6c83ebd1016 T922 review: D-6217 state |
 | T919 | intake: the own-age stop keeps the lowest corrected tier and | QUEUED | 2 | 46 min | 02:07Z |  |
 | T862 | privacy: the email she types in her own conversation is kept | QUEUED | 2 | 73 min | 01:11Z | Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings: / 1. app/privacy/ |
@@ -116,8 +122,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T919 (lease until 2026-12-01T11:34:58Z)
 - lane 3: T929 (lease until 2026-12-01T11:22:19Z)
 
 ## Last usage reading
-- {"task": "T937", "at": "2026-12-01T07:36:33Z", "cache_creation_input_tokens": 319078, "output_tokens": 70705, "cache_read_input_tokens": 7836970, "input_tokens": 250}
+- {"task": "T919", "at": "2026-12-01T08:36:39Z", "input_tokens": 244, "output_tokens": 85289, "cache_read_input_tokens": 8129210, "cache_creation_input_tokens": 269605}

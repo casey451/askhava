@@ -132221,8 +132221,8 @@
     "T918",
     "T917"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 3,
+   "status": "BLOCKED",
+   "attempts": 4,
    "slug": "age-stop-false-stops-and-tiers",
    "type": "build",
    "stage": "5",
@@ -132234,7 +132234,7 @@
     6213,
     6214
    ],
-   "reason": null,
+   "reason": "Second reviewer (head 6ef530b6a3a4224897743b50a995de5b01d98e54) FINDINGS: monotonic rule broken, some own-age stops on main lost.\nage.rs:904 the new months(number(t, end + 1)) branch in read_unit with the strict boundary check at age.rs:682 in claim: word months (\"three months\") now read past old/de edad, so in a strict-boundary context (cut after I'm/im with no strong lead, or the I have lead) the boundary runs on the word after old; a non-boundary word loses the stop.\nUnder13 on main, None on head (directly and after scrub): \"I'm [removed] 12 years and three months old looking for a plumber\"; \"I'm [removed] twelve years and three months old looking for a plumber\"; \"I'm [removed] 12 yo and three months old looking for a plumber\"; \"I have 12 years of age and three months old looking for a plumber\"; \"I have 12 a\u00f1os and three months de edad looking for a plumber\"; \"im [removed] 10 anos and three months de edad xyz\". About 6,384 less protective results in a 593k differential, all from this one cause.\nFix: keep main's boundary too (read_unit also returns the end before the tail, or claim accepts the strict boundary at either end when the form is not open). Add these rows as stop pins, directly and after scrub.\nPrior round's finding (tengo ... meses old) is fixed. but|pero with actually|really|en realidad in any pairing (D-6210) judged correct.",
    "last_failure": "Second reviewer (head 2da652121e445298fcb2769b9ef259897066e043) FINDINGS: new missed stops (child passes as adult; main stops, branch returns None).\n1 High age.rs:663 menor_form: !t.is(k+1,\"que\") drops every \"un/una menor que\" (\"soy un menor que necesita ayuda\"); only a comparison with a person after que (mi/tu/su/el/la) should drop.\n2 High age.rs:1026 calendar: \"I turned 12 on Jan 3 / Sept 5th / Sat / 3/15 / my bday / christmas / on (end of text)\" now None; abbreviations, numeric dates, bday, end after \"on\" should still count.\n3 High age.rs:928 read_unit: number words in the \"and M months\" join: \"I'm 12 years and three months old\", \"tengo 12 a\u00f1os y tres meses de edad\" now None; keep unit full when old/de edad follows.\n4 Medium age.rs:872 compared: any COMPARE word after a comma ends the reading (\"I'm 12 years, older brother is at work\", \"late for school\", \"away from my mom\"); after a mark older/younger need than, away needs the exact tail.\n5 Medium age.rs:856 no_age_after separator/bracket: \"I'm 12 \ud83d\ude2d day 2 home alone\", \"I'm 12 (day 3 home alone)\", \"I'm 12: day 2 alone\" now None; need a duration tail (away, \")\" or end of text); NON_AGE contains mi.\n6 Medium age.rs:903 range unit branch: \"I'm 12 - 2 hours home alone\", \"I'm 12- 5 days alone\" now None; a smaller count with a unit is a range only with the away tail.\n7 Test coverage: no nearest-wrong rows for these; add one per fix.\nre-queued after plan fix D-6237: PR #1630 merged: T919 narrowed to tiers under a monotonic rule (Fable, D-6237); relaxations moved to T934; two missed stops on main added",
    "history": [
     {
@@ -132306,6 +132306,30 @@
       }
      },
      "continued_from": "claude/wip/T919-a2"
+    },
+    {
+     "attempt": 4,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 131,
+     "head_sha": "6ef530b6a3a4224897743b50a995de5b01d98e54",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-01T07:32:09Z",
+     "ended_at": "2026-12-01T08:36:39Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 6075571,
+       "turns": 76
+      },
+      "reviewer": {
+       "tokens": 2408777,
+       "turns": 51
+      }
+     },
+     "continued_from": "claude/wip/T919-a3"
     }
    ],
    "requeues": [
@@ -132370,12 +132394,6 @@
    ],
    "wip_used": true,
    "lane": "2",
-   "wip_claim": {
-    "attempt": 4,
-    "remote_sha": "",
-    "continued_sha": "15cd2749977271ffcfb3faeb250c3803bb449f0d",
-    "continued_from": "claude/wip/T919-a3"
-   },
    "wip": {
     "ref": "claude/wip/T919-a4",
     "sha": "6ef530b6a3a4224897743b50a995de5b01d98e54",
@@ -133587,12 +133605,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T937",
-   "at": "2026-12-01T07:36:33Z",
-   "cache_creation_input_tokens": 319078,
-   "output_tokens": 70705,
-   "cache_read_input_tokens": 7836970,
-   "input_tokens": 250
+   "task": "T919",
+   "at": "2026-12-01T08:36:39Z",
+   "input_tokens": 244,
+   "output_tokens": 85289,
+   "cache_read_input_tokens": 8129210,
+   "cache_creation_input_tokens": 269605
   },
   "source": "session_reading 2026-12-01T07:48:19Z (week)",
   "by_task": {
@@ -142532,14 +142550,14 @@
     "estimated_bytes": 184364,
     "estimated_tokens": 515866,
     "usage_counting": "message_id",
-    "cache_read_input_tokens": 11325088,
-    "output_tokens": 137349,
-    "input_tokens": 410,
-    "cache_creation_input_tokens": 625129,
-    "worker_tokens": 8872018,
-    "worker_turns": 136,
-    "reviewer_tokens": 3215958,
-    "reviewer_turns": 73,
+    "cache_read_input_tokens": 19454298,
+    "output_tokens": 222638,
+    "input_tokens": 654,
+    "cache_creation_input_tokens": 894734,
+    "worker_tokens": 14947589,
+    "worker_turns": 212,
+    "reviewer_tokens": 5624735,
+    "reviewer_turns": 124,
     "last_model": "claude-opus-5-5"
    },
    "T922": {
@@ -142648,11 +142666,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-01T07:36:33Z",
-    "tokens": 1173730
+    "tokens": 2341789
    },
    "week": {
     "start": "2026-11-26T20:01:04Z",
-    "tokens": 73963766
+    "tokens": 75131825
    }
   },
   "session_reading": {
@@ -142663,7 +142681,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T08:37:20Z",
+ "updated_at": "2026-12-01T08:37:55Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
