@@ -63365,7 +63365,8 @@
    "requirements": [],
    "tests": [],
    "decisions": [
-    "D-6333"
+    "D-6333",
+    "D-6340"
    ],
    "cites": [],
    "budget": {
@@ -63380,7 +63381,7 @@
    ],
    "branch": "claude/task/T955-journey-proof-capture",
    "prompt": "kit/prompts/T955.md",
-   "acceptance": "Each in-scope capture has positive observation and planted negative control; absent/truncated capture and missing expected audit/message/charge fail. Authorized post-release fixture is not a leak; pre-release equivalent is caught. Verify isolation, no secrets or real network, scratch cleanup, deterministic ranges, exact money/audit comparisons and zero outcomes. New proof tests and full e2e/a11y, Ci/Twin/Ally, gitleaks and PII scanner pass unchanged. Sentry envelopes and AI input are explicitly unproved until T958."
+   "acceptance": "Each in-scope capture has positive observation and planted negative control; absent/truncated capture and missing expected audit/message/charge fail. Authorized post-release fixture is not a leak; pre-release equivalent is caught. Verify isolation, no secrets or real network, scratch cleanup, deterministic ranges, exact money/audit comparisons and zero outcomes. New proof tests and full e2e/a11y, Ci/Twin/Ally, gitleaks and PII scanner pass unchanged. Sentry envelopes and AI input are explicitly unproved until T958. D-6340: ChatGPT wrote this task's test file(s) ahead (TESTS-22: `docs/handoff/drafts/TESTS-22/journey_proof.ts.txt`, `docs/handoff/drafts/TESTS-22/journey_proof.spec.ts.txt`; notes in `docs/handoff/drafts/TESTS-22/TESTS-22-HANDOFF.md`), and the overseer ran them (tsc clean; eslint fixed mechanically; not run under Playwright; `docs/handoff/drafts/TESTS-22/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. Endpoint names and shapes the draft proposes for new stand-in controls are proposals: the goal and D-6333 win. The goal, acceptance and TD rows win over the draft; D-6239 applies to `budget.lines`."
   },
   {
    "id": "T956",
@@ -63417,7 +63418,8 @@
    "requirements": [],
    "tests": [],
    "decisions": [
-    "D-6333"
+    "D-6333",
+    "D-6340"
    ],
    "cites": [],
    "budget": {
@@ -63432,7 +63434,7 @@
    ],
    "branch": "claude/task/T956-verify-email-stand-in",
    "prompt": "kit/prompts/T956.md",
-   "acceptance": "New email and attempt-history contract tests pass; existing phone/voice, fault and stand-in contract tests and full Ci/Twin/Ally pass unchanged. Positive real fake email start/check plus failed check recorded; a planted SMS start appears in scoped history even if no carrier SMS exists. No code in history, no real provider, no weakened retry limits."
+   "acceptance": "New email and attempt-history contract tests pass; existing phone/voice, fault and stand-in contract tests and full Ci/Twin/Ally pass unchanged. Positive real fake email start/check plus failed check recorded; a planted SMS start appears in scoped history even if no carrier SMS exists. No code in history, no real provider, no weakened retry limits. D-6340: ChatGPT wrote this task's test file(s) ahead (TESTS-22: `docs/handoff/drafts/TESTS-22/test_verify_email_attempts.py.txt`; notes in `docs/handoff/drafts/TESTS-22/TESTS-22-HANDOFF.md`), and the overseer ran them (run on main: reds are the email and history vectors, as predicted; `docs/handoff/drafts/TESTS-22/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. Endpoint names and shapes the draft proposes for new stand-in controls are proposals: the goal and D-6333 win. The goal, acceptance and TD rows win over the draft; D-6239 applies to `budget.lines`."
   },
   {
    "id": "T957",
@@ -63474,7 +63476,8 @@
    ],
    "tests": [],
    "decisions": [
-    "D-6333"
+    "D-6333",
+    "D-6340"
    ],
    "cites": [],
    "budget": {
@@ -63489,7 +63492,7 @@
    ],
    "branch": "claude/task/T957-licence-full-subclass-storage",
    "prompt": "kit/prompts/T957.md",
-   "acceptance": "Existing licensing tests stay intact; new importer and database regressions fail on old 16-character bound, pass for exact recognized full cooling and heating classes under 128-character limit, and prove nonblank/uniqueness/over-bound refusal and bare or unmapped class grants nothing. Forward migration passes fresh and upgrade DB checks, cargo test -p askhava-licensing, Ci/Twin/Ally. No cap or mapping weakening. Verify the coordinated reservation renumber and V9 before claim."
+   "acceptance": "Existing licensing tests stay intact; new importer and database regressions fail on old 16-character bound, pass for exact recognized full cooling and heating classes under 128-character limit, and prove nonblank/uniqueness/over-bound refusal and bare or unmapped class grants nothing. Forward migration passes fresh and upgrade DB checks, cargo test -p askhava-licensing, Ci/Twin/Ally. No cap or mapping weakening. Verify the coordinated reservation renumber and V9 before claim. D-6340: ChatGPT wrote this task's test file(s) ahead (TESTS-22: `docs/handoff/drafts/TESTS-22/license_full_subclasses.rs.txt`; notes in `docs/handoff/drafts/TESTS-22/TESTS-22-HANDOFF.md`), and the overseer ran them (run on main: three reds at the old 16-character cap, one green, as predicted; `docs/handoff/drafts/TESTS-22/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. Endpoint names and shapes the draft proposes for new stand-in controls are proposals: the goal and D-6333 win. The goal, acceptance and TD rows win over the draft; D-6239 applies to `budget.lines`."
   },
   {
    "id": "T963",
@@ -63525,7 +63528,8 @@
    ],
    "tests": [],
    "decisions": [
-    "D-6333"
+    "D-6333",
+    "D-6340"
    ],
    "cites": [],
    "budget": {
@@ -63540,7 +63544,7 @@
    ],
    "branch": "claude/task/T963-banner-status-role",
    "prompt": "kit/prompts/T963.md",
-   "acceptance": "Rendered suspension banner has role=status, unchanged wording and status condition; run existing site and accessibility tests; T119 checks served banner. Fake data only; all existing assertions and Ci/Twin/Ally stay intact."
+   "acceptance": "Rendered suspension banner has role=status, unchanged wording and status condition; run existing site and accessibility tests; T119 checks served banner. Fake data only; all existing assertions and Ci/Twin/Ally stay intact. D-6340: ChatGPT wrote this task's test file(s) ahead (TESTS-22: `docs/handoff/drafts/TESTS-22/site_banner_status_role.rs.txt`; notes in `docs/handoff/drafts/TESTS-22/TESTS-22-HANDOFF.md`), and the overseer ran them (run on main: the role test is red, the absent test green, as predicted; `docs/handoff/drafts/TESTS-22/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. Endpoint names and shapes the draft proposes for new stand-in controls are proposals: the goal and D-6333 win. The goal, acceptance and TD rows win over the draft; D-6239 applies to `budget.lines`."
   },
   {
    "id": "T964",
@@ -63578,7 +63582,8 @@
    "requirements": [],
    "tests": [],
    "decisions": [
-    "D-6333"
+    "D-6333",
+    "D-6340"
    ],
    "cites": [],
    "budget": {
@@ -63593,7 +63598,7 @@
    ],
    "branch": "claude/task/T964-stripe-post-intent-fault",
    "prompt": "kit/prompts/T964.md",
-   "acceptance": "Existing fault trace or new scoped contract proves real intent then fault, retry key and no unrelated interference; retain all fault tests. Fake data only; all existing assertions and Ci/Twin/Ally stay intact."
+   "acceptance": "Existing fault trace or new scoped contract proves real intent then fault, retry key and no unrelated interference; retain all fault tests. Fake data only; all existing assertions and Ci/Twin/Ally stay intact. D-6340: ChatGPT wrote this task's test file(s) ahead (TESTS-22: `docs/handoff/drafts/TESTS-22/test_stripe_post_intent_fault.py.txt`; notes in `docs/handoff/drafts/TESTS-22/TESTS-22-HANDOFF.md`), and the overseer ran them (run on main: the three scoped-fault tests are red, the existing sticky-fault test green, as predicted; `docs/handoff/drafts/TESTS-22/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. Endpoint names and shapes the draft proposes for new stand-in controls are proposals: the goal and D-6333 win. The goal, acceptance and TD rows win over the draft; D-6239 applies to `budget.lines`."
   }
  ]
 }
