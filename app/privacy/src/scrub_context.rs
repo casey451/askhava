@@ -10,11 +10,6 @@
 //! the stored names reach it as further words of `Known::vault_name` (every word of which it
 //! removes), and a newly stated name is found by asking the scrubber, word by word, whether only
 //! this text's memory removes it.
-//!
-//! It also takes her conversation address (T862, D-5848, D-5996; PICK-029, INT-012): an address
-//! she types right after INT-012's cue is sealed into `privacy.conversation_email` by
-//! `conversation_email::capture`, in the same transaction, audited without the value; the
-//! scrubbed text is the same with or without it.
 
 use std::collections::BTreeSet;
 
@@ -23,7 +18,6 @@ use secrecy::{ExposeSecret, SecretString};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
-use crate::conversation_email::capture;
 use crate::models::{Field, Purpose, Reader, VaultError, grant_for};
 use crate::reader::{Inbound, InboundWords, read_inbound};
 use crate::scrub::{CommonWords, Known, NameMemory, REMOVED, normalize, scrub};
@@ -37,8 +31,7 @@ fn db_err(_: sqlx::Error) -> VaultError {
 /// the flags from the raw text, and the text scrubbed with her vault name and her stated names;
 /// a name this text newly states is sealed into `privacy.stated_name`. The vault read is audited
 /// as `vault_read.messaging.inbound` and counted once for SEC-047; on a connection inside a
-/// transaction those rows and the new names commit or roll back with it. An address right after
-/// INT-012's cue becomes her conversation address (PICK-029, INT-012, D-5848, D-5996).
+/// transaction those rows, new names and her cued address (PICK-029, D-5848) commit or roll back.
 ///
 /// # Errors
 ///
@@ -71,7 +64,7 @@ pub async fn read_inbound_for(
             store(db, vault, contact, &word).await?;
         }
     }
-    capture(db, vault, contact, raw).await?;
+    crate::conversation_email::capture(db, vault, contact, raw).await?;
     Ok(read)
 }
 
