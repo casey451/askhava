@@ -14,7 +14,7 @@
   "2": {
    "task": "T923",
    "session": "actions-46575120670",
-   "expires": "2026-12-01T07:38:26Z",
+   "expires": "2026-12-01T07:47:46Z",
    "lane": "2"
   },
   "3": null,
@@ -24,7 +24,7 @@
   "7": null,
   "fix": null
  },
- "seq": 12512,
+ "seq": 12513,
  "runner_sha": "f0bb70e8fa58e53b31c7ae7b2b9accd6b1db9a16",
- "starter": "manual"
+ "starter": "actions"
 }
