@@ -1,0 +1,56 @@
+[
+  {
+    "id": "T236",
+    "old": "migrations/0225_ai_call_budget.sql",
+    "new": "migrations/0226_ai_call_budget.sql",
+    "closing_sentence": "Plan change D-6327: the migration is `migrations/0226_ai_call_budget.sql`; any other migration number in this entry is history."
+  },
+  {
+    "id": "T685",
+    "old": "migrations/0226_businesses_missed_cards_switch.sql",
+    "new": "migrations/0227_businesses_missed_cards_switch.sql",
+    "closing_sentence": "Plan change D-6327: the migration is `migrations/0227_businesses_missed_cards_switch.sql`; any other migration number in this entry is history."
+  },
+  {
+    "id": "T742",
+    "old": "migrations/0227_ops_help_email_sender.sql",
+    "new": "migrations/0228_ops_help_email_sender.sql",
+    "closing_sentence": "Plan change D-6327: the migration is `migrations/0228_ops_help_email_sender.sql`; any other migration number in this entry is history."
+  },
+  {
+    "id": "T785",
+    "old": "migrations/0228_payments_dispute_due_optional.sql",
+    "new": "migrations/0229_payments_dispute_due_optional.sql",
+    "closing_sentence": "Plan change D-6327: the migration is `migrations/0229_payments_dispute_due_optional.sql`; any other migration number in this entry is history."
+  },
+  {
+    "id": "T793",
+    "old": "migrations/0229_messaging_email_quiet.sql",
+    "new": "migrations/0230_messaging_email_quiet.sql",
+    "closing_sentence": "Plan change D-6327: the migration is `migrations/0230_messaging_email_quiet.sql`; any other migration number in this entry is history."
+  },
+  {
+    "id": "T821",
+    "old": "migrations/0230_consent_purge_start_help.sql",
+    "new": "migrations/0231_consent_purge_start_help.sql",
+    "closing_sentence": "Plan change D-6327: the migration is `migrations/0231_consent_purge_start_help.sql`; any other migration number in this entry is history."
+  },
+  {
+    "id": "T939",
+    "old": "migrations/0231_portals_challenge_verify_sid.sql",
+    "new": "migrations/0232_portals_challenge_verify_sid.sql",
+    "closing_sentence": "Plan change D-6327: the migration is `migrations/0232_portals_challenge_verify_sid.sql`; any other migration number in this entry is history."
+  },
+  {
+    "id": "T947",
+    "old": "migrations/0232_privacy_deletion_generation.sql",
+    "new": "migrations/0233_privacy_deletion_generation.sql",
+    "closing_sentence": "Plan change D-6327: the migration is `migrations/0233_privacy_deletion_generation.sql`; any other migration number in this entry is history."
+  },
+  {
+    "id": "T949",
+    "old": "migrations/0233_messaging_replay_hold.sql",
+    "new": "migrations/0234_messaging_replay_hold.sql",
+    "closing_sentence": "Plan change D-6327: the migration is `migrations/0234_messaging_replay_hold.sql`; any other migration number in this entry is history."
+  }
+]
