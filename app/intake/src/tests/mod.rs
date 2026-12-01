@@ -2,6 +2,7 @@
 
 mod age_stop_forms;
 mod age_stop_review_missed;
+mod age_stop_school;
 mod close_cancel;
 mod consent;
 mod conversation;
