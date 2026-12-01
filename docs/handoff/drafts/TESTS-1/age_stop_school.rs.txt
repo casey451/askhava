@@ -1,0 +1,338 @@
+//! T912, TD-INT-66, INT-038 (D-6047, D-6062, D-6087, D-6090, D-6102).
+//! Fake data only; direct and scrubbed school vectors, after T918/T919.
+
+use crate::rules::{AgeStop, age_stop};
+use askhava_privacy::api::{CommonWords, Known, NameMemory, scrub};
+use secrecy::SecretString;
+
+const U13: Option<AgeStop> = Some(AgeStop::Under13);
+const U18: Option<AgeStop> = Some(AgeStop::Under18);
+const NO: Option<AgeStop> = None;
+
+/// The scrubbed words of `raw`, with `vault` as the vault name.
+fn scrubbed(raw: &str, vault: Option<&str>) -> String {
+    let common = CommonWords::default();
+    let vault = vault.map(|v| SecretString::from(v.to_owned()));
+    let known = Known {
+        common: &common,
+        vault_name: vault.as_ref(),
+    };
+    scrub(raw, &known, &mut NameMemory::default())
+        .as_str()
+        .to_owned()
+}
+
+/// Asserts the real age classifier before and after the normal privacy scrub.
+fn check(raw: &str, want: Option<AgeStop>) {
+    assert_eq!(age_stop(raw), want, "direct school vector");
+    assert_eq!(age_stop(&scrubbed(raw, None)), want, "scrubbed school vector");
+}
+
+// Each row expands into a separately selectable test with its own requirement name.
+macro_rules! school_vectors {
+    ($( $name:ident: $raw:literal => $want:ident; )*) => {
+        $(
+            /// TD-INT-66: one direct and scrubbed school vector.
+            #[test]
+            fn $name() { check($raw, $want); }
+        )*
+    };
+}
+
+school_vectors! {
+    td_int_66_estoy_en_quinto_grado: "estoy en quinto grado" => U13;
+    td_int_66_estoy_en_sexto_de_primaria: "estoy en sexto de primaria" => U13;
+    td_int_66_estoy_en_sexto_de_primaria_y_mi_mam_no_est: "estoy en sexto de primaria y mi mamá no está" => U13;
+    td_int_66_im_in_5th_grade: "I'm in 5th grade" => U13;
+    td_int_66_i_go_to_elementary_school: "I go to elementary school" => U13;
+    td_int_66_voy_a_la_primaria: "voy a la primaria" => U13;
+    td_int_66_im_16_and_i_m_in_5th_grade: "I'm 16 and I'm in 5th grade" => U13;
+    td_int_66_i_am_in_fifth_grade: "I am in fifth grade" => U13;
+    td_int_66_estoy_en_5_grado: "Estoy en 5º grado" => U13;
+    td_int_66_estoy_en_6to_grado: "estoy en 6to grado" => U13;
+    td_int_66_i_am_in_elementary_school_parking_lot_fixing_a_leak: "I am in elementary school parking lot fixing a leak" => U13;
+    td_int_66_im_in_the_6th_grade: "I'm in the 6th grade" => U13;
+    td_int_66_estoy_en_la_primaria_y_necesito_ayuda: "estoy en la primaria y necesito ayuda" => U13;
+    td_int_66_estoy_en_la_primaria_mi_mam_no_est: "estoy en la primaria, mi mamá no está" => U13;
+    td_int_66_estoy_en_la_primaria_pero_no_s: "estoy en la primaria pero no sé" => U13;
+    td_int_66_im_a_5th_grader: "I'm a 5th grader" => U13;
+    td_int_66_im_a_3rd_grader: "I'm a 3rd grader" => U13;
+    td_int_66_im_only_in_5th_grade: "I'm only in 5th grade" => U13;
+    td_int_66_voy_en_sexto_grado: "voy en sexto grado" => U13;
+    td_int_66_estoy_en_5_grado_20: "estoy en 5° grado" => U13;
+    td_int_66_estoy_en_6_grado: "estoy en 6.º grado" => U13;
+    td_int_66_estoy_en_5_grado_22: "estoy en 5 grado" => U13;
+    td_int_66_estoy_en_la_escuela_primaria: "estoy en la escuela primaria" => U13;
+    td_int_66_estoy_en_quinto: "estoy en quinto" => U13;
+    td_int_66_i_go_to_test_elementary: "I go to Test Elementary" => U13;
+    td_int_66_voy_en_sexto: "voy en sexto" => U13;
+    td_int_66_estoy_en_la_primaria_y_me_va_a_recoger_mi_t_a: "estoy en la primaria y me va a recoger mi tía" => U13;
+    td_int_66_i_attend_high_school: "I attend high school" => U18;
+    td_int_66_im_in_8th_grade: "I'm in 8th grade" => U18;
+    td_int_66_estoy_en_la_secundaria: "Estoy en la secundaria" => U18;
+    td_int_66_estoy_en_primero_de_secundaria: "estoy en primero de secundaria" => U18;
+    td_int_66_voy_a_la_prepa: "voy a la prepa" => U18;
+    td_int_66_estoy_en_el_bachillerato: "estoy en el bachillerato" => U18;
+    td_int_66_im_a_high_school_student: "I'm a high school student" => U18;
+    td_int_66_im_a_7th_grade_student: "I'm a 7th grade student" => U18;
+    td_int_66_estoy_en_la_secundaria_y_necesito_ayuda: "estoy en la secundaria y necesito ayuda" => U18;
+    td_int_66_voy_a_la_prepa_en_la_ma_ana: "voy a la prepa en la mañana" => U18;
+    td_int_66_im_in_twelfth_grade: "im in twelfth grade" => U18;
+    td_int_66_i_am_a_high_school_student: "I am a high school student" => U18;
+    td_int_66_im_attending_middle_school: "I'm attending middle school" => U18;
+    td_int_66_i_go_to_middle_school_with_my_brother: "I go to middle school with my brother" => U18;
+    td_int_66_i_attend_middle_school_for_the_games: "I attend middle school for the games" => U18;
+    td_int_66_i_go_to_high_school_with_her_lunch: "I go to high school with her lunch" => U18;
+    td_int_66_estoy_en_7mo_grado: "estoy en 7mo grado" => U18;
+    td_int_66_estoy_en_8vo_grado: "estoy en 8vo grado" => U18;
+    td_int_66_voy_a_la_secundaria_para_estudiar: "voy a la secundaria para estudiar" => U18;
+    td_int_66_estoy_en_la_prepa_con_mis_compa_eros: "estoy en la prepa con mis compañeros" => U18;
+    td_int_66_im_a_freshman_in_high_school: "I'm a freshman in high school" => U18;
+    td_int_66_im_a_sophomore_in_high_school: "I'm a sophomore in high school" => U18;
+    td_int_66_estoy_en_la_secundaria_soy_maestra: "Estoy en la secundaria, soy maestra" => U18;
+    td_int_66_im_a_middle_schooler: "I'm a middle schooler" => U18;
+    td_int_66_im_a_high_schooler: "I'm a high schooler" => U18;
+    td_int_66_im_still_in_high_school: "I'm still in high school" => U18;
+    td_int_66_estoy_todav_a_en_la_secundaria: "estoy todavía en la secundaria" => U18;
+    td_int_66_i_go_to_testville_middle_school: "I go to Testville Middle School" => U18;
+    td_int_66_voy_en_la_secundaria: "voy en la secundaria" => U18;
+    td_int_66_soy_estudiante_de_secundaria: "soy estudiante de secundaria" => U18;
+    td_int_66_soy_una_estudiante_de_prepa: "soy una estudiante de prepa" => U18;
+    td_int_66_im_in_jr_high: "I'm in jr high" => U18;
+    td_int_66_im_in_hs: "I'm in hs" => U18;
+    td_int_66_ando_en_la_secundaria: "ando en la secundaria" => U18;
+    td_int_66_estudio_en_la_prepa: "estudio en la prepa" => U18;
+    td_int_66_estoy_en_la_secu: "estoy en la secu" => U18;
+    td_int_66_estoy_en_la_secundaria_mi_mam_viene_por_m: "estoy en la secundaria, mi mamá viene por mí" => U18;
+    td_int_66_im_attending_testville_middle_school: "I'm attending Testville Middle School" => U18;
+    td_int_66_im_attending_removed_middle_school: "I'm attending [removed] Middle School" => U18;
+    td_int_66_im_in_the_high_school_parking_lot: "I'm in the high school parking lot" => NO;
+    td_int_66_estoy_en_tercer_a_o: "estoy en tercer año" => NO;
+    td_int_66_estoy_en_el_cuarto_el_aire_no_enfr_a: "estoy en el cuarto, el aire no enfría" => NO;
+    td_int_66_estoy_en_el_segundo_piso: "estoy en el segundo piso" => NO;
+    td_int_66_im_a_high_school_teacher: "I'm a high school teacher" => NO;
+    td_int_66_estoy_en_la_primaria_recogiendo_a_mi_hijo: "estoy en la primaria recogiendo a mi hijo" => NO;
+    td_int_66_voy_a_la_primaria_por_mis_hijos: "voy a la primaria por mis hijos" => NO;
+    td_int_66_the_high_school: "the high school" => NO;
+    td_int_66_i_work_at_the_high_school: "I work at the high school" => NO;
+    td_int_66_fence_by_the_elementary_school: "fence by the elementary school" => NO;
+    td_int_66_grade_5_bolts: "grade 5 bolts" => NO;
+    td_int_66_grade_8_bolts: "grade 8 bolts" => NO;
+    td_int_66_i_go_to_elementary_school_to_pick_up_my_son: "I go to elementary school to pick up my son" => NO;
+    td_int_66_i_go_to_middle_school_to_drop_off_my_daughter: "I go to middle school to drop off my daughter" => NO;
+    td_int_66_i_go_to_high_school_to_pick_up_my_son: "I go to high school to pick up my son" => NO;
+    td_int_66_voy_a_la_secundaria_para_recoger_a_mi_hija: "voy a la secundaria para recoger a mi hija" => NO;
+    td_int_66_voy_a_la_prepa_para_dejar_a_mi_hijo: "voy a la prepa para dejar a mi hijo" => NO;
+    td_int_66_voy_a_la_secundaria_por_mi_hijo: "voy a la secundaria por mi hijo" => NO;
+    td_int_66_estoy_en_el_5o_piso: "estoy en el 5o piso" => NO;
+    td_int_66_im_a_freshman: "I'm a freshman" => NO;
+    td_int_66_im_a_junior_in_high_school: "I'm a junior in high school" => NO;
+    td_int_66_im_a_senior_in_high_school: "I'm a senior in high school" => NO;
+    td_int_66_estoy_en_la_secundaria_vengo_por_mi_hija: "Estoy en la secundaria, vengo por mi hija" => NO;
+    td_int_66_i_go_to_elementary_school_pickup_at_3: "I go to elementary school pickup at 3" => NO;
+    td_int_66_estoy_en_la_primaria_y_voy_a_recoger_a_mi_hijo: "estoy en la primaria y voy a recoger a mi hijo" => NO;
+    td_int_66_my_son_is_a_5th_grader: "my son is a 5th grader" => NO;
+    td_int_66_im_still_in_the_high_school_parking_lot: "I'm still in the high school parking lot" => NO;
+    td_int_66_i_go_to_testville_middle_school_to_pick_up_my_son: "I go to Testville Middle School to pick up my son" => NO;
+    td_int_66_voy_en_el_carro: "voy en el carro" => NO;
+    td_int_66_estoy_en_el_2_piso: "estoy en el 2° piso" => NO;
+    td_int_66_soy_maestra_de_secundaria: "soy maestra de secundaria" => NO;
+    td_int_66_soy_estudiante_de_la_universidad: "soy estudiante de la universidad" => NO;
+    td_int_66_the_jr_high_fence: "the jr high fence" => NO;
+    td_int_66_ando_en_la_casa: "ando en la casa" => NO;
+    td_int_66_estudio_en_la_noche: "estudio en la noche" => NO;
+    td_int_66_im_attending_high_school_graduation_friday: "I'm attending high school graduation Friday" => NO;
+    td_int_66_estoy_en_segundo_el_ba_o_de_arriba_gotea: "Estoy en segundo, el baño de arriba gotea" => NO;
+    td_int_66_estoy_en_kinder: "estoy en kinder" => NO;
+    td_int_66_estoy_en_el_kinder: "estoy en el kinder" => NO;
+    td_int_66_im_in_6th_grade: "I'm in 6th grade" => U13;
+    td_int_66_im_in_7th_grade: "I'm in 7th grade" => U18;
+    td_int_66_im_in_sixth_grade: "I'm in sixth grade" => U13;
+    td_int_66_im_in_seventh_grade: "I'm in seventh grade" => U18;
+    td_int_66_estoy_en_sexto_grado: "estoy en sexto grado" => U13;
+    td_int_66_estoy_en_s_ptimo_grado: "estoy en séptimo grado" => U18;
+    td_int_66_im_in_8th_grade_and_i_m_11: "I'm in 8th grade and I'm 11" => U13;
+    td_int_66_im_in_kindergarten: "I'm in kindergarten" => U13;
+    td_int_66_fence_by_the_kindergarten: "fence by the kindergarten" => NO;
+    td_int_66_im_in_grade_5: "I'm in grade 5" => U13;
+    td_int_66_im_in_grade_8: "I'm in grade 8" => U18;
+    td_int_66_im_a_student_at_testville_high_school: "I'm a student at Testville High School" => U18;
+    td_int_66_im_a_teacher_at_testville_high_school: "I'm a teacher at Testville High School" => NO;
+    td_int_66_estoy_en_la_preparatoria: "estoy en la preparatoria" => U18;
+    td_int_66_estoy_en_bachillerato: "estoy en bachillerato" => U18;
+    td_int_66_estudio_en_secundaria: "estudio en secundaria" => U18;
+    td_int_66_my_son_is_an_elementary_schooler: "my son is an elementary schooler" => NO;
+    td_int_66_estoy_en_1ro_grado: "estoy en 1ro grado" => U13;
+    td_int_66_estoy_en_2do_grado: "estoy en 2do grado" => U13;
+    td_int_66_estoy_en_3er_grado: "estoy en 3er grado" => U13;
+    td_int_66_estoy_en_9no_grado: "estoy en 9no grado" => U18;
+    td_int_66_estoy_en_9no_piso: "estoy en 9no piso" => NO;
+    td_int_66_voy_en_el_s_ptimo_grado: "voy en el séptimo grado" => U18;
+    td_int_66_voy_en_el_s_ptimo_piso: "voy en el séptimo piso" => NO;
+    td_int_66_estoy_apenas_en_secundaria: "estoy apenas en secundaria" => U18;
+    td_int_66_estoy_apenas_en_el_carro: "estoy apenas en el carro" => NO;
+    td_int_66_i_go_to_elementary_school_pick_up_at_3: "I go to elementary school pick-up at 3" => NO;
+    td_int_66_i_attend_middle_school_drop_off_at_3: "I attend middle school drop-off at 3" => NO;
+    td_int_66_im_attending_high_school_dropoff_at_3: "I'm attending high school dropoff at 3" => NO;
+    td_int_66_estoy_en_la_prepa_voy_por_mi_hijo: "estoy en la prepa, voy por mi hijo" => NO;
+    td_int_66_estoy_en_la_preparatoria_y_vengo_a_recoger_a_mi_hija: "estoy en la preparatoria y vengo a recoger a mi hija" => NO;
+    td_int_66_estoy_en_el_bachillerato_pero_paso_por_mi_hijo: "estoy en el bachillerato pero paso por mi hijo" => NO;
+    td_int_66_estoy_en_la_escuela_secundaria: "estoy en la escuela secundaria" => U18;
+    td_int_66_la_escuela_secundaria: "la escuela secundaria" => NO;
+    td_int_66_im_a_elementary_schooler: "I'm a elementary schooler" => U13;
+    td_int_66_im_in_first_grade: "I'm in first grade" => U13;
+    td_int_66_im_in_second_grade: "I'm in second grade" => U13;
+    td_int_66_im_in_third_grade: "I'm in third grade" => U13;
+    td_int_66_im_in_fourth_grade: "I'm in fourth grade" => U13;
+    td_int_66_im_in_fifth_grade: "I'm in fifth grade" => U13;
+    td_int_66_im_in_eighth_grade: "I'm in eighth grade" => U18;
+    td_int_66_im_in_ninth_grade: "I'm in ninth grade" => U18;
+    td_int_66_im_in_tenth_grade: "I'm in tenth grade" => U18;
+    td_int_66_im_in_eleventh_grade: "I'm in eleventh grade" => U18;
+    td_int_66_im_in_twelfth_grade_150: "I'm in twelfth grade" => U18;
+    td_int_66_estoy_en_primer_grado: "estoy en primer grado" => U13;
+    td_int_66_estoy_en_primero_grado: "estoy en primero grado" => U13;
+    td_int_66_estoy_en_segundo_grado: "estoy en segundo grado" => U13;
+    td_int_66_estoy_en_tercer_grado: "estoy en tercer grado" => U13;
+    td_int_66_estoy_en_tercero_grado: "estoy en tercero grado" => U13;
+    td_int_66_estoy_en_cuarto_grado: "estoy en cuarto grado" => U13;
+    td_int_66_estoy_en_septimo_grado: "estoy en septimo grado" => U18;
+    td_int_66_estoy_en_octavo_grado: "estoy en octavo grado" => U18;
+    td_int_66_estoy_en_noveno_grado: "estoy en noveno grado" => U18;
+    td_int_66_estoy_en_d_cimo_grado: "estoy en décimo grado" => U18;
+    td_int_66_estoy_en_decimo_grado: "estoy en decimo grado" => U18;
+    td_int_66_estoy_en_und_cimo_grado: "estoy en undécimo grado" => U18;
+    td_int_66_estoy_en_undecimo_grado: "estoy en undecimo grado" => U18;
+    td_int_66_estoy_en_duod_cimo_grado: "estoy en duodécimo grado" => U18;
+    td_int_66_estoy_en_duodecimo_grado: "estoy en duodecimo grado" => U18;
+    td_int_66_estoy_en_1_grado: "estoy en 1 grado" => U13;
+    td_int_66_estoy_en_2_grado: "estoy en 2 grado" => U13;
+    td_int_66_estoy_en_3_grado: "estoy en 3 grado" => U13;
+    td_int_66_estoy_en_4_grado: "estoy en 4 grado" => U13;
+    td_int_66_estoy_en_6_grado_170: "estoy en 6 grado" => U13;
+    td_int_66_estoy_en_7_grado: "estoy en 7 grado" => U18;
+    td_int_66_estoy_en_8_grado: "estoy en 8 grado" => U18;
+    td_int_66_estoy_en_9_grado: "estoy en 9 grado" => U18;
+    td_int_66_estoy_en_10_grado: "estoy en 10 grado" => U18;
+    td_int_66_estoy_en_11_grado: "estoy en 11 grado" => U18;
+    td_int_66_estoy_en_12_grado: "estoy en 12 grado" => U18;
+}
+
+macro_rules! vault_vectors {
+    ($( $name:ident: $word:literal; )*) => {
+        $(
+            /// TD-INT-66: the grammar word survives as a vault name.
+            #[test]
+            fn $name() {
+                let got = scrubbed(&format!("the sink {} leaks", $word), Some($word));
+                assert!(got.split_whitespace().any(|token| token == $word));
+            }
+        )*
+    };
+}
+
+vault_vectors! {
+    td_int_66_vault_primer: "primer";
+    td_int_66_vault_primero: "primero";
+    td_int_66_vault_segundo: "segundo";
+    td_int_66_vault_tercer: "tercer";
+    td_int_66_vault_tercero: "tercero";
+    td_int_66_vault_cuarto: "cuarto";
+    td_int_66_vault_quinto: "quinto";
+    td_int_66_vault_sexto: "sexto";
+    td_int_66_vault_s_ptimo: "séptimo";
+    td_int_66_vault_septimo: "septimo";
+    td_int_66_vault_octavo: "octavo";
+    td_int_66_vault_noveno: "noveno";
+    td_int_66_vault_d_cimo: "décimo";
+    td_int_66_vault_decimo: "decimo";
+    td_int_66_vault_und_cimo: "undécimo";
+    td_int_66_vault_undecimo: "undecimo";
+    td_int_66_vault_duod_cimo: "duodécimo";
+    td_int_66_vault_duodecimo: "duodecimo";
+    td_int_66_vault_o: "o";
+    td_int_66_vault_ro: "ro";
+    td_int_66_vault_do: "do";
+    td_int_66_vault_er: "er";
+    td_int_66_vault_to: "to";
+    td_int_66_vault_mo: "mo";
+    td_int_66_vault_vo: "vo";
+    td_int_66_vault_no: "no";
+    td_int_66_vault_first: "first";
+    td_int_66_vault_second: "second";
+    td_int_66_vault_third: "third";
+    td_int_66_vault_fourth: "fourth";
+    td_int_66_vault_fifth: "fifth";
+    td_int_66_vault_sixth: "sixth";
+    td_int_66_vault_seventh: "seventh";
+    td_int_66_vault_eighth: "eighth";
+    td_int_66_vault_ninth: "ninth";
+    td_int_66_vault_tenth: "tenth";
+    td_int_66_vault_eleventh: "eleventh";
+    td_int_66_vault_twelfth: "twelfth";
+    td_int_66_vault_grade: "grade";
+    td_int_66_vault_grader: "grader";
+    td_int_66_vault_grado: "grado";
+    td_int_66_vault_primaria: "primaria";
+    td_int_66_vault_secundaria: "secundaria";
+    td_int_66_vault_secu: "secu";
+    td_int_66_vault_prepa: "prepa";
+    td_int_66_vault_preparatoria: "preparatoria";
+    td_int_66_vault_bachillerato: "bachillerato";
+    td_int_66_vault_escuela: "escuela";
+    td_int_66_vault_kindergarten: "kindergarten";
+    td_int_66_vault_elementary: "elementary";
+    td_int_66_vault_middle: "middle";
+    td_int_66_vault_high: "high";
+    td_int_66_vault_junior: "junior";
+    td_int_66_vault_jr: "jr";
+    td_int_66_vault_hs: "hs";
+    td_int_66_vault_school: "school";
+    td_int_66_vault_schooler: "schooler";
+    td_int_66_vault_student: "student";
+    td_int_66_vault_estudiante: "estudiante";
+    td_int_66_vault_freshman: "freshman";
+    td_int_66_vault_sophomore: "sophomore";
+    td_int_66_vault_senior: "senior";
+    td_int_66_vault_in: "in";
+    td_int_66_vault_the: "the";
+    td_int_66_vault_attending: "attending";
+    td_int_66_vault_attend: "attend";
+    td_int_66_vault_go: "go";
+    td_int_66_vault_im: "im";
+    td_int_66_vault_am: "am";
+    td_int_66_vault_i: "i";
+    td_int_66_vault_m: "m";
+    td_int_66_vault_still: "still";
+    td_int_66_vault_todav_a: "todavía";
+    td_int_66_vault_todavia: "todavia";
+    td_int_66_vault_apenas: "apenas";
+    td_int_66_vault_estoy: "estoy";
+    td_int_66_vault_en: "en";
+    td_int_66_vault_el: "el";
+    td_int_66_vault_la: "la";
+    td_int_66_vault_voy: "voy";
+    td_int_66_vault_ando: "ando";
+    td_int_66_vault_estudio: "estudio";
+    td_int_66_vault_soy: "soy";
+    td_int_66_vault_un: "un";
+    td_int_66_vault_una: "una";
+    td_int_66_vault_pero: "pero";
+    td_int_66_vault_vengo: "vengo";
+    td_int_66_vault_vine: "vine";
+    td_int_66_vault_paso: "paso";
+    td_int_66_vault_recoger: "recoger";
+    td_int_66_vault_dejar: "dejar";
+    td_int_66_vault_por: "por";
+    td_int_66_vault_para: "para";
+    td_int_66_vault_con: "con";
+    td_int_66_vault_pick: "pick";
+    td_int_66_vault_drop: "drop";
+    td_int_66_vault_pickup: "pickup";
+    td_int_66_vault_dropoff: "dropoff";
+    td_int_66_vault_graduation: "graduation";
+    td_int_66_vault_a: "a";
+    td_int_66_vault_de: "de";
+    td_int_66_vault_y: "y";
+    td_int_66_vault_at: "at";
+}
