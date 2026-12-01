@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T941",
+ "current": "T893",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -129389,12 +129389,12 @@
    "deps": [
     "T865"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 0,
    "slug": "page-zip-auth",
    "type": "build",
    "stage": "5",
-   "attempt_started_at": "2026-12-01T11:24:29Z",
+   "attempt_started_at": "2026-12-01T12:42:47Z",
    "decision_ids": [
     6287,
     6288,
@@ -129402,28 +129402,7 @@
     6290,
     6291
    ],
-   "progress": [
-    {
-     "at": "2026-12-01T11:26:02Z",
-     "attempt": 1,
-     "note": "start; done: read prompt, drafts, copied tests; next: implement page_request_check; tests: not run; turns: 8"
-    },
-    {
-     "at": "2026-12-01T11:36:51Z",
-     "attempt": 1,
-     "note": "prehandin; done: fix + 9 tests committed; next: prehandin and ally; tests: page_zip_auth 9 pass, intake 171 pass; turns: 24"
-    },
-    {
-     "at": "2026-12-01T11:46:01Z",
-     "attempt": 1,
-     "note": "worker done; done: T893 committed b0a53871f; next: suites then reviewer; tests: page_zip_auth 9 pass; turns: 1"
-    },
-    {
-     "at": "2026-12-01T11:50:37Z",
-     "attempt": 1,
-     "note": "T893 review: diff read, page_zip_auth tests pass locally, checking lint"
-    }
-   ],
+   "progress": [],
    "history": [
     {
      "attempt": 1,
@@ -132801,6 +132780,13 @@
     "attempt": 4,
     "kind": "review",
     "at": "2026-12-01T08:37:19Z"
+   },
+   "plan_gap": {
+    "at": "2026-12-01T12:42:47Z",
+    "problems": [
+     "T919: dependency T912 is DONE but its owned file app/intake/src/age_school.rs is not on main",
+     "T919: dependency T912 is DONE but its owned file app/intake/src/tests/age_stop_school.rs is not on main"
+    ]
    }
   },
   {
@@ -134447,7 +134433,7 @@
    "cache_read_input_tokens": 2514493,
    "cache_creation_input_tokens": 118589
   },
-  "source": "session_reading 2026-12-01T11:47:51Z (week)",
+  "source": "session_reading 2026-12-01T12:31:14Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -143551,7 +143537,7 @@
    },
    "T893": {
     "estimated_bytes": 475776,
-    "estimated_tokens": 1331638,
+    "estimated_tokens": 1341756,
     "usage_counting": "message_id",
     "output_tokens": 18733,
     "input_tokens": 95,
@@ -143582,7 +143568,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T12:37:56Z",
+ "updated_at": "2026-12-01T12:43:09Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -143680,16 +143666,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "8d6b19fbfc95aa7ce1f977519a7772b5c3730176",
+ "runner_sha": "576fe9a9e3a78712b4293af6a6a9620e3cdbe341",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "07518f94316f2da7d3a9d4a91eb90f49d868ce5c",
-   "ok": true,
-   "at": "2026-12-01T03:39:42Z",
-   "why": "start routine (pre-session, ancestor of f52f113d0299)",
-   "seconds": 1040
-  },
   {
    "sha": "f52f113d029918f5b799fe92ea37de9626e9da32",
    "ok": true,
@@ -143839,24 +143818,32 @@
    "why": "start routine (ancestry reuse of e30ff73aad38, 2026-12-01T09:44:49Z)",
    "reused": "2026-12-01T09:44:49Z",
    "base": "e30ff73aad38ba8bd58653403b030477685d30e5"
+  },
+  {
+   "sha": "8d6b19fbfc95aa7ce1f977519a7772b5c3730176",
+   "ok": true,
+   "at": "2026-12-01T12:42:47Z",
+   "why": "start routine (ancestry reuse of e30ff73aad38, 2026-12-01T09:44:49Z)",
+   "reused": "2026-12-01T09:44:49Z",
+   "base": "e30ff73aad38ba8bd58653403b030477685d30e5"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T941 estimated 179k tokens (calibrated); week has 64.7M left (no five-hour budget, D-3056) after 1.3M still running in another lane (session_reading 2026-12-01T11:47:51Z (week)); claimed",
-  "at": "2026-12-01T11:53:29Z",
+  "last": "T893 estimated 1.3M tokens (calibrated); week has 65.8M left (no five-hour budget, D-3056) after 179k still running in another lane (session_reading 2026-12-01T12:31:14Z (week)); claimed",
+  "at": "2026-12-01T12:42:47Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 129331638,
+    "used": 128179418,
     "budget": 194000000,
-    "left": 64668362,
+    "left": 65820582,
     "resets_at": "2026-12-03T17:00:00Z"
    }
   },
-  "remaining_estimate": 349836236,
-  "projected_finish": "2026-12-14T02:50:32Z"
+  "remaining_estimate": 351599543,
+  "projected_finish": "2026-12-14T05:11:27Z"
  },
  "main_red_history": [
   {
