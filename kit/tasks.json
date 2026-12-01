@@ -31857,7 +31857,8 @@
     "D-5554",
     "D-5709",
     "D-5876",
-    "D-5955"
+    "D-5955",
+    "D-6223"
    ],
    "cites": [],
    "budget": {
@@ -31871,7 +31872,8 @@
     "Ally"
    ],
    "branch": "claude/task/T120-privacy-sentinel",
-   "prompt": "kit/prompts/T120.md"
+   "prompt": "kit/prompts/T120.md",
+   "acceptance": "D-6223: step 1 is done ahead. ChatGPT wrote this task's tests (`docs/handoff/drafts/TESTS-15/sentinel.rs.txt`, `docs/handoff/drafts/TESTS-15/sentinel.spec.ts.txt`, `docs/handoff/drafts/TESTS-15/playwright.config.ts.txt`); `sentinel.rs` needs `tracing-subscriber` and `sentry` (already workspace dependencies) added to `app/server/Cargo.toml` `[dev-dependencies]` as `{ workspace = true }` (D-6223), and then its 3 tests pass on main (`docs/handoff/drafts/TESTS-15/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T548",
@@ -31935,7 +31937,8 @@
     "D-4258",
     "D-4349",
     "D-5567",
-    "D-5670"
+    "D-5670",
+    "D-6223"
    ],
    "cites": [],
    "budget": {
@@ -31950,7 +31953,7 @@
    ],
    "branch": "claude/task/T548-browser-tamper",
    "prompt": "kit/prompts/T548.md",
-   "acceptance": "`app/server/tests/browser_tamper.rs` passes; its planted cases (a changed fee, amount, business, quote and pick ID in a form and in a URL, by another signed-in user and beyond the user's rights; a planted sentinel in a served page) are each refused or found, each refusal is logged where its door case names an event, and a validation refusal (422) changes nothing and calls no vendor (D-5670); every other test passes unchanged."
+   "acceptance": "`app/server/tests/browser_tamper.rs` passes; its planted cases (a changed fee, amount, business, quote and pick ID in a form and in a URL, by another signed-in user and beyond the user's rights; a planted sentinel in a served page) are each refused or found, each refusal is logged where its door case names an event, and a validation refusal (422) changes nothing and calls no vendor (D-5670); every other test passes unchanged. D-6223: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-15/browser_tamper.rs.txt`); all 3 pass on main as pins, so check each against TD-SEC-14 and SEC-033 before deciding what is left to fix (`docs/handoff/drafts/TESTS-15/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T828",
@@ -55001,7 +55004,8 @@
     "D-5670",
     "D-5876",
     "D-6062",
-    "D-6101"
+    "D-6101",
+    "D-6223"
    ],
    "cites": [],
    "budget": {
@@ -55016,7 +55020,7 @@
    ],
    "branch": "claude/task/T823-intake-second-miss",
    "prompt": "kit/prompts/T823.md",
-   "acceptance": "`tests/integration/tests/intake_second_miss.rs` passes against PostgreSQL; no intake question is asked a third time for unusable replies (a SAFE re-ask is not counted); the second unusable name-and-address answer still returns `Reply::NameAddress(Taken::Again, handled)` with no texts (its `let Reply::NameAddress(Taken::Again, handled)` match unchanged); after two unusable name-and-address answers a later usable one still goes on to the card; a phone number or a time is never taken as a house number; `name_address_answer.rs` changes only in the `asked again once` `assert_eq!` of `td_int_42_a_street_is_no_hazard_and_no_number_asks_again` (to `asked.is_empty()`) and its doc comment; every other intake, name-and-address and card test passes unchanged. D-6101 (Fable's ruling 1): `intake_second_miss.rs` gains a page case: the second miss on the page ends as the text path does; T801's files and tests are untouched.",
+   "acceptance": "`tests/integration/tests/intake_second_miss.rs` passes against PostgreSQL; no intake question is asked a third time for unusable replies (a SAFE re-ask is not counted); the second unusable name-and-address answer still returns `Reply::NameAddress(Taken::Again, handled)` with no texts (its `let Reply::NameAddress(Taken::Again, handled)` match unchanged); after two unusable name-and-address answers a later usable one still goes on to the card; a phone number or a time is never taken as a house number; `name_address_answer.rs` changes only in the `asked again once` `assert_eq!` of `td_int_42_a_street_is_no_hazard_and_no_number_asks_again` (to `asked.is_empty()`) and its doc comment; every other intake, name-and-address and card test passes unchanged. D-6101 (Fable's ruling 1): `intake_second_miss.rs` gains a page case: the second miss on the page ends as the text path does; T801's files and tests are untouched. D-6223: step 1 is done ahead. ChatGPT wrote this task's tests (`docs/handoff/drafts/TESTS-14/intake_second_miss.rs.txt`; `docs/handoff/drafts/TESTS-14/name_address_answer.rs.txt` with only the D-5670 edit), and the overseer ran them on main with a local PostgreSQL (11 expected failures, the rest pass; `docs/handoff/drafts/TESTS-14/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts.",
    "copy": true
   },
   {
@@ -56986,7 +56990,8 @@
    ],
    "decisions": [
     "D-5848",
-    "D-5997"
+    "D-5997",
+    "D-6223"
    ],
    "cites": [],
    "budget": {
@@ -57001,7 +57006,7 @@
    ],
    "branch": "claude/task/T863-pick-code-by-email",
    "prompt": "kit/prompts/T863.md",
-   "acceptance": "In web-and-email mode, texting off or suspended, or opted out, the code goes by email to her conversation address and no Verify SMS is sent; otherwise unchanged; two Opus review rounds. With texting off, not opted out and no conversation address, her tapped call gets the code and the pick completes with zero texts and zero emails to her (TD-PICK-76). Opted out with no conversation address, the page says the code can't be sent here, with no email field and no call offer, and \"<n> YES\" from her phone still picks.",
+   "acceptance": "In web-and-email mode, texting off or suspended, or opted out, the code goes by email to her conversation address and no Verify SMS is sent; otherwise unchanged; two Opus review rounds. With texting off, not opted out and no conversation address, her tapped call gets the code and the pick completes with zero texts and zero emails to her (TD-PICK-76). Opted out with no conversation address, the page says the code can't be sent here, with no email field and no call offer, and \"<n> YES\" from her phone still picks. D-6223: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-14/pick_code_by_email.rs.txt`), and the overseer ran it on main with a local PostgreSQL (3 pass, 2 expected fail; `docs/handoff/drafts/TESTS-14/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts.",
    "copy": true
   },
   {
@@ -57742,7 +57747,8 @@
     "D-5848",
     "D-5989",
     "D-5995",
-    "D-5997"
+    "D-5997",
+    "D-6223"
    ],
    "cites": [],
    "budget": {
@@ -57757,7 +57763,7 @@
    ],
    "branch": "claude/task/T876-cards-out-email",
    "prompt": "kit/prompts/T876.md",
-   "acceptance": "TD-TXT-40 passes: a web-only request whose stored update channel is Email or Both with an update address that is not bounced gets one cards-out email, queued inside the cards-out transaction, carrying the confirm link only while the address is unconfirmed; an earlier Email or Both choice still sends after a later SKIP or Text; none with no update address, a bounced one or the channel Text, and none for an `sms` request; replays queue nothing twice; every existing test passes unchanged.",
+   "acceptance": "TD-TXT-40 passes: a web-only request whose stored update channel is Email or Both with an update address that is not bounced gets one cards-out email, queued inside the cards-out transaction, carrying the confirm link only while the address is unconfirmed; an earlier Email or Both choice still sends after a later SKIP or Text; none with no update address, a bounced one or the channel Text, and none for an `sms` request; replays queue nothing twice; every existing test passes unchanged. D-6223: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-14/cards_out_email.rs.txt`), and the overseer ran it on main with a local PostgreSQL (5 pass, 3 expected fail; `docs/handoff/drafts/TESTS-14/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts.",
    "copy": true
   },
   {
@@ -59268,7 +59274,8 @@
    "decisions": [
     "D-4292",
     "D-4726",
-    "D-6047"
+    "D-6047",
+    "D-6223"
    ],
    "cites": [],
    "budget": {
@@ -59283,7 +59290,7 @@
    ],
    "branch": "claude/task/T901-web-age-bar",
    "prompt": "kit/prompts/T901.md",
-   "acceptance": "`cargo test -p askhava-server --test web_age_bar` passes (the unverified-session cases fail on `main`); a stopped session can neither request nor check a code nor open a request, checked on the server; an under-13 stop keeps one marker row with no contact and deletes her other sessions on the web and SMS paths; TD-INT-43 passes unchanged; in `web_chat_stops.rs` only the TD-CON-36 session assertion at `:559` changes (row kept, no contact, flag set, D-6047); two Opus review rounds."
+   "acceptance": "`cargo test -p askhava-server --test web_age_bar` passes (the unverified-session cases fail on `main`); a stopped session can neither request nor check a code nor open a request, checked on the server; an under-13 stop keeps one marker row with no contact and deletes her other sessions on the web and SMS paths; TD-INT-43 passes unchanged; in `web_chat_stops.rs` only the TD-CON-36 session assertion at `:559` changes (row kept, no contact, flag set, D-6047); two Opus review rounds. D-6223: step 1 is done ahead. ChatGPT wrote this task's tests (`docs/handoff/drafts/TESTS-15/web_age_bar.rs.txt`; `docs/handoff/drafts/TESTS-15/web_chat_stops.rs.txt` with only the D-6047 assertion changed), and the overseer ran them on main with a local PostgreSQL (all new rows fail as expected; `docs/handoff/drafts/TESTS-15/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T902",
