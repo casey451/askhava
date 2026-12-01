@@ -1,21 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-01T08:56:07Z by runner 3dfa77dfc52c (manual).
+Updated 2026-12-01T08:56:40Z by runner df93ea3c91fa (actions).
 
 **Building: T940 in progress since 08:45Z; 730 of 873 done; week 63% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 730 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T940 claimed 08:45Z, lease until 11:52Z; lane 2: T941 claimed 08:50Z, lease until 11:53Z; lane 3: T929 claimed 08:09Z, lease until 11:43Z
+- **Lane:** lane 1: T940 claimed 08:45Z, lease until 11:52Z; lane 2: T941 claimed 08:50Z, lease until 11:56Z; lane 3: T929 claimed 08:09Z, lease until 11:43Z
 - **Week:** 63% used, 67.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 08:54Z, 1 min before this update
+- **Last run:** 08:56Z, 0 min before this update
 - **Keeper:** last ran 08:39Z, next wake 08:59Z
 
 ## Needs attention
-- CLAIMS STOPPED: nightly success on 9adeeef6d2ed, failures_since_green 0; no stage passed its exit test
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 7 problem(s) on tasks still to run (+374 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+374 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -73,31 +72,31 @@ Updated 2026-12-01T08:56:07Z by runner 3dfa77dfc52c (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
+**Requirements verified:** 431 of 736 (58.6%) · partial 296 · unstarted 9
 **Tasks merged (throughput only):** 730 of 873
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 0 | 35 | 0 | 35 |
-| ai | 0 | 26 | 3 | 29 |
-| businesses | 0 | 57 | 1 | 58 |
-| calls | 0 | 25 | 0 | 25 |
-| consent | 0 | 35 | 0 | 35 |
-| fees | 0 | 52 | 0 | 52 |
-| intake | 0 | 43 | 1 | 44 |
-| job-cards | 0 | 24 | 0 | 24 |
-| licensing | 0 | 48 | 0 | 48 |
-| lifecycle | 0 | 28 | 0 | 28 |
-| messaging | 0 | 45 | 0 | 45 |
-| ops-recovery | 0 | 53 | 1 | 54 |
-| privacy | 0 | 31 | 0 | 31 |
-| quiet-hours | 0 | 9 | 0 | 9 |
-| quotes-pick | 0 | 56 | 0 | 56 |
-| recurring | 0 | 11 | 0 | 11 |
-| security | 0 | 52 | 3 | 55 |
-| terms | 0 | 35 | 0 | 35 |
-| website | 0 | 30 | 0 | 30 |
-| wording | 0 | 32 | 0 | 32 |
+| accessibility | 29 | 6 | 0 | 35 |
+| ai | 9 | 17 | 3 | 29 |
+| businesses | 30 | 27 | 1 | 58 |
+| calls | 9 | 16 | 0 | 25 |
+| consent | 19 | 16 | 0 | 35 |
+| fees | 17 | 35 | 0 | 52 |
+| intake | 11 | 32 | 1 | 44 |
+| job-cards | 15 | 9 | 0 | 24 |
+| licensing | 40 | 8 | 0 | 48 |
+| lifecycle | 21 | 7 | 0 | 28 |
+| messaging | 24 | 21 | 0 | 45 |
+| ops-recovery | 36 | 17 | 1 | 54 |
+| privacy | 8 | 23 | 0 | 31 |
+| quiet-hours | 2 | 7 | 0 | 9 |
+| quotes-pick | 35 | 21 | 0 | 56 |
+| recurring | 10 | 1 | 0 | 11 |
+| security | 21 | 31 | 3 | 55 |
+| terms | 35 | 0 | 0 | 35 |
+| website | 29 | 1 | 0 | 30 |
+| wording | 31 | 1 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
@@ -118,7 +117,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T940 (lease until 2026-12-01T11:52:19Z)
-- lane 2: T941 (lease until 2026-12-01T11:53:39Z)
+- lane 2: T941 (lease until 2026-12-01T11:56:40Z)
 - lane 3: T929 (lease until 2026-12-01T11:43:30Z)
 
 ## Last usage reading
