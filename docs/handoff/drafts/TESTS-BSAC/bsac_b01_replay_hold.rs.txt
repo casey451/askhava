@@ -1,0 +1,246 @@
+//! CR-BSAC B01: OPS-017, OPS-019; TD-OPS-04, D-2764, D-4005.
+//! Replay and ordinary sender, with a carrier counting attempts. Fake data only.
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use askhava_adapters::api::{AdapterError, IdempotencyKey, SentMessage, SentText, SmsAdapter, SmsSentLog};
+use askhava_core::api::{Clock, Guarded, Lease, ManualClock, Outcome, Registry, WorkerId, claim};
+use askhava_integration::set_app_role;
+use askhava_jobs::api::{JobStatus, create, move_to};
+use askhava_messaging::api::{LaunchChannel, Line, Lines, NewText, OutboxSender, Relation, SEND_DUE_KIND, SendingNumber, To, enqueue, register_send_due, schedule_send_due, send_checked};
+use askhava_ops::api::{Actor, Switch, set_switch};
+use askhava_payments::api::ChargePage;
+use askhava_privacy::api::{NewContact, Vault, store_contact};
+use askhava_recovery::api::{ChargeSource, ItemKind, ReplayItem, ReplayReport, ReplaySources, Retry, replay};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
+use secrecy::SecretString;
+use sqlx::{PgPool, postgres::PgPoolOptions, types::Uuid};
+
+const FROM: &str = "+19285550101";
+const TO: &str = "+19285550142";
+const SAME: &str = "Fake same quote";
+const UNIQUE: &str = "Fake unique quote";
+const UNMATCHED: &str = "Fake unmatched quote";
+
+/// Fixed permitted Arizona daytime.
+fn at() -> Timestamp {
+    "2026-07-15T17:00:00Z".parse().expect("time")
+}
+
+/// Fake ID secret.
+fn secret() -> SecretString {
+    "fake-bsac-id-secret-not-real".to_owned().into()
+}
+
+/// Vault matching the fixture and the real sender.
+fn vault() -> Vault {
+    let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
+    Vault::new(&key(81), &key(97), &"postgres://askhava_app@db.invalid/askhava".to_owned().into())
+        .expect("vault")
+}
+
+/// A historical sent log and a non-deduplicating attempt recorder.
+#[derive(Clone)]
+struct Carrier {
+    historical: &'static str,
+    attempts: Arc<Mutex<Vec<String>>>,
+}
+
+impl Carrier {
+    /// A single historical carrier delivery; recording starts empty.
+    fn new(historical: &'static str) -> Self {
+        Self { historical, attempts: Arc::default() }
+    }
+
+    /// Count every submission of the specified fake body.
+    fn count(&self, body: &str) -> usize {
+        self.attempts.lock().expect("attempts").iter().filter(|b| b.as_str() == body).count()
+    }
+}
+
+impl SmsAdapter for Carrier {
+    /// Record before returning, without deduplication.
+    async fn send_text(&self, _: &IdempotencyKey, _: &str, _: &str, body: &str) -> Result<SentText, AdapterError> {
+        let mut calls = self.attempts.lock().expect("attempts");
+        calls.push(body.to_owned());
+        Ok(SentText { sid: format!("SM{:032}", calls.len()), status: "queued".to_owned() })
+    }
+}
+
+impl SmsSentLog for Carrier {
+    /// The historical log is deliberately separate from attempted new submissions.
+    async fn list_sent(&self, from: &str, window: (Timestamp, Timestamp)) -> Result<Vec<SentMessage>, AdapterError> {
+        let sent_at = at() + SignedDuration::from_secs(5);
+        if from != FROM || sent_at < window.0 || sent_at > window.1 {
+            return Ok(vec![]);
+        }
+        Ok(vec![SentMessage { sid: format!("SM{:032}", 900), to: TO.to_owned().into(), from: FROM.to_owned(), body: Some(self.historical.to_owned().into()), sent_at }])
+    }
+}
+
+struct NoCharges;
+impl ChargeSource for NoCharges {
+    /// No charges existed in the restored interval.
+    async fn list_page(&self, _: Timestamp, _: Option<&str>, _: usize) -> Result<ChargePage, AdapterError> {
+        Ok(ChargePage { charges: vec![], next: None })
+    }
+}
+
+/// Fresh app-role connections, including after replay/restart.
+async fn app_pool(pool: &PgPool) -> PgPool {
+    PgPoolOptions::new().max_connections(4)
+        .after_connect(|conn, _| Box::pin(async move { set_app_role(conn).await }))
+        .connect_with((*pool.connect_options()).clone()).await.expect("app pool")
+}
+
+/// One contact with a current consent and open request; all linked IDs are fake.
+async fn contact(pool: &PgPool) -> (Uuid, Uuid) {
+    let mut db = pool.acquire().await.expect("connection");
+    let who = store_contact(&mut db, &vault(), &NewContact { name: Some("Zelda".to_owned().into()), phone: Some(TO.to_owned().into()), email: None, address: None, onsite_contact: None }).await.expect("contact");
+    let job = open_job(&mut db).await;
+    let homeowner: Uuid = sqlx::query_scalar("INSERT INTO intake.homeowner (contact_id, created_at) VALUES ($1,$2) RETURNING id").bind(who).bind(at().to_sqlx()).fetch_one(&mut *db).await.expect("homeowner");
+    let conv: Uuid = sqlx::query_scalar("INSERT INTO intake.conversation (homeowner_id,job_id,language,first_inbox_id,consent_template,consent_sent_at,opened_at) VALUES ($1,$2,'en',$3,'consent',$4,$4) RETURNING id").bind(homeowner).bind(job).bind(Uuid::from_u128(101)).bind(at().to_sqlx()).fetch_one(&mut *db).await.expect("conversation");
+    sqlx::query("INSERT INTO intake.consent_record (homeowner_id,conversation_id,channel,inbox_id,consent_version,consented_at) VALUES ($1,$2,'sms',$3,'consent',$4)").bind(homeowner).bind(conv).bind(Uuid::from_u128(101)).bind(at().to_sqlx()).execute(&mut *db).await.expect("consent");
+    (who, conv)
+}
+
+/// Create an open job using the job state machine.
+async fn open_job(db: &mut sqlx::PgConnection) -> Uuid {
+    let job = create(db, at(), false, Actor::System).await.expect("job");
+    let moved = move_to(db, job, (JobStatus::Intake, JobStatus::Open), at(), Actor::System).await.expect("open job");
+    assert!(matches!(moved, Guarded::Applied(())), "job opened");
+    job
+}
+
+/// Queue a real first-quote row for an independently linked open job.
+async fn queue(pool: &PgPool, who: Uuid, conv: Uuid, body: &str) -> Uuid {
+    let mut db = pool.acquire().await.expect("connection");
+    let job = open_job(&mut db).await;
+    sqlx::query("INSERT INTO intake.request_job (conversation_id,job_id,opened_at) VALUES ($1,$2,$3)").bind(conv).bind(job).bind(at().to_sqlx()).execute(&mut *db).await.expect("request job");
+    let text = NewText { template_id: "first_quote", subject: &[job], recipient: who, relation: Relation::OpenRequest, body };
+    let id = enqueue(&mut db, &secret(), &text).await.expect("queued").0;
+    sqlx::query("UPDATE messaging.outbox SET created_at=$2 WHERE id=$1").bind(id).bind(at().to_sqlx()).execute(&mut *db).await.expect("queue time");
+    id
+}
+
+/// Run real recovery replay on a fresh connection.
+async fn replay_once(pool: &PgPool, carrier: &Carrier, now: Timestamp) -> ReplayReport {
+    let lines = Lines { homeowner: Line::at_launch(LaunchChannel::Sms, SendingNumber::parse(FROM).ok()), business: Line::at_launch(LaunchChannel::Sms, None) };
+    let v = vault();
+    let source = ReplaySources { sms: carrier, stripe: &NoCharges, vault: &v, lines: &lines, charges_since: at(), retry: Retry { tries: 1, wait: Duration::ZERO } };
+    let mut db = pool.acquire().await.expect("connection");
+    replay(&mut db, &source, now).await.expect("replay")
+}
+
+/// Set or end the owner's texting and all pauses through the actual API.
+async fn pause(pool: &PgPool, paused: bool) {
+    let mut db = pool.acquire().await.expect("connection");
+    for switch in [Switch::Texting, Switch::All] {
+        set_switch(&mut db, switch, paused, Actor::Owner(Uuid::from_u128(0xca5e))).await.expect("pause");
+    }
+}
+
+/// The real worker handler, registered, claimed and executed like outbox_sender.rs.
+async fn worker(pool: &PgPool, carrier: &Carrier, now: Timestamp) {
+    let clock = Arc::new(ManualClock::new(now));
+    let sender = OutboxSender::new((secret(), vault()), carrier.clone(), (SendingNumber::parse(FROM).ok(), None), clock.clone()).expect("sender");
+    let mut registry = Registry::new();
+    register_send_due(&mut registry, Arc::new(sender));
+    let mut db = pool.acquire().await.expect("connection");
+    schedule_send_due(&mut db, clock.now()).await.expect("schedule");
+    drop(db);
+    let owner = WorkerId::new(pool).await.expect("worker");
+    let tasks = claim(pool, owner, now, SignedDuration::from_secs(60), 50).await.expect("claim");
+    let mut ran = false;
+    for task in tasks.into_iter().filter(|t| t.kind == SEND_DUE_KIND) {
+        let outcome = registry.run(pool, clock.as_ref(), owner, task, Lease::WORKER).await.expect("run sender");
+        assert!(matches!(outcome, Outcome::Done), "sender completed");
+        ran = true;
+    }
+    assert!(ran, "sender handler actually ran");
+}
+
+/// Read terminal or held status without prescribing a new status spelling.
+async fn status(pool: &PgPool, id: Uuid) -> String {
+    sqlx::query_scalar("SELECT status FROM messaging.outbox WHERE id=$1").bind(id).fetch_one(pool).await.expect("status")
+}
+
+/// Assert both ambiguous rows were listed, not marked sent.
+fn listed(report: &ReplayReport, ids: [Uuid; 2]) {
+    assert_eq!(report.texts_marked, 0);
+    for id in ids {
+        assert!(report.items.contains(&ReplayItem { kind: ItemKind::TextAmbiguous, subject: id.to_string() }), "ambiguous row listed");
+    }
+}
+
+/// B01: worker after replay, then fresh connections and another replay/worker run.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn ambiguous_rows_never_reach_sender_even_after_second_replay(pool: PgPool) {
+    let app = app_pool(&pool).await;
+    let (who, conv) = contact(&app).await;
+    let ids = [queue(&app, who, conv, SAME).await, queue(&app, who, conv, SAME).await];
+    let good = queue(&app, who, conv, UNMATCHED).await;
+    let carrier = Carrier::new(SAME);
+    let first = at() + SignedDuration::from_mins(1);
+    pause(&app, true).await;
+    listed(&replay_once(&app, &carrier, first).await, ids);
+    pause(&app, false).await;
+    worker(&app, &carrier, first).await;
+    let first_count = carrier.count(SAME);
+    assert_eq!(status(&app, good).await, "sent", "eligible unmatched control");
+    app.close().await;
+    let app = app_pool(&pool).await;
+    let second = first + SignedDuration::from_mins(1);
+    pause(&app, true).await;
+    replay_once(&app, &carrier, second).await;
+    pause(&app, false).await;
+    worker(&app, &carrier, second).await;
+    assert_eq!(first_count, 0, "ambiguous attempts after first replay");
+    assert_eq!(carrier.count(SAME), 0, "ambiguous attempts after second replay");
+    assert_eq!(carrier.count(UNMATCHED), 1);
+}
+
+/// B01: ordinary direct claim/send path must also refuse ambiguity.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn ambiguous_rows_cannot_be_claimed_directly(pool: PgPool) {
+    let app = app_pool(&pool).await;
+    let (who, conv) = contact(&app).await;
+    let ids = [queue(&app, who, conv, SAME).await, queue(&app, who, conv, SAME).await];
+    let carrier = Carrier::new(SAME);
+    let now = at() + SignedDuration::from_mins(1);
+    listed(&replay_once(&app, &carrier, now).await, ids);
+    let mut db = app.acquire().await.expect("connection");
+    let v = vault();
+    let mut claimed = 0;
+    for id in ids {
+        let result = send_checked(&mut db, (&secret(), &carrier, &v), id, (To::Homeowner { vault: &v, relation: Relation::OpenRequest }, FROM), now).await;
+        if matches!(result, Ok(Some(_))) {
+            claimed += 1;
+        }
+    }
+    assert_eq!(claimed, 0, "held rows must not be claimed");
+    assert_eq!(carrier.count(SAME), 0);
+}
+
+/// B01 control: a unique match is marked sent; an unmatched row alone sends.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn unique_match_marked_and_unmatched_row_sends(pool: PgPool) {
+    let app = app_pool(&pool).await;
+    let (who, conv) = contact(&app).await;
+    let unique = queue(&app, who, conv, UNIQUE).await;
+    let unmatched = queue(&app, who, conv, UNMATCHED).await;
+    let carrier = Carrier::new(UNIQUE);
+    let now = at() + SignedDuration::from_mins(1);
+    let report = replay_once(&app, &carrier, now).await;
+    assert_eq!((report.texts_marked, report.texts_unsent), (1, 1));
+    assert!(report.items.is_empty());
+    assert_eq!(status(&app, unique).await, "sent");
+    worker(&app, &carrier, now).await;
+    assert_eq!(status(&app, unmatched).await, "sent");
+    assert_eq!(carrier.count(UNIQUE), 0);
+    assert_eq!(carrier.count(UNMATCHED), 1);
+}

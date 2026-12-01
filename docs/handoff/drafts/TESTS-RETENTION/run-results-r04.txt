@@ -1,0 +1,13 @@
+# TESTS-R04-FIX run on main 1829596 (overseer, Dec 1 2026 19:10Z)
+
+Local PostgreSQL 16, --test-threads=2; the rewritten file in app/server/tests/ compiles unchanged and matches both predictions: r04_jobless_text_expires red (a request-only text is not purged by day 1097), r04_fresh_draft_kept green.
+
+```
+test r04_jobless_text_expires ... FAILED
+test r04_fresh_draft_kept ... ok
+
+thread 'r04_jobless_text_expires' (8449) panicked at app/server/tests/retention_r04_jobless_text.rs:251:5:
+assertion `left == right` failed: jobless text expiry by day 1097
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.93s
+
+```

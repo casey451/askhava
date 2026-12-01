@@ -34377,7 +34377,8 @@
     "T938",
     "T940",
     "T941",
-    "T919"
+    "T919",
+    "T954"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -38913,7 +38914,19 @@
     "T901",
     "T926",
     "T934",
-    "T939"
+    "T939",
+    "T942",
+    "T943",
+    "T944",
+    "T945",
+    "T946",
+    "T947",
+    "T948",
+    "T949",
+    "T950",
+    "T951",
+    "T952",
+    "T953"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -57000,7 +57013,8 @@
     "D-6209",
     "D-6240",
     "D-6239",
-    "D-6292"
+    "D-6292",
+    "D-6322"
    ],
    "cites": [],
    "budget": {
@@ -57015,7 +57029,7 @@
    ],
    "branch": "claude/task/T862-conversation-email",
    "prompt": "kit/prompts/T862.md",
-   "acceptance": "The conversation address is sealed in its own table, read only by `picks` under the pick-code grant (its new reader, the only PickCode read of an email; `privacy.contact.email` stays unreadable under PickCode, with a test) and by her own-record read under `(PortalsHomeowner, OwnRecord)`, which T870 puts in her data copy; it is never filled from the quote page or the page pick and is purged with the contact; every existing test passes unchanged; two Opus review rounds. Only a cued address (INT-012's cue, English or Spanish) is taken; an uncued, forwarded or quoted address never is. The update-choice entry point keeps a bare address; a bare address anywhere else is never taken. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-2/conversation_email.rs.txt`), and the overseer ran them on main with a local PostgreSQL (does not compile on main: it uses the API this task adds, and its #[path] includes must follow link_reply.rs; `docs/handoff/drafts/TESTS-2/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6292 (Fable, replaces D-6240's quote rules and every reported-speech, forward and quote guard): the address is taken only when the WHOLE inbound message, after trimming, lowercasing and accent-folding, is exactly `[greeting][,.!]? cue [:]? address [.!]? [thanks[.!]?]` with tokens separated only by spaces, tabs or line feeds; greeting one of hi, hello, hey, hola, buenas, buenos dias, buenas tardes, buenas noches; cue one of my email is, my email address is, mi correo es, mi correo electronico es; exactly one well-formed address and exactly one `@` in the message; thanks one of thanks, thank you, gracias. Any other character anywhere refuses (zero-width and control characters are never stripped); a refusal writes no row and no capture audit and leaves the scrubbed text unchanged. Folding and lowercasing are only for matching the greeting, cue and thanks words; the address is taken from her original text, lowercased only, without one final `.` or `!`, and any non-ASCII character in the address refuses. The update-choice entry point keeps a bare address. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+   "acceptance": "The conversation address is sealed in its own table, read only by `picks` under the pick-code grant (its new reader, the only PickCode read of an email; `privacy.contact.email` stays unreadable under PickCode, with a test) and by her own-record read under `(PortalsHomeowner, OwnRecord)`, which T870 puts in her data copy; it is never filled from the quote page or the page pick and is purged with the contact; every existing test passes unchanged; two Opus review rounds. Only a cued address (INT-012's cue, English or Spanish) is taken; an uncued, forwarded or quoted address never is. The update-choice entry point keeps a bare address; a bare address anywhere else is never taken. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-2/conversation_email.rs.txt`), and the overseer ran them on main with a local PostgreSQL (does not compile on main: it uses the API this task adds, and its #[path] includes must follow link_reply.rs; `docs/handoff/drafts/TESTS-2/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6292 (Fable, replaces D-6240's quote rules and every reported-speech, forward and quote guard): the address is taken only when the WHOLE inbound message, after trimming, lowercasing and accent-folding, is exactly `[greeting][,.!]? cue [:]? address [.!]? [thanks[.!]?]` with tokens separated only by spaces, tabs or line feeds; greeting one of hi, hello, hey, hola, buenas, buenos dias, buenas tardes, buenas noches; cue one of my email is, my email address is, mi correo es, mi correo electronico es; exactly one well-formed address and exactly one `@` in the message; thanks one of thanks, thank you, gracias. Any other character anywhere refuses (zero-width and control characters are never stripped); a refusal writes no row and no capture audit and leaves the scrubbed text unchanged. Folding and lowercasing are only for matching the greeting, cue and thanks words; the address is taken from her original text, lowercased only, without one final `.` or `!`, and any non-ASCII character in the address refuses. The update-choice entry point keeps a bare address. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do. D-6322: attempt 4's code passed both reviews and every check but Coverage, which hit its 40-minute limit under runner contention (other Coverage runs at the same time took 31 to 32 minutes; `web_chat_after_code`, where the log stopped, passes in 4 seconds on the head): a chance failure, not a code fault. Attempt 5 keeps the reviewed head on `claude/task/T862-conversation-email` (4131c45): merge main, rerun the checks, change nothing else unless a check fails, and hand in."
   },
   {
    "id": "T863",
@@ -57957,7 +57971,9 @@
     "D-6037",
     "D-6039",
     "D-6221",
-    "D-6311"
+    "D-6311",
+    "D-6322",
+    "D-6323"
    ],
    "cites": [],
    "budget": {
@@ -57972,7 +57988,7 @@
    ],
    "branch": "claude/task/T892-web-update-store",
    "prompt": "kit/prompts/T892.md",
-   "acceptance": "Step 11a's state is stored once per request and a closed 11a is never asked again; one store writes the 'web_chat' update address, the channel (Email or Both) and her conversation address in the caller's one transaction, all or none; a malformed address stores nothing; an under-13 purge after a store leaves no row in `privacy.update_email` or `privacy.conversation_email`; no homeowner outbox row is queued; the new file is at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds. D-6221: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-11/web_update_store.rs.txt`); on main it does not compile only because it imports APIs that T862 and T874 add; align the calls, not the assertions (`docs/handoff/drafts/TESTS-11/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6311 (PF-NEXT8K, `docs/handoff/drafts/PF-NEXT8K/PF-NEXT8K-review.md`): K06: at this claim base the web opening still queues its consent text (T801 removes it later, and T801 waits for this task, so no new dependency): the draft fixture's absolute zero-outbox check becomes a captured baseline, and every T892 state or store operation and its page stop must add zero new homeowner outbox rows; the existing rows are kept, never deleted. K07: wire the draft's three panic adapters (`mark`, `has_mark`, `store`) to this task's real public API, exported through the shared intake `api.rs`/`lib.rs`, with no test-side SQL standing in for the writer, reader or store; tell interface and fixture failures apart from product assertion failures. K08: add a late-write failure (a test-created PostgreSQL trigger that fails after an earlier write lands): the combined store reports failure, the caller's rollback leaves both address tables and the channel unchanged (with a pre-existing valid row control), and a valid retry succeeds exactly once; the store opens no transaction of its own. Branch floor 95%."
+   "acceptance": "Step 11a's state is stored once per request and a closed 11a is never asked again; one store writes the 'web_chat' update address, the channel (Email or Both) and her conversation address in the caller's one transaction, all or none; a malformed address stores nothing; an under-13 purge after a store leaves no row in `privacy.update_email` or `privacy.conversation_email`; no homeowner outbox row is queued; the new file is at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds. D-6221: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-11/web_update_store.rs.txt`); on main it does not compile only because it imports APIs that T862 and T874 add; align the calls, not the assertions (`docs/handoff/drafts/TESTS-11/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6311 (PF-NEXT8K, `docs/handoff/drafts/PF-NEXT8K/PF-NEXT8K-review.md`): K06: at this claim base the web opening still queues its consent text (T801 removes it later, and T801 waits for this task, so no new dependency): the draft fixture's absolute zero-outbox check becomes a captured baseline, and every T892 state or store operation and its page stop must add zero new homeowner outbox rows; the existing rows are kept, never deleted. K07: wire the draft's three panic adapters (`mark`, `has_mark`, `store`) to this task's real public API, exported through the shared intake `api.rs`/`lib.rs`, with no test-side SQL standing in for the writer, reader or store; tell interface and fixture failures apart from product assertion failures. K08: add a late-write failure (a test-created PostgreSQL trigger that fails after an earlier write lands): the combined store reports failure, the caller's rollback leaves both address tables and the channel unchanged (with a pre-existing valid row control), and a valid retry succeeds exactly once; the store opens no transaction of its own. Branch floor 95%. D-6322 (Fable, CR-T862 E02, `docs/handoff/drafts/CR-T862/RULINGS.md`): the update-choice answer is kept only if, trimmed, it is one literal address with exactly one `@` and no `<`, `>` or whitespace; anything else is refused before `keep_conversation_address` is called, with no row and no audit; `  Zelda@Example.Invalid  ` is kept lowercased. ChatGPT's `docs/handoff/drafts/TESTS-FENCE/fence_e02_literal.rs.txt` (run red on T862's head) shows the privacy entry point itself still strips a display name; that entry point is fixed in the stage-6 lifecycle-fence task, so this task tests the refusal at its own caller. D-6323: a pre-claim implementation draft (ChatGPT DRAFTS-18, unrun) is in `docs/handoff/drafts/T892.md`; read it first; this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T878",
@@ -58141,7 +58157,8 @@
    "decisions": [
     "D-5996",
     "D-6115",
-    "D-6221"
+    "D-6221",
+    "D-6323"
    ],
    "cites": [],
    "budget": {
@@ -58156,7 +58173,7 @@
    ],
    "branch": "claude/task/T880-vault-readers-conversation-email",
    "prompt": "kit/prompts/T880.md",
-   "acceptance": "`cargo test -p askhava-security --test vault_readers` passes with the two new entries, and a planted source naming either read outside its allowed crate fails the scan; no existing entry or rule is weakened. D-6221: step 1 is done ahead. ChatGPT wrote this task's change to `tests/security/tests/vault_readers.rs` (`docs/handoff/drafts/TESTS-12/vault_readers.rs.txt`: the two T862 readers added to the scan list; 8 pass on main; `docs/handoff/drafts/TESTS-12/run-results-on-main.txt`); check the reader names against the merged T862. Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
+   "acceptance": "`cargo test -p askhava-security --test vault_readers` passes with the two new entries, and a planted source naming either read outside its allowed crate fails the scan; no existing entry or rule is weakened. D-6221: step 1 is done ahead. ChatGPT wrote this task's change to `tests/security/tests/vault_readers.rs` (`docs/handoff/drafts/TESTS-12/vault_readers.rs.txt`: the two T862 readers added to the scan list; 8 pass on main; `docs/handoff/drafts/TESTS-12/run-results-on-main.txt`); check the reader names against the merged T862. Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6323: a pre-claim implementation draft (ChatGPT DRAFTS-18, unrun) is in `docs/handoff/drafts/T880.md`; read it first; this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T881",
@@ -59368,7 +59385,8 @@
     "D-4726",
     "D-6047",
     "D-6223",
-    "D-6311"
+    "D-6311",
+    "D-6323"
    ],
    "cites": [],
    "budget": {
@@ -59383,7 +59401,7 @@
    ],
    "branch": "claude/task/T901-web-age-bar",
    "prompt": "kit/prompts/T901.md",
-   "acceptance": "`cargo test -p askhava-server --test web_age_bar` passes (the unverified-session cases fail on `main`); a stopped session can neither request nor check a code nor open a request, checked on the server; an under-13 stop keeps one marker row with no contact and deletes her other sessions on the web and SMS paths; TD-INT-43 passes unchanged; in `web_chat_stops.rs` only the TD-CON-36 session assertion at `:559` changes (row kept, no contact, flag set, D-6047); two Opus review rounds. D-6223: step 1 is done ahead. ChatGPT wrote this task's tests (`docs/handoff/drafts/TESTS-15/web_age_bar.rs.txt`; `docs/handoff/drafts/TESTS-15/web_chat_stops.rs.txt` with only the D-6047 assertion changed), and the overseer ran them on main with a local PostgreSQL (all new rows fail as expected; `docs/handoff/drafts/TESTS-15/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6311 (PF-NEXT8K, `docs/handoff/drafts/PF-NEXT8K/PF-NEXT8K-review.md`): K09: do not copy the TESTS-15 `web_chat_stops.rs` draft over the landed file: it predates T801 and would undo T801's assertions and tests; move in only the TD-CON-36 marker assertion (draft lines 559 to 568) into the landed function and keep every T801 line; copy `web_age_bar.rs` normally; rerun T801's tests and TD-INT-43 unchanged. K10: add a verified 13-to-17 stop vector (flag and retention as the privacy contract says, then message, send and check again: no Verify call, no new request, no new outbox, the exact age line) and repeat send and check on the detached under-13 marker (it stays detached), with a fresh-session success pin; the stop flag is checked before the existing Verified shortcut and re-read under the lock that opens a request; for a check started before the stop, use a blocked fake Verify and observed barriers, never sleeps, and keep T899's sender lock order."
+   "acceptance": "`cargo test -p askhava-server --test web_age_bar` passes (the unverified-session cases fail on `main`); a stopped session can neither request nor check a code nor open a request, checked on the server; an under-13 stop keeps one marker row with no contact and deletes her other sessions on the web and SMS paths; TD-INT-43 passes unchanged; in `web_chat_stops.rs` only the TD-CON-36 session assertion at `:559` changes (row kept, no contact, flag set, D-6047); two Opus review rounds. D-6223: step 1 is done ahead. ChatGPT wrote this task's tests (`docs/handoff/drafts/TESTS-15/web_age_bar.rs.txt`; `docs/handoff/drafts/TESTS-15/web_chat_stops.rs.txt` with only the D-6047 assertion changed), and the overseer ran them on main with a local PostgreSQL (all new rows fail as expected; `docs/handoff/drafts/TESTS-15/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6311 (PF-NEXT8K, `docs/handoff/drafts/PF-NEXT8K/PF-NEXT8K-review.md`): K09: do not copy the TESTS-15 `web_chat_stops.rs` draft over the landed file: it predates T801 and would undo T801's assertions and tests; move in only the TD-CON-36 marker assertion (draft lines 559 to 568) into the landed function and keep every T801 line; copy `web_age_bar.rs` normally; rerun T801's tests and TD-INT-43 unchanged. K10: add a verified 13-to-17 stop vector (flag and retention as the privacy contract says, then message, send and check again: no Verify call, no new request, no new outbox, the exact age line) and repeat send and check on the detached under-13 marker (it stays detached), with a fresh-session success pin; the stop flag is checked before the existing Verified shortcut and re-read under the lock that opens a request; for a check started before the stop, use a blocked fake Verify and observed barriers, never sleeps, and keep T899's sender lock order. D-6323: a pre-claim implementation draft (ChatGPT DRAFTS-18, unrun) is in `docs/handoff/drafts/T901.md`; read it first; this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T902",
@@ -60316,7 +60334,8 @@
    "decisions": [
     "D-6225",
     "D-6246",
-    "D-6239"
+    "D-6239",
+    "D-6323"
    ],
    "cites": [],
    "budget": {
@@ -60331,7 +60350,7 @@
    ],
    "branch": "claude/task/T935-photo-answer-bound-to-preview",
    "prompt": "kit/prompts/T935.md",
-   "acceptance": "`app/server/tests/photo_answer_binding.rs` passes against PostgreSQL: stale yes, stale remove, double yes and double remove act only on the viewed photo or are refused, the later photo stays unconfirmed and off the card; current-preview, wrong-job and card-already-shown controls hold; existing photo-answer posts in `photo_upload_route.rs` and `homeowner_portal.rs`'s form test gain only the previewed photo's field (D-6246 spec change); no assertion is removed or weakened, and a press without the field is refused; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6246: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-PORTALS/photo_answer_binding.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-PORTALS/run-results-on-main.txt`: every red vector fails on its assertion, every control passes). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+   "acceptance": "`app/server/tests/photo_answer_binding.rs` passes against PostgreSQL: stale yes, stale remove, double yes and double remove act only on the viewed photo or are refused, the later photo stays unconfirmed and off the card; current-preview, wrong-job and card-already-shown controls hold; existing photo-answer posts in `photo_upload_route.rs` and `homeowner_portal.rs`'s form test gain only the previewed photo's field (D-6246 spec change); no assertion is removed or weakened, and a press without the field is refused; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6246: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-PORTALS/photo_answer_binding.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-PORTALS/run-results-on-main.txt`: every red vector fails on its assertion, every control passes). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do. D-6323: a pre-claim implementation draft (ChatGPT DRAFTS-18, unrun) is in `docs/handoff/drafts/T935.md`; read it first; this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T936",
@@ -60382,7 +60401,8 @@
     "D-6225",
     "D-6246",
     "D-6239",
-    "D-6294"
+    "D-6294",
+    "D-6323"
    ],
    "cites": [],
    "budget": {
@@ -60397,7 +60417,7 @@
    ],
    "branch": "claude/task/T936-confirm-code-pick-challenge",
    "prompt": "kit/prompts/T936.md",
-   "acceptance": "`app/server/tests/confirm_code_pick_binding.rs` passes against PostgreSQL: a code sent for one pick reaches no Verify check, session, Confirm, charge or release on another pick, on the shared-inbox press and both link paths; five tries per challenge, resend keeps the count, replay refused; correct-pick and expired-link controls hold. Add, as additions only: a challenge-expiry vector, and five-try, resend and replay on the direct shared-inbox path. No existing test changes except D-6294's adaptations of `confirm_terms.rs` and `link_code_email.rs`; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6246: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-PORTALS/confirm_code_pick_binding.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-PORTALS/run-results-on-main.txt`: every red vector fails on its assertion, every control passes). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+   "acceptance": "`app/server/tests/confirm_code_pick_binding.rs` passes against PostgreSQL: a code sent for one pick reaches no Verify check, session, Confirm, charge or release on another pick, on the shared-inbox press and both link paths; five tries per challenge, resend keeps the count, replay refused; correct-pick and expired-link controls hold. Add, as additions only: a challenge-expiry vector, and five-try, resend and replay on the direct shared-inbox path. No existing test changes except D-6294's adaptations of `confirm_terms.rs` and `link_code_email.rs`; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6246: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-PORTALS/confirm_code_pick_binding.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-PORTALS/run-results-on-main.txt`: every red vector fails on its assertion, every control passes). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do. D-6323: a pre-claim implementation draft (ChatGPT DRAFTS-18, unrun) is in `docs/handoff/drafts/T936.md`; read it first; this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T937",
@@ -60922,7 +60942,8 @@
     "D-6194",
     "D-440",
     "D-6206",
-    "D-6222"
+    "D-6222",
+    "D-6323"
    ],
    "cites": [
     "app/intake/src/rules.rs:420",
@@ -60941,7 +60962,7 @@
    ],
    "branch": "claude/task/T924-vault-release-phone-and-grant-fixes",
    "prompt": "kit/prompts/T924.md",
-   "acceptance": "Every listed vector has an integration test in `tests/integration/tests/vault_phone_grant_review.rs` (TD-PICK-10, TD-PRIV-30, TD-INT-11) that passes: a name-and-address answer carrying a fake callback number never puts it in the sealed address, the release view or the read-back; a release read asking for `OnsiteContact` is refused; a phone-shaped `x-request-id` never appears in the request span (it is logged as `invalid`) while `req-42` still logs as itself; each finding is recorded in `docs/decisions.md` as fixed or as not a defect on main; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6206: step 1 is done ahead. ChatGPT wrote `tests/integration/tests/vault_phone_grant_review.rs` (kept as `docs/handoff/drafts/VAULT-TESTS/vault_phone_grant_review.rs.txt`), and the overseer ran it on main with a local PostgreSQL (V03 fails on every path tested (a callback survives into the stored address and the read-back), V10 (phone-shaped IDs reach the span) and V11 (the release grant still allows OnsiteContact) fail; the clean paid-release control passes; `docs/handoff/drafts/VAULT-TESTS/run-results-on-main.txt`). Copy it to the owned path, check every assertion and harness checkpoint against the spec and the findings, correct a test only toward the spec (never to make a defect pass; a fix that moves the lock may need the race checkpoint moved, see the draft's REVIEW.md), finish the BLOCKED vectors through seams the task adds (D-6222: V11 is met by the draft's `grant_for` refusal test plus the passing `v03_paid_release_clean_control`, which shows the real release read still works; no test mints a `ReleaseProof` against the database, D-1894), then fix the code until all pass. The goal, acceptance and TD rows win over the draft."
+   "acceptance": "Every listed vector has an integration test in `tests/integration/tests/vault_phone_grant_review.rs` (TD-PICK-10, TD-PRIV-30, TD-INT-11) that passes: a name-and-address answer carrying a fake callback number never puts it in the sealed address, the release view or the read-back; a release read asking for `OnsiteContact` is refused; a phone-shaped `x-request-id` never appears in the request span (it is logged as `invalid`) while `req-42` still logs as itself; each finding is recorded in `docs/decisions.md` as fixed or as not a defect on main; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6206: step 1 is done ahead. ChatGPT wrote `tests/integration/tests/vault_phone_grant_review.rs` (kept as `docs/handoff/drafts/VAULT-TESTS/vault_phone_grant_review.rs.txt`), and the overseer ran it on main with a local PostgreSQL (V03 fails on every path tested (a callback survives into the stored address and the read-back), V10 (phone-shaped IDs reach the span) and V11 (the release grant still allows OnsiteContact) fail; the clean paid-release control passes; `docs/handoff/drafts/VAULT-TESTS/run-results-on-main.txt`). Copy it to the owned path, check every assertion and harness checkpoint against the spec and the findings, correct a test only toward the spec (never to make a defect pass; a fix that moves the lock may need the race checkpoint moved, see the draft's REVIEW.md), finish the BLOCKED vectors through seams the task adds (D-6222: V11 is met by the draft's `grant_for` refusal test plus the passing `v03_paid_release_clean_control`, which shows the real release read still works; no test mints a `ReleaseProof` against the database, D-1894), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6323: a pre-claim implementation draft (ChatGPT DRAFTS-18, unrun) is in `docs/handoff/drafts/T924.md`; read it first; this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T925",
@@ -61036,7 +61057,8 @@
     "D-6222",
     "D-6238",
     "D-6239",
-    "D-6240"
+    "D-6240",
+    "D-6323"
    ],
    "cites": [
     "app/server/src/release_sink.rs:162",
@@ -61058,7 +61080,7 @@
    ],
    "branch": "claude/task/T925-vault-release-race-fixes",
    "prompt": "kit/prompts/T925.md",
-   "acceptance": "Every listed vector has a barrier integration test in `tests/integration/tests/vault_release_races.rs` (TD-PICK-59, TD-PICK-10, TD-CALL-05, TD-JOB-02) that passes, with no sleeps: no release, re-view plaintext or open masked line survives a cancel, close, dispute or demotion that committed first; each finding is recorded in `docs/decisions.md` as fixed or as not a defect on main with its test; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6206: step 1 is done ahead. ChatGPT wrote `tests/integration/tests/vault_release_races.rs` (kept as `docs/handoff/drafts/VAULT-TESTS/vault_release_races.rs.txt`), and the overseer ran it on main with a local PostgreSQL (every disqualifier-first race fails (V04: release proceeds after a committed cancel, close or dispute; V05: a view opens after demotion or refusal; V06: a masked line opens after finality) and every release-first order passes; `docs/handoff/drafts/VAULT-TESTS/run-results-on-main.txt`). Copy it to the owned path, check every assertion and harness checkpoint against the spec and the findings, correct a test only toward the spec (never to make a defect pass; a fix that moves the lock may need the race checkpoint moved, see the draft's REVIEW.md), finish the BLOCKED vectors through seams the task adds, then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6238 (V05): `released_view` pre-checks `viewable` on a bare connection, then acquires a second connection with a 2-second bound, opens a transaction, locks the pick row then the member row `FOR SHARE` (a new member share-lock read in `app/businesses/src/api.rs`, beside the API's other member reads; the 10-file limit keeps `team.rs` out), re-runs `viewable` on it, reads the vault on the first, bare connection (D-753 unchanged), then commits. Not viewable under the locks: NotFound, no vault read, no audit row. Second connection not acquired in the bound, or commit fails: an error, no plaintext, no lock held while waiting. A pool-of-one test pins this (error inside 5 seconds, audit count unchanged). Lock order payment, pick, job, member; the pick `FOR SHARE` statement lives in `released_view.rs` (`picks/models.rs` is not owned); the member lock read returns the seat the re-run `viewable` uses; the second connection runs `SET LOCAL lock_timeout = '2s'` so a row wait while holding the bare connection is bounded and fails closed; if commit fails after the vault read, its audit row stands and no plaintext is returned. Pool sizing note (N simultaneous re-views each hold one connection) goes in the picks `CLAUDE.md`. Lock order recorded in the picks and businesses `CLAUDE.md` and `docs/decisions.md`. The V05 checkpoint moves to the authorization lock (the disqualifier's open transaction is the barrier); no assertion changes. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+   "acceptance": "Every listed vector has a barrier integration test in `tests/integration/tests/vault_release_races.rs` (TD-PICK-59, TD-PICK-10, TD-CALL-05, TD-JOB-02) that passes, with no sleeps: no release, re-view plaintext or open masked line survives a cancel, close, dispute or demotion that committed first; each finding is recorded in `docs/decisions.md` as fixed or as not a defect on main with its test; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6206: step 1 is done ahead. ChatGPT wrote `tests/integration/tests/vault_release_races.rs` (kept as `docs/handoff/drafts/VAULT-TESTS/vault_release_races.rs.txt`), and the overseer ran it on main with a local PostgreSQL (every disqualifier-first race fails (V04: release proceeds after a committed cancel, close or dispute; V05: a view opens after demotion or refusal; V06: a masked line opens after finality) and every release-first order passes; `docs/handoff/drafts/VAULT-TESTS/run-results-on-main.txt`). Copy it to the owned path, check every assertion and harness checkpoint against the spec and the findings, correct a test only toward the spec (never to make a defect pass; a fix that moves the lock may need the race checkpoint moved, see the draft's REVIEW.md), finish the BLOCKED vectors through seams the task adds, then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6238 (V05): `released_view` pre-checks `viewable` on a bare connection, then acquires a second connection with a 2-second bound, opens a transaction, locks the pick row then the member row `FOR SHARE` (a new member share-lock read in `app/businesses/src/api.rs`, beside the API's other member reads; the 10-file limit keeps `team.rs` out), re-runs `viewable` on it, reads the vault on the first, bare connection (D-753 unchanged), then commits. Not viewable under the locks: NotFound, no vault read, no audit row. Second connection not acquired in the bound, or commit fails: an error, no plaintext, no lock held while waiting. A pool-of-one test pins this (error inside 5 seconds, audit count unchanged). Lock order payment, pick, job, member; the pick `FOR SHARE` statement lives in `released_view.rs` (`picks/models.rs` is not owned); the member lock read returns the seat the re-run `viewable` uses; the second connection runs `SET LOCAL lock_timeout = '2s'` so a row wait while holding the bare connection is bounded and fails closed; if commit fails after the vault read, its audit row stands and no plaintext is returned. Pool sizing note (N simultaneous re-views each hold one connection) goes in the picks `CLAUDE.md`. Lock order recorded in the picks and businesses `CLAUDE.md` and `docs/decisions.md`. The V05 checkpoint moves to the authorization lock (the disqualifier's open transaction is the barrier); no assertion changes. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do. D-6323: a pre-claim implementation draft (ChatGPT DRAFTS-18, unrun) is in `docs/handoff/drafts/T925.md`; read it first; this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T926",
@@ -61136,7 +61158,8 @@
     "D-6194",
     "D-6206",
     "D-6222",
-    "D-6311"
+    "D-6311",
+    "D-6323"
    ],
    "cites": [
     "app/privacy/src/scrub.rs:495",
@@ -61157,7 +61180,7 @@
    ],
    "branch": "claude/task/T926-vault-scrub-name-and-photo-token-fixes",
    "prompt": "kit/prompts/T926.md",
-   "acceptance": "Every listed vector has an integration test in `tests/integration/tests/vault_scrub_photo_review.rs` (TD-AI-01, TD-AI-19, TD-PRIV-17) that passes: a fake one-letter vault name never reaches the stand-in AI's recorded request unless AI-003 keeps it, `ScrubbedText`'s Debug output holds no words, a photo link opened after a purge or a delete is refused, and a live signed link opened without a session still serves its photo (D-6222: the draft's `v09_signed_out_replay_refused` becomes that pin); each finding is recorded in `docs/decisions.md` as fixed, as not a defect on main or as the spec's reading; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6206: step 1 is done ahead. ChatGPT wrote `tests/integration/tests/vault_scrub_photo_review.rs` (kept as `docs/handoff/drafts/VAULT-TESTS/vault_scrub_photo_review.rs.txt`), and the overseer ran it on main with a local PostgreSQL (V08 one-letter known name reaches the AI and ScrubbedText Debug shows its words, V09 an anonymous request with a live photo token gets the image; the age-word pin, the ordinary-name control and the purge and delete pins pass; check the Debug and bearer-link failures against the spec before fixing (either may be intended), and an intended behaviour becomes a pin under a logged decision; `docs/handoff/drafts/VAULT-TESTS/run-results-on-main.txt`). Copy it to the owned path, check every assertion and harness checkpoint against the spec and the findings, correct a test only toward the spec (never to make a defect pass; a fix that moves the lock may need the race checkpoint moved, see the draft's REVIEW.md), finish the BLOCKED vectors through seams the task adds, then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6311 (PF-NEXT8K, `docs/handoff/drafts/PF-NEXT8K/PF-NEXT8K-review.md`): K01: the name-filter change is limited to the minimum-length condition (and any other defect shown not to break them): the fixed age and school words (AI-003) and the English and Spanish opt-out, HELP and START words (D-2621, D-3276) stay unremoved; add fake vault-name pins drawn from the actual protected word lists with an ordinary-name positive control, and keep the consent and age suites unchanged. K02: per D-6222 the draft's anonymous live-signed-link case is a wrong assertion; correct it toward D-6222 as a pin (HTTP 200, the exact cleaned bytes `linked` returns, an image content type, one successful open audit), and add served negative cases for the same tokens after purge and after delete (404, no image bytes, no new successful open audit) beside the direct pins; no soft-delete field and no viewer-binding API."
+   "acceptance": "Every listed vector has an integration test in `tests/integration/tests/vault_scrub_photo_review.rs` (TD-AI-01, TD-AI-19, TD-PRIV-17) that passes: a fake one-letter vault name never reaches the stand-in AI's recorded request unless AI-003 keeps it, `ScrubbedText`'s Debug output holds no words, a photo link opened after a purge or a delete is refused, and a live signed link opened without a session still serves its photo (D-6222: the draft's `v09_signed_out_replay_refused` becomes that pin); each finding is recorded in `docs/decisions.md` as fixed, as not a defect on main or as the spec's reading; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6206: step 1 is done ahead. ChatGPT wrote `tests/integration/tests/vault_scrub_photo_review.rs` (kept as `docs/handoff/drafts/VAULT-TESTS/vault_scrub_photo_review.rs.txt`), and the overseer ran it on main with a local PostgreSQL (V08 one-letter known name reaches the AI and ScrubbedText Debug shows its words, V09 an anonymous request with a live photo token gets the image; the age-word pin, the ordinary-name control and the purge and delete pins pass; check the Debug and bearer-link failures against the spec before fixing (either may be intended), and an intended behaviour becomes a pin under a logged decision; `docs/handoff/drafts/VAULT-TESTS/run-results-on-main.txt`). Copy it to the owned path, check every assertion and harness checkpoint against the spec and the findings, correct a test only toward the spec (never to make a defect pass; a fix that moves the lock may need the race checkpoint moved, see the draft's REVIEW.md), finish the BLOCKED vectors through seams the task adds, then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6311 (PF-NEXT8K, `docs/handoff/drafts/PF-NEXT8K/PF-NEXT8K-review.md`): K01: the name-filter change is limited to the minimum-length condition (and any other defect shown not to break them): the fixed age and school words (AI-003) and the English and Spanish opt-out, HELP and START words (D-2621, D-3276) stay unremoved; add fake vault-name pins drawn from the actual protected word lists with an ordinary-name positive control, and keep the consent and age suites unchanged. K02: per D-6222 the draft's anonymous live-signed-link case is a wrong assertion; correct it toward D-6222 as a pin (HTTP 200, the exact cleaned bytes `linked` returns, an image content type, one successful open audit), and add served negative cases for the same tokens after purge and after delete (404, no image bytes, no new successful open audit) beside the direct pins; no soft-delete field and no viewer-binding API. D-6323: a pre-claim implementation draft (ChatGPT DRAFTS-18, unrun) is in `docs/handoff/drafts/T926.md`; read it first; this goal, acceptance and the TD rows win over it."
   },
   {
    "id": "T927",
@@ -61714,6 +61737,1239 @@
    "branch": "claude/task/T933-line-close-by-line-id",
    "prompt": "kit/prompts/T933.md",
    "acceptance": "`tests/integration/tests/line_close_generation.rs` (TD-CALL-05, TD-CALL-27) passes against PostgreSQL: a close queued for line A, run after A closed another way and line B opened for the same job, leaves B open and sends B's business no notice; the close queued for B closes B exactly once; a line assigned at `queued_at` or at `queued_at + 5 s` closes and one at `+ 6 s` stays open; a payload with no `queued_at` still closes the job's open line once and a malformed one closes nothing; `tests/integration/tests/line_close_paths.rs` passes unchanged; C08 recorded in `docs/decisions.md`; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6304: ChatGPT wrote this test file ahead (`docs/handoff/drafts/TESTS-CALLS/line_close_generation.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-CALLS/run-results-on-main.txt`: it compiles unchanged, every red fails on its assertion). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft; D-6239 applies to `budget.lines`."
+  },
+  {
+   "id": "T942",
+   "slug": "current-quote-eligibility",
+   "title": "quotes and picks: current trade eligibility and lawful handyman Confirm",
+   "goal": "Plan change D-6304 (Fable's CR-QJCL/CR-RETENTION rulings, Q02+Q03, a Gate C blocker). Centralize current per-job eligibility at quote submit/read-back, selection and Confirm (including retry, backup promotion and auto-confirm): use current Active account, holder, category and every candidate job type, current ROC class/freshness and agency attestation, not the historic card alone. Under D-6304 the quote mode controls: only a city-list-matched, current-standing handyman card for a catalog-allowed job, certified, total/top under $1,000, no permit, gas, smoke-alarm or fire-sprinkler work needs no ROC. All other ROC-category quotes retain D-4897 freshness. Recheck inside the transaction that admits the action, before charge, fee or notice. Use quote_rules/intake, picks place/backup and Confirm moves; keep refusals and positive controls. Fix the removed-ROC fixtures on unchanged main and observe the intended red assertions before changing product code. Files: `app/quotes/src/quote_rules.rs`, `app/quotes/src/intake.rs`, `app/quotes/src/api.rs`, `app/picks/src/service.rs`, `app/picks/src/backup_choice.rs`, `app/portals/src/confirm_moves.rs`, `app/server/tests/qjcl_q02_current_eligibility.rs`, `app/server/tests/qjcl_q03_handyman_confirm.rs`, `app/quotes/CLAUDE.md`. Fake data only. Update owned crate documentation; any necessary unowned edit is a PLAN GAP.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "quotes",
+   "deps": [
+    "T046",
+    "T054",
+    "T057",
+    "T075",
+    "T100",
+    "T126",
+    "T157",
+    "T186",
+    "T246",
+    "T247",
+    "T287",
+    "T293",
+    "T295",
+    "T318",
+    "T340",
+    "T341",
+    "T342",
+    "T344",
+    "T361",
+    "T382",
+    "T402",
+    "T453",
+    "T517",
+    "T564",
+    "T582",
+    "T654",
+    "T664",
+    "T689",
+    "T927"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "licensing",
+    "money",
+    "privacy",
+    "security"
+   ],
+   "owns": [
+    "app/quotes/src/quote_rules.rs",
+    "app/quotes/src/intake.rs",
+    "app/quotes/src/api.rs",
+    "app/picks/src/service.rs",
+    "app/picks/src/backup_choice.rs",
+    "app/portals/src/confirm_moves.rs",
+    "app/server/tests/qjcl_q02_current_eligibility.rs",
+    "app/server/tests/qjcl_q03_handyman_confirm.rs",
+    "app/quotes/CLAUDE.md"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/licensing.md",
+    "docs/spec/quotes-pick.md",
+    "docs/spec/fees.md",
+    "docs/handoff/drafts/CR-QJCL/CR-QJCL-findings.md",
+    "docs/handoff/drafts/CR-QJCL/RULINGS.md",
+    "docs/handoff/drafts/TESTS-QJCL/TESTS-QJCL-HANDOFF.md",
+    "docs/handoff/drafts/TESTS-QJCL/run-results-on-main.txt",
+    "docs/handoff/drafts/TESTS-QJCL/qjcl_q02_current_eligibility.rs.txt",
+    "docs/handoff/drafts/TESTS-QJCL/qjcl_q03_handyman_confirm.rs.txt"
+   ],
+   "requirements": [
+    "PICK-020",
+    "LIC-012",
+    "LIC-043",
+    "LIC-047",
+    "LIC-014",
+    "LIC-019",
+    "LIC-025",
+    "LIC-030",
+    "LIC-031"
+   ],
+   "tests": [
+    "TD-LIC-06",
+    "TD-LIC-08",
+    "TD-LIC-22",
+    "TD-LIC-33",
+    "TD-PICK-09",
+    "TD-PICK-70"
+   ],
+   "decisions": [
+    "D-6304",
+    "D-4897",
+    "D-5017",
+    "D-6239"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 9,
+    "lines": 600,
+    "context_pct": 34
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T942-current-quote-eligibility",
+   "prompt": "kit/prompts/T942.md",
+   "acceptance": "Paused pest and removed-class submit/Confirm refuse without a new quote, charge, release or notice; unaffected eligible trade and valid handyman Confirm succeed; all $1,000, missing certification, city mismatch, gas and permit controls refuse. The removed-ROC fixture is fixed: use ChatGPT's corrected `docs/handoff/drafts/TESTS-GATEC2/qjcl_q02_current_eligibility.rs.txt` (run on main, `TESTS-GATEC2/run-results-on-main.txt`: the paused-pest and removed-class vectors fail on their assertions, both controls pass) in place of the TESTS-QJCL copy. Exercise page/text/backup/auto-confirm through common admission, not just the helper. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `app/server/tests/qjcl_q02_current_eligibility.rs`, `app/server/tests/qjcl_q03_handyman_confirm.rs` pass. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-QJCL/qjcl_q02_current_eligibility.rs.txt`, `docs/handoff/drafts/TESTS-QJCL/qjcl_q03_handyman_confirm.rs.txt`), and the overseer ran them on main (`docs/handoff/drafts/TESTS-QJCL/run-results-on-main.txt`). Copy them to their owned paths, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+  },
+  {
+   "id": "T943",
+   "slug": "live-license-at-pick",
+   "title": "picks: wire one live ROC lookup into actual pick paths",
+   "goal": "Plan change D-6304 (Fable's CR-QJCL/CR-RETENTION rulings, Q01, a Gate C blocker). After T942, wire check_at_pick to the common production page, text and backup-promotion paths for actual ROC quote modes, using an injectable real LicenseSource at composition. One throttled live lookup before the pick commits, no row lock over external HTTP; revalidate current account, quote binding and eligibility under the commit lock. Active admits, Inactive refuses, Unknown uses the specified fresh daily Active fallback or wait/refusal. No fee, waiting pick, notice or charge on refusal; lawful handyman is not made ROC-dependent. Use service, backup and orchestration callers; preserve idempotent replays and the stored-only Confirm check. Any required stand-in edit is a separate harness plan gap. Files: `app/picks/src/service.rs`, `app/picks/src/backup_choice.rs`, `app/picks/src/confirm.rs`, `app/portals/src/pick_flow.rs`, `app/intake/src/text_pick_reply.rs`, `app/server/src/lib.rs`, `app/picks/src/api.rs`, `tests/integration/tests/qjcl_q01_live_lookup.rs`, `app/picks/CLAUDE.md`. Fake data only. Update owned crate documentation; any necessary unowned edit is a PLAN GAP.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "picks",
+   "deps": [
+    "T054",
+    "T055",
+    "T057",
+    "T063",
+    "T075",
+    "T100",
+    "T126",
+    "T134",
+    "T157",
+    "T187",
+    "T190",
+    "T197",
+    "T214",
+    "T246",
+    "T266",
+    "T287",
+    "T295",
+    "T318",
+    "T340",
+    "T341",
+    "T344",
+    "T361",
+    "T363",
+    "T371",
+    "T382",
+    "T402",
+    "T440",
+    "T441",
+    "T517",
+    "T564",
+    "T589",
+    "T654",
+    "T681",
+    "T689",
+    "T728",
+    "T741",
+    "T854",
+    "T863",
+    "T942"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "licensing",
+    "money",
+    "privacy",
+    "security"
+   ],
+   "owns": [
+    "app/picks/src/service.rs",
+    "app/picks/src/backup_choice.rs",
+    "app/picks/src/confirm.rs",
+    "app/portals/src/pick_flow.rs",
+    "app/intake/src/text_pick_reply.rs",
+    "app/picks/src/api.rs",
+    "tests/integration/tests/qjcl_q01_live_lookup.rs",
+    "app/picks/CLAUDE.md"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/licensing.md",
+    "docs/spec/quotes-pick.md",
+    "docs/handoff/drafts/CR-QJCL/RULINGS.md",
+    "docs/handoff/drafts/TESTS-QJCL/run-results-on-main.txt",
+    "docs/handoff/drafts/TESTS-QJCL/qjcl_q01_live_lookup.rs.txt"
+   ],
+   "requirements": [
+    "PICK-020",
+    "LIC-007",
+    "LIC-008"
+   ],
+   "tests": [
+    "TD-LIC-04",
+    "TD-LIC-28",
+    "TD-LIC-33",
+    "TD-PICK-09"
+   ],
+   "decisions": [
+    "D-6304",
+    "D-056",
+    "D-4897",
+    "D-6239"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 8,
+    "lines": 600,
+    "context_pct": 29
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T943-live-license-at-pick",
+   "prompt": "kit/prompts/T943.md",
+   "acceptance": "Keep passing pure pins. The page, text and backup production vectors are BLOCKED on main: add an injectable live-source seam, convert them into executable real-path tests (one lookup, fresh Active daily + live Inactive refuses; Active permits; Unknown with and without fresh daily Active; no side effects on refusal). Do not count pins as production proof. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `tests/integration/tests/qjcl_q01_live_lookup.rs` pass. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-QJCL/qjcl_q01_live_lookup.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-QJCL/run-results-on-main.txt`). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do. D-6323: to keep the prompt under its context limit, read on demand (not preloaded): `docs/handoff/drafts/CR-QJCL/CR-QJCL-findings.md` (Q01) and `docs/handoff/drafts/TESTS-QJCL/TESTS-QJCL-HANDOFF.md`. `app/server/src/lib.rs` is a shared path and is not preloaded (it is 158 KB): read and change only the composition function you need."
+  },
+  {
+   "id": "T944",
+   "slug": "accepted-quote-facts",
+   "title": "quotes: preserve accepted quote number and structured facts in both receipts",
+   "goal": "Plan change D-6304 (Fable's CR-QJCL/CR-RETENTION rulings, Q04+Q05, a Gate C blocker). Use persisted shown_number (never raw list position) for the accepted quote. Extend the accepted read model with the selected quote type, amount, stored structured facts, original words and visit part; carry them through the accepted page template and localized email without private contact details or another quote's facts. Reuse the existing fact reader and price/visit representation, and do not renumber when timestamps tie or quotes become unavailable. Files: `app/quotes/src/api.rs`, `app/portals/src/quote_page.rs`, `app/portals/templates/quote_page.html`, `app/intake/src/accepted_quote.rs`, `app/messaging/src/accepted_quote_email.rs`, `tests/integration/tests/qjcl_q04_receipt_number.rs`, `tests/integration/tests/qjcl_q05_receipt_facts.rs`, `app/quotes/CLAUDE.md`. Fake data only. Update owned crate documentation; any necessary unowned edit is a PLAN GAP.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "quotes",
+   "deps": [
+    "T052",
+    "T057",
+    "T075",
+    "T095",
+    "T100",
+    "T126",
+    "T203",
+    "T246",
+    "T294",
+    "T308",
+    "T384",
+    "T388",
+    "T393",
+    "T440",
+    "T441",
+    "T517",
+    "T608",
+    "T729",
+    "T846",
+    "T942"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "money",
+    "security"
+   ],
+   "owns": [
+    "app/quotes/src/api.rs",
+    "app/portals/src/quote_page.rs",
+    "app/portals/templates/quote_page.html",
+    "app/intake/src/accepted_quote.rs",
+    "app/messaging/src/accepted_quote_email.rs",
+    "tests/integration/tests/qjcl_q04_receipt_number.rs",
+    "tests/integration/tests/qjcl_q05_receipt_facts.rs",
+    "app/quotes/CLAUDE.md"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/quotes-pick.md",
+    "docs/spec/wording.md",
+    "docs/spec/privacy.md",
+    "docs/handoff/drafts/CR-QJCL/CR-QJCL-findings.md",
+    "docs/handoff/drafts/CR-QJCL/RULINGS.md",
+    "docs/handoff/drafts/TESTS-QJCL/TESTS-QJCL-HANDOFF.md",
+    "docs/handoff/drafts/TESTS-QJCL/run-results-on-main.txt",
+    "docs/handoff/drafts/TESTS-QJCL/qjcl_q04_receipt_number.rs.txt",
+    "docs/handoff/drafts/TESTS-QJCL/qjcl_q05_receipt_facts.rs.txt"
+   ],
+   "requirements": [
+    "PICK-008",
+    "PICK-042",
+    "PICK-040",
+    "PICK-054"
+   ],
+   "tests": [
+    "TD-PICK-04",
+    "TD-PICK-42",
+    "TD-PICK-64",
+    "TD-PICK-37"
+   ],
+   "decisions": [
+    "D-6304",
+    "D-244",
+    "D-493",
+    "D-3074",
+    "D-6239"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 8,
+    "lines": 440,
+    "context_pct": 23
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T944-accepted-quote-facts",
+   "prompt": "kit/prompts/T944.md",
+   "acceptance": "Tied received_at with reversed UUIDs keeps the selected shown number, business, price and original words in both surfaces. Nondefault trip fee, parts, permit, may_change, Spanish and visit part appear in the chosen receipt, including English/Spanish email, without PII; no-email control stays intact. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `tests/integration/tests/qjcl_q04_receipt_number.rs`, `tests/integration/tests/qjcl_q05_receipt_facts.rs` pass. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-QJCL/qjcl_q04_receipt_number.rs.txt`, `docs/handoff/drafts/TESTS-QJCL/qjcl_q05_receipt_facts.rs.txt`), and the overseer ran them on main (`docs/handoff/drafts/TESTS-QJCL/run-results-on-main.txt`). Copy them to their owned paths, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+  },
+  {
+   "id": "T945",
+   "slug": "retention-hold-handoff",
+   "title": "privacy: protect the final contact purge from source holds and lost handoffs",
+   "goal": "Plan change D-6304 (Fable's CR-QJCL/CR-RETENTION rulings, R01, a Gate C blocker). After T925, close the source-dispute/complaint to final contact-purge handoff gap. Make qualifying source commits and the final decision synchronize in the established retention-lock order, with a module-owned durable hold/fence and source visibility before a clear; no cross-schema reads or provider calls under locks. A held or pending decision must durably recheck (daily or reliable release event), not consume its last task as Settled. Respect the payment/pick/job ordering of T925 and T274; update lock documentation. Files: `app/payments/src/disputes.rs`, `app/payments/src/purge.rs`, `app/businesses/src/complaints.rs`, `app/businesses/src/complaint_holds.rs`, `app/privacy/src/purge.rs`, `app/intake/src/purge.rs`, `app/server/src/lib.rs`, `tests/integration/tests/retention_r01_hold_handoff.rs`, `app/intake/CLAUDE.md`. Fake data only. Update owned crate documentation; any necessary unowned edit is a PLAN GAP.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "intake",
+   "deps": [
+    "T057",
+    "T066",
+    "T075",
+    "T083",
+    "T092",
+    "T100",
+    "T126",
+    "T257",
+    "T274",
+    "T276",
+    "T293",
+    "T314",
+    "T367",
+    "T381",
+    "T398",
+    "T517",
+    "T600",
+    "T722",
+    "T729",
+    "T745",
+    "T757",
+    "T785",
+    "T862",
+    "T925",
+    "T942"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "compliance",
+    "money"
+   ],
+   "owns": [
+    "app/payments/src/disputes.rs",
+    "app/payments/src/purge.rs",
+    "app/businesses/src/complaints.rs",
+    "app/businesses/src/complaint_holds.rs",
+    "app/privacy/src/purge.rs",
+    "app/intake/src/purge.rs",
+    "app/server/src/lib.rs",
+    "tests/integration/tests/retention_r01_hold_handoff.rs",
+    "app/intake/CLAUDE.md"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/privacy.md",
+    "docs/spec/ops-recovery.md",
+    "docs/spec/lifecycle.md",
+    "docs/handoff/drafts/CR-RETENTION/CR-RETENTION-findings.md",
+    "docs/handoff/drafts/CR-QJCL/RULINGS.md",
+    "docs/handoff/drafts/TESTS-RETENTION/TESTS-RETENTION-HANDOFF.md",
+    "docs/handoff/drafts/TESTS-RETENTION/run-results-on-main.txt",
+    "docs/handoff/drafts/TESTS-RETENTION/retention_r01_hold_handoff.rs.txt"
+   ],
+   "requirements": [
+    "PRIV-007",
+    "PRIV-010"
+   ],
+   "tests": [
+    "TD-PRIV-03",
+    "TD-PRIV-18"
+   ],
+   "decisions": [
+    "D-6304",
+    "D-1799",
+    "D-1839",
+    "D-2152",
+    "D-6194",
+    "D-6239"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 9,
+    "lines": 600,
+    "context_pct": 44
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T945-retention-hold-handoff",
+   "prompt": "kit/prompts/T945.md",
+   "acceptance": "After the real recheck queues the handoff, commit a dispute or qualifying complaint first: contact remains; materialized hold after handoff keeps contact and releasing the hold eventually clears it through normal sweeps. No-hold control clears. Two connections and deterministic barriers, no sleeps. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `tests/integration/tests/retention_r01_hold_handoff.rs` pass. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-RETENTION/retention_r01_hold_handoff.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-RETENTION/run-results-on-main.txt`). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+  },
+  {
+   "id": "T946",
+   "slug": "explicit-delete-intake-data",
+   "title": "intake and portals: explicit deletion removes her answer/property rows",
+   "goal": "Plan change D-6304 (Fable's CR-QJCL/CR-RETENTION rulings, R02, a Gate C blocker). Add a module-owned explicit-delete API in intake and invoke it from delete_her_data within the existing deletion transaction. Remove intake_answer and property rows for every request of her contact and omit them from subsequent download. Retain only CON-022/PRIV-024 consent and opt-out evidence with sealed phone/suppression index, PRIV-010 ID-only ledger/payment/audit/terms records, and rows under active dispute/complaint hold; delete held rows when holds release through durable recheck. Preserve other homeowners, authorization and rollback. Do not reuse the child-only purge blindly. Files: `app/intake/src/purge.rs`, `app/intake/src/models.rs`, `app/intake/src/api.rs`, `app/portals/src/data_download.rs`, `app/privacy/src/purge.rs`, `app/server/tests/retention_r02_explicit_delete.rs`, `app/intake/CLAUDE.md`, `app/portals/CLAUDE.md`. Fake data only. Update owned crate documentation; any necessary unowned edit is a PLAN GAP.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "intake",
+   "deps": [
+    "T038",
+    "T039",
+    "T040",
+    "T043",
+    "T048",
+    "T049",
+    "T050",
+    "T057",
+    "T075",
+    "T087",
+    "T092",
+    "T100",
+    "T126",
+    "T156",
+    "T181",
+    "T208",
+    "T251",
+    "T257",
+    "T274",
+    "T276",
+    "T315",
+    "T346",
+    "T367",
+    "T411",
+    "T448",
+    "T517",
+    "T600",
+    "T729",
+    "T745",
+    "T757",
+    "T804",
+    "T820",
+    "T856",
+    "T862",
+    "T870",
+    "T873",
+    "T899",
+    "T939",
+    "T945"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "security",
+    "compliance"
+   ],
+   "owns": [
+    "app/intake/src/purge.rs",
+    "app/intake/src/models.rs",
+    "app/intake/src/api.rs",
+    "app/portals/src/data_download.rs",
+    "app/privacy/src/purge.rs",
+    "app/server/tests/retention_r02_explicit_delete.rs",
+    "app/intake/CLAUDE.md",
+    "app/portals/CLAUDE.md"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/privacy.md",
+    "docs/spec/consent.md",
+    "docs/spec/intake.md",
+    "docs/handoff/drafts/CR-RETENTION/CR-RETENTION-findings.md",
+    "docs/handoff/drafts/CR-QJCL/RULINGS.md",
+    "docs/handoff/drafts/TESTS-RETENTION/TESTS-RETENTION-HANDOFF.md",
+    "docs/handoff/drafts/TESTS-RETENTION/run-results-on-main.txt",
+    "docs/handoff/drafts/TESTS-RETENTION/retention_r02_explicit_delete.rs.txt"
+   ],
+   "requirements": [
+    "PRIV-011",
+    "PRIV-031",
+    "PRIV-010",
+    "PRIV-024",
+    "CON-022"
+   ],
+   "tests": [
+    "TD-PRIV-03",
+    "TD-PRIV-15",
+    "TD-PRIV-21",
+    "TD-PRIV-27"
+   ],
+   "decisions": [
+    "D-6304",
+    "D-3189",
+    "D-4765",
+    "D-6239"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 8,
+    "lines": 500,
+    "context_pct": 32
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T946-explicit-delete-intake-data",
+   "prompt": "kit/prompts/T946.md",
+   "acceptance": "Explicit authenticated delete clears all her non-held answer/property rows and subsequent download; other homeowner and retained legal evidence survive; a deliberately failed intermediate write rolls back all changes including confirmation. Add hold/release and multiple-request controls. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `app/server/tests/retention_r02_explicit_delete.rs` pass. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-RETENTION/retention_r02_explicit_delete.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-RETENTION/run-results-on-main.txt`). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+  },
+  {
+   "id": "T947",
+   "slug": "contact-lifecycle-fence",
+   "title": "privacy: deletion-generation fence for photos and conversation addresses",
+   "goal": "Plan change D-6304 (Fable's CR-QJCL/CR-RETENTION rulings, R03+E01+E03, a Gate C blocker). D-6322 (including the referenced D-5956 idempotence contract): use one durable deletion generation for per-contact vault writes. Capture generation at admission before asynchronous fetch/parse, take retention/homeowner locks in purge order and recheck at write commit, refusing stale work after committed explicit or retention delete; fresh authorized requests work. Fence picture fetch/upload/screened/concept object commits, and enqueue durable cleanup for any object already uploaded when refused. Conversation email rechecks generation and identical normalized address under lock: no second row or audit; privacy entry point also enforces E02 literal trim/one @/no angle brackets or whitespace before D-5997 shape check. Use a new migration for the generation. No provider call under a DB lock. T862 lands first, T878/T892 caller handles E02 per D-6322. Two-connection barriers, no sleeps. Files: `app/privacy/src/conversation_email.rs`, `app/privacy/src/photos.rs`, `app/privacy/src/media_fetch.rs`, `app/privacy/src/purge.rs`, `migrations/0231_privacy_deletion_generation.sql`, `tests/integration/tests/retention_r03_photo_write.rs`, `app/server/tests/fence_e01_lifecycle.rs`, `tests/integration/tests/fence_e03_idempotence.rs`, `app/privacy/CLAUDE.md`. Fake data only. Update owned crate documentation; any necessary unowned edit is a PLAN GAP.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "privacy",
+   "deps": [
+    "T057",
+    "T075",
+    "T090",
+    "T092",
+    "T100",
+    "T126",
+    "T212",
+    "T257",
+    "T273",
+    "T274",
+    "T276",
+    "T354",
+    "T517",
+    "T600",
+    "T674",
+    "T729",
+    "T757",
+    "T862",
+    "T878",
+    "T892",
+    "T899",
+    "T906",
+    "T926",
+    "T945",
+    "T946"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "security",
+    "compliance"
+   ],
+   "owns": [
+    "app/privacy/src/conversation_email.rs",
+    "app/privacy/src/photos.rs",
+    "app/privacy/src/media_fetch.rs",
+    "app/privacy/src/purge.rs",
+    "migrations/0231_privacy_deletion_generation.sql",
+    "tests/integration/tests/retention_r03_photo_write.rs",
+    "app/server/tests/fence_e01_lifecycle.rs",
+    "tests/integration/tests/fence_e03_idempotence.rs",
+    "app/privacy/CLAUDE.md",
+    "tests/integration/tests/fence_e02_literal.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/privacy.md",
+    "docs/spec/intake.md",
+    "docs/spec/quotes-pick.md",
+    "docs/handoff/drafts/CR-RETENTION/CR-RETENTION-findings.md",
+    "docs/handoff/drafts/CR-QJCL/RULINGS.md",
+    "docs/handoff/drafts/CR-T862/RULINGS.md",
+    "docs/handoff/drafts/TESTS-RETENTION/TESTS-RETENTION-HANDOFF.md",
+    "docs/handoff/drafts/TESTS-RETENTION/run-results-on-main.txt",
+    "docs/handoff/drafts/TESTS-RETENTION/retention_r03_photo_write.rs.txt",
+    "docs/handoff/drafts/TESTS-FENCE/TESTS-FENCE-HANDOFF.md",
+    "docs/handoff/drafts/TESTS-FENCE/run-results-on-T862.txt",
+    "docs/handoff/drafts/TESTS-FENCE/fence_e01_lifecycle.rs.txt",
+    "docs/handoff/drafts/TESTS-FENCE/fence_e03_idempotence.rs.txt",
+    "docs/handoff/drafts/CR-T862/CR-T862-findings.md",
+    "docs/handoff/drafts/TESTS-FENCE/fence_e02_literal.rs.txt"
+   ],
+   "requirements": [
+    "PRIV-007",
+    "PRIV-009",
+    "PRIV-011",
+    "PRIV-003",
+    "PRIV-001",
+    "PICK-029",
+    "INT-012",
+    "INT-038",
+    "INT-050"
+   ],
+   "tests": [
+    "TD-PRIV-03",
+    "TD-PRIV-18",
+    "TD-PRIV-04",
+    "TD-INT-59",
+    "TD-PICK-76"
+   ],
+   "decisions": [
+    "D-6304",
+    "D-6322",
+    "D-5997",
+    "D-1793",
+    "D-1841",
+    "D-6239"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 10,
+    "lines": 600,
+    "context_pct": 34
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T947-contact-lifecycle-fence",
+   "prompt": "kit/prompts/T947.md",
+   "acceptance": "Old admitted photo and email work after committed explicit delete/retention purge yields no row, readable address or new audit; object cleanup is durable; fresh controls pass. Concurrent identical first or replacement stores preserve the first row and one audit, different addresses replace. `tests/integration/tests/fence_e02_literal.rs` passes (ChatGPT's `docs/handoff/drafts/TESTS-FENCE/fence_e02_literal.rs.txt`, run on T862 head 4131c45: 6 red, literal control green); copy it unchanged first. Add child-stop and ordinary photo purge boundaries where supported. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `tests/integration/tests/retention_r03_photo_write.rs` pass. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-RETENTION/retention_r03_photo_write.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-RETENTION/run-results-on-main.txt`). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. `app/server/tests/fence_e01_lifecycle.rs`, `tests/integration/tests/fence_e03_idempotence.rs` pass. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-FENCE/fence_e01_lifecycle.rs.txt`, `docs/handoff/drafts/TESTS-FENCE/fence_e03_idempotence.rs.txt`), and the overseer ran them on T862 head 4131c45 (`docs/handoff/drafts/TESTS-FENCE/run-results-on-T862.txt`). Copy them to their owned paths, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+  },
+  {
+   "id": "T948",
+   "slug": "sibling-contact-retention",
+   "title": "intake: wait for every request sibling before clearing shared contact; R04 request-only texts expire",
+   "goal": "Plan change D-6304 (Fable's CR-QJCL/CR-RETENTION rulings, R05, a Gate C blocker). At the contact stage use the complete union of request_job and legacy conversation.job_id. A same-request sibling that is not final blocks the clear even if no purge task exists. All jobs must be final, each own 180-day deadline elapsed and holds cleared; recheck daily under retention/homeowner locks, including other live requests and pending/failed stages. Keep D-5553 first-job answer-bank retention policy unchanged (R06 accepted residual); R04 excluded pending a valid red test. Files: `app/intake/src/purge.rs`, `app/intake/src/models.rs`, `app/jobs/src/purge_events.rs`, `tests/integration/tests/retention_r05_sibling_contact.rs`, `app/intake/CLAUDE.md`. Fake data only. Update owned crate documentation; any necessary unowned edit is a PLAN GAP.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "intake",
+   "deps": [
+    "T038",
+    "T039",
+    "T040",
+    "T043",
+    "T048",
+    "T049",
+    "T050",
+    "T057",
+    "T075",
+    "T092",
+    "T100",
+    "T126",
+    "T156",
+    "T181",
+    "T208",
+    "T251",
+    "T274",
+    "T367",
+    "T517",
+    "T745",
+    "T856",
+    "T873",
+    "T945",
+    "T946",
+    "T947"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "compliance"
+   ],
+   "owns": [
+    "app/intake/src/purge.rs",
+    "app/intake/src/models.rs",
+    "app/jobs/src/purge_events.rs",
+    "tests/integration/tests/retention_r05_sibling_contact.rs",
+    "app/intake/CLAUDE.md",
+    "app/server/tests/retention_r04_jobless_text.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/privacy.md",
+    "docs/spec/intake.md",
+    "docs/spec/lifecycle.md",
+    "docs/handoff/drafts/CR-RETENTION/CR-RETENTION-findings.md",
+    "docs/handoff/drafts/CR-QJCL/RULINGS.md",
+    "docs/handoff/drafts/TESTS-RETENTION/TESTS-RETENTION-HANDOFF.md",
+    "docs/handoff/drafts/TESTS-RETENTION/run-results-on-main.txt",
+    "docs/handoff/drafts/TESTS-RETENTION/retention_r05_sibling_contact.rs.txt"
+   ],
+   "requirements": [
+    "PRIV-007",
+    "INT-032"
+   ],
+   "tests": [
+    "TD-PRIV-03",
+    "TD-PRIV-18",
+    "TD-INT-55"
+   ],
+   "decisions": [
+    "D-6304",
+    "D-1799",
+    "D-5553",
+    "D-5647",
+    "D-6239"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 6,
+    "lines": 320,
+    "context_pct": 21
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T948-sibling-contact-retention",
+   "prompt": "kit/prompts/T948.md",
+   "acceptance": "A live sibling prevents clear without a queued stage; different live request, pending sibling and hold controls keep contact; both final and individually aged/hold-free clear on a daily recheck. Add distinct close-date boundary; no change to answer-bank deadline policy. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `tests/integration/tests/retention_r05_sibling_contact.rs` pass. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-RETENTION/retention_r05_sibling_contact.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-RETENTION/run-results-on-main.txt`). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do. D-6323, R04 (RULINGS.md item 5, now run red): `app/server/tests/retention_r04_jobless_text.rs` passes: ChatGPT's `docs/handoff/drafts/TESTS-RETENTION/retention_r04_jobless_text.rs.txt` ran on main (`run-results-r04.txt`: `r04_jobless_text_expires` red, `r04_fresh_draft_kept` green); copy it unchanged, correct it only toward the spec, and give request-only descriptions and answers a three-year purge route in the owned purge code without touching a job's own retention."
+  },
+  {
+   "id": "T949",
+   "slug": "ambiguous-replay-hold",
+   "title": "recovery: ambiguous replay rows become durably non-sendable",
+   "goal": "Plan change D-6304 (Fable's Gate C rulings, B01, a Gate C blocker). For ambiguous replay matches (and refused matches still sendable), use a messaging-owned durable audited recovery hold, before recording replay success. Keep rows neither sent nor claimable by ordinary sender or direct send; preserve across restarts and repeated replay. Use a new migration for hold state; make both due selection and claim fail closed, with explicit operator adjudication required before release; already terminal rows unchanged. No temporary not_before or false sent mark. Keep replay reporting and unique/unmatched controls. Files: `app/recovery/src/replay.rs`, `app/messaging/src/replay_sent.rs`, `app/messaging/src/models.rs`, `app/messaging/src/service.rs`, `app/messaging/src/api.rs`, `migrations/0232_messaging_replay_hold.sql`, `tests/integration/tests/bsac_b01_replay_hold.rs`, `app/messaging/CLAUDE.md`, `app/recovery/CLAUDE.md`. Fake data only. Update owned crate documentation; any necessary unowned edit is a PLAN GAP.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "recovery",
+   "deps": [
+    "T028",
+    "T029",
+    "T057",
+    "T075",
+    "T093",
+    "T094",
+    "T100",
+    "T110",
+    "T126",
+    "T178",
+    "T356",
+    "T447",
+    "T470",
+    "T481",
+    "T517",
+    "T573",
+    "T580",
+    "T730",
+    "T793",
+    "T817",
+    "T922",
+    "T923"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "compliance",
+    "privacy",
+    "recovery"
+   ],
+   "owns": [
+    "app/recovery/src/replay.rs",
+    "app/messaging/src/replay_sent.rs",
+    "app/messaging/src/models.rs",
+    "app/messaging/src/service.rs",
+    "app/messaging/src/api.rs",
+    "migrations/0232_messaging_replay_hold.sql",
+    "tests/integration/tests/bsac_b01_replay_hold.rs",
+    "app/messaging/CLAUDE.md",
+    "app/recovery/CLAUDE.md"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/ops-recovery.md",
+    "docs/spec/messaging.md",
+    "docs/handoff/drafts/CR-BSAC/CR-BSAC-findings.md",
+    "docs/handoff/drafts/CR-QJCL/RULINGS.md",
+    "docs/handoff/drafts/TESTS-BSAC/TESTS-BSAC-HANDOFF.md",
+    "docs/handoff/drafts/TESTS-BSAC/run-results-on-main.txt",
+    "docs/handoff/drafts/TESTS-BSAC/bsac_b01_replay_hold.rs.txt"
+   ],
+   "requirements": [
+    "OPS-017",
+    "OPS-019"
+   ],
+   "tests": [
+    "TD-OPS-04"
+   ],
+   "decisions": [
+    "D-6304",
+    "D-2764",
+    "D-4005",
+    "D-6239"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 9,
+    "lines": 550,
+    "context_pct": 26
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T949-ambiguous-replay-hold",
+   "prompt": "kit/prompts/T949.md",
+   "acceptance": "Both ambiguous IDs reported and zero actual carrier attempts after replay and pause lift, direct claim refuses, durable across reopen/replay; uniquely matched marked sent and independently unmatched eligible row sends. Pin refused match and no false sent marker. Count attempts rather than deduplicated acceptances. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `tests/integration/tests/bsac_b01_replay_hold.rs` pass. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-BSAC/bsac_b01_replay_hold.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-BSAC/run-results-on-main.txt`). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+  },
+  {
+   "id": "T950",
+   "slug": "web-chat-code-send-caps",
+   "title": "intake: enforce separate durable web-chat code-send caps",
+   "goal": "Plan change D-6322 (Fable's Gate C rulings, B02, a Gate C blocker). D-6322: carry trusted client IP through the actual number/send route. Admit a code send only under separate durable web_chat.code_sends_per_ip (10 per IP/hour) and web_chat.code_sends_per_number (5 per canonical number/Arizona day, existing intake privacy key convention). Atomically enforce both before Verify, including simultaneous final permits; deny missing/untrusted IP safely and never log the phone. A refusal returns HTTP 200 with D-3744 codes-can't-be-sent-right-now copy and no Verify call. Keep portal counters separate (accepted combined residual 10 per number/day), opt-out checks and CSRF. Inject clock at route composition for deterministic boundary proofs. Files: `app/site/src/chat.rs`, `app/server/src/chat_codes.rs`, `app/server/src/lib.rs`, `app/intake/src/web_chat.rs`, `app/intake/src/limits.rs`, `app/server/tests/bsac_b02_code_send_limits.rs`, `app/intake/CLAUDE.md`, `app/site/CLAUDE.md`. Fake data only. Update owned crate documentation; any necessary unowned edit is a PLAN GAP.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "intake",
+   "deps": [
+    "T057",
+    "T075",
+    "T089",
+    "T100",
+    "T103",
+    "T126",
+    "T299",
+    "T317",
+    "T449",
+    "T489",
+    "T517",
+    "T593",
+    "T595",
+    "T645",
+    "T646",
+    "T649",
+    "T656",
+    "T801",
+    "T856",
+    "T858",
+    "T859",
+    "T860",
+    "T864",
+    "T866",
+    "T901",
+    "T939",
+    "T943",
+    "T945",
+    "T946",
+    "T948",
+    "T949"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "security",
+    "privacy",
+    "compliance"
+   ],
+   "owns": [
+    "app/site/src/chat.rs",
+    "app/server/src/chat_codes.rs",
+    "app/server/src/lib.rs",
+    "app/intake/src/web_chat.rs",
+    "app/intake/src/limits.rs",
+    "app/server/tests/bsac_b02_code_send_limits.rs",
+    "app/intake/CLAUDE.md",
+    "app/site/CLAUDE.md"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/security.md",
+    "docs/spec/intake.md",
+    "docs/spec/consent.md",
+    "docs/spec/quotes-pick.md",
+    "docs/handoff/drafts/CR-BSAC/CR-BSAC-findings.md",
+    "docs/handoff/drafts/CR-QJCL/RULINGS.md",
+    "docs/handoff/drafts/CR-T862/RULINGS.md",
+    "docs/handoff/drafts/TESTS-BSAC/TESTS-BSAC-HANDOFF.md",
+    "docs/handoff/drafts/TESTS-BSAC/run-results-on-main.txt",
+    "docs/handoff/drafts/TESTS-BSAC/bsac_b02_code_send_limits.rs.txt"
+   ],
+   "requirements": [
+    "SEC-014",
+    "PICK-055"
+   ],
+   "tests": [
+    "TD-SEC-02",
+    "TD-PICK-36"
+   ],
+   "decisions": [
+    "D-6304",
+    "D-6322",
+    "D-3744",
+    "D-6239"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 8,
+    "lines": 440,
+    "context_pct": 44
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T950-web-chat-code-send-caps",
+   "prompt": "kit/prompts/T950.md",
+   "acceptance": "Six provisional red vectors now have approved caps; both controls pass. Verify per-IP and per-canonical-number independently, same-number different sessions, last-permit concurrency, no provider on refusal, opt-out, missing-IP and Arizona day/hour reset with injected clock; portal quota untouched. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `app/server/tests/bsac_b02_code_send_limits.rs` pass. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-BSAC/bsac_b02_code_send_limits.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-BSAC/run-results-on-main.txt`). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+  },
+  {
+   "id": "T951",
+   "slug": "restore-append-only-grants",
+   "title": "recovery: restore checks all append-only tables and effective TRUNCATE",
+   "goal": "Plan change D-6304 (Fable's Gate C rulings, B03, a Gate C blocker). Expand and centralize the restore append-only inventory against current migrations and module contracts, including jobs.status_history and jobs.job_facts, and reject effective app-role UPDATE, DELETE or TRUNCATE on every protected table. Keep ownership/missing-object checks and failed monthly record. Add an inventory consistency pin within owned code; use disposable role-bootstrapped PostgreSQL 16 only, never actual production URLs. Files: `app/recovery/src/restore.rs`, `tests/recovery/tests/bsac_b03_restore_grants.rs`, `app/recovery/NOTES.md`, `app/recovery/CLAUDE.md`. Fake data only. Update owned crate documentation; any necessary unowned edit is a PLAN GAP.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "recovery",
+   "deps": [
+    "T057",
+    "T075",
+    "T100",
+    "T126",
+    "T510",
+    "T517",
+    "T648",
+    "T765",
+    "T949"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "security",
+    "recovery"
+   ],
+   "owns": [
+    "app/recovery/src/restore.rs",
+    "tests/recovery/tests/bsac_b03_restore_grants.rs",
+    "app/recovery/NOTES.md",
+    "app/recovery/CLAUDE.md"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/ops-recovery.md",
+    "docs/spec/security.md",
+    "docs/handoff/drafts/CR-BSAC/CR-BSAC-findings.md",
+    "docs/handoff/drafts/CR-QJCL/RULINGS.md",
+    "docs/handoff/drafts/TESTS-BSAC/TESTS-BSAC-HANDOFF.md",
+    "docs/handoff/drafts/TESTS-BSAC/run-results-on-main.txt",
+    "docs/handoff/drafts/TESTS-BSAC/bsac_b03_restore_grants.rs.txt"
+   ],
+   "requirements": [
+    "OPS-051",
+    "OPS-013"
+   ],
+   "tests": [
+    "TD-OPS-26",
+    "TD-SEC-34"
+   ],
+   "decisions": [
+    "D-6304",
+    "D-3155",
+    "D-6239"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 4,
+    "lines": 240,
+    "context_pct": 16
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T951-restore-append-only-grants",
+   "prompt": "kit/prompts/T951.md",
+   "acceptance": "Planted DELETE on jobs.status_history, UPDATE on jobs.job_facts and TRUNCATE on protected audit log fail restore and monthly record; clean migrated source passes. Inventory pin detects omissions; preserve role and missing object checks. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `tests/recovery/tests/bsac_b03_restore_grants.rs` pass. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-BSAC/bsac_b03_restore_grants.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-BSAC/run-results-on-main.txt`). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+  },
+  {
+   "id": "T952",
+   "slug": "safe-pg-command-urls",
+   "title": "recovery: reject secrets in database command argv",
+   "goal": "Plan change D-6304 (Fable's Gate C rulings, B04, a Gate C blocker). Extract one shared non-spawning strict database-command URL builder used by backup dump, monthly test restore and operator drill restore. Reject decoded credential-bearing query parameters, conflicting duplicates and unreviewed options with a fixed non-secret error; allow only reviewed non-secret options, no query database override of the throwaway target. Preserve percent-decoded userinfo password only in isolated child PGPASSWORD, never argv, logs or inherited environment. First extract the seam without sanitizer fix and register the draft tests; observe red/green, then repair. Files: `app/recovery/src/backup.rs`, `app/recovery/src/restore.rs`, `app/recovery/src/service.rs`, `app/recovery/src/api.rs`, `app/recovery/src/tests/mod.rs`, `app/recovery/src/tests/bsac_b04_command_args.rs`, `app/recovery/NOTES.md`, `app/recovery/CLAUDE.md`. Fake data only. Update owned crate documentation; any necessary unowned edit is a PLAN GAP.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "recovery",
+   "deps": [
+    "T057",
+    "T075",
+    "T100",
+    "T109",
+    "T126",
+    "T206",
+    "T510",
+    "T517",
+    "T648",
+    "T765",
+    "T781",
+    "T949",
+    "T951"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "security",
+    "recovery"
+   ],
+   "owns": [
+    "app/recovery/src/backup.rs",
+    "app/recovery/src/restore.rs",
+    "app/recovery/src/service.rs",
+    "app/recovery/src/api.rs",
+    "app/recovery/src/tests/mod.rs",
+    "app/recovery/src/tests/bsac_b04_command_args.rs",
+    "app/recovery/NOTES.md",
+    "app/recovery/CLAUDE.md"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/security.md",
+    "docs/spec/ops-recovery.md",
+    "docs/handoff/drafts/CR-BSAC/CR-BSAC-findings.md",
+    "docs/handoff/drafts/CR-QJCL/RULINGS.md",
+    "docs/handoff/drafts/TESTS-BSAC/TESTS-BSAC-HANDOFF.md",
+    "docs/handoff/drafts/TESTS-BSAC/run-results-on-main.txt",
+    "docs/handoff/drafts/TESTS-BSAC/bsac_b04_command_args.rs.txt"
+   ],
+   "requirements": [
+    "SEC-001",
+    "SEC-052"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-6304",
+    "D-6239"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 8,
+    "lines": 340,
+    "context_pct": 21
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T952-safe-pg-command-urls",
+   "prompt": "kit/prompts/T952.md",
+   "acceptance": "B04 is BLOCKED on main, not run. Extract non-spawning production command builders unchanged first, register the draft module, run its 12 vectors to observe red and positive controls green, then fix. No child/version probe is spawned; literal, encoded and combined query credentials never reach argv, userinfo password only in child env; approved non-secret options and target DB preserved. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `app/recovery/src/tests/bsac_b04_command_args.rs` pass. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-BSAC/bsac_b04_command_args.rs.txt`), but it was BLOCKED, not run (`docs/handoff/drafts/TESTS-BSAC/run-results-on-main.txt`). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do. No directly matching TD row identified; the stated acceptance vectors define completion."
+  },
+  {
+   "id": "T953",
+   "slug": "confirm-get-intent-cleanup",
+   "title": "portals: cancel an unconfirmed intent opened by GET after pick ends",
+   "goal": "Plan change D-6305 (Fable's Gate C rulings, Confirm GET, a Gate C blocker). D-6305 (1): after Confirm GET open_intent returns, reconcile a pick that ended during provider creation and cancel the unconfirmed intent through the existing payment ending contract and an idempotent provider-cancel seam in IntentStripe/intent_http and the adapter (the current trait has create and confirm only); persist an idempotent cleanup/retry obligation if provider state is uncertain. Never return a secret on GET or confirm the intent; do not cancel a live/charging/succeeded intent or weaken POST and off-session guards. Recheck finality after the provider call, no locks across network; preserve late-success reconciliation and normal live GET. T746 covers POST only. Files: `app/portals/src/confirm_pay.rs`, `app/payments/src/charge.rs`, `app/payments/src/payment_hold.rs`, `app/payments/src/intent_http.rs`, `app/adapters/src/payments.rs`, `app/server/tests/confirm_get_ended_intent.rs`, `app/portals/CLAUDE.md`, `app/payments/CLAUDE.md`. Fake data only. Update owned crate documentation; any necessary unowned edit is a PLAN GAP.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "portals",
+   "deps": [
+    "T057",
+    "T062",
+    "T075",
+    "T084",
+    "T100",
+    "T126",
+    "T132",
+    "T176",
+    "T189",
+    "T224",
+    "T232",
+    "T258",
+    "T260",
+    "T261",
+    "T263",
+    "T287",
+    "T335",
+    "T352",
+    "T359",
+    "T380",
+    "T405",
+    "T421",
+    "T440",
+    "T515",
+    "T517",
+    "T541",
+    "T623",
+    "T663",
+    "T664",
+    "T689",
+    "T746",
+    "T754",
+    "T810",
+    "T812",
+    "T854",
+    "T867",
+    "T871",
+    "T929",
+    "T936",
+    "T939",
+    "T942",
+    "T943",
+    "T946"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "money",
+    "security"
+   ],
+   "owns": [
+    "app/portals/src/confirm_pay.rs",
+    "app/payments/src/charge.rs",
+    "app/payments/src/payment_hold.rs",
+    "app/payments/src/intent_http.rs",
+    "app/adapters/src/payments.rs",
+    "app/server/tests/confirm_get_ended_intent.rs",
+    "app/portals/CLAUDE.md",
+    "app/payments/CLAUDE.md"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/fees.md",
+    "docs/spec/quotes-pick.md",
+    "docs/spec/lifecycle.md",
+    "docs/handoff/drafts/CR-QJCL/RULINGS.md",
+    "docs/handoff/drafts/PF-NEXT8J/PF-NEXT8J-review.md",
+    "docs/handoff/drafts/T746.md"
+   ],
+   "requirements": [
+    "FEE-047",
+    "PICK-020",
+    "PICK-048"
+   ],
+   "tests": [
+    "TD-FEE-32",
+    "TD-FEE-48",
+    "TD-PICK-70"
+   ],
+   "decisions": [
+    "D-6304",
+    "D-6305",
+    "D-6021"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 8,
+    "lines": 400,
+    "context_pct": 36
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T953-confirm-get-intent-cleanup",
+   "prompt": "kit/prompts/T953.md",
+   "acceptance": "Write a new deterministic GET-only barrier test before product fix: pause create, commit pick end, resume, assert cancellation/terminal cleanup once, no client secret, no confirm/charge/release. Live GET and POST/auto-confirm controls stay green; provider failure/retry and concurrent repeat GET do not duplicate intents or cancel valid ones. ChatGPT wrote it ahead: `docs/handoff/drafts/TESTS-GATEC2/confirm_get_ended_intent.rs.txt` (run on main, `TESTS-GATEC2/run-results-on-main.txt`: `get_ending_during_create_leaves_no_open_intent` red, five controls green); copy it to the owned path, correct it only toward the spec, and turn its BLOCKED remote-cancel assertion into a real one once the cancel exists. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it."
+  },
+  {
+   "id": "T954",
+   "slug": "ci-coverage-limit-and-rebalance",
+   "title": "ci (harness): Coverage gets a 60-minute limit with phase timings, and the SPLIT_TESTS partition moves slow tests out of Checks (CI-SPEED patches 01 and 02)",
+   "goal": "Plan change D-6323 (ChatGPT's CI-SPEED review, `docs/handoff/drafts/CI-SPEED/CI-SPEED-findings.md`). CI time is the build's critical path (Checks about 35 minutes, Coverage about 32 against a 40-minute limit), and on Dec 1 T862's attempt 4 was lost when Coverage hit 40 minutes under runner contention (D-6322). In `.github/workflows/ci.yml`: (1) apply patch 01 (`docs/handoff/drafts/CI-SPEED/01-guard-and-measure.diff.txt`): Coverage's `timeout-minutes` 40 becomes 60 (D-4969 raised it 25 to 40 on the same kind of evidence; D-5519 did the same for Checks), and the Rust cache hit, runner shape and build, test-compile and test-execution phase times are printed so the next change is measured; (2) apply patch 02 (`02-rebalance.diff.txt`): move the named slow tests from Checks into the existing SPLIT_TESTS complement run by 'Lint and slow tests' (D-3142's mechanism; every test still runs exactly once under the same command). Do not apply patch 03 or any sharding. No test is skipped, no check removed, the coverage universe, flags and floors (D-694) are unchanged. Add to `tests/test_ci_workflow.py` a pin for the 60-minute Coverage limit; every existing assertion stays. Update `docs/decisions.md`.",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T902"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness",
+    "security"
+   ],
+   "owns": [
+    ".github/workflows/ci.yml",
+    "tests/test_ci_workflow.py"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/handoff/drafts/CI-SPEED/CI-SPEED-findings.md"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-694",
+    "D-3142",
+    "D-4969",
+    "D-6322",
+    "D-6323"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 2,
+    "lines": 150,
+    "context_pct": 20
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T954-ci-coverage-limit-and-rebalance",
+   "prompt": "kit/prompts/T954.md",
+   "acceptance": "`python3 -m pytest tests/test_ci_workflow.py tests/test_ci_proven.py tests/test_workflow_shell.py` passes (ChatGPT ran the workflow contract tests with patches 01 and 02: 229 passed, `docs/handoff/drafts/CI-SPEED/contract-tests.txt`), with the new 60-minute pin failing against `main`; `test_the_split_tests_run_in_exactly_one_job_under_the_same_command` and `test_each_split_filter_names_a_test_that_exists` pass unchanged; the PR's own `Ci` run is green and its log shows the new phase timings; actionlint clean. The patches are unrun drafts: the goal and these checks win over them."
   }
  ]
 }
