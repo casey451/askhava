@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T15:13:29Z by runner 42de9f7da4f2 (actions).
+Updated 2026-12-01T15:14:48Z by runner 42de9f7da4f2 (actions).
 
 **Building: T849 in progress since 14:41Z; 736 of 873 done; week 65% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 736 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T849 claimed 14:41Z, lease until 17:56Z; lane 3: T923 claimed 14:10Z, lease until 18:07Z
+- **Lane:** lane 1: T849 claimed 14:41Z, lease until 17:56Z
 - **Week:** 65% used, 62.9M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:08Z, 5 min before this update
+- **Last run:** 15:08Z, 6 min before this update
 - **Keeper:** last ran 14:43Z, next wake 17:38Z
 
 ## Needs attention
@@ -19,13 +19,14 @@ Updated 2026-12-01T15:13:29Z by runner 42de9f7da4f2 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T923 | messaging and intake: CR-TEXT-RULES send-path and quiet-hour | MERGE_PENDING | 3 | 63 min | 15:13Z | Budget stop after the fix round. Reviewer 1 finding (fixed in c833f0e74, not re-reviewed): app/intake/src/handlers.rs te |
 | T919 | intake: the own-age stop keeps the lowest corrected tier and | done | 5 | 100 min | 14:25Z | Second reviewer (head 2da652121e445298fcb2769b9ef259897066e043) FINDINGS: new missed stops (child passes as adult; main  |
 | T893 | intake: the web page's ZIP step checks the chat session befo | done | 1 | 51 min | 13:34Z |  |
 | T941 | tests: J3's safe-mode STOP step counts opt-outs and confirma | done | 2 | 64 min | 12:57Z | PLAN GAP: outside ownership: kit/prompts/T941.md. The T941 edit rewrites tests/e2e/j3.ts:323 (`const mark = psql("SELECT |
 | T893 | intake: the web page's ZIP step checks the chat session befo | resync | 1 | 64 min | 12:29Z |  |
 | T912 | intake: the INT-038 age check reads every own-school and gra | done | 2 | 66 min | 11:44Z | Reviewer 2 on head 0388b99f3b32010b00b3deafbf63b7522e3e9132 ended FINDINGS: / 1. app/intake/src/age_school.rs:87: a clau |
 | T862 | privacy: the email she types in her own conversation is kept | BLOCKED | 3 | 46 min | 11:39Z | Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings: / 1. app/privacy/ |
-| T923 | messaging and intake: CR-TEXT-RULES send-path and quiet-hour | BLOCKED | 2 | 59 min | 11:10Z | Budget stop after the fix round. Reviewer 1 finding (fixed in c833f0e74, not re-reviewed): app/intake/src/handlers.rs te |
+| T923 | messaging and intake: CR-TEXT-RULES send-path and quiet-hour | BLOCKED | 2 | 59 min | 11:10Z |  |
 | T912 | intake: the INT-038 age check reads every own-school and gra | QUEUED | 1 | 39 min | 10:24Z |  |
 | T929 | payments and portals: CR-MONEY M01, a saved card's fingerpri | done | 1 | 92 min | 09:41Z |  |
 | T940 | tests: three pick text tests turn the stored Spanish switch  | done | 1 | 38 min | 09:24Z |  |
@@ -125,7 +126,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T849 (lease until 2026-12-01T17:56:41Z)
-- lane 3: T923 (lease until 2026-12-01T18:07:14Z)
 
 ## Last usage reading
-- {"task": "T919", "at": "2026-12-01T14:25:10Z", "output_tokens": 72444, "input_tokens": 229, "cache_creation_input_tokens": 279629, "cache_read_input_tokens": 6787797}
+- {"task": "T923", "at": "2026-12-01T15:13:26Z", "cache_creation_input_tokens": 106958, "input_tokens": 115, "output_tokens": 17368, "cache_read_input_tokens": 3013152}
