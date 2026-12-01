@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-01T21:31:15Z by runner e6131831dfe0 (actions).
+Updated 2026-12-01T21:34:02Z by runner 31ba91e1fb55 (actions).
 
 **Building: T734 in progress since 19:49Z; 742 of 886 done; week 68% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 742 of 886 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T734 claimed 19:49Z, lease until 00:31Z
-- **Week:** 68% used, 58.2M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:14Z, 16 min before this update
+- **Lane:** lane 1: T734 claimed 19:49Z, lease until 00:31Z; lane 3: T954 claimed 21:33Z, lease until 00:33Z
+- **Week:** 68% used, 56.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
+- **Last run:** 21:32Z, 1 min before this update
 - **Keeper:** last ran 21:03Z, next wake 21:23Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 10 problem(s) on tasks still to run (+378 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+372 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -80,8 +80,8 @@ Updated 2026-12-01T21:31:15Z by runner e6131831dfe0 (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 435 of 736 (59.1%) · partial 292 · unstarted 9
-**Tasks merged (throughput only):** 742 of 873
+**Requirements verified:** 394 of 736 (53.5%) · partial 333 · unstarted 9
+**Tasks merged (throughput only):** 742 of 886
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -90,26 +90,26 @@ Updated 2026-12-01T21:31:15Z by runner e6131831dfe0 (actions).
 | businesses | 30 | 27 | 1 | 58 |
 | calls | 9 | 16 | 0 | 25 |
 | consent | 19 | 16 | 0 | 35 |
-| fees | 19 | 33 | 0 | 52 |
+| fees | 16 | 36 | 0 | 52 |
 | intake | 11 | 32 | 1 | 44 |
 | job-cards | 15 | 9 | 0 | 24 |
-| licensing | 40 | 8 | 0 | 48 |
+| licensing | 24 | 24 | 0 | 48 |
 | lifecycle | 21 | 7 | 0 | 28 |
 | messaging | 24 | 21 | 0 | 45 |
-| ops-recovery | 36 | 17 | 1 | 54 |
-| privacy | 8 | 23 | 0 | 31 |
+| ops-recovery | 30 | 23 | 1 | 54 |
+| privacy | 4 | 27 | 0 | 31 |
 | quiet-hours | 4 | 5 | 0 | 9 |
-| quotes-pick | 35 | 21 | 0 | 56 |
+| quotes-pick | 26 | 30 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 21 | 31 | 3 | 55 |
+| security | 19 | 33 | 3 | 55 |
 | terms | 35 | 0 | 0 | 35 |
 | website | 29 | 1 | 0 | 30 |
-| wording | 31 | 1 | 0 | 32 |
+| wording | 30 | 2 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-01T18:55:27Z (week)): week: 135.8M used, 58.2M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-14T10:25:44Z.
+- Pacing (session_reading 2026-12-01T21:02:39Z (week)): week: 137.5M used, 56.5M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-15T02:14:57Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -125,6 +125,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T734 (lease until 2026-12-02T00:31:15Z)
+- lane 3: T954 (lease until 2026-12-02T00:33:55Z)
 
 ## Last usage reading
 - {"task": "T657", "at": "2026-12-01T20:48:56Z", "cache_read_input_tokens": 3066483, "input_tokens": 148, "output_tokens": 26410, "cache_creation_input_tokens": 161330}

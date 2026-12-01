@@ -13014,3 +13014,4 @@
 - 2026-12-01T21:12:23Z runner e6131831dfe0 (actions): {}
 - 2026-12-01T21:13:52Z runner e6131831dfe0 (actions): {}
 - 2026-12-01T21:31:15Z runner e6131831dfe0 (actions): {}
+- 2026-12-01T21:34:02Z runner 31ba91e1fb55 (actions): {"T954": "QUEUED -> IN_PROGRESS"}; T954 estimated 421k tokens (calibrated); week has 56.5M left (no five-hour budget, D-3056) after 1.5M still running in another lane (session_reading 2026-12-01T21:02:39Z (week)); claimed
