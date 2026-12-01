@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T19:57:09Z by runner b1c8803d6580 (actions).
+Updated 2026-12-01T20:09:20Z by runner 1a936dfd676d (actions).
 
 **Building: T734 in progress since 19:49Z; 741 of 886 done; week 67% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 741 of 886 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T734 claimed 19:49Z, lease until 22:52Z; lane 2: T657 claimed 19:07Z, lease until 22:57Z; lane 3: T849 claimed 19:06Z, lease until 22:51Z
+- **Lane:** lane 1: T734 claimed 19:49Z, lease until 22:52Z; lane 2: T657 claimed 19:07Z, lease until 23:09Z; lane 3: T849 claimed 19:06Z, lease until 22:51Z
 - **Week:** 67% used, 58.2M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 19:56Z, 0 min before this update
+- **Last run:** 19:57Z, 11 min before this update
 - **Keeper:** last ran 18:56Z, next wake 19:16Z
 
 ## Needs attention
@@ -58,6 +58,7 @@ Updated 2026-12-01T19:57:09Z by runner b1c8803d6580 (actions).
 | T917 | privacy: the scrubber's age guard never lets a phone or addr | done | 2 | 90 min | 20:12Z | Reviewer 2 on head 01222a4bc7afb6c4a84712392fa72ad423ae249f: both earlier findings fixed, but two new findings: / 1. app |
 
 ### Plan and harness merges on main
+- 20:03Z Plan: PF-NEXT8L, T863 widened, migrations renumbered, DRAFTS-19 (D-6325) (#1665)
 - 19:55Z Plan: T862 a5 (D-6322); Gate C tasks, CI speed, DRAFTS-18 (D-6323); four lanes (D-6324) (#1663)
 - 17:45Z Plan: T849 a9 (D-6303); TESTS-CALLS and review rulings (D-6304); PF-NEXT8J (D-6305); PF-NEXT8K (D-6311) (#1656)
 - 12:54Z Plan: PF-NEXT8I fixes, T862 allowlist, T923 finish plan, STEPUP closed (D-6292 to D-6297) (#1649)
@@ -125,7 +126,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T734 (lease until 2026-12-01T22:52:19Z)
-- lane 2: T657 (lease until 2026-12-01T22:57:09Z)
+- lane 2: T657 (lease until 2026-12-01T23:09:20Z)
 - lane 3: T849 (lease until 2026-12-01T22:51:09Z)
 
 ## Last usage reading
