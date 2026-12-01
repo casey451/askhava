@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-01T07:25:07Z by runner 3d7414e09e7c (actions).
+Updated 2026-12-01T07:28:59Z by runner bb63b4abb7c5 (actions).
 
 **Building: T937 in progress since 05:52Z; 728 of 873 done; week 62% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,13 @@ Updated 2026-12-01T07:25:07Z by runner 3d7414e09e7c (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T937 claimed 05:52Z, lease until 10:05Z; lane 3: T928 claimed 06:43Z, lease until 09:58Z
 - **Week:** 62% used, 69.6M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 07:08Z, 16 min before this update
+- **Last run:** 07:25Z, 3 min before this update
 - **Keeper:** last ran 07:08Z, next wake 10:01Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 6 problem(s) on tasks still to run (+373 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+373 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -45,7 +45,6 @@ Updated 2026-12-01T07:25:07Z by runner 3d7414e09e7c (actions).
 | T888 | runner (harness): the runner runs E2e and Ally at hand-in wh | done | 1 | 69 min | 12:23Z |  |
 | T911 | privacy: the street, house and code scans never cross a sent | done | 1 | 71 min | 10:35Z |  |
 | T914 | runner (harness): a merged pull request's run hands over to  | done | 1 | 35 min | 08:43Z |  |
-| T905 | privacy: the scrubber never cuts a stated age after "I'm" as | done | 1 | 58 min | 07:27Z |  |
 
 ### Plan and harness merges on main
 - 05:58Z Plan: T941 counts J3's STOP by delta; T849 waits for it (D-6254) (#1636)
