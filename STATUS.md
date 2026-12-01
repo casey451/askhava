@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T08:39:36Z by runner 3d7414e09e7c (actions).
+Updated 2026-12-01T08:40:35Z by runner 390871cedd8e (actions).
 
 **Building: T929 in progress since 08:09Z; 729 of 873 done; week 63% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 729 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T929 claimed 08:09Z, lease until 11:22Z
+- **Lane:** lane 3: T929 claimed 08:09Z, lease until 11:40Z
 - **Week:** 63% used, 69.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 08:39Z, 0 min before this update
+- **Last run:** 08:40Z, 0 min before this update
 - **Keeper:** last ran 08:39Z, next wake 08:59Z
 
 ## Needs attention
@@ -19,7 +19,7 @@ Fix: keep main's boundary too (read_unit also returns the end before the tail, o
 Prior round's finding (tengo ... meses old) is fixed. but|pero with actually|really|en realidad in any pairing (D-6210) judged correct.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 6 problem(s) on tasks still to run (+373 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+373 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -122,7 +122,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T929 (lease until 2026-12-01T11:22:19Z)
+- lane 3: T929 (lease until 2026-12-01T11:40:35Z)
 
 ## Last usage reading
 - {"task": "T919", "at": "2026-12-01T08:36:39Z", "input_tokens": 244, "output_tokens": 85289, "cache_read_input_tokens": 8129210, "cache_creation_input_tokens": 269605}
