@@ -2,13 +2,13 @@
  "lease": {
   "task": "T919",
   "session": "actions-46558908430",
-  "expires": "2026-12-01T05:44:41Z"
+  "expires": "2026-12-01T05:55:36Z"
  },
  "leases": {
   "1": {
    "task": "T919",
    "session": "actions-46558908430",
-   "expires": "2026-12-01T05:44:41Z",
+   "expires": "2026-12-01T05:55:36Z",
    "lane": "1"
   },
   "2": {
@@ -24,7 +24,7 @@
   "7": null,
   "fix": null
  },
- "seq": 12460,
- "runner_sha": "47db8740a6f2d1a8376d10f99137f5f73fe2e8d9",
- "starter": "manual"
+ "seq": 12461,
+ "runner_sha": "15cd2749977271ffcfb3faeb250c3803bb449f0d",
+ "starter": "actions"
 }
