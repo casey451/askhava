@@ -38,6 +38,7 @@ use crate::optout_email::{
     OptOutEmailSender, queue_optout_confirmation_email, queue_optout_wrote_again,
 };
 use crate::rules::{self, CONFIRMATION_TEMPLATE, Classified, ProviderKeyword};
+use crate::sender_pending::sender_line;
 use crate::service::{self, NewText, Relation, To};
 use crate::templates::{Language, Registry};
 
@@ -220,7 +221,8 @@ async fn apply_inbound(
 ) -> Result<Outcome, OutboxError> {
     let digests = digests(vault, msg.phone)?;
     let mut tx = db.begin().await.map_err(|_| OutboxError::Database)?;
-    record_contact(&mut tx, msg, now).await?;
+    let sender = reply_recipient(&mut tx, vault, msg).await?;
+    record_contact(&mut tx, (msg, sender), now).await?;
     lock_number(&mut tx, &digests).await?;
     let listed = models::listing(&mut tx, &digests).await?.is_some();
     let outcome = match rules::classify_detected(detected, msg.provider) {
@@ -239,7 +241,7 @@ async fn apply_inbound(
             let spanish = detected.is_some_and(rules::Detected::spanish);
             let answered = (by_provider, listed || !added);
             let (confirmation, email) =
-                confirm(&mut tx, secret, msg, (event, spanish, answered)).await?;
+                confirm(&mut tx, secret, (msg, sender), (event, spanish, answered)).await?;
             Outcome::OptedOut {
                 confirmation,
                 email,
@@ -343,18 +345,36 @@ async fn opted_out_after(
     .map_err(|_| OutboxError::Database)
 }
 
-/// Records which vault contact sent inbound text `msg`, once (a resent delivery adds nothing): the
-/// inbound half of the CON-022 five-year clock, read by `messaging.last_message_at` (D-3155).
+/// TXT-035, CON-009, CON-018, D-6192 TR-05, TR-16: who a reply to `msg` goes to: a homeowner's
+/// vault contact, or for a business phone the line it wrote from, found from its number in the
+/// sender directory (`sender_line`), since `msg.contact` names only the business and the outbox
+/// sender expires a business row that names no line; the business ID when no line matches.
+async fn reply_recipient(
+    db: &mut PgConnection,
+    vault: &Vault,
+    msg: &InboundText<'_>,
+) -> Result<Uuid, OutboxError> {
+    if msg.relation != Relation::Business {
+        return Ok(msg.contact);
+    }
+    let line = sender_line(db, vault, msg.phone).await?;
+    Ok(line.map_or(msg.contact, |(_, line)| line))
+}
+
+/// Records who sent inbound text `msg`, once (a resent delivery adds nothing): `sender`, her vault
+/// contact (the inbound half of the CON-022 five-year clock, read by `messaging.last_message_at`,
+/// D-3155) or a business phone's line ([`reply_recipient`]), which `keywords::reply_to_help` reads
+/// back to address the HELP reply (D-6192 TR-16).
 async fn record_contact(
     tx: &mut PgConnection,
-    msg: &InboundText<'_>,
+    (msg, sender): (&InboundText<'_>, Uuid),
     now: Timestamp,
 ) -> Result<(), OutboxError> {
     sqlx::query!(
         "INSERT INTO messaging.inbox_contact (inbox_id, contact_id, received_at) \
          VALUES ($1, $2, $3) ON CONFLICT (inbox_id) DO NOTHING",
         msg.inbox_id,
-        msg.contact,
+        sender,
         now.to_sqlx() as _
     )
     .execute(tx)
@@ -367,12 +387,13 @@ async fn record_contact(
 /// already or by a concurrent opt-out (`answered.1`, a repeat); while texting is paused or the
 /// line is closed, the email for every new opt-out, a provider word included, since CON-030 makes
 /// no word-type exception (`(None, true)`, D-3479); else none when the provider answered
-/// (`answered.0`), or the CON-009 text queued once under opt-out `event`, in Spanish for a
-/// Spanish phrase: `(Some(row), false)`.
+/// (`answered.0`), or the CON-009 text queued once under opt-out `event` to `to` (her contact, or
+/// a business phone's own line, D-6192 TR-05), in Spanish for a Spanish phrase: `(Some(row),
+/// false)`.
 async fn confirm(
     db: &mut PgConnection,
     secret: &SecretString,
-    msg: &InboundText<'_>,
+    (msg, to): (&InboundText<'_>, Uuid),
     (event, spanish, (by_provider, repeat)): (Uuid, bool, (bool, bool)),
 ) -> Result<(Option<Uuid>, bool), OutboxError> {
     if repeat {
@@ -391,7 +412,7 @@ async fn confirm(
     let text = NewText {
         template_id: CONFIRMATION_TEMPLATE,
         subject: &[event],
-        recipient: msg.contact,
+        recipient: to,
         relation: msg.relation,
         body: &body.body,
     };
