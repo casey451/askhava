@@ -45,6 +45,7 @@ use askhava_core::api::{
 use askhava_jobs::api::{JobRow, JobStatus, current, job_number, move_to, restart_timer};
 use askhava_messaging::api::{
     HelpNotice, Language, NewText, Relation, enqueue, last_text, queue_help_notice, render,
+    spanish_switch,
 };
 use askhava_ops::api::{
     Actor, Asker, HelpLimits, HelpOpened, NewAlert, Severity, help_keyword_recent,
@@ -356,7 +357,9 @@ async fn close_if_done(
 
 /// Queues `template` about the job to the request's homeowner, only when the consent guard lets
 /// a request text go: her own `sms` record, or T856's chat exemption for a `web_chat`-only request
-/// (CON-007, CON-021, D-419, D-5848), in the request's language.
+/// (CON-007, CON-021, D-419, D-5848), in the request's language while the stored "Spanish
+/// conversations" switch is on (TXT-002, TXT-039, D-6192 TR-15: `render` keeps Spanish when off
+/// only for a `spanish_stays_on` template), so a Spanish request gets English once it is off.
 async fn tell(
     db: &mut PgConnection,
     secret: &SecretString,
@@ -374,7 +377,7 @@ async fn tell(
         .map_err(|_| IntakeError::Job)?
         .to_string();
     let language = language_from_code(&code);
-    let spanish = language == Language::Es;
+    let spanish = language == Language::Es && spanish_on(db).await?;
     let body = render(template, language, spanish, &[("job", &number)])
         .map_err(|_| IntakeError::Template)?
         .body;
@@ -382,6 +385,14 @@ async fn tell(
     queue_body(db, secret, to, &[wait.job], &body)
         .await
         .map(Some)
+}
+
+/// TXT-039, D-6192 TR-15: whether the stored "Spanish conversations" switch is on now.
+async fn spanish_on(db: &mut PgConnection) -> Result<bool, IntakeError> {
+    spanish_switch(db)
+        .await
+        .map(|switch| switch.is_on())
+        .map_err(|_| IntakeError::Database)
 }
 
 /// Queues `body` from `template` to the request's homeowner `recipient` about `subject`

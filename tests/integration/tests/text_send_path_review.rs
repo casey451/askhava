@@ -27,13 +27,14 @@ use tower::ServiceExt;
 use askhava_businesses::api::{ConsentChannel, add_owner, create, may_text, record_consent};
 use askhava_core::api::IdSecret;
 use askhava_intake::api::{
-    JobStart, JobTextKeys, JobTextStep, Opened, begin_job, job_text_step, parse_job_text,
+    JobStart, JobTextKeys, JobTextStep, NO_REPLY_KIND, NoReply, Opened, REMINDER_TEMPLATE, Wait,
+    begin_job, job_text_step, no_reply_step, parse_job_text,
 };
-use askhava_jobs::api::{JobStatus, TEXT_KIND, first_quote, move_to};
+use askhava_jobs::api::{JobStatus, TEXT_KIND, first_quote, job_number, move_to};
 use askhava_messaging::api::{
-    CONFIRMATION_TEMPLATE, Exemption, HELP_TEMPLATE, LinePhones, NewText, PhoneUnread, Relation,
-    RevokeChannel, SendChecks, To, enqueue, enqueue_exempt, send, sender_add, suppress,
-    turn_spanish_off,
+    CONFIRMATION_TEMPLATE, Exemption, HELP_TEMPLATE, Language, LinePhones, NewText, PhoneUnread,
+    Relation, RevokeChannel, SendChecks, To, enqueue, enqueue_exempt, render, send, sender_add,
+    suppress, turn_spanish_off,
 };
 use askhava_messaging::api::{
     SpanishRecords, spanish_switch, spanish_template_versions, turn_spanish_on,
@@ -637,6 +638,82 @@ async fn tr_15_switch_off_changes_first_quote_language(pool: PgPool) {
     .await
     .expect("first quote row");
     assert_eq!(language.as_deref(), Some("en"));
+}
+
+/// A Spanish SMS request's job left in Intake, and its queued 24-hour reminder step.
+async fn spanish_wait(pool: &PgPool) -> Wait {
+    let mut db = pool.acquire().await.expect("connection");
+    spanish_on(&mut db).await;
+    drop(db);
+    post(
+        pool,
+        at(DAY),
+        1,
+        "+19285550117",
+        "Necesito ayuda con una fuga de agua",
+    )
+    .await;
+    let conversation: Uuid = sqlx::query_scalar("SELECT id FROM intake.conversation")
+        .fetch_one(pool)
+        .await
+        .expect("request");
+    let mut db = pool.acquire().await.expect("connection");
+    let start = JobStart {
+        conversation,
+        words: "Necesito ayuda con una fuga de agua",
+        emergency: false,
+        trade: "plumbing",
+        at: at(DAY),
+    };
+    let job = match begin_job(&mut db, &start).await.expect("job") {
+        Opened::Created(job) | Opened::Existing(job) => job,
+        _ => panic!("fixture requires a live job"),
+    };
+    let from: i64 = sqlx::query_scalar(
+        "SELECT (payload->>'from')::bigint FROM core.task WHERE kind = $1 AND payload->>'step' = 'remind' AND payload->>'job' = $2",
+    )
+    .bind(NO_REPLY_KIND)
+    .bind(job.to_string())
+    .fetch_one(&mut *db)
+    .await
+    .expect("remind step");
+    let from = Timestamp::from_microsecond(from).expect("from");
+    Wait {
+        job,
+        conversation,
+        step: NoReply::Remind,
+        from,
+    }
+}
+
+/// TR-15 (TXT-002, TXT-039): `handlers::tell`'s 24-hour reminder to a request stored as Spanish
+/// goes out in English once the switch is off (`intake_reminder` is not `spanish_stays_on`).
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn tr_15_switch_off_changes_no_reply_reminder_language(pool: PgPool) {
+    let wait = spanish_wait(&pool).await;
+    let mut db = pool.acquire().await.expect("connection");
+    let now = wait.from + jiff::SignedDuration::from_hours(24);
+    turn_spanish_off(&mut db, Uuid::from_u128(0x590), now)
+        .await
+        .expect("off");
+    let sent = no_reply_step(&mut db, &secret(), &wait, now)
+        .await
+        .expect("remind")
+        .expect("the reminder is queued");
+    let body: String = sqlx::query_scalar("SELECT body FROM messaging.outbox WHERE id = $1")
+        .bind(sent.outbox_id)
+        .fetch_one(&mut *db)
+        .await
+        .expect("body");
+    let number = job_number(&mut db, wait.job)
+        .await
+        .expect("number")
+        .to_string();
+    let values = [("job", number.as_str())];
+    let english = render(REMINDER_TEMPLATE, Language::En, false, &values).expect("en");
+    let spanish = render(REMINDER_TEMPLATE, Language::Es, true, &values).expect("es");
+    assert_ne!(english.body, spanish.body, "the two templates differ");
+    assert_eq!(body, english.body, "English once the switch is off");
 }
 
 /// TR-16: business HELP without provider reply reaches the originating unlisted line once.
