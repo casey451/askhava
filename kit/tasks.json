@@ -60630,7 +60630,8 @@
     "D-6225",
     "D-6104",
     "D-2900",
-    "D-2912"
+    "D-2912",
+    "D-6226"
    ],
    "cites": [
     "app/quotes/src/intake.rs:651",
@@ -60648,7 +60649,7 @@
    ],
    "branch": "claude/task/T927-quote-edit-lock-first",
    "prompt": "kit/prompts/T927.md",
-   "acceptance": "`tests/integration/tests/quote_edit_lock_race.rs` (TD-PICK-63) has M02's two-transaction vectors, both failing on main before the change and passing after: transaction A holds the job row lock and commits a pick (fee $25 on a $400 quote) while B's $1,600 edit waits at the lock: B gets `EditClosed` and the quote stays $400; with the job moved to Payment pending under A's lock, a first quote from another carded business is refused; an AI-read quote waits the same way; an edit with no competing transaction still saves (control); M02 recorded in `docs/decisions.md`; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it."
+   "acceptance": "`tests/integration/tests/quote_edit_lock_race.rs` (TD-PICK-63) has M02's two-transaction vectors, both failing on main before the change and passing after: transaction A holds the job row lock and commits a pick (fee $25 on a $400 quote) while B's $1,600 edit waits at the lock: B gets `EditClosed` and the quote stays $400; with the job moved to Payment pending under A's lock, a first quote from another carded business is refused; an AI-read quote waits the same way; an edit with no competing transaction still saves (control); M02 recorded in `docs/decisions.md`; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6226: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-18/quote_edit_lock_race.rs.txt`), and the overseer ran it on main with a local PostgreSQL (3 pass, 5 expected fail; `docs/handoff/drafts/TESTS-18/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T928",
@@ -60790,7 +60791,8 @@
     "D-6225",
     "D-6104",
     "D-151",
-    "D-1422"
+    "D-1422",
+    "D-6226"
    ],
    "cites": [
     "app/payments/src/models.rs:214",
@@ -60809,7 +60811,7 @@
    ],
    "branch": "claude/task/T929-card-fingerprint-free-win",
    "prompt": "kit/prompts/T929.md",
-   "acceptance": "`tests/integration/tests/card_fingerprint_free_win.rs` (TD-FEE-08) passes against PostgreSQL with the stand-in: two eligible businesses with different ROC, city, contact and owner keys save fake methods `pm_A` and `pm_B` for one fake card through the real Confirm card save and confirm picks on distinct jobs, the second business having saved its card before its own $0 Confirm (for example on an earlier fee-free Confirm; the free-win decision runs before that Confirm's card save, so don't reorder Confirm): exactly one free first win, the other pays the fixed fee, checked in `payments.entity_key`, `payments.free_win_claim` and the ledger, not only the response; a business with no saved card still confirms a free first win by Confirm alone, gated by its other keys; a card saved after a free win that matches an entity which already took one is recorded and flagged for review, with no charge; no fingerprint, `pm_` ID or digest appears in a log; M01 recorded in `docs/decisions.md`; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it."
+   "acceptance": "`tests/integration/tests/card_fingerprint_free_win.rs` (TD-FEE-08) passes against PostgreSQL with the stand-in: two eligible businesses with different ROC, city, contact and owner keys save fake methods `pm_A` and `pm_B` for one fake card through the real Confirm card save and confirm picks on distinct jobs, the second business having saved its card before its own $0 Confirm (for example on an earlier fee-free Confirm; the free-win decision runs before that Confirm's card save, so don't reorder Confirm): exactly one free first win, the other pays the fixed fee, checked in `payments.entity_key`, `payments.free_win_claim` and the ledger, not only the response; a business with no saved card still confirms a free first win by Confirm alone, gated by its other keys; a card saved after a free win that matches an entity which already took one is recorded and flagged for review, with no charge; no fingerprint, `pm_` ID or digest appears in a log; M01 recorded in `docs/decisions.md`; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6226: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-18/card_fingerprint_free_win.rs.txt`), and the overseer ran it on main with a local PostgreSQL (1 pass, 6 expected fail; it needs T928's stand-in fingerprint, so re-run on the claim base; `docs/handoff/drafts/TESTS-18/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T930",
@@ -60867,7 +60869,8 @@
     "D-6225",
     "D-6104",
     "D-3045",
-    "D-4673"
+    "D-4673",
+    "D-6226"
    ],
    "cites": [
     "app/server/src/email_due.rs:90",
@@ -60885,7 +60888,7 @@
    ],
    "branch": "claude/task/T930-left-business-notice-gates",
    "prompt": "kit/prompts/T930.md",
-   "acceptance": "`tests/integration/tests/left_business_notice_gates.rs` (TD-BIZ-14, TD-PRIV-29) passes against PostgreSQL with recording transports: a pick or money email queued while member M held Confirm and billing is not sent to M or M's backup after M is changed to Cards and quotes, while a job-card email to M still goes and the owner still gets the money email; a business text queued before the business left is not sent after it left (before any purge) and a second active business's text still goes; C05 and C07 recorded in `docs/decisions.md`, with D-3045(4) closed; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it."
+   "acceptance": "`tests/integration/tests/left_business_notice_gates.rs` (TD-BIZ-14, TD-PRIV-29) passes against PostgreSQL with recording transports: a pick or money email queued while member M held Confirm and billing is not sent to M or M's backup after M is changed to Cards and quotes, while a job-card email to M still goes and the owner still gets the money email; a business text queued before the business left is not sent after it left (before any purge) and a second active business's text still goes; C05 and C07 recorded in `docs/decisions.md`, with D-3045(4) closed; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6226: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-19/left_business_notice_gates.rs.txt`), and the overseer ran it on main with a local PostgreSQL (1 pass, 4 expected fail; `docs/handoff/drafts/TESTS-19/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T931",
@@ -60946,7 +60949,8 @@
    "decisions": [
     "D-6225",
     "D-6104",
-    "D-3045"
+    "D-3045",
+    "D-6226"
    ],
    "cites": [
     "app/businesses/src/api.rs:224",
@@ -60965,7 +60969,7 @@
    ],
    "branch": "claude/task/T931-left-business-sign-in",
    "prompt": "kit/prompts/T931.md",
-   "acceptance": "`tests/integration/tests/left_business_sign_in.rs` (TD-BIZ-32) passes against PostgreSQL: after the real leave helper runs (fake detach), the same mailbox gets no sign-in link for the business that left, a link issued before the leave gives no session, an old session builds no principal, and a mailbox shared with an active business still signs in to that one; discovery and principal build are tested separately (not only through the purge); C06 recorded in `docs/decisions.md`, with D-3045(3) closed; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it."
+   "acceptance": "`tests/integration/tests/left_business_sign_in.rs` (TD-BIZ-32) passes against PostgreSQL: after the real leave helper runs (fake detach), the same mailbox gets no sign-in link for the business that left, a link issued before the leave gives no session, an old session builds no principal, and a mailbox shared with an active business still signs in to that one; discovery and principal build are tested separately (not only through the purge); C06 recorded in `docs/decisions.md`, with D-3045(3) closed; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6226: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-19/left_business_sign_in.rs.txt`), and the overseer ran it on main with a local PostgreSQL (4 pass, 5 expected fail; `docs/handoff/drafts/TESTS-19/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T932",
@@ -61030,7 +61034,8 @@
     "D-6104",
     "D-1836",
     "D-2201",
-    "D-3527"
+    "D-3527",
+    "D-6226"
    ],
    "cites": [
     "app/calls/src/pins.rs:562",
@@ -61049,7 +61054,7 @@
    ],
    "branch": "claude/task/T932-call-turn-binding",
    "prompt": "kit/prompts/T932.md",
-   "acceptance": "`tests/integration/tests/call_turn_binding.rs` (TD-CALL-02, TD-CALL-13, TD-CALL-14) passes against PostgreSQL: a replay of a started parent CallSid after line A closed and job B opened on the same number gives no Dial to B and no B contact read, and `call_start` still names A; a call asked for a PIN with two lines, one closing before the digits, gets the wrong-PIN path for wrong or missing digits and connects B only on B's PIN; a line closed before the routing read gets no Dial or read-back (C04 pin); one linked phone with one open line still connects (control); C02, C03, C04 and C01 recorded in `docs/decisions.md`; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it."
+   "acceptance": "`tests/integration/tests/call_turn_binding.rs` (TD-CALL-02, TD-CALL-13, TD-CALL-14) passes against PostgreSQL: a replay of a started parent CallSid after line A closed and job B opened on the same number gives no Dial to B and no B contact read, and `call_start` still names A; a call asked for a PIN with two lines, one closing before the digits, gets the wrong-PIN path for wrong or missing digits and connects B only on B's PIN; a line closed before the routing read gets no Dial or read-back (C04 pin); one linked phone with one open line still connects (control); C02, C03, C04 and C01 recorded in `docs/decisions.md`; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6226: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-19/call_turn_binding.rs.txt`), and the overseer ran it on main with a local PostgreSQL (5 pass, 4 expected fail; the C02 replay uses a stand-in signed fixture; `docs/handoff/drafts/TESTS-19/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
   },
   {
    "id": "T933",
