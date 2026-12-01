@@ -12664,3 +12664,4 @@
 - 2026-12-01T08:04:13Z runner 64845676cb5c (actions): {"T928": "MERGE_PENDING -> DONE"}
 - 2026-12-01T08:05:25Z runner 20395254f383 (actions): {}
 - 2026-12-01T08:07:24Z runner 20395254f383 (actions): {}
+- 2026-12-01T08:09:32Z runner 64845676cb5c (actions): {"T929": "QUEUED -> IN_PROGRESS"}; T929 estimated 761k tokens (calibrated); week has 69.5M left (no five-hour budget, D-3056) after 516k still running in another lane (session_reading 2026-12-01T07:48:19Z (week)); claimed
