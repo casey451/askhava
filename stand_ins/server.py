@@ -208,12 +208,29 @@ def twilio_verify(s: StandIns, req: Request, m: re.Match[str]) -> Out:
     return (*s.twilio.check_verification(f.get("To", ""), f.get("Code", "")), {})
 
 
+def picture_fixture(b: dict[str, Any]) -> bool:
+    """The opt-in `picture_fixture` flag (INT-044, T915): absent or false is the legacy picture
+    text; true needs `media` as a nonempty list of `image/png` only. Anything else raises
+    ValueError (answered 400) before any state changes."""
+    flag = b.get("picture_fixture", False)
+    if type(flag) is not bool:
+        raise ValueError("picture_fixture must be a boolean")
+    media = b.get("media")
+    if flag and not (isinstance(media, list) and media and all(t == "image/png" for t in media)):
+        raise ValueError("picture_fixture needs media: a nonempty list of image/png")
+    return flag
+
+
 def control_inbound(s: StandIns, req: Request, m: re.Match[str]) -> Out:
-    """The homeowner's phone texts us: returns the webhook form and its X-Twilio-Signature for `url`."""
+    """The homeowner's phone texts us: returns the webhook form and its X-Twilio-Signature for `url`.
+    With `picture_fixture: true` each MediaUrl is the canonical `https://api.twilio.com` URL of a
+    synthetic PNG (fetched back through the authenticated local `/twilio` API), else a local URL."""
     b = req.json()
-    params = s.twilio.receive(b["from"], b["to"], b.get("body", ""), b.get("media"))
+    fixture = picture_fixture(b)
+    params = s.twilio.receive(b["from"], b["to"], b.get("body", ""), b.get("media"), fixture=fixture)
+    root = twilio.CANONICAL_ROOT if fixture else req.base + "/twilio"
     for n in range(int(params["NumMedia"])):
-        params[f"MediaUrl{n}"] = req.base + "/twilio" + params[f"MediaUrl{n}"]
+        params[f"MediaUrl{n}"] = root + params[f"MediaUrl{n}"]
     signature = twilio.compute_signature(s.twilio.auth_token, b.get("url", ""), params)
     return 200, {"params": params, "signature": signature}, {}
 
