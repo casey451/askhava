@@ -132221,7 +132221,7 @@
     "T918",
     "T917"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 4,
    "slug": "age-stop-false-stops-and-tiers",
    "type": "build",
@@ -132234,8 +132234,8 @@
     6213,
     6214
    ],
-   "reason": "Second reviewer (head 6ef530b6a3a4224897743b50a995de5b01d98e54) FINDINGS: monotonic rule broken, some own-age stops on main lost.\nage.rs:904 the new months(number(t, end + 1)) branch in read_unit with the strict boundary check at age.rs:682 in claim: word months (\"three months\") now read past old/de edad, so in a strict-boundary context (cut after I'm/im with no strong lead, or the I have lead) the boundary runs on the word after old; a non-boundary word loses the stop.\nUnder13 on main, None on head (directly and after scrub): \"I'm [removed] 12 years and three months old looking for a plumber\"; \"I'm [removed] twelve years and three months old looking for a plumber\"; \"I'm [removed] 12 yo and three months old looking for a plumber\"; \"I have 12 years of age and three months old looking for a plumber\"; \"I have 12 a\u00f1os and three months de edad looking for a plumber\"; \"im [removed] 10 anos and three months de edad xyz\". About 6,384 less protective results in a 593k differential, all from this one cause.\nFix: keep main's boundary too (read_unit also returns the end before the tail, or claim accepts the strict boundary at either end when the form is not open). Add these rows as stop pins, directly and after scrub.\nPrior round's finding (tengo ... meses old) is fixed. but|pero with actually|really|en realidad in any pairing (D-6210) judged correct.",
-   "last_failure": "Second reviewer (head 2da652121e445298fcb2769b9ef259897066e043) FINDINGS: new missed stops (child passes as adult; main stops, branch returns None).\n1 High age.rs:663 menor_form: !t.is(k+1,\"que\") drops every \"un/una menor que\" (\"soy un menor que necesita ayuda\"); only a comparison with a person after que (mi/tu/su/el/la) should drop.\n2 High age.rs:1026 calendar: \"I turned 12 on Jan 3 / Sept 5th / Sat / 3/15 / my bday / christmas / on (end of text)\" now None; abbreviations, numeric dates, bday, end after \"on\" should still count.\n3 High age.rs:928 read_unit: number words in the \"and M months\" join: \"I'm 12 years and three months old\", \"tengo 12 a\u00f1os y tres meses de edad\" now None; keep unit full when old/de edad follows.\n4 Medium age.rs:872 compared: any COMPARE word after a comma ends the reading (\"I'm 12 years, older brother is at work\", \"late for school\", \"away from my mom\"); after a mark older/younger need than, away needs the exact tail.\n5 Medium age.rs:856 no_age_after separator/bracket: \"I'm 12 \ud83d\ude2d day 2 home alone\", \"I'm 12 (day 3 home alone)\", \"I'm 12: day 2 alone\" now None; need a duration tail (away, \")\" or end of text); NON_AGE contains mi.\n6 Medium age.rs:903 range unit branch: \"I'm 12 - 2 hours home alone\", \"I'm 12- 5 days alone\" now None; a smaller count with a unit is a range only with the away tail.\n7 Test coverage: no nearest-wrong rows for these; add one per fix.\nre-queued after plan fix D-6237: PR #1630 merged: T919 narrowed to tiers under a monotonic rule (Fable, D-6237); relaxations moved to T934; two missed stops on main added",
+   "reason": null,
+   "last_failure": "Second reviewer (head 2da652121e445298fcb2769b9ef259897066e043) FINDINGS: new missed stops (child passes as adult; main stops, branch returns None).\n1 High age.rs:663 menor_form: !t.is(k+1,\"que\") drops every \"un/una menor que\" (\"soy un menor que necesita ayuda\"); only a comparison with a person after que (mi/tu/su/el/la) should drop.\n2 High age.rs:1026 calendar: \"I turned 12 on Jan 3 / Sept 5th / Sat / 3/15 / my bday / christmas / on (end of text)\" now None; abbreviations, numeric dates, bday, end after \"on\" should still count.\n3 High age.rs:928 read_unit: number words in the \"and M months\" join: \"I'm 12 years and three months old\", \"tengo 12 a\u00f1os y tres meses de edad\" now None; keep unit full when old/de edad follows.\n4 Medium age.rs:872 compared: any COMPARE word after a comma ends the reading (\"I'm 12 years, older brother is at work\", \"late for school\", \"away from my mom\"); after a mark older/younger need than, away needs the exact tail.\n5 Medium age.rs:856 no_age_after separator/bracket: \"I'm 12 \ud83d\ude2d day 2 home alone\", \"I'm 12 (day 3 home alone)\", \"I'm 12: day 2 alone\" now None; need a duration tail (away, \")\" or end of text); NON_AGE contains mi.\n6 Medium age.rs:903 range unit branch: \"I'm 12 - 2 hours home alone\", \"I'm 12- 5 days alone\" now None; a smaller count with a unit is a range only with the away tail.\n7 Test coverage: no nearest-wrong rows for these; add one per fix.\nre-queued after plan fix D-6237: PR #1630 merged: T919 narrowed to tiers under a monotonic rule (Fable, D-6237); relaxations moved to T934; two missed stops on main added\nre-queued after plan fix D-6275: PR #1641 merged: T919 re-planned after attempt 4's review (boundary pins, continue from wip/T919-a4); waits for T912",
    "history": [
     {
      "attempt": 1,
@@ -132358,6 +132358,19 @@
      "plan_head": "7d438d009e4854f63cb54c7e5d783c3c7af8b553",
      "plan_then": "6911ef5f5051c65c96877c43e5199f9bc98fce08881d42cc6a986eafa4e0c97a",
      "plan_now": "a88c0e3d9d21f003e7b2f52bd0967d51ecaa7586ae686e51a5782a6a6e3bdc4e"
+    },
+    {
+     "at": "2026-12-01T08:56:07Z",
+     "reason": "PR #1641 merged: T919 re-planned after attempt 4's review (boundary pins, continue from wip/T919-a4); waits for T912",
+     "by": "manual-5bda7d615ffb",
+     "was": "Second reviewer (head 6ef530b6a3a4224897743b50a995de5b01d98e54) FINDINGS: monotonic rule broken, some own-age stops on main lost.\nage.rs:904 the new months(number(t, end + 1)) branch in read_unit with the strict boundary check at age.rs:682 in claim: word months (\"three months\") now read past old/de edad, so in a strict-boundary context (cut after I'm/im with no strong lead, or the I have lead) the boundary runs on the word after old; a non-boundary word loses the stop.\nUnder13 on main, None on head (directly and after scrub): \"I'm [removed] 12 years and three months old looking for a plumber\"; \"I'm [removed] twelve years and three months old looking for a plumber\"; \"I'm [removed] 12 yo and three months old looking for a plumber\"; \"I have 12 years of age and three months old looking for a plumber\"; \"I have 12 a\u00f1os and three months de edad looking for a plumber\"; \"im [removed] 10 anos and three months de edad xyz\". About 6,384 less protective results in a 593k differential, all from this one cause.\nFix: keep main's boundary too (read_unit also returns the end before the tail, or claim accepts the strict boundary at either end when the form is not open). Add these rows as stop pins, directly and after scrub.\nPrior round's finding (tengo ... meses old) is fixed. but|pero with actually|really|en realidad in any pairing (D-6210) judged correct.",
+     "attempts": 4,
+     "plan_fix": "D-6275",
+     "plan_since": "2026-12-01T07:32:09Z",
+     "plan_base": "3d7414e09e7cf1e781d7313ba898311be7653c39",
+     "plan_head": "3dfa77dfc52c00cb449260fcdd1561a6d49144bb",
+     "plan_then": "a88c0e3d9d21f003e7b2f52bd0967d51ecaa7586ae686e51a5782a6a6e3bdc4e",
+     "plan_now": "9cf1ec57ac4bdd954bfd4610858b1ad2976f3703e1ca98bf113fa405b2989a97"
     }
    ],
    "progress": [
@@ -142815,7 +142828,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T08:53:39Z",
+ "updated_at": "2026-12-01T08:56:07Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -142913,8 +142926,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "df93ea3c91faf707d3ae04e92b4ec6836c00ed00",
- "starter": "actions",
+ "runner_sha": "3dfa77dfc52c00cb449260fcdd1561a6d49144bb",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "4f1ea11da1bf769b85092549233544bfae03f613",
