@@ -10766,7 +10766,8 @@
    ],
    "decisions": [
     "D-6192",
-    "D-6200"
+    "D-6200",
+    "D-6240"
    ],
    "cites": [],
    "budget": {
@@ -10781,7 +10782,7 @@
    ],
    "branch": "claude/task/T923-text-send-path-review-fixes",
    "prompt": "kit/prompts/T923.md",
-   "acceptance": "Every listed vector has an integration test in `tests/integration/tests/text_send_path_review.rs` (TD-QH-01, TD-TXT-04) that passes; each finding is recorded as fixed or as not a defect on main; no existing test changes; no text is sent outside the window, before `not_before` or to a listed number on any path; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6200: step 1 is done ahead. ChatGPT wrote `tests/integration/tests/text_send_path_review.rs` (kept as `docs/handoff/drafts/TEXT-TESTS/text_send_path_review.rs.txt`), and the overseer ran it against main with a local PostgreSQL (TR-05, 10, 11, 15 and 16 fail on main (real defects); TR-12 is marked BLOCKED until this task adds a fault-injection seam for the zone lookup; `docs/handoff/drafts/TEXT-TESTS/run-results-on-main.txt`). Copy it to the owned path, check every assertion against the spec and the findings, correct any test that is wrong (never to make a defect pass), then fix the code until all pass. The goal, acceptance and the TD rows win over the draft."
+   "acceptance": "Every listed vector has an integration test in `tests/integration/tests/text_send_path_review.rs` (TD-QH-01, TD-TXT-04) that passes; each finding is recorded as fixed or as not a defect on main; no existing test changes; no text is sent outside the window, before `not_before` or to a listed number on any path, except the one CON-009 confirmation `rules::may_send_to` allows within `CONFIRM_WITHIN`, and quiet hours keep their defined exemptions (`Exemption`, `ANY_HOUR_TEMPLATES`); full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6200: step 1 is done ahead. ChatGPT wrote `tests/integration/tests/text_send_path_review.rs` (kept as `docs/handoff/drafts/TEXT-TESTS/text_send_path_review.rs.txt`), and the overseer ran it against main with a local PostgreSQL (TR-05, 10, 11, 15 and 16 fail on main (real defects); TR-12 is marked BLOCKED until this task adds a fault-injection seam for the zone lookup; `docs/handoff/drafts/TEXT-TESTS/run-results-on-main.txt`). Copy it to the owned path, check every assertion against the spec and the findings, correct any test that is wrong (never to make a defect pass), then fix the code until all pass. The goal, acceptance and the TD rows win over the draft. D-6240 (TR-11): `models::claim` refuses a row before `not_before` on every path; the suppression recheck covers every production path (`optout::send_checked`, `outbox_sender` home and business); public `send` keeps its signature (only tests call it; it has no vault for keyed digests), its doc says it does no suppression read, and a test proves a listed staff line's business row is not sent by the outbox sender."
   },
   {
    "id": "T704",
@@ -38895,7 +38896,8 @@
     "T879",
     "T900",
     "T901",
-    "T926"
+    "T926",
+    "T934"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -38950,7 +38952,8 @@
     "D-4327",
     "D-4360",
     "D-4771",
-    "D-6053"
+    "D-6053",
+    "D-6237"
    ],
    "cites": [
     "BUILD_BRIEF.md:196",
@@ -50466,7 +50469,8 @@
     "T541",
     "T751",
     "T813",
-    "T410"
+    "T410",
+    "T928"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -50526,7 +50530,9 @@
     "D-5876",
     "D-5972",
     "D-6115",
-    "D-6209"
+    "D-6209",
+    "D-6240",
+    "D-6239"
    ],
    "cites": [],
    "budget": {
@@ -50541,7 +50547,7 @@
    ],
    "branch": "claude/task/T734-business-leave-served",
    "prompt": "kit/prompts/T734.md",
-   "acceptance": "TD-BIZ-62 passes through the assembled router; `tests/e2e/business_leave.spec.ts` proves the detached and the `detach_failed` outcome against the stand-in; the door matrix probes the new rows; TD-BIZ-32 and every leave and business portal test pass unchanged; no Stripe key appears in a log line. `docs/handoff/drafts/T734.md` is an unrun implementation draft (DRAFTS-8, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-4/business_leave_route.rs.txt`, `docs/handoff/drafts/TESTS-4/door_matrix.rs.txt`, `docs/handoff/drafts/TESTS-4/business_leave.spec.ts.txt`), and the overseer ran them (route tests 0/6 pass, door_matrix 15 pass and 1 fail; the draft changes door_matrix's admission rule for /b/pause-reason only (D-5876), which the reviewer checks; `docs/handoff/drafts/TESTS-4/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
+   "acceptance": "TD-BIZ-62 passes through the assembled router; `tests/e2e/business_leave.spec.ts` proves the detached and the `detach_failed` outcome against the stand-in; the door matrix probes the new rows; TD-BIZ-32 and every leave and business portal test pass unchanged; no Stripe key appears in a log line. `docs/handoff/drafts/T734.md` is an unrun implementation draft (DRAFTS-8, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-4/business_leave_route.rs.txt`, `docs/handoff/drafts/TESTS-4/door_matrix.rs.txt`, `docs/handoff/drafts/TESTS-4/business_leave.spec.ts.txt`), and the overseer ran them (route tests 0/6 pass, door_matrix 15 pass and 1 fail; the draft changes door_matrix's admission rule for /b/pause-reason only (D-5876), which the reviewer checks; `docs/handoff/drafts/TESTS-4/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6240: only the GET leave and pause-question states go in `tests/a11y/page_states.ts`; the left screen, a POST answer, is axe-scanned in `business_leave.spec.ts` with `axeScan` (as `action_done_served.spec.ts` does). The e2e proves detach by `GET /stripe/v1/payment_methods/{pm}` (`customer` null when it succeeds, still set when it fails); the single `detach_failed` warning is proven in `business_leave_route.rs` by capturing tracing output, as `business_portal_route.rs` does. The draft's BLOCKED route cases (detach failure, local HTTP adapter, notices, ledger) are unfinished step 1, not optional. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
   },
   {
    "id": "T735",
@@ -55115,7 +55121,8 @@
     "D-6062",
     "D-6091",
     "D-6115",
-    "D-6209"
+    "D-6209",
+    "D-6239"
    ],
    "cites": [],
    "budget": {
@@ -55130,7 +55137,7 @@
    ],
    "branch": "claude/task/T824-close-which-day",
    "prompt": "kit/prompts/T824.md",
-   "acceptance": "`tests/integration/tests/close_which_day.rs` passes against PostgreSQL; a \"Close which?\" at least 24 hours (inclusive) old closes nothing and a lone \"2\" or \"ALL\" then writes no `answered` or `dropped` mark; every close test passes unchanged. `tests/integration/tests/page_close_auth.rs` passes: a wrong session, an SMS-only request, another web request or a closed request on the page close step returns `UnknownRequest` and writes no mark or cancel; the check is `page_reply`'s, called, not copied; the changed lines are at or above 95% branch coverage. `docs/handoff/drafts/T824.md` is an unrun implementation draft (DRAFTS-8, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-2/close_which_day.rs.txt`, `docs/handoff/drafts/TESTS-2/page_close_auth.rs.txt`), and the overseer ran them on main with a local PostgreSQL (14 pass, 16 fail; `docs/handoff/drafts/TESTS-2/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
+   "acceptance": "`tests/integration/tests/close_which_day.rs` passes against PostgreSQL; a \"Close which?\" at least 24 hours (inclusive) old closes nothing and a lone \"2\" or \"ALL\" then writes no `answered` or `dropped` mark; every close test passes unchanged. `tests/integration/tests/page_close_auth.rs` passes: a wrong session, an SMS-only request, another web request or a closed request on the page close step returns `UnknownRequest` and writes no mark or cancel; the check is `page_reply`'s, called, not copied; the changed lines are at or above 95% branch coverage. `docs/handoff/drafts/T824.md` is an unrun implementation draft (DRAFTS-8, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-2/close_which_day.rs.txt`, `docs/handoff/drafts/TESTS-2/page_close_auth.rs.txt`), and the overseer ran them on main with a local PostgreSQL (14 pass, 16 fail; `docs/handoff/drafts/TESTS-2/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
   },
   {
    "id": "T825",
@@ -56392,7 +56399,8 @@
     "D-6039",
     "D-6089",
     "D-6115",
-    "D-6209"
+    "D-6209",
+    "D-6239"
    ],
    "cites": [],
    "budget": {
@@ -56407,7 +56415,7 @@
    ],
    "branch": "claude/task/T893-page-zip-auth",
    "prompt": "kit/prompts/T893.md",
-   "acceptance": "`cargo test -p askhava-integration --test page_zip_auth` passes; a wrong session, an SMS-only request, another web request, a sender who is not the request's contact or a closed request on the page ZIP step returns `UnknownRequest` and stores nothing; the right session's in-area ZIP stores the property; the Spanish ZIP ask and re-ask bodies are asserted by text and on the page; the check is `page_reply`'s, called, not copied; the changed lines are at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds. `docs/handoff/drafts/T893.md` is an unrun implementation draft (DRAFTS-6, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-2/page_zip_auth.rs.txt`), and the overseer ran them on main with a local PostgreSQL (3 pass, 6 fail; `docs/handoff/drafts/TESTS-2/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
+   "acceptance": "`cargo test -p askhava-integration --test page_zip_auth` passes; a wrong session, an SMS-only request, another web request, a sender who is not the request's contact or a closed request on the page ZIP step returns `UnknownRequest` and stores nothing; the right session's in-area ZIP stores the property; the Spanish ZIP ask and re-ask bodies are asserted by text and on the page; the check is `page_reply`'s, called, not copied; the changed lines are at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds. `docs/handoff/drafts/T893.md` is an unrun implementation draft (DRAFTS-6, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-2/page_zip_auth.rs.txt`), and the overseer ran them on main with a local PostgreSQL (3 pass, 6 fail; `docs/handoff/drafts/TESTS-2/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
   },
   {
    "id": "T864",
@@ -56957,7 +56965,9 @@
     "D-6037",
     "D-6062",
     "D-6091",
-    "D-6209"
+    "D-6209",
+    "D-6240",
+    "D-6239"
    ],
    "cites": [],
    "budget": {
@@ -56972,7 +56982,7 @@
    ],
    "branch": "claude/task/T862-conversation-email",
    "prompt": "kit/prompts/T862.md",
-   "acceptance": "The conversation address is sealed in its own table, read only by `picks` under the pick-code grant (its new reader, the only PickCode read of an email; `privacy.contact.email` stays unreadable under PickCode, with a test) and by her own-record read under `(PortalsHomeowner, OwnRecord)`, which T870 puts in her data copy; it is never filled from the quote page or the page pick and is purged with the contact; every existing test passes unchanged; two Opus review rounds. Only a cued address (INT-012's cue, English or Spanish) is taken; an uncued, forwarded or quoted address never is. The update-choice entry point keeps a bare address; a bare address anywhere else is never taken. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-2/conversation_email.rs.txt`), and the overseer ran them on main with a local PostgreSQL (does not compile on main: it uses the API this task adds, and its #[path] includes must follow link_reply.rs; `docs/handoff/drafts/TESTS-2/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
+   "acceptance": "The conversation address is sealed in its own table, read only by `picks` under the pick-code grant (its new reader, the only PickCode read of an email; `privacy.contact.email` stays unreadable under PickCode, with a test) and by her own-record read under `(PortalsHomeowner, OwnRecord)`, which T870 puts in her data copy; it is never filled from the quote page or the page pick and is purged with the contact; every existing test passes unchanged; two Opus review rounds. Only a cued address (INT-012's cue, English or Spanish) is taken; an uncued, forwarded or quoted address never is. The update-choice entry point keeps a bare address; a bare address anywhere else is never taken. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-2/conversation_email.rs.txt`), and the overseer ran them on main with a local PostgreSQL (does not compile on main: it uses the API this task adds, and its #[path] includes must follow link_reply.rs; `docs/handoff/drafts/TESTS-2/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6240 (D-6091 regression): a quote opened on one line with the cued fake address on a later line, closed after it, takes nothing and writes no capture audit; quote state carries across line breaks, `>`/`Fwd:` stay per-line; a balanced quote followed by an unquoted cue is still taken (control). D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
   },
   {
    "id": "T863",
@@ -58780,7 +58790,8 @@
     "D-2958",
     "D-6040",
     "D-6117",
-    "D-6209"
+    "D-6209",
+    "D-6239"
    ],
    "cites": [],
    "budget": {
@@ -58795,13 +58806,13 @@
    ],
    "branch": "claude/task/T896-pay-timer-end-recheck",
    "prompt": "kit/prompts/T896.md",
-   "acceptance": "`cargo test -p askhava-integration --test money_review_edges` passes; a pause, a re-time or a stored success while Stripe is asked ends no pick (each case fails on `main`); the end transaction locks `pick_intent` before its re-reads; the month-edge and reversal-label cases pass; `app/server/src/business_portal.rs` changes only by an appended `#[cfg(test)]` module; changed lines in `handlers.rs` at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds. D-6117 (F7): the stored-success case uses a fake paid attempt that does not end the timer, so the latest-paid re-read is covered and the case fails on `main`. `docs/handoff/drafts/T896.md` is an unrun implementation draft (DRAFTS-9, D-6117, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-3/money_review_edges.rs.txt`, `docs/handoff/drafts/TESTS-3/business_portal_test_module.diff`), and the overseer ran them on main with a local PostgreSQL (5 pass, 8 fail, plus a passing unit module appended to business_portal.rs; `docs/handoff/drafts/TESTS-3/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
+   "acceptance": "`cargo test -p askhava-integration --test money_review_edges` passes; a pause, a re-time or a stored success while Stripe is asked ends no pick (each case fails on `main`); the end transaction locks `pick_intent` before its re-reads; the month-edge and reversal-label cases pass; `app/server/src/business_portal.rs` changes only by an appended `#[cfg(test)]` module; changed lines in `handlers.rs` at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds. D-6117 (F7): the stored-success case uses a fake paid attempt that does not end the timer, so the latest-paid re-read is covered and the case fails on `main`. `docs/handoff/drafts/T896.md` is an unrun implementation draft (DRAFTS-9, D-6117, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-3/money_review_edges.rs.txt`, `docs/handoff/drafts/TESTS-3/business_portal_test_module.diff`), and the overseer ran them on main with a local PostgreSQL (5 pass, 8 fail, plus a passing unit module appended to business_portal.rs; `docs/handoff/drafts/TESTS-3/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
   },
   {
    "id": "T897",
    "slug": "quiet-commit-proof",
    "title": "runner (harness): rule (b) proves a worker's quiet commit from the reflog and its own git commit call",
-   "goal": "Plan change D-6041 (after T886, the earlier unfinished owner of `runner/review_proof.py`). T865's resync (attempt 1) failed `review_missing on 236985da14a8 (D-3728): not proven reviewed or worker-made (b) 7bfbf36579fa Resync: keep D-6029 appended at the end of docs/decisions.md: no --worker-agent transcript holds Git's `[claude/task/T865-direct-enqueue-callers <abbrev>]` line for it` (kit-state T865 history; about 0.86M worker and 1.38M reviewer tokens lost). Root cause, from backup-runner run 46171322060's log: the commit was made by the resync worker itself (agent ae07ba4acf14f1ea2, correctly named with `--worker-agent`), not by the session or the runner, with `git commit -am \"Resync: keep D-6029 ...\" -q 2>&1 | head -1`, so Git printed no `[<branch> <abbrev>]` line; a later decorated log line `[HEAD -> <branch> 7bfbf3657]` does not match `commit_abbrevs` (`runner/review_proof.py:117` to `:121`). Rule (b) (`authorship_problems`, `:142` to `:157`) then has no way to prove a commit that a named worker really made quietly, and because history is never rewritten the buried commit can only be cleared by a new attempt (`runner/__main__.py:592`, D-4908); the session's second resync worker, told to redo it with a plain commit, could not remove it. Change, in `runner/review_proof.py` only: rule (b) also proves a non-merge commit S since the branch start when all hold: (1) the runner checkout's reflog (`git reflog --date=iso-strict --format=%H%x09%gd%x09%gs` or equivalent) has exactly one `commit:` or `commit (amend):` entry for S, and its message is S's subject; (2) a `--worker-agent` transcript (never a `--reviewer-agent` one, never one whose path is also a reviewer's) holds an assistant Bash `tool_use` whose `command` runs `git commit` and contains S's subject verbatim; (3) that record's `timestamp` is no later than S's reflog time and at most 300 seconds before it, its matching `tool_result` is not an error (`is_error` not true, so a call that failed on nothing to commit or a hook refusal proves nothing), and S's reflog entry is the first `commit` entry after that call; (4) no other commit since the branch start has the same subject. A commit whose `[<branch> <abbrev>]` line is in a worker transcript passes as today; a commit with no such `tool_use`, one only in a reviewer transcript, one outside the window, one with no reflog entry or a merge commit that is not a clean merge stays refused with today's `(b)` line. `read` keeps its fields; any new field of `Transcript` defaults so existing callers and `tests/test_runner_review_proof.py` are unchanged. Tests in a new `tests/test_runner_quiet_commit.py` (real git in tmp_path, fake data only, transcripts in the layout of `tests/test_runner_review_proof.py`'s `tx`): a `-q` worker commit with a matching `tool_use` 5 seconds before its reflog entry passes; the same with the `tool_use` only in a reviewer transcript fails; 301 seconds before fails; a `tool_use` after the reflog time fails; a matching call whose `tool_result` is an error, followed within 300 seconds by a commit with the same subject made outside it, fails; a call followed by another commit entry before S's fails; a different subject fails; two commits with the same subject fail; no reflog entry (reflog expired) fails; a plain commit with its Git line still passes. Update `docs/architecture.md` (the review proof) and `docs/decisions.md`. Plan change D-6117 (DRAFTS-9 pre-flight, Opus-verified; Fable's rulings F8 and F11): (F8) `check` drops a reviewer transcript whose path is also a worker's (`runner/review_proof.py:78` to `:80`) but not the reverse, so the quiet-commit proof separately leaves out any `--worker-agent` path (resolved) that is also a `--reviewer-agent` path. (F11) the transcript `timestamp` is floored to whole seconds before it is compared with the reflog's `iso-strict` time, and same-second entries are ordered by their reflog order.",
+   "goal": "Plan change D-6041 (after T886, the earlier unfinished owner of `runner/review_proof.py`). T865's resync (attempt 1) failed `review_missing on 236985da14a8 (D-3728): not proven reviewed or worker-made (b) 7bfbf36579fa Resync: keep D-6029 appended at the end of docs/decisions.md: no --worker-agent transcript holds Git's `[claude/task/T865-direct-enqueue-callers <abbrev>]` line for it` (kit-state T865 history; about 0.86M worker and 1.38M reviewer tokens lost). Root cause, from backup-runner run 46171322060's log: the commit was made by the resync worker itself (agent ae07ba4acf14f1ea2, correctly named with `--worker-agent`), not by the session or the runner, with `git commit -am \"Resync: keep D-6029 ...\" -q 2>&1 | head -1`, so Git printed no `[<branch> <abbrev>]` line; a later decorated log line `[HEAD -> <branch> 7bfbf3657]` does not match `commit_abbrevs` (`runner/review_proof.py:150` to `:152`). Rule (b) (`authorship_problems`, `:187`) then has no way to prove a commit that a named worker really made quietly, and because history is never rewritten the buried commit can only be cleared by a new attempt (`runner/__main__.py:592`, D-4908); the session's second resync worker, told to redo it with a plain commit, could not remove it. Change, in `runner/review_proof.py` only: rule (b) also proves a non-merge commit S since the branch start when all hold: (1) the runner checkout's reflog (`git reflog --date=iso-strict --format=%H%x09%gd%x09%gs` or equivalent) has exactly one `commit:` or `commit (amend):` entry for S, and its message is S's subject; (2) a `--worker-agent` transcript (never a `--reviewer-agent` one, never one whose path is also a reviewer's) holds an assistant Bash `tool_use` whose `command` runs `git commit` and contains S's subject verbatim; (3) that record's `timestamp` is no later than S's reflog time and at most 300 seconds before it, its matching `tool_result` is not an error (`is_error` not true, so a call that failed on nothing to commit or a hook refusal proves nothing), and S's reflog entry is the first `commit` entry after that call; (4) no other commit since the branch start has the same subject. A commit whose `[<branch> <abbrev>]` line is in a worker transcript passes as today; a commit with no such `tool_use`, one only in a reviewer transcript, one outside the window, one with no reflog entry or a merge commit that is not a clean merge stays refused with today's `(b)` line. `read` keeps its fields; any new field of `Transcript` defaults so existing callers and `tests/test_runner_review_proof.py` are unchanged. Tests in a new `tests/test_runner_quiet_commit.py` (real git in tmp_path, fake data only, transcripts in the layout of `tests/test_runner_review_proof.py`'s `tx`): a `-q` worker commit with a matching `tool_use` 5 seconds before its reflog entry passes; the same with the `tool_use` only in a reviewer transcript fails; 301 seconds before fails; a `tool_use` after the reflog time fails; a matching call whose `tool_result` is an error, followed within 300 seconds by a commit with the same subject made outside it, fails; a call followed by another commit entry before S's fails; a different subject fails; two commits with the same subject fail; no reflog entry (reflog expired) fails; a plain commit with its Git line still passes. Update `docs/architecture.md` (the review proof) and `docs/decisions.md`. Plan change D-6117 (DRAFTS-9 pre-flight, Opus-verified; Fable's rulings F8 and F11): (F8) `check` drops a reviewer transcript whose path is also a worker's (`runner/review_proof.py:78` to `:80`) but not the reverse, so the quiet-commit proof separately leaves out any `--worker-agent` path (resolved) that is also a `--reviewer-agent` path. (F11) the transcript `timestamp` is floored to whole seconds before it is compared with the reflog's `iso-strict` time, and same-second entries are ordered by their reflog order.",
    "type": "harness",
    "phase": 1,
    "stage": "5",
@@ -58832,7 +58843,8 @@
     "D-4908",
     "D-6041",
     "D-6117",
-    "D-6209"
+    "D-6209",
+    "D-6240"
    ],
    "cites": [],
    "budget": {
@@ -58920,7 +58932,7 @@
    "id": "T912",
    "slug": "age-stop-school",
    "title": "intake: the INT-038 age check reads every own-school and grade form",
-   "goal": "Plan change D-6090 (the PF-AGE-V2 pre-flight, verified by Opus on `main` 8d344547; INT-038; D-996, D-6047, D-6062, D-6087), as amended by D-6102 (PF-AGE-V3): the school and grade half of the age check, split from T898, after it. T898 moves `in_school` (`app/intake/src/rules.rs:480` to `:492`) and its tables into `app/intake/src/age.rs` unchanged; this task replaces them with the grammar below in the new `app/intake/src/age_school.rs` (`mod age_school;` in the shared `lib.rs`), called from `age.rs`, every school candidate joining T898's lowest-wins choice. Same input as T898: the scrubbed, unfolded words both paths pass; fold each token to match; every `I'm` form also reads T898's `I'm` forms (`I am`, `im` and the rest). One deterministic grammar, no AI, no confirm question (D-6047 A); every vector and word list named here is in TD-INT-66. School: each form needs an own-school lead right before it: `I'm in`, `I'm attending`, `I go to`, `I attend`, `I'm a ... student at` or `in`, `I'm a` + school form + `student` (a teacher stays a request), `estoy en`, `estoy en la`, `estoy en el`, `voy a la`, `voy en`, `voy en la`, `voy en el`, `ando en`, `ando en la`, `estudio en`, `estudio en la`, `soy` (optional `un` or `una`) `estudiante de`; `I'm a` + `Nth grader` (tier by N), `middle schooler` or `high schooler` (Under18) or `elementary schooler` (Under13) needs no other lead; `I'm in the` before an `Nth grade` form only; an optional T898 hedge, `still`, `todav\u00eda` or `apenas` may stand between `I'm` or `estoy` and `in` or `en`; after `I go to` or `I attend`, up to three capitalised words may stand before the school form. After `I go to` or `I attend`, a school form is no stop only when `to` and then `pick` or `drop` follow it; every other continuation stops (Under18; an Under13 form, Under13); `I'm attending` takes the same pass, and `graduation` right after its school form is no stop too. `Nth grade` takes N in digits or `first` to `twelfth`. Under18: middle school, junior high, `jr high`, high school, `hs` (only after `I'm in`), `secundaria`, `prepa`, `preparatoria`, `bachillerato` (alone too), `Nth grade` or `grade N` for 7 to 12 (a bare `grade N` only after `I'm in`); freshman/sophomore: Under18 only with \"in high school\"; junior and senior never (Fable, D-6090: `I'm a freshman in high school` stops, `I'm a junior in high school` does not). Under13: kindergarten, `Nth grade` or `grade N` for 1 to 6, elementary school, `primaria`. `primaria` counts only at the clause end or before a grade; `y`, `pero` or a comma after `primaria` is a clause end (Fable, D-6102), but a clause after it whose verb is first person (`voy`, `vengo`, `vine`, `ando`, `estoy`, `paso`) and that holds `recoger`, `dejar` or `por` passes; `escuela` may stand before `primaria` or `secundaria`; `secundaria`, `prepa`, `preparatoria` and `bachillerato` count unless a gerund (T898's definition), `a` or `de` follows, or `por`, or `para` then `recoger` or `dejar`; every other `para` or `con` continuation stops (Fable, D-6090, mirroring D-6087 (h): only recoger, dejar or por pass). Spanish grades: an ordinal before `grado`, `de primaria` or `de secundaria`, whatever follows (or at the clause end, only right after `estoy en` with no article) is Under13 for 1 to 6 and Under18 for 7 to 12; an ordinal is a Spanish ordinal word (TD-INT-66's list) or digits then `o`, `ro`, `do`, `er`, `to`, `mo`, `vo` or `no` (`5\u00ba` arrives as `5o`, the scrubber's NFKC, `app/privacy/src/scrub.rs:519` to `:520`); a digit ordinal also takes `\u00b0` or `.\u00ba` (`.o`), and bare digits 1 to 12 count right before `grado`, `de primaria` or `de secundaria`; a bare clause-end ordinal after `estoy en` counts only at the message end; a named level beats the ordinal (`primero de secundaria` is Under18); a bare `tercer a\u00f1o` is no stop. Accepted (Fable, D-6090): \"Estoy en la secundaria, soy maestra\" is Under18 (no purge), and \"I am in elementary school parking lot fixing a leak\" is an Under13 false stop. Tests (TD-INT-66), table-driven, in the new `app/intake/src/tests/age_stop_school.rs` (its `mod` line in the shared `app/intake/src/tests/mod.rs`), fake words only: each vector goes through `privacy::api::scrub` (`CommonWords::default()`) and then `age_stop`; every TD-INT-61 vector and TD-INT-20's tests pass unedited (also run `cargo test -p askhava-intake td_int_20_age_rules`). Update `app/intake/CLAUDE.md` and `docs/decisions.md`.",
+   "goal": "Plan change D-6090 (the PF-AGE-V2 pre-flight, verified by Opus on `main` 8d344547; INT-038; D-996, D-6047, D-6062, D-6087), as amended by D-6102 (PF-AGE-V3): the school and grade half of the age check, split from T898, after it. T898 moves `in_school` (now `app/intake/src/age.rs:237`, tables `:117` to `:124`) and its tables into `app/intake/src/age.rs` unchanged; this task replaces them with the grammar below in the new `app/intake/src/age_school.rs` (`mod age_school;` in the shared `lib.rs`), called from `age.rs`, every school candidate joining T898's lowest-wins choice. Same input as T898: the scrubbed, unfolded words both paths pass; fold each token to match; every `I'm` form also reads T898's `I'm` forms (`I am`, `im` and the rest). One deterministic grammar, no AI, no confirm question (D-6047 A); every vector and word list named here is in TD-INT-66. School: each form needs an own-school lead right before it: `I'm in`, `I'm attending`, `I go to`, `I attend`, `I'm a ... student at` or `in`, `I'm a` + school form + `student` (a teacher stays a request), `estoy en`, `estoy en la`, `estoy en el`, `voy a la`, `voy en`, `voy en la`, `voy en el`, `ando en`, `ando en la`, `estudio en`, `estudio en la`, `soy` (optional `un` or `una`) `estudiante de`; `I'm a` + `Nth grader` (tier by N), `middle schooler` or `high schooler` (Under18) or `elementary schooler` (Under13) needs no other lead; `I'm in the` before an `Nth grade` form only; an optional T898 hedge, `still`, `todav\u00eda` or `apenas` may stand between `I'm` or `estoy` and `in` or `en`; after `I go to` or `I attend`, up to three capitalised words may stand before the school form. After `I go to` or `I attend`, a school form is no stop only when `to` and then `pick` or `drop` follow it; every other continuation stops (Under18; an Under13 form, Under13); `I'm attending` takes the same pass, and `graduation` right after its school form is no stop too. `Nth grade` takes N in digits or `first` to `twelfth`. Under18: middle school, junior high, `jr high`, high school, `hs` (only after `I'm in`), `secundaria`, `prepa`, `preparatoria`, `bachillerato` (alone too), `Nth grade` or `grade N` for 7 to 12 (a bare `grade N` only after `I'm in`); freshman/sophomore: Under18 only with \"in high school\"; junior and senior never (Fable, D-6090: `I'm a freshman in high school` stops, `I'm a junior in high school` does not). Under13: kindergarten, `Nth grade` or `grade N` for 1 to 6, elementary school, `primaria`. `primaria` counts only at the clause end or before a grade; `y`, `pero` or a comma after `primaria` is a clause end (Fable, D-6102), but a clause after it whose verb is first person (`voy`, `vengo`, `vine`, `ando`, `estoy`, `paso`) and that holds `recoger`, `dejar` or `por` passes; `escuela` may stand before `primaria` or `secundaria`; `secundaria`, `prepa`, `preparatoria` and `bachillerato` count unless a gerund (T898's definition), `a` or `de` follows, or `por`, or `para` then `recoger` or `dejar`; every other `para` or `con` continuation stops (Fable, D-6090, mirroring D-6087 (h): only recoger, dejar or por pass). Spanish grades: an ordinal before `grado`, `de primaria` or `de secundaria`, whatever follows (or at the clause end, only right after `estoy en` with no article) is Under13 for 1 to 6 and Under18 for 7 to 12; an ordinal is a Spanish ordinal word (TD-INT-66's list) or digits then `o`, `ro`, `do`, `er`, `to`, `mo`, `vo` or `no` (`5\u00ba` arrives as `5o`, the scrubber's NFKC, `app/privacy/src/scrub.rs:585` to `:588`); a digit ordinal also takes `\u00b0` or `.\u00ba` (`.o`), and bare digits 1 to 12 count right before `grado`, `de primaria` or `de secundaria`; a bare clause-end ordinal after `estoy en` counts only at the message end; a named level beats the ordinal (`primero de secundaria` is Under18); a bare `tercer a\u00f1o` is no stop. Accepted (Fable, D-6090): \"Estoy en la secundaria, soy maestra\" is Under18 (no purge), and \"I am in elementary school parking lot fixing a leak\" is an Under13 false stop. Tests (TD-INT-66), table-driven, in the new `app/intake/src/tests/age_stop_school.rs` (its `mod` line in the shared `app/intake/src/tests/mod.rs`), fake words only: each vector goes through `privacy::api::scrub` (`CommonWords::default()`) and then `age_stop`; every TD-INT-61 vector and TD-INT-20's tests pass unedited (also run `cargo test -p askhava-intake td_int_20_age_rules`). Update `app/intake/CLAUDE.md` and `docs/decisions.md`.",
    "type": "build",
    "phase": 1,
    "stage": "5",
@@ -58964,7 +58976,9 @@
     "D-6090",
     "D-6102",
     "D-6104",
-    "D-6209"
+    "D-6209",
+    "D-6240",
+    "D-6239"
    ],
    "cites": [],
    "budget": {
@@ -58979,7 +58993,7 @@
    ],
    "branch": "claude/task/T912-age-stop-school",
    "prompt": "kit/prompts/T912.md",
-   "acceptance": "`cargo test -p askhava-intake age_stop` and `cargo test -p askhava-intake td_int_20_age_rules` pass; every TD-INT-66 vector, passed through `privacy::api::scrub` first, stops or stays a request as listed (the missed school forms fail on `main`), D-6102's included, each new form with a stay vector there; A test sets each grammar-table word as a vault name and asserts scrub keeps it (D-6102: each alphabetic word of TD-INT-66's tables, in a message that holds it, through `privacy::api::scrub` with `CommonWords::default()`); round-2 rules (D-6102), as binding as the goal: the clause pass after `primaria` (a clause after `y`, `pero` or a comma whose verb is first person (`voy`, `vengo`, `vine`, `ando`, `estoy`, `paso`) and that holds `recoger`, `dejar` or `por` passes) also covers `secundaria`, `prepa`, `preparatoria` and `bachillerato`; `pickup`, `pick-up`, `drop-off` or `dropoff` right after a school form passes; after `I go to`, `I attend` or `I'm attending`, capitalised words may stand before the school form (a `[removed]` that the scrubber left for a cut name counts as one such word, since T905 cuts the name after `attending`), and capitalised words then `Elementary` or `Middle School` count as that school; a bare clause-end ordinal after `voy en` counts at the message end, as after `estoy en`; `secu` is a short form of `secundaria`; every TD-INT-61 vector still holds; no AI call; `scrub.rs` unchanged; every existing test passes unedited; two Opus review rounds. Plan change D-6104 (drafts policy, Fable's ruling 4): a Grok implementation draft (DRAFTS-4B), its anchors script-checked against the plan branch, is in `docs/handoff/drafts/T912.md`. Read docs/handoff/drafts/T912.md's 'Worker: read this first' header first; the goal and acceptance win over the draft. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-1/age_stop_school.rs.txt`), and the overseer ran them on main with a local PostgreSQL (151 pass, 128 fail: the school and grade forms to build; `docs/handoff/drafts/TESTS-1/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
+   "acceptance": "`cargo test -p askhava-intake age_stop` and `cargo test -p askhava-intake td_int_20_age_rules` pass; every TD-INT-66 vector, passed through `privacy::api::scrub` first, stops or stays a request as listed (the missed school forms fail on `main`), D-6102's included, each new form with a stay vector there; A test sets each grammar-table word as a vault name and asserts scrub keeps it (D-6102: each alphabetic word of TD-INT-66's tables, in a message that holds it, through `privacy::api::scrub` with `CommonWords::default()`); round-2 rules (D-6102), as binding as the goal: the clause pass after `primaria` (a clause after `y`, `pero` or a comma whose verb is first person (`voy`, `vengo`, `vine`, `ando`, `estoy`, `paso`) and that holds `recoger`, `dejar` or `por` passes) also covers `secundaria`, `prepa`, `preparatoria` and `bachillerato`; `pickup`, `pick-up`, `drop-off` or `dropoff` right after a school form passes; after `I go to`, `I attend` or `I'm attending`, capitalised words may stand before the school form (a `[removed]` that the scrubber left for a cut name counts as one such word, since T905 cuts the name after `attending`), and capitalised words then `Elementary` or `Middle School` count as that school; a bare clause-end ordinal after `voy en` counts at the message end, as after `estoy en`; `secu` is a short form of `secundaria`; every TD-INT-61 vector still holds; no AI call; `scrub.rs` unchanged; every existing test passes unedited; two Opus review rounds. Plan change D-6104 (drafts policy, Fable's ruling 4): a Grok implementation draft (DRAFTS-4B), its anchors script-checked against the plan branch, is in `docs/handoff/drafts/T912.md`. Read docs/handoff/drafts/T912.md's 'Worker: read this first' header first; the goal and acceptance win over the draft. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-1/age_stop_school.rs.txt`), and the overseer ran them on main with a local PostgreSQL (151 pass, 128 fail: the school and grade forms to build; `docs/handoff/drafts/TESTS-1/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6240: the TD-INT-66 oracle is `age_stop` on scrub output; the draft's direct raw-input assertion is dropped for vectors needing scrub normalization (`\u00ba`, `\u00b0`); `scrub.rs` unchanged. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
   },
   {
    "id": "T899",
@@ -59786,7 +59800,7 @@
    "id": "T915",
    "slug": "real-fake-mms-inbound",
    "title": "Harness: signed synthetic MMS and a worker fetch confined to the Twilio stand-in",
-   "goal": "Unblock T222 / INT-044, SEC-041 without changing the production webhook/parser, photo checks or real Twilio guard. The current stand-in writes b\"fake-image-bytes\" and a local URL (stand_ins/twilio.py:220, stand_ins/twilio.py:235, stand_ins/server.py:214, stand_ins/server.py:216); the inbound parser requires a canonical URL (app/server/src/inbound_text.rs:859, app/server/src/inbound_text.rs:882). A second necessary fix: ServerPictures reconstructs the canonical URL (app/server/src/lib.rs:1586) and TwilioPictureMedia fetches through the live-host guard (app/server/src/picture_media.rs:26, app/privacy/src/media_fetch.rs:116), even with a stand-in configured; changing only Python cannot make J1 offline. (1) Add one explicit opt-in inbound JSON mode, `picture_fixture: true` with `media: [\"image/png\", ...]`, generating a deterministic RGB PNG in Python stdlib (struct, zlib, CRC) at 640x480; support PNG only in this opt-in mode, reject unsupported/malformed input before modifying messages, opt-out or media state. No Pillow, new dependencies, arbitrary host, arbitrary user bytes or real photo. Keep legacy requests with absent/false flag byte-for-byte compatible, including local MediaUrl and placeholder payload; no existing tests change meaning. Store bytes under the existing relative media path, return `https://api.twilio.com` plus that path only in the opt-in webhook, then sign the final params using the request's supplied webhook URL. Keep metadata, GET and DELETE at the existing authenticated local API, with unique SIDs and real NumMedia. (2) Add a bounded authenticated media GET on the existing Twilio client, using its configured account root, never the host in the inbound URL. Reuse its no-redirect/no-proxy client and capped response reader, limit 10 MiB and 20 s maximum; return typed FetchError on refusal/status/timeout/over-cap. Bind the client to AdapterMode::StandIn at construction, enforce the existing askhava-core TEST_CONTROL_COMPILED flag and a validated literal loopback HTTP stand-in base (exact /twilio root, no credentials/query/fragment; use the harness's 127.0.0.1). Strictly validate the canonical scheme/host/account and MM or SM/ME 32-hex SIDs before rebuilding the path; no credentials or request to the supplied host, no redirect or fallback. Capture the validated environment (Dev/Ci) and mode in TwilioConfig/TwilioHttp; expose a narrow TwilioSms method returning None only for non-stand-in modes, Some(Result) for stand-in mode (including disabled/invalid, which returns a refusal). TwilioPictureMedia calls this method from its existing fetch_media, using the real guard only on None. No register_picture_text or lib.rs edit; the worker already uses TwilioPictureMedia::new(sms). Invalid/disabled stand-in selection fails closed, never contacts a live vendor. Real sandbox/live keep existing fetch_twilio_media and delete path unchanged. No new features, manifest settings, general SSRF exception or dynamic SQL. Keep test-control absent from release Dockerfile. (3) Extend existing contract tests only by adding cases; add a focused Rust server test against an authenticated loopback fixture (or in-file unit tests with existing dependencies) of actual composition media, not a fake PictureTextMedia. Keep tests/integration/tests/picture_text_delete.rs unchanged: it injects its own image and proves delete only. T222 must request the new fixture mode, post the returned signed fields unchanged, wait for the worker's real intake.picture_text and assert cleaned stored photo and provider deletion. Update the shared architecture notes and crate instructions per BUILD_BRIEF; no changes to journey files, protected CI, production policies or migrations.",
+   "goal": "Unblock T222 / INT-044, SEC-041 without changing the production webhook/parser, photo checks or real Twilio guard. The current stand-in writes b\"fake-image-bytes\" and a local URL (stand_ins/twilio.py:220, stand_ins/twilio.py:235, stand_ins/server.py:214, stand_ins/server.py:216); the inbound parser requires a canonical URL (app/server/src/inbound_text.rs:859, app/server/src/inbound_text.rs:882). A second necessary fix: ServerPictures reconstructs the canonical URL (`ServerPictures::url` in `app/server/src/lib.rs`) and TwilioPictureMedia fetches through the live-host guard (app/server/src/picture_media.rs:26, app/privacy/src/media_fetch.rs:116), even with a stand-in configured; changing only Python cannot make J1 offline. (1) Add one explicit opt-in inbound JSON mode, `picture_fixture: true` with `media: [\"image/png\", ...]`, generating a deterministic RGB PNG in Python stdlib (struct, zlib, CRC) at 640x480; support PNG only in this opt-in mode, reject unsupported/malformed input before modifying messages, opt-out or media state. No Pillow, new dependencies, arbitrary host, arbitrary user bytes or real photo. Keep legacy requests with absent/false flag byte-for-byte compatible, including local MediaUrl and placeholder payload; no existing tests change meaning. Store bytes under the existing relative media path, return `https://api.twilio.com` plus that path only in the opt-in webhook, then sign the final params using the request's supplied webhook URL. Keep metadata, GET and DELETE at the existing authenticated local API, with unique SIDs and real NumMedia. (2) Add a bounded authenticated media GET on the existing Twilio client, using its configured account root, never the host in the inbound URL. Reuse its no-redirect/no-proxy client and capped response reader, limit 10 MiB and 20 s maximum; return typed FetchError on refusal/status/timeout/over-cap. Bind the client to AdapterMode::StandIn at construction, enforce the existing askhava-core TEST_CONTROL_COMPILED flag and a validated literal loopback HTTP stand-in base (exact /twilio root, no credentials/query/fragment; use the harness's 127.0.0.1). Strictly validate the canonical scheme/host/account and MM or SM/ME 32-hex SIDs before rebuilding the path; no credentials or request to the supplied host, no redirect or fallback. Capture the validated environment (Dev/Ci) and mode in TwilioConfig/TwilioHttp; expose a narrow TwilioSms method returning None only for non-stand-in modes, Some(Result) for stand-in mode (including disabled/invalid, which returns a refusal). TwilioPictureMedia calls this method from its existing fetch_media, using the real guard only on None. No register_picture_text or lib.rs edit; the worker already uses TwilioPictureMedia::new(sms). Invalid/disabled stand-in selection fails closed, never contacts a live vendor. Real sandbox/live keep existing fetch_twilio_media and delete path unchanged. No new features, manifest settings, general SSRF exception or dynamic SQL. Keep test-control absent from release Dockerfile. (3) Extend existing contract tests only by adding cases; add a focused Rust server test against an authenticated loopback fixture (or in-file unit tests with existing dependencies) of actual composition media, not a fake PictureTextMedia. Keep tests/integration/tests/picture_text_delete.rs unchanged: it injects its own image and proves delete only. T222 must request the new fixture mode, post the returned signed fields unchanged, wait for the worker's real intake.picture_text and assert cleaned stored photo and provider deletion. Update the shared architecture notes and crate instructions per BUILD_BRIEF; no changes to journey files, protected CI, production policies or migrations.",
    "type": "harness",
    "phase": 1,
    "stage": "5",
@@ -59835,7 +59849,9 @@
     "D-6158",
     "D-6165",
     "D-6167",
-    "D-6209"
+    "D-6209",
+    "D-6240",
+    "D-6207"
    ],
    "cites": [
     "stand_ins/twilio.py:235",
@@ -59843,7 +59859,6 @@
     "app/server/src/inbound_text.rs:882",
     "app/server/src/picture_media.rs:26",
     "app/privacy/src/media_fetch.rs:116",
-    "app/server/src/lib.rs:1586",
     "tests/e2e/webserver.ts:120",
     "tests/e2e/webserver.ts:249",
     "app/adapters/src/base.rs:560",
@@ -59909,7 +59924,8 @@
     "D-6158",
     "D-6165",
     "D-6167",
-    "D-6209"
+    "D-6209",
+    "D-6239"
    ],
    "cites": [
     "app/server/src/business_signup.rs:636",
@@ -59934,7 +59950,7 @@
    ],
    "branch": "claude/task/T916-signup-guarded-review-links",
    "prompt": "kit/prompts/T916.md",
-   "acceptance": "New default-build unit tests for pure selector (fake unavailable when TEST_CONTROL_COMPILED false, and unavailable in live/test even with feature), wrong site rejected before any network, and feature-build served route regressions with fake settings and no network. Drive actual GET /b/signup and valid CSRF/consent POST /b/signup/start via router; positive two fake URLs persist via review_links for the returned bound business, remain after identity and mailbox activation where existing helper permits, audit is field-only, no fixture SQL inserts. Google-only, Yelp-only and both blank succeed, optional missing is None. Wrong host, nested URL/phone and well-shaped but closed Yelp after valid Google are refused on the correct field; values and checked choices remain, no partial links/business/customer/consent/mailbox created by this POST; Spanish field refusal accessible. Retry with corrected URL/blank creates correct links. Save error never returns a successful contact/activation screen. Fake must not accept arbitrary valid-looking links and cannot be enabled by a request or production settings. The new tests live in the new `app/server/tests/business_signup_review_links.rs` (D-6165: a new file, so `business_signup_route.rs` stays unchanged and passes as it is). Run `cargo test --locked -p askhava-server --test business_signup_route` and `--test business_signup_review_links` without feature and specifically the new fixture tests with `--features askhava-core/test-control` using a configured fake test-control setup or router without TestControl (existing helper app_coding calls TestControl::from_settings). Existing business signup, Spanish signup, keep entries, portal owner/auth and business_links tests stay green. Tag the new served regression TD-BIZ-32. New served positive regression on the pre-change main has no saved review links; wrong-site and dead-link cases currently reach signup storage instead of FormAgain. T851 depends on this task, uses exactly the declared fixture pair and verifies persistence after activation through a served path, no seeded rows/live fetch. Ci/Twin/Ally and no new production SQL and no external network in tests (read-only test queries per D-6167 (c)). `docs/handoff/drafts/T916.md` is an unrun implementation draft (DRAFTS-14, D-6167, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6167 (DRAFTS-14 gaps): (a) the refusal copy is the exception to the no-new-customer-facing-words rule for this task only: the English refusal reuses the existing link-check reason text unchanged, and the Spanish page shows at most three static Spanish reasons kept in the owned `app/server/src/business_signup.rs`, each marked with a `///` draft doc comment for the native-speaker review as portals `ES_WORDS` marks web Spanish (WEB-019, D-180) and listed in `docs/for-casey-review.md` for that review, with no template or portal translation file edited; (b) the new test file builds its own compact HTTP, fixture and activation helpers (integration test crates cannot share private helpers), so the line budget is 520 and `app/server/tests/business_signup_route.rs` stays unchanged; (c) tests may read the database through read-only `sqlx` query macros with their offline `.sqlx` data to prove the saved links, the field-only audit and the absence of side effects after a refusal, but production code adds no SQL; a save failure is injected through the test-only opener or a test-only store seam behind the same compiled test-control gate, never in a release build. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-3/business_signup_review_links.rs.txt`), and the overseer ran them on main with a local PostgreSQL (7 pass, 1 fail; `docs/handoff/drafts/TESTS-3/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
+   "acceptance": "New default-build unit tests for pure selector (fake unavailable when TEST_CONTROL_COMPILED false, and unavailable in live/test even with feature), wrong site rejected before any network, and feature-build served route regressions with fake settings and no network. Drive actual GET /b/signup and valid CSRF/consent POST /b/signup/start via router; positive two fake URLs persist via review_links for the returned bound business, remain after identity and mailbox activation where existing helper permits, audit is field-only, no fixture SQL inserts. Google-only, Yelp-only and both blank succeed, optional missing is None. Wrong host, nested URL/phone and well-shaped but closed Yelp after valid Google are refused on the correct field; values and checked choices remain, no partial links/business/customer/consent/mailbox created by this POST; Spanish field refusal accessible. Retry with corrected URL/blank creates correct links. Save error never returns a successful contact/activation screen. Fake must not accept arbitrary valid-looking links and cannot be enabled by a request or production settings. The new tests live in the new `app/server/tests/business_signup_review_links.rs` (D-6165: a new file, so `business_signup_route.rs` stays unchanged and passes as it is). Run `cargo test --locked -p askhava-server --test business_signup_route` and `--test business_signup_review_links` without feature and specifically the new fixture tests with `--features askhava-core/test-control` using a configured fake test-control setup or router without TestControl (existing helper app_coding calls TestControl::from_settings). Existing business signup, Spanish signup, keep entries, portal owner/auth and business_links tests stay green. Tag the new served regression TD-BIZ-32. New served positive regression on the pre-change main has no saved review links; wrong-site and dead-link cases currently reach signup storage instead of FormAgain. T851 depends on this task, uses exactly the declared fixture pair and verifies persistence after activation through a served path, no seeded rows/live fetch. Ci/Twin/Ally and no new production SQL and no external network in tests (read-only test queries per D-6167 (c)). `docs/handoff/drafts/T916.md` is an unrun implementation draft (DRAFTS-14, D-6167, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6167 (DRAFTS-14 gaps): (a) the refusal copy is the exception to the no-new-customer-facing-words rule for this task only: the English refusal reuses the existing link-check reason text unchanged, and the Spanish page shows at most three static Spanish reasons kept in the owned `app/server/src/business_signup.rs`, each marked with a `///` draft doc comment for the native-speaker review as portals `ES_WORDS` marks web Spanish (WEB-019, D-180) and listed in `docs/for-casey-review.md` for that review, with no template or portal translation file edited; (b) the new test file builds its own compact HTTP, fixture and activation helpers (integration test crates cannot share private helpers), so the line budget is 520 and `app/server/tests/business_signup_route.rs` stays unchanged; (c) tests may read the database through read-only `sqlx` query macros with their offline `.sqlx` data to prove the saved links, the field-only audit and the absence of side effects after a refusal, but production code adds no SQL; a save failure is injected through the test-only opener or a test-only store seam behind the same compiled test-control gate, never in a release build. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-3/business_signup_review_links.rs.txt`), and the overseer ran them on main with a local PostgreSQL (7 pass, 1 fail; `docs/handoff/drafts/TESTS-3/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
   },
   {
    "id": "T917",
@@ -60066,8 +60082,8 @@
   {
    "id": "T919",
    "slug": "age-stop-false-stops-and-tiers",
-   "title": "intake: the own-age stop stops purging adults on non-age numbers and keeps the lowest corrected tier",
-   "goal": "Plan change D-6186 (child safety, INT-038; second half of Fable's AGEFIX rulings). A wrong Under13 purges an adult's request, and a correction like \"I'm 16, but actually 12\" must keep the lower age. (1) The false stops of CR-AGE2 rows AGE2-015 to 019 and 021 to 032 go to their expected result: explicit non-age units, comparisons, durations (\"de experiencia\" in every lead form, including after a comma or emoji), ranges with a non-age unit, and joined possessives after an age unit (`'s` plus any noun, no role list) prevail over an ambiguous candidate; a plain \"and\" between two numbers is not a range; AGE2-017 goes to None only with an exact duration tail (`away`) or end of text after the unit. (2) The wrong tiers of AGE2-033 to 038 and 042 to 044: the three exact correction phrases only (`but actually`, `but really`, `pero en realidad`, `app/intake/src/age.rs:619` to `:623`), single hop, the lowest valid tier wins, including an under form or generic minor as the target and an adult number word (nineteen, diecinueve) as the first claim; correction parsing is iterative, not recursive. (3) The extras of RULINGS.md section 4. AGE2-020 and the two ambiguous rows of RULINGS.md section 5 stay Under13 (when two readings are plausible, the stop wins); the residuals of section 6 are logged, not pinned. No `scrub.rs` change, no school or grade change (T912). New tests in `app/intake/src/tests/age_stop_review_false_stops.rs` (TD-INT-61, registered in the shared `tests/mod.rs`), fake words only, each row run both directly and after `privacy::api::scrub` with `CommonWords::default()`. Update `docs/decisions.md` and the intake `CLAUDE.md`. `docs/handoff/drafts/AGEFIX/RULINGS.md` (Fable, D-6186) and ChatGPT's unrun draft `docs/handoff/drafts/AGEFIX/T9XX-AGEFIX.md` guide the work (D-6104 ruling 4): this goal, acceptance and the TD rows win over both, and RULINGS.md wins over the draft.",
+   "title": "intake: the own-age stop keeps the lowest corrected tier and never misses a stop (tiers only; false-stop relaxations moved to T934)",
+   "goal": "Plan change D-6237 (child safety, INT-038; Fable narrowed D-6186 after three review rounds each found new missed stops from the false-stop relaxations). This task fixes tiers only and may never remove a stop. (1) The wrong tiers of AGE2-033 to 038, 043 and 044: the three exact correction phrases only (`but actually`, `but really`, `pero en realidad`), single hop, the lowest valid tier wins, including an under form or generic minor as the target and an adult number word (nineteen, diecinueve) as the first claim; correction parsing is iterative, not recursive; `menor de N` gives N's tier. (2) The four Under13 extras of RULINGS.md section 4. (3) Two missed stops on main (overseer run, `docs/handoff/drafts/T919-VECTORS/run-results.md`): \"I'm 12 years and 3 months old\" and \"tengo 12 a\u00f1os y 3 meses de edad\" must give Under13. Out of scope and left exactly as on main, deferred to T934: AGE2-015 to 019, 021 to 032 and 042, and every None extra of RULINGS.md (every false-stop relaxation). No `scrub.rs` change, no school or grade change (T912). New tests in `app/intake/src/tests/age_stop_review_false_stops.rs` (TD-INT-61, registered in the shared `tests/mod.rs`), fake words only, each row run both directly and after `privacy::api::scrub` with `CommonWords::default()`. Update `docs/decisions.md` and the intake `CLAUDE.md`. Start from fresh main: the retained branch `claude/wip/T919-a3` (15cd2749) is reference only, never merged or rebased; only its correction and tier hunks may be ported. RULINGS.md (Fable, D-6186) guides the in-scope rows; this goal and acceptance win over it.",
    "type": "build",
    "phase": 1,
    "stage": "5",
@@ -60085,6 +60101,79 @@
    ],
    "owns": [
     "app/intake/src/age.rs",
+    "app/intake/src/tests/age_stop_review_false_stops.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/intake.md",
+    "docs/handoff/drafts/AGEFIX/RULINGS.md",
+    "docs/handoff/drafts/CR-AGE2/CR-AGE2-vectors.csv",
+    "docs/handoff/drafts/AGEFIX-RECHECK/run-results-on-main-39cd63a.txt",
+    "app/intake/src/tests/age_stop_forms.rs",
+    "app/intake/src/tests/age_stop_review_missed.rs",
+    "docs/handoff/drafts/T919-VECTORS/run-results.md",
+    "docs/handoff/drafts/T919-VECTORS/append_second_review_vectors.rs.txt",
+    "docs/handoff/drafts/T919-VECTORS/append_third_review_vectors.rs.txt"
+   ],
+   "requirements": [
+    "INT-038"
+   ],
+   "tests": [
+    "TD-INT-61"
+   ],
+   "decisions": [
+    "D-6047",
+    "D-6062",
+    "D-6087",
+    "D-6090",
+    "D-6102",
+    "D-6147",
+    "D-6148",
+    "D-6149",
+    "D-6150",
+    "D-6186",
+    "D-6209",
+    "D-6237",
+    "D-6239"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 2,
+    "lines": 600,
+    "context_pct": 20
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T919-age-stop-false-stops-and-tiers",
+   "prompt": "kit/prompts/T919.md",
+   "acceptance": "Monotonic rule (D-6237): no input may return None where main stops, and no tier may rise; the only changed results are a lower tier through the three exact correction phrases or `menor de N`, the four Under13 extras, and the two missed stops of goal (3), which must stop. Any relaxation (a None where main stops) in the diff is a review fail. Every in-scope row gives its exact expected result directly and after scrub; T918's tests and every existing test pass unchanged; `app/intake/src/tests/age_stop_review_missed.rs` is not touched (its `KEPT_UNTIL_T919` rows stay Under13). No prefix of any row panics; a correction chain of 1,000 hops returns without stack overflow in under one second. Copy as stop pins, each run directly and after scrub: from `docs/handoff/drafts/TESTS-T919/age_stop_review_false_stops.rs.txt` only the in-scope rows and the contrasts that pass on main; from `docs/handoff/drafts/T919-VECTORS/append_second_review_vectors.rs.txt` every row expecting Under13 or Under18 (ChatGPT; v019 and v020 fail on main and are fixed by goal (3)); and all of `append_third_review_vectors.rs.txt` (round-3 reviewer phrasings v052 to v062, pass on main). The None-expecting rows go to T934, not here. `cargo test -p askhava-intake` and `cargo test -p askhava-privacy` pass. A row that cannot be met without changing an existing assertion is a `PLAN GAP:` naming both. Two full Opus review rounds. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+  },
+  {
+   "id": "T934",
+   "slug": "age-stop-false-stop-relaxations",
+   "title": "intake: the own-age stop stops purging adults on non-age numbers, with closed end-anchored forms only",
+   "goal": "Plan change D-6237 (child safety, INT-038): the false-stop half of D-6186, moved out of T919 because three review rounds each found new missed stops in open-ended grammar exceptions. The false stops of CR-AGE2 rows AGE2-015 to 019, 021 to 032 and 042 and the None extras of RULINGS.md go to their expected result, but each relaxation is a closed, end-anchored form: the whole rest of the text after the number must match a listed tail (explicit non-age unit, comparison with its `than`/`que` tail plus a person, duration with an exact `away` tail at end of text or before . ? !, range with a non-age unit and the away tail, `de experiencia`), else main's stop stands. Possessives (overruling RULINGS.md section 4): only on `-year-old's` or `yo's` plus a closed role list, never `year's` or `yr's`. AGE2-017 goes to None and the other three `KEPT_UNTIL_T919` rows in `app/intake/src/tests/age_stop_review_missed.rs` stay Under13 (D-6215). The retained branch `claude/wip/T919-a3` is reference only. Update `docs/decisions.md` and the intake `CLAUDE.md`.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "intake",
+   "deps": [
+    "T912",
+    "T919",
+    "T127"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "compliance"
+   ],
+   "owns": [
+    "app/intake/src/age.rs",
     "app/intake/src/tests/age_stop_review_false_stops.rs",
     "app/intake/src/tests/age_stop_review_missed.rs"
    ],
@@ -60092,11 +60181,13 @@
     "docs/code-docs.md",
     "docs/spec/intake.md",
     "docs/handoff/drafts/AGEFIX/RULINGS.md",
-    "docs/handoff/drafts/AGEFIX/T9XX-AGEFIX.md",
     "docs/handoff/drafts/CR-AGE2/CR-AGE2-vectors.csv",
     "docs/handoff/drafts/AGEFIX-RECHECK/run-results-on-main-39cd63a.txt",
     "app/intake/src/tests/age_stop_forms.rs",
-    "app/intake/src/tests/age_stop_review_missed.rs"
+    "app/intake/src/tests/age_stop_review_missed.rs",
+    "docs/handoff/drafts/T919-VECTORS/run-results.md",
+    "docs/handoff/drafts/T919-VECTORS/append_second_review_vectors.rs.txt",
+    "docs/handoff/drafts/T919-VECTORS/append_third_review_vectors.rs.txt"
    ],
    "requirements": [
     "INT-038"
@@ -60116,7 +60207,8 @@
     "D-6150",
     "D-6186",
     "D-6215",
-    "D-6209"
+    "D-6237",
+    "D-6239"
    ],
    "cites": [],
    "budget": {
@@ -60129,9 +60221,9 @@
     "Twin",
     "Ally"
    ],
-   "branch": "claude/task/T919-age-stop-false-stops-and-tiers",
-   "prompt": "kit/prompts/T919.md",
-   "acceptance": "Every fix row and extra named in RULINGS.md sections 4 and 5 gives its exact expected result both directly and after scrub (on T917's merged scrubber); T918's tests, every CR-AGE2 control row and every contrast in RULINGS.md still pass; no prefix of any row panics; every existing test passes unchanged; a correction chain of 1,000 hops returns without stack overflow in under one second. `cargo test -p askhava-intake` and `cargo test -p askhava-privacy` pass. A row that cannot be fixed without changing an existing assertion is a `PLAN GAP:` naming both, never a changed expectation. Two full Opus review rounds (this task removes stops). D-6215 (T919 attempt 1's plan gap): T919 also owns T918's `app/intake/src/tests/age_stop_review_missed.rs`; it moves only AGE2-017 (\"I'm 12, minutes away\") from `KEPT_UNTIL_T919` to None as RULINGS.md section 5 requires, and the other three rows there stay Under13; no other line of that file changes. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-T919/age_stop_review_false_stops.rs.txt`), and the overseer ran them (182 pass, 42 fail on main before T918 merged; rerun on T918's merged main, where T918-scope rows pass; `docs/handoff/drafts/TESTS-T919/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
+   "branch": "claude/task/T934-age-stop-false-stop-relaxations",
+   "prompt": "kit/prompts/T934.md",
+   "acceptance": "Every stop pin T919 added (including the round-2 and round-3 vectors in `docs/handoff/drafts/T919-VECTORS/`) still stops; every None-expecting row there and in RULINGS.md sections 4 and 5 gives None directly and after scrub; a relaxation not in the closed list is a review fail. No prefix panics. `cargo test -p askhava-intake` and `cargo test -p askhava-privacy` pass. Two full Opus review rounds; each reviewer adds adversarial child phrasings for every new form. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
   },
   {
    "id": "T920",
@@ -60370,7 +60462,7 @@
    "id": "T925",
    "slug": "vault-release-race-fixes",
    "title": "picks, payments and calls: CR-VAULT release, re-view and masked-line races, vectors first",
-   "goal": "Plan change D-6194 (Fable's rulings on ChatGPT's CR-VAULT privacy review, part B; a Gate C blocker; D-6192 style). Findings V04, V05 and V06, all races against cancellation, dispute and close. Step 1, before any fix: write each listed finding's vector (the findings table in `docs/handoff/drafts/CR-VAULT/CR-VAULT-findings.md`) as an integration test against unchanged main with fake data only (names like Zelda, streets like 12 Test St, phones 555-01xx) and the stand-ins; a vector that passes unchanged is not a defect, keeps its test as a pin and is logged in `docs/decisions.md`; only failing vectors are fixed. ChatGPT's table is an unrun static review (D-6104 ruling 4): this goal, acceptance, the TD rows and the spec win over it. Each vector is a PostgreSQL integration test on separate connections with barriers or row locks, never sleeps (the TD-PICK-59 pattern in `tests/integration/tests/release_fraud_race.rs`). (V04) the release claim checks only the pick's status, end and fraud hold: a cancellation or a final-job move committed after settlement's job check (`app/server/src/release_sink.rs:162` to `:206`), or a dispute committed for the same charge (`app/payments/src/disputes.rs:97` to `:136` locks the payment intent, not the pick), must leave no release row, notice, read or line; recheck at the claim's lock point (`app/picks/src/release.rs:399` to `:429`). (V05) a business re-view (`app/picks/src/released_view.rs:91` to `:169`) decides eligibility, then opens the vault later: a member demoted or a pick moved to a refused status in between must give not found and no plaintext. (V06) a masked line opened or retried after the job's cancel or close (`app/picks/src/release.rs:253` to `:272`, `:336` to `:353`; `app/calls/src/service.rs:118` to `:159`) must not stay open, and routing (`app/calls/src/routing.rs:459` to `:481`) must give no read-back or bridge on it (the finality recheck sits in picks, `release.rs` or `settle.rs`: `kit/layers.json` does not let calls call jobs). Where a fix needs a lock order, write it down once (payment, pick, job) in the crate `CLAUDE.md` files and `docs/decisions.md`. Whether a refund or dispute after a legitimate release ends the business's view is a product ruling, not this task's: pin current behaviour and report it.",
+   "goal": "Plan change D-6194 (Fable's rulings on ChatGPT's CR-VAULT privacy review, part B; a Gate C blocker; D-6192 style). Findings V04, V05 and V06, all races against cancellation, dispute and close. Step 1, before any fix: write each listed finding's vector (the findings table in `docs/handoff/drafts/CR-VAULT/CR-VAULT-findings.md`) as an integration test against unchanged main with fake data only (names like Zelda, streets like 12 Test St, phones 555-01xx) and the stand-ins; a vector that passes unchanged is not a defect, keeps its test as a pin and is logged in `docs/decisions.md`; only failing vectors are fixed. ChatGPT's table is an unrun static review (D-6104 ruling 4): this goal, acceptance, the TD rows and the spec win over it. Each vector is a PostgreSQL integration test on separate connections with barriers or row locks, never sleeps (the TD-PICK-59 pattern in `tests/integration/tests/release_fraud_race.rs`). (V04) the release claim checks only the pick's status, end and fraud hold: a cancellation or a final-job move committed after settlement's job check (`app/server/src/release_sink.rs:162` to `:206`), or a dispute committed for the same charge (`app/payments/src/disputes.rs:97` to `:136` locks the payment intent, not the pick), must leave no release row, notice, read or line; recheck at the claim's lock point (`record`'s `claim_still_open`, `app/picks/src/release.rs:596` to `:618`; `show` at `:399` only observes). (V05) a business re-view (`app/picks/src/released_view.rs:91` to `:169`) decides eligibility, then opens the vault later: a member demoted or a pick moved to a refused status in between must give not found and no plaintext. (V06) a masked line opened or retried after the job's cancel or close (`app/picks/src/release.rs:253` to `:272`, `:336` to `:353`; `app/calls/src/service.rs:118` to `:159`) must not stay open, and routing (`app/calls/src/routing.rs:459` to `:481`) must give no read-back or bridge on it (the finality recheck sits in picks, `release.rs` or `settle.rs`: `kit/layers.json` does not let calls call jobs). Where a fix needs a lock order, write it down once (payment, pick, job) in the crate `CLAUDE.md` files and `docs/decisions.md`. Whether a refund or dispute after a legitimate release ends the business's view is a product ruling, not this task's: pin current behaviour and report it.",
    "type": "build",
    "phase": 1,
    "stage": "5",
@@ -60426,7 +60518,8 @@
     "app/calls/src/service.rs",
     "app/calls/src/routing.rs",
     "app/privacy/src/released_reader.rs",
-    "tests/integration/tests/vault_release_races.rs"
+    "tests/integration/tests/vault_release_races.rs",
+    "app/businesses/src/api.rs"
    ],
    "reads": [
     "docs/code-docs.md",
@@ -60455,18 +60548,21 @@
     "D-6192",
     "D-6194",
     "D-6206",
-    "D-6222"
+    "D-6222",
+    "D-6238",
+    "D-6239",
+    "D-6240"
    ],
    "cites": [
     "app/server/src/release_sink.rs:162",
-    "app/picks/src/release.rs:399",
+    "app/picks/src/release.rs:608",
     "app/payments/src/disputes.rs:97",
     "app/picks/src/released_view.rs:91",
     "app/calls/src/service.rs:118",
     "app/calls/src/routing.rs:459"
    ],
    "budget": {
-    "files": 9,
+    "files": 10,
     "lines": 600,
     "context_pct": 30
    },
@@ -60477,7 +60573,7 @@
    ],
    "branch": "claude/task/T925-vault-release-race-fixes",
    "prompt": "kit/prompts/T925.md",
-   "acceptance": "Every listed vector has a barrier integration test in `tests/integration/tests/vault_release_races.rs` (TD-PICK-59, TD-PICK-10, TD-CALL-05, TD-JOB-02) that passes, with no sleeps: no release, re-view plaintext or open masked line survives a cancel, close, dispute or demotion that committed first; each finding is recorded in `docs/decisions.md` as fixed or as not a defect on main with its test; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6206: step 1 is done ahead. ChatGPT wrote `tests/integration/tests/vault_release_races.rs` (kept as `docs/handoff/drafts/VAULT-TESTS/vault_release_races.rs.txt`), and the overseer ran it on main with a local PostgreSQL (every disqualifier-first race fails (V04: release proceeds after a committed cancel, close or dispute; V05: a view opens after demotion or refusal; V06: a masked line opens after finality) and every release-first order passes; `docs/handoff/drafts/VAULT-TESTS/run-results-on-main.txt`). Copy it to the owned path, check every assertion and harness checkpoint against the spec and the findings, correct a test only toward the spec (never to make a defect pass; a fix that moves the lock may need the race checkpoint moved, see the draft's REVIEW.md), finish the BLOCKED vectors through seams the task adds, then fix the code until all pass. The goal, acceptance and TD rows win over the draft."
+   "acceptance": "Every listed vector has a barrier integration test in `tests/integration/tests/vault_release_races.rs` (TD-PICK-59, TD-PICK-10, TD-CALL-05, TD-JOB-02) that passes, with no sleeps: no release, re-view plaintext or open masked line survives a cancel, close, dispute or demotion that committed first; each finding is recorded in `docs/decisions.md` as fixed or as not a defect on main with its test; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6206: step 1 is done ahead. ChatGPT wrote `tests/integration/tests/vault_release_races.rs` (kept as `docs/handoff/drafts/VAULT-TESTS/vault_release_races.rs.txt`), and the overseer ran it on main with a local PostgreSQL (every disqualifier-first race fails (V04: release proceeds after a committed cancel, close or dispute; V05: a view opens after demotion or refusal; V06: a masked line opens after finality) and every release-first order passes; `docs/handoff/drafts/VAULT-TESTS/run-results-on-main.txt`). Copy it to the owned path, check every assertion and harness checkpoint against the spec and the findings, correct a test only toward the spec (never to make a defect pass; a fix that moves the lock may need the race checkpoint moved, see the draft's REVIEW.md), finish the BLOCKED vectors through seams the task adds, then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6238 (V05): `released_view` pre-checks `viewable` on a bare connection, then acquires a second connection with a 2-second bound, opens a transaction, locks the pick row then the member row `FOR SHARE` (a new member share-lock read in `app/businesses/src/api.rs`, beside the API's other member reads; the 10-file limit keeps `team.rs` out), re-runs `viewable` on it, reads the vault on the first, bare connection (D-753 unchanged), then commits. Not viewable under the locks: NotFound, no vault read, no audit row. Second connection not acquired in the bound, or commit fails: an error, no plaintext, no lock held while waiting. A pool-of-one test pins this (error inside 5 seconds, audit count unchanged). Lock order pick then member, recorded in the picks and businesses `CLAUDE.md` and `docs/decisions.md`. The V05 checkpoint moves to the authorization lock (the disqualifier's open transaction is the barrier); no assertion changes. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
   },
   {
    "id": "T926",
@@ -60704,7 +60800,8 @@
    "decisions": [
     "D-6225",
     "D-151",
-    "D-1422"
+    "D-1422",
+    "D-6240"
    ],
    "cites": [],
    "budget": {
@@ -60719,7 +60816,7 @@
    ],
    "branch": "claude/task/T928-stripe-stand-in-card-fingerprint",
    "prompt": "kit/prompts/T928.md",
-   "acceptance": "`tests/contract/test_stripe_card_fingerprint.py` passes: the charge and payment-method reads carry `card.fingerprint`; two fake `pm_` IDs for one fake card give the same fingerprint and another card a different one; an unknown `pm_` gets Stripe's 404; every existing contract test under `tests/contract/` passes unchanged; Opus harness review; full Ci, Twin and Ally green. A change that needs a file outside `owns` is a `PLAN GAP:` naming it."
+   "acceptance": "`tests/contract/test_stripe_card_fingerprint.py` passes: the charge and payment-method reads carry `card.fingerprint`; two fake `pm_` IDs for one fake card give the same fingerprint and another card a different one; an unknown `pm_` gets Stripe's 404; every existing contract test under `tests/contract/` passes unchanged; Opus harness review; full Ci, Twin and Ally green. A change that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6240: the payment-method object's `customer` is its attached customer, `null` after a detach (read by `GET /stripe/v1/payment_methods/{id}`)."
   },
   {
    "id": "T929",
@@ -60916,7 +61013,8 @@
     "T464",
     "T468",
     "T838",
-    "T812"
+    "T812",
+    "T925"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -60950,7 +61048,8 @@
     "D-6225",
     "D-6104",
     "D-3045",
-    "D-6226"
+    "D-6226",
+    "D-6238"
    ],
    "cites": [
     "app/businesses/src/api.rs:224",
