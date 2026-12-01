@@ -126190,8 +126190,8 @@
     "T911",
     "T917"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 1,
+   "status": "QUEUED",
+   "attempts": 2,
    "slug": "conversation-email",
    "type": "build",
    "stage": "5",
@@ -126205,7 +126205,7 @@
     5960
    ],
    "reason": null,
-   "last_failure": "PLAN GAP: outside ownership: app/server/src/homeowner_portal.rs, app/portals/src/homeowner_portal.rs\nEvidence: her data download is assembled in app/server/src/homeowner_portal.rs:621-632 (held_file), which calls portals::more_held_items(&mut db, contact) with no vault or HomeownerSessionProof. OnFile::read (app/portals/src/homeowner_portal.rs:75-85) keeps only contact id and phone. Opening the sealed address under (PortalsHomeowner, OwnRecord) needs the vault and proof (privacy api.rs:317-322 read_own_contact). Neither file is owned or shared by T862 (kit/prompts/T862.md:35-44, :56). Smallest fix: add app/server/src/homeowner_portal.rs to T862's owned files. Reviewer confirmed at head febc73c2ddbc732b28ceed160a5dce512ae8d67e.\nre-queued after plan fix D-5972: D-5972 (PR #1513): T862 drops data_download.rs and adds the own-record read under (PortalsHomeowner, OwnRecord) with vault and HomeownerSessionProof; T870 puts it in her download",
+   "last_failure": "Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings:\n1. app/privacy/src/conversation_email.rs:98 words_of resets open-quote state per line, so a multi-line quotation with the cue on a middle line is captured (The shop wrote: \"Hello,\\nmy email is shop@example.com\\nThanks\"). Carry quote state across lines; add English and Spanish multi-line cases to no_other_address_is_taken.\n2. conversation_email.rs:79-81 second-address check ignores spelled-out addresses (kid at gmail.com, kid at gmail dot com) that scrub::mark_spelled_emails (scrub.rs:1042) recognises; D-5996 says any second address refuses. Refuse on a spelled run too; add both cases as tests.\n3. conversation_email.rs:87 forwarded() only blocks > and Fwd:; FW: and Re: and Spanish RV: are taken. Add FW:/RV: or log a decision.",
    "history": [
     {
      "attempt": 1,
@@ -126229,6 +126229,29 @@
        "turns": 8
       }
      }
+    },
+    {
+     "attempt": 2,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 145,
+     "head_sha": "11c9f7abb0d17247988d916ab49a94b147b5c50e",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-11-30T23:58:20Z",
+     "ended_at": "2026-12-01T01:11:42Z",
+     "result": "QUEUED",
+     "usage": {
+      "worker": {
+       "tokens": 6736338,
+       "turns": 83
+      },
+      "reviewer": {
+       "tokens": 1178524,
+       "turns": 24
+      }
+     }
     }
    ],
    "requeues": [
@@ -126246,10 +126269,6 @@
      "plan_now": "85b9b3c97da589eb0cc73e69375171b026a5d854f3a34d498f4e593437ca091b"
     }
    ],
-   "wip_claim": {
-    "attempt": 2,
-    "remote_sha": ""
-   },
    "progress": [
     {
      "at": "2026-12-01T00:22:02Z",
@@ -132072,12 +132091,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T922",
-   "at": "2026-12-01T00:06:48Z",
-   "input_tokens": 301,
-   "output_tokens": 84765,
-   "cache_read_input_tokens": 15125913,
-   "cache_creation_input_tokens": 301566
+   "task": "T862",
+   "at": "2026-12-01T01:11:42Z",
+   "cache_creation_input_tokens": 250780,
+   "cache_read_input_tokens": 7599505,
+   "input_tokens": 211,
+   "output_tokens": 64366
   },
   "source": "session_reading 2026-11-30T23:47:51Z (week)",
   "by_task": {
@@ -140541,14 +140560,14 @@
     "estimated_bytes": 484291,
     "estimated_tokens": 1365769,
     "usage_counting": "message_id",
-    "cache_read_input_tokens": 1469783,
-    "output_tokens": 14959,
-    "cache_creation_input_tokens": 94794,
-    "input_tokens": 64,
-    "worker_tokens": 1366364,
-    "worker_turns": 24,
-    "reviewer_tokens": 213236,
-    "reviewer_turns": 8,
+    "cache_read_input_tokens": 9069288,
+    "output_tokens": 79325,
+    "cache_creation_input_tokens": 345574,
+    "input_tokens": 275,
+    "worker_tokens": 8102702,
+    "worker_turns": 107,
+    "reviewer_tokens": 1391760,
+    "reviewer_turns": 32,
     "last_model": "claude-opus-5-5"
    },
    "T822": {
@@ -141045,11 +141064,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-11-30T20:12:22Z",
-    "tokens": 4455478
+    "tokens": 5530785
    },
    "week": {
     "start": "2026-11-26T20:01:04Z",
-    "tokens": 65013952
+    "tokens": 66089259
    }
   },
   "session_reading": {
@@ -141060,7 +141079,7 @@
    }
   }
  },
- "updated_at": "2026-12-01T01:12:23Z",
+ "updated_at": "2026-12-01T01:13:36Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",

@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T01:12:23Z by runner 11c9f7abb0d1 (actions).
+Updated 2026-12-01T01:13:36Z by runner 11c9f7abb0d1 (actions).
 
-**Building: T862 in progress since 23:58Z; 724 of 858 done; week 58% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 01:11Z; 724 of 858 done; week 58% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 724 of 858 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T862 claimed 23:58Z, lease until 04:10Z
+- **Lane:** idle since 01:11Z (no task in progress)
 - **Week:** 58% used, 78.8M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:11Z, 1 min before this update
+- **Last run:** 01:13Z, 0 min before this update
 - **Keeper:** last ran 00:08Z, next wake 00:28Z
 
 ## Needs attention
@@ -19,6 +19,7 @@ Updated 2026-12-01T01:12:23Z by runner 11c9f7abb0d1 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T862 | privacy: the email she types in her own conversation is kept | QUEUED | 2 | 73 min | 01:11Z | Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings: / 1. app/privacy/ |
 | T922 | messaging, intake and server: CR-TEXT-RULES consent and opt- | QUEUED | 1 | 57 min | 00:06Z | review_missing on fa1a3f0a3477 (D-3728): not proven reviewed or worker-made / (b) c6c83ebd1016 T922 review: D-6217 state |
 | T919 | intake: the own-age stop stops purging adults on non-age num | BLOCKED | 1 | 2 min | 22:59Z | PLAN GAP: app/intake/src/tests/age_stop_review_missed.rs:157 (T918's test, not owned by T919) pins ("I'm 12, minutes awa |
 | T921 | runner (harness): fail closed on sensitive or unknown review | done | 1 | 50 min | 22:25Z |  |
@@ -103,7 +104,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T862 (lease until 2026-12-01T04:10:41Z)
 
 ## Last usage reading
-- {"task": "T922", "at": "2026-12-01T00:06:48Z", "input_tokens": 301, "output_tokens": 84765, "cache_read_input_tokens": 15125913, "cache_creation_input_tokens": 301566}
+- {"task": "T862", "at": "2026-12-01T01:11:42Z", "cache_creation_input_tokens": 250780, "cache_read_input_tokens": 7599505, "input_tokens": 211, "output_tokens": 64366}
