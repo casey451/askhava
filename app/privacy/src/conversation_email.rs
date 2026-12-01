@@ -60,6 +60,29 @@ const FORWARD_LEADS: [&str; 4] = ["fwd:", "fw:", "re:", "rv:"];
 /// start or end ([`single_marks`]).
 const QUOTES: [char; 6] = ['"', '\u{201C}', '\u{201D}', '\u{201E}', '\u{AB}', '\u{BB}'];
 
+/// The speech verbs, folded, that make a later cue on their line reported speech ("Joe said my
+/// email is ..."), which takes nothing (D-5960).
+const SPEECH_VERBS: [&str; 18] = [
+    "said",
+    "says",
+    "wrote",
+    "writes",
+    "texted",
+    "texts",
+    "told",
+    "tells",
+    "replied",
+    "dijo",
+    "dice",
+    "escribio",
+    "escribe",
+    "mando",
+    "manda",
+    "respondio",
+    "contesto",
+    "texteo",
+];
+
 /// Her conversation address, opened. No `Debug`, `Display` or `Clone`: it is a contact value
 /// and is never logged (PRIV-016).
 pub struct ConversationAddress(SecretString);
@@ -77,7 +100,9 @@ impl ConversationAddress {
 /// accent-insensitive, whole words, an optional `:`), the cue and address outside quotation marks
 /// and not on a line starting with `>`, `Fwd:`, `FW:`, `Re:` or `RV:`. A double quote runs across
 /// line breaks until it closes, or to the end of the message; a single quote counts only within
-/// its line ([`words_of`]). `None` too when any of `raw`'s scrubber keys (`scrub::at_keys`) is not
+/// its line ([`words_of`]); a `"` after a digit is an inch mark, not a quote (D-5959). A cue after a
+/// speech verb on its line ("Joe said my email is ...") is reported speech and takes nothing
+/// (D-5960). `None` too when any of `raw`'s scrubber keys (`scrub::at_keys`) is not
 /// that same address, well formed or not ("a@x.test, cc b@x.test,c@x.test", "Kid<kid@x.test>"),
 /// or when the scrub finds a spelled-out address ("kid at gmail dot com",
 /// `scrub::spells_email`), so a forwarded or third-party address never gets her pick code.
@@ -115,7 +140,7 @@ fn words_of(line: &str, double: &mut bool) -> Vec<(String, bool)> {
     let mut single = false;
     line.split_whitespace()
         .map(|token| {
-            let marks = token.chars().filter(|c| QUOTES.contains(c)).count();
+            let marks = quote_marks(token);
             let (opens, closes) = single_marks(token);
             let quoted = *double || single || marks > 0 || opens || closes;
             *double ^= marks % 2 == 1;
@@ -123,6 +148,18 @@ fn words_of(line: &str, double: &mut bool) -> Vec<(String, bool)> {
             (fold(token), quoted)
         })
         .collect()
+}
+
+/// How many quotation marks `token` holds; a `"` right after a digit is an inch mark (`36"`,
+/// `3/4"`), not a quote (D-5959).
+fn quote_marks(token: &str) -> usize {
+    let mut after_digit = false;
+    let mut marks = 0;
+    for c in token.chars() {
+        marks += usize::from(QUOTES.contains(&c) && !(c == '"' && after_digit));
+        after_digit = c.is_ascii_digit();
+    }
+    marks
 }
 
 /// Whether `token` starts with a `'` (an opening single quote) and whether it ends with one before
@@ -135,12 +172,21 @@ fn single_marks(token: &str) -> (bool, bool) {
 }
 
 /// The token right after the first whole-word, unquoted cue in a line's `words`, skipping a lone `:`; a
-/// cue's last word may carry the `:` itself ("is:"). `None` when that token is quoted.
+/// cue's last word may carry the `:` itself ("is:"). `None` when that token is quoted, or when a
+/// speech verb comes earlier on the line (reported speech, D-5960).
 fn cued_next(words: &[(String, bool)]) -> Option<String> {
-    let end = (0..words.len()).find_map(|start| cue_end(words, start))?;
+    let (start, end) = (0..words.len()).find_map(|start| Some((start, cue_end(words, start)?)))?;
+    if words[..start].iter().any(|(w, _)| reports(w)) {
+        return None;
+    }
     let mut rest = words[end..].iter().skip_while(|(w, q)| w == ":" && !q);
     let (next, quoted) = rest.next()?;
     (!quoted).then(|| next.clone())
+}
+
+/// Whether folded `word`, its punctuation trimmed ("said:", "dijo,"), is a speech verb (D-5960).
+fn reports(word: &str) -> bool {
+    SPEECH_VERBS.contains(&word.trim_matches(|c: char| !c.is_alphanumeric()))
 }
 
 /// Where the unquoted cue starting at word `start` ends, if one does; its last word may carry
@@ -409,6 +455,10 @@ mod tests {
             "The shop wrote 'hi,\nmy email is pat@mail.test",
             "We meet at 5.\nmy email is pat@mail.test",
             "Reach me here: my email is pat@mail.test",
+            "We need a 36\" vanity.\nmy email is pat@mail.test",
+            "a 3/4\" pipe, my email is pat@mail.test",
+            "my email is pat@mail.test, the shop said hi",
+            "mi correo es pat@mail.test, el taller dijo hola",
         ] {
             assert_eq!(one(raw), pat, "{raw}");
         }
@@ -456,6 +506,12 @@ mod tests {
             "Re: my email is shop@example.com",
             "RV: mi correo es taller@example.com",
             "rv: mi correo es taller@example.com",
+            "We need a 36\" vanity. The shop wrote: \"Hello,\nmy email is shop@example.com\nThanks\"",
+            "Un tocador de 36\" y el taller escribió: \"Hola,\nmi correo es taller@example.com\"",
+            "Joe's Plumbing said my email is joe@example.com, are they ok?",
+            "The shop wrote, my email is shop@example.com",
+            "Plomería Joe dijo mi correo es joe@example.com, ¿está bien?",
+            "El taller me escribió: mi correo es taller@example.com",
         ] {
             assert_eq!(one(raw), None, "{raw}");
         }
