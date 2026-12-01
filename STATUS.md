@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-01T12:43:51Z by runner 576fe9a9e3a7 (actions).
+Updated 2026-12-01T12:44:39Z by runner 8d6b19fbfc95 (actions).
 
 **Building: T893 in progress since 12:42Z; 733 of 873 done; week 64% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 733 of 873 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T893 claimed 12:42Z, lease until 15:42Z; lane 3: T941 claimed 11:53Z, lease until 15:19Z
-- **Week:** 64% used, 65.8M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 12:38Z, 5 min before this update
+- **Lane:** lane 1: T893 claimed 12:42Z, lease until 15:42Z; lane 2: T919 claimed 12:44Z, lease until 15:44Z; lane 3: T941 claimed 11:53Z, lease until 15:19Z
+- **Week:** 64% used, 64.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
+- **Last run:** 12:43Z, 0 min before this update
 - **Keeper:** last ran 12:32Z, next wake 15:22Z
 
 ## Needs attention
@@ -16,8 +16,7 @@ Updated 2026-12-01T12:43:51Z by runner 576fe9a9e3a7 (actions).
 - BLOCKED T923: over budget: Budget stop after the fix round. Reviewer 1 finding (fixed in c833f0e74, not re-reviewed): app/intake/src/handlers.rs tell used language == Es as the Spanish switch (TR-15 incomplete); now reads the stored switch. Fix-round worker ran only text_send_path_review (7 pass); clippy, fmt --check, cargo test -p askhava-intake, other integration files and scripts/prehandin.sh were NOT run on the new head. Follow-ups: quote_updates.rs:384, closing.rs:258, address_wait.rs:124 have the same pattern (not T923's files).; split the task or fix the plan, then run `python3 -m runner --requeue T923 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- PLAN GAP T919 (since 2026-12-01T12:42:47Z, no attempt used; a plan change fixes it): T919: dependency T912 is DONE but its owned file app/intake/src/age_school.rs is not on main; T919: dependency T912 is DONE but its owned file app/intake/src/tests/age_stop_school.rs is not on main
-- Strict plan check red: 7 problem(s) on tasks still to run (+374 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+375 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -111,7 +110,7 @@ Updated 2026-12-01T12:43:51Z by runner 576fe9a9e3a7 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-01T12:31:14Z (week)): week: 128.2M used, 65.8M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-14T05:11:27Z.
+- Pacing (session_reading 2026-12-01T12:31:14Z (week)): week: 129.5M used, 64.5M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-14T05:47:12Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -127,6 +126,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T893 (lease until 2026-12-01T15:42:47Z)
+- lane 2: T919 (lease until 2026-12-01T15:44:22Z)
 - lane 3: T941 (lease until 2026-12-01T15:19:49Z)
 
 ## Last usage reading
