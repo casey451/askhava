@@ -34375,7 +34375,8 @@
     "T937",
     "T938",
     "T940",
-    "T941"
+    "T941",
+    "T919"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -34436,7 +34437,8 @@
     "D-5385",
     "D-5387",
     "D-6038",
-    "D-6246"
+    "D-6246",
+    "D-6275"
    ],
    "cites": [
     "BUILD_BRIEF.md:488",
@@ -58967,7 +58969,7 @@
    "deps": [
     "T898",
     "T917",
-    "T919"
+    "T918"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -59005,7 +59007,8 @@
     "D-6104",
     "D-6209",
     "D-6240",
-    "D-6239"
+    "D-6239",
+    "D-6275"
    ],
    "cites": [],
    "budget": {
@@ -60117,7 +60120,8 @@
    "module": "intake",
    "deps": [
     "T918",
-    "T917"
+    "T917",
+    "T912"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -60161,7 +60165,8 @@
     "D-6186",
     "D-6209",
     "D-6237",
-    "D-6239"
+    "D-6239",
+    "D-6275"
    ],
    "cites": [],
    "budget": {
@@ -60176,7 +60181,7 @@
    ],
    "branch": "claude/task/T919-age-stop-false-stops-and-tiers",
    "prompt": "kit/prompts/T919.md",
-   "acceptance": "Monotonic rule (D-6237), protection order Under13 > Under18 > None: no input may get a less protective result than on main; the only changed results are a lower tier through the three exact correction phrases or `menor de N`, the four Under13 extras, and the two missed stops of goal (3), which must stop. Any relaxation in the diff is a review fail. The hand-in lists a throwaway (uncommitted) differential run of `age_stop` on main and on the head, directly and after scrub, over every input in `CR-AGE2-vectors.csv`, RULINGS.md sections 3 to 5 and its contrasts, the TESTS-T919 draft, both T919-VECTORS files, `age_stop_forms.rs` and `age_stop_review_missed.rs`, and every char-boundary prefix of each; every differing result must be one of the allowed changes, and each Opus reviewer re-runs it on the head it approves. A less protective result anywhere is a review fail. Every in-scope row gives its exact expected result directly and after scrub; T918's tests and every existing test pass unchanged; `app/intake/src/tests/age_stop_review_missed.rs` is not touched (its `KEPT_UNTIL_T919` rows stay Under13). No prefix of any row panics; a correction chain of 1,000 hops returns without stack overflow in under one second. Copy as stop pins, each run directly and after scrub: from `docs/handoff/drafts/TESTS-T919/age_stop_review_false_stops.rs.txt` the in-scope rows, every stop-expecting row, and the None contrasts that pass on main; from `docs/handoff/drafts/T919-VECTORS/append_second_review_vectors.rs.txt` every row expecting Under13 or Under18 (ChatGPT; v019 and v020 fail on main and are fixed by goal (3)); and all of `append_third_review_vectors.rs.txt` (round-3 reviewer phrasings v052 to v062, pass on main). Of the second-review None rows, also copy v014, v016, v023, v024, v027, v028 and v048 (they pass on main; v027 and v028 limit goal (3) so that `into this remodel` and `de experiencia` stay None); the other 14 go to T934. Drop any helper constant the copied rows leave unused (clippy). `cargo test -p askhava-intake` and `cargo test -p askhava-privacy` pass. A row that cannot be met without changing an existing assertion is a `PLAN GAP:` naming both. Two full Opus review rounds. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do."
+   "acceptance": "Monotonic rule (D-6237), protection order Under13 > Under18 > None: no input may get a less protective result than on main; the only changed results are a lower tier through the three exact correction phrases or `menor de N`, the four Under13 extras, and the two missed stops of goal (3), which must stop. Any relaxation in the diff is a review fail. The hand-in lists a throwaway (uncommitted) differential run of `age_stop` on main and on the head, directly and after scrub, over every input in `CR-AGE2-vectors.csv`, RULINGS.md sections 3 to 5 and its contrasts, the TESTS-T919 draft, both T919-VECTORS files, `age_stop_forms.rs` and `age_stop_review_missed.rs`, and every char-boundary prefix of each; every differing result must be one of the allowed changes, and each Opus reviewer re-runs it on the head it approves. A less protective result anywhere is a review fail. Every in-scope row gives its exact expected result directly and after scrub; T918's tests and every existing test pass unchanged; `app/intake/src/tests/age_stop_review_missed.rs` is not touched (its `KEPT_UNTIL_T919` rows stay Under13). No prefix of any row panics; a correction chain of 1,000 hops returns without stack overflow in under one second. Copy as stop pins, each run directly and after scrub: from `docs/handoff/drafts/TESTS-T919/age_stop_review_false_stops.rs.txt` the in-scope rows, every stop-expecting row, and the None contrasts that pass on main; from `docs/handoff/drafts/T919-VECTORS/append_second_review_vectors.rs.txt` every row expecting Under13 or Under18 (ChatGPT; v019 and v020 fail on main and are fixed by goal (3)); and all of `append_third_review_vectors.rs.txt` (round-3 reviewer phrasings v052 to v062, pass on main). Of the second-review None rows, also copy v014, v016, v023, v024, v027, v028 and v048 (they pass on main; v027 and v028 limit goal (3) so that `into this remodel` and `de experiencia` stay None); the other 14 go to T934. Drop any helper constant the copied rows leave unused (clippy). `cargo test -p askhava-intake` and `cargo test -p askhava-privacy` pass. A row that cannot be met without changing an existing assertion is a `PLAN GAP:` naming both. Two full Opus review rounds. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do. D-6275 (attempt 4's second review on `claude/wip/T919-a4` 6ef530b6: about 6,384 less-protective results in a 593k differential, one cause): the new word-months join (\"and three months old\" / \"y tres meses de edad\") must not move the strict boundary past `old` or `de edad`; keep main's boundary too (the reading ends before the tail, or the claim accepts the strict boundary at either end when the form is not open). Add as stop pins, Under13 directly and after scrub: \"I'm [removed] 12 years and three months old looking for a plumber\", \"I'm [removed] twelve years and three months old looking for a plumber\", \"I'm [removed] 12 yo and three months old looking for a plumber\", \"I have 12 years of age and three months old looking for a plumber\", \"I have 12 a\u00f1os and three months de edad looking for a plumber\", \"im [removed] 10 anos and three months de edad xyz\". If goal (3) cannot be met without a less-protective result anywhere in the differential, goal (3) is dropped as a `PLAN GAP:` (main's result stands) rather than shipped. Start from `claude/wip/T919-a4`, which has passed the first review round."
   },
   {
    "id": "T934",
