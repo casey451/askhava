@@ -16,6 +16,12 @@
 //! The ZIP is stored only in `intake.property` (with the vault contact ID and the town, never an
 //! address). It goes into no AI call, card, log line, audit value or error. `order_dispatch`
 //! calls this step on the text paths (T671, D-4360).
+//!
+//! The page variants ([`ask_zip_for_page`], [`answer_zip_for_page`]) open one transaction and run
+//! `page_request_check` before the step: the request is locked (and refused when closed or
+//! missing), `handlers::page_reply`'s web-request check is called for the chat session, and the
+//! sender must be the request's homeowner contact; a refusal is [`IntakeError::UnknownRequest`]
+//! and nothing is kept (T893; D-6038, D-6039, D-6089).
 
 use askhava_catalog::api::{town_for_zip, zip_location};
 use askhava_core::api::brand;
@@ -24,7 +30,7 @@ use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
-use crate::handlers::PageReply;
+use crate::handlers::{PageReply, page_reply};
 use crate::models::{self, IntakeError};
 use crate::routing::{Outcome, Request, Routing, Sink, ToOutbox, ToPage, apply_with};
 use crate::rules::Settings;
@@ -135,15 +141,20 @@ pub async fn ask_zip(
 ///
 /// # Errors
 ///
-/// [`IntakeError::UnknownRequest`] for a request that is not session `session`'s web request, or
-/// [`IntakeError::Database`]; nothing is kept on an error.
+/// [`IntakeError::UnknownRequest`] for a request that is not session `session`'s open web request
+/// or a sender who is not its homeowner contact, or [`IntakeError::Database`]; nothing is kept on
+/// an error.
 pub async fn ask_zip_for_page(
     db: &mut PgConnection,
     session: Uuid,
     (msg, conversation): (&TextIn<'_>, Uuid),
     settings: Settings,
 ) -> Result<PageReply, IntakeError> {
-    ask_zip_with(db, &ToPage(session), (msg, conversation), settings).await
+    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    page_request_check(&mut tx, session, (msg, conversation)).await?;
+    let page = ask_zip_with(&mut tx, &ToPage(session), (msg, conversation), settings).await?;
+    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    Ok(page)
 }
 
 /// [`ask_zip`] with the question handed to `sink`.
@@ -190,14 +201,44 @@ pub async fn answer_zip(
 /// # Errors
 ///
 /// As [`answer_zip`] (without the outbox); [`IntakeError::UnknownRequest`] for a request that is
-/// not session `session`'s web request.
+/// not session `session`'s open web request or a sender who is not its homeowner contact, with
+/// no property, marker, close or audit row kept.
 pub async fn answer_zip_for_page(
     db: &mut PgConnection,
     session: Uuid,
     (msg, conversation): (&TextIn<'_>, Uuid),
     settings: Settings,
 ) -> Result<ZipStep<PageReply>, IntakeError> {
-    answer_zip_with(db, &ToPage(session), (msg, conversation), settings).await
+    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    page_request_check(&mut tx, session, (msg, conversation)).await?;
+    let step = answer_zip_with(&mut tx, &ToPage(session), (msg, conversation), settings).await?;
+    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    Ok(step)
+}
+
+/// TXT-034, CON-005, CON-021 (D-6038, D-6039): the page path's check, run in `tx` before any page
+/// ZIP effect. It locks request `conversation` first (the request before the homeowner, as the
+/// takeover does) and refuses a closed or missing one, calls `page_reply`'s web-request check for
+/// chat session `session` (called, not copied), and refuses a sender who is not the request's
+/// homeowner contact; every refusal is [`IntakeError::UnknownRequest`].
+async fn page_request_check(
+    tx: &mut PgConnection,
+    session: Uuid,
+    (msg, conversation): (&TextIn<'_>, Uuid),
+) -> Result<(), IntakeError> {
+    if !models::lock_conversation(tx, conversation).await? {
+        return Err(IntakeError::UnknownRequest);
+    }
+    page_reply(
+        tx,
+        (conversation, session),
+        (ZIP_QUESTION_TEMPLATE, String::new()),
+    )
+    .await?;
+    if models::recipient(tx, conversation).await?.map(|r| r.0) != Some(msg.contact) {
+        return Err(IntakeError::UnknownRequest);
+    }
+    Ok(())
 }
 
 /// [`answer_zip`] with the replies handed to `sink`.
