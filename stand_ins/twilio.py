@@ -26,7 +26,11 @@ API does (else 400, code 21205); its `StatusCallback`, `StatusCallbackEvent` lis
 without `AnsweredBy`, the detection result as its own post, then `completed` (D-2762, D-2771).
 Webhooks carry
 X-Twilio-Signature: base64(HMAC-SHA1(auth token, URL + sorted key+value pairs)). Verify: POST
-/v2/Services/{sid}/Verifications and /VerificationCheck.
+/v2/Services/{sid}/Verifications and /VerificationCheck. Channel `email` takes only a fake email
+(PRIV-019 reserved domains) and `sms`/`call` only E.164, else 60200 (D-6333). Each start gets a
+run-local monotonic attempt sid; `verify_attempts` keeps code-free evidence of every start and
+check (outcome included, failures too) for fake destinations only, read per destination through
+`verification_history` (D-6341).
 """
 
 from __future__ import annotations
@@ -66,6 +70,12 @@ OPT_OUT = {w.upper() for w in OPTOUT_SETTINGS["opt_out"]["keywords"]}
 OPT_IN = {w.upper() for w in OPTOUT_SETTINGS["opt_in"]["keywords"]}
 SPANISH_OPT_OUT = {w.upper() for w in OPTOUT_SETTINGS["opt_out"]["spanish_keywords"]}
 E164 = re.compile(r"^\+[1-9]\d{7,14}$")
+FAKE_PHONE = re.compile(r"\+1[2-9]\d{2}55501\d{2}|\+150055500\d{2}")
+FAKE_EMAIL = re.compile(
+    r"[a-z0-9_+-]+(?:\.[a-z0-9_+-]+)*@(?:[a-z0-9-]+\.)*(?:example\.com|example\.org|[a-z0-9-]+\.(?:test|example|invalid))",
+    re.IGNORECASE,
+)
+VERIFY_CHANNELS = ("sms", "call", "email")
 GSM_BASIC = (
     "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡"
     "ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà"
@@ -132,6 +142,8 @@ class FakeTwilio:
         self.inbound: list[dict[str, str]] = []
         self.opted_out: set[tuple[str, str]] = set()
         self.verifications: dict[str, dict[str, Any]] = {}
+        self.verify_attempts: list[dict[str, Any]] = []
+        self.verify_sequence = 0
         self.callbacks: list[dict[str, str]] = []
         self.keys: dict[str, str] = {}
         self.media: dict[str, bytes] = {}
@@ -391,25 +403,53 @@ class FakeTwilio:
     def signed(self, url: str, params: dict[str, str]) -> tuple[dict[str, str], str]:
         return params, compute_signature(self.auth_token, url, params)
 
+    @staticmethod
+    def fake_verify_destination(to: str) -> bool:
+        """Only PRIV-019 fake phones (555-01xx, Twilio's 500-555-00xx) and emails enter history (D-6341)."""
+        return bool(FAKE_PHONE.fullmatch(to) or FAKE_EMAIL.fullmatch(to))
+
+    def _verify_event(self, to: str, channel: str | None, sid: str | None, operation: str, outcome: str) -> None:
+        """Append code-free evidence for a fake destination; `sid` None means no bound attempt (D-6341)."""
+        if self.fake_verify_destination(to):
+            row = {"destination": to, "channel": channel, "attempt_id": sid, "operation": operation, "outcome": outcome}
+            self.verify_attempts.append(row)
+
+    def verification_history(self, to: str) -> list[dict[str, Any]]:
+        """Copies of one fake destination's attempt records, oldest first (D-6341)."""
+        return [dict(row) for row in self.verify_attempts if row["destination"] == to]
+
     def start_verification(self, to: str, channel: str = "sms") -> Reply:
-        if not E164.match(to):
+        """Email only on `email`, E.164 only on `sms`/`call`; every start a new attempt sid (D-6333)."""
+        email = bool(FAKE_EMAIL.fullmatch(to))
+        if not (E164.match(to) or email):
             return error(60200, "Invalid parameter: To", 400)
-        if channel not in ("sms", "call", "email"):
+        self.verify_sequence += 1
+        sid = fake_id("VE", self.verify_sequence, 32)
+        if channel not in VERIFY_CHANNELS:
+            self._verify_event(to, None, sid, "start", "invalid_channel")
             return error(60200, "Invalid parameter: Channel", 400)
+        if (channel == "email") != email:
+            self._verify_event(to, channel, sid, "start", "invalid_destination")
+            return error(60200, "Invalid parameter: To", 400)
         code = f"{sum(map(ord, to)) % 1000000:06d}"
-        sid = fake_id("VE", len(self.verifications) + 1, 32)
-        self.verifications[to] = {"sid": sid, "code": code, "attempts": 0, "status": "pending"}
+        self.verifications[to] = {"sid": sid, "code": code, "attempts": 0, "status": "pending", "channel": channel}
+        self._verify_event(to, channel, sid, "start", "pending")
         return 201, {"sid": sid, "to": to, "channel": channel, "status": "pending", "valid": False}
 
     def check_verification(self, to: str, code: str) -> Reply:
+        """Compare, retry ceiling and approval as Twilio; every check recorded without its code (D-6341)."""
         record = self.verifications.get(to)
+        channel = record["channel"] if record else None
         if record is None or record["status"] == "approved":
+            self._verify_event(to, channel, None, "check", "not_found")
             return error(20404, "The requested resource was not found", 404)
         if record["attempts"] >= MAX_CHECK_ATTEMPTS:
+            self._verify_event(to, channel, None, "check", "max_attempts")
             return error(60202, "Max check attempts reached", 429)
         record["attempts"] += 1
         ok = hmac.compare_digest(record["code"], code)
         record["status"] = "approved" if ok else "pending"
+        self._verify_event(to, channel, record["sid"], "check", record["status"])
         return 200, {"sid": record["sid"], "to": to, "status": record["status"], "valid": ok}
 
     def last_code(self, to: str) -> str:
