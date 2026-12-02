@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-02T17:10:44Z by runner 5abe2989eed0 (manual).
+Updated 2026-12-02T17:22:56Z by runner 5abe2989eed0 (actions).
 
 **Idle since 16:42Z; 754 of 920 done; week 80% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,10 +8,30 @@ Updated 2026-12-02T17:10:44Z by runner 5abe2989eed0 (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 16:42Z (no task in progress)
 - **Week:** 80% used, 35.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:54Z, 16 min before this update
+- **Last run:** 17:10Z, 12 min before this update
 - **Keeper:** last ran 16:53Z, next wake 17:13Z
 
 ## Needs attention
+- BLOCKED T924: Ci: failure; Checks: failure
+Checks failed at step: Rust dependency audit (cargo-audit, cargo-deny)
+          ├── tracing-subscriber v0.3.23
+          │   ├── askhava-core v0.1.0 (*)
+          │   ├── (dev) askhava-jobs v0.1.0 (*)
+          │   ├── (dev) askhava-quotes v0.1.0 (*)
+          │   ├── (dev) askhava-security v0.1.0 (*)
+          │   └── sentry-tracing v0.49.5
+          │       └── sentry v0.49.3 (*)
+          ├── webauthn-attestation-ca v0.5.5
+          │   └── webauthn-rs-core v0.5.5
+          │       └── webauthn-rs v0.5.5
+          │           └── askhava-portals v0.1.0 (*)
+          ├── webauthn-rs v0.5.5 (*)
+          └── webauthn-rs-core v0.5.5 (*)
+advisories FAILED, bans ok, licenses ok, sources ok
+##[error]Process completed with exit code 1.
+Ci failed at step: All five jobs passed
+Checks: failure, Lint and slow tests: success, Python: success, Coverage: success, E2e: success
+##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T935 (since 2026-12-02T15:30:27Z, no attempt used; a plan change fixes it): T935: dependency T926 is DONE but its owned file tests/integration/tests/vault_scrub_photo_review.rs is not on main
@@ -20,8 +40,8 @@ Updated 2026-12-02T17:10:44Z by runner 5abe2989eed0 (manual).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T877 | privacy: the update address can come from the web chat (sour | MERGE_PENDING | 1 | 67 min | 16:42Z |  |
-| T924 | intake, privacy and core: CR-VAULT phone-in-address, release | MERGE_PENDING | 3 | 49 min | 16:19Z | Reviewer after the findings round (head d71765991e4223d24b055c7f97183e4f756eb347) still found: phone_shaped (app/privacy |
+| T877 | privacy: the update address can come from the web chat (sour | check_failed | 1 | 67 min | 16:42Z | Ci: failure; Checks: failure / Checks failed at step: Rust dependency audit (cargo-audit, cargo-deny) / ├── tracing-subs |
+| T924 | intake, privacy and core: CR-VAULT phone-in-address, release | check_failed | 3 | 49 min | 16:19Z | Reviewer after the findings round (head d71765991e4223d24b055c7f97183e4f756eb347) still found: phone_shaped (app/privacy |
 | T924 | intake, privacy and core: CR-VAULT phone-in-address, release | QUEUED | 2 | 52 min | 14:59Z |  |
 | T926 | privacy and ai: CR-VAULT scrub known-name, ScrubbedText Debu | done | 1 | 86 min | 14:49Z |  |
 | T924 | intake, privacy and core: CR-VAULT phone-in-address, release | QUEUED | 1 | 46 min | 13:54Z |  |
