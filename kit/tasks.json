@@ -62668,7 +62668,8 @@
     "D-6206",
     "D-6222",
     "D-6323",
-    "D-6376"
+    "D-6376",
+    "D-6426"
    ],
    "cites": [
     "app/intake/src/rules.rs:420",
@@ -62678,7 +62679,7 @@
    "budget": {
     "files": 7,
     "lines": 500,
-    "context_pct": 23
+    "context_pct": 27
    },
    "checks": [
     "Ci",
