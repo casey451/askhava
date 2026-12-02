@@ -1,0 +1,47 @@
+# IMPL-H1 — T796 implementation draft
+
+Status: patch prepared and apply-checked, **not compiled or PostgreSQL-tested**. This is not a green hand-in. Apply only to the supplied baseline (main + plan PR #1711). No T797 changes; no `app/ops/` changes.
+
+## Scope / budget
+
+- `app/payments/src/reconcile.rs`: read net refund cents including reversals, retain original first-booking key, append positive deltas under the prescribed cumulative-amount key. Insert the per-charge marker and call the existing High `alert` helper in the same transaction. Read a stored succeeded refund only on its own intent when ledger net exceeds Stripe; after committing the short booking transaction, verify returned refund ID and intent, reuse `refund_failed` / `refund_canceled`; do not send a new refund during this check. An unreadable refund returns `OpenWhy::Mismatch` without failing the run.
+- `migrations/0234_payments_reconcile_partial_alert.sql`: append-only charge marker, explicit SELECT/INSERT grant and UPDATE/DELETE/TRUNCATE revoke.
+- `tests/integration/tests/reconcile_partial_refund.rs`: six test entry points, written before production changes, with a fake PaymentsAdapter. No live calls; unexpected refund POSTs during reconciliation panic.
+- Shared `.sqlx/`: two new offline query descriptions, one obsolete description removed; the existing succeeded-row lookup reuses its cached query. These descriptions were constructed from the package's PostgreSQL metadata format, not generated against a live database.
+- Owned changed lines: 346 (119 additions + 19 deletions in reconcile; 10 migration additions; 198 test additions) against 350, three owned files. Shared metadata excluded per `kit/prompts/T796.md` size budget. Formatting may alter this count.
+
+## Tests / predicted outcomes (not executed)
+
+| Case | Requirements / decisions | Expected result |
+|---|---|---|
+| `dashboard_partial_and_top_up` | FEE-029, FEE-030, D-5254, D-6404 | Four nights 2500, 2500, 4000, 4000; two ledger rows (2500 + 1500); original `refund.{pick}` and cumulative top-up key; one High pick alert; zero refund POSTs; matched. |
+| `two_charges_on_live_pick_and_resolved_alerts` | FEE-029, FEE-037, D-5888, D-6404 | Two second charges generate two High alerts for one pick; own-intent partial on live pick does not; markers persist after fixture resolves both alerts; no new alerts on repeat; three refund rows. |
+| `no_pick_partial` | FEE-029, D-6404 | No ledger refund, partial marker or partial alert; existing unknown-charge alert only. |
+| `stored_success_failed` | FEE-026, FEE-029, FEE-030, D-5254 | Existing failed transition, one 7500-cent reversal and one failure alert; matched, no refund sent this run. |
+| `stored_success_canceled` | FEE-026, FEE-029, FEE-030, D-5254 | Same reversal via canceled transition, status canceled. |
+| `stored_success_unreadable` | FEE-026, FEE-029, FEE-030, D-5254 | NotSent leaves succeeded row intact, no reversal or failure alert, one open mismatch, no failed run or refund POST. |
+
+Existing TD-FEE-42, TD-FEE-60, TD-FEE-16 property and coverage-margin expectations are unchanged. In particular the first refund key and `plan_charge` remain unchanged, and reconcile-owned partials continue through D-2303. Predicted preservation only, not a claim that existing tests pass.
+
+## Actual checks
+
+- `git diff --check`: pass.
+- `git apply --check` against a separate fresh extraction of the uploaded repository: exit 0.
+- `git apply` on that extraction: exit 0.
+- `python3 scripts/check_code_docs.py`: exit 0, 0 problems.
+- Both new SQLx metadata files: query text and SHA-256 filename/hash independently checked against Rust query literals. Server-inferred descriptions not independently verified.
+- `cargo test -p askhava-integration --test reconcile_partial_refund`, existing Rust tests, red-before-green, `cargo fmt --check`, clippy, SQLx prepare/check, smoke, prehandin, Ally, actual PostgreSQL privilege check, coverage: **not run**. Cargo, rustfmt and psql are not installed in this environment. The slim snapshot omits task graph and decisions. The new test file in particular needs a rustfmt pass; formatting is not certified. Do not mark T796 done. Run full gates on the overseer's real baseline and check the owned-line budget after formatting.
+
+## Decision text for overseer (not a new decision ID)
+
+- D-5254: Preserve the original per-pick or per-charge first-refund ledger key. Book a subsequent positive increase in Stripe's cumulative refunded cents as only the difference under `reconcile.refund.{charge}.{refunded_cents}`. Do not automatically refund the remaining dashboard partial. When a succeeded stored refund exceeds the Stripe charge refund total, fetch the refund and use existing failed/canceled transitions; on unreadable state leave it alone and retain the open discrepancy.
+- D-2303: Keep existing Laftly-owned partial refund treatment and alerts.
+- D-5888: Dashboard partial alerts apply when the pick has ended OR the charge is not its own intent, provided it is not disputed and no Laftly refund is recorded for that charge.
+- D-6404: Append-only per-charge marker, app SELECT and INSERT only, with `ON CONFLICT DO NOTHING`; raise a High alert naming the pick only for a newly inserted marker in the same transaction. Resolution never clears the marker. No marker or new partial alert on no-pick charges.
+- Suggested payments NOTES line: `- [FEE-029 FEE-030 FEE-037] (task 796) Reconcile books cumulative dashboard refund deltas under per-charge amount keys, raises a durable High alert per eligible partially refunded charge, and re-reads mismatched stored succeeded refunds through existing terminal transitions.`
+- Architecture note: payments owns `payments.reconcile_partial_alert`, an append-only per-charge marker with `pick_id` and `alerted_at`; it is inserted atomically with the High alert.
+- `docs/decisions.md` is absent from this snapshot: can't tell the full original decision entries or exact lines; the above is based on the pasted T796 prompt and brief. The brief explicitly requests decision entries in this NOTES file.
+
+## Review limitations / risk
+
+No new scope change was required for the named acceptance cases. One existing boundary warrants owner review: `app/payments/src/models.rs:674` accepts Stripe ID suffixes up to 200 bytes; `app/payments/src/ledger.rs:277` limits ledger keys to 200 bytes. The prescribed cumulative top-up key can exceed that limit for synthetic maximum-length IDs. This patch does not weaken that guard or invent an alternative key. If the owner requires top-ups on that extreme input, the exact key format/limit needs a plan ruling; those inputs are not covered by the named tests. Concurrent runs, historical reversal-plus-dashboard combinations, and every negative alert predicate have not been independently tested. Existing idempotency checks remain in place; money review and PostgreSQL runs remain mandatory.
