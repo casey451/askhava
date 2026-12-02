@@ -199,22 +199,22 @@ pub(crate) async fn close_queued_line(
     cutoff: Timestamp,
 ) -> Result<Option<Uuid>, CallsError> {
     let mut tx = db.begin().await.map_err(|_| CallsError::Database)?;
-    let row = sqlx::query_as::<_, (Uuid, Uuid)>(
+    let row = sqlx::query!(
         "UPDATE calls.number_pool SET closed_at = $2 WHERE job_id = $1 AND closed_at IS NULL \
          AND assigned_at <= $3 RETURNING id, business_id",
+        job,
+        now.to_sqlx() as _,
+        cutoff.to_sqlx() as _
     )
-    .bind(job)
-    .bind(now.to_sqlx())
-    .bind(cutoff.to_sqlx())
     .fetch_optional(&mut *tx)
     .await
     .map_err(|_| CallsError::Database)?;
-    let Some((line, business)) = row else {
+    let Some(row) = row else {
         return Ok(None);
     };
-    finish_close(&mut tx, (line, business), number, reason, now).await?;
+    finish_close(&mut tx, (row.id, row.business_id), number, reason, now).await?;
     tx.commit().await.map_err(|_| CallsError::Database)?;
-    Ok(Some(line))
+    Ok(Some(row.id))
 }
 
 /// CALL-009, CALL-010: audit and queue a notice only for the row actually closed.
