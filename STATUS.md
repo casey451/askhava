@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-02T22:51:00Z by runner 317763ae58e7 (actions).
+Updated 2026-12-02T22:51:28Z by runner ee47c3b999ec (actions).
 
 **Building: T936 in progress since 21:40Z; 758 of 920 done; week 83% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-02T22:51:00Z by runner 317763ae58e7 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T936 claimed 21:40Z, lease until 01:49Z
 - **Week:** 83% used, 27.1M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:50Z, 0 min before this update
-- **Keeper:** last ran 22:03Z, next wake 01:02Z
+- **Last run:** 22:51Z, 0 min before this update
+- **Keeper:** last ran 22:51Z, next wake 23:11Z
 
 ## Needs attention
 - BLOCKED T873: over budget: T873: built and committed (317763ae58 on 90a4fb4e70): migration 0219 warned_by, page variants in service.rs, consent guard in match_reply, refused-911 hold with High alert and retry task, hold_911 page variant, docs D-6441..6445. Tests run: askhava-intake 888 pass; web_timing_safety 10 pass; architecture_migrations 7 pass; clippy clean on first commit; check_code_docs 0 problems. NOT run (budget stop): prehandin.sh, prehandin.sh --ally (migration changed), full integration suite, clippy on second commit. Unproven integration tests that query intake.emergency_event: emergency_flow, check_in_911; split the task or fix the plan, then run `python3 -m runner --requeue T873 --plan-fix D-### --reason "..."` (D-6028)
@@ -35,7 +35,7 @@ Checks: failure, Lint and slow tests: success, Python: success, Coverage: succes
 ##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 16 problem(s) on tasks still to run (+386 on DONE tasks); first: T704: stored context_pct 33% but it measures 37%; regenerate
+- Strict plan check red: 11 problem(s) on tasks still to run (+385 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
