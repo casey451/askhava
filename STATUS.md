@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-02T16:21:58Z by runner 42bc793f28ab (actions).
+Updated 2026-12-02T16:24:31Z by runner 5abe2989eed0 (manual).
 
 **Building: T877 in progress since 15:35Z; 754 of 920 done; week 80% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,14 +8,14 @@ Updated 2026-12-02T16:21:58Z by runner 42bc793f28ab (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T877 claimed 15:35Z, lease until 19:01Z
 - **Week:** 80% used, 35.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:21Z, 0 min before this update
+- **Last run:** 16:22Z, 2 min before this update
 - **Keeper:** last ran 16:21Z, next wake 19:04Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T935 (since 2026-12-02T15:30:27Z, no attempt used; a plan change fixes it): T935: dependency T926 is DONE but its owned file tests/integration/tests/vault_scrub_photo_review.rs is not on main
-- Strict plan check red: 8 problem(s) on tasks still to run (+379 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+380 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
