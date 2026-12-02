@@ -36978,7 +36978,8 @@
    ],
    "tests": [],
    "decisions": [
-    "D-6390"
+    "D-6390",
+    "D-6396"
    ],
    "cites": [],
    "budget": {
@@ -36993,7 +36994,7 @@
    ],
    "branch": "claude/task/T982-owner-csv-step-up",
    "prompt": "kit/prompts/T982.md",
-   "acceptance": "Copy `docs/handoff/drafts/TESTS-OWNER/owner_o01_csv_export.rs.txt` verbatim to `app/server/tests/owner_o01_csv_export.rs`; run the copied tests unchanged before the fix and record the reds (or report actual changed baseline/compile failure, never claim a false red). Keep every assertion and green control; run after fix and record each result. Run owner_reports_route; pin fresh vs six-minute and recovery factor denial, no attachment, and logged denial. All affected original tests, Ci, Twin and Ally pass; include exact commands/results and owner/realm, privacy, consent and money invariants. SQL changes include reproducible SQLx offline metadata where required. Any unowned file, failed proof or budget overrun is PLAN GAP; do not claim complete."
+   "acceptance": "Copy `docs/handoff/drafts/TESTS-OWNER/owner_o01_csv_export.rs.txt` verbatim to `app/server/tests/owner_o01_csv_export.rs`; run the copied tests unchanged before the fix and record the reds (or report actual changed baseline/compile failure, never claim a false red). Keep every assertion and green control; run after fix and record each result. Run owner_reports_route; pin fresh vs six-minute and recovery factor denial, no attachment, and logged denial. All affected original tests, Ci, Twin and Ally pass; include exact commands/results and owner/realm, privacy, consent and money invariants. SQL changes include reproducible SQLx offline metadata where required. Any unowned file, failed proof or budget overrun is PLAN GAP; do not claim complete. D-6396: implementation draft written ahead by ChatGPT (IMPL-E part 1) against main 2518935 plus #1705: `docs/handoff/drafts/IMPL-E/T982.patch.txt` (notes `docs/handoff/drafts/IMPL-E/NOTES.md.txt`). The overseer applied the four IMPL-E patches together on main e5a88a5 against a local PostgreSQL 16: `app/server/tests/owner_o01_csv_export.rs` 4 of 4 pass, the existing `owner_reports_route` 5 pass, `askhava-ai` 37 and `askhava-portals` 161 unit tests pass and clippy `-D warnings` is clean; `cargo fmt --check` still wants formatting (run `cargo fmt`), and the patch's `D-6391`-`D-6394` decision numbers are provisional (take your own from your claim block). Results: `docs/handoff/drafts/IMPL-E/run-results.txt`. A starting point, not proof: confirm the tests fail on main first, then run every check yourself."
   },
   {
    "id": "T983",
@@ -37034,7 +37035,8 @@
    ],
    "tests": [],
    "decisions": [
-    "D-6390"
+    "D-6390",
+    "D-6396"
    ],
    "cites": [],
    "budget": {
@@ -37049,7 +37051,7 @@
    ],
    "branch": "claude/task/T983-owner-refund-pool",
    "prompt": "kit/prompts/T983.md",
-   "acceptance": "Copy `docs/handoff/drafts/TESTS-OWNER/owner_o03_refund_pool.rs.txt` verbatim to `app/server/tests/owner_o03_refund_pool.rs`; run the copied tests unchanged before the fix and record the reds (or report actual changed baseline/compile failure, never claim a false red). Keep every assertion and green control; run after fix and record each result. Run owner_auth_pool_one and owner_tools_route; O04 remains explicitly open until T984. All affected original tests, Ci, Twin and Ally pass; include exact commands/results and owner/realm, privacy, consent and money invariants. SQL changes include reproducible SQLx offline metadata where required. Any unowned file, failed proof or budget overrun is PLAN GAP; do not claim complete."
+   "acceptance": "Copy `docs/handoff/drafts/TESTS-OWNER/owner_o03_refund_pool.rs.txt` verbatim to `app/server/tests/owner_o03_refund_pool.rs`; run the copied tests unchanged before the fix and record the reds (or report actual changed baseline/compile failure, never claim a false red). Keep every assertion and green control; run after fix and record each result. Run owner_auth_pool_one and owner_tools_route; O04 remains explicitly open until T984. All affected original tests, Ci, Twin and Ally pass; include exact commands/results and owner/realm, privacy, consent and money invariants. SQL changes include reproducible SQLx offline metadata where required. Any unowned file, failed proof or budget overrun is PLAN GAP; do not claim complete. D-6396: implementation draft written ahead by ChatGPT (IMPL-E part 1) against main 2518935 plus #1705: `docs/handoff/drafts/IMPL-E/T983.patch.txt` (notes `docs/handoff/drafts/IMPL-E/NOTES.md.txt`). The overseer applied the four IMPL-E patches together on main e5a88a5 against a local PostgreSQL 16: `app/server/tests/owner_o03_refund_pool.rs` 4 of 4 pass, the existing `owner_reports_route` 5 pass, `askhava-ai` 37 and `askhava-portals` 161 unit tests pass and clippy `-D warnings` is clean; `cargo fmt --check` still wants formatting (run `cargo fmt`), and the patch's `D-6391`-`D-6394` decision numbers are provisional (take your own from your claim block). Results: `docs/handoff/drafts/IMPL-E/run-results.txt`. A starting point, not proof: confirm the tests fail on main first, then run every check yourself."
   },
   {
    "id": "T984",
@@ -37155,7 +37157,8 @@
    ],
    "tests": [],
    "decisions": [
-    "D-6390"
+    "D-6390",
+    "D-6396"
    ],
    "cites": [],
    "budget": {
@@ -37170,7 +37173,7 @@
    ],
    "branch": "claude/task/T985-owner-ai-terms-date",
    "prompt": "kit/prompts/T985.md",
-   "acceptance": "Copy `docs/handoff/drafts/TESTS-OWNER/owner_o05_future_terms.rs.txt` verbatim to `app/server/tests/owner_o05_future_terms.rs`; run the copied tests unchanged before the fix and record the reds (or report actual changed baseline/compile failure, never claim a false red). Keep every assertion and green control; run after fix and record each result. Run owner_ai_switch_route and existing AI readiness/budget/zero-retention suites; no real AI calls. All affected original tests, Ci, Twin and Ally pass; include exact commands/results and owner/realm, privacy, consent and money invariants. SQL changes include reproducible SQLx offline metadata where required. Any unowned file, failed proof or budget overrun is PLAN GAP; do not claim complete. Final Q2 A: today and historical dates qualify subject to existing criteria; tomorrow fails writes with no terms/audit row, newest future legacy row fails ordinary readiness without fallback, and an independently qualifying signed zero-retention exception still qualifies despite legacy future checked_on. Exercise Arizona midnight and preserve existing assertions."
+   "acceptance": "Copy `docs/handoff/drafts/TESTS-OWNER/owner_o05_future_terms.rs.txt` verbatim to `app/server/tests/owner_o05_future_terms.rs`; run the copied tests unchanged before the fix and record the reds (or report actual changed baseline/compile failure, never claim a false red). Keep every assertion and green control; run after fix and record each result. Run owner_ai_switch_route and existing AI readiness/budget/zero-retention suites; no real AI calls. All affected original tests, Ci, Twin and Ally pass; include exact commands/results and owner/realm, privacy, consent and money invariants. SQL changes include reproducible SQLx offline metadata where required. Any unowned file, failed proof or budget overrun is PLAN GAP; do not claim complete. Final Q2 A: today and historical dates qualify subject to existing criteria; tomorrow fails writes with no terms/audit row, newest future legacy row fails ordinary readiness without fallback, and an independently qualifying signed zero-retention exception still qualifies despite legacy future checked_on. Exercise Arizona midnight and preserve existing assertions. D-6396: implementation draft written ahead by ChatGPT (IMPL-E part 1) against main 2518935 plus #1705: `docs/handoff/drafts/IMPL-E/T985.patch.txt` (notes `docs/handoff/drafts/IMPL-E/NOTES.md.txt`). The overseer applied the four IMPL-E patches together on main e5a88a5 against a local PostgreSQL 16: `app/server/tests/owner_o05_future_terms.rs` 8 of 8 pass (its hand-written `.sqlx` file compiled offline; regenerate with `cargo sqlx prepare` anyway), the existing `owner_reports_route` 5 pass, `askhava-ai` 37 and `askhava-portals` 161 unit tests pass and clippy `-D warnings` is clean; `cargo fmt --check` still wants formatting (run `cargo fmt`), and the patch's `D-6391`-`D-6394` decision numbers are provisional (take your own from your claim block). Results: `docs/handoff/drafts/IMPL-E/run-results.txt`. A starting point, not proof: confirm the tests fail on main first, then run every check yourself."
   },
   {
    "id": "T986",
@@ -37278,7 +37281,8 @@
    ],
    "tests": [],
    "decisions": [
-    "D-6390"
+    "D-6390",
+    "D-6396"
    ],
    "cites": [],
    "budget": {
@@ -37293,7 +37297,7 @@
    ],
    "branch": "claude/task/T987-owner-digest-safe-open",
    "prompt": "kit/prompts/T987.md",
-   "acceptance": "Copy `docs/handoff/drafts/TESTS-OWNER/owner_o07_digest_ack.rs.txt` verbatim to `app/server/tests/owner_o07_digest_ack.rs`; run the copied tests unchanged before the fix and record the reds (or report actual changed baseline/compile failure, never claim a false red). Keep every assertion and green control; run after fix and record each result. Rerun owner_digest_route and digest_rows. Existing owner_digest_route already sends same-origin metadata; keep it unchanged. Test cross-site, absent/none, same-site, HEAD/prefetch, render failure and first timestamp; actual browser behavior remains a distinct proof. All affected original tests, Ci, Twin and Ally pass; include exact commands/results and owner/realm, privacy, consent and money invariants. SQL changes include reproducible SQLx offline metadata where required. Any unowned file, failed proof or budget overrun is PLAN GAP; do not claim complete. Final Q3 A: only authenticated same-origin GET with positive Fetch Metadata and no prefetch/prerender indication acknowledges after successful render; HEAD, missing/unknown metadata, same-site/cross-site and failed render leave reminder eligible. Race a newly sent row during render: only the newest pre-render row may be acknowledged; repeat preserves first opened_at. No assertion changes."
+   "acceptance": "Copy `docs/handoff/drafts/TESTS-OWNER/owner_o07_digest_ack.rs.txt` verbatim to `app/server/tests/owner_o07_digest_ack.rs`; run the copied tests unchanged before the fix and record the reds (or report actual changed baseline/compile failure, never claim a false red). Keep every assertion and green control; run after fix and record each result. Rerun owner_digest_route and digest_rows. Existing owner_digest_route already sends same-origin metadata; keep it unchanged. Test cross-site, absent/none, same-site, HEAD/prefetch, render failure and first timestamp; actual browser behavior remains a distinct proof. All affected original tests, Ci, Twin and Ally pass; include exact commands/results and owner/realm, privacy, consent and money invariants. SQL changes include reproducible SQLx offline metadata where required. Any unowned file, failed proof or budget overrun is PLAN GAP; do not claim complete. Final Q3 A: only authenticated same-origin GET with positive Fetch Metadata and no prefetch/prerender indication acknowledges after successful render; HEAD, missing/unknown metadata, same-site/cross-site and failed render leave reminder eligible. Race a newly sent row during render: only the newest pre-render row may be acknowledged; repeat preserves first opened_at. No assertion changes. D-6396: implementation draft written ahead by ChatGPT (IMPL-E part 1) against main 2518935 plus #1705: `docs/handoff/drafts/IMPL-E/T987.patch.txt` (notes `docs/handoff/drafts/IMPL-E/NOTES.md.txt`). The overseer applied the four IMPL-E patches together on main e5a88a5 against a local PostgreSQL 16: `app/server/tests/owner_o07_digest_ack.rs` 4 of 4 pass, the existing `owner_reports_route` 5 pass, `askhava-ai` 37 and `askhava-portals` 161 unit tests pass and clippy `-D warnings` is clean; `cargo fmt --check` still wants formatting (run `cargo fmt`), and the patch's `D-6391`-`D-6394` decision numbers are provisional (take your own from your claim block). Results: `docs/handoff/drafts/IMPL-E/run-results.txt`. A starting point, not proof: confirm the tests fail on main first, then run every check yourself."
   },
   {
    "id": "T988",
@@ -58180,7 +58184,8 @@
     "D-6115",
     "D-6209",
     "D-6305",
-    "D-6376"
+    "D-6376",
+    "D-6396"
    ],
    "cites": [],
    "budget": {
@@ -58195,7 +58200,7 @@
    ],
    "branch": "claude/task/T864-web-dispatch-zip",
    "prompt": "kit/prompts/T864.md",
-   "acceptance": "Every existing test passes unchanged; a web request after the code reaches the coverage line with every reply returned for the page and no new homeowner outbox rows after the code (`open_verified` still queues the consent text, `web_chat.rs:779` to `:794`); a 911 or INT-038 hit in the replay keeps nothing; steps 4 and 5 run through the new seam with every `TextIn` test unchanged; the replayed description is scrubbed and kept once; two Opus review rounds. `docs/handoff/drafts/T864.md` is an unrun implementation draft (DRAFTS-6, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-5/web_dispatch_zip.rs.txt`), and the overseer ran them on main (does not compile until the web-dispatch API lands; check names at claim; `docs/handoff/drafts/TESTS-5/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6305 (PF-NEXT8J, `docs/handoff/drafts/PF-NEXT8J/PF-NEXT8J-review.md`): I03: add private unit tests in owned `app/site/src/chat.rs` at the raw replay boundary before truncation: missing, empty, exactly 20 lines, 21 lines, malformed lines, us-only and an overlength description, and that earlier safety or age words are not lost by the cap. I04: in the owned integration test, compare the outbox before the code step and after it (only the existing opening-consent effect allowed), check the consent rows and every address and stated-name persistence path, and test the fresh, attached and already-verified early returns separately; on a stop, run safety and age detection before any durable keep or discard the scrubber's writes with a savepoint; no privacy-crate change, no new table. Implementation draft (D-6376, D-6209, D-6239): `docs/handoff/drafts/IMPL-D/T864.patch.txt` is ChatGPT's IMPL-D patch (notes `docs/handoff/drafts/IMPL-D/NOTES-part3.md.txt`), written against main plus T862's branch and its dependencies' drafts; rebase it onto the real code and write your own decision number. Overseer run: test-first only: `web_dispatch_zip.rs` is drafted and does not compile until the code exists (`docs/handoff/drafts/IMPL-D/run-results-parts2-3.txt`). The goal and acceptance win over the draft; correct a test only toward the spec.",
+   "acceptance": "Every existing test passes unchanged; a web request after the code reaches the coverage line with every reply returned for the page and no new homeowner outbox rows after the code (`open_verified` still queues the consent text, `web_chat.rs:779` to `:794`); a 911 or INT-038 hit in the replay keeps nothing; steps 4 and 5 run through the new seam with every `TextIn` test unchanged; the replayed description is scrubbed and kept once; two Opus review rounds. `docs/handoff/drafts/T864.md` is an unrun implementation draft (DRAFTS-6, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-5/web_dispatch_zip.rs.txt`), and the overseer ran them on main (does not compile until the web-dispatch API lands; check names at claim; `docs/handoff/drafts/TESTS-5/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6305 (PF-NEXT8J, `docs/handoff/drafts/PF-NEXT8J/PF-NEXT8J-review.md`): I03: add private unit tests in owned `app/site/src/chat.rs` at the raw replay boundary before truncation: missing, empty, exactly 20 lines, 21 lines, malformed lines, us-only and an overlength description, and that earlier safety or age words are not lost by the cap. I04: in the owned integration test, compare the outbox before the code step and after it (only the existing opening-consent effect allowed), check the consent rows and every address and stated-name persistence path, and test the fresh, attached and already-verified early returns separately; on a stop, run safety and age detection before any durable keep or discard the scrubber's writes with a savepoint; no privacy-crate change, no new table. Implementation draft (D-6376, D-6209, D-6239): `docs/handoff/drafts/IMPL-D/T864.patch.txt` is ChatGPT's IMPL-D patch (notes `docs/handoff/drafts/IMPL-D/NOTES-part3.md.txt`), written against main plus T862's branch and its dependencies' drafts; rebase it onto the real code and write your own decision number. Overseer run: test-first only: `web_dispatch_zip.rs` is drafted and does not compile until the code exists (`docs/handoff/drafts/IMPL-D/run-results-parts2-3.txt`). The goal and acceptance win over the draft; correct a test only toward the spec. D-6396: a fuller implementation draft (ChatGPT, T864-COMPLETE) supersedes the test-first IMPL-D part-3 patch: `docs/handoff/drafts/T864-COMPLETE/T864.patch.txt` (notes `docs/handoff/drafts/T864-COMPLETE/NOTES.md.txt`). The overseer ran it on main 2518935 against a local PostgreSQL 16: it compiles, `askhava-intake` and `askhava-site` tests pass, and `web_dispatch_zip` gives 9 passed and 5 failed (`docs/handoff/drafts/T864-COMPLETE/run-results.txt`: the replayed description does not reach the trade step, the failure-after-open probe does not fire, and the already-verified path skips the counted row); it reports 532 changed lines against the 500 budget and touches `app/intake/src/lib.rs`, `app/intake/src/api.rs`, `app/intake/CLAUDE.md` and `docs/architecture.md` outside `owns`. Use it as a starting point, fix the five root causes in code (never the tests), and keep within budget or write a `PLAN GAP:`.",
    "copy": true
   },
   {

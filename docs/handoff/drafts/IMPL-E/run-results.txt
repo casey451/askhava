@@ -1,0 +1,42 @@
+FMT_DONE
+MIGRATED 1
+     Running tests/owner_o01_csv_export.rs (/tmp/claude-0/tgt-impl/debug/deps/owner_o01_csv_export-315bb943215a5f67)
+test o01_fresh_totp_can_export ... ok
+test o01_other_realms_and_expired_owner_are_refused ... ok
+test o01_six_minute_factor_requires_step_up ... ok
+test o01_recovery_sign_in_cannot_export ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.99s
+     Running tests/owner_o03_refund_pool.rs (/tmp/claude-0/tgt-impl/debug/deps/owner_o03_refund_pool-050f777a29597494)
+test o03_normal_pool_refund_and_replay ... ok
+test o03_provider_wait_holds_no_idle_connection ... ok
+test o03_single_connection_can_refund ... ok
+test o03_stale_factor_cannot_refund ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.24s
+     Running tests/owner_o05_future_terms.rs (/tmp/claude-0/tgt-impl/debug/deps/owner_o05_future_terms-ea2a921246551d58)
+test o05_direct_future_terms_leave_no_record_or_audit ... ok
+test o05_future_form_leaves_no_record_or_audit ... ok
+test o05_future_policy_is_refused ... ok
+test o05_future_terms_form_refused ... ok
+test o05_missing_training_is_refused ... ok
+test o05_readiness_rejects_future_stored_terms ... ok
+test o05_signed_exception_remains_independent ... ok
+test o05_today_terms_allow_ai ... ok
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.24s
+     Running tests/owner_o07_digest_ack.rs (/tmp/claude-0/tgt-impl/debug/deps/owner_o07_digest_ack-c0c95a5a35739e3a)
+test o07_cross_site_navigation_does_not_ack ... ok
+test o07_nonqualifying_headers_never_ack ... ok
+test o07_same_origin_owner_can_read_digest ... ok
+test o07_signed_out_and_other_realms_do_not_ack ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.38s
+     Running tests/owner_reports_route.rs (/tmp/claude-0/tgt-impl/debug/deps/owner_reports_route-61b4199057a1234d)
+test td_sec_48_forged_posts_are_refused_and_logged ... ok
+test td_sec_48_other_doors_are_sent_to_the_owner_sign_in ... ok
+test td_sec_48_the_owner_saves_minutes_and_an_expense ... ok
+test the_pushed_trades_and_report_settings_parse ... ok
+test td_sec_48_the_owner_sees_each_report ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.79s
+test result: ok. 37 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.28s
+test result: ok. 161 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 25.49s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+DONE
