@@ -337,11 +337,6 @@ const READ_WORDS: &[&str] = &[
     "twelfth primer primero segundo tercer tercero cuarto quinto sexto septimo octavo noveno",
     "decimo undecimo duodecimo",
 ];
-/// The one-letter words the INT-038 stop reads besides those on [`AGE_WORDS`] and [`READ_WORDS`]:
-/// "m" of a split "I'm" (`intake` `age.rs`, `age_school.rs`) and the digit ordinal ending "o"
-/// (TD-INT-61's grammar table, TD-INT-66). Never removed as a vault or remembered name (AI-003),
-/// while any other one-letter name word is (CR-VAULT V08, D-6391).
-const READ_LETTERS: &[&str] = &["m o"];
 /// The T898 and T912 lead words (D-6102): a first word after a trigger or sign-off that is one
 /// is never cut, so "Thanks, I'm 11" and "Gracias, cumplí 12" keep their lead.
 const AGE_LEADS: &[&str] = &[
@@ -1424,6 +1419,12 @@ fn second_kept(tokens: &[Token], j: usize, first_cut: bool) -> bool {
     };
     on(READ_WORDS, &word) && (!first_cut || tokens.get(j + 1).is_some_and(cue))
 }
+
+/// The one-letter words the INT-038 stop reads besides those on [`AGE_WORDS`] and [`READ_WORDS`]:
+/// "m" of a split "I'm" (`intake` `age.rs`, `age_school.rs`) and the digit ordinal ending "o"
+/// (TD-INT-61's grammar table, TD-INT-66). Never removed as a vault or remembered name (AI-003),
+/// while any other one-letter name word is (CR-VAULT V08, D-6391).
+const READ_LETTERS: &[&str] = &["m o"];
 
 /// Every word of the vault name, common words too ("Joy Early"), and of each remembered name, but
 /// never a [`NEVER_A_NAME`] word, so a name stored before D-2621 that is one is ignored (AI-003,

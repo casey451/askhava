@@ -452,10 +452,7 @@ pub fn photo_path(token: &LinkToken) -> String {
 /// (PRIV-014, PRIV-023, D-454). A connection inside a transaction (sqlx's or a raw `BEGIN`) is
 /// refused first, and the `privacy.photo_opened` row is written in its own transaction that has
 /// committed before the bytes are returned, so no caller can hold the plaintext and roll the
-/// audit back; a failed audit returns no bytes (PRIV-003, PRIV-028, D-753, D-1838). The link is a
-/// bearer link with no viewer binding (D-6222); inside the audit's transaction the photo row is
-/// read again under a share lock, so a photo purged or deleted after the object read returns
-/// [`PhotoError::LinkDead`] and no bytes (CR-VAULT V09, D-6392).
+/// audit back; a failed audit returns no bytes (PRIV-003, PRIV-028, D-753, D-1838).
 ///
 /// # Errors
 ///
@@ -500,9 +497,10 @@ pub async fn open_link<S: StorageAdapter>(
     Ok(CleanPhoto(plain))
 }
 
-/// PRIV-023, D-6222, D-6392: the live link's photo row, still the one read before, share-locked
-/// in `db`'s transaction so a purge or delete waits for the open audit's commit; a link whose
-/// photo went (or moved key) since is [`PhotoError::LinkDead`].
+/// PRIV-023, D-6222, D-6392 (CR-VAULT V09): [`open_link`]'s recheck. The link stays a bearer link
+/// with no viewer binding; inside the audit's transaction its photo row, still the one read
+/// before, is share-locked so a purge or delete waits for the audit's commit, and a photo purged,
+/// deleted or moved to another key since the object read is [`PhotoError::LinkDead`], no bytes.
 async fn lock_live_link(
     db: &mut PgConnection,
     token: &LinkToken,
