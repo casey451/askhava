@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T05:23:54Z by runner 3c3604f104d8 (actions).
+Updated 2026-12-02T05:24:35Z by runner 3c3604f104d8 (actions).
 
-**Building: T990 in progress since 04:09Z; 747 of 910 done; week 77% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T990 in progress since 04:09Z; 748 of 910 done; week 77% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 747 of 910 build tasks (owner gates not counted)
+- **Tasks done:** 748 of 910 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T990 claimed 04:09Z, lease until 08:02Z
 - **Week:** 77% used, 39.3M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:03Z, 20 min before this update
+- **Last run:** 05:03Z, 21 min before this update
 - **Keeper:** last ran 04:33Z, next wake 07:25Z
 
 ## Needs attention
@@ -19,7 +19,7 @@ Updated 2026-12-02T05:23:54Z by runner 3c3604f104d8 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T931 | businesses and portals: CR-COMMS C06, a business that left g | MERGE_PENDING | 1 | 100 min | 04:30Z |  |
+| T931 | businesses and portals: CR-COMMS C06, a business that left g | done | 1 | 100 min | 04:30Z |  |
 | T932 | calls: CR-COMMS C02 and C03, a replayed or PIN-requested cal | BLOCKED | 1 | 56 min | 03:56Z | PLAN GAP: outside ownership: app/core/src/db.rs, app/server/src/inbound_voice.rs / The parent-CallSid advisory lock (app |
 | T891 | server tests: the statement CSV stays on the real month afte | BLOCKED | 1 | 57 min | 02:12Z | PLAN GAP: outside ownership: tests/integration/tests/clock_composition_portal.rs. TD-SEC-10 (tests/integration/tests/arc |
 | T930 | server and businesses: CR-COMMS C05 and C07, queued notices  | done | 1 | 83 min | 01:57Z |  |
@@ -76,20 +76,20 @@ Updated 2026-12-02T05:23:54Z by runner 3c3604f104d8 (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 390 of 736 (53.0%) · partial 337 · unstarted 9
-**Tasks merged (throughput only):** 747 of 910
+**Requirements verified:** 392 of 736 (53.3%) · partial 335 · unstarted 9
+**Tasks merged (throughput only):** 748 of 910
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
 | accessibility | 27 | 8 | 0 | 35 |
 | ai | 9 | 17 | 3 | 29 |
-| businesses | 31 | 26 | 1 | 58 |
+| businesses | 32 | 25 | 1 | 58 |
 | calls | 9 | 16 | 0 | 25 |
 | consent | 19 | 16 | 0 | 35 |
 | fees | 17 | 35 | 0 | 52 |
 | intake | 10 | 33 | 1 | 44 |
 | job-cards | 15 | 9 | 0 | 24 |
-| licensing | 23 | 25 | 0 | 48 |
+| licensing | 24 | 24 | 0 | 48 |
 | lifecycle | 22 | 6 | 0 | 28 |
 | messaging | 24 | 21 | 0 | 45 |
 | ops-recovery | 30 | 23 | 1 | 54 |
@@ -113,7 +113,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 390 of 456 done
+- stage 5: 391 of 456 done
 - stage 6: 0 of 102 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
