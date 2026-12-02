@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T01:34:32Z by runner c0cbb5f27626 (actions).
+Updated 2026-12-02T01:36:18Z by runner c0cbb5f27626 (actions).
 
-**Building: T930 in progress since 00:33Z; 746 of 902 done; week 75% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T930 in progress since 00:33Z; 746 of 909 done; week 75% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 746 of 902 build tasks (owner gates not counted)
+- **Tasks done:** 746 of 909 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T930 claimed 00:33Z, lease until 04:15Z; lane 3: T891 claimed 01:15Z, lease until 04:34Z
+- **Lane:** lane 2: T930 claimed 00:33Z, lease until 04:15Z; lane 3: T891 claimed 01:15Z, lease until 04:36Z
 - **Week:** 75% used, 45.4M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:32Z, 1 min before this update
+- **Last run:** 01:35Z, 1 min before this update
 - **Keeper:** last ran 01:21Z, next wake 04:17Z
 
 ## Needs attention
@@ -61,6 +61,7 @@ Updated 2026-12-02T01:34:32Z by runner c0cbb5f27626 (actions).
 | T919 | intake: the own-age stop keeps the lowest corrected tier and | QUEUED | 2 | 46 min | 02:07Z |  |
 
 ### Plan and harness merges on main
+- 01:35Z Plan: PLAN-WEBCHAT-FINAL, web-chat and owner Gate C blockers (D-6342) (#1683)
 - 01:24Z Plan: PLAN-D21-FINAL, cleanup before audits and sentinel split (D-6334) (#1678)
 - 22:01Z Plan: DRAFTS-20 pointers (D-6326) (#1667)
 - 20:03Z Plan: PF-NEXT8L, T863 widened, migrations renumbered, DRAFTS-19 (D-6325) (#1665)
@@ -126,7 +127,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - nothing
 - lane 2: T930 (lease until 2026-12-02T04:15:38Z)
-- lane 3: T891 (lease until 2026-12-02T04:34:32Z)
+- lane 3: T891 (lease until 2026-12-02T04:36:18Z)
 
 ## Last usage reading
 - {"task": "T925", "at": "2026-12-02T00:12:05Z", "cache_creation_input_tokens": 316217, "cache_read_input_tokens": 13410212, "output_tokens": 77321, "input_tokens": 298}
