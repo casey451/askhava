@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-02T21:59:22Z by runner da059f8a6675 (actions).
+Updated 2026-12-02T22:03:04Z by runner da059f8a6675 (actions).
 
 **Building: T936 in progress since 21:40Z; 757 of 920 done; week 83% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-02T21:59:22Z by runner da059f8a6675 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T936 claimed 21:40Z, lease until 00:59Z
 - **Week:** 83% used, 29.4M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:55Z, 3 min before this update
+- **Last run:** 22:02Z, 0 min before this update
 - **Keeper:** last ran 21:55Z, next wake 00:44Z
 
 ## Needs attention
@@ -34,7 +34,7 @@ Checks: failure, Lint and slow tests: success, Python: success, Coverage: succes
 ##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 9 problem(s) on tasks still to run (+384 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+383 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -64,7 +64,6 @@ Checks: failure, Lint and slow tests: success, Python: success, Coverage: succes
 | T954 | ci (harness): Coverage gets a 60-minute limit with phase tim | done | 1 | 41 min | 23:11Z |  |
 | T734 | server and adapters: a business can leave in the portal, wit | done | 4 | 62 min | 23:06Z | merging main into the reviewed head conflicts in app/server/src/main.rs; a resync merges it in on this attempt (D-891) |
 | T954 | ci (harness): Coverage gets a 60-minute limit with phase tim | resync | 1 | 41 min | 22:15Z |  |
-| T734 | server and adapters: a business can leave in the portal, wit | resync | 4 | 2 h 11 min | 22:01Z |  |
 
 ### Plan and harness merges on main
 - 04:27Z Plan: IMPL-D parts 2-3 pointers (D-6376); T932 close-on-drop lock guard (D-6377) (#1691)
@@ -75,7 +74,6 @@ Checks: failure, Lint and slow tests: success, Python: success, Coverage: succes
 - 01:43Z Plan: PLAN-8N, PF-NEXT8N fixes (D-6343) (#1679)
 - 01:35Z Plan: PLAN-WEBCHAT-FINAL, web-chat and owner Gate C blockers (D-6342) (#1683)
 - 01:24Z Plan: PLAN-D21-FINAL, cleanup before audits and sentinel split (D-6334) (#1678)
-- 22:01Z Plan: DRAFTS-20 pointers (D-6326) (#1667)
 
 ## Progress (requirements verified)
 
