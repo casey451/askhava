@@ -1,0 +1,100 @@
+# IMPL-N1 — T894 then T895
+
+PLAN GAP: `app/intake/src/tests/recipient_guard.rs:80` (T895 owns the in-crate test) versus `tests/integration/tests/architecture_migrations.rs:264,288,737–753,786–797` (protected harness, SEC-029/TD-SEC-10): the required whole-outbox zero/new-row proof queries `messaging.outbox` from the intake crate; the architecture scanner traverses every Rust file under `app/`, including in-crate tests, and rejects foreign schemas. Smallest proposed plan change: authorize only the exact read-only whole-outbox count macro in this one test file in the architecture harness, retaining all other SQL and schema rules and the exact assertions. Alternatively, the plan owner may provide an appropriate existing-module public read API with identical global-count semantics (no test-only back door). No harness or messaging file was changed. T895.patch includes the test and its intact proof, so it is NOT merge-ready until the owner resolves this conflict. T894 is independent of this gap.
+
+## Delivery / verification status
+
+- T894.patch is against the supplied repo snapshot. T895.patch is against that snapshot **with T894 applied**. No upstream pushes, changes to runner state, live calls or real data.
+- Both patches were applied in order to a fresh extraction: `git apply --check T894.patch`, `git apply T894.patch`, `git apply --check T895.patch`, `git apply T895.patch`: all exit 0. The resulting handlers.rs matches the working copy. `git diff HEAD --check` for each task: exit 0.
+- `python scripts/check_code_docs.py`: `check_code_docs: 0 problem(s)` on the combined working snapshot.
+- Python static verification: T894 copied test is byte-identical to its supplied draft; T895 all seven test function names and all assertion statements unchanged. All three T895 query macros have exact matching cached SQLx query strings and SHA-256 names in supplied `.sqlx/`.
+- Rust/cargo, rustfmt, PostgreSQL client and the full original repository are absent in this execution environment. `cargo test -p askhava-integration --test job_request_resolution`, `cargo test -p askhava-intake recipient_guard`, workspace tests, rustfmt, clippy, SQLx prepare, smoke, prehandin, Ally, and `cargo llvm-cov --branch` **not run**. No compilation or 95% branch-coverage claim. Independent Opus review rounds not performed. Only static self-review performed. Full plan/harness validation requires the original full repo (the supplied package omits `kit/tasks.json`, `docs/decisions.md`, etc.).
+- Expected targeted PostgreSQL results: T894 8/8, T895 7/7 (predictions, not results); expected full architecture gate red for T895 until the plan gap above is resolved. Existing tests unchanged, but their execution results are unknown. Historical TESTS-9 run results in the archive: T894 4 pass/4 fail, T895 3 pass/4 fail on older main; not results from these patches.
+
+## T894 — changes and budget
+
+| File | Added | Removed | Scope |
+|---|---:|---:|---|
+| app/intake/src/handlers.rs | 1 | 1 | owned |
+| app/intake/src/job_texts.rs | 27 | 30 | owned |
+| tests/integration/tests/job_request_resolution.rs | 423 | 0 | owned, copied unchanged |
+| .sqlx/query-93c9862f7f4de2186cc99cd699556f0b1032c207c8a6659ec0880245240790fc.json | 0 | 53 | shared, obsolete query |
+| app/intake/CLAUDE.md | 1 | 0 | shared |
+| app/intake/NOTES.md | 2 | 1 | shared |
+| docs/architecture.md | 1 | 0 | shared |
+
+3 owned files of 4. 540 raw changed lines (455 added + 85 removed), 423 unchanged copied test lines exempt under D-6239/D-6433: **117 chargeable changed lines including shared changes, 59 owned-only**, below 450. No context percentage measurement. `quote_updates.rs` unchanged because its existing call to `job_homeowner` and request-specific `way` already supply the required gate. No new SQL, migration or metadata; old newest-of query cache removed because its production macro is gone. No test setup corrections.
+
+Reused `handlers::request_of_subject` (only visibility changed; UNION deduplication, LIMIT 2, exactly-one result, DB errors and no contact/legacy fallback intact), `models::recipient`, `models::conversation_state` (open check AFTER global uniqueness), and the existing `may_text_request`/`way` gates. `models::request_of_job` and its other callers remain unchanged. `job_homeowner` public API unchanged. No new message text, quiet-hour bypass, payment behavior or provider action. No changes to purge, send-time suppression, idempotency keys, token generation, or job-opening/closing paths.
+
+### T894 acceptance evidence map (tests copied unchanged, not run here)
+
+| Test | Requirement evidence / precise invariant |
+|---|---|
+| quote_update_never_borrows_sms | CON-021, CON-007, D-5848, TXT-017 recipient/consent precondition: same contact, A has one SMS record and B zero; job on B, exact owner B, QuotesReady; NoConsent, total outbox unchanged. Does not prove 3-hour rate limit or card gating. |
+| eligible_job_text_exact_row | CON-021, TXT-011: eligible all_quotes_in job produces exactly one new row, exact actual queued ID, template, own vault contact and job subject; replay AlreadyQueued, total unchanged. |
+| second_job_after_real_close | CON-021, D-6038/D-4748, JOB-021 close linkage: production begin_job twice, two actual numbered CLOSE replies, first leaves request open, second closes it; both durable links remain and job.% markers count zero; live homeowner None; supported synthetic current-version dispatcher event queues exact row to the original contact. This proves durable association across normal close/marker removal, not the whole under-13/retention/phone purge process or that CANCEL itself emits closed_no_quotes. |
+| ambiguous_job | CON-021, D-6038: two live request mappings; both job text and quote update skip NoRequest and live homeowner None; total outbox unchanged. |
+| ambiguous_with_closed_candidate | CON-021, D-6038: closing one competing request does not remove ambiguity; both paths refuse, no row. |
+| first_job_unique | CON-021, D-6038: first-job and durable link to same request deduplicate; exact conversation, contact, English and queued row. |
+| first_job_only | CON-021, D-6038: historical first-job link without durable link still resolves, exact owner/row. |
+| missing_or_legacy_only | CON-021, D-6038: both no association and legacy-only answer association refuse both paths, no row; old answer content cannot establish recipient. |
+
+Why the historical second-job failure is consistent with the defect rather than setup mismatch: production `begin_job` calls `set_first_job`, which inserts the durable association for each job; production `close_request` deletes `job.%` answers but preserves `request_job`; the draft asserts exactly those facts before invoking the current-version event. Old `homeowner_of` searched only the first-job or deleted markers, so `Skipped(NoRequest)` follows. The replacement resolves durable links. This is source reasoning, not a new DB run. Consent remains on the closed request under the normal close path, and the draft's fixed timestamp is daytime. No full purge claim.
+
+## T895 — changes and budget
+
+| File | Added | Removed | Scope |
+|---|---:|---:|---|
+| app/intake/src/handlers.rs | 9 | 3 | owned |
+| app/intake/src/tests/recipient_guard.rs | 190 | 0 | owned |
+| app/intake/src/tests/mod.rs | 1 | 0 | shared |
+| app/intake/CLAUDE.md | 1 | 0 | shared |
+| app/intake/NOTES.md | 1 | 0 | shared |
+| docs/architecture.md | 1 | 0 | shared |
+
+2 owned files of 2; 206 changed lines even charging the entire copied test, below 250. No context percentage measurement. Reused `models::recipient` exactly as specified (`.await?.map(|r| r.0) != Some(recipient)`), before the existing consent guard. DB errors propagate, unknown/mismatching contacts fail closed, and no new recipient resolution, error kind, send-time suppression change, signature change or SQL in production.
+
+### Minimal test setup/read corrections (D-6440)
+
+- SMS-count helper: replace dynamic `query_scalar(...).bind(...)` with existing compile-checked count macro (channel argument `"sms"`); same count and assertion.
+- Whole-outbox helper: replace dynamic scalar SQL with existing compile-checked count macro with `count!` alias. Same global count; unavoidable protected architecture gap described above. Never substitute recipient-only/sent-only counts or dedupe checks for this assertion.
+- Accepted-row helper: read exact stored row through the existing `askhava_messaging::api::message_log` (recipient, template_id, subject), avoiding a second cross-schema query. Preserve original tuple and count assertions. Existing `message_log` reads the actual outbox row and handles queued status; no new API or test back door.
+- Unknown-contact fixture: replace dynamic existence query with existing checked `SELECT id ... FOR UPDATE` followed by `.is_some()`; same homeowner-exists boolean and assertion.
+- Consentless fixture: use existing `models::homeowner_for` and `models::open` to create the same homeowner/conversation without inserting a consent record, with fixed fixture clock and fresh inbox ID; same refused call and expected value. The model helper writes only the homeowner/request; no consent row. No product code shaped to fit fixtures.
+- Existing supplied `fresh()` already uses the counter rather than unavailable `Uuid::new_v4`; preserved.
+- No assertion, case or expected value removed or loosened. No new SQLx cache entries needed (all checked SQL strings already cached). The architecture conflict is not resolved by switching to runtime SQL; the scanner bans that too.
+
+### T895 acceptance evidence map (not run here)
+
+| Test | Requirement evidence / precise invariant |
+|---|---|
+| matching_recipient | CON-021, TXT-011 key identity inputs: two distinct SMS-consented requests, matching contact gets exactly one new row with exact recipient/template/subject. Not a replay test. |
+| cross_a_b | CON-021: A's request cannot authorize B's contact, NoConsent and total outbox unchanged. |
+| cross_b_a | CON-021: reverse mismatch likewise refused. |
+| unknown_contact | CON-021: a fake ID explicitly shown not to be any homeowner fails closed; no new row. |
+| correct_recipient_without_consent | CON-021, CON-007 consent precondition: identity match does not replace the consent guard; no consent record, NoConsent, no row. Not a direct job-card test. |
+| job_subject | CON-021, D-6038: job maps to A; A queues exact row, B refused on independent fresh subject key, no new row. |
+| malformed_subject | CON-021: empty or unknown first ID cannot be rescued by later valid ID; NoConsent and no row. |
+
+None of T895 tests directly runs send-time suppression, purge/retention, money, quiet-hour rules or full job-card consent flow. These invariants remain in unchanged code; existing tests and CI must still prove them. No assertion relies on the absence of a row for only one recipient; all negative cases measure the complete outbox.
+
+## Static review findings and fixes
+
+1. T894 legacy newest-of SQL used a deleted answer marker and guessed on ambiguous mappings. Replaced it with the existing exact-one resolver; removed stale cache and corrected module/API comments and the stale crate note.
+2. T894 filtering open before uniqueness would incorrectly admit the sole remaining open candidate. Check the resolved request's state only after unique resolution; the closed-competitor draft test is retained. No duplicated resolver SQL.
+3. T895 matching identity must be additional to, never instead of, consent; placed check before `may_queue` and enqueue, not after side effects. Missing recipient treated as mismatch; DB errors not swallowed. Matching/no-consent and both mismatch directions retained.
+4. T895 draft's raw SQL would be rejected by SEC-029 even for its own schema. Reused checked metadata and existing public messaging read API; the full-count cross-schema conflict remains explicitly blocked, not bypassed. `architecture_migrations.rs` scans `app/` recursively (`rs_files:714`, `check_app:737`); `foreign:264`, `schema_refs:288`, `check_query_schemas:681` reject `messaging.` under intake. The specific scanner test is `td_sec_10_migrations_and_sql_obey_the_rules:786`. This is a static prediction, not a run of that Rust test. The existing `app/intake/src/tests/consent.rs:417` comment explicitly says intake may not read the outbox table. `message_log` can read one row but no existing public API was found for exact global count including queued rows; sent-only health figures do not suffice.
+5. No change in existing tests, protected paths, consent templates, key derivation, quiet-hours logic, money or purge code. No fake coverage result. Changed-line branch evidence still required from overseer; database error branches and logically impossible missing-parent case are not manufactured.
+
+## Decision entries for overseer (append to actual docs/decisions.md)
+
+That file was deliberately omitted. Can't tell its final number or full cited entries; do not create a replacement or guess IDs. Apply these as task decision text using owner-assigned IDs:
+
+- **T894 decision (D-6038 / D-5848):** One canonical request resolution for job texts and quote updates: reuse T857's exact-one request resolver and exact request recipient, including durable second-job links after normal close. For the live homeowner API require the unique request to be open after resolution. Missing/ambiguous links fail closed, never use legacy job-answer markers or another request's consent. Existing consent and delivery gates, other `request_of_job` callers, and purge rules unchanged.
+- **T895 decision (D-6038 / D-6039):** In `queue_body`, after unique request resolution, compare the resolved request's vault contact with the requested recipient via the existing `models::recipient` option mapping. Refuse mismatch with `NoConsent` before existing consent guard and enqueue. No changes to errors, resolver, send-time suppression or consent exemptions. Plan gap for the in-crate global outbox count requires explicit owner resolution; retain all ahead-written assertions and do not edit the protected harness without authorization.
+- **Test handling (D-6221 / D-6239 / D-6433 / D-6440):** T894 draft copied byte-for-byte; T895 only fixture/SQL/API-read adaptations listed above; no assertion or expected-value changes. Exempt unchanged ahead-written lines from budget. Full entries for these decisions, and D-6157/D-6158, are not supplied; can't tell beyond prompt excerpts. D-5848's request-specific SMS eligibility and D-6038's rulings govern the code changes.
+
+## Overseer handoff
+
+Apply T894, run its targeted PostgreSQL suite and changed-line branch coverage, then smoke/prehandin/Ally and independent reviews. Resolve T895's protected-harness plan conflict before marking it eligible to merge; apply its patch after T894 and run the exact in-crate tests and full gates. Neither task is marked done.

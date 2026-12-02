@@ -1,0 +1,280 @@
+diff --git a/app/intake/CLAUDE.md b/app/intake/CLAUDE.md
+index 3dde0e1..bf21d76 100644
+--- a/app/intake/CLAUDE.md
++++ b/app/intake/CLAUDE.md
+@@ -45,5 +45,6 @@ The layer-7 crate that turns a homeowner's inbound text into a request (`docs/ar
+ - A correction only lowers a tier: `tests::age_stop_review_false_stops::td_int_61_*`. More: `(never 72)` in NOTES.md.
+ - The code POST replays only on a fresh open, never past a 911 or age hit: `web_dispatch_zip.rs`. More: `(never 73)` in NOTES.md.
+ - Job texts and quote updates resolve only a unique durable request or first-job link: `job_request_resolution.rs` (T894).
++- The guarded sink accepts only the resolved request’s own vault contact: `tests::recipient_guard` (T895).
+ ## Detail
+ Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/intake/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/intake/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
+diff --git a/app/intake/NOTES.md b/app/intake/NOTES.md
+index f4355c1..884fc2c 100644
+--- a/app/intake/NOTES.md
++++ b/app/intake/NOTES.md
+@@ -476,3 +476,4 @@
+ - [INT-002 INT-038 PRIV-008] (task 864) D-6421: `web_chat::check_code_replay` replays the capped raw `said` (20 lines of 2,000 characters) only on a fresh open, in its transaction: age or opt-out before the open, then 911, `read_inbound_for` in a savepoint, age again, `first_for_page`; an attach (precheck under the homeowner row lock) or an early return replays nothing.
+ - [INT-038 INT-043] (never 73) The code POST replays only on a fresh open, keeps nothing on a 911 or age hit and attaches under the homeowner lock: `tests/integration/tests/web_dispatch_zip.rs`.
+ - [CON-021 CON-007 TXT-017 TXT-011] (task 894) Job texts and `job_homeowner` share `handlers::request_of_subject`; missing or ambiguous links fail closed, closed requests resolve for job texts only. The quote update retains its per-request consent gate.
++- [CON-021 CON-007 TXT-011] (task 895) `handlers::queue_body` rejects a recipient other than the resolved request’s vault contact before the existing consent guard; no enqueue, no send-time change.
+diff --git a/app/intake/src/handlers.rs b/app/intake/src/handlers.rs
+index 8dd6a25..a1b486f 100644
+--- a/app/intake/src/handlers.rs
++++ b/app/intake/src/handlers.rs
+@@ -15,7 +15,8 @@
+ //! T857 (CON-021, CON-007, CON-005, TXT-034, D-5848): [`queue_body`] is the one guarded sink of
+ //! request texts (`conversation::queue_text` renders and calls it). It resolves the request from
+ //! `subject[0]` only (a request ID, or a job ID through `intake.request_job`, closed requests
+-//! included; never by contact) and asks T856's guard (`consent_guard::may_queue`): an `sms` request
++//! included; never by contact), checks the request's own vault contact (T895, D-6038), and asks
++//! T856's guard (`consent_guard::may_queue`): an `sms` request
+ //! goes to the outbox, a `web_chat`-only request too under the guard's chat exemption until T801,
+ //! anything else is refused with nothing queued. [`page_reply`] is web dispatch's sink: a web
+ //! request's reply returned as [`PageReply`] for the page, never an outbox row.
+@@ -398,11 +399,13 @@ async fn spanish_on(db: &mut PgConnection) -> Result<bool, IntakeError> {
+ /// Queues `body` from `template` to the request's homeowner `recipient` about `subject`
+ /// (TXT-011: the outbox key is over template, recipient and subject), only after T856's guard
+ /// (CON-021, CON-007, D-5848): the request is `subject[0]`'s ([`request_of_subject`], never found
+-/// by contact) and `consent_guard::may_queue` must allow it; otherwise nothing is queued.
++/// by contact), its homeowner must be `recipient` (D-6038), and `consent_guard::may_queue` must
++/// allow it; otherwise nothing is queued.
+ ///
+ /// # Errors
+ ///
+-/// [`IntakeError::NoConsent`] when no one request is found or the guard refuses it;
++/// [`IntakeError::NoConsent`] when no one request is found, the recipient differs or the guard
++/// refuses it;
+ /// [`IntakeError::Outbox`] when the outbox fails; [`IntakeError::Database`].
+ pub(crate) async fn queue_body(
+     db: &mut PgConnection,
+@@ -414,6 +417,9 @@ pub(crate) async fn queue_body(
+     let Some(request) = request_of_subject(db, subject).await? else {
+         return Err(IntakeError::NoConsent);
+     };
++    if models::recipient(db, request).await?.map(|r| r.0) != Some(recipient) {
++        return Err(IntakeError::NoConsent);
++    }
+     if !may_queue(db, request, TextKind::Request).await? {
+         return Err(IntakeError::NoConsent);
+     }
+diff --git a/app/intake/src/tests/mod.rs b/app/intake/src/tests/mod.rs
+index af69653..476547e 100644
+--- a/app/intake/src/tests/mod.rs
++++ b/app/intake/src/tests/mod.rs
+@@ -16,6 +16,7 @@ mod prop_keyword_boundary;
+ mod prop_optout_no_close;
+ mod property_zip_town;
+ mod question_bank;
++mod recipient_guard;
+ mod replies;
+ mod routing_outcomes;
+ mod safety_text;
+diff --git a/app/intake/src/tests/recipient_guard.rs b/app/intake/src/tests/recipient_guard.rs
+new file mode 100644
+index 0000000..806f42a
+--- /dev/null
++++ b/app/intake/src/tests/recipient_guard.rs
+@@ -0,0 +1,190 @@
++//! T895; TD-CON-03, TD-TXT-04; CON-021, CON-007, TXT-011;
++//! D-5848, D-6038, D-6039, D-6157. Fake data only.
++//! Exercise the crate-private real guarded sink, not a duplicate guard.
++
++use askhava_messaging::api::message_log;
++use jiff::Timestamp;
++use secrecy::SecretString;
++use sqlx::types::Uuid;
++use sqlx::{PgConnection, PgPool};
++
++use crate::api::{IntakeError, JobStart, Opened, TextIn, begin_job, receive_text};
++use crate::handlers::queue_body;
++use crate::rules::{Inbound, Settings};
++
++const TEMPLATE: &str = "zip_question";
++const BODY: &str = "What is the ZIP code?";
++
++/// Fake outbox key.
++/// A distinct fake id per call (the crate's `uuid` has no `v4` feature).
++fn fresh() -> Uuid {
++    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0x7e57_0000);
++    Uuid::from_u128(u128::from(
++        NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
++    ))
++}
++
++fn secret() -> SecretString {
++    SecretString::from("test-only-id-secret-not-a-real-key-0895".to_owned())
++}
++
++/// Fixed fixture clock.
++fn at() -> Timestamp {
++    "2026-11-02T17:00:00Z".parse().expect("time")
++}
++
++/// Open through the carrier entry and verify its own SMS record.
++async fn sms(db: &mut PgConnection, contact: Uuid) -> Uuid {
++    let msg = TextIn {
++        inbox_id: fresh(),
++        contact,
++        inbound: Inbound {
++            words: "my kitchen sink leaks",
++            opt_out: false,
++            help: false,
++            emergency: false,
++            ai_spanish: None,
++        },
++        received_at: at(),
++    };
++    let request = receive_text(db, &secret(), &msg, Settings::default())
++        .await
++        .expect("open")
++        .conversation
++        .expect("request");
++    let records = sqlx::query_scalar!(
++        "SELECT count(*) AS \"count!\" FROM intake.consent_record
++        WHERE conversation_id = $1 AND channel = $2",
++        request,
++        "sms"
++    )
++    .fetch_one(db)
++    .await
++    .expect("consent");
++    assert_eq!(records, 1);
++    request
++}
++
++/// Two independently consented homeowners.
++async fn pair(db: &mut PgConnection) -> [(Uuid, Uuid); 2] {
++    let a = Uuid::from_u128(0x89501);
++    let b = Uuid::from_u128(0x89502);
++    let ra = sms(db, a).await;
++    let rb = sms(db, b).await;
++    assert_ne!(ra, rb);
++    [(ra, a), (rb, b)]
++}
++
++/// Count the whole outbox so a wrong-recipient write cannot hide.
++async fn rows(db: &mut PgConnection) -> i64 {
++    sqlx::query_scalar!(r#"SELECT count(*) AS "count!" FROM messaging.outbox"#)
++        .fetch_one(db)
++        .await
++        .expect("rows")
++}
++
++/// Assert an exact new row, not just the returned success.
++async fn accepted(db: &mut PgConnection, subject: &[Uuid], contact: Uuid) {
++    let before = rows(db).await;
++    let queued = queue_body(db, &secret(), (contact, TEMPLATE), subject, BODY)
++        .await
++        .expect("matching recipient");
++    assert_eq!(queued.template, TEMPLATE);
++    let entry = message_log(db, queued.outbox_id).await.expect("row");
++    let row = (entry.recipient, entry.template_id, entry.subject);
++    assert_eq!(row, (contact, TEMPLATE.to_owned(), subject.to_vec()));
++    assert_eq!(rows(db).await, before + 1);
++}
++
++/// Assert the precise refusal and no new row anywhere.
++async fn refused(db: &mut PgConnection, subject: &[Uuid], contact: Uuid) {
++    let before = rows(db).await;
++    let result = queue_body(db, &secret(), (contact, TEMPLATE), subject, BODY).await;
++    assert!(matches!(result, Err(IntakeError::NoConsent)));
++    assert_eq!(rows(db).await, before);
++}
++
++/// Matching contact must still receive exactly one row.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn matching_recipient(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let [(ra, a), _] = pair(&mut db).await;
++    accepted(&mut db, &[ra, fresh()], a).await;
++}
++
++/// A's consent cannot authorize a text to B.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn cross_a_b(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let [(ra, _), (_, b)] = pair(&mut db).await;
++    refused(&mut db, &[ra, fresh()], b).await;
++}
++
++/// B's consent cannot authorize a text to A.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn cross_b_a(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let [(_, a), (rb, _)] = pair(&mut db).await;
++    refused(&mut db, &[rb, fresh()], a).await;
++}
++
++/// A fresh recipient that is not any homeowner is refused.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn unknown_contact(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let [(ra, _), _] = pair(&mut db).await;
++    let unknown = fresh();
++    let exists = sqlx::query_scalar!(
++        "SELECT id FROM intake.homeowner WHERE contact_id = $1 FOR UPDATE",
++        unknown
++    )
++    .fetch_optional(&mut *db)
++    .await
++    .expect("homeowner")
++    .is_some();
++    assert!(!exists);
++    refused(&mut db, &[ra, fresh()], unknown).await;
++}
++
++/// Matching identity does not replace the consent gate.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn correct_recipient_without_consent(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let contact = fresh();
++    let home = crate::models::homeowner_for(&mut db, contact, at())
++        .await
++        .expect("home");
++    let request = crate::models::open(&mut db, (home, fresh()), ("en", "consent"), at())
++        .await
++        .expect("request")
++        .expect("open");
++    refused(&mut db, &[request], contact).await;
++}
++
++/// Job subjects must resolve to the same recipient, with no bypass.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn job_subject(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let [(ra, a), (_, b)] = pair(&mut db).await;
++    let start = JobStart {
++        conversation: ra,
++        words: "my sink leaks",
++        emergency: false,
++        trade: "plumbing",
++        at: at(),
++    };
++    let Opened::Created(job) = begin_job(&mut db, &start).await.expect("job") else {
++        panic!("new job");
++    };
++    accepted(&mut db, &[job, fresh()], a).await;
++    refused(&mut db, &[job, fresh()], b).await;
++}
++
++/// An empty subject or unknown first ID is not rescued by a valid tail.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn malformed_subject(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let [(ra, a), _] = pair(&mut db).await;
++    refused(&mut db, &[], a).await;
++    refused(&mut db, &[fresh(), ra], a).await;
++}
+diff --git a/docs/architecture.md b/docs/architecture.md
+index 3a09b89..5865d3a 100644
+--- a/docs/architecture.md
++++ b/docs/architecture.md
+@@ -183,6 +183,7 @@ Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/archi
+ 
+ - Direct callers and background gates (T865, D-6029): `intake`'s `routing::apply`/`tell_coverage`, `closing::answer_close`, `zip_step::ask_zip`/`answer_zip` and the help auto-answer hand every reply to a private `Sink` (guarded `queue_body`, or `page_reply` for the `..._for_page` variants, which return `PageReply` and queue nothing); the job and quote-update text gates ask `service::may_text_request` for the job's own request.
+ - Job request resolution (T894, D-6038): `job_texts::homeowner_of` and `job_homeowner` share `handlers::request_of_subject` and read the resolved request’s recipient; only `job_homeowner` requires the request still be open. No legacy answer or contact fallback.
++- Guarded recipient identity (T895, D-6038): `intake::handlers::queue_body` checks `models::recipient` for the resolved request before its existing consent guard; mismatches return `NoConsent`, with no enqueue or send-time change.
+ - Page ZIP step check (T893, D-6038, D-6039, D-6287): `zip_step::ask_zip_for_page` and `answer_zip_for_page` open one transaction and first run the private `page_request_check`: `models::lock_conversation` (request before homeowner, as the takeover; closed or missing refuses), then `handlers::page_reply`'s web-request check (called, not copied), then `models::recipient` must name `msg.contact`; any refusal is `UnknownRequest` with no property, `zip` marker, close or audit row kept. The SMS variants are unchanged.
+ - Web dispatch after the code (T864, D-5848, D-6036, D-6091, D-6421): `intake`'s `order_dispatch` walks steps 4 and 5 (`ask_first_zip`, `zip_answer`, `trade_check`, `fit_turn`, `tell`) through a private `Seam` with two sinks: `TextSink` (the unchanged SMS path, `Queued`) and `PageSink` (`PageReply`, nothing queued). `web_chat::check_code_replay` (called by the server's `ChatKeys::check_replay` on the code POST) locks the session row, then the homeowner row by contact before its attach precheck, checks a stated age or opt-out in the capped raw `said` before `open_verified`, and on a fresh open only runs `web_dispatch::replay` in the same transaction: the 911 list, `read_inbound_for` in a savepoint, INT-038 again, then `first_for_page`; any failure rolls the open back. `web_dispatch::web_dispatch` is the later page turn (ZIP to the coverage line); T801 switches the served chat to it.
+ - INT-038 own-age grammar (T898, D-6147): `intake`'s `age.rs` holds `age_stop` (re-exported by `rules.rs`, so no caller changed); a deterministic lexer and grammar over the scrubbed words, no AI, the lowest stated age or school form deciding; the school and grade forms are `age_school.rs` (T912, D-6281).
