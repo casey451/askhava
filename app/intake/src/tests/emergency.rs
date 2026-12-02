@@ -4,7 +4,9 @@
 //!
 //! Pure cases call the matcher and the offer rule; database cases run `on_text` and
 //! `receive_answer` on a fresh database with fake IDs only. The whole urgent-emergency flow with
-//! a business in the night count is `tests/integration/tests/emergency_flow.rs`.
+//! a business in the night count is `tests/integration/tests/emergency_flow.rs`. A request texted
+//! mid-conversation opens through the carrier entry that writes its `sms` record, as production
+//! does; bare `on_text` stays only for the no-record refusal case (T873, D-6145).
 
 use askhava_messaging::api::{Language, Registry, render};
 use jiff::{SignedDuration, Timestamp};
@@ -13,7 +15,8 @@ use sqlx::types::Uuid;
 
 use crate::api::{
     Asked, CHOICE_TEMPLATE, Handled, NIGHT_MANY_TEMPLATE, NIGHT_NONE_TEMPLATE, NIGHT_ONE_TEMPLATE,
-    Screened, TextIn, emergency_events, is_night, offer, on_text, receive_answer, safe_hold,
+    Screened, TextIn, emergency_events, is_night, offer, on_text, receive_answer, receive_text,
+    safe_hold,
 };
 use crate::emergency::{Check, Choice, Hazard, Urgency, check, choice, is_safe_reply, urgency};
 use crate::rules::{CONSENT_TEMPLATE, Inbound, SAFETY_TEMPLATE, Settings};
@@ -492,7 +495,7 @@ fn templates(handled: &Handled) -> Vec<&'static str> {
 }
 
 async fn send(db: &mut Db, contact: Uuid, minute: i64, said: &str) -> Handled {
-    on_text(
+    receive_text(
         db,
         &secret(),
         &text(contact, minute, words(said)),
@@ -650,4 +653,45 @@ async fn td_int_01_one_911_text_while_the_hold_is_on(mut db: Db) {
     let events = emergency_events(&mut db, id).await.expect("events");
     let queued = events.iter().filter(|e| e.text_queued_at.is_some()).count();
     assert_eq!((events.len(), queued), (3, 1));
+}
+
+/// T873, D-6145: deliberately bare on_text has no SMS consent; refusal still holds and alerts.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn request_without_consent_still_holds_and_alerts(mut db: Db) {
+    let contact = Uuid::from_u128(0x3a1);
+    let opened = on_text(
+        &mut db,
+        &secret(),
+        &text(contact, 0, words("my sink leaks")),
+        Settings::default(),
+    )
+    .await
+    .expect("open");
+    let id = opened.conversation.expect("request");
+    let records: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM intake.consent_record WHERE conversation_id=$1")
+            .bind(id)
+            .fetch_one(&mut *db)
+            .await
+            .expect("records");
+    assert_eq!(records, 0);
+    let got = on_text(
+        &mut db,
+        &secret(),
+        &text(contact, 1, words("smell gas")),
+        Settings::default(),
+    )
+    .await
+    .expect("screen");
+    assert!(got.texts.is_empty());
+    assert!(safe_hold(&mut db, id).await.expect("hold"));
+    let source: String = sqlx::query_scalar("SELECT warned_by FROM intake.emergency_event WHERE conversation_id=$1 AND text_queued_at IS NOT NULL")
+        .bind(id).fetch_one(&mut *db).await.expect("warning source");
+    assert_eq!(source, "none");
+    let alerts: i64 = sqlx::query_scalar("SELECT count(*) FROM ops.alert WHERE subject_id=$1 AND subject_kind='privacy.contact' AND kind=$2 AND severity='high' AND resolved_at IS NULL")
+        .bind(contact).bind(askhava_messaging::api::CALL_BACK_ALERT).fetch_one(&mut *db).await.expect("alerts");
+    assert_eq!(alerts, 1);
+    let audit: i64 = sqlx::query_scalar("SELECT count(*) FROM ops.audit_log WHERE action='intake.emergency_matched' AND subject_id=$1")
+        .bind(id).fetch_one(&mut *db).await.expect("audit");
+    assert_eq!(audit, 1);
 }

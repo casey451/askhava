@@ -1150,7 +1150,8 @@ where
 /// `intake`'s no-reply reminder and close (INT-019), a business's "Ask about a charge" help request
 /// (OPS-036, T151) and the emergency address asked again on `picks.address_needed` (INT-029,
 /// T255), the first and last with the `ID_SECRET` as outbox key, all three on the worker clock
-/// (D-4310).
+/// (D-4310); and the High call-back alert of a refused INT-004 text raised again (TXT-023, T873,
+/// D-6101).
 fn register_intake_asks(registry: &mut Registry, id_secret: &SecretString, clock: &Arc<dyn Clock>) {
     let (secret, at) = (id_secret.clone(), Arc::clone(clock));
     registry.register(askhava_intake::api::NO_REPLY_KIND, move |pool, task| {
@@ -1169,6 +1170,10 @@ fn register_intake_asks(registry: &mut Registry, id_secret: &SecretString, clock
         move |pool, task| {
             askhava_intake::api::run_address_needed_at(pool, asked.clone(), task, at.now())
         },
+    );
+    registry.register(
+        askhava_intake::api::SAFETY_CALL_BACK_KIND,
+        askhava_intake::api::run_safety_call_back,
     );
 }
 
