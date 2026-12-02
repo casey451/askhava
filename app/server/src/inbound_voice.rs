@@ -25,7 +25,12 @@
 //! `calls::api::greeting_twiml` (English then Spanish, the 911 line, a hang-up): no `Record`,
 //! `Dial` or voicemail verb, nothing stored, no forward. Without the layer every number outside
 //! the pool hangs up, as before.
+//! T932 (D-6377, D-6343): each turn holds its pooled connection in a `TurnConn` guard; only a
+//! turn that returned its reply hands the connection back to the pool, and a dropped turn future
+//! (request timeout, Twilio hang-up) or an error closes it, so the parent CallSid's session lock
+//! `calls` takes never stays on a pooled connection.
 
+use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
 
 use askhava_adapters::api::{MaskedPool, VerifiedWebhook};
@@ -41,6 +46,8 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Extension, Router};
 use secrecy::{ExposeSecret, SecretString};
+use sqlx::pool::PoolConnection;
+use sqlx::{PgConnection, PgPool, Postgres};
 
 use crate::inbound_text::{Webhooks, verified};
 
@@ -180,19 +187,62 @@ async fn answer(
             .then(|| field("Digits").and_then(JobPin::parse))
             .flatten(),
     };
-    let mut db = v
-        .hooks
-        .pool
-        .acquire()
-        .await
-        .map_err(|_| CallsError::Database)?;
+    let mut db = TurnConn::acquire(&v.hooks.pool).await?;
     let (vault, now) = (&v.hooks.vault, v.hooks.clock.now());
     let pressed = field("Digits") == Some("1");
     let reply = run_turn(&mut db, v, (turn, pressed), &call, now).await?;
     if matches!(reply, VoiceReply::Dial(_)) {
         after_dial(&mut db, vault, (sid, &caller), now).await;
     }
+    db.finish();
     Ok(render(v.wait, turn, reply))
+}
+
+/// A turn's pooled connection (D-6377, SEC-017, CALL-002): only [`TurnConn::finish`], on a turn
+/// that returned its reply, hands it back to the pool. Dropped any other way (the turn future
+/// dropped on the request timeout or Twilio's hang-up, or an error) it is closed, so no
+/// connection re-enters the pool still holding a parent CallSid lock (`calls` `lock_parent`).
+pub(crate) struct TurnConn {
+    conn: PoolConnection<Postgres>,
+    finished: bool,
+}
+
+impl TurnConn {
+    /// One connection from `pool`, closed on drop unless finished.
+    pub(crate) async fn acquire(pool: &PgPool) -> Result<Self, CallsError> {
+        let conn = pool.acquire().await.map_err(|_| CallsError::Database)?;
+        Ok(Self {
+            conn,
+            finished: false,
+        })
+    }
+
+    /// The turn returned: the connection goes back to the pool when dropped.
+    pub(crate) fn finish(mut self) {
+        self.finished = true;
+    }
+}
+
+impl Deref for TurnConn {
+    type Target = PgConnection;
+
+    fn deref(&self) -> &PgConnection {
+        &self.conn
+    }
+}
+
+impl DerefMut for TurnConn {
+    fn deref_mut(&mut self) -> &mut PgConnection {
+        &mut self.conn
+    }
+}
+
+impl Drop for TurnConn {
+    fn drop(&mut self) {
+        if !self.finished {
+            self.conn.close_on_drop();
+        }
+    }
 }
 
 /// Runs `turn` of `call` (`pressed`: the confirm key was 1); a dial asks for the dialed leg's
