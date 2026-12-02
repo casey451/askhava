@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T04:30:49Z by runner f60e4abb6d4c (actions).
+Updated 2026-12-02T04:31:33Z by runner f60e4abb6d4c (actions).
 
 **Building: T990 in progress since 04:09Z; 747 of 910 done; week 77% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 747 of 910 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T990 claimed 04:09Z, lease until 07:22Z; lane 2: T931 claimed 02:50Z, lease until 06:43Z
+- **Lane:** lane 1: T990 claimed 04:09Z, lease until 07:22Z
 - **Week:** 77% used, 39.3M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:28Z, 2 min before this update
+- **Last run:** 04:28Z, 3 min before this update
 - **Keeper:** last ran 03:59Z, next wake 04:19Z
 
 ## Needs attention
@@ -19,6 +19,7 @@ Updated 2026-12-02T04:30:49Z by runner f60e4abb6d4c (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T931 | businesses and portals: CR-COMMS C06, a business that left g | MERGE_PENDING | 1 | 100 min | 04:30Z |  |
 | T932 | calls: CR-COMMS C02 and C03, a replayed or PIN-requested cal | BLOCKED | 1 | 56 min | 03:56Z | PLAN GAP: outside ownership: app/core/src/db.rs, app/server/src/inbound_voice.rs / The parent-CallSid advisory lock (app |
 | T891 | server tests: the statement CSV stays on the real month afte | BLOCKED | 1 | 57 min | 02:12Z | PLAN GAP: outside ownership: tests/integration/tests/clock_composition_portal.rs. TD-SEC-10 (tests/integration/tests/arc |
 | T930 | server and businesses: CR-COMMS C05 and C07, queued notices  | done | 1 | 83 min | 01:57Z |  |
@@ -124,7 +125,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T990 (lease until 2026-12-02T07:22:39Z)
-- lane 2: T931 (lease until 2026-12-02T06:43:32Z)
 
 ## Last usage reading
-- {"task": "T932", "at": "2026-12-02T03:56:42Z", "input_tokens": 222, "output_tokens": 91926, "cache_creation_input_tokens": 281147, "cache_read_input_tokens": 9314862}
+- {"task": "T931", "at": "2026-12-02T04:30:45Z", "cache_creation_input_tokens": 167914, "output_tokens": 50887, "input_tokens": 168, "cache_read_input_tokens": 6721847}
