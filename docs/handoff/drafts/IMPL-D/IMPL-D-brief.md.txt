@@ -1,0 +1,31 @@
+# IMPL-D parts 2 and 3: implementation patches for six stage-5 tasks (Laftly)
+
+Read this whole file first and follow it exactly. Same job and output format as your IMPL-A, IMPL-B and IMPL-C packages (their notes are in `repo/docs/handoff/drafts/IMPL-A/`, `IMPL-B/`, `IMPL-C/`).
+
+## Background
+
+Laftly is a Rust home-services introduction service (Axum, Askama, SQLx **0.9**, PostgreSQL 16) built by AI workers from a locked plan. All data is fake. Each task's full instructions are its prompt `repo/kit/prompts/T###.md` (goal, owned files, acceptance, budget, cited spec lines); its acceptance names its ahead-written test drafts under `repo/docs/handoff/drafts/`.
+
+**`repo/` is not plain main.** It is main `59907eb` plus the work these tasks depend on, which is not merged yet: T862's reviewed branch (conversation email) and the IMPL drafts for T746, T932 (with the overseer's compile fix), T956, T850 and T955. Write your patches against this `repo/`; workers rebase them onto the real dependency code at claim, so keep each patch's dependence on those drafts to what the task needs.
+
+Lessons from IMPL-C: one patch did not compile because it assumed `PgAdvisoryLockGuard` derefs to a connection (use `guard.as_mut()`); clippy rejected `Result<_, ()>` (`result_unit_err`) and a nested `if let` (`collapsible_if`); provisional decision numbers collided, so write `D-XXXX`.
+
+## Tasks, in three parts (one answer each)
+
+- Part 1 (T933, T936, T964) is already done; do not redo it.
+- **Part 2:** T877 (update-email for web chat, 200), T880 (vault readers security test, harness, 40), T851 (J2 full journey e2e, 600).
+- **Part 3:** T864 (web dispatch and chat, 500), T924 (intake rules and conversation, 500), T926 (scrub context, 500).
+
+## Your job
+
+For each task, one unified diff against `repo/` (`T###.patch`) that copies its ahead-written tests to the owned test paths (unchanged, or corrected only toward the spec, saying where and why) and writes the code so those tests and the acceptance pass. Touch only the task's `owns` plus the shared paths its prompt allows; append one `docs/decisions.md` entry per patch numbered `D-XXXX`. Functions under 50 lines, no `unsafe`, no `#[allow]` without a reason, no TODOs or commented-out code, clippy-clean (`-D warnings`), rustfmt formatting. Requirement IDs in `///` or `//!` comments on rule code (`repo/docs/code-docs.md`). Fake data only.
+
+If a test can't pass without a file outside `owns`, or two cited lines contradict, stop that task and write `PLAN GAP: <file:line> <owner or contradiction> <smallest plan change>` in the notes instead of a workaround.
+
+## Output
+
+Per part, a zip with the part's `T###.patch` files and `NOTES.md`: per task the files changed, changed-line count against its budget (ahead-written test lines excluded, D-6239), which checks you really ran and their results ("not run" is fine; the overseer runs everything against PostgreSQL), predicted results, and any PLAN GAP. Check each patch with `git apply --check` against `repo/`.
+
+## Rules
+
+Use only the package; say "can't tell" instead of guessing; never weaken a test or narrow a privacy, money or consent proof; never print or invent secrets; no real names, phones, addresses or emails (example.com, 555-01xx numbers).

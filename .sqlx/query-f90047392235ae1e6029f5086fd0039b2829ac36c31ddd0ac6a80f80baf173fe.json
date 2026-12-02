@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, member_id FROM portals.login_link WHERE token_sha256 = $1 AND used_at IS NULL AND expires_at > $2",
+  "query": "SELECT id, member_id, business_id FROM portals.login_link WHERE token_sha256 = $1 AND used_at IS NULL AND expires_at > $2",
   "describe": {
     "columns": [
       {
@@ -24,6 +24,17 @@
             "name": "member_id"
           }
         }
+      },
+      {
+        "ordinal": 2,
+        "name": "business_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "portals.login_link",
+            "name": "business_id"
+          }
+        }
       }
     ],
     "parameters": {
@@ -34,8 +45,9 @@
     },
     "nullable": [
       false,
+      false,
       false
     ]
   },
-  "hash": "222aebe04f37ccf006c55803ddce4bc7f97b67e7ea999d51f1d55c783da602b3"
+  "hash": "f90047392235ae1e6029f5086fd0039b2829ac36c31ddd0ac6a80f80baf173fe"
 }

@@ -1,0 +1,123 @@
+# PLAN-OWNER — checks and apply handoff
+
+**No new static validator errors; baseline remains FAIL (eight missing references). Not implementation or Gate C approval.**
+
+Package only. Replayed onto extracted supplied main 5b9cbf3 (918 → 926 tasks); historical runtime run was on f56e94b, not this snapshot. Eight existing entries edited; eight new. All new tasks phase 2/stage 6, Opus writer and reviewer. D-99999 used only in validation copy. No source, test, migration, prompt or lock edits delivered. New migration reservation 0238 only.
+
+## Task scope and budget
+
+| Task | Type | Files / lines | Goal chars | Direct dependencies |
+|---|---|---:|---:|---|
+| T982 | build | 2 / 600 | 844 | T126, T127 |
+| T983 | build | 2 / 600 | 789 | T126, T127, T981 |
+| T984 | build | 4 / 600 | 1319 | T126, T127, T797, T983 |
+| T985 | build | 4 / 600 | 1229 | T126, T127, T236 |
+| T986 | harness | 7 / 800 | 1239 | T126, T127, T740 |
+| T987 | harness | 2 / 600 | 1272 | T126, T127 |
+| T988 | harness | 10 / 800 | 1549 | T126, T127, T949, T982 |
+| T989 | harness | 1 / 600 | 1046 | T126, T127, T979, T984, T985, T986, T987, T988 |
+
+### Exact owns paths
+
+**T982**: `app/server/src/owner_reports.rs`, `app/server/tests/owner_o01_csv_export.rs`.
+
+**T983**: `app/portals/src/owner_portal.rs`, `app/server/tests/owner_o03_refund_pool.rs`.
+
+**T984**: `app/portals/src/owner_portal.rs`, `app/payments/src/refunds.rs`, `app/payments/src/api.rs`, `tests/integration/tests/owner_o04_refund_audit.rs`.
+
+**T985**: `app/portals/src/owner_ai_switch.rs`, `app/ai/src/switch.rs`, `app/ai/src/checklist.rs`, `app/server/tests/owner_o05_future_terms.rs`.
+
+**T986**: `app/portals/src/owner_help.rs`, `app/ops/src/help_requests.rs`, `app/portals/src/api.rs`, `app/ops/src/api.rs`, `tests/integration/tests/consent_per_request.rs`, `tests/integration/tests/help_requests.rs`, `app/server/tests/owner_o06_help_audit.rs`.
+
+**T987**: `app/portals/src/owner_digest_page.rs`, `app/server/tests/owner_o07_digest_ack.rs`.
+
+**T988**: `app/server/src/owner_reports.rs`, `app/portals/src/money_view.rs`, `app/portals/templates/money_view.html`, `app/payments/src/money_view.rs`, `app/payments/src/api.rs`, `app/portals/src/api.rs`, `migrations/0238_payments_expense_submission.sql`, `app/server/tests/owner_reports_route.rs`, `tests/integration/tests/intake_report.rs`, `app/server/tests/owner_o02_expense_replay.rs`.
+
+**T989**: `docs/reviews/owner-portal-regression-proof.md`.
+
+### Existing task edits
+
+| Task | Files / lines (unchanged) | Goal chars after replay | Added deps |
+|---|---:|---:|---|
+| T237 | 14 / 800 | 3402 | T982, T983, T984, T985, T986, T987, T988, T989 |
+| T238 | 14 / 800 | 2342 | T982, T983, T984, T985, T986, T987, T988, T989 |
+| T239 | 14 / 800 | 2723 | T982, T983, T984, T985, T986, T987, T988, T989 |
+| T142 | 6 / 400 | 1742 | T982, T983, T984, T985, T986, T987, T988, T989 |
+| T242 | 2 / 800 | 5177 | T989 |
+| T145 | 0 / 0 | 2380 | T989 |
+| T550 | 1 / 600 | 2474 | — |
+| T125 | 1 / 600 | 2721 | — |
+
+Exact existing owns lists (unchanged):
+
+- T237: `wargames/`, `docs/phase2/war-games.md`, `app/`, `migrations/`, `tests/integration/tests/`, `tests/security/tests/`, `tests/e2e/`
+- T238: `wargames/`, `docs/phase2/war-games.md`, `app/`, `migrations/`, `tests/integration/tests/`, `tests/security/tests/`, `tests/e2e/`
+- T239: `wargames/`, `docs/phase2/war-games.md`, `app/`, `migrations/`, `tests/integration/tests/`, `tests/security/tests/`, `tests/e2e/`
+- T142: `app/`, `migrations/`, `docs/decisions-current.md`, `docs/reviews/doc-maps/T142.json`, `kit/doc_budgets.json`, `docs/build-notes.md`
+- T242: `docs/reviews/pre-war-games-review.md`, `docs/reviews/pre-war-games-plan.md`
+- T145: none
+- T550: `docs/audits/phase1-audit-part-2.md`
+- T125: `docs/audits/phase1-audit.md`
+
+## Serial order and apply instructions
+
+Insert the new entries, in JSON array order, immediately before T242 in the tasks array. Apply edits by ID; union deps/decisions; append acceptance text once and verify old goal before replacing it. Reservation row is already in T988 acceptance; apply idempotently. Replace D-XXXX consistently with overseer-assigned decision after rulings, then regenerate prompts and lock by normal kit workflow. Do not rename any applied or claimed migration. No current claim state supplied.
+
+Computed 1-based serial positions (from validator serial_order):
+```text
+[(840, 'T982'), (841, 'T987'), (849, 'T985'), (874, 'T986'), (879, 'T983'), (885, 'T984'), (901, 'T949'), (902, 'T988'), (905, 'T989'), (906, 'T242'), (914, 'T237'), (925, 'T145')]
+```
+
+T988 waits for T949 (0237), so 0238 follows all existing reservations. T983 waits for T981 (overlapping portal) and T984 waits for T797 and T983. T985 waits for T236; T986 waits for T740 (which transitively covers T742). Stage 5 owners including broad cleanup covered through T126/T127. Shared API files are allowed shared paths under validator; relevant concrete owners and dependencies are ordered. Broad later war-game/cleanup owners explicitly wait for fixes. T989 waits transitively for all fixes and T979; T242, T237 and T145 wait for T989. Stage-5 audits only gain acceptance wording, not stage-6 deps. Existing T990 and stage-5 schedule preserved.
+
+## Limitations and preclaim checks
+
+- Policy choices Q1–Q3 pending; O07 is a policy mismatch with current GET acknowledgment, not a proven bypass of an existing POST rule. The recommended minimum is not proof of human intent. If explicit POST is ruled, replan scope before claiming. Browser and render failure vectors still need runtime proof.
+- T983 includes a 472-line copied test; only 128 lines remain before a 600-line cap (formatting can consume more). T984 separately owns the 237-line audit test. T988 uses harness because existing test fixtures need plumbing; 195 copied lines plus implementation and new vectors may approach 800. T986 also owns prior integration tests, so harness. All budgets are caps, not measured implementation sizes. Stop on PLAN GAP if actual diff exceeds budget, including formatter and new cases; request bounded predecessor rather than omit proof.
+- Older served expense positive test currently posts no submission_id; use a real rendered ID in fixture, never permit absent IDs or weaken expected behavior. Existing direct payments expense tests may keep an isolated explicit low-level path, but do not allow a production owner bypass. Direct consent fixture may require actor plumbing; preserve refusal. New SQLx metadata is a shared kit path; refresh only relevant query hashes.
+- Actual Rust compilation, rustfmt, database migration, runtime regression, browser matrix and provider-fault tests not run. No claim that fixes are implemented. No live database or provider used.
+- The three missing handoff documents cause eight errors on original package; no dummy files or validator weakening used. Resolve upstream references before claiming a global clean plan.
+
+## Validator output on replayed copy
+
+Command: `python scripts/validate_tasks.py` (exit 1). Exact combined stderr/stdout:
+
+```text
+ERROR T860 (web-card-on-page): reads docs/handoff/pf-2026-11-28/PF-ES-WEB_opus_verification.md, which doesn't exist and no earlier task makes
+ERROR T873 (page-timing-safety): reads docs/handoff/pf-2026-11-27/PF-CHAIN2_fable_rulings.md, which doesn't exist and no earlier task makes
+ERROR T875 (page-card-address-list): reads docs/handoff/pf-2026-11-27/PF-CHAIN2_fable_rulings.md, which doesn't exist and no earlier task makes
+ERROR T876 (cards-out-email): reads docs/handoff/pf-2026-11-27/PF-CHAIN2_fable_rulings.md, which doesn't exist and no earlier task makes
+ERROR T877 (update-email-web-chat): reads docs/handoff/pf-2026-11-27/web_update_choice_ruling.md, which doesn't exist and no earlier task makes
+ERROR T892 (web-update-store): reads docs/handoff/pf-2026-11-27/web_update_choice_ruling.md, which doesn't exist and no earlier task makes
+ERROR T878 (web-update-choice): reads docs/handoff/pf-2026-11-27/web_update_choice_ruling.md, which doesn't exist and no earlier task makes
+ERROR T878 (web-update-choice): reads docs/handoff/pf-2026-11-28/PF-ES-WEB_opus_verification.md, which doesn't exist and no earlier task makes
+Tasks: 926
+By type: audit 7, build 571, cleanup 9, docs 35, gate 8, harness 296
+By stage: 0.5 1, 1 11, 2 80, 3 29, 4 237, 5 456, 6 109, 7 2, checkpoint 1
+By model: None 8, claude-opus-5-5 822, claude-sonnet-5-5 96
+Opus reviewer: 913
+Requirements in docs/spec: 736
+Test-design entries: 717
+Errors: 8
+```
+
+Baseline command also exited 1. Exact error list is identical (8/8), no added errors, including V9, ownership, dependency and gate validation. Baseline counts:
+
+```text
+ERROR T860 (web-card-on-page): reads docs/handoff/pf-2026-11-28/PF-ES-WEB_opus_verification.md, which doesn't exist and no earlier task makes
+ERROR T873 (page-timing-safety): reads docs/handoff/pf-2026-11-27/PF-CHAIN2_fable_rulings.md, which doesn't exist and no earlier task makes
+ERROR T875 (page-card-address-list): reads docs/handoff/pf-2026-11-27/PF-CHAIN2_fable_rulings.md, which doesn't exist and no earlier task makes
+ERROR T876 (cards-out-email): reads docs/handoff/pf-2026-11-27/PF-CHAIN2_fable_rulings.md, which doesn't exist and no earlier task makes
+ERROR T877 (update-email-web-chat): reads docs/handoff/pf-2026-11-27/web_update_choice_ruling.md, which doesn't exist and no earlier task makes
+ERROR T892 (web-update-store): reads docs/handoff/pf-2026-11-27/web_update_choice_ruling.md, which doesn't exist and no earlier task makes
+ERROR T878 (web-update-choice): reads docs/handoff/pf-2026-11-27/web_update_choice_ruling.md, which doesn't exist and no earlier task makes
+ERROR T878 (web-update-choice): reads docs/handoff/pf-2026-11-28/PF-ES-WEB_opus_verification.md, which doesn't exist and no earlier task makes
+Tasks: 918
+By type: audit 7, build 567, cleanup 9, docs 35, gate 8, harness 292
+By stage: 0.5 1, 1 11, 2 80, 3 29, 4 237, 5 456, 6 101, 7 2, checkpoint 1
+By model: None 8, claude-opus-5-5 814, claude-sonnet-5-5 96
+Opus reviewer: 905
+Requirements in docs/spec: 736
+Test-design entries: 717
+Errors: 8
+```
