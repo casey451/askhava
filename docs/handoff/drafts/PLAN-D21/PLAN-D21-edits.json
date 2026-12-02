@@ -1,0 +1,172 @@
+[
+  {
+    "id": "T120",
+    "acceptance_append": "D-XXXX (PLAN-D21): G01–G05: TESTS-15 Rust/config pins transferred to T966/T967; existing J1 pins in sentinel.spec.ts retained. Complete J1 and aggregate J2–J4 evidence before claiming TD-PRIV-02; preserve TD-PRIV-13 panic proof via T966 and other clauses T011/T015/T090/T251. Exact positive per-field/surface controls, no empty carrier/log capture, pg_dump failures/truncation fail, full real release boundary and exact post-release authorized recipient/state. Run PII scanner and gitleaks, both E2E projects and required checks on final base. Evidence docs/test-design.md:559,570; docs/handoff/drafts/TESTS-15/TESTS-15-HANDOFF.md:31,38; tests/e2e/keyed.ts:99–105; tests/e2e/webserver.ts:237–262. Earlier partial J1 cannot pass. Placement instruction supersedes the old acceptance only where it assigns copying the Rust/config/manifest to T120: T966 and T967 own those edits and must complete them; T120 verifies them and copies only the J1 TS pin.  Closing checks for each distinct outcome: exact outbound dedupe keys and expected message counts, exact provider intent/charge/refund and cent-for-cent ledger reconciliation (zero charge for no-charge paths), exact release and state transition audit rows, no forbidden contact. A missing expected record or failed/truncated capture fails. PRIV-005/006/016/028 (docs/spec/privacy.md:9,10,20,32): logs, cards, dashboards and AI never contain contact; only exact spec-authorized surface, actor, fields and state may disclose, with confirmed paid or recorded $0 decision; business never receives real homeowner phone. No generic owner or post-release bypass.",
+    "decisions_add": [
+      "D-XXXX"
+    ],
+    "deps_add": [
+      "T966",
+      "T967",
+      "T968",
+      "T969",
+      "T970"
+    ],
+    "goal_replace": [
+      {
+        "old": "With sentinel fake details run through J1 to J4, no non-vault table, log line, Sentry stub event, job card, AI input or pre-release business message contains them (PRIV-005, PRIV-006, PRIV-016, PRIV-017, PRIV-019, PRIV-028). Plan change D-3744: its budget is 600 lines, the build limit; it is listed in D-3744 for a split in a later plan change. It signs the owner in only through T303's shared `tests/e2e/owner_session.ts` helper, never running `bootstrap-owner` itself (D-3744). Plan change D-3891 (Fable's pre-claim check): the split D-3744 named is made. The browser-tamper test (TD-SEC-14, SEC-033, `tests/security/tests/browser_tamper.rs`) moves to T548; this task keeps `sentinel.rs` (now `app/server/tests/sentinel.rs`, D-3892) and `sentinel.spec.ts` (TD-PRIV-02, TD-PRIV-13). `sentinel.spec.ts` checks tables (`pg_dump`, as `tests/e2e/j1_homeowner.spec.ts:277` does), the web log of a server it spawns itself (the shared e2e server's output is `stdio: \"inherit\"`, `tests/e2e/webserver.ts:252`), rendered job cards and the control's sent texts and emails. `sentinel.rs` checks log lines, Sentry stub envelopes and the AI input in-process behind `build_router`'s layers, as `tests/security/tests/sentinel_db_logs.rs` does (its Sentry stub at `:82`); the stand-ins have no AI read-back route and the AI client is stage 6 (D-3844). TD-PRIV-13's forced-panic case is a test handler holding `Redacted` contact values behind the same layers (`catch_panic`, `app/server/src/lib.rs:619`); production code gains no panic switch, and the other TD-PRIV-13 clauses are done (T011, T015, T090, T251). Plan change D-3892 (Opus pre-claim check of T548, Nov 16, 2026): a test-layer crate may never depend on `askhava-server` (D-597, D-743; `tests/integration/tests/architecture.rs:225` to `:233` fails the build), so `sentinel.rs` lives in `server`'s own test folder as `app/server/tests/sentinel.rs`, where `build_router` and its layers are reachable; a workspace dependency it needs that `app/server/Cargo.toml` lacks (`tracing-subscriber`, `sentry`, `askhava-ai` and `askhava-fixtures`, on Nov 16) is added to that file's `[dev-dependencies]` as one line each. D-4349: the journeys reach Connected only through T663's settle move and T664's Confirm press, so this task runs after both. Plan change D-4360: the sentinel's J1 needs the real intake conversation (ZIP, trade, photos, name and address, card) that T671 to T675 wire, so it runs after T675. Plan change D-5709 (pre-flight PF-P1d, cite refreshed on `main` 82aea083): `catch_panic` is `app/server/src/lib.rs:701` (`.layer(request_timeout::catch_panic())`; D-5876). Plan change D-5876 (pre-flight PF-P1-2a 4, 5): `tests/e2e/sentinel.spec.ts` runs J1 to J4, which move the shared clock, so this task adds `\"**/sentinel*.spec.ts\"` to `LATE` in `tests/e2e/playwright.config.ts` (`:21`; D-3892's rule: a spec that advances the clock runs in `late`); TD-PRIV-13's forced-panic clause now reads as D-3891 narrowed it.",
+        "new": "Final privacy sentinel for J1–J4 (PRIV-005, PRIV-006, PRIV-016, PRIV-017, PRIV-019, PRIV-028; TD-PRIV-02 and TD-PRIV-13). T966 owns the ahead-written TESTS-15 Rust tests and manifest exception (D-3891, D-3892, D-6223), T967 owns the shared fixture/log capture and LATE config (D-5876), T968/T969/T970 own full J2/J3/J4; T120 owns the TESTS-15 sentinel.spec.ts and completes full J1 through real Connected, masked call and closing checks, plus verifies the aggregate evidence. Copy its ahead-written assertions and correct only toward goal, spec and TD rows; do not weaken. Use real intake, photo, name/address/card and settled Confirm after T663/T664/T675; sign owner in only through T303 helper. Run the actual served journey using T967 shared sentinel fixture and scan, not direct database edits to manufacture a transition. Follow docs/test-design.md:559 and closing rule :75. Assert sentinel values inserted and authorized readback, then all non-vault tables, relevant logs/Sentry, rendered pre-release cards and all relevant pre-release business text/email records clean, with positive expected deliveries and exact recipient/state inventories, known leak controls and harmless contrast. Check pre-release and after actual journey end; allow only exact authorized homeowner/owner/released business disclosure, never homeowner phone to business, no broad table/recipient exclusion. AI proof is T966 separate authorized transport. No unbounded polls, clock drift, shared rate-limit mutation, fake provider calls or sensitive logging. Use owner_session helper only. All original journey assertions remain; preserve existing tests, restore clock/vendor/mode/fixture state, run full E2E on shared change. If scope cannot fit stop for bounded split, never claim full TD-PRIV-02 from a partial pass. Aggregate proof requires every J1–J4 case and T966 in-process log/Sentry and actual gated AI transport evidence, all on one final code base; PII scanner and gitleaks must run. No stage-6 served AI claim. No full closure if any residual or unavailable capture. D-3744 600-line ceiling stays; if reuse does not fit, stop for another bounded task. Closing checks for each distinct outcome: exact outbound dedupe keys and expected message counts, exact provider intent/charge/refund and cent-for-cent ledger reconciliation (zero charge for no-charge paths), exact release and state transition audit rows, no forbidden contact. A missing expected record or failed/truncated capture fails. PRIV-005/006/016/028 (docs/spec/privacy.md:9,10,20,32): logs, cards, dashboards and AI never contain contact; only exact spec-authorized surface, actor, fields and state may disclose, with confirmed paid or recorded $0 decision; business never receives real homeowner phone. No generic owner or post-release bypass."
+      }
+    ],
+    "owns_remove": [
+      "app/server/tests/sentinel.rs",
+      "tests/e2e/playwright.config.ts"
+    ],
+    "budget_lines": 600
+  },
+  {
+    "id": "T549",
+    "acceptance_append": "D-XXXX (PLAN-D21): Audit only after final pre-cleanup replacements T971–T974 and full sentinel T120, which transitively cover every original Phase 1 stage-5 pre-audit task. Record actual claim SHA and app/migrations/test/guide tree identities; all parts same immutable intended code/requirements/check base or demonstrate intervening report-only changes. If sensitive code/tests/spec/guide changes, rerun affected part independently and preserve old report as historical record; never alter copied part text silently. Every crate guide read whole; enumerate each requirement, path/range, caller, test/command result, verdict and uninspected residual in bounded per-crate ledger. Review in independent bounded passes, continue with handoff ledger rather than truncate context; if ledger/all findings exceed 600 new lines, stop for separate audit subpart, no dropped low finding. Read threat model and exact tagged ASVS 5.0.0 L2 checklist authorized by overseer at claim (record source/tag/digest; not supplied in ZIP); no invented items, missing reference means unverified and blocks proof. Record actual scanner exit codes, checks and relevant test outcomes on final base; static checks not runtime proof. Evidence docs/threat-model.md:5,11; docs/build-readiness.md:42; docs/decisions.md:2845. Parts 1 and 2 stay parallel, no inter-audit dependency. Critical/High at top of report, hand in regardless, proof blocked until repaired and independently re-audited. At claim, obtain the complete pinned checklist through approved source retrieval or a supplied immutable artifact (Q2); if unavailable, report gap and do not certify ASVS L2. Record exact actual reviewed requirements and trace uninspected items explicitly.",
+    "decisions_add": [
+      "D-XXXX"
+    ],
+    "deps_add": [
+      "T558",
+      "T602",
+      "T616",
+      "T618",
+      "T660",
+      "T661",
+      "T682",
+      "T686",
+      "T690",
+      "T705",
+      "T739",
+      "T743",
+      "T777",
+      "T780",
+      "T781",
+      "T788",
+      "T790",
+      "T805",
+      "T852",
+      "T853",
+      "T885",
+      "T891",
+      "T895",
+      "T896",
+      "T897",
+      "T901",
+      "T906",
+      "T908",
+      "T909",
+      "T919",
+      "T921",
+      "T927",
+      "T930",
+      "T931",
+      "T933",
+      "T936",
+      "T937",
+      "T938",
+      "T954",
+      "T974"
+    ],
+    "budget_lines": 600
+  },
+  {
+    "id": "T550",
+    "acceptance_append": "D-XXXX (PLAN-D21): Audit only after final pre-cleanup replacements T971–T974 and full sentinel T120, which transitively cover every original Phase 1 stage-5 pre-audit task. Record actual claim SHA and app/migrations/test/guide tree identities; all parts same immutable intended code/requirements/check base or demonstrate intervening report-only changes. If sensitive code/tests/spec/guide changes, rerun affected part independently and preserve old report as historical record; never alter copied part text silently. Every crate guide read whole; enumerate each requirement, path/range, caller, test/command result, verdict and uninspected residual in bounded per-crate ledger. Review in independent bounded passes, continue with handoff ledger rather than truncate context; if ledger/all findings exceed 600 new lines, stop for separate audit subpart, no dropped low finding. Read threat model and exact tagged ASVS 5.0.0 L2 checklist authorized by overseer at claim (record source/tag/digest; not supplied in ZIP); no invented items, missing reference means unverified and blocks proof. Record actual scanner exit codes, checks and relevant test outcomes on final base; static checks not runtime proof. Evidence docs/threat-model.md:5,11; docs/build-readiness.md:42; docs/decisions.md:2845. Parts 1 and 2 stay parallel, no inter-audit dependency. Critical/High at top of report, hand in regardless, proof blocked until repaired and independently re-audited. At claim, obtain the complete pinned checklist through approved source retrieval or a supplied immutable artifact (Q2); if unavailable, report gap and do not certify ASVS L2. Record exact actual reviewed requirements and trace uninspected items explicitly.",
+    "decisions_add": [
+      "D-XXXX"
+    ],
+    "deps_add": [
+      "T558",
+      "T602",
+      "T616",
+      "T618",
+      "T660",
+      "T661",
+      "T682",
+      "T686",
+      "T690",
+      "T705",
+      "T739",
+      "T743",
+      "T777",
+      "T780",
+      "T781",
+      "T788",
+      "T790",
+      "T805",
+      "T852",
+      "T853",
+      "T885",
+      "T891",
+      "T895",
+      "T896",
+      "T897",
+      "T901",
+      "T906",
+      "T908",
+      "T909",
+      "T919",
+      "T921",
+      "T927",
+      "T930",
+      "T931",
+      "T933",
+      "T936",
+      "T937",
+      "T938",
+      "T954",
+      "T974"
+    ],
+    "budget_lines": 600
+  },
+  {
+    "id": "T125",
+    "acceptance_append": "D-XXXX (PLAN-D21): Audit only after final pre-cleanup replacements T971–T974 and full sentinel T120, which transitively cover every original Phase 1 stage-5 pre-audit task. Record actual claim SHA and app/migrations/test/guide tree identities; all parts same immutable intended code/requirements/check base or demonstrate intervening report-only changes. If sensitive code/tests/spec/guide changes, rerun affected part independently and preserve old report as historical record; never alter copied part text silently. Every crate guide read whole; enumerate each requirement, path/range, caller, test/command result, verdict and uninspected residual in bounded per-crate ledger. Review in independent bounded passes, continue with handoff ledger rather than truncate context; if ledger/all findings exceed 600 new lines, stop for separate audit subpart, no dropped low finding. Read threat model and exact tagged ASVS 5.0.0 L2 checklist authorized by overseer at claim (record source/tag/digest; not supplied in ZIP); no invented items, missing reference means unverified and blocks proof. Record actual scanner exit codes, checks and relevant test outcomes on final base; static checks not runtime proof. Evidence docs/threat-model.md:5,11; docs/build-readiness.md:42; docs/decisions.md:2845. Inherit both audit barriers, retain T769; read each assigned crate guide/spec/migrations/served routes and tests, and actual Ally run on exact covered main SHA: page-state inventory, keyboard, zoom and 320/768/1280 widths; no stale or template-only green. Preserve unchanged copied parts and verify D-5567 line accounting at claim; if runner cannot account for copy exemption, block for plan/harness fix. Report all severity counts, residual scope, final independently verified repairs as separate dated evidence with base SHA. T126 is proof only; no production cleanup after audit. If Critical/High fix required, overseer must add fix and independent re-audit predecessor before proof, with final summary reconciliation, not edit historical part files. At claim, obtain the complete pinned checklist through approved source retrieval or a supplied immutable artifact (Q2); if unavailable, report gap and do not certify ASVS L2. Record exact actual reviewed requirements and trace uninspected items explicitly.",
+    "decisions_add": [
+      "D-XXXX"
+    ],
+    "deps_add": [
+      "T120",
+      "T974"
+    ],
+    "budget_lines": 600
+  },
+  {
+    "id": "T126",
+    "acceptance_append": "D-XXXX (PLAN-D21): G01–G06: final proof-only task, with all prior phase-1 stage-5 tasks in dependency closure, including T852/T853 variants and T705/T788/T885/T909 plus digest/runner tasks. T971–T974 own cleanup and scan findings; no audited source change here. Retain original Twin command, zero-new-problems baseline and row 5 acceptance. Before handoff record exact merge SHA, CI/Twin/Ally run IDs, actual full sentinel/variant/requirements evidence, audit part SHA identities and zero open Critical/High; no stale green or assumed DONE. If any finding/repair remains, stop for plan change and independent affected-path audit; no worker proof recording. Evidence docs/build-readiness.md:32,42; runner/proof.py:220–225; app/businesses/src/tests/account_status.rs:283–305; kit/prompts/T126.md:9,11. The T126 report commit may add only its owned Twin report; prove audited tree unchanged from T125, and ensure actual final main contains the same audited and tested tree; otherwise repeat affected proof before overseer records it.",
+    "decisions_add": [
+      "D-XXXX"
+    ],
+    "deps_add": [
+      "T558",
+      "T705",
+      "T788",
+      "T852",
+      "T853",
+      "T885",
+      "T897",
+      "T908",
+      "T909",
+      "T921",
+      "T974"
+    ],
+    "goal_replace": [
+      {
+        "old": "Scan-driven cleanup, fixing only what the tools flag: an unused-dependency check (`cargo machete` is not pinned, so `cargo tree` plus `python3 scripts/check_crates.py`), the duplicate-function scan `python3 scripts/check_duplicates.py --strict` (T516, D-3870), `python3 scripts/check_rust_rules.py`, `python3 scripts/check_code_docs.py`, a grep for commented-out code, and docs/architecture.md sections 7, 8, 9, 11 and 12 (and section 10 holding no build note: `python3 scripts/split_arch_notes.py --check` prints 0, D-3870) and the build notes in `app/*/NOTES.md` and `docs/build-notes.md` (found by grep, never loaded whole; D-3620) brought up to date with the stage's merges. Done means every scan prints zero findings in the task report and the stage's exit test in docs/build-readiness.md section 3 is not recorded here: the task report gives each exit-test clause's evidence, and the runner records the proof (D-479, D-3870). `tests/task_kinds_deferred.json` (T327) must hold, at this stage's end, only kinds whose owner task is still queued, each with its reason; any other entry is reported in the task report for the next plan change to remove or justify (D-2290). Plan change D-3891 (Fable's pre-claim check), as T100 (D-3870): for each duplicate group one copy stays and the others call it where `kit/layers.json` allows; behaviour is unchanged and every existing test passes unchanged; a group is merged only when every name its bodies use (constants, types, functions, imports) resolves to the same item in each copy; otherwise it goes on the keep-list (`KEEP`, `scripts/check_duplicates.py:28`) with its reason, and a keep-list edit rewrites `kit/plan.lock` (`python3 scripts/check_plan_lock.py --write`) in the same commit. For a security group (sign-in, session, link-token or CSRF code), the report names the existing tests that cover each remaining caller. Findings under `tests/` (which `check_rust_rules.py`, `check_code_docs.py` and `check_crates.py` also scan) are reported in the task report, not fixed. Stage 5's proof is hand-recorded (`runner/proof.py:108`): the task report gives each clause of row 5 (`docs/build-readiness.md:42`) its evidence, and the task never runs `--record-proof`. This is not stage 5's last task: the documentation pass (T498 to T514, T551 to T555) depends on it and starts only after the overseer records the stage-5 proof. Plan change D-4052 (audit batch B, items B29 and B21): one known leftover for this pass, removed only if the scans and a grep confirm no production caller: `businesses::api::night_count` (`app/businesses/src/api.rs:132`, `service::night_count`, the un-narrowed count beside `covered_night_count`, D-2010). `messaging::rules::plan_release` (`app/messaging/src/rules.rs:340`) is not removed in this pass: T583's sender does its job by reading the count at send time, but its unit tests are TD-QH-02's U-level cases (`app/messaging/src/tests/quiet_hours.rs`), so it stays until a decision names TD-QH-02 unit coverage that remains without it. Plan change D-4360: also after T676, T677 and T691. Plan change D-5385 (outside review job 12, finding F11): if `messaging::rules::plan_release` stays after this pass, its `///` says it has no production caller (D-4052: TXT-025's merging is done by re-reading the count at send time, T583, T708, D-4571); deleting it instead needs the decision D-4052 asks for. Also after T817. Plan change D-5387: `app/ops/src/help_requests.rs:4`'s \"only writer and reader of `ops.help_request`\" is corrected once T757 adds its second reader.",
+        "new": "Stage 5 final proof evidence only (D-479, D-3870, D-3891): T971–T974 perform the scan-driven cleanup and architecture/NOTES updates previously assigned here before the fresh audit; T120 completes the full sentinel after cleanup; T549/T550/T125 audit that final code. Do not change app, migrations, tests, scanner, architecture or other audited surfaces. Run every original scan: cargo tree plus check_crates.py with actual source/feature/config usage evidence, strict duplicates, Rust rules, code docs, commented-out-code grep, split_arch_notes.py --check (section 10 no build note). No findings in app/migrations; report findings under tests without editing. Keep D-4052/ D-5385 tested night_count and plan_release until explicit decision with replacement coverage; D-5387 reader correction in cleanup. Require zero new full Twin chaos against committed baseline; record docs/audits/twin-chaos-phase1.md. Verify every row 5 clause of docs/build-readiness.md:42, actual merge SHAs and test/check run IDs on final intended code, including full J1/J2 variants, J3/J4, sentinel, Ally every page three widths, legal/copy/AI smell, all handover drafts, progress every Phase 1 requirement verified, fresh independent Opus audit no Critical/High. Report stale tests/task_kinds_deferred.json entries to next plan change; do not edit. If any change to audited scope after audit, hold proof pending independent affected-path review and reconciled summary on final base. The worker never runs --record-proof; overseer records stage-5 proof only after all stage-5 tasks are DONE except T126 waiting for proof. Post-proof documentation T498–T514/T551–T555 where stage 6 only; do not confuse stage-5 digest tasks T500–T506/T553–T558 with that pass. Preserve all tests unchanged."
+      }
+    ],
+    "owns_remove": [
+      "app/",
+      "migrations/",
+      "scripts/check_duplicates.py",
+      "docs/build-notes.md"
+    ],
+    "budget_lines": 600
+  }
+]

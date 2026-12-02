@@ -29,6 +29,7 @@ The layer-4 crate that holds each business account (`docs/architecture.md` secti
 - `signup_progress` writes nothing, takes no lock or code try, and its `SignupProgress` carries only step, `code_done` and `email_verified` (PRIV-016): `tests/integration/tests/signup_progress.rs` (T485).
 - `join_facts` joins a business on its sign-up submit time and its sign-up trades only, never activation or a later checklist tick (FEE-010, D-152, D-3779): `tests/integration/tests/join_dates.rs`.
 - `link_pending_phone` approves only the owner's phone; a "Confirm and billing" member's waits with the owner's email queued, and anyone else links nothing (CALL-012, BIZ-033, D-3675): `tests/integration/tests/link_by_action.rs`.
+- PICK-024, D-6238: `lock_member_seat` share-locks the member row last (lock order pick, payment, job, member) and answers only a current member, so a removal or demotion waits on a released re-view: `tests/integration/tests/vault_release_races.rs` (`v05_*`).
 - BIZ-051, D-6346: `may_text` refuses a business that left (`removed`), also for a text queued before it left: `tests/integration/tests/left_business_notice_gates.rs`.
 
 ## Detail

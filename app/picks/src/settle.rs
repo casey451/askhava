@@ -33,14 +33,17 @@
 //! or Payment pending ends the pick through `connect::end_pending` and answers [`Settled::Left`].
 
 use askhava_adapters::api::MaskedPool;
-use askhava_calls::api::{Connected, assign_number, job_line, pick_has_line};
+use askhava_calls::api::{
+    Connected, assign_number, hold_line_assignments, job_line, pick_has_line,
+};
 use askhava_core::api::{Claimed, HandlerError, NewTask, enqueue};
+use askhava_jobs::api::lock_for_quote_change;
 use askhava_ops::api::{Actor, AuditEntry, Change, audit};
 use askhava_payments::api::Releasable;
 use jiff::Timestamp;
 use serde_json::json;
 use sqlx::types::Uuid;
-use sqlx::{PgConnection, PgPool};
+use sqlx::{Connection, PgConnection, PgPool};
 
 use crate::aftermath::{LossSettings, lost_notices};
 use crate::connect::{PendingEnd, connect_on_settle, end_pending};
@@ -254,14 +257,17 @@ pub async fn retry_line(
         return Ok(());
     };
     let own = (bound.job_id, bound.business_id, bound.contact_id);
-    if job_ended(&mut conn, bound.job_id).await?
-        || pick_has_line(&mut conn, own, bound.released_at.to_jiff())
+    let mut tx = conn.begin().await.map_err(|_| RETRY_FAILED)?;
+    let ended = line_job_final(&mut tx, bound.job_id).await;
+    if ended.map_err(|_| RETRY_FAILED)?
+        || pick_has_line(&mut tx, own, bound.released_at.to_jiff())
             .await
             .map_err(|_| RETRY_FAILED)?
     {
         return Ok(());
     }
-    open_own_line(&mut conn, &masked, own, at).await
+    open_own_line(&mut tx, &masked, own, at).await?;
+    tx.commit().await.map_err(|_| RETRY_FAILED)
 }
 
 /// CALL-001, CALL-009, D-4349: opens the line of a pick that has none of its own, for the
@@ -293,13 +299,24 @@ async fn open_own_line(
     Ok(())
 }
 
-/// CALL-009, CALL-010, D-4338: whether job `job` reached a final status (cancelled, closed, done,
-/// closed early or not covered), so a late line retry opens nothing after the close ran.
-async fn job_ended(conn: &mut PgConnection, job: Uuid) -> Result<bool, HandlerError> {
-    askhava_jobs::api::current(conn, job)
+/// CALL-009, CALL-010, D-4338, D-6194 V06 (T925): in the caller's transaction, takes `calls`'
+/// line-assignment lock, then job `job`'s row lock (`jobs::api::lock_for_quote_change`), and
+/// answers whether the job is final (cancelled, closed, done, closed early or not covered). Both
+/// locks hold to the transaction's end, so a line the caller then opens in it with
+/// `assign_number` never follows a cancel or close that committed first, and a cancel or close
+/// waiting on the job's lock runs after the line is stored and closes it. Lock order: the
+/// line-assignment lock, then the job; the release claim takes pick, payment, job and never it.
+///
+/// # Errors
+/// [`PicksError::Database`] or [`PicksError::Job`].
+pub(crate) async fn line_job_final(tx: &mut PgConnection, job: Uuid) -> Result<bool, PicksError> {
+    hold_line_assignments(tx)
         .await
-        .map(|row| row.status.is_final())
-        .map_err(|_| RETRY_FAILED)
+        .map_err(|_| PicksError::Database)?;
+    lock_for_quote_change(tx, job)
+        .await
+        .map(|status| status.is_final())
+        .map_err(|_| PicksError::Job)
 }
 
 #[cfg(test)]

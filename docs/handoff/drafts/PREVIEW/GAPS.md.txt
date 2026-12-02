@@ -1,0 +1,35 @@
+# Preview readiness — gaps and verification limits
+
+**Verdict: draft implementation; not Docker-verified.** The preview is isolated from production files. The archive is supplied for a local smoke test, not a claim that all requested journeys work.
+
+| Requirement | Status / limitation |
+|---|---|
+| Docker startup, Rust build, migrations | Not executable in the review environment (Docker, Cargo and PostgreSQL client unavailable). Compose, image base references and SQL have been inspected but not executed. Docker Desktop's internal-network port publishing and Mac ARM image support require a real host check. |
+| Fake provider environment | Copied the keyed e2e settings; changed CI to dev as required, public URL to localhost, added static assets and fictional texting lines. No app-side AI or Lob base URL/mode setting was found in this snapshot's settings or composition; their existing stand-in endpoints are started but the preview cannot promise the app invokes them. Outbound network isolation prevents real server-side provider calls. |
+| Browser payment | The repo's Confirm template references real Stripe.js; e2e tests intercept it. Preview-only proxy rewrites it to a minimal local fake, including a simple successful card method. Bank challenges, actual Stripe Elements behavior, and signed event delivery have not been tested end to end. |
+| Seeded paid pick | Not pre-seeded as paid: direct SQL would falsely imply a provider-confirmed payment. Instead there is a pending charged pick and a separately seeded no-fee connected pick. Fake event delivery is available for trying a payment. Successful charge, webhook and release must be verified before calling the paid journey complete. |
+| Licensing and matching | Three fictional businesses have active-looking license-check rows; the original fixture license list contains only ROC100001 (R-37). The electrical and HVAC example checks are not backed by the original fixture and may be invalidated by worker rechecks. Full matching, service-area configuration, and multi-trade agency qualification are not proven. |
+| Portals | Seed uses actual tables and vault/index formats from served portal tests. Sign-in, owner reports, job histories and screen population require browser smoke testing. No guarantee all screens have enough related rows; seed is illustrative, not complete journey history. |
+| Fake phone | Includes outbound Twilio messages, automatic opt-out replies, Resend emails, Verify codes, owner TOTP and signed inbound SMS. Email HTML is rendered as inert text. Provider-generated timestamps are incomplete, so preview timestamps emails when captured. Provider memory is reset on process restart. |
+| Browser external navigation | CSP blocks external resources, forms and connections; proxy rejects external HTTP redirects. An explicit click on an original external hyperlink can still open the internet, so do not use this preview as a browser-wide network sandbox. |
+| Test-control | Built with existing test-control feature as requested. Proxy blocks the known `/__test` prefix and webhook routes; internal local processes can access them. Never publish this preview publicly. |
+
+## Local acceptance checklist
+
+1. Run `docker compose config`, then `docker compose up --build`. Check no process exits and migration completes.
+2. Check both published ports require Basic auth and that the database, provider ports and app port are not published. Check runtime containers have no internet route.
+3. Visit homepage, chat, homeowner sign-in, business sign-in, owner sign-in and step-up. Confirm fake codes work and test different browser profiles.
+4. Check quote links, connected pick and pending Confirm. Try fake payment and deliver its fake Stripe event; verify a real stand-in charge, app ledger and release appear, not merely a seeded status.
+5. Send a fake SMS through the phone and verify app response, plus email and OTP visibility. Inspect browser network log for external resource requests.
+6. Stop, restart, then reset both volumes. Verify persistent seed keys before reset and clean fictional seed afterwards.
+
+No existing app code, tests, stand-ins or production Dockerfile were modified. All additions reside under `repo/preview/`.
+
+## Executed checks in review sandbox
+
+- Python AST parsing of all preview Python modules and `node --check` of the seed script passed.
+- Compose YAML parsed with PyYAML; explicit loopback port mapping and internal network flags were asserted (not Docker validation).
+- Ran the actual repository stand-in locally: Verify code lookup, TOTP format, signed inbound SMS and HTML escaping passed.
+- Ran the preview gateway locally: missing Basic auth returned 401, authenticated fake Stripe script returned 200 with CSP, and test-control route was blocked.
+- Docker build, PostgreSQL seed, full app runtime and browser testing remain unexecuted.
+- Gateway smoke test used an ephemeral loopback socket with the production-preview Host/port checks configured for 8080, because the sandbox's 8080 socket was occupied. Actual Docker published ports remain untested.

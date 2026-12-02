@@ -235,6 +235,43 @@ pub async fn businesses_of_mailbox(
     .map_err(|_| BusinessesError::Database)
 }
 
+/// PICK-024, BIZ-043, PRIV-005, D-6238 (T925): in the caller's transaction, share-locks member
+/// `member`'s row in `business` (`SELECT ... FOR SHARE`) and returns that current member, or `None`
+/// when they are not (removed, or never on its team). A removal or role change waits on the lock,
+/// so a released re-view deciding on this seat commits before it or reads the change. Lock order:
+/// pick, payment (`pick_intent`), job, member; callers take it last.
+///
+/// # Errors
+///
+/// [`BusinessesError::Database`].
+pub async fn lock_member_seat(
+    conn: &mut PgConnection,
+    business: Uuid,
+    member: Uuid,
+) -> Result<Option<TeamMember>, BusinessesError> {
+    let row = sqlx::query!(
+        "SELECT mailbox_id, is_owner, cards_and_quotes, confirm_and_billing \
+         FROM businesses.team_member \
+         WHERE id = $1 AND business_id = $2 AND removed_at IS NULL FOR SHARE",
+        member,
+        business
+    )
+    .fetch_optional(conn)
+    .await
+    .map_err(|_| BusinessesError::Database)?;
+    row.map(|r| {
+        let roles = Roles::new(r.cards_and_quotes, r.confirm_and_billing);
+        Ok(TeamMember {
+            id: member,
+            business,
+            mailbox: r.mailbox_id,
+            owner: r.is_owner,
+            roles: roles.ok_or(BusinessesError::Database)?,
+        })
+    })
+    .transpose()
+}
+
 /// LIC-039, D-230, D-2704 (T371): up to `limit` active businesses with an ID after `after`, by
 /// ID, each with the ROC license number its latest daily check is under (one never checked is
 /// skipped); the `licensing.daily_lists` run's lookups while the ROC list fails.
