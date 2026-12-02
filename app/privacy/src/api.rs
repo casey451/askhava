@@ -27,6 +27,10 @@ pub use crate::business_contacts::{
 };
 pub use crate::consent_phone::{CONSENT_PHONE_CLEARED, PhoneClear, clear_consent_phone};
 pub use crate::contact_fields::{CONTACT_FIELDS_SET, set_name_address};
+pub use crate::conversation_email::{
+    CONVERSATION_EMAIL_STORED, ConversationAddress, keep_conversation_address,
+    read_conversation_for_pick_code, read_own_conversation_email,
+};
 pub use crate::handlers::{
     PURGE_KIND, RECHECK_KIND, purge_target, run_complaint_hold, run_complaint_hold_at,
     run_purge_due, run_purge_due_after, run_purge_due_after_at, run_purge_due_at,
@@ -164,6 +168,14 @@ pub fn release_mint() -> ReleaseMint {
 #[derive(Debug)]
 pub struct HomeownerSessionProof {
     contact_id: Uuid,
+}
+
+impl HomeownerSessionProof {
+    /// The signed-in homeowner's own contact, for `privacy`'s own-record reads outside this
+    /// module (SEC-046, D-5972); crate-only, so no other crate learns it from a proof.
+    pub(crate) const fn contact(&self) -> Uuid {
+        self.contact_id
+    }
 }
 
 /// Casey's signed-in owner session; only [`SessionMint::owner`] makes one, in `portals`' owner
