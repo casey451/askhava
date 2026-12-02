@@ -130187,7 +130187,13 @@
     6353,
     6354
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-02T07:06:34Z",
+     "attempt": 3,
+     "note": "moved test to tests/integration; done: file compiles, query macros + .sqlx; next: mutation check, docs, commit; tests: 42 pass 0 fail; turns: 20"
+    }
+   ],
    "reason": null,
    "last_failure": "review_missing on 5f416f4431f2 (D-3728): not proven reviewed or worker-made\n(b) fba118ad11c4 T891: D-6350 states the file's actual 670 lines (review): no --worker-agent transcript holds Git's `[claude/task/T891-clock-composition-portal <abbrev>]` line for it",
    "history": [
@@ -147468,7 +147474,7 @@
    }
   }
  },
- "updated_at": "2026-12-02T07:00:06Z",
+ "updated_at": "2026-12-02T07:06:34Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -147566,7 +147572,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "3c3604f104d887af18d1d41bd9662bdf87629019",
+ "runner_sha": "ec1dc7cf14e366ad969dcc20bf1879cdd571ceba",
  "starter": "actions",
  "smoke_runs": [
   {
