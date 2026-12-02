@@ -134978,6 +134978,11 @@
      "at": "2026-12-02T14:28:31Z",
      "attempt": 2,
      "note": "fix-round checks; done: Unicode joiners in phone_shaped, tests, D-6387; next: integration tests, prehandin; tests: privacy pass; turns: 6"
+    },
+    {
+     "at": "2026-12-02T14:56:09Z",
+     "attempt": 2,
+     "note": "fix round done; done: d71765991e committed; next: suites then reviewer 2; tests: privacy 87 pass, integration pass; turns: 6"
     }
    ],
    "last_failure": "Reviewer after the findings round (head d3b94b6662d449b8fae9e36cda7c8d7361fc8125) still found: phone_shaped (app/privacy/src/models.rs:400-447, digit_chunks) ends a chunk at a space after a group that is not 3 digits, so \"Zelda 12 Test St 928555 0142\", \"Zelda 12 Test St 928 555 01 42\", \"Zelda 12 Test St 92855 50142\" are not flagged though they are 10 digits once spaces are removed. 2) A plain 7-digit run \"Zelda 12 Test St 5550142\" is not flagged (no address part has 7 digits; flag any single run of 7+ digits); \"/\" and \"_\" end a run (\"928/555/0142\", \"928_555_0142\"), add them as joiners. 3) tests/integration/tests/vault_phone_grant_review.rs:725-742 v03_phone_shaped_boundaries lacks these evading forms (bare 7 digits, 6+4, 3-3-2-2); add assert!(phone_shaped(..)) cases with the fix. Rest verified OK (V10, V11, 50 tests pass, check_code_docs 0 problems).\nREVIEW-VERDICT: FINDINGS",
@@ -148296,7 +148301,7 @@
    }
   }
  },
- "updated_at": "2026-12-02T14:50:42Z",
+ "updated_at": "2026-12-02T14:56:10Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -148394,7 +148399,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "25189358aa867bc666e24c3eb39459277cc47bb8",
+ "runner_sha": "d71765991e4223d24b055c7f97183e4f756eb347",
  "starter": "actions",
  "smoke_runs": [
   {
