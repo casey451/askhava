@@ -1,0 +1,309 @@
+diff --git a/tests/integration/tests/refund_status_guard.rs b/tests/integration/tests/refund_status_guard.rs
+new file mode 100644
+index 0000000..048b855
+--- /dev/null
++++ b/tests/integration/tests/refund_status_guard.rs
+@@ -0,0 +1,134 @@
++//! FEE-026, FEE-030, D-5255, M03: delayed refund responses cannot overwrite a newer try.
++
++use std::sync::atomic::{AtomicUsize, Ordering};
++use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
++use askhava_payments::api::{
++    REFUND_CHECK_KIND, ReconcileReport, RefundReason, RefundTrigger, StripeRefund, request_refund,
++    run_refund_retry,
++};
++use jiff::Timestamp;
++use secrecy::SecretString;
++use serde_json::json;
++use sqlx::{PgPool, types::Uuid};
++use tokio::sync::Notify;
++const PICK: Uuid = Uuid::from_u128(0x797);
++#[derive(Default)]
++struct Stripe {
++    old_status: &'static str,
++    calls: AtomicUsize,
++    reached: Notify,
++    release: Notify,
++}
++impl PaymentsAdapter for Stripe {
++    async fn create_customer(&self, _: &IdempotencyKey, _: &str) -> Result<String, AdapterError> {
++        panic!("unexpected customer")
++    }
++    async fn create_payment_intent(
++        &self,
++        _: &IdempotencyKey,
++        _: Charge<'_>,
++    ) -> Result<PaymentIntent, AdapterError> {
++        panic!("unexpected charge")
++    }
++    async fn fetch_payment_intent(&self, _: &str) -> Result<PaymentIntent, AdapterError> {
++        panic!("unexpected intent read")
++    }
++    async fn create_refund(&self, _: &IdempotencyKey, _: &str) -> Result<String, AdapterError> {
++        panic!("typed refund expected")
++    }
++    async fn send_refund(
++        &self,
++        _: &IdempotencyKey,
++        intent: &str,
++    ) -> Result<StripeRefund, AdapterError> {
++        assert_eq!(intent, "pi_FakeT797");
++        let status = if self.calls.fetch_add(1, Ordering::SeqCst) == 0 {
++            self.reached.notify_one();
++            self.release.notified().await;
++            self.old_status
++        } else {
++            "succeeded"
++        };
++        Ok(StripeRefund {
++            id: "re_FakeT797".into(),
++            status: status.into(),
++            amount: Some(7500),
++            currency: Some("usd".into()),
++            payment_intent: Some(intent.into()),
++        })
++    }
++}
++async fn seed(pool: &PgPool) {
++    for sql in [
++        "INSERT INTO payments.pick_intent (pick_id,business_id,job_id,amount_cents,stripe_intent_id,emergency,created_at)
++         VALUES ($1,$1,$1,7500,'pi_FakeT797',false,now())",
++        "INSERT INTO payments.charge_attempt (pick_id,try_no,press_id,status,started_at,decided_at)
++         VALUES ($1,1,$1,'succeeded',now(),now())",
++        "INSERT INTO payments.charge_evidence (pick_id,business_id,job_id,press_id,try_no,idempotency_label,
++         stripe_customer_id,stripe_intent_id,authorization_version,amount_cents,pressed_at,charged_at)
++         VALUES ($1,$1,$1,$1,1,'pick-'||$1::text||'-try1','cus_FakeT797','pi_FakeT797',1,7500,now(),now())",
++    ] {
++        sqlx::query(sql).bind(PICK).execute(pool).await.expect("seed");
++    }
++}
++async fn snapshot(pool: &PgPool) -> (String, i32, String, String) {
++    sqlx::query_as("SELECT status, tries, stripe_refund_id, decided_at::text FROM payments.refund WHERE pick_id=$1")
++        .bind(PICK)
++        .fetch_one(pool)
++        .await
++        .expect("refund row")
++}
++async fn stale(pool: PgPool, old_status: &'static str) {
++    seed(&pool).await;
++    let stripe = Stripe {
++        old_status,
++        ..Stripe::default()
++    };
++    let secret = SecretString::from("fake-id-secret-t797".to_owned());
++    let now = Timestamp::from_second(1_795_000_000).expect("time");
++    let later = Timestamp::from_second(now.as_second() + 3600).expect("time");
++    let trigger = (PICK, RefundTrigger::Rule(RefundReason::Unreachable));
++    let (old, before) = tokio::time::timeout(std::time::Duration::from_secs(30), async {
++        tokio::join!(request_refund(&pool, &stripe, &secret, trigger, now), async {
++            stripe.reached.notified().await;
++            run_refund_retry(&pool, &stripe, &secret, &json!({"pick": PICK, "try": 1}), later)
++                .await
++                .expect("retry");
++            let before = snapshot(&pool).await;
++            stripe.release.notify_one();
++            before
++        })
++    })
++    .await
++    .expect("both replies completed");
++    old.expect("old response handled");
++    assert_eq!(
++        (&*before.0, before.1, &*before.2),
++        ("succeeded", 2, "re_FakeT797")
++    );
++    assert_eq!(snapshot(&pool).await, before);
++    let actual: (i64, i64) = sqlx::query_as(
++        "SELECT (SELECT count(*) FROM payments.ledger_entry WHERE kind='refund'),
++                (SELECT count(*) FROM core.task WHERE kind=$1)",
++    )
++    .bind(REFUND_CHECK_KIND)
++    .fetch_one(&pool)
++    .await
++    .expect("effects");
++    assert_eq!(actual, (1, 0));
++}
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn stale_pending(pool: PgPool) {
++    stale(pool, "pending").await;
++}
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn stale_success(pool: PgPool) {
++    stale(pool, "succeeded").await;
++}
++#[test]
++fn failed_charge_is_not_matched() {
++    let mut report = ReconcileReport::default();
++    assert!(report.matched());
++    report.failed = 1;
++    assert!(!report.matched());
++}
+diff --git a/app/payments/NOTES.md b/app/payments/NOTES.md
+index 6b047af..00ced60 100644
+--- a/app/payments/NOTES.md
++++ b/app/payments/NOTES.md
+@@ -388,7 +388,7 @@
+ - [FEE-026 SEC-006] (task 529) D-3915: `RefundTrigger::Owner` (code `owner`) joins `ALL` (6 triggers) for T205's owner refund; `migrations/0197_payments_refund_owner.sql` widens `refund_trigger_check` with `owner` (NOT VALID, then validated, as 0177). No refund rule changed; `late_success_ended.rs`'s TD-FEE-56 loop checks the code against the table.
+ - [OPS-008] (task 475) `health_figures.rs` (D-3753, D-3877, D-3950): `payment_errors` counts charge attempts started in the window `declined`, `needs_action` or `unreachable` and decided before `to` (failed) or not decided by `to` (undecided, by `decided_at`), and refunds requested in it now `failed` or `canceled`; by latest decision and current status, so exact only for a window ending now (T476); counts only.
+ - [OPS-001 OPS-024 FEE-038] (task 487) `charges_paused` also answers paused while `ops::api::safe_mode_on` (the stored flag, or a pushed High alert unacknowledged 24 hours by the database's `now()`), so a press is `Paused` before any Stripe call and `sync_pause` stops and resumes both timers; tests `tests/integration/tests/safe_mode.rs` (D-3878, D-4000).
+-- [OPS-023 FEE-030] (task 204) `reconcile`: a matched run calls `ops::api::acknowledge_cleared(MISMATCH_ALERT)`, the only path that clears a ledger alert (D-3877, D-4084).
++- [OPS-023 FEE-030] (task 204) `reconcile`: a cents-matched run calls `ops::api::acknowledge_cleared(MISMATCH_ALERT)`, the only path that clears a ledger alert (D-3877, D-4084).
+ - [OPS-016 FEE-028 FEE-030 FEE-042] (task 481) `charge_rebuild.rs` (D-3753, D-3844, D-4005): `rebuild_charge` books a listed charge via `book_success` on the newest attempt when `pick_id` and PaymentIntent match the locked `pick_intent`; `Refunded` on any refund, `AlreadyBooked` if evidence exists, else `Unmatched(ch_)`; no Stripe call; tests `replay_helpers.rs`.
+ - [FEE-006 FEE-050 FEE-027] (task 587) D-4052: `record_fee_at_confirm` is `#[doc(hidden)]` and test-only, guarded by `tests/security/tests/fee_writer_callers.rs`; `three_ds::record_three_ds_pool` reads on one pooled connection, releases it, asks Stripe and stores on a fresh one, so `picks`' `run_dispute_opened` holds no connection across Stripe (`tests/integration/tests/three_ds_pool.rs`).
+ - [FEE-018 FEE-020 FEE-037] (task 623) D-4196, D-4316: `answer_status` makes a confirm 401 or 403 (our key refused) `unreachable`, and `confirm_answer` makes a 401, 403 or 404 on the re-read of our own `pi_` `unreachable`, so a key fault is `StripeDown` with the 4-hour release, never a decline; a confirm 404 still re-reads; `after_refusal` is unchanged: `tests/integration/tests/charge_vendor_auth.rs`.
+@@ -415,3 +415,4 @@
+ - [FEE-052 JOB-014] (task 867) D-5888, D-5945: `payment_held` answers `Held`, never `Success` or `Free`, for a `succeeded` attempt whose refund has succeeded while its PaymentIntent is unended, so `picks.held_success` stops and the pick is not ended as `payment_failed`; a stuck case (a dashboard refund) is caught by `picks.payment_held_long` and ended by Casey. Tests: `tests/integration/tests/fraud_end_real_states.rs`.
+ - [FEE-011 FEE-014] (task 929) D-6265, D-6266: `free_wins::record_card_fingerprint` records a saved card's Stripe fingerprint as a `card-fingerprint` entity key (digest only) via `record_entity_keys` in one transaction; when the business already used its free win and another winner has that key it raises one `payments.shared_card_free_win` alert (subject `businesses.business`), never a charge. Tests: `tests/integration/tests/card_fingerprint_free_win.rs` (TD-FEE-08).
+ - [PICK-022 FEE-050] (task 925) D-6194 V04: `disputes::charge_disputed(conn, pick)` share-locks the pick's `pick_intent` row (no row: `false`, a $0 fee decision) and answers whether `payments.dispute` holds a dispute for it; the release claim calls it under the pick lock, so it serializes against `record_dispute`'s `FOR UPDATE`.
++- [FEE-026 FEE-030] (task 797) D-5255: only the current sending try or pending webhook may book success; pending answers from older tries cannot queue checks. Report matching excludes failed charges; ledger alerts still use cents and malformed charges only.
+diff --git a/app/payments/src/reconcile.rs b/app/payments/src/reconcile.rs
+index 87db7e6..b9dcad9 100644
+--- a/app/payments/src/reconcile.rs
++++ b/app/payments/src/reconcile.rs
+@@ -240,9 +240,14 @@ pub struct ReconcileReport {
+ }
+ 
+ impl ReconcileReport {
+-    /// FEE-030: the ledger matches Stripe to the cent and every listed charge was well formed.
++    /// FEE-030, D-5255: known picks match to the cent, with no malformed or failed charge.
+     #[must_use]
+     pub fn matched(&self) -> bool {
++        self.cents_matched() && self.failed == 0
++    }
++
++    /// FEE-030, D-5255: only cent differences and malformed charges trigger the ledger alert.
++    fn cents_matched(&self) -> bool {
+         self.stripe == self.ledger && self.malformed == 0
+     }
+ }
+@@ -306,10 +311,10 @@ pub async fn reconcile(
+     retry_open(pool, stripe, id_secret, (now, &mut report, &mut known)).await?;
+     add_totals(pool, &known, &mut report).await?;
+     report.open = alert_open(pool, now).await?;
+-    if !report.matched() {
++    if !report.cents_matched() {
+         alert(&mut *db(pool.acquire().await)?, MISMATCH_ALERT, None).await?;
+     } else {
+-        // OPS-023, D-220, D-3877: a matched run clears every open ledger alert; nothing else does.
++        // OPS-023, D-220, D-3877: a cents-matched run clears every open ledger alert; nothing else does.
+         let mut conn = db(pool.acquire().await)?;
+         askhava_ops::api::acknowledge_cleared(&mut conn, MISMATCH_ALERT, now)
+             .await
+diff --git a/app/payments/src/refunds.rs b/app/payments/src/refunds.rs
+index f9cd3d6..57ae2ba 100644
+--- a/app/payments/src/refunds.rs
++++ b/app/payments/src/refunds.rs
+@@ -363,13 +363,13 @@ async fn record_answer(
+     };
+     match refund.state {
+         RefundState::Succeeded => {
+-            if succeeded(conn, pick, charged, &refund, now).await? {
++            if succeeded(conn, pick, sending, charged, &refund, now).await? {
+                 return Ok(RefundOutcome::Refunded(refund.id));
+             }
+             failed(conn, pick, sending, RefundStatus::Failed, now).await?;
+         }
+         RefundState::Pending | RefundState::RequiresAction => {
+-            pending(conn, pick, &refund.id, now).await?;
++            pending(conn, pick, try_no, &refund.id, now).await?;
+         }
+         RefundState::Failed => {
+             failed(conn, pick, sending, RefundStatus::Failed, now).await?;
+@@ -409,10 +409,12 @@ async fn send(
+ /// FEE-026, FEE-028, D-1753, D-2303: stores Stripe's `succeeded` for `re_…` (the caller holds the
+ /// pick's lock) and appends the refund entry the ledger then lacks, at [`booked`]'s amount with its
+ /// alert. A success naming a `re_…` already reversed is a stale answer (Stripe never moves a failed
+-/// or canceled refund on), so nothing is recorded and `false` comes back.
++/// or canceled refund on), so nothing is recorded and `false` comes back. D-5255 also fences
++/// the update by the sending try or pending webhook state before any ledger or alert write.
+ async fn succeeded(
+     conn: &mut PgConnection,
+     pick: Uuid,
++    (from, try_no): (RefundStatus, Option<i32>),
+     charged: &Charged,
+     refund: &Refund,
+     now: Timestamp,
+@@ -420,6 +422,21 @@ async fn succeeded(
+     if reversed(conn, pick, &refund.id).await? {
+         return Ok(false);
+     }
++    let updated = db(sqlx::query(
++        "UPDATE payments.refund SET status = $2, stripe_refund_id = $3, decided_at = $4
++          WHERE pick_id = $1 AND status = $5 AND ($6::int IS NULL OR tries = $6)",
++    )
++    .bind(pick)
++    .bind(RefundStatus::Succeeded.code())
++    .bind(&refund.id)
++    .bind(now.to_sqlx())
++    .bind(from.code())
++    .bind(try_no)
++    .execute(&mut *conn)
++    .await)?;
++    if updated.rows_affected() == 0 {
++        return Ok(false);
++    }
+     let (amount, flagged) = booked(refund, charged.amount);
+     if let Some(kind) = flagged {
+         raise_alert_once(conn, kind, Severity::High, (PICK_SUBJECT, pick))
+@@ -427,16 +444,6 @@ async fn succeeded(
+             .map_err(|_| MoneyEventError::Database)?;
+     }
+     let refund = refund.id.as_str();
+-    db(sqlx::query!(
+-        "UPDATE payments.refund SET status = $2, stripe_refund_id = $3, decided_at = $4
+-          WHERE pick_id = $1",
+-        pick,
+-        RefundStatus::Succeeded.code(),
+-        refund,
+-        now.to_sqlx() as _,
+-    )
+-    .execute(&mut *conn)
+-    .await)?;
+     let (refunds, reversals) = held(conn, pick).await?;
+     if refunds > reversals {
+         return Ok(true);
+@@ -461,21 +468,28 @@ fn booked(refund: &Refund, charged: i64) -> (i64, Option<&'static str>) {
+     }
+ }
+ 
+-/// D-1753: stores the `re_…` Stripe holds as `pending` and queues the first [`REFUND_CHECK_KIND`] task.
++/// FEE-026, D-1753, D-5255: stores the current sending try as `pending` and queues its check.
+ async fn pending(
+     conn: &mut PgConnection,
+     pick: Uuid,
++    try_no: i32,
+     refund: &str,
+     now: Timestamp,
+ ) -> Result<(), MoneyEventError> {
+-    db(sqlx::query!(
+-        "UPDATE payments.refund SET status = $2, stripe_refund_id = $3 WHERE pick_id = $1",
+-        pick,
+-        RefundStatus::Pending.code(),
+-        refund,
++    let updated = db(sqlx::query(
++        "UPDATE payments.refund SET status = $2, stripe_refund_id = $3
++          WHERE pick_id = $1 AND status = $4 AND tries = $5",
+     )
++    .bind(pick)
++    .bind(RefundStatus::Pending.code())
++    .bind(refund)
++    .bind(RefundStatus::Sending.code())
++    .bind(try_no)
+     .execute(&mut *conn)
+     .await)?;
++    if updated.rows_affected() == 0 {
++        return Ok(());
++    }
+     queue_check(conn, refund, now + REFUND_CHECK_EVERY).await
+ }
+ 
+@@ -646,7 +660,8 @@ pub async fn refund_succeeded(
+     if charged.intent != refund.payment_intent {
+         return Ok(false);
+     }
+-    let done = succeeded(&mut tx, pick, &charged, refund, now).await?;
++    let pending = (RefundStatus::Pending, None);
++    let done = succeeded(&mut tx, pick, pending, &charged, refund, now).await?;
+     db(tx.commit().await)?;
+     Ok(done)
+ }
