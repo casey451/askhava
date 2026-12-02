@@ -1,0 +1,11 @@
+[
+  {
+    "id": "T988",
+    "old": "migrations/0238_payments_expense_submission.sql",
+    "new": "migrations/0238_payments_expense_submission.sql",
+    "acceptance_append": "D-XXXX: authoritative migration filename is `migrations/0238_payments_expense_submission.sql`; reservation only, never rename applied migration.",
+    "decisions_add": [
+      "D-XXXX"
+    ]
+  }
+]
