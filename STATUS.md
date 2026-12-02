@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T02:56:46Z by runner 993f04ca541c (actions).
+Updated 2026-12-02T03:00:39Z by runner 993f04ca541c (actions).
 
-**Building: T931 in progress since 02:50Z; 747 of 909 done; week 76% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T932 in progress since 03:00Z; 747 of 909 done; week 76% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 747 of 909 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T931 claimed 02:50Z, lease until 05:55Z
-- **Week:** 76% used, 42.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:56Z, 0 min before this update
+- **Lane:** lane 1: T932 claimed 03:00Z, lease until 06:00Z; lane 2: T931 claimed 02:50Z, lease until 05:55Z
+- **Week:** 76% used, 41.3M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
+- **Last run:** 02:57Z, 3 min before this update
 - **Keeper:** last ran 02:56Z, next wake 05:57Z
 
 ## Needs attention
@@ -59,7 +59,6 @@ Updated 2026-12-02T02:56:46Z by runner 993f04ca541c (actions).
 | T915 | Harness: signed synthetic MMS and a worker fetch confined to | resync | 1 | 64 min | 05:00Z |  |
 | T927 | quotes: CR-MONEY M02, the quote writer takes the job lock be | done | 1 | 52 min | 04:32Z |  |
 | T919 | intake: the own-age stop keeps the lowest corrected tier and | BLOCKED | 3 | 41 min | 03:02Z |  |
-| T922 | messaging, intake and server: CR-TEXT-RULES consent and opt- | done | 2 | 91 min | 02:57Z | review_missing on fa1a3f0a3477 (D-3728): not proven reviewed or worker-made / (b) c6c83ebd1016 T922 review: D-6217 state |
 
 ### Plan and harness merges on main
 - 01:54Z Plan: TESTS-23 sentinel drafts as acceptance pointers on T966 to T969 (D-6355) (#1684)
@@ -77,7 +76,6 @@ Updated 2026-12-02T02:56:46Z by runner 993f04ca541c (actions).
 - 05:49Z Plan: T940 turns the Spanish switch on in three pick tests; T923 waits for it (D-6253) (#1635)
 - 05:16Z Plan: T919 narrowed, T934, T925 V05, PF-NEXT8G/H, CR-PORTALS T935-T939 (D-6237 to D-6240, D-6246) (#1630)
 - 03:11Z Plan: three lanes (D-6193; Casey: Yes) (#1610)
-- 02:58Z Plan: TESTS-18/19 drafts wired into T927, T929, T930, T931, T932 (D-6226) (#1628)
 
 ## Progress (requirements verified)
 
@@ -110,7 +108,7 @@ Updated 2026-12-02T02:56:46Z by runner 993f04ca541c (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-02T02:14:31Z (week)): week: 152.0M used, 42.0M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-16T17:51:00Z.
+- Pacing (session_reading 2026-12-02T02:55:59Z (week)): week: 152.7M used, 41.3M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-16T18:01:06Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -125,7 +123,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T932 (lease until 2026-12-02T06:00:26Z)
 - lane 2: T931 (lease until 2026-12-02T05:55:37Z)
 
 ## Last usage reading
