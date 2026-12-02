@@ -1,0 +1,939 @@
+# The Actions runner (primary since D-483): runs `python3 -m runner` (D-486) through the Claude Code
+# GitHub Action (subscription token, not pay-per-use) with RUNNER_STARTER=actions, so every state
+# commit names this starter. Off unless kit/state.json on claude/kit-state has "backup_runner": "on"
+# AND the secret CLAUDE_CODE_OAUTH_TOKEN is set. Starts the moment `ci` finishes on a task branch (the
+# gate then waits for the task's auto-merge, which lands once Governance follows, but runs at once when
+# the pull request is behind main or has a conflict, D-6053), on every
+# PR merged into main by a person, by hand, and hourly as a safety net; a cycle that clears a red main
+# or a false red starts the next one at once (D-500). So the next task starts within minutes of the
+# last one finishing, never on a fixed clock (BUILD_BRIEF.md:213).
+# The concurrency group keeps two starts of one lane from overlapping; the lease on claude/lease is the
+# real lock. Lanes (D-620): kit/runner.json "lanes" says how many tasks may be in flight. The gate picks
+# the lane a run serves (`run_lane` in runner/state.py: a merged pull request's own lane when it holds no
+# live lease, D-723; else a lane with no task in flight, the event's task's first, then a lane with no
+# live lease, else lane 1); the backup job's concurrency group is per lane (lane 1 keeps the old name
+# `backup-runner`), the runner gets the lane as RUNNER_LANE and claims only on it, and with two or more
+# lanes the hourly tick and the chain step start one run per lane that needs one, and a cycle that hands
+# off starts its refill runs at once (D-723). GitHub keeps one pending job per group and cancels the
+# older, so a dropped run is always replaced by a newer run for the same lane. With "lanes": 1 every run
+# serves lane 1 and every step behaves exactly as before.
+# The keeper (D-1451): GitHub's cron fired 24 times in 123 hours, so every backup job ends by dispatching
+# this workflow with `wake_after`; that run's `keeper` job (one sleeper, its own concurrency group) sleeps,
+# re-reads claude/kit-state, claude/lease and this workflow's runs, and starts an ordinary run only when
+# nothing is live (runner/keeper.py). The hourly cron stays as the backstop.
+# T443: after-smoke live
+name: backup-runner
+on:
+  schedule:
+    - cron: "37 * * * *"
+  workflow_dispatch:
+    inputs:
+      lane:
+        description: "The lane this run serves (D-620); empty lets the gate pick"
+        required: false
+        default: ""
+        type: string
+      wake_after:
+        description: "Minutes a keeper run sleeps before it looks again (D-1451); empty for an ordinary run"
+        required: false
+        default: ""
+        type: string
+  pull_request:
+    types: [closed]
+  workflow_run:
+    # `ci`, not `governance`: governance is itself started by workflow_run, so its own head_branch
+    # is main and could never name the task (D-500 review).
+    workflows: [ci]
+    types: [completed]
+permissions:
+  contents: read
+jobs:
+  gate:
+    name: gate
+    if: >-
+      (github.event_name != 'pull_request' || (github.event.pull_request.merged == true && github.event.pull_request.base.ref == 'main'))
+      && (github.event_name != 'workflow_run' || startsWith(github.event.workflow_run.head_branch, 'claude/task/'))
+      && (github.event_name != 'workflow_dispatch' || github.event.inputs.wake_after == '')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: write
+    outputs:
+      run: ${{ steps.tick.outputs.run || steps.wait.outputs.run || steps.check.outputs.run }}
+      lane: ${{ steps.lane.outputs.lane || '1' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Read the flag on claude/kit-state
+        id: check
+        env:
+          HAS_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+        run: |
+          set -u
+          echo "run=false" >> "$GITHUB_OUTPUT"
+          # The branch may not exist yet; exit quietly if so.
+          if ! git fetch --quiet --depth=1 origin claude/kit-state 2>/dev/null; then
+            echo "claude/kit-state not found: nothing to do"
+            exit 0
+          fi
+          if ! git show FETCH_HEAD:kit/state.json > "$RUNNER_TEMP/state.json" 2>/dev/null; then
+            echo "kit/state.json not found: nothing to do"
+            exit 0
+          fi
+          flag="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("backup_runner",""))' "$RUNNER_TEMP/state.json" 2>/dev/null || true)"
+          if [ "$flag" != "on" ]; then
+            echo "backup_runner is not on: nothing to do"
+            exit 0
+          fi
+          if [ "$HAS_TOKEN" != "true" ]; then
+            echo "backup_runner is on but the OAuth token secret is not set: nothing to do"
+            exit 0
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
+      - name: Pick the lane this run serves (D-620)
+        id: lane
+        if: steps.check.outputs.run == 'true'
+        env:
+          WANTED: ${{ github.event.inputs.lane || '' }}
+          BRANCH: ${{ github.event.workflow_run.head_branch || github.event.pull_request.head.ref || '' }}
+          # A merged pull request's run serves its task's own lane, which that merge frees (D-723); a
+          # closed pull request that did not merge is not one.
+          MERGED: ${{ github.event.pull_request.merged == true }}
+        run: |
+          set -u
+          # lease.json on claude/lease holds the lane map; state.json was saved by the step above.
+          if ! { git fetch --quiet --depth=1 origin claude/lease 2>/dev/null && git show FETCH_HEAD:lease.json > "$RUNNER_TEMP/lease.json" 2>/dev/null; }; then
+            echo '{"lease": null}' > "$RUNNER_TEMP/lease.json"
+          fi
+          picked="$(python3 -I -c '
+          import importlib.util, json, re, sys
+          from datetime import datetime, timezone
+          spec = importlib.util.spec_from_file_location("runner_state_main", sys.argv[1])
+          mod = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(mod)
+          state = json.load(open(sys.argv[2]))
+          doc = json.load(open(sys.argv[3]))
+          state["lease"] = doc.get("lease")
+          state["leases"] = doc.get("leases") if isinstance(doc.get("leases"), dict) else {}
+          try:
+              lanes = json.load(open(sys.argv[4])).get("lanes", 1)
+          except (OSError, ValueError):
+              lanes = 1
+          lanes = lanes if isinstance(lanes, int) and not isinstance(lanes, bool) and lanes >= 1 else 1
+          lanes = 1 if state.get("lanes_fallback") else lanes
+          now = datetime.now(timezone.utc)
+          held = mod.live_leases(state, now) if hasattr(mod, "live_leases") else {}
+          free = [str(n) for n in range(1, lanes + 1) if str(n) not in held]
+          wanted, found = sys.argv[5].strip(), re.match(r"^claude/task/(FIX-MAIN|[A-Za-z]+[0-9]+[A-Za-z]?)", sys.argv[6])
+          merged = len(sys.argv) > 7 and sys.argv[7] == "true"
+          if wanted.isdigit() and 1 <= int(wanted) <= lanes:
+              lane = wanted
+          elif hasattr(mod, "run_lane"):
+              task = found.group(1) if found else ""
+              try:
+                  lane = mod.run_lane(state, now, lanes, task, merged=merged)
+              except TypeError:  # a checkout whose runner/state.py predates `merged` (D-723)
+                  lane = mod.run_lane(state, now, lanes, task)
+          else:
+              lane = "1"
+          print(lane, lanes, " ".join(free) or "-")
+          ' runner/state.py "$RUNNER_TEMP/state.json" "$RUNNER_TEMP/lease.json" kit/runner.json "$WANTED" "$BRANCH" "$MERGED" 2>/dev/null || echo "1 1 -")"
+          read -r lane lanes free <<< "$picked"
+          { echo "lane=${lane}"; echo "lanes=${lanes}"; echo "free=${free}"; } >> "$GITHUB_OUTPUT"
+          echo "lane ${lane} of ${lanes}; lanes with no live lease: ${free}"
+      - name: Hourly tick hands over to a dispatched run (D-518)
+        # A scheduled run cannot get the Claude App token (the OIDC exchange answers "User does not have
+        # write access"), while a dispatched run can; so the tick only dispatches the real cycle. With two
+        # or more lanes it dispatches one run for each lane that holds no live lease (D-620). A merged pull
+        # request's run (ref refs/pull/<n>/merge) cannot save the cache, so it too hands its one cycle, on
+        # the lane the gate picked (D-723), to a run on main; a failed dispatch keeps the cycle here (D-6129).
+        if: (github.event_name == 'schedule' || github.event_name == 'pull_request') && steps.check.outputs.run == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LANE: ${{ steps.lane.outputs.lane || '1' }}
+          LANES: ${{ steps.lane.outputs.lanes || '1' }}
+          FREE: ${{ steps.lane.outputs.free || '-' }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            rc=0
+            gh workflow run backup-runner.yml --ref main --repo "$GITHUB_REPOSITORY" -f lane="$LANE" || rc=$?
+            if [ "$rc" = "0" ]; then
+              echo "run=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "::warning::hand-over dispatch failed (exit ${rc}); lane ${LANE} runs here, without a cache save"
+            fi
+            exit 0
+          fi
+          if [ "$LANES" = "1" ]; then
+            gh workflow run backup-runner.yml --ref main --repo "$GITHUB_REPOSITORY"
+          else
+            for n in $FREE; do
+              [ "$n" = "-" ] || gh workflow run backup-runner.yml --ref main --repo "$GITHUB_REPOSITORY" -f lane="$n"
+            done
+          fi
+          echo "run=false" >> "$GITHUB_OUTPUT"
+        id: tick
+      - name: A task's checks finished - wait for its auto-merge (D-500)
+        id: wait
+        if: github.event_name == 'workflow_run' && steps.check.outputs.run == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          set -u
+          # A failed check goes straight to the runner (it records the failure and retries the task).
+          # A green one is merged by auto-merge once Governance follows; give it up to fifteen minutes, then run
+          # anyway (the runner reports merge_pending and the next event picks it up).
+          # A cancelled run was superseded by a newer push (D-5554); that push's own run starts the runner.
+          if [ "$CONCLUSION" = "cancelled" ]; then
+            echo "checks cancelled: superseded by a newer push, no backup run"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$CONCLUSION" != "success" ]; then echo "checks ${CONCLUSION}: run now"; exit 0; fi
+          # Each round reads the pull request's number from the list, then its state, merged flag and
+          # mergeable_state from pulls/{number}; runner/merge_wait.py answers run or wait (D-6053). Behind main
+          # or a conflict runs now; a failed call, an odd value or a helper error waits (D-6061).
+          for _ in $(seq 1 60); do
+            rc=0
+            number="$(gh api "repos/${GITHUB_REPOSITORY}/pulls?head=${GITHUB_REPOSITORY_OWNER}:${BRANCH}&state=all&per_page=1" \
+              --jq 'if length == 0 then "none" else .[0].number end' 2>/dev/null)" || rc=$?
+            if [ "$rc" = "0" ] && [ "$number" = "none" ]; then echo "no pull request: run now"; exit 0; fi
+            if [ "$rc" = "0" ] && [[ "$number" =~ ^[1-9][0-9]*$ ]]; then
+              detail="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${number}" \
+                --jq '[.state // "unknown", (.merged | tostring), .mergeable_state // "unknown"] | join(" ")' 2>/dev/null)" || rc=$?
+            fi
+            if [ "$rc" = "0" ] && [ -n "${detail:-}" ]; then
+              state="" merged="" mergeable=""
+              read -r state merged mergeable <<< "$detail"
+              answer="$(python3 -m runner.merge_wait "$CONCLUSION" "$state" "$merged" "$mergeable" 2>/dev/null)" || answer="wait"
+              if [ "$answer" = "run" ]; then echo "PR ${state} (${mergeable:-unknown}): run now"; exit 0; fi
+            fi
+            detail=""
+            sleep 15
+          done
+          echo "PR still open after fifteen minutes: run anyway"
+  backup:
+    # The lane in the name: a keeper reads it from the live runs' jobs, `backup lane <n>` (D-4281).
+    name: backup lane ${{ needs.gate.outputs.lane }}
+    needs: gate
+    # On the job, not the workflow: a gate waiting for a merge must not hold up the group. One backup
+    # job per lane runs at a time and at most one waits; the lease on claude/lease is the real lock.
+    # Lane 1 keeps the group name it always had (D-620).
+    concurrency:
+      group: ${{ needs.gate.outputs.lane == '1' && 'backup-runner' || format('backup-runner-lane-{0}', needs.gate.outputs.lane) }}
+      cancel-in-progress: false
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-24.04
+    # The runner smokes main before every claim (scripts/smoke.sh) and the worker runs the same
+    # checks on its branch, so this job carries what Ci carries: Postgres 16, pytest and PyYAML.
+    # The first cycle under the token marked main red because none of these were here (D-498).
+    # Postgres is pinned by the digest ci.yml uses (SEC-021, SEC-045, D-3750); Dependabot's docker
+    # ecosystem opens a PR when the digest moves (.github/dependabot.yml, D-492).
+    services:
+      postgres:
+        image: postgres:16@sha256:1beaa3084eee2676f20a9cd9928f0bf2c5bf674f8e49f81017912183d377c61c
+        env:
+          POSTGRES_USER: askhava_ci
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: askhava_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U askhava_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      CI: "true"
+      DATABASE_URL: postgres://askhava_ci@localhost:5432/askhava_ci
+      SQLX_OFFLINE: "true"
+      # The same pinned gitleaks as ci.yml, so scripts/smoke.sh runs Ci's secret scan here (D-582).
+      GITLEAKS_VERSION: "8.28.0"
+      GITLEAKS_SHA256: "a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb"
+      # The module hash sum.golang.org records for that version, for the Go proxy fallback (D-1986).
+      GITLEAKS_MOD_H1: "h1:XXeibrt4XbdrYm3FnzXR3uUPs9HbgGduroICjBl6PMw="
+      # ci.yml's Coverage pins, for the gate's per-crate coverage (D-1440).
+      NIGHTLY: nightly-2026-10-15
+      LLVM_COV_URL: https://github.com/taiki-e/cargo-llvm-cov/releases/download/v0.9.1/cargo-llvm-cov-x86_64-unknown-linux-musl.tar.gz
+      LLVM_COV_SHA256: 3fca950394a3c49457657c158b1619cec8dfd2647ae5b48746734c0ab969a522
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: write
+      # The runner reads check runs (a task's PR checks, the false-red test of D-498); without this the
+      # job's token gets 403 "Resource not accessible by integration" (D-501).
+      checks: read
+    steps:
+      # persist-credentials: false so pushes go out as the Claude GitHub App,
+      # not as GITHUB_TOKEN.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Note when this job started (for the chaining step)
+        # A detached worktree of main as checked out now runs the keeper's two calls at the end, since the session may
+        # leave a task branch (cut before D-1451) checked out; `runner` takes its repository root from its own path,
+        # so a worktree (a real checkout sharing this repository's git config) rather than a copy (D-1451).
+        run: |
+          echo "JOB_START=$(date -u +%Y-%m-%dT%H:%M:%S)" >> "$GITHUB_ENV"
+          git worktree add -q --detach "$RUNNER_TEMP/keeper" HEAD
+      - name: PostgreSQL 16's initdb, pg_ctl and pg_dump first on the path (D-4708)
+        run: |
+          pg16=/usr/lib/postgresql/16/bin; echo "Image: ${ImageOS:-unknown} ${ImageVersion:-unknown}"
+          major="$("$pg16/initdb" --version 2>/dev/null | awk '{split($3, v, "."); print v[1]}')" || major=""
+          [ "$major" = 16 ] || { echo "::error::$pg16/initdb is missing or not PostgreSQL 16 (major '${major:-none}'): PostgreSQL 16's initdb, pg_ctl and pg_dump are not on the path (D-4708)"; exit 1; }
+          "$pg16/initdb" --version && echo "$pg16" >> "$GITHUB_PATH"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Close merged tasks before the smoke (D-3141)
+        # The run a merge starts used to close that merge only in the session's cycle, after the steps below: T388
+        # merged at 22:53Z on November 11 and held its lane and its dependents as MERGE_PENDING until 23:19Z. Here,
+        # within a minute of the job's start, the runner closes every MERGE_PENDING task whose pull request has merged
+        # with its checks finished, by the cycle's own rule (DONE only from Ci, Twin and Ally green on the merged head
+        # and equal trees; otherwise a red main), and with two or more lanes starts a run for each other lane that
+        # frees. When it closed a merge it also pushes the merge line's next update merge (D-4180): the cycle's own
+        # pass over the open pull requests, so the next turn holder is updated now, not after a lane's warm-up and
+        # smoke. RUNNER_PUSH_TOKEN fetches main and the branch and pushes the merge as a fast-forward; the full clone
+        # above holds the history and the runner falls back to its own commit identity. It never turns auto-merge on
+        # (here `gh` may fall back to the job's token, whose merges start no workflow, D-500, D-502). Nothing else: the
+        # inbox, the smoke, claims and auto-merge stay the session's. A failure only leaves the merge and the update
+        # to the session's cycle, as before.
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          RUNNER_STARTER: actions
+          RUNNER_LANE: ${{ needs.gate.outputs.lane }}
+          GH_TOKEN: ${{ github.token }}
+          RUNNER_CHECKS_TOKEN: ${{ github.token }}
+          RUNNER_PUSH_TOKEN: ${{ secrets.RUNNER_PUSH_TOKEN }}
+        run: |
+          python3 -m runner --resolve-merges 2>&1 | grep '^runner: ' || true
+      - name: Free the runner disk (D-4071)
+        # From November 16 19:06Z eight backup jobs lost their VM mid-session on a full /dev/root. Before any cache
+        # restore, remove toolchains this job never uses (a grep of this workflow, scripts/ and runner/ for android,
+        # dotnet, ghc, ghcup, cabal, stack, swift and codeql finds none): Node, Python, Go, rustup and cargo, Docker
+        # and its images, the Playwright browsers and the claude-code-action runtime stay. A failure frees less.
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          df -h / | sed 's/^/disk before: /'
+          for path in /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift; do
+            sudo rm -rf "$path" &
+          done
+          wait
+          df -h / | sed 's/^/disk after: /'
+      - name: Identify the checked-out cache input (RUNNER-SPEED)
+        # The event SHA is not necessarily the main checkout (workflow_run and manual/ref races).
+        # This is the restore-time label, not proof of the later smoke's SHA.
+        id: cache-input
+        run: |
+          sha="$(git rev-parse --verify HEAD)"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "cache input: $sha; event: $GITHUB_SHA"
+      - name: Rust build cache (D-514)
+        # The worker's own cargo runs reuse the build; Cargo's fingerprints decide what rebuilds. Only `target/debug`:
+        # the smoke's own build (`target/smoke`, D-1890) is the next step's entry, and an exclusion such as
+        # `!target/smoke` does not reach inside a listed folder, so this entry carried both builds (D-1911).
+        # Restore only (D-3143): "Rust build cache, save" near the end of the job saves it with `target/debug` empty.
+        id: rust-cache
+        if: hashFiles('Cargo.lock') != ''
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ~/.cargo/bin
+            target/debug
+          # One entry per commit of main (D-1178): actions/cache never updates an existing key, so a key
+          # by Cargo.lock alone froze the target directory at the last dependency change and every cycle
+          # rebuilt everything since, until the smoke test outran the runner's timeout. The restore keys
+          # take the newest snapshot of the same lock, then any. Since D-3143 the family keeps only its newest
+          # entry, saved from main's ref only, holding the registry alone (target/debug is emptied first and seeded
+          # from the smoke build before the session); an older full entry still restores while one is left.
+          # RUNNER-SPEED: label the input checkout, not the event; preserve per-commit snapshots.
+          key: rust-${{ runner.os }}-ubuntu-24.04-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-${{ steps.cache-input.outputs.sha }}
+          restore-keys: |
+            rust-${{ runner.os }}-ubuntu-24.04-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-
+            rust-${{ runner.os }}-ubuntu-24.04-
+      - name: Smoke build cache, restore (D-1890, D-1911)
+        # The runner's smoke builds main into `target/smoke` with mtimes pinned by content, so a restored copy
+        # rebuilds only the members a commit changed. With no entry yet, the runner seeds it from the worker's
+        # dependency build (`_seed_smoke_target`). Saved only by the step "Smoke build cache, save", under a key
+        # with the run id, so a job that never ran the smoke cannot take the commit's key first (D-1911).
+        id: smoke-cache
+        if: hashFiles('Cargo.lock') != ''
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: target/smoke
+          # RUNNER-SPEED: prefer the checkout SHA; retain a unique run/attempt save key (D-1911).
+          key: rust-smoke-${{ runner.os }}-ubuntu-24.04-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-${{ steps.cache-input.outputs.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            rust-smoke-${{ runner.os }}-ubuntu-24.04-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-${{ steps.cache-input.outputs.sha }}-
+            rust-smoke-${{ runner.os }}-ubuntu-24.04-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-
+            rust-smoke-${{ runner.os }}-ubuntu-24.04-
+      - name: Report cache restore and disk headroom (RUNNER-SPEED)
+        continue-on-error: true
+        if: hashFiles('Cargo.lock') != ''
+        env:
+          REGISTRY_MATCH: ${{ steps.rust-cache.outputs.cache-matched-key }}
+          REGISTRY_EXACT: ${{ steps.rust-cache.outputs.cache-hit }}
+          SMOKE_MATCH: ${{ steps.smoke-cache.outputs.cache-matched-key }}
+          SMOKE_EXACT: ${{ steps.smoke-cache.outputs.cache-hit }}
+        run: |
+          printf 'registry matched=%s exact=%s\n' "${REGISTRY_MATCH:-none}" "${REGISTRY_EXACT:-none}"
+          printf 'smoke matched=%s exact=%s\n' "${SMOKE_MATCH:-none}" "${SMOKE_EXACT:-none}"
+          df -h / | sed 's/^/disk after restore: /'
+      - name: Smoke-test prerequisites (what Ci installs for itself)
+        run: |
+          python3 -m pip install --quiet pytest==9.1.1 PyYAML==6.0.1
+          for role in askhava_app askhava_migrator; do
+            psql "$DATABASE_URL" -qtc "SELECT 1 FROM pg_roles WHERE rolname = '${role}'" | grep -q 1 \
+              || psql "$DATABASE_URL" -qc "CREATE ROLE ${role} NOLOGIN"
+            psql "$DATABASE_URL" -qc "GRANT ${role} TO askhava_ci" >/dev/null
+          done
+          # gitleaks stays required (D-1986): the pinned release tarball, retried and checked against GITLEAKS_SHA256,
+          # extracted only once that check passes; when the download or the check fails (GitHub's release CDN gave
+          # hours of 504s), the same version built from the Go module proxy, its go.sum lines checked by the Go
+          # checksum database and the module's own hash by GITLEAKS_MOD_H1. Either way the binary must report the
+          # pinned version; with neither, the step fails. Actions runs this with `bash -e` (no pipefail).
+          mkdir -p "$RUNNER_TEMP/gitleaks"
+          gitleaks_release() {
+            rm -f "$RUNNER_TEMP/gitleaks.tgz"
+            curl -sSfL --retry 5 --retry-all-errors --retry-delay 15 --connect-timeout 20 -o "$RUNNER_TEMP/gitleaks.tgz" \
+              "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+              && echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tgz" | sha256sum -c - \
+              && tar -xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP/gitleaks"
+          }
+          if gitleaks_release; then
+            echo "gitleaks source: the v${GITLEAKS_VERSION} release tarball (SHA-256 verified)"
+          else
+            echo "::warning::gitleaks release download or SHA-256 check failed; building v${GITLEAKS_VERSION} from proxy.golang.org (D-1986)"
+            GOBIN="$RUNNER_TEMP/gitleaks" GOFLAGS=-mod=readonly GOTOOLCHAIN=local \
+              GOPROXY=https://proxy.golang.org GOSUMDB=sum.golang.org \
+              go install -ldflags "-X=github.com/zricethezav/gitleaks/v8/cmd.Version=${GITLEAKS_VERSION}" \
+              "github.com/zricethezav/gitleaks/v8@v${GITLEAKS_VERSION}"
+            built="$(go version -m "$RUNNER_TEMP/gitleaks/gitleaks" | awk '$1 == "mod" {print $2 "@" $3 " " $4}')"
+            if [ "$built" != "github.com/zricethezav/gitleaks/v8@v${GITLEAKS_VERSION} ${GITLEAKS_MOD_H1}" ]; then
+              echo "::error::the Go build is '${built}', not github.com/zricethezav/gitleaks/v8@v${GITLEAKS_VERSION} ${GITLEAKS_MOD_H1}"
+              exit 1
+            fi
+            echo "gitleaks source: ${built} built from proxy.golang.org (checked by sum.golang.org and GITLEAKS_MOD_H1)"
+          fi
+          reported="$("$RUNNER_TEMP/gitleaks/gitleaks" version)"
+          case "$reported" in
+            *"${GITLEAKS_VERSION}"*) echo "gitleaks reports version ${reported}" ;;
+            *) echo "::error::gitleaks reports '${reported}', not ${GITLEAKS_VERSION}"; exit 1 ;;
+          esac
+          echo "$RUNNER_TEMP/gitleaks" >> "$GITHUB_PATH"
+          # Ci's measuring toolchain, so the worker's scripts/prehandin.sh measures the floored crates its
+          # change touches as Ci's Coverage job does (D-1440); the same pins as ci.yml (tests/test_prehandin.py).
+          # Best effort (D-1986): without them the gate's coverage says "skipped" (scripts/prehandin.sh
+          # `coverage`) and Ci's Coverage job, which stays strict, measures it; gitleaks above stays required.
+          if [ -f tests/coverage_floor.json ]; then
+            covwhy=""
+            rustup toolchain install "$NIGHTLY" --profile minimal -c llvm-tools-preview || covwhy="the ${NIGHTLY} toolchain did not install"
+            [ -n "$covwhy" ] || curl -sSfL --retry 5 --retry-all-errors --retry-delay 15 --connect-timeout 20 -o "$RUNNER_TEMP/llvm-cov.tgz" "$LLVM_COV_URL" \
+              || covwhy="the download failed after retries"
+            [ -n "$covwhy" ] || echo "${LLVM_COV_SHA256}  $RUNNER_TEMP/llvm-cov.tgz" | sha256sum -c - || covwhy="the SHA-256 check failed"
+            [ -n "$covwhy" ] || { mkdir -p "$RUNNER_TEMP/llvm-cov" \
+              && tar -xzf "$RUNNER_TEMP/llvm-cov.tgz" -C "$RUNNER_TEMP/llvm-cov" cargo-llvm-cov; } || covwhy="the extract failed"
+          fi
+          if [ -f tests/coverage_floor.json ] && [ -n "$covwhy" ]; then
+            echo "cargo-llvm-cov not installed: ${covwhy}; prehandin coverage will report skipped (D-1986)"
+          elif [ -f tests/coverage_floor.json ]; then
+            echo "$RUNNER_TEMP/llvm-cov" >> "$GITHUB_PATH"
+            # Its instrumented build (about 6 GB for the workspace) stays out of `target`, which the Rust build
+            # cache saves, so the cache does not double. It goes on /mnt (a separate disk on GitHub's runners)
+            # when that is writable, else /tmp. Both are fresh every job, so every backup run measures COLD:
+            # payments 324 s against the gate's 360 s cap (about even odds), and a privacy change (10 packages)
+            # or a floor-file change (every floored crate) will almost always time out and leave it to Ci. A
+            # separate cache for it is a follow-up (D-1440).
+            covdir=/tmp/llvm-cov-target
+            if sudo -n mkdir -p /mnt/llvm-cov-target 2>/dev/null && sudo -n chown "$(id -u)" /mnt/llvm-cov-target; then
+              covdir=/mnt/llvm-cov-target
+            fi
+            echo "CARGO_LLVM_COV_TARGET_DIR=$covdir" >> "$GITHUB_ENV"
+            df -h "$covdir" /tmp | sed 's/^/disk: /'
+          fi
+      - name: Read the recorded smoke runs for the pre-session smoke (D-2560)
+        # kit/state.json from claude/kit-state, read-only with the job token as "Pick the session's model" does, so the
+        # next step can skip a smoke the start routine will not need: main's head already smoked green and nothing
+        # since doubts it (`st.reusable_smoke`). A failed read leaves no file, and the step then smokes as before.
+        # kit/nightly.json too, for the plan half's doubt check (D-5682): no readable file means the full smoke. Its
+        # path reaches the pre-smoke step as RUNNER_PRE_SMOKE_NIGHTLY through $GITHUB_ENV, since the warm-up and
+        # pre-smoke steps keep one `env` block (tests/test_runner_warm_skip.py, D-5919); smoke.sh never sees it.
+        if: hashFiles('Cargo.lock') != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/contents/kit/state.json?ref=claude/kit-state" -H 'Accept: application/vnd.github.raw' \
+            > "$RUNNER_TEMP/pre_smoke_state.json" 2>/dev/null || rm -f "$RUNNER_TEMP/pre_smoke_state.json"
+          gh api "repos/${GITHUB_REPOSITORY}/contents/kit/nightly.json?ref=claude/kit-state" -H 'Accept: application/vnd.github.raw' \
+            > "$RUNNER_TEMP/pre_smoke_nightly.json" 2>/dev/null || rm -f "$RUNNER_TEMP/pre_smoke_nightly.json"
+          echo "RUNNER_PRE_SMOKE_NIGHTLY=$RUNNER_TEMP/pre_smoke_nightly.json" >> "$GITHUB_ENV"
+      - name: Warm the smoke build before the session (D-2007)
+        # The start routine's smoke runs inside the session's 600-second Bash call (SMOKE_TIMEOUT 540, D-1178), and
+        # after nearly every merge its first run timed out compiling and only the chained retry passed (D-1970): about
+        # 10 minutes lost per merge. Here, with no such cap, the runner prepares the smoke's own tree exactly as the
+        # smoke does (fixed path, seed, mtimes pinned by content) and runs only smoke.sh's cargo compile steps into
+        # `target/smoke`, so the session's smoke finds them fresh. It writes no state; when it really compiled, it leaves
+        # `target/smoke-ran`, so "Smoke build cache, save" keeps the build even if the session dies; a failure only
+        # leaves the smoke cold. When the state read above lets the pre-session smoke be reused (the same rule, the same
+        # kit/runner.json `smoke_ancestry_reuse`, the job token reading only Ci, Twin and Ally runs for
+        # `green_twin_tree`), it builds nothing: no smoke runs here, so nothing needs warming (D-4281).
+        if: hashFiles('Cargo.lock') != ''
+        continue-on-error: true
+        timeout-minutes: 25
+        env:
+          RUNNER_PRE_SMOKE_STATE: ${{ runner.temp }}/pre_smoke_state.json
+          RUNNER_CHECKS_TOKEN: ${{ github.token }}
+          RUNNER_SPEED_FINGERPRINTS: ${{ vars.RUNNER_SPEED_FINGERPRINTS }}
+          RUNNER_SPEED_PLAN_HALF_WARM: ${{ vars.RUNNER_SPEED_PLAN_HALF_WARM }}
+        run: python3 -m runner --warm-smoke
+      - name: Run the start-routine smoke before the session (D-2028)
+        # Even with the build warm, smoke.sh's checks and tests took 366 to 551 s on heads with nothing to compile,
+        # against the session's 540-second cap (D-1178), so heads timed out again and again. Here, with no 600-second
+        # Bash call, the runner runs the start routine's smoke itself: smoke.sh on the checkout's origin/main in the
+        # smoke's own tree, seed, pinned mtimes and environment, within PRE_SMOKE_TIMEOUT (2,100 s, its process group
+        # killed past it). It writes `target/smoke-pre.json` ({sha, ok, timed_out, exit, seconds, at, job, last}),
+        # which the session's start routine takes as its smoke when main's head is still that SHA and the result is
+        # this job's (`GITHUB_RUN_ID`, `GITHUB_RUN_ATTEMPT`); otherwise the session runs the smoke as before. A red
+        # or timed-out result counts exactly as one run in the session. It writes no state; a failure here only
+        # leaves the smoke to the session. After the warm-up, which already judged whether the build is worth
+        # saving (D-2007); it leaves `target/smoke-ran` itself only on a timeout. When the state read above records a
+        # green smoke on that very head that the start routine may reuse (never while `main` is red, never after a
+        # later red or timed-out run on the head, at most 6 hours old), it runs nothing: the ~9 minutes are saved and
+        # the session's start routine reuses the record, or smokes itself if anything changed meanwhile (D-2560). It
+        # also runs nothing when a real green on an ancestor of that head at most kit/runner.json `smoke_ancestry_reuse`
+        # first-parent commits back stands for it, every commit since being a DONE task's recorded squash merge with
+        # nothing in the state doubting it (`st.ancestry_smoke`); the session still checks the nightly and checks (D-3058).
+        # A plan, harness or docs merge may also stand in that chain when the one merged PR naming it as its merge
+        # commit has a head with the identical tree and every Ci, Twin and Ally run green on it (`green_twin_tree`,
+        # D-3156); the job token reads those (REST, read only), as the session does; without it nothing is proven.
+        # D-5682: when every commit since such a green is one of those or changes only plan and docs paths
+        # (`st.PLAN_HALF_PATHS`, at least one of them), and neither the nightly read above nor `main`'s checks doubt
+        # any, it runs `smoke.sh --plan-half` (every check but the Rust and TypeScript half, then the two Rust tests
+        # that read kit/tasks.json) and the session checks the base again before it takes the result.
+        if: hashFiles('Cargo.lock') != ''
+        continue-on-error: true
+        timeout-minutes: 40
+        env:
+          RUNNER_PRE_SMOKE_STATE: ${{ runner.temp }}/pre_smoke_state.json
+          RUNNER_CHECKS_TOKEN: ${{ github.token }}
+          RUNNER_SPEED_FINGERPRINTS: ${{ vars.RUNNER_SPEED_FINGERPRINTS }}
+        run: python3 -m runner --pre-smoke
+      - name: Give the worker the smoke build's dependencies (D-3143)
+        # The worker entry no longer carries `target/debug` (see "Empty the worker build before the save"): the smoke
+        # build of main's head, restored and warmed above, holds the same dependency artifacts, so they are copied into
+        # the worker's empty `target/debug` (`github_env.seed_files`, the set the smoke seed copies the other way,
+        # D-1890) when the disk has room. Anything Cargo finds stale it rebuilds; a failure only leaves the worker
+        # to build its dependencies itself.
+        if: hashFiles('Cargo.lock') != ''
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          python3 -m runner.cache seed --root . --smoke target/smoke/debug --target target/debug
+      - name: Pick the session's model (D-2225)
+        # kit/runner.json's `model_window` (runner/model_window.py), read now, so a window starts and ends by a data
+        # change alone: inside it, and unless claude/kit-state records that window's model as refused, the session
+        # runs on the window's model; otherwise on claude-sonnet-5-5 as before. A failure here leaves the output
+        # empty and the session step falls back to claude-sonnet-5-5 itself.
+        id: session-model
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/contents/kit/state.json?ref=claude/kit-state" -H 'Accept: application/vnd.github.raw' \
+            > "$RUNNER_TEMP/session_model_state.json" 2>/dev/null || rm -f "$RUNNER_TEMP/session_model_state.json"
+          python3 -m runner --session-model "$RUNNER_TEMP/session_model_state.json" | tee -a "$GITHUB_OUTPUT"
+          df -h / | sed 's/^/disk at session start: /' || true
+      - uses: anthropics/claude-code-action@4fa93a88de49bbef68b10eb15aabedf28ca0e1ed # v1.0.271
+        id: claude
+        env:
+          RUNNER_STARTER: actions
+          # The lane this run serves: the runner claims only on it (D-620).
+          RUNNER_LANE: ${{ needs.gate.outputs.lane }}
+          GH_TOKEN: ${{ github.token }}
+          # The action replaces GH_TOKEN with the Claude App's token, which cannot read check runs;
+          # the runner uses this job token (checks: read) for those reads only (D-502).
+          RUNNER_CHECKS_TOKEN: ${{ github.token }}
+          # Task-branch pushes only: the Claude App cannot push workflow files (D-509). Empty if unset.
+          RUNNER_PUSH_TOKEN: ${{ secrets.RUNNER_PUSH_TOKEN }}
+          # The worker and reviewer are subagents, whose prompt cache lives 5 minutes by default even on a
+          # subscription; one long smoke wait then re-wrote T173's whole 144k context. One hour for them, as the
+          # main conversation already gets (Claude Code docs, prompt caching, "Choose the TTL yourself"; D-1317).
+          CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL: "1h"
+          # A Bash result over 15,000 characters is saved to a file and arrives as a 2,000-character preview and
+          # the path, instead of staying in every later turn's context (default 30,000; D-1317).
+          BASH_MAX_OUTPUT_LENGTH: "15000"
+          # When main moved after the pre-session smoke, the session's smoke runs detached and each runner call waits
+          # up to 450 s for it (result `smoke_pending` until it ends), so no 600-second Bash call cuts it off (D-2560).
+          RUNNER_SMOKE_BACKGROUND: "1"
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # The session's own turns in the job log (private repository; secrets stay masked), so a session
+          # that stops early can be diagnosed (D-503).
+          show_full_output: true
+          # A task's PR is merged by the Claude App's auto-merge, so the merge and ci events that start
+          # the next cycle carry the bot as actor; the action refuses bot-started runs unless named here.
+          # The prompt is fixed in this file, never taken from the event (D-505).
+          # github-actions: the chaining step and the hourly tick dispatch with the job token (D-508).
+          allowed_bots: "claude,github-actions"
+          claude_args: --model ${{ steps.session-model.outputs.model || 'claude-sonnet-5-5' }} --allowedTools "Bash,Read,Write,Edit,MultiEdit,Glob,Grep,Agent,TodoWrite,WebFetch,WebSearch" --disallowedTools "SendMessage"
+          prompt: |
+            You are the Ask Hava build runner. Read BUILD_BRIEF.md sections 2, 7 and 16 now. The runner code (runner/) does the cycle; you do only the task it hands you (D-486).
+
+            Do exactly this:
+            1. Run `python3 -m runner` (RUNNER_STARTER=actions is already set) in the foreground with the Bash tool's longest timeout (600000 ms); never with run_in_background. It prints a result line and a JSON line. If a call still times out, run it again: the runner picks up where it stopped. Never end your turn before you have its result line: this job ends when you stop, and a runner still running is killed mid-cycle (D-510).
+            2. If the result is `smoke_pending`, the smoke test is still running in the background: run step 1 again, the same way, and go on with its result (D-2560). If the result is anything else but `handed_off`, stop. Never do the runner's steps by hand; a live lease naming another session means stop (D-171).
+            3. If it is `handed_off`, the JSON `handoff` names the task, branch, prompt and models (when the output was saved to a file, read the hand-off from `.git/runner_handoff.json`, D-1317). When the hand-off's `last_failure` is not empty, give it to the worker word for word, before the task prompt: the prompt no longer has the worker read the state, where a retry's failure lives (D-1317). Run that one task through a worker subagent on that model (alias haiku, sonnet, opus or fable, D-170; a hand-off `model` of `claude-fable-5-2`, from `kit/tasks.json` `models`, runs on `fable`, D-4767) with only the prompt and the files it lists (when `prompt` is not a file path, as for FIX-MAIN, it is the prompt text itself: follow it, revert first); commit to the local branch; do not push it. Outside a model window (step 3d), if an Agent call refuses Fable (an unknown model or alias error) or stops at Fable's usage limit, run that subagent and every later one of this task on `opus` and add `--model-fallback "<the error, one line>"` to step 5's `--after`, as step 3d does inside a window (D-4767). Tell the worker that its first step, before any edit, is to list every file it expects to create or change, compare the list with the prompt's owned and shared paths, and if any falls outside, stop and report `PLAN GAP: outside ownership: <path>, <path>` naming the exact paths (D-4720). Tell the worker to number new `docs/decisions.md` entries only from the handoff's `decision_ids`, in order (D-530). Tell the worker the handoff's `hand_in_by` (UTC; the lease's end less 30 minutes): by then it must have committed, run both scripts and stopped, so that step 5 runs before it; past it, report and hand in what is committed rather than start more work (D-1440). When the task owns or changes a path under `.github/workflows/` or `scripts/`, or a `*.sh` file, tell the worker and every fix-round worker, word for word: "Keep every tool's exit code (`rc=0; cmd || rc=$?`, never `|| true` or an unchecked pipe); fail on any error the tool reports in its output or report, not only on its exit code; never count a skipped, missing or flaky result as passed." (D-6055). Tell the worker and every fix-round worker, word for word: "The runner smoked main before this claim and runs the full smoke on your hand-in head itself: skip the prompt's Start step 2, the full smoke in End step 1 and the Definition of done line '`bash scripts/smoke.sh` is green on your branch'; never start, poll or re-run `scripts/smoke.sh`; run 'Run your tests', then `bash scripts/prehandin.sh` and `bash scripts/prehandin.sh --ally`, unless the session prompt says the runner runs the suites, as the End routine says; the start smoke's log is the hand-off's `smoke.log` when you need it." (D-6021). The runner runs the E2e and Ally suites itself on the hand-in head (step 4's `--suites`, D-6028): tell the worker and every fix-round worker to run at hand-in only the specs its change touches, not the full suites; a task whose goal asks for an early full e2e run (D-6020) still runs it. Tell the worker, word for word, after step 6's renew sentence: "On `budget: wrap_up`, finish the current step, commit, and start no new scope; on `budget: stop`, commit, write the progress note and return at once." (D-6028). Only when the handoff carries `effort` (a task listed in `kit/runner.json` `effort_tasks`, on a first attempt that is not a resync, D-6060, D-6061), set the Agent tool's `effort` parameter to that value on this step's worker subagent call, and on its step 3d replacement after a refused model, and on no other subagent; the session itself keeps its effort (D-6101, D-6168). If that Agent call cannot take `effort` (no such parameter, or it refuses the value), run the worker without it and pass `unknown` as step 5 says.
+            3b. When the handoff's `branch_ready` is true, the runner has already made that local branch (on top of the task's earlier pushed attempt when there is one, with main merged in): pass the handoff's `branch_note` to the worker word for word (also when it says the branch continues a `continued_from` WIP ref, an earlier attempt's kept work, D-4720) and tell it to `git switch` to the branch and never create, reset or rebase it, which replaces step 3 of the prompt's start routine (D-1317). A branch rebuilt from main cannot be pushed, because the runner never force-pushes (D-583).
+            3c. When the handoff's `resync` is not empty, the task's reviewed work is finished and only merging main into it conflicts: give the worker the prompt and the `resync` text word for word, and its only job is to merge main into the branch with a normal merge commit, resolve each conflict keeping both sides, change nothing else and commit (the `resync` text's 'run the smoke test' is done by `--after`, which smokes the head, so the worker skips it, D-6021). The reviewer in step 4 then reviews the whole diff against main as usual and ends with step 4's verdict line (D-891, D-3728).
+            3d. When the handoff has a `model_window` block (a claim inside Casey's model window, D-2225), run the worker and every worker of a fix round on its `alias` and the reviewer on its `reviewer_alias`, instead of the alias of `model` and `reviewer_model`. If an Agent call refuses that model (an unknown model or alias error, not a usage limit), run that subagent and every later one of this task on `fallback_alias` (the reviewer on `fallback_reviewer_alias`) and add `--model-fallback "<the error, one line>"` to step 5's `--after`; that costs the task nothing.
+            3a. Run every subagent in the foreground (run_in_background: false) and wait for it to finish. Never end your turn while a subagent is running: this job ends when you stop, and anything still running is killed with it (D-503).
+            4. Run the fresh-eyes reviewer only after the hand-in suites: first run `python3 -m runner --suites` as step 1 runs (foreground, longest timeout): the runner runs E2e and Ally on the worker's head when main's E2e/Ally rule matches it (D-6028). On `suites_pending` run it again the same way until another answer; on `suites_done` or `suites_none` go on (a timeout or an unavailable suite is logged, never green: `Ci` and `Ally` decide). On `suites_red` (held once), when the last `--renew` read is not `budget: stop` (no read yet counts as not `stop`), give the output it printed to ONE NEW foreground fix-round worker as step 5a says, then run `--suites` again (only the red suite runs again) before the review; when it is `stop`, start no worker and run step 5 with `--outcome over_budget --log <the held output>`. On `suites_failed` run step 5 as usual: `--after` ends the attempt `suites_failed` (D-6101). Then run the reviewer subagent on the reviewer model over the diff and the task's spec files; when the handoff's worker model is not Opus, tell the reviewer also to state, for each test the worker wrote, a concrete wrong implementation and show from reading the test why the test would fail on it (running it where its tools allow), and for elevated-risk work (review areas money, privacy, security, recovery, licensing, compliance or harness) to propose at least one realistic counterexample and check the change handles it, either missing being a finding (D-2506); findings go back to the worker once, as a NEW foreground worker subagent call (run_in_background: false) given the findings and told to commit on the same branch; never resume an agent by message, which runs it in the background and ends the job before it commits (D-522). The reviewer runs `git rev-parse HEAD` itself on the task branch before reading the diff, never commits (but for the doc-only fix below), and ends its report with exactly one line, `REVIEW-VERDICT: APPROVED <the 40-hex head it read>` or `REVIEW-VERDICT: FINDINGS`. Tell every reviewer, word for word, instead of step 6's worker sentence: "Run `python3 -m runner --renew --role reviewer` from the repository root as your first command, before any other; then, about every 10 minutes while you work, run `python3 -m runner --renew --role reviewer --note` with one line as step 6 says, passed as `--note "$(cat <<'EOF'`, the line, then `EOF` and `)"` on their own lines; no customer data; ignore the result." (the runner never counts that transcript in the worker budget, D-6035). Every worker and fix-round worker commits with plain `git commit` (no `-q`, output not filtered or redirected), so Git's `[<branch> <abbrev>]` line reaches its transcript. After any fix commit, including a worker redoing a commit after a `review_missing` hold, run a NEW reviewer subagent over the new head, which must approve that new head, and pass every reviewer agent id to step 5: `--after` refuses a head no reviewer approved and a commit no worker transcript shows being made (D-3728). Tell the reviewer of the findings round, word for word: "Tag a finding `DOC-ONLY: <file>:<line>` with its exact replacement text only when it changes nothing but prose in a `.md` file; when every remaining finding is so tagged, make exactly those edits, commit with plain `git commit` in its own Bash call, re-run `python3 scripts/check_code_docs.py` and `python3 scripts/pii_scan.py --root .`, both of which must exit 0 and print no problem, run `git rev-parse HEAD` and end with `REVIEW-VERDICT: APPROVED <new head>`." When it so approves its own doc-only commit, run step 5 with no `--outcome`; `--after` takes that commit only within `runner/review_proof.py` `doc_only`'s limits, else it is `review_missing` (D-6021, D-6091). When the reviewer after the findings round still ends with `REVIEW-VERDICT: FINDINGS`, run step 5 with `--outcome review_failed --log <the findings>` (counted as `tests_failed`; the runner may keep the head for the next attempt, D-4720). When the last `--renew` read is `budget: stop` and a reviewer ends with `REVIEW-VERDICT: FINDINGS`, start no fix round: run step 5 with `--outcome over_budget --log <the findings>`; the runner keeps the head as WIP and the findings become `last_failure` (D-6028). Never pass the hand-off's `branch_note` or `last_failure` to a reviewer: it reviews the whole diff against main as usual (D-4720). The one exception, only when the handoff carries `delta_review` (D-6060, D-6061, D-6101): the NEW reviewer after a `REVIEW-VERDICT: FINDINGS` reviews the delta as step 4c says; then tell every reviewer of step 4, before it runs (reviewer 1 and each NEW reviewer, so a reviewer that ends with `REVIEW-VERDICT: FINDINGS` has named its head), word for word: "Name in your report the 40-hex head your own `git rev-parse HEAD` printed." When the task owns or changes a path under `.github/workflows/` or `scripts/`, or a `*.sh` file, tell the reviewer to check, a miss being a finding: "Keep every tool's exit code (`rc=0; cmd || rc=$?`, never `|| true` or an unchecked pipe); fail on any error the tool reports in its output or report, not only on its exit code; never count a skipped, missing or flaky result as passed." (D-6055).
+            4b. Every subagent of this task (the worker, each fix-round worker and the reviewer) follows the task prompt's "Output discipline" section (D-3305): paste that section word for word into each Agent prompt that does not already carry the whole task prompt, and tell the reviewer to read the diff with `git diff --stat` first, then file by file; for the reviewer the 200-line read rule never applies to the diff: read every changed file's whole diff plus the surrounding code of each change. Only when the handoff carries `delta_review`, the NEW reviewer after a `REVIEW-VERDICT: FINDINGS` reads the delta and the touched files' whole diffs as step 4c says instead (D-6101). Ask each for one concise report.
+            4c. A fix-round worker (step 4's findings round) picks up from a hand-off instead of starting over (D-3444). Its Agent prompt carries, word for word: the reviewer's findings, each with its file:line; the output of `git diff --stat origin/main...HEAD` on the task branch; the first worker's final report; the handoff's `branch_note` (when `branch_ready`), `decision_ids` and `hand_in_by`; and the prompt's "Output discipline" section (step 4b). Give it the task prompt's path, not its text, and tell it: the first worker already did the start routine and the reading list, so do not redo them; read only the prompt's "Scope", "Rules that cannot bend" and "End routine" sections (`grep -n '^## '` first) and, in "What this task rests on", every requirement and test-design entry the findings cite (by ID, found with `grep -n`); open only the files the findings name and their direct tests, by line range around each cited line, and any other file only when a finding cannot be fixed without it, saying which and why in the report; make every fix first, then run the prompt's scoped fix-round checks (its End step 1 fast loop, D-3530), not after each edit: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings` (it compiles every dependent crate), `cargo test -p <crate>` per crate the fix touched, `cargo test -p askhava-integration --test <file>` per file `grep -l 'askhava_<crate>' tests/integration/tests/*.rs` lists, and each failing or named test, then `bash scripts/prehandin.sh` last; `--after` smokes the head itself (D-6021); commit on the same branch and report; and tell it word for word: "Commit with plain `git commit` in its own Bash call, never `-q`, redirected or piped, so Git's `[<branch> <abbrev>]` line is in your transcript (D-3728)." Its Agent prompt also carries, word for word, after step 6's renew sentence: "On `budget: wrap_up`, finish the current step, commit, and start no new scope; on `budget: stop`, commit, write the progress note and return at once." (D-6028). A NEW reviewer subagent then reads the fix as in step 4 and ends with step 4's verdict line over the new head; every gate of steps 5 and 5b still applies. Only when the handoff carries `delta_review` (D-6060, D-6061, D-6101), and only for the NEW reviewer of steps 4 and 4c after a `REVIEW-VERDICT: FINDINGS`: the reviewed head is the 40-hex head reviewer 1's own `git rev-parse HEAD` printed, named in its report; before the fix-round worker starts, run `git rev-parse HEAD` on the task branch only as a mismatch check against that head, and give reviewer 1's head and its report to the NEW reviewer. Tell the NEW reviewer to verify each finding as fixed or not fixed, to read `git diff <reviewed head>..HEAD`, and, for every file `git diff --name-status <reviewed head>..HEAD` lists (deletions and renames included, both paths), that file's whole current diff against main (`git diff origin/main...HEAD -- <file>`). On any mismatch or missing value (no recorded reviewed head), or when `git rev-list --merges <reviewed head>..HEAD` prints a merge commit, the NEW reviewer reviews the whole diff against main as usual. Either way it still runs `git rev-parse HEAD` itself and approves the new head with step 4's verdict line; the `--after` proof (D-3728) and step 4's DOC-ONLY rule are unchanged. The reviewers of step 3c, step 5a, step 5b, a `review_missing` hold and a `suites_red` fix round, and every reviewer while the handoff has no `delta_review`, review the whole diff.
+            5. Run `python3 -m runner --after --worker-agent <worker agent id> --reviewer-agent <reviewer agent id>` (one `--worker-agent` per worker agent, the fix-round worker included, and one `--reviewer-agent` per reviewer agent; add `--outcome tests_failed --log <summary>` if the work failed; `--outcome review_failed --log <the findings>` as step 4 says; `--outcome plan_gap --log <the worker's PLAN GAP: line and its evidence>` only when the worker's report opens with `PLAN GAP:` and the reviewer subagent, asked to check it, confirms the cited ownership or contradiction, else `tests_failed` (the runner blocks a plan gap for a plan fix, D-2859); `--outcome usage_limit` at a usage limit; `--outcome over_budget --log <the note>` at a budget stop, as step 6 says). Pass every `--log` text through a quoted heredoc, never inside double quotes, where a backtick or `$` in it would run as a command: `--log "$(cat <<'EOF'`, then the text on its own lines, then `EOF` and `)"` on their own lines. If it prints `runner: smoke_pending`, the runner is running the full smoke on a fix round's head outside the model and nothing was pushed: run step 5 again, the same way (the same flags), and go on with its result (D-3530). `runner: suites_pending` (a head changed after `--suites` gets the runner's E2e and Ally first) is handled the same way (D-6028). Only when the handoff carries `effort`, add `--effort-applied <the effort step 3's worker ran at, or unknown>` to every `--after` of this attempt; the runner records it as the row's `effort_applied` (D-6060, D-6101).
+            5a. Run `--after` the same way: foreground, longest timeout, and wait for its result line. If it prints `runner: smoke_red`, the runner's full smoke of a fix round's head was red and nothing was pushed: give the failing output it printed to a NEW foreground fix-round worker subagent (run_in_background: false) on the hand-off's `model`, given step 4c's hand-off with that output in place of the findings and told to fix only that on the same branch (`git switch` to it only; never create, reset or rebase it, D-583), run step 4c's scoped fix-round checks and commit, told word for word: "Commit with plain `git commit` in its own Bash call, never `-q`, redirected or piped, so Git's `[<branch> <abbrev>]` line is in your transcript (D-3728)."; have a NEW reviewer read the fix and give step 4's verdict line over the new head; then run step 5 again, naming every worker and reviewer agent id of this task. It holds the hand-in once; red again fails the attempt with that output as the retry's log (D-3530). `runner: suites_red` from `--after` (a head changed after `--suites`) is handled as `smoke_red`, with `--suites` run again before the NEW reviewer; red again ends the attempt `suites_failed` (D-6028). In 5a, 5b and for a suites red, start a fix worker only when the last `--renew` read is not `budget: stop` (no read yet counts as not `stop`); otherwise start none and run step 5 with `--outcome over_budget --log <the held output>` (D-6101).
+            5b. Before step 5 the worker must have run `bash scripts/prehandin.sh` on the branch, green (the prompt's end routine); `--after` smokes the head itself. Tell every fix-round worker of this step, word for word: "The runner smoked main before this claim and runs the full smoke on your hand-in head itself: skip the prompt's Start step 2, the full smoke in End step 1 and the Definition of done line '`bash scripts/smoke.sh` is green on your branch'; never start, poll or re-run `scripts/smoke.sh`; run 'Run your tests', then `bash scripts/prehandin.sh` and `bash scripts/prehandin.sh --ally`, unless the session prompt says the runner runs the suites, as the End routine says; the start smoke's log is the hand-off's `smoke.log` when you need it." (D-6021). If `--after` prints `runner: prehandin_red`, the hand-in was held and nothing was pushed: give the failing output it printed to a NEW foreground worker subagent (run_in_background: false) on the hand-off's `model`, given step 4c's hand-off with that output in place of the findings and told to fix only that on the same branch (`git switch` to it only; never create, reset or rebase it, D-583, BUILD_BRIEF.md:246; if a check names a script the branch lacks, merge origin/main in with a plain merge), run step 4c's scoped fix-round checks and commit, told word for word: "Commit with plain `git commit` in its own Bash call, never `-q`, redirected or piped, so Git's `[<branch> <abbrev>]` line is in your transcript (D-3728)."; have a NEW reviewer read the fix and give step 4's verdict line over the new head; then run step 5 again, naming every worker and reviewer agent id of this task. After two held rounds `--after` fails the attempt with that output as the retry's log (D-1300). If `--after` prints `runner: review_missing`, nothing was pushed: for `(a)` run a NEW reviewer subagent over the head as in step 4; for `(b)` have a NEW foreground worker redo each named commit with plain `git commit`, then a NEW reviewer approve the new head; then run step 5 again naming every worker and reviewer agent id. Each rule holds the hand-in once; failing again fails the attempt (D-3728).
+            6. While the task runs, about every 10 minutes run `python3 -m runner --renew --note` with one line `<step>; done: <short>; next: <short>; tests: <pass/fail counts or not run>; turns: <n>` (no customer data: no name, street address, phone or email; never more than 30 minutes apart): it renews the lease and keeps the line on the task's kit-state entry so Casey can see how it is going (D-5988). Pass the line through a quoted heredoc, never inside double quotes, where a backtick or `$` in it would run as a command: `--note "$(cat <<'EOF'`, then the line on its own line, then `EOF` and `)"` on their own lines. While a subagent runs in the foreground you cannot do this, so tell every worker and fix-round worker of this task (steps 3, 4c, 5a and 5b; the reviewer gets step 4's own sentence), word for word: "About every 10 minutes while you work, run `python3 -m runner --renew --note` from the repository root with one line `<step>; done: <short>; next: <short>; tests: <pass/fail counts or not run>; turns: <n>`, passed as `--note "$(cat <<'EOF'`, the line, then `EOF` and `)"` on their own lines; no customer data; act on its `budget:` line as below; ignore the rest." After each worker or fix-round worker returns, run `python3 -m runner --renew --note` yourself the same way and read its `budget:` line, the attempt's worker budget the runner measures (D-6028). On `budget: stop`, start no further worker of this task; run step 5 with `--outcome over_budget --log <the worker's progress note>`, unless the work was complete and handed in at the cap, which is reviewed and handed in as usual. Steps 5a and 5b, and a red hand-in suite, start a fix worker only when the last `--renew` read is not `budget: stop` (no read yet counts as not `stop`; `budget: unknown` is not `stop`, and once a read is `stop` the runner prints `stop` on every later read of the attempt, a failed one too, D-6111); otherwise run step 5 with `--outcome over_budget --log <the held output>` and start no worker (D-6101). The runner latches a `stop` for the attempt, so a session that then ends without `--after` is handed in `over_budget` (D-6103).
+            7. Never edit kit/state.json, claude/kit-state or claude/lease yourself, never push to main, never force-push.
+            8. Report the runner's output lines and stop.
+
+            Never break section 2. Never claim a test passed unless you ran it here.
+      - name: Stop the hand-in suites before the cache save (D-6028)
+        # The runner's E2e and Ally run (runner/handin_suites.py) builds into `target`: a session that ended while it
+        # still ran must not have it write during the saves below. SIGTERM to its process group, then SIGKILL.
+        if: always()
+        continue-on-error: true
+        run: |
+          rc=0
+          stopped="$(python3 -c 'from runner.handin_suites import stop; print(stop())')" || rc=$?
+          echo "hand-in suites: ${stopped:-unknown} (exit ${rc})"
+          exit "${rc}"
+      - name: Stop a background smoke before the cache save (D-2560)
+        # A session that ended while its background smoke still ran (it stopped early, or the job is ending) must not
+        # have `target/smoke` archived while that smoke writes into it: stop it (SIGTERM to its process groups, then
+        # SIGKILL) and skip the save below for this job. A runner without the helper prints nothing and changes nothing.
+        id: bg-smoke
+        if: always() && hashFiles('target/smoke-bg.json') != ''
+        continue-on-error: true
+        run: |
+          stopped="$(python3 -c 'from runner.github_env import stop_background_smoke; print(stop_background_smoke())' 2>/dev/null || true)"
+          echo "background smoke: ${stopped:-unknown}"
+          echo "stopped=${stopped}" >> "$GITHUB_OUTPUT"
+      - name: Bound the smoke build entry (D-4071)
+        # A smoke entry of 46 GB on disk filled the runner's root disk (D-4071). Delete target/smoke's profile-level
+        # incremental folders, then save=no when the tree is still over runner/cache.py's SMOKE_CAP (24 GiB) or cannot
+        # be measured. Fails closed: a crashed step writes no output, and the save needs save=yes. The drop below still
+        # deletes the old entry, so the next job builds the smoke cold and saves a fresh, small one.
+        id: smoke-bound
+        if: always() && github.ref == 'refs/heads/main' && hashFiles('target/smoke-ran') != '' && steps.smoke-cache.outputs.cache-primary-key != '' && steps.bg-smoke.outputs.stopped != 'stopped'
+        continue-on-error: true
+        run: |
+          cd "$RUNNER_TEMP/keeper" && python3 -m runner.cache bound --smoke "$GITHUB_WORKSPACE/target/smoke" | tee -a "$GITHUB_OUTPUT"
+      - name: Drop the superseded smoke build entries (D-3143)
+        # Each smoke entry is about 3.9 GB of GitHub's 10 GB repository cache, and the restore keys only ever take the
+        # newest, so the entries this job's save replaces (key prefix rust-smoke-<os>-, created before this job
+        # started; any ref) are deleted first and the family holds one entry. An entry another job saved since this
+        # one started is kept, and then this job saves nothing (save=no), so two lanes never keep two smoke entries.
+        # Under the save's own condition; a failure only leaves them for GitHub's eviction and the save goes ahead.
+        id: smoke-drop
+        if: always() && github.ref == 'refs/heads/main' && hashFiles('target/smoke-ran') != '' && steps.smoke-cache.outputs.cache-primary-key != '' && steps.bg-smoke.outputs.stopped != 'stopped'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREFIX: rust-smoke-${{ runner.os }}-
+        run: |
+          cd "$RUNNER_TEMP/keeper" && python3 -m runner.cache drop --repo "$GITHUB_REPOSITORY" --prefix "$PREFIX" --before "${JOB_START:-}" | tee -a "$GITHUB_OUTPUT"
+      - name: Smoke build cache, save (D-1911)
+        # Only when this job's runner ran the smoke (`target/smoke-ran`, written by `smoke_main`, by the warm-up when it
+        # compiled and by the pre-session smoke when it timed out, D-2007, D-2028; outside both
+        # entries), whatever the session's outcome: the manifest is written before Cargo runs, so even a red or
+        # timed-out smoke leaves a target dir that matches it. Only from main's ref (D-3143): a run started by a
+        # pull_request event saves under refs/pull/<n>/merge, which no later run can restore.
+        if: always() && github.ref == 'refs/heads/main' && hashFiles('target/smoke-ran') != '' && steps.smoke-cache.outputs.cache-primary-key != '' && steps.smoke-drop.outputs.save != 'no' && steps.smoke-bound.outputs.save == 'yes' && steps.bg-smoke.outputs.stopped != 'stopped'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: target/smoke
+          key: ${{ steps.smoke-cache.outputs.cache-primary-key }}
+      - name: Empty the worker build before the save (D-3143)
+        # The worker entry used to carry the whole `target/debug` (about 3.4 GB per commit of main). A fresh checkout
+        # gives every workspace file a new mtime, so Cargo rebuilds every member whatever the entry holds, and the
+        # dependency artifacts now come from the smoke build ("Give the worker the smoke build's dependencies"), so
+        # the entry keeps the registry alone. Only when the restore missed its exact key, from main's ref; when the
+        # folder cannot be emptied the step prints pruned=no and nothing is saved. Run from the worktree of main this
+        # job made at its start (as the keeper steps are), since the session may leave a task branch checked out
+        # whose runner/ predates runner/cache.py. Only key=value lines reach $GITHUB_OUTPUT.
+        id: rust-prune
+        if: always() && github.ref == 'refs/heads/main' && steps.rust-cache.outputs.cache-primary-key != '' && steps.rust-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: |
+          cd "$RUNNER_TEMP/keeper" && python3 -m runner.cache clear --target "$GITHUB_WORKSPACE/target/debug" | tee -a "$GITHUB_OUTPUT"
+      - name: Drop the superseded worker build entries (D-3143)
+        # As for the smoke entries: the older entries of this family (key prefix rust-<os>-, created before this job
+        # started) are deleted just before the newer one is saved; none when another job saved one since (save=no).
+        # The prefix never matches a rust-smoke- key.
+        id: rust-drop
+        if: always() && steps.rust-prune.outputs.pruned == 'yes'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREFIX: rust-${{ runner.os }}-
+        run: |
+          cd "$RUNNER_TEMP/keeper" && python3 -m runner.cache drop --repo "$GITHUB_REPOSITORY" --prefix "$PREFIX" --before "${JOB_START:-}" | tee -a "$GITHUB_OUTPUT"
+      - name: Rust build cache, save (D-514, D-3143)
+        if: always() && steps.rust-prune.outputs.pruned == 'yes' && steps.rust-drop.outputs.save != 'no'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ~/.cargo/bin
+            target/debug
+          key: ${{ steps.rust-cache.outputs.cache-primary-key }}
+      - name: Keep the plan usage the session reported, for pacing (D-1155)
+        if: always()
+        env:
+          RUNNER_STARTER: actions
+          RUNNER_LANE: ${{ needs.gate.outputs.lane }}
+          GH_TOKEN: ${{ github.token }}
+          RUNNER_CHECKS_TOKEN: ${{ github.token }}
+          RUNNER_PUSH_TOKEN: ${{ secrets.RUNNER_PUSH_TOKEN }}
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          set -u
+          # The action streams rate_limit_event messages with the plan's own windows and writes every
+          # message to its execution file; the last one is the figure Casey reads under /usage. No token
+          # is involved: the file is read after the session ended (D-1155).
+          [ -n "$EXECUTION_FILE" ] && [ -f "$EXECUTION_FILE" ] || { echo "no execution file"; exit 0; }
+          python3 -m runner --usage-reading "$EXECUTION_FILE" 2>&1 || true
+      - name: Record a refused window model (D-2225)
+        # Only while the session ran on the model window's model: when its execution file shows a session that never
+        # used a tool and was refused its model, the runner records that window as refused (`model_window_refused`)
+        # with an outbox item, so the next run's session and claims use the plan's models. It claimed nothing, so no
+        # attempt is spent; anything else changes nothing.
+        if: always() && steps.session-model.outputs.windowed == 'true'
+        env:
+          RUNNER_STARTER: actions
+          RUNNER_LANE: ${{ needs.gate.outputs.lane }}
+          GH_TOKEN: ${{ github.token }}
+          RUNNER_CHECKS_TOKEN: ${{ github.token }}
+          RUNNER_PUSH_TOKEN: ${{ secrets.RUNNER_PUSH_TOKEN }}
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          set -u
+          [ -n "$EXECUTION_FILE" ] && [ -f "$EXECUTION_FILE" ] || { echo "no execution file"; exit 0; }
+          python3 -m runner --model-refused "$EXECUTION_FILE" 2>&1 | grep '^runner: ' || true
+      - name: Hand in for a session that stopped without handing in (D-503)
+        if: always()
+        id: safety
+        env:
+          RUNNER_STARTER: actions
+          RUNNER_LANE: ${{ needs.gate.outputs.lane }}
+          GH_TOKEN: ${{ github.token }}
+          RUNNER_CHECKS_TOKEN: ${{ github.token }}
+          RUNNER_PUSH_TOKEN: ${{ secrets.RUNNER_PUSH_TOKEN }}
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          set -u
+          df -h / | sed 's/^/disk at hand-in: /' || true
+          # A session that claimed a task but ended without `--after` would hold the lease for three hours.
+          # `--after` finishes only a task this run's session still holds; otherwise it answers
+          # not_lease_holder and changes nothing; that, `runner: lost_race` and `runner: state_invalid` free no lease: released=no (D-3419).
+          [ -f .git/runner_handoff.json ] || { echo "no handoff in this run"; exit 0; }
+          # A session the plan's usage limit stopped mid-task (its execution file's last reading at 100% or
+          # rejected) hands in `usage_limit`: RETRY_AFTER_RESET with `limit_hit`, no attempt spent, no chained
+          # run; the keeper waits for the reset (D-2225).
+          outcome=tests_failed log="session ended without handing in"
+          if [ -n "${EXECUTION_FILE:-}" ] && [ -f "${EXECUTION_FILE:-}" ] && python3 -m runner.usage_reading --at-limit "$EXECUTION_FILE"; then
+            outcome=usage_limit log="session stopped at the plan's usage limit"
+          # A session an Anthropic API error killed (its last result is_error, naming API 401, 403, 429 or 5xx,
+          # authentication_failed or overloaded_error; only a safe label is printed) hands in `api_error`: with
+          # nothing handed in or pushed it goes back to the queue at no attempt cost, at most 2 in a row (D-3443).
+          elif [ -n "${EXECUTION_FILE:-}" ] && [ -f "${EXECUTION_FILE:-}" ] && sig="$(python3 -m runner.api_death "$EXECUTION_FILE")"; then
+            outcome=api_error log="session died of an Anthropic API error: ${sig}"
+          fi
+          out="$(python3 -m runner --after --outcome "$outcome" --log "$log" 2>&1 || true)"
+          echo "$out"
+          case "$outcome:$out" in usage_limit:*|*not_lease_holder*|*" is "*|*"runner: lost_race"*|*"runner: state_invalid"*) echo "released=no" >> "$GITHUB_OUTPUT";; *) echo "released=yes" >> "$GITHUB_OUTPUT";; esac
+      - name: Start the next cycle at once when this one cleared the way (D-500)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -u
+          # Chain only on a result that leaves work for the very next cycle: a cleared red, or a red
+          # main that this cycle has just turned into a queued FIX-MAIN. A red still waiting on the
+          # nightly, a lost race and every other result wait for an event or the hourly tick, so the
+          # chain can never spin without progress (D-500 review). Also the FIRST smoke timeout on a head
+          # (the smoke_runs in the row hold one timed_out run for the sha of the last run): the save step above has
+          # already kept the partial smoke build, so the next run finishes it; a second timeout on the same
+          # head waits for the keeper, so this chains at most once per commit of main (D-1970).
+          log="$(gh api "repos/${GITHUB_REPOSITORY}/contents/kit/runner_log.jsonl?ref=claude/kit-state" \
+            -H 'Accept: application/vnd.github.raw' 2>/dev/null || true)"
+          # Only this job's own rows (its session), so another lane's job running at the same time is never
+          # read as this one (D-620).
+          again="$(printf '%s' "$log" | SESSION="actions-${GITHUB_RUN_ID}" python3 -c '
+          import json, os, sys
+          start, session = os.environ.get("JOB_START", "9999"), os.environ.get("SESSION", "")
+          rows = [json.loads(l) for l in sys.stdin if l.strip()]
+          mine = [r for r in rows if str(r.get("at", "")) >= start and r.get("session") == session]
+          def moved(r):
+              return bool((r.get("changed") or {}).get("tasks"))
+          def first_timeout(r):
+              runs = [s for s in ((r.get("changed") or {}).get("keys") or {}).get("smoke_runs") or [] if isinstance(s, dict)]
+              head = runs[-1].get("sha") if runs and runs[-1].get("timed_out") else None
+              return bool(head) and sum(1 for s in runs if s.get("sha") == head and s.get("timed_out")) == 1
+          go = any(r.get("result") in ("false_red_cleared", "main_cleared") or (r.get("result") == "main_red" and moved(r))
+                   or (r.get("result") == "smoke_timeout" and first_timeout(r)) for r in mine)
+          print("yes" if go else "no")
+          ' 2>/dev/null || echo no)"
+          echo "chain: ${again}"
+          # A safety hand-in (D-503) frees the lease for the task's retry; the runner's retry ladder bounds it.
+          if [ "${{ steps.safety.outputs.released }}" = "yes" ]; then again=yes; fi
+          # Two or more lanes (D-620): this run's last report names the free lanes a task could be claimed on
+          # (`refill`); after a result that moved a task (an attempt handed in or failed, a merge resolved, a
+          # red main cleared), or a row whose `changed.tasks` shows any task moved (D-723), one run is
+          # started per such lane, less those the row's own run already started (`dispatched`: every run
+          # that ends starts its refill runs itself, D-723, D-3140). A run that then claims nothing reports idle, paced, lease_live or no_free_lane and
+          # starts nothing, so the chain never spins; the lane's concurrency group and the lease keep a
+          # second start from doing anything twice. Rows that
+          # did nothing (a lease renewal, an `--after` from a session holding no lease) are skipped, so the
+          # hand-in's own row decides.
+          refill="$(printf '%s' "$log" | SESSION="actions-${GITHUB_RUN_ID}" python3 -c '
+          import json, os, re, sys
+          start, session = os.environ.get("JOB_START", "9999"), os.environ.get("SESSION", "")
+          moved = {"MERGE_PENDING", "QUEUED", "BLOCKED", "DONE", "RETRY_LATER", "RETRY_AFTER_RESET", "done", "check_failed",
+                   "no_changes", "unreviewed_head", "not_done", "push_failed", "update_conflict", "update_push_failed", "resync",
+                   "main_cleared", "false_red_cleared", "main_red"}
+          def quiet(r):
+              result = str(r.get("result", ""))
+              return result in ("not_lease_holder", "renewed") or result.startswith("renew_refused") or re.fullmatch(r"\S+ is \S+", result)
+          rows = [json.loads(l) for l in sys.stdin if l.strip()]
+          mine = [r for r in rows if str(r.get("at", "")) >= start and r.get("session") == session and not quiet(r)]
+          last = mine[-1] if mine else {}
+          # A row moved a task by its result, or by the tasks it changed: a run whose own lane still waits
+          # (merge_pending) may have resolved the merge of another lane and freed that lane (D-723).
+          went = last.get("result") in moved or bool((last.get("changed") or {}).get("tasks"))
+          # The merges this job closed before its smoke (merges_resolved, D-3141) moved tasks too, though the later
+          # row of the session no longer shows them: its own lane, left out then, is refilled if still free.
+          went = went or any(r.get("result") == "merges_resolved" for r in mine)
+          # Lanes any row of this job already started a run for itself are not started twice (D-3140, D-3141).
+          sent = {str(n) for r in rows if str(r.get("at", "")) >= start and r.get("session") == session for n in r.get("dispatched") or []}
+          lanes = [str(n) for n in last.get("refill") or [] if str(n).isdigit() and str(n) not in sent] if went else []
+          print(" ".join(lanes))
+          ' 2>/dev/null || true)"
+          if [ -n "$refill" ]; then
+            echo "refill lanes: ${refill}"
+            for n in $refill; do gh workflow run backup-runner.yml --ref main --repo "$GITHUB_REPOSITORY" -f lane="$n"; done
+          elif [ "$again" = "yes" ]; then gh workflow run backup-runner.yml --ref main --repo "$GITHUB_REPOSITORY"; fi
+      - name: Arm the keeper for the next cycle (D-1451)
+        # GitHub's cron fired 24 times in 123 hours (median gap 5 h), so every backup job ends by dispatching one
+        # keeper run that sleeps `wake_after` minutes and then looks again (the `keeper` job below). The minutes
+        # come from runner/keeper.py over the state this cycle left: a lease's end + 2, the pacer's wait + 5,
+        # 20 when there is work, else the next retry or 340; capped at 340 (5 h 40 m) so a sleep fits GitHub's
+        # 6-hour job limit; 340 while Gate P's hold is set (only kit tasks run then); none at all while the flag is
+        # off or a red main waits for a person. A newer keeper cancels the sleeping one (its concurrency group), so
+        # there is one sleeper. A read that fails for any reason but 404 is marked unreadable: the keeper looks again.
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LANE: ${{ needs.gate.outputs.lane }}
+          RUNNER_STARTER: actions
+          RUNNER_LANE: ${{ needs.gate.outputs.lane }}
+          RUNNER_CHECKS_TOKEN: ${{ github.token }}
+          RUNNER_PUSH_TOKEN: ${{ secrets.RUNNER_PUSH_TOKEN }}
+        run: |
+          set -u
+          raw() {
+            gh api "repos/${GITHUB_REPOSITORY}/contents/$1?ref=$2" -H 'Accept: application/vnd.github.raw' > "$3" 2> "$3.err" && return 0
+            if grep -q "HTTP 404" "$3.err"; then echo '{}' > "$3"; else echo '{"unreadable": true}' > "$3"; fi
+          }
+          raw kit/state.json claude/kit-state "$RUNNER_TEMP/keeper_state.json"
+          raw lease.json claude/lease "$RUNNER_TEMP/keeper_lease.json"
+          raw kit/runner_log.jsonl claude/kit-state "$RUNNER_TEMP/keeper_log.jsonl"
+          out="$(cd "$RUNNER_TEMP/keeper" && python3 -m runner.keeper arm --state "$RUNNER_TEMP/keeper_state.json" --lease "$RUNNER_TEMP/keeper_lease.json" \
+            --log "$RUNNER_TEMP/keeper_log.jsonl" --session "actions-${GITHUB_RUN_ID}" --since "${JOB_START:-9999}" 2>&1 || true)"
+          echo "$out"
+          minutes="$(printf '%s\n' "$out" | sed -n 's/^wake_after=//p')"
+          if [ -z "$minutes" ]; then echo "no keeper armed"; exit 0; fi
+          if ! gh workflow run backup-runner.yml --ref main --repo "$GITHUB_REPOSITORY" -f lane="$LANE" -f wake_after="$minutes"; then
+            echo "keeper not armed: the dispatch failed; the hourly tick is the backstop"; exit 0
+          fi
+          # The `keeper` key for STATUS.md's keeper line (D-1462), through the runner like the usage reading (D-1155).
+          (cd "$RUNNER_TEMP/keeper" && python3 -m runner --keeper-armed "$minutes" 2>&1 | grep '^runner: ') || echo "keeper key not recorded"
+  keeper:
+    name: keeper
+    # Only a run the arm step (or a keeper) dispatched with `wake_after` (D-1451). It holds no lock on a cycle: it
+    # only sleeps, reads claude/kit-state, claude/lease and this workflow's runs, and dispatches. The cycle it
+    # starts is an ordinary dispatched run, through the gate, the lane pick, the backup group and the lease.
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.wake_after != ''
+    runs-on: ubuntu-latest
+    # One sleeper: a newer keeper cancels the one sleeping (the backup group and the lease stay the locks).
+    concurrency:
+      group: backup-runner-keeper
+      cancel-in-progress: true
+    timeout-minutes: 350
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Sleep, then start a cycle only if nothing is live (D-1451)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WAKE_AFTER: ${{ github.event.inputs.wake_after }}
+          LANE: ${{ github.event.inputs.lane }}
+        run: |
+          set -u
+          minutes="$(python3 -m runner.keeper clamp "$WAKE_AFTER")"
+          echo "keeper for lane ${LANE:-any}: sleeping ${minutes} minutes"
+          sleep "$((minutes * 60))"
+          raw() {
+            gh api "repos/${GITHUB_REPOSITORY}/contents/$1?ref=$2" -H 'Accept: application/vnd.github.raw' > "$3" 2> "$3.err" && return 0
+            if grep -q "HTTP 404" "$3.err"; then echo '{}' > "$3"; else echo '{"unreadable": true}' > "$3"; fi
+          }
+          raw kit/state.json claude/kit-state "$RUNNER_TEMP/keeper_state.json"
+          raw lease.json claude/lease "$RUNNER_TEMP/keeper_lease.json"
+          raw kit/runner_log.jsonl claude/kit-state "$RUNNER_TEMP/keeper_log.jsonl"
+          runs="$RUNNER_TEMP/keeper_runs.json"
+          gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/backup-runner.yml/runs?per_page=50" \
+            --jq '[.workflow_runs[] | {id, status}]' > "$runs" 2>/dev/null || rm -f "$runs"
+          # The live runs' jobs, for the lanes they serve (D-4281); any failed read leaves no file: today's answer.
+          jobs="$RUNNER_TEMP/keeper_jobs.json"
+          if [ -f "$runs" ] && ids="$(jq -r --arg own "$GITHUB_RUN_ID" '.[] | select(.status != "completed" and (.id | tostring) != $own) | .id' "$runs")"; then
+            echo '[]' > "$jobs"
+            for id in $ids; do
+              part="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/jobs?per_page=100" --jq '[.jobs[] | {run_id, name, status}]' 2>/dev/null)" \
+                && printf '%s' "$part" | jq -s '.[0] + .[1]' "$jobs" - > "$jobs.new" && mv "$jobs.new" "$jobs" || { rm -f "$jobs"; break; }
+            done
+          fi
+          out="$(python3 -m runner.keeper wake --state "$RUNNER_TEMP/keeper_state.json" --lease "$RUNNER_TEMP/keeper_lease.json" \
+            --runs "$runs" --jobs "$jobs" --log "$RUNNER_TEMP/keeper_log.jsonl" --run-id "$GITHUB_RUN_ID" 2>&1 || true)"
+          echo "$out"
+          { echo "### Keeper"; echo; printf '%s\n' "$out"; } >> "$GITHUB_STEP_SUMMARY"
+          action="$(printf '%s\n' "$out" | sed -n 's/^action=//p')"
+          again="$(printf '%s\n' "$out" | sed -n 's/^wake_after=//p')"
+          lanes="$(printf '%s\n' "$out" | sed -n 's/^lanes=//p')"
+          if [ "$action" = go ] && [ -n "$lanes" ]; then
+            # One run per free lane with claimable work, as the hourly tick starts them (D-4281).
+            for n in $lanes; do gh workflow run backup-runner.yml --ref main --repo "$GITHUB_REPOSITORY" -f lane="$n"; done
+            exit 0
+          fi
+          case "$action" in
+            go) gh workflow run backup-runner.yml --ref main --repo "$GITHUB_REPOSITORY" ;;
+            rearm) gh workflow run backup-runner.yml --ref main --repo "$GITHUB_REPOSITORY" -f lane="$LANE" -f wake_after="$again" ;;
+            *) echo "keeper stops" ;;
+          esac

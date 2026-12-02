@@ -1,0 +1,52 @@
+# UI implementation drafts — T991 / T992
+
+**Disposition:** T991 = PLAN GAP / conditional draft only; T992 = presentation draft, static checks passed, served acceptance not run. Do not mark either complete or close Gate C. Do not apply the T991 directory without resolving the gaps below. Source is the supplied archive; the screenshot review identifies candidate handlers but explicitly says it does not establish the demo-to-handler mapping.
+
+## T991 — sign-in-needed page
+
+Full draft files supplied: `app/site/src/lib.rs`, `app/site/templates/sign_in_needed.html`, `tests/a11y/page_states.ts` (3 files, 83 added/2 removed lines). The Rust helper uses the existing site layout and hides the optional public status banner without a DB read. Both candidate call sites already have the same heading, link text and sentence; the helper takes the existing static route constant. The page title repeats the existing heading; check the missing original title before applying. No new page-specific visible copy. The shared navigation, footer and skip link introduce only established layout copy. No auth gate, realm, credential handling or payment logic is altered by this draft.
+
+### Call-site disposition (all 14 hits in supplied `401-call-sites.txt`)
+
+| Path and original line | Disposition | Reason |
+|---|---|---|
+| app/server/src/homeowner_portal.rs:276 | Leave | Homeowner realm, different heading and link; outside business demo ownership. Separate task if required. |
+| app/server/src/owner_tools.rs:250 | Leave | Fresh-factor review notice; not a sign-in-needed page. |
+| app/server/src/owner_ai_routes.rs:184 | Leave | Fresh-factor challenge with CSRF. |
+| app/server/src/owner_signin.rs:319 | Leave | Sign-in refusal/rate admission; existing form answer. |
+| app/server/src/owner_signin.rs:332 | Leave | Account admission refusal; existing form answer. |
+| app/server/src/owner_signin.rs:342 | Leave | Credential refusal; existing form answer. |
+| app/server/src/owner_portal.rs:419 | Leave | Fresh-factor challenge with CSRF. |
+| app/server/src/business_signup.rs:2067 | Candidate change, not delivered | Raw business sign-in HTML; existing `no_store()` must be retained. Full source and exact demo mapping missing. |
+| app/server/src/action_links.rs:1398 | Leave | Fresh-factor Get a code response; preserve semantics. |
+| app/server/src/action_links.rs:1405 | Leave | Session-kind POST with different instruction (open the link again); rendering helper `done` not supplied; not an established demo GET. |
+| app/portals/src/owner_step_up_page.rs:74 | Leave | Owner realm, different sign-in words/route; outside scope. Existing test expects only one href. |
+| app/portals/src/owner_step_up_page.rs:99 | Leave | Test assertion, not responder. |
+| app/portals/src/confirm_pay.rs:1165 | Candidate change, not delivered | Raw business sign-in HTML; no local cache header shown. Full source and exact demo mapping missing. |
+| app/portals/src/confirm_pay.rs:2432 | Leave | Existing status assertion; preserve it and existing sign-in link assertion. |
+
+No JSON/API or webhook/signature responder is identifiable among these supplied hits. This does not prove there are none in the complete repository (numeric statuses, other spellings, helpers and middleware are outside the excerpt). Re-run the prescribed search in the checkout. No other responses should be modified.
+
+### PLAN GAP before claim / integration
+
+1. Retrieve complete current `app/server/src/business_signup.rs`, `app/portals/src/confirm_pay.rs`, `app/site/src/api.rs`, manifests and actual route wiring/demo paths. Confirm latest ownership and dependencies, including whether `askhava-site` is already a dependency of both caller crates and its introduction respects the layer graph. `lib.rs` explicitly says external crates enter through `api`; do not publish a second bypass API.
+2. Amend ownership to include `app/site/src/api.rs` (proposed `pub use crate::sign_in_needed::business_sign_in_needed;`) and replace the broad `tests/e2e/` reservation with `tests/a11y/page_states.ts`. This yields six files including the two candidate handler files if no other edits are necessary. Do not edit manifests, notes, shared layout, fixtures or other paths without explicit amended ownership and budget. Both crate notes and required documentation policy need checking against the budget.
+3. After confirming the exact helpers and constants, replace only the raw HTML creation/return in each target refusal function with the shared API helper; keep the existing responder-specific headers. Proposed return expressions, not complete replacement files:
+   - business signup: `(no_store(), askhava_site::api::business_sign_in_needed(SIGNIN_ROUTE)).into_response()` (confirm Axum response-part behavior and actual imports; preserve no-store even on render failure).
+   - confirm pay: `askhava_site::api::business_sign_in_needed(SIGNIN_ROUTE)` (do not add/remove caching or other headers without evidence). Check that outer response layers still add their security headers. Verify exact title and link constants, and keep existing tests unchanged.
+4. The candidate anonymous axe states are `/b/signup/capability` and `/b/picks/{pick}/confirm`, based on the supplied registry, not proved demo mapping. They return a path without session creation, SQL or cookies, and assert expected 401 via the existing status field. Existing signed-in states still delegate to the original `portalSeed`. Verify `fixtures.ts` resolves the same entry, creates isolated clean browser contexts, accepts both keyed absolute URLs and relative paths, and tests the additional states; a random UUID is not a real pick. If the handler checks pick existence before the auth gate or the demos use different paths, use the confirmed fake-data route/fixture, not a bypass. Missing fixture/ownership is a plan gap.
+5. Shared `site_layout.html` places its `<footer>` inside `<main>`; the nested footer is not an implicit top-level `contentinfo` landmark. The draft matches the 404 convention and tests the presence of the header/main/footer elements, not the accessibility tree. If acceptance requires a true footer landmark, the layout needs a separately approved semantic change (likely base and site layout), with regression review and budget adjustment. Do not claim landmark acceptance from the Rust string test. Do not silence axe to pass.
+
+### Tests and remaining gates
+
+- Added Rust async unit test for HTTP status, HTML type, exact heading and sign-in link, English language, one h1, header/main/footer elements, stylesheet and skip-link target markup, no script. Compilation and execution not performed; `cargo` and full workspace absent. The existing 404's test idiom is used. Skip-link actual keyboard behavior and contentinfo exposure require browser testing.
+- TypeScript parser (installed TypeScript `createSourceFile`) reported 0 syntax diagnostics. No typecheck, fixture execution or axe run; dependencies and served fake-data binary unavailable.
+- Run affected route and crate tests, anonymous and cross-realm denial, authenticated fake-data access, fresh-factor/JSON/non-HTML regressions, no-store/security headers, 390/1440 screenshots, axe at configured widths, Ci/Twin/Ally. Confirm both demo routes before declaring success.
+
+## T992 — quote cards
+
+Full replacement stylesheet supplied: `app/site/static/site.css` only. No template changes are needed: the existing template already has stable semantic classes and contains both structured (`self.card(q.number)`) and fallback branches. A scoped screen-only block makes quote number more legible, consistently spaces ruled facts, wraps long text, gives fallback business wording breathing room, separates the existing pick controls with a rule, and lays out existing package radio labels in a wrapping grid. Existing text nodes, original words, DOM order/IDs, forms, CSRF, scripts, header, disclosures, accepted/empty/unavailable/withdrawn branches and print rules are untouched. The list's min-width/grid sizing also applies to unavailable cards to keep the shared list from overflowing. No price/name/arrival/rating field fabricated, no sorting or generated text. Structured lines remain in their existing order without trying to infer the meaning of a line from its text.
+
+Static evidence: original CSS is an exact prefix of the replacement; only 76 lines appended. `tinycss2` parsed the stylesheet and media rule lists without syntax errors. The template was not edited (byte-identical by construction). These checks do not establish computed styles, rendered text/whitespace, browser behavior, mobile overflow or accessibility. Confirm latest stylesheet ownership before applying, and merge the block against latest source rather than overwriting newer changes.
+
+Run served structured/fallback fake-data states with long and mixed-language wording, package pick/error, updated/withdrawn/unavailable, accepted and empty states at 390/1440; check no overflow at 320/390, DOM/visible-string equivalence, keyboard/focus, axe, live quote imports, form actions, disclosure/header regressions and Ci/Twin/Ally. Save actual screenshots, commands and outputs in the task report. No served evidence or screenshots included because the complete app, database and test harness were not supplied.
