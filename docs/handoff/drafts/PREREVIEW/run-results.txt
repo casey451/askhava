@@ -1,0 +1,32 @@
+Cluster is already running.
+     Running tests/architecture_migrations.rs (/tmp/claude-0/tgt-impl/debug/deps/architecture_migrations-1f040fa19510dc78)
+
+test td_sec_10_migrations_and_sql_obey_the_rules ... FAILED
+
+thread 'td_sec_10_migrations_and_sql_obey_the_rules' (12159) panicked at tests/integration/tests/architecture_migrations.rs:791:5:
+assertion `left == right` failed
+  left: ["app/server/tests/confirm_press_ended.rs: SQL outside the query macros: `query_scalar`"]
+ right: []
+test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.04s
+
+error: test failed, to rerun pass `-p askhava-integration --test architecture_migrations`
+     Running tests/confirm_press_ended.rs (/tmp/claude-0/tgt-impl/debug/deps/confirm_press_ended-16048013c603670c)
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.82s
+
+     Running tests/job_answers_shown.rs (/tmp/claude-0/tgt-impl/debug/deps/job_answers_shown-71759f1cf74a1816)
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.32s
+
+     Running tests/sentinel.rs (/tmp/claude-0/tgt-impl/debug/deps/sentinel-97eb8e1de788ef59)
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.81s
+
+test result: ok. 886 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 31.33s
+test result: ok. 114 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 26.64s
+test result: ok. 51 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.24s
+test result: ok. 160 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 23.99s
+test result: ok. 62 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.38s
+DONE
+web_dispatch_zip 16 passed; money_review_edges 13 passed; site_banner_status_role 2 passed (separate --no-fail-fast run)
+Built with SQLX_OFFLINE=false against the migrated local database: T746 (app/picks/src/press_end.rs) and T864 add sqlx queries with no .sqlx cache file; run cargo sqlx prepare.
