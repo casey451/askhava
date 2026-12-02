@@ -346,6 +346,29 @@ async fn v09_deleted_photo_link_refused(pool: PgPool) {
     served_refused(&pool, &kit, &token, id, &bytes).await;
 }
 
+/// V09, D-6392: an open racing an uncommitted delete waits on `lock_live_link`'s share lock and,
+/// once the delete commits, is refused with no open audit.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn v09_open_racing_a_delete_is_refused(pool: PgPool) {
+    let kit = kit("race");
+    let mut db = app(&pool).await;
+    let (id, token, _) = linked(&mut db, &kit).await;
+    let mut other = app(&pool).await;
+    let mut tx = other.begin().await.expect("begin");
+    assert!(
+        delete_photo(&mut tx, (JOB, id), at())
+            .await
+            .expect("delete")
+    );
+    let opening = open(&mut db, &kit, &token);
+    tokio::pin!(opening);
+    let early = tokio::time::timeout(std::time::Duration::from_millis(500), &mut opening).await;
+    assert!(early.is_err(), "open finished before the delete committed");
+    tx.commit().await.expect("commit");
+    assert!(matches!(opening.await, Err(PhotoError::LinkDead)));
+    assert_eq!(opened_rows(&pool, id).await, 0);
+}
+
 /// K01: protected age, school and English/Spanish consent words are not cut as known names.
 #[test]
 fn v08_protected_known_name_pins() {
