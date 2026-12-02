@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-02T08:50:48Z by runner 3735ff68a33a (actions).
+Updated 2026-12-02T08:56:29Z by runner bc098ce8e281 (actions).
 
 **Building: T933 in progress since 08:45Z; 751 of 910 done; week 78% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 751 of 910 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T933 claimed 08:45Z, lease until 11:45Z
+- **Lane:** lane 2: T933 claimed 08:45Z, lease until 11:56Z
 - **Week:** 78% used, 38.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 08:50Z, 0 min before this update
+- **Last run:** 08:50Z, 5 min before this update
 - **Keeper:** last ran 08:12Z, next wake 08:32Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 8 problem(s) on tasks still to run (+377 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+378 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -68,7 +68,6 @@ Updated 2026-12-02T08:50:48Z by runner 3735ff68a33a (actions).
 - 17:45Z Plan: T849 a9 (D-6303); TESTS-CALLS and review rulings (D-6304); PF-NEXT8J (D-6305); PF-NEXT8K (D-6311) (#1656)
 - 12:54Z Plan: PF-NEXT8I fixes, T862 allowlist, T923 finish plan, STEPUP closed (D-6292 to D-6297) (#1649)
 - 11:44Z Plan: T941 cites the J3 test, not the line it rewrites (D-6286) (#1646)
-- 08:55Z Plan: T919 re-planned after attempt 4's review (boundary pins); T912 runs first (D-6275) (#1641)
 
 ## Progress (requirements verified)
 
@@ -117,7 +116,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T933 (lease until 2026-12-02T11:45:51Z)
+- lane 2: T933 (lease until 2026-12-02T11:56:29Z)
 
 ## Last usage reading
 - {"task": "T891", "at": "2026-12-02T07:53:42Z", "output_tokens": 26645, "cache_creation_input_tokens": 121071, "input_tokens": 100, "cache_read_input_tokens": 2540949}
