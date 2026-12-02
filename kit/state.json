@@ -111337,7 +111337,7 @@
     "T657",
     "T929"
    ],
-   "status": "MERGE_PENDING",
+   "status": "DONE",
    "attempts": 0,
    "slug": "job-answers-shown",
    "type": "build",
@@ -111389,13 +111389,70 @@
      "model": "claude-opus-5-5",
      "model_evidence_count": 159,
      "head_sha": "ce07869577c45afdff5231a9ea82db352ae28d1c",
-     "pr": null,
-     "checks": null,
+     "pr": 1724,
+     "checks": [
+      {
+       "name": "backup lane ${{ needs.gate.outputs.lane }}",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "keeper",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "gate",
+       "conclusion": "success"
+      },
+      {
+       "name": "Governance",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ci",
+       "conclusion": "success"
+      },
+      {
+       "name": "CodeRabbit",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "Python",
+       "conclusion": "success"
+      },
+      {
+       "name": "Checks",
+       "conclusion": "success"
+      },
+      {
+       "name": "Lint and slow tests",
+       "conclusion": "success"
+      },
+      {
+       "name": "E2e",
+       "conclusion": "success"
+      },
+      {
+       "name": "Coverage",
+       "conclusion": "success"
+      },
+      {
+       "name": "auto-pr",
+       "conclusion": "success"
+      },
+      {
+       "name": "Twin",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ally",
+       "conclusion": "success"
+      }
+     ],
      "reviewer_model": "claude-opus-5-5",
      "path_check_ok": true,
      "started_at": "2026-12-02T18:43:28Z",
      "ended_at": "2026-12-02T20:24:22Z",
-     "result": "MERGE_PENDING",
+     "result": "done",
      "usage": {
       "worker": {
        "tokens": 8747313,
@@ -111444,7 +111501,33 @@
    ],
    "update_waiting_since": null,
    "update_push_failures": null,
-   "merge_turn_since": "2026-12-02T20:57:31Z"
+   "merge_turn_since": "2026-12-02T20:57:31Z",
+   "merged_sha": "da059f8a6675f13392688567a421d56b42f31291",
+   "merged_at": "2026-12-02T21:33:24Z",
+   "files": [
+    ".sqlx/query-a634ba83822f9b066cc9296c9496cb32abf993dae203995497086e01b4a158fb.json",
+    "app/picks/CLAUDE.md",
+    "app/picks/NOTES.md",
+    "app/picks/src/api.rs",
+    "app/picks/src/lib.rs",
+    "app/picks/src/press_end.rs",
+    "app/portals/NOTES.md",
+    "app/portals/src/api.rs",
+    "app/portals/src/business_actions.rs",
+    "app/portals/src/confirm_pay.rs",
+    "app/portals/templates/business_actions.html",
+    "app/portals/templates/confirm_pay.html",
+    "app/server/NOTES.md",
+    "app/server/src/action_links.rs",
+    "app/server/src/job_answers.rs",
+    "app/server/src/job_page_route.rs",
+    "app/server/src/lib.rs",
+    "app/server/tests/confirm_press_ended.rs",
+    "app/server/tests/job_answers_shown.rs",
+    "docs/architecture.md",
+    "docs/decisions.md",
+    "kit/prompts/T929.md"
+   ]
   },
   {
    "id": "T747",
@@ -126962,7 +127045,7 @@
      }
     }
    ],
-   "reviewed_sha": "68f0967668d3ce9813ca89b2c3545b7d876939c4",
+   "reviewed_sha": "815a91bb0c29cb76d76096231f08d202c2eb3da5",
    "review_lease": {
     "task": "T864",
     "session": "actions-46955375114",
@@ -126982,10 +127065,21 @@
      "main": "4397d48c7461a6cca8fe93023ac1d08bed155105",
      "how": "hand-in",
      "at": "2026-12-02T21:27:42Z"
+    },
+    {
+     "from": "68f0967668d3ce9813ca89b2c3545b7d876939c4",
+     "to": "815a91bb0c29cb76d76096231f08d202c2eb3da5",
+     "main": "da059f8a6675f13392688567a421d56b42f31291",
+     "how": "runner",
+     "checks": {
+      "Twin": "success"
+     },
+     "at": "2026-12-02T21:35:21Z"
     }
    ],
    "update_waiting_since": null,
-   "update_push_failures": null
+   "update_push_failures": null,
+   "merge_turn_since": "2026-12-02T21:35:21Z"
   },
   {
    "id": "T858",
@@ -149174,7 +149268,7 @@
    }
   }
  },
- "updated_at": "2026-12-02T21:33:49Z",
+ "updated_at": "2026-12-02T21:35:32Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -149272,8 +149366,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "da059f8a6675f13392688567a421d56b42f31291",
- "starter": "manual",
+ "runner_sha": "4397d48c7461a6cca8fe93023ac1d08bed155105",
+ "starter": "actions",
  "smoke_runs": [
   {
    "sha": "860ead1efbcabf01cef3a44e17e8972a96d43ba3",

@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T21:33:49Z by runner da059f8a6675 (manual).
+Updated 2026-12-02T21:35:32Z by runner 4397d48c7461 (actions).
 
-**Building: T956 in progress since 20:57Z; 756 of 920 done; week 82% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T956 in progress since 20:57Z; 757 of 920 done; week 82% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 756 of 920 build tasks (owner gates not counted)
+- **Tasks done:** 757 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T956 claimed 20:57Z, lease until 00:21Z
 - **Week:** 82% used, 28.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:30Z, 3 min before this update
+- **Last run:** 21:33Z, 1 min before this update
 - **Keeper:** last ran 21:30Z, next wake 00:24Z
 
 ## Needs attention
@@ -34,13 +34,13 @@ Checks: failure, Lint and slow tests: success, Python: success, Coverage: succes
 ##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 9 problem(s) on tasks still to run (+382 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+381 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T864 | intake: web dispatch after the code through ZIP, the replaye | MERGE_PENDING | 1 | 91 min | 21:27Z |  |
-| T746 | server and portals: the business's Quote page and Confirm pa | MERGE_PENDING | 1 | 100 min | 20:24Z |  |
+| T746 | server and portals: the business's Quote page and Confirm pa | done | 1 | 100 min | 20:24Z |  |
 | T877 | privacy: the update address can come from the web chat (sour | done | 3 | 62 min | 20:17Z | review_missing on 21ab5add33ef (D-3728): not proven reviewed or worker-made / (b) 21ab5add33ef Move claude/task/T877-upd |
 | T935 | intake and portals: CR-PORTALS P01, a photo yes/remove answe | done | 1 | 90 min | 19:00Z |  |
 | T877 | privacy: the update address can come from the web chat (sour | QUEUED | 2 | 37 min | 18:48Z |  |
@@ -79,7 +79,7 @@ Checks: failure, Lint and slow tests: success, Python: success, Coverage: succes
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
-**Tasks merged (throughput only):** 756 of 920
+**Tasks merged (throughput only):** 757 of 920
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -115,7 +115,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 399 of 456 done
+- stage 5: 400 of 456 done
 - stage 6: 0 of 112 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
