@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T23:48:16Z by runner 7834e878694f (actions).
+Updated 2026-12-02T23:48:30Z by runner 7834e878694f (actions).
 
-**Building: T850 in progress since 22:58Z; 759 of 920 done; week 84% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 23:48Z; 759 of 920 done; week 84% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 759 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T850 claimed 22:58Z, lease until 02:12Z
+- **Lane:** idle since 23:48Z (no task in progress)
 - **Week:** 84% used, 27.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:44Z, 3 min before this update
+- **Last run:** 23:44Z, 4 min before this update
 - **Keeper:** last ran 23:44Z, next wake 02:15Z
 
 ## Needs attention
@@ -19,6 +19,7 @@ Updated 2026-12-02T23:48:16Z by runner 7834e878694f (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T850 | e2e: clock-aware seed options in `keyed.ts` and `j2.ts`, old | MERGE_PENDING | 1 | 49 min | 23:48Z |  |
 | T936 | portals: CR-PORTALS P02, a Confirm code is checked against a | MERGE_PENDING | 1 | 2 h 3 min | 23:43Z |  |
 | T880 | harness: the vault-reader scan covers T862's two conversatio | MERGE_PENDING | 1 | 39 min | 23:38Z |  |
 | T873 | intake: transport-neutral page variants of the timing, night | BLOCKED | 1 | 30 min | 22:49Z | T873: built and committed (317763ae58 on 90a4fb4e70): migration 0219 warned_by, page variants in service.rs, consent gua |
@@ -102,7 +103,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T850 (lease until 2026-12-03T02:12:21Z)
 
 ## Last usage reading
-- {"task": "T936", "at": "2026-12-02T23:43:23Z", "output_tokens": 73050, "cache_read_input_tokens": 10070892, "input_tokens": 363, "cache_creation_input_tokens": 370715}
+- {"task": "T850", "at": "2026-12-02T23:48:13Z", "cache_read_input_tokens": 1685178, "cache_creation_input_tokens": 91744, "input_tokens": 86, "output_tokens": 16729}

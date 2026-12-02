@@ -126106,7 +126106,7 @@
     "T847",
     "T849"
    ],
-   "status": "IN_PROGRESS",
+   "status": "MERGE_PENDING",
    "attempts": 0,
    "slug": "e2e-clock-seeds",
    "type": "harness",
@@ -126120,10 +126120,6 @@
     6450,
     6451
    ],
-   "wip_claim": {
-    "attempt": 1,
-    "remote_sha": ""
-   },
    "progress": [
     {
      "at": "2026-12-02T23:09:57Z",
@@ -126136,6 +126132,31 @@
      "note": "T850 review: diff read, validation backstop checked in psql"
     }
    ],
+   "history": [
+    {
+     "attempt": 1,
+     "model": "claude-sonnet-5-5",
+     "model_evidence_count": 37,
+     "head_sha": "7834e878694f72099b3a8f487ac9a7d19f15345a",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": true,
+     "started_at": "2026-12-02T22:58:23Z",
+     "ended_at": "2026-12-02T23:48:13Z",
+     "result": "MERGE_PENDING",
+     "usage": {
+      "worker": {
+       "tokens": 967838,
+       "turns": 22
+      },
+      "reviewer": {
+       "tokens": 825899,
+       "turns": 23
+      }
+     }
+    }
+   ],
    "reviewed_sha": "58b63275e763d2b848c082d44625f7e3bceb74f2",
    "review_lease": {
     "task": "T850",
@@ -126144,7 +126165,11 @@
     "lane": "2"
    },
    "branch": "claude/task/T850-e2e-clock-seeds",
-   "head_check_since": null,
+   "auto_merge": {
+    "enabled": true,
+    "why": "auto-merge on #1732 (gh pr merge)",
+    "head": "58b63275e763d2b848c082d44625f7e3bceb74f2"
+   },
    "update_merges": [
     {
      "from": "7834e878694f72099b3a8f487ac9a7d19f15345a",
@@ -140370,12 +140395,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T936",
-   "at": "2026-12-02T23:43:23Z",
-   "output_tokens": 73050,
-   "cache_read_input_tokens": 10070892,
-   "input_tokens": 363,
-   "cache_creation_input_tokens": 370715
+   "task": "T850",
+   "at": "2026-12-02T23:48:13Z",
+   "cache_read_input_tokens": 1685178,
+   "cache_creation_input_tokens": 91744,
+   "input_tokens": 86,
+   "output_tokens": 16729
   },
   "source": "session_reading 2026-12-02T22:50:59Z (week)",
   "by_task": {
@@ -149789,7 +149814,17 @@
    },
    "T850": {
     "estimated_bytes": 104764,
-    "estimated_tokens": 122376
+    "estimated_tokens": 122376,
+    "usage_counting": "message_id",
+    "cache_read_input_tokens": 1685178,
+    "cache_creation_input_tokens": 91744,
+    "input_tokens": 86,
+    "output_tokens": 16729,
+    "worker_tokens": 967838,
+    "worker_turns": 22,
+    "reviewer_tokens": 825899,
+    "reviewer_turns": 23,
+    "last_model": "claude-sonnet-5-5"
    },
    "T880": {
     "estimated_bytes": 224772,
@@ -149809,11 +149844,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-02T18:48:45Z",
-    "tokens": 7984268
+    "tokens": 8261344
    },
    "week": {
     "start": "2026-11-26T20:01:04Z",
-    "tokens": 107406627
+    "tokens": 107683703
    }
   },
   "session_reading": {
@@ -149824,7 +149859,7 @@
    }
   }
  },
- "updated_at": "2026-12-02T23:48:16Z",
+ "updated_at": "2026-12-02T23:48:30Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
