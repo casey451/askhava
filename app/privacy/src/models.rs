@@ -256,7 +256,7 @@ pub const GRANTS: [Grant; 11] = {
         grant(
             Reader::Picks,
             Purpose::Release,
-            &[Name, Email, Address, OnsiteContact],
+            &[Name, Email, Address],
             "vault_read.picks.release",
         ),
         grant(
@@ -388,6 +388,23 @@ impl IndexPurpose {
             Self::Email => "email",
         }
     }
+}
+
+/// Whether `text` holds a phone-shaped run (PRIV-020, PICK-023, CALL-005, INT-027, D-6194 V03):
+/// a run of digits joined only by spaces, dashes, dots, brackets or `+` that holds 10 or more
+/// digits, or is exactly 3 then 4 digits (`ddd-dddd`). Letters and commas end a run, so a house
+/// number, a 5-digit ZIP, a ZIP+4 or `Unit 12` is never phone-shaped.
+#[must_use]
+pub fn phone_shaped(text: &str) -> bool {
+    text.split(|c: char| !c.is_ascii_digit() && !" \t-.()+".contains(c))
+        .any(|run| {
+            let groups: Vec<usize> = run
+                .split(|c: char| !c.is_ascii_digit())
+                .filter(|group| !group.is_empty())
+                .map(str::len)
+                .collect();
+            groups.iter().sum::<usize>() >= 10 || groups == [3, 4]
+        })
 }
 
 /// Normalizes a US phone number to `+1` and ten digits, the only form the blind index hashes.
