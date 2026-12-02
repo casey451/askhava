@@ -58245,7 +58245,8 @@
     "app/intake/src/conversation.rs",
     "app/intake/src/web_chat.rs",
     "app/intake/src/photos.rs",
-    "tests/integration/tests/web_chat_order_steps.rs"
+    "tests/integration/tests/web_chat_order_steps.rs",
+    "tests/integration/tests/web_timing_safety.rs"
    ],
    "reads": [
     "docs/architecture.md",
@@ -58279,11 +58280,12 @@
     "D-6146",
     "D-6209",
     "D-6246",
-    "D-6305"
+    "D-6305",
+    "D-6414"
    ],
    "cites": [],
    "budget": {
-    "files": 6,
+    "files": 7,
     "lines": 500,
     "context_pct": 35
    },
@@ -58294,7 +58296,7 @@
    ],
    "branch": "claude/task/T858-web-dispatch-questions",
    "prompt": "kit/prompts/T858.md",
-   "acceptance": "TD-INT-30's golden test passes in-process; every existing test passes unchanged; no new homeowner outbox rows after the code; one golden list per path (regular, urgent regular, emergency, night with SAFE); the photo and design markers are written once on a page result; two Opus review rounds. Every page reply during a page-warned hold leads with the INT-004 words; an under-13 page age stop forgets the session in the same transaction; a retried POST whose message_id was applied re-shows the current question from durable markers and stores nothing; after an under-13 stop a retry gets the fresh-chat start (D-6091, D-6101). D-6101 (Fable's ruling 1): The page re-ask after an unusable timing or choice reply calls order_dispatch's `timing_answer` decision (`order_dispatch.rs:1405`, inside `timing_answer`, `:1368`; an anchor-only correction of the ruling's `:1404`, a closing `};`), never a copy. `docs/handoff/drafts/T858.md` is an unrun implementation draft (DRAFTS-6, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6146: `photos::reshow` is at least `pub(crate)`, so T875's no-quotes LIST re-ask in `web_dispatch.rs` can call it. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-5/web_chat_order_steps.rs.txt`), and the overseer ran them on main (does not compile until the web-dispatch API lands; check names at claim; `docs/handoff/drafts/TESTS-5/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6305 (PF-NEXT8J, `docs/handoff/drafts/PF-NEXT8J/PF-NEXT8J-review.md`): I05: the draft's conflicting-consent case is an early-refusal control only; add a deterministic late failure after a marker or answer write and before commit (a test-only PostgreSQL trigger created by the test, as T906's TD-INT-65 triggers; no fault hook in product code), then prove the write is absent and the exact retry writes it once. A seam outside `owns` is a `PLAN GAP:`."
+   "acceptance": "TD-INT-30's golden test passes in-process; every existing test passes unchanged; no new homeowner outbox rows after the code; one golden list per path (regular, urgent regular, emergency, night with SAFE); the photo and design markers are written once on a page result; two Opus review rounds. Every page reply during a page-warned hold leads with the INT-004 words; an under-13 page age stop forgets the session in the same transaction; a retried POST whose message_id was applied re-shows the current question from durable markers and stores nothing; after an under-13 stop a retry gets the fresh-chat start (D-6091, D-6101). D-6101 (Fable's ruling 1): The page re-ask after an unusable timing or choice reply calls order_dispatch's `timing_answer` decision (`order_dispatch.rs:1405`, inside `timing_answer`, `:1368`; an anchor-only correction of the ruling's `:1404`, a closing `};`), never a copy. `docs/handoff/drafts/T858.md` is an unrun implementation draft (DRAFTS-6, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6146: `photos::reshow` is at least `pub(crate)`, so T875's no-quotes LIST re-ask in `web_dispatch.rs` can call it. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-5/web_chat_order_steps.rs.txt`), and the overseer ran them on main (does not compile until the web-dispatch API lands; check names at claim; `docs/handoff/drafts/TESTS-5/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6305 (PF-NEXT8J, `docs/handoff/drafts/PF-NEXT8J/PF-NEXT8J-review.md`): I05: the draft's conflicting-consent case is an early-refusal control only; add a deterministic late failure after a marker or answer write and before commit (a test-only PostgreSQL trigger created by the test, as T906's TD-INT-65 triggers; no fault hook in product code), then prove the write is absent and the exact retry writes it once. A seam outside `owns` is a `PLAN GAP:`. D-6414: T858 also owns `tests/integration/tests/web_timing_safety.rs` (moved from T873): copy `docs/handoff/drafts/TESTS-8/web_timing_safety.rs.txt` there with every assertion unchanged; all its tests pass through `web_dispatch` once T858 wires the page steps (safety screen, SAFE, How soon, the night choice)."
   },
   {
    "id": "T859",
@@ -59175,7 +59177,7 @@
     "app/intake/src/models.rs",
     "app/intake/src/order_dispatch.rs",
     "migrations/0219_intake_emergency_warned_by.sql",
-    "tests/integration/tests/web_timing_safety.rs",
+    "app/intake/src/tests/page_timing_safety.rs",
     "app/intake/src/tests/emergency.rs"
    ],
    "reads": [
@@ -59206,7 +59208,8 @@
     "D-6036",
     "D-6101",
     "D-6145",
-    "D-6221"
+    "D-6221",
+    "D-6414"
    ],
    "cites": [],
    "budget": {
@@ -59221,7 +59224,7 @@
    ],
    "branch": "claude/task/T873-page-timing-safety",
    "prompt": "kit/prompts/T873.md",
-   "acceptance": "The page variants return page replies and queue no homeowner text; a page-warned hold has `warned_by` 'page', queues no outbox row and no email, blocks every release until SAFE; the page INT-037 question and answer queue nothing; `hold_911`'s text path records a refused hold as 'none'; `match_reply` asks the guard (`CarrierSafety` on carrier paths); a refused INT-004 still records the hold (`warned_by = 'none'`) and raises the High call-back alert; every existing text-path test passes unchanged; two Opus review rounds. D-6101: a forced `raise_alert_once` failure still commits the hold and its audit and queues exactly one `core.task` keyed by the event's inbox ID; a replay hits the same key, and the task's retry raises the alert. The kind comes from the caller: `CarrierSafety` only when reached from `first_text_in` or `open_request`; `Request` otherwise. D-6145: `app/intake/src/tests/emergency.rs` is owned for fixture setup only: its database cases that send a mid-conversation text to a request with no consent record (td_int_01 and any like it) open the request through the real carrier entry that writes the `sms` consent record (`receive_text`, that is `receive_answer` with `Asked::Other`, as production does) instead of bare `on_text`, with every assertion unchanged; one new case there, kept on bare `on_text`, shows a `Request`-kind 911 text on a request with no record is refused and still records the hold (`warned_by` 'none') and raises the High call-back alert. `docs/handoff/drafts/T873.md` is an unrun implementation draft (DRAFTS-10, D-6145, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6221: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-8/web_timing_safety.rs.txt`, `docs/handoff/drafts/TESTS-8/emergency.rs.txt`), and the overseer ran them on main with a local PostgreSQL (emergency.rs 26 pass and 1 expected fail; web_timing_safety does not compile on main only because it imports T864's `web_dispatch`; `docs/handoff/drafts/TESTS-8/run-results-on-main.txt`). The emergency.rs draft switches existing tests from `on_text` to `receive_text` as the D-6145 consent-fixture correction; check that against D-6145 and keep every other existing assertion. Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
+   "acceptance": "The page variants return page replies and queue no homeowner text; a page-warned hold has `warned_by` 'page', queues no outbox row and no email, blocks every release until SAFE; the page INT-037 question and answer queue nothing; `hold_911`'s text path records a refused hold as 'none'; `match_reply` asks the guard (`CarrierSafety` on carrier paths); a refused INT-004 still records the hold (`warned_by = 'none'`) and raises the High call-back alert; every existing text-path test passes unchanged; two Opus review rounds. D-6101: a forced `raise_alert_once` failure still commits the hold and its audit and queues exactly one `core.task` keyed by the event's inbox ID; a replay hits the same key, and the task's retry raises the alert. The kind comes from the caller: `CarrierSafety` only when reached from `first_text_in` or `open_request`; `Request` otherwise. D-6145: `app/intake/src/tests/emergency.rs` is owned for fixture setup only: its database cases that send a mid-conversation text to a request with no consent record (td_int_01 and any like it) open the request through the real carrier entry that writes the `sms` consent record (`receive_text`, that is `receive_answer` with `Asked::Other`, as production does) instead of bare `on_text`, with every assertion unchanged; one new case there, kept on bare `on_text`, shows a `Request`-kind 911 text on a request with no record is refused and still records the hold (`warned_by` 'none') and raises the High call-back alert. `docs/handoff/drafts/T873.md` is an unrun implementation draft (DRAFTS-10, D-6145, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6221: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-8/web_timing_safety.rs.txt`, `docs/handoff/drafts/TESTS-8/emergency.rs.txt`), and the overseer ran them on main with a local PostgreSQL (emergency.rs 26 pass and 1 expected fail; web_timing_safety does not compile on main only because it imports T864's `web_dispatch`; `docs/handoff/drafts/TESTS-8/run-results-on-main.txt`). The emergency.rs draft switches existing tests from `on_text` to `receive_text` as the D-6145 consent-fixture correction; check that against D-6145 and keep every other existing assertion. Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6414 (Fable ruling A on IMPL-I's PLAN GAP): T864's page dispatcher stops at the coverage line and the page step wiring is T858's, so the `web_dispatch`-driven `web_timing_safety.rs` cannot pass from T873's files. T873 proves its acceptance by calling its seams directly in the new `app/intake/src/tests/page_timing_safety.rs` (run with `cargo test -p askhava-intake page_timing_safety`): page variants return replies with zero outbox and email rows, `warned_by` page or none, SAFE and resumption, night count 0 and above, answer 4 and its date, beep 1 and 2, `CarrierSafety` versus `Request` guard, a refused hold plus the High alert, a forced `raise_alert_once` failure and its task retry. The `web_timing_safety.rs.txt` draft above now belongs to T858 (only the `emergency.rs.txt` draft remains T873's)."
   },
   {
    "id": "T874",
