@@ -30,9 +30,9 @@ use askhava_businesses::api::public_names;
 use askhava_core::api::{IdSecret, Settings, SystemClock};
 use askhava_intake::api::rules::Settings as IntakeSettings;
 use askhava_intake::api::{
-    ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, IntakeError, RawReply,
-    chat_contact, chat_raw_message, check_code, list_ask, name_address_open, open_request_jobs,
-    reads_as_address, send_code,
+    ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, IntakeError, PageReply,
+    RawReply, chat_contact, chat_raw_message, check_code, check_code_replay, list_ask,
+    name_address_open, open_request_jobs, reads_as_address, send_code,
 };
 use askhava_portals::api::{
     CookieJar, SecurityEvent, SecurityEventKind, WebSecurity, admit_security_event, csrf_matches,
@@ -115,6 +115,23 @@ impl ChatKeys for ChatParts {
     ) -> Result<Checked, ChatError> {
         let parts = (&self.secret, &self.vault, &self.code);
         check_code(db, parts, key, typed, at).await
+    }
+
+    async fn check_replay(
+        &self,
+        db: &mut PgConnection,
+        key: &SecretString,
+        (number, typed, said): (&SecretString, &str, &SecretString),
+        at: (ChatSettings, Timestamp),
+    ) -> Result<(Checked, Vec<PageReply>), ChatError> {
+        check_code_replay(
+            db,
+            (&self.secret, &self.vault, &self.code),
+            key,
+            (number, typed, Some(said)),
+            at,
+        )
+        .await
     }
 
     /// AI-003, AI-020, INT-027, D-3705, D-4294: as the text route reads, her answer to the open
