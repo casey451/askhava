@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T18:06:26Z by runner 997e82c343db (actions).
+Updated 2026-12-02T18:16:22Z by runner 5abe2989eed0 (actions).
 
-**Building: T935 in progress since 17:30Z; 754 of 920 done; week 80% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T877 in progress since 18:11Z; 754 of 920 done; week 80% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 754 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T935 claimed 17:30Z, lease until 21:06Z
-- **Week:** 80% used, 34.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:05Z, 0 min before this update
+- **Lane:** lane 1: T877 claimed 18:11Z, lease until 21:11Z; lane 2: T935 claimed 17:30Z, lease until 21:06Z
+- **Week:** 80% used, 33.2M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
+- **Last run:** 18:11Z, 5 min before this update
 - **Keeper:** last ran 17:23Z, next wake 17:43Z
 
 ## Needs attention
@@ -108,7 +108,7 @@ Checks: failure, Lint and slow tests: success, Python: success, Coverage: succes
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-02T17:23:20Z (week)): week: 160.0M used, 34.0M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-17T19:20:01Z.
+- Pacing (session_reading 2026-12-02T17:23:20Z (week)): week: 160.8M used, 33.2M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-17T20:01:13Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -123,7 +123,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T877 (lease until 2026-12-02T21:11:26Z)
 - lane 2: T935 (lease until 2026-12-02T21:06:26Z)
 
 ## Last usage reading
