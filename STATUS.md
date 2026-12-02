@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T03:03:03Z by runner 59907eba0e88 (actions).
+Updated 2026-12-02T03:04:28Z by runner 59907eba0e88 (actions).
 
 **Building: T932 in progress since 03:00Z; 747 of 909 done; week 76% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 747 of 909 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T932 claimed 03:00Z, lease until 06:00Z; lane 2: T931 claimed 02:50Z, lease until 06:03Z
+- **Lane:** lane 1: T932 claimed 03:00Z, lease until 06:04Z; lane 2: T931 claimed 02:50Z, lease until 06:03Z
 - **Week:** 76% used, 41.3M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:01Z, 1 min before this update
+- **Last run:** 03:03Z, 0 min before this update
 - **Keeper:** last ran 02:56Z, next wake 05:57Z
 
 ## Needs attention
@@ -17,7 +17,7 @@ Updated 2026-12-02T03:03:03Z by runner 59907eba0e88 (actions).
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T746 (since 2026-12-01T22:04:30Z, no attempt used; a plan change fixes it): T746: measures 46% of the context window, over its 45% limit
 - PLAN GAP T891 (since 2026-12-02T02:12:10Z, no attempt used; a plan change fixes it): outside ownership: tests/integration/tests/clock_composition_portal.rs. TD-SEC-10 (tests/integration/tests/architecture_migrations.rs:710) contradicts D-6305 (2) (docs/decisions.md:3206): the required direct test INSERT of a future-dated payments.ledger_entry row (and the portals.business_session insert) cannot live in app/server/tests/clock_composition_portal.rs, since under app/ no SQL may run outside query macros and a macro may not name another module's schema. Fix: T891 owns tests/integration/tests/clock_composition_portal.rs (function-form sqlx allowed, as deliverability_check.rs:64), plus a logged D-2853 in-place app/server/src/lib.rs exception (#[path], as session_sweep.rs:27 and purge_sweeps.rs:28) because D-736 forbids a test-layer dependency on askhava-server. Reviewer confirmed: PLAN-GAP: CONFIRMED. Worker c0cbb5f276 test passes 3/3 on its own; smoke red only on td_sec_10.; the last pre-hand-in gate before it: runner smoke red on c0cbb5f27626 (bash scripts/smoke.sh, D-3530):
-- Strict plan check red: 11 problem(s) on tasks still to run (+375 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+375 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -122,7 +122,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T932 (lease until 2026-12-02T06:00:26Z)
+- T932 (lease until 2026-12-02T06:04:28Z)
 - lane 2: T931 (lease until 2026-12-02T06:03:03Z)
 
 ## Last usage reading
