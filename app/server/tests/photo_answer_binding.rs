@@ -282,24 +282,43 @@ async fn preview(app: &Router, jar: &CookieJar, number: i64, width: usize) -> St
     fields.join("&")
 }
 
-/// Make A strictly older than B independent of timestamp resolution.
-async fn age_photo(pool: &PgPool, id: Uuid) {
-    sqlx::query(
-        "UPDATE privacy.photo SET stored_at = stored_at - interval '1 minute' WHERE id = $1",
+/// The single number `sql` reads, through `query_to_xml` as `step_up_duplicate_fields.rs`'s
+/// `count` reads (the same compiled query, so no new `.sqlx/` entry).
+async fn count(pool: &PgPool, sql: &str) -> i64 {
+    let v = sqlx::query_scalar!(
+        r#"SELECT coalesce((xpath('/row/v/text()', query_to_xml($1::text, false, true, '')))[1]::text, '') AS "v!""#,
+        sql
     )
-    .bind(id)
-    .execute(pool)
-    .await
-    .expect("age fixture");
+    .fetch_one(pool)
+    .await;
+    v.expect("value").parse().expect("number")
+}
+
+/// Preview B after A, a pause apart, and prove A's stored row is strictly older than B's.
+async fn preview_b_after(app: &Router, pool: &PgPool, jar: &CookieJar, number: i64, a: Uuid) {
+    tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    preview(app, jar, number, 401).await;
+    let older = format!(
+        "SELECT count(*) AS v FROM privacy.photo a JOIN privacy.photo b ON a.job_id = b.job_id \
+         WHERE a.id = '{a}' AND b.id <> a.id AND a.stored_at < b.stored_at"
+    );
+    assert_eq!(
+        count(pool, &older).await,
+        1,
+        "A must be strictly older than B"
+    );
 }
 
 /// Read the actual card photo list and the number of positive answer rows for one photo.
 async fn approval(pool: &PgPool, job: Uuid, conversation: Uuid, photo: Uuid) -> (bool, i64) {
     let mut db = pool.acquire().await.expect("db");
     let card = confirmed_photos(&mut db, job).await.expect("card photos");
-    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM intake.intake_answer WHERE conversation_id = $1 AND question_id = 'photo_ok' AND choice = $2")
-        .bind(conversation).bind(photo.simple().to_string()).fetch_one(&mut *db).await.expect("answers");
-    (card.contains(&photo), count)
+    let sql = format!(
+        "SELECT count(*) AS v FROM intake.intake_answer WHERE conversation_id = '{conversation}' \
+         AND question_id = 'photo_ok' AND choice = '{}'",
+        photo.simple()
+    );
+    (card.contains(&photo), count(pool, &sql).await)
 }
 
 /// INT-044/CARD-013: a retained preview can only answer A, never B.
@@ -309,8 +328,7 @@ async fn stale(pool: PgPool, answer: &str, presses: usize) {
     let path = format!("/h/requests/{number}/photos");
     let a_form = preview(&app, &jar, number, 400).await;
     let a = photos(&pool, job).await.0[0];
-    age_photo(&pool, a).await;
-    preview(&app, &jar, number, 401).await;
+    preview_b_after(&app, &pool, &jar, number, a).await;
     let b = photos(&pool, job)
         .await
         .0
@@ -329,12 +347,9 @@ async fn stale(pool: PgPool, answer: &str, presses: usize) {
     assert!(rows <= 1 && shown == (rows == 1));
     if answer == "remove" {
         assert_eq!(rows, 0);
-        let removed: i64 = sqlx::query_scalar(
-            "SELECT count(*) FROM ops.audit_log WHERE action = 'privacy.photo_removed'",
-        )
-        .fetch_one(&pool)
-        .await
-        .expect("audit");
+        let audit =
+            "SELECT count(*) AS v FROM ops.audit_log WHERE action = 'privacy.photo_removed'";
+        let removed = count(&pool, audit).await;
         assert_eq!(removed, if stored.contains(&a) { 0 } else { 1 });
     }
 }
