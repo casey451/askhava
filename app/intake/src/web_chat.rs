@@ -61,6 +61,7 @@ use crate::conversation::{
     stop_if_under_18,
 };
 use crate::emergency::{Check, check};
+use crate::handlers::PageReply;
 use crate::limits::{Admission, admit_new_request};
 use crate::models::{self, IntakeError};
 use crate::order::{Path, SPANISH_NOT_YET_TEMPLATE, Step, keep_words, order};
@@ -70,6 +71,7 @@ use crate::rules::{
     consent_template, language_code, language_from_code, wanted_language,
 };
 use crate::service::{Asked, Handled, Queued, TextIn, audit_action, consent_version, receive_chat};
+use crate::web_dispatch::{Replay, replay};
 
 /// Wrong code tries one session may make; past it [`check_code`] calls nothing (CON-025).
 pub const MAX_CODE_TRIES: i32 = 5;
@@ -161,6 +163,8 @@ pub enum Checked {
     TooManyTries,
     /// SEC-014's new-request limit is full: nothing opened (D-1951).
     Refused,
+    /// INT-038 or CON-009: the page shows a stop; no request opened.
+    Stopped(&'static str, String),
 }
 
 /// The page's settings for one chat: its language, the intake switches and the client IP.
@@ -684,12 +688,218 @@ pub async fn check_code<C: CodeStep>(
     (number, typed): (&SecretString, &str),
     (chat, now): (ChatSettings, Timestamp),
 ) -> Result<Checked, ChatError> {
+    check_code_inner(
+        db,
+        (secret, vault, code),
+        key,
+        (number, typed, None),
+        (chat, now),
+        false,
+    )
+    .await
+    .map(|(done, _)| done)
+}
+
+/// Check a page code and replay its untrusted pre-code description only on a fresh open.
+/// Missing words ask for the description again; legacy `check_code` does not replay.
+///
+/// # Errors
+/// The code check, vault or intake transaction may fail; no partial open is committed.
+pub async fn check_code_replay<C: CodeStep>(
+    db: &mut PgConnection,
+    parts: (&SecretString, &Vault, &C),
+    key: &SecretString,
+    typed: (&SecretString, &str, Option<&SecretString>),
+    at: (ChatSettings, Timestamp),
+) -> Result<(Checked, Vec<PageReply>), ChatError> {
+    check_code_inner(db, parts, key, typed, at, true).await
+}
+
+async fn check_code_inner<C: CodeStep>(
+    db: &mut PgConnection,
+    (secret, vault, code): (&SecretString, &Vault, &C),
+    key: &SecretString,
+    (number, typed, said): (&SecretString, &str, Option<&SecretString>),
+    (chat, now): (ChatSettings, Timestamp),
+    replay_page: bool,
+) -> Result<(Checked, Vec<PageReply>), ChatError> {
+    let s = match right_code(db, (vault, code), key, (number, typed), now).await? {
+        Ok(s) => s,
+        Err(done) => return Ok((done, Vec::new())),
+    };
+    let raw = capped(said);
+    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let s = match relock(&mut tx, key, s).await? {
+        Ok(s) => s,
+        Err(done) => return Ok((done, Vec::new())),
+    };
+    // D-6036: an attaching browser must not replay forged age or opt-out words.
+    let attaching = replay_page && attaches(&mut tx, &s).await?;
+    if replay_page
+        && !attaching
+        && let Some(done) = replay_stop(&mut tx, &s, raw, chat, now).await?
+    {
+        tx.commit().await.map_err(|_| IntakeError::Database)?;
+        return Ok((done, Vec::new()));
+    }
+    let (done, fresh) = open_verified(&mut tx, secret, &s, chat, now).await?;
+    if !(replay_page && fresh) {
+        tx.commit().await.map_err(|_| IntakeError::Database)?;
+        return Ok((done, Vec::new()));
+    }
+    if attaching && (age_stop(raw).is_some() || detect_opt_out(raw).is_some()) {
+        tx.rollback().await.map_err(|_| IntakeError::Database)?;
+        return stop_alone(db, &s, raw, (chat, now)).await;
+    }
+    match replay_fresh(&mut tx, (vault, &s), &done, (raw, now), chat.settings).await? {
+        Replay::Page(page) => {
+            tx.commit().await.map_err(|_| IntakeError::Database)?;
+            Ok((done, page))
+        }
+        Replay::Age(stop) => {
+            tx.rollback().await.map_err(|_| IntakeError::Database)?;
+            Ok((under_age(db, &s, raw, chat, stop).await?, Vec::new()))
+        }
+    }
+}
+
+/// D-6036: the precheck saw her open request but the open made a fresh one (it closed in
+/// between), so the fresh open is rolled back and the replayed stop runs on its own.
+async fn stop_alone(
+    db: &mut PgConnection,
+    s: &Session,
+    raw: &str,
+    (chat, now): (ChatSettings, Timestamp),
+) -> Result<(Checked, Vec<PageReply>), ChatError> {
+    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let stopped = replay_stop(&mut tx, s, raw, chat, now).await?;
+    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    Ok((stopped.ok_or(IntakeError::Database)?, Vec::new()))
+}
+
+/// The capped raw `said` (at most 20 lines of at most 2,000 characters each, INT-038, D-6091);
+/// anything longer counts as no description, so the page asks for it again.
+fn capped(said: Option<&SecretString>) -> &str {
+    let raw = said.map_or("", |value| value.expose_secret());
+    let fits = raw.lines().count() <= 20 && raw.lines().all(|line| line.chars().count() <= 2000);
+    if fits { raw } else { "" }
+}
+
+/// D-6091: locks the session row so two code POSTs at once serialise, then rereads it; a changed
+/// contact or unsent code is `Wrong` and an already verified session returns at once (no replay).
+async fn relock(
+    tx: &mut PgConnection,
+    key: &SecretString,
+    checked: Session,
+) -> Result<Result<Session, Checked>, ChatError> {
+    sqlx::query_scalar!(
+        "SELECT id FROM intake.web_chat_session WHERE id = $1 FOR UPDATE",
+        checked.id
+    )
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|_| IntakeError::Database)?;
+    let s = session(tx, key).await?;
+    if s.contact != checked.contact || !s.sent {
+        return Ok(Err(Checked::Wrong));
+    }
+    Ok(match s.conversation {
+        Some(id) => Err(Checked::Verified(id, Vec::new())),
+        None => Ok(s),
+    })
+}
+
+/// D-6036: whether `open_verified` would attach this session to the contact's open request. The
+/// homeowner row is locked first (as `models::lock_homeowner` and `homeowner_for` lock it), so no
+/// other session or text can open or close her request between this check and the open.
+async fn attaches(tx: &mut PgConnection, s: &Session) -> Result<bool, ChatError> {
+    let contact = s.contact.ok_or(IntakeError::Database)?;
+    sqlx::query_scalar!(
+        "SELECT id FROM intake.homeowner WHERE contact_id = $1 FOR UPDATE",
+        contact
+    )
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|_| IntakeError::Database)?;
+    Ok(models::open_conversation(tx, contact).await?.is_some())
+}
+
+/// D-6091: the replay on a fresh open, inside the opening transaction (the caller commits a page
+/// result and rolls back on a scrubbed-words age stop); anything but `Verified` replays nothing.
+async fn replay_fresh(
+    tx: &mut PgConnection,
+    (vault, s): (&Vault, &Session),
+    done: &Checked,
+    (raw, now): (&str, Timestamp),
+    settings: Settings,
+) -> Result<Replay, ChatError> {
+    let (Checked::Verified(id, _), Some(contact)) = (done, s.contact) else {
+        return Ok(Replay::Page(Vec::new()));
+    };
+    let ids = (*id, s.first.unwrap_or(s.id));
+    replay(tx, (vault, s.id, contact), ids, (raw, now), settings).await
+}
+
+/// INT-038, CON-009, D-6036: a stop in the replayed raw `said`: a stated age under 18 shows INT-038's
+/// words (an under-13 stop forgets the session); an opt-out lists her number as `opt_out` does.
+async fn replay_stop(
+    tx: &mut PgConnection,
+    s: &Session,
+    raw: &str,
+    chat: ChatSettings,
+    now: Timestamp,
+) -> Result<Option<Checked>, ChatError> {
+    if let Some(stop) = age_stop(raw) {
+        return under_age(tx, s, raw, chat, stop).await.map(Some);
+    }
+    if let Some(how) = detect_opt_out(raw) {
+        let contact = s.contact.ok_or(IntakeError::Database)?;
+        let ChatAnswer::Shown(template, body) = opt_out(tx, (contact, s), how, now).await? else {
+            return Err(IntakeError::Template.into());
+        };
+        return Ok(Some(Checked::Stopped(template, body)));
+    }
+    Ok(None)
+}
+
+/// INT-038, D-4726: INT-038's words for the page; an under-13 stop deletes the session row.
+async fn under_age(
+    db: &mut PgConnection,
+    s: &Session,
+    raw: &str,
+    chat: ChatSettings,
+    stop: AgeStop,
+) -> Result<Checked, ChatError> {
+    if stop == AgeStop::Under13 {
+        forget_session(db, s.id).await?;
+    }
+    let language = wanted_language(raw, None);
+    let ChatAnswer::Shown(template, body) = shown(
+        UNDER_18_TEMPLATE,
+        language,
+        chat.settings.spanish_conversations_on,
+    )?
+    else {
+        return Err(IntakeError::Template.into());
+    };
+    Ok(Checked::Stopped(template, body))
+}
+
+/// CON-025, SEC-014: the session when the typed code is right; otherwise the page's result
+/// (already verified, too many tries or wrong, a wrong try counted).
+async fn right_code<C: CodeStep>(
+    db: &mut PgConnection,
+    (vault, code): (&Vault, &C),
+    key: &SecretString,
+    (number, typed): (&SecretString, &str),
+    now: Timestamp,
+) -> Result<Result<Session, Checked>, ChatError> {
     let s = session(db, key).await?;
     if let Some(id) = s.conversation {
-        return Ok(Checked::Verified(id, Vec::new()));
+        return Ok(Err(Checked::Verified(id, Vec::new())));
     }
     if s.tries >= MAX_CODE_TRIES {
-        return Ok(Checked::TooManyTries);
+        return Ok(Err(Checked::TooManyTries));
     }
     if let Some(contact) = s.contact
         && opted_out(db, vault, contact, now).await?
@@ -704,12 +914,9 @@ pub async fn check_code<C: CodeStep>(
     };
     if !s.sent || typed.is_empty() || !same || !code.check(number, typed).await? {
         wrong_try(db, s.id).await?;
-        return Ok(Checked::Wrong);
+        return Ok(Err(Checked::Wrong));
     }
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
-    let done = open_verified(&mut tx, secret, &s, chat, now).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
-    Ok(done)
+    Ok(Ok(s))
 }
 
 /// CON-013, CON-015, D-4056: whether `contact`'s number is on the suppression list.
@@ -750,13 +957,13 @@ async fn open_verified(
     s: &Session,
     chat: ChatSettings,
     now: Timestamp,
-) -> Result<Checked, ChatError> {
+) -> Result<(Checked, bool), ChatError> {
     let contact = s.contact.ok_or(IntakeError::Database)?;
     let admitted = admit_new_request(&mut *tx, (contact, chat.ip), now)
         .await
         .map_err(|_| ChatError::Limit)?;
     if admitted != Admission::Admitted {
-        return Ok(Checked::Refused);
+        return Ok((Checked::Refused, false));
     }
     let settings = chat.settings;
     let template = consent_template(settings.safety_call_on);
@@ -774,7 +981,7 @@ async fn open_verified(
         let open = models::open_conversation(tx, contact).await?;
         let id = open.ok_or(IntakeError::Database)?;
         verified(tx, s.id, id, now).await?;
-        return Ok(Checked::Verified(id, Vec::new()));
+        return Ok((Checked::Verified(id, Vec::new()), false));
     };
     let spanish = settings.spanish_conversations_on;
     let body = render(template, language, spanish, &[])
@@ -791,7 +998,7 @@ async fn open_verified(
     }
     verified(tx, s.id, id, now).await?;
     audit_action(tx, Actor::Homeowner(homeowner), "intake.consent_sent", id).await?;
-    Ok(Checked::Verified(id, queued))
+    Ok((Checked::Verified(id, queued), true))
 }
 
 /// The request's INT-047 source and its CON-005 consent record (channel `web_chat`).
