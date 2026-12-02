@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T03:46:04Z by runner 4e0945525fde (actions).
+Updated 2026-12-02T03:54:33Z by runner a5c8cfb5d531 (actions).
 
 **Building: T932 in progress since 03:00Z; 747 of 910 done; week 76% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 747 of 910 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T932 claimed 03:00Z, lease until 06:46Z; lane 2: T931 claimed 02:50Z, lease until 06:43Z
+- **Lane:** lane 1: T932 claimed 03:00Z, lease until 06:54Z; lane 2: T931 claimed 02:50Z, lease until 06:43Z
 - **Week:** 76% used, 41.3M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:43Z, 2 min before this update
+- **Last run:** 03:46Z, 7 min before this update
 - **Keeper:** last ran 02:56Z, next wake 05:57Z
 
 ## Needs attention
@@ -58,6 +58,7 @@ Updated 2026-12-02T03:46:04Z by runner 4e0945525fde (actions).
 | T927 | quotes: CR-MONEY M02, the quote writer takes the job lock be | done | 1 | 52 min | 04:32Z |  |
 
 ### Plan and harness merges on main
+- 03:51Z Plan: IMPL-D part 1 drafts on T933, T936, T964; T746 draft fixes (D-6370) (#1689)
 - 03:42Z Plan: V6 polish from UI-REVIEW as claim-first task T990 (D-6369) (#1688)
 - 03:05Z Plan: IMPL-A/B/C pointers (D-6356, D-6363); T891 test moves to tests/integration (D-6357) (#1687)
 - 01:54Z Plan: TESTS-23 sentinel drafts as acceptance pointers on T966 to T969 (D-6355) (#1684)
@@ -121,7 +122,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T932 (lease until 2026-12-02T06:46:04Z)
+- T932 (lease until 2026-12-02T06:54:33Z)
 - lane 2: T931 (lease until 2026-12-02T06:43:32Z)
 
 ## Last usage reading
