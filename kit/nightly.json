@@ -1,19 +1,19 @@
 {
  "schema": 1,
- "conclusion": "success",
+ "conclusion": "failure",
  "results": {
   "ci": "success",
   "twin": "success",
   "a11y": "success",
-  "named_mutants": "success",
+  "named_mutants": "failure",
   "stripe_ips": "success"
  },
- "started_at": "2026-11-30T22:36:29Z",
- "ran_at": "2026-11-30T23:08:11Z",
- "sha": "9adeeef6d2eddc00ce7535364a421add596ccf80",
+ "started_at": "2026-12-02T06:55:51Z",
+ "ran_at": "2026-12-02T07:29:26Z",
+ "sha": "ec1dc7cf14e366ad969dcc20bf1879cdd571ceba",
  "last_green": {
   "sha": "9adeeef6d2eddc00ce7535364a421add596ccf80",
   "ran_at": "2026-11-30T23:08:11Z"
  },
- "failures_since_green": 0
+ "failures_since_green": 1
 }
