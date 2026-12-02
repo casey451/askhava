@@ -72,6 +72,7 @@ mod summary_step;
 mod text_failed_urgency;
 mod text_pick_reply;
 mod web_chat;
+mod web_dispatch;
 mod zip_step;
 
 #[cfg(test)]
