@@ -1,0 +1,8 @@
+TESTS-23 verification (supplied snapshot, not claim-base CI)
+Actual isolated strict TypeScript helper compile: exit 0 (ES2022, strict, noUncheckedIndexedAccess, exactOptionalPropertyTypes; actual Control/SentText/SentEmail type declarations copied verbatim; opaque Browser/Page ambient types only; no Playwright implementation).
+Actual Node detectorControls: PASS all four fixture sets x seven surfaces, clear/case/URL/hex/base64/separator and split JSON positive controls, harmless and empty negatives.
+Actual Node captureControls: PASS actual synthetic Node child, empty/wrong-PID/valid window/truncation/wrong-inode/overflow. This is a unit control, not actual web/worker evidence.
+Actual repo npx --no-install tsc --noEmit: exit 2. No @playwright/test and other installed dependencies; TS2307 ./j2_full and ./j4; TS2305 ./j3 has no runSentinelJourney export. Specs predicted red until T967 + prerequisite helpers. No full TypeScript check passed.
+Actual npx --offline --no-install eslint: exit 1 ENOTCACHED, ESLint unavailable.
+Cargo, rustfmt, psql and pg_dump not present; no Rust test run, no formatting verification, no real database or E2E run. TESTS-15 reported 3 Rust passes historically with the authorized dev-dependencies; not rerun here.
+No full PII scanner/gitleaks run. Only archive integrity and local utility checks are asserted.

@@ -1,0 +1,66 @@
+"""Launch the keyed e2e recipe, adapting CI to dev and retaining fake keys across restarts."""
+import base64, json, os, pathlib, secrets, signal, socket, subprocess, time
+
+ROOT = pathlib.Path('/demo')
+ROOT.mkdir(exist_ok=True)
+(ROOT / 'storage').mkdir(exist_ok=True)
+keyfile = ROOT / 'keys.json'
+if not keyfile.exists():
+    key = lambda: '1:' + base64.b64encode(secrets.token_bytes(32)).decode()
+    keyfile.write_text(json.dumps(dict(id=secrets.token_hex(24), vault=key(), index=key(),
+        webhook='whsec_' + secrets.token_hex(24), control=secrets.token_hex(24),
+        twilio=secrets.token_hex(20), stripe='sk_test_' + secrets.token_hex(12),
+        publish='pk_test_' + secrets.token_hex(12), resend='re_stand_in_' + secrets.token_hex(12),
+        bootstrap=secrets.token_hex(24))))
+    keyfile.chmod(0o600)
+k = json.loads(keyfile.read_text())
+env = {a:b for a,b in os.environ.items() if not a.startswith(('ASKHAVA_', 'E2E_KEYED_')) and a not in ('VAULT_KEY','VAULT_INDEX_KEY')}
+base = 'http://127.0.0.1:4010'
+env.update(PORT='3019', ASKHAVA_APP_ENV='dev', ASKHAVA_DATABASE_URL=env['DATABASE_URL'],
+    ASKHAVA_MIGRATION_DATABASE_URL=env['DATABASE_URL'], ASKHAVA_ADAPTER_MODE_TWILIO='stand_in',
+    ASKHAVA_TWILIO_BASE_URL=base+'/twilio', ASKHAVA_STORAGE_BASE_URL='file:///demo/storage',
+    ASKHAVA_ID_SECRET=k['id'], ASKHAVA_TEST_CONTROL_CLOCK_FILE='/demo/clock',
+    ASKHAVA_LICENSE_BASE_URL='file:///app/tests/fixtures/license_source', ASKHAVA_TEST_CONTROL_SECRET=k['control'],
+    ASKHAVA_TWILIO_ACCOUNT_SID='AC'+'0'*32, ASKHAVA_TWILIO_AUTH_TOKEN=k['twilio'],
+    ASKHAVA_PUBLIC_BASE_URL='http://localhost:8080', ASKHAVA_TWILIO_VERIFY_SERVICE_SID='VA'+'e'*32,
+    ASKHAVA_TWILIO_VERIFY_BASE_URL=base+'/twilio', ASKHAVA_MASKED_POOL_SIZE='1',
+    ASKHAVA_MASKED_NUMBERS='+15005550100', ASKHAVA_BUSINESS_NUMBER='+19285550199',
+    ASKHAVA_HOMEOWNER_NUMBER='+19285550198', VAULT_KEY=k['vault'], VAULT_INDEX_KEY=k['index'],
+    ASKHAVA_ADAPTER_MODE_STRIPE='stand_in', ASKHAVA_STRIPE_BASE_URL=base+'/stripe',
+    ASKHAVA_STRIPE_SECRET_KEY=k['stripe'], ASKHAVA_STRIPE_WEBHOOK_SECRET=k['webhook'],
+    ASKHAVA_STRIPE_ACCOUNT_ID='acct_e2efake', ASKHAVA_STRIPE_PUBLISHABLE_KEY=k['publish'],
+    ASKHAVA_LAUNCH_DATE='2026-01-15T07:00:00Z', ASKHAVA_ADAPTER_MODE_RESEND='stand_in',
+    ASKHAVA_RESEND_BASE_URL=base+'/resend', ASKHAVA_RESEND_API_KEY=k['resend'],
+    ASKHAVA_RESEND_DOMAIN='notify.example.invalid', ASKHAVA_POSTAL_ADDRESS='PO Box 1234, Faketown, AZ 00000',
+    ASKHAVA_STATIC_DIR='/srv/askhava/static', ASKHAVA_OWNER_BOOTSTRAP_TOKEN=k['bootstrap'])
+children = []
+def start(*args):
+    p = subprocess.Popen(args, env=env); children.append(p); return p
+
+def wait(port):
+    for _ in range(300):
+        if any(p.poll() is not None for p in children): raise RuntimeError('Preview child exited')
+        try:
+            with socket.create_connection(('127.0.0.1',port),timeout=.5): return
+        except OSError: time.sleep(.2)
+    raise RuntimeError(f'Port {port} did not open')
+
+def stop(*_):
+    raise SystemExit(0)
+signal.signal(signal.SIGTERM,stop); signal.signal(signal.SIGINT,stop)
+try:
+    subprocess.run(['server','migrate'],env=env,check=True)
+    start('python3','-m','preview.phone'); wait(4010)
+    start('server'); wait(3019)
+    subprocess.run(['node','preview/seed.mjs'],env=env,check=True)
+    start('worker')
+    start('python3','preview/proxy.py')
+    print('Preview ready: http://localhost:8080 and http://localhost:8090',flush=True)
+    while all(p.poll() is None for p in children): time.sleep(1)
+    raise RuntimeError('Preview process exited; see logs')
+finally:
+    for p in children:
+        if p.poll() is None: p.terminate()
+    for p in children:
+        try: p.wait(timeout=5)
+        except subprocess.TimeoutExpired: p.kill(); p.wait()

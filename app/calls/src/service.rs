@@ -101,6 +101,18 @@ pub(crate) fn choose(
         .map(|(index, number)| (index, weigh(number).0 > 0))
 }
 
+/// CALL-009, CALL-010, D-6194 V06 (T925): takes the masked-line assignment lock (the transaction
+/// advisory lock [`assign_number`] takes, held to the end of the caller's transaction). A caller
+/// that must check its job is still open takes this first, then the job's row lock, checks, and
+/// calls [`assign_number`] in the same transaction, so no cancel or close commits in between.
+///
+/// # Errors
+///
+/// [`CallsError::Database`].
+pub async fn hold_line_assignments(tx: &mut PgConnection) -> Result<(), CallsError> {
+    models::lock_pool(tx).await
+}
+
 /// Gives `job` its masked number at `now`, or returns its open line again (safe to call twice).
 /// Writes the line, its audit row and, for a shared number with no pool alert open, one High
 /// `calls.pool_exhausted` alert, in one transaction (a savepoint inside the caller's)
