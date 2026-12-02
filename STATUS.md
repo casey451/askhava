@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T02:19:13Z by runner 993f04ca541c (manual).
+Updated 2026-12-02T02:50:26Z by runner 993f04ca541c (actions).
 
-**Idle since 02:12Z; 746 of 909 done; week 76% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 02:32Z; 747 of 909 done; week 76% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 746 of 909 build tasks (owner gates not counted)
+- **Tasks done:** 747 of 909 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 02:12Z (no task in progress)
+- **Lane:** idle since 02:32Z (no task in progress)
 - **Week:** 76% used, 45.4M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:16Z, 2 min before this update
+- **Last run:** 02:19Z, 31 min before this update
 - **Keeper:** last ran 02:15Z, next wake 02:35Z
 
 ## Needs attention
@@ -25,7 +25,7 @@ Updated 2026-12-02T02:19:13Z by runner 993f04ca541c (manual).
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T891 | server tests: the statement CSV stays on the real month afte | BLOCKED | 1 | 57 min | 02:12Z | PLAN GAP: outside ownership: tests/integration/tests/clock_composition_portal.rs. TD-SEC-10 (tests/integration/tests/arc |
-| T930 | server and businesses: CR-COMMS C05 and C07, queued notices  | MERGE_PENDING | 1 | 83 min | 01:57Z |  |
+| T930 | server and businesses: CR-COMMS C05 and C07, queued notices  | done | 1 | 83 min | 01:57Z |  |
 | T925 | picks, payments and calls: CR-VAULT release, re-view and mas | done | 1 | 115 min | 00:12Z |  |
 | T954 | ci (harness): Coverage gets a 60-minute limit with phase tim | done | 1 | 41 min | 23:11Z |  |
 | T734 | server and adapters: a business can leave in the portal, wit | done | 4 | 62 min | 23:06Z | merging main into the reviewed head conflicts in app/server/src/main.rs; a resync merges it in on this attempt (D-891) |
@@ -80,18 +80,17 @@ Updated 2026-12-02T02:19:13Z by runner 993f04ca541c (manual).
 - 05:16Z Plan: T919 narrowed, T934, T925 V05, PF-NEXT8G/H, CR-PORTALS T935-T939 (D-6237 to D-6240, D-6246) (#1630)
 - 03:11Z Plan: three lanes (D-6193; Casey: Yes) (#1610)
 - 02:58Z Plan: TESTS-18/19 drafts wired into T927, T929, T930, T931, T932 (D-6226) (#1628)
-- 02:41Z Plan: CR-MONEY/CR-COMMS fix tasks T927-T933 (D-6225) (#1626)
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 389 of 736 (52.9%) · partial 338 · unstarted 9
-**Tasks merged (throughput only):** 746 of 909
+**Requirements verified:** 392 of 736 (53.3%) · partial 335 · unstarted 9
+**Tasks merged (throughput only):** 747 of 909
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
 | accessibility | 28 | 7 | 0 | 35 |
 | ai | 9 | 17 | 3 | 29 |
-| businesses | 29 | 28 | 1 | 58 |
+| businesses | 31 | 26 | 1 | 58 |
 | calls | 9 | 16 | 0 | 25 |
 | consent | 19 | 16 | 0 | 35 |
 | fees | 17 | 35 | 0 | 52 |
@@ -101,7 +100,7 @@ Updated 2026-12-02T02:19:13Z by runner 993f04ca541c (manual).
 | lifecycle | 22 | 6 | 0 | 28 |
 | messaging | 24 | 21 | 0 | 45 |
 | ops-recovery | 30 | 23 | 1 | 54 |
-| privacy | 3 | 28 | 0 | 31 |
+| privacy | 4 | 27 | 0 | 31 |
 | quiet-hours | 4 | 5 | 0 | 9 |
 | quotes-pick | 26 | 30 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
@@ -121,7 +120,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 389 of 455 done
+- stage 5: 390 of 455 done
 - stage 6: 0 of 102 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
