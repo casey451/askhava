@@ -37104,7 +37104,8 @@
    ],
    "tests": [],
    "decisions": [
-    "D-6390"
+    "D-6390",
+    "D-6427"
    ],
    "cites": [],
    "budget": {
@@ -37119,7 +37120,7 @@
    ],
    "branch": "claude/task/T984-owner-refund-atomic-audit",
    "prompt": "kit/prompts/T984.md",
-   "acceptance": "Copy `docs/handoff/drafts/TESTS-OWNER/owner_o04_refund_audit.rs.txt` verbatim to `tests/integration/tests/owner_o04_refund_audit.rs`; run the copied tests unchanged before the fix and record the reds (or report actual changed baseline/compile failure, never claim a false red). Keep every assertion and green control; run after fix and record each result. Rerun O03 and O04, owner_refund and owner_tools_route; audit-trigger rollback, provider callback cancellation and retry proof are mandatory. All affected original tests, Ci, Twin and Ally pass; include exact commands/results and owner/realm, privacy, consent and money invariants. SQL changes include reproducible SQLx offline metadata where required. Any unowned file, failed proof or budget overrun is PLAN GAP; do not claim complete."
+   "acceptance": "Copy `docs/handoff/drafts/TESTS-OWNER/owner_o04_refund_audit.rs.txt` verbatim to `tests/integration/tests/owner_o04_refund_audit.rs`; run the copied tests unchanged before the fix and record the reds (or report actual changed baseline/compile failure, never claim a false red). Keep every assertion and green control; run after fix and record each result. Rerun O03 and O04, owner_refund and owner_tools_route; audit-trigger rollback, provider callback cancellation and retry proof are mandatory. All affected original tests, Ci, Twin and Ally pass; include exact commands/results and owner/realm, privacy, consent and money invariants. SQL changes include reproducible SQLx offline metadata where required. Any unowned file, failed proof or budget overrun is PLAN GAP; do not claim complete. D-6427: verified draft written ahead (ChatGPT IMPL-H2): `docs/handoff/drafts/IMPL-H/T984.verified.patch.txt`, applying on T983 and T797 as merged; runs and the Opus money review in `docs/handoff/drafts/IMPL-H/REVIEW-and-runs.md.txt` (O04 3 of 4 red before, 4/4 green after; O03, owner_refund, owner_tools_route pass locally; no blockers). Apply it, then fix the review's two should-fix items (`claim` under 50 lines; a separate test of the worker's recovery result and of an owner press after a `Rule` refund); a starting point, not proof."
   },
   {
    "id": "T985",
@@ -55100,16 +55101,17 @@
     "D-5158",
     "D-2303",
     "D-5888",
-    "D-6404"
+    "D-6404",
+    "D-6427"
    ],
    "budget": {
     "files": 3,
-    "lines": 350,
+    "lines": 600,
     "context_pct": 18
    },
    "branch": "claude/task/T796-reconcile-partial-refunds",
    "prompt": "kit/prompts/T796.md",
-   "acceptance": "`tests/integration/tests/reconcile_partial_refund.rs` passes against PostgreSQL, the second-partial and failed-refund cases failing on `main` before the change; every reconcile and refund test, TD-FEE-16 and `coverage_margin.rs` included, passes unchanged; `app/payments/` keeps its 95% branch floor. D-6404: the two-charges-one-pick case and the no-re-alert-after-resolve case pass; `migrations/0234_payments_reconcile_partial_alert.sql` grants the app role SELECT and INSERT only."
+   "acceptance": "`tests/integration/tests/reconcile_partial_refund.rs` passes against PostgreSQL, the second-partial and failed-refund cases failing on `main` before the change; every reconcile and refund test, TD-FEE-16 and `coverage_margin.rs` included, passes unchanged; `app/payments/` keeps its 95% branch floor. D-6404: the two-charges-one-pick case and the no-re-alert-after-resolve case pass; `migrations/0234_payments_reconcile_partial_alert.sql` grants the app role SELECT and INSERT only. D-6427: verified draft written ahead (ChatGPT IMPL-H1 plus overseer fixes): `docs/handoff/drafts/IMPL-H/T796.verified.patch.txt`; runs and the Opus money review in `docs/handoff/drafts/IMPL-H/REVIEW-and-runs.md.txt` (6/6 and every reconcile and refund test pass locally; no blockers). Apply it, then fix the review's three should-fix items (exclusion cases, per-charge advisory lock, docs and a trimmed test); prove red on main then green yourself; a starting point, not proof."
   },
   {
    "type": "build",
