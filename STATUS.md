@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T10:09:15Z by runner 6559d37e9bbb (actions).
+Updated 2026-12-02T10:09:33Z by runner 6559d37e9bbb (actions).
 
-**Building: T933 in progress since 08:45Z; 751 of 910 done; week 78% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 10:09Z; 751 of 910 done; week 78% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 751 of 910 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T933 claimed 08:45Z, lease until 12:38Z
+- **Lane:** idle since 10:09Z (no task in progress)
 - **Week:** 78% used, 38.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:38Z, 30 min before this update
+- **Last run:** 09:38Z, 31 min before this update
 - **Keeper:** last ran 09:10Z, next wake 12:12Z
 
 ## Needs attention
@@ -19,6 +19,7 @@ Updated 2026-12-02T10:09:15Z by runner 6559d37e9bbb (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T933 | jobs and calls: CR-COMMS C08, a queued line close closes onl | MERGE_PENDING | 1 | 83 min | 10:09Z |  |
 | T891 | server tests: the statement CSV stays on the real month afte | done | 3 | 54 min | 07:53Z | review_missing on 5f416f4431f2 (D-3728): not proven reviewed or worker-made / (b) fba118ad11c4 T891: D-6350 states the f |
 | T932 | calls: CR-COMMS C02 and C03, a replayed or PIN-requested cal | done | 2 | 92 min | 06:56Z | PLAN GAP: outside ownership: app/core/src/db.rs, app/server/src/inbound_voice.rs / The parent-CallSid advisory lock (app |
 | T891 | server tests: the statement CSV stays on the real month afte | QUEUED | 2 | 26 min | 06:45Z |  |
@@ -113,7 +114,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T933 (lease until 2026-12-02T12:38:15Z)
 
 ## Last usage reading
-- {"task": "T891", "at": "2026-12-02T07:53:42Z", "output_tokens": 26645, "cache_creation_input_tokens": 121071, "input_tokens": 100, "cache_read_input_tokens": 2540949}
+- {"task": "T933", "at": "2026-12-02T10:09:14Z", "output_tokens": 23907, "cache_read_input_tokens": 2210777, "cache_creation_input_tokens": 149811, "input_tokens": 127}
