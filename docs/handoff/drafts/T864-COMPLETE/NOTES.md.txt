@@ -1,0 +1,41 @@
+# T864 handoff — source candidate, NOT merge-ready
+
+The full post-patch files are provided at repository-relative paths. No existing external test files were changed. The original TESTS-5 sentinel assertions were retained; extra assertions and vectors are described below. No build, DB, Playwright, formatting, clippy, Opus review, or live verification was possible: the archive lacks the workspace root, migrations, several dependency sources, templates, and E2E assets; cargo/rustfmt are unavailable. Do not mark the task complete until the runner validates these files against main.
+
+## Budget
+
+Counts use Python line-sequence diff (insertions + deletions, not net growth; no formatting pass). Copied ahead-written test baseline is exempt only in the adjusted column.
+
+| File | Added | Removed | Adjusted changed lines |
+|---|---:|---:|---:|
+| `app/intake/src/web_dispatch.rs` | 82 | 0 | 82 |
+| `app/intake/src/web_chat.rs` | 103 | 11 | 114 |
+| `app/site/src/chat.rs` | 53 | 7 | 60 |
+| `app/server/src/chat_codes.rs` | 10 | 2 | 12 |
+| `app/intake/src/order_dispatch.rs` | 132 | 68 | 200 |
+| `tests/integration/tests/web_dispatch_zip.rs` | 437 | 0 | 57 |
+| `app/intake/src/lib.rs` | 1 | 0 | 1 |
+| `app/intake/src/api.rs` | 2 | 1 | 3 |
+| `app/intake/CLAUDE.md` | 1 | 0 | 1 |
+| `docs/architecture.md` | 2 | 0 | 2 |
+| Total | | | **532** |
+
+Raw total: 912. Adjusted budget 532/500. PLAN GAP: above 500. Smallest split: first claim the transport-neutral extraction plus its wiring, then claim replay, code POST and the additional persistence/cap tests; or authorize a measured budget increase if within the runner limit. Do not split the opening/replay transaction across releases.
+
+## Implemented candidate and acceptance mapping
+
+- `order_dispatch.rs`: shared first-description reading/keep, ZIP and trade check with separate text/page transports. Existing TextIn calls still use the original SMS functions. Page steps stop at coverage; T801 remains responsible for switching later served messages. Verify no new outbox effects in page variants, including emergency release.
+- `web_chat.rs` / `web_dispatch.rs`: fresh-only replay inside the opening transaction, explicit fresh flag, session row lock/recheck, raw age and opt-out before opening, raw 911 before scrub, scrub inside a savepoint with rollback on stop, keep under first message ID, page-only description prompt. Existing `check_code` remains available without replay; public `check_code_replay` treats None as missing description. Raw scrub errors are mapped to failure or re-ask. An age hit after scrub rolls back the outer opening; under-13 deletion then runs separately. Durable under-18 session barring and sender-wide purge are not added here (draft notes future work).
+- `site/chat.rs` / `server/chat_codes.rs`: raw hidden field checked before using the trimmed history; 20-line and 2,000-character-per-line caps, `you` lines only. Production overrides additive `ChatKeys::check_replay`; older trait implementors still compile subject to testing. Entire over-cap payload rejected rather than replaying a suffix; missing/empty/over-cap asks for description. A capped-out safety/age line is not interpreted as a valid replay. Copy is provisional and page-only.
+- Sentinel coverage: replayed job/coverage, out-of-area closure, invalid ZIP re-ask, disabled trade, unknown trade/fit selection, other session/contact/SMS rejection, original message ID and scrubbed vault-name idempotence, 911 and age stop, failed-open rollback, attach path. Added: fresh pre/post outbox delta and consent session count; 911 cue for email, conversation-email row count, property count and encrypted address-field snapshot; age consent absence; failed replay consent absence and retry consent/outbox proof; attach consent absence; missing/empty/overlength variants; separate already-verified forged-age early-return test. Raw site unit tests cover absent/empty/malformed/us-only, exact 20, 21 lines (including early safety/age), long line and mixed prefix parsing. No original sentinel assertion intentionally deleted or weakened.
+- The existing original sentinel fixture/schema SQL is unverified, including `intake.property.contact_id`, business fixtures and private privacy-table permissions. The address snapshot uses encrypted address/email column-name matching and must be reconciled with real migration; this is not a proven exhaustive persistence check. The explicit T862 `privacy.conversation_email` row assertion uses the merged architecture description; verify access via owner role or approved test helper. Verify outbox +1 fixtures are English first messages.
+
+## PLAN GAP / API checks before claim
+
+1. `app/intake/src/routing.rs`: check signatures and return types of `apply_for_page`, `tell_coverage_for_page`, `Outcome`, and `Routing`; `app/intake/src/zip_step.rs`: `ZipStep<T>`, `ask_zip_for_page`, `answer_zip_for_page`, transactional savepoint and request lock. The local generic transport calls the public pairs rather than directly implementing the omitted T865 `Sink`; compare to the actual seam and reuse it if required. `handlers.rs`: check `PageReply` derives/fields and `page_reply` accepts the draft key and validates web session without queueing; `models.rs`: `lock_conversation`, `recipient`, property ownership. No source for these APIs in archive; this is the principal compilation risk.
+2. `app/privacy/src/scrub_context.rs` and `conversation_email.rs`: check `read_inbound_for`, `InboundWords`, `VaultError`, name/address persistence and transaction boundaries; verify exact vault/address SQL, roles, and migration 0218. `app/intake/src/rules.rs` / `age.rs`: `AgeStop`, `age_stop`, `wanted_language`; `emergency.rs`: `check`. Verify raw stop checks on real vectors, including multilingual and control-character inputs. Check `order.rs::keep_words`, `quotes/job_text.rs::keep_description`, and `service.rs::release_emergency` for transactional behavior and page-only semantics.
+3. `app/intake/src/web_chat.rs::check_code_inner`: session row lock uses runtime SQL, no `.sqlx` entry needed. Review lock order and race with a concurrent new code send/opt-out; check `open_verified` attachment semantics and raw-age stop before opening. `chat.rs::ChatKeys::check_replay` additive default avoids changing current fake implementations; verify all external exhaustive `Checked` matches. No claim of concurrency proof.
+4. `app/messaging/templates/en.json` and `es.json` not provided (not owned): draft copy is in `web_dispatch.rs::reply`; register `web_describe_again` through normal copy panel and use renderer once approved. `docs/decisions.md` not supplied: see `DECISION-DRAFT.md` for append text, do not overwrite actual decisions. API/lib and docs updates are supplied as explicitly contemplated by the design note; authorize extra paths in task ownership. No fake decision number assigned.
+5. Run `cargo fmt --check`, `cargo clippy` under workspace policy (line formatting may change the measured budget and function length), `cargo test -p askhava-integration --test web_dispatch_zip`, intake/site/server tests, full existing suite, and both Playwright `main` and `late` projects for `tests/e2e/web_chat.spec.ts`; all skipped here. Run the two required Opus review rounds; not performed. Also verify copy/segment tooling and coverage. Do not weaken assertions to pass.
+
+**Status: UNRUN implementation candidate, not acceptance-ready.**
