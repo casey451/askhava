@@ -27675,7 +27675,17 @@
     "T978",
     "T979",
     "T980",
-    "T981"
+    "T981",
+    "T982",
+    "T983",
+    "T984",
+    "T985",
+    "T986",
+    "T987",
+    "T988",
+    "T989",
+    "T991",
+    "T992"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -27715,7 +27725,10 @@
     "T900",
     "T680",
     "T926",
-    "T979"
+    "T979",
+    "T989",
+    "T991",
+    "T992"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -32916,7 +32929,17 @@
     "T978",
     "T979",
     "T980",
-    "T981"
+    "T981",
+    "T982",
+    "T983",
+    "T984",
+    "T985",
+    "T986",
+    "T987",
+    "T988",
+    "T989",
+    "T991",
+    "T992"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -32967,7 +32990,17 @@
     "T978",
     "T979",
     "T980",
-    "T981"
+    "T981",
+    "T982",
+    "T983",
+    "T984",
+    "T985",
+    "T986",
+    "T987",
+    "T988",
+    "T989",
+    "T991",
+    "T992"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -33018,7 +33051,17 @@
     "T978",
     "T979",
     "T980",
-    "T981"
+    "T981",
+    "T982",
+    "T983",
+    "T984",
+    "T985",
+    "T986",
+    "T987",
+    "T988",
+    "T989",
+    "T991",
+    "T992"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -33322,7 +33365,10 @@
     "T296",
     "T298",
     "T136",
-    "T979"
+    "T979",
+    "T989",
+    "T991",
+    "T992"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -138703,6 +138749,153 @@
     "app/site/templates/request.html",
     "docs/decisions.md"
    ]
+  },
+  {
+   "id": "T982",
+   "deps": [
+    "T126",
+    "T127"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "owner-csv-step-up",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T983",
+   "deps": [
+    "T126",
+    "T127",
+    "T981"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "owner-refund-pool",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T984",
+   "deps": [
+    "T126",
+    "T127",
+    "T797",
+    "T983"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "owner-refund-atomic-audit",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T985",
+   "deps": [
+    "T126",
+    "T127",
+    "T236"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "owner-ai-terms-date",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T986",
+   "deps": [
+    "T126",
+    "T127",
+    "T740",
+    "T981"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "owner-help-atomic-audit",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T987",
+   "deps": [
+    "T126",
+    "T127"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "owner-digest-safe-open",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T988",
+   "deps": [
+    "T126",
+    "T127",
+    "T949",
+    "T982",
+    "T981",
+    "T984",
+    "T986"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "owner-expense-idempotency",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T989",
+   "deps": [
+    "T126",
+    "T127",
+    "T979",
+    "T984",
+    "T985",
+    "T986",
+    "T987",
+    "T988"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "owner-regression-proof",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T991",
+   "deps": [
+    "T126",
+    "T127",
+    "T989",
+    "T976",
+    "T936",
+    "T939",
+    "T953"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "shared-signin-needed-layout",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T992",
+   "deps": [
+    "T126",
+    "T127",
+    "T989",
+    "T991",
+    "T612",
+    "T774",
+    "T944"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "quote-card-presentation",
+   "type": "build",
+   "stage": "6"
   }
  ],
  "owner_waits": [],
@@ -148058,7 +148251,7 @@
    }
   }
  },
- "updated_at": "2026-12-02T13:58:03Z",
+ "updated_at": "2026-12-02T14:07:05Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -148156,7 +148349,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "44a916061850c2fc35a75d70c9d370ba9c7cc8f9",
+ "runner_sha": "e5a88a52e6928fbd9e8702958efc2b8d904f9b69",
  "starter": "actions",
  "smoke_runs": [
   {
