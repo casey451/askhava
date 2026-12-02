@@ -59581,7 +59581,8 @@
     "D-6221",
     "D-6239",
     "D-6433",
-    "D-6440"
+    "D-6440",
+    "D-6457"
    ],
    "cites": [],
    "budget": {
@@ -59596,7 +59597,7 @@
    ],
    "branch": "claude/task/T894-job-request-resolver",
    "prompt": "kit/prompts/T894.md",
-   "acceptance": "`cargo test -p askhava-integration --test job_request_resolution` passes; `homeowner_of` and `job_homeowner` resolve through `request_of_subject` with no newest-of fallback and no copied query; a quote update never borrows another request's consent; the eligible job text's row is asserted exactly; a second job after a real close resolves through `intake.request_job`; an ambiguous job resolves to none; the changed lines are at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds. `docs/handoff/drafts/T894.md` is an unrun implementation draft (DRAFTS-12, D-6158, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6221: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-9/job_request_resolution.rs.txt`), and the overseer ran them on main with a local PostgreSQL (4 pass, 4 fail; three are the expected None answers; check whether `second_job_after_real_close` shows the defect or a fixture gap before fixing; `docs/handoff/drafts/TESTS-9/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
+   "acceptance": "`cargo test -p askhava-integration --test job_request_resolution` passes; `homeowner_of` and `job_homeowner` resolve through `request_of_subject` with no newest-of fallback and no copied query; a quote update never borrows another request's consent; the eligible job text's row is asserted exactly; a second job after a real close resolves through `intake.request_job`; an ambiguous job resolves to none; the changed lines are at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds. `docs/handoff/drafts/T894.md` is an unrun implementation draft (DRAFTS-12, D-6158, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6221: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-9/job_request_resolution.rs.txt`), and the overseer ran them on main with a local PostgreSQL (4 pass, 4 fail; three are the expected None answers; check whether `second_job_after_real_close` shows the defect or a fixture gap before fixing; `docs/handoff/drafts/TESTS-9/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6457: implementation draft written ahead (ChatGPT IMPL-N1): `docs/handoff/drafts/IMPL-N/T894.patch.txt`; on main 438e044's parent it passes `job_request_resolution` 8/8 and the full `askhava-intake` suite, and an Opus privacy review found no blockers (`docs/handoff/drafts/IMPL-N/run-results.txt`). Apply it, then fix the review's should-fix items: the `docs/decisions.md` and architecture entries, and a case for an open request's non-first job opened through `open_job` (`job_homeowner(second)` is `Some` with this request and contact; `job_text_step` queues one exact row); a starting point, not proof."
   },
   {
    "id": "T895",
@@ -59645,7 +59646,8 @@
     "D-6221",
     "D-6239",
     "D-6433",
-    "D-6440"
+    "D-6440",
+    "D-6457"
    ],
    "cites": [],
    "budget": {
@@ -59660,7 +59662,7 @@
    ],
    "branch": "claude/task/T895-recipient-guard",
    "prompt": "kit/prompts/T895.md",
-   "acceptance": "`cargo test -p askhava-intake recipient_guard` passes; `queue_body` refuses with `NoConsent` and queues nothing when the recipient is not the request's own homeowner contact, both ways with two fake contacts and with a contact ID that is no homeowner's; the matching recipient queues one row; send-time suppression is unchanged; the changed lines are at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds. `docs/handoff/drafts/T895.md` is an unrun implementation draft (DRAFTS-13, D-6157, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6221: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-9/recipient_guard.rs.txt`), and the overseer ran them on main with a local PostgreSQL (3 pass, 4 expected fail; it needs one `mod recipient_guard;` line in `app/intake/src/tests/mod.rs` (a shared path); `docs/handoff/drafts/TESTS-9/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
+   "acceptance": "`cargo test -p askhava-intake recipient_guard` passes; `queue_body` refuses with `NoConsent` and queues nothing when the recipient is not the request's own homeowner contact, both ways with two fake contacts and with a contact ID that is no homeowner's; the matching recipient queues one row; send-time suppression is unchanged; the changed lines are at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds. `docs/handoff/drafts/T895.md` is an unrun implementation draft (DRAFTS-13, D-6157, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6221: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-9/recipient_guard.rs.txt`), and the overseer ran them on main with a local PostgreSQL (3 pass, 4 expected fail; it needs one `mod recipient_guard;` line in `app/intake/src/tests/mod.rs` (a shared path); `docs/handoff/drafts/TESTS-9/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6457 (Fable): `recipient_guard.rs` reads no other module's schema: 'queues nothing' is asserted through `askhava_messaging::api`'s per-contact read, unchanged before and after the refused call for every fake contact in the case (the passed recipient, the request's own homeowner, and the no-homeowner ID), and the accepted case shows exactly one new row for its contact via `message_log`; if no public messaging read can show this, that is a `PLAN GAP:`, never raw SQL or a scanner change. Implementation draft written ahead (ChatGPT IMPL-N1, on T894's): `docs/handoff/drafts/IMPL-N/T895.patch.txt` (recipient_guard 7/7 pass; its raw `messaging.outbox` count fails TD-SEC-10 and must be replaced as above); a starting point, not proof."
   },
   {
    "id": "T876",
