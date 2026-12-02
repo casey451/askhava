@@ -1,21 +1,21 @@
 # Ask Hava build status
 
-Updated 2026-12-02T03:23:07Z by runner aec4982f0725 (manual).
+Updated 2026-12-02T03:23:56Z by runner 59907eba0e88 (actions).
 
 **Building: T932 in progress since 03:00Z; 747 of 909 done; week 76% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 747 of 909 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T932 claimed 03:00Z, lease until 06:04Z; lane 2: T931 claimed 02:50Z, lease until 06:22Z
+- **Lane:** lane 1: T932 claimed 03:00Z, lease until 06:23Z; lane 2: T931 claimed 02:50Z, lease until 06:22Z
 - **Week:** 76% used, 41.3M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:22Z, 0 min before this update
+- **Last run:** 03:23Z, 0 min before this update
 - **Keeper:** last ran 02:56Z, next wake 05:57Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T746 (since 2026-12-01T22:04:30Z, no attempt used; a plan change fixes it): T746: measures 46% of the context window, over its 45% limit
-- Strict plan check red: 8 problem(s) on tasks still to run (+375 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 10 problem(s) on tasks still to run (+376 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -64,6 +64,15 @@ Updated 2026-12-02T03:23:07Z by runner aec4982f0725 (manual).
 - 01:35Z Plan: PLAN-WEBCHAT-FINAL, web-chat and owner Gate C blockers (D-6342) (#1683)
 - 01:24Z Plan: PLAN-D21-FINAL, cleanup before audits and sentinel split (D-6334) (#1678)
 - 22:01Z Plan: DRAFTS-20 pointers (D-6326) (#1667)
+- 20:03Z Plan: PF-NEXT8L, T863 widened, migrations renumbered, DRAFTS-19 (D-6325) (#1665)
+- 19:55Z Plan: T862 a5 (D-6322); Gate C tasks, CI speed, DRAFTS-18 (D-6323); four lanes (D-6324) (#1663)
+- 17:45Z Plan: T849 a9 (D-6303); TESTS-CALLS and review rulings (D-6304); PF-NEXT8J (D-6305); PF-NEXT8K (D-6311) (#1656)
+- 12:54Z Plan: PF-NEXT8I fixes, T862 allowlist, T923 finish plan, STEPUP closed (D-6292 to D-6297) (#1649)
+- 11:44Z Plan: T941 cites the J3 test, not the line it rewrites (D-6286) (#1646)
+- 08:55Z Plan: T919 re-planned after attempt 4's review (boundary pins); T912 runs first (D-6275) (#1641)
+- 05:58Z Plan: T941 counts J3's STOP by delta; T849 waits for it (D-6254) (#1636)
+- 05:49Z Plan: T940 turns the Spanish switch on in three pick tests; T923 waits for it (D-6253) (#1635)
+- 05:16Z Plan: T919 narrowed, T934, T925 V05, PF-NEXT8G/H, CR-PORTALS T935-T939 (D-6237 to D-6240, D-6246) (#1630)
 
 ## Progress (requirements verified)
 
@@ -111,7 +120,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T932 (lease until 2026-12-02T06:04:28Z)
+- T932 (lease until 2026-12-02T06:23:56Z)
 - lane 2: T931 (lease until 2026-12-02T06:22:10Z)
 
 ## Last usage reading

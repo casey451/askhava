@@ -135791,6 +135791,11 @@
      "at": "2026-12-02T03:04:28Z",
      "attempt": 1,
      "note": "read scope; done: design C02 lock+binding, C03 pin-required rule; next: copy test, run on main; tests: not run; turns: 14"
+    },
+    {
+     "at": "2026-12-02T03:23:56Z",
+     "attempt": 1,
+     "note": "fix done; done: C02 lock+binding, C03 PIN-required rule, 20 tests; next: fmt/clippy/docs/decisions; tests: 20 pass call_turn_binding, neighbours green; turns: 40"
     }
    ]
   },
@@ -147021,7 +147026,7 @@
    }
   }
  },
- "updated_at": "2026-12-02T03:23:07Z",
+ "updated_at": "2026-12-02T03:23:56Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -147119,8 +147124,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "aec4982f0725721addcb1345f97c186a2fb82840",
- "starter": "manual",
+ "runner_sha": "59907eba0e88dc1bca04e50d95e724c3aaba7a5e",
+ "starter": "actions",
  "smoke_runs": [
   {
    "sha": "0dfa76a002fb5a104d9783937c68d9cd0b04ae29",
