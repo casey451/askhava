@@ -1,3 +1,5 @@
+//! T880; TD-PRIV-01, TD-SEC-25; D-5996: additional regression vectors; fake data only.
+//!
 //! Only the readers of `docs/architecture.md` section 8 name the vault's plaintext reads (TD-PRIV-01, TD-SEC-25; PRIV-004, SEC-046).
 //!
 //! Scans every Rust file under `app/` (comments and string literals removed) for the `privacy::api`
@@ -5,7 +7,9 @@
 //! `read_contact` by `messaging` and `calls`, `read_for_release` by `picks` (with a `ReleaseProof`,
 //! SEC-030), `read_for_pick_code` by `picks` alone (the page pick's code, TD-PICK-46, D-1516),
 //! `read_released` by `picks` alone (the business portal's released view, TD-PICK-48, D-1739),
-//! `read_own_contact` and `read_for_owner` by `portals` (with a session proof, SEC-046), and no
+//! `read_own_contact` and `read_for_owner` by `portals` (with a session proof, SEC-046),
+//! `read_conversation_for_pick_code` by `picks` and `read_own_conversation_email` by `portals`
+//! (T862's conversation-address reads, D-6452), and no
 //! business-realm file of `portals` (its path or a session type naming `business`) naming any of
 //! them. `quotes` names none: it reads card photos only (PRIV-004). The compile-fail proof that business code cannot build a session proof
 //! is T223's trybuild case; a homeowner session reading only its own record is the in-crate test
@@ -15,13 +19,15 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// Each read function and the crates that may name it besides `privacy` (D-093, D-491).
-const READERS: [(&str, &[&str]); 6] = [
+const READERS: [(&str, &[&str]); 8] = [
     ("read_contact", &["messaging", "calls"]),
     ("read_for_release", &["picks"]),
     ("read_for_pick_code", &["picks"]),
     ("read_released", &["picks"]),
     ("read_own_contact", &["portals"]),
     ("read_for_owner", &["portals"]),
+    ("read_conversation_for_pick_code", &["picks"]),
+    ("read_own_conversation_email", &["portals"]),
 ];
 
 /// `src` with comments (`//` and nested `/* */`) dropped and the bodies of string literals (plain,
@@ -313,4 +319,48 @@ fn the_reader_scan_reads_literals_comments_and_business_sessions() {
     for (krate, rel, src, want) in cases {
         assert_eq!(check_file(krate, rel, src).len(), want, "{rel}: {src}");
     }
+}
+
+/// T880, TD-PRIV-01 and TD-SEC-25: only picks may name the conversation-address code reader.
+#[test]
+fn conversation_pick_reader_is_restricted_to_picks() {
+    let call = "use askhava_privacy::api::read_conversation_for_pick_code;";
+    for (krate, rel, want) in [
+        ("picks", "app/picks/src/code.rs", 0),
+        ("portals", "app/portals/src/owner.rs", 1),
+        ("messaging", "app/messaging/src/code.rs", 1),
+        ("jobs", "app/jobs/src/code.rs", 1),
+        ("privacy", "app/privacy/src/api.rs", 0),
+    ] {
+        assert_eq!(check_file(krate, rel, call).len(), want, "{rel}");
+    }
+}
+
+/// T880, TD-PRIV-01 and TD-SEC-25: only homeowner portals may name the own-address reader.
+#[test]
+fn own_conversation_reader_is_restricted_to_homeowner_portals() {
+    let call = "use askhava_privacy::api::read_own_conversation_email;";
+    for (krate, rel, want) in [
+        ("portals", "app/portals/src/owner.rs", 0),
+        ("portals", "app/portals/src/business_routes.rs", 1),
+        ("picks", "app/picks/src/code.rs", 1),
+        ("intake", "app/intake/src/code.rs", 1),
+        ("privacy", "app/privacy/src/api.rs", 0),
+    ] {
+        assert_eq!(check_file(krate, rel, call).len(), want, "{rel}");
+    }
+    let business = "fn f(s: BusinessSession) { read_own_conversation_email(); }";
+    assert_eq!(
+        check_file("portals", "app/portals/src/other.rs", business).len(),
+        1
+    );
+}
+
+/// T880: comments, strings and longer identifiers do not trigger the new reader rules.
+#[test]
+fn conversation_reader_scan_ignores_hidden_mentions() {
+    let src = r#"// read_conversation_for_pick_code
+        let s = "read_own_conversation_email";
+        my_read_conversation_for_pick_code(); read_own_conversation_email_extra();"#;
+    assert!(check_file("jobs", "app/jobs/src/other.rs", src).is_empty());
 }
