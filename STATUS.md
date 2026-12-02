@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T07:53:44Z by runner 45ae3d156654 (actions).
+Updated 2026-12-02T07:54:00Z by runner 45ae3d156654 (actions).
 
-**Building: T891 in progress since 06:59Z; 750 of 910 done; week 77% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 07:53Z; 750 of 910 done; week 77% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 750 of 910 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T891 claimed 06:59Z, lease until 10:20Z
+- **Lane:** idle since 07:53Z (no task in progress)
 - **Week:** 77% used, 40.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 07:52Z, 1 min before this update
+- **Last run:** 07:52Z, 2 min before this update
 - **Keeper:** last ran 07:09Z, next wake 10:09Z
 
 ## Needs attention
@@ -19,8 +19,9 @@ Updated 2026-12-02T07:53:44Z by runner 45ae3d156654 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T891 | server tests: the statement CSV stays on the real month afte | MERGE_PENDING | 3 | 54 min | 07:53Z | review_missing on 5f416f4431f2 (D-3728): not proven reviewed or worker-made / (b) fba118ad11c4 T891: D-6350 states the f |
 | T932 | calls: CR-COMMS C02 and C03, a replayed or PIN-requested cal | done | 2 | 92 min | 06:56Z | PLAN GAP: outside ownership: app/core/src/db.rs, app/server/src/inbound_voice.rs / The parent-CallSid advisory lock (app |
-| T891 | server tests: the statement CSV stays on the real month afte | QUEUED | 2 | 26 min | 06:45Z | review_missing on 5f416f4431f2 (D-3728): not proven reviewed or worker-made / (b) fba118ad11c4 T891: D-6350 states the f |
+| T891 | server tests: the statement CSV stays on the real month afte | QUEUED | 2 | 26 min | 06:45Z |  |
 | T990 | site: V6 polish from UI-REVIEW (skip link, header, footer, r | done | 1 | 84 min | 05:33Z |  |
 | T931 | businesses and portals: CR-COMMS C06, a business that left g | done | 1 | 100 min | 04:30Z |  |
 | T932 | calls: CR-COMMS C02 and C03, a replayed or PIN-requested cal | BLOCKED | 1 | 56 min | 03:56Z |  |
@@ -116,7 +117,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T891 (lease until 2026-12-02T10:20:27Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T932", "at": "2026-12-02T06:56:34Z", "cache_read_input_tokens": 5403017, "output_tokens": 43401, "input_tokens": 156, "cache_creation_input_tokens": 164598}
+- {"task": "T891", "at": "2026-12-02T07:53:42Z", "output_tokens": 26645, "cache_creation_input_tokens": 121071, "input_tokens": 100, "cache_read_input_tokens": 2540949}

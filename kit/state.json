@@ -130173,7 +130173,7 @@
    "deps": [
     "T849"
    ],
-   "status": "IN_PROGRESS",
+   "status": "MERGE_PENDING",
    "attempts": 2,
    "slug": "clock-composition-portal",
    "type": "build",
@@ -130253,6 +130253,29 @@
       }
      },
      "continued_from": "claude/wip/T891-a1"
+    },
+    {
+     "attempt": 3,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 60,
+     "head_sha": "45ae3d156654628876323554e10990d101fb3131",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": true,
+     "started_at": "2026-12-02T06:59:28Z",
+     "ended_at": "2026-12-02T07:53:42Z",
+     "result": "MERGE_PENDING",
+     "usage": {
+      "worker": {
+       "tokens": 1880796,
+       "turns": 32
+      },
+      "reviewer": {
+       "tokens": 807969,
+       "turns": 19
+      }
+     }
     }
    ],
    "requeues": [
@@ -130271,10 +130294,6 @@
     }
    ],
    "wip_used": true,
-   "wip_claim": {
-    "attempt": 3,
-    "remote_sha": ""
-   },
    "reviewed_sha": "af3cc0f40884cebb6e8fb61932d6f5fee5bfeab3",
    "review_lease": {
     "task": "T891",
@@ -130282,7 +130301,11 @@
     "expires": "2026-12-02T10:20:27Z"
    },
    "branch": "claude/task/T891-clock-composition-portal",
-   "head_check_since": null,
+   "auto_merge": {
+    "enabled": true,
+    "why": "auto-merge on #1697 (gh pr merge)",
+    "head": "af3cc0f40884cebb6e8fb61932d6f5fee5bfeab3"
+   },
    "update_merges": [
     {
      "from": "45ae3d156654628876323554e10990d101fb3131",
@@ -138282,12 +138305,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T932",
-   "at": "2026-12-02T06:56:34Z",
-   "cache_read_input_tokens": 5403017,
-   "output_tokens": 43401,
-   "input_tokens": 156,
-   "cache_creation_input_tokens": 164598
+   "task": "T891",
+   "at": "2026-12-02T07:53:42Z",
+   "output_tokens": 26645,
+   "cache_creation_input_tokens": 121071,
+   "input_tokens": 100,
+   "cache_read_input_tokens": 2540949
   },
   "source": "session_reading 2026-12-02T06:58:20Z (week)",
   "by_task": {
@@ -147507,14 +147530,14 @@
     "estimated_bytes": 108138,
     "estimated_tokens": 310571,
     "usage_counting": "message_id",
-    "output_tokens": 72829,
-    "input_tokens": 353,
-    "cache_read_input_tokens": 7893992,
-    "cache_creation_input_tokens": 341891,
-    "worker_tokens": 5461368,
-    "worker_turns": 102,
-    "reviewer_tokens": 2847697,
-    "reviewer_turns": 77,
+    "output_tokens": 99474,
+    "input_tokens": 453,
+    "cache_read_input_tokens": 10434941,
+    "cache_creation_input_tokens": 462962,
+    "worker_tokens": 7342164,
+    "worker_turns": 134,
+    "reviewer_tokens": 3655666,
+    "reviewer_turns": 96,
     "last_model": "claude-opus-5-5"
    },
    "T931": {
@@ -147563,11 +147586,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-02T05:33:57Z",
-    "tokens": 1621070
+    "tokens": 2022980
    },
    "week": {
     "start": "2026-11-26T20:01:04Z",
-    "tokens": 96144895
+    "tokens": 96546805
    }
   },
   "session_reading": {
@@ -147578,7 +147601,7 @@
    }
   }
  },
- "updated_at": "2026-12-02T07:53:44Z",
+ "updated_at": "2026-12-02T07:54:00Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
