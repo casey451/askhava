@@ -698,6 +698,9 @@ fn v03_splitter_callback_controls() {
         "Zelda 12 Test St 928-555-0142 / 555-0143",
         "Zelda 9285550142 12 Test St",
         "Zelda 12 Test St 555-0142",
+        "Zelda 12 Test St Apt 4 555-0142",
+        "Zelda 12 Test St Unit 12 555-0142",
+        "Zelda 555-0142 12 Test St",
     ] {
         assert!(split_name_address(raw).is_none());
     }
@@ -705,12 +708,38 @@ fn v03_splitter_callback_controls() {
         "12 Test St Unit 12 86403",
         "12345 Test St",
         "12 Test St AZ 86403-1234",
+        "12 Test St Apt 12 86403-1234",
+        "12 Test St Unit 5 86403-1234",
     ] {
         let raw = format!("Zelda {address}");
         assert_eq!(
             split_name_address(&raw),
             Some(("Zelda".to_owned(), address.to_owned()))
         );
+    }
+}
+
+/// V03 boundaries (D-6385): the nearest phone and the nearest address on each side of the rule.
+#[test]
+fn v03_phone_shaped_boundaries() {
+    use askhava_privacy::api::phone_shaped;
+    for phone in [
+        "+1 928 555 0142",
+        "928555-0142",
+        "12-555-0142",
+        "Apt 403 555-0142",
+        "555 0142",
+        "928 5550142",
+    ] {
+        assert!(phone_shaped(phone), "missed {phone}");
+    }
+    for address in [
+        "12 Test St Apt 123 86403-1234",
+        "12 Test St 86403 1234",
+        "Unit 1234 86403",
+        "Apt 4 555 01420",
+    ] {
+        assert!(!phone_shaped(address), "flagged {address}");
     }
 }
 
