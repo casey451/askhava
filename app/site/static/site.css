@@ -215,24 +215,10 @@ li a {
 
 .skip-link {
   display: inline-block;
-  position: absolute;
-  inset-inline-start: 12px;
-  top: -100px;
-  z-index: 10;
-  box-sizing: border-box;
-  max-width: calc(100% - 24px);
-  min-height: 44px;
-  padding: 10px 16px;
-  border: 2px solid var(--ink);
-  border-radius: 10px;
-  background: var(--surface);
-  color: var(--ink);
+  margin: 4px 20px;
   font-size: 16px;
   line-height: 24px;
-  font-weight: 700;
 }
-
-.skip-link:focus { top: 8px; }
 
 .site-banner {
   background: var(--band);
