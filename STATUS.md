@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-02T11:41:45Z by runner 7defeb2e1b5a (actions).
+Updated 2026-12-02T11:48:08Z by runner 7defeb2e1b5a (actions).
 
 **Building: T862 in progress since 10:48Z; 752 of 910 done; week 78% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-02T11:41:45Z by runner 7defeb2e1b5a (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T862 claimed 10:48Z, lease until 14:41Z
 - **Week:** 78% used, 38.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:10Z, 31 min before this update
+- **Last run:** 11:41Z, 6 min before this update
 - **Keeper:** last ran 10:20Z, next wake 10:40Z
 
 ## Needs attention
@@ -46,7 +46,6 @@ Updated 2026-12-02T11:41:45Z by runner 7defeb2e1b5a (actions).
 | T893 | intake: the web page's ZIP step checks the chat session befo | done | 1 | 51 min | 13:34Z |  |
 | T941 | tests: J3's safe-mode STOP step counts opt-outs and confirma | done | 2 | 64 min | 12:57Z | PLAN GAP: outside ownership: kit/prompts/T941.md. The T941 edit rewrites tests/e2e/j3.ts:323 (`const mark = psql("SELECT |
 | T893 | intake: the web page's ZIP step checks the chat session befo | resync | 1 | 64 min | 12:29Z |  |
-| T912 | intake: the INT-038 age check reads every own-school and gra | done | 2 | 66 min | 11:44Z | Reviewer 2 on head 0388b99f3b32010b00b3deafbf63b7522e3e9132 ended FINDINGS: / 1. app/intake/src/age_school.rs:87: a clau |
 
 ### Plan and harness merges on main
 - 04:27Z Plan: IMPL-D parts 2-3 pointers (D-6376); T932 close-on-drop lock guard (D-6377) (#1691)
@@ -62,7 +61,6 @@ Updated 2026-12-02T11:41:45Z by runner 7defeb2e1b5a (actions).
 - 19:55Z Plan: T862 a5 (D-6322); Gate C tasks, CI speed, DRAFTS-18 (D-6323); four lanes (D-6324) (#1663)
 - 17:45Z Plan: T849 a9 (D-6303); TESTS-CALLS and review rulings (D-6304); PF-NEXT8J (D-6305); PF-NEXT8K (D-6311) (#1656)
 - 12:54Z Plan: PF-NEXT8I fixes, T862 allowlist, T923 finish plan, STEPUP closed (D-6292 to D-6297) (#1649)
-- 11:44Z Plan: T941 cites the J3 test, not the line it rewrites (D-6286) (#1646)
 
 ## Progress (requirements verified)
 
