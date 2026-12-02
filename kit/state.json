@@ -128561,7 +128561,7 @@
     "T758",
     "T922"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 1,
    "slug": "page-timing-safety",
    "type": "build",
@@ -128602,8 +128602,8 @@
      "note": "worker returned; done: T873 built and committed, crate tests green; next: hand in over_budget; tests: intake 888 pass, web_timing_safety 10 pass, prehandin not run; turns: n/a"
     }
    ],
-   "reason": "over budget: T873: built and committed (317763ae58 on 90a4fb4e70): migration 0219 warned_by, page variants in service.rs, consent guard in match_reply, refused-911 hold with High alert and retry task, hold_911 page variant, docs D-6441..6445. Tests run: askhava-intake 888 pass; web_timing_safety 10 pass; architecture_migrations 7 pass; clippy clean on first commit; check_code_docs 0 problems. NOT run (budget stop): prehandin.sh, prehandin.sh --ally (migration changed), full integration suite, clippy on second commit. Unproven integration tests that query intake.emergency_event: emergency_flow, check_in_911; split the task or fix the plan, then run `python3 -m runner --requeue T873 --plan-fix D-### --reason \"...\"` (D-6028)",
-   "last_failure": "T873: built and committed (317763ae58 on 90a4fb4e70): migration 0219 warned_by, page variants in service.rs, consent guard in match_reply, refused-911 hold with High alert and retry task, hold_911 page variant, docs D-6441..6445. Tests run: askhava-intake 888 pass; web_timing_safety 10 pass; architecture_migrations 7 pass; clippy clean on first commit; check_code_docs 0 problems. NOT run (budget stop): prehandin.sh, prehandin.sh --ally (migration changed), full integration suite, clippy on second commit. Unproven integration tests that query intake.emergency_event: emergency_flow, check_in_911, intake_order_timing, inbound_text_retry, suspension_mode, task_registry, schema_grants, app/server/tests/name_address_answer.rs. Owned files about 1400 changed lines vs 550 budget. No reviewer ran.",
+   "reason": null,
+   "last_failure": "T873: built and committed (317763ae58 on 90a4fb4e70): migration 0219 warned_by, page variants in service.rs, consent guard in match_reply, refused-911 hold with High alert and retry task, hold_911 page variant, docs D-6441..6445. Tests run: askhava-intake 888 pass; web_timing_safety 10 pass; architecture_migrations 7 pass; clippy clean on first commit; check_code_docs 0 problems. NOT run (budget stop): prehandin.sh, prehandin.sh --ally (migration changed), full integration suite, clippy on second commit. Unproven integration tests that query intake.emergency_event: emergency_flow, check_in_911, intake_order_timing, inbound_text_retry, suspension_mode, task_registry, schema_grants, app/server/tests/name_address_answer.rs. Owned files about 1400 changed lines vs 550 budget. No reviewer ran.\nre-queued after plan fix D-6414: Attempt 1 built and tested T873 but stopped over budget on its pre-D-6414 prompt; D-6414 moves web_timing_safety.rs to T858 and D-6433 exempts copied tests. Continue from the committed head.",
    "history": [
     {
      "attempt": 1,
@@ -128636,7 +128636,22 @@
     "attempt": 1,
     "kind": "blocked",
     "at": "2026-12-02T22:50:19Z"
-   }
+   },
+   "requeues": [
+    {
+     "at": "2026-12-02T23:30:36Z",
+     "reason": "Attempt 1 built and tested T873 but stopped over budget on its pre-D-6414 prompt; D-6414 moves web_timing_safety.rs to T858 and D-6433 exempts copied tests. Continue from the committed head.",
+     "by": "manual-7e714e7c4e83",
+     "was": "over budget: T873: built and committed (317763ae58 on 90a4fb4e70): migration 0219 warned_by, page variants in service.rs, consent guard in match_reply, refused-911 hold with High alert and retry task, hold_911 page variant, docs D-6441..6445. Tests run: askhava-intake 888 pass; web_timing_safety 10 pass; architecture_migrations 7 pass; clippy clean on first commit; check_code_docs 0 problems. NOT run (budget stop): prehandin.sh, prehandin.sh --ally (migration changed), full integration suite, clippy on second commit. Unproven integration tests that query intake.emergency_event: emergency_flow, check_in_911; split the task or fix the plan, then run `python3 -m runner --requeue T873 --plan-fix D-### --reason \"...\"` (D-6028)",
+     "attempts": 1,
+     "plan_fix": "D-6414",
+     "plan_since": "2026-12-02T22:19:17Z",
+     "plan_base": "ee47c3b999ec57b9e5515bf613fadb4af7ecd00f",
+     "plan_head": "226e19a78370db3f46e98632b4a59927e511770f",
+     "plan_then": "cb575fd6543d87462658a147f6442a98de2aab8a2b0e22b47f72855212d41719",
+     "plan_now": "83a77b106bb673541cbac810aeb42c53f4d01650f53d023d364a81bdc66d1675"
+    }
+   ]
   },
   {
    "id": "T874",
@@ -149680,7 +149695,7 @@
    }
   }
  },
- "updated_at": "2026-12-02T23:30:20Z",
+ "updated_at": "2026-12-02T23:30:36Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
