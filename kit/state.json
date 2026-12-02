@@ -126906,6 +126906,11 @@
      "at": "2026-12-02T20:09:57Z",
      "attempt": 1,
      "note": "fix lint; done: split check_code_inner, homeowner lock fence, clippy clean; next: tests, docs, copy; tests: running; turns: 40"
+    },
+    {
+     "at": "2026-12-02T20:26:00Z",
+     "attempt": 1,
+     "note": "tests and docs; done: fence test, docs, decision D-6421, copy panel rewrite; next: crate tests, commit, prehandin; tests: web_dispatch_zip 17 pass, intake 886 pass; turns: 80"
     }
    ]
   },
@@ -148967,7 +148972,7 @@
    }
   }
  },
- "updated_at": "2026-12-02T20:25:28Z",
+ "updated_at": "2026-12-02T20:26:00Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -149065,7 +149070,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "934c366b7c48d5ecab8e78f80027e9944a14250e",
+ "runner_sha": "1a1a8ac5c51a8af31b39a78672a7e224c5fe6736",
  "starter": "actions",
  "smoke_runs": [
   {
