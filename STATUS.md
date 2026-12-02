@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-02T05:02:42Z by runner 78c5da6d19d6 (actions).
+Updated 2026-12-02T05:23:54Z by runner 3c3604f104d8 (actions).
 
 **Building: T990 in progress since 04:09Z; 747 of 910 done; week 77% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-02T05:02:42Z by runner 78c5da6d19d6 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T990 claimed 04:09Z, lease until 08:02Z
 - **Week:** 77% used, 39.3M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:01Z, 1 min before this update
+- **Last run:** 05:03Z, 20 min before this update
 - **Keeper:** last ran 04:33Z, next wake 07:25Z
 
 ## Needs attention
@@ -54,7 +54,6 @@ Updated 2026-12-02T05:02:42Z by runner 78c5da6d19d6 (actions).
 | T938 | portals: CR-PORTALS P04, owner sign-in and step-up never wai | done | 1 | 56 min | 06:24Z |  |
 | T915 | Harness: signed synthetic MMS and a worker fetch confined to | done | 1 | 53 min | 06:03Z |  |
 | T849 | server: the e2e web binary serves J1/J2 business time from t | BLOCKED | 7 | 26 min | 05:39Z |  |
-| T923 | messaging and intake: CR-TEXT-RULES send-path and quiet-hour | BLOCKED | 1 | 39 min | 05:15Z |  |
 
 ### Plan and harness merges on main
 - 04:27Z Plan: IMPL-D parts 2-3 pointers (D-6376); T932 close-on-drop lock guard (D-6377) (#1691)
@@ -74,7 +73,6 @@ Updated 2026-12-02T05:02:42Z by runner 78c5da6d19d6 (actions).
 - 08:55Z Plan: T919 re-planned after attempt 4's review (boundary pins); T912 runs first (D-6275) (#1641)
 - 05:58Z Plan: T941 counts J3's STOP by delta; T849 waits for it (D-6254) (#1636)
 - 05:49Z Plan: T940 turns the Spanish switch on in three pick tests; T923 waits for it (D-6253) (#1635)
-- 05:16Z Plan: T919 narrowed, T934, T925 V05, PF-NEXT8G/H, CR-PORTALS T935-T939 (D-6237 to D-6240, D-6246) (#1630)
 
 ## Progress (requirements verified)
 
