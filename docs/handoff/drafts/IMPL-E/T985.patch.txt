@@ -1,0 +1,472 @@
+diff --git a/.sqlx/query-acaecac0da51837ebf017a587bcd94cf1aa20e21d251715df8557c21079d492c.json b/.sqlx/query-8b82d592fb53195723d93590e1055d8ddf90f415cc29d699238584e49145a1a6.json
+similarity index 59%
+rename from .sqlx/query-acaecac0da51837ebf017a587bcd94cf1aa20e21d251715df8557c21079d492c.json
+rename to .sqlx/query-8b82d592fb53195723d93590e1055d8ddf90f415cc29d699238584e49145a1a6.json
+index 3ad37fc..cc555d3 100644
+--- a/.sqlx/query-acaecac0da51837ebf017a587bcd94cf1aa20e21d251715df8557c21079d492c.json
++++ b/.sqlx/query-8b82d592fb53195723d93590e1055d8ddf90f415cc29d699238584e49145a1a6.json
+@@ -1,6 +1,6 @@
+ {
+   "db_name": "PostgreSQL",
+-  "query": "WITH t AS (SELECT * FROM ai.provider_terms ORDER BY id DESC LIMIT 1),\n           d AS (SELECT (now() AT TIME ZONE 'America/Phoenix')::date AS today)\n        SELECT EXISTS (SELECT 1 FROM t) AS \"terms!\",\n          COALESCE((SELECT inputs_not_used_for_training FROM t), false) AS \"training_free!\",\n          COALESCE((SELECT flagged_retention_days IS NOT NULL FROM t), false) AS \"flagged!\",\n          COALESCE((SELECT spend_limit_cents <= 3 * expected_monthly_cents FROM t), false) AS \"spend!\",\n          COALESCE((SELECT p.has_ai018_sentence FROM ai.privacy_policy_version p, d\n            WHERE p.effective_on <= d.today ORDER BY p.effective_on DESC, p.recorded_at DESC\n            LIMIT 1), false) AS \"policy!\",\n          COALESCE((SELECT t.zero_retention_signed_on <= d.today FROM t, d), false)\n            AS \"zero_retention!\",\n          COALESCE((SELECT turned_on FROM ai.switch_history ORDER BY seq DESC LIMIT 1), false)\n            AS \"switch_on!\"",
++  "query": "WITH t AS (SELECT * FROM ai.provider_terms ORDER BY id DESC LIMIT 1),\n           d AS (SELECT (now() AT TIME ZONE 'America/Phoenix')::date AS today)\n        SELECT EXISTS (SELECT 1 FROM t, d WHERE t.checked_on <= d.today) AS \"terms!\",\n          COALESCE((SELECT inputs_not_used_for_training FROM t), false) AS \"training_free!\",\n          COALESCE((SELECT flagged_retention_days IS NOT NULL FROM t), false) AS \"flagged!\",\n          COALESCE((SELECT spend_limit_cents <= 3 * expected_monthly_cents FROM t), false) AS \"spend!\",\n          COALESCE((SELECT p.has_ai018_sentence FROM ai.privacy_policy_version p, d\n            WHERE p.effective_on <= d.today ORDER BY p.effective_on DESC, p.recorded_at DESC\n            LIMIT 1), false) AS \"policy!\",\n          COALESCE((SELECT t.zero_retention_signed_on <= d.today FROM t, d), false)\n            AS \"zero_retention!\",\n          COALESCE((SELECT turned_on FROM ai.switch_history ORDER BY seq DESC LIMIT 1), false)\n            AS \"switch_on!\"",
+   "describe": {
+     "columns": [
+       {
+@@ -59,5 +59,5 @@
+       null
+     ]
+   },
+-  "hash": "acaecac0da51837ebf017a587bcd94cf1aa20e21d251715df8557c21079d492c"
++  "hash": "8b82d592fb53195723d93590e1055d8ddf90f415cc29d699238584e49145a1a6"
+ }
+diff --git a/app/ai/NOTES.md b/app/ai/NOTES.md
+index dc94566..cd3715a 100644
+--- a/app/ai/NOTES.md
++++ b/app/ai/NOTES.md
+@@ -58,3 +58,4 @@
+ - [OPS-008] (task 475) `health_figures.rs` (D-3753, D-3950): `ai_figures` counts `ai.call_stat` calls in the window (not `daily_cap`) and errors (not `ok`, not `daily_cap`), as `weekly_counts` does; the crate now depends on `jiff` and `jiff-sqlx` for the window.
+ - [AI-008 AI-018 SEC-006] (task 737) `checklist.rs`: `record_provider_terms` and `record_policy_version` insert one row each with one IDs-only `Actor::Owner` audit row in one transaction (`ai.provider_terms_recorded`, subject `from_u64_pair(0, id)`; `ai.privacy_policy_recorded`, subject `Uuid::nil()`, no version text); a repeated version is `ChecklistError::Duplicate`. `switch.rs` adds read-only `missing_records` (all gaps in gate order, plus switch on).
+ - [AI-008] (task 737) `switch.rs`: `zero_retention_in_force(db)` is a read-only sibling of `missing_records` from the same `readiness` read: true while the newest terms row's zero-retention date is on or before today in Arizona, so live AI runs whatever the switch says (D-841, D-5690); `owner_ai_page` uses it.
++- [AI-008 SEC-006] (task 985) `record_provider_terms` rejects future Arizona checked_on before writes; `readiness` checks only the newest row, without changing the independent signed zero-retention gate. Tests: `owner_o05_future_terms`, `terms_date_rolls_over_at_arizona_midnight`.
+diff --git a/app/ai/src/checklist.rs b/app/ai/src/checklist.rs
+index 5f0d961..b3f9e0c 100644
+--- a/app/ai/src/checklist.rs
++++ b/app/ai/src/checklist.rs
+@@ -8,7 +8,9 @@
+ //! gate's read. The terms' audit subject is the new row's bigint ID as `from_u64_pair(0, id)`;
+ //! the policy's text key goes nowhere near the audit row, whose subject is `Uuid::nil()`.
+ 
++use askhava_core::api::arizona_time;
+ use askhava_ops::api::{Actor, AuditEntry, Change, audit};
++use jiff::Timestamp;
+ use jiff::civil::Date;
+ use sqlx::types::Uuid;
+ use sqlx::{Connection, PgConnection};
+@@ -60,6 +62,9 @@ pub enum ChecklistError {
+     /// A policy version with this name is already recorded; nothing changed.
+     #[error("this policy version is already recorded")]
+     Duplicate,
++    /// The terms were checked after today in Arizona (AI-008).
++    #[error("the terms check date is in the future")]
++    FutureCheckedOn,
+     /// The database refused or dropped a statement; nothing changed.
+     #[error("the ai checklist statement failed")]
+     Database,
+@@ -73,12 +78,13 @@ fn store<E>(_: E) -> ChecklistError {
+ ///
+ /// # Errors
+ ///
+-/// [`ChecklistError::Database`]; nothing is stored then.
++/// [`ChecklistError::FutureCheckedOn`] or [`ChecklistError::Database`]; nothing is stored then.
+ pub async fn record_provider_terms(
+     db: &mut PgConnection,
+     terms: &ProviderTerms,
+     owner: Uuid,
+ ) -> Result<(), ChecklistError> {
++    validate_checked_on(terms.checked_on, Timestamp::now())?;
+     let mut tx = db.begin().await.map_err(store)?;
+     let id = sqlx::query_scalar!(
+         "INSERT INTO ai.provider_terms (terms_url, checked_on, inputs_not_used_for_training, \
+@@ -147,3 +153,31 @@ async fn audited(
+     };
+     audit(tx, &entry).await.map(drop).map_err(store)
+ }
++
++/// AI-008: the evidence date may be today in Arizona or any earlier date.
++fn validate_checked_on(checked_on: Date, now: Timestamp) -> Result<(), ChecklistError> {
++    if checked_on > arizona_time(now).date() {
++        return Err(ChecklistError::FutureCheckedOn);
++    }
++    Ok(())
++}
++
++#[cfg(test)]
++mod tests {
++    use super::{ChecklistError, validate_checked_on};
++    use jiff::{Timestamp, civil::Date};
++
++    #[test]
++    fn terms_date_rolls_over_at_arizona_midnight() {
++        let day: Date = "2026-11-24".parse().expect("day");
++        let before: Timestamp = "2026-11-24T06:59:59Z".parse().expect("instant");
++        let midnight: Timestamp = "2026-11-24T07:00:00Z".parse().expect("instant");
++        assert_eq!(
++            validate_checked_on(day, before),
++            Err(ChecklistError::FutureCheckedOn)
++        );
++        assert_eq!(validate_checked_on(day, midnight), Ok(()));
++        let later = "2026-11-25T07:00:00Z".parse().expect("later");
++        assert_eq!(validate_checked_on(day, later), Ok(()));
++    }
++}
+diff --git a/app/ai/src/switch.rs b/app/ai/src/switch.rs
+index 4327909..bf9eaaf 100644
+--- a/app/ai/src/switch.rs
++++ b/app/ai/src/switch.rs
+@@ -31,7 +31,7 @@ pub enum AiMode {
+ /// The first thing the switch still needs before it may turn on (AI-008, D-412, D-492).
+ #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+ pub enum Missing {
+-    /// No provider-terms row is recorded.
++    /// No provider-terms row is recorded, or the newest has a future check date.
+     Terms,
+     /// The recorded terms do not say API inputs are not used for training.
+     TrainingFree,
+@@ -96,11 +96,12 @@ impl Readiness {
+     }
+ }
+ 
++/// AI-008: the newest terms must have been checked by today in Arizona.
+ async fn readiness(db: &mut PgConnection) -> Result<Readiness, AiError> {
+     let r = sqlx::query!(
+         r#"WITH t AS (SELECT * FROM ai.provider_terms ORDER BY id DESC LIMIT 1),
+            d AS (SELECT (now() AT TIME ZONE 'America/Phoenix')::date AS today)
+-        SELECT EXISTS (SELECT 1 FROM t) AS "terms!",
++        SELECT EXISTS (SELECT 1 FROM t, d WHERE t.checked_on <= d.today) AS "terms!",
+           COALESCE((SELECT inputs_not_used_for_training FROM t), false) AS "training_free!",
+           COALESCE((SELECT flagged_retention_days IS NOT NULL FROM t), false) AS "flagged!",
+           COALESCE((SELECT spend_limit_cents <= 3 * expected_monthly_cents FROM t), false) AS "spend!",
+diff --git a/app/portals/NOTES.md b/app/portals/NOTES.md
+index ec17e19..f846b4c 100644
+--- a/app/portals/NOTES.md
++++ b/app/portals/NOTES.md
+@@ -475,3 +475,4 @@
+ - [FEE-011 FEE-014] (task 929) D-6265: `confirm_pay::store_reported` reads the card through `ApprovalSecret::read_card_with_fingerprint` and, for a new or changed card, records its fingerprint (`card_key`, `payments::record_card_fingerprint`) before storing; a key not recorded means the card is not stored. The default trait body gives no fingerprint. Tests: `tests/integration/tests/card_fingerprint_free_win.rs`.
+ - [SEC-004] (task 849) D-5903: `run_session_sweep_on(pool, task, (schedule_now, cutoff_now))` schedules the next sweep from `schedule_now` and deletes sessions expired a day before `cutoff_now`; `run_session_sweep_at` passes one instant to both; the worker passes `(now(), real_now())`.
+ - [BIZ-051 SEC-004] (task 931) D-6358, C06: `business_principal` and `open_link` refuse a business whose status is `removed` (`businesses::api::business_not_left`); `start` takes `use_link_of_staying` (business `FOR SHARE` via `lock_business_not_left`, then `use_link`) and `mail_link` takes `admit_staying` (same lock, then `admit_link`), leaving's lock order; guarded by `tests/integration/tests/left_business_sign_in.rs`.
++- [AI-008 A11Y-030] (task 985) `owner_ai_switch::terms` maps `ChecklistError::FutureCheckedOn` to the checked_on field error, retaining form values; policy duplicate behavior is unchanged.
+diff --git a/app/portals/src/owner_ai_switch.rs b/app/portals/src/owner_ai_switch.rs
+index 32aa710..b39fa07 100644
+--- a/app/portals/src/owner_ai_switch.rs
++++ b/app/portals/src/owner_ai_switch.rs
+@@ -294,10 +294,16 @@ async fn terms(conn: &mut PgConnection, form: &TermsForm, owner: sqlx::types::Uu
+         Ok(terms) => terms,
+         Err(errors) => return Ok(Err(errors)),
+     };
+-    record_provider_terms(conn, &terms, owner)
+-        .await
+-        .map_err(|_| OwnerToolError::Database)?;
+-    Ok(Ok("The provider's terms are recorded."))
++    match record_provider_terms(conn, &terms, owner).await {
++        Ok(()) => Ok(Ok("The provider's terms are recorded.")),
++        Err(ChecklistError::FutureCheckedOn) => Ok(Err(vec![(
++            "checked_on",
++            "Enter today's date or an earlier date.".to_owned(),
++        )])),
++        Err(ChecklistError::Database | ChecklistError::Duplicate) => {
++            Err(OwnerToolError::Database)
++        }
++    }
+ }
+ 
+ async fn policy(conn: &mut PgConnection, form: &PolicyForm, owner: sqlx::types::Uuid) -> Made {
+@@ -311,7 +317,9 @@ async fn policy(conn: &mut PgConnection, form: &PolicyForm, owner: sqlx::types::
+             let why = "That version name is already recorded. Use a new one.";
+             Ok(Err(vec![("version", why.to_owned())]))
+         }
+-        Err(ChecklistError::Database) => Err(OwnerToolError::Database),
++        Err(ChecklistError::Database | ChecklistError::FutureCheckedOn) => {
++            Err(OwnerToolError::Database)
++        }
+     }
+ }
+ 
+diff --git a/app/server/tests/owner_o05_future_terms.rs b/app/server/tests/owner_o05_future_terms.rs
+new file mode 100644
+index 0000000..1fe0c16
+--- /dev/null
++++ b/app/server/tests/owner_o05_future_terms.rs
+@@ -0,0 +1,282 @@
++//! CR-OWNER O05; tests-first, no task ID assigned; TD-AI-32, AI-008, AI-018, SEC-006; D-412, D-492, D-5534. Fake data only.
++
++use std::collections::BTreeMap;
++use std::net::{IpAddr, Ipv4Addr, SocketAddr};
++
++use askhava_ai::api::{AiMode, ai_mode};
++use askhava_core::api::{Environment, MIGRATOR};
++use askhava_portals::api::{
++    CookieJar, OwnerAuth, SecondFactor, bootstrap_owner, csrf_token, owner_sign_in,
++};
++use askhava_server::{RouterParts, build_router};
++use axum::Router;
++use axum::body::{Body, to_bytes};
++use axum::extract::ConnectInfo;
++use axum::http::{HeaderMap, HeaderValue, Request, header};
++use hmac::{Hmac, KeyInit, Mac};
++use jiff::tz::{TimeZone, offset};
++use jiff::{SignedDuration, Timestamp};
++use secrecy::ExposeSecret;
++use sha1::Sha1;
++use sqlx::PgPool;
++use totp_rs::Secret;
++use tower::ServiceExt;
++
++const HOST: &str = "askhava.test";
++const TOKEN: &str = "fake-t737-bootstrap-token-0123456789";
++const PASSWORD: &str = "fake t737 owner pass phrase";
++const TERMS: &str = "/owner/ai/terms";
++const POLICY: &str = "/owner/ai/policy";
++const SWITCH: &str = "/owner/ai/switch";
++type Jar = BTreeMap<String, String>;
++
++struct World {
++    app: Router,
++    pool: PgPool,
++    secret: Vec<u8>,
++}
++
++/// Test fixture helper.
++async fn world(pool: &PgPool) -> World {
++    let mut db = pool.acquire().await.expect("db");
++    let enrolment = bootstrap_owner(&mut db, Some(TOKEN), PASSWORD, Timestamp::now()).await;
++    let base32 = enrolment.expect("bootstrap").totp_secret;
++    let secret = Secret::try_from_base32(base32.expose_secret()).expect("base32");
++    let parts = RouterParts::from((None, None, None, None));
++    World {
++        app: build_router(pool.clone(), Router::new(), parts),
++        pool: pool.clone(),
++        secret: secret.as_bytes().to_vec(),
++    }
++}
++
++/// RFC 6238's 6-digit SHA-1 code for `secret` at `at`.
++fn totp_code(secret: &[u8], at: Timestamp) -> String {
++    let step = u64::try_from(at.as_second() / 30).expect("step");
++    let mut mac = <Hmac<Sha1> as KeyInit>::new_from_slice(secret).expect("key");
++    mac.update(&step.to_be_bytes());
++    let hash = mac.finalize().into_bytes();
++    let offset = usize::from(hash[19] & 0x0f);
++    let word = u32::from_be_bytes(hash[offset..offset + 4].try_into().expect("four bytes"));
++    format!("{:06}", (word & 0x7fff_ffff) % 1_000_000)
++}
++
++/// The owner signed in at `at` with a TOTP code: the factor is fresh for 5 minutes from `at`.
++async fn owner_at(w: &World, at: Timestamp) -> Jar {
++    let mut db = w.pool.acquire().await.expect("db");
++    let code = totp_code(&w.secret, at);
++    let auth = OwnerAuth::new("askhava.test", "https://askhava.test").expect("party");
++    let factor = (PASSWORD, SecondFactor::Totp(&code));
++    let jar = owner_sign_in(&mut db, CookieJar::new(), factor, &auth, at).await;
++    let jar = jar.expect("owner signed in");
++    jar.iter()
++        .map(|c| (c.name().to_owned(), c.value().to_owned()))
++        .collect()
++}
++
++/// Test fixture helper.
++fn cookies(jar: &Jar) -> String {
++    let all: Vec<String> = jar.iter().map(|(k, v)| format!("{k}={v}")).collect();
++    all.join("; ")
++}
++
++/// Test fixture helper.
++fn csrf(jar: &Jar) -> String {
++    let mut headers = HeaderMap::new();
++    let value = HeaderValue::from_str(&cookies(jar)).expect("cookie");
++    headers.insert(header::COOKIE, value);
++    csrf_token(&CookieJar::from_headers(&headers)).unwrap_or_default()
++}
++
++/// A same-origin request with `jar`'s cookies; its status and body, after asserting `no-store`.
++async fn send(w: &World, (method, path): (&str, &str), jar: &Jar, body: String) -> (u16, String) {
++    let mut request = Request::builder()
++        .method(method)
++        .uri(path)
++        .header(header::HOST, HOST)
++        .header(header::ORIGIN, format!("https://{HOST}"))
++        .header("sec-fetch-site", "same-origin")
++        .header(header::COOKIE, cookies(jar))
++        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
++        .body(Body::from(body))
++        .expect("request");
++    let peer = SocketAddr::new(IpAddr::V4(Ipv4Addr::new(203, 0, 113, 9)), 40_000);
++    request.extensions_mut().insert(ConnectInfo(peer));
++    let response = w.app.clone().oneshot(request).await.expect("response");
++    let cache = response.headers().get(header::CACHE_CONTROL).cloned();
++    assert!(
++        cache.is_some_and(|v| v.to_str().is_ok_and(|s| s.contains("no-store"))),
++        "{path} no-store"
++    );
++    let status = response.status().as_u16();
++    let bytes = to_bytes(response.into_body(), 1 << 20).await.expect("body");
++    (status, String::from_utf8_lossy(&bytes).into_owned())
++}
++
++/// Test fixture helper.
++async fn post(w: &World, path: &str, jar: &Jar, fields: &str) -> (u16, String) {
++    let body = format!("csrf={}&{fields}", csrf(jar));
++    send(w, ("POST", path), jar, body).await
++}
++
++/// Test fixture helper.
++async fn live_mode(w: &World) -> AiMode {
++    let mut db = w.pool.acquire().await.expect("db");
++    ai_mode(&mut db, Environment::Live).await.expect("mode")
++}
++
++/// Today in Arizona (UTC-7, no daylight time), as the gate reads it.
++fn today() -> String {
++    let arizona = TimeZone::fixed(offset(-7));
++    Timestamp::now().to_zoned(arizona).date().to_string()
++}
++
++/// Test fixture helper.
++fn good_terms() -> String {
++    format!(
++        "url=https%3A%2F%2Fprovider.example%2Fterms&checked_on={}&training=yes&retention_days=30\
++         &flagged_days=730&spend_limit=60&expected_cost=20&zero_retention_on=",
++        today()
++    )
++}
++
++/// Arizona tomorrow, calculated in the same zone as readiness.
++fn tomorrow() -> String {
++    let zone = TimeZone::fixed(offset(-7));
++    (Timestamp::now() + SignedDuration::from_hours(24)).to_zoned(zone).date().to_string()
++}
++
++/// Valid current terms and policy allow the normal switch.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn o05_today_terms_allow_ai(pool: PgPool) {
++    let w = world(&pool).await;
++    let jar = owner_at(&w, Timestamp::now()).await;
++    assert_eq!(post(&w, TERMS, &jar, &good_terms()).await.0, 200);
++    let policy = format!("version=2026-fake.1&effective_on={}&ai018=yes", today());
++    assert_eq!(post(&w, POLICY, &jar, &policy).await.0, 200);
++    assert_eq!(post(&w, SWITCH, &jar, "to=on").await.0, 200);
++    assert_eq!(live_mode(&w).await, AiMode::Ai);
++}
++
++/// A future check cannot be recorded by the owner and cannot qualify the switch.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn o05_future_terms_form_refused(pool: PgPool) {
++    let w = world(&pool).await;
++    let jar = owner_at(&w, Timestamp::now()).await;
++    let policy = format!("version=2026-fake.1&effective_on={}&ai018=yes", today());
++    assert_eq!(post(&w, POLICY, &jar, &policy).await.0, 200);
++    let terms = good_terms().replace(&format!("checked_on={}", today()), &format!("checked_on={}", tomorrow()));
++    let recorded = post(&w, TERMS, &jar, &terms).await.0;
++    let switched = post(&w, SWITCH, &jar, "to=on").await.0;
++    let mode = live_mode(&w).await;
++    assert_eq!((recorded, switched, mode), (400, 400, AiMode::KeywordOnly));
++}
++
++/// Imported/preexisting future evidence must not enable live AI even if already switched on.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn o05_readiness_rejects_future_stored_terms(pool: PgPool) {
++    let w = world(&pool).await;
++    let jar = owner_at(&w, Timestamp::now()).await;
++    let policy = format!("version=2026-fake.1&effective_on={}&ai018=yes", today());
++    assert_eq!(post(&w, POLICY, &jar, &policy).await.0, 200);
++    assert_eq!(post(&w, TERMS, &jar, &good_terms()).await.0, 200);
++    assert_eq!(post(&w, SWITCH, &jar, "to=on").await.0, 200);
++    sqlx::query("INSERT INTO ai.provider_terms (terms_url, checked_on, inputs_not_used_for_training, retention_days, flagged_retention_days, spend_limit_cents, expected_monthly_cents) VALUES ('https://provider.example.invalid/terms', (now() AT TIME ZONE 'America/Phoenix')::date + 1, true, 30, 730, 6000, 2000)").execute(&pool).await.expect("future legacy row");
++    assert_eq!(live_mode(&w).await, AiMode::KeywordOnly);
++}
++
++/// Future-only privacy policy remains a refusal case.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn o05_future_policy_is_refused(pool: PgPool) {
++    let w = world(&pool).await;
++    let jar = owner_at(&w, Timestamp::now()).await;
++    let policy = format!("version=2026-fake.1&effective_on={}&ai018=yes", tomorrow());
++    assert_eq!(post(&w, POLICY, &jar, &policy).await.0, 200);
++    assert_eq!(post(&w, TERMS, &jar, &good_terms()).await.0, 200);
++    assert_eq!(post(&w, SWITCH, &jar, "to=on").await.0, 400);
++    assert_eq!(live_mode(&w).await, AiMode::KeywordOnly);
++}
++
++/// Current policy but no training exclusion remains a refusal case.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn o05_missing_training_is_refused(pool: PgPool) {
++    let w = world(&pool).await;
++    let jar = owner_at(&w, Timestamp::now()).await;
++    let current = format!("version=2026-fake.2&effective_on={}&ai018=yes", today());
++    assert_eq!(post(&w, POLICY, &jar, &current).await.0, 200);
++    assert_eq!(post(&w, TERMS, &jar, &good_terms().replace("training=yes", "training=no")).await.0, 200);
++    assert_eq!(post(&w, SWITCH, &jar, "to=on").await.0, 400);
++    assert_eq!(live_mode(&w).await, AiMode::KeywordOnly);
++}
++
++
++/// A future write is rejected even when bypassing the served form (AI-008, SEC-006).
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn o05_direct_future_terms_leave_no_record_or_audit(pool: PgPool) {
++    use askhava_ai::api::{ChecklistError, ProviderTerms, record_provider_terms};
++    let _w = world(&pool).await;
++    let mut db = pool.acquire().await.expect("db");
++    let owner: sqlx::types::Uuid = sqlx::query_scalar("SELECT id FROM portals.owner")
++        .fetch_one(&mut *db)
++        .await
++        .expect("owner");
++    let terms = ProviderTerms {
++        url: "https://provider.example/terms".to_owned(),
++        checked_on: tomorrow().parse().expect("tomorrow"),
++        training_free: true,
++        retention_days: 30,
++        flagged_retention_days: 730,
++        spend_limit_cents: 6000,
++        expected_monthly_cents: 2000,
++        zero_retention_signed_on: None,
++    };
++    let result = record_provider_terms(&mut db, &terms, owner).await;
++    assert_eq!(result, Err(ChecklistError::FutureCheckedOn));
++    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM ai.provider_terms")
++        .fetch_one(&mut *db)
++        .await
++        .expect("terms");
++    assert_eq!(count, 0);
++    let audit: i64 = sqlx::query_scalar(
++        "SELECT count(*) FROM ops.audit_log WHERE action = 'ai.provider_terms_recorded'",
++    )
++    .fetch_one(&mut *db)
++    .await
++    .expect("audit");
++    assert_eq!(audit, 0);
++}
++
++/// A legacy future check date does not defeat a qualifying signed exception (AI-008).
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn o05_signed_exception_remains_independent(pool: PgPool) {
++    let w = world(&pool).await;
++    sqlx::query("INSERT INTO ai.provider_terms (terms_url, checked_on, inputs_not_used_for_training, retention_days, flagged_retention_days, spend_limit_cents, expected_monthly_cents, zero_retention_signed_on) VALUES ('https://provider.example/terms', (now() AT TIME ZONE 'America/Phoenix')::date + 1, true, 30, 730, 6000, 2000, (now() AT TIME ZONE 'America/Phoenix')::date)")
++        .execute(&pool).await.expect("legacy signed row");
++    assert_eq!(live_mode(&w).await, AiMode::Ai);
++}
++
++/// Served rejection is a checked_on field error with no terms or audit row (AI-008).
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn o05_future_form_leaves_no_record_or_audit(pool: PgPool) {
++    let w = world(&pool).await;
++    let jar = owner_at(&w, Timestamp::now()).await;
++    let terms = good_terms().replace(
++        &format!("checked_on={}", today()),
++        &format!("checked_on={}", tomorrow()),
++    );
++    let (status, body) = post(&w, TERMS, &jar, &terms).await;
++    assert_eq!(status, 400);
++    assert!(body.contains("href=\"#checked_on\""));
++    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM ai.provider_terms")
++        .fetch_one(&pool)
++        .await
++        .expect("terms");
++    assert_eq!(count, 0);
++    let audit: i64 = sqlx::query_scalar(
++        "SELECT count(*) FROM ops.audit_log WHERE action = 'ai.provider_terms_recorded'",
++    )
++    .fetch_one(&pool)
++    .await
++    .expect("audit");
++    assert_eq!(audit, 0);
++}
+diff --git a/docs/decisions.md b/docs/decisions.md
+index 83b1d9f..fb3bb99 100644
+--- a/docs/decisions.md
++++ b/docs/decisions.md
+@@ -3273,3 +3273,5 @@ Casey: "make Ask Hava's existing development blueprint as complete, internally c
+ - **D-5960** Superseded (T862 attempt 4, December 1, 2026): this number's earlier fix-round rule (quote, forward or speech-verb guard) was deleted by D-6292's whole-message allowlist; see D-5957. Kind: build. Source: T862.
+ - **D-6384** Question (plan change, December 2, 2026; number reserved by the runner CLI; D-6378, D-6344, D-6159): Casey, live about 5 am MST: "Can we add another lane? I dont want tokens left over before the reset". The weekly utilization read 0.78 at 11:59Z against the glide line (about 0.762); at one lane it rose about 0.2 points an hour (0.77 at 07:09Z), which would leave about 16% of the week unused at the Dec 3 17:00Z reset; two lanes moved it about 0.58 points an hour on Dec 2 (00:13Z-07:09Z), about 0.95 by the reset. Choice: `lanes` 2 in `kit/runner.json` (pinned in `tests/test_runner_model_window.py`), merged while no lease is live (D-6159). On Casey's word the overseer's 0.90 stop does not apply this week; the runner's own no-claim line at 0.96 stays, and the overseer drops to one lane if a reading reaches 0.93 more than 12 hours before the reset. Reason: Casey's goal of as much stage 5 as possible by the reset with no budget left unused. Changed: `kit/runner.json`, `tests/test_runner_model_window.py`, `docs/decisions.md`, `kit/plan.lock`. Kind: plan. Source: Casey, live; `kit-state` session reading 2026-12-02T11:59:26Z.
+ - **D-6390** Ruling / plan (December 2, 2026; number reserved by the runner CLI; D-6209, D-6221, D-6356): PLAN-OWNER-2 applied (owner-portal review fixes and two UI tasks, all stage 6). Fable, for the owner (Casey: "Have fable make any decisions"), ruled 11:30Z: (1) the home "What needs doing?" form keeps its swap while texting is on (consent design, D-5279), no task; (2) the "What we cover" nav stays on `/coverage` (`docs/copy/site-copy.md`), no task; (3) richer quote cards are stage 6 and presentation only (no fabricated values; arrival order and disclosures kept): T992; (4) the bare 401 page is a stage-6 Gate C blocker (shared layout, axe page state, existing words): T991; Q1 A (T988: a server-generated UUID per rendered expense form, mandatory on POST, durable unique (owner, UUID), an exact replay returns the original result, a changed payload is refused, no amount or vendor dedupe); Q2 A (T985: `checked_on` no later than Arizona today inclusive, future writes rejected, the newest invalid ordinary terms row fails without fallback, no maximum age (AI-008's "current" terms means the newest valid row, not a freshness window), the signed zero-retention exception independent even with a legacy future `checked_on`); Q3 A (T987: OPS-033 same-origin GET acknowledgment only with positive same-origin Fetch Metadata, no prefetch, prerender or HEAD, render first and acknowledge only the newest pre-render row; unknown metadata leaves the reminder eligible). Choice: add T982-T989, T991 and T992 before T242 (ChatGPT's full post-patch package, `docs/handoff/drafts/PLAN-OWNER-2/`, superseding `docs/handoff/drafts/PLAN-OWNER/` except its 0238 migration reservation); T242, T237-T239, T142 and T145 wait for both UI tasks and the owner proof; T550 and T125 report open items without changing stage-5 timing. The overseer narrowed T991's provisional `tests/e2e/` reservation to `tests/a11y/page_states.ts`, added `app/site/src/api.rs` (crates enter through `api`) and the latest open owners of its files (T976, T936, T939, T953) as dependencies, added T944 (latest open owner of `quote_page.html`) to T992 and the spec files its requirement IDs live in to its reads, dropped PICK-011 (token expiry, not a presentation rule) from T992 and four large pattern reads from T991 to keep it under the context limit, added T981 to T986's dependencies and T981, T984 and T986 to T988's (shared `api.rs` owners), added the money review area to T991 (it owns `confirm_pay.rs`), and wired the UI-DRAFTS implementation drafts (`docs/handoff/drafts/UI-DRAFTS/`) as acceptance pointers. No assertion is weakened and nothing is live. Reason: the owner-portal review found seven fixes (two touch refunds, so an Opus review) and two Gate C presentation gaps; stage 5 scope stays frozen. Changed: `kit/tasks.json`, `kit/prompts/` for the touched tasks, `docs/decisions.md`, `docs/for-casey-review.md`, `kit/plan.lock`. Kind: plan. Source: Fable ruling 11:30Z; `docs/handoff/drafts/PLAN-OWNER-2/`, `docs/handoff/drafts/UI-DRAFTS/`.
++
++- **D-6393** Choice (T985, December 2, 2026): AI-008 uses inclusive Arizona today for checked_on at the recording boundary and newest-row readiness. A future newest row cannot enable the normal switch; independently signed zero-retention evidence retains its own date gate. The route maps the typed refusal to checked_on. Kind: build. Source: T985, D-6390.
