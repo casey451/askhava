@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-02T05:27:15Z by runner 78c5da6d19d6 (actions).
+Updated 2026-12-02T05:27:59Z by runner d0e9718f71df (actions).
 
 **Building: T990 in progress since 04:09Z; 748 of 910 done; week 77% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 748 of 910 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T990 claimed 04:09Z, lease until 08:27Z; lane 2: T932 claimed 05:23Z, lease until 08:23Z
+- **Lane:** lane 1: T990 claimed 04:09Z, lease until 08:27Z; lane 2: T932 claimed 05:23Z, lease until 08:27Z
 - **Week:** 77% used, 39.6M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:26Z, 1 min before this update
+- **Last run:** 05:27Z, 0 min before this update
 - **Keeper:** last ran 04:33Z, next wake 07:25Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 8 problem(s) on tasks still to run (+375 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+376 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -121,7 +121,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T990 (lease until 2026-12-02T08:27:15Z)
-- lane 2: T932 (lease until 2026-12-02T08:23:50Z)
+- lane 2: T932 (lease until 2026-12-02T08:27:56Z)
 
 ## Last usage reading
 - {"task": "T931", "at": "2026-12-02T04:30:45Z", "cache_creation_input_tokens": 167914, "output_tokens": 50887, "input_tokens": 168, "cache_read_input_tokens": 6721847}

@@ -135913,7 +135913,13 @@
     6367,
     6368
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-02T05:27:56Z",
+     "attempt": 2,
+     "note": "start; done: read prompt, D-6377, lock code; next: bounded try-lock and close-on-drop guard; tests: not run; turns: 10"
+    }
+   ],
    "reason": null,
    "last_failure": "PLAN GAP: outside ownership: app/core/src/db.rs, app/server/src/inbound_voice.rs\nThe parent-CallSid advisory lock (app/calls/src/models.rs lock_parent) leaks when a turn future is dropped (request timeout or Twilio hangup); D-6343 Q4/N08 require release on every path or a PLAN GAP. No fix inside T932's owned files: vault read refuses inside a transaction, calls only gets a borrowed PgConnection, a claim row needs a marker table (forbidden). Fix needs an after_release hook running pg_advisory_unlock_all() in app/core/src/db.rs::app_pool, or close_on_drop() in app/server/src/inbound_voice.rs, plus a bounded lock wait (lock_timeout) in models.rs. Reviewer 2 confirmed the plan gap. Also: task is over the 450-line budget (about 574 lines, D-6367); overseer should raise budget.lines.\nre-queued after plan fix D-6377: PR #1691 merged: Fable's ruling on the parent-lock leak; T932 owns inbound_voice.rs for a close-on-drop guard and a bounded try-lock wait",
    "history": [
@@ -147283,7 +147289,7 @@
    }
   }
  },
- "updated_at": "2026-12-02T05:27:15Z",
+ "updated_at": "2026-12-02T05:27:59Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -147381,7 +147387,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "78c5da6d19d6bc0c0f7dc7ec90bb86fce1bfbe60",
+ "runner_sha": "d0e9718f71df7346acd7979e419501e7894b602d",
  "starter": "actions",
  "smoke_runs": [
   {
