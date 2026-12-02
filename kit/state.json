@@ -126135,7 +126135,27 @@
      "attempt": 1,
      "note": "T850 review: diff read, validation backstop checked in psql"
     }
-   ]
+   ],
+   "reviewed_sha": "58b63275e763d2b848c082d44625f7e3bceb74f2",
+   "review_lease": {
+    "task": "T850",
+    "session": "actions-46988991399",
+    "expires": "2026-12-03T02:12:21Z",
+    "lane": "2"
+   },
+   "branch": "claude/task/T850-e2e-clock-seeds",
+   "head_check_since": null,
+   "update_merges": [
+    {
+     "from": "7834e878694f72099b3a8f487ac9a7d19f15345a",
+     "to": "58b63275e763d2b848c082d44625f7e3bceb74f2",
+     "main": "226e19a78370db3f46e98632b4a59927e511770f",
+     "how": "hand-in",
+     "at": "2026-12-02T23:48:16Z"
+    }
+   ],
+   "update_waiting_since": null,
+   "update_push_failures": null
   },
   {
    "id": "T851",
@@ -149804,7 +149824,7 @@
    }
   }
  },
- "updated_at": "2026-12-02T23:44:12Z",
+ "updated_at": "2026-12-02T23:48:16Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -149902,7 +149922,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "da059f8a6675f13392688567a421d56b42f31291",
+ "runner_sha": "7834e878694f72099b3a8f487ac9a7d19f15345a",
  "starter": "actions",
  "smoke_runs": [
   {
