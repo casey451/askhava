@@ -46,9 +46,10 @@
 //! bare 404) and changes nothing. Its `POST` reads the CSRF token from either body first
 //! ([`csrf_checked`]): a multipart body is an upload, taken by `privacy::api::take_upload` (format
 //! and size checks, metadata stripped, re-encoded here, no outside AI) and shown through a
-//! short-lived link by `upload_screen`; a form-encoded body is her answer about the newest
-//! unconfirmed photo (`intake::api::press_photo`: `answer=yes` records the `photo_ok` row,
-//! `answer=remove` deletes the photo). The body limit is `MAX_PHOTO_BYTES` plus [`FORM_SLACK`],
+//! short-lived link by `upload_screen`; a form-encoded body is her answer about the photo her
+//! preview showed, named by its `photo_id` (D-6246), while it still waits unconfirmed
+//! (`intake::api::press_photo`: `answer=yes` records the `photo_ok` row, `answer=remove` deletes
+//! the photo); a stale or repeated press changes nothing and one without `photo_id` is a 400. The body limit is `MAX_PHOTO_BYTES` plus [`FORM_SLACK`],
 //! so a file just over the limit still gets the page's own error. A post with neither is the
 //! page again as a 400; any post after her card was shown is [`card_out`], a 409. `GET`
 //! [`PHOTO_LINK_ROUTE`] answers the opened JPEG of a live token and a bare 404 for any other,
@@ -1137,8 +1138,9 @@ async fn photos_page(
     }
 }
 
-/// One photo post, from either body: the CSRF token, her answer (`yes` or `remove`) and the
-/// uploaded file; `over` when the file ran past the body limit.
+/// One photo post, from either body: the CSRF token, her answer (`yes` or `remove`), the ID of
+/// the photo her preview showed (`photo_id`, D-6246) and the uploaded file; `over` when the file
+/// ran past the body limit.
 #[derive(Default, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PhotoPost {
@@ -1146,6 +1148,8 @@ struct PhotoPost {
     csrf: String,
     #[serde(default)]
     answer: String,
+    #[serde(default)]
+    photo_id: String,
     #[serde(skip)]
     photo: Option<Vec<u8>>,
     #[serde(skip)]
@@ -1243,7 +1247,10 @@ async fn taken(
 }
 
 /// What `post` asks of `job`, before her card was shown: an upload's screen, the form again
-/// after an answer, or `None` for a post with neither a file nor an answer.
+/// after an answer, or `None` for a post with neither a file nor an answer. INT-044, CARD-013,
+/// D-6246: an answer acts only on the photo its `photo_id` names (`press_photo` checks it is
+/// still one of `job`'s waiting photos under her lock); an answer without a well-formed
+/// `photo_id` is refused as `None`, so it never reaches another photo.
 async fn acted(
     state: &Portal,
     db: &mut PgConnection,
@@ -1258,8 +1265,11 @@ async fn acted(
     if post.answer.is_empty() {
         return Ok(None);
     }
+    let Ok(photo) = Uuid::parse_str(&post.photo_id) else {
+        return Ok(None);
+    };
     let answer = photo_answer(&post.answer);
-    match press_photo(db, job, answer, state.clock.now()).await {
+    match press_photo(db, (job, photo), answer, state.clock.now()).await {
         Ok(PhotoPress::CardOut) => Err(Box::new(card_out())),
         Ok(_) => Ok(Some(UploadScreen::Ask(None))),
         Err(_) => Err(Box::new(failed("photo answer"))),
@@ -1299,7 +1309,7 @@ async fn photos_post(
     };
     let bad = !matches!(
         screen,
-        Some(UploadScreen::Preview(_) | UploadScreen::Ask(None))
+        Some(UploadScreen::Preview(..) | UploadScreen::Ask(None))
     );
     let status = if bad {
         StatusCode::BAD_REQUEST
@@ -1367,11 +1377,11 @@ mod tests {
         upload_fields(parts).await
     }
 
-    /// SEC-010: the form-encoded answer form takes `csrf` and `answer` and refuses an unknown
-    /// name, the multipart-only `photo` included.
+    /// SEC-010: the form-encoded answer form takes `csrf`, `answer` and `photo_id` (D-6246) and
+    /// refuses an unknown name, the multipart-only `photo` included.
     #[test]
     fn the_answer_form_refuses_an_unknown_field() {
-        check(&[(parses::<PhotoPost>, &["csrf", "answer"])]);
+        check(&[(parses::<PhotoPost>, &["csrf", "answer", "photo_id"])]);
         assert!(!parses::<PhotoPost>(&["csrf", "photo"]));
     }
 
