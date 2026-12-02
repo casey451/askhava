@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T01:57:05Z by runner 9c0f4222c6ad (actions).
+Updated 2026-12-02T01:57:51Z by runner 9c0f4222c6ad (actions).
 
-**Building: T930 in progress since 00:33Z; 746 of 909 done; week 75% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T891 in progress since 01:15Z; 746 of 909 done; week 75% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 746 of 909 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T930 claimed 00:33Z, lease until 04:50Z; lane 3: T891 claimed 01:15Z, lease until 04:36Z
+- **Lane:** lane 3: T891 claimed 01:15Z, lease until 04:36Z
 - **Week:** 75% used, 45.4M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:51Z, 5 min before this update
+- **Last run:** 01:51Z, 6 min before this update
 - **Keeper:** last ran 01:21Z, next wake 04:17Z
 
 ## Needs attention
@@ -22,6 +22,7 @@ Updated 2026-12-02T01:57:05Z by runner 9c0f4222c6ad (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T930 | server and businesses: CR-COMMS C05 and C07, queued notices  | MERGE_PENDING | 1 | 83 min | 01:57Z |  |
 | T925 | picks, payments and calls: CR-VAULT release, re-view and mas | done | 1 | 115 min | 00:12Z |  |
 | T954 | ci (harness): Coverage gets a 60-minute limit with phase tim | done | 1 | 41 min | 23:11Z |  |
 | T734 | server and adapters: a business can leave in the portal, wit | done | 4 | 62 min | 23:06Z | merging main into the reviewed head conflicts in app/server/src/main.rs; a resync merges it in on this attempt (D-891) |
@@ -127,8 +128,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T930 (lease until 2026-12-02T04:50:42Z)
 - lane 3: T891 (lease until 2026-12-02T04:36:18Z)
 
 ## Last usage reading
-- {"task": "T925", "at": "2026-12-02T00:12:05Z", "cache_creation_input_tokens": 316217, "cache_read_input_tokens": 13410212, "output_tokens": 77321, "input_tokens": 298}
+- {"task": "T930", "at": "2026-12-02T01:57:02Z", "input_tokens": 218, "cache_read_input_tokens": 9112823, "cache_creation_input_tokens": 210690, "output_tokens": 51927}
