@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-02T13:33:26Z by runner 25189358aa86 (actions).
+Updated 2026-12-02T13:34:49Z by runner d1ebef212447 (actions).
 
 **Building: T924 in progress since 13:08Z; 753 of 920 done; week 78% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 753 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T924 claimed 13:08Z, lease until 16:32Z; lane 2: T926 claimed 13:22Z, lease until 16:33Z
+- **Lane:** lane 1: T924 claimed 13:08Z, lease until 16:34Z; lane 2: T926 claimed 13:22Z, lease until 16:33Z
 - **Week:** 78% used, 37.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 13:33Z, 0 min before this update
+- **Last run:** 13:33Z, 1 min before this update
 - **Keeper:** last ran 11:59Z, next wake 12:19Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 10 problem(s) on tasks still to run (+379 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+379 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -44,7 +44,6 @@ Updated 2026-12-02T13:33:26Z by runner 25189358aa86 (actions).
 | T849 | server: the e2e web binary serves J1/J2 business time from t | BLOCKED | 8 | 46 min | 15:27Z |  |
 | T923 | messaging and intake: CR-TEXT-RULES send-path and quiet-hour | done | 3 | 63 min | 15:13Z | Budget stop after the fix round. Reviewer 1 finding (fixed in c833f0e74, not re-reviewed): app/intake/src/handlers.rs te |
 | T919 | intake: the own-age stop keeps the lowest corrected tier and | done | 5 | 100 min | 14:25Z | Second reviewer (head 2da652121e445298fcb2769b9ef259897066e043) FINDINGS: new missed stops (child passes as adult; main  |
-| T893 | intake: the web page's ZIP step checks the chat session befo | done | 1 | 51 min | 13:34Z |  |
 
 ### Plan and harness merges on main
 - 04:27Z Plan: IMPL-D parts 2-3 pointers (D-6376); T932 close-on-drop lock guard (D-6377) (#1691)
@@ -106,7 +105,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T924 (lease until 2026-12-02T16:32:56Z)
+- T924 (lease until 2026-12-02T16:34:49Z)
 - lane 2: T926 (lease until 2026-12-02T16:33:26Z)
 
 ## Last usage reading
