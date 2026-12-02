@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T09:10:07Z by runner 4dfa097a6a50 (actions).
+Updated 2026-12-02T09:26:54Z by runner 473538b1191a (actions).
 
 **Building: T933 in progress since 08:45Z; 751 of 910 done; week 78% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 751 of 910 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T933 claimed 08:45Z, lease until 12:09Z
+- **Lane:** lane 2: T933 claimed 08:45Z, lease until 12:26Z
 - **Week:** 78% used, 38.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:09Z, 0 min before this update
+- **Last run:** 09:26Z, 0 min before this update
 - **Keeper:** last ran 09:10Z, next wake 12:12Z
 
 ## Needs attention
@@ -50,7 +50,6 @@ Updated 2026-12-02T09:10:07Z by runner 4dfa097a6a50 (actions).
 | T923 | messaging and intake: CR-TEXT-RULES send-path and quiet-hour | BLOCKED | 2 | 59 min | 11:10Z |  |
 | T912 | intake: the INT-038 age check reads every own-school and gra | QUEUED | 1 | 39 min | 10:24Z |  |
 | T929 | payments and portals: CR-MONEY M01, a saved card's fingerpri | done | 1 | 92 min | 09:41Z |  |
-| T940 | tests: three pick text tests turn the stored Spanish switch  | done | 1 | 38 min | 09:24Z |  |
 
 ### Plan and harness merges on main
 - 04:27Z Plan: IMPL-D parts 2-3 pointers (D-6376); T932 close-on-drop lock guard (D-6377) (#1691)
@@ -115,7 +114,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T933 (lease until 2026-12-02T12:09:19Z)
+- lane 2: T933 (lease until 2026-12-02T12:26:54Z)
 
 ## Last usage reading
 - {"task": "T891", "at": "2026-12-02T07:53:42Z", "output_tokens": 26645, "cache_creation_input_tokens": 121071, "input_tokens": 100, "cache_read_input_tokens": 2540949}
