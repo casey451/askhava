@@ -63,7 +63,7 @@ use std::sync::Arc;
 use askama::Template;
 use askhava_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
 use askhava_businesses::api::businesses_of_mailbox;
-use askhava_businesses::api::{capabilities, members};
+use askhava_businesses::api::{business_not_left, capabilities, lock_business_not_left, members};
 use askhava_core::api::{
     Claimed, Clock, HandlerError, IdSecret, LinkKind, LinkSalt, LinkToken, link_token,
 };
@@ -301,7 +301,7 @@ impl BusinessPrincipal {
 }
 
 /// The signed-in business person of the request's session cookie, or `None` for no session, a
-/// homeowner or owner session, or a member no longer on the team (SEC-004, SEC-006, SEC-024).
+/// homeowner or owner session, a member off the team or a business that left (SEC-004, BIZ-051).
 ///
 /// # Errors
 ///
@@ -320,6 +320,9 @@ pub async fn business_principal(
     let Some((member, business)) = models::session_member(db, session.id()).await? else {
         return Ok(None);
     };
+    if !staying(db, business).await? {
+        return Ok(None);
+    }
     let team = members(db, business)
         .await
         .map_err(|_| PortalsError::Database)?;
@@ -765,7 +768,8 @@ pub async fn send_sign_in_link<M: SignInMail>(
 }
 
 /// The body of [`send_one`] and [`send_sign_in_link`]: the member check, the capped insert under
-/// the member's lock, then the email through `mail` (SEC-004, SEC-014, D-1725, D-1837).
+/// the business's share lock (none for a business that left) and the member's lock, then the
+/// email through `mail` with no lock held (SEC-004, SEC-014, BIZ-051, D-1725, D-1837, C06).
 async fn mail_link<M: SignInMail>(
     mail: &M,
     db: &mut PgConnection,
@@ -786,7 +790,7 @@ async fn mail_link<M: SignInMail>(
         .map_err(|_| PortalsError::BadLifetime)?;
     let token = models::new_link_token()?;
     let ids = (member.id, to.business);
-    if !models::admit_link(db, &token, ids, (now, expires, since), LINKS_PER_LIFE).await? {
+    if !admit_staying(db, &token, ids, (now, expires, since)).await? {
         return Ok(());
     }
     let path = with_next(&token, next);
@@ -1042,21 +1046,17 @@ fn digest(token: &str) -> Vec<u8> {
     Sha256::digest(token.as_bytes()).to_vec()
 }
 
-/// The `(link, member)` of an unused, unexpired link; reads only (SEC-026).
+/// The `(link, member)` of an unused, unexpired link of a business that has not left, so no
+/// code goes to a business that left (BIZ-051, C06); reads only (SEC-026).
 async fn open_link(
     db: &mut PgConnection,
     token: &str,
     now: Timestamp,
-) -> Result<Option<(Uuid, Uuid)>, sqlx::Error> {
-    let row = sqlx::query!(
-        "SELECT id, member_id FROM portals.login_link \
-         WHERE token_sha256 = $1 AND used_at IS NULL AND expires_at > $2",
-        digest(token),
-        now.to_sqlx(),
-    )
-    .fetch_optional(db)
-    .await?;
-    Ok(row.map(|r| (r.id, r.member_id)))
+) -> Result<Option<(Uuid, Uuid)>, PortalsError> {
+    let Some((link, member, business)) = link_candidate(db, token, now).await? else {
+        return Ok(None);
+    };
+    Ok(staying(db, business).await?.then_some((link, member)))
 }
 
 /// Whether the browser's [`DEVICE_COOKIE`] names a live known device of `member` (D-1773): a
@@ -1163,10 +1163,10 @@ fn code_page(jar: CookieJar, token: &str, phone: bool, failed: bool) -> Response
     }
 }
 
-/// In one transaction: uses `token`, checks its member is still on the team, starts the 30-day
-/// session, names its business and, when `remember`, stores the known device. `None` (nothing
-/// changed) when any check fails; else the cookies and whether the member is the owner of a
-/// business with no saved capability row (BIZ-049, D-3676).
+/// In one transaction: uses `token` under its business's lock ([`use_link_of_staying`]), checks
+/// its member is on the team, starts the 30-day session, names its business and, if `remember`,
+/// stores the known device. `None` (nothing changed) when a check fails; else the cookies and
+/// whether the member owns a business with no saved capability row (BIZ-049, D-3676, C06).
 async fn start(
     pool: &PgPool,
     jar: CookieJar,
@@ -1175,7 +1175,7 @@ async fn start(
     remember: bool,
 ) -> Result<Option<(CookieJar, bool)>, PortalsError> {
     let mut tx = pool.begin().await.map_err(|_| PortalsError::Database)?;
-    let Some((member, business)) = models::use_link(&mut tx, token, now).await? else {
+    let Some((member, business)) = use_link_of_staying(&mut tx, token, now).await? else {
         return Ok(None);
     };
     let team = members(&mut tx, business)
@@ -1202,6 +1202,73 @@ async fn start(
     };
     tx.commit().await.map_err(|_| PortalsError::Database)?;
     Ok(Some((jar, unset)))
+}
+
+/// The `(link, member, business)` of an unused, unexpired link; reads only, locks nothing.
+async fn link_candidate(
+    db: &mut PgConnection,
+    token: &str,
+    now: Timestamp,
+) -> Result<Option<(Uuid, Uuid, Uuid)>, PortalsError> {
+    let row = sqlx::query!(
+        "SELECT id, member_id, business_id FROM portals.login_link \
+         WHERE token_sha256 = $1 AND used_at IS NULL AND expires_at > $2",
+        digest(token),
+        now.to_sqlx(),
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(|_| PortalsError::Database)?;
+    Ok(row.map(|r| (r.id, r.member_id, r.business_id)))
+}
+
+/// BIZ-051, SEC-004 (T931, C06): the final admission of [`start`]: share-locks the business of
+/// `token`'s unused link before the link row (leaving's order), then uses the link; `None` when
+/// there is no such link, its business left (a leave racing this waits or is waited on), or the
+/// used row names another business.
+async fn use_link_of_staying(
+    tx: &mut PgConnection,
+    token: &str,
+    now: Timestamp,
+) -> Result<Option<(Uuid, Uuid)>, PortalsError> {
+    let Some((_, _, business)) = link_candidate(tx, token, now).await? else {
+        return Ok(None);
+    };
+    let staying = lock_business_not_left(tx, business).await;
+    if !staying.map_err(|_| PortalsError::Database)? {
+        return Ok(None);
+    }
+    let used = models::use_link(tx, token, now).await?;
+    Ok(used.filter(|&(_, of)| of == business))
+}
+
+/// BIZ-051, SEC-004 (T931, C06): whether `business` has not left; a plain read.
+async fn staying(db: &mut PgConnection, business: Uuid) -> Result<bool, PortalsError> {
+    business_not_left(db, business)
+        .await
+        .map_err(|_| PortalsError::Database)
+}
+
+/// BIZ-051, SEC-004, SEC-014, D-1837 (T931, C06): in one transaction, share-locks the business
+/// (refused once it left; a leave racing this waits or is waited on) before `models::admit_link`'s
+/// capped insert under the member's lock, so no new link row outlives a leave's commit.
+async fn admit_staying(
+    db: &mut PgConnection,
+    token: &str,
+    ids: (Uuid, Uuid),
+    window: (Timestamp, Timestamp, Timestamp),
+) -> Result<bool, PortalsError> {
+    let mut tx = sqlx::Connection::begin(&mut *db)
+        .await
+        .map_err(|_| PortalsError::Database)?;
+    let open = lock_business_not_left(&mut tx, ids.1).await;
+    if !open.map_err(|_| PortalsError::Database)?
+        || !models::admit_link(&mut tx, token, ids, window, LINKS_PER_LIFE).await?
+    {
+        return Ok(false);
+    }
+    tx.commit().await.map_err(|_| PortalsError::Database)?;
+    Ok(true)
 }
 
 #[cfg(test)]

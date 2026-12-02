@@ -214,9 +214,9 @@ pub async fn has_fresh_step_up(
     Ok(at.is_some_and(|at| at <= now && now.duration_since(at) <= STEP_UP_LIFE))
 }
 
-/// SEC-004, PICK-024, D-1761: the businesses where `mailbox` (the opaque ID of a sign-in email)
-/// belongs to a current team member, in ID order. A signed notice link names its person by
-/// mailbox, so `portals` asks this before it emails that person a sign-in link (T269).
+/// SEC-004, PICK-024, BIZ-051, D-1761, C06: the businesses where `mailbox` (a sign-in email's
+/// opaque ID) is a current team member, in ID order, leaving out a business that left (`removed`;
+/// its member rows stay until retention). Notice links (T269) and the sign-in form (T931) ask it.
 ///
 /// # Errors
 ///
@@ -226,13 +226,57 @@ pub async fn businesses_of_mailbox(
     mailbox: Uuid,
 ) -> Result<Vec<Uuid>, BusinessesError> {
     sqlx::query_scalar!(
-        "SELECT business_id FROM businesses.team_member \
-         WHERE mailbox_id = $1 AND removed_at IS NULL ORDER BY business_id",
+        "SELECT m.business_id FROM businesses.team_member m \
+         JOIN businesses.business b ON b.id = m.business_id AND b.status <> 'removed' \
+         WHERE m.mailbox_id = $1 AND m.removed_at IS NULL ORDER BY m.business_id",
         mailbox
     )
     .fetch_all(conn)
     .await
     .map_err(|_| BusinessesError::Database)
+}
+
+/// BIZ-051, SEC-004 (T931, C06): whether `business` exists and has not left (status other than
+/// `removed`); a plain read, for the session check of every business principal.
+///
+/// # Errors
+///
+/// [`BusinessesError::Database`].
+pub async fn business_not_left(
+    conn: &mut PgConnection,
+    business: Uuid,
+) -> Result<bool, BusinessesError> {
+    let found = sqlx::query_scalar!(
+        "SELECT EXISTS (SELECT 1 FROM businesses.business WHERE id = $1 AND status <> 'removed')",
+        business
+    )
+    .fetch_one(conn)
+    .await
+    .map_err(|_| BusinessesError::Database)?;
+    Ok(found.unwrap_or(false))
+}
+
+/// BIZ-051, SEC-004 (T931, C06): in the caller's transaction, share-locks `business`'s row
+/// (`SELECT ... FOR SHARE`) and says whether it has not left. Leaving's status change waits on
+/// the lock, and a caller waiting on a leave re-reads the committed `removed` row and gets
+/// `false`, so a sign-in link or session admitted under it never outlives the leave. Lock order:
+/// the business row before any `portals.login_link` row, as leaving takes it.
+///
+/// # Errors
+///
+/// [`BusinessesError::Database`].
+pub async fn lock_business_not_left(
+    conn: &mut PgConnection,
+    business: Uuid,
+) -> Result<bool, BusinessesError> {
+    let row = sqlx::query_scalar!(
+        "SELECT id FROM businesses.business WHERE id = $1 AND status <> 'removed' FOR SHARE",
+        business
+    )
+    .fetch_optional(conn)
+    .await
+    .map_err(|_| BusinessesError::Database)?;
+    Ok(row.is_some())
 }
 
 /// PICK-024, BIZ-043, PRIV-005, D-6238 (T925): in the caller's transaction, share-locks member
