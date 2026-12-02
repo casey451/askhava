@@ -1,0 +1,283 @@
+diff --git a/docs/decisions.md b/docs/decisions.md
+index 6c54da5..01a61cf 100644
+--- a/docs/decisions.md
++++ b/docs/decisions.md
+@@ -3238,3 +3238,5 @@ Casey: "make Ask Hava's existing development blueprint as complete, internally c
+ - **D-6337** Question (T925; D-6194 V06; CALL-009, CALL-010, TD-CALL-05): a masked line was opened after a bare finality read. On main the four `v06_*_before_*_assignment` tests failed ("line opened after finality"). Choice: fixed. `calls::api::hold_line_assignments` (new, `app/calls/src/service.rs`) exposes `assign_number`'s pool advisory lock; `picks::settle::line_job_final` takes it, then the job row lock (`jobs::api::lock_for_quote_change`), and answers `is_final`; `open_line` (`release.rs`) and `retry_line` (`settle.rs`) run it and `assign_number` in one transaction, so a cancel or close committed first opens no line and one waiting on the job lock commits after the line and closes it. Line opens take the pool lock, then the job; `calls` still never calls `jobs` (`kit/layers.json`). `routing.rs` unchanged: with no open line `lines_on` gives no read-back or bridge (`no_routing` in each V06 test). The draft's advisory-lock checkpoint stays valid (the worker waits on it before the job lock), so no V06 test changed. Kind: build. Source: T925 run.
+ - **D-6338** Question (T925; D-6194, D-6206): what is pinned, not fixed? Choice: (1) a dispute after a legitimate release leaves the business's re-view open (`v04_claim_before_dispute_policy_pin`); whether a refund or dispute after release ends the view is a product ruling for Casey, not T925's; no refund-after-release pin was added. (2) The release-first orders (`v04_claim_before_*`, `v05_open_before_*`, `v06_retry_assignment_before_*`) passed on main and stay as pins. (3) An emergency job still reads the vault before its claim (D-1564), so a dispute, cancel or close committed before an emergency claim can leave a `vault_read.picks.release` audit row with nothing shown or released. (4) A claim refused for a cancel, close or dispute sends no late-success refund from the claim itself; whether the cancel paths refund that paid, unreleased pick was not checked by T925. (5) The draft's BLOCKED notes stay: the refused status is seeded by SQL (no common public transition), and business-side two-wrong-PIN read-back needs a linked business phone fixture. Kind: build. Source: T925 run.
+ - **D-6339** Question (T925): `scripts/gen_prompts.py --check` failed in pre-hand-in with "T925: stale": T925 cites `app/picks/src/release.rs:608`, `app/picks/src/released_view.rs:91` and `app/calls/src/service.rs:118` by line in `kit/tasks.json`, and the fixes moved those lines. Choice: as D-6299 and D-6318 did, regenerate only the three quoted source lines in `kit/prompts/T925.md` (a shared path); `kit/tasks.json` and every other prompt stay as on main (a full `gen_prompts.py` run would also rewrite about 380 other prompts' stored budgets, which is not this task's). Changed: `kit/prompts/T925.md`, `docs/decisions.md`. Kind: build. Source: T925 worker pre-hand-in.
++
++- **D-XXXX** T956 (D-6333, D-6341): Verify stand-in accepts reserved fake email only on email, fake E164 only on phone channels; per-instance monotonic attempts and destination-scoped loopback read-only history omit codes. Missing, approved and exhausted checks have no bound attempt ID. No production provider change.
+diff --git a/stand_ins/server.py b/stand_ins/server.py
+index f878db6..92a5c50 100644
+--- a/stand_ins/server.py
++++ b/stand_ins/server.py
+@@ -239,6 +239,14 @@ def control_code(s: StandIns, req: Request, m: re.Match[str]) -> Out:
+     return 200, {"code": s.twilio.last_code(req.query.get("to", ""))}, {}
+ 
+ 
++def control_verify_history(s: StandIns, req: Request, m: re.Match[str]) -> Out:
++    """T956: loopback fake-only, read-only destination-scoped attempt evidence."""
++    to = req.query.get("to", "")
++    if not s.twilio.fake_verify_destination(to):
++        return 400, {"error": "fake destination required"}, {}
++    return 200, {"attempts": s.twilio.verification_history(to)}, {}
++
++
+ def control_status(s: StandIns, req: Request, m: re.Match[str]) -> Out:
+     """Twilio moves a message's status: 409 for a message created without `StatusCallback` (no
+     callback recorded), else the URL its create gave, the params and their X-Twilio-Signature (D-2761)."""
+@@ -466,6 +474,7 @@ ROUTES: list[tuple[str, re.Pattern[str], Handler]] = [
+         ("POST", r"/twilio/v2/Services/VA\w{32}/(?P<step>Verifications|VerificationCheck)", twilio_verify),
+         ("POST", r"/_stand_in/twilio/inbound", control_inbound),
+         ("GET", r"/_stand_in/twilio/code", control_code),
++        ("GET", r"/_stand_in/twilio/verify/attempts", control_verify_history),
+         ("POST", r"/_stand_in/twilio/status", control_status),
+         ("POST", r"/_stand_in/twilio/call-progress", control_call_progress),
+         ("POST", r"/_stand_in/stripe/disputes", control_dispute),
+diff --git a/stand_ins/twilio.py b/stand_ins/twilio.py
+index 67c2131..625f005 100644
+--- a/stand_ins/twilio.py
++++ b/stand_ins/twilio.py
+@@ -132,6 +132,8 @@ class FakeTwilio:
+         self.inbound: list[dict[str, str]] = []
+         self.opted_out: set[tuple[str, str]] = set()
+         self.verifications: dict[str, dict[str, Any]] = {}
++        self.verify_attempts: list[dict[str, Any]] = []
++        self.verify_sequence = 0
+         self.callbacks: list[dict[str, str]] = []
+         self.keys: dict[str, str] = {}
+         self.media: dict[str, bytes] = {}
+@@ -391,25 +393,53 @@ class FakeTwilio:
+     def signed(self, url: str, params: dict[str, str]) -> tuple[dict[str, str], str]:
+         return params, compute_signature(self.auth_token, url, params)
+ 
++    @staticmethod
++    def fake_verify_destination(to: str) -> bool:
++        """T956 / D-6341: only reserved fake phone and email destinations enter history."""
++        return bool(re.fullmatch(r"\+1[2-9][0-9]{2}55501[0-9]{2}", to)
++                    or to in MAGIC_TO or to == VALID_FROM
++                    or re.fullmatch(r"[A-Za-z0-9_+-]+(?:\.[A-Za-z0-9_+-]+)*@example\.invalid", to))
++
++    def _verify_event(self, to: str, channel: str | None, sid: str | None,
++                      operation: str, outcome: str) -> None:
++        """T956: append code-free scoped fake provider evidence."""
++        if self.fake_verify_destination(to):
++            self.verify_attempts.append(dict(destination=to, channel=channel, attempt_id=sid,
++                                             operation=operation, outcome=outcome))
++
++    def verification_history(self, to: str) -> list[dict[str, Any]]:
++        """T956: copy only the requested fake destination's attempt records."""
++        return [dict(row) for row in self.verify_attempts if row["destination"] == to]
++
+     def start_verification(self, to: str, channel: str = "sms") -> Reply:
+-        if not E164.match(to):
++        if not self.fake_verify_destination(to):
+             return error(60200, "Invalid parameter: To", 400)
++        self.verify_sequence += 1
++        sid = fake_id("VE", self.verify_sequence, 32)
+         if channel not in ("sms", "call", "email"):
++            self._verify_event(to, None, sid, "start", "invalid_channel")
+             return error(60200, "Invalid parameter: Channel", 400)
++        if (channel == "email") == bool(E164.fullmatch(to)):
++            self._verify_event(to, channel, sid, "start", "invalid_destination")
++            return error(60200, "Invalid parameter: To", 400)
+         code = f"{sum(map(ord, to)) % 1000000:06d}"
+-        sid = fake_id("VE", len(self.verifications) + 1, 32)
+-        self.verifications[to] = {"sid": sid, "code": code, "attempts": 0, "status": "pending"}
++        self.verifications[to] = {"sid": sid, "code": code, "attempts": 0, "status": "pending", "channel": channel}
++        self._verify_event(to, channel, sid, "start", "pending")
+         return 201, {"sid": sid, "to": to, "channel": channel, "status": "pending", "valid": False}
+ 
+     def check_verification(self, to: str, code: str) -> Reply:
+         record = self.verifications.get(to)
++        channel = record["channel"] if record else None
+         if record is None or record["status"] == "approved":
++            self._verify_event(to, channel, None, "check", "not_found")
+             return error(20404, "The requested resource was not found", 404)
+         if record["attempts"] >= MAX_CHECK_ATTEMPTS:
++            self._verify_event(to, channel, None, "check", "max_attempts")
+             return error(60202, "Max check attempts reached", 429)
+         record["attempts"] += 1
+         ok = hmac.compare_digest(record["code"], code)
+         record["status"] = "approved" if ok else "pending"
++        self._verify_event(to, channel, record["sid"], "check", record["status"])
+         return 200, {"sid": record["sid"], "to": to, "status": record["status"], "valid": ok}
+ 
+     def last_code(self, to: str) -> str:
+diff --git a/tests/contract/test_verify_email_attempts.py b/tests/contract/test_verify_email_attempts.py
+new file mode 100644
+index 0000000..a680667
+--- /dev/null
++++ b/tests/contract/test_verify_email_attempts.py
+@@ -0,0 +1,170 @@
++"""T956, D-6333; TD-SEC-13, TD-TXT-19, TD-PICK-61, TD-BIZ-40. Fake data only.
++
++The new read-only control contract is proposed: GET /_stand_in/twilio/verify/attempts
++?to=..., returning {attempts: [{destination, channel, attempt_id, operation,
++outcome, ...}]}. Match existing loopback control convention (no vendor credentials).
++"""
++from __future__ import annotations
++
++import json
++from typing import Any
++from urllib.parse import urlencode
++
++import pytest
++from stand_ins import twilio
++from tests.contract.test_stand_in_server import (  # noqa: F401 (fixture)
++    HOMEOWNER, MSGS, VERIFY, base, call, tw,
++)
++
++EMAIL = "zelda.verify@example.invalid"
++OTHER = "zelda.other@example.invalid"
++HISTORY = "/_stand_in/twilio/verify/attempts"  # BLOCKED: new history endpoint on main
++
++
++def start(base: str, to: str, channel: str) -> tuple[int, Any]:
++    """Send the vendor's actual Verify start request."""
++    status, body, _ = tw(base, "POST", VERIFY + "/Verifications", {"To": to, "Channel": channel})
++    return status, body
++
++
++def check(base: str, to: str, code: str) -> tuple[int, Any]:
++    """Send the vendor's actual Verify check request."""
++    status, body, _ = tw(base, "POST", VERIFY + "/VerificationCheck", {"To": to, "Code": code})
++    return status, body
++
++
++def last_code(base: str, to: str) -> str:
++    """Read the existing fake-only code control, never log its value."""
++    status, body, _ = call(base, "GET", "/_stand_in/twilio/code?" + urlencode({"to": to}))
++    assert status == 200
++    return str(body["code"])
++
++
++def history(base: str, to: str) -> list[dict[str, Any]]:
++    """Read the proposed scoped control; red until T956 implements it."""
++    status, body, _ = call(base, "GET", HISTORY + "?" + urlencode({"to": to}))
++    assert status == 200, "Verify history control is required"
++    return body["attempts"]
++
++
++def test_email_start_wrong_code_then_approval(base: str) -> None:
++    """Email Verify works through real fake HTTP, preserving approval semantics."""
++    status, pending = start(base, EMAIL, "email")
++    assert status == 201
++    assert (pending["channel"], pending["status"], pending["valid"]) == ("email", "pending", False)
++    assert pending["to"] == EMAIL and pending["sid"].startswith("VE")
++    code = last_code(base, EMAIL)
++    status, wrong = check(base, EMAIL, "x")
++    assert (status, wrong["status"], wrong["valid"]) == (200, "pending", False)
++    status, approved = check(base, EMAIL, code)
++    assert (status, approved["status"], approved["valid"]) == (200, "approved", True)
++    assert approved["sid"] == pending["sid"]
++    assert check(base, EMAIL, code)[0] == 404
++
++
++@pytest.mark.parametrize(("to", "channel"), [(EMAIL, "sms"), (EMAIL, "call"), (HOMEOWNER, "email"),
++    ("not-an-email", "email"), ("zelda@", "email"), (EMAIL, "fax")])
++def test_wrong_channel_destination_is_refused(base: str, to: str, channel: str) -> None:
++    """Email only on email channel, E164 only on SMS/call."""
++    status, error = start(base, to, channel)
++    assert status == 400
++    assert error["code"] == 60200
++
++
++@pytest.mark.parametrize(("to", "channel"), [(EMAIL, "email"), (HOMEOWNER, "sms"), (HOMEOWNER, "call")])
++def test_retry_limit_and_restart(base: str, to: str, channel: str) -> None:
++    """A bounded failed-check sequence cannot approve until a fresh start."""
++    assert start(base, to, channel)[0] == 201
++    code = last_code(base, to)
++    for _ in range(twilio.MAX_CHECK_ATTEMPTS):
++        status, wrong = check(base, to, "x")
++        assert (status, wrong["valid"]) == (200, False)
++    status, error = check(base, to, code)
++    assert (status, error["code"]) == (429, 60202)
++    assert start(base, to, channel)[0] == 201
++    status, approved = check(base, to, last_code(base, to))
++    assert (status, approved["valid"]) == (200, True)
++
++
++def test_history_records_failures_approval_and_repeated_starts(base: str) -> None:
++    """Scoped evidence cannot omit failed checks or expose last codes."""
++    assert start(base, EMAIL, "email")[0] == 201
++    code = last_code(base, EMAIL)
++    assert check(base, EMAIL, "x")[0] == 200
++    assert check(base, EMAIL, code)[0] == 200
++    assert start(base, EMAIL, "email")[0] == 201
++    assert start(base, OTHER, "email")[0] == 201
++    rows = history(base, EMAIL)
++    assert len(rows) == 4
++    assert all(r["destination"] == EMAIL and r["channel"] == "email" for r in rows)
++    assert [(r["operation"], r["outcome"]) for r in rows] == [
++        ("start", "pending"), ("check", "pending"), ("check", "approved"), ("start", "pending")]
++    assert all(r["attempt_id"] for r in rows)
++    assert rows[0]["attempt_id"] == rows[1]["attempt_id"] == rows[2]["attempt_id"]
++    assert rows[3]["attempt_id"] != rows[0]["attempt_id"]
++    assert all("code" not in r for r in rows)
++    assert code not in json.dumps(rows), "code exposed in history"
++    assert len(history(base, OTHER)) == 1
++    assert history(base, EMAIL) == rows, "read mutates history"
++
++
++def test_planted_verify_sms_and_call_are_not_carrier_sms(base: str) -> None:
++    """History observes Verify activity even when carrier message list is empty."""
++    assert start(base, HOMEOWNER, "sms")[0] == 201
++    assert start(base, HOMEOWNER, "call")[0] == 201
++    status, carrier, _ = tw(base, "GET", MSGS)
++    assert status == 200 and carrier["messages"] == []
++    rows = history(base, HOMEOWNER)
++    assert [(r["operation"], r["channel"]) for r in rows] == [("start", "sms"), ("start", "call")]
++    assert history(base, EMAIL) == []
++
++
++def test_history_is_scoped_read_only_and_fresh(base: str) -> None:
++    """Each server fixture begins with no history; no unscoped or mutation control."""
++    assert history(base, HOMEOWNER) == []
++    assert call(base, "GET", HISTORY)[0] == 400
++    assert call(base, "POST", HISTORY, body={"to": HOMEOWNER})[0] in (404, 405)
++    assert history(base, HOMEOWNER) == []
++
++
++def test_history_records_exhausted_and_rejected_checks(base: str) -> None:
++    """Failed retries and checks after approval/exhaustion remain visible."""
++    assert start(base, HOMEOWNER, "sms")[0] == 201
++    for _ in range(twilio.MAX_CHECK_ATTEMPTS):
++        assert check(base, HOMEOWNER, "x")[0] == 200
++    assert check(base, HOMEOWNER, last_code(base, HOMEOWNER))[0] == 429
++    rows = history(base, HOMEOWNER)
++    assert len(rows) == 2 + twilio.MAX_CHECK_ATTEMPTS
++    assert rows[-1]["operation"] == "check"
++    assert rows[-1]["outcome"] == "max_attempts"
++    assert all(row["attempt_id"] == rows[0]["attempt_id"] for row in rows[:-1])
++    assert rows[-1]["attempt_id"] is None
++
++
++def test_missing_and_approved_checks_unbound(base: str) -> None:
++    assert check(base, EMAIL, "x")[0] == 404
++    assert start(base, EMAIL, "email")[0] == 201
++    assert check(base, EMAIL, last_code(base, EMAIL))[0] == 200
++    assert check(base, EMAIL, "x")[0] == 404
++    rows = history(base, EMAIL)
++    assert rows[0]["attempt_id"] is None and rows[-1]["attempt_id"] is None
++    assert rows[0]["outcome"] == rows[-1]["outcome"] == "not_found"
++
++
++def test_interleaved_starts_and_non_fake_rejection(base: str) -> None:
++    for to, channel in [(EMAIL, "email"), (HOMEOWNER, "sms"), (EMAIL, "email"), (HOMEOWNER, "call")]:
++        assert start(base, to, channel)[0] == 201
++    rows = history(base, EMAIL) + history(base, HOMEOWNER)
++    assert len({row["attempt_id"] for row in rows}) == 4
++    assert start(base, "zelda@example.com", "email")[0] == 400
++    assert call(base, "GET", HISTORY + "?to=zelda%40example.com")[0] == 400
++
++
++def test_rejected_fake_starts_have_distinct_evidence(base: str) -> None:
++    assert start(base, EMAIL, "sms")[0] == 400
++    assert start(base, EMAIL, "fax")[0] == 400
++    assert start(base, EMAIL, "email")[0] == 201
++    rows = history(base, EMAIL)
++    assert [row["outcome"] for row in rows] == ["invalid_destination", "invalid_channel", "pending"]
++    assert [row["channel"] for row in rows] == ["sms", None, "email"]
++    assert len({row["attempt_id"] for row in rows}) == 3
