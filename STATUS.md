@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-02T02:56:31Z by runner 993f04ca541c (actions).
+Updated 2026-12-02T02:56:46Z by runner 993f04ca541c (actions).
 
 **Building: T931 in progress since 02:50Z; 747 of 909 done; week 76% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -9,7 +9,7 @@ Updated 2026-12-02T02:56:31Z by runner 993f04ca541c (actions).
 - **Lane:** lane 2: T931 claimed 02:50Z, lease until 05:55Z
 - **Week:** 76% used, 42.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 02:56Z, 0 min before this update
-- **Keeper:** last ran 02:15Z, next wake 02:35Z
+- **Keeper:** last ran 02:56Z, next wake 05:57Z
 
 ## Needs attention
 - BLOCKED T891: plan gap reported: PLAN GAP: outside ownership: tests/integration/tests/clock_composition_portal.rs. TD-SEC-10 (tests/integration/tests/architecture_migrations.rs:710) contradicts D-6305 (2) (docs/decisions.md:3206): the required direct test INSERT of a future-dated payments.ledger_entry row (and the portals.business_session insert) cannot live in app/server/tests/clock_composition_portal.rs, since under app/ no SQL may run outside query macros and a macro may not name another module's schema. Fix: T891 owns tests/integration/tests/clock_composition_portal.rs (function-form sqlx allowed, as deliverability_check.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T891 --plan-fix D-### --reason "..."` (D-2859)
