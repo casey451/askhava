@@ -1,0 +1,14 @@
+// T969, TD-PRIV-02; PRIV-005/006/016/017/019/020/028; D-3891, D-3892, D-6334. Fake data only.
+import { test } from "./fixtures";
+import { detectorControls, runSentinel } from "./sentinel_helpers";
+// BLOCKED on T967: export the shared full journey adapter from the landed j4 helper.
+import { runSentinelJourney } from "./j4";
+
+test("TD-PRIV-02 J4 detector positive and harmless controls", () => {
+  detectorControls();
+});
+
+test("TD-PRIV-02 J4 full served journey, pre-release and closing privacy scans", async ({ page, browser, control }) => {
+  test.setTimeout(900_000);
+  await runSentinel("J4", page, browser, control, runSentinelJourney);
+});
