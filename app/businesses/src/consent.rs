@@ -305,7 +305,9 @@ pub async fn phone_version(
 /// text box ticked by a current member for the number it has now; no text of any kind goes to a
 /// business phone without it, a relinked phone (a new ID) needs a new box, and so does a changed
 /// number (a box for an earlier number version does not count). The suppression list still
-/// applies after a STOP (CON-013).
+/// applies after a STOP (CON-013). BIZ-051, D-3045(4): a business that left (`removed`) gets no
+/// text, also one queued before it left and still unsent before the daily purge; every other
+/// status keeps the consent rules above.
 ///
 /// # Errors
 /// [`ConsentError::Database`].
@@ -316,6 +318,7 @@ pub async fn may_text(
 ) -> Result<bool, ConsentError> {
     let q = sqlx::query_scalar!(
         "SELECT EXISTS (SELECT 1 FROM businesses.esign_consent c \
+         JOIN businesses.business b ON b.id = c.business_id AND b.status <> 'removed' \
          JOIN businesses.team_member m ON m.id = c.member_id AND m.business_id = c.business_id \
          JOIN businesses.staff_phone p ON p.id = c.line_id AND p.business_id = c.business_id \
          AND p.number_version = c.number_version \
