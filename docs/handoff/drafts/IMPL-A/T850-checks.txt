@@ -1,0 +1,2 @@
+PASS: exact default seedPick and storeRocList generated SQL (mocked psql, deterministic fake crypto)
+PASS: explicit job/pick and license fallback; independent timestamp options; existing business untouched; session real time; ROC Arizona expression; invalid instant rejection (SQL generation only)
