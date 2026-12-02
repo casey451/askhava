@@ -305,6 +305,33 @@ pub(crate) async fn insert_call_start(
     Ok(row.is_some())
 }
 
+/// Takes the session-level advisory lock of parent CallSid `parent`, waiting for another turn of
+/// the same call that holds it; every caller releases it with [`unlock_parent`] on every path
+/// before the connection goes back to the pool. Held outside any transaction, so the vault read
+/// of the bridge runs under it (SEC-017, CALL-002, D-1836, D-6343).
+pub(crate) async fn lock_parent(conn: &mut PgConnection, parent: &str) -> Result<(), CallsError> {
+    db(sqlx::query_scalar!(
+        r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_lock(hashtextextended(
+             'calls.call_start:' || $1::text, 0))) l"#,
+        parent
+    )
+    .fetch_one(conn)
+    .await)?;
+    Ok(())
+}
+
+/// Releases the lock [`lock_parent`] took for `parent` (D-6343).
+pub(crate) async fn unlock_parent(conn: &mut PgConnection, parent: &str) -> Result<(), CallsError> {
+    db(sqlx::query_scalar!(
+        r#"SELECT pg_advisory_unlock(hashtextextended('calls.call_start:' || $1::text, 0))
+             AS "unlocked!""#,
+        parent
+    )
+    .fetch_one(conn)
+    .await)?;
+    Ok(())
+}
+
 /// The stored start of the call with parent CallSid `parent`: its line and start time.
 pub(crate) async fn call_start(
     conn: &mut PgConnection,
