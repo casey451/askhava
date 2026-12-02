@@ -135664,7 +135664,7 @@
     "T922",
     "T862"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 3,
    "slug": "vault-release-phone-and-grant-fixes",
    "type": "build",
@@ -135699,7 +135699,7 @@
      "note": "hand-in; done: reviewed and approved; next: smoke pending in --after; tests: pass; turns: 5"
     }
    ],
-   "last_failure": "Reviewer after the findings round (head d71765991e4223d24b055c7f97183e4f756eb347) still found: phone_shaped (app/privacy/src/models.rs:403-411) treats only ASCII 0-9 as digits, so a callback number in non-ASCII digits or joined by invisible format characters is not flagged: \"Zelda 12 Test St \u0669\u0662\u0668-\u0665\u0665\u0665-\u0660\u0661\u0664\u0662\" (Arabic-Indic), \"Zelda 12 Test St \uff19\uff12\uff18-\uff15\uff15\uff15-\uff10\uff11\uff14\uff12\" (fullwidth), \"Zelda 12 Test St 928\\u{200B}555\\u{200B}0142\" (zero-width space) all return false. Suggested fix: run the digit-group logic on crate::scrub::normalize(text) (NFKC, drops Cf chars, maps Arabic-Indic/Devanagari digits) and add those cases to the must-flag list in v03_phone_shaped_boundaries. Lesser: U+2012 figure dash is neither a joiner nor mapped by the scrubber; add it or log it next to the comma residual in D-6387. Everything else verified OK (V10, V11, 50 tests pass).\nREVIEW-VERDICT: FINDINGS",
+   "last_failure": "Reviewer after the findings round (head d71765991e4223d24b055c7f97183e4f756eb347) still found: phone_shaped (app/privacy/src/models.rs:403-411) treats only ASCII 0-9 as digits, so a callback number in non-ASCII digits or joined by invisible format characters is not flagged: \"Zelda 12 Test St \u0669\u0662\u0668-\u0665\u0665\u0665-\u0660\u0661\u0664\u0662\" (Arabic-Indic), \"Zelda 12 Test St \uff19\uff12\uff18-\uff15\uff15\uff15-\uff10\uff11\uff14\uff12\" (fullwidth), \"Zelda 12 Test St 928\\u{200B}555\\u{200B}0142\" (zero-width space) all return false. Suggested fix: run the digit-group logic on crate::scrub::normalize(text) (NFKC, drops Cf chars, maps Arabic-Indic/Devanagari digits) and add those cases to the must-flag list in v03_phone_shaped_boundaries. Lesser: U+2012 figure dash is neither a joiner nor mapped by the scrubber; add it or log it next to the comma residual in D-6387. Everything else verified OK (V10, V11, 50 tests pass).\nREVIEW-VERDICT: FINDINGS\nre-queued after plan fix D-6426: Third head passed review; merge train failed only on the yanked pin-project-lite crate (fixed by D-6412). Keep the reviewed head, merge main, rerun checks and review.",
    "history": [
     {
      "attempt": 1,
@@ -135843,7 +135843,22 @@
    "update_waiting_since": null,
    "update_push_failures": null,
    "merge_turn_since": "2026-12-02T16:31:22Z",
-   "reason": "Ci: failure; Checks: failure\nChecks failed at step: Rust dependency audit (cargo-audit, cargo-deny)\n          \u251c\u2500\u2500 tracing-subscriber v0.3.23\n          \u2502   \u251c\u2500\u2500 askhava-core v0.1.0 (*)\n          \u2502   \u251c\u2500\u2500 (dev) askhava-jobs v0.1.0 (*)\n          \u2502   \u251c\u2500\u2500 (dev) askhava-quotes v0.1.0 (*)\n          \u2502   \u251c\u2500\u2500 (dev) askhava-security v0.1.0 (*)\n          \u2502   \u2514\u2500\u2500 sentry-tracing v0.49.5\n          \u2502       \u2514\u2500\u2500 sentry v0.49.3 (*)\n          \u251c\u2500\u2500 webauthn-attestation-ca v0.5.5\n          \u2502   \u2514\u2500\u2500 webauthn-rs-core v0.5.5\n          \u2502       \u2514\u2500\u2500 webauthn-rs v0.5.5\n          \u2502           \u2514\u2500\u2500 askhava-portals v0.1.0 (*)\n          \u251c\u2500\u2500 webauthn-rs v0.5.5 (*)\n          \u2514\u2500\u2500 webauthn-rs-core v0.5.5 (*)\nadvisories FAILED, bans ok, licenses ok, sources ok\n##[error]Process completed with exit code 1.\nCi failed at step: All five jobs passed\nChecks: failure, Lint and slow tests: success, Python: success, Coverage: success, E2e: success\n##[error]Process completed with exit code 1."
+   "reason": null,
+   "requeues": [
+    {
+     "at": "2026-12-02T23:30:20Z",
+     "reason": "Third head passed review; merge train failed only on the yanked pin-project-lite crate (fixed by D-6412). Keep the reviewed head, merge main, rerun checks and review.",
+     "by": "manual-f57c87307ff5",
+     "was": "Ci: failure; Checks: failure\nChecks failed at step: Rust dependency audit (cargo-audit, cargo-deny)\n          \u251c\u2500\u2500 tracing-subscriber v0.3.23\n          \u2502   \u251c\u2500\u2500 askhava-core v0.1.0 (*)\n          \u2502   \u251c\u2500\u2500 (dev) askhava-jobs v0.1.0 (*)\n          \u2502   \u251c\u2500\u2500 (dev) askhava-quotes v0.1.0 (*)\n          \u2502   \u251c\u2500\u2500 (dev) askhava-security v0.1.0 (*)\n          \u2502   \u2514\u2500\u2500 sentry-tracing v0.49.5\n          \u2502       \u2514\u2500\u2500 sentry v0.49.3 (*)\n          \u251c\u2500\u2500 webauthn-attestation-ca v0.5.5\n          \u2502   \u2514\u2500\u2500 webauthn-rs-core v0.5.5\n          \u2502       \u2514\u2500\u2500 webauthn-rs v0.5.5\n          \u2502           \u2514\u2500\u2500 askhava-portals v0.1.0 (*)\n          \u251c\u2500\u2500 webauthn-rs v0.5.5 (*)\n          \u2514\u2500\u2500 webauthn-rs-core v0.5.5 (*)\nadvisories FAILED, bans ok, licenses ok, sources ok\n##[error]Process completed with exit code 1.\nCi failed at step: All five jobs passed\nChecks: failure, Lint and slow tests: success, Python: success, Coverage: success, E2e: success\n##[error]Process completed with exit code 1.",
+     "attempts": 3,
+     "plan_fix": "D-6426",
+     "plan_since": "2026-12-02T15:30:27Z",
+     "plan_base": "eb895e8305907c94a026e69b138fb099561d0af8",
+     "plan_head": "226e19a78370db3f46e98632b4a59927e511770f",
+     "plan_then": "4d53f8424c764d3ece0e83534df42305c8086da20001fdb2567855b46632d09c",
+     "plan_now": "ad3c13a5ee12e253394122eaaa02f4337a0467270b0d04f399b4a3bde086322f"
+    }
+   ]
   },
   {
    "id": "T925",
@@ -149665,7 +149680,7 @@
    }
   }
  },
- "updated_at": "2026-12-02T23:12:22Z",
+ "updated_at": "2026-12-02T23:30:20Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -149763,8 +149778,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "7834e878694f72099b3a8f487ac9a7d19f15345a",
- "starter": "actions",
+ "runner_sha": "226e19a78370db3f46e98632b4a59927e511770f",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "4dfa097a6a5080bd2092aae78dd5ef961d092548",

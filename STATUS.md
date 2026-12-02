@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-02T23:12:22Z by runner 7834e878694f (actions).
+Updated 2026-12-02T23:30:20Z by runner 226e19a78370 (manual).
 
 **Building: T880 in progress since 22:59Z; 759 of 920 done; week 83% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,34 +8,14 @@ Updated 2026-12-02T23:12:22Z by runner 7834e878694f (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T880 claimed 22:59Z, lease until 02:03Z; lane 2: T850 claimed 22:58Z, lease until 02:12Z; lane 3: T936 claimed 21:40Z, lease until 02:07Z
 - **Week:** 83% used, 27.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:11Z, 0 min before this update
+- **Last run:** 23:12Z, 17 min before this update
 - **Keeper:** last ran 22:51Z, next wake 23:11Z
 
 ## Needs attention
 - BLOCKED T873: over budget: T873: built and committed (317763ae58 on 90a4fb4e70): migration 0219 warned_by, page variants in service.rs, consent guard in match_reply, refused-911 hold with High alert and retry task, hold_911 page variant, docs D-6441..6445. Tests run: askhava-intake 888 pass; web_timing_safety 10 pass; architecture_migrations 7 pass; clippy clean on first commit; check_code_docs 0 problems. NOT run (budget stop): prehandin.sh, prehandin.sh --ally (migration changed), full integration suite, clippy on second commit. Unproven integration tests that query intake.emergency_event: emergency_flow, check_in_911; split the task or fix the plan, then run `python3 -m runner --requeue T873 --plan-fix D-### --reason "..."` (D-6028)
-- BLOCKED T924: Ci: failure; Checks: failure
-Checks failed at step: Rust dependency audit (cargo-audit, cargo-deny)
-          ├── tracing-subscriber v0.3.23
-          │   ├── askhava-core v0.1.0 (*)
-          │   ├── (dev) askhava-jobs v0.1.0 (*)
-          │   ├── (dev) askhava-quotes v0.1.0 (*)
-          │   ├── (dev) askhava-security v0.1.0 (*)
-          │   └── sentry-tracing v0.49.5
-          │       └── sentry v0.49.3 (*)
-          ├── webauthn-attestation-ca v0.5.5
-          │   └── webauthn-rs-core v0.5.5
-          │       └── webauthn-rs v0.5.5
-          │           └── askhava-portals v0.1.0 (*)
-          ├── webauthn-rs v0.5.5 (*)
-          └── webauthn-rs-core v0.5.5 (*)
-advisories FAILED, bans ok, licenses ok, sources ok
-##[error]Process completed with exit code 1.
-Ci failed at step: All five jobs passed
-Checks: failure, Lint and slow tests: success, Python: success, Coverage: success, E2e: success
-##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 11 problem(s) on tasks still to run (+386 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+387 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
