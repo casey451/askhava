@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-02T20:24:26Z by runner ce07869577c4 (actions).
+Updated 2026-12-02T20:24:45Z by runner ce07869577c4 (actions).
 
 **Building: T864 in progress since 19:56Z; 755 of 920 done; week 81% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 755 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T864 claimed 19:56Z, lease until 23:09Z; lane 3: T746 claimed 18:43Z, lease until 22:47Z
+- **Lane:** lane 2: T864 claimed 19:56Z, lease until 23:09Z
 - **Week:** 81% used, 29.8M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 20:18Z, 6 min before this update
 - **Keeper:** last ran 20:18Z, next wake 22:50Z
@@ -39,6 +39,7 @@ Checks: failure, Lint and slow tests: success, Python: success, Coverage: succes
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T746 | server and portals: the business's Quote page and Confirm pa | MERGE_PENDING | 1 | 100 min | 20:24Z |  |
 | T877 | privacy: the update address can come from the web chat (sour | MERGE_PENDING | 3 | 62 min | 20:17Z | review_missing on 21ab5add33ef (D-3728): not proven reviewed or worker-made / (b) 21ab5add33ef Move claude/task/T877-upd |
 | T935 | intake and portals: CR-PORTALS P01, a photo yes/remove answe | done | 1 | 90 min | 19:00Z |  |
 | T877 | privacy: the update address can come from the web chat (sour | QUEUED | 2 | 37 min | 18:48Z |  |
@@ -123,7 +124,6 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - nothing
 - lane 2: T864 (lease until 2026-12-02T23:09:57Z)
-- lane 3: T746 (lease until 2026-12-02T22:47:16Z)
 
 ## Last usage reading
-- {"task": "T877", "at": "2026-12-02T20:17:17Z", "output_tokens": 8404, "input_tokens": 45, "cache_creation_input_tokens": 77699, "cache_read_input_tokens": 786281}
+- {"task": "T746", "at": "2026-12-02T20:24:22Z", "output_tokens": 44002, "cache_creation_input_tokens": 212096, "input_tokens": 222, "cache_read_input_tokens": 9795553}
