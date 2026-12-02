@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-02T11:59:05Z by runner d56d1d46f16c (actions).
+Updated 2026-12-02T11:59:27Z by runner d56d1d46f16c (actions).
 
 **Idle since 11:48Z; 752 of 910 done; week 78% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-02T11:59:05Z by runner d56d1d46f16c (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 11:48Z (no task in progress)
 - **Week:** 78% used, 38.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:50Z, 8 min before this update
+- **Last run:** 11:59Z, 0 min before this update
 - **Keeper:** last ran 11:50Z, next wake 12:10Z
 
 ## Needs attention
