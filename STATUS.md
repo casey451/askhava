@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-02T03:59:35Z by runner a5c8cfb5d531 (actions).
+Updated 2026-12-02T03:59:56Z by runner 993f04ca541c (actions).
 
 **Building: T931 in progress since 02:50Z; 747 of 910 done; week 77% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-02T03:59:35Z by runner a5c8cfb5d531 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T931 claimed 02:50Z, lease until 06:43Z
 - **Week:** 77% used, 41.3M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:58Z, 0 min before this update
-- **Keeper:** last ran 02:56Z, next wake 05:57Z
+- **Last run:** 03:59Z, 0 min before this update
+- **Keeper:** last ran 03:59Z, next wake 04:19Z
 
 ## Needs attention
 - BLOCKED T932: plan gap reported: PLAN GAP: outside ownership: app/core/src/db.rs, app/server/src/inbound_voice.rs
@@ -18,7 +18,7 @@ The parent-CallSid advisory lock (app/calls/src/models.rs lock_parent) leaks whe
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T746 (since 2026-12-01T22:04:30Z, no attempt used; a plan change fixes it): T746: measures 46% of the context window, over its 45% limit
 - PLAN GAP T932 (since 2026-12-02T03:56:42Z, no attempt used; a plan change fixes it): outside ownership: app/core/src/db.rs, app/server/src/inbound_voice.rs
-- Strict plan check red: 10 problem(s) on tasks still to run (+375 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+374 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
