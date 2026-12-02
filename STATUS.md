@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-02T04:11:04Z by runner 5b9cbf32e3dc (actions).
+Updated 2026-12-02T04:15:41Z by runner 5b9cbf32e3dc (manual).
 
 **Building: T990 in progress since 04:09Z; 747 of 910 done; week 77% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-02T04:11:04Z by runner 5b9cbf32e3dc (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T990 claimed 04:09Z, lease until 07:11Z; lane 2: T931 claimed 02:50Z, lease until 06:43Z
 - **Week:** 77% used, 39.3M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:10Z, 0 min before this update
+- **Last run:** 04:11Z, 4 min before this update
 - **Keeper:** last ran 03:59Z, next wake 04:19Z
 
 ## Needs attention
@@ -69,15 +69,6 @@ The parent-CallSid advisory lock (app/calls/src/models.rs lock_parent) leaks whe
 - 01:35Z Plan: PLAN-WEBCHAT-FINAL, web-chat and owner Gate C blockers (D-6342) (#1683)
 - 01:24Z Plan: PLAN-D21-FINAL, cleanup before audits and sentinel split (D-6334) (#1678)
 - 22:01Z Plan: DRAFTS-20 pointers (D-6326) (#1667)
-- 20:03Z Plan: PF-NEXT8L, T863 widened, migrations renumbered, DRAFTS-19 (D-6325) (#1665)
-- 19:55Z Plan: T862 a5 (D-6322); Gate C tasks, CI speed, DRAFTS-18 (D-6323); four lanes (D-6324) (#1663)
-- 17:45Z Plan: T849 a9 (D-6303); TESTS-CALLS and review rulings (D-6304); PF-NEXT8J (D-6305); PF-NEXT8K (D-6311) (#1656)
-- 12:54Z Plan: PF-NEXT8I fixes, T862 allowlist, T923 finish plan, STEPUP closed (D-6292 to D-6297) (#1649)
-- 11:44Z Plan: T941 cites the J3 test, not the line it rewrites (D-6286) (#1646)
-- 08:55Z Plan: T919 re-planned after attempt 4's review (boundary pins); T912 runs first (D-6275) (#1641)
-- 05:58Z Plan: T941 counts J3's STOP by delta; T849 waits for it (D-6254) (#1636)
-- 05:49Z Plan: T940 turns the Spanish switch on in three pick tests; T923 waits for it (D-6253) (#1635)
-- 05:16Z Plan: T919 narrowed, T934, T925 V05, PF-NEXT8G/H, CR-PORTALS T935-T939 (D-6237 to D-6240, D-6246) (#1630)
 
 ## Progress (requirements verified)
 
