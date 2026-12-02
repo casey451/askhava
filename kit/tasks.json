@@ -37184,7 +37184,8 @@
    "deps": [
     "T126",
     "T127",
-    "T740"
+    "T740",
+    "T981"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -37307,7 +37308,10 @@
     "T126",
     "T127",
     "T949",
-    "T982"
+    "T982",
+    "T981",
+    "T984",
+    "T986"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -37360,7 +37364,7 @@
    ],
    "branch": "claude/task/T988-owner-expense-idempotency",
    "prompt": "kit/prompts/T988.md",
-   "acceptance": "Copy `docs/handoff/drafts/TESTS-OWNER/owner_o02_expense_replay.rs.txt` verbatim to `app/server/tests/owner_o02_expense_replay.rs`; run the copied tests unchanged before the fix and record the reds (or report actual changed baseline/compile failure, never claim a false red). Keep every assertion and green control; run after fix and record each result. Run owner_reports_route, intake_report, payments money_view tests, plus audit fault, missing/malformed ID, same ID different payload, two separate same-value purchases, exact retry and concurrent double submit; all ledger totals invariant. Check INSERT/SELECT only as app role. Copy baseline tests before adding required field; retain all assertions. All affected original tests, Ci, Twin and Ally pass; include exact commands/results and owner/realm, privacy, consent and money invariants. SQL changes include reproducible SQLx offline metadata where required. Any unowned file, failed proof or budget overrun is PLAN GAP; do not claim complete. D-6390: authoritative migration filename is `migrations/0238_payments_expense_submission.sql`; reservation only, never rename applied migration. Final Q1 A: server-generated UUID per new form, mandatory on POST; durable unique (authenticated owner, UUID), exact replay returns original result, changed payload refused, missing/malformed key denied; separate forms with identical amount/vendor succeed independently. Older positive fixture submits a real rendered key with its assertion unchanged. Exercise concurrent replay and audit rollback. D-6390: authoritative migration filename is `migrations/0238_payments_expense_submission.sql`; reservation only, never rename an applied migration."
+   "acceptance": "Copy `docs/handoff/drafts/TESTS-OWNER/owner_o02_expense_replay.rs.txt` verbatim to `app/server/tests/owner_o02_expense_replay.rs`; run the copied tests unchanged before the fix and record the reds (or report actual changed baseline/compile failure, never claim a false red). Keep every assertion and green control; run after fix and record each result. Run owner_reports_route, intake_report, payments money_view tests, plus audit fault, missing/malformed ID, same ID different payload, two separate same-value purchases, exact retry and concurrent double submit; all ledger totals invariant. Check INSERT/SELECT only as app role. Copy baseline tests before adding required field; retain all assertions. All affected original tests, Ci, Twin and Ally pass; include exact commands/results and owner/realm, privacy, consent and money invariants. SQL changes include reproducible SQLx offline metadata where required. Any unowned file, failed proof or budget overrun is PLAN GAP; do not claim complete. D-6390: authoritative migration filename is `migrations/0238_payments_expense_submission.sql`; reservation only, never rename applied migration. Final Q1 A: server-generated UUID per new form, mandatory on POST; durable unique (authenticated owner, UUID), exact replay returns original result, changed payload refused, missing/malformed key denied; separate forms with identical amount/vendor succeed independently. Older positive fixture submits a real rendered key with its assertion unchanged. Exercise concurrent replay and audit rollback."
   },
   {
    "id": "T989",
@@ -37442,7 +37446,8 @@
    "reviewer_model": "claude-opus-5-5",
    "review_areas": [
     "security",
-    "privacy"
+    "privacy",
+    "money"
    ],
    "owns": [
     "app/site/src/lib.rs",
