@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-02T01:21:12Z by runner 5b490b9875f9 (actions).
+Updated 2026-12-02T01:21:21Z by runner e05d12f35152 (actions).
 
 **Building: T930 in progress since 00:33Z; 746 of 896 done; week 75% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -9,7 +9,7 @@ Updated 2026-12-02T01:21:12Z by runner 5b490b9875f9 (actions).
 - **Lane:** lane 2: T930 claimed 00:33Z, lease until 04:15Z; lane 3: T891 claimed 01:15Z, lease until 04:21Z
 - **Week:** 75% used, 45.4M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 01:21Z, 0 min before this update
-- **Keeper:** last ran 01:06Z, next wake 03:58Z
+- **Keeper:** last ran 01:21Z, next wake 04:17Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
@@ -17,7 +17,7 @@ Updated 2026-12-02T01:21:12Z by runner 5b490b9875f9 (actions).
 - PLAN GAP T746 (since 2026-12-01T22:04:30Z, no attempt used; a plan change fixes it): T746: measures 46% of the context window, over its 45% limit
 - PLAN GAP T931 (since 2026-12-02T01:15:04Z, no attempt used; a plan change fixes it): T931: dependency T925 is DONE but its owned file tests/integration/tests/vault_release_races.rs is not on main
 - PLAN GAP T932 (since 2026-12-02T01:15:04Z, no attempt used; a plan change fixes it): T932: dependency T925 is DONE but its owned file tests/integration/tests/vault_release_races.rs is not on main
-- Strict plan check red: 10 problem(s) on tasks still to run (+374 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+374 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
