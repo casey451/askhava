@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T932",
+ "current": "T891",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -130173,13 +130173,13 @@
    "deps": [
     "T849"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 1,
    "slug": "clock-composition-portal",
    "type": "build",
    "stage": "5",
-   "attempt_started_at": "2026-12-02T01:15:04Z",
-   "lane": "3",
+   "attempt_started_at": "2026-12-02T06:19:24Z",
+   "lane": "1",
    "decision_ids": [
     6350,
     6351,
@@ -130187,33 +130187,7 @@
     6353,
     6354
    ],
-   "progress": [
-    {
-     "at": "2026-12-02T01:21:12Z",
-     "attempt": 1,
-     "note": "tests written; done: clock_composition_portal.rs 3/3 pass, mutation killed; next: clippy, decisions, commit, prehandin; tests: 3 pass 0 fail; turns: 25"
-    },
-    {
-     "at": "2026-12-02T01:32:04Z",
-     "attempt": 1,
-     "note": "worker done; done: T891 test committed; next: suites then review; tests: 3 pass; turns: 1"
-    },
-    {
-     "at": "2026-12-02T01:36:18Z",
-     "attempt": 1,
-     "note": "T891 review: tests pass, running portal-clock mutation"
-    },
-    {
-     "at": "2026-12-02T02:02:53Z",
-     "attempt": 1,
-     "note": "smoke_red on architecture_migrations; done: worker+review; next: fix round; tests: smoke red; turns: 2"
-    },
-    {
-     "at": "2026-12-02T02:06:41Z",
-     "attempt": 1,
-     "note": "fix smoke_red TD-SEC-10; done: SQL moved to query macros, .sqlx data added; next: arch test, clippy, prehandin; tests: portal 3 pass; turns: 15"
-    }
-   ],
+   "progress": [],
    "reason": null,
    "last_failure": "PLAN GAP: outside ownership: tests/integration/tests/clock_composition_portal.rs. TD-SEC-10 (tests/integration/tests/architecture_migrations.rs:710) contradicts D-6305 (2) (docs/decisions.md:3206): the required direct test INSERT of a future-dated payments.ledger_entry row (and the portals.business_session insert) cannot live in app/server/tests/clock_composition_portal.rs, since under app/ no SQL may run outside query macros and a macro may not name another module's schema. Fix: T891 owns tests/integration/tests/clock_composition_portal.rs (function-form sqlx allowed, as deliverability_check.rs:64), plus a logged D-2853 in-place app/server/src/lib.rs exception (#[path], as session_sweep.rs:27 and purge_sweeps.rs:28) because D-736 forbids a test-layer dependency on askhava-server. Reviewer confirmed: PLAN-GAP: CONFIRMED. Worker c0cbb5f276 test passes 3/3 on its own; smoke red only on td_sec_10.; the last pre-hand-in gate before it: runner smoke red on c0cbb5f27626 (bash scripts/smoke.sh, D-3530):\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.04s\n\n     Running tests/architecture_migrations.rs (/home/runner/work/askhava/askhava/target/smoke/debug/deps/architecture_migrations-d6dab0b10c8d6f7e)\n\nrunning 7 tests\ntest td_sec_10_missing_migrations_folder_fails ... ok\ntest td_sec_10_clean_plant_passes ... ok\ntest td_sec_10_cross_schema_calls_are_exactly_the_listed_ones ... ok\ntest td_sec_36_dynamic_sql_is_a_finding_unless_allow_listed ... ok\ntest td_sec_35_core_default_revoke_exception_is_narrow ... ok\ntest td_sec_10_planted_violations_fail ... ok\ntest td_sec_10_migrations_and_sql_obey_the_rules ... FAILED\n\nfailures:\n\n---- td_sec_10_migrations_and_sql_obey_the_rules stdout ----\n\nthread 'td_sec_10_migrations_and_sql_obey_the_rules' (222597) panicked at tests/integration/tests/architecture_migrations.rs:791:5:\nassertion `left == right` failed\n  left: [\"app/server/tests/clock_composition_portal.rs: SQL outside the query macros: `query_scalar`\", \"app/server/tests/clock_composition_portal.rs: SQL outside the query macros: `query`\", \"app/serve\n right: []\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    td_sec_10_migrations_and_sql_obey_the_rules\n\ntest result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.93s\n\nerror: test failed, to rerun pass `-p askhava-integration --test architecture_migrations`\nre-queued after plan fix D-6357: PR #1687 merged: T891's test moves to tests/integration/tests/clock_composition_portal.rs under a D-2853 path exception (Fable's ruling on attempt 1's plan gap)",
    "history": [
@@ -138140,7 +138114,7 @@
    "cache_creation_input_tokens": 97392,
    "input_tokens": 133
   },
-  "source": "session_reading 2026-12-02T04:32:19Z (week)",
+  "source": "session_reading 2026-12-02T05:47:14Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -147355,8 +147329,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T891": {
-    "estimated_bytes": 106512,
-    "estimated_tokens": 305454,
+    "estimated_bytes": 108138,
+    "estimated_tokens": 310571,
     "usage_counting": "message_id",
     "output_tokens": 50904,
     "input_tokens": 218,
@@ -147429,7 +147403,7 @@
    }
   }
  },
- "updated_at": "2026-12-02T06:17:11Z",
+ "updated_at": "2026-12-02T06:19:38Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -147527,17 +147501,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "b6d5cd3173aeec4b4130b9bfe421a8df1d412698",
+ "runner_sha": "ec1dc7cf14e366ad969dcc20bf1879cdd571ceba",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "94b9f71ddd277270fcbaddcba192d75874aafb9d",
-   "ok": true,
-   "at": "2026-12-01T16:34:04Z",
-   "why": "start routine (ancestry reuse of 1e24ee4f1809, 2026-12-01T14:09:43Z)",
-   "reused": "2026-12-01T14:09:43Z",
-   "base": "1e24ee4f1809f5e508c350105ee32c7e7f4d3893"
-  },
   {
    "sha": "4ce33f5a6c46225037fef8bfddcba7cbea4e3206",
    "ok": true,
@@ -147684,24 +147650,32 @@
    "why": "start routine (ancestry reuse of 3c3604f104d8, 2026-12-02T05:23:23Z)",
    "reused": "2026-12-02T05:23:23Z",
    "base": "3c3604f104d887af18d1d41bd9662bdf87629019"
+  },
+  {
+   "sha": "ec1dc7cf14e366ad969dcc20bf1879cdd571ceba",
+   "ok": true,
+   "at": "2026-12-02T06:19:24Z",
+   "why": "start routine (ancestry reuse of 3c3604f104d8, 2026-12-02T05:23:23Z)",
+   "reused": "2026-12-02T05:23:23Z",
+   "base": "3c3604f104d887af18d1d41bd9662bdf87629019"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T932 estimated 520k tokens (calibrated); week has 39.6M left (no five-hour budget, D-3056) after 410k still running in another lane (session_reading 2026-12-02T04:32:19Z (week)); claimed",
-  "at": "2026-12-02T05:23:50Z",
+  "last": "T891 estimated 311k tokens (calibrated); week has 39.5M left (no five-hour budget, D-3056) after 520k still running in another lane (session_reading 2026-12-02T05:47:14Z (week)); claimed",
+  "at": "2026-12-02T06:19:24Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 154409607,
+    "used": 154519730,
     "budget": 194000000,
-    "left": 39590393,
+    "left": 39480270,
     "resets_at": "2026-12-03T17:00:00Z"
    }
   },
-  "remaining_estimate": 407681827,
-  "projected_finish": "2026-12-16T22:26:29Z"
+  "remaining_estimate": 408162966,
+  "projected_finish": "2026-12-16T23:47:02Z"
  },
  "main_red_history": [
   {
