@@ -249,7 +249,8 @@ pub enum PhotoPress {
     Confirmed,
     /// "Take it off": the photo was deleted.
     Removed,
-    /// No photo waits for her answer (a second press), or the answer was neither: nothing changed.
+    /// The photo she answered no longer waits (a stale or second press, D-6246), or the answer
+    /// was neither: nothing changed.
     Nothing,
     /// Her card was shown already: nothing changed.
     CardOut,
@@ -344,10 +345,12 @@ pub async fn confirmed_photos(db: &mut PgConnection, job: Uuid) -> Result<Vec<Uu
     Ok(photos.into_iter().filter(|id| done.contains(id)).collect())
 }
 
-/// INT-044, CARD-013, PRIV-009 (T674, D-4360, D-5084): her `answer` about `job`'s newest photo
-/// that has no [`PHOTO_OK`] row, only before her card was shown. Confirmed records one `photo_ok`
-/// row (a second press finds no waiting photo and records nothing); Removed deletes the photo
-/// through `privacy::api::delete_photo`, which never removes another job's photo. The card check,
+/// INT-044, CARD-013, PRIV-009 (T674, D-4360, D-5084, D-6246): her `answer` about `photo`, the
+/// photo her preview showed, only before her card was shown and only while `photo` is still one
+/// of `job`'s photos with no [`PHOTO_OK`] row; otherwise (a stale or repeated press, a removed
+/// photo, another job's photo) nothing, and never another photo in its place. Confirmed records
+/// one `photo_ok` row; Removed deletes the photo through `privacy::api::delete_photo`, which
+/// never removes another job's photo. The card check,
 /// the read of her confirmations and the write are one transaction under
 /// `models::lock_homeowner`, so two presses at once record one row and none lands after the card
 /// step marked her card shown.
@@ -357,7 +360,7 @@ pub async fn confirmed_photos(db: &mut PgConnection, job: Uuid) -> Result<Vec<Uu
 /// [`IntakeError::Database`].
 pub async fn press_photo(
     db: &mut PgConnection,
-    job: Uuid,
+    (job, photo): (Uuid, Uuid),
     answer: HomeownerAnswer,
     at: Timestamp,
 ) -> Result<PhotoPress, IntakeError> {
@@ -369,7 +372,7 @@ pub async fn press_photo(
         return Ok(PhotoPress::Nothing);
     };
     models::lock_homeowner(&mut tx, homeowner).await?;
-    let pressed = pressed(&mut tx, (conversation, job), answer, at).await?;
+    let pressed = pressed(&mut tx, (conversation, job, photo), answer, at).await?;
     tx.commit().await.map_err(|_| IntakeError::Database)?;
     Ok(pressed)
 }
@@ -377,7 +380,7 @@ pub async fn press_photo(
 /// [`press_photo`]'s check and write, inside its transaction and under its homeowner lock.
 async fn pressed(
     db: &mut PgConnection,
-    (conversation, job): (Uuid, Uuid),
+    (conversation, job, photo): (Uuid, Uuid, Uuid),
     answer: HomeownerAnswer,
     at: Timestamp,
 ) -> Result<PhotoPress, IntakeError> {
@@ -391,9 +394,9 @@ async fn pressed(
     let done = confirmed(db, conversation).await?;
     let photos = job_photos(db, job).await;
     let photos = photos.map_err(|_| IntakeError::Database)?;
-    let Some(photo) = photos.into_iter().find(|id| !done.contains(id)) else {
+    if !photos.contains(&photo) || done.contains(&photo) {
         return Ok(PhotoPress::Nothing);
-    };
+    }
     match answer {
         HomeownerAnswer::Confirmed => {
             let code = photo.simple().to_string();
