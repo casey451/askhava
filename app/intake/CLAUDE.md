@@ -43,5 +43,6 @@ The layer-7 crate that turns a homeowner's inbound text into a request (`docs/ar
 - The page ZIP step keeps nothing for a wrong session or request: `page_zip_auth.rs`. More: `(never 54)` in NOTES.md.
 - The page close step keeps nothing for a wrong session or request: `page_close_auth.rs`. More: `(never 55)` in NOTES.md.
 - A correction only lowers a tier: `tests::age_stop_review_false_stops::td_int_61_*`. More: `(never 72)` in NOTES.md.
+- The code POST replays only on a fresh open, never past a 911 or age hit: `web_dispatch_zip.rs`. More: `(never 73)` in NOTES.md.
 ## Detail
 Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/intake/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/intake/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
