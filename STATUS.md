@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-02T22:49:39Z by runner cc2eedc37953 (actions).
+Updated 2026-12-02T22:50:21Z by runner 317763ae58e7 (actions).
 
 **Building: T873 in progress since 22:19Z; 758 of 920 done; week 83% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -34,7 +34,7 @@ Checks: failure, Lint and slow tests: success, Python: success, Coverage: succes
 ##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 9 problem(s) on tasks still to run (+383 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 16 problem(s) on tasks still to run (+386 on DONE tasks); first: T704: stored context_pct 33% but it measures 37%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
