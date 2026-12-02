@@ -696,10 +696,9 @@ async fn ended_order(pool: &PgPool, order: Order) {
         "one late-success refund task"
     );
     let mut db = pool.acquire().await.expect("db");
-    assert_eq!(
-        current(&mut db, p.job).await.expect("job").status,
-        JobStatus::Cancelled
-    );
+    let status = current(&mut db, p.job).await.expect("job").status;
+    let cancelled = JobStatus::Cancelled.code();
+    assert_eq!(status.code(), cancelled);
     let alerts = askhava_ops::api::waiting_alerts(&mut db)
         .await
         .expect("alerts");
