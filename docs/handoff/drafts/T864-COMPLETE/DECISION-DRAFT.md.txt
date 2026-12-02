@@ -1,0 +1,3 @@
+# Proposed append to docs/decisions.md
+
+D-XXXX (T864, pending approval): web replay runs only on a fresh verified request in the same opening transaction; page responses through ZIP and coverage are separate from SMS queue results; raw replay is capped before truncation, screens age/safety, and rolls back scrub effects on stops. Missing replay gets one draft bilingual page description request. T801 owns the later served-path switch.
