@@ -13229,3 +13229,4 @@
 - 2026-12-02T08:12:03Z runner 45dd78db822e (actions): {}
 - 2026-12-02T08:22:55Z runner 4dfa097a6a50 (actions): {"T891": "MERGE_PENDING -> DONE"}
 - 2026-12-02T08:38:02Z runner 3735ff68a33a (actions): {}
+- 2026-12-02T08:50:43Z runner 3735ff68a33a (actions): {"T933": "QUEUED -> IN_PROGRESS"}; T933 estimated 356k tokens (calibrated); week has 38.0M left (no five-hour budget, D-3056) (session_reading 2026-12-02T08:11:44Z (week)); claimed
