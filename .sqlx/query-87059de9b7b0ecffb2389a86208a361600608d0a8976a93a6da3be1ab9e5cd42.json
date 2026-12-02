@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT floor(extract(epoch FROM recorded_at))::bigint AS \"s!\"\n        FROM payments.ledger_entry\n        WHERE idempotency_key = $1 AND kind = 'charge' AND amount_cents = 2500",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "s!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "87059de9b7b0ecffb2389a86208a361600608d0a8976a93a6da3be1ab9e5cd42"
+}
