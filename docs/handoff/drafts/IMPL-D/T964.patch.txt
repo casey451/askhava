@@ -1,0 +1,228 @@
+diff --git a/docs/decisions.md b/docs/decisions.md
+index b3b9441..d1d5e1f 100644
+--- a/docs/decisions.md
++++ b/docs/decisions.md
+@@ -3251,3 +3251,5 @@ Casey: "make Ask Hava's existing development blueprint as complete, internally c
+ - **D-5958** Superseded (T862 attempt 4, December 1, 2026): this number's earlier fix-round rule (quote, forward or speech-verb guard) was deleted by D-6292's whole-message allowlist; see D-5957. Kind: build. Source: T862.
+ - **D-5959** Superseded (T862 attempt 4, December 1, 2026): this number's earlier fix-round rule (quote, forward or speech-verb guard) was deleted by D-6292's whole-message allowlist; see D-5957. Kind: build. Source: T862.
+ - **D-5960** Superseded (T862 attempt 4, December 1, 2026): this number's earlier fix-round rule (quote, forward or speech-verb guard) was deleted by D-6292's whole-message allowlist; see D-5957. Kind: build. Source: T862.
++
++- **D-XXXX** Choice (T964; D-6333, D-6341): add loopback-only per-intent Confirm fault after creation, before idempotency processing; record SHA-256 of received keys and outcomes, never raw keys or payment details. Global faults and unrelated intents are unchanged. Kind: harness. Source: T964.
+diff --git a/stand_ins/server.py b/stand_ins/server.py
+index 92a5c50..fb13342 100644
+--- a/stand_ins/server.py
++++ b/stand_ins/server.py
+@@ -348,6 +348,29 @@ def control_faults(s: StandIns, req: Request, m: re.Match[str]) -> Out:
+     return 200, {"faults": dict(s.faults)}, {}
+ 
+ 
++def control_confirm_fault(s: StandIns, req: Request, m: re.Match[str]) -> Out:
++    """D-6333: loopback-only fault for Confirm of one already-persisted intent."""
++    body = req.json() if req.method == "POST" else req.query
++    intent = body.get("payment_intent")
++    if not isinstance(intent, str) or not s.stripe.is_payment_intent(intent):
++        return 404, {"error": "unknown payment intent"}, {}
++    if req.method == "POST":
++        if body.get("fault") != "unavailable":
++            return 400, {"error": "unsupported confirm fault"}, {}
++        s.stripe.confirm_faults.add(intent)
++    else:
++        s.stripe.confirm_faults.discard(intent)
++    return 200, {"payment_intent": intent, "armed": intent in s.stripe.confirm_faults}, {}
++
++
++def control_confirm_attempts(s: StandIns, req: Request, m: re.Match[str]) -> Out:
++    """D-6341: digest-only evidence for the requested fake intent."""
++    intent = req.query.get("payment_intent", "")
++    if not s.stripe.is_payment_intent(intent):
++        return 404, {"error": "unknown payment intent"}, {}
++    return 200, {"attempts": list(s.stripe.confirm_attempts.get(intent, []))}, {}
++
++
+ def stripe_fault(s: StandIns, req: Request) -> Out | None:
+     """A sticky `stripe` fault for any `/stripe/v1/` request: a 503 or a dropped connection (D-3940)."""
+     fault = s.faults.get("stripe") if req.path.startswith("/stripe/v1/") else None
+@@ -484,6 +507,8 @@ ROUTES: list[tuple[str, re.Pattern[str], Handler]] = [
+         ("POST", r"/_stand_in/lob/advance", control_lob_advance),
+         ("POST", r"/_stand_in/lob/webhooks", control_lob_webhooks),
+         ("GET|POST|DELETE", r"/_stand_in/faults", control_faults),
++        ("POST|DELETE", r"/_stand_in/stripe/confirm_fault", control_confirm_fault),
++        ("GET", r"/_stand_in/stripe/confirm_attempts", control_confirm_attempts),
+         ("POST", r"/stripe/v1/(?P<kind>customers|setup_intents|payment_intents|refunds)", stripe_create),
+         ("POST", PI + r"/(?P<step>confirm|stand_in_authenticate)", stripe_intent_step),
+         ("GET", r"/stripe/v1/(payment_intents|setup_intents|customers|refunds)/(?P<id>\w+)", stripe_fetch),
+diff --git a/stand_ins/stripe.py b/stand_ins/stripe.py
+index af00100..9515ffa 100644
+--- a/stand_ins/stripe.py
++++ b/stand_ins/stripe.py
+@@ -109,6 +109,8 @@ class FakeStripe:
+         self._idem = IdempotencyStore()
+         self._n = 0
+         self.attached: dict[str, str | None] = {}
++        self.confirm_faults: set[str] = set()
++        self.confirm_attempts: dict[str, list[dict[str, str]]] = {}
+ 
+     def _new(self, prefix: str, **fields: Any) -> dict[str, Any]:
+         self._n += 1
+@@ -294,7 +296,25 @@ class FakeStripe:
+         if not idempotency_key:
+             return error("invalid_request_error", "idempotency_key_missing", "Every confirm needs an Idempotency-Key.")
+         scoped = {"confirm": intent_id, **params}
+-        return self._once(idempotency_key, scoped, lambda: self._confirm(intent_id, params))
++        if intent_id in self.confirm_faults:
++            self._record_confirm(intent_id, idempotency_key, "unavailable")
++            return error("api_error", "service_unavailable", "Stripe is temporarily unavailable", 503)
++        reply = self._once(idempotency_key, scoped, lambda: self._confirm(intent_id, params))
++        self._record_confirm(intent_id, idempotency_key, str(reply[1].get("status", "error")))
++        return reply
++
++    def _record_confirm(self, intent_id: str, key: str, outcome: str) -> None:
++        """D-6341: record only a digest of the actual received key, never the key or card."""
++        if self.is_payment_intent(intent_id):
++            self.confirm_attempts.setdefault(intent_id, []).append({
++                "payment_intent": intent_id,
++                "idempotency_key_digest": hashlib.sha256(key.encode()).hexdigest(),
++                "outcome": outcome,
++            })
++
++    def is_payment_intent(self, intent_id: str) -> bool:
++        """Whether this fake has already persisted this intent."""
++        return self.objects.get(intent_id, {}).get("object") == "payment_intent"
+ 
+     def _confirm(self, intent_id: str, params: dict[str, Any]) -> Reply:
+         pi = self.objects.get(intent_id)
+diff --git a/tests/contract/test_stripe_post_intent_fault.py b/tests/contract/test_stripe_post_intent_fault.py
+new file mode 100644
+index 0000000..0ff6c4f
+--- /dev/null
++++ b/tests/contract/test_stripe_post_intent_fault.py
+@@ -0,0 +1,129 @@
++"""T964, D-6333; J4 step 3, TD-FEE-44, SEC-018. Fake data only.
++
++Existing sticky fault is global and cannot preserve unrelated operations while active.
++Proposed scoped control (not yet specified by task): /_stand_in/stripe/confirm_fault
++POST {payment_intent, fault: 'unavailable'}, DELETE with payment_intent query;
++GET /_stand_in/stripe/confirm_attempts?payment_intent=... gives attempts with
++payment_intent, idempotency_key_digest, outcome. No client secret/card values in evidence.
++"""
++from __future__ import annotations
++
++import hashlib
++import json
++from typing import Any
++from urllib.parse import urlencode
++
++from tests.contract.test_stand_in_server import base, call  # noqa: F401 (fixture)
++from tests.contract.test_stripe_confirm import post
++
++AUTH = {"authorization": "Bearer sk_test_fake"}
++FAULT = "/_stand_in/stripe/confirm_fault"
++ATTEMPTS = "/_stand_in/stripe/confirm_attempts"
++
++
++def intent(base: str, key: str) -> str:
++    """Create a real fake unconfirmed PaymentIntent over the vendor endpoint."""
++    status, customer = post(base, "customers", {"metadata[business_id]": "biz-fake-22"})
++    assert status == 200
++    status, pi = post(base, "payment_intents", {"amount": "7500", "currency": "usd",
++        "customer": customer["id"], "confirm": "false", "metadata[pick_id]": key}, key)
++    assert status == 200 and pi["status"] == "requires_payment_method"
++    assert pi["amount_received"] == 0
++    return str(pi["id"])
++
++
++def fetch(base: str, pi: str) -> dict[str, Any]:
++    """Retrieve actual persisted provider state."""
++    status, result, _ = call(base, "GET", f"/stripe/v1/payment_intents/{pi}", **AUTH)
++    assert status == 200
++    return result
++
++
++def confirm(base: str, pi: str, key: str) -> tuple[int, Any]:
++    """Use the actual Confirm operation with an explicit retry key."""
++    return post(base, f"payment_intents/{pi}/confirm", {"payment_method": "pm_card_visa"}, key)
++
++
++def successful_events(base: str) -> list[dict[str, Any]]:
++    """Read provider success events, not synthetic financial rows."""
++    status, result, _ = call(base, "GET", "/stripe/v1/events?type=payment_intent.succeeded", **AUTH)
++    assert status == 200
++    return result["data"]
++
++
++def scope(pi: str) -> str:
++    """URL query scoped to one intent."""
++    return "?" + urlencode({"payment_intent": pi})
++
++
++def test_existing_sticky_fault_trace_then_same_key_recovery(base: str) -> None:
++    """Existing control can hit Confirm after create, but is global while enabled."""
++    pi = intent(base, "fake-intent-22")
++    assert fetch(base, pi)["status"] == "requires_payment_method"
++    assert call(base, "POST", "/_stand_in/faults", body={"stripe": "unavailable"})[0] == 200
++    try:
++        status, error = confirm(base, pi, "fake-confirm-22")
++        assert status == 503 and error["error"]["type"] == "api_error"
++        assert call(base, "GET", f"/stripe/v1/payment_intents/{pi}", **AUTH)[0] == 503
++    finally:
++        assert call(base, "DELETE", "/_stand_in/faults")[0] == 200
++    assert fetch(base, pi)["amount_received"] == 0
++    assert successful_events(base) == []
++    status, paid = confirm(base, pi, "fake-confirm-22")
++    assert status == 200 and paid["amount_received"] == 7500
++    assert confirm(base, pi, "fake-confirm-22") == (status, paid)
++    assert [e["data"]["object"]["id"] for e in successful_events(base)] == [pi]
++
++
++def test_scoped_confirm_fault_leaves_other_intent_and_reads_untouched(base: str) -> None:
++    """Proposed seam targets only Confirm of an already-created intent."""
++    target = intent(base, "fake-target-22")
++    other = intent(base, "fake-other-22")
++    assert fetch(base, target)["amount_received"] == 0
++    assert call(base, "POST", FAULT, body={"payment_intent": target, "fault": "unavailable"})[0] == 200
++    try:
++        status, err = confirm(base, target, "fake-retry-22")
++        assert status == 503 and err["error"]["type"] == "api_error"
++        assert fetch(base, target)["status"] == "requires_payment_method"
++        assert fetch(base, target)["amount_received"] == 0
++        status, paid = confirm(base, other, "fake-other-confirm-22")
++        assert status == 200 and paid["amount_received"] == 7500
++        assert [e["data"]["object"]["id"] for e in successful_events(base)] == [other]
++    finally:
++        assert call(base, "DELETE", FAULT + scope(target))[0] == 200
++    status, paid = confirm(base, target, "fake-retry-22")
++    assert status == 200 and paid["amount_received"] == 7500
++    assert confirm(base, target, "fake-retry-22") == (status, paid)
++    assert sorted(e["data"]["object"]["id"] for e in successful_events(base)) == sorted([target, other])
++
++
++def test_attempt_evidence_records_exact_retry_key_without_secrets(base: str) -> None:
++    """The proposed attempt reader distinguishes rejected and accepted retries."""
++    pi = intent(base, "fake-proof-22")
++    key = "fake-proof-confirm-22"
++    assert call(base, "POST", FAULT, body={"payment_intent": pi, "fault": "unavailable"})[0] == 200
++    try:
++        assert confirm(base, pi, key)[0] == 503
++    finally:
++        assert call(base, "DELETE", FAULT + scope(pi))[0] == 200
++    assert confirm(base, pi, key)[0] == 200
++    status, body, _ = call(base, "GET", ATTEMPTS + scope(pi))
++    assert status == 200
++    rows = body["attempts"]
++    digest = hashlib.sha256(key.encode()).hexdigest()
++    assert [(r["payment_intent"], r["idempotency_key_digest"], r["outcome"]) for r in rows] == [
++        (pi, digest, "unavailable"), (pi, digest, "succeeded")]
++    assert key not in json.dumps(rows)
++    secret = fetch(base, pi)["client_secret"]
++    assert secret not in json.dumps(rows), "client secret exposed"
++    assert all("client_secret" not in r and "payment_method" not in r for r in rows)
++
++
++def test_scope_cannot_be_armed_for_nonexistent_intent(base: str) -> None:
++    """No pre-intent fault or global fallback from unknown target."""
++    assert call(base, "POST", FAULT, body={"payment_intent": "pi_fake_missing", "fault": "unavailable"})[0] == 404
++    pi = intent(base, "fake-unrelated-22")
++    # Positive endpoint control prevents a missing route from passing this vector.
++    assert call(base, "POST", FAULT, body={"payment_intent": pi, "fault": "unavailable"})[0] == 200
++    assert call(base, "DELETE", FAULT + scope(pi))[0] == 200
++    assert confirm(base, pi, "fake-unrelated-confirm-22")[0] == 200
