@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-02T05:48:03Z by runner 860ead1efbca (actions).
+Updated 2026-12-02T06:01:52Z by runner b6d5cd3173ae (actions).
 
 **Building: T932 in progress since 05:23Z; 748 of 910 done; week 77% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 748 of 910 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T932 claimed 05:23Z, lease until 08:38Z
+- **Lane:** lane 2: T932 claimed 05:23Z, lease until 09:01Z
 - **Week:** 77% used, 39.6M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:47Z, 0 min before this update
+- **Last run:** 05:48Z, 13 min before this update
 - **Keeper:** last ran 05:48Z, next wake 08:41Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 8 problem(s) on tasks still to run (+376 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+376 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -71,8 +71,6 @@ Updated 2026-12-02T05:48:03Z by runner 860ead1efbca (actions).
 - 12:54Z Plan: PF-NEXT8I fixes, T862 allowlist, T923 finish plan, STEPUP closed (D-6292 to D-6297) (#1649)
 - 11:44Z Plan: T941 cites the J3 test, not the line it rewrites (D-6286) (#1646)
 - 08:55Z Plan: T919 re-planned after attempt 4's review (boundary pins); T912 runs first (D-6275) (#1641)
-- 05:58Z Plan: T941 counts J3's STOP by delta; T849 waits for it (D-6254) (#1636)
-- 05:49Z Plan: T940 turns the Spanish switch on in three pick tests; T923 waits for it (D-6253) (#1635)
 
 ## Progress (requirements verified)
 
@@ -121,7 +119,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T932 (lease until 2026-12-02T08:38:00Z)
+- lane 2: T932 (lease until 2026-12-02T09:01:52Z)
 
 ## Last usage reading
 - {"task": "T990", "at": "2026-12-02T05:33:57Z", "output_tokens": 24087, "cache_read_input_tokens": 3308992, "cache_creation_input_tokens": 97392, "input_tokens": 133}

@@ -135923,6 +135923,11 @@
      "at": "2026-12-02T05:38:00Z",
      "attempt": 2,
      "note": "docs; done: bounded try-lock, TurnConn close-on-drop guard, 3 tests; next: decisions, notes, prehandin; tests: call_turn_binding 23 pass; turns: 40"
+    },
+    {
+     "at": "2026-12-02T06:01:52Z",
+     "attempt": 2,
+     "note": "hand-in; done: D-6377 fix committed b6d5cd3173, prehandin green, ally skipped (Ci runs); next: hand in; tests: call_turn_binding 23 pass, calls+server pass; turns: 50"
     }
    ],
    "reason": null,
@@ -147349,7 +147354,7 @@
    }
   }
  },
- "updated_at": "2026-12-02T05:48:03Z",
+ "updated_at": "2026-12-02T06:01:52Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -147447,7 +147452,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "860ead1efbcabf01cef3a44e17e8972a96d43ba3",
+ "runner_sha": "b6d5cd3173aeec4b4130b9bfe421a8df1d412698",
  "starter": "actions",
  "smoke_runs": [
   {
