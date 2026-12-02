@@ -1,0 +1,432 @@
+/// <reference types="node" />
+// T967; TD-PRIV-02, PRIV-005/006/016/017/019/020/028; D-3891, D-3892, D-6334.
+// Fake data only. Test-only capture and scan contracts. Never print a capture, destination or token.
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { appendFileSync, closeSync, existsSync, fstatSync, mkdtempSync, openSync, readSync, rmSync, statSync, writeFileSync, type Stats } from "node:fs";
+import { basename, join } from "node:path";
+import { once } from "node:events";
+import { tmpdir } from "node:os";
+import type { Browser, Page } from "@playwright/test";
+import type { Control, SentEmail, SentText } from "./fixtures";
+
+const MAX = 32 * 1024 * 1024;
+const MAX_DUMP = 128 * 1024 * 1024;
+export type Field = "first" | "last" | "phone" | "email" | "address";
+export interface Canary { first: string; last: string; phone: string; email: string; address: string }
+export type Phase = "pre-release" | "closing";
+export type JourneyName = "J1" | "J2" | "J3" | "J4";
+export type Role = "homeowner" | "business" | "owner" | "none";
+export type Surface = "card" | "dashboard" | "sms" | "email" | "homeowner-view" | "owner-view" | "released-view";
+const FIELDS: readonly Field[] = ["first", "last", "phone", "email", "address"];
+
+/** Generic, non-value-bearing assertion: Playwright must not print a secret or a canary. */
+function requireThat(value: unknown, reason: string): asserts value {
+  if (!value) throw new Error(`TD-PRIV-02: ${reason}`);
+}
+
+/** Use distinct fictional contacts for each journey and each seeded homeowner. */
+export function canaries(journey: JourneyName): readonly Canary[] {
+  const data: Record<JourneyName, readonly [string, string, number, string][]> = {
+    J1: [["Zelda", "Canary", 199, "12 Test St"]],
+    J2: [["Zinnia", "Quill", 181, "23 Test Way"], ["Zora", "Finch", 182, "24 Test Way"]],
+    J3: [["Zella", "Lark", 183, "31 Test Way"], ["Zavia", "Wren", 184, "32 Test Way"], ["Zelia", "Dove", 185, "33 Test Way"]],
+    J4: [["Zaria", "Heron", 188, "41 Test Way"], ["Zolena", "Plover", 189, "42 Test Way"], ["Zamora", "Kestrel", 190, "43 Test Way"], ["Zaneta", "Oriole", 191, "44 Test Way"]],
+  };
+  return data[journey].map(([first, last, digits, address]) => ({ first, last, phone: `+19285550${String(digits)}`, email: `${first.toLowerCase()}.${last.toLowerCase()}@example.invalid`, address }));
+}
+
+/** Normalize punctuation and split JSON/HTML/SQL fields without folding into a different alphabet. */
+function compact(text: string): string {
+  return text.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+/** Decode common escaped forms without an unbounded recursive expansion. */
+function decoded(text: string): string {
+  return text.replace(/%([0-9a-f]{2})/gi, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
+    .replace(/\\u([0-9a-f]{4})/gi, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
+    .replace(/&#(?:x([0-9a-f]{1,6})|([0-9]{1,7}));/gi, (whole: string, hex: string | undefined, dec: string | undefined) => {
+      const code = hex === undefined ? Number(dec) : Number.parseInt(hex, 16);
+      return code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+    });
+}
+
+/** Needle variants include field case, phone suffix, hex/bytea and base64. */
+function variants(c: Canary, field: Field): string[] {
+  const value = c[field];
+  if (field === "phone") return [value, value.slice(-10), value.slice(-7)];
+  return [value];
+}
+
+/** Prepare each bounded capture once; controls scan a representative slice, not a second full dump. */
+function spellings(raw: string): { text: string; lower: string; normalized: string } {
+  const text = decoded(decoded(raw));
+  // Separators and markup between field fragments must not hide a leak.
+  const joined = text.replace(/<[^>\n]{0,512}>/g, "").replace(/"[a-zA-Z0-9_]{1,64}"\s*:/g, "");
+  return { text, lower: text.toLowerCase(), normalized: compact(joined) };
+}
+
+/** Detect a single field in an original or commonly encoded/split representation. */
+function containsField(capture: ReturnType<typeof spellings>, plain: string): boolean {
+  return [plain, plain.toLowerCase(), plain.toUpperCase()].some((value) => {
+    const hex = Buffer.from(value).toString("hex");
+    const b64 = Buffer.from(value).toString("base64").replace(/=+$/, "");
+    return capture.lower.includes(value.toLowerCase()) || capture.normalized.includes(compact(value))
+      || capture.lower.includes(hex) || capture.normalized.includes(hex) || capture.text.includes(b64);
+  });
+}
+
+/** Fail on any contact field in a forbidden surface, with no values in the error. */
+export function clean(text: string, fixtures: readonly Canary[]): boolean {
+  requireThat(text.trim().length > 0 && Buffer.byteLength(text) <= MAX_DUMP, "empty or oversized scan");
+  requireThat(fixtures.length > 0, "no sentinel fixtures");
+  const capture = spellings(text);
+  return fixtures.every((c) => FIELDS.every((field) => variants(c, field).every((needle) => !containsField(capture, needle))));
+}
+
+/** A literal, encoded, split and harmless control for every field in every actual scan. */
+export function scan(text: string, fixtures: readonly Canary[], surface: string): void {
+  requireThat(clean(text, fixtures), `${surface}: forbidden disclosure`);
+  // Use an actual capture slice as the context; this avoids hundreds of full dump copies.
+  const sample = text.slice(0, 4096);
+  for (const c of fixtures) for (const field of FIELDS) {
+    const plain = c[field];
+    const middle = Math.ceil(plain.length / 2);
+    const probes = [plain, plain.toUpperCase(), encodeURIComponent(plain), Buffer.from(plain).toString("hex"), Buffer.from(plain).toString("base64"), [...plain].join(" | "), JSON.stringify({ a: plain.slice(0, middle), b: plain.slice(middle) })];
+    for (const probe of probes) requireThat(!clean(`${sample}\n${probe}`, fixtures), `${surface}: planted leak missed`);
+  }
+  requireThat(clean(`${sample}\nkitchen faucet leaks`, fixtures), `${surface}: harmless contrast`);
+}
+
+/** Full data-only dump, including encrypted vault columns; no table/recipient exclusion. */
+export function databaseDump(): string {
+  const url = process.env.DATABASE_URL;
+  requireThat(url !== undefined && url.length > 0, "database URL absent");
+  const result = spawnSync("pg_dump", [url, "--data-only", "--no-owner", "--no-privileges"], {
+    encoding: "utf8", maxBuffer: MAX_DUMP, timeout: 60_000,
+  });
+  requireThat(result.status === 0 && result.error === undefined && result.signal === null, "database dump failed or truncated");
+  requireThat(result.stdout.includes("COPY ") && result.stdout.includes("\n\\.\n"), "database dump contains no data sections");
+  return result.stdout;
+}
+
+export type ProcessRole = "web" | "keyed-web" | "worker";
+export interface ProcessCapture { role: ProcessRole; pid: number; run: string; path: string }
+interface ProcessMark { source: ProcessCapture; inode: number; offset: number }
+
+/** Called on the actual child in webserver.ts, never a second process for proof. */
+export function attachCapture(child: ChildProcess, role: ProcessRole, scratch: string, run: string, limit = MAX): ProcessCapture {
+  requireThat(child.pid !== undefined && child.stdout !== null && child.stderr !== null, "child capture not piped");
+  requireThat(Number.isSafeInteger(limit) && limit > 0 && limit <= MAX, "invalid capture limit");
+  const path = join(scratch, `${role}-${String(child.pid)}.log`);
+  writeFileSync(path, "", { flag: "wx", mode: 0o600 });
+  let size = 0;
+  let failed = false;
+  const write = (chunk: Buffer): void => {
+    if (failed) return;
+    size += chunk.length;
+    if (size > limit) {
+      failed = true;
+      writeFileSync(`${path}.failed`, "overflow", { mode: 0o600 });
+      return;
+    }
+    appendFileSync(path, chunk);
+  };
+  child.stdout.on("data", write);
+  child.stderr.on("data", write);
+  child.once("exit", () => { writeFileSync(`${path}.failed`, "exited", { mode: 0o600 }); });
+  return { role, pid: child.pid, run, path };
+}
+
+/** Validate the per-run identity, live child, bounded size and absence of a capture failure. */
+function captureStat(source: ProcessCapture): Stats {
+  requireThat(!existsSync(`${source.path}.failed`), "process capture failed or child exited");
+  requireThat(Number.isSafeInteger(source.pid) && source.pid > 0 && basename(source.path) === `${source.role}-${String(source.pid)}.log`, "invalid process identity");
+  try { process.kill(source.pid, 0); } catch { throw new Error("TD-PRIV-02: captured process is not alive"); }
+  const stat = statSync(source.path);
+  requireThat(stat.isFile() && stat.size <= MAX, "invalid or oversized process capture");
+  return stat;
+}
+
+/** Read only the actual setup's manifest; the three process IDs must be distinct. */
+export function processMarks(): ProcessMark[] {
+  const raw = process.env.E2E_SENTINEL_CAPTURES;
+  const run = process.env.E2E_SENTINEL_RUN;
+  requireThat(raw !== undefined && run !== undefined && run.length > 0, "BLOCKED: T967 process capture not installed");
+  const sources = JSON.parse(raw) as ProcessCapture[];
+  requireThat(Array.isArray(sources) && sources.length === 3, "wrong process inventory");
+  requireThat(new Set(sources.map((source) => source.pid)).size === 3, "duplicate process identity");
+  for (const role of ["web", "keyed-web", "worker"] as const) requireThat(sources.filter((s) => s.role === role && s.run === run).length === 1, "wrong run or process role");
+  return sources.map((source) => {
+    const stat = captureStat(source);
+    return { source, inode: Number(stat.ino), offset: Number(stat.size) };
+  });
+}
+
+/** Read a bounded, unchanged-file window; reject partial lines and replacement/truncation. */
+function readWindow(mark: ProcessMark): string {
+  const before = captureStat(mark.source);
+  const size = Number(before.size);
+  requireThat(Number(before.ino) === mark.inode && size >= mark.offset, "capture replaced or truncated");
+  const count = size - mark.offset;
+  requireThat(count > 0 && count <= MAX, "empty or oversized process window");
+  const fd = openSync(mark.source.path, "r");
+  try {
+    requireThat(Number(fstatSync(fd).ino) === mark.inode, "wrong captured file");
+    const bytes = Buffer.alloc(count);
+    requireThat(readSync(fd, bytes, 0, count, mark.offset) === count, "short capture read");
+    requireThat(bytes.at(-1) === 10, "partial log line at checkpoint");
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } finally { closeSync(fd); }
+}
+
+/** Actual web and worker must both have relevant evidence; also scan other web if it emitted data. */
+function scanProcesses(marks: readonly ProcessMark[], fixtures: readonly Canary[], active: "web" | "keyed-web"): void {
+  for (const mark of marks) {
+    const stat = captureStat(mark.source);
+    requireThat(Number(stat.ino) === mark.inode && Number(stat.size) >= mark.offset, "capture replaced or truncated");
+    if (mark.source.role !== active && mark.source.role !== "worker" && Number(stat.size) === mark.offset) continue;
+    const text = readWindow(mark);
+    for (const line of text.trimEnd().split("\n")) {
+      let value: unknown;
+      try { value = JSON.parse(line) as unknown; } catch { throw new Error("TD-PRIV-02: invalid JSON log line"); }
+      requireThat(typeof value === "object" && value !== null && "message" in value && "level" in value, "missing JSON log shape");
+    }
+    scan(text, fixtures, mark.source.role);
+    // Advance only by the bytes actually examined; never skip bytes appended during scanning.
+    mark.offset += Buffer.byteLength(text);
+  }
+}
+
+/** A surface observation, captured from the actual served page or provider record. */
+export interface RecordSeen { id: string; surface: Surface; recipients: readonly string[]; text: string; job?: string; actorId?: string }
+/** Expected independently from journey steps/templates, not generated by mapping captured output. */
+export interface RecordWanted {
+  id: string; surface: Surface; job: string; actor: Role; actorId: string;
+  recipients: readonly string[]; contentMarker: string;
+  /** Actual outbox identity, resolved from a known expected message key after delivery. */
+  outbox?: { key: string; template: string; recipientId: string; subjectIds: readonly string[] };
+  /** Direct sends have no outbox row; require independently expected full provider content. */
+  directProviderText?: string;
+  disclosure?: { fixture: number; field: Field; literal: string; proof: "own-record" | "callback-alert" | "help-request" | "released-pick" | "homeowner-delivery"; exactText: string }[];
+}
+export interface Checkpoint {
+  phase: Phase;
+  activeWeb: "web" | "keyed-web";
+  /** Jobs at the actual no-release boundary; closing has none. */
+  pendingJobs: readonly string[];
+  /** Stable actual job IDs with authorized readback of each fake field. */
+  contacts: readonly { fixture: number; contact: string; job: string; authorizedReadback: Partial<Canary>; absent?: readonly Field[] }[];
+  /** Captured pages including pre-release card, dashboard and authorized views as applicable. */
+  pages: readonly RecordSeen[];
+  expected: readonly RecordWanted[];
+  /** Positive release proofs read from the actual DB, not synthesized by this helper. */
+  releases: readonly { pick: string; job: string; business: string; basis: "paid" | "no_fee"; confirmed: boolean; sharedEmail: boolean }[];
+}
+
+/** Exact inventory comparison without echoing IDs or recipient values. */
+function sameInventory(actual: readonly string[], expected: readonly string[]): boolean {
+  const sorted = [...expected].sort();
+  return actual.length === expected.length && [...actual].sort().every((id, i) => id === sorted[i]);
+}
+
+/** Read-only fixed query with validated UUID/opaque ID inputs; never print SQL or result. */
+function dbRows(sql: string, variables: readonly [string, string][]): string {
+  const url = process.env.DATABASE_URL;
+  requireThat(url !== undefined && url.length > 0, "database URL absent");
+  const args = variables.flatMap(([name, value]) => ["-v", `${name}=${value}`]);
+  // psql substitutes :'var' safely when SQL is provided over stdin rather than -c.
+  const result = spawnSync("psql", [url, "-X", "-qAt", "-v", "ON_ERROR_STOP=1", ...args], {
+    input: sql, encoding: "utf8", timeout: 30_000, maxBuffer: 1024 * 1024,
+  });
+  requireThat(result.status === 0 && result.error === undefined, "read-only evidence query failed");
+  return result.stdout.trim();
+}
+
+/** Actual persisted release, matching pick, business, basis and explicit email choice. */
+function releaseProven(r: Checkpoint["releases"][number]): boolean {
+  const result = dbRows(`SELECT count(*) FROM picks.release r JOIN picks.pick p ON p.id=r.pick_id
+    WHERE r.pick_id=:'pick'::uuid AND r.job_id=:'job'::uuid AND p.job_id=r.job_id
+    AND r.business_id=:'business'::uuid AND p.business_id=r.business_id AND r.basis=:'basis'
+    AND p.status=CASE WHEN r.basis='paid' THEN 'paid' ELSE 'free' END
+    AND EXISTS (SELECT 1 FROM payments.ledger_entry l WHERE l.job_id=r.job_id AND l.business_id=r.business_id
+      AND ((r.basis='paid' AND l.kind='charge' AND l.amount_cents>0) OR (r.basis='no_fee' AND l.amount_cents=0
+        AND l.kind IN ('free-first-win','repeat-customer','fee-free-job-type'))))
+    AND (EXISTS (SELECT 1 FROM picks.contact_choice c WHERE c.pick_id=r.pick_id AND c.choice='email'))=:'share'::boolean;`,
+  [["pick", r.pick], ["job", r.job], ["business", r.business], ["basis", r.basis], ["share", String(r.sharedEmail)]]);
+  return r.confirmed && result === "1";
+}
+
+/** An expected carrier row must match the actual sent provider ID and exact opaque subject inventory. */
+function checkOutbox(seen: RecordSeen, want: RecordWanted): void {
+  if (seen.surface !== "sms" && seen.surface !== "email") return;
+  const row = want.outbox;
+  if (row === undefined) {
+    requireThat(want.directProviderText !== undefined && want.directProviderText === seen.text, "unbound direct provider delivery");
+    return;
+  }
+  const sql = seen.surface === "sms"
+    ? "SELECT to_json(subject_ids) FROM messaging.outbox WHERE provider_sid=:'provider' AND idempotency_key=:'key' AND template_id=:'template' AND recipient_id=:'recipient'::uuid AND status='sent';"
+    : "SELECT to_json(subject_ids) FROM messaging.email_outbox WHERE provider_id=:'provider' AND idempotency_key=:'key' AND template_id=:'template' AND recipient_id=:'recipient'::uuid AND status='sent';";
+  const result = dbRows(sql, [["provider", seen.id], ["key", row.key], ["template", row.template], ["recipient", row.recipientId]]);
+  requireThat(result.length > 0, "expected sent outbox record missing");
+  const subjects = JSON.parse(result) as string[];
+  requireThat(Array.isArray(subjects) && sameInventory(subjects, row.subjectIds), "outbox subject inventory mismatch");
+}
+
+/** Check an explicitly named, exact actor/state/field exception; no generic owner/business bypass. */
+function authorized(want: RecordWanted, item: NonNullable<RecordWanted["disclosure"]>[number], cp: Checkpoint, fixture: Canary): boolean {
+  if (!cp.contacts.some((c) => c.fixture === item.fixture && c.job === want.job && c.authorizedReadback[item.field] === item.literal)) return false;
+  if (item.literal !== fixture[item.field]) return false;
+  if (want.actor === "homeowner") return (item.proof === "own-record" && want.surface === "homeowner-view")
+    || (item.proof === "homeowner-delivery" && ((want.surface === "sms" && item.field === "phone" && sameInventory(want.recipients, [fixture.phone])) || (want.surface === "email" && item.field === "email" && sameInventory(want.recipients, [fixture.email]))));
+  if (want.actor === "owner") return want.surface === "owner-view" && (item.proof === "callback-alert" || item.proof === "help-request");
+  if (want.actor !== "business" || want.surface !== "released-view" || item.proof !== "released-pick" || cp.phase !== "closing") return false;
+  return cp.releases.some((r) => r.job === want.job && r.business === want.actorId && r.confirmed && (r.basis === "paid" || r.basis === "no_fee")
+    && (item.field === "first" || item.field === "address" || (item.field === "email" && r.sharedEmail)) && releaseProven(r));
+}
+
+/** Match exact approved content before removing only an authorized literal from that one record. */
+function scanRecord(seen: RecordSeen, want: RecordWanted, cp: Checkpoint, fixtures: readonly Canary[]): void {
+  requireThat(seen.surface === want.surface && sameInventory(seen.recipients, want.recipients), "record recipient or surface mismatch");
+  requireThat(want.contentMarker.length > 0 && seen.text.includes(want.contentMarker), "expected content class absent");
+  if (seen.surface === "sms" || seen.surface === "email") checkOutbox(seen, want);
+  else requireThat(seen.job === want.job && seen.actorId === want.actorId, "rendered page actor/job mismatch");
+  let remainder = seen.text;
+  for (const item of want.disclosure ?? []) {
+    const fixture = fixtures[item.fixture];
+    requireThat(fixture !== undefined && authorized(want, item, cp, fixture), "unauthorized exception");
+    requireThat(item.exactText === seen.text && remainder.includes(item.literal), "authorized content differs");
+    // Remove one exact occurrence only. Extra clear or encoded copies still fail.
+    remainder = remainder.replace(item.literal, "[authorized field]");
+  }
+  scan(remainder, fixtures, seen.surface);
+}
+
+/** Canonical provider record includes every destination and all text/HTML, not just a body. */
+function smsRecord(message: SentText): RecordSeen {
+  return { id: message.sid, surface: "sms", recipients: [message.to], text: JSON.stringify(message) };
+}
+
+/** Canonical provider record includes all recipients and both MIME alternatives. */
+function emailRecord(message: SentEmail): RecordSeen {
+  return { id: message.id, surface: "email", recipients: message.to, text: JSON.stringify(message) };
+}
+
+/** Include every new provider record; never exclude a destination wholesale or rely on array order. */
+function delta<T extends { id: string }>(baseline: readonly T[], current: readonly T[]): T[] {
+  requireThat(new Set(current.map((m) => m.id)).size === current.length, "duplicate provider ID");
+  requireThat(baseline.every((m) => current.some((n) => n.id === m.id && JSON.stringify(n) === JSON.stringify(m))), "provider history lost or changed");
+  const old = new Set(baseline.map((m) => m.id));
+  return current.filter((m) => !old.has(m.id));
+}
+
+/** Full carrier inventory from the actual stand-ins, with stable provider IDs. */
+async function carrier(control: Control): Promise<RecordSeen[]> {
+  const [sms, email] = await Promise.all([control.sentTexts(), control.sentEmails()]);
+  return [...sms.map(smsRecord), ...email.map(emailRecord)];
+}
+
+/** Verify fixture readbacks and one-to-one exact record inventory for a checkpoint. */
+function scanCheckpoint(cp: Checkpoint, actual: readonly RecordSeen[], fixtures: readonly Canary[]): void {
+  requireThat(cp.contacts.length > 0 && cp.expected.length > 0, "missing fixture or expected activity");
+  for (const c of cp.contacts) {
+    const fixture = fixtures[c.fixture];
+    requireThat(fixture !== undefined && c.contact.length > 0 && c.job.length > 0, "missing fixture identity");
+    requireThat(FIELDS.every((f) => (c.absent ?? []).includes(f) ? c.authorizedReadback[f] === undefined : c.authorizedReadback[f] === fixture[f]), "authorized readback mismatch");
+    const linked = dbRows("SELECT count(*) FROM intake.conversation c JOIN intake.homeowner h ON h.id=c.homeowner_id WHERE c.job_id=:'job'::uuid AND h.contact_id=:'contact'::uuid;", [["job", c.job], ["contact", c.contact]]);
+    requireThat(linked === "1", "fixture not linked to real journey job");
+  }
+  requireThat(cp.pages.length > 0, "no rendered surfaces captured");
+  if (cp.phase === "closing") requireThat(cp.contacts.some((c) => (c.absent ?? []).length === 0), "no complete four-detail fixture readback");
+  const records = [...cp.pages, ...actual];
+  requireThat(new Set(records.map((r) => r.id)).size === records.length, "duplicate observed record ID");
+  requireThat(new Set(cp.expected.map((r) => r.id)).size === cp.expected.length && sameInventory(records.map((r) => r.id), cp.expected.map((r) => r.id)), "expected record inventory mismatch");
+  for (const record of records) {
+    const expected = cp.expected.find((r) => r.id === record.id);
+    requireThat(expected !== undefined, "unexpected record");
+    scanRecord(record, expected, cp, fixtures);
+  }
+}
+
+export interface JourneyOptions {
+  page: Page; browser: Browser; control: Control; fixtures: readonly Canary[];
+  checkpoint: (value: Checkpoint) => Promise<void>;
+}
+export type SharedJourney = (options: JourneyOptions) => Promise<void>;
+
+/** Shared wrapper: two required scans bracket the actual shared journey and its closing checks. */
+export async function runSentinel(name: JourneyName, page: Page, browser: Browser, control: Control, journey: SharedJourney): Promise<void> {
+  const fixtures = canaries(name);
+  const initial = await carrier(control);
+  const marks = processMarks();
+  const pre = new Set<string>();
+  let closed = false;
+  await journey({ page, browser, control, fixtures, checkpoint: async (cp) => {
+    requireThat(!closed && (cp.phase === "pre-release" || pre.size > 0), "checkpoint order invalid");
+    if (cp.phase === "pre-release") {
+      requireThat(cp.pendingJobs.length > 0, "no pre-release job boundary");
+      for (const job of cp.pendingJobs) {
+        requireThat(cp.contacts.some((c) => c.job === job), "pending job has no sentinel readback");
+        requireThat(dbRows("SELECT count(*) FROM picks.release WHERE job_id=:'job'::uuid;", [["job", job]]) === "0", "release already exists at pre-release checkpoint");
+        pre.add(job);
+      }
+    } else {
+      requireThat(cp.pendingJobs.length === 0 && cp.contacts.every((c) => pre.has(c.job)), "closing job missing pre-release evidence");
+      requireThat(new Set(cp.contacts.map((c) => c.fixture)).size === fixtures.length, "closing fixture inventory incomplete");
+    }
+    const current = delta(initial, await carrier(control));
+    if (name === "J2" && cp.phase === "pre-release") requireThat(cp.pages.some((record) => record.surface === "card"), "missing actual served pre-release business card");
+    scanCheckpoint(cp, current, fixtures);
+    scan(databaseDump(), fixtures, "database");
+    scanProcesses(marks, fixtures, cp.activeWeb);
+    if (cp.phase === "closing") closed = true;
+  } });
+  requireThat(pre.size > 0 && closed, "missing pre-release or closing checkpoint");
+  // BLOCKED for journey-specific Sentry envelopes: webserver.ts configures no Sentry DSN or stub.
+  // T966 proves the separate panic envelope, not live J2/J3/J4 events. See handoff for scope ruling.
+}
+
+/** Detector regression vectors run independently of the future served journey seam. */
+export function detectorControls(): void {
+  for (const name of ["J1", "J2", "J3", "J4"] as const) {
+    const fixtures = canaries(name);
+    for (const surface of ["database", "log", "sentry", "card", "sms", "email", "AI"]) scan("kitchen faucet leaks", fixtures, surface);
+    rejects(() => clean("", fixtures));
+    rejects(() => clean("  ", fixtures));
+  }
+}
+
+/** Negative control must throw; do not leak the underlying error or captured values. */
+function rejects(action: () => unknown): void {
+  let rejected = false;
+  try { action(); } catch { rejected = true; }
+  requireThat(rejected, "negative capture control unexpectedly passed");
+}
+
+/** Unit controls for capture only; these are not substituted for the served web/worker evidence. */
+export async function captureControls(): Promise<void> {
+  const dir = mkdtempSync(join(tmpdir(), "sentinel-controls-"));
+  const child = spawn(process.execPath, ["-e", "process.stdin.on('data', b => process.stdout.write(b));"], { stdio: "pipe" });
+  try {
+    const source = attachCapture(child, "worker", dir, "control", 256);
+    const stat = captureStat(source);
+    const mark = { source, inode: stat.ino, offset: 0 };
+    rejects(() => readWindow(mark));
+    rejects(() => captureStat({ ...source, pid: process.pid }));
+    const ready = once(child.stdout, "data", { signal: AbortSignal.timeout(5_000) });
+    child.stdin.write("{\"message\":\"fixture ready\",\"level\":\"INFO\"}\n");
+    await ready;
+    scan(readWindow(mark), canaries("J2"), "unit process capture");
+    rejects(() => readWindow({ ...mark, offset: 4096 }));
+    rejects(() => readWindow({ ...mark, inode: mark.inode + 1 }));
+    const overflow = once(child.stdout, "data", { signal: AbortSignal.timeout(5_000) });
+    child.stdin.write("x".repeat(512));
+    await overflow;
+    rejects(() => readWindow(mark));
+  } finally {
+    const exited = once(child, "exit", { signal: AbortSignal.timeout(5_000) });
+    child.kill();
+    await exited;
+    rmSync(dir, { recursive: true, force: true });
+  }
+}

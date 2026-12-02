@@ -1,0 +1,212 @@
+[
+  {
+    "id": "T299",
+    "deps_add": [
+      "T975",
+      "T976",
+      "T977"
+    ],
+    "decisions_add": [
+      "D-XXXX"
+    ],
+    "acceptance_append": "D-XXXX: preserve W01–W07 identity/expiry, browser proof, admission, field and attribution guards through AI wiring; no pre-code AI, rerun applicable webchat suites unchanged."
+  },
+  {
+    "id": "T237",
+    "deps_add": [
+      "T975",
+      "T976",
+      "T977",
+      "T978",
+      "T979"
+    ],
+    "decisions_add": [
+      "D-XXXX"
+    ],
+    "acceptance_append": "D-XXXX: W01–W08 are Gate C blockers; T979 must close all 36 vectors and assembled-route/provisioning residuals before war games. No privacy, consent or money proof waiver."
+  },
+  {
+    "id": "T238",
+    "deps_add": [
+      "T975",
+      "T976",
+      "T977",
+      "T978",
+      "T979"
+    ],
+    "decisions_add": [
+      "D-XXXX"
+    ],
+    "acceptance_append": "D-XXXX: ordered after overlapping web-chat fixes; preserve and rerun applicable W01–W08 regressions if touching their paths."
+  },
+  {
+    "id": "T239",
+    "deps_add": [
+      "T975",
+      "T976",
+      "T977",
+      "T978",
+      "T979"
+    ],
+    "decisions_add": [
+      "D-XXXX"
+    ],
+    "acceptance_append": "D-XXXX: ordered after overlapping web-chat fixes; preserve and rerun applicable W01–W08 regressions if touching their paths."
+  },
+  {
+    "id": "T142",
+    "deps_add": [
+      "T975",
+      "T976",
+      "T977",
+      "T978",
+      "T979"
+    ],
+    "decisions_add": [
+      "D-XXXX"
+    ],
+    "acceptance_append": "D-XXXX: ordered after overlapping web-chat fixes; preserve and rerun applicable W01–W08 regressions if touching their paths."
+  },
+  {
+    "id": "T950",
+    "deps_add": [
+      "T975",
+      "T976",
+      "T977"
+    ],
+    "decisions_add": [
+      "D-XXXX"
+    ],
+    "acceptance_append": "D-XXXX: retain W01–W07 challenge and route invariants. B02 send quotas are distinct from W02 check reservations and W05 message admission. Rerun W01–W07 plus B02 without weakening; T979 proves final assembled route. No additional W fixes folded into this 440-line task."
+  },
+  {
+    "id": "T943",
+    "deps_add": [
+      "T978"
+    ],
+    "decisions_add": [
+      "D-XXXX"
+    ],
+    "acceptance_append": "D-XXXX: W08 carrier-only provenance is mandatory before live ROC lookup/pick; preserve browser collision denial and genuine carrier control; rerun webchat_w08_carrier_provenance and original Q01 suite unchanged."
+  },
+  {
+    "id": "T236",
+    "deps_add": [
+      "T977"
+    ],
+    "decisions_add": [
+      "D-XXXX"
+    ],
+    "acceptance_append": "D-XXXX: wait for stage-5 web-chat migration reservations before applying this migration; preserve original proof."
+  },
+  {
+    "id": "T685",
+    "deps_add": [
+      "T977"
+    ],
+    "decisions_add": [
+      "D-XXXX"
+    ],
+    "acceptance_append": "D-XXXX: wait for stage-5 web-chat migration reservations before applying this migration; preserve original proof."
+  },
+  {
+    "id": "T742",
+    "deps_add": [
+      "T977"
+    ],
+    "decisions_add": [
+      "D-XXXX"
+    ],
+    "acceptance_append": "D-XXXX: wait for stage-5 web-chat migration reservations before applying this migration; preserve original proof."
+  },
+  {
+    "id": "T785",
+    "deps_add": [
+      "T977"
+    ],
+    "decisions_add": [
+      "D-XXXX"
+    ],
+    "acceptance_append": "D-XXXX: wait for stage-5 web-chat migration reservations before applying this migration; preserve original proof."
+  },
+  {
+    "id": "T793",
+    "deps_add": [
+      "T977"
+    ],
+    "decisions_add": [
+      "D-XXXX"
+    ],
+    "acceptance_append": "D-XXXX: wait for stage-5 web-chat migration reservations before applying this migration; preserve original proof."
+  },
+  {
+    "id": "T821",
+    "deps_add": [
+      "T977"
+    ],
+    "decisions_add": [
+      "D-XXXX"
+    ],
+    "acceptance_append": "D-XXXX: wait for stage-5 web-chat migration reservations before applying this migration; preserve original proof. D-XXXX: T742 migration is now migrations/0231_ops_help_email_sender.sql; earlier filename references are history."
+  },
+  {
+    "id": "T939",
+    "deps_add": [
+      "T977"
+    ],
+    "decisions_add": [
+      "D-XXXX"
+    ],
+    "acceptance_append": "D-XXXX: wait for stage-5 web-chat migration reservations before applying this migration; preserve original proof."
+  },
+  {
+    "id": "T947",
+    "deps_add": [
+      "T977"
+    ],
+    "decisions_add": [
+      "D-XXXX"
+    ],
+    "acceptance_append": "D-XXXX: wait for stage-5 web-chat migration reservations before applying this migration; preserve original proof."
+  },
+  {
+    "id": "T949",
+    "deps_add": [
+      "T977"
+    ],
+    "decisions_add": [
+      "D-XXXX"
+    ],
+    "acceptance_append": "D-XXXX: wait for stage-5 web-chat migration reservations before applying this migration; preserve original proof."
+  },
+  {
+    "id": "T127",
+    "deps_add": [
+      "T978"
+    ],
+    "decisions_add": [
+      "D-XXXX"
+    ],
+    "acceptance_append": "D-XXXX: proposed stage-5 fixes must pass before account checkpoint (if not already cleared; otherwise overseer reopens the relevant stage proof)."
+  },
+  {
+    "id": "T242",
+    "deps_add": [
+      "T979"
+    ],
+    "decisions_add": [
+      "D-XXXX"
+    ],
+    "acceptance_append": "D-XXXX: pre-war-games review requires T979 served evidence and closed policy residuals."
+  },
+  {
+    "id": "T145",
+    "deps_add": [
+      "T979"
+    ],
+    "decisions_add": [
+      "D-XXXX"
+    ],
+    "acceptance_append": "D-XXXX: require T979 final served-route W01–W08 evidence and closed policy/registration residuals; no live launch on a red or unproved required vector."
+  }
+]
