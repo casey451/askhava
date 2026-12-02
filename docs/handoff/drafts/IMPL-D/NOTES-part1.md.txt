@@ -1,0 +1,58 @@
+# IMPL-D — Part 1: T933, T936, T964
+
+Three independent unified diffs against the exact supplied `repo/` snapshot (main plus the dependency drafts). Apply each on its own worker branch; do not stack the provisional `D-XXXX` decisions or assume these patches are merge-ready. The overseer must assign real decision IDs and verify dependencies at claim.
+
+## Verification summary
+
+| Task | Added + deleted | Exempt unchanged ahead-test lines (D-6239) | Counted / budget | Actual checks |
+|---|---:|---:|---:|---|
+| T933 | 634 | 501 | 133 / 350 | apply check, whitespace check, code-docs check passed |
+| T936 | 1265 | 842 | 423 / 500 | apply check, whitespace check, code-docs check passed |
+| T964 | 178 | 121 | 57 / 180 | apply check, whitespace check, 18 targeted Python tests passed |
+
+Counts use `git apply --numstat` additions plus deletions, minus matching unchanged lines in each supplied ahead-test draft. All patches were also applied and reversed independently against the snapshot. `git apply --check --whitespace=error` passed for each patch. No Git history or live dependency-branch state was supplied. No Rust toolchain was present in this environment: compilation, rustfmt, Clippy, PostgreSQL integration suites, smoke, prehandin, Ci, Twin and Ally were **not run**. Python Ruff was not installed; Ruff not run. Copied Rust tests retain their original formatting; the worker must format and rerun checks before hand-in. Predictions below are not measured Rust results.
+
+## T933 — C08: queued line close generation
+
+Changed files:
+- `app/jobs/src/line_close.rs`
+- `app/calls/src/close_tasks.rs`
+- `app/calls/src/lifecycle.rs`
+- `tests/integration/tests/line_close_generation.rs`
+- `app/jobs/CLAUDE.md`, `app/jobs/NOTES.md`, `app/calls/CLAUDE.md`, `app/calls/NOTES.md`, `docs/decisions.md`
+
+Implementation: preserve queue dedupe and mover transaction, add injected timestamp, parse absent vs present JSON before acquiring a DB connection. Reject malformed/null/wrong-type/overflow timestamp. New crate-private queued UPDATE uses inclusive `assigned_at <= cutoff`; old public close keeps its query and signature. Share original audit and notice helpers in the closing transaction, using the actual returned line and business. No row means no notice. New SQL is a literal with bound parameters; no dynamic SQL or new macro metadata.
+
+Ahead test: copied all 501 original lines unchanged. The original `at(11)` replacement is 60 seconds after `at(10)`, not one second; it already falls beyond the five-second grace. Added actual within-grace replacement + replay and wrong-type and cutoff-overflow tests per D-6343. No edits to `line_close_paths.rs`.
+
+Actual: `git apply --check`, `git apply --check --whitespace=error`, `python3 scripts/check_code_docs.py` (0 problems). No Rust/DB baseline or post-change run here; supplied baseline evidence is in TESTS-CALLS/run-results-on-main.txt. Predicted: C08 generation/boundary tests and legacy line-close paths pass. Required claim checks include `cargo test -p askhava-integration --test line_close_generation --test line_close_paths`, full gates, formatting and lint. D-6295 residuals: replacement within grace may close, skew/delay beyond grace may miss a line.
+
+No confirmed PLAN GAP from static inspection.
+
+## T936 — P02: bind Confirm code to purpose, pick and actor
+
+Changed files:
+- `app/portals/src/confirm_pay.rs`, `app/portals/src/code_challenge.rs`, `app/portals/src/api.rs`
+- `app/server/src/action_links.rs`
+- `migrations/0224_portals_confirm_challenge.sql`
+- `app/server/tests/confirm_code_pick_binding.rs`
+- `tests/integration/tests/confirm_terms.rs`, `tests/integration/tests/link_code_email.rs`
+- `app/portals/CLAUDE.md`, `app/portals/NOTES.md`, `docs/architecture.md`, `docs/decisions.md`
+
+Implementation: preserve legacy challenge helpers and NULL actor rows; use the new distinct purposes for Confirm only. Add actor-scoped advisory lock, newest-row lookup, atomic five-try reservation and typed proof; use real security clock consistently in both route send paths and at consume. Shape and global try limit precede local reservation. Verify receives no request on absent/non-live challenge; existing destination/phone and provider-error handling is retained for live challenges. Proof has private fields, validated against expected purpose, pick and actor and consumed once with the press transaction or link/session transaction. New server call is a narrow portals API, no direct server SQL on challenge records. Reuse existing local challenge lifetime, code try cap, rate admissions, session and terms/press transaction. Migration preserves existing role grants and uses reserved 0224, not historical 0223. SQL uses static literals with binds.
+
+Ahead test corrections: retain every original assertion; replace unexplained allow attribute with reason; replace trailing blocked note with independent local challenge expiry proof, direct shared-inbox five-try/resend proof and direct replay proof (including used-row assertion). `confirm_terms.rs` and `link_code_email.rs` changes are D-6294 adaptations only: explicit pick, match proof-bearing Right, absent challenge Wrong (shared inbox), legitimate separate sent challenges for 20/21 rate-limit proof, and successful fake send before the two provider failure checks. Existing assertions about sends, wrong/short codes, provider calls and channel remain. Existing `action_links_route.rs` and integration `confirm_press_code.rs` untouched.
+
+Actual: `git apply --check`, `git apply --check --whitespace=error`, `git diff --check`, `python3 scripts/check_code_docs.py` (0 problems). PostgreSQL tests, Rust compile and lint not run. Supplied TESTS-PORTALS baseline is separate evidence. Predicted: no cross-pick Verify calls or action, correct pick still works, resend does not reset tries, expired/used challenges fail locally; global limit remains independent. Worker must run the binding test, existing action-link route and integration confirm-press tests, both adapted integration tests, legacy homeowner/data challenge tests and full gates. In particular verify the new SQL and migration in PostgreSQL, check transaction/locking behavior and run rustfmt/clippy over the copied ahead test. Cannot certify money-path correctness until those tests run.
+
+Known residual (D-6246, T939): two already-live challenges for one destination can still share a provider code; this patch does not fix provider overlap. No confirmed PLAN GAP from static inspection.
+
+## T964 — scoped fake-only post-intent Confirm fault
+
+Changed files: `stand_ins/server.py`, `stand_ins/stripe.py`, `tests/contract/test_stripe_post_intent_fault.py`, `docs/decisions.md`.
+
+Baseline actually run: copied the unchanged supplied TESTS-22 contract test and ran `python -m pytest tests/contract/test_stripe_post_intent_fault.py -q -p no:cacheprovider --tb=no`: 1 passed, 3 failed (scoped endpoints returned 404). Existing global fault cannot meet D-6341, so a scoped seam is necessary.
+
+Implementation: loopback-only stand-in control arms only an existing PaymentIntent's Confirm, records SHA-256 digest of actual idempotency key before returning unavailable, bypasses idempotency caching for the fault, and does not mutate the intent/events. Clear only that scope. Normal retries still pass through existing `_once`; attempt evidence records outcomes, not raw keys, card data or client secrets. Global sticky fault behavior untouched. No production adapter changes. Draft test adapted only to require the digest, assert raw key not in output, remove stale blocked labels and document the digest field; all fault/isolation/retry assertions retained.
+
+Actual post-change run: `python -m pytest tests/contract/test_stripe_post_intent_fault.py tests/contract/test_stand_in_faults.py tests/contract/test_stripe_confirm.py -q -p no:cacheprovider --tb=short` — **18 passed** (0.82s). `git apply --check` and whitespace check passed. Ruff/full gates not run. Predicted: T964 targeted contract and existing fault tests stay green; downstream T119 still has to prove the real worker's exact money/release/expiry behavior. No confirmed PLAN GAP.
