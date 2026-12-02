@@ -10,8 +10,8 @@ use askhava_adapters::api::{
     PaymentsAdapter, TwilioConfig,
 };
 use askhava_businesses::api::{
-    AccountStatus, Acting, Checks, ConfirmTerms, Event, SignUpForm, add_owner, apply,
-    confirm_assent_line, record_confirm_terms, record_session_step_up, sign_up,
+    AccountStatus, Acting, Checks, ConfirmTerms, Event, Roles, SignUpForm, add_member, add_owner,
+    apply, confirm_assent_line, record_confirm_terms, record_session_step_up, sign_up,
 };
 use askhava_core::api::{
     ClientIpPolicy, Clock, Guarded, MIGRATOR, ManualClock, Settings, SystemClock,
@@ -848,6 +848,59 @@ async fn p02_correct_link_and_replay(pool: PgPool) {
     let new = ensure_pre_session(CookieJar::new()).expect("pre");
     assert!(!link_post(&app, &path, &new, &body).await.1);
     assert_eq!(verify.checks.load(Ordering::SeqCst), 1);
+}
+/// SEC-055: a used link challenge stays used, so a fresh link for the same pick and person
+/// within its ten minutes never reaches Verify again nor signs anyone in.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn p02_used_link_challenge_on_fresh_link(pool: PgPool) {
+    let a = picked(&pool, false).await;
+    let verify = Verify::default();
+    let app = link_app(&pool, verify.clone());
+    let path = link(&pool, &a, false).await;
+    let jar = ensure_pre_session(CookieJar::new()).expect("pre");
+    assert_eq!(link_post(&app, &path, &jar, "").await.0, 200);
+    let body = format!("&code={RIGHT}");
+    assert_eq!(link_post(&app, &path, &jar, &body).await, (303, true));
+    let fresh = link(&pool, &a, false).await;
+    let new = ensure_pre_session(CookieJar::new()).expect("pre");
+    let (status, session) = link_post(&app, &fresh, &new, &body).await;
+    let checks = verify.checks.load(Ordering::SeqCst);
+    assert_eq!((checks, status == 303, session), (1, false, false));
+    assert!(live_link(&pool, &a, &fresh).await);
+}
+/// SEC-055: a code sent for the owner cannot be checked by another Confirm member on that pick.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn p02_other_member_same_pick(pool: PgPool) {
+    let a = picked(&pool, false).await;
+    let by = Acting {
+        business: a.business,
+        member: a.owner,
+    };
+    let roles = Roles::new(false, true).expect("roles");
+    let mut db = pool.acquire().await.expect("db");
+    let other = add_member(&mut db, by, Uuid::new_v4(), roles, now()).await;
+    drop(db);
+    let b = Picked {
+        business: a.business,
+        owner: other.expect("member"),
+        pick: a.pick,
+        jar: CookieJar::new(),
+    };
+    let verify = Verify::default();
+    let app = link_app(&pool, verify.clone());
+    let jar = ensure_pre_session(CookieJar::new()).expect("pre");
+    assert_eq!(
+        link_post(&app, &link(&pool, &a, false).await, &jar, "")
+            .await
+            .0,
+        200
+    );
+    assert_eq!(verify.sends.load(Ordering::SeqCst), 1);
+    let theirs = link(&pool, &b, false).await;
+    let (status, session) = link_post(&app, &theirs, &jar, &format!("&code={RIGHT}")).await;
+    let checks = verify.checks.load(Ordering::SeqCst);
+    assert_eq!((checks, status == 303, session), (0, false, false));
+    assert!(live_link(&pool, &b, &theirs).await);
 }
 /// SEC-055: a sixth try (including after resend) never reaches the provider.
 async fn exhausted(pool: PgPool, resend: bool) {
