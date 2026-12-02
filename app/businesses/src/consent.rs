@@ -301,13 +301,11 @@ pub async fn phone_version(
     db(q.fetch_optional(conn).await)?.ok_or(ConsentError::UnknownPhone)
 }
 
-/// CON-019, BIZ-036, BIZ-048, D-191, D-2707: whether `phone`, a linked phone of `business`, has a
-/// text box ticked by a current member for the number it has now; no text of any kind goes to a
-/// business phone without it, a relinked phone (a new ID) needs a new box, and so does a changed
-/// number (a box for an earlier number version does not count). The suppression list still
-/// applies after a STOP (CON-013). BIZ-051, D-3045(4): a business that left (`removed`) gets no
-/// text, also one queued before it left and still unsent before the daily purge; every other
-/// status keeps the consent rules above.
+/// CON-019, BIZ-036, BIZ-048, BIZ-051, D-191, D-2707, D-6346: whether `phone`, a linked phone of a
+/// `business` that has not left (`removed`; also for a text queued before it left), has a text box
+/// ticked by a current member for the number it has now; no text goes without it, a relinked phone
+/// (a new ID) needs a new box, and so does a changed number (a box for an earlier number version
+/// does not count). The suppression list still applies after a STOP (CON-013).
 ///
 /// # Errors
 /// [`ConsentError::Database`].
