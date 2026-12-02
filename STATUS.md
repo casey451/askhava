@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T10:20:23Z by runner 4dfa097a6a50 (actions).
+Updated 2026-12-02T10:44:27Z by runner d56d1d46f16c (actions).
 
-**Idle since 10:09Z; 751 of 910 done; week 78% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 10:39Z; 752 of 910 done; week 78% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 751 of 910 build tasks (owner gates not counted)
+- **Tasks done:** 752 of 910 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 10:09Z (no task in progress)
+- **Lane:** idle since 10:39Z (no task in progress)
 - **Week:** 78% used, 38.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:20Z, 0 min before this update
+- **Last run:** 10:20Z, 23 min before this update
 - **Keeper:** last ran 10:20Z, next wake 10:40Z
 
 ## Needs attention
@@ -19,7 +19,7 @@ Updated 2026-12-02T10:20:23Z by runner 4dfa097a6a50 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T933 | jobs and calls: CR-COMMS C08, a queued line close closes onl | MERGE_PENDING | 1 | 83 min | 10:09Z |  |
+| T933 | jobs and calls: CR-COMMS C08, a queued line close closes onl | done | 1 | 83 min | 10:09Z |  |
 | T891 | server tests: the statement CSV stays on the real month afte | done | 3 | 54 min | 07:53Z | review_missing on 5f416f4431f2 (D-3728): not proven reviewed or worker-made / (b) fba118ad11c4 T891: D-6350 states the f |
 | T932 | calls: CR-COMMS C02 and C03, a replayed or PIN-requested cal | done | 2 | 92 min | 06:56Z | PLAN GAP: outside ownership: app/core/src/db.rs, app/server/src/inbound_voice.rs / The parent-CallSid advisory lock (app |
 | T891 | server tests: the statement CSV stays on the real month afte | QUEUED | 2 | 26 min | 06:45Z |  |
@@ -49,7 +49,6 @@ Updated 2026-12-02T10:20:23Z by runner 4dfa097a6a50 (actions).
 | T912 | intake: the INT-038 age check reads every own-school and gra | done | 2 | 66 min | 11:44Z | Reviewer 2 on head 0388b99f3b32010b00b3deafbf63b7522e3e9132 ended FINDINGS: / 1. app/intake/src/age_school.rs:87: a clau |
 | T862 | privacy: the email she types in her own conversation is kept | BLOCKED | 3 | 46 min | 11:39Z |  |
 | T923 | messaging and intake: CR-TEXT-RULES send-path and quiet-hour | BLOCKED | 2 | 59 min | 11:10Z |  |
-| T912 | intake: the INT-038 age check reads every own-school and gra | QUEUED | 1 | 39 min | 10:24Z |  |
 
 ### Plan and harness merges on main
 - 04:27Z Plan: IMPL-D parts 2-3 pointers (D-6376); T932 close-on-drop lock guard (D-6377) (#1691)
@@ -70,7 +69,7 @@ Updated 2026-12-02T10:20:23Z by runner 4dfa097a6a50 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
-**Tasks merged (throughput only):** 751 of 910
+**Tasks merged (throughput only):** 752 of 910
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -106,7 +105,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 394 of 456 done
+- stage 5: 395 of 456 done
 - stage 6: 0 of 102 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
