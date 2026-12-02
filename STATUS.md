@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T01:21:21Z by runner e05d12f35152 (actions).
+Updated 2026-12-02T01:32:04Z by runner c0cbb5f27626 (actions).
 
-**Building: T930 in progress since 00:33Z; 746 of 896 done; week 75% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T930 in progress since 00:33Z; 746 of 902 done; week 75% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 746 of 896 build tasks (owner gates not counted)
+- **Tasks done:** 746 of 902 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T930 claimed 00:33Z, lease until 04:15Z; lane 3: T891 claimed 01:15Z, lease until 04:21Z
+- **Lane:** lane 2: T930 claimed 00:33Z, lease until 04:15Z; lane 3: T891 claimed 01:15Z, lease until 04:32Z
 - **Week:** 75% used, 45.4M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:21Z, 0 min before this update
+- **Last run:** 01:21Z, 10 min before this update
 - **Keeper:** last ran 01:21Z, next wake 04:17Z
 
 ## Needs attention
@@ -17,7 +17,7 @@ Updated 2026-12-02T01:21:21Z by runner e05d12f35152 (actions).
 - PLAN GAP T746 (since 2026-12-01T22:04:30Z, no attempt used; a plan change fixes it): T746: measures 46% of the context window, over its 45% limit
 - PLAN GAP T931 (since 2026-12-02T01:15:04Z, no attempt used; a plan change fixes it): T931: dependency T925 is DONE but its owned file tests/integration/tests/vault_release_races.rs is not on main
 - PLAN GAP T932 (since 2026-12-02T01:15:04Z, no attempt used; a plan change fixes it): T932: dependency T925 is DONE but its owned file tests/integration/tests/vault_release_races.rs is not on main
-- Strict plan check red: 9 problem(s) on tasks still to run (+374 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 10 problem(s) on tasks still to run (+374 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -61,6 +61,7 @@ Updated 2026-12-02T01:21:21Z by runner e05d12f35152 (actions).
 | T919 | intake: the own-age stop keeps the lowest corrected tier and | QUEUED | 2 | 46 min | 02:07Z |  |
 
 ### Plan and harness merges on main
+- 01:24Z Plan: PLAN-D21-FINAL, cleanup before audits and sentinel split (D-6334) (#1678)
 - 22:01Z Plan: DRAFTS-20 pointers (D-6326) (#1667)
 - 20:03Z Plan: PF-NEXT8L, T863 widened, migrations renumbered, DRAFTS-19 (D-6325) (#1665)
 - 19:55Z Plan: T862 a5 (D-6322); Gate C tasks, CI speed, DRAFTS-18 (D-6323); four lanes (D-6324) (#1663)
@@ -76,7 +77,6 @@ Updated 2026-12-02T01:21:21Z by runner e05d12f35152 (actions).
 - 02:41Z Plan: CR-MONEY/CR-COMMS fix tasks T927-T933 (D-6225) (#1626)
 - 02:08Z Plan: TESTS-16/17 journey drafts wired into T532, T852, T853, T533, T119 (D-6224) (#1625)
 - 01:40Z Plan: TESTS-14/15 drafts wired into T823, T863, T876, T901, T548, T120 (D-6223) (#1624)
-- 01:25Z Plan: tests-first drafts wired into 36 tasks (D-6209, D-6200, D-6221; replaces #1619, #1614) (#1623)
 
 ## Progress (requirements verified)
 
@@ -126,7 +126,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - nothing
 - lane 2: T930 (lease until 2026-12-02T04:15:38Z)
-- lane 3: T891 (lease until 2026-12-02T04:21:12Z)
+- lane 3: T891 (lease until 2026-12-02T04:32:04Z)
 
 ## Last usage reading
 - {"task": "T925", "at": "2026-12-02T00:12:05Z", "cache_creation_input_tokens": 316217, "cache_read_input_tokens": 13410212, "output_tokens": 77321, "input_tokens": 298}
