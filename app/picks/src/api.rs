@@ -212,3 +212,4 @@ pub mod rules {
     /// (TD-PICK-45, D-1516).
     pub use crate::status::stage;
 }
+pub use crate::press_end::end_intent_if_ended;
