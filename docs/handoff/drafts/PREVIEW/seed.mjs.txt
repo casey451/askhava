@@ -1,0 +1,75 @@
+// Preview-only seed, adapted from tests/e2e/keyed.ts and the served portal specs.
+import { randomUUID as uuid, randomBytes, createCipheriv, createHmac, createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
+const path='/demo/accounts.json';
+const sql=s=>execFileSync('psql',[process.env.DATABASE_URL,'-v','ON_ERROR_STOP=1','-qtA'],{input:s,encoding:'utf8'}).trim();
+const lit=s=>"'"+String(s).replaceAll("'","''")+"'";
+const byte=b=>`decode('${b.toString('hex')}','hex')`;
+const key=k=>Buffer.from(process.env[k].split(':')[1],'base64');
+const seal=(t,c,id,v)=>{const n=randomBytes(12), x=createCipheriv('aes-256-gcm',key('VAULT_KEY'),n);x.setAAD(Buffer.from(`${t}|${c}|${id}|v1`));return byte(Buffer.concat([Buffer.from([0,1]),n,x.update(v),x.final(),x.getAuthTag()]));};
+const blind=(p,v)=>byte(createHmac('sha256',createHmac('sha256',key('VAULT_INDEX_KEY')).update(`${p}|v1`).digest()).update(v).digest());
+if (!existsSync(path)) {
+ const password='Fictional preview owner 2026!';
+ const ownerFile='/demo/owner.json';
+ if(!existsSync(ownerFile)){
+   if(sql('SELECT count(*) FROM portals.owner')!=='0') throw Error('Owner exists but preview enrollment file is missing. Reset both volumes.');
+   const out=execFileSync('server',['bootstrap-owner'],{input:password+'\n',encoding:'utf8'});
+   const secret=out.match(/Authenticator secret: ([A-Z2-7]+)/)?.[1];if(!secret)throw Error('No owner TOTP secret');
+   writeFileSync(ownerFile,JSON.stringify({password,secret}),{mode:0o600});
+ }
+ const owner=JSON.parse(readFileSync(ownerFile));
+ const businesses=[], homeowners=[], jobs=[], statements=[];
+ const add=s=>statements.push(s+';');
+ for(const [i,name] of ['Example Plumbing','Imaginary Electrical','Fictional HVAC'].entries()){
+   const b=uuid(), m=uuid(), mailbox=uuid(), line=uuid(), phone=`+1928555014${i+3}`, email=`business${i+1}@example.invalid`;
+   businesses.push({id:b,name,phone,email,license:`ROC10000${i+1}`,member:m});
+   add(`INSERT INTO businesses.business(id,status,created_at,status_changed_at) VALUES('${b}','active',now(),now())`);
+   add(`INSERT INTO businesses.business_name(business_id,business_name,changed_at) VALUES('${b}',${lit(name)},now())`);
+   add(`INSERT INTO privacy.business_mailbox(id,address) VALUES('${mailbox}',${seal('privacy.business_mailbox','address',mailbox,email)})`);
+   add(`INSERT INTO privacy.business_mailbox_index(purpose,key_version,digest,mailbox_id) VALUES('email',1,${blind('email',email)},'${mailbox}')`);
+   add(`INSERT INTO businesses.team_member(id,business_id,mailbox_id,is_owner,cards_and_quotes,confirm_and_billing,added_at) VALUES('${m}','${b}','${mailbox}',true,true,true,now())`);
+   add(`INSERT INTO businesses.staff_phone(id,business_id,linked_by,linked_at) VALUES('${line}','${b}','${m}',now())`);
+   add(`INSERT INTO businesses.esign_consent(business_id,member_id,channel,wording_version,consented_at,line_id) VALUES('${b}','${m}','text','con019-v1',now(),'${line}')`);
+   add(`INSERT INTO privacy.staff_phone(line_id,number) VALUES('${line}',${seal('privacy.staff_phone','number',line,phone)})`);
+   add(`INSERT INTO businesses.signup(business_id,mailbox_id,identity_step,code_done,match_passed,submitted_at) VALUES('${b}','${mailbox}','text',true,true,now())`);
+   add(`INSERT INTO licensing.license_check(business_id,source,license_number,list_date,status,checked_at) VALUES('${b}','roc','ROC10000${i+1}',(now() AT TIME ZONE 'America/Phoenix')::date,'active',now())`);
+ }
+ for(const [i,name] of ['Zelda Test','Robin Sample','Dana Example'].entries()){
+   const c=uuid(),h=uuid(),phone=`+1928555017${i+6}`,address=`${i+1} Fictional Demo Way`;
+   homeowners.push({id:h,contact:c,name,phone,address});
+   add(`INSERT INTO privacy.contact(id,name,phone,address) VALUES('${c}',${seal('privacy.contact','name',c,name)},${seal('privacy.contact','phone',c,phone)},${seal('privacy.contact','address',c,address)})`);
+   add(`INSERT INTO privacy.contact_index(purpose,key_version,digest,contact_id) VALUES('homeowner-phone',1,${blind('homeowner-phone',phone)},'${c}')`);
+   add(`INSERT INTO intake.homeowner(id,contact_id,created_at) VALUES('${h}','${c}',now())`);
+ }
+ for(const [i,status] of ['open','quotes_ready','awaiting_confirm','closed','connected'].entries()){
+   const j=uuid(), h=homeowners[i%3], b=businesses[0], token=randomBytes(32).toString('hex');
+   const info={id:j,status,homeowner:h.name};jobs.push(info);
+   add(`INSERT INTO jobs.job(id,status,emergency,created_at,status_at,timer_from) VALUES('${j}','${status}',false,now(),now(),now())`);
+   add(`WITH n AS (UPDATE jobs.job_number_next SET next=next+1 RETURNING next-1 AS n) INSERT INTO jobs.job_number(number,job_id,issued_at) SELECT n,'${j}',now() FROM n`);
+   add(`INSERT INTO jobs.job_facts(job_id,seq,category,job_types,set_at) VALUES('${j}',1,'plumbing_repair',ARRAY['leak repair'],now())`);
+   add(`INSERT INTO intake.conversation(homeowner_id,job_id,language,first_inbox_id,consent_template,consent_sent_at,opened_at,closed_at) VALUES('${h.id}','${j}','en',gen_random_uuid(),'consent_first',now(),now(),${i>=3?'now()':'NULL'})`);
+   if(status==='quotes_ready'){
+     info.link='/q/'+token;
+     add(`INSERT INTO jobs.quote_token(job_id,salt,key_version,token_hash,issued_at) VALUES('${j}',${byte(randomBytes(16))},1,${byte(createHash('sha256').update(token).digest())},now())`);
+     for(const [k,amount] of [18500,22000].entries()) add(`INSERT INTO quotes.quote(job_id,business_id,format,amount_cents,confirm_on_site,notes,original,ai_read,confirmed,received_at) VALUES('${j}','${businesses[k].id}','firm',${amount},false,'','Fictional demonstration quote',false,true,now())`);
+   }
+   if(status==='awaiting_confirm'||status==='connected'){
+     const p=uuid(),free=status==='connected'; info.pick=p;info.link=`/b/picks/${p}${free?'':'/confirm'}`;
+     add(`INSERT INTO picks.pick(id,job_id,business_id,quote_number,channel,status,picked_at) VALUES('${p}','${j}','${b.id}',1,'page','${free?'free':'awaiting_confirm'}',now())`);
+     add(`INSERT INTO payments.pick_fee(pick_id,business_id,job_id,mode,kind,amount_cents,terms_version,fixed_at) SELECT '${p}','${b.id}','${j}',mode,'${free?'fee_free':'charged'}',${free?0:2500},authorization_version,now() FROM payments.fee_terms`);
+     if(free)add(`INSERT INTO picks.release(pick_id,job_id,business_id,basis,released_at,contact_id,mail_chosen) VALUES('${p}','${j}','${b.id}','no_fee',now(),'${h.contact}',false)`);
+   }
+ }
+ // Seed all rows in one transaction. A marker guards the crash window before accounts.json is renamed.
+ add('CREATE TABLE IF NOT EXISTS public.preview_seed_marker (done boolean PRIMARY KEY)');
+ add('INSERT INTO public.preview_seed_marker VALUES(true)');
+ const temp=path+'.pending';
+ if(sql("SELECT to_regclass('public.preview_seed_marker') IS NOT NULL")==='t'){
+    if(!existsSync(temp))throw Error('Seed marker without account file; reset volumes.');
+    renameSync(temp,path);
+ }else{
+    writeFileSync(temp,JSON.stringify({owner,businesses,homeowners,jobs},null,2),{mode:0o600});
+    sql('BEGIN;\n'+statements.join('\n')+'\nCOMMIT;'); renameSync(temp,path);
+ }
+}
