@@ -1,0 +1,31 @@
+//! FEE-021, FEE-020, PICK-044: reconcile a Confirm press racing the end of its pick.
+
+use jiff::Timestamp;
+use sqlx::{PgConnection, types::Uuid};
+
+use crate::models::PicksError;
+
+/// FEE-021, FEE-020: lock the pick before its intent; only an ended pick ends its intent.
+/// Call in a new transaction after the provider call, even when that call failed.
+///
+/// # Errors
+/// [`PicksError::Database`] on a failed lock or intent update.
+pub async fn end_intent_if_ended(
+    tx: &mut PgConnection,
+    pick: Uuid,
+    at: Timestamp,
+) -> Result<(), PicksError> {
+    let ended = sqlx::query_scalar!(
+        r#"SELECT ended_at IS NOT NULL AS "ended!" FROM picks.pick WHERE id = $1 FOR UPDATE"#,
+        pick
+    )
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|_| PicksError::Database)?;
+    if ended == Some(true) {
+        askhava_payments::api::end_pick_intent(tx, pick, at)
+            .await
+            .map_err(|_| PicksError::Database)?;
+    }
+    Ok(())
+}

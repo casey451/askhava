@@ -43,6 +43,7 @@ pub use crate::address_changes::{
     confirm_address_change, remove_backup_address, request_address_change,
 };
 pub use crate::business_actions::job_details_page_choice;
+pub use crate::business_actions::quote_form_page_with_answers;
 pub use crate::business_actions::{
     AUTO_CONFIRM_ROUTE, AutoConfirmBox, AutoConfirmBoxError, JobPageLinks, auto_confirm_box,
     job_details_page, quote_form_page_full, set_auto_confirm,
@@ -106,6 +107,7 @@ pub use crate::business_signup::{
 pub use crate::checkin::{CHECK_IN_ROUTE, checkin_routes};
 pub use crate::confirm_pay::CONFIRM_SEND_ROUTE;
 pub use crate::confirm_pay::PressCodes;
+pub use crate::confirm_pay::bank_answer_pairs;
 pub use crate::confirm_pay::check_link_code;
 pub use crate::confirm_pay::confirm_page_with_tier;
 pub use crate::confirm_pay::confirm_routes_with;

@@ -175,6 +175,7 @@ struct ConfirmView<'a> {
     code: Option<CodeStep>,
     package: Option<String>,
     card_off: Option<&'static str>,
+    answers: &'a [(String, String)],
 }
 
 /// The page's name for the tier (FEE-001).
@@ -239,7 +240,7 @@ pub fn confirm_page_with_tier(
     code: Option<CodeStep>,
     package: Option<&ChosenTier>,
 ) -> Result<String, askama::Error> {
-    render_page(facts, (code, package), None)
+    render_page(facts, (code, package), None, &[])
 }
 
 /// The page, with `card_off` (the served route's [`CARD_OFF_LINE`] or [`FEE_TERMS_LINE`], D-3813)
@@ -248,6 +249,7 @@ fn render_page(
     facts: &ConfirmFacts,
     (code, package): (Option<CodeStep>, Option<&ChosenTier>),
     card_off: Option<&'static str>,
+    answers: &[(String, String)],
 ) -> Result<String, askama::Error> {
     let (tier, no_fee_line) = match (facts.fee, facts.waived) {
         (Fee::FeeFree { .. }, _) => ("", FEE_FREE_LINE),
@@ -279,6 +281,7 @@ fn render_page(
         code,
         package: package.map(|p| format!("The homeowner chose: {}, {}.", p.name, money(p.cents))),
         card_off,
+        answers,
     }
     .render()
 }
@@ -1379,7 +1382,10 @@ where
     let key = route.settings.as_ref().map(|s| s.publishable_key.clone());
     let csrf = csrf_token(jar).ok_or(())?;
     let csrf_key = (csrf, key.unwrap_or_default());
-    served_page(mine, (number, paused, code), shown, csrf_key)
+    let answers = bank_answer_pairs(&mut db, mine.fee.job)
+        .await
+        .map_err(|_| ())?;
+    served_page(mine, (number, paused, code), shown, csrf_key, &answers)
 }
 
 /// The tier a stored fee of `cents` is (FEE-001).
@@ -1423,6 +1429,7 @@ fn served_page(
     (job_number, paused, code): (i64, bool, Option<CodeStep>),
     (card_off, waived): Shown,
     (csrf, stripe_key): (String, String),
+    answers: &[(String, String)],
 ) -> Result<Response, ()> {
     let facts = ConfirmFacts {
         pick: mine.pick,
@@ -1435,7 +1442,7 @@ fn served_page(
         csrf,
         stripe_key,
     };
-    let html = render_page(&facts, (code, None), card_off).map_err(|_| ())?;
+    let html = render_page(&facts, (code, None), card_off, answers).map_err(|_| ())?;
     Ok((StripeConfirmCsp, Html(html)).into_response())
 }
 
@@ -1456,6 +1463,10 @@ where
     let pool = &route.hooks.pool;
     let mut db = pool.acquire().await.map_err(|_| ())?;
     let terms = fee_terms_in_force(&mut db).await.map_err(|_| ())?;
+    let emergency = askhava_jobs::api::current(&mut db, mine.fee.job)
+        .await
+        .map_err(|_| ())?
+        .emergency;
     drop(db);
     if terms.mode() != mine.fee.mode {
         return Ok((Some(FEE_TERMS_LINE), None));
@@ -1467,7 +1478,7 @@ where
     if waived.is_some() || !mine.fee.charged || !opening {
         return Ok((None, waived));
     }
-    let press = press_of(mine, "", Uuid::nil()).ok_or(())?;
+    let press = press_of(mine, "", Uuid::nil(), emergency).ok_or(())?;
     let (stripe, secret) = (&route.hooks.stripe, &settings.secret);
     let opened = match ensure_customer(pool, stripe, secret, mine.fee.business).await {
         Ok(_) => open_intent(pool, stripe, secret, &press, now).await.is_ok(),
@@ -1503,9 +1514,8 @@ async fn waiver_now(
 
 /// FEE-013, D-3719: the jobs of the homeowner who made the pick (her vault contact's, read
 /// through `intake::api::job_homeowner` and `jobs_of_contact`), so `confirm_waiver` finds a
-/// repeat customer; none when no open request opened the job. Known limit (D-3719): `intake`
-/// lists only each request's first job, so a job opened by an ALSO reply (INT-032) is missed and
-/// a repeat customer on it is charged the full fee.
+/// repeat customer; none when no open request opened the job. Intake includes ALSO-reply jobs
+/// (INT-032, D-5319).
 async fn her_jobs(conn: &mut PgConnection, job: Uuid) -> Result<Vec<Uuid>, ()> {
     let Some(her) = job_homeowner(conn, job).await.map_err(|_| ())? else {
         return Ok(Vec::new());
@@ -1526,7 +1536,7 @@ const fn confirmed<'a>(mine: &Mine, picked: &'a PickedFee, jobs: &'a [Uuid]) -> 
 }
 
 /// FEE-005, FEE-016, D-1871: the press of exactly the stored fee, with `card` and press `id`.
-fn press_of<'a>(mine: &Mine, card: &'a str, id: Uuid) -> Option<Press<'a>> {
+fn press_of<'a>(mine: &Mine, card: &'a str, id: Uuid, emergency: bool) -> Option<Press<'a>> {
     Some(Press {
         pick: mine.pick,
         business: mine.fee.business,
@@ -1534,7 +1544,7 @@ fn press_of<'a>(mine: &Mine, card: &'a str, id: Uuid) -> Option<Press<'a>> {
         amount_cents: u32::try_from(mine.fee.cents).ok()?,
         payment_method: card,
         press: id,
-        emergency: false,
+        emergency,
         now: PickNow::Payable,
     })
 }
@@ -1937,7 +1947,14 @@ where
     S: IntentStripe + Send + Sync,
     R: ReleaseSink,
 {
-    let press = press_of(mine, attempt.card, attempt.id).ok_or(())?;
+    let emergency = {
+        let mut db = route.hooks.pool.acquire().await.map_err(|_| ())?;
+        askhava_jobs::api::current(&mut db, mine.fee.job)
+            .await
+            .map_err(|_| ())?
+            .emergency
+    };
+    let press = press_of(mine, attempt.card, attempt.id, emergency).ok_or(())?;
     let catching = Catching {
         stripe: &route.hooks.stripe,
         approval: route.approval.as_ref(),
@@ -1952,7 +1969,9 @@ where
         &press,
         attempt.now,
     );
-    let outcome = match paid.await {
+    let paid = paid.await;
+    reconcile_ended_press(&route.hooks.pool, mine.pick, attempt.now).await?;
+    let outcome = match paid {
         Ok(outcome) => outcome,
         Err(ChargeError::Stripe) => ChargeOutcome::StripeDown,
         Err(_) => return Err(()),
@@ -1967,6 +1986,15 @@ where
         .into_inner()
         .unwrap_or_else(PoisonError::into_inner);
     Ok((outcome, client, card))
+}
+
+/// FEE-021, FEE-020, PICK-044: reconcile a pick ended during the Confirm press.
+async fn reconcile_ended_press(pool: &PgPool, pick: Uuid, at: Timestamp) -> Result<(), ()> {
+    let mut tx = pool.begin().await.map_err(|_| ())?;
+    askhava_picks::api::end_intent_if_ended(&mut tx, pick, at)
+        .await
+        .map_err(|_| ())?;
+    tx.commit().await.map_err(|_| ())
 }
 
 /// What a ticked save box does on this press (FEE-014, FEE-015, SEC-038, T541).
@@ -2154,6 +2182,49 @@ fn with_save(reply: PressReply, plan: SavePlan, saved: bool) -> PressReply {
         link_label: to_code.then_some(SAVE_CODE_LABEL),
         ..reply
     }
+}
+
+/// CARD-023, PICK-022, PRIV-001: render only catalog wording for the job's own category.
+/// Raw input and contact questions are never rendered.
+///
+/// # Errors
+/// Returns an error when the job, bank or intake answers cannot be read.
+pub async fn bank_answer_pairs(
+    db: &mut sqlx::PgConnection,
+    job: sqlx::types::Uuid,
+) -> Result<Vec<(String, String)>, PortalsError> {
+    let Some(facts) = askhava_jobs::api::job_facts(db, job)
+        .await
+        .map_err(|_| PortalsError::Database)?
+    else {
+        return Ok(Vec::new());
+    };
+    let bank = askhava_catalog::api::question_bank().map_err(|_| PortalsError::Database)?;
+    let Some(set) = bank.sets.get(&facts.category) else {
+        return Ok(Vec::new());
+    };
+    let answers = askhava_intake::api::job_answers(db, job)
+        .await
+        .map_err(|_| PortalsError::Database)?;
+    Ok(set
+        .questions
+        .iter()
+        .filter_map(|q| {
+            let stored = answers.iter().find(|a| a.question == q.id)?;
+            let wording = match stored.value.as_str() {
+                "not_sure" => "Not sure",
+                "text" if q.options_en.is_none() => "Typed an answer. The words aren't kept.",
+                code => {
+                    let index = code.parse::<usize>().ok()?.checked_sub(1)?;
+                    q.options_en.as_ref()?.get(index)?.as_str()
+                }
+            };
+            Some((
+                askhava_quotes::api::final_gate(&q.en),
+                askhava_quotes::api::final_gate(wording),
+            ))
+        })
+        .collect())
 }
 
 #[cfg(test)]
