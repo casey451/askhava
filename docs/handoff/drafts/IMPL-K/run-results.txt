@@ -1,0 +1,6 @@
+IMPL-K1e T858 draft, overseer run, December 2, 2026 (~22:30Z), local PostgreSQL 16, main da059f8.
+Base: main + PREREVIEW/T864.patch.txt (--exclude=app/intake/CLAUDE.md) + IMPL-I/T874.patch.txt (--exclude CLAUDE.md, NOTES.md) + IMPL-J/T873.patch.txt (--exclude CLAUDE.md, docs/architecture.md), then T858.patch.txt: all apply cleanly.
+SQLX_OFFLINE=false build: compiles.
+web_chat_order_steps 13/13, web_timing_safety 8/8, web_dispatch_zip 16/16 pass.
+57 integration test binaries matching intake|web_|order|photo|emergency|safe|timing|age|page plus architecture_migrations: all pass.
+Not clean: `cargo test -p askhava-intake` does not compile because T873's draft test app/intake/src/tests/page_timing_safety.rs uses Uuid::new_v4 (known, in T873's pointer); cargo fmt --check fails across all four drafts (unformatted; mechanical). Not run: clippy, coverage, smoke, prehandin, Ally, Opus review. The real T864 (merging now) may differ from its PREREVIEW draft: rebase onto it.
