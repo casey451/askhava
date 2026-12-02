@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-02T19:00:34Z by runner 27ad4845dc2a (actions).
+Updated 2026-12-02T19:00:49Z by runner 27ad4845dc2a (actions).
 
-**Building: T935 in progress since 17:30Z; 754 of 920 done; week 81% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T746 in progress since 18:43Z; 754 of 920 done; week 81% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 754 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T935 claimed 17:30Z, lease until 21:34Z; lane 3: T746 claimed 18:43Z, lease until 21:57Z
+- **Lane:** lane 3: T746 claimed 18:43Z, lease until 21:57Z
 - **Week:** 81% used, 32.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 18:58Z, 2 min before this update
 - **Keeper:** last ran 18:49Z, next wake 21:37Z
@@ -39,6 +39,7 @@ Checks: failure, Lint and slow tests: success, Python: success, Coverage: succes
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T935 | intake and portals: CR-PORTALS P01, a photo yes/remove answe | MERGE_PENDING | 1 | 90 min | 19:00Z |  |
 | T877 | privacy: the update address can come from the web chat (sour | QUEUED | 2 | 37 min | 18:48Z | review_missing on 21ab5add33ef (D-3728): not proven reviewed or worker-made / (b) 21ab5add33ef Move claude/task/T877-upd |
 | T877 | privacy: the update address can come from the web chat (sour | check_failed | 1 | 67 min | 16:42Z |  |
 | T924 | intake, privacy and core: CR-VAULT phone-in-address, release | check_failed | 3 | 49 min | 16:19Z | Reviewer after the findings round (head d71765991e4223d24b055c7f97183e4f756eb347) still found: phone_shaped (app/privacy |
@@ -123,8 +124,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T935 (lease until 2026-12-02T21:34:44Z)
 - lane 3: T746 (lease until 2026-12-02T21:57:57Z)
 
 ## Last usage reading
-- {"task": "T877", "at": "2026-12-02T18:48:45Z", "cache_creation_input_tokens": 93669, "input_tokens": 78, "output_tokens": 13238, "cache_read_input_tokens": 1100031}
+- {"task": "T935", "at": "2026-12-02T19:00:32Z", "input_tokens": 305, "output_tokens": 67916, "cache_read_input_tokens": 9088591, "cache_creation_input_tokens": 255439}
