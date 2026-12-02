@@ -135461,7 +135461,27 @@
      "attempt": 1,
      "note": "hand-in; done: worker+review approved; next: --after smoke pending; tests: worker green; turns: n/a"
     }
-   ]
+   ],
+   "reviewed_sha": "fdbab6eec4e46e34708f0b74eaf9dd7eb3a1b6c2",
+   "review_lease": {
+    "task": "T930",
+    "session": "actions-46770470348",
+    "expires": "2026-12-02T04:50:42Z",
+    "lane": "2"
+   },
+   "branch": "claude/task/T930-left-business-notice-gates",
+   "head_check_since": null,
+   "update_merges": [
+    {
+     "from": "9c0f4222c6ad6f7a58ed52d5f8864a9a17c94236",
+     "to": "fdbab6eec4e46e34708f0b74eaf9dd7eb3a1b6c2",
+     "main": "993f04ca541cc93469758c32e5520d6bc257bea3",
+     "how": "hand-in",
+     "at": "2026-12-02T01:57:05Z"
+    }
+   ],
+   "update_waiting_since": null,
+   "update_push_failures": null
   },
   {
    "id": "T931",
@@ -146392,7 +146412,7 @@
    }
   }
  },
- "updated_at": "2026-12-02T01:50:43Z",
+ "updated_at": "2026-12-02T01:57:05Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",

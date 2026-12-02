@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-02T01:50:43Z by runner 9c0f4222c6ad (actions).
+Updated 2026-12-02T01:57:05Z by runner 9c0f4222c6ad (actions).
 
 **Building: T930 in progress since 00:33Z; 746 of 909 done; week 75% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-02T01:50:43Z by runner 9c0f4222c6ad (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T930 claimed 00:33Z, lease until 04:50Z; lane 3: T891 claimed 01:15Z, lease until 04:36Z
 - **Week:** 75% used, 45.4M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:43Z, 6 min before this update
+- **Last run:** 01:51Z, 5 min before this update
 - **Keeper:** last ran 01:21Z, next wake 04:17Z
 
 ## Needs attention
@@ -61,6 +61,7 @@ Updated 2026-12-02T01:50:43Z by runner 9c0f4222c6ad (actions).
 | T919 | intake: the own-age stop keeps the lowest corrected tier and | QUEUED | 2 | 46 min | 02:07Z |  |
 
 ### Plan and harness merges on main
+- 01:54Z Plan: TESTS-23 sentinel drafts as acceptance pointers on T966 to T969 (D-6355) (#1684)
 - 01:43Z Plan: PLAN-8N, PF-NEXT8N fixes (D-6343) (#1679)
 - 01:35Z Plan: PLAN-WEBCHAT-FINAL, web-chat and owner Gate C blockers (D-6342) (#1683)
 - 01:24Z Plan: PLAN-D21-FINAL, cleanup before audits and sentinel split (D-6334) (#1678)
