@@ -64255,7 +64255,8 @@
     "TD-PRIV-13"
    ],
    "decisions": [
-    "D-6334"
+    "D-6334",
+    "D-6355"
    ],
    "cites": [],
    "budget": {
@@ -64270,7 +64271,7 @@
    ],
    "branch": "claude/task/T966-sentinel-router-ai",
    "prompt": "kit/prompts/T966.md",
-   "acceptance": "All three ahead-written Rust tests pass unchanged or strengthened on claim base, positive leak controls per surface, no vacuity. Cargo.lock only if required by those two workspace lines, regenerate and check locked build, no unrelated changes. Record actual results; earlier 3 passes are historical."
+   "acceptance": "All three ahead-written Rust tests pass unchanged or strengthened on claim base, positive leak controls per surface, no vacuity. Cargo.lock only if required by those two workspace lines, regenerate and check locked build, no unrelated changes. Record actual results; earlier 3 passes are historical. Ahead-written test (D-6355, D-6209): `docs/handoff/drafts/TESTS-23/sentinel.rs.txt` is ChatGPT's TESTS-23 draft of `app/server/tests/sentinel.rs`; unrun on main (needs this task's two dev-dependencies). Copy it to the owned path, check every assertion against the goal and TD-PRIV-02/TD-PRIV-13, correct a test only toward the spec (never to let a defect pass), then make it pass. Coverage and limits: `docs/handoff/drafts/TESTS-23/TESTS-23-HANDOFF.md`."
   },
   {
    "id": "T967",
@@ -64320,7 +64321,8 @@
    "requirements": [],
    "tests": [],
    "decisions": [
-    "D-6334"
+    "D-6334",
+    "D-6355"
    ],
    "cites": [],
    "budget": {
@@ -64335,7 +64337,7 @@
    ],
    "branch": "claude/task/T967-sentinel-shared-fixtures",
    "prompt": "kit/prompts/T967.md",
-   "acceptance": "Optional overrides and captures proven non-vacuous with planted clear/encoded/split contact leaks per field and surface, harmless contrast, bounded buffer failures and actual process identity; old fixture defaults and full main/late E2E unchanged. No secret or raw canary in test output. Use approved helper only for owner sign-in. If a required existing helper/path differs on claim base, stop for exact ownership amendment."
+   "acceptance": "Optional overrides and captures proven non-vacuous with planted clear/encoded/split contact leaks per field and surface, harmless contrast, bounded buffer failures and actual process identity; old fixture defaults and full main/late E2E unchanged. No secret or raw canary in test output. Use approved helper only for owner sign-in. If a required existing helper/path differs on claim base, stop for exact ownership amendment. Ahead-written test (D-6355, D-6209): `docs/handoff/drafts/TESTS-23/sentinel_helpers.ts.txt` is ChatGPT's TESTS-23 draft of `tests/e2e/sentinel_helpers.ts` (detector and capture controls green standalone); the integration notes for the other owned paths are in `docs/handoff/drafts/TESTS-23/TESTS-23-HANDOFF.md` and are proposals, not implemented. On main `tsc` fails only on the missing T967 exports (`docs/handoff/drafts/TESTS-23/t23-overseer-check.txt`). The goal, acceptance and TD rows win over the draft."
   },
   {
    "id": "T968",
@@ -64376,7 +64378,8 @@
     "TD-PRIV-02"
    ],
    "decisions": [
-    "D-6334"
+    "D-6334",
+    "D-6355"
    ],
    "cites": [],
    "budget": {
@@ -64391,7 +64394,7 @@
    ],
    "branch": "claude/task/T968-sentinel-j2",
    "prompt": "kit/prompts/T968.md",
-   "acceptance": "Complete J2 on actual claim-base code, record positive and negative per-surface evidence and unchanged journey outcome; this is only J2 coverage, aggregate closure is T120. Real business sign-up, owner/member steps, quote, Confirm, payment/Connected and statement; use actual delivered links, verify pre/post release; unchanged helper proves ledger and no duplicate charge/release. Each sentinel spec calls the journey's shared helper unchanged, so its closing checks run; adds only leak scans and positive controls. A missing expected record or failed/truncated capture fails. PRIV-005/006/016/028 (docs/spec/privacy.md:9,10,20,32): logs, cards, dashboards and AI never contain contact; only exact spec-authorized surface, actor, fields and state may disclose, with confirmed paid or recorded $0 decision; business never receives real homeowner phone. No generic owner or post-release bypass. A leak or failing journey assertion is reported as Critical for a plan change; never narrow a scan or change code here."
+   "acceptance": "Complete J2 on actual claim-base code, record positive and negative per-surface evidence and unchanged journey outcome; this is only J2 coverage, aggregate closure is T120. Real business sign-up, owner/member steps, quote, Confirm, payment/Connected and statement; use actual delivered links, verify pre/post release; unchanged helper proves ledger and no duplicate charge/release. Each sentinel spec calls the journey's shared helper unchanged, so its closing checks run; adds only leak scans and positive controls. A missing expected record or failed/truncated capture fails. PRIV-005/006/016/028 (docs/spec/privacy.md:9,10,20,32): logs, cards, dashboards and AI never contain contact; only exact spec-authorized surface, actor, fields and state may disclose, with confirmed paid or recorded $0 decision; business never receives real homeowner phone. No generic owner or post-release bypass. A leak or failing journey assertion is reported as Critical for a plan change; never narrow a scan or change code here. Ahead-written test (D-6355, D-6209): `docs/handoff/drafts/TESTS-23/sentinel_j2.spec.ts.txt` is ChatGPT's TESTS-23 draft of `tests/e2e/sentinel_j2.spec.ts`; red on main only on the missing T967 exports (`docs/handoff/drafts/TESTS-23/t23-overseer-check.txt`). Check it against the goal and correct only toward the spec."
   },
   {
    "id": "T969",
@@ -64434,7 +64437,8 @@
     "TD-PRIV-02"
    ],
    "decisions": [
-    "D-6334"
+    "D-6334",
+    "D-6355"
    ],
    "cites": [],
    "budget": {
@@ -64449,7 +64453,7 @@
    ],
    "branch": "claude/task/T969-sentinel-j3-j4",
    "prompt": "kit/prompts/T969.md",
-   "acceptance": "Complete J3 and J4 on actual claim-base code, record positive and negative per-surface evidence and unchanged journey outcome; this is only J3/J4 coverage, aggregate closure is T120. Actual operator portal session, safe mode/STOP, recovery and authorized owner views, with T941 event deltas; run full J3 including required masking and closing checks. Each sentinel spec calls the journey's shared helper unchanged, so its closing checks run; adds only leak scans and positive controls. A missing expected record or failed/truncated capture fails. PRIV-005/006/016/028 (docs/spec/privacy.md:9,10,20,32): logs, cards, dashboards and AI never contain contact; only exact spec-authorized surface, actor, fields and state may disclose, with confirmed paid or recorded $0 decision; business never receives real homeowner phone. No generic owner or post-release bypass. Actual served J4 outage/fallback, vendor faults and retry/late refund as the landed J4 requires; use the unchanged helper, preserve recovery and ledger assertions, scan exact recipient boundaries, no manufactured state. A leak or failing journey assertion is reported as Critical for a plan change; never narrow a scan or change code here."
+   "acceptance": "Complete J3 and J4 on actual claim-base code, record positive and negative per-surface evidence and unchanged journey outcome; this is only J3/J4 coverage, aggregate closure is T120. Actual operator portal session, safe mode/STOP, recovery and authorized owner views, with T941 event deltas; run full J3 including required masking and closing checks. Each sentinel spec calls the journey's shared helper unchanged, so its closing checks run; adds only leak scans and positive controls. A missing expected record or failed/truncated capture fails. PRIV-005/006/016/028 (docs/spec/privacy.md:9,10,20,32): logs, cards, dashboards and AI never contain contact; only exact spec-authorized surface, actor, fields and state may disclose, with confirmed paid or recorded $0 decision; business never receives real homeowner phone. No generic owner or post-release bypass. Actual served J4 outage/fallback, vendor faults and retry/late refund as the landed J4 requires; use the unchanged helper, preserve recovery and ledger assertions, scan exact recipient boundaries, no manufactured state. A leak or failing journey assertion is reported as Critical for a plan change; never narrow a scan or change code here. Ahead-written tests (D-6355, D-6209): `docs/handoff/drafts/TESTS-23/sentinel_j3.spec.ts.txt` and `docs/handoff/drafts/TESTS-23/sentinel_j4.spec.ts.txt` are ChatGPT's TESTS-23 drafts of the two owned specs; red on main only on the missing T967/T119 exports (`docs/handoff/drafts/TESTS-23/t23-overseer-check.txt`). Check them against the goal and correct only toward the spec."
   },
   {
    "id": "T971",
