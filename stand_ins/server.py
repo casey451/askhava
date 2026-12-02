@@ -22,8 +22,6 @@ replies are listed only with `Direction=outbound-reply`. A create's `StatusCallb
 the URL, params and signature Twilio would post there (D-2761). A call create keeps its script and
 callback fields, and `/_stand_in/twilio/call-progress` gives the script and the signed callbacks
 Twilio would post as the call ends, only to the URLs the create gave (D-2762).
-`/_stand_in/twilio/verify/attempts?to=` (GET only, loopback like every control, no credential) gives
-one fake destination's code-free Verify attempt history (D-6341).
 `/_stand_in/faults` holds sticky vendor faults until changed (D-3844, D-3940): POST sets
 `twilio` `fail` (every message send answers Twilio's 500) or `suspended` (error 21606, HTTP 400),
 `stripe` `unavailable` (every `/stripe/v1/` request answers a 503) or `drop` (the connection
@@ -242,11 +240,12 @@ def control_code(s: StandIns, req: Request, m: re.Match[str]) -> Out:
 
 
 def control_verify_history(s: StandIns, req: Request, m: re.Match[str]) -> Out:
-    """Read-only, code-free Verify attempts for one fake destination `to`; else 400 (D-6341)."""
+    """GET `/_stand_in/twilio/verify/attempts?to=`: read-only, code-free Verify attempts for one fake
+    destination, else 400; loopback and credential-free like every `/_stand_in/` control (D-6341)."""
     to = req.query.get("to", "")
-    if not s.twilio.fake_verify_destination(to):
+    if not s.twilio.verify_log.is_fake(to):
         return 400, {"error": "fake destination required"}, {}
-    return 200, {"attempts": s.twilio.verification_history(to)}, {}
+    return 200, {"attempts": s.twilio.verify_log.history(to)}, {}
 
 
 def control_status(s: StandIns, req: Request, m: re.Match[str]) -> Out:
