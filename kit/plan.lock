@@ -43,7 +43,7 @@
   "docs/test-design.md": "59aa9b771d1142c7a097ed4afb649e4e0702ea1efeadab0bed62ab2d51a846b6",
   "docs/threat-model.md": "ee81538162787542bd0a4e8b969776e4d7410630a3900e51f943d853620247af",
   "kit/prompts/TEMPLATE.md": "7f07a3fc7314f156a246ad9a29b6560c34516188c6192fbb430df5d4333204bf",
-  "kit/runner.json": "219689ad913314314f10814f92c8a95402339fb57cfc1a95d590ab0dddeaff34",
+  "kit/runner.json": "7a3615ba9bd0dfb3f35c5a3513692e276e212c49c39aff108580e0a3b7ef68c2",
   "kit/sources.sha256": "853b7f37d6e04259ad9d7b64e16e6cb0111ee4499e37af46aeb3183748c7f335",
   "kit/tasks.json": "565c714df65fee1747ed0ffa340489a1a1c59f624e412201dd4caf351ee6e255",
   "scripts/advisory_watch.py": "a40b4be1779ecca46765b3ec1c7daa3ca074727353a4c9f7c423c64f3e42d777",
