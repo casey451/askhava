@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-02T13:52:37Z by runner d3b94b6662d4 (actions).
+Updated 2026-12-02T13:53:18Z by runner e5a88a52e692 (manual).
 
 **Building: T924 in progress since 13:08Z; 753 of 920 done; week 78% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -14,7 +14,7 @@ Updated 2026-12-02T13:52:37Z by runner d3b94b6662d4 (actions).
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 9 problem(s) on tasks still to run (+379 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+379 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -62,7 +62,7 @@ Updated 2026-12-02T13:52:37Z by runner d3b94b6662d4 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
-**Tasks merged (throughput only):** 753 of 910
+**Tasks merged (throughput only):** 753 of 920
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
