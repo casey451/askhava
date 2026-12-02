@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-02T04:32:20Z by runner f60e4abb6d4c (actions).
+Updated 2026-12-02T04:33:08Z by runner 993f04ca541c (actions).
 
 **Building: T990 in progress since 04:09Z; 747 of 910 done; week 77% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -9,12 +9,12 @@ Updated 2026-12-02T04:32:20Z by runner f60e4abb6d4c (actions).
 - **Lane:** lane 1: T990 claimed 04:09Z, lease until 07:22Z
 - **Week:** 77% used, 39.3M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 04:32Z, 0 min before this update
-- **Keeper:** last ran 03:59Z, next wake 04:19Z
+- **Keeper:** last ran 04:33Z, next wake 07:25Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 10 problem(s) on tasks still to run (+375 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+374 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -56,7 +56,6 @@ Updated 2026-12-02T04:32:20Z by runner f60e4abb6d4c (actions).
 | T849 | server: the e2e web binary serves J1/J2 business time from t | BLOCKED | 7 | 26 min | 05:39Z |  |
 | T923 | messaging and intake: CR-TEXT-RULES send-path and quiet-hour | BLOCKED | 1 | 39 min | 05:15Z |  |
 | T915 | Harness: signed synthetic MMS and a worker fetch confined to | resync | 1 | 64 min | 05:00Z |  |
-| T927 | quotes: CR-MONEY M02, the quote writer takes the job lock be | done | 1 | 52 min | 04:32Z |  |
 
 ### Plan and harness merges on main
 - 04:27Z Plan: IMPL-D parts 2-3 pointers (D-6376); T932 close-on-drop lock guard (D-6377) (#1691)
