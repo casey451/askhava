@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-01T23:40:32Z by runner 0244be341c1a (actions).
+Updated 2026-12-02T00:08:20Z by runner 0244be341c1a (manual).
 
 **Building: T925 in progress since 22:17Z; 744 of 896 done; week 71% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-01T23:40:32Z by runner 0244be341c1a (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T925 claimed 22:17Z, lease until 02:34Z
 - **Week:** 71% used, 53.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:35Z, 5 min before this update
+- **Last run:** 23:41Z, 27 min before this update
 - **Keeper:** last ran 23:25Z, next wake 02:22Z
 
 ## Needs attention
@@ -57,7 +57,6 @@ Updated 2026-12-01T23:40:32Z by runner 0244be341c1a (actions).
 | T922 | messaging, intake and server: CR-TEXT-RULES consent and opt- | done | 2 | 91 min | 02:57Z | review_missing on fa1a3f0a3477 (D-3728): not proven reviewed or worker-made / (b) c6c83ebd1016 T922 review: D-6217 state |
 | T919 | intake: the own-age stop keeps the lowest corrected tier and | QUEUED | 2 | 46 min | 02:07Z |  |
 | T862 | privacy: the email she types in her own conversation is kept | QUEUED | 2 | 73 min | 01:11Z |  |
-| T922 | messaging, intake and server: CR-TEXT-RULES consent and opt- | QUEUED | 1 | 57 min | 00:06Z |  |
 
 ### Plan and harness merges on main
 - 22:01Z Plan: DRAFTS-20 pointers (D-6326) (#1667)
@@ -82,7 +81,7 @@ Updated 2026-12-01T23:40:32Z by runner 0244be341c1a (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 392 of 736 (53.3%) · partial 335 · unstarted 9
+**Requirements verified:** 391 of 736 (53.1%) · partial 336 · unstarted 9
 **Tasks merged (throughput only):** 744 of 896
 
 | Area | Verified | Partial | Unstarted | Total |
@@ -99,7 +98,7 @@ Updated 2026-12-01T23:40:32Z by runner 0244be341c1a (actions).
 | lifecycle | 21 | 7 | 0 | 28 |
 | messaging | 24 | 21 | 0 | 45 |
 | ops-recovery | 30 | 23 | 1 | 54 |
-| privacy | 4 | 27 | 0 | 31 |
+| privacy | 3 | 28 | 0 | 31 |
 | quiet-hours | 4 | 5 | 0 | 9 |
 | quotes-pick | 26 | 30 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
