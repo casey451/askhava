@@ -1,0 +1,432 @@
+diff --git a/docs/architecture.md b/docs/architecture.md
+index a806fe0..57f4a19 100644
+--- a/docs/architecture.md
++++ b/docs/architecture.md
+@@ -325,6 +325,7 @@ Moved verbatim to `docs/architecture/12-keeping-this-file-true.md` (the rules) `
+ - Goal-length cap (D-6020, D-6055, T883): `scripts/gen_prompts.py --check` prints each goal's length in characters beside its token estimate and fails a QUEUED task (`kit/state.json` on `origin/claude/kit-state` via `git show`, or `--state PATH`; a task the state does not list counts as QUEUED) whose goal is over `GOAL_CAP_CHARS` (5500) and longer than on `--base` (default the merge base of `HEAD` and `origin/main`, so a branch behind `main` never counts `main`'s later trims as its own growth, D-6056; no merge base only reports); a malformed state or plan entry without an id is skipped; an over-cap goal that did not grow is a `WARN` line, and an unreadable state or base only reports. Rendered prompts do not change.
+ - Runner smoke at every hand-in (D-6021, D-6063, T884): `--after` (`runner/__main__.py` `after`) gives every hand-in with a hand-off file the runner's own full smoke of its head (`after_smoke_record`, then `GitHubEnv.after_smoke` unchanged: detached, `smoke_pending` until a verdict, a red held once as `smoke_red`, then `tests_failed`), the first round too; no hand-off file passes no record. `write_handoff` adds `smoke` {`sha` the last `smoke_runs` head the claim was judged on, `source` the env's `smoke_source`, `log` this job's `smoke-pre.log` beside `target/smoke` when its result is for that sha, else ""} (`handoff_smoke`). Session steps 3 and 5b tell every worker to skip the smoke; steps 3c and 4c no longer run it. Verdict, outage and environment (D-6089, T910): `_after_smoke_verdict` reds every finished smoke exit but 0, a signal too (smoke.sh runs `set -euo pipefail`), and lets through only a timeout (124 or `timed_out`) or a run that ended with no result; a submitted hand-in whose main read (`_read_main`: `main_head()` with its fetch held to `MAIN_FETCH_TIMEOUT`, 30 s for both token tries through the `HANDIN_FETCH` deadline; a `TimeoutExpired` or `RuntimeError` is an unread main, D-6103) is empty re-reads main after each of `MAIN_REREAD_WAITS` (10, 20, 40 s; `MAIN_REREADS` is their count, `SMOKE_POLL` unchanged) (`_handin_main`, after the D-551 missing-branch guard), then returns `vendor_outage` (`MAIN_UNREAD`: no gate, no smoke, nothing pushed, attempts unchanged, the transcripts' usage kept); `run_command` gives the pre-hand-in gate's child (`_gate_call`: only `bash <path ending /prehandin.sh>` after an optional `env K=V...` prefix, D-6103; the same test `_timeout_for` uses) `_gate_env()`, the session's env without `SMOKE_DROPPED_ENV`, which now also names `ACTIONS_ID_TOKEN_REQUEST_URL`, `ACTIONS_ID_TOKEN_REQUEST_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN` and `ANTHROPIC_API_KEY` (D-6103), so the smoke drops them too. Tests: `tests/test_runner_handin_smoke.py`, `tests/test_runner_after_smoke.py`.
+ - Merged-PR hand-over and per-binary test limit (D-6129, T914): the gate step "Hourly tick hands over to a dispatched run (D-518)" (`id: tick`) of `.github/workflows/backup-runner.yml` now also runs for a merged pull request (ref `refs/pull/<n>/merge`, which cannot save the cache): it dispatches exactly one `gh workflow run backup-runner.yml --ref main -f lane=$LANE` on the lane the gate picked (D-723) and writes `run=false`; a failed dispatch writes nothing and the cycle runs in this job as before (fail open, only the cache save lost). The schedule lines are unchanged. `scripts/smoke.sh` exports `CARGO_TARGET_<HOST_TRIPLE>_RUNNER` as `scripts/test_timeout.sh` right before its unchanged `cargo test --workspace --locked`; that script runs each test binary under `timeout --kill-after=10 300` with `--foreground` (the binary stays in the smoke's process group, so the runner's group kill of a stopped smoke ends it, D-6130), retries once only on 124 or 137 (printing the binary and the limit), returns every other status at once, and lets `TEST_TIMEOUT_SECS` (1 to 299) only shorten the limit. A hang now costs about 600 s, not the 2,100 s pre-smoke cap. Tests: `tests/test_runner_pr_handover.py`, `tests/test_smoke_timeout.py`.
++- Quiet worker commit proof (T897, D-6117): rule (b) may also accept a non-merge commit with one exact-subject HEAD reflog commit entry, unique branch subject, and a named worker-only successful Bash `git commit` call naming the subject within 300 seconds, first in reflog order after the whole-second call time. Plain commit lines remain preferred.
+ - Reviewer doc-only fix (D-6021, D-6091, D-6092, D-6076, T886): `runner/review_proof.py` `doc_fixes` takes a reviewer's one commit as a doc fix when that reviewer's own text tags each changed path `DOC-ONLY: <path>:<line>` before the commit's `[<branch> <abbrev>]` line, the commit's first parent is in a `--worker-agent` transcript and `doc_only` passes: one parent; only same-mode (100644 or 100755) `M` edits of existing `.md` files (`--no-renames`, no binary), at most `MAX_DOC_LINES` (10) added plus deleted lines; and, by main's and by the parent's `kit/tasks.json` and `scripts/check_plan_lock.py` (via `git show`), each path owned by the task or a shared path under `docs/` or `app/` (or a crate `NOTES.md` beside a shared `CLAUDE.md`), never `docs/architecture.md`, a test, protected or locked (`wip.blocked_paths`), nor compiled in by a Rust file (`compiled_in`: `git grep -lE` over `RUST_DIRS`, then `scripts/check_include_paths.py`'s patterns, held equal by `tests/test_runner_doc_fix.py`; only an exact file match refuses, since a resolved folder such as the root or `app` is a run-time base). Anything unreadable refuses. Rule (a) then counts that reviewer's approval of the head when a tool result holds the head after its commit line; rule (b) passes the commit. The session prompt's step 4 gives the findings-round reviewer the rule word for word; step 5 then runs with no `--outcome`.
+ - Over-budget and suites-failed outcomes (D-6028, D-6089, D-6101, T889): `runner/cycle.py` `_after_worker` turns a session outcome `over_budget` into `record_over_budget`: the attempt counts and the task is BLOCKED at once, below or at `MAX_ATTEMPTS`, with a reason opening `over budget` and the session's `--log` kept as `last_failure`; `_free_marks` marks its history row `over_budget: true`. After `_keep_wip`, `finish`'s `_ending_outbox` writes either the plan-gap item or `T###-over-budget-a<attempt>` (the attempt, this attempt's last progress note, a WIP kept by this attempt only); a second stop (an earlier `requeues` `was` opening `over budget` or a marked history row) says a split or plan fix is due, advice only. `plan_fix_precheck` lets an over-budget BLOCKED task through with attempts left; plain `--requeue` still refuses it. FIX-MAIN's `over_budget` is an ordinary failure (no BLOCKED, no item). The outcome `suites_failed` (T888's second red hand-in suite) counts as `tests_failed`, and `_ending_kind` keeps its head as kind `review` with no reviewer evidence; an `over_budget` head is kept as the existing `blocked` kind; every keep still passes `_wip_refusal`.
+ - Worker attempt budget (D-6028, D-6035, D-6101, D-6103, T887): `runner/budget.py` (standard library) measures the worker side of an attempt, never the worker: every `~/.claude/projects/*/*/subagents/agent-*.jsonl` not present at the claim (the hand-off's `budget.before`, written by `write_handoff`) and not a reviewer's (an assistant Bash call that ran `python3 -m runner --renew --role reviewer`, by shell tokens with operators such as `;`, `&&` and `|` split off, D-6111; the ids stay in `budget.reviewers`), counted from scratch on each read over finished lines only, as `role_reading` counts tokens and turns. Caps: soft 8M tokens or 80 turns, hard 12M or 110; a task's `budget.attempt_tokens` or `budget.attempt_turns` int above the default hard cap sets the hard cap and soft `max(default soft, hard*2//3)`; anything else is ignored. A renewed lease of the claiming session (`runner/__main__.py` `renew`, result unchanged) also prints `budget: ok|wrap_up|stop <tokens>/<turns>` (`budget_report`); a `stop` is latched as the hand-off's `budget_stop` with the attempt and stays `stop`; an unreadable transcript prints `budget: unknown`, or `budget: stop` once latched (the latch wins, D-6111). `--after`'s `budget_outcome` turns the safety hand-in's `tests_failed` into `over_budget` when latched (`usage_limit` > `api_error` > latched stop > `tests_failed`), and `hold_hand_in` never holds an `over_budget` hand-in. The session prompt (`backup-runner.yml` steps 3, 4, 4c, 5, 6) has workers act on the line (wrap up; stop and return), renews after each worker returns, starts no worker past `stop` and ends the attempt `--outcome over_budget`; the cap is cooperative and no job is cancelled.
+diff --git a/docs/decisions.md b/docs/decisions.md
+index 6c54da5..7bced39 100644
+--- a/docs/decisions.md
++++ b/docs/decisions.md
+@@ -3238,3 +3238,5 @@ Casey: "make Ask Hava's existing development blueprint as complete, internally c
+ - **D-6337** Question (T925; D-6194 V06; CALL-009, CALL-010, TD-CALL-05): a masked line was opened after a bare finality read. On main the four `v06_*_before_*_assignment` tests failed ("line opened after finality"). Choice: fixed. `calls::api::hold_line_assignments` (new, `app/calls/src/service.rs`) exposes `assign_number`'s pool advisory lock; `picks::settle::line_job_final` takes it, then the job row lock (`jobs::api::lock_for_quote_change`), and answers `is_final`; `open_line` (`release.rs`) and `retry_line` (`settle.rs`) run it and `assign_number` in one transaction, so a cancel or close committed first opens no line and one waiting on the job lock commits after the line and closes it. Line opens take the pool lock, then the job; `calls` still never calls `jobs` (`kit/layers.json`). `routing.rs` unchanged: with no open line `lines_on` gives no read-back or bridge (`no_routing` in each V06 test). The draft's advisory-lock checkpoint stays valid (the worker waits on it before the job lock), so no V06 test changed. Kind: build. Source: T925 run.
+ - **D-6338** Question (T925; D-6194, D-6206): what is pinned, not fixed? Choice: (1) a dispute after a legitimate release leaves the business's re-view open (`v04_claim_before_dispute_policy_pin`); whether a refund or dispute after release ends the view is a product ruling for Casey, not T925's; no refund-after-release pin was added. (2) The release-first orders (`v04_claim_before_*`, `v05_open_before_*`, `v06_retry_assignment_before_*`) passed on main and stay as pins. (3) An emergency job still reads the vault before its claim (D-1564), so a dispute, cancel or close committed before an emergency claim can leave a `vault_read.picks.release` audit row with nothing shown or released. (4) A claim refused for a cancel, close or dispute sends no late-success refund from the claim itself; whether the cancel paths refund that paid, unreleased pick was not checked by T925. (5) The draft's BLOCKED notes stay: the refused status is seeded by SQL (no common public transition), and business-side two-wrong-PIN read-back needs a linked business phone fixture. Kind: build. Source: T925 run.
+ - **D-6339** Question (T925): `scripts/gen_prompts.py --check` failed in pre-hand-in with "T925: stale": T925 cites `app/picks/src/release.rs:608`, `app/picks/src/released_view.rs:91` and `app/calls/src/service.rs:118` by line in `kit/tasks.json`, and the fixes moved those lines. Choice: as D-6299 and D-6318 did, regenerate only the three quoted source lines in `kit/prompts/T925.md` (a shared path); `kit/tasks.json` and every other prompt stay as on main (a full `gen_prompts.py` run would also rewrite about 380 other prompts' stored budgets, which is not this task's). Changed: `kit/prompts/T925.md`, `docs/decisions.md`. Kind: build. Source: T925 worker pre-hand-in.
++
++- **D-XXXX** T897 (D-3728, D-6117): quiet worker commit evidence uses one matching HEAD reflog commit, unique subject, a named non-reviewer Bash invocation with one successful result, and the first commit within 300 seconds at whole-second resolution. Plain commit evidence remains unchanged.
+diff --git a/runner/review_proof.py b/runner/review_proof.py
+index 830df24..9e493dc 100644
+--- a/runner/review_proof.py
++++ b/runner/review_proof.py
+@@ -19,6 +19,8 @@ from __future__ import annotations
+ import json
+ import posixpath
+ import re
++import shlex
++from datetime import datetime
+ from collections.abc import Callable
+ from dataclasses import dataclass, field
+ from pathlib import Path, PurePosixPath
+@@ -71,6 +73,7 @@ class Transcript:
+     texts: list[str]
+     results: list[str]
+     order: list[tuple[str, str]] = field(default_factory=list)
++    quiet_calls: list[tuple[int, str]] = field(default_factory=list)
+ 
+ 
+ def check(task: dict[str, Any], branch: str, head: str, main: str, proof: Proof, git: Git, log: list[str]) -> str:
+@@ -83,7 +86,10 @@ def check(task: dict[str, Any], branch: str, head: str, main: str, proof: Proof,
+     if cycle.reviewer_model(task):
+         problems += approval_problems(task, branch, head, proof, reviewers, git, fixes)
+     if proof.branch_start:
+-        problems += authorship_problems(branch, head, [main, proof.branch_start], workers, git, set(fixes.values()))
++        reviewer_paths = {Path(p).resolve() for p in proof.reviewers}
++        quiet_workers = [t for t in workers if Path(t.path).resolve() not in reviewer_paths]
++        problems += authorship_problems(branch, head, [main, proof.branch_start], workers, git,
++                                        set(fixes.values()), quiet_workers)
+     else:
+         line = "review proof (b) skipped: the hand-off has no branch_start (prepare_branch returned {}: a dry run or a git failure)"
+         print(f"runner: {line}")
+@@ -128,7 +134,123 @@ def read(path: str) -> Transcript:
+             elif block.get("type") == "tool_result":
+                 results.append(_result_text(block.get("content")))
+                 order.append(("result", results[-1]))
+-    return Transcript(path, verify.models_in_transcript(lines), texts, results, order)
++    return Transcript(path, verify.models_in_transcript(lines), texts, results, order, _quiet_calls(lines))
++
++
++def _seconds(value: Any) -> int | None:
++    """D-6117: parse offset-aware timestamps at reflog second resolution."""
++    try:
++        stamp = datetime.fromisoformat(value)
++        return int(stamp.timestamp() // 1) if stamp.utcoffset() is not None else None
++    except (TypeError, ValueError, OverflowError, OSError):
++        return None
++
++
++def _quiet_calls(lines: list[str]) -> list[tuple[int, str]]:
++    """T897: only unique assistant Bash calls with one later successful user result."""
++    calls: dict[str, list[tuple[int, str] | None]] = {}
++    results: dict[str, list[bool]] = {}
++    for line in lines:
++        try:
++            record = json.loads(line)
++        except ValueError:
++            continue
++        if not isinstance(record, dict) or not isinstance(message := record.get("message"), dict):
++            continue
++        content = message.get("content")
++        for block in content if isinstance(content, list) else []:
++            if not isinstance(block, dict):
++                continue
++            if message.get("role") == "assistant" and block.get("type") == "tool_use":
++                ident = block.get("id")
++                if not isinstance(ident, str) or not ident:
++                    continue
++                args = block.get("input")
++                cmd = args.get("command") if isinstance(args, dict) else None
++                stamp = _seconds(record.get("timestamp"))
++                valid = (block.get("name") == "Bash" and isinstance(cmd, str) and stamp is not None
++                         and ident not in results)
++                calls.setdefault(ident, []).append((stamp, cmd) if valid else None)
++            elif message.get("role") == "user" and block.get("type") == "tool_result":
++                ident = block.get("tool_use_id")
++                if isinstance(ident, str):
++                    results.setdefault(ident, []).append(ident in calls and block.get("is_error", False) is False)
++    return [values[0] for ident, values in calls.items()
++            if len(values) == 1 and values[0] is not None and results.get(ident) == [True]]
++
++
++def _commit_subject(command: str) -> str | None:
++    """T897: narrow literal commit invocation, not echoed/logged text or dry runs."""
++    if any(token in command for token in ("$", "`", "\n", ";", "&&", "||", "<")):
++        return None
++    try:
++        words = shlex.split(command)
++    except ValueError:
++        return None
++    if words[:2] != ["git", "commit"]:
++        return None
++    args = words[2:]
++    if "|" in args:
++        args = args[:args.index("|")]
++    if args and args[-1] == "2>&1":
++        args.pop()
++    messages = []
++    while args:
++        arg = args.pop(0)
++        if arg in ("-m", "--message") or re.fullmatch(r"-[aq]+m", arg):
++            if not args:
++                return None
++            messages.append(args.pop(0))
++        elif arg.startswith("--message="):
++            messages.append(arg.removeprefix("--message="))
++        elif arg not in ("--amend", "--quiet", "--all") and not re.fullmatch(r"-[aq]+", arg):
++            return None
++    return messages[0].splitlines()[0] if messages and messages[0].strip() else None
++
++
++def _reflog_commits(git: Git) -> list[tuple[str, int, str]]:
++    """T897: HEAD reflog commit entries, oldest first (including same-second ties)."""
++    rows = []
++    log = git("reflog", "--date=iso-strict", "--format=%H%x09%gd%x09%gs") or ""
++    for line in reversed(log.splitlines()):
++        parts = line.split("\t", 2)
++        if len(parts) != 3:
++            continue
++        sha, selector, message = parts
++        if not message.startswith(("commit: ", "commit (amend): ", "commit (initial): ")):
++            continue
++        stamp = re.search(r"@\{(.*)\}$", selector)
++        second = _seconds(stamp.group(1)) if stamp else None
++        if second is None:
++            return []
++        rows.append((sha, second, message))
++    return rows
++
++
++def _quiet_proven(listed: str, workers: list[Transcript], git: Git) -> set[str]:
++    """T897: require a unique subject, exact reflog commit and earliest commit after call."""
++    calls = [(second, _commit_subject(cmd)) for t in workers for second, cmd in t.quiet_calls]
++    if not calls:
++        return set()
++    entries = _reflog_commits(git)
++    subjects = {row.split()[0]: git("show", "-s", "--format=%s", row.split()[0])
++                for row in listed.splitlines()}
++    proven = set()
++    for sha, subject in subjects.items():
++        if not subject or list(subjects.values()).count(subject) != 1:
++            continue
++        matching = [entry for entry in entries if entry[0] == sha]
++        if len(matching) != 1:
++            continue
++        entry = matching[0]
++        if entry[2] not in (f"commit: {subject}", f"commit (amend): {subject}"):
++            continue
++        for second, message in calls:
++            if message != subject or not 0 <= entry[1] - second <= 300:
++                continue
++            if next((row for row in entries if row[1] >= second), None) == entry:
++                proven.add(sha)
++    return proven
+ 
+ 
+ def _result_text(content: Any) -> str:
+@@ -185,18 +307,22 @@ def _commit_at(transcript: Transcript, branch: str) -> int | None:
+ 
+ 
+ def authorship_problems(branch: str, head: str, excluded: list[str], workers: list[Transcript],
+-                        git: Git, doc_fixed: set[str] | None = None) -> list[tuple[str, str, str]]:
++                        git: Git, doc_fixed: set[str] | None = None,
++                        quiet_workers: list[Transcript] | None = None) -> list[tuple[str, str, str]]:
+     """Rule (b): one problem per commit since the branch start and main that no worker transcript shows
+     being made; a clean merge of main passes without one, and so does a `doc_fixes` commit in `doc_fixed`."""
+     listed = git("rev-list", "--parents", head, *[f"^{sha}" for sha in excluded if sha])
+     if listed is None:
+         return [(head, "b", "git could not list the commits since the branch start")]
+     abbrevs = [a for t in workers for a in commit_abbrevs(branch, t)]
++    quiet = _quiet_proven(listed, workers if quiet_workers is None else quiet_workers, git)
+     problems: list[tuple[str, str, str]] = []
+     for row in listed.splitlines():
+         sha, *parents = row.split()
+         if (len(parents) >= 2 and clean_merge(sha, parents, excluded[0], git)) or sha in (doc_fixed or set()):
+             continue
++        if len(parents) < 2 and sha in quiet:
++            continue
+         if not any(sha.startswith(a) and unique(a, git) for a in abbrevs):
+             problems.append((sha, "b", f"no --worker-agent transcript holds Git's `[{branch} <abbrev>]` line for it"))
+     return problems
+diff --git a/tests/test_runner_quiet_commit.py b/tests/test_runner_quiet_commit.py
+new file mode 100644
+index 0000000..13eaa36
+--- /dev/null
++++ b/tests/test_runner_quiet_commit.py
+@@ -0,0 +1,222 @@
++"""T897, rule (b), D-3728: quiet commit evidence; no TD rows, fake data only."""
++from datetime import datetime, timedelta, timezone
++import json
++import os
++from pathlib import Path
++import subprocess
++
++import pytest
++from runner import review_proof as rp
++from test_runner_review_proof import approve, check, commit, tx, _merge, BRANCH  # noqa: F401
++from test_runner_live import MODELS, git, ident
++
++STAMP = datetime(2026, 11, 30, 18, tzinfo=timezone.utc)
++SUBJECT = 'quiet work'
++
++
++@pytest.fixture()
++def work(tmp_path, monkeypatch):
++    """Set base commits strictly before the quiet call; no host-clock assumptions."""
++    base_time = (STAMP - timedelta(hours=1)).isoformat()
++    monkeypatch.setenv('GIT_AUTHOR_DATE', base_time)
++    monkeypatch.setenv('GIT_COMMITTER_DATE', base_time)
++    root = tmp_path / 'w'
++    git(tmp_path, 'init', '-q', '-b', 'main', str(root))
++    ident(root)
++    main, _ = commit(root, 'README.md', 'fake', 'main')
++    git(root, 'checkout', '-q', '-b', BRANCH)
++    c1, out1 = commit(root, 'docs/k10/a.md', 'one', 'first work')
++    return {'root': root, 'main': main, 'c1': c1, 'out1': out1, 'home': tmp_path / 'home'}
++
++
++def quiet(w, subject=SUBJECT, seconds=0, amend=False):
++    """Create an actual dated quiet commit and return its SHA."""
++    root = w['root']
++    (root / 'docs/k10/a.md').write_text(str(seconds) + str(amend) + subject)
++    env = {**os.environ, 'GIT_COMMITTER_DATE': (STAMP + timedelta(seconds=seconds)).isoformat(),
++           'GIT_AUTHOR_DATE': STAMP.isoformat()}
++    args = ['git', 'commit', '-qam', subject]
++    if amend:
++        args.append('--amend')
++    subprocess.run(args, cwd=root, env=env, check=True, capture_output=True)
++    return git(root, 'rev-parse', 'HEAD')
++
++
++def evidence(w, offset=-5, command=None, result='ok', timestamp=None, agent='quiet'):
++    """Write a Bash call and its paired result, with independently specified time."""
++    path = Path(tx(w['home'], agent, MODELS['sonnet'], ('working',)))
++    call = {'type': 'assistant', 'timestamp': timestamp if timestamp is not None else
++            (STAMP + timedelta(seconds=offset)).astimezone(timezone(timedelta(hours=-7))).isoformat(),
++            'message': {'role': 'assistant', 'model': MODELS['sonnet'], 'content': [
++                {'type': 'tool_use', 'id': 'quiet-1', 'name': 'Bash', 'input': {
++                    'command': command if command is not None else 'git commit -am "quiet work" -q 2>&1 | head -1'}}]}}
++    response = {'type': 'user', 'message': {'role': 'user', 'content': [
++        {'type': 'tool_result', 'tool_use_id': 'other' if result == 'wrong_id' else 'quiet-1',
++         'is_error': result == 'error', 'content': ''}]}}
++    with path.open('a') as out:
++        out.write(json.dumps(call) + '\n')
++        if result != 'missing':
++            out.write(json.dumps(response) + '\n')
++        if result == 'duplicate':
++            out.write(json.dumps(response) + '\n')
++    return str(path)
++
++
++def verdict(w, head, workers, reviewers=(), git_fn=None):
++    """Supply independent approval and old plain evidence for the branch's first commit."""
++    plain = tx(w['home'], 'plain', MODELS['sonnet'], ('done',), (w['out1'],))
++    reviewer = tx(w['home'], 'approve', MODELS['opus'], (approve(head),), (head,))
++    return check(w, head, [plain, *workers], [reviewer, *reviewers], git_fn=git_fn)
++
++
++def refused(w, head, workers, reviewers=(), git_fn=None):
++    """Require specifically the missing authorship line for the target SHA."""
++    log = verdict(w, head, workers, reviewers, git_fn)
++    assert rp.rules_in(log) == {'b'}
++    assert f'(b) {head[:12]}' in log
++
++
++def test_quiet_worker_commit_proven(work):
++    """A real quiet worker commit with matched Bash result proves rule (b)."""
++    head = quiet(work)
++    assert verdict(work, head, [evidence(work)]) == ''
++
++
++@pytest.mark.parametrize('actor', ['reviewer_only', 'overlapping_path', 'alias_overlap', 'session_path'])
++def test_quiet_commit_wrong_actor(work, actor):
++    """Reviewers, aliased overlap and main session files cannot prove quiet commits."""
++    head = quiet(work)
++    path = evidence(work)
++    if actor == 'session_path':
++        session = Path(path).parent.parent / 'session.jsonl'
++        session.write_bytes(Path(path).read_bytes())
++        refused(work, head, [str(session)])
++    elif actor == 'alias_overlap':
++        alias = Path(path).parent / 'agent-alias.jsonl'
++        alias.symlink_to(path)
++        refused(work, head, [str(alias)], [path])
++    else:
++        refused(work, head, [] if actor == 'reviewer_only' else [path], [path])
++
++
++@pytest.mark.parametrize('offset,valid', [(-300, True), (-301, False), (1, False), (0, True)])
++def test_quiet_commit_window(work, offset, valid):
++    """Inclusive five-minute window, with offset-aware non-UTC call timestamps."""
++    head = quiet(work)
++    worker = evidence(work, offset=offset)
++    if valid:
++        assert verdict(work, head, [worker]) == ''
++    else:
++        refused(work, head, [worker])
++
++
++@pytest.mark.parametrize('result', ['missing', 'wrong_id', 'duplicate', 'error'])
++def test_quiet_commit_result_binding(work, result):
++    """Missing, wrong, duplicated or failed tool results cannot prove a commit."""
++    head = quiet(work)
++    refused(work, head, [evidence(work, result=result)])
++
++
++@pytest.mark.parametrize('reset', [False, True])
++def test_quiet_commit_intervening_commit(work, reset):
++    """The first commit after the call must be the target, even across reset."""
++    first = quiet(work, 'other work', -2)
++    if reset:
++        git(work['root'], 'reset', '--hard', work['c1'])
++    head = quiet(work)
++    workers = [evidence(work)]
++    if not reset:
++        workers.append(tx(work['home'], 'first', MODELS['sonnet'], (),
++                          (f"[{BRANCH} {first[:12]}] other work",)))
++    refused(work, head, workers)
++
++
++@pytest.mark.parametrize('command', ['git commit -qm "wrong subject"', 'git commit -qm wrong | echo "quiet work"'])
++def test_quiet_commit_subject_mismatch(work, command):
++    """A different message or unrelated argument does not bind the subject."""
++    refused(work, quiet(work), [evidence(work, command=command)])
++
++
++def test_quiet_commit_duplicate_subject(work):
++    """A prior plain-proven commit with the same subject still makes quiet proof ambiguous."""
++    first, out = commit(work['root'], 'docs/k10/b.md', 'one', SUBJECT)
++    head = quiet(work)
++    assert first != head
++    refused(work, head, [tx(work['home'], 'first', MODELS['sonnet'], (), (out,)), evidence(work)])
++
++
++def test_quiet_commit_expired_reflog(work):
++    """An expired reflog cannot establish quiet evidence."""
++    head = quiet(work)
++    git(work['root'], 'reflog', 'expire', '--expire=all', '--expire-unreachable=all', '--all')
++    refused(work, head, [evidence(work)])
++
++
++def test_quiet_commit_duplicate_reflog_entry(work):
++    """A duplicated target commit row is ambiguous even with a matching call."""
++    from test_runner_review_proof import gitter
++    head = quiet(work)
++    real = gitter(work['root'])
++
++    def duplicate(*args):
++        """Return real Git output except for a deliberately duplicated commit row."""
++        value = real(*args)
++        if args[0] == 'reflog' and value:
++            row = next(line for line in value.splitlines() if head in line and SUBJECT in line)
++            return row + '\n' + value
++        return value
++
++    refused(work, head, [evidence(work)], git_fn=duplicate)
++
++
++@pytest.mark.parametrize('command', ['echo git commit -qm "quiet work"', '# git commit -qm "quiet work"',
++    'git log --grep="git commit quiet work"', 'git commit --dry-run -m "quiet work"',
++    'git commit-tree HEAD -m "quiet work"'])
++def test_quiet_commit_not_a_commit_command(work, command):
++    """Text resembling a commit command is not an actual commit invocation."""
++    refused(work, quiet(work), [evidence(work, command=command)])
++
++
++@pytest.mark.parametrize('edit', [False, True])
++def test_quiet_merge_not_proven(work, edit, monkeypatch):
++    """Clean main merges retain their exemption; edited merges need plain evidence."""
++    start = work['main']
++    monkeypatch.setenv('GIT_COMMITTER_DATE', STAMP.isoformat())
++    head = _merge(work, edit)
++    plain = tx(work['home'], 'plain', MODELS['sonnet'], (), (work['out1'],))
++    reviewer = tx(work['home'], 'review', MODELS['opus'], (approve(head),), (head,))
++    log = check(work, head, [plain, evidence(work, command='git commit -qm "merge main"')],
++                [reviewer], start=start)
++    assert rp.rules_in(log) == ({'b'} if edit else set())
++
++
++def test_quiet_amend_proven(work):
++    """A uniquely matched real amend is a quiet commit."""
++    head = quiet(work, amend=True)
++    assert verdict(work, head, [evidence(work, command='git commit --amend -qm "quiet work"')]) == ''
++
++
++def test_plain_commit_still_proven(work):
++    """Printed commit evidence works without timestamps or a reflog."""
++    git(work['root'], 'reflog', 'expire', '--expire=all', '--all')
++    assert verdict(work, work['c1'], []) == ''
++
++
++@pytest.mark.parametrize('timestamp,command', [('invalid', None), ('2026-11-30T18:00:00', None), (None, 3)])
++def test_quiet_proof_malformed_data(work, timestamp, command):
++    """Malformed call fields cannot prove rule (b)."""
++    refused(work, quiet(work), [evidence(work, timestamp=timestamp, command=command)])
++
++
++def test_subsecond_call_and_same_second_order(work):
++    """D-6117: floor fractional call timestamps; earliest reflog entry wins ties."""
++    head = quiet(work)
++    stamp = (STAMP + timedelta(microseconds=900000)).isoformat()
++    assert verdict(work, head, [evidence(work, timestamp=stamp)]) == ''
++
++
++def test_same_second_intervening_commit(work):
++    first = quiet(work, 'other work')
++    head = quiet(work)
++    plain = tx(work['home'], 'first', MODELS['sonnet'], (), (f"[{BRANCH} {first[:12]}] other work",))
++    refused(work, head, [plain, evidence(work, offset=0)])
