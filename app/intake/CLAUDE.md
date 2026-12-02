@@ -4,32 +4,32 @@
 The layer-7 crate that turns a homeowner's inbound text into a request (`docs/architecture.md` section 3).
 
 ## Never break
-- The English consent text equals CON-031, GSM-7 in 2 segments: `tests::consent::td_con_18_english_consent_text_is_con_031_exactly`.
-- Spanish consent only while the setting is on: `td_con_18_spanish_consent_text_only_while_spanish_is_on`, `td_txt_24_*`.
-- Consent first and at most once per request; STOP and HELP never get it: `tests::prop_consent_first::td_con_01_consent_text_first_and_once_per_request`. More: `(never 23)` in NOTES.md.
-- No homeowner text asks for a consent reply: `td_con_24_no_homeowner_text_asks_for_a_consent_reply`; the 911 text equals its templates: `tests::safety_text::td_int_17_*`. More: `(never 24)` in NOTES.md.
-- No phone number but 911 in any template or page: `tests/docs/test_no_phone_numbers_in_templates.py`. More: `(never 25)` in NOTES.md.
-- A trade answer keeps the keyword job type, never `<trade>_other` (the twin's six warnings): `tests::twin_warnings_regression::td_int_03_*`. More: `(never 6)` in NOTES.md.
-- The AI flag never sends the 911 text: `tests::emergency::td_int_10_the_ai_flag_never_stands_in_for_the_stem_match`.
-- No card before SAFE, and an emergency is released once: `tests/integration/tests/emergency_flow.rs`, `emergency_choice_flag.rs`. More: `(never 26)` in NOTES.md.
-- Consent records cannot be updated, deleted or truncated by the app role: `consent_records_are_append_only_for_the_app_role`. Guarded by `td_con_01_concurrent_first_texts_queue_one_consent_text`. More: `(never 9)` in NOTES.md.
-- One consent record per channel per request, none from a reply, except the `sms` record her first text appends to a web-opened request (D-5848): `tests/integration/tests/consent_records.rs`, `consent_per_request.rs`. More: `(never 27)` in NOTES.md.
-- No chat turn writes a consent record; a request text needs its own `sms` record or T856's chat exemption (`consent_guard`): `tests/integration/tests/consent_per_request.rs`.
-- With the skip threshold unset no question is skipped: `tests::question_bank::td_int_21_*`. More: `(never 28)` in NOTES.md.
-- The INT-019 closing text equals the spec: `tests::intake_timeouts::td_pick_33_*`, `tests/integration/tests/intake_timeouts.rs`. More: `(never 29)` in NOTES.md.
-- "cancel" alone never closes; two open jobs get "Close which?": `tests::close_cancel::td_job_05_*`, `tests/integration/tests/close_which.rs`; a 911-list reply never reaches `answer_close`: `close_by_text.rs`. More: `(never 30)` in NOTES.md.
-- A check-in PROBLEM's scrubbed words are stored before the job closes: `tests/integration/tests/check_in_replies.rs` (TD-JOB-12). More: `(never 31)` in NOTES.md.
-- After HELP (CON-034, D-4293): a 911-list match gets the safety text first: `tests/integration/tests/help_answers.rs`. More: `(never 32)` in NOTES.md.
-- Web chat texts nothing and calls no AI before the Verify code is checked: `tests/integration/tests/web_chat.rs` (TD-CON-10, TD-AI-10). More: `(never 33)` in NOTES.md.
-- PICK-046's notice goes by email only when its text cannot go, once per pick: `tests/integration/tests/pick_lapsed_email.rs` (T446). More: `(never 34)` in NOTES.md.
-- PICK-047's `pick_moved` text goes once per ended pick: `tests/integration/tests/pick_moved_text.rs` (T471). More: `(never 35)` in NOTES.md.
-- The intake order on texts (D-4360): consent then the ZIP question: `tests/integration/tests/intake_order_area_trade.rs` (TD-INT-45). More: `(never 36)` in NOTES.md.
-- Walker corrections (D-4441, D-4602): SAFE and an INT-037 answer are never a ZIP answer (`ask_open_again`, no `zip` row, the re-ask kept); nothing for a request the consent guard refuses (T857); Guarded by `tests/integration/tests/intake_order_corrections.rs`. More: `(never 20)` in NOTES.md.
-- INT-032's two jobs (D-4486 to D-4488): `two_jobs` only after a two-trade first text; Guarded by `tests/integration/tests/intake_order_two_jobs.rs`. More: `(never 21)` in NOTES.md.
-- INT-032 corrections (D-4441, D-4778): `two_jobs` right after the first ZIP question only (after SAFE or the INT-037 answer on those paths); Guarded by `tests/integration/tests/intake_order_two_jobs_rules.rs`. More: `(never 22)` in NOTES.md.
-- CON-022: the consent sweep clears a vault phone only after `still_unlisted` answered true: `tests/integration/tests/consent_purge.rs` (`td_con_30_*`, T563). More: `(never 37)` in NOTES.md.
-- Photos (D-4360, D-5241): no Twilio fetch or delete in the webhook's transaction: `tests/integration/tests/intake_order_photos.rs` (TD-INT-49). More: `(never 38)` in NOTES.md.
-- Step 12 (D-5039): no card before SEND or the timer: `tests/integration/tests/intake_order_flow.rs` (TD-INT-47). More: `(never 39)` in NOTES.md.
+- CON-031 English consent exact: `td_con_18_*`. More: `(never 43)` in NOTES.md.
+- Spanish consent only while on: `td_con_18_*`, `td_txt_24_*`. More: `(never 44)` in NOTES.md.
+- Consent first, once per request: `td_con_01_*`. More: `(never 45)` in NOTES.md.
+- No consent-reply ask; 911 text exact: `td_con_24_*`, `td_int_17_*`. More: `(never 46)` in NOTES.md.
+- No phone number but 911 in templates: `test_no_phone_numbers_in_templates.py`. More: `(never 47)` in NOTES.md.
+- A trade answer keeps the keyword job type: `td_int_03_*`. More: `(never 48)` in NOTES.md.
+- The AI flag never sends the 911 text: `td_int_10_*`. More: `(never 49)` in NOTES.md.
+- No card before SAFE; one release: `emergency_flow.rs`. More: `(never 50)` in NOTES.md.
+- Consent records are append-only: `consent_records_are_append_only_for_the_app_role`. More: `(never 51)` in NOTES.md.
+- One consent record per channel per request: `consent_records.rs`. More: `(never 52)` in NOTES.md.
+- No chat turn writes a consent record: `consent_per_request.rs`. More: `(never 53)` in NOTES.md.
+- Skip threshold unset skips nothing: `td_int_21_*`. More: `(never 54)` in NOTES.md.
+- INT-019 closing text exact: `td_pick_33_*`. More: `(never 55)` in NOTES.md.
+- "cancel" alone never closes: `td_job_05_*`, `close_which.rs`. More: `(never 56)` in NOTES.md.
+- Check-in PROBLEM words stored first: `check_in_replies.rs`. More: `(never 57)` in NOTES.md.
+- After HELP a 911 match gets the safety text: `help_answers.rs`. More: `(never 58)` in NOTES.md.
+- Web chat silent before Verify: `web_chat.rs`. More: `(never 59)` in NOTES.md.
+- PICK-046 email only when the text cannot go: `pick_lapsed_email.rs`. More: `(never 60)` in NOTES.md.
+- PICK-047 `pick_moved` once: `pick_moved_text.rs`. More: `(never 61)` in NOTES.md.
+- Consent then the ZIP question: `intake_order_area_trade.rs`. More: `(never 62)` in NOTES.md.
+- SAFE or INT-037 never a ZIP answer: `intake_order_corrections.rs`. More: `(never 63)` in NOTES.md.
+- `two_jobs` only after a two-trade first text: `intake_order_two_jobs.rs`. More: `(never 64)` in NOTES.md.
+- `two_jobs` after the first ZIP question only: `intake_order_two_jobs_rules.rs`. More: `(never 65)` in NOTES.md.
+- CON-022 sweep clears only after `still_unlisted`: `consent_purge.rs`. More: `(never 66)` in NOTES.md.
+- No Twilio call in the webhook transaction: `intake_order_photos.rs`. More: `(never 67)` in NOTES.md.
+- No card before SEND or the timer: `intake_order_flow.rs`. More: `(never 68)` in NOTES.md.
 - `job_answers` never returns a contact answer: `tests/integration/tests/job_answers_reader.rs` (T745). More: `(never 40)` in NOTES.md.
 - Web chat after the code (T645): an opt-out lists the number and texts nothing; INT-038 stops the chat: `app/server/tests/web_chat_stops.rs` (TD-CON-36). More: `(never 41)` in NOTES.md.
 - Trade questions: "Which fits best?" and `trade_ask` at most twice each: `tests/integration/tests/intake_order_trade_questions.rs`, `intake_boundary_count.rs`. More: `(never 42)` in NOTES.md.
