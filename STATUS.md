@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T14:49:31Z by runner d266c9e0fe5d (actions).
+Updated 2026-12-02T14:49:51Z by runner d266c9e0fe5d (actions).
 
 **Building: T924 in progress since 14:07Z; 753 of 920 done; week 79% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 753 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T924 claimed 14:07Z, lease until 17:28Z; lane 2: T926 claimed 13:22Z, lease until 17:11Z
+- **Lane:** lane 1: T924 claimed 14:07Z, lease until 17:28Z
 - **Week:** 79% used, 35.1M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 14:28Z, 20 min before this update
+- **Last run:** 14:28Z, 21 min before this update
 - **Keeper:** last ran 13:58Z, next wake 17:00Z
 
 ## Needs attention
@@ -19,6 +19,7 @@ Updated 2026-12-02T14:49:31Z by runner d266c9e0fe5d (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T926 | privacy and ai: CR-VAULT scrub known-name, ScrubbedText Debu | MERGE_PENDING | 1 | 86 min | 14:49Z |  |
 | T924 | intake, privacy and core: CR-VAULT phone-in-address, release | QUEUED | 1 | 46 min | 13:54Z | Reviewer after the findings round (head d3b94b6662d449b8fae9e36cda7c8d7361fc8125) still found: phone_shaped (app/privacy |
 | T862 | privacy: the email she types in her own conversation is kept | done | 5 | 59 min | 11:48Z | Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings: / 1. app/privacy/ |
 | T933 | jobs and calls: CR-COMMS C08, a queued line close closes onl | done | 1 | 83 min | 10:09Z |  |
@@ -106,7 +107,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T924 (lease until 2026-12-02T17:28:31Z)
-- lane 2: T926 (lease until 2026-12-02T17:11:26Z)
 
 ## Last usage reading
-- {"task": "T924", "at": "2026-12-02T13:54:47Z", "output_tokens": 55709, "cache_creation_input_tokens": 188045, "cache_read_input_tokens": 4320943, "input_tokens": 167}
+- {"task": "T926", "at": "2026-12-02T14:49:29Z", "output_tokens": 42856, "cache_creation_input_tokens": 202293, "cache_read_input_tokens": 5077046, "input_tokens": 207}
