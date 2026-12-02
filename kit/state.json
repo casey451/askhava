@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T990",
+ "current": "T932",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -135900,12 +135900,12 @@
     "T586",
     "T688"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 1,
    "slug": "call-turn-binding",
    "type": "build",
    "stage": "5",
-   "attempt_started_at": "2026-12-02T03:00:26Z",
+   "attempt_started_at": "2026-12-02T05:23:50Z",
    "decision_ids": [
     6364,
     6365,
@@ -135913,38 +135913,7 @@
     6367,
     6368
    ],
-   "progress": [
-    {
-     "at": "2026-12-02T03:04:28Z",
-     "attempt": 1,
-     "note": "read scope; done: design C02 lock+binding, C03 pin-required rule; next: copy test, run on main; tests: not run; turns: 14"
-    },
-    {
-     "at": "2026-12-02T03:23:56Z",
-     "attempt": 1,
-     "note": "fix done; done: C02 lock+binding, C03 PIN-required rule, 20 tests; next: fmt/clippy/docs/decisions; tests: 20 pass call_turn_binding, neighbours green; turns: 40"
-    },
-    {
-     "at": "2026-12-02T03:34:13Z",
-     "attempt": 1,
-     "note": "hand-in; done: committed fix+tests+docs, prehandin green, ally not needed; next: report; tests: call_turn_binding 20 pass, neighbours green; turns: 60"
-    },
-    {
-     "at": "2026-12-02T03:35:17Z",
-     "attempt": 1,
-     "note": "worker done; done: T932 fix committed; next: suites then reviewer; tests: worker reports green; turns: 1"
-    },
-    {
-     "at": "2026-12-02T03:40:47Z",
-     "attempt": 1,
-     "note": "reviewing T932 lock release paths; tests pass 20/20"
-    },
-    {
-     "at": "2026-12-02T03:46:04Z",
-     "attempt": 1,
-     "note": "fix round: lock-leak finding is a PLAN GAP outside ownership; done: D-6364 and doc wording corrected; next: checks; tests: not run; turns: 14"
-    }
-   ],
+   "progress": [],
    "reason": null,
    "last_failure": "PLAN GAP: outside ownership: app/core/src/db.rs, app/server/src/inbound_voice.rs\nThe parent-CallSid advisory lock (app/calls/src/models.rs lock_parent) leaks when a turn future is dropped (request timeout or Twilio hangup); D-6343 Q4/N08 require release on every path or a PLAN GAP. No fix inside T932's owned files: vault read refuses inside a transaction, calls only gets a borrowed PgConnection, a claim row needs a marker table (forbidden). Fix needs an after_release hook running pg_advisory_unlock_all() in app/core/src/db.rs::app_pool, or close_on_drop() in app/server/src/inbound_voice.rs, plus a bounded lock wait (lock_timeout) in models.rs. Reviewer 2 confirmed the plan gap. Also: task is over the 450-line budget (about 574 lines, D-6367); overseer should raise budget.lines.\nre-queued after plan fix D-6377: PR #1691 merged: Fable's ruling on the parent-lock leak; T932 owns inbound_voice.rs for a close-on-drop guard and a bounded try-lock wait",
    "history": [
@@ -135993,7 +135962,8 @@
      "plan_then": "3a9f2c050d20e5c0174586d61dd9576dc66b7ff1af511315900ed56e7f988b99",
      "plan_now": "74fe741c5e9d4f254165b2a503680df1ba0c7aa5db7c1a35ad0d9caf76ab99cd"
     }
-   ]
+   ],
+   "lane": "2"
   },
   {
    "id": "T933",
@@ -138029,7 +137999,7 @@
    "input_tokens": 168,
    "cache_read_input_tokens": 6721847
   },
-  "source": "session_reading 2026-12-02T03:58:58Z (week)",
+  "source": "session_reading 2026-12-02T04:32:19Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -147272,8 +147242,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T932": {
-    "estimated_bytes": 167049,
-    "estimated_tokens": 479112,
+    "estimated_bytes": 181192,
+    "estimated_tokens": 519730,
     "usage_counting": "message_id",
     "input_tokens": 222,
     "output_tokens": 91926,
@@ -147308,7 +147278,7 @@
    }
   }
  },
- "updated_at": "2026-12-02T05:24:35Z",
+ "updated_at": "2026-12-02T05:25:24Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -147409,22 +147379,6 @@
  "runner_sha": "3c3604f104d887af18d1d41bd9662bdf87629019",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "c6f33ae4b6ae988683580bc19ef63967d22ff935",
-   "ok": true,
-   "at": "2026-12-01T15:15:54Z",
-   "why": "start routine (ancestry reuse of 1e24ee4f1809, 2026-12-01T14:09:43Z)",
-   "reused": "2026-12-01T14:09:43Z",
-   "base": "1e24ee4f1809f5e508c350105ee32c7e7f4d3893"
-  },
-  {
-   "sha": "d808b92dde48f4f232f804118643eea15e5f3219",
-   "ok": true,
-   "at": "2026-12-01T15:43:32Z",
-   "why": "start routine (ancestry reuse of 1e24ee4f1809, 2026-12-01T14:09:43Z)",
-   "reused": "2026-12-01T14:09:43Z",
-   "base": "1e24ee4f1809f5e508c350105ee32c7e7f4d3893"
-  },
   {
    "sha": "94b9f71ddd277270fcbaddcba192d75874aafb9d",
    "ok": true,
@@ -147564,24 +147518,39 @@
    "why": "start routine (ancestry reuse of 993f04ca541c, 2026-12-02T02:49:52Z)",
    "reused": "2026-12-02T02:49:52Z",
    "base": "993f04ca541cc93469758c32e5520d6bc257bea3"
+  },
+  {
+   "sha": "3c3604f104d887af18d1d41bd9662bdf87629019",
+   "ok": true,
+   "at": "2026-12-02T05:23:23Z",
+   "why": "start routine (pre-session, ancestor of 860ead1efbca)",
+   "seconds": 1825
+  },
+  {
+   "sha": "860ead1efbcabf01cef3a44e17e8972a96d43ba3",
+   "ok": true,
+   "at": "2026-12-02T05:23:50Z",
+   "why": "start routine (ancestry reuse of 3c3604f104d8, 2026-12-02T05:23:23Z)",
+   "reused": "2026-12-02T05:23:23Z",
+   "base": "3c3604f104d887af18d1d41bd9662bdf87629019"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T990 estimated 410k tokens (calibrated); week has 39.3M left (no five-hour budget, D-3056) after 703k still running in another lane (session_reading 2026-12-02T03:58:58Z (week)); claimed",
-  "at": "2026-12-02T04:09:08Z",
+  "last": "T932 estimated 520k tokens (calibrated); week has 39.6M left (no five-hour budget, D-3056) after 410k still running in another lane (session_reading 2026-12-02T04:32:19Z (week)); claimed",
+  "at": "2026-12-02T05:23:50Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 154703443,
+    "used": 154409607,
     "budget": 194000000,
-    "left": 39296557,
+    "left": 39590393,
     "resets_at": "2026-12-03T17:00:00Z"
    }
   },
-  "remaining_estimate": 407715192,
-  "projected_finish": "2026-12-16T21:13:31Z"
+  "remaining_estimate": 407681827,
+  "projected_finish": "2026-12-16T22:26:29Z"
  },
  "main_red_history": [
   {
