@@ -1,25 +1,25 @@
 # Ask Hava build status
 
-Updated 2026-12-02T06:05:13Z by runner b6d5cd3173ae (actions).
+Updated 2026-12-02T06:13:26Z by runner ec1dc7cf14e3 (actions).
 
-**Building: T932 in progress since 05:23Z; 748 of 910 done; week 77% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T932 in progress since 05:23Z; 749 of 910 done; week 77% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 748 of 910 build tasks (owner gates not counted)
+- **Tasks done:** 749 of 910 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T932 claimed 05:23Z, lease until 09:05Z
 - **Week:** 77% used, 39.6M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:03Z, 1 min before this update
+- **Last run:** 06:05Z, 7 min before this update
 - **Keeper:** last ran 05:48Z, next wake 08:41Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 9 problem(s) on tasks still to run (+376 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+376 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T990 | site: V6 polish from UI-REVIEW (skip link, header, footer, r | MERGE_PENDING | 1 | 84 min | 05:33Z |  |
+| T990 | site: V6 polish from UI-REVIEW (skip link, header, footer, r | done | 1 | 84 min | 05:33Z |  |
 | T931 | businesses and portals: CR-COMMS C06, a business that left g | done | 1 | 100 min | 04:30Z |  |
 | T932 | calls: CR-COMMS C02 and C03, a replayed or PIN-requested cal | BLOCKED | 1 | 56 min | 03:56Z | PLAN GAP: outside ownership: app/core/src/db.rs, app/server/src/inbound_voice.rs / The parent-CallSid advisory lock (app |
 | T891 | server tests: the statement CSV stays on the real month afte | BLOCKED | 1 | 57 min | 02:12Z | PLAN GAP: outside ownership: tests/integration/tests/clock_composition_portal.rs. TD-SEC-10 (tests/integration/tests/arc |
@@ -74,7 +74,7 @@ Updated 2026-12-02T06:05:13Z by runner b6d5cd3173ae (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 392 of 736 (53.3%) · partial 335 · unstarted 9
-**Tasks merged (throughput only):** 748 of 910
+**Tasks merged (throughput only):** 749 of 910
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -110,7 +110,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 391 of 456 done
+- stage 5: 392 of 456 done
 - stage 6: 0 of 102 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
