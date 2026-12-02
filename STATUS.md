@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-02T04:22:39Z by runner 3081f6f4f7dc (actions).
+Updated 2026-12-02T04:28:14Z by runner 3198546c3b34 (manual).
 
 **Building: T990 in progress since 04:09Z; 747 of 910 done; week 77% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,15 +8,12 @@ Updated 2026-12-02T04:22:39Z by runner 3081f6f4f7dc (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T990 claimed 04:09Z, lease until 07:22Z; lane 2: T931 claimed 02:50Z, lease until 06:43Z
 - **Week:** 77% used, 39.3M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:19Z, 3 min before this update
+- **Last run:** 04:23Z, 5 min before this update
 - **Keeper:** last ran 03:59Z, next wake 04:19Z
 
 ## Needs attention
-- BLOCKED T932: plan gap reported: PLAN GAP: outside ownership: app/core/src/db.rs, app/server/src/inbound_voice.rs
-The parent-CallSid advisory lock (app/calls/src/models.rs lock_parent) leaks when a turn future is dropped (request timeout or Twilio hangup); D-6343 Q4/N08 require release on every path or a PLAN GAP. No fix inside T932's owned files: vault read refuses inside a transaction, calls only gets a borrowed PgConnection, a claim row needs a marker table (forbidden). Fix needs an after_release hook running pg_advisory_unlock_all() in app/core/src/db.rs::app_pool, or close_on_drop() in app/server/src/inbound_voice.rs, pl; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T932 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- PLAN GAP T932 (since 2026-12-02T03:56:42Z, no attempt used; a plan change fixes it): outside ownership: app/core/src/db.rs, app/server/src/inbound_voice.rs
 - Strict plan check red: 8 problem(s) on tasks still to run (+375 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
@@ -61,6 +58,7 @@ The parent-CallSid advisory lock (app/calls/src/models.rs lock_parent) leaks whe
 | T927 | quotes: CR-MONEY M02, the quote writer takes the job lock be | done | 1 | 52 min | 04:32Z |  |
 
 ### Plan and harness merges on main
+- 04:27Z Plan: IMPL-D parts 2-3 pointers (D-6376); T932 close-on-drop lock guard (D-6377) (#1691)
 - 03:51Z Plan: IMPL-D part 1 drafts on T933, T936, T964; T746 draft fixes (D-6370) (#1689)
 - 03:42Z Plan: V6 polish from UI-REVIEW as claim-first task T990 (D-6369) (#1688)
 - 03:05Z Plan: IMPL-A/B/C pointers (D-6356, D-6363); T891 test moves to tests/integration (D-6357) (#1687)
@@ -75,9 +73,6 @@ The parent-CallSid advisory lock (app/calls/src/models.rs lock_parent) leaks whe
 - 12:54Z Plan: PF-NEXT8I fixes, T862 allowlist, T923 finish plan, STEPUP closed (D-6292 to D-6297) (#1649)
 - 11:44Z Plan: T941 cites the J3 test, not the line it rewrites (D-6286) (#1646)
 - 08:55Z Plan: T919 re-planned after attempt 4's review (boundary pins); T912 runs first (D-6275) (#1641)
-- 05:58Z Plan: T941 counts J3's STOP by delta; T849 waits for it (D-6254) (#1636)
-- 05:49Z Plan: T940 turns the Spanish switch on in three pick tests; T923 waits for it (D-6253) (#1635)
-- 05:16Z Plan: T919 narrowed, T934, T925 V05, PF-NEXT8G/H, CR-PORTALS T935-T939 (D-6237 to D-6240, D-6246) (#1630)
 
 ## Progress (requirements verified)
 
