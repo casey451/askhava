@@ -130218,7 +130218,14 @@
      "attempt": 1,
      "note": "fix smoke_red TD-SEC-10; done: SQL moved to query macros, .sqlx data added; next: arch test, clippy, prehandin; tests: portal 3 pass; turns: 15"
     }
-   ]
+   ],
+   "wip": {
+    "ref": "claude/wip/T891-a1",
+    "sha": "c0cbb5f2762687272d7668c8da247208dbf5f79f",
+    "attempt": 1,
+    "kind": "plan_gap",
+    "at": "2026-12-02T02:12:48Z"
+   }
   },
   {
    "id": "T893",
@@ -146849,7 +146856,7 @@
    }
   }
  },
- "updated_at": "2026-12-02T02:10:51Z",
+ "updated_at": "2026-12-02T02:12:49Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
