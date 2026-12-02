@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T00:12:09Z by runner 9a31defd3f65 (actions).
+Updated 2026-12-02T00:12:55Z by runner 9a31defd3f65 (actions).
 
-**Building: T925 in progress since 22:17Z; 744 of 896 done; week 71% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 00:12Z; 744 of 896 done; week 71% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 744 of 896 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T925 claimed 22:17Z, lease until 02:34Z
+- **Lane:** idle since 00:12Z (no task in progress)
 - **Week:** 71% used, 53.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:08Z, 3 min before this update
+- **Last run:** 00:08Z, 4 min before this update
 - **Keeper:** last ran 23:25Z, next wake 02:22Z
 
 ## Needs attention
@@ -20,6 +20,7 @@ Updated 2026-12-02T00:12:09Z by runner 9a31defd3f65 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T925 | picks, payments and calls: CR-VAULT release, re-view and mas | MERGE_PENDING | 1 | 115 min | 00:12Z |  |
 | T954 | ci (harness): Coverage gets a 60-minute limit with phase tim | MERGE_PENDING | 1 | 41 min | 23:11Z | merging main into the reviewed head conflicts in package-lock.json, package.json; a resync merges it in on this attempt  |
 | T734 | server and adapters: a business can leave in the portal, wit | done | 4 | 62 min | 23:06Z | merging main into the reviewed head conflicts in app/server/src/main.rs; a resync merges it in on this attempt (D-891) |
 | T954 | ci (harness): Coverage gets a 60-minute limit with phase tim | resync | 1 | 41 min | 22:15Z |  |
@@ -125,7 +126,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T925 (lease until 2026-12-02T02:34:34Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T954", "at": "2026-12-01T23:11:10Z", "output_tokens": 18088, "cache_creation_input_tokens": 109308, "cache_read_input_tokens": 1418988, "input_tokens": 89}
+- {"task": "T925", "at": "2026-12-02T00:12:05Z", "cache_creation_input_tokens": 316217, "cache_read_input_tokens": 13410212, "output_tokens": 77321, "input_tokens": 298}
