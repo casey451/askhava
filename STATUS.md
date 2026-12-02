@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-02T01:36:18Z by runner c0cbb5f27626 (actions).
+Updated 2026-12-02T01:43:38Z by runner add645207d6a (manual).
 
 **Building: T930 in progress since 00:33Z; 746 of 909 done; week 75% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-02T01:36:18Z by runner c0cbb5f27626 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T930 claimed 00:33Z, lease until 04:15Z; lane 3: T891 claimed 01:15Z, lease until 04:36Z
 - **Week:** 75% used, 45.4M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:35Z, 1 min before this update
+- **Last run:** 01:36Z, 6 min before this update
 - **Keeper:** last ran 01:21Z, next wake 04:17Z
 
 ## Needs attention
@@ -17,7 +17,7 @@ Updated 2026-12-02T01:36:18Z by runner c0cbb5f27626 (actions).
 - PLAN GAP T746 (since 2026-12-01T22:04:30Z, no attempt used; a plan change fixes it): T746: measures 46% of the context window, over its 45% limit
 - PLAN GAP T931 (since 2026-12-02T01:15:04Z, no attempt used; a plan change fixes it): T931: dependency T925 is DONE but its owned file tests/integration/tests/vault_release_races.rs is not on main
 - PLAN GAP T932 (since 2026-12-02T01:15:04Z, no attempt used; a plan change fixes it): T932: dependency T925 is DONE but its owned file tests/integration/tests/vault_release_races.rs is not on main
-- Strict plan check red: 10 problem(s) on tasks still to run (+374 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+374 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -61,6 +61,7 @@ Updated 2026-12-02T01:36:18Z by runner c0cbb5f27626 (actions).
 | T919 | intake: the own-age stop keeps the lowest corrected tier and | QUEUED | 2 | 46 min | 02:07Z |  |
 
 ### Plan and harness merges on main
+- 01:43Z Plan: PLAN-8N, PF-NEXT8N fixes (D-6343) (#1679)
 - 01:35Z Plan: PLAN-WEBCHAT-FINAL, web-chat and owner Gate C blockers (D-6342) (#1683)
 - 01:24Z Plan: PLAN-D21-FINAL, cleanup before audits and sentinel split (D-6334) (#1678)
 - 22:01Z Plan: DRAFTS-20 pointers (D-6326) (#1667)
@@ -77,33 +78,32 @@ Updated 2026-12-02T01:36:18Z by runner c0cbb5f27626 (actions).
 - 02:58Z Plan: TESTS-18/19 drafts wired into T927, T929, T930, T931, T932 (D-6226) (#1628)
 - 02:41Z Plan: CR-MONEY/CR-COMMS fix tasks T927-T933 (D-6225) (#1626)
 - 02:08Z Plan: TESTS-16/17 journey drafts wired into T532, T852, T853, T533, T119 (D-6224) (#1625)
-- 01:40Z Plan: TESTS-14/15 drafts wired into T823, T863, T876, T901, T548, T120 (D-6223) (#1624)
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 394 of 736 (53.5%) · partial 333 · unstarted 9
-**Tasks merged (throughput only):** 746 of 896
+**Requirements verified:** 389 of 736 (52.9%) · partial 338 · unstarted 9
+**Tasks merged (throughput only):** 746 of 909
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
 | accessibility | 28 | 7 | 0 | 35 |
 | ai | 9 | 17 | 3 | 29 |
-| businesses | 30 | 27 | 1 | 58 |
+| businesses | 29 | 28 | 1 | 58 |
 | calls | 9 | 16 | 0 | 25 |
 | consent | 19 | 16 | 0 | 35 |
 | fees | 17 | 35 | 0 | 52 |
-| intake | 11 | 32 | 1 | 44 |
+| intake | 10 | 33 | 1 | 44 |
 | job-cards | 15 | 9 | 0 | 24 |
 | licensing | 23 | 25 | 0 | 48 |
 | lifecycle | 22 | 6 | 0 | 28 |
 | messaging | 24 | 21 | 0 | 45 |
 | ops-recovery | 30 | 23 | 1 | 54 |
-| privacy | 4 | 27 | 0 | 31 |
+| privacy | 3 | 28 | 0 | 31 |
 | quiet-hours | 4 | 5 | 0 | 9 |
 | quotes-pick | 26 | 30 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 19 | 33 | 3 | 55 |
-| terms | 35 | 0 | 0 | 35 |
+| security | 18 | 34 | 3 | 55 |
+| terms | 34 | 1 | 0 | 35 |
 | website | 29 | 1 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
 
