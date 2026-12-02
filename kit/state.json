@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T850",
+ "current": "T880",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -129101,11 +129101,19 @@
    "deps": [
     "T862"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 0,
    "slug": "vault-readers-conversation-email",
    "type": "harness",
-   "stage": "5"
+   "stage": "5",
+   "attempt_started_at": "2026-12-02T22:59:25Z",
+   "decision_ids": [
+    6452,
+    6453,
+    6454,
+    6455,
+    6456
+   ]
   },
   {
    "id": "T881",
@@ -139520,13 +139528,7 @@
    "attempts": 0,
    "slug": "stripe-post-intent-fault",
    "type": "harness",
-   "stage": "5",
-   "plan_gap": {
-    "at": "2026-12-02T22:58:23Z",
-    "problems": [
-     "T964: dependency T956 is DONE but its owned file tests/contract/test_verify_email_attempts.py is not on main"
-    ]
-   }
+   "stage": "5"
   },
   {
    "id": "T975",
@@ -149616,6 +149618,10 @@
    "T850": {
     "estimated_bytes": 104764,
     "estimated_tokens": 122376
+   },
+   "T880": {
+    "estimated_bytes": 224772,
+    "estimated_tokens": 262558
    }
   },
   "windows": {
@@ -149636,7 +149642,7 @@
    }
   }
  },
- "updated_at": "2026-12-02T22:58:45Z",
+ "updated_at": "2026-12-02T22:59:40Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -149734,16 +149740,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "ee47c3b999ec57b9e5515bf613fadb4af7ecd00f",
+ "runner_sha": "438e04404899c163431ccbf7040716299b368818",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "45dd78db822e7648b5e9b60c655c463c0b94a2d4",
-   "ok": true,
-   "at": "2026-12-02T08:31:05Z",
-   "why": "start routine (background, ancestor of 4dfa097a6a50)",
-   "seconds": 1114
-  },
   {
    "sha": "4dfa097a6a5080bd2092aae78dd5ef961d092548",
    "ok": true,
@@ -149890,24 +149889,32 @@
    "why": "start routine (ancestry reuse of 9bbdea037ffa, 2026-12-02T20:57:06Z)",
    "reused": "2026-12-02T20:57:06Z",
    "base": "9bbdea037ffa1040eb7fdc64d51b09ea0cb73cbd"
+  },
+  {
+   "sha": "438e04404899c163431ccbf7040716299b368818",
+   "ok": true,
+   "at": "2026-12-02T22:59:25Z",
+   "why": "start routine (ancestry reuse of 9bbdea037ffa, 2026-12-02T20:57:06Z)",
+   "reused": "2026-12-02T20:57:06Z",
+   "base": "9bbdea037ffa1040eb7fdc64d51b09ea0cb73cbd"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T850 estimated 122k tokens (calibrated); week has 27.1M left (no five-hour budget, D-3056) after 882k still running in another lane (session_reading 2026-12-02T22:50:59Z (week)); claimed",
-  "at": "2026-12-02T22:58:23Z",
+  "last": "T880 estimated 263k tokens (calibrated); week has 27.0M left (no five-hour budget, D-3056) after 1.0M still running in another lane (session_reading 2026-12-02T22:50:59Z (week)); claimed",
+  "at": "2026-12-02T22:59:25Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 166881869,
+    "used": 167004245,
     "budget": 194000000,
-    "left": 27118131,
+    "left": 26995755,
     "resets_at": "2026-12-03T17:00:00Z"
    }
   },
-  "remaining_estimate": 415545843,
-  "projected_finish": "2026-12-17T22:49:37Z"
+  "remaining_estimate": 415579145,
+  "projected_finish": "2026-12-17T22:52:24Z"
  },
  "main_red_history": [
   {
@@ -150025,7 +150032,7 @@
    "why": "smoke red while Ci, Twin and Ally were green on the head"
   }
  ],
- "next_decision": 6452,
+ "next_decision": 6457,
  "stage_proofs": {
   "1": {
    "evidence": "Recorded by the runner (D-551): nightly-main green (Ci, Twin, Ally) on main 5d45d8ef0bee8d8e290462e58aa81c580bf57c1e, which contains every stage-1 merge (T002 739f29a31cec, T003 7161be09784c, T004 36b13e66ddf4, T172 189cfe54c716, T005 f55fa02095c0, T006 1e9c2dbb261b, T007 d57693ea8e79, T008 d57693ea8e79, T170 1cdbd960f712, T154 b4f7265f01d2, T167 5d45d8ef0bee); the exit row's tests ran in it (tests/twin/test_gate.py, tests/test_check_catalog.py, tests/test_matching_examples.py, tests/contract/test_stand_in_server.py); every requirement owned only by tasks of stage 1 or earlier is verified (OPS-053).",
