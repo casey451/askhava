@@ -452,7 +452,10 @@ pub fn photo_path(token: &LinkToken) -> String {
 /// (PRIV-014, PRIV-023, D-454). A connection inside a transaction (sqlx's or a raw `BEGIN`) is
 /// refused first, and the `privacy.photo_opened` row is written in its own transaction that has
 /// committed before the bytes are returned, so no caller can hold the plaintext and roll the
-/// audit back; a failed audit returns no bytes (PRIV-003, PRIV-028, D-753, D-1838).
+/// audit back; a failed audit returns no bytes (PRIV-003, PRIV-028, D-753, D-1838). The link is a
+/// bearer link with no viewer binding (D-6222); inside the audit's transaction the photo row is
+/// read again under a share lock, so a photo purged or deleted after the object read returns
+/// [`PhotoError::LinkDead`] and no bytes (CR-VAULT V09, D-6392).
 ///
 /// # Errors
 ///
@@ -485,9 +488,41 @@ pub async fn open_link<S: StorageAdapter>(
         .map_err(|_| PhotoError::Storage)?;
     let plain = seal.open_as_row((row.job_id, row.id, row.key_version), &sealed)?;
     let mut tx = db.begin().await.map_err(db_err)?;
+    lock_live_link(
+        &mut tx,
+        token,
+        (row.id, &row.storage_key, row.key_version),
+        now,
+    )
+    .await?;
     record(&mut tx, row.id, "privacy.photo_opened").await?;
     tx.commit().await.map_err(db_err)?;
     Ok(CleanPhoto(plain))
+}
+
+/// PRIV-023, D-6222, D-6392: the live link's photo row, still the one read before, share-locked
+/// in `db`'s transaction so a purge or delete waits for the open audit's commit; a link whose
+/// photo went (or moved key) since is [`PhotoError::LinkDead`].
+async fn lock_live_link(
+    db: &mut PgConnection,
+    token: &LinkToken,
+    (id, storage_key, key_version): (Uuid, &str, i32),
+    now: Timestamp,
+) -> Result<(), PhotoError> {
+    let hash = token.hash();
+    sqlx::query!(
+        "SELECT p.id, p.job_id, p.key_version, p.storage_key FROM privacy.photo_link l \
+         JOIN privacy.photo p ON p.id = l.photo_id \
+         WHERE l.token_hash = $1 AND l.expires_at > $2 FOR SHARE OF p",
+        hash.as_slice(),
+        now.to_sqlx() as _,
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(db_err)?
+    .filter(|row| row.id == id && row.storage_key == storage_key && row.key_version == key_version)
+    .ok_or(PhotoError::LinkDead)?;
+    Ok(())
 }
 
 /// The tries the queued object delete of a removed photo gets, as the purge's (PRIV-009).

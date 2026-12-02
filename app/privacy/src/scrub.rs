@@ -337,6 +337,11 @@ const READ_WORDS: &[&str] = &[
     "twelfth primer primero segundo tercer tercero cuarto quinto sexto septimo octavo noveno",
     "decimo undecimo duodecimo",
 ];
+/// The one-letter words the INT-038 stop reads besides those on [`AGE_WORDS`] and [`READ_WORDS`]:
+/// "m" of a split "I'm" (`intake` `age.rs`, `age_school.rs`) and the digit ordinal ending "o"
+/// (TD-INT-61's grammar table, TD-INT-66). Never removed as a vault or remembered name (AI-003),
+/// while any other one-letter name word is (CR-VAULT V08, D-6391).
+const READ_LETTERS: &[&str] = &["m o"];
 /// The T898 and T912 lead words (D-6102): a first word after a trigger or sign-off that is one
 /// is never cut, so "Thanks, I'm 11" and "Gracias, cumplí 12" keep their lead.
 const AGE_LEADS: &[&str] = &[
@@ -494,9 +499,17 @@ const KEYCAP_MARKS: &[char] = &['\u{FE0F}', '\u{20E3}'];
 
 /// Text that passed [`scrub`]; the only text type `ai` accepts (AI-004). Its field is private and
 /// it has no public constructor, so no other crate can build one (`forge_scrubbed_text.rs`).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct ScrubbedText {
     text: String,
+}
+
+/// AI-004, PRIV-016 (CR-VAULT V08, D-6391): a fixed redacted form, so no processed word reaches a
+/// log or panic message through `{:?}`.
+impl fmt::Debug for ScrubbedText {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("ScrubbedText([redacted])")
+    }
 }
 
 impl ScrubbedText {
@@ -1414,8 +1427,9 @@ fn second_kept(tokens: &[Token], j: usize, first_cut: bool) -> bool {
 
 /// Every word of the vault name, common words too ("Joy Early"), and of each remembered name, but
 /// never a [`NEVER_A_NAME`] word, so a name stored before D-2621 that is one is ignored (AI-003,
-/// AI-020, CON-010), nor an [`AGE_WORDS`] or [`READ_WORDS`] word, so a child's stated age reaches
-/// the INT-038 stop (AI-003, D-6087; accepted residual: such a name word stays).
+/// AI-020, CON-010), nor an [`AGE_WORDS`], [`READ_WORDS`] or [`READ_LETTERS`] word, so a child's
+/// stated age reaches the INT-038 stop (AI-003, D-6087; accepted residual: such a name word
+/// stays). Any other one-letter word is removed ("Q's garage", CR-VAULT V08, D-6391).
 fn mark_known(tokens: &[Token], known: &Known<'_>, memory: &NameMemory, cut: &mut [bool]) {
     let vault = known.vault_name.map(|n| n.expose_secret().to_owned());
     let mut names: Vec<String> = vault
@@ -1430,7 +1444,8 @@ fn mark_known(tokens: &[Token], known: &Known<'_>, memory: &NameMemory, cut: &mu
     names.extend(memory.names.iter().map(|n| n.expose_secret().to_owned()));
     names.retain(|n| {
         let word = fold(n);
-        n.chars().count() >= 2
+        !n.is_empty()
+            && !on(READ_LETTERS, &word)
             && !never_a_name(n)
             && !on(AGE_WORDS, &word)
             && !on(READ_WORDS, &word)
