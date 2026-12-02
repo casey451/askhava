@@ -1,12 +1,12 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT 1 AS \"locked!\" FROM (SELECT pg_advisory_lock(hashtextextended(\n             'calls.call_start:' || $1::text, 0))) l",
+  "query": "SELECT pg_try_advisory_lock(hashtextextended('calls.call_start:' || $1::text, 0))\n                 AS \"locked!\"",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
         "name": "locked!",
-        "type_info": "Int4",
+        "type_info": "Bool",
         "origin": "Expression"
       }
     ],
@@ -19,5 +19,5 @@
       null
     ]
   },
-  "hash": "45523c4f8bc4caca57891919152901a74967e7279da8f9eeddb2ce56570c1c05"
+  "hash": "58399ad8e9143011060c5df7752a11025f92bcfafd11aef01dc184a51e9c7edb"
 }

@@ -22,7 +22,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use inbound_text::Webhooks;
-use inbound_voice::{VOICE_PATH, VoiceHooks, routes};
+use inbound_voice::{TurnConn, VOICE_PATH, VoiceHooks, routes};
 use jiff::Timestamp;
 use secrecy::SecretString;
 use sha1::Sha1;
@@ -509,9 +509,9 @@ async fn two(db: &mut PgConnection) -> Two {
     }
 }
 
-/// Waits (no sleep: a database poll that yields) until `n` turns queue on an advisory lock,
-/// then releases the parent lock `gate` holds for `sid`; fails when they never queue within 30
-/// seconds (a connect that takes no parent lock).
+/// Waits (no sleep: a database poll that yields) until `n` turns found the parent lock held and
+/// pause between their bounded tries, then releases the parent lock `gate` holds for `sid`;
+/// fails when they never pause within 30 seconds (a connect that takes no parent lock, D-6377).
 async fn release_after(gate: &mut PgConnection, sid: &str, n: i64) {
     let queued = tokio::time::timeout(std::time::Duration::from_secs(30), queue(gate, n)).await;
     sqlx::query("SELECT pg_advisory_unlock(hashtextextended('calls.call_start:' || $1, 0))")
@@ -522,11 +522,12 @@ async fn release_after(gate: &mut PgConnection, sid: &str, n: i64) {
     assert!(queued.is_ok(), "both connects queue on the parent lock");
 }
 
-/// Returns once `n` sessions wait on an advisory lock.
+/// Returns once `n` other sessions pause between tries of the parent lock (`pg_sleep`, D-6377).
 async fn queue(gate: &mut PgConnection, n: i64) {
     loop {
         let waiting: i64 = sqlx::query_scalar(
-            "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted",
+            "SELECT count(*) FROM pg_stat_activity WHERE pid <> pg_backend_pid() \
+             AND state = 'active' AND query LIKE '%FROM pg_sleep(%'",
         )
         .fetch_one(&mut *gate)
         .await
@@ -612,6 +613,171 @@ async fn td_call_14_failure_before_dial_then_retry(pool: PgPool) {
     let start = call_start(&mut db, &id).await.expect("start");
     assert_eq!(start, Some((t.lines.0, at())));
     assert_eq!(reads(&mut db, t.contacts.1).await, 0);
+}
+
+/// Holds the parent lock of `sid` on `gate`, as another turn of the call would.
+async fn hold_parent(gate: &mut PgConnection, sid: &str) {
+    sqlx::query("SELECT pg_advisory_lock(hashtextextended('calls.call_start:' || $1, 0))")
+        .bind(sid)
+        .execute(&mut *gate)
+        .await
+        .expect("lock");
+}
+
+/// Whether `probe` can take, and then gives back, the parent lock of `sid`.
+async fn parent_free(probe: &mut PgConnection, sid: &str) -> bool {
+    let free: bool = sqlx::query_scalar(
+        "SELECT pg_try_advisory_lock(hashtextextended('calls.call_start:' || $1, 0))",
+    )
+    .bind(sid)
+    .fetch_one(&mut *probe)
+    .await
+    .expect("try");
+    if free {
+        sqlx::query("SELECT pg_advisory_unlock(hashtextextended('calls.call_start:' || $1, 0))")
+            .bind(sid)
+            .execute(&mut *probe)
+            .await
+            .expect("unlock");
+    }
+    free
+}
+
+/// TD-CALL-14, D-6377: while another session holds the parent lock past the 2 s bound, a valid
+/// PIN turn fails closed to the hang-up within the bound: no contact read, no Dial, no start and
+/// no counted try; once the lock is free the same turn dials A (the nearest wrong input).
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_call_14_held_parent_lock_hangs_up_bounded(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let t = two(&mut db).await;
+    let v = hooks(&pool);
+    let id = sid(12);
+    let call = (id.as_str(), STRANGER, PASSED_A);
+    let mut gate = pool.acquire().await.expect("gate");
+    hold_parent(&mut gate, &id).await;
+    let bound = std::time::Duration::from_secs(10);
+    let held = tokio::time::timeout(bound, turn(&v, call, "?try=1", Some(&t.pins.0))).await;
+    let held = held.expect("the wait on a held parent lock is bounded");
+    assert!(held.contains("<Hangup") && !held.contains("<Dial"));
+    assert_eq!(reads(&mut db, t.contacts.0).await, 0, "no contact read");
+    assert_eq!(reads(&mut db, t.contacts.1).await, 0, "no contact read");
+    assert_eq!(call_start(&mut db, &id).await.expect("start"), None);
+    assert_eq!(tries_and_alerts(&mut db).await, (0, 0), "no counted try");
+    assert!(
+        !parent_free(&mut db, &id).await,
+        "the holder keeps its lock"
+    );
+    release_after(&mut gate, &id, 0).await;
+    let freed = turn(&v, call, "?try=1", Some(&t.pins.0)).await;
+    assert!(freed.contains("<Dial") && freed.contains(HER) && !freed.contains(OTHER));
+    assert_eq!(reads(&mut db, t.contacts.1).await, 0);
+}
+
+/// TD-CALL-14, D-6377: a turn future dropped (request timeout, Twilio hang-up) while it holds
+/// the parent lock, blocked on its start insert, leaves no pooled connection holding the lock:
+/// the lock comes free and a replay of the same parent CallSid through the real route dials.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_call_14_dropped_turn_frees_the_parent_lock(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let business = business(&mut db).await;
+    let (_, a, _) = line(&mut db, business, HER).await;
+    let v = hooks(&pool);
+    let id = sid(13);
+    let mut gate = pool.begin().await.expect("gate");
+    sqlx::query("LOCK TABLE calls.call_start IN EXCLUSIVE MODE")
+        .execute(&mut *gate)
+        .await
+        .expect("block the start insert");
+    let (v2, id2) = (Arc::clone(&v), id.clone());
+    let dropped = tokio::spawn(async move { turn(&v2, (&id2, SHOP, PASSED_A), "", None).await });
+    blocked_on_start(&mut db).await;
+    assert!(!parent_free(&mut db, &id).await, "the turn holds the lock");
+    dropped.abort();
+    assert!(dropped.await.expect_err("dropped").is_cancelled());
+    gate.rollback().await.expect("unblock");
+    let freed = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        while !parent_free(&mut db, &id).await {
+            tokio::task::yield_now().await;
+        }
+    });
+    assert!(
+        freed.await.is_ok(),
+        "no pooled connection keeps the parent lock"
+    );
+    let replay = turn(&v, (id.as_str(), SHOP, PASSED_A), "", None).await;
+    assert!(replay.contains("<Dial") && replay.contains(HER));
+    assert_eq!(
+        call_start(&mut db, &id).await.expect("start").map(|s| s.0),
+        Some(a)
+    );
+}
+
+/// D-6377: the voice route's connection guard closes a connection dropped unfinished, so its
+/// session lock goes with it, even on a one-connection pool that would hand the same session
+/// back; a finished guard returns its connection to the pool (the nearest wrong input).
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_call_14_unfinished_turn_connection_is_closed(pool: PgPool) {
+    let one = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .expect("one-connection pool");
+    let mut probe = pool.acquire().await.expect("probe");
+    let id = sid(14);
+    let mut finished = TurnConn::acquire(&one).await.expect("conn");
+    let kept: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *finished)
+        .await
+        .expect("pid");
+    finished.finish();
+    let mut dropped = TurnConn::acquire(&one).await.expect("conn");
+    let again: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *dropped)
+        .await
+        .expect("pid");
+    assert_eq!(
+        again, kept,
+        "a finished turn's connection goes back to the pool"
+    );
+    hold_parent(&mut dropped, &id).await;
+    assert!(!parent_free(&mut probe, &id).await);
+    drop(dropped);
+    let freed = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        while !parent_free(&mut probe, &id).await {
+            tokio::task::yield_now().await;
+        }
+    });
+    assert!(
+        freed.await.is_ok(),
+        "the dropped turn's session lock is gone"
+    );
+    let mut next = TurnConn::acquire(&one).await.expect("conn");
+    let fresh: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *next)
+        .await
+        .expect("pid");
+    assert_ne!(
+        fresh, kept,
+        "the unfinished connection was closed, not pooled"
+    );
+    next.finish();
+}
+
+/// Returns once a session waits on the lock of `calls.call_start` (the gate's table lock).
+async fn blocked_on_start(db: &mut PgConnection) {
+    loop {
+        let waiting: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM pg_locks WHERE locktype = 'relation' AND NOT granted \
+             AND relation = 'calls.call_start'::regclass",
+        )
+        .fetch_one(&mut *db)
+        .await
+        .expect("locks");
+        if waiting >= 1 {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
 }
 
 /// TD-CALL-13, N09: a wrong and a missing signed Try each count once; the identical replay

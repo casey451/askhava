@@ -25,7 +25,8 @@
 //!
 //! T932 (D-6225, D-6295, D-6343): a parent CallSid binds to the first line it dials, for good.
 //! Every bridge and read-back takes the session-level advisory lock of the parent CallSid
-//! (`models::lock_parent`, released on every completed path; a dropped turn leaks it, D-6364)
+//! (`models::lock_parent`, a bounded try-lock that hangs up when held, released on every returned
+//! path; a dropped turn's connection is closed by the voice route, D-6377)
 //! and checks `calls.call_start` before any contact read: a call started on another line hangs
 //! up with nothing read, and a replayed first turn re-bridges only its own line while that line
 //! is open. A signed Try (`try_no >= 1`) is PIN-required: no single-own-line shortcut, missing
@@ -464,7 +465,9 @@ async fn read_back_bound(
     let Party::Business(business) = party else {
         return Ok(VoiceReply::HangUp);
     };
-    models::lock_parent(db, v.call_sid).await?;
+    if !models::lock_parent(db, v.call_sid).await? {
+        return Ok(VoiceReply::HangUp);
+    }
     let reply = read_back_locked(db, vault, (business, v), line).await;
     models::unlock_parent(db, v.call_sid).await?;
     reply
@@ -586,9 +589,9 @@ pub async fn voice_confirm_reporting(
 /// parent CallSid (CALL-002, FEE-022, D-1836). The homeowner herself calling is not dialled: no
 /// business phone number is stored where `calls` can read it (D-2093). A parent CallSid binds to
 /// one line for good: under its advisory lock (taken before any contact read, released on every
-/// completed path; a dropped turn leaks it, D-6364), a call already started on another line
-/// hangs up with nothing read, and a replay re-bridges its own line only while that line is open
-/// (SEC-017, CALL-008, D-3527, D-6225).
+/// returned path; held past its 2 s bound, the turn hangs up, D-6377), a call already started on
+/// another line hangs up with nothing read, and a replay re-bridges its own line only while that
+/// line is open (SEC-017, CALL-008, D-3527, D-6225).
 async fn connect(
     db: &mut PgConnection,
     vault: &Vault,
@@ -600,7 +603,9 @@ async fn connect(
     if matches!(party, Party::Homeowner(_)) {
         return Ok(VoiceReply::HangUp);
     }
-    models::lock_parent(db, v.call_sid).await?;
+    if !models::lock_parent(db, v.call_sid).await? {
+        return Ok(VoiceReply::HangUp);
+    }
     let reply = connect_locked(db, vault, keys, v, line, now).await;
     models::unlock_parent(db, v.call_sid).await?;
     reply
