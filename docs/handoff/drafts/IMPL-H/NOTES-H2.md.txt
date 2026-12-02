@@ -1,0 +1,47 @@
+# T984 — O04 durable owner refund authorization
+
+**Status: PATCH READY FOR OVERSEER VERIFICATION; NOT COMPLETE / NOT MERGE-APPROVED.** Based exclusively on IMPL-H2.zip, applying T983 and then T797, excluding their documentation/notes hunks as instructed. The supplied snapshot is not a live git checkout. No production data, network, provider calls or secrets used.
+
+## Changes and budget
+
+| Owned file | Added | Removed |
+|---|---:|---:|
+| app/payments/src/refunds.rs | 56 | 4 |
+| app/payments/src/api.rs | 2 | 2 |
+| app/portals/src/owner_portal.rs | 16 | 20 |
+| tests/integration/tests/owner_o04_refund_audit.rs | 237 | 0 |
+| Total | 311 | 26 |
+
+337/600 changed lines including the exact 237-line test; 100 implementation/doc-comment changed lines. Four owned files, no shared-path edits. No SQL added or modified by T984, hence no new SQLx offline metadata. The portal's public action constant remains available with its original value.
+
+## Implementation and invariants
+
+- SEC-006 / SEC-043: `request_owner_refund` receives the already-gated principal's owner UUID, not form input. The portal retains its fresh-factor check and releases its connection before the payments call (T983). Non-owner `request_refund` and retry callers carry no actor. Direct use of `RefundTrigger::Owner` through the actorless API is refused before any I/O; the existing `MoneyEventError::Database` variant is used rather than modifying the unowned error model. The supplied tree has no other production caller of that combination.
+- SEC-006 / FEE-026: after locking the stored charge and checking dispute state, `claim` writes the existing `portals.owner_refund` / `picks.pick` / owner ID / `Change::Action` via `ops::api::audit_once` on the same transaction. Its nested savepoint includes the off-database audit stream enqueue. The outer transaction commits authorization together with any status transition, retry task or blocked alert, or rolls everything back on error. No external I/O is under the claim lock. Audit failure precedes any provider invocation or refund ledger entry. The previous separate late portal audit is removed.
+- Authorized no-op and blocked replay paths also commit the audit transaction; the same action/subject identity deduplicates. This row denotes an owner press/authorization, not proof of a successful Stripe refund. An automatic refund's original trigger is never rewritten; a later genuine owner press can still be logged, and a worker never invents an actor. Existing status machine, dispute guard, stored charge amount, Stripe key selection, pending/reversal and ledger logic are unchanged from the stacked prerequisites.
+- PRIV-028: audit holds only code names and record UUIDs. No consent, owner realm, authentication route, customer data, or public route changes. The payments API trusts the gated internal caller; the UUID alone is not a public authentication mechanism.
+
+## Actual checks
+
+PASS: `git apply --exclude=docs/decisions.md --exclude=NOTES.md --check` and `git apply` for each of T983 and T797 in that order. PASS: `git diff --check`; `git apply --reverse --check T984.patch`; reverse application, `git apply --check T984.patch` against the prerequisite baseline, forward application; `cmp tests/integration/tests/owner_o04_refund_audit.rs docs/handoff/drafts/TESTS-OWNER/owner_o04_refund_audit.rs.txt` (byte-identical). Checked all four changed paths against ownership and counted the diff. No new runtime SQL, migrations or query changes in this patch. The architecture test, Rust compiler and database tests were NOT run.
+
+## Acceptance tests and predictions (not observed results)
+
+The ahead-written O04 test is unmodified. `cargo test -p askhava-integration --test owner_o04_refund_audit` was NOT run on baseline or patched code: Rust/Cargo and PostgreSQL executables are unavailable in this environment. Historical red/green expectations below are from the supplied TESTS-OWNER handoff, not independently reproduced.
+
+| Test | Requirements | Baseline expectation | Patched prediction |
+|---|---|---|---|
+| o04_completed_refund_audit_once | SEC-006, SEC-043, FEE-026; TD-FEE-14, TD-SEC-47 | green | one audit, one ledger entry, one send |
+| o04_owner_audit_is_durable_before_provider | SEC-006, FEE-026 | red | independent connection sees 1 audit before send |
+| o04_audit_failure_prevents_unauthorized_refund_claim | SEC-006, FEE-026 | red | error; zero claims, calls, refund ledger entries |
+| o04_cancel_after_claim_then_worker_recovery_keeps_actor | SEC-006, FEE-026 | red | actor durable at cancellation and after worker recovery, one refund entry |
+
+O04's failure test does not directly count retry tasks or off-database stream tasks; their rollback follows from transaction structure, not an observed independent assertion. Cancellation test is a fake adapter and direct retry handler, not a live scheduler or real Stripe crash test. No proof weakened.
+
+Required additional commands NOT run: `cargo test -p askhava-server --test owner_o03_refund_pool`; `cargo test -p askhava-server --test owner_auth_pool_one`; `cargo test -p askhava-integration --test owner_refund`; `cargo test -p askhava-server --test owner_tools_route`; `cargo test -p askhava-integration --test architecture_migrations`; `cargo fmt --all --check`; `cargo clippy --workspace --all-targets`; `bash scripts/smoke.sh` (start/end); `bash scripts/prehandin.sh`; `bash scripts/prehandin.sh --ally`; Ci/Twin/Ally and other affected original tests. Predict O03 pool availability/fresh gate and original refund/replay/dispute behavior remain intact. The verbatim test draft has long/unformatted lines: rustfmt may require mechanical formatting at the overseer, without changing assertions; no formatting pass claimed.
+
+## Blockers and decision text
+
+PLAN GAP / dependency: `app/payments/src/refunds.rs:477,531` (after T984), T797 owns the two runtime `sqlx::query` updates; `tests/integration/tests/architecture_migrations.rs:659` enforces SEC-029. The supplied T797 draft still contains both runtime calls. Apply the T797 worker's compile-checked replacements and offline metadata before accepting this stack; do not edit those statements in T984. T984 does not depend on their runtime form. Compatibility against the corrected T797 patch cannot be verified until that patch is available. No new plan ownership or spec change appears needed. Mandatory PostgreSQL acceptance and Rust/lint/CI proof are blocked in this sandbox; overseer must run them before declaring complete. Current decisions ledger omitted, so next decision ID and precise current ledger line can't tell.
+
+Proposed decision (allocate ID at integration, do not assume a free number): **T984 / D-6390 — Choice:** Keep owner refund authorization under the original `portals.owner_refund` / `picks.pick` identity, and write it via `ops::api::audit_once` inside the existing payment claim transaction, after stored charge/dispute checks and before commit/provider send. Commit authorized replays and blocked presses without relabeling prior automatic refunds; workers have no actor. Retain T983's release-before-payment connection boundary. If authorization fails, roll back status, retry and audit stream writes with no provider/ledger effects. Authorization records a press, not a provider result. Acceptance: unchanged O04 test, O03 and original regression gates, pending execution.
