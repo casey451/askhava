@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-02T02:15:36Z by runner 9d63e6f8fbbe (actions).
+Updated 2026-12-02T02:19:13Z by runner 993f04ca541c (manual).
 
 **Idle since 02:12Z; 746 of 909 done; week 76% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-02T02:15:36Z by runner 9d63e6f8fbbe (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 02:12Z (no task in progress)
 - **Week:** 76% used, 45.4M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:15Z, 0 min before this update
+- **Last run:** 02:16Z, 2 min before this update
 - **Keeper:** last ran 02:15Z, next wake 02:35Z
 
 ## Needs attention
@@ -19,7 +19,7 @@ Updated 2026-12-02T02:15:36Z by runner 9d63e6f8fbbe (actions).
 - PLAN GAP T891 (since 2026-12-02T02:12:10Z, no attempt used; a plan change fixes it): outside ownership: tests/integration/tests/clock_composition_portal.rs. TD-SEC-10 (tests/integration/tests/architecture_migrations.rs:710) contradicts D-6305 (2) (docs/decisions.md:3206): the required direct test INSERT of a future-dated payments.ledger_entry row (and the portals.business_session insert) cannot live in app/server/tests/clock_composition_portal.rs, since under app/ no SQL may run outside query macros and a macro may not name another module's schema. Fix: T891 owns tests/integration/tests/clock_composition_portal.rs (function-form sqlx allowed, as deliverability_check.rs:64), plus a logged D-2853 in-place app/server/src/lib.rs exception (#[path], as session_sweep.rs:27 and purge_sweeps.rs:28) because D-736 forbids a test-layer dependency on askhava-server. Reviewer confirmed: PLAN-GAP: CONFIRMED. Worker c0cbb5f276 test passes 3/3 on its own; smoke red only on td_sec_10.; the last pre-hand-in gate before it: runner smoke red on c0cbb5f27626 (bash scripts/smoke.sh, D-3530):
 - PLAN GAP T931 (since 2026-12-02T01:15:04Z, no attempt used; a plan change fixes it): T931: dependency T925 is DONE but its owned file tests/integration/tests/vault_release_races.rs is not on main
 - PLAN GAP T932 (since 2026-12-02T01:15:04Z, no attempt used; a plan change fixes it): T932: dependency T925 is DONE but its owned file tests/integration/tests/vault_release_races.rs is not on main
-- Strict plan check red: 9 problem(s) on tasks still to run (+373 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+374 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -84,29 +84,29 @@ Updated 2026-12-02T02:15:36Z by runner 9d63e6f8fbbe (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 394 of 736 (53.5%) · partial 333 · unstarted 9
-**Tasks merged (throughput only):** 746 of 896
+**Requirements verified:** 389 of 736 (52.9%) · partial 338 · unstarted 9
+**Tasks merged (throughput only):** 746 of 909
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
 | accessibility | 28 | 7 | 0 | 35 |
 | ai | 9 | 17 | 3 | 29 |
-| businesses | 30 | 27 | 1 | 58 |
+| businesses | 29 | 28 | 1 | 58 |
 | calls | 9 | 16 | 0 | 25 |
 | consent | 19 | 16 | 0 | 35 |
 | fees | 17 | 35 | 0 | 52 |
-| intake | 11 | 32 | 1 | 44 |
+| intake | 10 | 33 | 1 | 44 |
 | job-cards | 15 | 9 | 0 | 24 |
 | licensing | 23 | 25 | 0 | 48 |
 | lifecycle | 22 | 6 | 0 | 28 |
 | messaging | 24 | 21 | 0 | 45 |
 | ops-recovery | 30 | 23 | 1 | 54 |
-| privacy | 4 | 27 | 0 | 31 |
+| privacy | 3 | 28 | 0 | 31 |
 | quiet-hours | 4 | 5 | 0 | 9 |
 | quotes-pick | 26 | 30 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 19 | 33 | 3 | 55 |
-| terms | 35 | 0 | 0 | 35 |
+| security | 18 | 34 | 3 | 55 |
+| terms | 34 | 1 | 0 | 35 |
 | website | 29 | 1 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
 
