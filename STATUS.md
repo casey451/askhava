@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-02T09:38:15Z by runner 6559d37e9bbb (actions).
+Updated 2026-12-02T10:09:15Z by runner 6559d37e9bbb (actions).
 
 **Building: T933 in progress since 08:45Z; 751 of 910 done; week 78% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-02T09:38:15Z by runner 6559d37e9bbb (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T933 claimed 08:45Z, lease until 12:38Z
 - **Week:** 78% used, 38.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:37Z, 0 min before this update
+- **Last run:** 09:38Z, 30 min before this update
 - **Keeper:** last ran 09:10Z, next wake 12:12Z
 
 ## Needs attention
@@ -49,7 +49,6 @@ Updated 2026-12-02T09:38:15Z by runner 6559d37e9bbb (actions).
 | T862 | privacy: the email she types in her own conversation is kept | BLOCKED | 3 | 46 min | 11:39Z |  |
 | T923 | messaging and intake: CR-TEXT-RULES send-path and quiet-hour | BLOCKED | 2 | 59 min | 11:10Z |  |
 | T912 | intake: the INT-038 age check reads every own-school and gra | QUEUED | 1 | 39 min | 10:24Z |  |
-| T929 | payments and portals: CR-MONEY M01, a saved card's fingerpri | done | 1 | 92 min | 09:41Z |  |
 
 ### Plan and harness merges on main
 - 04:27Z Plan: IMPL-D parts 2-3 pointers (D-6376); T932 close-on-drop lock guard (D-6377) (#1691)

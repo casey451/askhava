@@ -136300,7 +136300,16 @@
      "attempt": 1,
      "note": "T933 review: sqlx cache entry verified, running cargo check and tests"
     }
-   ]
+   ],
+   "reviewed_sha": "6559d37e9bbb304f9418d7bf4c0a9f4f666266bc",
+   "review_lease": {
+    "task": "T933",
+    "session": "actions-46833194546",
+    "expires": "2026-12-02T12:38:15Z",
+    "lane": "2"
+   },
+   "branch": "claude/task/T933-line-close-by-line-id",
+   "head_check_since": null
   },
   {
    "id": "T934",
@@ -147723,7 +147732,7 @@
    }
   }
  },
- "updated_at": "2026-12-02T09:38:15Z",
+ "updated_at": "2026-12-02T10:09:15Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
