@@ -391,16 +391,23 @@ impl IndexPurpose {
 }
 
 /// Whether `text` holds a phone-shaped run (PRIV-020, PICK-023, CALL-005, INT-027, D-6194 V03,
-/// D-6385, D-6386): in a run of digits joined only by spaces, dashes, dots, brackets, slashes,
-/// underscores or `+` (letters and commas end a run), any single group of 7 or more digits, a
+/// D-6385, D-6386, D-6387): in a run of digits joined only by whitespace (any Unicode space,
+/// no-break too), dashes (the Unicode hyphens, en and em dashes and minus sign too, as D-6166
+/// scrubs them), dots, brackets, slashes, underscores or `+` (letters and commas end a run, so
+/// `928,555,0142` is not flagged), any single group of 7 or more digits, a
 /// 3-digit group followed by a 4-digit group (`ddd-dddd`, `ddd dddd`), or 10 or more digits in
 /// the run once a trailing ZIP+4 (a 5-digit then a 4-digit group) is set aside. So a house number
 /// (at most 6 digits), a 5-digit ZIP, a ZIP+4 or `Unit 12` never adds up to a phone, while a
 /// callback split any way (`928555 0142`, `92855 50142`, `928 555 01 42`) does.
 #[must_use]
 pub fn phone_shaped(text: &str) -> bool {
-    text.split(|c: char| !c.is_ascii_digit() && !" \t-.()+/_".contains(c))
+    text.split(|c: char| !c.is_ascii_digit() && !is_phone_joiner(c))
         .any(|run| run_phone_shaped(&digit_groups(run)))
+}
+
+/// Whether `c` may sit between the digit groups of one phone number (PRIV-020, D-6166, D-6387).
+fn is_phone_joiner(c: char) -> bool {
+    c.is_whitespace() || "-.()+/_\u{2010}\u{2011}\u{2013}\u{2014}\u{2212}".contains(c)
 }
 
 /// The length of each digit group in `run`, in order (D-6386).
