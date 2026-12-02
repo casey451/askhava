@@ -35961,7 +35961,8 @@
     "T908",
     "T909",
     "T910",
-    "T921"
+    "T921",
+    "T990"
    ],
    "model": null,
    "effort": null,
@@ -39345,7 +39346,8 @@
    "deps": [
     "T126",
     "T127",
-    "T976"
+    "T976",
+    "T990"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -54601,7 +54603,8 @@
     "T860",
     "T725",
     "T593",
-    "T595"
+    "T595",
+    "T990"
    ],
    "effort": "high",
    "reviewer_model": "claude-opus-5-5",
@@ -54706,7 +54709,8 @@
     "T840",
     "T866",
     "T878",
-    "T824"
+    "T824",
+    "T990"
    ],
    "effort": "high",
    "reviewer_model": "claude-opus-5-5",
@@ -56606,6 +56610,69 @@
    "acceptance": "The quote card `<li id=\"quote-N\">` carries `tabindex=\"-1\"` right after its `id`; after \"Go back\" the J1 keyboard spec asserts `#quote-2` is focused before its first Tab, and that Tab reaches Pick #2 at 320, 768 and 1280 px; the focused card shows the 3 px outline with its top at least 6 px inside the viewport (asserted); every other assertion of `j1_keyboard.spec.ts` is unchanged and the full `Ally` suite passes; no retry, skipped step or `outline: none` on the card."
   },
   {
+   "id": "T990",
+   "slug": "v6-polish",
+   "title": "site: V6 polish from UI-REVIEW (skip link, header, footer, request consent block, Spanish home, sign-in forms), styling only",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "site",
+   "deps": [
+    "T614",
+    "T609",
+    "T608",
+    "T216",
+    "T831",
+    "T610",
+    "T611",
+    "T612",
+    "T656",
+    "T725",
+    "T826",
+    "T846"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "accessibility"
+   ],
+   "owns": [
+    "app/site/static/site.css",
+    "app/site/templates/request.html",
+    "app/site/templates/es_home.html"
+   ],
+   "reads": [
+    "docs/spec/website.md",
+    "docs/design/DESIGN_SPEC.md",
+    "docs/spec/accessibility.md"
+   ],
+   "requirements": [
+    "WEB-027",
+    "A11Y-005",
+    "A11Y-026"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-6369"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 3,
+    "lines": 150,
+    "context_pct": 14
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T990-v6-polish",
+   "prompt": "kit/prompts/T990.md",
+   "goal": "Plan change D-6369 (Casey's top goal, Dec 1: \"something tangible by Thursday\", a local sandbox he can click through; he noticed the built pages look less polished than the V6 design). ChatGPT's UI-REVIEW compared screenshots of every public page at 1440 and 390 px with `docs/design/DESIGN_SPEC.md` and the V6 mockups and wrote a styling-only patch: `docs/handoff/drafts/UI-REVIEW/UI-PATCH.diff.txt` (99 changed lines in `app/site/static/site.css`, `app/site/templates/request.html` and `app/site/templates/es_home.html`). Apply it: the skip link stays off-screen until it takes keyboard focus (then at least 44 px tall with the focus outline); the header uses the 1160 px shell with V6 16 px navigation and phone menu links at least 44 px tall; the footer gets a consistent 20 px inset; the home hero's doubled top padding goes; `/request` groups its existing consent heading, both consent texts and the 18+ line into one ruled block in the same order and languages; the Spanish home reuses the shipped photo, styles its existing quote link as a button and groups its texting text in the request box; the three sign-in forms use full-width fields and phone-width buttons; the quote page loses its duplicate top padding. Every visible string, consent text, legal line, price and link target stays byte-identical (WEB-027 look, A11Y-005 focus, A11Y-026); consent stays fully visible where it is visible now. No Rust, route, test, script, font or image change. The review's \"needs wording/behaviour change\" items (`docs/handoff/drafts/UI-REVIEW/UI-REVIEW.md.txt`) are not in scope. Update `docs/decisions.md`.",
+   "acceptance": "The full `Ally` suite passes (axe 0 violations, `header_nav`, `request_first_screen`, `page_structure`, `targets_contrast`, `reflow_spacing`, `forced_colors`, `design_tokens`, the keyboard journeys) with no test changed; `tests/e2e/site_no_js.spec.ts` and `tests/e2e/home_first_screen.spec.ts` pass; `scripts/check_copy.py` and `scripts/check_ai_smell.py` report 0; a diff of the rendered text of every changed template before and after shows no wording change. Overseer run on main 59907eb (`docs/handoff/drafts/UI-REVIEW/run-results-on-main.txt`): the patch applies cleanly, all 12 public pages return 200 at both widths and axe-core reports 0 violations on each; the repo's Ally suite was not run there. Correct the patch only toward the design and the accessibility spec; a failing check that needs a wording, route or template-data change is a `PLAN GAP:`."
+  },
+  {
    "id": "T847",
    "slug": "j3-refused-pick-app-clock",
    "title": "e2e: J3 step 5 seeds its refused pick at the app clock, so the daily timer backstop cannot move its job on (J3 flake)",
@@ -57557,7 +57624,8 @@
     "T831",
     "T609",
     "T656",
-    "T875"
+    "T875",
+    "T990"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -57634,7 +57702,8 @@
     "T875",
     "T723",
     "T718",
-    "T877"
+    "T877",
+    "T990"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
