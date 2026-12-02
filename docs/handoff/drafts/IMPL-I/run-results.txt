@@ -1,0 +1,19 @@
+Cluster is already running.
+     Running tests/architecture_migrations.rs (/tmp/claude-0/tgt-impl/debug/deps/architecture_migrations-1f040fa19510dc78)
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.80s
+
+     Running tests/conversation_email_download.rs (/tmp/claude-0/tgt-impl/debug/deps/conversation_email_download-d033d52043eb1246)
+
+test result: ok. 45 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.78s
+
+     Running tests/web_dispatch_zip.rs (/tmp/claude-0/tgt-impl/debug/deps/web_dispatch_zip-a0dbf2eaee987db4)
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 17.97s
+
+     Running tests/web_last_question.rs (/tmp/claude-0/tgt-impl/debug/deps/web_last_question-c43b013e59721f2a)
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.81s
+
+DONE
+Also: askhava-intake 886, askhava-portals 160, askhava-privacy 87 passed (all IMPL-I patches applied on main + PREREVIEW T864). T935's app/server/tests/photo_answer_binding.rs does not compile (E0425 'number' at line 372); set aside for this run.
