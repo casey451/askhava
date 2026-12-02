@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT business_id FROM businesses.team_member WHERE mailbox_id = $1 AND removed_at IS NULL ORDER BY business_id",
+  "query": "SELECT m.business_id FROM businesses.team_member m JOIN businesses.business b ON b.id = m.business_id AND b.status <> 'removed' WHERE m.mailbox_id = $1 AND m.removed_at IS NULL ORDER BY m.business_id",
   "describe": {
     "columns": [
       {
@@ -24,5 +24,5 @@
       false
     ]
   },
-  "hash": "37a80bd4799c5d8992b28e5e6840184d078c10b4be6be468c3e5e9cbed5ce931"
+  "hash": "362848bfc2d60c1769cb0595192c4585f2a7ac7606887636c1717ebd0052f91f"
 }

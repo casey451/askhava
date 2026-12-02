@@ -1,0 +1,27 @@
+# PLAN-OWNER — questions for Fable / overseer
+
+All choices are recommendations, not rulings. The JSON is drafted for the recommended branch. Resolve before claiming the affected tasks; update the decision and plan if a different option is selected. O01 is treated as an ordinary SEC-043 data export (no exception); all seven remain Gate C blockers. No stage-5 promotion requested: D-6341/D-6342 precedent and the supplied brief state no live service before Gate C and stage 5 must finish by Dec 3.
+
+## Q1 — O02: what identifies one expense press?
+
+Evidence: `app/server/src/owner_reports.rs:348–373`, `app/portals/src/money_view.rs:200–218`, `migrations/0201_payments_expenses.sql:11–20`; O02 tests extract `submission_id` and observe `payments.expense` owner audit. Current CSRF is session-bound, not press-bound. The test run records three reds, two controls.
+
+- A (recommended): random server-generated UUID on each rendered form, stable across that form's retry and invalid-entry redisplay, mandatory on the served POST, scoped to authenticated owner. Durable unique owner/UUID pair; exact replay returns original result, changed payload refused, distinct fresh forms can enter identical purchases. Use existing bigint-to-UUID subject convention (`app/ai/src/checklist.rs`, record_provider_terms) with `payments.expense`. No expiry of the durable key while the expense exists. No changes to ledger or historical expense rows. Migration 0238. The older positive POST fixture must submit a real form key, not have its assertion weakened.
+- B: server-stored one-time form nonce and separate receipt table with transactional consumption. Stronger issued-token provenance but another storage lifecycle and more scope. Same durability and replay assertions mandatory.
+- Reject amount/vendor dedupe or a fresh ID on POST: breaks separate-purchase or lost-response invariants.
+
+## Q2 — O05: which date rule is required for readiness?
+
+Evidence: `docs/spec/ai.md:12`, `app/ai/src/switch.rs:99–114`, `app/portals/src/owner_ai_switch.rs:176–214,292–300`; current latest-terms existence is sufficient for the terms predicate. Two reds and two green controls in supplied run. Zero-retention signed date is a separate deliberate exception.
+
+- A (recommended): checked_on must be no later than Arizona today, inclusive. No maximum age invented; newest invalid terms fail the ordinary checklist without falling back. Reject future writes. Preserve the separately specified signed zero-retention exception, including its independent effective-date gate; do not treat normal terms readiness as a substitute. If a legacy future checked_on paired with an otherwise valid zero-retention agreement should invalidate the exception too, explicitly rule that stronger condition (and add a dedicated vector).
+- B: also mandate a fixed recheck age (owner chooses duration and inclusive boundary), with explicit zero-retention treatment. Requires additional spec/ruling and tests; cannot infer duration from current requirements.
+
+## Q3 — O07: what is an intentional digest acknowledgment?
+
+Evidence: D-5319 and D-5799, `docs/spec/ops-recovery.md:37`, `app/portals/src/owner_digest_page.rs:113–136`, `app/ops/src/digest_rows.rs:179–229`. Current positive pin expects same-origin GET to mark opened; cross-site simulated navigation incorrectly marks it and suppresses reminder under the proposed minimum policy. The row stores sent/opened/reminded times, not an immutable email snapshot; the page is a rolling weekly view (`digest_flags.rs:508`).
+
+- A (recommended for this bounded plan): keep existing same-origin GET behavior, but require positive same-origin Fetch Metadata, no prefetch/prerender or HEAD, successful rendering first, and acknowledge only the newest row captured before rendering. All other authenticated reads still show the page without suppressing the reminder. Unknown/missing metadata conservatively leaves reminders eligible. This is compatible with the two green pins and fixes the red without assertion changes. It is not proof that a human actually read the page; same-origin scripted fetch is still possible.
+- B (stronger intent): explicit CSRF-bound owner POST on a visible acknowledgment control tied to the exact displayed row. GET never acknowledges. Requires an adjudicated change to the existing positive GET policy pins, separate valid/wrong-CSRF/replay/realm tests and additional route/template/auth-matrix/architecture ownership. Do not silently choose B or change existing assertions. If B is selected, replan T987 and dependent proof before claim; preserve every privacy and reminder invariant.
+
+No other policy changes proposed. O03/O04 preserve the existing refund action and once-per-pick audit identity; O06 audits actual state transitions rather than permanently deduping a close/reopen action by request ID. These are implementation interpretations, subject to ordinary preflight review.
