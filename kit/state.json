@@ -128242,6 +128242,11 @@
      "at": "2026-12-02T18:17:43Z",
      "attempt": 2,
      "note": "verify; done: traced cargo-deny failure to main-wide yanked pin-project-lite (PR 1716); next: run tests, prehandin; tests: not run; turns: 9"
+    },
+    {
+     "at": "2026-12-02T18:36:20Z",
+     "attempt": 2,
+     "note": "merged main into T877 branch; done: worker+merge; next: suites, reviewer; tests: update_email_web_chat 5 pass; turns: 2"
     }
    ],
    "history": [
@@ -148659,7 +148664,7 @@
    }
   }
  },
- "updated_at": "2026-12-02T18:34:44Z",
+ "updated_at": "2026-12-02T18:36:21Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -148757,7 +148762,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "27ad4845dc2a419facc0a12526623fac2790f38d",
+ "runner_sha": "1d0aef5c29047cf9f12f557b4a19501570818b76",
  "starter": "actions",
  "smoke_runs": [
   {
