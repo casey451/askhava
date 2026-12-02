@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-02T01:59:41Z by runner 0244be341c1a (actions).
+Updated 2026-12-02T02:00:53Z by runner 5b490b9875f9 (actions).
 
 **Building: T891 in progress since 01:15Z; 746 of 909 done; week 75% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-02T01:59:41Z by runner 0244be341c1a (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T891 claimed 01:15Z, lease until 04:36Z
 - **Week:** 75% used, 45.4M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:59Z, 0 min before this update
+- **Last run:** 02:00Z, 0 min before this update
 - **Keeper:** last ran 01:59Z, next wake 02:19Z
 
 ## Needs attention
@@ -17,7 +17,7 @@ Updated 2026-12-02T01:59:41Z by runner 0244be341c1a (actions).
 - PLAN GAP T746 (since 2026-12-01T22:04:30Z, no attempt used; a plan change fixes it): T746: measures 46% of the context window, over its 45% limit
 - PLAN GAP T931 (since 2026-12-02T01:15:04Z, no attempt used; a plan change fixes it): T931: dependency T925 is DONE but its owned file tests/integration/tests/vault_release_races.rs is not on main
 - PLAN GAP T932 (since 2026-12-02T01:15:04Z, no attempt used; a plan change fixes it): T932: dependency T925 is DONE but its owned file tests/integration/tests/vault_release_races.rs is not on main
-- Strict plan check red: 9 problem(s) on tasks still to run (+373 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+374 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -120,8 +120,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 389 of 449 done
-- stage 6: 0 of 95 done
+- stage 5: 389 of 455 done
+- stage 6: 0 of 102 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
 - stage kit: 14 of 15 done

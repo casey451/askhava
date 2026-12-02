@@ -26291,7 +26291,11 @@
     "T663",
     "T664",
     "T675",
-    "T849"
+    "T849",
+    "T966",
+    "T967",
+    "T968",
+    "T969"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -27274,7 +27278,18 @@
     "T940",
     "T941",
     "T919",
-    "T954"
+    "T954",
+    "T558",
+    "T705",
+    "T788",
+    "T852",
+    "T853",
+    "T885",
+    "T897",
+    "T908",
+    "T909",
+    "T921",
+    "T972"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -27652,7 +27667,14 @@
     "T876",
     "T879",
     "T900",
-    "T926"
+    "T926",
+    "T975",
+    "T976",
+    "T977",
+    "T978",
+    "T979",
+    "T980",
+    "T981"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -27691,7 +27713,8 @@
     "T896",
     "T900",
     "T680",
-    "T926"
+    "T926",
+    "T979"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -32791,7 +32814,8 @@
     "T296",
     "T747",
     "T922",
-    "T926"
+    "T926",
+    "T977"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -32884,7 +32908,14 @@
     "T959",
     "T960",
     "T961",
-    "T962"
+    "T962",
+    "T975",
+    "T976",
+    "T977",
+    "T978",
+    "T979",
+    "T980",
+    "T981"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -32928,7 +32959,14 @@
     "T930",
     "T931",
     "T932",
-    "T933"
+    "T933",
+    "T975",
+    "T976",
+    "T977",
+    "T978",
+    "T979",
+    "T980",
+    "T981"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -32972,7 +33010,14 @@
     "T930",
     "T931",
     "T932",
-    "T933"
+    "T933",
+    "T975",
+    "T976",
+    "T977",
+    "T978",
+    "T979",
+    "T980",
+    "T981"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -33275,7 +33320,8 @@
     "T139",
     "T296",
     "T298",
-    "T136"
+    "T136",
+    "T979"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -41760,7 +41806,10 @@
     "T760",
     "T801",
     "T803",
-    "T922"
+    "T922",
+    "T975",
+    "T976",
+    "T977"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -82334,7 +82383,8 @@
     "T869",
     "T870",
     "T876",
-    "T879"
+    "T879",
+    "T972"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -82551,7 +82601,8 @@
     "T869",
     "T870",
     "T876",
-    "T879"
+    "T879",
+    "T972"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -102815,7 +102866,8 @@
     "T684",
     "T236",
     "T730",
-    "T816"
+    "T816",
+    "T977"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -108273,7 +108325,8 @@
     "T581",
     "T600",
     "T151",
-    "T923"
+    "T923",
+    "T977"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -116787,7 +116840,8 @@
    "deps": [
     "T381",
     "T738",
-    "T779"
+    "T779",
+    "T977"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -117744,7 +117798,8 @@
    "deps": [
     "T792",
     "T922",
-    "T923"
+    "T923",
+    "T977"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -121621,7 +121676,8 @@
    "id": "T821",
    "deps": [
     "T742",
-    "T793"
+    "T793",
+    "T977"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -135994,7 +136050,8 @@
     "T131",
     "T936",
     "T870",
-    "T132"
+    "T132",
+    "T977"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -136431,7 +136488,8 @@
     "T741",
     "T854",
     "T863",
-    "T942"
+    "T942",
+    "T978"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -136580,7 +136638,8 @@
     "T906",
     "T926",
     "T945",
-    "T946"
+    "T946",
+    "T977"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -136647,7 +136706,8 @@
     "T793",
     "T817",
     "T922",
-    "T923"
+    "T923",
+    "T977"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -136688,7 +136748,10 @@
     "T945",
     "T946",
     "T948",
-    "T949"
+    "T949",
+    "T975",
+    "T976",
+    "T977"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -137174,6 +137237,334 @@
    "status": "QUEUED",
    "attempts": 0,
    "slug": "stripe-post-intent-fault",
+   "type": "harness",
+   "stage": "5"
+  },
+  {
+   "id": "T975",
+   "deps": [
+    "T057",
+    "T075",
+    "T517",
+    "T100",
+    "T103",
+    "T489",
+    "T593",
+    "T126",
+    "T595",
+    "T645",
+    "T646",
+    "T649",
+    "T866",
+    "T801",
+    "T856",
+    "T864",
+    "T858",
+    "T859",
+    "T901",
+    "T957",
+    "T127",
+    "T860"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "web-chat-challenge-generation",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T976",
+   "deps": [
+    "T057",
+    "T075",
+    "T089",
+    "T517",
+    "T100",
+    "T103",
+    "T489",
+    "T317",
+    "T449",
+    "T831",
+    "T593",
+    "T126",
+    "T595",
+    "T609",
+    "T645",
+    "T646",
+    "T649",
+    "T656",
+    "T866",
+    "T801",
+    "T856",
+    "T864",
+    "T858",
+    "T859",
+    "T860",
+    "T901",
+    "T975",
+    "T127"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "web-chat-browser-admission",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T980",
+   "deps": [
+    "T126",
+    "T127",
+    "T976"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "web-chat-field-limits",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T977",
+   "deps": [
+    "T057",
+    "T075",
+    "T517",
+    "T100",
+    "T103",
+    "T489",
+    "T593",
+    "T126",
+    "T645",
+    "T646",
+    "T649",
+    "T656",
+    "T866",
+    "T801",
+    "T856",
+    "T864",
+    "T858",
+    "T859",
+    "T860",
+    "T901",
+    "T976",
+    "T478",
+    "T127",
+    "T980"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "web-chat-source-allowlist",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T978",
+   "deps": [
+    "T241",
+    "T057",
+    "T075",
+    "T922",
+    "T432",
+    "T517",
+    "T100",
+    "T570",
+    "T572",
+    "T277",
+    "T126",
+    "T482",
+    "T671",
+    "T673",
+    "T775",
+    "T728",
+    "T741",
+    "T823",
+    "T856",
+    "T865",
+    "T872",
+    "T875",
+    "T924",
+    "T977",
+    "T127"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "web-chat-carrier-provenance",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T981",
+   "deps": [
+    "T126",
+    "T127",
+    "T977",
+    "T785"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "owner-source-code-registry",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T979",
+   "deps": [
+    "T057",
+    "T075",
+    "T517",
+    "T100",
+    "T126",
+    "T978",
+    "T299",
+    "T943",
+    "T950",
+    "T127",
+    "T980",
+    "T981"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "web-chat-served-proof",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T966",
+   "deps": [
+    "T217",
+    "T849"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "sentinel-router-ai",
+   "type": "harness",
+   "stage": "5"
+  },
+  {
+   "id": "T967",
+   "deps": [
+    "T118",
+    "T119",
+    "T222",
+    "T850",
+    "T851",
+    "T941"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "sentinel-shared-fixtures",
+   "type": "harness",
+   "stage": "5"
+  },
+  {
+   "id": "T968",
+   "deps": [
+    "T853",
+    "T967"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "sentinel-j2",
+   "type": "harness",
+   "stage": "5"
+  },
+  {
+   "id": "T969",
+   "deps": [
+    "T118",
+    "T119",
+    "T967"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "sentinel-j3-j4",
+   "type": "harness",
+   "stage": "5"
+  },
+  {
+   "id": "T971",
+   "deps": [
+    "T122",
+    "T123",
+    "T217",
+    "T309",
+    "T496",
+    "T518",
+    "T522",
+    "T532",
+    "T533",
+    "T548",
+    "T558",
+    "T563",
+    "T590",
+    "T602",
+    "T612",
+    "T616",
+    "T618",
+    "T623",
+    "T660",
+    "T661",
+    "T682",
+    "T686",
+    "T688",
+    "T690",
+    "T705",
+    "T739",
+    "T743",
+    "T749",
+    "T777",
+    "T778",
+    "T780",
+    "T781",
+    "T788",
+    "T790",
+    "T805",
+    "T822",
+    "T823",
+    "T826",
+    "T852",
+    "T853",
+    "T867",
+    "T868",
+    "T870",
+    "T876",
+    "T885",
+    "T891",
+    "T895",
+    "T896",
+    "T897",
+    "T901",
+    "T906",
+    "T907",
+    "T908",
+    "T909",
+    "T919",
+    "T921",
+    "T927",
+    "T930",
+    "T931",
+    "T933",
+    "T936",
+    "T937",
+    "T938",
+    "T954",
+    "T966"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cleanup-non-server",
+   "type": "harness",
+   "stage": "5"
+  },
+  {
+   "id": "T972",
+   "deps": [
+    "T971",
+    "T966"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cleanup-server",
    "type": "harness",
    "stage": "5"
   }
@@ -146447,7 +146838,7 @@
    }
   }
  },
- "updated_at": "2026-12-02T01:59:41Z",
+ "updated_at": "2026-12-02T02:00:53Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -146545,7 +146936,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "0244be341c1a55e9b9ce7a36fbb34ea423f75b80",
+ "runner_sha": "5b490b9875f97507f56ad79e8e4c11b8fa7d88c2",
  "starter": "actions",
  "smoke_runs": [
   {
