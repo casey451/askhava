@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T23:43:25Z by runner fc376b0746c1 (actions).
+Updated 2026-12-02T23:43:39Z by runner fc376b0746c1 (actions).
 
 **Building: T850 in progress since 22:58Z; 759 of 920 done; week 84% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 759 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T850 claimed 22:58Z, lease until 02:12Z; lane 3: T936 claimed 21:40Z, lease until 02:07Z
+- **Lane:** lane 2: T850 claimed 22:58Z, lease until 02:12Z
 - **Week:** 84% used, 27.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:40Z, 2 min before this update
+- **Last run:** 23:40Z, 3 min before this update
 - **Keeper:** last ran 23:40Z, next wake 02:10Z
 
 ## Needs attention
@@ -19,6 +19,7 @@ Updated 2026-12-02T23:43:25Z by runner fc376b0746c1 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T936 | portals: CR-PORTALS P02, a Confirm code is checked against a | MERGE_PENDING | 1 | 2 h 3 min | 23:43Z |  |
 | T880 | harness: the vault-reader scan covers T862's two conversatio | MERGE_PENDING | 1 | 39 min | 23:38Z |  |
 | T873 | intake: transport-neutral page variants of the timing, night | BLOCKED | 1 | 30 min | 22:49Z | T873: built and committed (317763ae58 on 90a4fb4e70): migration 0219 warned_by, page variants in service.rs, consent gua |
 | T956 | Stand-ins (harness): fake Verify email and attempt evidence | done | 1 | 56 min | 21:54Z |  |
@@ -102,7 +103,6 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - nothing
 - lane 2: T850 (lease until 2026-12-03T02:12:21Z)
-- lane 3: T936 (lease until 2026-12-03T02:07:47Z)
 
 ## Last usage reading
-- {"task": "T880", "at": "2026-12-02T23:38:43Z", "input_tokens": 35, "cache_creation_input_tokens": 47540, "cache_read_input_tokens": 445578, "output_tokens": 5949}
+- {"task": "T936", "at": "2026-12-02T23:43:23Z", "output_tokens": 73050, "cache_read_input_tokens": 10070892, "input_tokens": 363, "cache_creation_input_tokens": 370715}
