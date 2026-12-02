@@ -1,0 +1,1140 @@
+/* The site's stylesheet: the daylight-and-evergreen look of docs/design/DESIGN_SPEC.md (V6,
+   WEB-001, D-3331, T101). Linked from base.html, so every site and portal page gets it; a page's
+   own stylesheet comes later and may refine it. Colours are the spec's section 2 tokens only; no
+   text is under 16 px; the header is not sticky (A11Y-026); focus is a 3 px ring with a 3 px
+   offset (A11Y-005); line heights and heading margins are whole pixels, so a focused control scrolled into view
+   ends on a whole pixel; nothing moves under prefers-reduced-motion (A11Y-009). Fonts: Gelasio and
+   DM Sans, self-hosted at /static/site/fonts/ (SIL Open Font License, WEB-027, T166), shown with
+   font-display: swap over Georgia and the system sans. The colour pairs are checked by
+   tests/a11y/design_tokens.spec.ts (TD-WEB-11, A11Y-028).
+   T607 (D-4246, D-4252, WEB-027, A11Y-005, A11Y-009, A11Y-026): the components of the reference
+   docs/design/reference/ V6 stylesheet under its own class names, one rule a line, written to the
+   spec: shadows only as ink or evergreen rgba, every card keeps its 1 px line border for forced
+   colours, the open Menu list sits in the page flow, emphasis is upright, the kicker and small
+   labels are 600 (T617), a field in error gets a 2 px alert border, and the one transition (the 150 ms
+   button colour fade) runs only under prefers-reduced-motion: no-preference. The element rules
+   above the components still style the pages whose markup has no component classes yet.
+   T613 (D-4246, D-4252, WEB-029, WEB-030, D-4807): the polish layer. Tokens for the layered
+   shadows, radii, press scale, durations and the --spring easing; tabular figures, pretty
+   wrapping and section 3's heading tracking; the classes the template tasks apply (.accent, the
+   one Gelasio 500 italic phrase; .caps, small labels; .out, the CSS-drawn external-link mark;
+   .arrow, the primary button's aria-hidden arrow; .cur, the price's raised dollar sign;
+   .words-panel; .rise, the quote page's first-render cards); metric-matched local() fallbacks;
+   and all motion in one prefers-reduced-motion: no-preference block. Limits checked by
+   tests/e2e/site_polish.spec.ts: 60 KB, 25 KB gzipped, transform-only keyframes, no gradient.
+   T611 (WEB-027, WEB-029, WEB-030, D-4246, D-4252, D-5591): the portal screens' paper, type and
+   ruled rows on the markup they already have, and the printed quote page and pick receipt. */
+@font-face {
+  font-family: "Gelasio";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/gelasio-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Gelasio";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("fonts/gelasio-latin-500-normal.woff2") format("woff2");
+}
+
+/* DM Sans from the one weight-axis variable file (T617, D-4252, D-4863): one face per weight the
+   sheet uses, all on the same URL, so the browser fetches it once; never one 100 1000 range face. */
+@font-face {
+  font-family: "DM Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/dm-sans-latin-wght-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "DM Sans";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("fonts/dm-sans-latin-wght-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "DM Sans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/dm-sans-latin-wght-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "DM Sans";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/dm-sans-latin-wght-normal.woff2") format("woff2");
+}
+
+/* The one italic accent (DESIGN_SPEC section 3, D-4246): Gelasio 500 italic, same OFL family. */
+@font-face {
+  font-family: "Gelasio";
+  font-style: italic;
+  font-weight: 500;
+  font-display: swap;
+  src: url("fonts/gelasio-latin-500-italic.woff2") format("woff2");
+}
+
+/* Metric-matched fallbacks (D-4252, figures in D-4807): installed faces scaled to Gelasio 500
+   and DM Sans 400, so lines break the same before and after the web fonts arrive. */
+@font-face {
+  font-family: "Gelasio fallback";
+  src: local("Georgia"), local("Noto Serif");
+  size-adjust: 103.07%;
+  ascent-override: 90.01%;
+  descent-override: 33.16%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "DM Sans fallback";
+  src: local("Arial"), local("Liberation Sans"), local("Roboto");
+  size-adjust: 105.07%;
+  ascent-override: 94.41%;
+  descent-override: 29.5%;
+  line-gap-override: 0%;
+}
+
+:root {
+  --canvas: #F7F5F0;
+  --surface: #FFFFFF;
+  --band: #ECEFE8;
+  --ink: #1E2926;
+  --ink-soft: #4A5952;
+  --evergreen: #245849;
+  --evergreen-deep: #183F35;
+  --on-evergreen: #FFFFFF;
+  --line: #C8CEC5;
+  --field-edge: #6E8077;
+  --focus: #A8581E;
+  --night: #1F4A3E;
+  --on-night: #FFFFFF;
+  --focus-on-night: #F2B27A;
+  --serif: "Gelasio", "Gelasio fallback", Georgia, serif;
+  --sans: "DM Sans", "DM Sans fallback", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+/* The light-only scheme (DESIGN_SPEC section 2, D-4252), the three night and alert tokens the
+   components use, the card shadow of section 2 and the reference's layout steps. */
+:root {
+  color-scheme: light;
+  --on-night-soft: #DCE8E0;
+  --night-line: #557A6E;
+  --alert: #9B2C1F;
+  --paper-shadow: 0 0 0 1px rgba(30, 41, 38, 0.06), 0 1px 2px rgba(30, 41, 38, 0.06), 0 12px 32px -16px rgba(30, 41, 38, 0.22);
+  --gutter: 20px;
+  --header-h: 60px;
+}
+
+/* The polish tokens (DESIGN_SPEC sections 4 and 7, D-4246): the hover lift, the primary button's
+   highlight, edge and tinted shadow, the request box's focus glow, the radii, the press scale,
+   the durations and the spring easing from Casey's brief. */
+:root {
+  --paper-lift: 0 0 0 1px rgba(30, 41, 38, 0.07), 0 2px 4px rgba(30, 41, 38, 0.07), 0 20px 40px -18px rgba(30, 41, 38, 0.30);
+  --button-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --button-edge: 0 1px 0 var(--evergreen-deep);
+  --button-shadow: 0 6px 14px -8px rgba(36, 88, 73, 0.45);
+  --focus-glow: 0 0 0 8px rgba(36, 88, 73, 0.12);
+  --radius-card: 20px;
+  --radius-inner: 12px;
+  --radius-note: 14px;
+  --press: 0.975;
+  --fade: 150ms;
+  --quick: 220ms;
+  --entrance: 450ms;
+  --spring: linear(0, .0697 4.6%, .2533 9.6%, .5164 15.4%, .7547 21.4%, .9081 27.2%, .9927 33.2%, 1.0279 39.8%, 1.0297 46.6%, 1.0136 56.6%, 1.0012 70.4%, .9989 86%, 1);
+}
+
+html {
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 18px;
+  line-height: 28px;
+}
+
+body {
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+img {
+  max-width: 100%;
+}
+
+/* One italic accent a page at most (DESIGN_SPEC section 3, D-4252): emphasis and addresses stay
+   upright, emphasis by weight. */
+em, i, cite, address, dfn, var {
+  font-style: normal;
+}
+
+em {
+  font-weight: 500;
+}
+
+a {
+  color: var(--evergreen);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: from-font;
+}
+
+/* A tap shows the press scale, not the browser's grey highlight; no double-tap zoom delay (D-4252). */
+a, button, summary, .button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button, summary, .button {
+  touch-action: manipulation;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* A link in a sentence or list item moves to the next line whole rather than splitting across two,
+   so its box is the link itself and a keyboard user's focus ring stays one shape (A11Y-005). */
+p a,
+li a {
+  display: inline-block;
+  max-width: 100%;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.skip-link {
+  display: inline-block;
+  margin: 4px 20px;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.site-banner {
+  background: var(--band);
+  border-bottom: 1px solid var(--line);
+  padding: 8px 20px;
+}
+
+.site-banner p {
+  margin: 0;
+  max-width: 1160px;
+  margin-inline: auto;
+}
+
+body > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-height: 60px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+body > header p,
+body > header nav {
+  margin: 0;
+}
+
+body > header a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+}
+
+body > header a:not(.wordmark a) {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+}
+
+body > header a:hover {
+  text-decoration: underline;
+}
+
+/* The mark (T216, D-3890): a decorative 30 by 27 px SVG beside the home link, 9 px before the
+   wordmark, and once more at the top of the site footer. */
+.wordmark {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.mark {
+  display: block;
+  flex: none;
+  width: 30px;
+  height: 27px;
+}
+
+.site-footer > .mark {
+  margin: 0 0 12px;
+}
+
+.wordmark a {
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 32px;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+}
+
+main {
+  display: block;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 32px 20px 56px;
+}
+
+main:focus {
+  outline: none;
+}
+
+h1, h2, h3 {
+  font-family: var(--serif);
+  font-weight: 500;
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: 30px;
+  line-height: 34px;
+  letter-spacing: -0.02em;
+  margin: 0 0 24px;
+}
+
+h2 {
+  font-size: 26px;
+  line-height: 32px;
+  letter-spacing: -0.015em;
+  margin: 32px 0 12px;
+}
+
+h3 {
+  font-size: 22px;
+  line-height: 28px;
+  letter-spacing: -0.015em;
+  margin: 24px 0 8px;
+}
+
+p, li {
+  max-width: 70ch;
+  text-wrap: pretty;
+}
+
+small {
+  font-size: 16px;
+  line-height: 24px;
+}
+
+/* A11Y-029: every field's visible <label for> sits above it in bold; no placeholder styling, since a
+   placeholder never carries a label or a hint. */
+label {
+  font-weight: 700;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+textarea,
+select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1.5px solid var(--field-edge);
+  border-radius: 12px;
+  min-height: 48px;
+  padding: 8px 12px;
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):hover,
+textarea:hover,
+select:hover {
+  border-color: var(--ink);
+}
+
+/* A field in error (DESIGN_SPEC section 6, D-4252): a 2 px alert border beside its "Error:" text,
+   never colour alone (A11Y-011, A11Y-030). */
+input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"])[aria-invalid="true"],
+textarea[aria-invalid="true"],
+select[aria-invalid="true"] {
+  border: 2px solid var(--alert);
+}
+
+button {
+  font: inherit;
+  font-weight: 700;
+  color: var(--on-evergreen);
+  background: var(--evergreen);
+  border: 1px solid var(--evergreen-deep);
+  border-radius: 12px;
+  padding: 10px 20px;
+  cursor: pointer;
+}
+
+button:hover,
+button:active {
+  background: var(--evergreen-deep);
+}
+
+/* A wide table scrolls inside its own keyboard-focusable region, never the page (A11Y-008, D-5159). */
+[role="region"][tabindex="0"] { overflow-x: auto; overflow-wrap: anywhere; }
+
+/* The home hero (T216; DESIGN_SPEC sections 4, 5 and 9; D-4252). Phones: the photo runs edge to
+   edge under the header, a strip as tall as the first screen allows, so the photo and the
+   "Get quotes" link both fit at 390 by 844 and 320 by 740. The photo never carries text: it is a
+   block of its own, above the text on phones and tablets, beside it from 1024 px. */
+.hero-photo {
+  display: block;
+  height: clamp(132px, 100vh - 606px, 252px);
+  height: clamp(132px, 100svh - 606px, 252px);
+  margin: -32px -20px 16px;
+  overflow: hidden;
+  background: var(--band);
+}
+
+.hero-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 57%;
+}
+
+/* The kicker, in evergreen (DESIGN_SPEC sections 2 and 5). */
+.kicker {
+  margin: 0 0 4px;
+  color: var(--evergreen);
+  font-weight: 600;
+}
+
+.hero-text h1 {
+  margin-bottom: 10px;
+}
+
+.hero-text .lede {
+  margin: 0 0 14px;
+}
+
+/* The request box (T593; DESIGN_SPEC section 5, D-3331, D-4252): no card under 1024 px, one
+   visible label, the hint above the field, the textarea 84 px on phones and 104 px from 768 px,
+   the full-width 56 px primary button, then the fixed cost line. No placeholder (A11Y-029). */
+.request-box label {
+  display: block;
+  margin: 0 0 2px;
+}
+
+.request-box .hint {
+  margin: 0 0 6px;
+  color: var(--ink-soft);
+}
+
+.request-box textarea {
+  display: block;
+  width: 100%;
+  height: 84px;
+  min-height: 84px;
+  resize: vertical;
+  font-size: 18px;
+}
+
+.request-box textarea:focus-visible {
+  border-color: var(--evergreen);
+  box-shadow: var(--focus-glow);
+}
+
+.request-box button {
+  display: block;
+  width: 100%;
+  min-height: 56px;
+  margin: 10px 0 0;
+  font-size: 18px;
+}
+
+.request-box .cost {
+  margin: 8px 0 0;
+  color: var(--ink-soft);
+}
+
+.hero-text .more {
+  margin: 8px 0 0;
+}
+.hero-text .more a { display: inline-flex; align-items: center; min-height: 44px; }
+.request-box > p:first-child { margin-top: 0; }
+.request-box > p:last-child { margin-bottom: 0; }
+.request-box .hint, .request-box .cost { font-size: 16px; line-height: 24px; }
+.es-hero .lede { margin-bottom: 14px; }
+.es-hero .request-box { margin-top: 8px; }
+.es-hero .request-box > p { margin-block: 8px; }
+.es-hero .request-box > p:first-child { margin-top: 0; }
+.es-hero .request-box > p:last-child { margin-bottom: 0; }
+.es-hero .button { width: 100%; }
+.es-hero .more { margin-top: 0; }
+
+.steps h3 {
+  margin: 0 0 4px;
+}
+
+/* The components of the V6 reference stylesheet in docs/design/reference/, one rule a line, under its
+   class names: T608 to T611 write the markup that uses them. Phones first; 768 and 1024 below. */
+.shell { width: min(100% - 2 * var(--gutter), 1160px); margin-inline: auto; }
+.nowrap { white-space: nowrap; }
+
+/* Header and Menu: not sticky (A11Y-026); the open list sits in the page flow and pushes main
+   down, so it never covers a focused element (WCAG 2.4.11, D-4252). */
+.site-header { background: var(--canvas); border-bottom: 1px solid var(--line); }
+.header-row { display: flex; align-items: flex-start; gap: 4px; min-height: var(--header-h); padding-block: calc((var(--header-h) - 44px) / 2); box-sizing: border-box; }
+.brand { display: inline-flex; align-items: center; gap: 9px; color: var(--ink); text-decoration: none; font: 700 24px/32px var(--sans); letter-spacing: -0.035em; margin-right: auto; min-height: 44px; white-space: nowrap; }
+.brand img, .brand .mark { width: 30px; height: 27px; }
+.site-nav { display: none; margin-left: auto; }
+.header-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; font-size: 16px; line-height: 24px; font-weight: 500; color: var(--ink); text-decoration: none; }
+.header-link:hover { text-decoration: underline; }
+/* The header's Menu (T614, D-5059): the disclosure and its content slot have no box, so the pill
+   and the open list are the header's own flex items; the pill's margins make it the header's
+   height, and the list is a row of its own in the page flow under the header row (WCAG 2.4.11). */
+.menu { display: contents; }
+.menu::details-content { display: contents; }
+.menu > summary { margin: calc((var(--header-h) - 44px) / 2) 0; }
+.menu:not([open]) .menu-list { display: none; }
+/* Below 1024 px "Español" and the pill sit together at the right. On a business page, where the
+   "Get help" link follows the nav, the row wraps on a phone, so the pill keeps to the gutter. */
+@media (max-width: 1023px) { .site-nav ~ p { margin-left: auto; } }
+.site-nav + a ~ .menu > summary { margin-left: 0; }
+.menu summary { list-style: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--field-edge); border-radius: 22px; background: var(--surface); font-size: 16px; line-height: 24px; font-weight: 500; cursor: pointer; box-sizing: border-box; }
+.menu summary:hover { border-color: var(--ink); }
+.menu summary::-webkit-details-marker { display: none; }
+.menu-list { position: static; flex: 0 0 100%; margin: 0 0 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 8px 0; list-style: none; box-shadow: 0 12px 28px rgba(30, 41, 38, 0.12); box-sizing: border-box; }
+.menu-list li { max-width: none; }
+.menu-list a { display: flex; box-sizing: border-box; align-items: center; min-height: 44px; padding: 10px 20px; color: var(--ink); font-size: 18px; text-decoration: none; }
+.menu-list a:hover { text-decoration: underline; }
+
+/* Buttons: the primary one keeps its real 1 px evergreen-deep border, which forced colours keeps
+   when it drops the fill (D-4252); its edge is section 4's highlight, drop and evergreen shadow. */
+.button { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 56px; padding: 14px 28px; border: 1px solid var(--evergreen-deep); border-radius: 12px; background: var(--evergreen); color: var(--on-evergreen); font: 700 18px/24px var(--sans); letter-spacing: 0.005em; text-decoration: none; cursor: pointer; box-shadow: var(--button-highlight), var(--button-edge), var(--button-shadow); }
+.button:hover, .button:active { background: var(--evergreen-deep); text-decoration: none; }
+.button-wide { width: 100%; }
+.button-quiet { background: var(--surface); color: var(--ink); border-color: var(--field-edge); font-weight: 500; box-shadow: none; }
+.button-quiet:hover, .button-quiet:active { background: var(--band); border-color: var(--ink); }
+
+/* Type roles: px sizes only, none under 16 px (WEB-027); the kicker and small labels at 600, a true
+   600 from the variable DM Sans file (D-4252, T617). */
+.kicker { font: 600 16px/24px var(--sans); letter-spacing: 0.05em; text-transform: uppercase; }
+.display { font: 500 30px/34px var(--serif); letter-spacing: -0.02em; text-wrap: balance; }
+.title { font: 500 30px/34px var(--serif); letter-spacing: -0.015em; }
+.section-title { font: 500 28px/34px var(--serif); letter-spacing: -0.015em; text-wrap: balance; }
+.lede { color: var(--ink-soft); }
+.small { font-size: 16px; line-height: 24px; }
+.soft { color: var(--ink-soft); }
+.mt-12 { margin-top: 12px; }
+.mt-16 { margin-top: 16px; }
+
+/* Paper: a real 1 px line border on every card beside paper-shadow's ring, since forced colours
+   removes every shadow and only the border is left (DESIGN_SPEC section 2, D-4252). */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card); padding: 20px; box-shadow: var(--paper-shadow); }
+a.card { display: block; color: var(--ink); text-decoration: none; }
+
+/* The polish classes the template tasks apply (DESIGN_SPEC sections 3 and 6, D-4246, D-4252):
+   .accent, at most one a page, on words a headline already has; .caps, only on the kicker, a
+   quote card's number-and-time row or a fact row's label, never on text a test reads back. */
+.accent { font-family: var(--serif); font-style: italic; font-weight: 500; }
+.caps { font-size: 16px; line-height: 24px; text-transform: uppercase; letter-spacing: 0.05em; }
+.button .arrow { display: inline-block; margin-left: 8px; }
+.words-panel { background: var(--band); border-radius: var(--radius-inner); padding: 14px 16px; }
+.out a::after { content: ""; display: inline-block; box-sizing: border-box; width: 0.6em; height: 0.6em; margin-left: 0.3em; border-top: 0.1em solid currentColor; border-right: 0.1em solid currentColor; background: currentColor; clip-path: polygon(0 0, 100% 0, 100% 100%, 84% 100%, 84% 32%, 26% 90%, 10% 74%, 68% 16%, 0 16%); }
+.quote-top, .summary dd, .facts dd { font-variant-numeric: tabular-nums; }
+.quote-price .cur { font-size: 24px; line-height: 24px; vertical-align: 0.8em; margin-right: 2px; }
+.quote-name, .words, textarea, input { overflow-wrap: anywhere; }
+
+/* Form fields: no transition on the border (A11Y-009 allows only the button fade). */
+.field label { display: block; font: 700 16px/24px var(--sans); }
+.field .hint { margin: 2px 0 0; font-size: 16px; line-height: 24px; color: var(--ink-soft); }
+.field textarea, .field input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]) { display: block; width: 100%; margin-top: 6px; padding: 12px 14px; font: 400 18px/26px var(--sans); }
+.field textarea { min-height: 84px; resize: vertical; }
+.field input { height: 56px; }
+.field textarea:focus-visible, .field input:focus-visible { border-color: var(--evergreen); }
+
+/* Home hero (the T216 and T593 rules above hold the photo crops and the request box) */
+.hero { display: flex; flex-direction: column; padding-bottom: 40px; }
+.hero-photo { order: -1; }
+.hero .display { margin: 0 0 10px; }
+.request > .button { margin-top: 12px; }
+.request .cost { margin: 14px 0 0; }
+.request .field textarea:focus-visible { box-shadow: 0 0 0 8px rgba(36, 88, 73, 0.12); }
+.hero-more { margin: 6px 0 0; font-size: 16px; line-height: 24px; }
+.hero-more a { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* Sections */
+.section { padding-block: 56px; }
+.section-head { margin-bottom: 28px; max-width: 640px; }
+.section-head .kicker { margin-bottom: 8px; }
+.section-head p:not(.kicker) { margin-top: 12px; }
+.tint { background: var(--band); border-block: 1px solid var(--line); }
+.cover { padding-block: 36px; }
+.cover-grid { display: grid; gap: 10px; }
+.cover-grid p { color: var(--ink-soft); }
+
+/* How it works: a .steps list numbers itself with a CSS counter (no markers, no numerals in the HTML). */
+.steps { list-style: none; padding: 0; margin: 0; display: grid; }
+.steps li { display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 12px; padding-block: 22px; border-top: 1px solid var(--line); max-width: none; }
+.steps li:last-child { border-bottom: 1px solid var(--line); }
+.steps { counter-reset: step; }
+.steps li { counter-increment: step; }
+.steps li::before { content: counter(step) / ""; font: 400 44px/44px var(--serif); color: var(--evergreen); }
+.steps h3 { font: 500 22px/28px var(--serif); margin: 0 0 6px; }
+.steps p { color: var(--ink-soft); margin: 0; }
+
+/* Example quotes */
+.example-label { display: flex; justify-content: space-between; gap: 4px 16px; flex-wrap: wrap; font: 600 16px/24px var(--sans); color: var(--evergreen); margin: 0 0 12px; max-width: none; }
+.example-grid { display: grid; gap: 16px; }
+
+/* Quote card: identical every time, in arrival order; the #N row above a line hairline */
+.quote { display: flex; flex-direction: column; gap: 16px; }
+.quote p, .quote h3, .quote dl, .quote dd, .quote blockquote { margin: 0; }
+.quote-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 16px; line-height: 24px; color: var(--ink-soft); padding-bottom: 14px; border-bottom: 1px solid var(--line); max-width: none; }
+.quote-top .no { font-weight: 700; color: var(--ink); }
+.quote-name { font: 500 26px/32px var(--serif); letter-spacing: -0.015em; }
+.quote-ind { font-size: 16px; line-height: 24px; color: var(--ink-soft); margin-top: 4px; }
+.quote-price { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; }
+.quote-price .amount { font: 500 48px/52px var(--serif); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.quote-price .format { font-size: 16px; line-height: 24px; color: var(--ink-soft); }
+.facts { font-size: 16px; line-height: 24px; margin: 0; }
+.facts div { display: flex; justify-content: space-between; gap: 20px; padding-block: 11px; border-top: 1px solid var(--line); }
+.facts div:last-child { border-bottom: 1px solid var(--line); }
+.facts dt { color: var(--ink-soft); }
+.facts dd { margin: 0; font-weight: 500; text-align: right; }
+.words-label { font-size: 16px; line-height: 24px; color: var(--ink-soft); margin-bottom: 4px; }
+.words { font: 400 20px/30px var(--serif); margin: 0; }
+.words-none { color: var(--ink-soft); }
+.verify { display: grid; gap: 8px; font-size: 16px; line-height: 24px; }
+.verify .license { color: var(--ink-soft); }
+.checks { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.checks a { display: inline-flex; align-items: center; min-height: 32px; font-weight: 500; }
+.pick { display: grid; gap: 10px; padding-top: 4px; }
+.reply { text-align: center; font-size: 16px; line-height: 24px; color: var(--ink-soft); }
+
+/* The fair band (night) */
+.night .soft { color: var(--on-night-soft); }
+.fair { padding-block: 56px; }
+.fair-list { list-style: none; padding: 0; margin: 24px 0 0; display: grid; }
+.fair-list li { padding-block: 20px; border-top: 1px solid var(--night-line); max-width: none; }
+.fair-list li:last-child { padding-bottom: 0; }
+.fair-list h3 { font: 500 22px/28px var(--serif); margin: 0 0 8px; }
+
+/* For businesses: the fee card, a card with no padding of its own */
+.biz-grid { display: grid; gap: 28px; }
+.biz-text p + p { margin-top: 12px; }
+.fee-card { padding: 0; overflow: hidden; }
+.fee-card h3 { font: 700 16px/24px var(--sans); margin: 0; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+.fee-card dl { margin: 0; }
+.fee-card dl div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+.fee-card dd { margin: 0; font: 500 28px/32px var(--serif); font-variant-numeric: tabular-nums; }
+.fee-card .small { margin: 0; padding: 14px 20px 0; }
+.fee-card .small:last-child { padding-bottom: 16px; }
+
+/* Who runs it, the 911 note (a 2 px alert border, never a fill or a shadow), the closing action */
+.who { display: grid; gap: 28px; border-top: 1px solid var(--line); }
+.who-facts { font-size: 16px; line-height: 24px; }
+.who-facts div { padding-block: 8px; border-top: 1px solid var(--line); }
+.who-facts dt { font-weight: 700; }
+.who-facts dd { margin: 0; color: var(--ink-soft); }
+.note-911 { background: var(--surface); border: 2px solid var(--alert); border-radius: var(--radius-note); padding: 20px; }
+.note-911 h2 { font: 700 18px/28px var(--sans); color: var(--alert); margin: 0 0 4px; }
+.end { border-top: 1px solid var(--line); padding-block: 48px 56px; display: grid; gap: 20px; }
+
+/* Quote page */
+.page-head { padding-block: 28px 24px; display: grid; gap: 14px; }
+.page-head .kicker { margin-bottom: -6px; }
+.summary { padding: 0; }
+.summary div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 12px 20px; }
+.summary div + div { border-top: 1px solid var(--line); }
+.summary dt { white-space: nowrap; font-size: 16px; line-height: 24px; color: var(--ink-soft); }
+.summary dd { margin: 0; font-weight: 500; text-align: right; }
+.notes { list-style: none; padding: 0; font-size: 16px; line-height: 24px; color: var(--ink-soft); }
+.notes li { padding-block: 12px; border-top: 1px solid var(--line); max-width: none; }
+.notes li:last-child { border-bottom: 1px solid var(--line); }
+.status-line:empty { display: none; }
+.quote-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 20px; }
+.quote-list li { max-width: none; }
+/* A "#quote-N" address (pick_review.html's "Go back") focuses its card (tabindex="-1", D-5715); the jump
+   stops 8 px short of the card's top, so its 3 px :focus-visible ring is drawn inside the viewport (A11Y-005). */
+#quotes > li { scroll-margin-top: 8px; }
+.after-list { padding-block: 24px 48px; }
+
+/* Footer: band with a line top edge; every link a 44 px row */
+.site-footer { background: var(--band); border-top: 1px solid var(--line); padding: 32px 20px 28px; }
+.footer-grid { display: grid; gap: 28px; }
+.footer-brand { display: flex; align-items: center; gap: 9px; font: 700 24px/28px var(--sans); letter-spacing: -0.035em; }
+.footer-brand img, .footer-brand .mark { width: 30px; height: 27px; }
+.footer-line { font: 400 20px/28px var(--serif); margin: 10px 0 0; }
+.footer-statement { margin: 14px 0 0; max-width: 560px; }
+.footer-heading { font: 700 16px/24px var(--sans); margin: 0 0 2px; }
+.footer-links { list-style: none; padding: 0; margin: 0; }
+.footer-links a { color: var(--ink); display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+.footer-links a:hover { text-decoration: underline; }
+.footer-base { margin: 28px 0 0; padding-top: 18px; border-top: 1px solid var(--line); font-size: 16px; line-height: 24px; color: var(--ink-soft); }
+
+/* The remaining English site pages (T609; WEB-027, WEB-029, D-4246, D-4252, D-5386): the footer's
+   column headings, how it works's ruled steps with serif numerals, the business page's fee table on
+   a paper card with tabular figures and its sample job cards, coverage's ruled lists, the services
+   sections' top rules, help's 911 note (2 px alert border, no shadow) and the help and chat forms on
+   paper cards, a field in error keeping its 2 px alert border (D-4252 (b)). No entrance motion. */
+.site-footer nav h2 { font: 700 16px/24px var(--sans); letter-spacing: 0; margin: 0 0 2px; }
+.how-steps { display: grid; margin-top: 32px; }
+.how-step { border-top: 1px solid var(--line); padding-block: 20px 4px; }
+.how-step:last-child { border-bottom: 1px solid var(--line); }
+.how-step h2 { margin: 0 0 8px; font-variant-numeric: lining-nums tabular-nums; }
+.fee-table { padding: 0; margin-block: 12px 20px; max-width: 640px; }
+.fee-table table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.fee-table caption { text-align: left; padding: 16px 20px; font-weight: 700; border-bottom: 1px solid var(--line); }
+.fee-table th, .fee-table td { text-align: left; vertical-align: baseline; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+.fee-table tbody tr:last-child td { border-bottom: 0; }
+.fee-table th:last-child, .fee-table td:last-child { text-align: right; white-space: nowrap; }
+.fee-table td:last-child { font: 500 28px/32px var(--serif); }
+.sample-card { margin-block: 16px; max-width: 640px; }
+.sample-card h3 { margin-top: 0; }
+.sample-card ul { margin-bottom: 0; padding-left: 20px; }
+.ruled-list { list-style: none; padding: 0; max-width: 640px; }
+.ruled-list li { padding-block: 10px; border-top: 1px solid var(--line); max-width: none; }
+.ruled-list li:last-child { border-bottom: 1px solid var(--line); }
+.service { border-top: 1px solid var(--line); margin-top: 32px; }
+.service h2 { margin-top: 24px; }
+p.note-911 { max-width: 640px; box-sizing: border-box; }
+.form-card { max-width: 640px; margin-top: 16px; }
+.form-card > p:first-of-type { margin-top: 0; }
+.form-card > p:last-child { margin-bottom: 0; }
+.form-card textarea, .form-card input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]) { width: 100%; }
+.form-card .button { width: 100%; }
+ol:has(> .said-ours, > .said-hers) { list-style: none; padding: 0; display: grid; gap: 8px; max-width: 640px; }
+.said-ours, .said-hers { padding: 12px 16px; border-radius: var(--radius-inner); max-width: none; }
+.said-ours { background: var(--surface); border: 1px solid var(--line); }
+.said-hers { background: var(--band); }
+
+/* The /request start screen (T831; A11Y-005, D-5502): tighter steps between the consent lines and
+   inside the chat card, so at 900 px tall the words box sits wholly inside the first screen from
+   1024 px up, with the WEB-007 banner or the safety-call consent shown too; Chrome does not scroll a
+   box cut by the fold into view when Tab reaches it. Scoped to request.html's own classes. */
+.chat-intro { margin-bottom: 12px; }
+.chat-intro ~ h2 { margin: 12px 0 8px; }
+.chat-consent { max-width: calc(70ch + 16px); border-inline-start: 1px solid var(--field-edge); padding-inline-start: 12px; overflow-wrap: anywhere; }
+.chat-consent h2 { margin: 12px 0 8px; }
+.chat-consent p { margin-block: 8px; }
+@media (min-width: 768px) {
+  .chat-consent { max-width: 880px; }
+  .chat-consent p { max-width: none; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .chat-consent p { font-size: 16px; line-height: 24px; }
+}
+.chat-consent > p:last-child { margin-bottom: 0; }
+.chat-intro ~ p, .chat-intro ~ div > p { margin-block: 8px; }
+.form-card.chat-form { margin-top: 8px; padding-top: 16px; }
+.chat-form textarea { display: block; }
+.chat-form > p { margin-block: 8px; }
+.chat-form > p:first-of-type { margin-bottom: 4px; }
+.chat-form > p[id$="-hint"] { margin-top: 4px; }
+
+/* The Spanish pages, the legal pages and the data and help pages (T610; WEB-027, WEB-029, D-4246,
+   D-4326): the Spanish how it works and business pages reuse T609's .how-step, .fee-table and
+   .sample-card; the data pages' and business help's fact lists are paper cards of ruled rows in
+   tabular figures; the ROC page's facts sit on a paper card; each legal document is a reading
+   column on canvas with type and spacing polish only. No entrance motion, no hover lift. */
+.card.fact-list { list-style: none; padding-block: 4px; max-width: 640px; box-sizing: border-box; font-variant-numeric: tabular-nums; }
+.fact-list li { padding-block: 12px; border-top: 1px solid var(--line); max-width: none; }
+.fact-list li:first-child { border-top: 0; }
+.fact-card { max-width: 640px; box-sizing: border-box; margin-block: 16px; }
+.fact-card > p:first-child { margin-top: 0; }
+.fact-card > p:last-child { margin-bottom: 0; }
+.legal-doc { max-width: 70ch; font-variant-numeric: tabular-nums; }
+.legal-doc + .legal-doc { margin-top: 48px; padding-top: 8px; border-top: 1px solid var(--line); }
+.legal-doc h2 { margin-top: 40px; }
+.legal-doc h3 { margin-top: 32px; }
+.legal-doc li + li { margin-top: 8px; }
+.legal-version { color: var(--ink-soft); }
+
+@media (max-width: 359px) {
+  .hero-photo {
+    height: clamp(124px, 100vh - 616px, 252px);
+    height: clamp(124px, 100svh - 616px, 252px);
+    margin-bottom: 12px;
+  }
+
+  .hero-text .lede {
+    margin-bottom: 10px;
+  }
+
+  .request-box .hint {
+    margin-bottom: 4px;
+  }
+
+  .request-box button {
+    margin-top: 8px;
+  }
+
+  .field textarea { min-height: 76px; padding-block: 10px; }
+}
+
+/* The one deep band a page may hold (DESIGN_SPEC section 2): white text and links, and the focus
+   ring in its own night colour, since the light-surface ring is too dark there. */
+.night {
+  background: var(--night);
+  color: var(--on-night);
+}
+
+.night a,
+.night h1,
+.night h2,
+.night h3 {
+  color: var(--on-night);
+}
+
+.night :focus-visible {
+  outline-color: var(--focus-on-night);
+}
+
+/* T608 (WEB-027, D-4246, D-4252): the home page's and quote page's own placements of the
+   components above, on markup whose words and ids stay as they were. The home's bands sit inside
+   main as rounded panels; the "Who runs" facts (each a `.who-fact` paragraph, kept a sibling of the
+   heading for tests/e2e/who_runs_links.spec.ts) are stacked rows on phones; from 1024 px the
+   section takes the full width (the 911 note below it) and the facts share one ruled row, each an
+   equal cell that wraps its own words, so the row never breaks into lines (DESIGN_SPEC :113). The quote page's cards: the number heading above a rule, the card lines as ruled rows
+   with the business name in the serif, a gone card in ink-soft; its three states each a panel. */
+.home-band { padding-inline: 20px; border: 1px solid var(--line); border-radius: var(--radius-card); margin-block: 40px; }
+.home-band.night { border-color: var(--night); }
+.fair-list p { margin: 0; }
+.section > h2, .who h2, .section-head h2, .cover-grid h2, .fair h2 { margin-top: 0; }
+.who-fact { margin: 0; padding-block: 8px; border-top: 1px solid var(--line); }
+.who > div:first-child > p:nth-of-type(2) { margin-top: 16px; }
+.note-911 p { margin: 0; }
+.page-head h1, .page-head p, .page-head ul { margin: 0; }
+.quote-page .page-head { padding-top: 0; }
+.quote-page .page-head > p[data-fixed="WORD-002"] { font-size: 16px; line-height: 24px; }
+.quote-page .page-head > .notes { color: var(--ink); }
+.quote h2.quote-top { font: 700 16px/24px var(--sans); letter-spacing: 0; color: var(--ink); margin: 0; }
+.card-lines { list-style: none; padding: 0; margin: 0; font-size: 16px; line-height: 24px; }
+.card-lines li { padding-block: 10px; border-top: 1px solid var(--line); }
+.card-lines li:first-child { font: 500 26px/32px var(--serif); letter-spacing: -0.015em; padding-top: 0; border-top: 0; }
+.quote.gone, .quote.gone h2.quote-top { color: var(--ink-soft); }
+.words-panel blockquote, .words-panel p { margin: 0; }
+.quote form { margin: 0; }
+#accepted-quote { margin-top: 8px; }
+#no-quotes { margin: 0; padding: 20px; background: var(--band); border-radius: var(--radius-inner); font: 500 28px/34px var(--serif); letter-spacing: -0.015em; }
+#tier-summary { margin: 0 0 24px; padding: 20px; background: var(--surface); border: 2px solid var(--alert); border-radius: var(--radius-note); }
+#tier-summary p, #tier-summary ul { margin: 0; }
+#closed-note { padding-block: 12px; border-block: 1px solid var(--line); }
+@media (min-width: 1024px) {
+  .who > div:first-child { display: flex; flex-wrap: wrap; }
+  .who > div:first-child > :not(.who-fact) { flex: 0 0 100%; box-sizing: border-box; }
+  .who > div:first-child > p:not(.who-fact) { max-width: none; padding-right: max(0px, 100% - 70ch); }
+  .who > div:first-child > .who-fact { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; margin-top: 16px; padding: 12px 32px 12px 0; border-block: 1px solid var(--line); }
+  .who > div:first-child > .who-fact ~ .who-fact { padding-left: 32px; border-left: 1px solid var(--line); }
+  .who > div:first-child > .who-fact + :not(.who-fact) { margin-top: 16px; }
+}
+
+@media (min-width: 768px) {
+  body > header {
+    min-height: 76px;
+    padding: 0 40px;
+  }
+
+  main {
+    padding: 56px 40px 96px;
+  }
+
+  h1 {
+    font-size: 44px;
+    line-height: 50px;
+  }
+
+  .hero-photo {
+    height: 360px;
+    margin: 0 0 28px;
+    border-radius: 20px;
+  }
+
+  .hero-photo img {
+    object-position: 50% 62%;
+  }
+
+  .request-box textarea {
+    height: 104px;
+    min-height: 104px;
+  }
+
+  :root { --gutter: 40px; --header-h: 76px; }
+  .hero .kicker { margin-bottom: 10px; }
+  .display { font-size: 52px; line-height: 56px; }
+  .hero .display { margin-bottom: 16px; }
+  .hero .lede { font-size: 20px; line-height: 32px; max-width: 600px; margin-bottom: 24px; }
+  .request { max-width: 560px; }
+  .field textarea { min-height: 104px; }
+  .section-title { font-size: 36px; line-height: 42px; }
+  .title { font-size: 44px; line-height: 50px; }
+  .cover-grid { grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; }
+  .steps { grid-template-columns: repeat(3, 1fr); column-gap: 36px; }
+  .steps li, .steps li:last-child { display: block; padding-block: 24px 0; border-top: 1px solid var(--ink); border-bottom: 0; }
+  .steps li::before { display: block; font-size: 64px; line-height: 64px; margin-bottom: 20px; }
+  .steps h3 { font-size: 24px; line-height: 30px; margin-bottom: 8px; }
+  .example-grid { grid-template-columns: 1fr 1fr; gap: 20px; }
+  .fair-list { grid-template-columns: repeat(3, 1fr); column-gap: 36px; margin-top: 36px; }
+  .fair-list li, .fair-list li:last-child { padding-block: 24px 0; }
+  .who { grid-template-columns: 1fr 1fr; gap: 48px; align-items: start; }
+  .footer-grid { grid-template-columns: 2fr 1fr 1fr; gap: 48px; }
+  .quote-list, .page-head { max-width: 640px; }
+  .card { padding: 24px; }
+  .fee-card, .summary { padding: 0; }
+  .end { grid-template-columns: 1fr auto; align-items: center; }
+}
+
+@media (min-width: 1024px) {
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.86fr);
+    column-gap: 88px;
+    align-items: center;
+  }
+
+  .hero-photo {
+    grid-column: 2;
+    grid-row: 1;
+    height: 640px;
+    margin: 0;
+    border-radius: 248px 248px 20px 20px;
+  }
+
+  .hero-photo img {
+    object-position: 50% 78%;
+  }
+
+  .hero-text {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .request-box,
+  .request {
+    padding: 24px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    box-shadow: var(--paper-shadow);
+  }
+
+  body > header { padding-inline: max(40px, calc((100% - 1160px) / 2)); }
+  .site-nav { display: flex; gap: 4px; margin-right: 0; }
+  .site-nav a, body > header a[href="/es"] { padding-inline: 10px; }
+  .menu { display: none; }
+  .hero { padding-block: 16px 72px; }
+  .hero .kicker { margin-bottom: 16px; }
+  .display { font-size: 64px; line-height: 68px; letter-spacing: -0.025em; }
+  .hero .display { margin-bottom: 20px; }
+  .hero .lede { max-width: 540px; margin-bottom: 28px; }
+  .section { padding-block: 96px; }
+  .section-head { margin-bottom: 44px; }
+  .section-title { font-size: 40px; line-height: 46px; }
+  .cover { padding-block: 44px; }
+  .cover-grid { gap: 88px; }
+  .steps { column-gap: 56px; }
+  .example { display: grid; grid-template-columns: 0.72fr 1.28fr; gap: 72px; align-items: center; }
+  .example .section-head { margin-bottom: 0; }
+  .fair { padding-block: 96px; }
+  .fair-list { column-gap: 56px; }
+  .biz-grid { grid-template-columns: 1.1fr 0.9fr; gap: 88px; align-items: center; }
+  .who { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+  .end { padding-block: 72px; }
+  .footer-grid { gap: 88px; }
+  .how-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 56px; }
+  .how-step, .how-step:last-child { border-top-color: var(--ink); border-bottom: 0; }
+  .quote-page { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); column-gap: 88px; align-items: start; }
+  .quote-page .page-head { padding-block: 0 48px; }
+  .quote-page .quote-list { padding-top: 0; }
+  .quote-page .after-list { grid-column: 2; }
+}
+
+/* A phone at 400% zoom or turned sideways: the strip is at most 80 px, so the text is not pushed
+   two screens down (DESIGN_SPEC section 5). */
+@media (max-width: 1023px) and (max-height: 420px) {
+  .hero-photo {
+    height: 80px;
+  }
+}
+
+/* Portal screens (T611; WEB-027, WEB-029, DESIGN_SPEC sections 3, 4 and 8, D-4246, D-4252, D-5591):
+   a business, homeowner or owner page extends base.html without site_layout's footer, so a `main`
+   with no `.site-footer` is a portal screen. No template changes: the working area's forms that
+   hold a field, its top-level sections, fact lists and labeled table regions are paper cards (20 px,
+   paper-shadow beside the 1 px line border forced colours keeps); a fieldset is a 12 px inner box;
+   tables are ruled rows; every figure is tabular; a fact list's label takes the small-label weight
+   and tracking without capitals (portal text is read back through innerText, e.g.
+   tests/e2e/pick_flow.spec.ts); the press is the button rule in the motion block. Each rule sits in
+   :where(), so the quote page's own T608 rules still win; none matches a `.rise` card, and there
+   is no entrance motion, lift or arrow here. */
+:where(main:not(:has(.site-footer))) { font-variant-numeric: tabular-nums; }
+:where(main:not(:has(.site-footer)) > :is(form:has(input:not([type="hidden"]), textarea, select), section:not(.card, .night), dl, [role="region"][tabindex="0"]):not(.rise)) { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card); padding: 20px; margin-block: 0 24px; box-shadow: var(--paper-shadow); box-sizing: border-box; }
+:where(main:not(:has(.site-footer)) > :is(form, section, dl):not(.rise)) { max-width: 640px; }
+:where(main:not(:has(.site-footer)) > [role="region"][tabindex="0"]) { padding: 0; }
+:where(main:not(:has(.site-footer)) > :is(form, section, dl)) > :first-child { margin-top: 0; }
+:where(main:not(:has(.site-footer)) > :is(form, section, dl)) > :last-child { margin-bottom: 0; }
+:where(main:not(:has(.site-footer)) fieldset) { margin: 0 0 16px; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--radius-inner); min-inline-size: 0; }
+:where(main:not(:has(.site-footer)) table) { width: 100%; border-collapse: collapse; }
+:where(main:not(:has(.site-footer)) caption) { text-align: left; padding: 12px 16px; font-weight: 700; }
+:where(main:not(:has(.site-footer)) :is(th, td)) { text-align: left; vertical-align: top; padding: 10px 16px; border-top: 1px solid var(--line); }
+:where(main:not(:has(.site-footer)) dt) { font-weight: 600; letter-spacing: 0.05em; }
+:where(main:not(:has(.site-footer)) dd) { margin: 0 0 12px; }
+:where(main:not(:has(.site-footer)) dd + dt) { padding-top: 12px; border-top: 1px solid var(--line); }
+
+/* The three sign-in forms share the same readable, single-column controls. */
+:where(form[action="/h/sign-in"], form[action="/b/sign-in"], form#owner-signin) input:not([type="hidden"]) { display: block; width: 100%; max-width: 100%; }
+form[action="/h/sign-in"] > button { margin-top: 12px; }
+@media (max-width: 767px) {
+  :where(form[action="/h/sign-in"], form[action="/b/sign-in"], form#owner-signin) button { width: 100%; min-height: 44px; }
+  .quote-page .after-list .button { width: 100%; }
+  .es-hero .display { text-wrap: wrap; }
+}
+
+/* A card whose whole area is one link takes paper-lift on hover; a reading card never does (D-4246). */
+@media (hover: hover) {
+  a.card:hover { box-shadow: var(--paper-lift); }
+}
+
+/* All motion (WEB-029, DESIGN_SPEC section 7, D-4246, D-4252), only for those who have not asked
+   for less: the 150 ms button colour fade, the 0.975 press, the arrow's 3 px nudge and a link
+   card's 2 px lift under 350 ms, and the quote page's first-render cards rising 12 px on the
+   spring, about 90 ms apart, the sixth and later sharing the fifth delay, so the last ends by
+   810 ms; a card that takes focus mid-rise stops at rest, so a Tab never scrolls to a moving
+   control (A11Y-005, T608). Transform only; nothing fades. Outside this block nothing moves (A11Y-009). */
+@media (prefers-reduced-motion: no-preference) {
+  button, .button { transition: background-color var(--fade) ease, transform var(--quick) var(--spring); }
+  button:active, .button:active { transform: scale(var(--press)); }
+  .button .arrow { transition: transform var(--quick) var(--spring); }
+  a.card { transition: transform var(--quick) var(--spring), box-shadow var(--quick) ease; }
+  @media (hover: hover) {
+    .button:hover .arrow { transform: translateX(3px); }
+    a.card:hover { transform: translateY(-2px); }
+  }
+  @keyframes rise { from { transform: translateY(12px); } }
+  .rise { animation: rise var(--entrance) var(--spring) 0ms 1 both; }
+  .rise:nth-child(2) { animation-delay: 90ms; }
+  .rise:nth-child(3) { animation-delay: 180ms; }
+  .rise:nth-child(4) { animation-delay: 270ms; }
+  .rise:nth-child(5), .rise:nth-child(n+6) { animation-delay: 360ms; }
+  .rise:focus-within { animation: none; }
+}
+
+/* More contrast asked for (DESIGN_SPEC section 2, D-4252): card, row and section edges take
+   field-edge, ink-soft text takes ink, and every shadow drops. */
+@media (prefers-contrast: more) {
+  :root { --line: var(--field-edge); --ink-soft: var(--ink); }
+  *, *::before, *::after { box-shadow: none !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+
+/* Forced colours drop every fill and shadow: a checkbox or radio goes back to the native control,
+   so its check never vanishes with the fill (DESIGN_SPEC section 6, D-4252). */
+@media (forced-colors: active) {
+  input[type="checkbox"], input[type="radio"] { appearance: auto; }
+}
+
+/* Printed (DESIGN_SPEC :118, D-4252, T611): the quote page (`.quote-page`) and the pick receipt
+   (`#pick-result`) drop the header and its Menu, buttons, forms and footer links and every shadow;
+   text is ink on white, each card keeps its 1 px line border and is never split, and inside a quote
+   card each outside link (ROC, Google, Yelp) prints its own address after it in place of the mark. */
+@media print {
+  body:has(.quote-page, #pick-result) > :is(header, div:has(> .skip-link)),
+  body:has(.quote-page, #pick-result) main :is(form, button, .button, .site-footer) { display: none !important; }
+  body:has(.quote-page, #pick-result), body:has(.quote-page, #pick-result) * { color: var(--ink) !important; background: var(--surface) !important; box-shadow: none !important; }
+  body:has(.quote-page, #pick-result) .card { break-inside: avoid; }
+  .quote .out a[href*="://"]::after { content: " (" attr(href) ")"; display: inline; width: auto; height: auto; margin: 0; border: 0; background: none; clip-path: none; }
+}
+
+/* T992: presentation only, scoped to available quote-page cards (including live imports).
+   Keep the numbered arrival order and existing structured and fallback text. */
+@media screen {
+  #quotes { grid-template-columns: minmax(0, 1fr); }
+  #quotes > li { min-inline-size: 0; }
+  #quotes > li > .quote:not(.gone) {
+    box-sizing: border-box;
+    min-inline-size: 0;
+    gap: 20px;
+    overflow-wrap: anywhere;
+  }
+  #quotes > li > .quote:not(.gone) > .quote-top {
+    display: block;
+    font-size: 18px;
+    line-height: 26px;
+    padding-bottom: 12px;
+  }
+  #quotes > li > .quote:not(.gone) > .card-lines {
+    min-inline-size: 0;
+    line-height: 26px;
+  }
+  #quotes > li > .quote:not(.gone) > .card-lines > li {
+    padding-block: 12px;
+  }
+  #quotes > li > .quote:not(.gone) > .card-lines > li:first-child {
+    padding-top: 0;
+    font-size: 24px;
+    line-height: 30px;
+  }
+  #quotes > li > .quote:not(.gone) > .card-lines > li:last-child {
+    padding-bottom: 0;
+  }
+  #quotes > li > .quote:not(.gone) > .words-panel {
+    padding: 16px;
+  }
+  #quotes > li > .quote:not(.gone) .words-label {
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+  #quotes > li > .quote:not(.gone) .words {
+    font-size: 20px;
+    line-height: 30px;
+  }
+  #quotes > li > .quote:not(.gone) > .pick {
+    min-inline-size: 0;
+    border-top: 1px solid var(--line);
+    padding-top: 16px;
+    gap: 12px;
+  }
+  #quotes > li > .quote:not(.gone) > .pick fieldset {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 12px;
+  }
+  #quotes > li > .quote:not(.gone) > .pick legend {
+    font-weight: 600;
+    max-inline-size: 100%;
+  }
+  #quotes > li > .quote:not(.gone) > .pick fieldset > p:has(> input[type="radio"]) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 10px;
+    padding-block: 8px;
+    border-top: 1px solid var(--line);
+  }
+  #quotes > li > .quote:not(.gone) > .pick input[type="radio"] {
+    margin-top: 5px;
+  }
+  #quotes > li > .quote:not(.gone) > .pick label {
+    min-inline-size: 0;
+    min-block-size: 24px;
+    cursor: pointer;
+  }
+}
