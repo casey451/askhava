@@ -1,0 +1,85 @@
+diff --git a/app/site/templates/site_layout.html b/app/site/templates/site_layout.html
+index 26ce9ac..6d1c03d 100644
+--- a/app/site/templates/site_layout.html
++++ b/app/site/templates/site_layout.html
+@@ -12,7 +12,7 @@
+     mark sits before it, so every footer keeps it (T216, D-4629). -#}
+ {% block banner %}
+ {%- if banner_shown %}
+-<section class="site-banner" aria-label="Site status">
++<section class="site-banner" aria-label="Site status" role="status">
+ <p>Texting is temporarily unavailable. You can still use the chat on this site and your quote page.</p>
+ </section>
+ {%- endif %}
+diff --git a/docs/decisions.md b/docs/decisions.md
+index 6c54da5..c92777d 100644
+--- a/docs/decisions.md
++++ b/docs/decisions.md
+@@ -3238,3 +3238,4 @@ Casey: "make Ask Hava's existing development blueprint as complete, internally c
+ - **D-6337** Question (T925; D-6194 V06; CALL-009, CALL-010, TD-CALL-05): a masked line was opened after a bare finality read. On main the four `v06_*_before_*_assignment` tests failed ("line opened after finality"). Choice: fixed. `calls::api::hold_line_assignments` (new, `app/calls/src/service.rs`) exposes `assign_number`'s pool advisory lock; `picks::settle::line_job_final` takes it, then the job row lock (`jobs::api::lock_for_quote_change`), and answers `is_final`; `open_line` (`release.rs`) and `retry_line` (`settle.rs`) run it and `assign_number` in one transaction, so a cancel or close committed first opens no line and one waiting on the job lock commits after the line and closes it. Line opens take the pool lock, then the job; `calls` still never calls `jobs` (`kit/layers.json`). `routing.rs` unchanged: with no open line `lines_on` gives no read-back or bridge (`no_routing` in each V06 test). The draft's advisory-lock checkpoint stays valid (the worker waits on it before the job lock), so no V06 test changed. Kind: build. Source: T925 run.
+ - **D-6338** Question (T925; D-6194, D-6206): what is pinned, not fixed? Choice: (1) a dispute after a legitimate release leaves the business's re-view open (`v04_claim_before_dispute_policy_pin`); whether a refund or dispute after release ends the view is a product ruling for Casey, not T925's; no refund-after-release pin was added. (2) The release-first orders (`v04_claim_before_*`, `v05_open_before_*`, `v06_retry_assignment_before_*`) passed on main and stay as pins. (3) An emergency job still reads the vault before its claim (D-1564), so a dispute, cancel or close committed before an emergency claim can leave a `vault_read.picks.release` audit row with nothing shown or released. (4) A claim refused for a cancel, close or dispute sends no late-success refund from the claim itself; whether the cancel paths refund that paid, unreleased pick was not checked by T925. (5) The draft's BLOCKED notes stay: the refused status is seeded by SQL (no common public transition), and business-side two-wrong-PIN read-back needs a linked business phone fixture. Kind: build. Source: T925 run.
+ - **D-6339** Question (T925): `scripts/gen_prompts.py --check` failed in pre-hand-in with "T925: stale": T925 cites `app/picks/src/release.rs:608`, `app/picks/src/released_view.rs:91` and `app/calls/src/service.rs:118` by line in `kit/tasks.json`, and the fixes moved those lines. Choice: as D-6299 and D-6318 did, regenerate only the three quoted source lines in `kit/prompts/T925.md` (a shared path); `kit/tasks.json` and every other prompt stay as on main (a full `gen_prompts.py` run would also rewrite about 380 other prompts' stored budgets, which is not this task's). Changed: `kit/prompts/T925.md`, `docs/decisions.md`. Kind: build. Source: T925 worker pre-hand-in.
++- **D-XXXX** Question (T963, D-6333, A11Y-018): how is the site-wide suspension notice announced? Choice: the existing section has `role="status"`; its aria-label, wording, placement and `banner_shown` condition stay unchanged. The served-route tests cover shown, default and cleared states. Kind: build. Source: T963 implementation.
+diff --git a/tests/integration/tests/site_banner_status_role.rs b/tests/integration/tests/site_banner_status_role.rs
+new file mode 100644
+index 0000000..7fd73c1
+--- /dev/null
++++ b/tests/integration/tests/site_banner_status_role.rs
+@@ -0,0 +1,57 @@
++//! T963, D-6333: A11Y-018, WEB-007, J4 step 2. Served site suspension banner; fake data only.
++
++use askhava_catalog::api::load_embedded;
++use askhava_ops::api::{BannerBy, clear_banner, show_banner};
++use askhava_site::api::{SitePages, page_routes};
++use axum::body::{Body, to_bytes};
++use axum::http::{Request, StatusCode};
++use sqlx::PgPool;
++use sqlx::types::Uuid;
++use tower::ServiceExt;
++
++const WORDS: &str = "Texting is temporarily unavailable. You can still use the chat on this site and your quote page.";
++const OWNER: Uuid = Uuid::from_u128(0x963);
++
++/// Read the real public route through the site's router.
++async fn page(pool: &PgPool) -> String {
++    let request = Request::get("/business").body(Body::empty()).expect("request");
++    let response = page_routes(pool.clone(), SitePages::default())
++        .oneshot(request).await.expect("response");
++    assert_eq!(response.status(), StatusCode::OK);
++    let body = to_bytes(response.into_body(), 1 << 21).await.expect("body");
++    String::from_utf8(body.to_vec()).expect("utf8")
++}
++
++/// Assert the status role and unchanged label and copy on the banner itself.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn a11y_018_served_banner_has_status_role_and_unchanged_copy(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    load_embedded(&mut db).await.expect("catalog");
++    let now = "2026-11-30T19:00:00Z".parse().expect("time");
++    assert!(show_banner(&mut db, BannerBy::Owner(OWNER), now).await.expect("show"));
++    let html = page(&pool).await;
++    let (opening, rest) = html.split_once("<section class=\"site-banner\"").expect("banner").1.split_once('>').expect("tag");
++    assert!(opening.split_whitespace().any(|a| a == "role=\"status\""), "role on banner");
++    assert!(opening.contains("aria-label=\"Site status\""));
++    let contents = rest.split_once("</section>").expect("closing tag").0;
++    assert_eq!(contents.trim(), format!("<p>{WORDS}</p>"));
++    assert_eq!(html.matches("class=\"site-banner\"").count(), 1);
++}
++
++/// Default and cleared state serve the same page with no banner or banner copy.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn a11y_018_banner_absent_before_show_and_after_clear(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    load_embedded(&mut db).await.expect("catalog");
++    let now = "2026-11-30T19:00:00Z".parse().expect("time");
++    let later = "2026-11-30T19:01:00Z".parse().expect("time");
++    let before = page(&pool).await;
++    assert!(!before.contains("class=\"site-banner\""));
++    assert!(!before.contains(WORDS));
++    assert!(show_banner(&mut db, BannerBy::Owner(OWNER), now).await.expect("show"));
++    assert!(page(&pool).await.contains(WORDS));
++    assert!(clear_banner(&mut db, OWNER, later).await.expect("clear"));
++    let after = page(&pool).await;
++    assert!(!after.contains("class=\"site-banner\""));
++    assert!(!after.contains(WORDS));
++}

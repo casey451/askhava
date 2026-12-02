@@ -1,0 +1,319 @@
+--- /dev/null
++++ b/app/server/tests/sentinel.rs
+@@ -0,0 +1,280 @@
++//! T966 (split from T120, D-6334); TD-PRIV-02, TD-PRIV-13; PRIV-005/006/016/017/019/028;
++//! D-3891, D-3892, D-5709, D-5876. Fake data only.
++//! Forced panic through assembled router; recording AI transport uses public scrub/gate APIs
++//! because the served intake route does not call AI at this stage (D-3844).
++use std::sync::{Arc, Mutex, PoisonError};
++
++use askhava_ai::api::{
++    AiConfig, Endpoint, Fault, IntakeCall, OpenTrades, Origin, Reply, Transport, read_intake,
++};
++use askhava_core::api::{Environment, MIGRATOR, Redacted, json_layer, sentry_options};
++use askhava_privacy::api::{InboundWords, NewContact, Vault, read_inbound_for, store_contact};
++use askhava_server::{RouterParts, build_router};
++use axum::{
++    Router,
++    body::{Body, to_bytes},
++    http::{Request, StatusCode, header},
++    routing::get,
++};
++use base64::{Engine as _, engine::general_purpose::STANDARD};
++use secrecy::SecretString;
++use sentry::integrations::tracing::ErrorLayer;
++use sentry::{Client, Envelope, Hub, SentryFutureExt, Transport as SentryTransport};
++use serde_json::{Value, json};
++use sqlx::{Connection, PgPool, types::Uuid};
++use tower::ServiceExt;
++use tracing_subscriber::{Layer as _, filter::LevelFilter, layer::SubscriberExt};
++
++const NAME: &str = "Zelda Canary";
++const PHONE: &str = "+19285550199";
++const EMAIL: &str = "canary@example.invalid";
++const STREET: &str = "12 Test St";
++const RAW: &str =
++    "Zelda Canary at 12 Test St, canary@example.invalid, +1 928 555 0199: kitchen sink leaks";
++
++/// Detect clear spellings without putting contact values into a failure message.
++fn clean(text: &str) -> bool {
++    let lower = text.to_lowercase();
++    let compact: String = lower.chars().filter(|c| c.is_ascii_alphanumeric()).collect();
++    [
++        "zelda",
++        "canary",
++        NAME,
++        PHONE,
++        EMAIL,
++        STREET,
++        "12 test st",
++        "12+test+st",
++        "12%20test%20st",
++        "9285550199",
++        "555-0199",
++        "555 0199",
++        "555.0199",
++        "5550199",
++    ]
++    .iter()
++    .all(|s| {
++        let folded = s.to_lowercase();
++        let joined: String = folded.chars().filter(|c| c.is_ascii_alphanumeric()).collect();
++        let hex = |value: &str| value.bytes().map(|b| format!("{b:02x}")).collect::<String>();
++        !lower.contains(&folded)
++            && !compact.contains(&joined)
++            && !lower.contains(&hex(s))
++            && !lower.contains(&hex(&folded))
++            && !compact.contains(&hex(s))
++            && !compact.contains(&hex(&folded))
++            && !text.contains(&STANDARD.encode(s))
++    })
++}
++
++/// Plant each field into the actual captured surface, never into production or its output.
++fn surface_controls(text: &str) {
++    assert!(!text.is_empty(), "empty capture");
++    assert!(clean(text), "sentinel leaked");
++    for field in [NAME, PHONE, EMAIL, STREET] {
++        let hex = field.bytes().map(|b| format!("{b:02x}")).collect::<String>();
++        let split = field.chars().map(|c| c.to_string()).collect::<Vec<_>>().join(" | ");
++        for planted in [field.to_owned(), hex, STANDARD.encode(field), split] {
++            assert!(!clean(&format!("{text}\n{planted}")), "planted leak missed");
++        }
++    }
++    assert!(clean(&format!("{text}\nkitchen sink leaks")), "harmless contrast");
++}
++
++/// The detector itself must recognize each fake detail and allow innocent job words.
++#[test]
++fn td_priv_02_sentinel_detector_controls() {
++    for s in [
++        NAME,
++        PHONE,
++        EMAIL,
++        STREET,
++        RAW,
++        "928-555-0199",
++        "12%20Test%20St",
++        "Zel da",
++        "928 | 555 | 0199",
++        "12 | Test | St",
++    ] {
++        assert!(!clean(s), "planted positive missed");
++    }
++    assert!(clean("Kitchen sink leaks"));
++}
++
++/// In-memory JSON log and Sentry envelope capture, like sentinel_db_logs.rs.
++#[derive(Clone, Default)]
++struct Sink(Arc<Mutex<Vec<u8>>>);
++impl Sink {
++    /// Copies the captured text after the request.
++    fn text(&self) -> String {
++        String::from_utf8_lossy(&self.0.lock().unwrap_or_else(PoisonError::into_inner)).into_owned()
++    }
++}
++impl std::io::Write for Sink {
++    /// Captures writer output.
++    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
++        self.0
++            .lock()
++            .unwrap_or_else(PoisonError::into_inner)
++            .extend_from_slice(buf);
++        Ok(buf.len())
++    }
++    /// Flushes an in-memory writer.
++    fn flush(&mut self) -> std::io::Result<()> {
++        Ok(())
++    }
++}
++impl SentryTransport for Sink {
++    /// Captures the envelope instead of using a network transport.
++    fn send_envelope(&self, envelope: Envelope) {
++        envelope.to_writer(self.clone()).expect("envelope");
++    }
++}
++
++/// A test-only handler, holding all four Redacted values, with a panic payload never read by the app.
++async fn panics() -> &'static str {
++    let held = [NAME, PHONE, EMAIL, STREET].map(Redacted::new);
++    tracing::info!(contact = ?held, "test contact held");
++    panic!("test-only forced panic: {held:?}");
++}
++
++/// TD-PRIV-13: caught panic generates a real stub event and JSON log, neither contains contact data.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn td_priv_13_caught_panic_keeps_contact_out_of_log_and_sentry(pool: PgPool) {
++    let (log, envelopes) = (Sink::default(), Sink::default());
++    let mut options = sentry_options(
++        "https://fakepublic@example.invalid/1".parse().expect("dsn"),
++        Environment::Ci,
++    );
++    options.transport = Some(Arc::new(Arc::new(envelopes.clone())));
++    let hub = Arc::new(Hub::new(
++        Some(Arc::new(Client::with_options(options))),
++        Arc::default(),
++    ));
++    let writer = log.clone();
++    let subscriber = tracing_subscriber::registry()
++        .with(json_layer(move || writer.clone()))
++        .with(ErrorLayer::new().with_filter(LevelFilter::ERROR));
++    let _guard = tracing::subscriber::set_default(subscriber);
++    let routes = Router::new().route("/__sentinel_panic", get(panics));
++    let app = build_router(pool, routes, RouterParts::from((None, None, None, None)));
++    let response = app
++        .oneshot(
++            Request::get("/__sentinel_panic")
++                .header(header::HOST, "askhava.test")
++                .body(Body::empty())
++                .expect("request"),
++        )
++        .bind_hub(Arc::clone(&hub))
++        .await
++        .expect("response");
++    assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
++    assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
++    let bytes = to_bytes(response.into_body(), 1 << 20).await.expect("body");
++    assert!(bytes.is_empty(), "panic body must be empty");
++    assert!(hub.client().expect("client").flush(None));
++    assert_panic_captures(&log.text(), &envelopes.text());
++}
++
++/// Prove the expected event, top-level JSON schema and planted leaks on both real captures.
++fn assert_panic_captures(logged: &str, sent: &str) {
++    assert!(
++        logged.contains("a request handler panicked"),
++        "missing panic log"
++    );
++    assert!(
++        sent.contains("a request handler panicked"),
++        "missing Sentry panic event"
++    );
++    assert!(clean(logged) && clean(sent), "sentinel leaked");
++    surface_controls(logged);
++    surface_controls(sent);
++    for line in logged.lines() {
++        let value: Value = serde_json::from_str(line).expect("one JSON object per log line");
++        assert!(value.get("message").is_some() && value.get("level").is_some());
++    }
++}
++
++/// Recording transport with the valid reply shape used in inbound_scrub_context.rs.
++#[derive(Default)]
++struct Recording(Mutex<Vec<String>>);
++impl Transport for Recording {
++    /// Records exactly the outbound AI request and returns a fixed stand-in response.
++    async fn post(&self, _: Endpoint, _: &str, _: Uuid, body: &Value) -> Result<Reply, Fault> {
++        self.0.lock().expect("recording").push(body.to_string());
++        let fields = json!({"trade":"plumbing_repair","trade_confidence":0.9,"job_type":"leak repair",
++            "job_type_confidence":0.8,"emergency":false,"urgent":false,"language":"en","major":false,"missing_info":[]});
++        Ok(Reply {
++            body: json!({"id":"msg_fake120","stop_reason":"end_turn",
++            "content":[{"type":"text","text":fields.to_string()}]}),
++            request_id: Some("req_fake120".to_owned()),
++        })
++    }
++}
++
++/// Uses a fake key to seal the real sentinel contact; no clear values returned by SQL.
++async fn contact(pool: &PgPool) -> (Vault, Uuid) {
++    let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
++    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava");
++    let vault = Vault::new(&key(0x31), &key(0x41), &url).expect("vault");
++    let new = NewContact {
++        name: Some(SecretString::from(NAME)),
++        phone: Some(SecretString::from(PHONE)),
++        email: Some(SecretString::from(EMAIL)),
++        address: Some(SecretString::from(STREET)),
++        onsite_contact: None,
++    };
++    let mut db = pool.acquire().await.expect("db");
++    let id = store_contact(&mut db, &vault, &new).await.expect("contact");
++    (vault, id)
++}
++
++/// TD-PRIV-02: contact-aware intake scrub feeds the actual gated AI transport, not a hand-built prompt.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn td_priv_02_ai_request_contains_only_scrubbed_job_words(pool: PgPool) {
++    let (vault, id) = contact(&pool).await;
++    let mut db = pool.acquire().await.expect("db");
++    let words = InboundWords {
++        emergency: &[],
++        opt_out: &["stop"],
++        help: &["help"],
++        start: &["start"],
++    };
++    let mut tx = db.begin().await.expect("tx");
++    let read = read_inbound_for(&mut tx, &vault, id, RAW, &words)
++        .await
++        .expect("scrub");
++    tx.rollback().await.expect("rollback");
++    assert!(clean(read.text.as_str()), "scrub leaked a detail");
++    let open = OpenTrades::new([("plumbing_repair".to_owned(), vec!["Leak repair".to_owned()])]);
++    let call = IntakeCall {
++        subject: Uuid::from_u128(120),
++        origin: Origin::Text,
++        text: &read.text,
++        open: &open,
++    };
++    let recording = Recording::default();
++    read_intake(
++        &mut db,
++        &recording,
++        &AiConfig::from_pairs([]).expect("config"),
++        Environment::Dev,
++        &call,
++    )
++    .await
++    .expect("reading");
++    let requests = recording.0.lock().expect("recording");
++    assert_eq!(
++        requests.len(),
++        1,
++        "the transport must actually be exercised"
++    );
++    assert!(
++        requests[0].contains("kitchen sink leaks"),
++        "job words missing"
++    );
++    assert!(clean(&requests[0]), "AI request leaked contact detail");
++    surface_controls(&requests[0]);
++}
++// The stage-5 served intake router has no AI client seam; the preceding test drives the
++// authorized public scrub/gate/transport path separately, as inbound_scrub_context.rs does.
+--- a/app/server/Cargo.toml
++++ b/app/server/Cargo.toml
+@@ -51,6 +51,8 @@
+ # The paused clock for the request time-limit tests (T286, D-1870).
+ tokio = { workspace = true, features = ["test-util"] }
+ tower = { workspace = true }
++sentry = { workspace = true }
++tracing-subscriber = { workspace = true }
+ 
+ [lints]
+ workspace = true
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -902,6 +902,7 @@
+  "jiff",
+  "rustls",
+  "secrecy",
++ "sentry",
+  "serde",
+  "serde_json",
+  "sha1",
+@@ -912,6 +913,7 @@
+  "tower",
+  "tower-http 0.7.1",
+  "tracing",
++ "tracing-subscriber",
+ ]
+ 
+ [[package]]
+--- a/docs/decisions.md
++++ b/docs/decisions.md
+@@ -3242,3 +3242,4 @@
+ - **D-6342** Question (plan change, December 1, 2026; number reserved by the runner CLI; Fable's ruling on PLAN-WEBCHAT; D-6304, D-6333, D-6334, D-6341): how are CR-WEBCHAT W01–W08 closed? Choice: the 19 reds on main 3cb8aef are fixed in stage 6 as Gate C blockers ahead of T950, T299 and T943 by T975 (W01–W03, 0226), T976 (W04–W05, 0227; Q1 A: non-portable chat bound on first admitted POST to the ChatCsrf digest, expiry 1h unverified/24h verified, cookie loss or portal-session token change starts a new chat; Q2 A: 10 new sessions per trusted IP per clock hour and 10 pre-code turns per session lifetime, missing IP refused only in live, one shared non-live bucket), T980 (W06, refuse over 1,000 characters, accept the 1,000 boundary), T977 (W07, owner-set codes in a businesses registry, 0228, unknown becomes web), T981 (owner settings page and signup registry check), T978 (W08, carrier entry only) and T979 (served proof, no unregistered source remains); no legacy repair task because nothing is deployed before Gate C. Stage-6 migrations move to 0229–0237; stage 5 work and checkpoint order are unchanged, T550/T125 report W01–W08 open and uncertified. Kind: plan. Source: docs/handoff/drafts/PLAN-WEBCHAT/RULINGS.md; docs/handoff/drafts/CR-WEBCHAT/CR-WEBCHAT-findings.md; docs/handoff/drafts/TESTS-WEBCHAT/run-results-on-main.txt.
+ - **D-6343** Question (plan change, December 2, 2026; number reserved by the runner CLI; D-6040, D-6117, D-6225, D-6239, D-6295): ChatGPT's PF-NEXT8N pre-flight (`docs/handoff/drafts/PF-NEXT8N/PF-NEXT8N-review.md`) of T749, T876, T896, T897, T930, T931, T932 and T933 found N01 to N10 (T749 OK); its PLAN-8N turned them into acceptance amendments (`docs/handoff/drafts/PLAN-8N/`). What changes? Choice (Fable, on Casey's delegation, `docs/handoff/drafts/PLAN-8N/RULINGS.md`): the seven tasks get proof-only acceptance additions and keep all existing assertions; T896 keeps D-6040's fresh-read checkpoint, and the post-read pause/re-time residual (it can end a pick, never charge one) goes to stage-6 Gate C review; T930 maps templates by actual producer, with Account owner-only and targeted kinds kept on their existing paths; T932 counts missing digits but gives read-back only on a second counted Try with entered wrong digits, and binds the parent before any contact read without an early or false `call_start` (advisory lock on the parent SID, or a claim removed on any pre-Dial failure); N10's five-second residual stays as D-6295 accepted it. Opus review (money, privacy) fixes on T932: the parent claim is never a `call_start` or fee-bearing row and a crash leaves none (rollback or bounded lease), the advisory lock is released before the connection returns to the pool, and missing-then-wrong on the second counted Try qualifies for read-back by intent (D-6295). No new task, owns or dependency. Kind: plan. Source: the review, PLAN-8N and the rulings named above.
+ - **D-6355** Question (plan change, December 2, 2026; number reserved by the runner CLI; D-6209, D-6334): ChatGPT's TESTS-23 wrote the privacy-sentinel tests ahead for T966 to T969 (D-6334's sentinel split). How are they used? Choice: filed under `docs/handoff/drafts/TESTS-23/` as `.txt` copies and wired as acceptance pointers (D-6209). The overseer ran them on main with D-6334: `tsc` fails only on the predicted missing T967 exports (`j2_full`, `j3.runSentinelJourney`, `j4`); eslint's 13 errors are mostly unsafe-argument errors on those unresolved imports, to recheck at claim; the Rust file is unrun because it needs T966's dev-dependencies. The drafts' T967 integration notes are proposals; the goal, acceptance and TD rows win. Reason: every failure is on the predicted missing seam, so the drafts are fit as pointers. Changed: `kit/tasks.json`, the four prompts, `docs/decisions.md`. Kind: plan. Source: `docs/handoff/drafts/TESTS-23/TESTS-23-HANDOFF.md`; `docs/handoff/drafts/TESTS-23/t23-overseer-check.txt`.
++- **D-6367** Question (T966, provisional number for overseer): Choice: copy TESTS-23 sentinel unchanged and add the two workspace dev dependencies only; lockfile membership updated. Build and test validation pending.
