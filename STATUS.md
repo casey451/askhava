@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T16:01:55Z by runner 2ac6fdc052e1 (actions).
+Updated 2026-12-02T16:18:40Z by runner 46747774fa66 (actions).
 
 **Building: T924 in progress since 15:30Z; 754 of 920 done; week 79% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 754 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T924 claimed 15:30Z, lease until 18:46Z; lane 2: T877 claimed 15:35Z, lease until 19:01Z
+- **Lane:** lane 1: T924 claimed 15:30Z, lease until 19:18Z; lane 2: T877 claimed 15:35Z, lease until 19:01Z
 - **Week:** 79% used, 35.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:01Z, 0 min before this update
+- **Last run:** 16:02Z, 16 min before this update
 - **Keeper:** last ran 15:00Z, next wake 15:20Z
 
 ## Needs attention
@@ -44,7 +44,6 @@ Updated 2026-12-02T16:01:55Z by runner 2ac6fdc052e1 (actions).
 | T920 | e2e harness: a fake business sending number for the keyed we | done | 1 | 59 min | 18:22Z |  |
 | T824 | intake: "Close which?" expires 24 hours after it was asked | done | 1 | 73 min | 17:47Z |  |
 | T902 | runner (harness): the gate skips the auto-merge wait when th | done | 1 | 46 min | 16:30Z |  |
-| T862 | privacy: the email she types in her own conversation is kept | check_failed | 4 | 58 min | 16:14Z |  |
 
 ### Plan and harness merges on main
 - 04:27Z Plan: IMPL-D parts 2-3 pointers (D-6376); T932 close-on-drop lock guard (D-6377) (#1691)
@@ -106,7 +105,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T924 (lease until 2026-12-02T18:46:46Z)
+- T924 (lease until 2026-12-02T19:18:39Z)
 - lane 2: T877 (lease until 2026-12-02T19:01:55Z)
 
 ## Last usage reading
