@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-02T21:54:27Z by runner fdba2ecd95be (actions).
+Updated 2026-12-02T21:54:44Z by runner fdba2ecd95be (actions).
 
-**Building: T956 in progress since 20:57Z; 757 of 920 done; week 82% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T936 in progress since 21:40Z; 757 of 920 done; week 82% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 757 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T956 claimed 20:57Z, lease until 00:21Z; lane 3: T936 claimed 21:40Z, lease until 00:41Z
+- **Lane:** lane 3: T936 claimed 21:40Z, lease until 00:41Z
 - **Week:** 82% used, 29.4M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 21:52Z, 1 min before this update
 - **Keeper:** last ran 21:36Z, next wake 21:56Z
@@ -39,6 +39,7 @@ Checks: failure, Lint and slow tests: success, Python: success, Coverage: succes
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T956 | Stand-ins (harness): fake Verify email and attempt evidence | MERGE_PENDING | 1 | 56 min | 21:54Z |  |
 | T864 | intake: web dispatch after the code through ZIP, the replaye | MERGE_PENDING | 1 | 91 min | 21:27Z |  |
 | T746 | server and portals: the business's Quote page and Confirm pa | done | 1 | 100 min | 20:24Z |  |
 | T877 | privacy: the update address can come from the web chat (sour | done | 3 | 62 min | 20:17Z | review_missing on 21ab5add33ef (D-3728): not proven reviewed or worker-made / (b) 21ab5add33ef Move claude/task/T877-upd |
@@ -122,8 +123,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T956 (lease until 2026-12-03T00:21:17Z)
+- nothing
 - lane 3: T936 (lease until 2026-12-03T00:41:55Z)
 
 ## Last usage reading
-- {"task": "T864", "at": "2026-12-02T21:27:41Z", "output_tokens": 59587, "cache_read_input_tokens": 11075568, "cache_creation_input_tokens": 222057, "input_tokens": 242}
+- {"task": "T956", "at": "2026-12-02T21:54:24Z", "input_tokens": 132, "cache_read_input_tokens": 2808196, "cache_creation_input_tokens": 149996, "output_tokens": 37818}
