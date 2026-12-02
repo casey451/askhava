@@ -135779,8 +135779,8 @@
     "T326",
     "T586"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 0,
+   "status": "BLOCKED",
+   "attempts": 1,
    "slug": "call-turn-binding",
    "type": "build",
    "stage": "5",
@@ -135792,10 +135792,6 @@
     6367,
     6368
    ],
-   "wip_claim": {
-    "attempt": 1,
-    "remote_sha": ""
-   },
    "progress": [
     {
      "at": "2026-12-02T03:04:28Z",
@@ -135826,6 +135822,43 @@
      "at": "2026-12-02T03:46:04Z",
      "attempt": 1,
      "note": "fix round: lock-leak finding is a PLAN GAP outside ownership; done: D-6364 and doc wording corrected; next: checks; tests: not run; turns: 14"
+    }
+   ],
+   "reason": "plan gap reported: PLAN GAP: outside ownership: app/core/src/db.rs, app/server/src/inbound_voice.rs\nThe parent-CallSid advisory lock (app/calls/src/models.rs lock_parent) leaks when a turn future is dropped (request timeout or Twilio hangup); D-6343 Q4/N08 require release on every path or a PLAN GAP. No fix inside T932's owned files: vault read refuses inside a transaction, calls only gets a borrowed PgConnection, a claim row needs a marker table (forbidden). Fix needs an after_release hook running pg_advisory_unlock_all() in app/core/src/db.rs::app_pool, or close_on_drop() in app/server/src/inbound_voice.rs, pl; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T932 --plan-fix D-### --reason \"...\"` (D-2859)",
+   "last_failure": "PLAN GAP: outside ownership: app/core/src/db.rs, app/server/src/inbound_voice.rs\nThe parent-CallSid advisory lock (app/calls/src/models.rs lock_parent) leaks when a turn future is dropped (request timeout or Twilio hangup); D-6343 Q4/N08 require release on every path or a PLAN GAP. No fix inside T932's owned files: vault read refuses inside a transaction, calls only gets a borrowed PgConnection, a claim row needs a marker table (forbidden). Fix needs an after_release hook running pg_advisory_unlock_all() in app/core/src/db.rs::app_pool, or close_on_drop() in app/server/src/inbound_voice.rs, plus a bounded lock wait (lock_timeout) in models.rs. Reviewer 2 confirmed the plan gap. Also: task is over the 450-line budget (about 574 lines, D-6367); overseer should raise budget.lines.",
+   "plan_gap": {
+    "at": "2026-12-02T03:56:42Z",
+    "problems": [
+     "outside ownership: app/core/src/db.rs, app/server/src/inbound_voice.rs"
+    ],
+    "paths": [
+     "app/core/src/db.rs",
+     "app/server/src/inbound_voice.rs"
+    ]
+   },
+   "history": [
+    {
+     "attempt": 1,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 163,
+     "head_sha": "a5c8cfb5d531c48d39ddf3aac02ef64e2931e003",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-02T03:00:26Z",
+     "ended_at": "2026-12-02T03:56:42Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 8143584,
+       "turns": 82
+      },
+      "reviewer": {
+       "tokens": 1544573,
+       "turns": 31
+      }
+     }
     }
    ],
    "wip": {
@@ -137801,12 +137834,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T891",
-   "at": "2026-12-02T02:12:10Z",
-   "output_tokens": 50904,
-   "input_tokens": 218,
-   "cache_read_input_tokens": 5190639,
-   "cache_creation_input_tokens": 214183
+   "task": "T932",
+   "at": "2026-12-02T03:56:42Z",
+   "input_tokens": 222,
+   "output_tokens": 91926,
+   "cache_creation_input_tokens": 281147,
+   "cache_read_input_tokens": 9314862
   },
   "source": "session_reading 2026-12-02T02:55:59Z (week)",
   "by_task": {
@@ -147042,17 +147075,27 @@
    },
    "T932": {
     "estimated_bytes": 167049,
-    "estimated_tokens": 479112
+    "estimated_tokens": 479112,
+    "usage_counting": "message_id",
+    "input_tokens": 222,
+    "output_tokens": 91926,
+    "cache_creation_input_tokens": 281147,
+    "cache_read_input_tokens": 9314862,
+    "worker_tokens": 8143584,
+    "worker_turns": 82,
+    "reviewer_tokens": 1544573,
+    "reviewer_turns": 31,
+    "last_model": "claude-opus-5-5"
    }
   },
   "windows": {
    "five_hour": {
     "start": "2026-12-02T00:12:05Z",
-    "tokens": 3693342
+    "tokens": 4998123
    },
    "week": {
     "start": "2026-11-26T20:01:04Z",
-    "tokens": 92327891
+    "tokens": 93632672
    }
   },
   "session_reading": {
@@ -147063,7 +147106,7 @@
    }
   }
  },
- "updated_at": "2026-12-02T03:57:27Z",
+ "updated_at": "2026-12-02T03:58:07Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
