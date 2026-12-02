@@ -1,0 +1,6 @@
+{% extends "site_layout.html" %}
+{% block title %}Sign in to your business account{% endblock %}
+{% block content %}
+<h1>Sign in to your business account</h1>
+<p><a href="{{ sign_in_route }}">Sign in</a> to see this page.</p>
+{% endblock %}
