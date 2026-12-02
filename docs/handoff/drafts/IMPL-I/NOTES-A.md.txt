@@ -1,0 +1,58 @@
+# IMPL-I-A — T873 / T874 handoff (partial; not release-ready)
+
+## Disposition
+
+- T873: PLAN GAP, no patch. Stop before implementing against an acceptance test that requires the downstream wiring outside T873 ownership. No T873 changes included.
+- T874: candidate patch on the exact provided snapshot with `T864-dependency.patch` applied; not compiled or run against PostgreSQL. Do not mark done or merge until the overseer runs the gates.
+
+## T873 — PLAN GAP
+
+PLAN GAP: app/intake/src/web_dispatch.rs:29–36 (T864; full screen/timing/choice dispatch is T858), app/intake/src/order_dispatch.rs:315–324 (T864/T858; outside T873's allowed BankTurn::Safety and hold_911 hunks). Amend T873's ahead-test acceptance to exercise its transport-neutral seams directly, reserving full page dispatch assertions for T858, or assign and sequence the necessary dispatch wiring explicitly. Do not move the full dispatcher into service.rs to evade ownership.
+
+Evidence after applying the supplied T864 patch:
+
+- `grep -n 'page_steps\|later steps belong to T858' app/intake/src/{web_dispatch,order_dispatch}.rs`: web_dispatch calls page_steps; order_dispatch.rs:315 says "Page steps end at the coverage line; later steps belong to T858." Its match at lines 320–324 only handles the first description, ZIP, and trade check. It returns early on waiting_safe or told. No safety screen runs there.
+- `docs/handoff/drafts/TESTS-8/web_timing_safety.rs.txt:143–156`: every page helper calls `web_dispatch`, not T873's new seam. `:244–273` expects that dispatcher to record a hazard hold and process SAFE; `:352–365` expects ZIP to lead into How Soon and answer 4 into a date; `:370–400` expects dispatch to offer night zero/positive choice. Merely adding T873's service functions and migration cannot cause that existing dispatcher to call them. The final comments explicitly defer bank safety, choice release, and alert retry tests. T873 goal names T858 as the consumer and limits changes in order_dispatch to the bank hold and its caller.
+- Smallest plan change: direct unit/integration proofs of each T873 page seam (including authorization, no outbox/email, SAFE, beep, timing, choice, guarded text and retry) in T873; preserve the existing end-to-end assertions as T858 acceptance tests. Alternatively supply a compatible dispatcher predecessor with appropriate ownership. No assertion has been removed or weakened in the repository.
+- D-6145's emergency.rs fixture-only changes are authorized but not applied because this task is stopped. The test file, migration, handler registration, guarded text paths and retry implementation remain outstanding. Changed lines: 0/550. No T873 tests executed.
+
+## T874 — implementation candidate
+
+Owned files: `app/intake/src/conversation.rs`, `app/intake/src/order.rs`, `tests/integration/tests/web_last_question.rs`. Shared: `app/intake/src/api.rs`, `app/intake/CLAUDE.md`, `app/intake/NOTES.md`, `docs/architecture.md`, and eleven `.sqlx/query-*.json` files. No decision hunk or T864 dependency hunk is included. Three owned files; production owned change 186 lines (insertions + deletions), plus 148 changed lines versus the ahead-written test (83 additions, 65 deletions), total 334/450 after excluding copied identical test lines. Shared documentation/API/SQL metadata excluded from owned budget. This is a candidate, not two independent Opus approvals.
+
+### Design
+
+Reuse `routing::{Sink, ToOutbox, ToPage}`, `handlers::page_reply`, `models::lock_homeowner`, `models::release_state`, `due_to_ask`, existing rendering and consent guard through `queue_body`, existing age cancel/purge/audit, and `take_name_address` unchanged. Both name/address paths write the same marker in their delivery transaction; only `ask_last_with` enforces the once-per-request check. Page age stop does not queue an SMS and maps refusal to no page reply while preserving the stop, as the draft's D-5982/D-5997 refusal behavior specifies. New contact equality checks reject a mismatched contact before a destructive stop or marker. Name/address state and property reads are rechecked under the homeowner lock. Existing public text signatures and existing text tests are unchanged. No T924-specific API was needed for these seams; integration against merged T924 remains unverified.
+
+### Ahead tests and requirements
+
+All six ahead-written tests are included. 43 assert/assert_eq invocations before and after. No intentional changes to expected outputs. Static SQL macros replace runtime SQL; nullable choice/address are required non-null, preserving existing typed assertions. `chat_contact` replaces the raw fixture lookup. `job_of` accepts the already-existing job from verified T864 replay rather than falsely insisting on a second creation; a refusal still fails. These are fixture/query corrections, not relaxed behavioral assertions.
+
+| Test | Requirement / proof |
+|---|---|
+| last_question_waits_for_area_and_is_once | INT-027, INT-049, TXT-034: area gate, one marker, no duplicate delivery/outbox |
+| name_address_reask_writes_each_marker | INT-027, D-5997: re-ask marker each time, no SMS |
+| wrong_session_leaves_question_due | CON-005, TXT-034: refusal writes no marker and valid retry succeeds |
+| answer_is_vault_only | INT-027, PRIV-001, PRIV-028: invalid address refused, vault-only storage, contact reference, no plaintext leakage/outbox |
+| teen_stop_closes_without_text_or_purge | INT-038: adult/third-person controls, teen close and cancellation/audit, property retained |
+| child_stop_purges_even_if_page_refused | INT-038, PRIV-007, D-5982/D-5997: purge, cancellation, audit, consent retained, no SMS even if reply refused |
+
+### Static self-review (not independent Opus)
+
+- Fixed: unauthorized recipient/contact check before age close/purge and name/address marker. Wrong session on the name/address ask rolls back the marker. Once-only check uses the existing homeowner row lock. Re-asks deliberately do not use the once-only condition. Page delivery never uses the outbox sink. Address handling unchanged and uses the existing vault. No new money, date arithmetic, Unicode or template parser; existing behavior reused.
+- Important open security boundary: the age-stop draft explicitly expects the destructive stop to commit for a same-contact request even when its page delivery session is refused. This API is for already authenticated dispatch callers, NOT a raw public HTTP entry point. T864 web_dispatch verifies conversation/session/contact; T858 must maintain that gate before invoking age stop. If that precondition is not guaranteed, reject at ingress. The test deliberately passes another session to simulate refusal. Do not expose this helper to an arbitrary session/contact supplied by a client.
+- Open concurrency proof: homeowner locking serializes duplicate last questions. Existing dispatch takes conversation then homeowner; the shared text age stop takes homeowner before close/update. Review lock ordering in the composed T858/carrier flow against T924, including concurrent consent handover/retention. Not tested with real concurrent sessions; don't assert deadlock freedom. Existing age detection, Spanish rendering, SAFE and consent helpers were reused rather than duplicated. Verify no new regression in old carrier tests.
+- The SQLx metadata entries are locally derived from the exact SQL, migration schema and existing SQLx 0.9 metadata shape (including expression origins and nullability); hashes/text checked, not obtained from PostgreSQL Describe. Regenerate/compare `cargo sqlx prepare --workspace -- --all-targets` before merge. Every added query is in the patch's new `.sqlx` files, with its exact text. The existing global outbox count metadata was reused. Rustfmt/clippy may find formatting or lint issues; this is not a green handoff.
+
+### Decision entry proposal (append at end of decisions.md; allocate ID centrally)
+
+T874 — D-5989/D-5997: use the existing generic sink and a single name/address marker implementation. A direct page re-ask marks each delivered ask, while the final-question caller retains the locked once-per-request gate. The page age stop shares the text stop's close, cancel, purge and audit; a refused page reply returns None and does not undo an otherwise authenticated child-safety stop. Caller authenticates session/contact before entering this destructive seam. No customer copy or vault storage changes.
+
+### Checks actually run
+
+- `git apply --check T864-dependency.patch` against supplied snapshot: PASS; applied and committed only in scratch as dependency base.
+- `git apply --check T874.patch` against dependency base: PASS. Reverse apply checks also PASS. `git diff --check`: PASS.
+- Python static checks: ahead-test assert/assert_eq invocation counts 43 / 43; new SQLx metadata SHA-256 and literal query matching PASS; all static query texts in new test match a metadata file.
+- Not run: Cargo/Rust compiler, rustfmt, clippy, SQLx prepare/describe, PostgreSQL migrations/tests, smoke, prehandin, Ally, code-docs check, coverage, independent reviewer rounds. Cargo/rustfmt/psql executables absent in this environment. No live providers or production actions. The supplied dependency's 16/16 dispatch and 886 intake test passes are reported by the brief, not rerun here.
+
+Overseer next: apply T864 dependency first (or use matching merged base), then T874 patch; regenerate SQLx metadata on migrated PG16; run `cargo fmt --check`, `cargo test -p askhava-integration --test web_last_question`, `cargo test -p askhava-intake`, clippy, full smoke/prehandin/Ally and two independent reviews. Resolve T873's test/wiring ownership before resuming it. This package is intentionally partial.
