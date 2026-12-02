@@ -744,9 +744,21 @@ fn v03_phone_shaped_boundaries() {
         "Zelda 12 Test St 555\u{2011}0142",
         "Zelda 12 Test St 928\u{2010}555\u{2014}0142",
         "Zelda 12 Test St 928\u{2212}555\u{2003}0142",
+        "Zelda 12 Test St \u{669}\u{662}\u{668}-\u{665}\u{665}\u{665}-\u{660}\u{661}\u{664}\u{662}",
+        "Zelda 12 Test St \u{ff19}\u{ff12}\u{ff18}-\u{ff15}\u{ff15}\u{ff15}-\u{ff10}\u{ff11}\u{ff14}\u{ff12}",
+        "Zelda 12 Test St 928\u{200b}555\u{200b}0142",
+        "Zelda 12 Test St 928\u{2012}555\u{2012}0142",
+        "Zelda 12 Test St 555\u{2015}0142",
+        "Zelda 12 Test St \u{96f}\u{968}\u{96e} \u{96b}\u{96b}\u{96b} \u{966}\u{967}\u{96a}\u{968}",
     ] {
         assert!(phone_shaped(phone), "missed {phone}");
     }
+}
+
+/// V03: a house number, unit, ZIP or ZIP+4, in any script or joiner, is never phone-shaped.
+#[test]
+fn v03_phone_shaped_keeps_addresses() {
+    use askhava_privacy::api::phone_shaped;
     for address in [
         "12 Test St Apt 123 86403-1234",
         "12 Test St 86403 1234",
@@ -762,6 +774,8 @@ fn v03_phone_shaped_boundaries() {
         "12 Test St Unit 12\u{a0}86403\u{2013}1234",
         "12 Test St\u{a0}86403\u{2212}1234",
         "Zelda 12 Test St 928,555,0142",
+        "\u{ff11}\u{ff12} Test St Unit \u{ff11}\u{ff12} 86403",
+        "12 Test St Unit 12\u{200b} 86403\u{2012}1234",
     ] {
         assert!(!phone_shaped(address), "flagged {address}");
     }
