@@ -22,6 +22,7 @@ The layer-5 crate for masked calls between a homeowner and the business she conn
 - PIN prompts, code call, safety switch and call, Casey's bridge: `tests/integration/tests/voice_calls.rs` (`td_call_06_*`, `td_call_09_*`, `td_txt_09_*`, `ops_028_*`). Never add a `url` to `dial_twiml`'s `Number` or a `Play` to a prompt.
 - The safety voice call switch is stored append-only (`calls.safety_switch`, latest row in force, none is off) and read through `SafetySwitch::turn_on` with `SAFETY_CONDITIONS`, so it never reads on without a stored approval and every CALL-022 item; a refusal stores nothing: `tests/integration/tests/safety_switch.rs` (`td_call_26_*`).
 - A safety-call key whose step fails is queued (`calls.safety_key_retry`, IDs only) or redirected back at most 3 times, never only logged (CON-035, D-4051): `tests/integration/tests/safety_key_retry.rs`.
+- A parent CallSid binds to one line for good, no contact is read before the binding check, and a call asked for a PIN never takes the single-own-line shortcut (missing digits count, never read back): `tests/integration/tests/call_turn_binding.rs` (T932, D-6364, D-6365).
 - A "Link this phone" action links only a live, unused pending link of the acting person's own business, a member's phone stays out of the sender directory until the owner approves it, and every refusal changes nothing (CALL-011, CALL-012, BIZ-033, D-3675): `tests/integration/tests/link_by_action.rs`.
 
 ## Detail

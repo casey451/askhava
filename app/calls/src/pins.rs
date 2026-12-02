@@ -22,6 +22,16 @@
 //! the insert that records the try, Twilio's resend of that turn reads the stored line back, never
 //! a newly chosen one, and [`voice_confirm`] connects only that line, only while it is still open on
 //! the call's pool number and still the caller's business's (CALL-005, CALL-002, D-2201).
+//!
+//! T932 (D-6225, D-6295, D-6343): a parent CallSid binds to the first line it dials, for good.
+//! Every bridge and read-back takes the session-level advisory lock of the parent CallSid
+//! (`models::lock_parent`, a bounded try-lock that hangs up when held, released on every returned
+//! path; a dropped turn's connection is closed by the voice route, D-6377)
+//! and checks `calls.call_start` before any contact read: a call started on another line hangs
+//! up with nothing read, and a replayed first turn re-bridges only its own line while that line
+//! is open. A signed Try (`try_no >= 1`) is PIN-required: no single-own-line shortcut, missing
+//! digits are a counted wrong try (deduped by (CallSid, try) like entered ones) and never read
+//! back; `call_start` stays the real dial record.
 
 use askhava_adapters::api::PoolNumber;
 use askhava_privacy::api::{
@@ -41,8 +51,8 @@ use sqlx::{Connection, PgConnection};
 use crate::handlers::{DIALED_STATUS_PATH, dial_twiml};
 use crate::models::{self, CallsError, TryKey};
 use crate::routing::{
-    Answer, Attestation, CallTurn, IncomingCall, JobPin, Party, READBACK_AFTER, RoutedLine, Step,
-    TRIES_PER_DAY, answer_for, lines_on, party_of, route_with,
+    Attestation, CallTurn, IncomingCall, JobPin, Party, READBACK_AFTER, RoutedLine, Step,
+    TRIES_PER_DAY, lines_on, party_of, pin_alert, route_rule,
 };
 
 /// How many PINs one assignment draws before it gives up (CALL-003, D-1755).
@@ -268,9 +278,14 @@ pub async fn voice_turn_reporting(
     now: Timestamp,
 ) -> Result<VoiceReply, CallsError> {
     let party = party_of(db, vault, v.call.caller).await?;
-    let judged = judged_count(db, keys, (party, v), now).await?;
+    let started = models::call_start(db, v.call_sid).await?.map(|(l, _)| l);
+    let required = v.try_no >= 1;
+    if let (Some(line), false) = (started, required) {
+        return connect(db, vault, (keys, status_url), (party, v), line, now).await;
+    }
+    let judged = judged_count(db, keys, (party, v), started, now).await?;
     if let Some(line) = judged.bound {
-        return read_back_bound(db, vault, (party, v.call.pool_number), line).await;
+        return read_back_bound(db, vault, (party, v), line).await;
     }
     let turn = CallTurn {
         attestation: v.attestation,
@@ -278,8 +293,11 @@ pub async fn voice_turn_reporting(
         tries_today: judged.before,
         entered: v.entered,
     };
-    let answer = answer_for(db, vault, (party, v.call.pool_number), turn, judged.fresh).await?;
-    reply(db, vault, (keys, status_url), (party, v), answer, now).await
+    let (step, first) = step_for(db, (party, v.call.pool_number), (turn, required)).await?;
+    if step == Step::HangUp && judged.fresh {
+        pin_alert(db, first).await?;
+    }
+    reply(db, vault, (keys, status_url), (party, v), step, now).await
 }
 
 /// How one turn was judged (SEC-017, CALL-025, CALL-005, D-2201).
@@ -295,11 +313,14 @@ struct Judged {
 /// The day's count this turn is judged on, whether it is a new turn, and the line its read-back
 /// named: the recorded count and line for a repeated (CallSid, try); else today's count, and for a
 /// wrong PIN the count before this try after counting it once, with the read-back line chosen
-/// before the row is written stored in that same row (SEC-017, CALL-025, CALL-005, D-2201).
+/// before the row is written stored in that same row (SEC-017, CALL-025, CALL-005, D-2201). A
+/// signed Try (`try_no >= 1`) is PIN-required: missing digits are counted once too, and a call
+/// already started on line `started` reads back no other line (D-6295, D-6343).
 async fn judged_count(
     db: &mut PgConnection,
     keys: &VoiceKeys<'_>,
     (party, v): (Party, &VoiceCall<'_>),
+    started: Option<Uuid>,
     now: Timestamp,
 ) -> Result<Judged, CallsError> {
     let digest = caller_digest(keys.id_secret, keys.version, v.call.caller);
@@ -310,9 +331,8 @@ async fn judged_count(
         day: arizona_day(now),
     };
     let id = (v.call_sid, i16::from(v.try_no));
-    if v.entered.is_some()
-        && let Some(before) = models::call_try(db, id).await?
-    {
+    let required = v.try_no >= 1;
+    if required && let Some(before) = models::call_try(db, id).await? {
         let bound = readback_line(db, id).await?;
         return Ok(judged(before, false, bound));
     }
@@ -322,19 +342,19 @@ async fn judged_count(
         fresh: true,
         bound: None,
     };
-    let Some(_) = v.entered else {
+    if !required {
         return Ok(fresh);
-    };
+    }
     let turn = CallTurn {
         attestation: v.attestation,
         tries_call: v.try_no.saturating_sub(1),
         tries_today: today,
         entered: v.entered,
     };
-    let step = step_for(db, (party, v.call.pool_number), turn).await?;
+    let (step, _) = step_for(db, (party, v.call.pool_number), (turn, true)).await?;
     let line = match step {
         Step::Connect(_) | Step::Refuse | Step::AskPin => return Ok(fresh),
-        Step::ReadBack(line) => Some(line),
+        Step::ReadBack(line) => Some(line).filter(|l| started.is_none_or(|s| s == *l)),
         Step::WrongPin | Step::HangUp => None,
     };
     count_once(db, &key, id, line).await
@@ -434,17 +454,37 @@ async fn still_bound(
 
 /// The read-back of the bound `line` (a new turn or Twilio's resend of it): its homeowner's first
 /// name and street while the line is still open on `number` and the caller's business's; else the
-/// PIN prompt, never another line's words (CALL-005, D-026, D-2201).
+/// PIN prompt, never another line's words (CALL-005, D-026, D-2201). Under the parent CallSid's
+/// lock, a call already started on another line hangs up before any read (D-6343).
 async fn read_back_bound(
     db: &mut PgConnection,
     vault: &Vault,
-    (party, number): (Party, &str),
+    (party, v): (Party, &VoiceCall<'_>),
     line: Uuid,
 ) -> Result<VoiceReply, CallsError> {
     let Party::Business(business) = party else {
         return Ok(VoiceReply::HangUp);
     };
-    let Some(routed) = still_bound(db, (business, number), line).await? else {
+    if !models::lock_parent(db, v.call_sid).await? {
+        return Ok(VoiceReply::HangUp);
+    }
+    let reply = read_back_locked(db, vault, (business, v), line).await;
+    models::unlock_parent(db, v.call_sid).await?;
+    reply
+}
+
+/// [`read_back_bound`] under the parent CallSid's lock (CALL-005, D-2201, D-6343).
+async fn read_back_locked(
+    db: &mut PgConnection,
+    vault: &Vault,
+    (business, v): (Uuid, &VoiceCall<'_>),
+    line: Uuid,
+) -> Result<VoiceReply, CallsError> {
+    let started = models::call_start(db, v.call_sid).await?;
+    if started.is_some_and(|(s, _)| s != line) {
+        return Ok(VoiceReply::HangUp);
+    }
+    let Some(routed) = still_bound(db, (business, v.call.pool_number), line).await? else {
         return Ok(VoiceReply::AskPin);
     };
     let words = read_for_readback(db, vault, routed.homeowner)
@@ -458,36 +498,36 @@ fn count(n: i16) -> u8 {
     u8::try_from(n.clamp(0, i16::from(TRIES_PER_DAY))).unwrap_or(TRIES_PER_DAY)
 }
 
-/// The routing step for `turn` on the stored PINs, reading nothing from the vault.
+/// The routing step for `turn` on the stored PINs (`required`: a signed Try, D-6295), reading
+/// nothing from the vault, with the number's first open line (the hang-up alert's subject).
 async fn step_for(
     db: &mut PgConnection,
     (party, number): (Party, &str),
-    turn: CallTurn,
-) -> Result<Step, CallsError> {
+    (turn, required): (CallTurn, bool),
+) -> Result<(Step, Option<Uuid>), CallsError> {
     let stored = lines_on(db, number).await?;
     let lines: Vec<_> = stored.iter().map(|(l, _)| *l).collect();
-    let pin_of = |l: &crate::routing::RoutedLine| stored.iter().find(|(s, _)| s.line == l.line)?.1;
-    Ok(route_with(party, &lines, turn, pin_of))
+    let pin_of = |l: &RoutedLine| stored.iter().find(|(s, _)| s.line == l.line)?.1;
+    let step = route_rule(party, &lines, (turn, required), pin_of);
+    Ok((step, lines.first().map(|l| l.line)))
 }
 
-/// The webhook's reply for `answer`; a connect dials (CALL-002, D-1836). A read-back reaches here
-/// only when no line was bound to the try (the pool changed between the step and the answer), so
-/// nothing is read back and the caller is asked for the PIN (CALL-005, D-2201).
+/// The webhook's reply for `step`; a connect dials (CALL-002, D-1836). A read-back reaches here
+/// only when no line was bound to the try (the pool changed between the judging and this step, or
+/// the call already started on another line), so nothing is read back and the caller is asked for
+/// the PIN (CALL-005, D-2201, D-6343).
 async fn reply(
     db: &mut PgConnection,
     vault: &Vault,
     keys: (&VoiceKeys<'_>, &str),
     (party, v): (Party, &VoiceCall<'_>),
-    answer: Answer,
+    step: Step,
     now: Timestamp,
 ) -> Result<VoiceReply, CallsError> {
-    Ok(match answer {
-        Answer::ReadBack(..) => VoiceReply::AskPin,
-        Answer::Step(Step::Connect(line)) => {
-            connect(db, vault, keys, (party, v), line, now).await?
-        }
-        Answer::Step(Step::AskPin | Step::WrongPin) => VoiceReply::AskPin,
-        Answer::Step(Step::HangUp | Step::Refuse | Step::ReadBack(_)) => VoiceReply::HangUp,
+    Ok(match step {
+        Step::Connect(line) => connect(db, vault, keys, (party, v), line, now).await?,
+        Step::AskPin | Step::WrongPin | Step::ReadBack(_) => VoiceReply::AskPin,
+        Step::HangUp | Step::Refuse => VoiceReply::HangUp,
     })
 }
 
@@ -547,16 +587,43 @@ pub async fn voice_confirm_reporting(
 
 /// Dials the homeowner of `line` from its pool number and stores the call's start once per
 /// parent CallSid (CALL-002, FEE-022, D-1836). The homeowner herself calling is not dialled: no
-/// business phone number is stored where `calls` can read it (D-2093).
+/// business phone number is stored where `calls` can read it (D-2093). A parent CallSid binds to
+/// one line for good: under its advisory lock (taken before any contact read, released on every
+/// returned path; held past its 2 s bound, the turn hangs up, D-6377), a call already started on
+/// another line hangs up with nothing read, and a replay re-bridges its own line only while that
+/// line is open (SEC-017, CALL-008, D-3527, D-6225).
 async fn connect(
     db: &mut PgConnection,
     vault: &Vault,
-    (keys, status_url): (&VoiceKeys<'_>, &str),
+    keys: (&VoiceKeys<'_>, &str),
     (party, v): (Party, &VoiceCall<'_>),
     line: Uuid,
     now: Timestamp,
 ) -> Result<VoiceReply, CallsError> {
     if matches!(party, Party::Homeowner(_)) {
+        return Ok(VoiceReply::HangUp);
+    }
+    if !models::lock_parent(db, v.call_sid).await? {
+        return Ok(VoiceReply::HangUp);
+    }
+    let reply = connect_locked(db, vault, keys, v, line, now).await;
+    models::unlock_parent(db, v.call_sid).await?;
+    reply
+}
+
+/// [`connect`] under the parent CallSid's lock: the binding is checked before the contact read,
+/// and the start is stored only once the dial is built, so a failure before the dial stores no
+/// start and a replay keeps the first start's time (FEE-022, D-1836, D-6343).
+async fn connect_locked(
+    db: &mut PgConnection,
+    vault: &Vault,
+    (keys, status_url): (&VoiceKeys<'_>, &str),
+    v: &VoiceCall<'_>,
+    line: Uuid,
+    now: Timestamp,
+) -> Result<VoiceReply, CallsError> {
+    let started = models::call_start(db, v.call_sid).await?;
+    if started.is_some_and(|(s, _)| s != line) {
         return Ok(VoiceReply::HangUp);
     }
     let lines = lines_on(db, v.call.pool_number).await?;
@@ -578,7 +645,13 @@ async fn connect(
     else {
         return Ok(VoiceReply::HangUp);
     };
-    models::insert_call_start(db, v.call_sid, line, now).await?;
+    if !models::insert_call_start(db, v.call_sid, line, now).await?
+        && models::call_start(db, v.call_sid)
+            .await?
+            .is_none_or(|(s, _)| s != line)
+    {
+        return Ok(VoiceReply::HangUp);
+    }
     Ok(VoiceReply::Dial(twiml))
 }
 
