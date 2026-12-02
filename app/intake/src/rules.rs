@@ -14,7 +14,6 @@
 //! the under-18 check ([`age_stop`], INT-038) and the name-and-address split (INT-027).
 
 use askhava_messaging::api::Language;
-use askhava_privacy::api::phone_shaped;
 use jiff::{SignedDuration, Timestamp};
 
 /// The CON-031 consent text's template ID (`messaging` templates).
@@ -415,13 +414,11 @@ pub use crate::age::{AgeStop, age_stop};
 
 /// Splits the raw name-and-address answer (INT-027): the name is the words before the first one
 /// that holds a digit, the street address is the rest from that word. `None` when no word holds a
-/// digit (no street number), or when the answer holds a phone-shaped run
-/// (`privacy::api::phone_shaped`: a callback number would be sealed as the address and shown to
-/// the released business; PICK-023, PRIV-020, D-6194 V03), so the question is asked again. The
-/// caller keeps both in the vault only (D-146).
+/// digit or a phone-shaped run holds (`privacy::api::phone_shaped`, PICK-023, PRIV-020, D-6194
+/// V03), so the question is asked again. The caller keeps both in the vault only (D-146).
 #[must_use]
 pub fn split_name_address(raw: &str) -> Option<(String, String)> {
-    if phone_shaped(raw) {
+    if askhava_privacy::api::phone_shaped(raw) {
         return None;
     }
     split_address_for_screen(raw)
