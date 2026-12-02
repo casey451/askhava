@@ -1,0 +1,133 @@
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -29,7 +29,7 @@
+   actions: read
+ env:
+   # Incremental artifacts are not reused across runs and bloat the cache; Cargo.toml [profile.dev] sets
+-  # debug = "line-tables-only" to keep the cached target small (D-693).
++  # debug = false and strip = "debuginfo" keep the cached target small (D-6075).
+   CARGO_INCREMENTAL: "0"
+   CARGO_TERM_COLOR: always
+   # The Rust test names (libtest substring filters) that run in "Lint and slow tests" instead of Checks (D-3142):
+@@ -37,7 +37,8 @@
+   # tests (about 65 s). Both jobs run the same `cargo test --workspace --locked` (same feature unification);
+   # Checks passes `--skip` for each filter and the other job passes the filters, so every test runs in exactly
+   # one of them (tests/test_ci_workflow.py).
+-  SPLIT_TESTS: "_cannot_be_forged_outside_ td_ai_03_"
++  # Trial: redistribute security, privacy and fee tests to the existing parallel job.
++  SPLIT_TESTS: "_cannot_be_forged_outside_ td_ai_03_ td_sec_ td_priv_ td_fee_"
+ jobs:
+   checks:
+     name: "Checks"
+@@ -270,6 +271,16 @@
+           # Restored on every run, saved only on main (D-2782): a branch's entry is readable by that branch
+           # alone, and each one (about 1.5 GB) pushed main's entries out of the 10 GB cache.
+           save-if: ${{ github.ref == 'refs/heads/main' }}
++
++      - name: Record Rust cache and runner shape
++        if: steps.changes.outputs.rust == 'true'
++        env:
++          CACHE_HIT: ${{ steps.rust-cache.outputs.cache-hit }}
++        run: |
++          printf 'rust_cache_hit=%s\n' "$CACHE_HIT"
++          nproc
++          free -m
++          df -h .
+ 
+       - name: Prebuilt tools (cargo-audit, cargo-deny) from pinned musl release tarballs (D-693)
+         if: steps.changes.outputs.rust == 'true'
+@@ -348,13 +359,17 @@
+         run: |
+           if [ -f Cargo.toml ]; then
+             # The binaries' own dependency graph builds with the lockfile (D-481, D-488).
+-            cargo build -p askhava-server --locked
++            echo "CI_BUILD_SERVER_START $(date -u +%FT%TZ)"
++            time cargo build -p askhava-server --locked
++            echo "CI_TEST_COMPILE_START $(date -u +%FT%TZ)"
++            time cargo test --workspace --locked --no-run --timings
++            echo "CI_TEST_EXEC_START $(date -u +%FT%TZ)"
+             # Every test binary is still built here (the named mutants below reuse them); the SPLIT_TESTS
+             # tests are skipped here and run in "Lint and slow tests".
+             read -ra filters <<< "$SPLIT_TESTS"
+             skip=()
+             for filter in "${filters[@]}"; do skip+=(--skip "$filter"); done
+-            cargo test --workspace --locked -- "${skip[@]}"
++            time cargo test --workspace --locked -- "${skip[@]}"
+           fi
+ 
+       - name: Named mutants of the files this change touches (scripts/run_named_mutants.py, D-481)
+@@ -473,6 +488,16 @@
+           cache-directories: target/tests/trybuild
+           save-if: ${{ github.ref == 'refs/heads/main' }}
+ 
++      - name: Record Rust cache and runner shape
++        if: steps.changes.outputs.rust == 'true'
++        env:
++          CACHE_HIT: ${{ steps.rust-cache.outputs.cache-hit }}
++        run: |
++          printf 'rust_cache_hit=%s\n' "$CACHE_HIT"
++          nproc
++          free -m
++          df -h .
++
+       - name: The cache keeps target/tests/trybuild (a cold pass costs 400 s more without it, D-488)
+         if: steps.rust-cache.outputs.cache-hit == 'true' && hashFiles('tests/security/ui/*.rs') != ''
+         run: |
+@@ -516,7 +541,7 @@
+         run: |
+           if [ -f Cargo.toml ]; then
+             read -ra filters <<< "$SPLIT_TESTS"
+-            cargo test --workspace --locked -- "${filters[@]}"
++            time cargo test --workspace --locked -- "${filters[@]}"
+           fi
+ 
+   python:
+@@ -561,8 +586,8 @@
+   coverage:
+     name: "Coverage"
+     runs-on: ubuntu-24.04
+-    # 40, not 25: a full instrumented rebuild plus the llvm-cov report ran past 25 and cancelled a passing run (D-4969).
+-    timeout-minutes: 40
++    # D-4969 raised 25 to 40; run 46691473251 still hit 40. Preserve the full measurement.
++    timeout-minutes: 60
+     services:
+       postgres:
+         image: postgres:16@sha256:1beaa3084eee2676f20a9cd9928f0bf2c5bf674f8e49f81017912183d377c61c
+@@ -641,6 +666,7 @@
+           for f in $(ls migrations/*.sql | sort); do psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f "$f"; done
+ 
+       - name: Rust build cache (separate from Checks, as the nightly builds its own target dir, D-693)
++        id: rust-cache
+         if: steps.changes.outputs.rust == 'true'
+         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+         with:
+@@ -648,6 +674,16 @@
+           key: ${{ env.NIGHTLY }}
+           workspaces: ". -> target/llvm-cov-target"
+           save-if: ${{ github.ref == 'refs/heads/main' }}
++
++      - name: Record Rust cache and runner shape
++        if: steps.changes.outputs.rust == 'true'
++        env:
++          CACHE_HIT: ${{ steps.rust-cache.outputs.cache-hit }}
++        run: |
++          printf 'rust_cache_hit=%s\n' "$CACHE_HIT"
++          nproc
++          free -m
++          df -h .
+ 
+       - name: Measuring toolchain and cargo-llvm-cov 0.9.1 (pinned nightly, pinned musl tarball)
+         if: steps.changes.outputs.rust == 'true'
+@@ -682,9 +718,11 @@
+ 
+       - name: Branch coverage (cargo llvm-cov on the pinned nightly)
+         if: steps.changes.outputs.rust == 'true'
++        env:
++          RUST_TEST_THREADS: "8"  # Trial only: keep only if paired full-coverage runs prove faster.
+         run: |
+           # The two trybuild drivers are left out: their .stderr files are tied to the stable rustc (D-488).
+-          cargo "+$NIGHTLY" llvm-cov --workspace --locked --branch --json --summary-only \
++          time cargo "+$NIGHTLY" llvm-cov --workspace --locked --branch --json --summary-only \
+             --exclude askhava-security --exclude askhava-recovery-tests \
+             --ignore-filename-regex '(/tests/|/bin/)' --output-path "$RUNNER_TEMP/coverage.json"
+ 

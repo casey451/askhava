@@ -5,6 +5,7 @@
     The pause screen asks the same question once after a pause past 14 days. No homeowner detail. -#}
 {% block title %}{% if left %}You've left {{ name }}{% else if leaving %}Leave {{ name }}{% else %}You've been paused for over 2 weeks{% endif %}{% endblock %}
 {% block main %}
+<link rel="stylesheet" href="/static/portals/forms.css">
 {% if left %}
 <h1 id="left" tabindex="-1" autofocus>You've left {{ name }}</h1>
 <p>Your quotes are withdrawn and your team is signed out. We've removed your saved payment cards. You won't get any more job cards.</p>

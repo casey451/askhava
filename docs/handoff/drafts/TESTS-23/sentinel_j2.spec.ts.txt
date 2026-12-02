@@ -1,0 +1,18 @@
+// T968, TD-PRIV-02; PRIV-005/006/016/017/019/020/028; D-3891, D-3892, D-6334. Fake data only.
+import { test } from "./fixtures";
+import { captureControls, detectorControls, runSentinel } from "./sentinel_helpers";
+// BLOCKED on T967: export the shared full journey adapter from the landed j2_full helper.
+import { runSentinelJourney } from "./j2_full";
+
+test("TD-PRIV-02 J2 detector positive and harmless controls", () => {
+  detectorControls();
+});
+
+test("TD-PRIV-02 T967 bounded process capture controls", async () => {
+  await captureControls();
+});
+
+test("TD-PRIV-02 J2 full served journey, pre-release and closing privacy scans", async ({ page, browser, control }) => {
+  test.setTimeout(900_000);
+  await runSentinel("J2", page, browser, control, runSentinelJourney);
+});

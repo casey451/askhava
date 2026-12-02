@@ -152,6 +152,7 @@ function keyedEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
     ASKHAVA_TWILIO_VERIFY_BASE_URL: `http://127.0.0.1:${String(STAND_IN_PORT)}/twilio`,
     ASKHAVA_MASKED_POOL_SIZE: "1",
     ASKHAVA_MASKED_NUMBERS: "+15005550100",
+    ASKHAVA_BUSINESS_NUMBER: "+12025550199", // T920, D-6317: fake; texting off until the owner's switch
     VAULT_KEY: secrets.vaultKey,
     VAULT_INDEX_KEY: secrets.vaultIndexKey,
     ASKHAVA_ADAPTER_MODE_STRIPE: "stand_in",

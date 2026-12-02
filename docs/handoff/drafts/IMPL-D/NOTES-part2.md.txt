@@ -1,0 +1,40 @@
+# IMPL-D part 2 — static handoff
+
+**Not a merge approval.** All patches independently target the supplied `repo/`; apply in separate task branches. No Cargo/rustfmt/PostgreSQL/installed Playwright dependencies available. No test results claimed from this run. Shared decisions use provisional D-XXXX. Incomplete tasks are explicitly flagged.
+
+## T877
+
+Implementation candidate. Budget 200; five ahead-written tests copied unchanged. Offline query metadata is mechanically derived from the existing identical upsert description with the new text bind, NOT produced by cargo sqlx prepare; regenerate and verify before merge. Predicted: sealed store, replacement, source constraint and rollback vectors pass; compilation and PostgreSQL tests not run.
+
+Files:
+  - `app/privacy/src/update_email.rs`: 40 changed lines
+  - `app/privacy/src/api.rs`: 2 changed lines
+  - `migrations/0220_privacy_update_email_web_chat.sql`: 5 changed lines
+  - `.sqlx/query-f7d952ea919b9bff3a1f6b93a6b27c1c3ba3414c6f2a418c06d44cd5da1fe113.json`: 19 changed lines
+  - `tests/integration/tests/update_email_web_chat.rs`: 220 changed lines (test file; copied baseline excluded, adaptations noted separately)
+  - `docs/architecture.md`: 2 changed lines
+  - `app/privacy/CLAUDE.md`: 2 changed lines
+  - `docs/decisions.md`: 2 changed lines
+
+Changed lines outside listed test files (new/adapted test lines additionally count against budget): **72** (includes shared docs/cache; copied test exemption only, adaptations separately described). `git apply --check`: PASS
+
+## T880
+
+Implementation candidate. Budget 40 excluding ahead-written lines per D-6239. The actual exports in app/privacy/src/api.rs match both new reader names; existing reader scan predicates are unchanged. Predicted: new planted tests and whole-repo scan pass. Rust test not run.
+
+Files:
+  - `tests/security/tests/vault_readers.rs`: 50 changed lines (test file; copied baseline excluded, adaptations noted separately)
+  - `docs/decisions.md`: 2 changed lines
+
+Changed lines outside listed test files (new/adapted test lines additionally count against budget): **2** (includes shared docs/cache; copied test exemption only, adaptations separately described). `git apply --check`: PASS
+
+## T851
+
+**INCOMPLETE — test-first patch only, not acceptance-ready.** Budget 600 excluding copied test lines. The supplied signup implementation now saves fixture review links. Existing draft still has reported lint errors and blocked steps, plus the closing log proof is missing and the second journey does not run its own four closing checks. PLAN GAP candidate: tests/e2e/fixtures.ts:38 and tests/e2e/keyed.ts:19 — no log access exposed in these inspected interfaces; establish an owned, fake-only log capture seam if no supported one exists. No assertion weakened; no seeded workaround. Predicted full journey result unknown; do not claim green. Typecheck, lint, Playwright not run.
+
+Files:
+  - `tests/e2e/j2_full.ts`: 402 changed lines (test file; copied baseline excluded, adaptations noted separately)
+  - `tests/e2e/j2_full.spec.ts`: 18 changed lines (test file; copied baseline excluded, adaptations noted separately)
+  - `docs/decisions.md`: 2 changed lines
+
+Changed lines outside listed test files (new/adapted test lines additionally count against budget): **2** (includes shared docs/cache; copied test exemption only, adaptations separately described). `git apply --check`: PASS

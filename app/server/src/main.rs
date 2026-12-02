@@ -2,7 +2,8 @@
 //!
 //! Installs the TLS provider, refuses to start on bad settings (SEC-002),
 //! starts the JSON log, builds the router over the app pool (with the test-control routes only in a
-//! `test-control` build, SEC-035) (each request queues its request-log
+//! `test-control` build, SEC-035; its clock, taken once, times the router's business pages and
+//! webhooks, D-5836) (each request queues its request-log
 //! line, OPS-011; Twilio's inbound-text and status webhooks once `ASKHAVA_PUBLIC_BASE_URL` is
 //! set, SEC-016, T241; the page pick's code keys once the vault keys are set, D-1516; Stripe's
 //! webhook and the release once `ASKHAVA_STRIPE_WEBHOOK_SECRET` is set, T254; every request under
@@ -24,8 +25,10 @@
 use std::future::IntoFuture;
 use std::io;
 use std::net::Ipv4Addr;
+use std::sync::Arc;
 
-use askhava_core::api::TestControl;
+use askhava_core::api::{Clock, TestControl};
+use askhava_server::business_leave_routes::card_detach;
 use askhava_server::help_forms::help_mail;
 use tokio::net::TcpListener;
 
@@ -63,17 +66,13 @@ async fn main() -> io::Result<()> {
     askhava_server::catalog_start::store_catalog(&pool).await?;
     let control =
         TestControl::from_settings(&settings, std::env::vars()).map_err(io::Error::other)?;
-    let webhooks = askhava_server::webhooks(&settings, pool.clone(), std::env::vars())?;
-    let voice = askhava_server::voice_hooks(&settings, webhooks.as_ref(), std::env::vars())?;
-    let pick_keys = askhava_server::pick_code_keys(&settings, std::env::vars())?;
-    let stripe =
-        askhava_server::release_sink::stripe_webhook(&settings, pool.clone(), std::env::vars())?;
+    let clock = control.clock();
+    let hooks = served_hooks(&settings, &pool, &clock)?;
     let limit = askhava_server::request_timeout::RequestTimeout::from_settings(&settings);
-    let hooks = (webhooks, voice, pick_keys, stripe);
     let statics = askhava_server::static_files::StaticRoot::from_settings(&settings);
     let parts = business_parts(&settings, &pool, vault, (hooks, limit, statics).into())?;
     let watch = askhava_server::liveness::watch_web(pool.clone(), liveness_limit()?);
-    let app = askhava_server::build_router(pool, control.router(), parts);
+    let app = askhava_server::build_router_with_clock(pool, control.router(), parts, clock);
     let serve = axum::serve(
         listener,
         app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
@@ -83,6 +82,25 @@ async fn main() -> io::Result<()> {
         served = serve.into_future() => served,
         failed = watch => Err(failed),
     }
+}
+
+/// The webhooks, voice hooks, pick code keys and Stripe hooks, the webhooks and Stripe hooks on
+/// `clock`, `control.clock()` taken once: the test-control clock in a `test-control` build, the
+/// system clock in the release build, so inbound texts, calls, picks and releases there keep
+/// business time with the worker (SEC-035, D-5836).
+fn served_hooks(
+    settings: &askhava_core::api::Settings,
+    pool: &sqlx::PgPool,
+    clock: &Arc<dyn Clock>,
+) -> io::Result<askhava_server::Hooks> {
+    use askhava_server::{pick_code_keys, release_sink, voice_hooks, webhooks_with_clock};
+    let vars = std::env::vars;
+    let webhooks = webhooks_with_clock(settings, pool.clone(), vars(), Arc::clone(clock))?;
+    let voice = voice_hooks(settings, webhooks.as_ref(), vars())?;
+    let pick_keys = pick_code_keys(settings, vars())?;
+    let stripe =
+        release_sink::stripe_webhook_with_clock(settings, pool.clone(), vars(), Arc::clone(clock))?;
+    Ok((webhooks, voice, pick_keys, stripe))
 }
 
 /// `server rotate-keys` or `server retire-index-version <version>` over one app-role connection,
@@ -112,7 +130,7 @@ fn liveness_limit() -> io::Result<askhava_server::liveness::LivenessLimit> {
 /// T261), the step-up page's Verify part (T364), the quote page's update keys (T729), the homeowner sign-in's Verify part (T307), the web chat's code-step keys (T489) and the
 /// site pages' settings (T102) with the business number for the business page's WEB-024 line
 /// (T769, D-4931) and the homeowner number with the Gate C launch date for the home pages' texting
-/// number (T725, WEB-017, D-4709) and the owner reports' settings (T305, D-5775) and the Get help answer email's key (T309) and the main number its callers' greeting needs (T688, CALL-020); each errors as its own builder does, naming a key, never a value.
+/// number (T725, WEB-017, D-4709) and the owner reports' settings (T305, D-5775) and the Get help answer email's key (T309) and the main number its callers' greeting needs (T688, CALL-020), with [`with_report_and_detach`]'s two parts; each errors as its own builder does, naming a key, never a value.
 fn business_parts(
     settings: &askhava_core::api::Settings,
     pool: &sqlx::PgPool,
@@ -144,7 +162,7 @@ fn business_parts(
     let quote_keys = askhava_server::quote_page_keys(settings, std::env::vars())?;
     let reports = askhava_server::owner_reports::ReportSettings::from_settings(settings)
         .map_err(io::Error::other)?;
-    Ok(parts
+    Ok(with_report_and_detach(settings, parts)?
         .with_sign_in(signin)
         .with_sign_up(signup)
         .with_step_up(step_up)
@@ -162,13 +180,21 @@ fn business_parts(
         .with_chat_codes(chat)
         .with_site_pages(pages.with_business_number(number))
         .with_environment(settings.environment())
-        .with_secret_report(askhava_server::owner_tools::SecretReport::from_settings(
-            settings,
-            std::env::vars(),
-        ))
         .with_report_settings(reports)
         .with_owner_flag_limits(settings.owner_flag_limits())
         .with_main_number(settings.main_number().map(str::to_owned)))
+}
+
+/// `parts` with the owner health page's secret report (T304, OPS-008) and the leave button's
+/// Stripe card detach (T734, BIZ-051, D-5930).
+fn with_report_and_detach(
+    settings: &askhava_core::api::Settings,
+    parts: askhava_server::RouterParts,
+) -> io::Result<askhava_server::RouterParts> {
+    let report =
+        askhava_server::owner_tools::SecretReport::from_settings(settings, std::env::vars());
+    let detach = card_detach(settings, std::env::vars())?;
+    Ok(parts.with_secret_report(report).with_card_detach(detach))
 }
 
 /// Applies every pending migration over `ASKHAVA_MIGRATION_DATABASE_URL`, never the app
