@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T11:10:24Z by runner 7defeb2e1b5a (actions).
+Updated 2026-12-02T11:41:45Z by runner 7defeb2e1b5a (actions).
 
 **Building: T862 in progress since 10:48Z; 752 of 910 done; week 78% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 752 of 910 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T862 claimed 10:48Z, lease until 14:10Z
+- **Lane:** lane 1: T862 claimed 10:48Z, lease until 14:41Z
 - **Week:** 78% used, 38.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:08Z, 1 min before this update
+- **Last run:** 11:10Z, 31 min before this update
 - **Keeper:** last ran 10:20Z, next wake 10:40Z
 
 ## Needs attention
@@ -47,7 +47,6 @@ Updated 2026-12-02T11:10:24Z by runner 7defeb2e1b5a (actions).
 | T941 | tests: J3's safe-mode STOP step counts opt-outs and confirma | done | 2 | 64 min | 12:57Z | PLAN GAP: outside ownership: kit/prompts/T941.md. The T941 edit rewrites tests/e2e/j3.ts:323 (`const mark = psql("SELECT |
 | T893 | intake: the web page's ZIP step checks the chat session befo | resync | 1 | 64 min | 12:29Z |  |
 | T912 | intake: the INT-038 age check reads every own-school and gra | done | 2 | 66 min | 11:44Z | Reviewer 2 on head 0388b99f3b32010b00b3deafbf63b7522e3e9132 ended FINDINGS: / 1. app/intake/src/age_school.rs:87: a clau |
-| T862 | privacy: the email she types in her own conversation is kept | BLOCKED | 3 | 46 min | 11:39Z |  |
 
 ### Plan and harness merges on main
 - 04:27Z Plan: IMPL-D parts 2-3 pointers (D-6376); T932 close-on-drop lock guard (D-6377) (#1691)
@@ -111,7 +110,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T862 (lease until 2026-12-02T14:10:24Z)
+- T862 (lease until 2026-12-02T14:41:45Z)
 
 ## Last usage reading
 - {"task": "T933", "at": "2026-12-02T10:09:14Z", "output_tokens": 23907, "cache_read_input_tokens": 2210777, "cache_creation_input_tokens": 149811, "input_tokens": 127}
