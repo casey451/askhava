@@ -1,0 +1,103 @@
+"""RUNNER-SPEED regression checks; runnable against the flat handoff or repo."""
+from pathlib import Path
+import os
+import re
+import subprocess
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOW = ROOT / '.github/workflows/backup-runner.yml'
+SMOKE = ROOT / 'scripts/smoke.sh'
+if not WORKFLOW.exists():
+    WORKFLOW = ROOT / 'backup-runner.yml'
+if not SMOKE.exists():
+    SMOKE = ROOT / 'smoke.sh'
+
+
+def backup_steps():
+    return yaml.load(WORKFLOW.read_text(), Loader=yaml.BaseLoader)['jobs']['backup']['steps']
+
+
+def test_runner_speed_cache_identity_and_policy():
+    steps = backup_steps()
+    by_id = {s['id']: s for s in steps if 'id' in s}
+    ids = [s.get('id') for s in steps]
+    clean = next(i for i,s in enumerate(steps) if s.get('name','').startswith('Free the runner disk'))
+    assert clean < ids.index('cache-input') < ids.index('rust-cache') < ids.index('smoke-cache')
+    assert 'if' not in steps[clean]
+    assert 'git rev-parse --verify HEAD' in by_id['cache-input']['run']
+    label = '${{ steps.cache-input.outputs.sha }}'
+    registry = by_id['rust-cache']['with']
+    smoke = by_id['smoke-cache']['with']
+    assert registry['key'].endswith(label)
+    assert label in smoke['key'] and label in smoke['restore-keys'].splitlines()[0]
+    assert smoke['key'].endswith('${{ github.run_id }}-${{ github.run_attempt }}')
+    assert len(smoke['restore-keys'].splitlines()) == 3
+    assert smoke['path'] == 'target/smoke'
+    assert 'target/debug' in registry['path']
+    save = next(s for s in steps if s.get('name') == 'Smoke build cache, save (D-1911)')
+    assert save['with']['key'] == '${{ steps.smoke-cache.outputs.cache-primary-key }}'
+    for gate in ("github.ref == 'refs/heads/main'", "hashFiles('target/smoke-ran') != ''", "steps.smoke-bound.outputs.save == 'yes'", "steps.smoke-drop.outputs.save != 'no'", "steps.bg-smoke.outputs.stopped != 'stopped'"):
+        assert gate in save['if']
+
+
+def test_runner_speed_preserves_checkout_and_security():
+    steps = backup_steps()
+    checkout = next(s for s in steps if s.get('uses','').startswith('actions/checkout@'))
+    assert checkout['with'] == {'ref':'main','fetch-depth':'0','persist-credentials':'false'}
+    for s in steps:
+        if 'uses' in s:
+            assert re.search(r'@[0-9a-f]{40}$',s['uses'])
+    smoke = SMOKE.read_text()
+    for check in ('secret_scan','pii_scan','cargo fmt --all --check','cargo clippy --workspace --all-targets --locked','cargo build -p askhava-server --locked','cargo sqlx prepare --workspace --check','cargo test --workspace --locked','python3 -m pytest tests','npm ci --ignore-scripts','npx tsc --noEmit'):
+        assert check in smoke
+    warm = next(s for s in steps if s.get('name','').startswith('Warm the smoke build'))
+    assert warm['run'].rstrip().endswith('python3 -m runner --warm-smoke')
+    assert 'RUNNER_SPEED_FINGERPRINTS' in warm['env']
+    pre = next(s for s in steps if s.get('name','').startswith('Run the start-routine smoke'))
+    assert pre['run'] == 'python3 -m runner --pre-smoke'
+
+
+@pytest.mark.parametrize('channel,ci,mode,expected_install', [
+    ('1.90.0','true','complete',False),
+    ('1.90.0','true','missing',True),
+    ('1.90.0','true','error',True),
+    ('1.90.0','true','otherhost',True),
+    ('stable','true','complete',True),
+    ('nightly-2026-10-15','true','complete',True),
+    ('1.90.0','','complete',True),
+])
+def test_runner_speed_toolchain_fallback(tmp_path,channel,ci,mode,expected_install):
+    text=SMOKE.read_text()
+    functions=text[text.index('installed_exact_toolchain() {'):text.index('# The plan half\'s two Rust test targets')]
+    (tmp_path/'rust-toolchain.toml').write_text(f'[toolchain]\nchannel = "{channel}"\n')
+    stub=r'''
+set -euo pipefail
+pg16_path() { :; }
+local_database() { :; }
+rustup() {
+  if [ "$1" = run ]; then
+    [ "$MODE" != error ] || return 1
+    echo 'host: x86_64-unknown-linux-gnu'
+  elif [ "$1" = component ]; then
+    for c in rustc cargo rust-std clippy rustfmt; do
+      if [ "$MODE" = missing ] && [ "$c" = clippy ]; then continue; fi
+      if [ "$MODE" = otherhost ] && [ "$c" = rust-std ]; then
+        echo 'rust-std-aarch64-unknown-linux-gnu'
+      else
+        echo "$c-x86_64-unknown-linux-gnu"
+      fi
+    done
+  else
+    printf '%s\n' "$*" >> install.log
+  fi
+}
+'''
+    result=subprocess.run(['bash','-c',stub+functions+'\nrust_env\n[ "$SQLX_OFFLINE" = true ]\n'],cwd=tmp_path,env={**os.environ,'CI':ci,'MODE':mode},capture_output=True,text=True)
+    assert result.returncode == 0,result.stderr
+    log=tmp_path/'install.log'
+    assert log.exists() == expected_install
+    if expected_install:
+        assert log.read_text().strip() == f'toolchain install {channel} --profile minimal -c clippy -c rustfmt'
