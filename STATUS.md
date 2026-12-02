@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-02T11:48:08Z by runner 7defeb2e1b5a (actions).
+Updated 2026-12-02T11:48:24Z by runner 7defeb2e1b5a (actions).
 
-**Building: T862 in progress since 10:48Z; 752 of 910 done; week 78% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 11:48Z; 752 of 910 done; week 78% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 752 of 910 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T862 claimed 10:48Z, lease until 14:41Z
+- **Lane:** idle since 11:48Z (no task in progress)
 - **Week:** 78% used, 38.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 11:41Z, 6 min before this update
 - **Keeper:** last ran 10:20Z, next wake 10:40Z
@@ -19,6 +19,7 @@ Updated 2026-12-02T11:48:08Z by runner 7defeb2e1b5a (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T862 | privacy: the email she types in her own conversation is kept | MERGE_PENDING | 5 | 59 min | 11:48Z | Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings: / 1. app/privacy/ |
 | T933 | jobs and calls: CR-COMMS C08, a queued line close closes onl | done | 1 | 83 min | 10:09Z |  |
 | T891 | server tests: the statement CSV stays on the real month afte | done | 3 | 54 min | 07:53Z | review_missing on 5f416f4431f2 (D-3728): not proven reviewed or worker-made / (b) fba118ad11c4 T891: D-6350 states the f |
 | T932 | calls: CR-COMMS C02 and C03, a replayed or PIN-requested cal | done | 2 | 92 min | 06:56Z | PLAN GAP: outside ownership: app/core/src/db.rs, app/server/src/inbound_voice.rs / The parent-CallSid advisory lock (app |
@@ -39,7 +40,7 @@ Updated 2026-12-02T11:48:08Z by runner 7defeb2e1b5a (actions).
 | T920 | e2e harness: a fake business sending number for the keyed we | done | 1 | 59 min | 18:22Z |  |
 | T824 | intake: "Close which?" expires 24 hours after it was asked | done | 1 | 73 min | 17:47Z |  |
 | T902 | runner (harness): the gate skips the auto-merge wait when th | done | 1 | 46 min | 16:30Z |  |
-| T862 | privacy: the email she types in her own conversation is kept | check_failed | 4 | 58 min | 16:14Z | Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings: / 1. app/privacy/ |
+| T862 | privacy: the email she types in her own conversation is kept | check_failed | 4 | 58 min | 16:14Z |  |
 | T849 | server: the e2e web binary serves J1/J2 business time from t | BLOCKED | 8 | 46 min | 15:27Z |  |
 | T923 | messaging and intake: CR-TEXT-RULES send-path and quiet-hour | done | 3 | 63 min | 15:13Z | Budget stop after the fix round. Reviewer 1 finding (fixed in c833f0e74, not re-reviewed): app/intake/src/handlers.rs te |
 | T919 | intake: the own-age stop keeps the lowest corrected tier and | done | 5 | 100 min | 14:25Z | Second reviewer (head 2da652121e445298fcb2769b9ef259897066e043) FINDINGS: new missed stops (child passes as adult; main  |
@@ -108,7 +109,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T862 (lease until 2026-12-02T14:41:45Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T933", "at": "2026-12-02T10:09:14Z", "output_tokens": 23907, "cache_read_input_tokens": 2210777, "cache_creation_input_tokens": 149811, "input_tokens": 127}
+- {"task": "T862", "at": "2026-12-02T11:48:07Z", "input_tokens": 50, "cache_read_input_tokens": 979878, "cache_creation_input_tokens": 99456, "output_tokens": 13698}
