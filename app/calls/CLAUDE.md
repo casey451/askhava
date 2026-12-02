@@ -24,6 +24,7 @@ The layer-5 crate for masked calls between a homeowner and the business she conn
 - A safety-call key whose step fails is queued (`calls.safety_key_retry`, IDs only) or redirected back at most 3 times, never only logged (CON-035, D-4051): `tests/integration/tests/safety_key_retry.rs`.
 - A parent CallSid binds to one line for good, no contact is read before the binding check, and a call asked for a PIN never takes the single-own-line shortcut (missing digits count, never read back): `tests/integration/tests/call_turn_binding.rs` (T932, D-6364, D-6365).
 - A "Link this phone" action links only a live, unused pending link of the acting person's own business, a member's phone stays out of the sender directory until the owner approves it, and every refusal changes nothing (CALL-011, CALL-012, BIZ-033, D-3675): `tests/integration/tests/link_by_action.rs`.
+- A queued line close closes only a line assigned by its `queued_at` plus five seconds, never a later replacement, and a present but bad `queued_at` closes nothing and sends no notice (C08, D-6379): `tests/integration/tests/line_close_generation.rs`.
 
 ## Detail
 Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/calls/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/calls/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).

@@ -184,20 +184,53 @@ pub async fn close_line(
     let Some(row) = row else {
         return Ok(None);
     };
-    audit_close(&mut tx, row.id, reason).await?;
-    if reason.tells_business() {
-        let notice = (CANCELLED_TEMPLATE, json!({ "job": number }));
-        notify(
-            &mut tx,
-            (row.business_id, row.id),
-            notice,
-            serde_json::Map::new(),
-            now,
-        )
-        .await?;
-    }
+    finish_close(&mut tx, (row.id, row.business_id), number, reason, now).await?;
     tx.commit().await.map_err(|_| CallsError::Database)?;
     Ok(Some(row.id))
+}
+
+/// CALL-009, CALL-010, JOB-005 (D-6295): only the queued handler uses the inclusive cutoff.
+/// The atomic UPDATE selects the actual row to audit and notify; a later line is left alone.
+pub(crate) async fn close_queued_line(
+    db: &mut PgConnection,
+    (job, number): (Uuid, i64),
+    reason: CloseReason,
+    now: Timestamp,
+    cutoff: Timestamp,
+) -> Result<Option<Uuid>, CallsError> {
+    let mut tx = db.begin().await.map_err(|_| CallsError::Database)?;
+    let row = sqlx::query!(
+        "UPDATE calls.number_pool SET closed_at = $2 WHERE job_id = $1 AND closed_at IS NULL \
+         AND assigned_at <= $3 RETURNING id, business_id",
+        job,
+        now.to_sqlx() as _,
+        cutoff.to_sqlx() as _
+    )
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|_| CallsError::Database)?;
+    let Some(row) = row else {
+        return Ok(None);
+    };
+    finish_close(&mut tx, (row.id, row.business_id), number, reason, now).await?;
+    tx.commit().await.map_err(|_| CallsError::Database)?;
+    Ok(Some(row.id))
+}
+
+/// CALL-009, CALL-010: audit and queue a notice only for the row actually closed.
+async fn finish_close(
+    tx: &mut PgConnection,
+    (line, business): (Uuid, Uuid),
+    number: i64,
+    reason: CloseReason,
+    now: Timestamp,
+) -> Result<(), CallsError> {
+    audit_close(tx, line, reason).await?;
+    if reason.tells_business() {
+        let notice = (CANCELLED_TEMPLATE, json!({ "job": number }));
+        notify(tx, (business, line), notice, serde_json::Map::new(), now).await?;
+    }
+    Ok(())
 }
 
 /// Closes every open line that reached its [`LINE_DAYS`] at `now`, each with its audit row, in one
