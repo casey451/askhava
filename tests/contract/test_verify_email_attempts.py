@@ -188,3 +188,16 @@ def test_non_fake_phone_still_verifies_but_stays_out_of_history(base: str) -> No
     assert call(base, "GET", HISTORY + "?" + urlencode({"to": real}))[0] == 400
     assert start(base, "+15005550010", "sms")[0] == 201
     assert [r["outcome"] for r in history(base, "+15005550010")] == ["pending"]
+
+
+def test_log_memory_holds_only_fake_destinations() -> None:
+    """A non-fake E.164 number verifies but never enters `verify_log.rows`; a fake one does."""
+    fake = twilio.FakeTwilio()
+    real, fake_phone = "+1928" + "5550200", "+19285550111"
+    for to in (real, fake_phone):
+        assert fake.start_verification(to, "sms")[0] == 201
+        assert fake.check_verification(to, fake.last_code(to))[1]["valid"] is True
+    destinations = {row["destination"] for row in fake.verify_log.rows}
+    assert real not in destinations
+    assert destinations == {fake_phone}
+    assert [r["outcome"] for r in fake.verify_log.history(fake_phone)] == ["pending", "approved"]
