@@ -1,0 +1,64 @@
+# IMPL-F part 1 — T296 / T298
+
+Status: **implementation patches prepared; Rust execution NOT VERIFIED**. Both patches are standalone against the supplied `repo/`. Tests appear first in each diff. Neither patch changes a protected path, the task graph, the spec, or the omitted decisions ledger. No external network calls, live keys, or real personal data were used. T236 and T981 are outside this package.
+
+## T296 — AI homeowner reply budget
+
+**Owned paths (165 changed lines / 250):**
+- `app/ai/src/models.rs`: default 3 seconds; accepted range 1–5.
+- `app/ai/src/tests/adapter_calls.rs`: retain TD-AI-14 cases, use a 5-second budget for three attempts, `retry-after: 1`, and check the default timeout and over-budget retry wait.
+- `app/ai/src/tests/reply_budget.rs`: new TD-AI-22 tests.
+
+Shared paths: `app/ai/src/tests/mod.rs`, `app/ai/CLAUDE.md`, `app/ai/NOTES.md`, `docs/architecture.md`. Total: 170 changed lines, including shared paths.
+
+Test proofs (predicted, not executed):
+- `retryable_faults_are_retried_twice_with_backoff` — TD-AI-14, AI-023, AI-001: 500/504/529/connection retries with waits of 1 and 2 seconds; three attempts with a 5-second budget; Messages path; successful retry.
+- `rate_limit_waits_and_key_or_spend_errors_alert_without_retry` — TD-AI-14, AI-023: one-second retry-after, non-retryable errors and owner-alert classifications; all original fault cases retained.
+- `a_call_past_three_seconds_ends` — TD-AI-14, AI-023: a hanging attempt and a retry-after beyond the budget terminate at 3 seconds; no second rate-limit attempt.
+- Existing TD-AI-14 PostgreSQL test for AI-off on refusal, max_tokens, invalid schema and HTTP error remains intact.
+- `configuration_bounds` — TD-AI-22, AI-023: default 3, accepts 1 and 5, rejects 0 and 6 naming the setting.
+- `late_answer_and_retry_are_cut_off` — TD-AI-22, AI-023: paused time, 3.5-second answer or 529 at 2.5 seconds; timeout at 3 seconds and exactly one attempt.
+- `timeout_returns_ai_off_and_records_once` — TD-AI-22, AI-023: PostgreSQL; a never-answering transport under a 1-second budget returns AI-off within 2 seconds and records exactly one timed_out row. Runtime SQL requires no offline query metadata.
+
+Reuse: existing `service::send` wraps the entire retry loop in a single Tokio timeout; existing `read_intake` handles the AI-off return and call record. No changes to either. Existing alert and privacy behavior is preserved. The paused-clock tests assert the internal timeout result; the database test asserts the actual AI-off return.
+
+Existing limitation (not introduced or fixed here): `app/ai/CLAUDE.md` already documents that AdapterTransport drops error headers and treats real HTTP 429 as lacking retry-after and HTTP 400 as a spend-limit error (D-810). The scripted transport exercises the specified retry behavior; this patch does not claim real HTTP retry-after support. The prompt explicitly says service.rs needs no change. No new PLAN GAP established within T296's narrower acceptance.
+
+Decision entry to append (provisional number; full ledger omitted, uniqueness can't tell):
+- **D-9296** (T296; AI-023, TD-AI-14, TD-AI-22, D-2038). Choice: change the homeowner AI reply budget to 3 seconds by default, bounded to 1–5 seconds. Keep all attempts and backoff in the existing single timeout and preserve the existing recorded AI-off path. Reason: limit time a homeowner waits; prove the boundaries, delayed attempts and persisted timed_out outcome without changing non-owned service code.
+
+## T298 — endpoint selection and real Messages client
+
+**Owned paths (395 changed lines / 400):**
+- `app/adapters/src/ai.rs`: `AiEndpointConfig`, `AiMode`, `AiEndpoint`, `ClaudeAi`; mode, destination and key validation; sensitive credential header; fixed Messages request. Existing StandInAi methods unchanged.
+- `app/adapters/src/tests/ai_endpoint.rs`: new TD-AI-23 tests.
+
+Shared paths: `app/adapters/src/tests/mod.rs`, `app/adapters/src/api.rs`, `app/adapters/Cargo.toml`, `app/adapters/CLAUDE.md`, `app/adapters/NOTES.md`, `app/core/src/settings.rs`, `Cargo.lock`, `docs/architecture.md`. Total: 411 changed lines including shared paths, which are exempt from the task budget. `tracing-subscriber` is an existing workspace-pinned dependency, added only as a test dependency for capturing actual logs; corresponding workspace lock package dependency list updated. No new third-party package requested.
+
+Test proofs (predicted, not executed):
+- `defaults_and_mode_fences` — TD-AI-23, AI-009, SEC-002, SEC-032: dev/ci/test default stand-in, live default API and explicit off on absent key, test API needs key, stand-in refuses key, API refused in dev/ci, stand-in refused in live, unknown mode refused.
+- `destinations_are_fenced` — TD-AI-23, AI-001, AI-009, SEC-032: loopback IPv4/IPv6 and alternate port accepted, localhost/HTTPS loopback/private IPv4/abbreviated IPv4 refused; API host with optional root slash or explicit 443 accepted, lookalike host/userinfo/non-443/path/query/fragment/normalized path refused.
+- `offline_request_and_redaction` — TD-AI-23, AI-001, SEC-001, SEC-002, SEC-018: offline request build verifies POST, exact HTTPS Messages URL, one sensitive credential header, version, derived idempotency key and unchanged JSON; checks no sentinel in other headers/body or Debug; captures trace-level log output of build/inspection and a deliberately invalid-header call refused before any network send. A fake invalid credential is also rejected by settings with a name-only error. No real provider connection is attempted.
+
+Reuse: existing VendorHttp (no redirects, no environment proxy, sanitized errors), existing IdempotencyKey derivation, SecretString, existing Settings environment/key marker checks. The real client adds its header using HeaderValue::set_sensitive(true), rather than Auth::Header, because the latter adds a raw header without explicitly setting sensitivity. Host is fixed in the real client's constructor and settings allow only the exact root. T299 may select between `AiEndpoint::StandIn`, `AiEndpoint::Api`, and `AiEndpoint::Off`; both concrete clients implement the existing AiAdapter trait. No server startup wiring in T298, as explicitly reserved for T299. No schema changes.
+
+Architecture note: the prompt points at the adapter table in docs/architecture.md, but the supplied snapshot moved it to docs/architecture/07-adapters.md:15. That part is listed as read-only in T298, and the root architecture index explicitly instructs new notes to stay in the relevant root section until architecture parts become shared. Added the endpoint facts in root section 7 instead of changing the moved table. The exact plan-lock/shared-path state can't tell because kit/tasks.json is omitted. No acceptance test was shown to require modifying the read-only table. No other PLAN GAP established.
+
+Decision entry to append (provisional number; full ledger omitted, uniqueness can't tell):
+- **D-9298** (T298; AI-001, AI-009, SEC-001, SEC-002, SEC-032, TD-AI-23, D-2065). Choice: keep the deterministic stand-in default outside live; restrict API mode to test/live and the exact Claude HTTPS root; refuse a stand-in credential; permit missing live credentials only as explicit AI-off. Send the SecretString credential in a sensitive x-api-key header through VendorHttp. Reason: one existing adapter trait with a bounded destination and redacted credentials, without a live-network test or a forced AI-on launch.
+
+## Checks actually run
+
+| Check | Result |
+|---|---|
+| `git apply --check T296.patch` against pristine supplied repo | PASS |
+| `git apply --check T298.patch` against pristine supplied repo | PASS |
+| Apply T296 then check/apply T298 | PASS |
+| `git diff --check` for each task and combined tracked edits | PASS |
+| `python3 scripts/check_code_docs.py` with T296 alone, T298 alone, and both | PASS: 0 problems each (slim snapshot; missing task graph limits task-ownership/requirement checks) |
+| `cargo fmt --check` | BLOCKED: cargo command not found, exit 127; manual formatting only |
+| `cargo test -p askhava-ai tests::adapter_calls`, `tests::reply_budget`, all ai tests | NOT RUN; Rust toolchain absent |
+| `cargo test -p askhava-adapters tests::ai_endpoint`, all adapter tests | NOT RUN; Rust toolchain absent |
+| PostgreSQL test execution, workspace Clippy, smoke, prehandin, Ally, live CI | NOT RUN; no Rust toolchain / incomplete handoff snapshot |
+
+Predicted outcome: the focused tests should pass on the overseer's configured workspace, but compilation, clippy, rustfmt, security scanners, PostgreSQL execution and timing assertions remain unverified. Run those checks before marking either task complete. Do not deploy or merge based on this handoff alone. The supplied archive lacks the full decisions ledger, task graph and original git history; decision IDs must be checked for collision and the original branch gates must be performed by the overseer.
