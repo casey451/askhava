@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-02T02:15:12Z by runner c0cbb5f27626 (actions).
+Updated 2026-12-02T02:15:36Z by runner 9d63e6f8fbbe (actions).
 
 **Idle since 02:12Z; 746 of 909 done; week 76% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-02T02:15:12Z by runner c0cbb5f27626 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 02:12Z (no task in progress)
 - **Week:** 76% used, 45.4M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:14Z, 1 min before this update
-- **Keeper:** last ran 02:02Z, next wake 04:39Z
+- **Last run:** 02:15Z, 0 min before this update
+- **Keeper:** last ran 02:15Z, next wake 02:35Z
 
 ## Needs attention
 - BLOCKED T891: plan gap reported: PLAN GAP: outside ownership: tests/integration/tests/clock_composition_portal.rs. TD-SEC-10 (tests/integration/tests/architecture_migrations.rs:710) contradicts D-6305 (2) (docs/decisions.md:3206): the required direct test INSERT of a future-dated payments.ledger_entry row (and the portals.business_session insert) cannot live in app/server/tests/clock_composition_portal.rs, since under app/ no SQL may run outside query macros and a macro may not name another module's schema. Fix: T891 owns tests/integration/tests/clock_composition_portal.rs (function-form sqlx allowed, as deliverability_check.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T891 --plan-fix D-### --reason "..."` (D-2859)
@@ -19,7 +19,7 @@ Updated 2026-12-02T02:15:12Z by runner c0cbb5f27626 (actions).
 - PLAN GAP T891 (since 2026-12-02T02:12:10Z, no attempt used; a plan change fixes it): outside ownership: tests/integration/tests/clock_composition_portal.rs. TD-SEC-10 (tests/integration/tests/architecture_migrations.rs:710) contradicts D-6305 (2) (docs/decisions.md:3206): the required direct test INSERT of a future-dated payments.ledger_entry row (and the portals.business_session insert) cannot live in app/server/tests/clock_composition_portal.rs, since under app/ no SQL may run outside query macros and a macro may not name another module's schema. Fix: T891 owns tests/integration/tests/clock_composition_portal.rs (function-form sqlx allowed, as deliverability_check.rs:64), plus a logged D-2853 in-place app/server/src/lib.rs exception (#[path], as session_sweep.rs:27 and purge_sweeps.rs:28) because D-736 forbids a test-layer dependency on askhava-server. Reviewer confirmed: PLAN-GAP: CONFIRMED. Worker c0cbb5f276 test passes 3/3 on its own; smoke red only on td_sec_10.; the last pre-hand-in gate before it: runner smoke red on c0cbb5f27626 (bash scripts/smoke.sh, D-3530):
 - PLAN GAP T931 (since 2026-12-02T01:15:04Z, no attempt used; a plan change fixes it): T931: dependency T925 is DONE but its owned file tests/integration/tests/vault_release_races.rs is not on main
 - PLAN GAP T932 (since 2026-12-02T01:15:04Z, no attempt used; a plan change fixes it): T932: dependency T925 is DONE but its owned file tests/integration/tests/vault_release_races.rs is not on main
-- Strict plan check red: 10 problem(s) on tasks still to run (+374 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+373 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
