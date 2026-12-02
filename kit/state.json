@@ -135327,7 +135327,27 @@
      "attempt": 1,
      "note": "T926 review: diff read, checking race test run"
     }
-   ]
+   ],
+   "reviewed_sha": "fe9057af94f141e96b988cdf0ace24f86ca66544",
+   "review_lease": {
+    "task": "T926",
+    "session": "actions-46889014737",
+    "expires": "2026-12-02T17:11:26Z",
+    "lane": "2"
+   },
+   "branch": "claude/task/T926-vault-scrub-name-and-photo-token-fixes",
+   "head_check_since": null,
+   "update_merges": [
+    {
+     "from": "d266c9e0fe5d54437d9846297dffa1957d50e68a",
+     "to": "fe9057af94f141e96b988cdf0ace24f86ca66544",
+     "main": "42bc793f28ab7ff14b138345b483f3bd990b5e98",
+     "how": "hand-in",
+     "at": "2026-12-02T14:49:31Z"
+    }
+   ],
+   "update_waiting_since": null,
+   "update_push_failures": null
   },
   {
    "id": "T927",
@@ -148241,7 +148261,7 @@
    }
   }
  },
- "updated_at": "2026-12-02T14:28:31Z",
+ "updated_at": "2026-12-02T14:49:31Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -148339,7 +148359,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "7608aaf7367ed5ab21cb0f0602431c5020d48190",
+ "runner_sha": "d266c9e0fe5d54437d9846297dffa1957d50e68a",
  "starter": "actions",
  "smoke_runs": [
   {
