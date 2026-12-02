@@ -1,0 +1,1042 @@
+diff --git a/.sqlx/query-357dacfd43d5d94b4f3e4e3ee9562121d9628cb2e628db100fed63a5d37c74b8.json b/.sqlx/query-357dacfd43d5d94b4f3e4e3ee9562121d9628cb2e628db100fed63a5d37c74b8.json
+new file mode 100644
+index 0000000..97f0e37
+--- /dev/null
++++ b/.sqlx/query-357dacfd43d5d94b4f3e4e3ee9562121d9628cb2e628db100fed63a5d37c74b8.json
+@@ -0,0 +1,24 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "SELECT count(*) AS \"count!\" FROM intake.intake_answer WHERE conversation_id = $1 AND question_id = 'photo_ok' AND choice = $2",
++  "describe": {
++    "columns": [
++      {
++        "ordinal": 0,
++        "name": "count!",
++        "type_info": "Int8",
++        "origin": "Expression"
++      }
++    ],
++    "parameters": {
++      "Left": [
++        "Uuid",
++        "Text"
++      ]
++    },
++    "nullable": [
++      null
++    ]
++  },
++  "hash": "357dacfd43d5d94b4f3e4e3ee9562121d9628cb2e628db100fed63a5d37c74b8"
++}
+diff --git a/.sqlx/query-58da179652b9ba291af7f989a214d19ffbf74420d1be95c01d2ad6b221fd6666.json b/.sqlx/query-58da179652b9ba291af7f989a214d19ffbf74420d1be95c01d2ad6b221fd6666.json
+new file mode 100644
+index 0000000..b3d5776
+--- /dev/null
++++ b/.sqlx/query-58da179652b9ba291af7f989a214d19ffbf74420d1be95c01d2ad6b221fd6666.json
+@@ -0,0 +1,14 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "UPDATE privacy.photo SET stored_at = stored_at - interval '1 minute' WHERE id = $1",
++  "describe": {
++    "columns": [],
++    "parameters": {
++      "Left": [
++        "Uuid"
++      ]
++    },
++    "nullable": []
++  },
++  "hash": "58da179652b9ba291af7f989a214d19ffbf74420d1be95c01d2ad6b221fd6666"
++}
+diff --git a/.sqlx/query-fdfd228767de4e78afa8a6ab7681b3504a843a9530415c8a7dcf9f3013d5ee12.json b/.sqlx/query-fdfd228767de4e78afa8a6ab7681b3504a843a9530415c8a7dcf9f3013d5ee12.json
+new file mode 100644
+index 0000000..3d64bbf
+--- /dev/null
++++ b/.sqlx/query-fdfd228767de4e78afa8a6ab7681b3504a843a9530415c8a7dcf9f3013d5ee12.json
+@@ -0,0 +1,21 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "SELECT count(*) AS \"count!\" FROM ops.audit_log WHERE action = 'privacy.photo_removed'",
++  "describe": {
++    "columns": [
++      {
++        "ordinal": 0,
++        "name": "count!",
++        "type_info": "Int8",
++        "origin": "Expression"
++      }
++    ],
++    "parameters": {
++      "Left": []
++    },
++    "nullable": [
++      null
++    ]
++  },
++  "hash": "fdfd228767de4e78afa8a6ab7681b3504a843a9530415c8a7dcf9f3013d5ee12"
++}
+diff --git a/app/intake/CLAUDE.md b/app/intake/CLAUDE.md
+index 6c50adc..cacec2f 100644
+--- a/app/intake/CLAUDE.md
++++ b/app/intake/CLAUDE.md
+@@ -43,5 +43,7 @@ The layer-7 crate that turns a homeowner's inbound text into a request (`docs/ar
+ - The page ZIP step keeps nothing for a wrong session, an `sms` request, another web request, another contact or a closed request: `tests/integration/tests/page_zip_auth.rs` (T893, D-6038).
+ - The page close step keeps nothing (no mark, no cancel) for a wrong session, an `sms` request, another web request or a closed request; a "Close which?" 24 hours old or more is answered by nothing: `tests/integration/tests/page_close_auth.rs`, `close_which_day.rs` (T824, D-6306).
+ - A correction (`but|pero actually|really|en realidad`) only lowers a tier, iteratively, and no stop of main is lost (D-6237, D-6210): `tests::age_stop_review_false_stops::td_int_61_*`.
++- INT-044, CARD-013, D-6246: a photo answer names the exact preview ID and never acts on a later upload; `app/server/tests/photo_answer_binding.rs`.
++
+ ## Detail
+ Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/intake/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/intake/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
+diff --git a/app/intake/NOTES.md b/app/intake/NOTES.md
+index 05188f2..208e076 100644
+--- a/app/intake/NOTES.md
++++ b/app/intake/NOTES.md
+@@ -350,7 +350,7 @@
+ - [INT-041 INT-043 INT-005] (task 673) rules: name and address stored during a SAFE hold show no card; SAFE then shows it for the first time through `order_dispatch::card_first` (an `address_contact` row and no `card.<job>` row), never START (D-5041); test `td_int_47_safe_shows_a_card_held_by_a_911_text`.
+ - [TXT-035 BIZ-036] (task 526) change: `cards_out::notices` reads `load_lines` in the card transaction with `CardsOutKeys::with_business_number`'s number and passes `queue_card_notice` texting on only when the stored switch is on and the number is set; a failed read is `IntakeError::Database`, so the task is retried, never counted as off (D-3882 (3), D-5070). The retry path has no own test.
+ - [INT-002 INT-004 JOB-015] (task 775) change: `replies::reply_in` skips `check_in_reply` when `emergency::check(words, false)` is `Check::Match`, so "PROBLEM gas smell again" with a check-in due takes `receive_text`'s 911 path; the check-in stays due and nothing is recorded for that text; a beep question and a clear text go to the check-in step as before (D-5097). Tests: `tests/integration/tests/check_in_911.rs`.
+-- [INT-044 CARD-013] (task 674) `src/photos.rs`: `press_photo` answers about the job's newest photo with no `photo_ok` row (Confirmed: one `intake_answer` row, question `PHOTO_OK`, choice the photo ID in 32-digit form; Removed: `privacy::api::delete_photo`); it and `card_went_out` (any `card.<job>` row) refuse once the card was shown (D-5082).
++- [INT-044 CARD-013] (task 674) `src/photos.rs`: `press_photo` answers only the named preview ID if it is the job's newest photo with no `photo_ok` row (D-6246) (Confirmed: one `intake_answer` row, question `PHOTO_OK`, choice the photo ID in 32-digit form; Removed: `privacy::api::delete_photo`); it and `card_went_out` (any `card.<job>` row) refuse once the card was shown (D-5082).
+ - [INT-044 CARD-013 SEC-019] (task 674) `src/photos.rs`: `confirmed_photos` (the only photos a card may carry) and `photo_job_is_hers` (a request of her contact opened the job, as first job or `job.` link; D-5083). Tests: `app/server/tests/photo_upload_route.rs`.
+ - [INT-044 CARD-013] (task 674) `src/photos.rs`: `confirmed_photos(job)` names only photos stored on that job, each once (never another job's of a split request); `press_photo` runs its card check, confirmation read and write in one transaction under `models::lock_homeowner`, so presses at once store one `photo_ok` row (D-5084).
+ - [INT-023 TXT-015] (task 581) `src/text_failed_urgency.rs`: `contact_urgent(db, contact, now)` is true when her open request, else her latest closed within `CALL_BACK_DAYS` days of `now`, counts as urgent by `handlers::request_urgent` (now `pub(crate)`, the one rule `queue_call_back` uses); no request is false; a read error is `IntakeError::Database`. The server's `IntakeUrgency` passes it to the outbox sender.
+@@ -441,3 +441,4 @@
+ - [INT-038] (task 919) `age.rs` (D-6213): a correction target skips one comma and reads `a` before a full-unit number; a period may precede `But actually`; `ADULT` holds nineteen and the tens (twenty to ninety, veinte to noventa), read only as a first claim.
+ - [JOB-021 JOB-019] (task 824) `closing::still_waiting` (D-5400, D-5585, D-5657, D-6306): "Close which?" waits only while its latest `close_which` mark is `asked` and under 24 hours old (`models::latest_answer_time`; `now - asked_at >= 24h` expires, inclusive); an expired one is read as never asked (a lone ALL or number closes nothing) and no `answered` or `dropped` is written for it. Tests: `tests/integration/tests/close_which_day.rs`.
+ - [TXT-034 CON-005 JOB-021] (task 824) `closing::page_check` (D-6086, D-6091, D-6306): `answer_close_for_page` locks the request (`lock_conversation`, closed or missing refused) before the homeowner, then calls `page_reply`'s session check, before any mark or cancel; no open request is `UnknownRequest` on the page path; the SMS path is unchanged. Tests: `tests/integration/tests/page_close_auth.rs`.
++- [INT-044 CARD-013 SEC-019] (task 935) The form binds the stored preview ID; the signed-in contact, job and unconfirmed preview are checked under the homeowner lock. Stale or repeated presses do nothing; missing or malformed ID is refused. `app/server/tests/photo_answer_binding.rs`.
+diff --git a/app/intake/src/photos.rs b/app/intake/src/photos.rs
+index 020c150..fb44ed1 100644
+--- a/app/intake/src/photos.rs
++++ b/app/intake/src/photos.rs
+@@ -344,10 +344,10 @@ pub async fn confirmed_photos(db: &mut PgConnection, job: Uuid) -> Result<Vec<Uu
+     Ok(photos.into_iter().filter(|id| done.contains(id)).collect())
+ }
+ 
+-/// INT-044, CARD-013, PRIV-009 (T674, D-4360, D-5084): her `answer` about `job`'s newest photo
+-/// that has no [`PHOTO_OK`] row, only before her card was shown. Confirmed records one `photo_ok`
+-/// row (a second press finds no waiting photo and records nothing); Removed deletes the photo
+-/// through `privacy::api::delete_photo`, which never removes another job's photo. The card check,
++/// INT-044, CARD-013, PRIV-009, SEC-019 (D-6246): her answer names the exact previewed photo
++/// of her job, only while it is the newest unconfirmed photo and before her card was shown.
++/// Repeated or stale answers change nothing. Confirmed records one `photo_ok` row; Removed
++/// deletes the photo through `privacy::api::delete_photo`, which never removes another job's photo. The card check,
+ /// the read of her confirmations and the write are one transaction under
+ /// `models::lock_homeowner`, so two presses at once record one row and none lands after the card
+ /// step marked her card shown.
+@@ -357,19 +357,27 @@ pub async fn confirmed_photos(db: &mut PgConnection, job: Uuid) -> Result<Vec<Uu
+ /// [`IntakeError::Database`].
+ pub async fn press_photo(
+     db: &mut PgConnection,
+-    job: Uuid,
++    (contact, job, photo): (Uuid, Uuid, Uuid),
+     answer: HomeownerAnswer,
+     at: Timestamp,
+ ) -> Result<PhotoPress, IntakeError> {
+     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+-    let Some(conversation) = opener(&mut tx, job, None).await? else {
++    let Some(conversation) = opener(&mut tx, job, Some(contact)).await? else {
+         return Ok(PhotoPress::Nothing);
+     };
+     let Some((homeowner, _)) = models::conversation_state(&mut tx, conversation).await? else {
+         return Ok(PhotoPress::Nothing);
+     };
+     models::lock_homeowner(&mut tx, homeowner).await?;
+-    let pressed = pressed(&mut tx, (conversation, job), answer, at).await?;
++    if opener(&mut tx, job, Some(contact)).await? != Some(conversation)
++        || models::conversation_state(&mut tx, conversation)
++            .await?
++            .map(|(id, _)| id)
++            != Some(homeowner)
++    {
++        return Ok(PhotoPress::Nothing);
++    }
++    let pressed = pressed(&mut tx, (conversation, job, photo), answer, at).await?;
+     tx.commit().await.map_err(|_| IntakeError::Database)?;
+     Ok(pressed)
+ }
+@@ -377,7 +385,7 @@ pub async fn press_photo(
+ /// [`press_photo`]'s check and write, inside its transaction and under its homeowner lock.
+ async fn pressed(
+     db: &mut PgConnection,
+-    (conversation, job): (Uuid, Uuid),
++    (conversation, job, photo): (Uuid, Uuid, Uuid),
+     answer: HomeownerAnswer,
+     at: Timestamp,
+ ) -> Result<PhotoPress, IntakeError> {
+@@ -391,9 +399,9 @@ async fn pressed(
+     let done = confirmed(db, conversation).await?;
+     let photos = job_photos(db, job).await;
+     let photos = photos.map_err(|_| IntakeError::Database)?;
+-    let Some(photo) = photos.into_iter().find(|id| !done.contains(id)) else {
++    if photos.into_iter().find(|id| !done.contains(id)) != Some(photo) {
+         return Ok(PhotoPress::Nothing);
+-    };
++    }
+     match answer {
+         HomeownerAnswer::Confirmed => {
+             let code = photo.simple().to_string();
+@@ -402,8 +410,11 @@ async fn pressed(
+         }
+         HomeownerAnswer::Removed => {
+             let gone = delete_photo(db, (job, photo), at).await;
+-            gone.map_err(|_| IntakeError::Database)?;
+-            Ok(PhotoPress::Removed)
++            if gone.map_err(|_| IntakeError::Database)? {
++                Ok(PhotoPress::Removed)
++            } else {
++                Ok(PhotoPress::Nothing)
++            }
+         }
+         HomeownerAnswer::NotConfirmed => Ok(PhotoPress::Nothing),
+     }
+diff --git a/app/portals/CLAUDE.md b/app/portals/CLAUDE.md
+index 79809fc..6d1974a 100644
+--- a/app/portals/CLAUDE.md
++++ b/app/portals/CLAUDE.md
+@@ -38,5 +38,7 @@ The layer-8 crate for the homeowner, business and owner portals (`docs/architect
+ - SEC-040, SEC-043, D-6248: owner sign-in (bad passkey) and step-up admit their counters while holding no connection, so a pool of one gives the normal answer: `app/server/tests/owner_auth_pool_one.rs`.
+ - BIZ-051, SEC-004, D-6358: a business that left gets no sign-in link, link exchange, notice link or principal, and a mailbox shared with a staying business signs in to that one only: `tests/integration/tests/left_business_sign_in.rs` (TD-BIZ-32).
+ 
++- INT-044, CARD-013, D-6246: a photo answer names the exact preview ID and never acts on a later upload; `app/server/tests/photo_answer_binding.rs`.
++
+ ## Detail
+ Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/portals/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/portals/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
+diff --git a/app/portals/NOTES.md b/app/portals/NOTES.md
+index ec17e19..9bdd426 100644
+--- a/app/portals/NOTES.md
++++ b/app/portals/NOTES.md
+@@ -475,3 +475,4 @@
+ - [FEE-011 FEE-014] (task 929) D-6265: `confirm_pay::store_reported` reads the card through `ApprovalSecret::read_card_with_fingerprint` and, for a new or changed card, records its fingerprint (`card_key`, `payments::record_card_fingerprint`) before storing; a key not recorded means the card is not stored. The default trait body gives no fingerprint. Tests: `tests/integration/tests/card_fingerprint_free_win.rs`.
+ - [SEC-004] (task 849) D-5903: `run_session_sweep_on(pool, task, (schedule_now, cutoff_now))` schedules the next sweep from `schedule_now` and deletes sessions expired a day before `cutoff_now`; `run_session_sweep_at` passes one instant to both; the worker passes `(now(), real_now())`.
+ - [BIZ-051 SEC-004] (task 931) D-6358, C06: `business_principal` and `open_link` refuse a business whose status is `removed` (`businesses::api::business_not_left`); `start` takes `use_link_of_staying` (business `FOR SHARE` via `lock_business_not_left`, then `use_link`) and `mail_link` takes `admit_staying` (same lock, then `admit_link`), leaving's lock order; guarded by `tests/integration/tests/left_business_sign_in.rs`.
++- [INT-044 CARD-013 SEC-019] (task 935) The form binds the stored preview ID; the signed-in contact, job and unconfirmed preview are checked under the homeowner lock. Stale or repeated presses do nothing; missing or malformed ID is refused. `app/server/tests/photo_answer_binding.rs`.
+diff --git a/app/portals/src/photo_upload.rs b/app/portals/src/photo_upload.rs
+index 173f479..9bd2996 100644
+--- a/app/portals/src/photo_upload.rs
++++ b/app/portals/src/photo_upload.rs
+@@ -15,6 +15,7 @@
+ use askama::Template;
+ use askhava_intake::api::{LEAVE_OUT_LINE, MAX_PHOTO_ASKS, NO_PHOTO_LINE};
+ use askhava_privacy::api::PhotoTaken;
++use sqlx::types::Uuid;
+ 
+ /// The page's path under her portal; `{job}` is the request number (T306 serves it).
+ pub const PHOTO_UPLOAD_ROUTE: &str = "/h/requests/{job}/photos";
+@@ -33,8 +34,8 @@ pub const TOO_MANY_PIXELS_ERROR: &str =
+ pub enum UploadScreen {
+     /// The form, with the error of a refused upload.
+     Ask(Option<&'static str>),
+-    /// One stored photo through its `/photos/<token>` link, before she confirms it.
+-    Preview(String),
++    /// One stored photo ID and its `/photos/<token>` link, before she confirms it.
++    Preview(Uuid, String),
+ }
+ 
+ /// INT-044, PRIV-025: the screen after an upload; `link` makes the preview of a stored photo
+@@ -42,7 +43,7 @@ pub enum UploadScreen {
+ #[must_use]
+ pub fn upload_screen(taken: PhotoTaken, link: impl FnOnce() -> String) -> UploadScreen {
+     match taken {
+-        PhotoTaken::Stored(_) => UploadScreen::Preview(link()),
++        PhotoTaken::Stored(photo) => UploadScreen::Preview(photo, link()),
+         PhotoTaken::ReAsk => UploadScreen::Ask(Some(REASK_ERROR)),
+         PhotoTaken::Heic => UploadScreen::Ask(Some(HEIC_ERROR)),
+         PhotoTaken::Refused => UploadScreen::Ask(Some(TOO_BIG_ERROR)),
+@@ -59,6 +60,7 @@ struct UploadView<'a> {
+     leave_out: &'static str,
+     error: Option<&'static str>,
+     preview: Option<&'a str>,
++    photo_id: String,
+     csrf: &'a str,
+ }
+ 
+@@ -73,9 +75,9 @@ pub fn photo_upload_page(
+     screen: &UploadScreen,
+     csrf: &str,
+ ) -> Result<String, askama::Error> {
+-    let (error, preview) = match screen {
+-        UploadScreen::Ask(error) => (*error, None),
+-        UploadScreen::Preview(link) => (None, Some(link.as_str())),
++    let (error, preview, photo_id) = match screen {
++        UploadScreen::Ask(error) => (*error, None, String::new()),
++        UploadScreen::Preview(photo, link) => (None, Some(link.as_str()), photo.to_string()),
+     };
+     UploadView {
+         job_number,
+@@ -84,6 +86,7 @@ pub fn photo_upload_page(
+         leave_out: LEAVE_OUT_LINE,
+         error,
+         preview,
++        photo_id,
+         csrf,
+     }
+     .render()
+diff --git a/app/portals/templates/photo_upload.html b/app/portals/templates/photo_upload.html
+index 189442b..76153f5 100644
+--- a/app/portals/templates/photo_upload.html
++++ b/app/portals/templates/photo_upload.html
+@@ -12,6 +12,7 @@
+ <p id="photo-question">Check that it shows no people, house numbers or license plates.</p>
+ <form method="post" novalidate>
+ <input type="hidden" name="csrf" value="{{ csrf }}">
++<input type="hidden" name="photo_id" value="{{ photo_id }}">
+ <button type="submit" name="answer" value="yes">Send this photo</button>
+ <button type="submit" name="answer" value="remove">Take it off</button>
+ </form>
+diff --git a/app/server/CLAUDE.md b/app/server/CLAUDE.md
+index 1b28459..bcdc7b9 100644
+--- a/app/server/CLAUDE.md
++++ b/app/server/CLAUDE.md
+@@ -37,5 +37,7 @@ Builds the two processes from one crate: `server` (the `web` process, Axum) and
+ - BIZ-037, BIZ-043, D-6345: a queued business email whose template `email_due::purpose_of` maps goes only to a mailbox that fits that purpose now (account: owner main only): `tests/integration/tests/left_business_notice_gates.rs`.
+ - SEC-017, CALL-002, D-6377: a voice turn's pooled connection goes back to the pool only through `TurnConn::finish`; dropped otherwise it is closed: `tests/integration/tests/call_turn_binding.rs::td_call_14_unfinished_turn_connection_is_closed`.
+ 
++- INT-044, CARD-013, D-6246: a photo answer names the exact preview ID and never acts on a later upload; `app/server/tests/photo_answer_binding.rs`.
++
+ ## Detail
+ Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/server/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/server/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
+diff --git a/app/server/NOTES.md b/app/server/NOTES.md
+index 115424d..f96f360 100644
+--- a/app/server/NOTES.md
++++ b/app/server/NOTES.md
+@@ -423,3 +423,4 @@
+ - [BIZ-051 SEC-004] (task 931) D-6358, C06: `business_signin::SignInMailer::addresses` finds no business that left (through `businesses_of_mailbox`), so a shared mailbox links only its staying business; guarded by `tests/integration/tests/left_business_sign_in.rs`.
+ - [FEE-030 SEC-035] (task 891) D-6350, D-6357: `tests/integration/tests/clock_composition_portal.rs` serves `/b/billing/statement.csv` through `build_router_with_clock` on a dual clock 100 days ahead: it equals the real Arizona month's ledger (Confirm at the advanced instant, ledger row at DB time) and omits a synthetic advanced-month row; also `run_at` at release, sweep/prune cutoff `real_now()`.
+ - [SEC-017 CALL-002] (task 932) D-6377: `inbound_voice::answer` holds its pooled connection in `TurnConn`; only `finish` on a returned turn hands it back to the pool, and a dropped turn future (request timeout, Twilio hang-up) or an error closes it (`PoolConnection::close_on_drop`), so no pooled connection keeps the parent CallSid lock of `calls`; guarded by `tests/integration/tests/call_turn_binding.rs` (`td_call_14_*`).
++- [INT-044 CARD-013 SEC-019] (task 935) The form binds the stored preview ID; the signed-in contact, job and unconfirmed preview are checked under the homeowner lock. Stale or repeated presses do nothing; missing or malformed ID is refused. `app/server/tests/photo_answer_binding.rs`.
+diff --git a/app/server/src/homeowner_portal.rs b/app/server/src/homeowner_portal.rs
+index 8fb30e9..82de23b 100644
+--- a/app/server/src/homeowner_portal.rs
++++ b/app/server/src/homeowner_portal.rs
+@@ -1087,7 +1087,11 @@ fn card_out() -> Response {
+ 
+ /// SEC-019, SEC-046: the job whose number is `number` when a request of the signed-in homeowner
+ /// opened it (`photo_job_is_hers`, D-5083); the signed-out answer with no session, else [`not_found`].
+-async fn her_job(state: &Portal, jar: &CookieJar, number: &str) -> Result<Uuid, Box<Response>> {
++async fn her_job(
++    state: &Portal,
++    jar: &CookieJar,
++    number: &str,
++) -> Result<(Uuid, Uuid), Box<Response>> {
+     let her = her(state, jar).await?;
+     let Ok(number) = number.parse::<i64>() else {
+         return Err(Box::new(not_found()));
+@@ -1102,7 +1106,7 @@ async fn her_job(state: &Portal, jar: &CookieJar, number: &str) -> Result<Uuid,
+         return Err(Box::new(not_found()));
+     };
+     match photo_job_is_hers(&mut db, her.contact(), job).await {
+-        Ok(true) => Ok(job),
++        Ok(true) => Ok((her.contact(), job)),
+         Ok(false) => Err(Box::new(not_found())),
+         Err(_) => Err(Box::new(failed("her jobs"))),
+     }
+@@ -1137,8 +1141,8 @@ async fn photos_page(
+     }
+ }
+ 
+-/// One photo post, from either body: the CSRF token, her answer (`yes` or `remove`) and the
+-/// uploaded file; `over` when the file ran past the body limit.
++/// One photo post, from either body: CSRF, her answer (`yes` or `remove`) and preview ID,
++/// or the uploaded file; `over` when the file ran past the body limit (INT-044, D-6246).
+ #[derive(Default, serde::Deserialize)]
+ #[serde(deny_unknown_fields)]
+ struct PhotoPost {
+@@ -1146,6 +1150,8 @@ struct PhotoPost {
+     csrf: String,
+     #[serde(default)]
+     answer: String,
++    #[serde(default)]
++    photo_id: String,
+     #[serde(skip)]
+     photo: Option<Vec<u8>>,
+     #[serde(skip)]
+@@ -1247,7 +1253,7 @@ async fn taken(
+ async fn acted(
+     state: &Portal,
+     db: &mut PgConnection,
+-    (job, post): (Uuid, PhotoPost),
++    (contact, job, post): (Uuid, Uuid, PhotoPost),
+ ) -> Result<Option<UploadScreen>, Box<Response>> {
+     if post.over {
+         return Ok(Some(UploadScreen::Ask(Some(TOO_BIG_ERROR))));
+@@ -1258,8 +1264,11 @@ async fn acted(
+     if post.answer.is_empty() {
+         return Ok(None);
+     }
++    let Ok(photo) = Uuid::parse_str(&post.photo_id) else {
++        return Ok(None);
++    };
+     let answer = photo_answer(&post.answer);
+-    match press_photo(db, job, answer, state.clock.now()).await {
++    match press_photo(db, (contact, job, photo), answer, state.clock.now()).await {
+         Ok(PhotoPress::CardOut) => Err(Box::new(card_out())),
+         Ok(_) => Ok(Some(UploadScreen::Ask(None))),
+         Err(_) => Err(Box::new(failed("photo answer"))),
+@@ -1280,8 +1289,8 @@ async fn photos_post(
+         Ok(post) => post,
+         Err(refusal) => return *refusal,
+     };
+-    let job = match her_job(&state, &jar, &number).await {
+-        Ok(job) => job,
++    let (contact, job) = match her_job(&state, &jar, &number).await {
++        Ok(owned) => owned,
+         Err(answer) => return *answer,
+     };
+     let Ok(mut db) = state.pool.acquire().await else {
+@@ -1293,13 +1302,13 @@ async fn photos_post(
+         Ok(_) => {}
+         Err(_) => return failed("card state"),
+     }
+-    let screen = match acted(&state, &mut db, (job, post)).await {
++    let screen = match acted(&state, &mut db, (contact, job, post)).await {
+         Ok(screen) => screen,
+         Err(answer) => return *answer,
+     };
+     let bad = !matches!(
+         screen,
+-        Some(UploadScreen::Preview(_) | UploadScreen::Ask(None))
++        Some(UploadScreen::Preview(..) | UploadScreen::Ask(None))
+     );
+     let status = if bad {
+         StatusCode::BAD_REQUEST
+@@ -1367,11 +1376,11 @@ mod tests {
+         upload_fields(parts).await
+     }
+ 
+-    /// SEC-010: the form-encoded answer form takes `csrf` and `answer` and refuses an unknown
+-    /// name, the multipart-only `photo` included.
++    /// SEC-010: the answer form takes `csrf`, `answer` and `photo_id`; unknown names,
++    /// including multipart-only `photo`, are refused.
+     #[test]
+     fn the_answer_form_refuses_an_unknown_field() {
+-        check(&[(parses::<PhotoPost>, &["csrf", "answer"])]);
++        check(&[(parses::<PhotoPost>, &["csrf", "answer", "photo_id"])]);
+         assert!(!parses::<PhotoPost>(&["csrf", "photo"]));
+     }
+ 
+diff --git a/app/server/tests/photo_answer_binding.rs b/app/server/tests/photo_answer_binding.rs
+new file mode 100644
+index 0000000..dad0f83
+--- /dev/null
++++ b/app/server/tests/photo_answer_binding.rs
+@@ -0,0 +1,452 @@
++//! CR-PORTALS P01 — INT-044, CARD-013, D-5082, D-5084; fake data only.
++#![allow(dead_code, unused_imports, reason = "shared ahead-written route fixture")]
++
++use std::sync::{Arc, Mutex, PoisonError};
++
++use askhava_adapters::api::LocalStorage;
++use askhava_core::api::{IdSecret, NewTask, Settings, TestControl, enqueue};
++use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
++use askhava_intake::api::{
++    Answer, TextIn, confirmed_photos, paused_under_lock, receive_text, record_answer,
++};
++use askhava_jobs::api::{create, job_number};
++use askhava_ops::api::{Actor, AuditRow, export_audit};
++use askhava_portals::api::{
++    CookieJar, HEIC_ERROR, REASK_ERROR, Realm, TOO_BIG_ERROR, TOO_MANY_PIXELS_ERROR, csrf_token,
++    start_session,
++};
++use askhava_privacy::api::{
++    MAX_PHOTO_BYTES, NewContact, PHOTO_DELETE_KIND, Vault, delete_photo, issue_link, job_photos,
++    photo_path, store_contact,
++};
++use askhava_server::homeowner_portal::PhotoParts;
++use askhava_server::{RouterParts, build_router, webhooks};
++use axum::Router;
++use axum::body::{Body, to_bytes};
++use axum::http::{Request, header};
++use base64::Engine as _;
++use base64::engine::general_purpose::STANDARD;
++use jiff::{SignedDuration, Timestamp};
++use secrecy::SecretString;
++use sqlx::PgPool;
++use sqlx::types::Uuid;
++use tower::ServiceExt;
++
++const ID_SECRET: &str = "test-only-id-secret-not-a-real-key-0001";
++const BOUNDARY: &str = "fakeboundary674";
++
++/// Test harness helper.
++fn vault_key(byte: u8) -> SecretString {
++    SecretString::from(format!("1:{}", STANDARD.encode([byte; 32])))
++}
++
++/// The assembled router with the webhooks and the photo parts over a fresh scratch folder.
++fn app(pool: &PgPool) -> Router {
++    let mut pairs: Vec<(String, String)> = [
++        ("ASKHAVA_APP_ENV", "dev"),
++        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
++        ("ASKHAVA_PUBLIC_BASE_URL", "https://askhava.example"),
++        ("ASKHAVA_ID_SECRET", ID_SECRET),
++        (
++            "ASKHAVA_TWILIO_ACCOUNT_SID",
++            "AC00000000000000000000000000000000",
++        ),
++        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
++        (
++            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
++            "VA00000000000000000000000000000001",
++        ),
++        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
++        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
++        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:1"),
++        ("ASKHAVA_TWILIO_BASE_URL", "http://127.0.0.1:1"),
++    ]
++    .iter()
++    .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
++    .collect();
++    let key = |b: u8| format!("1:{}", STANDARD.encode([b; 32]));
++    pairs.push(("VAULT_KEY".to_owned(), key(0x51)));
++    pairs.push(("VAULT_INDEX_KEY".to_owned(), key(0x52)));
++    let settings = Settings::from_pairs(pairs.clone()).expect("fake settings");
++    let control = TestControl::from_settings(&settings, pairs.clone()).expect("test control");
++    let hooks = webhooks(&settings, pool.clone(), pairs).expect("hooks");
++    let folder = std::env::temp_dir().join(format!("t674-{}", Uuid::new_v4()));
++    std::fs::create_dir_all(&folder).expect("scratch folder");
++    let storage = LocalStorage::new(&format!("file://{}", folder.display())).expect("storage");
++    let secret = SecretString::from(ID_SECRET.to_owned());
++    let photos = PhotoParts::new(&vault_key(0x51), storage, secret).expect("photo parts");
++    let parts = RouterParts::from((hooks, None, None, None)).with_photos(Some(photos));
++    build_router(pool.clone(), control.router(), parts)
++}
++
++/// A fake homeowner on `phone` with a session, her request and its job: (jar, job, number,
++/// request).
++async fn homeowner(pool: &PgPool, phone: &str) -> (CookieJar, Uuid, i64, Uuid) {
++    let mut db = pool.acquire().await.expect("db");
++    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
++    let vault = Vault::new(&vault_key(0x51), &vault_key(0x52), &url).expect("vault");
++    let new = NewContact {
++        phone: Some(SecretString::from(phone.to_owned())),
++        ..NewContact::default()
++    };
++    let contact = store_contact(&mut db, &vault, &new).await.expect("contact");
++    let now = Timestamp::now() - SignedDuration::from_hours(1);
++    let inbound = Inbound {
++        words: "my sink leaks",
++        opt_out: false,
++        help: false,
++        emergency: false,
++        ai_spanish: None,
++    };
++    let text = TextIn {
++        inbox_id: Uuid::new_v4(),
++        contact,
++        inbound,
++        received_at: now,
++    };
++    let secret = SecretString::from(ID_SECRET.to_owned());
++    let handled = receive_text(&mut db, &secret, &text, IntakeSettings::default()).await;
++    let conversation = handled.expect("request").conversation.expect("open");
++    let job = create(&mut db, now, false, Actor::System)
++        .await
++        .expect("job");
++    let code = job.simple().to_string();
++    let named = Answer {
++        conversation,
++        question: "job.plumbing.p0",
++        options: Some(&[(code.as_str(), "fakejob")]),
++        words: "fakejob",
++        reply: (Uuid::new_v4(), now),
++    };
++    record_answer(&mut db, &named).await.expect("her job");
++    let number = job_number(&mut db, job).await.expect("number");
++    let life = SignedDuration::from_hours(24);
++    let who = (Realm::Homeowner, contact);
++    let jar = start_session(&mut db, CookieJar::new(), who, life, now).await;
++    (jar.expect("session"), job, number, conversation)
++}
++
++/// Test harness helper.
++fn crc(bytes: &[u8]) -> u32 {
++    let mut crc = !0_u32;
++    for byte in bytes {
++        crc ^= u32::from(*byte);
++        for _ in 0..8 {
++            crc = (crc >> 1) ^ (0xEDB8_8320 & 0_u32.wrapping_sub(crc & 1));
++        }
++    }
++    !crc
++}
++
++/// A fake photo: a black 8-bit grayscale PNG of `width` by `height`, stored without compression.
++fn png(width: usize, height: usize) -> Vec<u8> {
++    let be = |n: usize| u32::try_from(n).expect("fits").to_be_bytes();
++    let raw = vec![0_u8; (width + 1) * height];
++    let mut data = vec![0x78, 0x01];
++    let blocks = raw.chunks(65_535).count();
++    for (i, block) in raw.chunks(65_535).enumerate() {
++        let len = u16::try_from(block.len()).expect("block");
++        data.push(u8::from(i + 1 == blocks));
++        data.extend(len.to_le_bytes());
++        data.extend((!len).to_le_bytes());
++        data.extend(block);
++    }
++    data.extend(be(((raw.len() % 65_521) << 16) | 1));
++    let header = [&be(width)[..], &be(height)[..], &[8, 0, 0, 0, 0]].concat();
++    let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
++    for (kind, body) in [(b"IHDR", header), (b"IDAT", data), (b"IEND", Vec::new())] {
++        let named = [&kind[..], &body[..]].concat();
++        out.extend(be(body.len()));
++        out.extend(&named);
++        out.extend(crc(&named).to_be_bytes());
++    }
++    out
++}
++
++/// What a post carries: an upload, a form-encoded answer, or a cross-site answer.
++enum Post {
++    File(Vec<u8>),
++    Form(String),
++    CrossSite(String),
++}
++
++/// `GET path`, or `POST path` with `post` and the jar's CSRF token in place of `{csrf}`.
++fn request(path: &str, jar: &CookieJar, post: Option<Post>) -> Request<Body> {
++    let cookie: Vec<String> = jar
++        .iter()
++        .map(|c| format!("{}={}", c.name(), c.value()))
++        .collect();
++    let site = match post {
++        Some(Post::CrossSite(_)) => "cross-site",
++        _ => "same-origin",
++    };
++    let builder = Request::builder()
++        .uri(path)
++        .header(header::HOST, "askhava.example")
++        .header(header::COOKIE, cookie.join("; "))
++        .header("sec-fetch-site", site);
++    let token = csrf_token(jar).unwrap_or_default();
++    let request = match post {
++        None => builder.method("GET").body(Body::empty()),
++        Some(Post::Form(form) | Post::CrossSite(form)) => builder
++            .method("POST")
++            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
++            .body(Body::from(form.replace("{csrf}", &token))),
++        Some(Post::File(file)) => {
++            let part = |name: &str| {
++                format!("--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"{name}\"")
++            };
++            let mut body = format!(
++                "{}\r\n\r\n{token}\r\n{}; filename=\"fake.png\"\r\n\r\n",
++                part("csrf"),
++                part("photo")
++            )
++            .into_bytes();
++            body.extend(file);
++            body.extend(format!("\r\n--{BOUNDARY}--\r\n").into_bytes());
++            builder
++                .method("POST")
++                .header(
++                    header::CONTENT_TYPE,
++                    format!("multipart/form-data; boundary={BOUNDARY}"),
++                )
++                .body(Body::from(body))
++        }
++    };
++    request.expect("request")
++}
++
++/// One answer: status, content type and body. Every answer must be `no-store` (SEC-034).
++async fn call(
++    app: &Router,
++    path: &str,
++    jar: &CookieJar,
++    post: Option<Post>,
++) -> (u16, String, Vec<u8>) {
++    let response = app
++        .clone()
++        .oneshot(request(path, jar, post))
++        .await
++        .expect("answer");
++    let (parts, body) = response.into_parts();
++    let text = |name| {
++        parts
++            .headers
++            .get(name)
++            .and_then(|v| v.to_str().ok())
++            .unwrap_or_default()
++            .to_owned()
++    };
++    assert_eq!(
++        text(header::CACHE_CONTROL),
++        "no-store",
++        "{path} is no-store (SEC-034)"
++    );
++    let bytes = to_bytes(body, 1 << 22).await.expect("body");
++    (
++        parts.status.as_u16(),
++        text(header::CONTENT_TYPE),
++        bytes.to_vec(),
++    )
++}
++
++/// `job`'s stored photos, newest first, and how many of them she confirmed.
++async fn photos(pool: &PgPool, job: Uuid) -> (Vec<Uuid>, usize) {
++    let mut db = pool.acquire().await.expect("db");
++    let stored = job_photos(&mut db, job).await.expect("photos");
++    let confirmed = confirmed_photos(&mut db, job).await.expect("confirmed");
++    (stored, confirmed.len())
++}
++
++/// How many photos `job` holds.
++async fn held(pool: &PgPool, job: Uuid) -> usize {
++    photos(pool, job).await.0.len()
++}
++
++/// Capture the submitted fields from the actual preview, not a fabricated future photo ID.
++async fn preview(app: &Router, jar: &CookieJar, number: i64, width: usize) -> String {
++    let path = format!("/h/requests/{number}/photos");
++    let (status, _, body) = call(app, &path, jar, Some(Post::File(png(width, 320)))).await;
++    assert_eq!(status, 200);
++    let html = String::from_utf8(body).expect("HTML");
++    let form = html.split_once("<form ").expect("preview form").1;
++    let form = form.split_once("</form>").expect("form end").0;
++    let mut fields = Vec::new();
++    for input in form.split("<input ").skip(1) {
++        let tag = input.split('>').next().expect("input");
++        if !tag.contains("type=\"hidden\"") {
++            continue;
++        }
++        let attr = |name: &str| -> String {
++            let needle = format!("{name}=\"");
++            tag.split_once(&needle).expect("attribute").1.split('"').next().expect("value").to_owned()
++        };
++        let escape = |s: String| s.bytes().map(|x| format!("%{x:02X}")).collect::<String>();
++        fields.push(format!("{}={}", escape(attr("name")), escape(attr("value"))));
++    }
++    assert!(!fields.is_empty());
++    fields.join("&")
++}
++
++/// Make A strictly older than B independent of timestamp resolution.
++async fn age_photo(pool: &PgPool, id: Uuid) {
++    sqlx::query!("UPDATE privacy.photo SET stored_at = stored_at - interval '1 minute' WHERE id = $1", id)
++        .execute(pool).await.expect("age fixture");
++}
++
++/// Read the actual card photo list and the number of positive answer rows for one photo.
++async fn approval(pool: &PgPool, job: Uuid, conversation: Uuid, photo: Uuid) -> (bool, i64) {
++    let mut db = pool.acquire().await.expect("db");
++    let card = confirmed_photos(&mut db, job).await.expect("card photos");
++    let count: i64 = sqlx::query_scalar!(r#"SELECT count(*) AS "count!" FROM intake.intake_answer WHERE conversation_id = $1 AND question_id = 'photo_ok' AND choice = $2"#, conversation, photo.simple().to_string())
++        .fetch_one(&mut *db).await.expect("answers");
++    (card.contains(&photo), count)
++}
++
++/// INT-044/CARD-013: a retained preview can only answer A, never B.
++async fn stale(pool: PgPool, answer: &str, presses: usize) {
++    let app = app(&pool);
++    let (jar, job, number, conversation) = homeowner(&pool, "+19285550141").await;
++    let path = format!("/h/requests/{number}/photos");
++    let a_form = preview(&app, &jar, number, 400).await;
++    let a = photos(&pool, job).await.0[0];
++    age_photo(&pool, a).await;
++    preview(&app, &jar, number, 401).await;
++    let b = photos(&pool, job).await.0.into_iter().find(|id| *id != a).expect("B");
++    for _ in 0..presses {
++        let post = Post::Form(format!("{a_form}&answer={answer}"));
++        let status = call(&app, &path, &jar, Some(post)).await.0;
++        assert!(status < 500, "answer must not error");
++    }
++    let stored = photos(&pool, job).await.0;
++    assert!(stored.contains(&b), "unviewed B must not be removed");
++    assert_eq!(approval(&pool, job, conversation, b).await, (false, 0));
++    let (shown, rows) = approval(&pool, job, conversation, a).await;
++    assert!(rows <= 1 && shown == (rows == 1));
++    if answer == "remove" {
++        assert_eq!(rows, 0);
++        let removed: i64 = sqlx::query_scalar!(r#"SELECT count(*) AS "count!" FROM ops.audit_log WHERE action = 'privacy.photo_removed'"#).fetch_one(&pool).await.expect("audit");
++        assert_eq!(removed, if stored.contains(&a) { 0 } else { 1 });
++    }
++}
++
++/// INT-044: wrong preview cannot approve B.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn p01_stale_yes(pool: PgPool) {
++    stale(pool, "yes", 1).await;
++}
++/// INT-044: wrong preview cannot remove B.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn p01_stale_remove(pool: PgPool) {
++    stale(pool, "remove", 1).await;
++}
++/// CARD-013: double press cannot approve the other image.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn p01_double_yes(pool: PgPool) {
++    stale(pool, "yes", 2).await;
++}
++/// INT-044: double remove cannot remove the other image.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn p01_double_remove(pool: PgPool) {
++    stale(pool, "remove", 2).await;
++}
++/// CARD-013: current preview and repeated confirmation are a positive pin.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn p01_current_preview(pool: PgPool) {
++    let app = app(&pool);
++    let (jar, job, number, conversation) = homeowner(&pool, "+19285550142").await;
++    let form = preview(&app, &jar, number, 400).await;
++    let photo = photos(&pool, job).await.0[0];
++    let path = format!("/h/requests/{number}/photos");
++    for _ in 0..2 {
++        call(&app, &path, &jar, Some(Post::Form(format!("{form}&answer=yes")))).await;
++    }
++    assert_eq!(approval(&pool, job, conversation, photo).await, (true, 1));
++}
++/// D-5084: a different homeowner's job cannot be answered.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn p01_wrong_job(pool: PgPool) {
++    let app = app(&pool);
++    let (jar, _, _number, _) = homeowner(&pool, "+19285550143").await;
++    let (other, job, n, conversation) = homeowner(&pool, "+19285550144").await;
++    let form = preview(&app, &jar, number, 400).await;
++    preview(&app, &other, n, 401).await;
++    let photo = photos(&pool, job).await.0[0];
++    let path = format!("/h/requests/{n}/photos");
++    call(&app, &path, &jar, Some(Post::Form(format!("{form}&answer=yes")))).await;
++    assert_eq!(approval(&pool, job, conversation, photo).await, (false, 0));
++}
++/// D-5082: no answer after the card is shown.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn p01_card_already_shown(pool: PgPool) {
++    let app = app(&pool);
++    let (jar, job, number, conversation) = homeowner(&pool, "+19285550145").await;
++    let form = preview(&app, &jar, number, 400).await;
++    let photo = photos(&pool, job).await.0[0];
++    let card = format!("card.{}", job.simple());
++    let shown = Answer { conversation, question: &card, options: Some(&[("shown.fake.1", "shown")]), words: "shown", reply: (Uuid::new_v4(), Timestamp::now()) };
++    let mut db = pool.acquire().await.expect("db");
++    record_answer(&mut db, &shown).await.expect("shown");
++    drop(db);
++    let path = format!("/h/requests/{number}/photos");
++    for answer in ["yes", "remove"] {
++        let status = call(&app, &path, &jar, Some(Post::Form(format!("{form}&answer={answer}")))).await.0;
++        assert_eq!(status, 409);
++    }
++    assert_eq!(approval(&pool, job, conversation, photo).await, (false, 0));
++    assert!(photos(&pool, job).await.0.contains(&photo));
++}
++
++/// INT-044, CARD-013: missing, malformed or duplicate preview IDs cannot change a photo.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn p01_invalid_preview_fields(pool: PgPool) {
++    let app = app(&pool);
++    let (jar, job, number, conversation) = homeowner(&pool, "+19285550146").await;
++    let path = format!("/h/requests/{number}/photos");
++    let form = preview(&app, &jar, number, 400).await;
++    let photo = photos(&pool, job).await.0[0];
++    let csrf = csrf_token(&jar).expect("csrf");
++    for body in [
++        format!("csrf={csrf}&answer=yes"),
++        format!("csrf={csrf}&answer=remove&photo_id=invalid"),
++        format!("{form}&answer=yes&photo_id={photo}"),
++    ] {
++        let status = call(&app, &path, &jar, Some(Post::Form(body))).await.0;
++        assert!((400..500).contains(&status));
++        assert_eq!(approval(&pool, job, conversation, photo).await, (false, 0));
++        assert!(photos(&pool, job).await.0.contains(&photo));
++    }
++}
++
++/// INT-044, CARD-013: replay a successfully acted preview after a new upload.
++async fn replay_after_success(pool: PgPool, answer: &str) {
++    let app = app(&pool);
++    let (jar, job, number, conversation) = homeowner(&pool, "+19285550147").await;
++    let path = format!("/h/requests/{number}/photos");
++    let form = preview(&app, &jar, number, 400).await;
++    let a = photos(&pool, job).await.0[0];
++    let press = || Some(Post::Form(format!("{form}&answer={answer}")));
++    assert_eq!(call(&app, &path, &jar, press()).await.0, 200);
++    if answer == "yes" {
++        assert_eq!(approval(&pool, job, conversation, a).await, (true, 1));
++    } else {
++        assert!(!photos(&pool, job).await.0.contains(&a));
++    }
++    preview(&app, &jar, number, 401).await;
++    let b = photos(&pool, job).await.0.into_iter().find(|id| *id != a).expect("B");
++    assert!(call(&app, &path, &jar, press()).await.0 < 500);
++    assert!(photos(&pool, job).await.0.contains(&b));
++    assert_eq!(approval(&pool, job, conversation, b).await, (false, 0));
++}
++
++/// CARD-013: a used yes cannot approve the next upload.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn p01_yes_replayed_after_success(pool: PgPool) {
++    replay_after_success(pool, "yes").await;
++}
++
++/// INT-044: a used remove cannot delete the next upload.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn p01_remove_replayed_after_success(pool: PgPool) {
++    replay_after_success(pool, "remove").await;
++}
+diff --git a/app/server/tests/photo_upload_route.rs b/app/server/tests/photo_upload_route.rs
+index 73f9396..0aa8ed2 100644
+--- a/app/server/tests/photo_upload_route.rs
++++ b/app/server/tests/photo_upload_route.rs
+@@ -171,8 +171,8 @@ fn png(width: usize, height: usize) -> Vec<u8> {
+ /// What a post carries: an upload, a form-encoded answer, or a cross-site answer.
+ enum Post {
+     File(Vec<u8>),
+-    Form(&'static str),
+-    CrossSite(&'static str),
++    Form(String),
++    CrossSite(String),
+ }
+ 
+ /// `GET path`, or `POST path` with `post` and the jar's CSRF token in place of `{csrf}`.
+@@ -269,14 +269,24 @@ async fn held(pool: &PgPool, job: Uuid) -> usize {
+ }
+ 
+ /// Uploads a good fake photo to request `number`; the preview's `/photos/<token>` path.
+-async fn upload(app: &Router, jar: &CookieJar, number: i64) -> String {
++async fn upload(app: &Router, jar: &CookieJar, number: i64) -> (String, String) {
+     let path = format!("/h/requests/{number}/photos");
+     let (status, _, page) = call(app, &path, jar, Some(Post::File(png(400, 320)))).await;
+     let page = String::from_utf8_lossy(&page).into_owned();
+     assert_eq!(status, 200, "{page}");
+     assert!(page.contains("Send this photo") && page.contains("Take it off"));
+     let from = page.find("/photos/").expect("the preview's link");
+-    page[from..from + "/photos/".len() + 64].to_owned()
++    let link = page[from..from + "/photos/".len() + 64].to_owned();
++    let (_, id) = page
++        .split_once("name=\"photo_id\" value=\"")
++        .expect("preview ID");
++    let id = id.split('"').next().expect("ID").to_owned();
++    (link, id)
++}
++
++/// INT-044: submit the hidden ID rendered beside the viewed photo.
++fn bound(answer: &str, photo_id: &str) -> Post {
++    Post::Form(format!("csrf={{csrf}}&answer={answer}&photo_id={photo_id}"))
+ }
+ 
+ /// TD-INT-48: her upload is stored re-encoded and shown through a live link; "Send this photo"
+@@ -291,7 +301,7 @@ async fn td_int_48_her_upload_is_stored_and_confirmed_once(pool: PgPool) {
+     assert_eq!(status, 200);
+     assert!(page.contains("<label for=\"photo\">") && page.contains("type=\"file\""));
+     assert!(page.contains("Please leave people, house numbers and license plates out"));
+-    let link = upload(&app, &jar, number).await;
++    let (link, photo_id) = upload(&app, &jar, number).await;
+     let (status, kind, photo) = call(&app, &link, &CookieJar::new(), None).await;
+     assert_eq!((status, kind.as_str()), (200, "image/jpeg"));
+     assert!(
+@@ -304,7 +314,7 @@ async fn td_int_48_her_upload_is_stored_and_confirmed_once(pool: PgPool) {
+         "not confirmed yet (CARD-013)"
+     );
+     for _ in 0..2 {
+-        let yes = Some(Post::Form("csrf={csrf}&answer=yes"));
++        let yes = Some(bound("yes", &photo_id));
+         assert_eq!(call(&app, &path, &jar, yes).await.0, 200);
+         let (stored, confirmed) = photos(&pool, job).await;
+         assert_eq!((stored.len(), confirmed), (1, 1));
+@@ -319,9 +329,9 @@ async fn td_int_48_take_it_off_removes_only_her_photo_before_the_card(pool: PgPo
+     let (jar, job, number, conversation) = homeowner(&pool, "+19285550142").await;
+     let (other_jar, other_job, other_number, _) = homeowner(&pool, "+19285550143").await;
+     upload(&app, &other_jar, other_number).await;
+-    let link = upload(&app, &jar, number).await;
++    let (link, photo_id) = upload(&app, &jar, number).await;
+     let path = format!("/h/requests/{number}/photos");
+-    let remove = || Some(Post::Form("csrf={csrf}&answer=remove"));
++    let remove = || Some(bound("remove", &photo_id));
+     let photo = photos(&pool, job).await.0[0];
+     assert_eq!(call(&app, &path, &jar, remove()).await.0, 200);
+     assert_eq!(held(&pool, job).await, 0);
+@@ -345,7 +355,7 @@ async fn td_int_48_take_it_off_removes_only_her_photo_before_the_card(pool: PgPo
+     );
+     assert_eq!(held(&pool, other_job).await, 1);
+ 
+-    upload(&app, &jar, number).await;
++    let (_, current_id) = upload(&app, &jar, number).await;
+     let card = format!("card.{}", job.simple());
+     let shown = Answer {
+         conversation,
+@@ -358,8 +368,8 @@ async fn td_int_48_take_it_off_removes_only_her_photo_before_the_card(pool: PgPo
+         .await
+         .expect("her card was shown");
+     let posts = [
+-        remove(),
+-        Some(Post::Form("csrf={csrf}&answer=yes")),
++        Some(bound("remove", &current_id)),
++        Some(bound("yes", &current_id)),
+         Some(Post::File(png(400, 320))),
+     ];
+     for post in posts {
+@@ -404,9 +414,9 @@ async fn td_int_48_a_photo_stays_with_its_own_job_of_a_split_request(pool: PgPoo
+     let app = app(&pool);
+     let (jar, first, first_number, conversation) = homeowner(&pool, "+19285550148").await;
+     let (second, second_number) = second_job(&pool, conversation).await;
+-    upload(&app, &jar, second_number).await;
++    let (_, photo_id) = upload(&app, &jar, second_number).await;
+     let path = format!("/h/requests/{second_number}/photos");
+-    let yes = Some(Post::Form("csrf={csrf}&answer=yes"));
++    let yes = Some(bound("yes", &photo_id));
+     assert_eq!(call(&app, &path, &jar, yes).await.0, 200);
+     let photo = photos(&pool, second).await.0[0];
+     let mut db = pool.acquire().await.expect("db");
+@@ -434,14 +444,15 @@ async fn td_int_48_a_photo_stays_with_its_own_job_of_a_split_request(pool: PgPoo
+ async fn td_int_48_a_double_press_records_one_confirmation(pool: PgPool) {
+     let app = app(&pool);
+     let (jar, job, number, conversation) = homeowner(&pool, "+19285550149").await;
+-    upload(&app, &jar, number).await;
++    let (_, photo_id) = upload(&app, &jar, number).await;
+     let path = format!("/h/requests/{number}/photos");
+-    let yes = || Some(Post::Form("csrf={csrf}&answer=yes"));
++    let yes = || Some(bound("yes", &photo_id));
+     let mut held_lock = pool.begin().await.expect("transaction");
+     let paused = paused_under_lock(&mut held_lock, conversation, job).await;
+     assert_eq!(paused.ok(), Some(false), "her row is locked");
+     let (router, to, cookies) = (app.clone(), path.clone(), jar.clone());
+-    let mut press = tokio::spawn(async move { call(&router, &to, &cookies, yes()).await.0 });
++    let initial = yes();
++    let mut press = tokio::spawn(async move { call(&router, &to, &cookies, initial).await.0 });
+     let wait = std::time::Duration::from_millis(500);
+     let waited = tokio::time::timeout(wait, &mut press).await;
+     assert!(waited.is_err(), "the press waits for her row's lock");
+@@ -521,9 +532,9 @@ async fn td_int_48_a_refused_post_is_one_csrf_rejected_event(pool: PgPool) {
+     let events = Events::default();
+     let _guard = tracing::subscriber::set_default(events.clone());
+     let refused = [
+-        (&jar, Post::CrossSite("csrf={csrf}&answer=yes")),
+-        (&jar, Post::Form("csrf=0000&answer=yes")),
+-        (&jar, Post::Form("answer=remove")),
++        (&jar, Post::CrossSite("csrf={csrf}&answer=yes".into())),
++        (&jar, Post::Form("csrf=0000&answer=yes".into())),
++        (&jar, Post::Form("answer=remove".into())),
+         (&no_session, Post::File(png(400, 320))),
+     ];
+     for (sent, (jar, post)) in refused.into_iter().enumerate() {
+@@ -592,9 +603,9 @@ async fn td_int_48_only_her_own_request_and_her_own_site(pool: PgPool) {
+     assert_eq!(held(&pool, other_job).await, 0);
+     assert_eq!(call(&app, &own, &CookieJar::new(), None).await.0, 401);
+     let refused = [
+-        Post::CrossSite("csrf={csrf}&answer=yes"),
+-        Post::Form("csrf=0000&answer=yes"),
+-        Post::Form("answer=remove"),
++        Post::CrossSite("csrf={csrf}&answer=yes".into()),
++        Post::Form("csrf=0000&answer=yes".into()),
++        Post::Form("answer=remove".into()),
+     ];
+     for post in refused {
+         assert_eq!(call(&app, &own, &jar, Some(post)).await.0, 403);
+@@ -614,7 +625,7 @@ async fn td_int_48_only_her_own_request_and_her_own_site(pool: PgPool) {
+         403,
+         "a multipart post with a wrong token"
+     );
+-    let (status, _, page) = call(&app, &own, &jar, Some(Post::Form("csrf={csrf}"))).await;
++    let (status, _, page) = call(&app, &own, &jar, Some(Post::Form("csrf={csrf}".into()))).await;
+     assert_eq!(status, 400);
+     assert!(String::from_utf8_lossy(&page).contains("type=\"file\""));
+ }
+@@ -625,7 +636,7 @@ async fn td_int_48_only_her_own_request_and_her_own_site(pool: PgPool) {
+ async fn td_int_48_a_dead_photo_link_is_404(pool: PgPool) {
+     let app = app(&pool);
+     let (jar, job, number, _) = homeowner(&pool, "+19285550147").await;
+-    let link = upload(&app, &jar, number).await;
++    let (link, _) = upload(&app, &jar, number).await;
+     assert_eq!(call(&app, &link, &jar, None).await.0, 200);
+     let mut db = pool.acquire().await.expect("db");
+     let secret = IdSecret::new(1, SecretString::from(ID_SECRET.to_owned())).expect("secret");
