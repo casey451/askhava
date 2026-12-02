@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-02T23:06:48Z by runner fc376b0746c1 (actions).
+Updated 2026-12-02T23:07:08Z by runner fc376b0746c1 (actions).
 
 **Building: T880 in progress since 22:59Z; 759 of 920 done; week 83% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 759 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T880 claimed 22:59Z, lease until 02:03Z; lane 2: T850 claimed 22:58Z, lease until 01:58Z; lane 3: T936 claimed 21:40Z, lease until 02:06Z
+- **Lane:** lane 1: T880 claimed 22:59Z, lease until 02:03Z; lane 2: T850 claimed 22:58Z, lease until 01:58Z; lane 3: T936 claimed 21:40Z, lease until 02:07Z
 - **Week:** 83% used, 27.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 23:06Z, 0 min before this update
 - **Keeper:** last ran 22:51Z, next wake 23:11Z
@@ -64,7 +64,6 @@ Checks: failure, Lint and slow tests: success, Python: success, Coverage: succes
 | T930 | server and businesses: CR-COMMS C05 and C07, queued notices  | done | 1 | 83 min | 01:57Z |  |
 | T925 | picks, payments and calls: CR-VAULT release, re-view and mas | done | 1 | 115 min | 00:12Z |  |
 | T954 | ci (harness): Coverage gets a 60-minute limit with phase tim | done | 1 | 41 min | 23:11Z |  |
-| T734 | server and adapters: a business can leave in the portal, wit | done | 4 | 62 min | 23:06Z | merging main into the reviewed head conflicts in app/server/src/main.rs; a resync merges it in on this attempt (D-891) |
 
 ### Plan and harness merges on main
 - 04:27Z Plan: IMPL-D parts 2-3 pointers (D-6376); T932 close-on-drop lock guard (D-6377) (#1691)
@@ -124,7 +123,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T880 (lease until 2026-12-03T02:03:24Z)
 - lane 2: T850 (lease until 2026-12-03T01:58:23Z)
-- lane 3: T936 (lease until 2026-12-03T02:06:48Z)
+- lane 3: T936 (lease until 2026-12-03T02:07:08Z)
 
 ## Last usage reading
 - {"task": "T873", "at": "2026-12-02T22:49:45Z", "cache_creation_input_tokens": 203336, "output_tokens": 84726, "input_tokens": 205, "cache_read_input_tokens": 14383381}
