@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-02T20:18:15Z by runner ce28518ed757 (actions).
+Updated 2026-12-02T20:24:26Z by runner ce07869577c4 (actions).
 
 **Building: T864 in progress since 19:56Z; 755 of 920 done; week 81% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-02T20:18:15Z by runner ce28518ed757 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T864 claimed 19:56Z, lease until 23:09Z; lane 3: T746 claimed 18:43Z, lease until 22:47Z
 - **Week:** 81% used, 29.8M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:18Z, 0 min before this update
+- **Last run:** 20:18Z, 6 min before this update
 - **Keeper:** last ran 20:18Z, next wake 22:50Z
 
 ## Needs attention
@@ -34,7 +34,7 @@ Checks: failure, Lint and slow tests: success, Python: success, Coverage: succes
 ##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 8 problem(s) on tasks still to run (+380 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+381 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -63,7 +63,6 @@ Checks: failure, Lint and slow tests: success, Python: success, Coverage: succes
 | T954 | ci (harness): Coverage gets a 60-minute limit with phase tim | resync | 1 | 41 min | 22:15Z |  |
 | T734 | server and adapters: a business can leave in the portal, wit | resync | 4 | 2 h 11 min | 22:01Z |  |
 | T657 | quotes and portals: quote-form and sign-in errors mark the f | done | 4 | 100 min | 20:48Z | Worker stopped with no edits: start smoke exceeded ~20 min. Finding: J3 step 5 owner sign-in (signInOwner, tests/e2e/own |
-| T849 | server: the e2e web binary serves J1/J2 business time from t | done | 9 | 77 min | 20:23Z | PLAN GAP: tests/e2e/j3.ts:323-325 (owned by T118, T841, T847, T890; not T849) takes `mark` from the database's real time |
 
 ### Plan and harness merges on main
 - 04:27Z Plan: IMPL-D parts 2-3 pointers (D-6376); T932 close-on-drop lock guard (D-6377) (#1691)
