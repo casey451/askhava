@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-02T14:59:56Z by runner d71765991e42 (actions).
+Updated 2026-12-02T15:00:07Z by runner d71765991e42 (actions).
 
-**Building: T924 in progress since 14:07Z; 753 of 920 done; week 79% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 14:59Z; 753 of 920 done; week 79% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 753 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T924 claimed 14:07Z, lease until 17:58Z
+- **Lane:** idle since 14:59Z (no task in progress)
 - **Week:** 79% used, 35.1M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 14:58Z, 1 min before this update
 - **Keeper:** last ran 14:50Z, next wake 17:30Z
@@ -19,8 +19,9 @@ Updated 2026-12-02T14:59:56Z by runner d71765991e42 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T924 | intake, privacy and core: CR-VAULT phone-in-address, release | QUEUED | 2 | 52 min | 14:59Z | Reviewer after the findings round (head d71765991e4223d24b055c7f97183e4f756eb347) still found: phone_shaped (app/privacy |
 | T926 | privacy and ai: CR-VAULT scrub known-name, ScrubbedText Debu | MERGE_PENDING | 1 | 86 min | 14:49Z |  |
-| T924 | intake, privacy and core: CR-VAULT phone-in-address, release | QUEUED | 1 | 46 min | 13:54Z | Reviewer after the findings round (head d3b94b6662d449b8fae9e36cda7c8d7361fc8125) still found: phone_shaped (app/privacy |
+| T924 | intake, privacy and core: CR-VAULT phone-in-address, release | QUEUED | 1 | 46 min | 13:54Z |  |
 | T862 | privacy: the email she types in her own conversation is kept | done | 5 | 59 min | 11:48Z | Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings: / 1. app/privacy/ |
 | T933 | jobs and calls: CR-COMMS C08, a queued line close closes onl | done | 1 | 83 min | 10:09Z |  |
 | T891 | server tests: the statement CSV stays on the real month afte | done | 3 | 54 min | 07:53Z | review_missing on 5f416f4431f2 (D-3728): not proven reviewed or worker-made / (b) fba118ad11c4 T891: D-6350 states the f |
@@ -106,7 +107,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T924 (lease until 2026-12-02T17:58:33Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T926", "at": "2026-12-02T14:49:29Z", "output_tokens": 42856, "cache_creation_input_tokens": 202293, "cache_read_input_tokens": 5077046, "input_tokens": 207}
+- {"task": "T924", "at": "2026-12-02T14:59:20Z", "cache_creation_input_tokens": 129245, "cache_read_input_tokens": 2085053, "output_tokens": 37054, "input_tokens": 127}
