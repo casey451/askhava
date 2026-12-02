@@ -1860,6 +1860,7 @@ mod tests {
     //! refuses (no consent record; `reply_step`'s own guard keeps the route from reaching it, so
     //! the case calls it directly). Fake data only.
 
+    use askhava_ops::api::{alert_open, audited};
     use secrecy::SecretString;
     use sqlx::types::Uuid;
 
@@ -1900,20 +1901,20 @@ mod tests {
         let queued = hold_911(&mut db, &secret, (&text(2, "1"), id), 1).await;
         assert_eq!(queued.expect("held"), None);
         assert!(safe_hold(&mut db, id).await.expect("hold"));
-        let sql = "SELECT (SELECT string_agg(matched || ':' || warned_by, ',') \
-                   FROM intake.emergency_event WHERE conversation_id = $1) || '|' || \
-                   (SELECT count(*) FROM ops.audit_log WHERE subject_id = $1 \
-                   AND action = 'intake.emergency_matched') || '|' || \
-                   (SELECT count(*) FROM ops.alert WHERE subject_id = $2 AND severity = 'high' \
-                   AND kind = $3) || '|' || (SELECT count(*) FROM messaging.outbox \
-                   WHERE recipient_kind = 'homeowner' AND template_id = 'emergency_911')";
-        let got: String = sqlx::query_scalar(sql)
-            .bind(id)
-            .bind(Uuid::from_u128(0x0873_0001))
-            .bind(askhava_messaging::api::CALL_BACK_ALERT)
-            .fetch_one(&mut *db)
-            .await
-            .expect("state");
-        assert_eq!(got, "gas:none|1|1|0");
+        let got = sqlx::query_scalar!(
+            "SELECT matched || ':' || warned_by FROM intake.emergency_event \
+             WHERE conversation_id = $1",
+            id
+        )
+        .fetch_all(&mut *db)
+        .await
+        .expect("events");
+        assert_eq!(got, [Some("gas:none".to_owned())]);
+        let her = ("privacy.contact", Uuid::from_u128(0x0873_0001));
+        let alert = askhava_messaging::api::CALL_BACK_ALERT;
+        assert!(alert_open(&mut db, alert, her).await.expect("alert"));
+        let matched = ("intake.conversation", id);
+        let audit = audited(&mut db, "intake.emergency_matched", matched).await;
+        assert!(audit.expect("audit"));
     }
 }

@@ -668,12 +668,13 @@ async fn request_without_consent_still_holds_and_alerts(mut db: Db) {
     .await
     .expect("open");
     let id = opened.conversation.expect("request");
-    let records: i64 =
-        sqlx::query_scalar("SELECT count(*) FROM intake.consent_record WHERE conversation_id=$1")
-            .bind(id)
-            .fetch_one(&mut *db)
-            .await
-            .expect("records");
+    let records = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "n!" FROM intake.consent_record WHERE conversation_id = $1"#,
+        id
+    )
+    .fetch_one(&mut *db)
+    .await
+    .expect("records");
     assert_eq!(records, 0);
     let got = on_text(
         &mut db,
@@ -685,13 +686,27 @@ async fn request_without_consent_still_holds_and_alerts(mut db: Db) {
     .expect("screen");
     assert!(got.texts.is_empty());
     assert!(safe_hold(&mut db, id).await.expect("hold"));
-    let source: String = sqlx::query_scalar("SELECT warned_by FROM intake.emergency_event WHERE conversation_id=$1 AND text_queued_at IS NOT NULL")
-        .bind(id).fetch_one(&mut *db).await.expect("warning source");
-    assert_eq!(source, "none");
-    let alerts: i64 = sqlx::query_scalar("SELECT count(*) FROM ops.alert WHERE subject_id=$1 AND subject_kind='privacy.contact' AND kind=$2 AND severity='high' AND resolved_at IS NULL")
-        .bind(contact).bind(askhava_messaging::api::CALL_BACK_ALERT).fetch_one(&mut *db).await.expect("alerts");
-    assert_eq!(alerts, 1);
-    let audit: i64 = sqlx::query_scalar("SELECT count(*) FROM ops.audit_log WHERE action='intake.emergency_matched' AND subject_id=$1")
-        .bind(id).fetch_one(&mut *db).await.expect("audit");
-    assert_eq!(audit, 1);
+    let source = sqlx::query_scalar!(
+        "SELECT warned_by FROM intake.emergency_event \
+         WHERE conversation_id = $1 AND text_queued_at IS NOT NULL",
+        id
+    )
+    .fetch_one(&mut *db)
+    .await
+    .expect("warning source");
+    assert_eq!(source.as_deref(), Some("none"));
+    let her = ("privacy.contact", contact);
+    let alert = askhava_messaging::api::CALL_BACK_ALERT;
+    assert!(
+        askhava_ops::api::alert_open(&mut db, alert, her)
+            .await
+            .expect("alert")
+    );
+    let request = ("intake.conversation", id);
+    let action = "intake.emergency_matched";
+    assert!(
+        askhava_ops::api::audited(&mut db, action, request)
+            .await
+            .expect("audit")
+    );
 }
