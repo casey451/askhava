@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T19:47:16Z by runner ce07869577c4 (actions).
+Updated 2026-12-02T19:51:30Z by runner 1a1a8ac5c51a (actions).
 
-**Building: T877 in progress since 19:14Z; 754 of 920 done; week 81% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T877 in progress since 19:14Z; 755 of 920 done; week 81% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 754 of 920 build tasks (owner gates not counted)
+- **Tasks done:** 755 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T877 claimed 19:14Z, lease until 22:37Z; lane 3: T746 claimed 18:43Z, lease until 22:47Z
 - **Week:** 81% used, 30.4M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 19:45Z, 1 min before this update
+- **Last run:** 19:47Z, 4 min before this update
 - **Keeper:** last ran 19:14Z, next wake 19:34Z
 
 ## Needs attention
@@ -34,12 +34,12 @@ Checks: failure, Lint and slow tests: success, Python: success, Coverage: succes
 ##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 9 problem(s) on tasks still to run (+381 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+380 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T935 | intake and portals: CR-PORTALS P01, a photo yes/remove answe | MERGE_PENDING | 1 | 90 min | 19:00Z |  |
+| T935 | intake and portals: CR-PORTALS P01, a photo yes/remove answe | done | 1 | 90 min | 19:00Z |  |
 | T877 | privacy: the update address can come from the web chat (sour | QUEUED | 2 | 37 min | 18:48Z | review_missing on 21ab5add33ef (D-3728): not proven reviewed or worker-made / (b) 21ab5add33ef Move claude/task/T877-upd |
 | T877 | privacy: the update address can come from the web chat (sour | check_failed | 1 | 67 min | 16:42Z |  |
 | T924 | intake, privacy and core: CR-VAULT phone-in-address, release | check_failed | 3 | 49 min | 16:19Z | Reviewer after the findings round (head d71765991e4223d24b055c7f97183e4f756eb347) still found: phone_shaped (app/privacy |
@@ -80,7 +80,7 @@ Checks: failure, Lint and slow tests: success, Python: success, Coverage: succes
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
-**Tasks merged (throughput only):** 754 of 920
+**Tasks merged (throughput only):** 755 of 920
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -116,7 +116,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 397 of 456 done
+- stage 5: 398 of 456 done
 - stage 6: 0 of 112 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
