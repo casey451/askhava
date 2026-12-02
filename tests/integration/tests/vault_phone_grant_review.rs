@@ -730,6 +730,14 @@ fn v03_phone_shaped_boundaries() {
         "Apt 403 555-0142",
         "555 0142",
         "928 5550142",
+        "Zelda 12 Test St 5550142",
+        "Zelda 12 Test St 928555 0142",
+        "Zelda 12 Test St 92855 50142",
+        "Zelda 12 Test St 928 555 01 42",
+        "Zelda 12 Test St 928/555/0142",
+        "Zelda 12 Test St 928_555_0142",
+        "Zelda 12 Test St 555/0142",
+        "Apt 12 9285550142 86403",
     ] {
         assert!(phone_shaped(phone), "missed {phone}");
     }
@@ -738,6 +746,12 @@ fn v03_phone_shaped_boundaries() {
         "12 Test St 86403 1234",
         "Unit 1234 86403",
         "Apt 4 555 01420",
+        "Zelda 12 Test St",
+        "Zelda 123456 Test St",
+        "12 Test St Unit 12",
+        "12 Test St 86403",
+        "12 Test St Unit 1234 86403-1234",
+        "12 Test St Unit 12 86403/1234",
     ] {
         assert!(!phone_shaped(address), "flagged {address}");
     }

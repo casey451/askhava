@@ -391,60 +391,36 @@ impl IndexPurpose {
 }
 
 /// Whether `text` holds a phone-shaped run (PRIV-020, PICK-023, CALL-005, INT-027, D-6194 V03,
-/// D-6385): in a run of digits joined only by spaces, dashes, dots, brackets or `+`
-/// (letters and commas end a run), a 3-digit group joined to a 4-digit group by a dash or dot
-/// anywhere (`ddd-dddd`), or one chunk holding 10 or more digits or exactly 3 then 4 digits. A
-/// chunk ends at a space after a group that is not 3 digits and a 5-digit group (a ZIP) starts a
-/// new one, so a house number, a ZIP, a ZIP+4 or `Unit 12` never adds up to a phone.
+/// D-6385, D-6386): in a run of digits joined only by spaces, dashes, dots, brackets, slashes,
+/// underscores or `+` (letters and commas end a run), any single group of 7 or more digits, a
+/// 3-digit group followed by a 4-digit group (`ddd-dddd`, `ddd dddd`), or 10 or more digits in
+/// the run once a trailing ZIP+4 (a 5-digit then a 4-digit group) is set aside. So a house number
+/// (at most 6 digits), a 5-digit ZIP, a ZIP+4 or `Unit 12` never adds up to a phone, while a
+/// callback split any way (`928555 0142`, `92855 50142`, `928 555 01 42`) does.
 #[must_use]
 pub fn phone_shaped(text: &str) -> bool {
-    text.split(|c: char| !c.is_ascii_digit() && !" \t-.()+".contains(c))
-        .any(|run| {
-            let groups = digit_groups(run);
-            let dashed_seven = groups
-                .windows(2)
-                .any(|pair| pair[0].0 == 3 && pair[1].0 == 4 && matches!(pair[0].1, "-" | "."));
-            dashed_seven
-                || digit_chunks(&groups)
-                    .iter()
-                    .any(|chunk| chunk.iter().sum::<usize>() >= 10 || chunk == &[3, 4])
-        })
+    text.split(|c: char| !c.is_ascii_digit() && !" \t-.()+/_".contains(c))
+        .any(|run| run_phone_shaped(&digit_groups(run)))
 }
 
-/// Each digit group of `run` as its length and the joiner text that follows it (D-6385).
-fn digit_groups(run: &str) -> Vec<(usize, &str)> {
-    let mut groups = Vec::new();
-    let mut rest = run.trim_start_matches(|c: char| !c.is_ascii_digit());
-    while !rest.is_empty() {
-        let digits = rest
-            .find(|c: char| !c.is_ascii_digit())
-            .unwrap_or(rest.len());
-        let after = &rest[digits..];
-        let joiner = after
-            .find(|c: char| c.is_ascii_digit())
-            .unwrap_or(after.len());
-        groups.push((digits, &after[..joiner]));
-        rest = &after[joiner..];
-    }
-    groups
+/// The length of each digit group in `run`, in order (D-6386).
+fn digit_groups(run: &str) -> Vec<usize> {
+    run.split(|c: char| !c.is_ascii_digit())
+        .filter(|group| !group.is_empty())
+        .map(str::len)
+        .collect()
 }
 
-/// Splits digit groups into chunks a phone number could span (PRIV-020): a 5-digit group
-/// (a ZIP) starts a new chunk, and a space after a group that is not 3 digits ends one.
-fn digit_chunks(groups: &[(usize, &str)]) -> Vec<Vec<usize>> {
-    let mut chunks: Vec<Vec<usize>> = vec![Vec::new()];
-    for &(len, joiner) in groups {
-        if len == 5 {
-            chunks.push(Vec::new());
-        }
-        if let Some(chunk) = chunks.last_mut() {
-            chunk.push(len);
-        }
-        if len != 3 && joiner.contains(char::is_whitespace) {
-            chunks.push(Vec::new());
-        }
-    }
-    chunks
+/// Whether one run's digit groups make a phone number (PRIV-020, D-6386): a 7+ digit group, a
+/// 3-then-4 pair, or 10+ digits outside a trailing ZIP+4.
+fn run_phone_shaped(groups: &[usize]) -> bool {
+    let counted = match groups {
+        [rest @ .., 5, 4] => rest,
+        _ => groups,
+    };
+    groups.iter().any(|&len| len >= 7)
+        || groups.windows(2).any(|pair| pair == [3, 4])
+        || counted.iter().sum::<usize>() >= 10
 }
 
 /// Normalizes a US phone number to `+1` and ten digits, the only form the blind index hashes.
