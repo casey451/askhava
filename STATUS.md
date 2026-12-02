@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T22:58:09Z by runner a3ad75d612f3 (actions).
+Updated 2026-12-02T22:58:38Z by runner ee47c3b999ec (actions).
 
-**Building: T936 in progress since 21:40Z; 759 of 920 done; week 83% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T850 in progress since 22:58Z; 759 of 920 done; week 83% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 759 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T936 claimed 21:40Z, lease until 01:58Z
+- **Lane:** lane 2: T850 claimed 22:58Z, lease until 01:58Z; lane 3: T936 claimed 21:40Z, lease until 01:58Z
 - **Week:** 83% used, 27.1M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:57Z, 0 min before this update
+- **Last run:** 22:58Z, 0 min before this update
 - **Keeper:** last ran 22:51Z, next wake 23:11Z
 
 ## Needs attention
@@ -35,7 +35,8 @@ Checks: failure, Lint and slow tests: success, Python: success, Coverage: succes
 ##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 9 problem(s) on tasks still to run (+383 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- PLAN GAP T964 (since 2026-12-02T22:58:23Z, no attempt used; a plan change fixes it): T964: dependency T956 is DONE but its owned file tests/contract/test_verify_email_attempts.py is not on main
+- Strict plan check red: 11 problem(s) on tasks still to run (+385 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -107,7 +108,7 @@ Checks: failure, Lint and slow tests: success, Python: success, Coverage: succes
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-02T22:03:03Z (week)): week: 166.9M used, 27.1M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-17T23:08:35Z.
+- Pacing (session_reading 2026-12-02T22:50:59Z (week)): week: 166.9M used, 27.1M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-17T22:49:37Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -123,6 +124,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
+- lane 2: T850 (lease until 2026-12-03T01:58:23Z)
 - lane 3: T936 (lease until 2026-12-03T01:58:09Z)
 
 ## Last usage reading
