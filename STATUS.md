@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-02T22:03:04Z by runner da059f8a6675 (actions).
+Updated 2026-12-02T22:03:26Z by runner da059f8a6675 (actions).
 
 **Building: T936 in progress since 21:40Z; 757 of 920 done; week 83% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-02T22:03:04Z by runner da059f8a6675 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T936 claimed 21:40Z, lease until 00:59Z
 - **Week:** 83% used, 29.4M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:02Z, 0 min before this update
-- **Keeper:** last ran 21:55Z, next wake 00:44Z
+- **Last run:** 22:03Z, 0 min before this update
+- **Keeper:** last ran 22:03Z, next wake 01:02Z
 
 ## Needs attention
 - BLOCKED T924: Ci: failure; Checks: failure
