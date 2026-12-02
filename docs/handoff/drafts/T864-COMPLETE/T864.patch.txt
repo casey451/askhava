@@ -11,7 +11,7 @@ index 6c50adc..f96e358 100644
  - Spanish consent only while the setting is on: `td_con_18_spanish_consent_text_only_while_spanish_is_on`, `td_txt_24_*`.
  - Consent first and at most once per request; STOP and HELP never get it: `tests::prop_consent_first::td_con_01_consent_text_first_and_once_per_request`. More: `(never 23)` in NOTES.md.
 diff --git a/app/intake/src/api.rs b/app/intake/src/api.rs
-index b895a11..c8b5319 100644
+index b895a11..035e2f4 100644
 --- a/app/intake/src/api.rs
 +++ b/app/intake/src/api.rs
 @@ -169,10 +169,11 @@ pub use crate::text_failed_urgency::contact_urgent;
@@ -19,8 +19,9 @@ index b895a11..c8b5319 100644
  pub use crate::web_chat::{
      ChatAnswer, ChatError, ChatIn, ChatSettings, ChatStep, Checked, CodeStep, MAX_CODE_TRIES,
 -    chat_message, check_code, request_source, send_code, start_chat, web_chat_consent_text,
-+    chat_message, check_code, check_code_replay, request_source, send_code, start_chat, web_chat_consent_text,
-     web_chat_order,
+-    web_chat_order,
++    chat_message, check_code, check_code_replay, request_source, send_code, start_chat,
++    web_chat_consent_text, web_chat_order,
  };
  pub use crate::web_chat::{ChatRaw, chat_contact, chat_opt_out, chat_raw_message};
 +pub use crate::web_dispatch::{WebTurn, WEB_DESCRIBE_AGAIN_TEMPLATE, web_dispatch};
@@ -39,6 +40,19 @@ index b0d95c4..af08772 100644
  mod zip_step;
  
  #[cfg(test)]
+diff --git a/app/intake/src/matching.rs b/app/intake/src/matching.rs
+index 2f36725..c1bd91a 100644
+--- a/app/intake/src/matching.rs
++++ b/app/intake/src/matching.rs
+@@ -54,7 +54,7 @@ const RULES: &[Rule] = &[
+     rule(
+         PLUMBING,
+         Some("leak repair"),
+-        &["leak", "leaking", "pipe", "pipe burst", "tuberia rota"],
++        &["leak", "leaks", "leaking", "pipe", "pipe burst", "tuberia rota"],
+         true,
+     ),
+     rule(
 diff --git a/app/intake/src/order_dispatch.rs b/app/intake/src/order_dispatch.rs
 index f87c92c..1d292eb 100644
 --- a/app/intake/src/order_dispatch.rs
@@ -932,10 +946,10 @@ index ea7aa9d..5a4d2fa 100644
 +**T864 candidate (D-XXXX; pending review):** the code POST replays capped `you` lines inside the fresh opening transaction; the shared ZIP/trade walker selects page delivery or the existing SMS path, and replay safety/age stops prevent a description keep. T801 still owns the served post-code switch.
 diff --git a/tests/integration/tests/web_dispatch_zip.rs b/tests/integration/tests/web_dispatch_zip.rs
 new file mode 100644
-index 0000000..8f21693
+index 0000000..3a99be7
 --- /dev/null
 +++ b/tests/integration/tests/web_dispatch_zip.rs
-@@ -0,0 +1,437 @@
+@@ -0,0 +1,439 @@
 +//! T864; INT-043, INT-022, INT-016, INT-017, INT-002, INT-038, PRIV-008, TXT-034; D-5848, D-6036, D-6091. No named TD row. Fake data only.
 +use askhava_intake::api::{ChatError, ChatIn, ChatSettings, Checked, CodeStep, IntakeError, PageReply, WebTurn, check_code_replay, chat_message, send_code, start_chat, web_dispatch};
 +use askhava_messaging::api::Language;
@@ -1185,7 +1199,8 @@ index 0000000..8f21693
 +    assert_eq!(send(&mut db,x,"86403",4).await,[NOT_COVERED_TEMPLATE]);
 +    assert_eq!(outbox(&mut db).await,base);
 +}
-+/// Missing trade gets the question, then a count without retaining vague words.
++/// Missing trade gets the question, a trade-only answer gets the job-type question (INT-040), then a
++/// count without retaining vague words.
 +#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 +async fn no_trade_read_gets_trade_ask_then_the_answer_reaches_the_count(mut db: Db) {
 +    setup(&mut db,&PLUMBERS).await;
@@ -1193,7 +1208,8 @@ index 0000000..8f21693
 +    assert_eq!(templates(&shown),[ZIP_QUESTION_TEMPLATE]);
 +    let base=outbox(&mut db).await;
 +    assert_eq!(send(&mut db,x,"86403",4).await,[TRADE_ASK_TEMPLATE]);
-+    assert_eq!(send(&mut db,x,"plumbing",5).await,[COUNT_MANY_TEMPLATE]);
++    assert_eq!(send(&mut db,x,"plumbing",5).await,[WHICH_FITS_TEMPLATE]);
++    assert_eq!(send(&mut db,x,"leak repair",6).await,[COUNT_MANY_TEMPLATE]);
 +    assert_eq!(count(&mut db,"SELECT count(*) FROM quotes.job_description WHERE request_id=$1 AND words LIKE '%it is broken%'",x.request).await,0);
 +    assert_eq!(outbox(&mut db).await,base);
 +}

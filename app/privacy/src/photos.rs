@@ -485,9 +485,42 @@ pub async fn open_link<S: StorageAdapter>(
         .map_err(|_| PhotoError::Storage)?;
     let plain = seal.open_as_row((row.job_id, row.id, row.key_version), &sealed)?;
     let mut tx = db.begin().await.map_err(db_err)?;
+    lock_live_link(
+        &mut tx,
+        token,
+        (row.id, &row.storage_key, row.key_version),
+        now,
+    )
+    .await?;
     record(&mut tx, row.id, "privacy.photo_opened").await?;
     tx.commit().await.map_err(db_err)?;
     Ok(CleanPhoto(plain))
+}
+
+/// PRIV-023, D-6222, D-6392 (CR-VAULT V09): [`open_link`]'s recheck. The link stays a bearer link
+/// with no viewer binding; inside the audit's transaction its photo row, still the one read
+/// before, is share-locked so a purge or delete waits for the audit's commit, and a photo purged,
+/// deleted or moved to another key since the object read is [`PhotoError::LinkDead`], no bytes.
+async fn lock_live_link(
+    db: &mut PgConnection,
+    token: &LinkToken,
+    (id, storage_key, key_version): (Uuid, &str, i32),
+    now: Timestamp,
+) -> Result<(), PhotoError> {
+    let hash = token.hash();
+    sqlx::query!(
+        "SELECT p.id, p.job_id, p.key_version, p.storage_key FROM privacy.photo_link l \
+         JOIN privacy.photo p ON p.id = l.photo_id \
+         WHERE l.token_hash = $1 AND l.expires_at > $2 FOR SHARE OF p",
+        hash.as_slice(),
+        now.to_sqlx() as _,
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(db_err)?
+    .filter(|row| row.id == id && row.storage_key == storage_key && row.key_version == key_version)
+    .ok_or(PhotoError::LinkDead)?;
+    Ok(())
 }
 
 /// The tries the queued object delete of a removed photo gets, as the purge's (PRIV-009).
