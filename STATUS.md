@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T23:09:57Z by runner 7834e878694f (actions).
+Updated 2026-12-02T23:11:19Z by runner 7834e878694f (actions).
 
 **Building: T880 in progress since 22:59Z; 759 of 920 done; week 83% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 759 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T880 claimed 22:59Z, lease until 02:03Z; lane 2: T850 claimed 22:58Z, lease until 02:09Z; lane 3: T936 claimed 21:40Z, lease until 02:07Z
+- **Lane:** lane 1: T880 claimed 22:59Z, lease until 02:03Z; lane 2: T850 claimed 22:58Z, lease until 02:11Z; lane 3: T936 claimed 21:40Z, lease until 02:07Z
 - **Week:** 83% used, 27.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:07Z, 2 min before this update
+- **Last run:** 23:10Z, 1 min before this update
 - **Keeper:** last ran 22:51Z, next wake 23:11Z
 
 ## Needs attention
@@ -63,7 +63,6 @@ Checks: failure, Lint and slow tests: success, Python: success, Coverage: succes
 | T891 | server tests: the statement CSV stays on the real month afte | BLOCKED | 1 | 57 min | 02:12Z |  |
 | T930 | server and businesses: CR-COMMS C05 and C07, queued notices  | done | 1 | 83 min | 01:57Z |  |
 | T925 | picks, payments and calls: CR-VAULT release, re-view and mas | done | 1 | 115 min | 00:12Z |  |
-| T954 | ci (harness): Coverage gets a 60-minute limit with phase tim | done | 1 | 41 min | 23:11Z |  |
 
 ### Plan and harness merges on main
 - 04:27Z Plan: IMPL-D parts 2-3 pointers (D-6376); T932 close-on-drop lock guard (D-6377) (#1691)
@@ -122,7 +121,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T880 (lease until 2026-12-03T02:03:24Z)
-- lane 2: T850 (lease until 2026-12-03T02:09:57Z)
+- lane 2: T850 (lease until 2026-12-03T02:11:19Z)
 - lane 3: T936 (lease until 2026-12-03T02:07:47Z)
 
 ## Last usage reading
