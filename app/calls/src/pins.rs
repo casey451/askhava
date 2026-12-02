@@ -25,11 +25,12 @@
 //!
 //! T932 (D-6225, D-6295, D-6343): a parent CallSid binds to the first line it dials, for good.
 //! Every bridge and read-back takes the session-level advisory lock of the parent CallSid
-//! (`models::lock_parent`, released on every path) and checks `calls.call_start` before any
-//! contact read: a call started on another line hangs up with nothing read, and a replayed first
-//! turn re-bridges only its own line while that line is open. A signed Try (`try_no >= 1`) is
-//! PIN-required: no single-own-line shortcut, missing digits are a counted wrong try (deduped by
-//! (CallSid, try) like entered ones) and never read back; `call_start` stays the real dial record.
+//! (`models::lock_parent`, released on every completed path; a dropped turn leaks it, D-6364)
+//! and checks `calls.call_start` before any contact read: a call started on another line hangs
+//! up with nothing read, and a replayed first turn re-bridges only its own line while that line
+//! is open. A signed Try (`try_no >= 1`) is PIN-required: no single-own-line shortcut, missing
+//! digits are a counted wrong try (deduped by (CallSid, try) like entered ones) and never read
+//! back; `call_start` stays the real dial record.
 
 use askhava_adapters::api::PoolNumber;
 use askhava_privacy::api::{
@@ -585,8 +586,9 @@ pub async fn voice_confirm_reporting(
 /// parent CallSid (CALL-002, FEE-022, D-1836). The homeowner herself calling is not dialled: no
 /// business phone number is stored where `calls` can read it (D-2093). A parent CallSid binds to
 /// one line for good: under its advisory lock (taken before any contact read, released on every
-/// path), a call already started on another line hangs up with nothing read, and a replay
-/// re-bridges its own line only while that line is open (SEC-017, CALL-008, D-3527, D-6225).
+/// completed path; a dropped turn leaks it, D-6364), a call already started on another line
+/// hangs up with nothing read, and a replay re-bridges its own line only while that line is open
+/// (SEC-017, CALL-008, D-3527, D-6225).
 async fn connect(
     db: &mut PgConnection,
     vault: &Vault,

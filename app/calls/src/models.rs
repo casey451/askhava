@@ -306,9 +306,10 @@ pub(crate) async fn insert_call_start(
 }
 
 /// Takes the session-level advisory lock of parent CallSid `parent`, waiting for another turn of
-/// the same call that holds it; every caller releases it with [`unlock_parent`] on every path
-/// before the connection goes back to the pool. Held outside any transaction, so the vault read
-/// of the bridge runs under it (SEC-017, CALL-002, D-1836, D-6343).
+/// the same call that holds it, with no bound on the wait; every caller releases it with
+/// [`unlock_parent`] on every path that runs to completion. A turn future dropped mid-turn skips
+/// the release and the pooled connection keeps the lock (open PLAN GAP, D-6364). Held outside any
+/// transaction, so the vault read of the bridge runs under it (SEC-017, CALL-002, D-1836, D-6343).
 pub(crate) async fn lock_parent(conn: &mut PgConnection, parent: &str) -> Result<(), CallsError> {
     db(sqlx::query_scalar!(
         r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_lock(hashtextextended(
