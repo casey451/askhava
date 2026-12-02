@@ -256,10 +256,13 @@ async fn td_sec_32_a_shared_inbox_needs_a_fresh_code_to_the_own_phone(pool: PgPo
     assert_eq!(sent.expect("sent"), CodeSent::Sent);
     let other = send_confirm_code(&codes, &pool, (IP, Uuid::new_v4(), pick), (at(1), 1000)).await;
     assert_eq!(other.expect("no phone"), CodeSent::NoPhone);
-    let check = |code| check_confirm_code(&codes, &pool, (IP, owner, biz), code, at(2));
+    let check = |code| check_confirm_code(&codes, &pool, (IP, owner, biz, pick), code, at(2));
     assert_eq!(check("12").await.expect("form"), CodeCheck::Missing);
     assert_eq!(check("000000").await.expect("wrong"), CodeCheck::Wrong);
-    assert_eq!(check(CODE).await.expect("right"), CodeCheck::Right);
+    assert!(matches!(
+        check(CODE).await.expect("right"),
+        CodeCheck::Right(_)
+    ));
     let tries: i64 = sqlx::query_scalar("SELECT count(*) FROM portals.code_try")
         .fetch_one(&mut *db)
         .await
@@ -282,12 +285,12 @@ async fn td_sec_32_code_brute_force_hits_the_limits(pool: PgPool) {
     let (biz, owner, _) = business(&mut db).await;
     let calls = Calls::default();
     let codes = codes(&calls, owner);
-    let pick = Uuid::new_v4();
-    for n in 0..5 {
+    let picks: [Uuid; 5] = std::array::from_fn(|_| Uuid::new_v4());
+    for (n, pick) in (0..5).zip(picks) {
         let sent = send_confirm_code(&codes, &pool, (IP, owner, pick), (at(n), 1000)).await;
         assert_eq!(sent.expect("send"), CodeSent::Sent);
     }
-    let sixth = send_confirm_code(&codes, &pool, (IP, owner, pick), (at(6), 1000)).await;
+    let sixth = send_confirm_code(&codes, &pool, (IP, owner, picks[0]), (at(6), 1000)).await;
     assert_eq!(sixth.expect("send"), CodeSent::Limited);
     assert_eq!(
         calls.lock().expect("lock").0.len(),
@@ -295,8 +298,10 @@ async fn td_sec_32_code_brute_force_hits_the_limits(pool: PgPool) {
         "a refused send reaches no Verify"
     );
     let mut answers = Vec::new();
-    for _ in 0..21 {
-        let tried = check_confirm_code(&codes, &pool, (IP, owner, biz), "000000", at(7)).await;
+    for n in 0..21 {
+        let pick = picks[n / 5];
+        let tried =
+            check_confirm_code(&codes, &pool, (IP, owner, biz, pick), "000000", at(7)).await;
         answers.push(tried.expect("try"));
     }
     assert_eq!(answers[..5], [CodeCheck::Wrong; 5]);
@@ -441,8 +446,11 @@ async fn sec_027_a_network_failure_is_not_an_ended_code(pool: PgPool) {
     let (biz, owner, _) = business(&mut db).await;
     let key = SecretString::from("fake-key".to_owned());
     let codes = ConfirmCodes::new(DownVerify(Mutex::new(0)), FakeCodeTo(owner), key);
+    let pick = Uuid::new_v4();
+    let sent = send_confirm_code(&codes, &pool, (IP, owner, pick), (at(0), 1000)).await;
+    assert_eq!(sent.expect("send"), CodeSent::Failed);
     for _ in 0..2 {
-        let tried = check_confirm_code(&codes, &pool, (IP, owner, biz), CODE, at(1)).await;
+        let tried = check_confirm_code(&codes, &pool, (IP, owner, biz, pick), CODE, at(1)).await;
         assert_eq!(tried.expect("try"), CodeCheck::Unchecked);
     }
     assert_ne!(CodeCheck::Unchecked.error(), CodeCheck::Ended.error());

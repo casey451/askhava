@@ -167,10 +167,21 @@ async fn td_biz_25_the_emailed_code_checks_and_a_wrong_one_does_not(pool: PgPool
     let to = (IP, w.email, Uuid::new_v4());
     let sent = send_link_code(&w.codes, &pool, to, (at(1), THRESHOLD)).await;
     assert_eq!(sent.expect("send"), CodeSent::Emailed);
-    let check = |code| check_link_code(&w.codes, &pool, (IP, w.email, w.business), code, at(2));
+    let check = |code| {
+        check_link_code(
+            &w.codes,
+            &pool,
+            (IP, w.email, w.business, to.2),
+            code,
+            at(2),
+        )
+    };
     assert_eq!(check("12").await.expect("form"), CodeCheck::Missing);
     assert_eq!(check("000000").await.expect("wrong"), CodeCheck::Wrong);
-    assert_eq!(check(CODE).await.expect("right"), CodeCheck::Right);
+    assert!(matches!(
+        check(CODE).await.expect("right"),
+        CodeCheck::Right(_)
+    ));
     assert_eq!(w.checked(), [EMAIL.to_owned(), EMAIL.to_owned()]);
 }
 
@@ -186,9 +197,9 @@ async fn sec_027_a_shared_inbox_gets_no_email_code(pool: PgPool) {
     let got = send_link_code(&w.codes, &pool, (IP, w.email, pick), (at(1), THRESHOLD)).await;
     assert_eq!(got.expect("send"), CodeSent::NoPhone);
     assert!(w.sent().is_empty(), "nothing sent to a shared inbox");
-    let who = (IP, w.email, w.business);
+    let who = (IP, w.email, w.business, pick);
     let check = check_link_code(&w.codes, &pool, who, CODE, at(2)).await;
-    assert_eq!(check.expect("check"), CodeCheck::Ended);
+    assert_eq!(check.expect("check"), CodeCheck::Wrong);
     assert!(w.checked().is_empty(), "Verify not asked");
     let text = send_link_code(&w.codes, &pool, (IP, w.phone, pick), (at(3), THRESHOLD)).await;
     assert_eq!(text.expect("text"), CodeSent::Sent);
@@ -222,9 +233,9 @@ async fn td_biz_25_a_phone_gets_the_text_as_the_press_path_does(pool: PgPool) {
     assert_eq!(press.expect("press"), CodeSent::Sent);
     let text = (PHONE.to_owned(), CodeChannel::Sms);
     assert_eq!(w.sent(), [text.clone(), text]);
-    let who = (IP, w.phone, w.business);
+    let who = (IP, w.phone, w.business, pick);
     let check = check_link_code(&w.codes, &pool, who, CODE, at(3)).await;
-    assert_eq!(check.expect("check"), CodeCheck::Right);
+    assert!(matches!(check.expect("check"), CodeCheck::Right(_)));
     assert_eq!(w.checked(), [PHONE.to_owned()]);
 }
 
@@ -249,9 +260,14 @@ async fn sec_014_the_send_limit_refuses_an_email_as_a_text(pool: PgPool) {
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn sec_020_the_try_limit_refuses_an_email_code_as_a_text(pool: PgPool) {
     let w = world();
-    let who = (IP, w.email, w.business);
+    let picks: [Uuid; 5] = std::array::from_fn(|_| Uuid::new_v4());
+    for pick in picks {
+        let sent = send_link_code(&w.codes, &pool, (IP, w.email, pick), (at(1), THRESHOLD)).await;
+        assert_eq!(sent.expect("send"), CodeSent::Emailed);
+    }
     let mut answers = Vec::new();
-    for _ in 0..21 {
+    for n in 0..21 {
+        let who = (IP, w.email, w.business, picks[n / 5]);
         let tried = check_link_code(&w.codes, &pool, who, "000000", at(7)).await;
         answers.push(tried.expect("try"));
     }
