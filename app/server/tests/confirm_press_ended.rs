@@ -489,15 +489,17 @@ async fn intent_open(pool: &PgPool, pick: Uuid) -> bool {
     open
 }
 
-/// D-6305: observe the exact persisted emergency flag, without changing it.
-async fn intent_emergency(pool: &PgPool, pick: Uuid) -> bool {
-    sqlx::query_scalar!(
-        "SELECT emergency FROM payments.pick_intent WHERE pick_id = $1",
-        pick
-    )
-    .fetch_one(pool)
-    .await
-    .expect("stored intent emergency")
+/// D-6305, D-6417: the stored `payments.pick_intent.emergency` flag is read here through its one
+/// effect, the card-fix window `card_fix_window` gives after a decline (`payments` reads that
+/// column alone to pick the clock); TD-SEC-10 keeps another module's schema out of this file's SQL.
+/// The intent is stored once (`ON CONFLICT DO NOTHING`), so with one create a GET-first window is
+/// the GET's stored flag.
+async fn stored_window(pool: &PgPool, pick: Uuid) -> Timestamp {
+    let mut db = pool.acquire().await.expect("db");
+    let CardFixWindow::Running(due) = card_fix_window(&mut db, pick).await.expect("window") else {
+        panic!("running window expected")
+    };
+    due
 }
 
 /// Real close order: final job then its pending-pick end, committed before Stripe returns.
@@ -761,7 +763,6 @@ async fn decline_window(pool: &PgPool, emergency: bool, get_first: bool) -> Time
         assert!(page.contains("<h2>Card</h2>"));
         assert_eq!(hooks.stripe.creates.load(Ordering::SeqCst), 1);
         assert!(intent_open(pool, p.pick).await);
-        assert_eq!(intent_emergency(pool, p.pick).await, emergency);
     }
     let reply = send(
         &app,
@@ -773,13 +774,7 @@ async fn decline_window(pool: &PgPool, emergency: bool, get_first: bool) -> Time
     assert!(reply.contains("declined"));
     assert_eq!(hooks.stripe.creates.load(Ordering::SeqCst), 1);
     assert_eq!(hooks.stripe.confirms.load(Ordering::SeqCst), 1);
-    assert_eq!(intent_emergency(pool, p.pick).await, emergency);
-    let mut db = pool.acquire().await.expect("db");
-    let CardFixWindow::Running(due) = card_fix_window(&mut db, p.pick).await.expect("window")
-    else {
-        panic!("running window expected")
-    };
-    due
+    stored_window(pool, p.pick).await
 }
 
 /// TD-FEE-24 and PICK-044: POST-created emergency intent gets 60 wall-clock minutes at 22:00.
@@ -858,7 +853,10 @@ async fn assembled_emergency_get_then_post_stores_wall_clock_flag(pool: PgPool) 
     let page = send(&app, (&Method::GET, &p.path()), &p.jar, "").await;
     assert!(page.contains("<h2>Card</h2>"));
     assert!(!page.contains("pi_fake746_secret_fake"));
-    assert!(intent_emergency(&pool, p.pick).await);
+    assert!(
+        intent_open(&pool, p.pick).await,
+        "the GET stored the intent"
+    );
     let reply = send(
         &app,
         (&Method::POST, &p.path()),
@@ -867,12 +865,7 @@ async fn assembled_emergency_get_then_post_stores_wall_clock_flag(pool: PgPool) 
     )
     .await;
     assert!(reply.contains("declined"));
-    assert!(intent_emergency(&pool, p.pick).await);
-    let mut db = pool.acquire().await.expect("db");
-    let CardFixWindow::Running(due) = card_fix_window(&mut db, p.pick).await.expect("window")
-    else {
-        panic!("running window expected")
-    };
+    let due = stored_window(&pool, p.pick).await;
     assert_eq!(due, now() + SignedDuration::from_hours(1));
     server.abort();
 }

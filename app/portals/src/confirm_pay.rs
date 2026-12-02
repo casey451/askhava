@@ -2213,7 +2213,7 @@ pub async fn bank_answer_pairs(
             let stored = answers.iter().find(|a| a.question == q.id)?;
             let wording = match stored.value.as_str() {
                 "not_sure" => "Not sure",
-                "text" if q.options_en.is_none() => "Text answer given",
+                "text" if q.options_en.is_none() => "Typed an answer. The words aren't kept.",
                 code => {
                     let index = code.parse::<usize>().ok()?.checked_sub(1)?;
                     q.options_en.as_ref()?.get(index)?.as_str()

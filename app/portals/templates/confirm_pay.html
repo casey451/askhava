@@ -33,7 +33,7 @@
 <li id="terms-version">You're agreeing to business terms version {{ terms_version }}. <a href="/terms/business">Read the business terms</a></li>
 <li>{{ askhava_core::api::brand().display_name() }} is not a contractor and does not perform, bid on or supervise work.</li>
 </ul>
-{% if !answers.is_empty() %}<h2>Homeowner's answers</h2>
+{% if !answers.is_empty() %}<h2>What the homeowner told us</h2>
 <dl id="job-answers">{% for pair in answers %}<dt>{{ pair.0 }}</dt><dd>{{ pair.1 }}</dd>{% endfor %}</dl>
 {% endif %}
 {% if let Some(step) = code %}<h2>Confirming needs a code sent to your phone</h2>

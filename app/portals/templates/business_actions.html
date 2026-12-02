@@ -68,7 +68,7 @@
 <p><a id="edit-quote" href="{{ c.edit_link }}">Send a quote</a></p>
 {% else %}<p id="quote-controls-line">The homeowner has picked a quote, so you can't change or withdraw yours now.</p>
 {% endif %}{% endif %}
-{% if !p.answers.is_empty() %}<h2>Homeowner's answers</h2>
+{% if !p.answers.is_empty() %}<h2>What the homeowner told us</h2>
 <dl id="job-answers">{% for pair in p.answers %}<dt>{{ pair.0 }}</dt><dd>{{ pair.1 }}</dd>{% endfor %}</dl>
 {% endif %}{% if !p.photos.is_empty() %}<h2>Photos</h2>
 <ul id="job-photos">{% for link in p.photos %}<li><img src="{{ link }}" alt="Photo {{ loop.index }} from the homeowner" width="320"></li>{% endfor %}</ul>
@@ -93,7 +93,7 @@
 {% else if let Some(f) = form %}
 <h1>Quote job {{ f.job_number }}</h1>
 <p id="job-status">{{ f.status_line() }}</p>
-{% if !form_answers.is_empty() %}<h2>Homeowner's answers</h2>
+{% if !form_answers.is_empty() %}<h2>What the homeowner told us</h2>
 <dl id="job-answers">{% for pair in form_answers %}<dt>{{ pair.0 }}</dt><dd>{{ pair.1 }}</dd>{% endfor %}</dl>
 {% endif %}
 {% if let Some(price) = f.read_back %}<p id="read-back">We read {{ price }} from your text. Check the price and the answers below. The homeowner won't see anything until you send it.</p>{% endif %}
