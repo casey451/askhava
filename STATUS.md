@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-02T16:42:21Z by runner 2ac6fdc052e1 (actions).
+Updated 2026-12-02T16:42:40Z by runner 2ac6fdc052e1 (actions).
 
-**Building: T877 in progress since 15:35Z; 754 of 920 done; week 80% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 16:42Z; 754 of 920 done; week 80% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 754 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T877 claimed 15:35Z, lease until 19:36Z
+- **Lane:** idle since 16:42Z (no task in progress)
 - **Week:** 80% used, 35.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 16:36Z, 6 min before this update
 - **Keeper:** last ran 16:32Z, next wake 19:04Z
@@ -20,6 +20,7 @@ Updated 2026-12-02T16:42:21Z by runner 2ac6fdc052e1 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T877 | privacy: the update address can come from the web chat (sour | MERGE_PENDING | 1 | 67 min | 16:42Z |  |
 | T924 | intake, privacy and core: CR-VAULT phone-in-address, release | MERGE_PENDING | 3 | 49 min | 16:19Z | Reviewer after the findings round (head d71765991e4223d24b055c7f97183e4f756eb347) still found: phone_shaped (app/privacy |
 | T924 | intake, privacy and core: CR-VAULT phone-in-address, release | QUEUED | 2 | 52 min | 14:59Z |  |
 | T926 | privacy and ai: CR-VAULT scrub known-name, ScrubbedText Debu | done | 1 | 86 min | 14:49Z |  |
@@ -106,7 +107,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T877 (lease until 2026-12-02T19:36:07Z)
 
 ## Last usage reading
-- {"task": "T924", "at": "2026-12-02T16:19:56Z", "output_tokens": 16395, "cache_creation_input_tokens": 88405, "cache_read_input_tokens": 1125002, "input_tokens": 58}
+- {"task": "T877", "at": "2026-12-02T16:42:19Z", "cache_read_input_tokens": 1382216, "output_tokens": 16757, "cache_creation_input_tokens": 93036, "input_tokens": 63}
