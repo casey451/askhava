@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-02T23:38:45Z by runner 895f240b0b76 (actions).
+Updated 2026-12-02T23:38:59Z by runner 895f240b0b76 (actions).
 
-**Building: T880 in progress since 22:59Z; 759 of 920 done; week 83% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T850 in progress since 22:58Z; 759 of 920 done; week 83% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 759 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T880 claimed 22:59Z, lease until 02:03Z; lane 2: T850 claimed 22:58Z, lease until 02:12Z; lane 3: T936 claimed 21:40Z, lease until 02:07Z
+- **Lane:** lane 2: T850 claimed 22:58Z, lease until 02:12Z; lane 3: T936 claimed 21:40Z, lease until 02:07Z
 - **Week:** 83% used, 27.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 23:30Z, 8 min before this update
 - **Keeper:** last ran 22:51Z, next wake 23:11Z
@@ -19,6 +19,7 @@ Updated 2026-12-02T23:38:45Z by runner 895f240b0b76 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T880 | harness: the vault-reader scan covers T862's two conversatio | MERGE_PENDING | 1 | 39 min | 23:38Z |  |
 | T873 | intake: transport-neutral page variants of the timing, night | BLOCKED | 1 | 30 min | 22:49Z | T873: built and committed (317763ae58 on 90a4fb4e70): migration 0219 warned_by, page variants in service.rs, consent gua |
 | T956 | Stand-ins (harness): fake Verify email and attempt evidence | done | 1 | 56 min | 21:54Z |  |
 | T864 | intake: web dispatch after the code through ZIP, the replaye | done | 1 | 91 min | 21:27Z |  |
@@ -99,9 +100,9 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T880 (lease until 2026-12-03T02:03:24Z)
+- nothing
 - lane 2: T850 (lease until 2026-12-03T02:12:21Z)
 - lane 3: T936 (lease until 2026-12-03T02:07:47Z)
 
 ## Last usage reading
-- {"task": "T873", "at": "2026-12-02T22:49:45Z", "cache_creation_input_tokens": 203336, "output_tokens": 84726, "input_tokens": 205, "cache_read_input_tokens": 14383381}
+- {"task": "T880", "at": "2026-12-02T23:38:43Z", "input_tokens": 35, "cache_creation_input_tokens": 47540, "cache_read_input_tokens": 445578, "output_tokens": 5949}
