@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-02T16:19:58Z by runner 46747774fa66 (actions).
+Updated 2026-12-02T16:20:18Z by runner 46747774fa66 (actions).
 
-**Building: T924 in progress since 15:30Z; 754 of 920 done; week 79% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T877 in progress since 15:35Z; 754 of 920 done; week 79% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 754 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T924 claimed 15:30Z, lease until 19:18Z; lane 2: T877 claimed 15:35Z, lease until 19:01Z
+- **Lane:** lane 2: T877 claimed 15:35Z, lease until 19:01Z
 - **Week:** 79% used, 35.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 16:18Z, 1 min before this update
 - **Keeper:** last ran 15:00Z, next wake 15:20Z
@@ -20,7 +20,8 @@ Updated 2026-12-02T16:19:58Z by runner 46747774fa66 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T924 | intake, privacy and core: CR-VAULT phone-in-address, release | QUEUED | 2 | 52 min | 14:59Z | Reviewer after the findings round (head d71765991e4223d24b055c7f97183e4f756eb347) still found: phone_shaped (app/privacy |
+| T924 | intake, privacy and core: CR-VAULT phone-in-address, release | MERGE_PENDING | 3 | 49 min | 16:19Z | Reviewer after the findings round (head d71765991e4223d24b055c7f97183e4f756eb347) still found: phone_shaped (app/privacy |
+| T924 | intake, privacy and core: CR-VAULT phone-in-address, release | QUEUED | 2 | 52 min | 14:59Z |  |
 | T926 | privacy and ai: CR-VAULT scrub known-name, ScrubbedText Debu | done | 1 | 86 min | 14:49Z |  |
 | T924 | intake, privacy and core: CR-VAULT phone-in-address, release | QUEUED | 1 | 46 min | 13:54Z |  |
 | T862 | privacy: the email she types in her own conversation is kept | done | 5 | 59 min | 11:48Z | Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings: / 1. app/privacy/ |
@@ -105,8 +106,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T924 (lease until 2026-12-02T19:18:39Z)
+- nothing
 - lane 2: T877 (lease until 2026-12-02T19:01:55Z)
 
 ## Last usage reading
-- {"task": "T924", "at": "2026-12-02T14:59:20Z", "cache_creation_input_tokens": 129245, "cache_read_input_tokens": 2085053, "output_tokens": 37054, "input_tokens": 127}
+- {"task": "T924", "at": "2026-12-02T16:19:56Z", "output_tokens": 16395, "cache_creation_input_tokens": 88405, "cache_read_input_tokens": 1125002, "input_tokens": 58}
