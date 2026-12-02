@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-02T06:20:11Z by runner ec1dc7cf14e3 (actions).
+Updated 2026-12-02T06:25:26Z by runner ecadd9f7d40f (actions).
 
 **Building: T891 in progress since 06:19Z; 749 of 910 done; week 77% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 749 of 910 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T891 claimed 06:19Z, lease until 09:19Z; lane 2: T932 claimed 05:23Z, lease until 09:17Z
+- **Lane:** lane 1: T891 claimed 06:19Z, lease until 09:25Z; lane 2: T932 claimed 05:23Z, lease until 09:17Z
 - **Week:** 77% used, 39.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:18Z, 2 min before this update
+- **Last run:** 06:20Z, 5 min before this update
 - **Keeper:** last ran 05:48Z, next wake 08:41Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 8 problem(s) on tasks still to run (+376 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+376 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -52,7 +52,6 @@ Updated 2026-12-02T06:20:11Z by runner ec1dc7cf14e3 (actions).
 | T919 | intake: the own-age stop keeps the lowest corrected tier and | BLOCKED | 4 | 64 min | 08:36Z |  |
 | T937 | portals: CR-PORTALS P05 and P06, business step-up freshness  | done | 1 | 104 min | 07:36Z |  |
 | T928 | stand-ins: the Stripe stand-in reports a card fingerprint on | done | 1 | 45 min | 07:28Z |  |
-| T938 | portals: CR-PORTALS P04, owner sign-in and step-up never wai | done | 1 | 56 min | 06:24Z |  |
 
 ### Plan and harness merges on main
 - 04:27Z Plan: IMPL-D parts 2-3 pointers (D-6376); T932 close-on-drop lock guard (D-6377) (#1691)
@@ -117,7 +116,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T891 (lease until 2026-12-02T09:19:24Z)
+- T891 (lease until 2026-12-02T09:25:26Z)
 - lane 2: T932 (lease until 2026-12-02T09:17:11Z)
 
 ## Last usage reading

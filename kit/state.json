@@ -130187,7 +130187,13 @@
     6353,
     6354
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-02T06:25:26Z",
+     "attempt": 2,
+     "note": "move test; done: git mv to tests/integration, #[path] lib.rs, D-6350 updated; next: arch tests, commit, prehandin; tests: 3/3 pass; turns: 14"
+    }
+   ],
    "reason": null,
    "last_failure": "PLAN GAP: outside ownership: tests/integration/tests/clock_composition_portal.rs. TD-SEC-10 (tests/integration/tests/architecture_migrations.rs:710) contradicts D-6305 (2) (docs/decisions.md:3206): the required direct test INSERT of a future-dated payments.ledger_entry row (and the portals.business_session insert) cannot live in app/server/tests/clock_composition_portal.rs, since under app/ no SQL may run outside query macros and a macro may not name another module's schema. Fix: T891 owns tests/integration/tests/clock_composition_portal.rs (function-form sqlx allowed, as deliverability_check.rs:64), plus a logged D-2853 in-place app/server/src/lib.rs exception (#[path], as session_sweep.rs:27 and purge_sweeps.rs:28) because D-736 forbids a test-layer dependency on askhava-server. Reviewer confirmed: PLAN-GAP: CONFIRMED. Worker c0cbb5f276 test passes 3/3 on its own; smoke red only on td_sec_10.; the last pre-hand-in gate before it: runner smoke red on c0cbb5f27626 (bash scripts/smoke.sh, D-3530):\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.04s\n\n     Running tests/architecture_migrations.rs (/home/runner/work/askhava/askhava/target/smoke/debug/deps/architecture_migrations-d6dab0b10c8d6f7e)\n\nrunning 7 tests\ntest td_sec_10_missing_migrations_folder_fails ... ok\ntest td_sec_10_clean_plant_passes ... ok\ntest td_sec_10_cross_schema_calls_are_exactly_the_listed_ones ... ok\ntest td_sec_36_dynamic_sql_is_a_finding_unless_allow_listed ... ok\ntest td_sec_35_core_default_revoke_exception_is_narrow ... ok\ntest td_sec_10_planted_violations_fail ... ok\ntest td_sec_10_migrations_and_sql_obey_the_rules ... FAILED\n\nfailures:\n\n---- td_sec_10_migrations_and_sql_obey_the_rules stdout ----\n\nthread 'td_sec_10_migrations_and_sql_obey_the_rules' (222597) panicked at tests/integration/tests/architecture_migrations.rs:791:5:\nassertion `left == right` failed\n  left: [\"app/server/tests/clock_composition_portal.rs: SQL outside the query macros: `query_scalar`\", \"app/server/tests/clock_composition_portal.rs: SQL outside the query macros: `query`\", \"app/serve\n right: []\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    td_sec_10_migrations_and_sql_obey_the_rules\n\ntest result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.93s\n\nerror: test failed, to rerun pass `-p askhava-integration --test architecture_migrations`\nre-queued after plan fix D-6357: PR #1687 merged: T891's test moves to tests/integration/tests/clock_composition_portal.rs under a D-2853 path exception (Fable's ruling on attempt 1's plan gap)",
    "history": [
@@ -147403,7 +147409,7 @@
    }
   }
  },
- "updated_at": "2026-12-02T06:20:11Z",
+ "updated_at": "2026-12-02T06:25:26Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -147501,7 +147507,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "ec1dc7cf14e366ad969dcc20bf1879cdd571ceba",
+ "runner_sha": "ecadd9f7d40f131d7890e57dee2d21431f2f3692",
  "starter": "actions",
  "smoke_runs": [
   {
