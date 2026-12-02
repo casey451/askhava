@@ -1,21 +1,21 @@
 # Ask Hava build status
 
-Updated 2026-12-02T15:32:14Z by runner a1b38872ca52 (actions).
+Updated 2026-12-02T15:35:29Z by runner 42bc793f28ab (actions).
 
 **Building: T924 in progress since 15:30Z; 754 of 920 done; week 79% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 754 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T924 claimed 15:30Z, lease until 18:32Z
-- **Week:** 79% used, 36.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:31Z, 1 min before this update
+- **Lane:** lane 1: T924 claimed 15:30Z, lease until 18:32Z; lane 2: T877 claimed 15:35Z, lease until 18:35Z
+- **Week:** 79% used, 35.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
+- **Last run:** 15:32Z, 3 min before this update
 - **Keeper:** last ran 15:00Z, next wake 15:20Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T935 (since 2026-12-02T15:30:27Z, no attempt used; a plan change fixes it): T935: dependency T926 is DONE but its owned file tests/integration/tests/vault_scrub_photo_review.rs is not on main
-- Strict plan check red: 9 problem(s) on tasks still to run (+380 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+379 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -91,7 +91,7 @@ Updated 2026-12-02T15:32:14Z by runner a1b38872ca52 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-02T15:00:28Z (week)): week: 158.0M used, 36.0M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-17T16:27:56Z.
+- Pacing (session_reading 2026-12-02T15:00:28Z (week)): week: 159.0M used, 35.0M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-17T16:32:38Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -107,6 +107,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T924 (lease until 2026-12-02T18:32:14Z)
+- lane 2: T877 (lease until 2026-12-02T18:35:10Z)
 
 ## Last usage reading
 - {"task": "T924", "at": "2026-12-02T14:59:20Z", "cache_creation_input_tokens": 129245, "cache_read_input_tokens": 2085053, "output_tokens": 37054, "input_tokens": 127}
