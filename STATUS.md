@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T00:18:47Z by runner 9d63e6f8fbbe (manual).
+Updated 2026-12-02T00:19:44Z by runner 0244be341c1a (actions).
 
-**Idle since 00:12Z; 744 of 896 done; week 73% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 00:16Z; 745 of 896 done; week 73% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 744 of 896 build tasks (owner gates not counted)
+- **Tasks done:** 745 of 896 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 00:12Z (no task in progress)
+- **Lane:** idle since 00:16Z (no task in progress)
 - **Week:** 73% used, 53.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:15Z, 3 min before this update
+- **Last run:** 00:18Z, 0 min before this update
 - **Keeper:** last ran 00:14Z, next wake 00:34Z
 
 ## Needs attention
@@ -21,7 +21,7 @@ Updated 2026-12-02T00:18:47Z by runner 9d63e6f8fbbe (manual).
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T925 | picks, payments and calls: CR-VAULT release, re-view and mas | MERGE_PENDING | 1 | 115 min | 00:12Z |  |
-| T954 | ci (harness): Coverage gets a 60-minute limit with phase tim | MERGE_PENDING | 1 | 41 min | 23:11Z | merging main into the reviewed head conflicts in package-lock.json, package.json; a resync merges it in on this attempt  |
+| T954 | ci (harness): Coverage gets a 60-minute limit with phase tim | done | 1 | 41 min | 23:11Z |  |
 | T734 | server and adapters: a business can leave in the portal, wit | done | 4 | 62 min | 23:06Z | merging main into the reviewed head conflicts in app/server/src/main.rs; a resync merges it in on this attempt (D-891) |
 | T954 | ci (harness): Coverage gets a 60-minute limit with phase tim | resync | 1 | 41 min | 22:15Z |  |
 | T734 | server and adapters: a business can leave in the portal, wit | resync | 4 | 2 h 11 min | 22:01Z |  |
@@ -81,8 +81,8 @@ Updated 2026-12-02T00:18:47Z by runner 9d63e6f8fbbe (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 391 of 736 (53.1%) · partial 336 · unstarted 9
-**Tasks merged (throughput only):** 744 of 896
+**Requirements verified:** 392 of 736 (53.3%) · partial 335 · unstarted 9
+**Tasks merged (throughput only):** 745 of 896
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -98,7 +98,7 @@ Updated 2026-12-02T00:18:47Z by runner 9d63e6f8fbbe (manual).
 | lifecycle | 21 | 7 | 0 | 28 |
 | messaging | 24 | 21 | 0 | 45 |
 | ops-recovery | 30 | 23 | 1 | 54 |
-| privacy | 3 | 28 | 0 | 31 |
+| privacy | 4 | 27 | 0 | 31 |
 | quiet-hours | 4 | 5 | 0 | 9 |
 | quotes-pick | 26 | 30 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
@@ -118,7 +118,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 387 of 449 done
+- stage 5: 388 of 449 done
 - stage 6: 0 of 95 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
