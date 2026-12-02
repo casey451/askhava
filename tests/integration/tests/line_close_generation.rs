@@ -284,8 +284,8 @@ async fn no_show(db: &mut PgConnection, c: &Case, when: Timestamp) {
         .expect("NO");
     assert!(result.applied().is_some());
     assert_eq!(
-        current(db, c.job).await.expect("job").status,
-        JobStatus::QuotesReady
+        current(db, c.job).await.expect("job").status.code(),
+        "quotes_ready"
     );
 }
 
