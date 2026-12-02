@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T01:11:53Z by runner 9c0f4222c6ad (actions).
+Updated 2026-12-02T01:13:19Z by runner 9d63e6f8fbbe (actions).
 
-**Building: T930 in progress since 00:33Z; 745 of 896 done; week 74% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T930 in progress since 00:33Z; 746 of 896 done; week 74% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 745 of 896 build tasks (owner gates not counted)
+- **Tasks done:** 746 of 896 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T930 claimed 00:33Z, lease until 04:11Z
 - **Week:** 74% used, 48.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:09Z, 1 min before this update
+- **Last run:** 01:12Z, 0 min before this update
 - **Keeper:** last ran 01:06Z, next wake 03:58Z
 
 ## Needs attention
@@ -20,7 +20,7 @@ Updated 2026-12-02T01:11:53Z by runner 9c0f4222c6ad (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T925 | picks, payments and calls: CR-VAULT release, re-view and mas | MERGE_PENDING | 1 | 115 min | 00:12Z |  |
+| T925 | picks, payments and calls: CR-VAULT release, re-view and mas | done | 1 | 115 min | 00:12Z |  |
 | T954 | ci (harness): Coverage gets a 60-minute limit with phase tim | done | 1 | 41 min | 23:11Z |  |
 | T734 | server and adapters: a business can leave in the portal, wit | done | 4 | 62 min | 23:06Z | merging main into the reviewed head conflicts in app/server/src/main.rs; a resync merges it in on this attempt (D-891) |
 | T954 | ci (harness): Coverage gets a 60-minute limit with phase tim | resync | 1 | 41 min | 22:15Z |  |
@@ -78,8 +78,8 @@ Updated 2026-12-02T01:11:53Z by runner 9c0f4222c6ad (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 392 of 736 (53.3%) · partial 335 · unstarted 9
-**Tasks merged (throughput only):** 745 of 896
+**Requirements verified:** 394 of 736 (53.5%) · partial 333 · unstarted 9
+**Tasks merged (throughput only):** 746 of 896
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -88,11 +88,11 @@ Updated 2026-12-02T01:11:53Z by runner 9c0f4222c6ad (actions).
 | businesses | 30 | 27 | 1 | 58 |
 | calls | 9 | 16 | 0 | 25 |
 | consent | 19 | 16 | 0 | 35 |
-| fees | 16 | 36 | 0 | 52 |
+| fees | 17 | 35 | 0 | 52 |
 | intake | 11 | 32 | 1 | 44 |
 | job-cards | 15 | 9 | 0 | 24 |
 | licensing | 23 | 25 | 0 | 48 |
-| lifecycle | 21 | 7 | 0 | 28 |
+| lifecycle | 22 | 6 | 0 | 28 |
 | messaging | 24 | 21 | 0 | 45 |
 | ops-recovery | 30 | 23 | 1 | 54 |
 | privacy | 4 | 27 | 0 | 31 |
@@ -115,7 +115,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 388 of 449 done
+- stage 5: 389 of 449 done
 - stage 6: 0 of 95 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
