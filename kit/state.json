@@ -128323,7 +128323,14 @@
    ],
    "update_waiting_since": null,
    "update_push_failures": null,
-   "last_failure": "Ci: failure; Checks: failure\nChecks failed at step: Rust dependency audit (cargo-audit, cargo-deny)\n          \u251c\u2500\u2500 tracing-subscriber v0.3.23\n          \u2502   \u251c\u2500\u2500 askhava-core v0.1.0 (*)\n          \u2502   \u251c\u2500\u2500 (dev) askhava-jobs v0.1.0 (*)\n          \u2502   \u251c\u2500\u2500 (dev) askhava-quotes v0.1.0 (*)\n          \u2502   \u251c\u2500\u2500 (dev) askhava-security v0.1.0 (*)\n          \u2502   \u2514\u2500\u2500 sentry-tracing v0.49.5\n          \u2502       \u2514\u2500\u2500 sentry v0.49.3 (*)\n          \u251c\u2500\u2500 webauthn-attestation-ca v0.5.5\n          \u2502   \u2514\u2500\u2500 webauthn-rs-core v0.5.5\n          \u2502       \u2514\u2500\u2500 webauthn-rs v0.5.5\n          \u2502           \u2514\u2500\u2500 askhava-portals v0.1.0 (*)\n          \u251c\u2500\u2500 webauthn-rs v0.5.5 (*)\n          \u2514\u2500\u2500 webauthn-rs-core v0.5.5 (*)\nadvisories FAILED, bans ok, licenses ok, sources ok\n##[error]Process completed with exit code 1.\nCi failed at step: All five jobs passed\nChecks: failure, Lint and slow tests: success, Python: success, Coverage: success, E2e: success\n##[error]Process completed with exit code 1."
+   "last_failure": "Ci: failure; Checks: failure\nChecks failed at step: Rust dependency audit (cargo-audit, cargo-deny)\n          \u251c\u2500\u2500 tracing-subscriber v0.3.23\n          \u2502   \u251c\u2500\u2500 askhava-core v0.1.0 (*)\n          \u2502   \u251c\u2500\u2500 (dev) askhava-jobs v0.1.0 (*)\n          \u2502   \u251c\u2500\u2500 (dev) askhava-quotes v0.1.0 (*)\n          \u2502   \u251c\u2500\u2500 (dev) askhava-security v0.1.0 (*)\n          \u2502   \u2514\u2500\u2500 sentry-tracing v0.49.5\n          \u2502       \u2514\u2500\u2500 sentry v0.49.3 (*)\n          \u251c\u2500\u2500 webauthn-attestation-ca v0.5.5\n          \u2502   \u2514\u2500\u2500 webauthn-rs-core v0.5.5\n          \u2502       \u2514\u2500\u2500 webauthn-rs v0.5.5\n          \u2502           \u2514\u2500\u2500 askhava-portals v0.1.0 (*)\n          \u251c\u2500\u2500 webauthn-rs v0.5.5 (*)\n          \u2514\u2500\u2500 webauthn-rs-core v0.5.5 (*)\nadvisories FAILED, bans ok, licenses ok, sources ok\n##[error]Process completed with exit code 1.\nCi failed at step: All five jobs passed\nChecks: failure, Lint and slow tests: success, Python: success, Coverage: success, E2e: success\n##[error]Process completed with exit code 1.",
+   "wip_claim": {
+    "attempt": 2,
+    "remote_sha": "302722fa8abc70168c79dd8992b6cdffdc69a649"
+   },
+   "runner_closed_prs": [
+    1712
+   ]
   },
   {
    "id": "T878",
@@ -148636,7 +148643,7 @@
    }
   }
  },
- "updated_at": "2026-12-02T18:16:22Z",
+ "updated_at": "2026-12-02T18:16:36Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
