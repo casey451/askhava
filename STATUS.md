@@ -1,25 +1,25 @@
 # Ask Hava build status
 
-Updated 2026-12-02T07:20:28Z by runner 45ae3d156654 (actions).
+Updated 2026-12-02T07:39:20Z by runner 3735ff68a33a (actions).
 
-**Building: T891 in progress since 06:59Z; 749 of 910 done; week 77% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T891 in progress since 06:59Z; 750 of 910 done; week 77% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 749 of 910 build tasks (owner gates not counted)
+- **Tasks done:** 750 of 910 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T891 claimed 06:59Z, lease until 10:20Z
 - **Week:** 77% used, 40.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 07:19Z, 1 min before this update
+- **Last run:** 07:20Z, 18 min before this update
 - **Keeper:** last ran 07:09Z, next wake 10:09Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 9 problem(s) on tasks still to run (+376 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+377 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T932 | calls: CR-COMMS C02 and C03, a replayed or PIN-requested cal | MERGE_PENDING | 2 | 92 min | 06:56Z | PLAN GAP: outside ownership: app/core/src/db.rs, app/server/src/inbound_voice.rs / The parent-CallSid advisory lock (app |
+| T932 | calls: CR-COMMS C02 and C03, a replayed or PIN-requested cal | done | 2 | 92 min | 06:56Z | PLAN GAP: outside ownership: app/core/src/db.rs, app/server/src/inbound_voice.rs / The parent-CallSid advisory lock (app |
 | T891 | server tests: the statement CSV stays on the real month afte | QUEUED | 2 | 26 min | 06:45Z | review_missing on 5f416f4431f2 (D-3728): not proven reviewed or worker-made / (b) fba118ad11c4 T891: D-6350 states the f |
 | T990 | site: V6 polish from UI-REVIEW (skip link, header, footer, r | done | 1 | 84 min | 05:33Z |  |
 | T931 | businesses and portals: CR-COMMS C06, a business that left g | done | 1 | 100 min | 04:30Z |  |
@@ -52,8 +52,6 @@ Updated 2026-12-02T07:20:28Z by runner 45ae3d156654 (actions).
 | T940 | tests: three pick text tests turn the stored Spanish switch  | done | 1 | 38 min | 09:24Z |  |
 | T941 | tests: J3's safe-mode STOP step counts opt-outs and confirma | BLOCKED | 1 | 12 min | 09:03Z |  |
 | T919 | intake: the own-age stop keeps the lowest corrected tier and | BLOCKED | 4 | 64 min | 08:36Z |  |
-| T937 | portals: CR-PORTALS P05 and P06, business step-up freshness  | done | 1 | 104 min | 07:36Z |  |
-| T928 | stand-ins: the Stripe stand-in reports a card fingerprint on | done | 1 | 45 min | 07:28Z |  |
 
 ### Plan and harness merges on main
 - 04:27Z Plan: IMPL-D parts 2-3 pointers (D-6376); T932 close-on-drop lock guard (D-6377) (#1691)
@@ -74,31 +72,31 @@ Updated 2026-12-02T07:20:28Z by runner 45ae3d156654 (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 392 of 736 (53.3%) · partial 335 · unstarted 9
-**Tasks merged (throughput only):** 749 of 910
+**Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
+**Tasks merged (throughput only):** 750 of 910
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 27 | 8 | 0 | 35 |
-| ai | 9 | 17 | 3 | 29 |
-| businesses | 32 | 25 | 1 | 58 |
-| calls | 9 | 16 | 0 | 25 |
-| consent | 19 | 16 | 0 | 35 |
-| fees | 17 | 35 | 0 | 52 |
-| intake | 10 | 33 | 1 | 44 |
-| job-cards | 15 | 9 | 0 | 24 |
-| licensing | 24 | 24 | 0 | 48 |
-| lifecycle | 22 | 6 | 0 | 28 |
-| messaging | 24 | 21 | 0 | 45 |
-| ops-recovery | 30 | 23 | 1 | 54 |
-| privacy | 4 | 27 | 0 | 31 |
-| quiet-hours | 4 | 5 | 0 | 9 |
-| quotes-pick | 26 | 30 | 0 | 56 |
-| recurring | 10 | 1 | 0 | 11 |
-| security | 18 | 34 | 3 | 55 |
-| terms | 34 | 1 | 0 | 35 |
-| website | 28 | 2 | 0 | 30 |
-| wording | 30 | 2 | 0 | 32 |
+| accessibility | 0 | 35 | 0 | 35 |
+| ai | 0 | 26 | 3 | 29 |
+| businesses | 0 | 57 | 1 | 58 |
+| calls | 0 | 25 | 0 | 25 |
+| consent | 0 | 35 | 0 | 35 |
+| fees | 0 | 52 | 0 | 52 |
+| intake | 0 | 43 | 1 | 44 |
+| job-cards | 0 | 24 | 0 | 24 |
+| licensing | 0 | 48 | 0 | 48 |
+| lifecycle | 0 | 28 | 0 | 28 |
+| messaging | 0 | 45 | 0 | 45 |
+| ops-recovery | 0 | 53 | 1 | 54 |
+| privacy | 0 | 31 | 0 | 31 |
+| quiet-hours | 0 | 9 | 0 | 9 |
+| quotes-pick | 0 | 56 | 0 | 56 |
+| recurring | 0 | 11 | 0 | 11 |
+| security | 0 | 52 | 3 | 55 |
+| terms | 0 | 35 | 0 | 35 |
+| website | 0 | 30 | 0 | 30 |
+| wording | 0 | 32 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
@@ -111,7 +109,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 392 of 456 done
+- stage 5: 393 of 456 done
 - stage 6: 0 of 102 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
