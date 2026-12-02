@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-02T00:14:47Z by runner 1a1a134d5812 (actions).
+Updated 2026-12-02T00:18:47Z by runner 9d63e6f8fbbe (manual).
 
 **Idle since 00:12Z; 744 of 896 done; week 73% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,14 +8,14 @@ Updated 2026-12-02T00:14:47Z by runner 1a1a134d5812 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 00:12Z (no task in progress)
 - **Week:** 73% used, 53.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:14Z, 0 min before this update
+- **Last run:** 00:15Z, 3 min before this update
 - **Keeper:** last ran 00:14Z, next wake 00:34Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T746 (since 2026-12-01T22:04:30Z, no attempt used; a plan change fixes it): T746: measures 46% of the context window, over its 45% limit
-- Strict plan check red: 9 problem(s) on tasks still to run (+372 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+373 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -78,16 +78,15 @@ Updated 2026-12-02T00:14:47Z by runner 1a1a134d5812 (actions).
 - 01:25Z Plan: tests-first drafts wired into 36 tasks (D-6209, D-6200, D-6221; replaces #1619, #1614) (#1623)
 - 00:52Z plan: CR-VAULT review tasks T924, T925, T926 (D-6194) (#1612)
 - 00:36Z Plan: T849 lists D-6207/D-6208 for its plan-fix requeue (#1617)
-- 00:16Z Plan: T919 plan fix, owns T918's missed-forms test (D-6215) (#1621)
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 394 of 736 (53.5%) · partial 333 · unstarted 9
-**Tasks merged (throughput only):** 744 of 886
+**Requirements verified:** 391 of 736 (53.1%) · partial 336 · unstarted 9
+**Tasks merged (throughput only):** 744 of 896
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 29 | 6 | 0 | 35 |
+| accessibility | 28 | 7 | 0 | 35 |
 | ai | 9 | 17 | 3 | 29 |
 | businesses | 30 | 27 | 1 | 58 |
 | calls | 9 | 16 | 0 | 25 |
@@ -95,11 +94,11 @@ Updated 2026-12-02T00:14:47Z by runner 1a1a134d5812 (actions).
 | fees | 16 | 36 | 0 | 52 |
 | intake | 11 | 32 | 1 | 44 |
 | job-cards | 15 | 9 | 0 | 24 |
-| licensing | 24 | 24 | 0 | 48 |
+| licensing | 23 | 25 | 0 | 48 |
 | lifecycle | 21 | 7 | 0 | 28 |
 | messaging | 24 | 21 | 0 | 45 |
 | ops-recovery | 30 | 23 | 1 | 54 |
-| privacy | 4 | 27 | 0 | 31 |
+| privacy | 3 | 28 | 0 | 31 |
 | quiet-hours | 4 | 5 | 0 | 9 |
 | quotes-pick | 26 | 30 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
