@@ -130173,8 +130173,8 @@
    "deps": [
     "T849"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 1,
+   "status": "QUEUED",
+   "attempts": 2,
    "slug": "clock-composition-portal",
    "type": "build",
    "stage": "5",
@@ -130210,7 +130210,7 @@
     }
    ],
    "reason": null,
-   "last_failure": "PLAN GAP: outside ownership: tests/integration/tests/clock_composition_portal.rs. TD-SEC-10 (tests/integration/tests/architecture_migrations.rs:710) contradicts D-6305 (2) (docs/decisions.md:3206): the required direct test INSERT of a future-dated payments.ledger_entry row (and the portals.business_session insert) cannot live in app/server/tests/clock_composition_portal.rs, since under app/ no SQL may run outside query macros and a macro may not name another module's schema. Fix: T891 owns tests/integration/tests/clock_composition_portal.rs (function-form sqlx allowed, as deliverability_check.rs:64), plus a logged D-2853 in-place app/server/src/lib.rs exception (#[path], as session_sweep.rs:27 and purge_sweeps.rs:28) because D-736 forbids a test-layer dependency on askhava-server. Reviewer confirmed: PLAN-GAP: CONFIRMED. Worker c0cbb5f276 test passes 3/3 on its own; smoke red only on td_sec_10.; the last pre-hand-in gate before it: runner smoke red on c0cbb5f27626 (bash scripts/smoke.sh, D-3530):\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.04s\n\n     Running tests/architecture_migrations.rs (/home/runner/work/askhava/askhava/target/smoke/debug/deps/architecture_migrations-d6dab0b10c8d6f7e)\n\nrunning 7 tests\ntest td_sec_10_missing_migrations_folder_fails ... ok\ntest td_sec_10_clean_plant_passes ... ok\ntest td_sec_10_cross_schema_calls_are_exactly_the_listed_ones ... ok\ntest td_sec_36_dynamic_sql_is_a_finding_unless_allow_listed ... ok\ntest td_sec_35_core_default_revoke_exception_is_narrow ... ok\ntest td_sec_10_planted_violations_fail ... ok\ntest td_sec_10_migrations_and_sql_obey_the_rules ... FAILED\n\nfailures:\n\n---- td_sec_10_migrations_and_sql_obey_the_rules stdout ----\n\nthread 'td_sec_10_migrations_and_sql_obey_the_rules' (222597) panicked at tests/integration/tests/architecture_migrations.rs:791:5:\nassertion `left == right` failed\n  left: [\"app/server/tests/clock_composition_portal.rs: SQL outside the query macros: `query_scalar`\", \"app/server/tests/clock_composition_portal.rs: SQL outside the query macros: `query`\", \"app/serve\n right: []\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    td_sec_10_migrations_and_sql_obey_the_rules\n\ntest result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.93s\n\nerror: test failed, to rerun pass `-p askhava-integration --test architecture_migrations`\nre-queued after plan fix D-6357: PR #1687 merged: T891's test moves to tests/integration/tests/clock_composition_portal.rs under a D-2853 path exception (Fable's ruling on attempt 1's plan gap)",
+   "last_failure": "review_missing on 5f416f4431f2 (D-3728): not proven reviewed or worker-made\n(b) fba118ad11c4 T891: D-6350 states the file's actual 670 lines (review): no --worker-agent transcript holds Git's `[claude/task/T891-clock-composition-portal <abbrev>]` line for it",
    "history": [
     {
      "attempt": 1,
@@ -130234,6 +130234,30 @@
        "turns": 39
       }
      }
+    },
+    {
+     "attempt": 2,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 50,
+     "head_sha": "5f416f4431f20746dfa27b685f689542767a0bc6",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-02T06:19:24Z",
+     "ended_at": "2026-12-02T06:45:51Z",
+     "result": "QUEUED",
+     "usage": {
+      "worker": {
+       "tokens": 1341102,
+       "turns": 30
+      },
+      "reviewer": {
+       "tokens": 1512019,
+       "turns": 38
+      }
+     },
+     "continued_from": "claude/wip/T891-a1"
     }
    ],
    "requeues": [
@@ -130251,12 +130275,6 @@
      "plan_now": "98d82dd0639374a3261448574379dcdf64f282e8062c38a63badb98e798a1fe9"
     }
    ],
-   "wip_claim": {
-    "attempt": 2,
-    "remote_sha": "",
-    "continued_sha": "c0cbb5f2762687272d7668c8da247208dbf5f79f",
-    "continued_from": "claude/wip/T891-a1"
-   },
    "wip_used": true
   },
   {
@@ -138128,12 +138146,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T990",
-   "at": "2026-12-02T05:33:57Z",
-   "output_tokens": 24087,
-   "cache_read_input_tokens": 3308992,
-   "cache_creation_input_tokens": 97392,
-   "input_tokens": 133
+   "task": "T891",
+   "at": "2026-12-02T06:45:51Z",
+   "cache_read_input_tokens": 2703353,
+   "input_tokens": 135,
+   "cache_creation_input_tokens": 127708,
+   "output_tokens": 21925
   },
   "source": "session_reading 2026-12-02T05:47:14Z (week)",
   "by_task": {
@@ -147353,14 +147371,14 @@
     "estimated_bytes": 108138,
     "estimated_tokens": 310571,
     "usage_counting": "message_id",
-    "output_tokens": 50904,
-    "input_tokens": 218,
-    "cache_read_input_tokens": 5190639,
-    "cache_creation_input_tokens": 214183,
-    "worker_tokens": 4120266,
-    "worker_turns": 72,
-    "reviewer_tokens": 1335678,
-    "reviewer_turns": 39,
+    "output_tokens": 72829,
+    "input_tokens": 353,
+    "cache_read_input_tokens": 7893992,
+    "cache_creation_input_tokens": 341891,
+    "worker_tokens": 5461368,
+    "worker_turns": 102,
+    "reviewer_tokens": 2847697,
+    "reviewer_turns": 77,
     "last_model": "claude-opus-5-5"
    },
    "T931": {
@@ -147409,11 +147427,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-02T05:33:57Z",
-    "tokens": 452511
+    "tokens": 872614
    },
    "week": {
     "start": "2026-11-26T20:01:04Z",
-    "tokens": 94976336
+    "tokens": 95396439
    }
   },
   "session_reading": {
@@ -147424,7 +147442,7 @@
    }
   }
  },
- "updated_at": "2026-12-02T06:45:00Z",
+ "updated_at": "2026-12-02T06:45:52Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",

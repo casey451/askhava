@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T06:45:00Z by runner 5f416f4431f2 (actions).
+Updated 2026-12-02T06:45:52Z by runner 5f416f4431f2 (actions).
 
-**Building: T891 in progress since 06:19Z; 749 of 910 done; week 77% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T932 in progress since 05:23Z; 749 of 910 done; week 77% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 749 of 910 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T891 claimed 06:19Z, lease until 09:45Z; lane 2: T932 claimed 05:23Z, lease until 09:17Z
+- **Lane:** lane 2: T932 claimed 05:23Z, lease until 09:17Z
 - **Week:** 77% used, 39.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:44Z, 0 min before this update
+- **Last run:** 06:45Z, 0 min before this update
 - **Keeper:** last ran 05:48Z, next wake 08:41Z
 
 ## Needs attention
@@ -19,10 +19,11 @@ Updated 2026-12-02T06:45:00Z by runner 5f416f4431f2 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T891 | server tests: the statement CSV stays on the real month afte | QUEUED | 2 | 26 min | 06:45Z | review_missing on 5f416f4431f2 (D-3728): not proven reviewed or worker-made / (b) fba118ad11c4 T891: D-6350 states the f |
 | T990 | site: V6 polish from UI-REVIEW (skip link, header, footer, r | done | 1 | 84 min | 05:33Z |  |
 | T931 | businesses and portals: CR-COMMS C06, a business that left g | done | 1 | 100 min | 04:30Z |  |
 | T932 | calls: CR-COMMS C02 and C03, a replayed or PIN-requested cal | BLOCKED | 1 | 56 min | 03:56Z | PLAN GAP: outside ownership: app/core/src/db.rs, app/server/src/inbound_voice.rs / The parent-CallSid advisory lock (app |
-| T891 | server tests: the statement CSV stays on the real month afte | BLOCKED | 1 | 57 min | 02:12Z | PLAN GAP: outside ownership: tests/integration/tests/clock_composition_portal.rs. TD-SEC-10 (tests/integration/tests/arc |
+| T891 | server tests: the statement CSV stays on the real month afte | BLOCKED | 1 | 57 min | 02:12Z |  |
 | T930 | server and businesses: CR-COMMS C05 and C07, queued notices  | done | 1 | 83 min | 01:57Z |  |
 | T925 | picks, payments and calls: CR-VAULT release, re-view and mas | done | 1 | 115 min | 00:12Z |  |
 | T954 | ci (harness): Coverage gets a 60-minute limit with phase tim | done | 1 | 41 min | 23:11Z |  |
@@ -116,8 +117,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T891 (lease until 2026-12-02T09:45:00Z)
+- nothing
 - lane 2: T932 (lease until 2026-12-02T09:17:11Z)
 
 ## Last usage reading
-- {"task": "T990", "at": "2026-12-02T05:33:57Z", "output_tokens": 24087, "cache_read_input_tokens": 3308992, "cache_creation_input_tokens": 97392, "input_tokens": 133}
+- {"task": "T891", "at": "2026-12-02T06:45:51Z", "cache_read_input_tokens": 2703353, "input_tokens": 135, "cache_creation_input_tokens": 127708, "output_tokens": 21925}
