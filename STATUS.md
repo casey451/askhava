@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-02T17:30:33Z by runner 5abe2989eed0 (actions).
+Updated 2026-12-02T17:31:11Z by runner 5abe2989eed0 (manual).
 
 **Building: T935 in progress since 17:30Z; 754 of 920 done; week 80% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-02T17:30:33Z by runner 5abe2989eed0 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T935 claimed 17:30Z, lease until 20:30Z
 - **Week:** 80% used, 34.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:23Z, 6 min before this update
+- **Last run:** 17:30Z, 0 min before this update
 - **Keeper:** last ran 17:23Z, next wake 17:43Z
 
 ## Needs attention
