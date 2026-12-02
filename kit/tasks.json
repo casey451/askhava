@@ -36688,7 +36688,8 @@
    "module": "adapters",
    "deps": [
     "T376",
-    "T127"
+    "T127",
+    "T966"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -36699,7 +36700,12 @@
    ],
    "owns": [
     "app/adapters/src/ai.rs",
-    "app/adapters/src/tests/ai_endpoint.rs"
+    "app/adapters/src/tests/ai_endpoint.rs",
+    "app/adapters/src/api.rs",
+    "app/adapters/src/tests/mod.rs",
+    "app/adapters/Cargo.toml",
+    "app/core/src/settings.rs",
+    "Cargo.lock"
    ],
    "reads": [
     "docs/architecture.md",
@@ -36726,16 +36732,17 @@
     "D-2054",
     "D-2065",
     "D-2760",
-    "D-5676"
+    "D-5676",
+    "D-6398"
    ],
    "cites": [
     "BUILD_BRIEF.md:194",
     "BUILD_BRIEF.md:64"
    ],
    "budget": {
-    "files": 2,
+    "files": 7,
     "lines": 400,
-    "context_pct": 10
+    "context_pct": 35
    },
    "checks": [
     "Ci",
@@ -36744,7 +36751,7 @@
    ],
    "branch": "claude/task/T298-ai-endpoint-client",
    "prompt": "kit/prompts/T298.md",
-   "acceptance": "TD-AI-23 passes; with no AI keys set, the dev settings give the stand-in client at `http://127.0.0.1:4010/anthropic`; `ASKHAVA_ADAPTER_MODE_AI=api` stops start-up in dev and ci naming the key; live with no key set gives the AI-off endpoint naming `ASKHAVA_AI_API_KEY`, not an error; no test opens a connection to a non-loopback host; every existing `adapters` and `ai` test passes unchanged."
+   "acceptance": "TD-AI-23 passes; with no AI keys set, the dev settings give the stand-in client at `http://127.0.0.1:4010/anthropic`; `ASKHAVA_ADAPTER_MODE_AI=api` stops start-up in dev and ci naming the key; live with no key set gives the AI-off endpoint naming `ASKHAVA_AI_API_KEY`, not an error; no test opens a connection to a non-loopback host; every existing `adapters` and `ai` test passes unchanged. D-6398: implementation draft written ahead by ChatGPT (IMPL-F part 1) against main e5a88a5: `docs/handoff/drafts/IMPL-F/T298.patch.txt` (notes `docs/handoff/drafts/IMPL-F/NOTES-part1.md.txt`). The overseer applied T296's and T298's patches together on main 1eaaf54: `askhava-ai` 39, `askhava-adapters` 80 and `askhava-core` 56 tests pass (the new `ai_endpoint` cases among them) and clippy `-D warnings` is clean; `cargo fmt` is still needed (`docs/handoff/drafts/IMPL-F/run-results.txt`). It also needs `app/adapters/src/api.rs` (exports), `app/adapters/src/tests/mod.rs`, `app/adapters/Cargo.toml` plus `Cargo.lock` (`tracing-subscriber`, already a workspace dependency, as a dev-dependency) and the three new setting names in `app/core/src/settings.rs` (`ASKHAVA_ADAPTER_MODE_AI`, `ASKHAVA_AI_BASE_URL`, `ASKHAVA_AI_API_KEY`), now owned; no real network call and no key anywhere. The overseer changed one userinfo test vector in the filed draft from an address-shaped `user@` the API host to `https://api.anthropic.com@example.com`, because `scripts/pii_scan.py` fails any email-shaped string on a non-example domain; keep test vectors pii_scan-clean. A starting point, not proof: confirm the new tests fail on main first, then run every check yourself."
   },
   {
    "id": "T137",
@@ -37916,7 +37923,8 @@
     "app/ai/src/switch.rs",
     "migrations/0229_ai_call_budget.sql",
     "tests/integration/tests/ai_budget.rs",
-    "app/intake/src/service.rs"
+    "app/intake/src/service.rs",
+    "app/ai/src/tests/adapter_calls.rs"
    ],
    "reads": [
     "docs/architecture.md",
@@ -37966,14 +37974,15 @@
     "D-6246",
     "D-6325",
     "D-6333",
-    "D-6342"
+    "D-6342",
+    "D-6398"
    ],
    "cites": [
     "BUILD_BRIEF.md:196",
     "BUILD_BRIEF.md:66"
    ],
    "budget": {
-    "files": 8,
+    "files": 9,
     "lines": 600,
     "context_pct": 23
    },
@@ -37984,7 +37993,7 @@
    ],
    "branch": "claude/task/T236-ai-call-budgets",
    "prompt": "kit/prompts/T236.md",
-   "acceptance": "TD-AI-18, TD-AI-20 and TD-AI-21 pass; with a pool of one connection, a slow stand-in AI call in flight through the entry the app calls leaves that connection free for another task; 20 concurrent readings of one message make exactly 2 transport calls; no app code calls a `read_intake` form that takes a held connection. Plan change D-6325: the migration is `migrations/0225_ai_call_budget.sql` (T863 takes `0222`); any other migration number in this entry is history. Plan change D-6333: the migration is `migrations/0226_ai_call_budget.sql`; any other migration number in this entry is history. D-6342: wait for stage-6 web-chat migration reservations before applying this migration; preserve original proof. D-6342 mandatory verbatim continuation of original goal (all requirements remain binding): Plan change D-4727: this task's migration moves to `migrations/0216_ai_call_budget.sql` for T729's `0215_update_email_choice.sql`, which runs earlier (V9); earlier numbers in this goal are history. Plan change D-5314: this task's migration moves to `migrations/0217_ai_call_budget.sql` for T812's `0216_businesses_step_up_session.sql`, which runs earlier (V9); earlier numbers in this goal are history. Plan change D-5336: this task's migration moves to `migrations/0224_ai_call_budget.sql` for T804's `0216_portals_data_request_link.sql`, which runs earlier (V9); earlier numbers in this goal are history. Plan change D-5676 (token efficiency and phase-2 pre-flight, checked on `main` 025855b2): The line budget is a guide, not a stop (as D-5331); do not stop for size or cut a case, and say the final count in the hand-in. Plan change D-5848: the migration is `0224_ai_call_budget.sql` (T862 takes `0218`); earlier numbers are history. D-6342: authoritative migration filename is `migrations/0229_ai_call_budget.sql`; any other number in this entry is history. Never rename an applied migration."
+   "acceptance": "TD-AI-18, TD-AI-20 and TD-AI-21 pass; with a pool of one connection, a slow stand-in AI call in flight through the entry the app calls leaves that connection free for another task; 20 concurrent readings of one message make exactly 2 transport calls; no app code calls a `read_intake` form that takes a held connection. Plan change D-6325: the migration is `migrations/0225_ai_call_budget.sql` (T863 takes `0222`); any other migration number in this entry is history. Plan change D-6333: the migration is `migrations/0226_ai_call_budget.sql`; any other migration number in this entry is history. D-6342: wait for stage-6 web-chat migration reservations before applying this migration; preserve original proof. D-6342 mandatory verbatim continuation of original goal (all requirements remain binding): Plan change D-4727: this task's migration moves to `migrations/0216_ai_call_budget.sql` for T729's `0215_update_email_choice.sql`, which runs earlier (V9); earlier numbers in this goal are history. Plan change D-5314: this task's migration moves to `migrations/0217_ai_call_budget.sql` for T812's `0216_businesses_step_up_session.sql`, which runs earlier (V9); earlier numbers in this goal are history. Plan change D-5336: this task's migration moves to `migrations/0224_ai_call_budget.sql` for T804's `0216_portals_data_request_link.sql`, which runs earlier (V9); earlier numbers in this goal are history. Plan change D-5676 (token efficiency and phase-2 pre-flight, checked on `main` 025855b2): The line budget is a guide, not a stop (as D-5331); do not stop for size or cut a case, and say the final count in the hand-in. Plan change D-5848: the migration is `0224_ai_call_budget.sql` (T862 takes `0218`); earlier numbers are history. D-6342: authoritative migration filename is `migrations/0229_ai_call_budget.sql`; any other number in this entry is history. Never rename an applied migration. D-6398: ChatGPT's IMPL-F part 2 stopped at a PLAN GAP (`docs/handoff/drafts/IMPL-F/NOTES-part2.md.txt`): T236's context-bearing `IntakeCall` changes the literal constructors in `app/ai/src/tests/adapter_calls.rs` (T296's test file), so T236 now owns it; update those constructors to the new shape without weakening any assertion."
   },
   {
    "id": "T299",
@@ -41407,7 +41416,8 @@
    "owns": [
     "app/ai/src/models.rs",
     "app/ai/src/tests/adapter_calls.rs",
-    "app/ai/src/tests/reply_budget.rs"
+    "app/ai/src/tests/reply_budget.rs",
+    "app/ai/src/tests/mod.rs"
    ],
    "reads": [
     "docs/architecture.md",
@@ -41427,11 +41437,12 @@
    ],
    "decisions": [
     "D-492",
-    "D-2038"
+    "D-2038",
+    "D-6398"
    ],
    "cites": [],
    "budget": {
-    "files": 3,
+    "files": 4,
     "lines": 250,
     "context_pct": 10
    },
@@ -41442,7 +41453,7 @@
    ],
    "branch": "claude/task/T296-ai-reply-budget",
    "prompt": "kit/prompts/T296.md",
-   "acceptance": "TD-AI-14 (with its new values) and TD-AI-22 pass; `AiConfig::from_pairs([])` gives a 3-second timeout; `ASKHAVA_AI_TIMEOUT_SECONDS=6` is refused; every other existing `ai` test passes unchanged."
+   "acceptance": "TD-AI-14 (with its new values) and TD-AI-22 pass; `AiConfig::from_pairs([])` gives a 3-second timeout; `ASKHAVA_AI_TIMEOUT_SECONDS=6` is refused; every other existing `ai` test passes unchanged. D-6398: implementation draft written ahead by ChatGPT (IMPL-F part 1) against main e5a88a5: `docs/handoff/drafts/IMPL-F/T296.patch.txt` (notes `docs/handoff/drafts/IMPL-F/NOTES-part1.md.txt`). The overseer applied T296's and T298's patches together on main 1eaaf54: `askhava-ai` 39, `askhava-adapters` 80 and `askhava-core` 56 tests pass (the new `reply_budget` and the reworked `adapter_calls` cases among them) and clippy `-D warnings` is clean; `cargo fmt` is still needed (`docs/handoff/drafts/IMPL-F/run-results.txt`). It also registers the new test module in `app/ai/src/tests/mod.rs` (now owned). A starting point, not proof: confirm the new tests fail on main first, then run every check yourself."
   },
   {
    "id": "T477",
