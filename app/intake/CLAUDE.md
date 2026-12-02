@@ -43,6 +43,5 @@ The layer-7 crate that turns a homeowner's inbound text into a request (`docs/ar
 - The page ZIP step keeps nothing for a wrong session, an `sms` request, another web request, another contact or a closed request: `tests/integration/tests/page_zip_auth.rs` (T893, D-6038).
 - The page close step keeps nothing (no mark, no cancel) for a wrong session, an `sms` request, another web request or a closed request; a "Close which?" 24 hours old or more is answered by nothing: `tests/integration/tests/page_close_auth.rs`, `close_which_day.rs` (T824, D-6306).
 - A correction (`but|pero actually|really|en realidad`) only lowers a tier, iteratively, and no stop of main is lost (D-6237, D-6210): `tests::age_stop_review_false_stops::td_int_61_*`.
-- INT-044, CARD-013, D-6246: a photo answer acts only on the photo its preview named, never another waiting photo: `app/server/tests/photo_answer_binding.rs` (T935).
 ## Detail
 Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/intake/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/intake/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
