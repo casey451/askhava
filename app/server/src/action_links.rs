@@ -98,7 +98,7 @@ use askhava_portals::api::{
     action_page, admit_quote, ask_about_charge, away_hours, away_page, business_principal,
     busy_days, busy_until_line, charge_answer, charge_reply_line, csrf_token, ensure_pre_session,
     fee_lines, job_details_page_choice, largest_job_warning, not_a_fit_action, open_action_link,
-    parse_facts, prefill, quote_form_page_priced, refuse_cross_site, require_step_up,
+    parse_facts, prefill, quote_form_page_with_answers, refuse_cross_site, require_step_up,
     security_event_client, session_may, use_action_link,
 };
 use askhava_portals::api::{
@@ -370,7 +370,7 @@ async fn read_form(
         .ok_or(Stop::NotFound)?;
     let parts = PageParts {
         card: card.card,
-        answers: Vec::new(),
+        answers: crate::job_answers::pairs(tx, job).await.map_err(failed)?,
         later: Vec::new(),
     };
     let shown = job_page(tx, (job, business), &parts)
@@ -449,7 +449,14 @@ fn quote_form(
     warning: Option<&LargestWarning>,
     price: &PriceForm<'_>,
 ) -> Option<String> {
-    quote_form_page_priced(&form.facts, csrf, (warning, None), price).ok()
+    quote_form_page_with_answers(
+        &form.facts,
+        csrf,
+        (warning, None),
+        price,
+        &form.parts.answers,
+    )
+    .ok()
 }
 
 /// The quote form's posted fields (PICK-040, PICK-052, PICK-053, BIZ-049); every field optional,
@@ -1577,7 +1584,13 @@ fn again(form: &ReadForm, csrf: &str, posted: &Posted, problems: &Problems) -> O
         note_problem: problems.note,
         ..price_form(form.rules, &fields, &posted.notes)
     };
-    let price = quote_form_page_priced(&facts, csrf, (problems.warning.as_ref(), None), &price);
+    let price = quote_form_page_with_answers(
+        &facts,
+        csrf,
+        (problems.warning.as_ref(), None),
+        &price,
+        &form.parts.answers,
+    );
     price.ok()
 }
 

@@ -175,6 +175,7 @@ pub struct ActionFacts<'a> {
 struct ActionsView<'a> {
     action: Option<ActionView<'a>>,
     form: Option<&'a QuoteFormFacts>,
+    form_answers: &'a [(String, String)],
     warning: Option<&'a LargestWarning>,
     auto_box: Option<&'a AutoConfirmBox>,
     page: Option<JobView<'a>>,
@@ -286,6 +287,7 @@ fn render_job(
     ActionsView {
         action: None,
         form: None,
+        form_answers: &[],
         warning: None,
         auto_box: None,
         page: Some(view),
@@ -400,6 +402,7 @@ fn render_action(
     ActionsView {
         action: Some(action),
         form: None,
+        form_answers: &[],
         warning: None,
         auto_box: None,
         page: None,
@@ -429,6 +432,7 @@ pub fn cant_take_page(job_number: &str, csrf: &str) -> Result<String, askama::Er
     ActionsView {
         action: Some(action),
         form: None,
+        form_answers: &[],
         warning: None,
         auto_box: None,
         page: None,
@@ -871,7 +875,7 @@ pub fn quote_form_page_full(
     warning: Option<&LargestWarning>,
     auto_box: Option<&AutoConfirmBox>,
 ) -> Result<String, askama::Error> {
-    render_form(facts, csrf, (warning, auto_box), None)
+    render_form(facts, csrf, (warning, auto_box), None, &[])
 }
 
 /// PICK-052, PICK-053, REC-010 (T164): [`quote_form_page_full`] with the price fields of the
@@ -887,7 +891,21 @@ pub fn quote_form_page_priced(
     (warning, auto_box): (Option<&LargestWarning>, Option<&AutoConfirmBox>),
     price: &PriceForm<'_>,
 ) -> Result<String, askama::Error> {
-    render_form(facts, csrf, (warning, auto_box), Some(price))
+    render_form(facts, csrf, (warning, auto_box), Some(price), &[])
+}
+
+/// CARD-023, PICK-022: render the priced quote form with contact-free bank answers.
+///
+/// # Errors
+/// The template's render error.
+pub fn quote_form_page_with_answers(
+    facts: &QuoteFormFacts,
+    csrf: &str,
+    controls: (Option<&LargestWarning>, Option<&AutoConfirmBox>),
+    price: &PriceForm<'_>,
+    answers: &[(String, String)],
+) -> Result<String, askama::Error> {
+    render_form(facts, csrf, controls, Some(price), answers)
 }
 
 /// Renders the quote form, with the price fields when given.
@@ -896,10 +914,12 @@ fn render_form(
     csrf: &str,
     (warning, auto_box): (Option<&LargestWarning>, Option<&AutoConfirmBox>),
     price: Option<&PriceForm<'_>>,
+    form_answers: &[(String, String)],
 ) -> Result<String, askama::Error> {
     ActionsView {
         action: None,
         form: Some(facts),
+        form_answers,
         warning,
         auto_box,
         page: None,
@@ -1349,6 +1369,7 @@ pub fn service_area_settings_page(
     ActionsView {
         action: None,
         form: None,
+        form_answers: &[],
         warning: None,
         auto_box: None,
         page: None,
