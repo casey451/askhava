@@ -134899,8 +134899,8 @@
     "T922",
     "T862"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 0,
+   "status": "QUEUED",
+   "attempts": 1,
    "slug": "vault-release-phone-and-grant-fixes",
    "type": "build",
    "stage": "5",
@@ -134912,10 +134912,6 @@
     6388,
     6389
    ],
-   "wip_claim": {
-    "attempt": 1,
-    "remote_sha": ""
-   },
    "progress": [
     {
      "at": "2026-12-02T13:32:56Z",
@@ -134946,6 +134942,32 @@
      "at": "2026-12-02T13:54:12Z",
      "attempt": 1,
      "note": "review; done: diff+probe of phone_shaped; next: report; tests: 50 pass 0 fail; turns: 6"
+    }
+   ],
+   "last_failure": "Reviewer after the findings round (head d3b94b6662d449b8fae9e36cda7c8d7361fc8125) still found: phone_shaped (app/privacy/src/models.rs:400-447, digit_chunks) ends a chunk at a space after a group that is not 3 digits, so \"Zelda 12 Test St 928555 0142\", \"Zelda 12 Test St 928 555 01 42\", \"Zelda 12 Test St 92855 50142\" are not flagged though they are 10 digits once spaces are removed. 2) A plain 7-digit run \"Zelda 12 Test St 5550142\" is not flagged (no address part has 7 digits; flag any single run of 7+ digits); \"/\" and \"_\" end a run (\"928/555/0142\", \"928_555_0142\"), add them as joiners. 3) tests/integration/tests/vault_phone_grant_review.rs:725-742 v03_phone_shaped_boundaries lacks these evading forms (bare 7 digits, 6+4, 3-3-2-2); add assert!(phone_shaped(..)) cases with the fix. Rest verified OK (V10, V11, 50 tests pass, check_code_docs 0 problems).\nREVIEW-VERDICT: FINDINGS",
+   "history": [
+    {
+     "attempt": 1,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 119,
+     "head_sha": "d3b94b6662d449b8fae9e36cda7c8d7361fc8125",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-02T13:08:06Z",
+     "ended_at": "2026-12-02T13:54:47Z",
+     "result": "QUEUED",
+     "usage": {
+      "worker": {
+       "tokens": 3969046,
+       "turns": 69
+      },
+      "reviewer": {
+       "tokens": 595818,
+       "turns": 18
+      }
+     }
     }
    ],
    "wip": {
@@ -138708,12 +138730,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T862",
-   "at": "2026-12-02T11:48:07Z",
-   "input_tokens": 50,
-   "cache_read_input_tokens": 979878,
-   "cache_creation_input_tokens": 99456,
-   "output_tokens": 13698
+   "task": "T924",
+   "at": "2026-12-02T13:54:47Z",
+   "output_tokens": 55709,
+   "cache_creation_input_tokens": 188045,
+   "cache_read_input_tokens": 4320943,
+   "input_tokens": 167
   },
   "source": "session_reading 2026-12-02T11:59:26Z (week)",
   "by_task": {
@@ -148001,7 +148023,17 @@
    },
    "T924": {
     "estimated_bytes": 331374,
-    "estimated_tokens": 960885
+    "estimated_tokens": 960885,
+    "usage_counting": "message_id",
+    "output_tokens": 55709,
+    "cache_creation_input_tokens": 188045,
+    "cache_read_input_tokens": 4320943,
+    "input_tokens": 167,
+    "worker_tokens": 3969046,
+    "worker_turns": 69,
+    "reviewer_tokens": 595818,
+    "reviewer_turns": 18,
+    "last_model": "claude-opus-5-5"
    },
    "T926": {
     "estimated_bytes": 301839,
@@ -148011,11 +148043,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-02T11:48:07Z",
-    "tokens": 211191
+    "tokens": 887206
    },
    "week": {
     "start": "2026-11-26T20:01:04Z",
-    "tokens": 97152918
+    "tokens": 97828933
    }
   },
   "session_reading": {
@@ -148026,7 +148058,7 @@
    }
   }
  },
- "updated_at": "2026-12-02T13:55:22Z",
+ "updated_at": "2026-12-02T13:55:34Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",

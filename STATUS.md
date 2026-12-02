@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-02T13:55:22Z by runner d3b94b6662d4 (actions).
+Updated 2026-12-02T13:55:34Z by runner d3b94b6662d4 (actions).
 
-**Building: T924 in progress since 13:08Z; 753 of 920 done; week 78% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T926 in progress since 13:22Z; 753 of 920 done; week 78% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 753 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T924 claimed 13:08Z, lease until 16:54Z; lane 2: T926 claimed 13:22Z, lease until 16:51Z
+- **Lane:** lane 2: T926 claimed 13:22Z, lease until 16:51Z
 - **Week:** 78% used, 37.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 13:54Z, 1 min before this update
 - **Keeper:** last ran 11:59Z, next wake 12:19Z
@@ -19,6 +19,7 @@ Updated 2026-12-02T13:55:22Z by runner d3b94b6662d4 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T924 | intake, privacy and core: CR-VAULT phone-in-address, release | QUEUED | 1 | 46 min | 13:54Z | Reviewer after the findings round (head d3b94b6662d449b8fae9e36cda7c8d7361fc8125) still found: phone_shaped (app/privacy |
 | T862 | privacy: the email she types in her own conversation is kept | done | 5 | 59 min | 11:48Z | Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings: / 1. app/privacy/ |
 | T933 | jobs and calls: CR-COMMS C08, a queued line close closes onl | done | 1 | 83 min | 10:09Z |  |
 | T891 | server tests: the statement CSV stays on the real month afte | done | 3 | 54 min | 07:53Z | review_missing on 5f416f4431f2 (D-3728): not proven reviewed or worker-made / (b) fba118ad11c4 T891: D-6350 states the f |
@@ -105,8 +106,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T924 (lease until 2026-12-02T16:54:12Z)
+- nothing
 - lane 2: T926 (lease until 2026-12-02T16:51:33Z)
 
 ## Last usage reading
-- {"task": "T862", "at": "2026-12-02T11:48:07Z", "input_tokens": 50, "cache_read_input_tokens": 979878, "cache_creation_input_tokens": 99456, "output_tokens": 13698}
+- {"task": "T924", "at": "2026-12-02T13:54:47Z", "output_tokens": 55709, "cache_creation_input_tokens": 188045, "cache_read_input_tokens": 4320943, "input_tokens": 167}
