@@ -1,20 +1,22 @@
 # Ask Hava build status
 
-Updated 2026-12-02T01:14:13Z by runner 9c0f4222c6ad (actions).
+Updated 2026-12-02T01:15:24Z by runner 9d63e6f8fbbe (actions).
 
 **Building: T930 in progress since 00:33Z; 746 of 896 done; week 74% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 746 of 896 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T930 claimed 00:33Z, lease until 04:14Z
-- **Week:** 74% used, 48.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:12Z, 1 min before this update
+- **Lane:** lane 2: T930 claimed 00:33Z, lease until 04:14Z; lane 3: T891 claimed 01:15Z, lease until 04:15Z
+- **Week:** 74% used, 45.4M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
+- **Last run:** 01:14Z, 0 min before this update
 - **Keeper:** last ran 01:06Z, next wake 03:58Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - PLAN GAP T746 (since 2026-12-01T22:04:30Z, no attempt used; a plan change fixes it): T746: measures 46% of the context window, over its 45% limit
+- PLAN GAP T931 (since 2026-12-02T01:15:04Z, no attempt used; a plan change fixes it): T931: dependency T925 is DONE but its owned file tests/integration/tests/vault_release_races.rs is not on main
+- PLAN GAP T932 (since 2026-12-02T01:15:04Z, no attempt used; a plan change fixes it): T932: dependency T925 is DONE but its owned file tests/integration/tests/vault_release_races.rs is not on main
 - Strict plan check red: 9 problem(s) on tasks still to run (+373 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
@@ -107,7 +109,7 @@ Updated 2026-12-02T01:14:13Z by runner 9c0f4222c6ad (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-02T00:13:47Z (week)): week: 146.0M used, 48.0M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-15T20:08:06Z.
+- Pacing (session_reading 2026-12-02T01:05:44Z (week)): week: 148.6M used, 45.4M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-15T20:44:24Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -124,6 +126,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - nothing
 - lane 2: T930 (lease until 2026-12-02T04:14:13Z)
+- lane 3: T891 (lease until 2026-12-02T04:15:04Z)
 
 ## Last usage reading
 - {"task": "T925", "at": "2026-12-02T00:12:05Z", "cache_creation_input_tokens": 316217, "cache_read_input_tokens": 13410212, "output_tokens": 77321, "input_tokens": 298}

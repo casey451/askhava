@@ -13102,3 +13102,4 @@
 - 2026-12-02T01:11:53Z runner 9c0f4222c6ad (actions): {}
 - 2026-12-02T01:13:19Z runner 9d63e6f8fbbe (actions): {"T925": "MERGE_PENDING -> DONE"}
 - 2026-12-02T01:14:13Z runner 9c0f4222c6ad (actions): {}
+- 2026-12-02T01:15:24Z runner 9d63e6f8fbbe (actions): {"T891": "QUEUED -> IN_PROGRESS"}; T891 estimated 305k tokens (calibrated); week has 45.4M left (no five-hour budget, D-3056) after 635k still running in another lane (session_reading 2026-12-02T01:05:44Z (week)); claimed
