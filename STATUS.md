@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T04:09:12Z by runner 5b9cbf32e3dc (actions).
+Updated 2026-12-02T04:09:57Z by runner 5b9cbf32e3dc (actions).
 
-**Building: T931 in progress since 02:50Z; 747 of 910 done; week 77% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T990 in progress since 04:09Z; 747 of 910 done; week 77% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 747 of 910 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T931 claimed 02:50Z, lease until 06:43Z
-- **Week:** 77% used, 41.3M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:00Z, 8 min before this update
+- **Lane:** lane 1: T990 claimed 04:09Z, lease until 07:09Z; lane 2: T931 claimed 02:50Z, lease until 06:43Z
+- **Week:** 77% used, 39.3M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
+- **Last run:** 04:00Z, 9 min before this update
 - **Keeper:** last ran 03:59Z, next wake 04:19Z
 
 ## Needs attention
@@ -16,7 +16,6 @@ Updated 2026-12-02T04:09:12Z by runner 5b9cbf32e3dc (actions).
 The parent-CallSid advisory lock (app/calls/src/models.rs lock_parent) leaks when a turn future is dropped (request timeout or Twilio hangup); D-6343 Q4/N08 require release on every path or a PLAN GAP. No fix inside T932's owned files: vault read refuses inside a transaction, calls only gets a borrowed PgConnection, a claim row needs a marker table (forbidden). Fix needs an after_release hook running pg_advisory_unlock_all() in app/core/src/db.rs::app_pool, or close_on_drop() in app/server/src/inbound_voice.rs, pl; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T932 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- PLAN GAP T746 (since 2026-12-01T22:04:30Z, no attempt used; a plan change fixes it): T746: measures 46% of the context window, over its 45% limit
 - PLAN GAP T932 (since 2026-12-02T03:56:42Z, no attempt used; a plan change fixes it): outside ownership: app/core/src/db.rs, app/server/src/inbound_voice.rs
 - Strict plan check red: 8 problem(s) on tasks still to run (+375 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
@@ -111,7 +110,7 @@ The parent-CallSid advisory lock (app/calls/src/models.rs lock_parent) leaks whe
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-02T02:55:59Z (week)): week: 152.7M used, 41.3M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-16T18:01:06Z.
+- Pacing (session_reading 2026-12-02T03:58:58Z (week)): week: 154.7M used, 39.3M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-16T21:13:31Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -126,7 +125,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T990 (lease until 2026-12-02T07:09:08Z)
 - lane 2: T931 (lease until 2026-12-02T06:43:32Z)
 
 ## Last usage reading
