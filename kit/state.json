@@ -128384,7 +128384,11 @@
    "last_failure": "review_missing on 21ab5add33ef (D-3728): not proven reviewed or worker-made\n(b) 21ab5add33ef Move claude/task/T877-update-email-web-chat's new decision entries after main's last entry (runner, D-1029): no --worker-agent transcript holds Git's `[claude/task/T877-update-email-web-chat <abbrev>]` line for it",
    "runner_closed_prs": [
     1712
-   ]
+   ],
+   "wip_claim": {
+    "attempt": 3,
+    "remote_sha": "302722fa8abc70168c79dd8992b6cdffdc69a649"
+   }
   },
   {
    "id": "T878",
@@ -148762,7 +148766,7 @@
    }
   }
  },
- "updated_at": "2026-12-02T19:14:59Z",
+ "updated_at": "2026-12-02T19:15:09Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
