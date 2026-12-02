@@ -1,17 +1,18 @@
 # Ask Hava build status
 
-Updated 2026-12-02T22:50:21Z by runner 317763ae58e7 (actions).
+Updated 2026-12-02T22:50:32Z by runner 317763ae58e7 (actions).
 
-**Building: T873 in progress since 22:19Z; 758 of 920 done; week 83% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T936 in progress since 21:40Z; 758 of 920 done; week 83% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 758 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T873 claimed 22:19Z, lease until 01:49Z; lane 3: T936 claimed 21:40Z, lease until 01:49Z
+- **Lane:** lane 3: T936 claimed 21:40Z, lease until 01:49Z
 - **Week:** 83% used, 27.1M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 22:49Z, 0 min before this update
 - **Keeper:** last ran 22:03Z, next wake 01:02Z
 
 ## Needs attention
+- BLOCKED T873: over budget: T873: built and committed (317763ae58 on 90a4fb4e70): migration 0219 warned_by, page variants in service.rs, consent guard in match_reply, refused-911 hold with High alert and retry task, hold_911 page variant, docs D-6441..6445. Tests run: askhava-intake 888 pass; web_timing_safety 10 pass; architecture_migrations 7 pass; clippy clean on first commit; check_code_docs 0 problems. NOT run (budget stop): prehandin.sh, prehandin.sh --ally (migration changed), full integration suite, clippy on second commit. Unproven integration tests that query intake.emergency_event: emergency_flow, check_in_911; split the task or fix the plan, then run `python3 -m runner --requeue T873 --plan-fix D-### --reason "..."` (D-6028)
 - BLOCKED T924: Ci: failure; Checks: failure
 Checks failed at step: Rust dependency audit (cargo-audit, cargo-deny)
           ├── tracing-subscriber v0.3.23
@@ -39,6 +40,7 @@ Checks: failure, Lint and slow tests: success, Python: success, Coverage: succes
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T873 | intake: transport-neutral page variants of the timing, night | BLOCKED | 1 | 30 min | 22:49Z | T873: built and committed (317763ae58 on 90a4fb4e70): migration 0219 warned_by, page variants in service.rs, consent gua |
 | T956 | Stand-ins (harness): fake Verify email and attempt evidence | MERGE_PENDING | 1 | 56 min | 21:54Z |  |
 | T864 | intake: web dispatch after the code through ZIP, the replaye | done | 1 | 91 min | 21:27Z |  |
 | T746 | server and portals: the business's Quote page and Confirm pa | done | 1 | 100 min | 20:24Z |  |
@@ -121,8 +123,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T873 (lease until 2026-12-03T01:49:24Z)
 - lane 3: T936 (lease until 2026-12-03T01:49:39Z)
 
 ## Last usage reading
-- {"task": "T956", "at": "2026-12-02T21:54:24Z", "input_tokens": 132, "cache_read_input_tokens": 2808196, "cache_creation_input_tokens": 149996, "output_tokens": 37818}
+- {"task": "T873", "at": "2026-12-02T22:49:45Z", "cache_creation_input_tokens": 203336, "output_tokens": 84726, "input_tokens": 205, "cache_read_input_tokens": 14383381}
