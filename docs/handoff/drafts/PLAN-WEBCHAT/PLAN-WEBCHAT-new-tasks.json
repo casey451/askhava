@@ -1,0 +1,382 @@
+[
+  {
+    "id": "T975",
+    "slug": "web-chat-challenge-generation",
+    "title": "Web chat: atomic identity and code challenge lifecycle (W01–W03)",
+    "goal": "Plan change D-XXXX (CR-WEBCHAT, confirmed on main 3cb8aef): Replace timestamp-only pending state with durable per-session purpose/contact/generation, first-successful-send time, expiry, reserved tries and consumed marker, via an additive migration. A live same-contact resend preserves generation, expiry and tries; a new contact or expired/used generation requires a new successful send, never inheriting tries or proof. Claim send state conditionally before provider HTTP; stale send completion must not overwrite a newer challenge, age stop or verified identity; failed/ambiguous first send cannot enable a check. For live resend, preserve prior valid challenge only if it remains valid; serialize competing starts/checks logically without a transaction/row lock across HTTP. Use generation-specific idempotency and fence every completion. Before provider check, atomically reserve one of five tries on the exact unused unexpired successfully-sent challenge, including provider errors and valid final try; keep existing no-provider wrong destination/missing-code behavior and bounded invalid attempts. Use injected clock, ten-minute life (SEC-055/D-2348; W03 vector); verify configured provider TTL and provider challenge identity match, otherwise PLAN GAP; a provider approval for a different purpose/session must never be treated as this generation proof (check same-phone concurrent sessions and upstream purpose binding). Revalidate generation/contact/expiry/age/suppression and consume once in the same transaction as request attachment/open, consent and any effects; failed commit cannot authorize a stale result. Reject or safely return existing coherent result for duplicate checks, never open or attach a second request. Guard all post-code vault reads/writes, opt-out and dispatch against the exact session contact/request identity before effects, including start_again and T901 detached marker; preserve privacy deletion fences and T801/T866 page-only consent. Do not hold row locks across network. Add concurrent checks of last permit and independent sessions; stale responses cannot change the winning contact. Update docs/decisions.md. Any needed unowned file or budget overrun is a PLAN GAP before claim.",
+    "type": "build",
+    "phase": 1,
+    "stage": "5",
+    "module": null,
+    "deps": [
+      "T057",
+      "T075",
+      "T517",
+      "T100",
+      "T103",
+      "T489",
+      "T593",
+      "T126",
+      "T595",
+      "T645",
+      "T646",
+      "T649",
+      "T866",
+      "T801",
+      "T856",
+      "T864",
+      "T858",
+      "T859",
+      "T901",
+      "T957"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "security",
+      "privacy",
+      "recovery"
+    ],
+    "owns": [
+      "app/intake/src/web_chat.rs",
+      "app/server/src/chat_codes.rs",
+      "migrations/0226_intake_web_chat_challenge.sql",
+      "tests/integration/tests/webchat_w01_identity_race.rs",
+      "tests/integration/tests/webchat_w02_try_reservation.rs",
+      "tests/integration/tests/webchat_w03_challenge_lifecycle.rs"
+    ],
+    "reads": [
+      "docs/spec/security.md",
+      "docs/spec/consent.md",
+      "app/privacy/src/scrub_context.rs",
+      "app/intake/src/models.rs",
+      "migrations/0191_intake_request_source.sql"
+    ],
+    "requirements": [
+      "SEC-055",
+      "CON-025"
+    ],
+    "tests": [],
+    "decisions": [
+      "D-XXXX"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 6,
+      "lines": 600,
+      "context_pct": 35
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T975-web-chat-challenge-generation",
+    "prompt": "kit/prompts/T975.md",
+    "acceptance": "Copy `docs/handoff/drafts/TESTS-WEBCHAT/webchat_w01_identity_race.rs.txt` byte-for-byte to `tests/integration/tests/webchat_w01_identity_race.rs`; all assertions and controls remain, including exact counts. Copy `docs/handoff/drafts/TESTS-WEBCHAT/webchat_w02_try_reservation.rs.txt` byte-for-byte to `tests/integration/tests/webchat_w02_try_reservation.rs`; all assertions and controls remain, including exact counts. Copy `docs/handoff/drafts/TESTS-WEBCHAT/webchat_w03_challenge_lifecycle.rs.txt` byte-for-byte to `tests/integration/tests/webchat_w03_challenge_lifecycle.rs`; all assertions and controls remain, including exact counts. D-6239: unchanged copied lines excluded from budget.lines; all corrections/new test and product lines count. If signatures or fixtures changed upstream, adapt only plumbing, never expected safe outcomes; obtain explicit plan ruling for a real spec conflict. W01–W03: all 15 original cases pass (10 previously red, 5 controls); run barrier races at least three times. Test failed/ambiguous send, provider error, retry after expiry, same-number resend, final correct try/replay, exact expiry boundary and no mixed contact/request state or unauthorized suppression/consent/vault/outbox effects. Prove no new text consent or ordinary SMS on web-only flow; preserve T901 age bar and retention/deletion behavior. Refresh SQLx metadata by repo workflow; migrate populated old rows fail-closed (invalidate unverified legacy challenges; never infer proof). Fake data and recording adapters only; no real provider, no raw PII/keys/codes in logs, no assertion weakened. Full Ci, Twin and Ally pass. Read the review, test handoff and run-results on demand under docs/handoff/drafts/TESTS-WEBCHAT/ (not preloaded)."
+  },
+  {
+    "id": "T976",
+    "slug": "web-chat-browser-admission",
+    "title": "Web chat: browser ownership, pre-code admission and field bounds (W04–W06)",
+    "goal": "Plan change D-XXXX (CR-WEBCHAT, confirmed on main 3cb8aef): Conditional on Q1/Q2 approval. Bind each route-created chat on its first admitted POST to a digest of the trusted guard's stable browser proof (ChatCsrf derived from cookie, never posted token alone); compare before lookup side effects, read/scrub, code, opt-out, vault or dispatch. Missing proof/unknown or mismatched existing session refuses without effects; first message may create a new independently bound session, but number/check must not create one. Same-browser tabs work; copied identifier is not portable; expire abandoned unverified sessions after 1h inactivity and verified browser binding after 24h inactivity (proposed), revoke on close/purge; do not reset T901 bars or delete required retention records. Keep identifier stable within live binding (W04 controls) and issue fresh on explicit restart/re-authentication, never transfer ownership on mismatch. Store digest only; unbound legacy route rows require fresh verification, no silent claim. Use durable separate trusted-IP 10 new sessions per clock hour and 10 pre-code message turns per session lifetime; atomically reserve before scrub/expensive work or creation, no GET debit; count duplicate delivery only once if safe and no extra work; deny absent/untrusted IP in served production route. Use separate namespaces from SEC-014 and T950 send caps; enforce across workers and concurrent last permits. Preserve emergency/age/STOP safety and valid verified opt-out independently of pre-code cap; no bypass to expensive work. Enforce message <=1000 Unicode scalar values and <=4000 UTF-8 bytes before any scrub/DB, reject overage with existing accessible error path, never silently truncate job intent. Keep 64 KiB body cap; bound other input fields (UUIDs, proof, code, number, source) to their existing format; parse transcript in bounded memory, retain at most 20 recent bounded lines, discard oversized untrusted lines without treating transcript as proof. Maintain existing home carry, CSRF and no-store. No raw input in errors/logs. Update docs/decisions.md. Any needed unowned file or budget overrun is a PLAN GAP before claim.",
+    "type": "build",
+    "phase": 1,
+    "stage": "5",
+    "module": null,
+    "deps": [
+      "T057",
+      "T075",
+      "T089",
+      "T517",
+      "T100",
+      "T103",
+      "T489",
+      "T317",
+      "T449",
+      "T831",
+      "T593",
+      "T126",
+      "T595",
+      "T609",
+      "T645",
+      "T646",
+      "T649",
+      "T656",
+      "T866",
+      "T801",
+      "T856",
+      "T864",
+      "T858",
+      "T859",
+      "T860",
+      "T901",
+      "T975"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "security",
+      "privacy",
+      "recovery"
+    ],
+    "owns": [
+      "app/intake/src/web_chat.rs",
+      "app/server/src/chat_codes.rs",
+      "app/site/src/chat.rs",
+      "app/intake/src/limits.rs",
+      "app/site/templates/request.html",
+      "migrations/0227_intake_web_chat_browser_admission.sql",
+      "tests/integration/tests/webchat_w04_bearer_binding.rs",
+      "tests/integration/tests/webchat_w05_admission.rs",
+      "tests/integration/tests/webchat_w06_field_limits.rs"
+    ],
+    "reads": [
+      "app/portals/src/session.rs",
+      "docs/spec/security.md",
+      "app/core/src/settings.rs"
+    ],
+    "requirements": [
+      "SEC-014",
+      "SEC-040",
+      "SEC-042"
+    ],
+    "tests": [],
+    "decisions": [
+      "D-XXXX"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 9,
+      "lines": 600,
+      "context_pct": 35
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T976-web-chat-browser-admission",
+    "prompt": "kit/prompts/T976.md",
+    "acceptance": "Copy `docs/handoff/drafts/TESTS-WEBCHAT/webchat_w04_bearer_binding.rs.txt` byte-for-byte to `tests/integration/tests/webchat_w04_bearer_binding.rs`; all assertions and controls remain, including exact counts. Copy `docs/handoff/drafts/TESTS-WEBCHAT/webchat_w05_admission.rs.txt` byte-for-byte to `tests/integration/tests/webchat_w05_admission.rs`; all assertions and controls remain, including exact counts. Copy `docs/handoff/drafts/TESTS-WEBCHAT/webchat_w06_field_limits.rs.txt` byte-for-byte to `tests/integration/tests/webchat_w06_field_limits.rs`; all assertions and controls remain, including exact counts. D-6239: unchanged copied lines excluded from budget.lines; all corrections/new test and product lines count. If signatures or fixtures changed upstream, adapt only plumbing, never expected safe outcomes; obtain explicit plan ruling for a real spec conflict. All 14 W04–W06 cases pass (6 formerly red, 8 controls); W04 cross-cookie and W05 trusted-IP assembled route proof is additionally required in T979. Verify no side effect for mismatch, independent IP, concurrency, expiry/restart/multi-tab, GET and direct 1000/1001 ASCII/Unicode posts, no scrub of over-limit form, bounded parser memory and independent 64 KiB guard. Existing CSRF, no-store, keyboard/accessibility and age/opt-out tests pass. Do not use a posted token as browser proof. Tests injecting trusted extensions remain site-boundary tests, not full HTTP proof. Fake data and recording adapters only; no real provider, no raw PII/keys/codes in logs, no assertion weakened. Full Ci, Twin and Ally pass. Read the review, test handoff and run-results on demand under docs/handoff/drafts/TESTS-WEBCHAT/ (not preloaded)."
+  },
+  {
+    "id": "T977",
+    "slug": "web-chat-source-allowlist",
+    "title": "Web chat: registered opaque attribution only (W07)",
+    "goal": "Plan change D-XXXX (CR-WEBCHAT, confirmed on main 3cb8aef): Conditional on Q3. Implement a durable exact-match campaign registry in intake (migration; non-personal generated opaque identifiers, active flag; privileged provisioning only). Normalize allowed format, resolve only active registered codes to their canonical stored identifier; unknown, reserved text/web, contact-shaped or missing values become web, never persist or echo raw g into session/conversation, hidden input or logs. Validate at both entry and request creation so revoked/legacy unknown source cannot propagate; do not change text-origin semantics, route selection or scorecard grouping for authorized codes. No production test fixture codes seeded. Provide a restricted registration/lookup seam, generated values not arbitrary user-supplied names or phone digits. The BIZ-053 owner-portal source of truth is a hard PLAN GAP if the approved provisioning path is not already present: do not substitute accepting arbitrary configured strings; Q3 asks overseer to authorize exact owner registration work if needed before Gate C. Existing TD-INT-09 fixture must explicitly register its flyer-7 code in disposable DB (test-only fixture insertion allowed for backward-compatible identifier); retain its exact source assertion; no production exception for flyer-7. Add positive configured code through same route and scorecard and rejection of identifying creation. Existing scorecard fixture is a planted-row reader, not registration proof. Update docs/decisions.md. Any needed unowned file or budget overrun is a PLAN GAP before claim.",
+    "type": "harness",
+    "phase": 1,
+    "stage": "5",
+    "module": null,
+    "deps": [
+      "T057",
+      "T075",
+      "T517",
+      "T100",
+      "T103",
+      "T489",
+      "T593",
+      "T126",
+      "T645",
+      "T646",
+      "T649",
+      "T656",
+      "T866",
+      "T801",
+      "T856",
+      "T864",
+      "T858",
+      "T859",
+      "T860",
+      "T901",
+      "T976",
+      "T478"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "security",
+      "privacy",
+      "harness"
+    ],
+    "owns": [
+      "app/intake/src/web_chat.rs",
+      "app/site/src/chat.rs",
+      "migrations/0228_intake_web_chat_campaign_codes.sql",
+      "tests/integration/tests/web_chat.rs",
+      "tests/integration/tests/webchat_w07_source_code.rs"
+    ],
+    "reads": [
+      "docs/spec/businesses.md",
+      "docs/spec/intake.md",
+      "app/intake/src/scorecard_inputs.rs",
+      "app/businesses/src/signup.rs"
+    ],
+    "requirements": [
+      "INT-047",
+      "BIZ-053"
+    ],
+    "tests": [],
+    "decisions": [
+      "D-XXXX"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 5,
+      "lines": 450,
+      "context_pct": 35
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T977-web-chat-source-allowlist",
+    "prompt": "kit/prompts/T977.md",
+    "acceptance": "Copy `docs/handoff/drafts/TESTS-WEBCHAT/webchat_w07_source_code.rs.txt` byte-for-byte to `tests/integration/tests/webchat_w07_source_code.rs`; all assertions and controls remain, including exact counts. D-6239: unchanged copied lines excluded from budget.lines; all corrections/new test and product lines count. If signatures or fixtures changed upstream, adapt only plumbing, never expected safe outcomes; obtain explicit plan ruling for a real spec conflict. All four W07 cases pass (2 red, 2 controls); positive registered code persists in both rows and is counted by real scorecard; unregistered/phone-shaped/reserved falls back. Preserve TD-INT-09 existing assertion via registration fixture, no weakening. This is harness type only because validator forbids a later build task from owning T103’s existing test; Opus still writes/reviews product changes. BIZ-053 owner registration and any historical source cleanup are explicit pre-Gate-C blockers if unresolved, not assumed implemented. Fake data and recording adapters only; no real provider, no raw PII/keys/codes in logs, no assertion weakened. Full Ci, Twin and Ally pass. Read the review, test handoff and run-results on demand under docs/handoff/drafts/TESTS-WEBCHAT/ (not preloaded)."
+  },
+  {
+    "id": "T978",
+    "slug": "web-chat-carrier-provenance",
+    "title": "Intake: carrier-only text pick provenance (W08)",
+    "goal": "Plan change D-XXXX (CR-WEBCHAT, confirmed on main 3cb8aef): Use trusted Entry::Carrier from actual carrier service boundary, not UUID existence or raw presence, as mandatory gate before text_pick_reply, including name/address-open raw reply path. Thread explicit carrier-only proof into helper (private typed provenance constructed only after verified delivery; retain inbox record check as defense in depth). Trace signed carrier ingress, sender/contact and message binding; if inbox schema does not retain enough proof, rely on trusted verified ingress context, never arbitrary browser-provided UUID or content. Keep genuine carrier service and opted-out carrier handling, page-pick flow, server-owned fee, Terms, licensing, STOP/HELP and emergency screens, idempotency and no release before payment. Never allow browser message ID collisions to confer carrier terms assent or pick/outbox effects. Scope browser message IDs to browser channel where needed; no changes to provider fee rules. Update docs/decisions.md. Any needed unowned file or budget overrun is a PLAN GAP before claim.",
+    "type": "build",
+    "phase": 1,
+    "stage": "5",
+    "module": null,
+    "deps": [
+      "T241",
+      "T057",
+      "T075",
+      "T922",
+      "T432",
+      "T517",
+      "T100",
+      "T570",
+      "T572",
+      "T277",
+      "T126",
+      "T482",
+      "T671",
+      "T673",
+      "T775",
+      "T728",
+      "T741",
+      "T823",
+      "T856",
+      "T865",
+      "T872",
+      "T875",
+      "T924",
+      "T977"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "security",
+      "privacy",
+      "money",
+      "recovery"
+    ],
+    "owns": [
+      "app/intake/src/replies.rs",
+      "app/intake/src/text_pick_reply.rs",
+      "tests/integration/tests/webchat_w08_carrier_provenance.rs"
+    ],
+    "reads": [
+      "app/intake/src/service.rs",
+      "app/server/src/inbound_text.rs",
+      "app/messaging/src/api.rs",
+      "docs/spec/consent.md",
+      "docs/spec/quotes-pick.md",
+      "docs/spec/terms.md"
+    ],
+    "requirements": [
+      "PICK-015",
+      "TERMS-016"
+    ],
+    "tests": [],
+    "decisions": [
+      "D-XXXX"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 3,
+      "lines": 350,
+      "context_pct": 35
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T978-web-chat-carrier-provenance",
+    "prompt": "kit/prompts/T978.md",
+    "acceptance": "Copy `docs/handoff/drafts/TESTS-WEBCHAT/webchat_w08_carrier_provenance.rs.txt` byte-for-byte to `tests/integration/tests/webchat_w08_carrier_provenance.rs`; all assertions and controls remain, including exact counts. D-6239: unchanged copied lines excluded from budget.lines; all corrections/new test and product lines count. If signatures or fixtures changed upstream, adapt only plumbing, never expected safe outcomes; obtain explicit plan ruling for a real spec conflict. All three W08 cases pass (1 red, 2 controls). Browser with existing unrelated inbox ID has zero pick/terms/outbox effects; real fake-carrier control must actually pick and record terms, not merely return a status; fresh browser UUID is unchanged. Signed HTTP positive/negative proof in T979; preserve T943 live ROC and T741 opted-out pick. No claim of unauthorized charge or release from W08 alone. Fake data and recording adapters only; no real provider, no raw PII/keys/codes in logs, no assertion weakened. Full Ci, Twin and Ally pass. Read the review, test handoff and run-results on demand under docs/handoff/drafts/TESTS-WEBCHAT/ (not preloaded)."
+  },
+  {
+    "id": "T979",
+    "slug": "web-chat-served-proof",
+    "title": "Gate C: assembled web-chat and signed carrier regressions",
+    "goal": "Plan change D-XXXX (CR-WEBCHAT, confirmed on main 3cb8aef): After all four fixes, T299 AI wiring, T943 live ROC and T950 code-send caps, port site-seam W04/W05 and service-only W08 controls to actual assembled server in a new test file using existing server fixtures. GET with two genuine independent cookie jars, extract served chat/form identifiers, use B own valid CSRF against A (no effects), wrong cookie/token 403, valid A works, expiry/rotation and same-browser tabs; trusted edge header/no-IP and concurrent final admission across connections, independent IP, GET no debit. Test 64 KiB guard and bounded transcript, real signed fake-carrier positive pick/terms and browser ID collision negative, including no fee/charge/release change for refused path. Assert actual effects with positive fixture controls; never mint auth or bypass guard. Run all eight exact integration suites after later owners, all existing web chat/age/consent/ROC/B02 tests and served web-only no ordinary SMS, opt-out, privacy and money fences. Record per-case observed results, no skip counted green. If registry provisioning/historical source cleanup remains unproved, or a needed fixture seam is unowned, report hard PLAN GAP; gate stays blocked. Update docs/decisions.md. Any needed unowned file or budget overrun is a PLAN GAP before claim.",
+    "type": "harness",
+    "phase": 2,
+    "stage": "6",
+    "module": null,
+    "deps": [
+      "T057",
+      "T075",
+      "T517",
+      "T100",
+      "T126",
+      "T978",
+      "T299",
+      "T943",
+      "T950"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "security",
+      "privacy",
+      "money",
+      "harness",
+      "recovery"
+    ],
+    "owns": [
+      "app/server/tests/webchat_served_regressions.rs"
+    ],
+    "reads": [
+      "app/server/tests/web_chat_route.rs",
+      "app/server/tests/web_chat_after_code.rs",
+      "app/server/tests/web_chat_client_ip.rs",
+      "app/server/tests/text_pick_route.rs",
+      "docs/spec/security.md"
+    ],
+    "requirements": [],
+    "tests": [],
+    "decisions": [
+      "D-XXXX"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 1,
+      "lines": 600,
+      "context_pct": 35
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T979-web-chat-served-proof",
+    "prompt": "kit/prompts/T979.md",
+    "acceptance": "All 36 original vectors plus positive registered source and new assembled tests pass; each barrier race at least 3 runs. Preserve B02 and live ROC proofs. Record positive evidence and exact zero forbidden effects; no provider/network outside fake stand-ins. Missing source registration or signed HTTP/guard proof blocks T237/Gate C. No existing test edited. Fake data and recording adapters only; no real provider, no raw PII/keys/codes in logs, no assertion weakened. Full Ci, Twin and Ally pass. Read the review, test handoff and run-results on demand under docs/handoff/drafts/TESTS-WEBCHAT/ (not preloaded)."
+  }
+]

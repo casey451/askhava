@@ -1,0 +1,106 @@
+TESTS-OWNER run on main f56e94b by the overseer, Dec 1 2026 about 23:25Z (local PostgreSQL 16; askhava-server owner_o01..o03,o05..o07 and askhava-integration owner_o04; --no-fail-fast, --test-threads=2). All seven files compile unchanged.
+Result: 14 green controls, 17 red; every red fails on its safe-behaviour assertion (no setup panic).
+     Running tests/owner_o01_csv_export.rs 
+test o01_fresh_totp_can_export ... ok
+test o01_other_realms_and_expired_owner_are_refused ... ok
+test o01_six_minute_factor_requires_step_up ... FAILED
+test o01_recovery_sign_in_cannot_export ... FAILED
+test result: FAILED. 2 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.40s
+     Running tests/owner_o02_expense_replay.rs 
+test o02_concurrent_double_submit_is_idempotent ... FAILED
+test o02_distinct_forms_allow_identical_purchases ... ok
+test o02_lost_response_replay_is_idempotent ... FAILED
+test o02_single_expense_changes_left_not_ledger ... ok
+test o02_single_expense_has_owner_audit ... FAILED
+test result: FAILED. 2 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.92s
+     Running tests/owner_o03_refund_pool.rs 
+test o03_normal_pool_refund_and_replay ... ok
+test o03_provider_wait_holds_no_idle_connection ... FAILED
+test o03_single_connection_can_refund ... FAILED
+test o03_stale_factor_cannot_refund ... ok
+test result: FAILED. 2 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.41s
+     Running tests/owner_o05_future_terms.rs 
+test o05_future_terms_form_refused ... FAILED
+test o05_future_policy_is_refused ... ok
+test o05_readiness_rejects_future_stored_terms ... FAILED
+test o05_missing_training_is_refused ... ok
+test o05_today_terms_allow_ai ... ok
+test result: FAILED. 3 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.57s
+     Running tests/owner_o06_help_audit.rs 
+test o06_close_reopen_are_attributed ... FAILED
+test o06_normal_close_reopen ... ok
+test o06_push_failure_is_atomic_and_retryable ... FAILED
+test o06_reply_replay_is_attributed_once ... FAILED
+test o06_reply_replay_stores_one_message ... ok
+test result: FAILED. 2 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.49s
+     Running tests/owner_o07_digest_ack.rs 
+test o07_cross_site_navigation_does_not_ack ... FAILED
+test o07_same_origin_owner_can_read_digest ... ok
+test o07_signed_out_and_other_realms_do_not_ack ... ok
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.15s
+     Running tests/owner_o04_refund_audit.rs 
+test o04_audit_failure_prevents_unauthorized_refund_claim ... FAILED
+test o04_cancel_after_claim_then_worker_recovery_keeps_actor ... FAILED
+test o04_owner_audit_is_durable_before_provider ... FAILED
+test o04_completed_refund_audit_once ... ok
+test result: FAILED. 1 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.38s
+
+Red assertion sites:
+app/server/tests/owner_o01_csv_export.rs:127:5:
+assertion failed: (400..500).contains(&csv.status)
+app/server/tests/owner_o01_csv_export.rs:127:5:
+assertion failed: (400..500).contains(&csv.status)
+app/server/tests/owner_o02_expense_replay.rs:171:5:
+assertion `left == right` failed
+  left: (2, -2500, 0)
+ right: (1, -1250, 0)
+app/server/tests/owner_o02_expense_replay.rs:155:5:
+assertion `left == right` failed
+  left: (2, -2500, 0)
+ right: (1, -1250, 0)
+app/server/tests/owner_o02_expense_replay.rs:181:5:
+assertion `left == right` failed
+  left: 0
+ right: 1
+app/server/tests/owner_o03_refund_pool.rs:470:5:
+provider wait must hold no pool slot
+app/server/tests/owner_o03_refund_pool.rs:428:5:
+assertion `left == right` failed
+  left: 500
+ right: 200
+app/server/tests/owner_o05_future_terms.rs:172:5:
+assertion `left == right` failed
+  left: (200, 200, Ai)
+ right: (400, 400, KeywordOnly)
+app/server/tests/owner_o05_future_terms.rs:185:5:
+assertion `left == right` failed
+  left: Ai
+ right: KeywordOnly
+app/server/tests/owner_o06_help_audit.rs:147:5:
+assertion `left == right` failed
+  left: 0
+ right: 2
+app/server/tests/owner_o06_help_audit.rs:163:5:
+assertion `left == right` failed
+  left: ((true, 1), (true, 1))
+ right: ((false, 1), (true, 0))
+app/server/tests/owner_o06_help_audit.rs:216:5:
+assertion `left == right` failed
+  left: 0
+ right: 1
+app/server/tests/owner_o07_digest_ack.rs:158:5:
+assertion `left == right` failed: unintended navigation cannot suppress the reminder
+  left: (Some(2026-12-01T23:24:10.878855Z), false)
+ right: (None, true)
+tests/integration/tests/owner_o04_refund_audit.rs:214:5:
+assertion `left == right` failed: claim must roll back with audit failure
+  left: 1
+ right: 0
+tests/integration/tests/owner_o04_refund_audit.rs:234:5:
+assertion `left == right` failed: actor was durable at cancellation
+  left: 0
+ right: 1
+tests/integration/tests/owner_o04_refund_audit.rs:200:5:
+assertion `left == right` failed
+  left: [0]
+ right: [1]

@@ -1,0 +1,195 @@
+//! CR-OWNER O02; tests-first, no task ID assigned; TD-SEC-48, TD-OPS-15, SEC-006, FEE-046, FEE-028; D-4728. Fake data only.
+
+use std::collections::BTreeMap;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use askhava_core::api::MIGRATOR;
+use askhava_portals::api::{CookieJar, OwnerAuth, SecondFactor, bootstrap_owner, csrf_token, owner_sign_in};
+use askhava_server::{RouterParts, build_router};
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::extract::ConnectInfo;
+use axum::http::{HeaderMap, HeaderValue, Request, header};
+use hmac::{Hmac, KeyInit, Mac};
+use jiff::Timestamp;
+use secrecy::ExposeSecret;
+use sha1::Sha1;
+use sqlx::PgPool;
+use totp_rs::Secret;
+use tower::ServiceExt;
+
+const HOST: &str = "askhava.test";
+const TOKEN: &str = "fake-owner-regression-token-0123456789";
+const PASSWORD: &str = "fake owner regression pass phrase";
+const VENDOR: &str = "Zelda Test Supplies";
+type Jar = BTreeMap<String, String>;
+struct World { app: Router, pool: PgPool, jar: Jar }
+struct Reply { status: u16, text: String }
+
+/// Sign in using the real owner bootstrap and TOTP path.
+async fn world(pool: &PgPool) -> World {
+    let mut db = pool.acquire().await.expect("db");
+    let now = Timestamp::now();
+    let enrollment = bootstrap_owner(&mut db, Some(TOKEN), PASSWORD, now).await.expect("bootstrap");
+    let secret = Secret::try_from_base32(enrollment.totp_secret.expose_secret()).expect("secret");
+    let code = totp_code(secret.as_bytes(), now);
+    let auth = OwnerAuth::new(HOST, "https://askhava.test").expect("auth");
+    let jar = owner_sign_in(&mut db, CookieJar::new(), (PASSWORD, SecondFactor::Totp(&code)), &auth, now).await.expect("sign in");
+    drop(db);
+    World { app: build_router(pool.clone(), Router::new(), RouterParts::from((None, None, None, None))), pool: pool.clone(), jar: own_jar(&jar) }
+}
+
+/// Test fixture or observation.
+fn totp_code(secret: &[u8], at: Timestamp) -> String {
+    let step = u64::try_from(at.as_second() / 30).expect("step");
+    let mut mac = <Hmac<Sha1> as KeyInit>::new_from_slice(secret).expect("key");
+    mac.update(&step.to_be_bytes());
+    let hash = mac.finalize().into_bytes();
+    let offset = usize::from(hash[19] & 0x0f);
+    let word = u32::from_be_bytes(hash[offset..offset + 4].try_into().expect("four bytes"));
+    format!("{:06}", (word & 0x7fff_ffff) % 1_000_000)
+}
+
+/// Test fixture or observation.
+fn own_jar(jar: &CookieJar) -> Jar {
+    jar.iter()
+        .map(|c| (c.name().to_owned(), c.value().to_owned()))
+        .collect()
+}
+
+/// Test fixture or observation.
+fn csrf(jar: &Jar) -> String {
+    let mut headers = HeaderMap::new();
+    let cookies: Vec<String> = jar.iter().map(|(k, v)| format!("{k}={v}")).collect();
+    let value = HeaderValue::from_str(&cookies.join("; ")).expect("cookie");
+    headers.insert(header::COOKIE, value);
+    csrf_token(&CookieJar::from_headers(&headers)).unwrap_or_default()
+}
+
+/// Test fixture or observation.
+fn request(method: &str, path: &str, jar: &Jar, body: String) -> Request<Body> {
+    let cookies: Vec<String> = jar.iter().map(|(k, v)| format!("{k}={v}")).collect();
+    let mut request = Request::builder()
+        .method(method)
+        .uri(path)
+        .header(header::HOST, HOST)
+        .header(header::ORIGIN, format!("https://{HOST}"))
+        .header("sec-fetch-site", "same-origin")
+        .header(header::COOKIE, cookies.join("; "))
+        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .body(Body::from(body))
+        .expect("request");
+    let peer = SocketAddr::new(IpAddr::V4(Ipv4Addr::new(203, 0, 113, 48)), 40_000);
+    request.extensions_mut().insert(ConnectInfo(peer));
+    request
+}
+
+/// Test fixture or observation.
+fn expense_fields() -> String {
+    let today = jiff::Zoned::now()
+        .with_time_zone(askhava_core::api::arizona())
+        .date();
+    format!(
+        "spent_on={today}&vendor={}&amount=12.50&category=Software&note=",
+        VENDOR.replace(' ', "+")
+    )
+}
+
+/// Dispatch a real HTTP request through the test router.
+async fn answer(w: &World, req: Request<Body>) -> Reply {
+    let response = w.app.clone().oneshot(req).await.expect("response");
+    let (parts, body) = response.into_parts();
+    assert!(parts.headers.get(header::CACHE_CONTROL).is_some_and(|v| v.to_str().is_ok_and(|s| s.contains("no-store"))));
+    let bytes = to_bytes(body, 1 << 20).await.expect("body");
+    Reply { status: parts.status.as_u16(), text: String::from_utf8_lossy(&bytes).into_owned() }
+}
+
+/// Same-origin request with the owner's CSRF token.
+async fn post(w: &World, path: &str, fields: &str) -> Reply {
+    answer(w, request("POST", path, &w.jar, format!("csrf={}&{fields}", csrf(&w.jar)))).await
+}
+
+/// Read the owner's report without a body.
+async fn get(w: &World, path: &str, jar: &Jar) -> Reply {
+    answer(w, request("GET", path, jar, String::new())).await
+}
+
+const EXPENSE: &str = "/owner/money/expense";
+
+/// Read the real accounting view and independent ledger and owner-audit counts.
+async fn totals(w: &World) -> (usize, i64, i64, i64) {
+    let view = askhava_payments::api::owner_money_view(&w.pool, askhava_payments::api::Month::of(Timestamp::now()), 0).await.expect("money");
+    let ledger = sqlx::query_scalar("SELECT count(*) FROM payments.ledger_entry").fetch_one(&w.pool).await.expect("ledger");
+    let audit = sqlx::query_scalar("SELECT count(*) FROM ops.audit_log WHERE actor_kind = 'owner' AND subject_kind = 'payments.expense' AND actor_id IN (SELECT id FROM portals.owner)").fetch_one(&w.pool).await.expect("expense audit");
+    (view.expenses.len(), view.left, ledger, audit)
+}
+
+/// A single real form post changes only the expense view.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn o02_single_expense_changes_left_not_ledger(pool: PgPool) {
+    let w = world(&pool).await;
+    let before = totals(&w).await;
+    assert_eq!(post(&w, EXPENSE, &fields(&w).await).await.status, 303);
+    let after = totals(&w).await;
+    assert_eq!((after.0, after.1, after.2), (before.0 + 1, before.1 - 1250, before.2));
+}
+
+/// Extract a real one-press ID when the fix adds it; today the form has none.
+/// BLOCKED: the form field name is not decided. Provisional contract: submission_id.
+async fn fields(w: &World) -> String {
+    let page = get(w, "/owner/money", &w.jar).await;
+    assert_eq!(page.status, 200);
+    let id = page.text.split_once(r#"name="submission_id" value=""#)
+        .and_then(|(_, tail)| tail.split_once('"')).map(|(value, _)| value);
+    match id { Some(id) => format!("{}&submission_id={id}", expense_fields()), None => expense_fields() }
+}
+
+/// Dropping the first 303 and retrying the exact body must store one expense.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn o02_lost_response_replay_is_idempotent(pool: PgPool) {
+    let w = world(&pool).await;
+    let form = fields(&w).await;
+    let before = totals(&w).await;
+    let _lost = post(&w, EXPENSE, &form).await;
+    assert_eq!(post(&w, EXPENSE, &form).await.status, 303);
+    let after = totals(&w).await;
+    assert_eq!((after.0, after.1, after.2), (before.0 + 1, before.1 - 1250, before.2));
+    assert_eq!(after.3, before.3 + 1);
+}
+
+/// Two requests from the same rendered form begin together, without sleeps.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn o02_concurrent_double_submit_is_idempotent(pool: PgPool) {
+    let w = world(&pool).await;
+    let form = fields(&w).await;
+    let before = totals(&w).await;
+    let barrier = tokio::sync::Barrier::new(2);
+    let first = async { barrier.wait().await; post(&w, EXPENSE, &form).await };
+    let second = async { barrier.wait().await; post(&w, EXPENSE, &form).await };
+    let (a, b) = tokio::join!(first, second);
+    assert_eq!((a.status, b.status), (303, 303));
+    let after = totals(&w).await;
+    assert_eq!((after.0, after.1, after.2), (before.0 + 1, before.1 - 1250, before.2));
+    assert_eq!(after.3, before.3 + 1);
+}
+
+/// A completed expense needs one authenticated actor record, independent of dedupe.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn o02_single_expense_has_owner_audit(pool: PgPool) {
+    let w = world(&pool).await;
+    let before = totals(&w).await;
+    assert_eq!(post(&w, EXPENSE, &fields(&w).await).await.status, 303);
+    assert_eq!(totals(&w).await.3, before.3 + 1);
+}
+
+/// Two intentionally distinct forms may record identical purchases.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn o02_distinct_forms_allow_identical_purchases(pool: PgPool) {
+    let w = world(&pool).await;
+    let before = totals(&w).await;
+    for _ in 0..2 {
+        let form = fields(&w).await;
+        assert_eq!(post(&w, EXPENSE, &form).await.status, 303);
+    }
+    let after = totals(&w).await;
+    assert_eq!((after.0, after.1, after.2), (before.0 + 2, before.1 - 2500, before.2));
+}
