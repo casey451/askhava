@@ -1,0 +1,51 @@
+# IMPL-L — partial implementation, NOT ready to merge
+
+## PLAN GAPs (owner action required)
+
+PLAN GAP: `app/intake/src/photos.rs:478–505` and `app/intake/src/order_dispatch.rs` (`open_step`, `questions`, `card_in`, `show_card_step`), T736 / INT-043: the landed photo/look/description step markers are request-wide, and the SMS card and question walker selects the first job. A fresh second job cannot have an independent complete intake order without changing the unowned photo/state APIs and related request-level timing and address steps. Smallest plan change: authorize per-job scoping of these step APIs and a durable active-question/job selection contract; preserve first-job compatibility. Do not reset the old request markers or rewrite an approved card. The partial patch handles the named-trade link/coverage and description association but does not complete this independent step order. The first job's already-sent card is not edited.
+
+PLAN GAP: `app/intake/src/routing.rs:721–731` (expressly excluded from T760) and `app/messaging/src/service.rs:237–251` (TXT-011/SEC-018), T760: `routing::queue` uses only `[conversation, inbox_id]`; the outbox key is template + recipient + sorted subjects. Two distinct uncovered jobs in the same ZIP turn use the same `not_covered` template, recipient and subjects. Even if both routing calls succeed, they cannot produce two distinct outbox rows. The ahead-written third-job case requires exactly that (`intake_also_coverage.rs.txt:224–239`). Smallest plan change: authorize `routing.rs` to include the actual job ID in the coverage reply subject, preserving the real inbox and request IDs, and add a routing/outbox test for distinct job IDs and exact retries. Do not fabricate inbox IDs, bypass the consent sink, or alter the expected count. The patch fixes the existing ALSO job selection and records distinct coverage outcomes, but intentionally does not invoke an additional coverage loop through a known-colliding seam. T760 remains incomplete until the routing change is authorized.
+
+## Deliverables / application order
+
+1. `T736.patch` against the supplied repo.
+2. `T760.patch` against that repo after T736 is applied.
+
+| Task | Owned paths | Changed owned lines excluding unchanged ahead-written draft lines | Budget |
+|---|---|---:|---:|
+| T736 | `app/intake/src/order_dispatch.rs`, `tests/integration/tests/intake_follow_up_joins.rs` | 201 (167 insertions + 2 deletions in dispatcher; 32 new test lines) | 400 |
+| T760 | `app/intake/src/order_dispatch.rs`, `tests/integration/tests/intake_also_coverage.rs` | 53 (49 insertions + 2 deletions in dispatcher; 2 new test lines) | 300 |
+
+Shared changes: `app/intake/NOTES.md` for both; T736 adds one `.sqlx/query-319d4b1d8ec1c0cb6724dc1dbaf908e7091e052d4ed6955b68355d466a602328.json`. Its hash and parameter/result types were derived from the supplied migration and existing query metadata, not generated against PostgreSQL. Regenerate and verify on the overseer's migrated DB. `docs/decisions.md` was omitted; decision text below is for the owner to append. Full context-window percentages can't tell.
+
+## T736
+
+Uses `models::newest_job` under the existing homeowner lock and request guard. Recomputes the last time with a compile-checked SQL macro excluding the current inbox. The current keyword reading and the existing `follow_up_joins`, `JOIN_WINDOW` and `JOIN_SHARE_PERCENT` determine the join for descriptive named-trade texts. The existing `keep_words`/`keep_description` seam retains scrubbed words, and the dispatcher link path opens a new job with property `none`. The follow-up inbox marker avoids opening the same job twice when the dispatcher sees an exact retry. The keyword trade codes are recorded separately from the original request's reading to avoid changing first-job interpretation. All linked jobs must have a sent card or be final before this branch is taken; the existing card/ALSO/SPLIT and question precedence remains. The independent step order remains unresolved. The implementation only handles descriptive messages satisfying `opens_job`, and cannot select a new trade when no keyword names one; owner clarification/implementation of short, unknown-trade and explicitly no-question-marker paths is still needed. The window uses the shipped constants; the provided `Settings` has no per-request join-window field. The newest-job helper also includes final jobs on an open request; the intended policy for a newest final job needs confirmation. Candidate data is used for the immediate coverage check but a complete per-job candidate/step persistence design is still required.
+
+Test file: all 381 lines of the supplied draft copied unchanged. Added message ID -> request/job association and presence of a safe fixture word; asserts exactly one associated row and unchanged nonempty approved card snapshots on joins and openings. The draft already includes the overseer's `fetch_one(&mut *db)` reborrow; no new fixture corrections. No existing assertions removed or loosened.
+
+TD-INT-58 proves INT-010/INT-022/INT-043: 7199 s different trade joins; exactly 7200 s and 50% joins; 49% and different-trade outside window opens; pending ZIP and trade-detail questions retain precedence; previous heard restarts window. Association assertions also cover PRIV-008 and CARD-007 preservation. Existing TD-INT-35 remains untouched.
+
+Expected (not measured): the seven narrow draft cases may pass if schema metadata, scrubbing and coverage match the fixtures, but complete T736 acceptance is not established. Do not mark the task done.
+
+Decision entry proposed (T736, D-4727/D-5567/D-5670/D-6325): retain a clear follow-up through the existing scrubbed job-description association, use the newest linked job's opening and preceding request heard time (exclude the current inbox), keep approved cards immutable, and open a separately linked named trade through the dispatcher's own path when it does not join. Independent secondary-job intake order requires the scope change above. Unseen decision lines: can't tell.
+
+## T760
+
+Preserves the existing first-job coverage path and `tell_also` behavior. Resolves the intended ALSO job by its actual linked trade, not UUID ordering; uses its retained description when available (existing first-word fallback otherwise). A per-job marker stores a distinct queued outbox ID; it is not recorded when another linked job already has that same ID. Existing ALSO path checks this marker before sending. Legacy covered jobs without the marker cannot safely be backfilled from the request-level marker alone; the new extra-job loop and durable migration/backfill policy are not implemented. No routing or messaging edits.
+
+Test file: all 266 supplied draft lines copied unchanged. Two additional lines repeat the exact ZIP inbox and verify no additional coverage rows. No fixture corrections; no weakened assertions. Covers INT-032/INT-017: ALSO before ZIP, linked third trade outside `tell_also`, previously checked live job, and retry. No dedicated TD ID listed in the prompt.
+
+Expected (not measured): the original simple ALSO and already-checked cases should retain their behavior. `linked_job_outside_tell_also_gets_coverage` remains red because the third coverage line is not implemented; the same-template outbox key prevents a correct complete solution under the current scope. Added retry assertion is not exercised until the earlier assertions pass. No test is removed to hide that failure.
+
+Decision entry proposed (T760, D-4777/D-5670): preserve first-job coverage and the existing ALSO seam; resolve the latter by job trade, record only distinct queued coverage by job, and authorize a job-specific routing subject before enabling the remaining linked-job coverage loop. Unseen decision lines: can't tell.
+
+## Static self-review and verification
+
+Fixed during review: excluded the present heard row; associated retained words only with their target job using the scrub helper; avoided rewriting approved cards; preserved waiting question checks; avoided duplicate follow-up job openings via a durable marker; avoided using the first non-first UUID for another trade; avoided recording a colliding outbox ID as another distinct coverage outcome. No new customer text, direct provider call, money or consent rule; existing `may_queue`, `tell`, `queue_body`, outbox quiet-hours enforcement, `open_job`, `keep_words`, `candidates` and `pair_coverage` are reused. Important remaining risk: the existing secondary `tell` branch maps non-Continue routing outcomes to NotCovered, which can misclassify special legal refusals (e.g. move outside Arizona or property management) and demand. Full secondary-job routing/step semantics need review before deployment. No actual live calls were made.
+
+Ran: initialized a local git baseline from archive, `git diff --check` on both committed diffs (no output); checked T736 with `git apply --check`, applied it; checked T760 with `git apply --check`, applied it; `git diff --check` on the final tracked diff (no output). Both apply checks passed. Compared draft files line-by-line: 381/381 and 266/266 copied unchanged. These are patch and static checks only.
+
+Not run: cargo build/test/clippy/fmt, SQLx prepare, PostgreSQL integration, code-doc scanner, smoke, prehandin, Ally, Ci, Twin, E2E. `command -v cargo`, `rustfmt`, `psql` found none in this environment. No claim of compile, format, lint, test, or metadata validity. The supplied historical run (not our run) reported T736 5 pass/2 red, T760 2 pass/1 red. The repository was a slim snapshot without git history or omitted decisions; no actual main comparison or pushes.
+
+Progress note: partial T736/T760 patches supplied for overseer review; both tasks still open. Resolve the two scope gaps, finish multi-job order and coverage, regenerate metadata, run all required gates before merging.
