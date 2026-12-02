@@ -107,7 +107,7 @@ use askhava_quotes::api::Coverage;
 use crate::consent_guard::{TextKind, may_queue};
 use crate::conversation::{ADDRESS_CONTACT, name_address_open, queue_text};
 use crate::emergency::{Hazard, Urgency};
-use crate::handlers::{queue_body, schedule_no_reply};
+use crate::handlers::{PageReply, page_reply, queue_body, schedule_no_reply};
 use crate::matching::{
     Candidates, FitStep, KeywordReading, Reading, candidates, keyword_reading, starts_second,
     stored_job_types_of, trade_label,
@@ -122,8 +122,8 @@ use crate::question_bank::starts_now;
 use crate::refusal_inputs::move_states;
 use crate::replies::quote_link;
 use crate::routing::{
-    Outcome, Request, Routing, SPLIT_TEMPLATE, apply, is_split_reply, route, tell_coverage,
-    trade_is_open,
+    Outcome, Request, Routing, SPLIT_TEMPLATE, apply, apply_for_page, is_split_reply, route,
+    tell_coverage, tell_coverage_for_page, trade_is_open,
 };
 use crate::routing_confidence::after_fit;
 use crate::rules::{SAFETY_TEMPLATE, Settings, Then, opens_job};
@@ -133,7 +133,8 @@ use crate::service::{
 };
 use crate::summary_step::{AUTO_SEND_AFTER, CardStep, Shown, answer_card, card_reply};
 use crate::zip_step::{
-    ZIP_QUESTION_TEMPLATE, ZipPlace, ZipStep, answer_zip, ask_zip, read_zip, zip_body,
+    ZIP_QUESTION_TEMPLATE, ZipPlace, ZipStep, answer_zip, answer_zip_for_page, ask_zip,
+    ask_zip_for_page, read_zip, zip_body,
 };
 
 /// One stored candidate: (catalog category ID, job type label) (D-4602).
@@ -257,6 +258,238 @@ pub(crate) async fn first_text(
     let Some(place) = locked(tx, conversation).await? else {
         return Ok(());
     };
+    let emergency = matches!(handled.screened, Screened::Matched(_));
+    read_first(tx, (msg, conversation), place.homeowner, emergency).await?;
+    let line = spanish_line(tx, secret, (msg, conversation), settings).await?;
+    handled.texts.extend(line);
+    if handled.screened == Screened::Clear {
+        let asked = ask_first_zip(tx, &TextSink(secret), (msg, conversation), settings).await?;
+        handled.texts.extend(asked);
+    }
+    Ok(())
+}
+
+/// Transport choice for shared ZIP/trade steps. Neither output changes the other transport.
+trait Templated {
+    fn template(&self) -> &'static str;
+}
+impl Templated for Queued {
+    fn template(&self) -> &'static str {
+        self.template
+    }
+}
+impl Templated for PageReply {
+    fn template(&self) -> &'static str {
+        self.template
+    }
+}
+trait Seam {
+    type Out: Templated;
+    async fn zip_question(
+        &self,
+        tx: &mut PgConnection,
+        r: (&TextIn<'_>, Uuid),
+        s: Settings,
+    ) -> Result<Self::Out, IntakeError>;
+    async fn zip_reply(
+        &self,
+        tx: &mut PgConnection,
+        r: (&TextIn<'_>, Uuid),
+        s: Settings,
+    ) -> Result<ZipStep<Self::Out>, IntakeError>;
+    async fn coverage(
+        &self,
+        tx: &mut PgConnection,
+        t: (&Request<'_>, Coverage, Uuid),
+        r: &Routing<'_>,
+    ) -> Result<Option<Self::Out>, IntakeError>;
+    async fn apply(
+        &self,
+        tx: &mut PgConnection,
+        t: (&Request<'_>, Outcome),
+        r: &Routing<'_>,
+    ) -> Result<Option<Self::Out>, IntakeError>;
+    async fn body(
+        &self,
+        tx: &mut PgConnection,
+        r: (&TextIn<'_>, Uuid),
+        template: &'static str,
+        body: &str,
+    ) -> Result<Self::Out, IntakeError>;
+    async fn template(
+        &self,
+        tx: &mut PgConnection,
+        r: (&TextIn<'_>, Uuid),
+        t: (&'static str, Language),
+        on: bool,
+    ) -> Result<Self::Out, IntakeError>;
+}
+struct TextSink<'a>(&'a SecretString);
+struct PageSink(Uuid);
+impl Seam for TextSink<'_> {
+    type Out = Queued;
+    async fn zip_question(
+        &self,
+        tx: &mut PgConnection,
+        r: (&TextIn<'_>, Uuid),
+        s: Settings,
+    ) -> Result<Queued, IntakeError> {
+        ask_zip(tx, self.0, r, s).await
+    }
+    async fn zip_reply(
+        &self,
+        tx: &mut PgConnection,
+        r: (&TextIn<'_>, Uuid),
+        s: Settings,
+    ) -> Result<ZipStep<Queued>, IntakeError> {
+        answer_zip(tx, self.0, r, s).await
+    }
+    async fn coverage(
+        &self,
+        tx: &mut PgConnection,
+        t: (&Request<'_>, Coverage, Uuid),
+        r: &Routing<'_>,
+    ) -> Result<Option<Queued>, IntakeError> {
+        tell_coverage(tx, self.0, t, r).await
+    }
+    async fn apply(
+        &self,
+        tx: &mut PgConnection,
+        t: (&Request<'_>, Outcome),
+        r: &Routing<'_>,
+    ) -> Result<Option<Queued>, IntakeError> {
+        apply(tx, self.0, t, r).await
+    }
+    async fn body(
+        &self,
+        tx: &mut PgConnection,
+        (msg, id): (&TextIn<'_>, Uuid),
+        template: &'static str,
+        body: &str,
+    ) -> Result<Queued, IntakeError> {
+        queue_body(
+            tx,
+            self.0,
+            (msg.contact, template),
+            &[id, msg.inbox_id],
+            body,
+        )
+        .await
+    }
+    async fn template(
+        &self,
+        tx: &mut PgConnection,
+        (msg, id): (&TextIn<'_>, Uuid),
+        t: (&'static str, Language),
+        on: bool,
+    ) -> Result<Queued, IntakeError> {
+        queue_text(tx, self.0, msg.contact, t, &[id, msg.inbox_id], on).await
+    }
+}
+impl Seam for PageSink {
+    type Out = PageReply;
+    async fn zip_question(
+        &self,
+        tx: &mut PgConnection,
+        r: (&TextIn<'_>, Uuid),
+        s: Settings,
+    ) -> Result<PageReply, IntakeError> {
+        ask_zip_for_page(tx, self.0, r, s).await
+    }
+    async fn zip_reply(
+        &self,
+        tx: &mut PgConnection,
+        r: (&TextIn<'_>, Uuid),
+        s: Settings,
+    ) -> Result<ZipStep<PageReply>, IntakeError> {
+        answer_zip_for_page(tx, self.0, r, s).await
+    }
+    async fn coverage(
+        &self,
+        tx: &mut PgConnection,
+        t: (&Request<'_>, Coverage, Uuid),
+        r: &Routing<'_>,
+    ) -> Result<Option<PageReply>, IntakeError> {
+        tell_coverage_for_page(tx, self.0, t, r).await
+    }
+    async fn apply(
+        &self,
+        tx: &mut PgConnection,
+        t: (&Request<'_>, Outcome),
+        r: &Routing<'_>,
+    ) -> Result<Option<PageReply>, IntakeError> {
+        apply_for_page(tx, self.0, t, r).await
+    }
+    async fn body(
+        &self,
+        tx: &mut PgConnection,
+        (_, id): (&TextIn<'_>, Uuid),
+        template: &'static str,
+        body: &str,
+    ) -> Result<PageReply, IntakeError> {
+        page_reply(tx, (id, self.0), (template, body.to_owned())).await
+    }
+    async fn template(
+        &self,
+        tx: &mut PgConnection,
+        r: (&TextIn<'_>, Uuid),
+        t: (&'static str, Language),
+        on: bool,
+    ) -> Result<PageReply, IntakeError> {
+        let body = render(t.0, t.1, on, &[])
+            .map_err(|_| IntakeError::Template)?
+            .body;
+        self.body(tx, r, t.0, &body).await
+    }
+}
+
+/// First verified page description; no SMS dispatch.
+pub(crate) async fn first_for_page(
+    tx: &mut PgConnection,
+    session: Uuid,
+    r: (&TextIn<'_>, Uuid),
+    settings: Settings,
+) -> Result<Vec<PageReply>, IntakeError> {
+    let place = locked(tx, r.1).await?.ok_or(IntakeError::UnknownRequest)?;
+    read_first(tx, r, place.homeowner, false).await?;
+    ask_first_zip(tx, &PageSink(session), r, settings).await
+}
+
+/// Page steps end at the coverage line; later steps belong to T858.
+pub(crate) async fn page_steps(
+    tx: &mut PgConnection,
+    session: Uuid,
+    r: (&TextIn<'_>, Uuid),
+    settings: Settings,
+) -> Result<Vec<PageReply>, IntakeError> {
+    let place = locked(tx, r.1).await?.ok_or(IntakeError::UnknownRequest)?;
+    if place.waiting_safe || place.told {
+        return Ok(Vec::new());
+    }
+    let sink = PageSink(session);
+    match (place.zip_asked, place.town.as_deref()) {
+        (_, Some(town)) => {
+            trade_check(
+                tx,
+                &sink,
+                r,
+                (&place, (town, place.zip.as_deref())),
+                settings,
+            )
+            .await
+        }
+        (false, None) => first_for_page(tx, session, r, settings).await,
+        (true, None) => zip_answer(tx, &sink, r, &place, settings).await,
+    }
+}
+
+/// Shared first-message trade reading and description persistence.
+async fn read_first(
+    tx: &mut PgConnection,
+    (msg, conversation): (&TextIn<'_>, Uuid),
+    homeowner: Uuid,
+    emergency: bool,
+) -> Result<(), IntakeError> {
     let (words, at) = (msg.inbound.words, msg.received_at);
     let reading = keyword_reading(words);
     let trades = &reading.trades;
@@ -265,19 +498,12 @@ pub(crate) async fn first_text(
         models::insert_plain(tx, conversation, (TRADE_READING, trade), when).await?;
     }
     store_pairs(tx, conversation, &reading, at).await?;
-    let emergency = matches!(handled.screened, Screened::Matched(_));
     if let Some(trade) = trades.first().filter(|_| opens_job(words, emergency)) {
-        let ids = (place.homeowner, conversation);
+        let ids = (homeowner, conversation);
         let job = open_job(tx, ids, (trade, None), (emergency, at)).await?;
         keep_words(tx, (conversation, job), msg.inbox_id, (words, at)).await?;
     } else if !trades.is_empty() {
         keep_words(tx, (conversation, conversation), msg.inbox_id, (words, at)).await?;
-    }
-    let line = spanish_line(tx, secret, (msg, conversation), settings).await?;
-    handled.texts.extend(line);
-    if handled.screened == Screened::Clear {
-        let asked = ask_first_zip(tx, secret, (msg, conversation), settings).await?;
-        handled.texts.extend(asked);
     }
     Ok(())
 }
@@ -286,13 +512,13 @@ pub(crate) async fn first_text(
 /// named two trades (two `trade_reading` rows) and opened the first one's job but not yet the
 /// second's, the `two_jobs` text right after it, in the same turn; once, as the first ZIP question
 /// is asked once.
-async fn ask_first_zip(
+async fn ask_first_zip<S: Seam>(
     tx: &mut PgConnection,
-    secret: &SecretString,
+    sink: &S,
     request: (&TextIn<'_>, Uuid),
     settings: Settings,
-) -> Result<Vec<Queued>, IntakeError> {
-    let mut texts = vec![ask_zip(tx, secret, request, settings).await?];
+) -> Result<Vec<S::Out>, IntakeError> {
+    let mut texts = vec![sink.zip_question(tx, request, settings).await?];
     let Some(place) = place(tx, request.1).await? else {
         return Ok(texts);
     };
@@ -302,20 +528,20 @@ async fn ask_first_zip(
         && !linked(second)
     {
         let pair = (first.as_str(), second.as_str());
-        texts.push(tell_two_jobs(tx, secret, request, pair, settings).await?);
+        texts.push(tell_two_jobs(tx, sink, request, pair, settings).await?);
     }
     Ok(texts)
 }
 
 /// INT-032, TXT-003: queues the `two_jobs` text naming the `(first, second)` trades in the
 /// request's language (Spanish only while Spanish conversations are on).
-async fn tell_two_jobs(
+async fn tell_two_jobs<S: Seam>(
     tx: &mut PgConnection,
-    secret: &SecretString,
+    sink: &S,
     (msg, conversation): (&TextIn<'_>, Uuid),
     (first, second): (&str, &str),
     settings: Settings,
-) -> Result<Queued, IntakeError> {
+) -> Result<S::Out, IntakeError> {
     let language = request_language(tx, conversation).await?;
     let (first, second) = (trade_label(first), trade_label(second));
     let values = [("trade", first.as_str()), ("business", second.as_str())];
@@ -324,7 +550,7 @@ async fn tell_two_jobs(
         .map_err(|_| IntakeError::Template)?
         .body;
     let to = (msg.contact, TWO_JOBS_TEMPLATE);
-    queue_body(tx, secret, to, &[conversation, msg.inbox_id], &body).await
+    sink.body(tx, (msg, conversation), to.1, &body).await
 }
 
 /// INT-009, INT-019, INT-032: opens a job of request `conversation` for `trade` (its first, or
@@ -428,11 +654,11 @@ async fn step_answer(
     Ok(match (place.zip_asked, place.town.as_deref()) {
         (_, Some(town)) if !place.told => {
             let reached = (town, place.zip.as_deref());
-            trade_check(tx, secret, request, (place, reached), settings).await?
+            trade_check(tx, &TextSink(secret), request, (place, reached), settings).await?
         }
         (_, Some(_)) => timing_answer(tx, secret, request, place, settings).await?,
-        (false, None) => ask_first_zip(tx, secret, request, settings).await?,
-        (true, None) => zip_answer(tx, secret, request, place, settings).await?,
+        (false, None) => ask_first_zip(tx, &TextSink(secret), request, settings).await?,
+        (true, None) => zip_answer(tx, &TextSink(secret), request, place, settings).await?,
     })
 }
 
@@ -490,7 +716,7 @@ pub(crate) async fn ask_open_again(
         return Ok(texts);
     }
     if !place.zip_asked {
-        return ask_first_zip(tx, secret, request, settings).await;
+        return ask_first_zip(tx, &TextSink(secret), request, settings).await;
     }
     let language = request_language(tx, conversation).await?;
     let template = ZIP_QUESTION_TEMPLATE;
@@ -618,19 +844,19 @@ async fn card_first(
 
 /// INT-049, INT-022, INT-029: `answer_zip` on her reply; a stored town releases a job already
 /// chosen as an emergency (`service::release_emergency`) and goes straight on to the trade check.
-async fn zip_answer(
+async fn zip_answer<S: Seam>(
     tx: &mut PgConnection,
-    secret: &SecretString,
+    sink: &S,
     (msg, conversation): (&TextIn<'_>, Uuid),
     place: &Place,
     settings: Settings,
-) -> Result<Vec<Queued>, IntakeError> {
+) -> Result<Vec<S::Out>, IntakeError> {
     Ok(
-        match answer_zip(tx, secret, (msg, conversation), settings).await? {
+        match sink.zip_reply(tx, (msg, conversation), settings).await? {
             ZipStep::Stored(ZipPlace::Town { town, .. }) => {
                 release_emergency(tx, conversation, msg.received_at).await?;
                 let reached = (town.as_str(), read_zip(msg.inbound.words));
-                trade_check(tx, secret, (msg, conversation), (place, reached), settings).await?
+                trade_check(tx, sink, (msg, conversation), (place, reached), settings).await?
             }
             ZipStep::OutOfArea(queued) => queued.into_iter().collect(),
             ZipStep::AskedAgain(queued) => vec![queued],
@@ -646,13 +872,13 @@ async fn zip_answer(
 /// ([`trade_answer`]), else `trade_ask` is asked ([`ask_trade`]). "Which fits best?" comes first
 /// when the candidates call for it ([`fit_turn`]); then the coverage is told, and an ALSO second
 /// job's right after it ([`tell_also`], D-4441); empty when nothing went.
-async fn trade_check(
+async fn trade_check<S: Seam>(
     tx: &mut PgConnection,
-    secret: &SecretString,
+    sink: &S,
     (msg, conversation): (&TextIn<'_>, Uuid),
     (place, reached): (&Place, (&str, Option<&str>)),
     settings: Settings,
-) -> Result<Vec<Queued>, IntakeError> {
+) -> Result<Vec<S::Out>, IntakeError> {
     let at = msg.received_at;
     let (trade, job, words) = match (place.trades.first(), place.job) {
         (Some(trade), Some(job)) => (trade.clone(), job, kept_words(tx, job).await?),
@@ -668,35 +894,35 @@ async fn trade_check(
         }
         (None, _) => match trade_answer(tx, msg, (place.homeowner, conversation)).await? {
             Some((trade, job)) => (trade, job, msg.inbound.words.to_owned()),
-            None => return ask_trade(tx, secret, (msg, conversation), settings).await,
+            None => return ask_trade(tx, sink, (msg, conversation), settings).await,
         },
     };
     let request = (msg, conversation);
-    let pairs = match fit_turn(tx, secret, request, &trade, settings).await? {
+    let pairs = match fit_turn(tx, sink, request, &trade, settings).await? {
         Fit::Asked(queued) => return Ok(vec![queued]),
         Fit::Go(pairs) => pairs,
     };
     let told = (trade.as_str(), job, (words.as_str(), &pairs[..]));
-    let mut texts = tell(tx, secret, request, told, (reached, settings, true)).await?;
+    let mut texts = tell(tx, sink, request, told, (reached, settings, true)).await?;
     let other = place.trades.iter().find(|t| **t != trade);
-    if let Some(other) = other.filter(|_| texts.iter().any(|q| q.template == SPLIT_TEMPLATE)) {
+    if let Some(other) = other.filter(|_| texts.iter().any(|q| q.template() == SPLIT_TEMPLATE)) {
         models::insert_plain(tx, conversation, (SPLIT_OFFER, other), at).await?;
     }
     let also = (job, words.as_str());
-    texts.extend(tell_also(tx, secret, request, (place, also), (reached, settings)).await?);
+    texts.extend(tell_also(tx, sink, request, (place, also), (reached, settings)).await?);
     Ok(texts)
 }
 
 /// INT-032, INT-017, D-4441: after the first job's coverage line, the coverage line of the second
 /// job an ALSO opened before step 5 (the request's other job), through `routing::tell_coverage`;
 /// nothing when step 5 told nothing (no `trade_check` marker) or no ALSO job is open.
-async fn tell_also(
+async fn tell_also<S: Seam>(
     tx: &mut PgConnection,
-    secret: &SecretString,
+    sink: &S,
     request: (&TextIn<'_>, Uuid),
     (place, (first, words)): (&Place, (Uuid, &str)),
     (reached, settings): ((&str, Option<&str>), Settings),
-) -> Result<Vec<Queued>, IntakeError> {
+) -> Result<Vec<S::Out>, IntakeError> {
     let Some(second) = place.trades.get(1).filter(|t| place.job_trades.contains(t)) else {
         return Ok(Vec::new());
     };
@@ -713,7 +939,7 @@ async fn tell_also(
     };
     let pairs = rebuilt(second, &stored_pairs(tx, conversation, second).await?).job_types;
     let told = (second.as_str(), job, (words, &pairs[..]));
-    tell(tx, secret, request, told, (reached, settings, false)).await
+    tell(tx, sink, request, told, (reached, settings, false)).await
 }
 
 /// INT-032, D-1020, D-4441: SPLIT or ALSO before the step's answer, as the module comment says;
@@ -743,7 +969,7 @@ async fn second_job(
             let pairs = rebuilt(trade, &stored_pairs(tx, conversation, trade).await?).job_types;
             let told = (trade, job, (words.as_str(), &pairs[..]));
             let reached = ((town, place.zip.as_deref()), settings, false);
-            texts.extend(tell(tx, secret, request, told, reached).await?);
+            texts.extend(tell(tx, &TextSink(secret), request, told, reached).await?);
         }
     } else {
         return Ok(None);
@@ -827,7 +1053,9 @@ async fn open_question_again(
         if asked(tx, conversation, TRADE_ASK).await? == 0 {
             return Ok(Vec::new());
         }
-        return Ok(vec![send_trade_ask(tx, secret, request, settings).await?]);
+        return Ok(vec![
+            send_trade_ask(tx, &TextSink(secret), request, settings).await?,
+        ]);
     };
     let latest = models::latest_answer(tx, conversation, WHICH_FITS).await?;
     if latest.as_deref() != Some(ASKED) {
@@ -838,7 +1066,7 @@ async fn open_question_again(
         return Ok(Vec::new());
     };
     Ok(vec![
-        ask_fit(tx, secret, request, &options, settings).await?,
+        ask_fit(tx, &TextSink(secret), request, &options, settings).await?,
     ])
 }
 
@@ -863,46 +1091,45 @@ async fn asked(
 /// INT-016, INT-015, D-4441: no trade is read and this reply named none: `trade_ask` while it was
 /// asked fewer than twice (a [`TRADE_ASK`] marker each time), else nothing and the request waits;
 /// each later reply is still read as the trade answer. Never the INT-017 reply for want of a trade.
-async fn ask_trade(
+async fn ask_trade<S: Seam>(
     tx: &mut PgConnection,
-    secret: &SecretString,
+    sink: &S,
     request: (&TextIn<'_>, Uuid),
     settings: Settings,
-) -> Result<Vec<Queued>, IntakeError> {
+) -> Result<Vec<S::Out>, IntakeError> {
     let (msg, conversation) = request;
     if asked(tx, conversation, TRADE_ASK).await? >= 2 {
         return Ok(Vec::new());
     }
     models::insert_plain(tx, conversation, (TRADE_ASK, ASKED), msg.received_at).await?;
-    Ok(vec![send_trade_ask(tx, secret, request, settings).await?])
+    Ok(vec![send_trade_ask(tx, sink, request, settings).await?])
 }
 
 /// D-4441, TXT-003: queues `trade_ask` in the request's language (Spanish only while on).
-async fn send_trade_ask(
+async fn send_trade_ask<S: Seam>(
     tx: &mut PgConnection,
-    secret: &SecretString,
+    sink: &S,
     (msg, conversation): (&TextIn<'_>, Uuid),
     settings: Settings,
-) -> Result<Queued, IntakeError> {
+) -> Result<S::Out, IntakeError> {
     let template = (
         TRADE_ASK_TEMPLATE,
         request_language(tx, conversation).await?,
     );
-    let subject = [conversation, msg.inbox_id];
     let on = settings.spanish_conversations_on;
-    queue_text(tx, secret, msg.contact, template, &subject, on).await
+    sink.template(tx, (msg, conversation), template, on).await
 }
 
 /// INT-014, INT-012, TXT-003: queues "Which fits best?" in the request's language (Spanish only
 /// while on), `options` numbered from 1 after it (the job type labels as `matching` reads them
 /// back, D-103); writes no row.
-async fn ask_fit(
+async fn ask_fit<S: Seam>(
     tx: &mut PgConnection,
-    secret: &SecretString,
+    sink: &S,
     (msg, conversation): (&TextIn<'_>, Uuid),
     options: &[String],
     settings: Settings,
-) -> Result<Queued, IntakeError> {
+) -> Result<S::Out, IntakeError> {
     let numbered: Vec<String> = (1..)
         .zip(options)
         .map(|(n, o)| match o.strip_suffix("_other") {
@@ -917,13 +1144,13 @@ async fn ask_fit(
         .body;
     let body = format!("{asked} {}", numbered.join(" "));
     let to = (msg.contact, WHICH_FITS_TEMPLATE);
-    queue_body(tx, secret, to, &[conversation, msg.inbox_id], &body).await
+    sink.body(tx, (msg, conversation), to.1, &body).await
 }
 
 /// What step 5 does before the coverage line (INT-014).
-enum Fit {
+enum Fit<T> {
     /// "Which fits best?" was asked; the coverage line waits for her reply.
-    Asked(Queued),
+    Asked(T),
     /// Go on to the coverage line with these candidate pairs.
     Go(Vec<(String, String)>),
 }
@@ -935,13 +1162,13 @@ enum Fit {
 /// the same order, a second one or "Not sure" keeps every candidate (marker `kept`, or
 /// `kept_unsure` when `routing_confidence::after_fit` marks the card, INT-040). Her reply is never
 /// kept as words.
-async fn fit_turn(
+async fn fit_turn<S: Seam>(
     tx: &mut PgConnection,
-    secret: &SecretString,
+    sink: &S,
     request: (&TextIn<'_>, Uuid),
     trade: &str,
     settings: Settings,
-) -> Result<Fit, IntakeError> {
+) -> Result<Fit<S::Out>, IntakeError> {
     let (msg, conversation) = request;
     let latest = models::latest_answer(tx, conversation, WHICH_FITS).await?;
     if latest.as_deref().is_some_and(|l| l != ASKED) {
@@ -960,7 +1187,7 @@ async fn fit_turn(
     let mark = match (&step, after_fit(&step)) {
         (FitStep::AskAgain(options), _) => {
             models::insert_plain(tx, conversation, (WHICH_FITS, ASKED), at).await?;
-            let queued = ask_fit(tx, secret, request, options, settings).await?;
+            let queued = ask_fit(tx, sink, request, options, settings).await?;
             return Ok(Fit::Asked(queued));
         }
         (FitStep::Chosen(_), _) => CHOSEN,
@@ -1210,13 +1437,13 @@ async fn trade_answer(
 /// `routing::tell_coverage`. LIC-017, LIC-018 (T776, D-5081): `route` reads `words`, the
 /// move reading of `refusal_inputs::move_states` and the candidate job types, so a move leaving
 /// Arizona or a property-management request is refused here ([`refuse_card`] checks again later).
-async fn tell(
+async fn tell<S: Seam>(
     tx: &mut PgConnection,
-    secret: &SecretString,
+    sink: &S,
     (msg, conversation): (&TextIn<'_>, Uuid),
     (trade, job, (words, pairs)): (&str, Uuid, (&str, &[Pair])),
     ((town, zip), settings, first): ((&str, Option<&str>), Settings, bool),
-) -> Result<Vec<Queued>, IntakeError> {
+) -> Result<Vec<S::Out>, IntakeError> {
     let area = [town];
     let job_types: Vec<&str> = pairs.iter().map(|(_, j)| j.as_str()).collect();
     let req = Request {
@@ -1240,7 +1467,7 @@ async fn tell(
     let coverage = match (route(&req), first) {
         (Outcome::Continue, _) => count(tx, (town, zip), trade, pairs).await?,
         (outcome, true) => {
-            let told = apply(tx, secret, (&req, outcome), &routing).await?;
+            let told = sink.apply(tx, (&req, outcome), &routing).await?;
             return Ok(told.into_iter().collect());
         }
         (_, false) => Coverage::NotCovered,
@@ -1248,7 +1475,7 @@ async fn tell(
     if first {
         models::insert_plain(tx, conversation, (TRADE_CHECK, "told"), msg.received_at).await?;
     }
-    let told = tell_coverage(tx, secret, (&req, coverage, job), &routing).await?;
+    let told = sink.coverage(tx, (&req, coverage, job), &routing).await?;
     Ok(told.into_iter().collect())
 }
 

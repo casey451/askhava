@@ -239,6 +239,15 @@ def control_code(s: StandIns, req: Request, m: re.Match[str]) -> Out:
     return 200, {"code": s.twilio.last_code(req.query.get("to", ""))}, {}
 
 
+def control_verify_history(s: StandIns, req: Request, m: re.Match[str]) -> Out:
+    """GET `/_stand_in/twilio/verify/attempts?to=`: read-only, code-free Verify attempts for one fake
+    destination, else 400; loopback and credential-free like every `/_stand_in/` control (D-6341)."""
+    to = req.query.get("to", "")
+    if not s.twilio.verify_log.is_fake(to):
+        return 400, {"error": "fake destination required"}, {}
+    return 200, {"attempts": s.twilio.verify_log.history(to)}, {}
+
+
 def control_status(s: StandIns, req: Request, m: re.Match[str]) -> Out:
     """Twilio moves a message's status: 409 for a message created without `StatusCallback` (no
     callback recorded), else the URL its create gave, the params and their X-Twilio-Signature (D-2761)."""
@@ -466,6 +475,7 @@ ROUTES: list[tuple[str, re.Pattern[str], Handler]] = [
         ("POST", r"/twilio/v2/Services/VA\w{32}/(?P<step>Verifications|VerificationCheck)", twilio_verify),
         ("POST", r"/_stand_in/twilio/inbound", control_inbound),
         ("GET", r"/_stand_in/twilio/code", control_code),
+        ("GET", r"/_stand_in/twilio/verify/attempts", control_verify_history),
         ("POST", r"/_stand_in/twilio/status", control_status),
         ("POST", r"/_stand_in/twilio/call-progress", control_call_progress),
         ("POST", r"/_stand_in/stripe/disputes", control_dispute),
