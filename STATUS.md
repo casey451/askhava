@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-02T04:33:08Z by runner 993f04ca541c (actions).
+Updated 2026-12-02T04:36:12Z by runner 8797015264bf (actions).
 
 **Building: T990 in progress since 04:09Z; 747 of 910 done; week 77% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 747 of 910 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T990 claimed 04:09Z, lease until 07:22Z
+- **Lane:** lane 1: T990 claimed 04:09Z, lease until 07:36Z
 - **Week:** 77% used, 39.3M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:32Z, 0 min before this update
+- **Last run:** 04:33Z, 2 min before this update
 - **Keeper:** last ran 04:33Z, next wake 07:25Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 9 problem(s) on tasks still to run (+374 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
+- Strict plan check red: 8 problem(s) on tasks still to run (+375 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -79,12 +79,12 @@ Updated 2026-12-02T04:33:08Z by runner 993f04ca541c (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 392 of 736 (53.3%) · partial 335 · unstarted 9
-**Tasks merged (throughput only):** 747 of 909
+**Requirements verified:** 390 of 736 (53.0%) · partial 337 · unstarted 9
+**Tasks merged (throughput only):** 747 of 910
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 28 | 7 | 0 | 35 |
+| accessibility | 27 | 8 | 0 | 35 |
 | ai | 9 | 17 | 3 | 29 |
 | businesses | 31 | 26 | 1 | 58 |
 | calls | 9 | 16 | 0 | 25 |
@@ -102,7 +102,7 @@ Updated 2026-12-02T04:33:08Z by runner 993f04ca541c (actions).
 | recurring | 10 | 1 | 0 | 11 |
 | security | 18 | 34 | 3 | 55 |
 | terms | 34 | 1 | 0 | 35 |
-| website | 29 | 1 | 0 | 30 |
+| website | 28 | 2 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
@@ -123,7 +123,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T990 (lease until 2026-12-02T07:22:39Z)
+- T990 (lease until 2026-12-02T07:36:11Z)
 
 ## Last usage reading
 - {"task": "T931", "at": "2026-12-02T04:30:45Z", "cache_creation_input_tokens": 167914, "output_tokens": 50887, "input_tokens": 168, "cache_read_input_tokens": 6721847}
