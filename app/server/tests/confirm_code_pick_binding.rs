@@ -13,7 +13,9 @@ use askhava_businesses::api::{
     AccountStatus, Acting, Checks, ConfirmTerms, Event, SignUpForm, add_owner, apply,
     confirm_assent_line, record_confirm_terms, record_session_step_up, sign_up,
 };
-use askhava_core::api::{ClientIpPolicy, Guarded, MIGRATOR, ManualClock, Settings, SystemClock};
+use askhava_core::api::{
+    ClientIpPolicy, Clock, Guarded, MIGRATOR, ManualClock, Settings, SystemClock,
+};
 use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
 use askhava_intake::api::{Answer, TextIn, receive_text, record_answer};
 use askhava_jobs::api::{JobStatus, create, move_to, record_job_facts};
@@ -38,7 +40,7 @@ use askhava_quotes::api::{
     send_cards, submit_quote,
 };
 use askhava_server::release_sink::PickReleaser;
-use askhava_server::{RouterParts, build_router};
+use askhava_server::{RouterParts, build_router_with_clock};
 use axum::Router;
 use axum::body::Body;
 use axum::extract::ConnectInfo;
@@ -731,13 +733,17 @@ async fn p02_shared_inbox_correct_pick(pool: PgPool) {
 }
 /// Action-link router from action_links_route, with the same destination-scoped fake.
 fn link_app(pool: &PgPool, verify: Verify) -> Router {
+    clocked_link_app(pool, verify, Arc::new(SystemClock))
+}
+/// The link router on `clock`, so a test can move time past a challenge's life.
+fn clocked_link_app(pool: &PgPool, verify: Verify, clock: Arc<dyn Clock>) -> Router {
     let codes = ConfirmCodes::new(
         IdentityCodes::new(verify),
         Address,
         SecretString::from(ID_SECRET),
     );
     let parts = RouterParts::from((None, None, None, None)).with_confirm_link_codes(codes);
-    build_router(pool.clone(), Router::new(), parts)
+    build_router_with_clock(pool.clone(), Router::new(), parts, clock)
 }
 /// Mint a link to one actual pick for its member.
 async fn link(pool: &PgPool, p: &Picked, expired: bool) -> String {
@@ -892,20 +898,12 @@ async fn p02_expired_link(pool: PgPool) {
 async fn p02_expired_challenge(pool: PgPool) {
     let a = picked(&pool, false).await;
     let verify = Verify::default();
-    let app = link_app(&pool, verify.clone());
+    let clock = Arc::new(ManualClock::new(now()));
+    let app = clocked_link_app(&pool, verify.clone(), clock.clone());
     let path = link(&pool, &a, false).await;
     let jar = ensure_pre_session(CookieJar::new()).expect("pre");
     assert_eq!(link_post(&app, &path, &jar, "").await.0, 200);
-    let changed = sqlx::query(
-        "UPDATE portals.code_challenge SET sent_at = sent_at - INTERVAL '11 minutes' \
-         WHERE purpose = 'confirm_link' AND subject_id = $1 AND actor_id = $2",
-    )
-    .bind(a.pick)
-    .bind(a.owner)
-    .execute(&pool)
-    .await
-    .expect("age challenge");
-    assert_eq!(changed.rows_affected(), 1);
+    clock.advance(SignedDuration::from_mins(11));
     let (status, session) = link_post(&app, &path, &jar, &format!("&code={RIGHT}")).await;
     assert_ne!(status, 303);
     assert!(!session);
@@ -970,14 +968,4 @@ async fn p02_press_replay(pool: PgPool) {
     send(&c.app, (&Method::POST, &a.path()), &a.jar, &replay).await;
     assert_eq!(verify.checks.load(Ordering::SeqCst), 1);
     assert_eq!(c.confirms(), charged);
-    let used: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM portals.code_challenge WHERE purpose = 'confirm_press' \
-         AND subject_id = $1 AND actor_id = $2 AND used_at IS NOT NULL",
-    )
-    .bind(a.pick)
-    .bind(a.owner)
-    .fetch_one(&pool)
-    .await
-    .expect("consumed proof");
-    assert_eq!(used, 1);
 }

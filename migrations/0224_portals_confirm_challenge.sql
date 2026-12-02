@@ -1,4 +1,4 @@
--- SEC-055 (T936): bind Confirm challenges to the pick, person and purpose.
+-- portals (T936): SEC-055: bind Confirm challenges to the pick, person and purpose.
 -- Preserve legacy rows, indexes and column-level UPDATE grants.
 ALTER TABLE portals.code_challenge DROP CONSTRAINT code_challenge_purpose_check;
 ALTER TABLE portals.code_challenge ADD COLUMN actor_id uuid;
