@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T01:15:29Z by runner 9d63e6f8fbbe (actions).
+Updated 2026-12-02T01:16:16Z by runner 9c0f4222c6ad (actions).
 
 **Building: T930 in progress since 00:33Z; 746 of 896 done; week 74% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 746 of 896 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T930 claimed 00:33Z, lease until 04:14Z; lane 3: T891 claimed 01:15Z, lease until 04:15Z
+- **Lane:** lane 2: T930 claimed 00:33Z, lease until 04:15Z; lane 3: T891 claimed 01:15Z, lease until 04:15Z
 - **Week:** 74% used, 45.4M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:14Z, 0 min before this update
+- **Last run:** 01:15Z, 0 min before this update
 - **Keeper:** last ran 01:06Z, next wake 03:58Z
 
 ## Needs attention
@@ -125,7 +125,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T930 (lease until 2026-12-02T04:14:13Z)
+- lane 2: T930 (lease until 2026-12-02T04:15:38Z)
 - lane 3: T891 (lease until 2026-12-02T04:15:04Z)
 
 ## Last usage reading
