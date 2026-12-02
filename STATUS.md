@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T06:56:37Z by runner b6d5cd3173ae (actions).
+Updated 2026-12-02T06:57:27Z by runner b6d5cd3173ae (actions).
 
-**Building: T932 in progress since 05:23Z; 749 of 910 done; week 77% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 06:56Z; 749 of 910 done; week 77% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 749 of 910 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T932 claimed 05:23Z, lease until 09:17Z
+- **Lane:** idle since 06:56Z (no task in progress)
 - **Week:** 77% used, 39.5M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:48Z, 8 min before this update
+- **Last run:** 06:48Z, 9 min before this update
 - **Keeper:** last ran 06:47Z, next wake 07:07Z
 
 ## Needs attention
@@ -19,10 +19,11 @@ Updated 2026-12-02T06:56:37Z by runner b6d5cd3173ae (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T932 | calls: CR-COMMS C02 and C03, a replayed or PIN-requested cal | MERGE_PENDING | 2 | 92 min | 06:56Z | PLAN GAP: outside ownership: app/core/src/db.rs, app/server/src/inbound_voice.rs / The parent-CallSid advisory lock (app |
 | T891 | server tests: the statement CSV stays on the real month afte | QUEUED | 2 | 26 min | 06:45Z | review_missing on 5f416f4431f2 (D-3728): not proven reviewed or worker-made / (b) fba118ad11c4 T891: D-6350 states the f |
 | T990 | site: V6 polish from UI-REVIEW (skip link, header, footer, r | done | 1 | 84 min | 05:33Z |  |
 | T931 | businesses and portals: CR-COMMS C06, a business that left g | done | 1 | 100 min | 04:30Z |  |
-| T932 | calls: CR-COMMS C02 and C03, a replayed or PIN-requested cal | BLOCKED | 1 | 56 min | 03:56Z | PLAN GAP: outside ownership: app/core/src/db.rs, app/server/src/inbound_voice.rs / The parent-CallSid advisory lock (app |
+| T932 | calls: CR-COMMS C02 and C03, a replayed or PIN-requested cal | BLOCKED | 1 | 56 min | 03:56Z |  |
 | T891 | server tests: the statement CSV stays on the real month afte | BLOCKED | 1 | 57 min | 02:12Z |  |
 | T930 | server and businesses: CR-COMMS C05 and C07, queued notices  | done | 1 | 83 min | 01:57Z |  |
 | T925 | picks, payments and calls: CR-VAULT release, re-view and mas | done | 1 | 115 min | 00:12Z |  |
@@ -118,7 +119,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T932 (lease until 2026-12-02T09:17:11Z)
 
 ## Last usage reading
-- {"task": "T891", "at": "2026-12-02T06:45:51Z", "cache_read_input_tokens": 2703353, "input_tokens": 135, "cache_creation_input_tokens": 127708, "output_tokens": 21925}
+- {"task": "T932", "at": "2026-12-02T06:56:34Z", "cache_read_input_tokens": 5403017, "output_tokens": 43401, "input_tokens": 156, "cache_creation_input_tokens": 164598}
