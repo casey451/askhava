@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T00:35:39Z by runner 0244be341c1a (actions).
+Updated 2026-12-02T00:36:18Z by runner 681c56529d2c (actions).
 
 **Building: T930 in progress since 00:33Z; 745 of 896 done; week 73% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 745 of 896 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T930 claimed 00:33Z, lease until 03:33Z
+- **Lane:** lane 2: T930 claimed 00:33Z, lease until 03:36Z
 - **Week:** 73% used, 48.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:20Z, 15 min before this update
+- **Last run:** 00:35Z, 0 min before this update
 - **Keeper:** last ran 00:14Z, next wake 00:34Z
 
 ## Needs attention
@@ -77,7 +77,6 @@ Updated 2026-12-02T00:35:39Z by runner 0244be341c1a (actions).
 - 01:40Z Plan: TESTS-14/15 drafts wired into T823, T863, T876, T901, T548, T120 (D-6223) (#1624)
 - 01:25Z Plan: tests-first drafts wired into 36 tasks (D-6209, D-6200, D-6221; replaces #1619, #1614) (#1623)
 - 00:52Z plan: CR-VAULT review tasks T924, T925, T926 (D-6194) (#1612)
-- 00:36Z Plan: T849 lists D-6207/D-6208 for its plan-fix requeue (#1617)
 
 ## Progress (requirements verified)
 
@@ -126,7 +125,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T930 (lease until 2026-12-02T03:33:51Z)
+- lane 2: T930 (lease until 2026-12-02T03:36:18Z)
 
 ## Last usage reading
 - {"task": "T925", "at": "2026-12-02T00:12:05Z", "cache_creation_input_tokens": 316217, "cache_read_input_tokens": 13410212, "output_tokens": 77321, "input_tokens": 298}
