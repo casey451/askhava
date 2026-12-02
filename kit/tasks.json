@@ -16714,7 +16714,10 @@
     "D-6158",
     "D-6165",
     "D-6221",
-    "D-6333"
+    "D-6333",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -16790,7 +16793,10 @@
     "D-5848",
     "D-5918",
     "D-6224",
-    "D-6333"
+    "D-6333",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -16853,7 +16859,10 @@
     "D-5836",
     "D-5918",
     "D-6224",
-    "D-6333"
+    "D-6333",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -31795,7 +31804,10 @@
     "D-5657",
     "D-5716",
     "D-6224",
-    "D-6333"
+    "D-6333",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -31881,7 +31893,10 @@
     "D-5876",
     "D-5955",
     "D-6223",
-    "D-6334"
+    "D-6334",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -31963,7 +31978,10 @@
     "D-5670",
     "D-6223",
     "D-6326",
-    "D-6341"
+    "D-6341",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -33316,7 +33334,10 @@
     "D-4762",
     "D-5567",
     "D-6326",
-    "D-6334"
+    "D-6334",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [
     "sources/02_build_plan/Build_Plan.md:236"
@@ -36733,7 +36754,10 @@
     "D-2065",
     "D-2760",
     "D-5676",
-    "D-6398"
+    "D-6398",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [
     "BUILD_BRIEF.md:194",
@@ -36986,7 +37010,10 @@
    "tests": [],
    "decisions": [
     "D-6390",
-    "D-6396"
+    "D-6396",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -37043,7 +37070,10 @@
    "tests": [],
    "decisions": [
     "D-6390",
-    "D-6396"
+    "D-6396",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -37105,7 +37135,10 @@
    "tests": [],
    "decisions": [
     "D-6390",
-    "D-6427"
+    "D-6427",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -37166,7 +37199,10 @@
    "tests": [],
    "decisions": [
     "D-6390",
-    "D-6396"
+    "D-6396",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -37230,7 +37266,10 @@
    ],
    "tests": [],
    "decisions": [
-    "D-6390"
+    "D-6390",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -37290,7 +37329,10 @@
    "tests": [],
    "decisions": [
     "D-6390",
-    "D-6396"
+    "D-6396",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -37362,7 +37404,10 @@
    "tests": [],
    "decisions": [
     "D-6390",
-    "D-6404"
+    "D-6404",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -37480,7 +37525,10 @@
    ],
    "tests": [],
    "decisions": [
-    "D-6390"
+    "D-6390",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -37547,7 +37595,10 @@
    ],
    "tests": [],
    "decisions": [
-    "D-6390"
+    "D-6390",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -37977,7 +38028,10 @@
     "D-6325",
     "D-6333",
     "D-6342",
-    "D-6398"
+    "D-6398",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [
     "BUILD_BRIEF.md:196",
@@ -39865,7 +39919,10 @@
    ],
    "tests": [],
    "decisions": [
-    "D-6342"
+    "D-6342",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -39951,7 +40008,10 @@
    ],
    "tests": [],
    "decisions": [
-    "D-6342"
+    "D-6342",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -40007,7 +40067,10 @@
    ],
    "tests": [],
    "decisions": [
-    "D-6342"
+    "D-6342",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -40088,7 +40151,10 @@
    ],
    "tests": [],
    "decisions": [
-    "D-6342"
+    "D-6342",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -40169,7 +40235,10 @@
    ],
    "tests": [],
    "decisions": [
-    "D-6342"
+    "D-6342",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -40304,7 +40373,10 @@
    "requirements": [],
    "tests": [],
    "decisions": [
-    "D-6342"
+    "D-6342",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -41440,7 +41512,10 @@
    "decisions": [
     "D-492",
     "D-2038",
-    "D-6398"
+    "D-6398",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -51215,13 +51290,16 @@
     "D-6157",
     "D-6221",
     "D-6325",
-    "D-6434"
+    "D-6434",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
     "files": 3,
     "lines": 600,
-    "context_pct": 33
+    "context_pct": 37
    },
    "checks": [
     "Ci",
@@ -51370,7 +51448,10 @@
     "D-6037",
     "D-6221",
     "D-6325",
-    "D-6326"
+    "D-6326",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -51446,7 +51527,10 @@
     "D-6037",
     "D-6221",
     "D-6325",
-    "D-6326"
+    "D-6326",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -52284,7 +52368,11 @@
     "D-5670",
     "D-6221",
     "D-6325",
-    "D-6326"
+    "D-6326",
+    "D-6239",
+    "D-6433",
+    "D-6440",
+    "D-6446"
    ],
    "cites": [],
    "budget": {
@@ -52299,7 +52387,7 @@
    ],
    "branch": "claude/task/T736-intake-follow-up-joins",
    "prompt": "kit/prompts/T736.md",
-   "acceptance": "TD-INT-58 passes against PostgreSQL through `receive_raw_reply`; every intake order test passes unchanged. D-6221: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-11/intake_follow_up_joins.rs.txt`), and the overseer ran it on main with a local PostgreSQL (5 pass, 2 expected fail; `docs/handoff/drafts/TESTS-11/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6325 (PF-NEXT8L, `docs/handoff/drafts/PF-NEXT8L/PF-NEXT8L-review.md`; corrections to ahead-written drafts go only toward the spec): L06: use the existing landed job-description/message association seam to assert the unique safe fixture content was actually retained against the intended job (and not another linked job); pin the persisted association rather than requiring a particular description-rewrite algorithm. Read the existing behavior before settling whether the approved immutable card or only its underlying intake record is updated. For new-job cases verify its input belongs to the new job, not the old one; preserve the pending-question precedence cases. Do not alter an already-approved card just to make the test green. If the product intentionally retains only a request-level heard marker after approval, obtain an explicit clarification of \u201cthe text stays on that job\u201d instead of inventing a second persistence feature. D-6326: a pre-claim implementation draft (ChatGPT DRAFTS-20, unrun) is in `docs/handoff/drafts/T736.md`; read it first; this goal, acceptance and the TD rows win over it."
+   "acceptance": "TD-INT-58 passes against PostgreSQL through `receive_raw_reply`; every intake order test passes unchanged. D-6221: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-11/intake_follow_up_joins.rs.txt`), and the overseer ran it on main with a local PostgreSQL (5 pass, 2 expected fail; `docs/handoff/drafts/TESTS-11/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6325 (PF-NEXT8L, `docs/handoff/drafts/PF-NEXT8L/PF-NEXT8L-review.md`; corrections to ahead-written drafts go only toward the spec): L06: use the existing landed job-description/message association seam to assert the unique safe fixture content was actually retained against the intended job (and not another linked job); pin the persisted association rather than requiring a particular description-rewrite algorithm. Read the existing behavior before settling whether the approved immutable card or only its underlying intake record is updated. For new-job cases verify its input belongs to the new job, not the old one; preserve the pending-question precedence cases. Do not alter an already-approved card just to make the test green. If the product intentionally retains only a request-level heard marker after approval, obtain an explicit clarification of \u201cthe text stays on that job\u201d instead of inventing a second persistence feature. D-6326: a pre-claim implementation draft (ChatGPT DRAFTS-20, unrun) is in `docs/handoff/drafts/T736.md`; read it first; this goal, acceptance and the TD rows win over it. D-6446 (Fable): T736 decides join or open only: a non-joining text opens the job exactly as ALSO does and gets its coverage line; the new job's questions, photos and card are whatever T718's landed per-job order gives a second job. T736 adds no step-marker scoping, does not touch `photos.rs`, and never resets request markers or edits an approved card; if the merged file gives a job opened this way no per-job order, that is a `PLAN GAP:`. Partial draft written ahead (ChatGPT IMPL-L, untested): `docs/handoff/drafts/IMPL-L/T736.patch.txt` (notes `NOTES.md.txt`); a starting point, not proof."
   },
   {
    "id": "T737",
@@ -52641,7 +52729,10 @@
     "D-4726",
     "D-4748",
     "D-5339",
-    "D-6115"
+    "D-6115",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -52720,7 +52811,10 @@
     "D-6246",
     "D-6325",
     "D-6333",
-    "D-6342"
+    "D-6342",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -53050,7 +53144,10 @@
     "D-4727",
     "D-4748",
     "D-6115",
-    "D-6356"
+    "D-6356",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -53660,7 +53757,8 @@
    ],
    "owns": [
     "app/intake/src/order_dispatch.rs",
-    "tests/integration/tests/intake_also_coverage.rs"
+    "tests/integration/tests/intake_also_coverage.rs",
+    "app/intake/src/routing.rs"
    ],
    "reads": [
     "docs/architecture.md",
@@ -53678,13 +53776,17 @@
     "D-4777",
     "D-5670",
     "D-6221",
-    "D-6326"
+    "D-6326",
+    "D-6239",
+    "D-6433",
+    "D-6440",
+    "D-6446"
    ],
    "cites": [],
    "budget": {
-    "files": 2,
+    "files": 3,
     "lines": 300,
-    "context_pct": 17
+    "context_pct": 23
    },
    "checks": [
     "Ci",
@@ -53693,7 +53795,7 @@
    ],
    "branch": "claude/task/T760-also-job-coverage",
    "prompt": "kit/prompts/T760.md",
-   "acceptance": "`tests/integration/tests/intake_also_coverage.rs` passes against PostgreSQL; every intake order test passes unchanged. D-6221: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-11/intake_also_coverage.rs.txt`), and the overseer ran it on main with a local PostgreSQL (2 pass, 1 expected fail; `docs/handoff/drafts/TESTS-11/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6326: a pre-claim implementation draft (ChatGPT DRAFTS-20, unrun) is in `docs/handoff/drafts/T760.md`; read it first; this goal, acceptance and the TD rows win over it."
+   "acceptance": "`tests/integration/tests/intake_also_coverage.rs` passes against PostgreSQL; every intake order test passes unchanged. D-6221: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-11/intake_also_coverage.rs.txt`), and the overseer ran it on main with a local PostgreSQL (2 pass, 1 expected fail; `docs/handoff/drafts/TESTS-11/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6326: a pre-claim implementation draft (ChatGPT DRAFTS-20, unrun) is in `docs/handoff/drafts/T760.md`; read it first; this goal, acceptance and the TD rows win over it. D-6446 (Fable): T760 also owns `app/intake/src/routing.rs` for one additive change: a coverage reply told for a named linked job carries that job's ID in its outbox subject, so two uncovered jobs in one turn give two rows and an exact retry gives none. Existing callers, their keys, the consent sink and reply wording are unchanged, with a test for distinct jobs and for retry. Partial draft written ahead (ChatGPT IMPL-L, untested, on T736's): `docs/handoff/drafts/IMPL-L/T760.patch.txt`; a starting point, not proof."
   },
   {
    "id": "T761",
@@ -55103,7 +55205,10 @@
     "D-2303",
     "D-5888",
     "D-6404",
-    "D-6427"
+    "D-6427",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "budget": {
     "files": 3,
@@ -55158,7 +55263,10 @@
    "decisions": [
     "D-5255",
     "D-6225",
-    "D-6404"
+    "D-6404",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "budget": {
     "files": 3,
@@ -55350,7 +55458,10 @@
     "D-5848",
     "D-6037",
     "D-6101",
-    "D-6187"
+    "D-6187",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "budget": {
     "files": 6,
@@ -55472,7 +55583,10 @@
     "D-5995",
     "D-5997",
     "D-6221",
-    "D-6325"
+    "D-6325",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "budget": {
     "files": 14,
@@ -56696,7 +56810,10 @@
     "D-6101",
     "D-6223",
     "D-6325",
-    "D-6326"
+    "D-6326",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -57594,7 +57711,10 @@
     "D-6221",
     "D-6333",
     "D-6356",
-    "D-6406"
+    "D-6406",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -57665,7 +57785,10 @@
     "D-6165",
     "D-6221",
     "D-6333",
-    "D-6376"
+    "D-6376",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -57726,7 +57849,10 @@
     "D-5918",
     "D-6187",
     "D-6224",
-    "D-6333"
+    "D-6333",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -57796,7 +57922,10 @@
     "D-5918",
     "D-6187",
     "D-6224",
-    "D-6333"
+    "D-6333",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -58294,13 +58423,17 @@
     "D-6246",
     "D-6305",
     "D-6414",
-    "D-6434"
+    "D-6434",
+    "D-6239",
+    "D-6433",
+    "D-6440",
+    "D-6446"
    ],
    "cites": [],
    "budget": {
     "files": 8,
     "lines": 500,
-    "context_pct": 35
+    "context_pct": 43
    },
    "checks": [
     "Ci",
@@ -58309,7 +58442,7 @@
    ],
    "branch": "claude/task/T858-web-dispatch-questions",
    "prompt": "kit/prompts/T858.md",
-   "acceptance": "TD-INT-30's golden test passes in-process; every existing test passes unchanged; no new homeowner outbox rows after the code; one golden list per path (regular, urgent regular, emergency, night with SAFE); the photo and design markers are written once on a page result; two Opus review rounds. Every page reply during a page-warned hold leads with the INT-004 words; an under-13 page age stop forgets the session in the same transaction; a retried POST whose message_id was applied re-shows the current question from durable markers and stores nothing; after an under-13 stop a retry gets the fresh-chat start (D-6091, D-6101). D-6101 (Fable's ruling 1): The page re-ask after an unusable timing or choice reply calls order_dispatch's `timing_answer` decision (`order_dispatch.rs:1405`, inside `timing_answer`, `:1368`; an anchor-only correction of the ruling's `:1404`, a closing `};`), never a copy. `docs/handoff/drafts/T858.md` is an unrun implementation draft (DRAFTS-6, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6146: `photos::reshow` is at least `pub(crate)`, so T875's no-quotes LIST re-ask in `web_dispatch.rs` can call it. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-5/web_chat_order_steps.rs.txt`), and the overseer ran them on main (does not compile until the web-dispatch API lands; check names at claim; `docs/handoff/drafts/TESTS-5/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6305 (PF-NEXT8J, `docs/handoff/drafts/PF-NEXT8J/PF-NEXT8J-review.md`): I05: the draft's conflicting-consent case is an early-refusal control only; add a deterministic late failure after a marker or answer write and before commit (a test-only PostgreSQL trigger created by the test, as T906's TD-INT-65 triggers; no fault hook in product code), then prove the write is absent and the exact retry writes it once. A seam outside `owns` is a `PLAN GAP:`. D-6414: T858 also owns `tests/integration/tests/web_timing_safety.rs` (moved from T873): copy `docs/handoff/drafts/TESTS-8/web_timing_safety.rs.txt` there with every assertion unchanged; all its tests pass through `web_dispatch` once T858 wires the page steps (safety screen, SAFE, How soon, the night choice). D-6434 (Fable): T858 also owns `tests/integration/tests/web_dispatch_zip.rs` solely to import `HOW_SOON_TEMPLATE` and change each exact reply vector that ends a web turn on the coverage line from `[COUNT_MANY_TEMPLATE]` to `[COUNT_MANY_TEMPLATE, HOW_SOON_TEMPLATE]` (INT-030); no other assertion, case or helper in that file changes, and any other needed change is a `PLAN GAP:`. Replacing D-5989 #4's `PHOTO_SHOWN` clause: T858 marks `PHOTO_ASKED` and the design marker once on a successful page result and handles the page photo ask and skip; it never writes `PHOTO_SHOWN`, issues no photo link and takes no secret, and a stored photo not yet shown stays unshown and unconsumed for T859; the page entry's signature is unchanged. The emergency golden case may switch to a trade with an `emergency: true` bank question (plumbing); order and release-before-question assertions stay; bank and catalog are unchanged."
+   "acceptance": "TD-INT-30's golden test passes in-process; every existing test passes unchanged; no new homeowner outbox rows after the code; one golden list per path (regular, urgent regular, emergency, night with SAFE); the photo and design markers are written once on a page result; two Opus review rounds. Every page reply during a page-warned hold leads with the INT-004 words; an under-13 page age stop forgets the session in the same transaction; a retried POST whose message_id was applied re-shows the current question from durable markers and stores nothing; after an under-13 stop a retry gets the fresh-chat start (D-6091, D-6101). D-6101 (Fable's ruling 1): The page re-ask after an unusable timing or choice reply calls order_dispatch's `timing_answer` decision (`order_dispatch.rs:1405`, inside `timing_answer`, `:1368`; an anchor-only correction of the ruling's `:1404`, a closing `};`), never a copy. `docs/handoff/drafts/T858.md` is an unrun implementation draft (DRAFTS-6, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6146: `photos::reshow` is at least `pub(crate)`, so T875's no-quotes LIST re-ask in `web_dispatch.rs` can call it. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-5/web_chat_order_steps.rs.txt`), and the overseer ran them on main (does not compile until the web-dispatch API lands; check names at claim; `docs/handoff/drafts/TESTS-5/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6305 (PF-NEXT8J, `docs/handoff/drafts/PF-NEXT8J/PF-NEXT8J-review.md`): I05: the draft's conflicting-consent case is an early-refusal control only; add a deterministic late failure after a marker or answer write and before commit (a test-only PostgreSQL trigger created by the test, as T906's TD-INT-65 triggers; no fault hook in product code), then prove the write is absent and the exact retry writes it once. A seam outside `owns` is a `PLAN GAP:`. D-6414: T858 also owns `tests/integration/tests/web_timing_safety.rs` (moved from T873): copy `docs/handoff/drafts/TESTS-8/web_timing_safety.rs.txt` there with every assertion unchanged; all its tests pass through `web_dispatch` once T858 wires the page steps (safety screen, SAFE, How soon, the night choice). D-6434 (Fable): T858 also owns `tests/integration/tests/web_dispatch_zip.rs` solely to import `HOW_SOON_TEMPLATE` and change each exact reply vector that ends a web turn on the coverage line from `[COUNT_MANY_TEMPLATE]` to `[COUNT_MANY_TEMPLATE, HOW_SOON_TEMPLATE]` (INT-030); no other assertion, case or helper in that file changes, and any other needed change is a `PLAN GAP:`. Replacing D-5989 #4's `PHOTO_SHOWN` clause: T858 marks `PHOTO_ASKED` and the design marker once on a successful page result and handles the page photo ask and skip; it never writes `PHOTO_SHOWN`, issues no photo link and takes no secret, and a stored photo not yet shown stays unshown and unconsumed for T859; the page entry's signature is unchanged. The emergency golden case may switch to a trade with an `emergency: true` bank question (plumbing); order and release-before-question assertions stay; bank and catalog are unchanged. D-6440 (Fable): in `web_timing_safety.rs` the three page timing tests (how-soon and date, night zero, night many) open their request through `check_code_replay` with the original fake description and assert the replay returns the ZIP question; every existing assertion, expected value and the carrier-only fixture stays unchanged. D-6446: implementation draft written ahead (ChatGPT IMPL-K1e): `docs/handoff/drafts/IMPL-K/T858.patch.txt` (notes `NOTES-T858.md.txt`). The overseer applied it on main ee47c3b's parent with the PREREVIEW T864, IMPL-I T874 and IMPL-J T873 drafts and ran it against PostgreSQL 16: `web_chat_order_steps` 13/13, `web_timing_safety` 8/8, `web_dispatch_zip` 16/16 and 57 intake, web, order, photo, emergency and architecture test binaries pass (`docs/handoff/drafts/IMPL-K/run-results.txt`); not formatted, no clippy or review yet. Rebase it onto the landed T864, T874 and T873; a starting point, not proof."
   },
   {
    "id": "T859",
@@ -58374,13 +58507,16 @@
     "D-6221",
     "D-6246",
     "D-6325",
-    "D-6434"
+    "D-6434",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
     "files": 7,
     "lines": 500,
-    "context_pct": 33
+    "context_pct": 38
    },
    "checks": [
     "Ci",
@@ -58452,7 +58588,10 @@
     "D-6101",
     "D-6146",
     "D-6221",
-    "D-6325"
+    "D-6325",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -58787,7 +58926,10 @@
     "D-5848",
     "D-5997",
     "D-6223",
-    "D-6325"
+    "D-6325",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -59090,7 +59232,10 @@
     "D-6221",
     "D-6246",
     "D-6311",
-    "D-6413"
+    "D-6413",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -59288,7 +59433,10 @@
     "D-6101",
     "D-6146",
     "D-6221",
-    "D-6413"
+    "D-6413",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -59362,7 +59510,10 @@
     "D-6037",
     "D-6101",
     "D-6146",
-    "D-6221"
+    "D-6221",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -59427,7 +59578,10 @@
     "D-5848",
     "D-6038",
     "D-6158",
-    "D-6221"
+    "D-6221",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -59488,7 +59642,10 @@
     "D-6038",
     "D-6039",
     "D-6157",
-    "D-6221"
+    "D-6221",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -59553,7 +59710,10 @@
     "D-5997",
     "D-6223",
     "D-6325",
-    "D-6343"
+    "D-6343",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -59682,7 +59842,10 @@
     "D-6221",
     "D-6311",
     "D-6322",
-    "D-6323"
+    "D-6323",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -59762,7 +59925,10 @@
     "D-6039",
     "D-6101",
     "D-6221",
-    "D-6326"
+    "D-6326",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -59869,7 +60035,10 @@
     "D-6115",
     "D-6221",
     "D-6323",
-    "D-6376"
+    "D-6376",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -60561,7 +60730,8 @@
     "D-6239",
     "D-6343",
     "D-6356",
-    "D-6406"
+    "D-6406",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -60616,7 +60786,10 @@
     "D-6209",
     "D-6240",
     "D-6343",
-    "D-6356"
+    "D-6356",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -60832,7 +61005,10 @@
     "D-6102",
     "D-6104",
     "D-6209",
-    "D-6311"
+    "D-6311",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -60897,7 +61073,10 @@
     "D-6102",
     "D-6104",
     "D-6209",
-    "D-6305"
+    "D-6305",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -61104,7 +61283,10 @@
     "D-6223",
     "D-6311",
     "D-6323",
-    "D-6325"
+    "D-6325",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -61988,7 +62170,8 @@
     "D-6186",
     "D-6215",
     "D-6237",
-    "D-6239"
+    "D-6239",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -62315,7 +62498,8 @@
     "D-6325",
     "D-6333",
     "D-6342",
-    "D-6404"
+    "D-6404",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -63576,7 +63760,8 @@
     "D-6304",
     "D-4897",
     "D-5017",
-    "D-6239"
+    "D-6239",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -63687,7 +63872,8 @@
     "D-056",
     "D-4897",
     "D-6239",
-    "D-6342"
+    "D-6342",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -63782,7 +63968,8 @@
     "D-244",
     "D-493",
     "D-3074",
-    "D-6239"
+    "D-6239",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -63879,7 +64066,8 @@
     "D-1839",
     "D-2152",
     "D-6194",
-    "D-6239"
+    "D-6239",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -63992,7 +64180,8 @@
     "D-6304",
     "D-3189",
     "D-4765",
-    "D-6239"
+    "D-6239",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -64112,7 +64301,8 @@
     "D-6325",
     "D-6333",
     "D-6342",
-    "D-6404"
+    "D-6404",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -64205,7 +64395,8 @@
     "D-1799",
     "D-5553",
     "D-5647",
-    "D-6239"
+    "D-6239",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -64300,7 +64491,8 @@
     "D-6325",
     "D-6333",
     "D-6342",
-    "D-6404"
+    "D-6404",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -64412,7 +64604,7 @@
    "budget": {
     "files": 8,
     "lines": 440,
-    "context_pct": 44
+    "context_pct": 46
    },
    "checks": [
     "Ci",
@@ -64477,7 +64669,8 @@
    "decisions": [
     "D-6304",
     "D-3155",
-    "D-6239"
+    "D-6239",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -64552,7 +64745,8 @@
    "tests": [],
    "decisions": [
     "D-6304",
-    "D-6239"
+    "D-6239",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -64662,7 +64856,10 @@
    "decisions": [
     "D-6304",
     "D-6305",
-    "D-6021"
+    "D-6021",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -64775,7 +64972,10 @@
     "D-6333",
     "D-6340",
     "D-6356",
-    "D-6406"
+    "D-6406",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -64891,7 +65091,10 @@
     "D-6333",
     "D-6340",
     "D-6341",
-    "D-6415"
+    "D-6415",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -64945,7 +65148,10 @@
     "D-6333",
     "D-6340",
     "D-6356",
-    "D-6406"
+    "D-6406",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -65001,7 +65207,10 @@
     "D-6333",
     "D-6340",
     "D-6341",
-    "D-6370"
+    "D-6370",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -65063,7 +65272,10 @@
     "D-6334",
     "D-6355",
     "D-6363",
-    "D-6406"
+    "D-6406",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -65129,7 +65341,10 @@
    "tests": [],
    "decisions": [
     "D-6334",
-    "D-6355"
+    "D-6355",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -65186,7 +65401,10 @@
    ],
    "decisions": [
     "D-6334",
-    "D-6355"
+    "D-6355",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {
@@ -65245,7 +65463,10 @@
    ],
    "decisions": [
     "D-6334",
-    "D-6355"
+    "D-6355",
+    "D-6239",
+    "D-6433",
+    "D-6440"
    ],
    "cites": [],
    "budget": {

@@ -1,0 +1,62 @@
+# T858 — implementation draft / verification blocked
+
+**Status: not ready to merge.** Patch delivered for overseer verification; the required Rust and PostgreSQL checks could not run in this environment. No passing runtime or compilation result is claimed. Independent Opus review rounds were not performed.
+
+## Scope and implementation
+
+- `app/intake/src/web_dispatch.rs`: authorize and lock the request, run page screening/SAFE and age stops, prefix held replies, use durable per-message application markers and a rollback-only re-show savepoint. Replay of an initial safety warning uses the prerequisite page screen.
+- `app/intake/src/order_dispatch.rs`: shared timing, choice and bank decisions through the page/text sink seam; progress from coverage to How soon, day/night, questions, photos and last-question handling. Existing text path retained.
+- `app/intake/src/photos.rs`: page photo ask, skip, design path and re-show, using existing wording/markers; no upload link, secret or PHOTO_SHOWN write.
+- `app/intake/src/web_chat.rs`: expose existing exact-session forget helper internally; reuse it within the page transaction.
+- `tests/integration/tests/web_chat_order_steps.rs`, `web_timing_safety.rs`: ahead-written tests plus permitted setup corrections and late-failure proof.
+- `tests/integration/tests/web_dispatch_zip.rs`: only the approved template import and three exact expected-vector extensions.
+- Shared documentation: `app/intake/CLAUDE.md`, `app/intake/NOTES.md`, `docs/architecture.md` section 2. `conversation.rs` unchanged (T874 supplies the age helper). No migrations, SQLx metadata, new runtime SQL in application code, new customer templates, or external calls.
+
+## Budget
+
+Seven of eight owned files changed. Git diff totals count all new files; the approved D-6239/D-6440 exemption is calculated by diffing each test against its original draft. Non-ahead-written diff: 287 added/deleted lines including six shared-doc lines. TESTS-5 delta 53 additions + 11 deletions; TESTS-8 delta 8 additions + 3 deletions. Total counted **362 / 500** including shared docs (356 owned). Unchanged draft lines excluded, not the modified setup or new test.
+
+## Actual verification
+
+Fresh verification copy extracted from the supplied ZIP. Applied prerequisites in the specified sequence:
+
+1. `git apply --exclude=app/intake/CLAUDE.md docs/handoff/drafts/PREREVIEW/T864.patch.txt`
+2. `git apply --exclude=app/intake/CLAUDE.md --exclude=app/intake/NOTES.md docs/handoff/drafts/IMPL-I/T874.patch.txt`
+3. `git apply --exclude=app/intake/CLAUDE.md --exclude=docs/architecture.md docs/handoff/drafts/IMPL-J/T873.patch.txt`
+
+All three applied successfully. `git diff --check` on the implementation tree passed. `git apply --check` of T858.patch on the fresh exact-prerequisite tree exited 0. The implementation worktree originally used additional shared-document exclusions; the final patch was verified against the exact owner-directed prerequisites, not just that worktree.
+
+Each of the following commands was attempted and exited 127 (`cargo: command not found`):
+
+- `cargo test -p askhava-integration --test web_chat_order_steps`
+- `cargo test -p askhava-integration --test web_timing_safety`
+- `cargo test -p askhava-integration --test web_dispatch_zip`
+
+Cargo, rustfmt and psql were not found. Before/after runtime comparison, cargo fmt, Clippy, full workspace tests, smoke, prehandin, Ally, code-doc scanner and two independent Opus reviews were not run. Compile correctness, formatting, coverage and all behavior below remain unverified. Do not mark done.
+
+Prior red-before evidence (supplied reports, not a new execution): TESTS-5/run-results-on-main.txt records the T858/T864 integration tests did not compile on main 4f1ea11 before the web-dispatch API; TESTS-8/run-results-on-main.txt records timing tests did not compile on main e23a03de because web_dispatch was missing. No fresh red-before run was possible.
+
+## Test intent / predicted behavior (not observed)
+
+- `td_int_30_regular_runs_the_web_column_in_order`, urgent regular, emergency, night with SAFE, design, any-swap: TD-INT-30 / INT-030, INT-006, INT-033, INT-039, INT-045, INT-046, INT-027. Ordered replies and durable markers, emergency release, no homeowner outbox growth. Expected to pass subject to compiler and fixture verification.
+- `page_hold_every_reply_starts_with_the_int_004_words`: INT-004/005, warning and photo re-show. `page_under_13_stop_forgets_the_session_in_the_turn`, `page_under_18_stop_keeps_the_session`: INT-038/PRIV-007, close/forget distinction. `page_retry_reshows_the_current_question_and_stores_nothing`: INT-043, D-6091. `page_failed_render_rolls_back_and_asks_once`: early conflicting-consent refusal. `page_late_failure_rolls_back_answer_and_photo_marker`: D-6305, final marker insertion fails via test-only trigger, earlier writes rolled back, exact retry writes once; no new homeowner outbox. `page_unusable_timing_or_choice_reply_asks_again`: D-6101, shared timing decision.
+- `page_keyword_hold_and_safe`, `page_beep_answers`, `page_wrong_session_rolls_back`, `first_carrier_web_only_safety_then_consent`, `page_hold_blocks_text_warning`: INT-004/005, INT-043, safety and authorization controls. `page_how_soon_and_date`, `page_night_zero`, `page_night_many`: INT-030/033, page timing, night coverage and no homeowner SMS. All expected behavior is a prediction only.
+- `web_dispatch_zip`: INT-030 extension of exact coverage vectors, with the other assertions intact.
+
+## Ahead-written setup corrections / self-review
+
+- Timing fixtures for three page timing cases open via `check_code_replay` using the original fake description; assert ZIP returned. Carrier-only fixture retained. This follows the fourth owner update, not a change to existing expectations.
+- Emergency golden fixture uses plumbing with an emergency-enabled shut-off bank question; retains release-before-questions and order assertions. The regular fixture is unchanged. Hold setup drives the regular choice after SAFE before expecting a trade question; an assertion on the actual trade question is added.
+- Added deterministic late-failure trigger test because conflicting consent alone cannot prove rollback after a write. No production fault hook.
+- Reused existing `page_reply` authorization, `screen_for_page`, `models::page_warned`, `stop_if_under_18_for_page`, `forget_session`, `timing_answer`, `bank_turn`, photo body/markers, page last-question helper. No direct consent/money bypass, no contact disclosure or upload secret.
+- Static self-review identified the risk of a separate timing decision, a page link or PHOTO_SHOWN write, late retry side effects, a hold-age reply losing its warning, and inadvertently switching the existing served text route. Patch shares the timing decision, omits the link/PHOTO_SHOWN, rolls back re-show changes, prefixes the warning before age purge, and retains the served route. This is one author's static review, not independent Opus review or test evidence.
+
+## Scope boundary / remaining proof
+
+T858's in-process page API is wired. The served post-code switch is explicitly retained for T801 in the T864 prerequisite (`docs/handoff/drafts/PREREVIEW/T864.patch.txt:971`, architecture candidate). The existing `tests/integration/tests/web_chat.rs:552` assertion for `ChatAnswer::Texted` is not changed. The in-process age test checks fresh chat start; the actual served HTTP POST retry/fresh-start behavior remains unverified. If the owner requires this served-route proof in T858 rather than T801/T533, a plan ownership ruling is needed: the existing served path and its unowned integration test would need coordinated updates. Do not treat this patch as end-to-end proof. No demonstrated new assertion conflict from an executed suite; runtime blockers are ordinary unverified work, not a claimed proven PLAN GAP.
+
+## Candidate decision text (docs/decisions.md omitted)
+
+T858 candidate (number to be assigned by runner): Build on T864's transport-neutral ZIP/trade seam, T873's page safety and timing, T874's page age stop and last question. Extend verified in-process page dispatch with the existing timing and question decisions. Use existing answer storage for per-message applied markers, never store rendered replies; re-show current question under rollback-only savepoint. Keep screen, age close/purge, exact-session forget, answer and page markers in one transaction. For D-6434 photo ask/skip, write PHOTO_ASKED and design markers but never PHOTO_SHOWN; leave unshown stored photos untouched for T859. Keep text route unchanged pending T801. Retain owner-authorized test setup corrections and add late failure proof per D-6305. D-6239/D-6440 draft line exemption applied. The actual decisions file and other omitted plan sources cannot be checked: can't tell. No reserved decision number invented.
+
+PROGRESS.md handoff: T858 draft implements shared in-process page sequencing and retry/age/hold handling; exact-prerequisite patch application checked, required Rust/PostgreSQL gates blocked by missing toolchain; needs overseer testing and review.
