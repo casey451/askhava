@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-02T17:39:44Z by runner 934c366b7c48 (manual).
+Updated 2026-12-02T17:48:07Z by runner 934c366b7c48 (manual).
 
 **Building: T935 in progress since 17:30Z; 754 of 920 done; week 80% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-02T17:39:44Z by runner 934c366b7c48 (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T935 claimed 17:30Z, lease until 20:32Z
 - **Week:** 80% used, 34.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:32Z, 7 min before this update
+- **Last run:** 17:40Z, 7 min before this update
 - **Keeper:** last ran 17:23Z, next wake 17:43Z
 
 ## Needs attention
@@ -63,7 +63,6 @@ Checks: failure, Lint and slow tests: success, Python: success, Coverage: succes
 | T849 | server: the e2e web binary serves J1/J2 business time from t | done | 9 | 77 min | 20:23Z | PLAN GAP: tests/e2e/j3.ts:323-325 (owned by T118, T841, T847, T890; not T849) takes `mark` from the database's real time |
 | T916 | Server: validate and persist optional Google/Yelp review lin | done | 1 | 94 min | 18:53Z |  |
 | T920 | e2e harness: a fake business sending number for the keyed we | done | 1 | 59 min | 18:22Z |  |
-| T824 | intake: "Close which?" expires 24 hours after it was asked | done | 1 | 73 min | 17:47Z |  |
 
 ### Plan and harness merges on main
 - 04:27Z Plan: IMPL-D parts 2-3 pointers (D-6376); T932 close-on-drop lock guard (D-6377) (#1691)
@@ -77,7 +76,6 @@ Checks: failure, Lint and slow tests: success, Python: success, Coverage: succes
 - 22:01Z Plan: DRAFTS-20 pointers (D-6326) (#1667)
 - 20:03Z Plan: PF-NEXT8L, T863 widened, migrations renumbered, DRAFTS-19 (D-6325) (#1665)
 - 19:55Z Plan: T862 a5 (D-6322); Gate C tasks, CI speed, DRAFTS-18 (D-6323); four lanes (D-6324) (#1663)
-- 17:45Z Plan: T849 a9 (D-6303); TESTS-CALLS and review rulings (D-6304); PF-NEXT8J (D-6305); PF-NEXT8K (D-6311) (#1656)
 
 ## Progress (requirements verified)
 
