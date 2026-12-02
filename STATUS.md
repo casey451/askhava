@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T14:11:26Z by runner d266c9e0fe5d (actions).
+Updated 2026-12-02T14:13:51Z by runner 7608aaf7367e (actions).
 
 **Building: T924 in progress since 14:07Z; 753 of 920 done; week 79% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 753 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T924 claimed 14:07Z, lease until 17:07Z; lane 2: T926 claimed 13:22Z, lease until 17:11Z
+- **Lane:** lane 1: T924 claimed 14:07Z, lease until 17:13Z; lane 2: T926 claimed 13:22Z, lease until 17:11Z
 - **Week:** 79% used, 35.1M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 14:10Z, 0 min before this update
+- **Last run:** 14:11Z, 2 min before this update
 - **Keeper:** last ran 13:58Z, next wake 17:00Z
 
 ## Needs attention
@@ -63,7 +63,7 @@ Updated 2026-12-02T14:11:26Z by runner d266c9e0fe5d (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
-**Tasks merged (throughput only):** 753 of 910
+**Tasks merged (throughput only):** 753 of 920
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -106,7 +106,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T924 (lease until 2026-12-02T17:07:01Z)
+- T924 (lease until 2026-12-02T17:13:50Z)
 - lane 2: T926 (lease until 2026-12-02T17:11:26Z)
 
 ## Last usage reading
