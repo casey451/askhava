@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T19:51:30Z by runner 1a1a8ac5c51a (actions).
+Updated 2026-12-02T19:56:53Z by runner 1a1a8ac5c51a (actions).
 
 **Building: T877 in progress since 19:14Z; 755 of 920 done; week 81% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 755 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T877 claimed 19:14Z, lease until 22:37Z; lane 3: T746 claimed 18:43Z, lease until 22:47Z
-- **Week:** 81% used, 30.4M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 19:47Z, 4 min before this update
+- **Lane:** lane 1: T877 claimed 19:14Z, lease until 22:37Z; lane 2: T864 claimed 19:56Z, lease until 22:56Z; lane 3: T746 claimed 18:43Z, lease until 22:47Z
+- **Week:** 81% used, 29.8M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
+- **Last run:** 19:51Z, 5 min before this update
 - **Keeper:** last ran 19:14Z, next wake 19:34Z
 
 ## Needs attention
@@ -75,7 +75,6 @@ Checks: failure, Lint and slow tests: success, Python: success, Coverage: succes
 - 01:24Z Plan: PLAN-D21-FINAL, cleanup before audits and sentinel split (D-6334) (#1678)
 - 22:01Z Plan: DRAFTS-20 pointers (D-6326) (#1667)
 - 20:03Z Plan: PF-NEXT8L, T863 widened, migrations renumbered, DRAFTS-19 (D-6325) (#1665)
-- 19:55Z Plan: T862 a5 (D-6322); Gate C tasks, CI speed, DRAFTS-18 (D-6323); four lanes (D-6324) (#1663)
 
 ## Progress (requirements verified)
 
@@ -108,7 +107,7 @@ Checks: failure, Lint and slow tests: success, Python: success, Coverage: succes
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-02T19:13:39Z (week)): week: 163.6M used, 30.4M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-17T22:15:12Z.
+- Pacing (session_reading 2026-12-02T19:13:39Z (week)): week: 164.2M used, 29.8M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-18T00:08:13Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -124,6 +123,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T877 (lease until 2026-12-02T22:37:47Z)
+- lane 2: T864 (lease until 2026-12-02T22:56:34Z)
 - lane 3: T746 (lease until 2026-12-02T22:47:16Z)
 
 ## Last usage reading
