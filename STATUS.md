@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-02T23:02:18Z by runner 438e04404899 (manual).
+Updated 2026-12-02T23:03:03Z by runner 895f240b0b76 (actions).
 
 **Building: T880 in progress since 22:59Z; 759 of 920 done; week 83% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 759 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T880 claimed 22:59Z, lease until 01:59Z; lane 2: T850 claimed 22:58Z, lease until 01:58Z; lane 3: T936 claimed 21:40Z, lease until 02:00Z
+- **Lane:** lane 1: T880 claimed 22:59Z, lease until 02:03Z; lane 2: T850 claimed 22:58Z, lease until 01:58Z; lane 3: T936 claimed 21:40Z, lease until 02:00Z
 - **Week:** 83% used, 27.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:00Z, 1 min before this update
+- **Last run:** 23:02Z, 0 min before this update
 - **Keeper:** last ran 22:51Z, next wake 23:11Z
 
 ## Needs attention
@@ -122,7 +122,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T880 (lease until 2026-12-03T01:59:25Z)
+- T880 (lease until 2026-12-03T02:03:02Z)
 - lane 2: T850 (lease until 2026-12-03T01:58:23Z)
 - lane 3: T936 (lease until 2026-12-03T02:00:31Z)
 
