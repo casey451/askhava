@@ -130207,6 +130207,11 @@
      "at": "2026-12-02T01:36:18Z",
      "attempt": 1,
      "note": "T891 review: tests pass, running portal-clock mutation"
+    },
+    {
+     "at": "2026-12-02T02:02:53Z",
+     "attempt": 1,
+     "note": "smoke_red on architecture_migrations; done: worker+review; next: fix round; tests: smoke red; turns: 2"
     }
    ]
   },
@@ -146839,7 +146844,7 @@
    }
   }
  },
- "updated_at": "2026-12-02T02:02:32Z",
+ "updated_at": "2026-12-02T02:02:53Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -146937,7 +146942,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "5b490b9875f97507f56ad79e8e4c11b8fa7d88c2",
+ "runner_sha": "c0cbb5f2762687272d7668c8da247208dbf5f79f",
  "starter": "actions",
  "smoke_runs": [
   {
