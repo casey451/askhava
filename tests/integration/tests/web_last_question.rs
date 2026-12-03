@@ -7,7 +7,7 @@ use askhava_intake::api::{
     ChatError, ChatIn, ChatSettings, Checked, CodeStep, IntakeError, JobStart, Opened, Taken,
     TextIn, ask_last_question_for_page, ask_name_address, ask_name_address_for_page, begin_job,
     chat_contact, chat_message, check_code, name_address_open, send_code, start_chat,
-    stop_if_under_18_for_page, take_name_address,
+    stop_if_under_18, stop_if_under_18_for_page, take_name_address,
 };
 use askhava_messaging::api::Language;
 use askhava_privacy::api::Vault;
@@ -615,5 +615,29 @@ async fn text_name_address_refuses_other_contact_and_waits_for_area(pool: PgPool
         Err(IntakeError::UnknownRequest)
     ));
     assert_eq!(markers(&mut db, request).await, 0);
+    assert_eq!(outbox(&mut db).await, before);
+}
+
+/// INT-038: the text stop, unchanged in signature, refuses an unknown request and never reopens a closed one.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn text_stop_refuses_unknown_and_closed_requests(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (request, session, contact) = web(&mut db, 25).await;
+    let (job, before) = asked(&mut db, (request, session, contact)).await;
+    let msg = text_in(contact, "I'm 13");
+    assert!(matches!(
+        stop_if_under_18(&mut db, &secret(), &msg, Uuid::new_v4(), true).await,
+        Err(IntakeError::UnknownRequest)
+    ));
+    assert_intact(&mut db, request, contact, job).await;
+    stop_if_under_18_for_page(&mut db, session, &msg, request, true)
+        .await
+        .expect("stop")
+        .expect("closed");
+    let again = stop_if_under_18(&mut db, &secret(), &child(contact), request, true)
+        .await
+        .expect("closed");
+    assert!(again.is_none());
+    stopped(&mut db, request, job).await;
     assert_eq!(outbox(&mut db).await, before);
 }
