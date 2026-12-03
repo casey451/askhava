@@ -18,13 +18,13 @@
 //! (CON-012, JOB-020, D-005), marks the live jobs paused by the homeowner on a sole-word CANCEL or
 //! CANCELAR (CON-029) and enqueues [`OPTED_OUT_LIVE_KIND`] for the CON-028 notice (D-129, D-372).
 
-use askhava_core::api::{NewTask, enqueue as enqueue_task};
+use askhava_core::api::{Claimed, HandlerError, NewTask, enqueue as enqueue_task};
 use askhava_jobs::api::{current, mark_emergency};
 use askhava_messaging::api::{
-    Detected, Exemption, Language, NewText, Relation, detect_opt_out, enqueue, enqueue_exempt,
-    render,
+    CALL_BACK_ALERT, Detected, Exemption, Language, NewText, Relation, detect_opt_out, enqueue,
+    enqueue_exempt, render,
 };
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
+use askhava_ops::api::{Actor, AuditEntry, Change, Severity, audit, raise_alert_once};
 use askhava_picks::api::{
     PicksError, TextPickDone, TextPickIn, terms_line, text_pick, withdraw_paused,
 };
@@ -32,14 +32,16 @@ use jiff::Timestamp;
 use secrecy::SecretString;
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
-use sqlx::{Connection, PgConnection};
+use sqlx::{Connection, PgConnection, PgPool};
 
-use crate::consent_guard::{TextKind, request_text};
+use crate::consent_guard::{Delivery, TextKind, request_text};
 use crate::conversation::{BUSINESS_SIGNUP_TEMPLATE, shows_business_intent};
 use crate::emergency::{self, Check, Choice, Hazard, Urgency, beep_is_alarm, is_safe_reply};
 use crate::emergency_count;
+use crate::handlers::{PageReply, page_reply};
 use crate::models::{
     self, ConsentRecordRow, EmergencyEventRow, IntakeError, NewAcceptance, TermsAcceptanceRow,
+    Warned,
 };
 use crate::rules::{
     CONSENT_CALL_TEMPLATE, CONSENT_TEMPLATE, DISCLOSURE_TEMPLATE, Inbound, Plan, SAFETY_TEMPLATE,
@@ -94,7 +96,8 @@ pub struct Handled {
 pub enum Screened {
     /// Nothing on the list.
     Clear,
-    /// A 911-list match: the INT-004 text is queued and cards wait for SAFE (INT-004, INT-005).
+    /// A 911-list match: the INT-004 warning is issued (by text, on the page, or refused and the
+    /// call-back alert raised, D-5989) and cards wait for SAFE (INT-004, INT-005).
     Matched(Hazard),
     /// A smoke or CO alarm said only to beep: the INT-037 question is queued.
     BeepAsked,
@@ -140,12 +143,32 @@ enum Via {
     Chat,
 }
 
-/// One message being handled, with what the 911-list screen found.
+/// Where a step's words go (D-5989): queued as texts, or shown on the web chat page of a chat
+/// session, through `handlers::page_reply` (no outbox or email row, TXT-034, D-5997).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Out {
+    /// Queued in the outbox, as before.
+    Text,
+    /// Shown on the page of this web chat session.
+    Page(Uuid),
+}
+
+/// One reply a step made: a queued text or words for the page (D-5989).
+enum Said {
+    Text(Queued),
+    Page(PageReply),
+}
+
+/// One message being handled, with what the 911-list screen found, where its replies go and the
+/// guard kind of its INT-004 text (D-6101: `CarrierSafety` only from [`first_text_in`] and
+/// [`open_request`], `Request` otherwise).
 struct Step<'s, 'm> {
     secret: &'s SecretString,
     msg: &'s TextIn<'m>,
     settings: Settings,
     check: Check,
+    out: Out,
+    safety: TextKind,
 }
 
 /// The screen and first reply (INT-002, INT-003, CON-001, D-008): the 911-list stem match runs
@@ -180,6 +203,8 @@ async fn handle(
         msg,
         settings,
         check,
+        out: Out::Text,
+        safety: TextKind::Request,
     };
     if open.is_none() && check == Check::Clear && shows_business_intent(msg.inbound.words) {
         return business_reply(db, &step).await;
@@ -230,6 +255,8 @@ async fn consent_sent(
 /// and the record checked again, so of two racing first texts only one queues the consent text
 /// (under this text's ID, after the INT-004 text on a 911-list match) and gets the `sms` record
 /// [`receive_answer`] appends; then the text goes on as a reply. The loser is a plain reply.
+/// Its INT-004 text (a match, or alarm answer 2 to an INT-037 question) is screened before the
+/// `sms` record exists, so it asks the guard as `TextKind::CarrierSafety` (D-5989, D-6101).
 async fn first_text_in(
     tx: &mut PgConnection,
     step: &Step<'_, '_>,
@@ -243,6 +270,10 @@ async fn first_text_in(
     if models::sms_consented(tx, id).await? {
         return screen_reply(tx, step, id, then).await;
     }
+    let step = &Step {
+        safety: TextKind::CarrierSafety,
+        ..*step
+    };
     let consent = plan(false, inbound, step.settings);
     let (template, language) = consent_of(&consent);
     let matched = matches!(step.check, Check::Match(_));
@@ -361,12 +392,7 @@ pub(crate) async fn consent_on_first_reply(
         ..msg.inbound
     };
     let (template, language) = consent_of(&plan(false, &inbound, settings));
-    let step = Step {
-        secret,
-        msg,
-        settings,
-        check: Check::Clear,
-    };
+    let step = plain_step(secret, msg, settings);
     request_text(tx, Some(id), TextKind::CarrierConsent).await?;
     let queued = queue(tx, &step, (template, language), &[id, msg.inbox_id], &[]).await?;
     record_sms(tx, queued.template, (id, msg), settings).await?;
@@ -453,8 +479,13 @@ async fn open_request(
         texts.push(queue_as(tx, step, (template, language), (&subject, &[]), reply).await?);
     }
     let screened = match step.check {
-        Check::Match(hazard) => record_match(tx, step, id, hazard).await?,
-        Check::BeepQuestion => ask_beep(tx, step, id, language, &mut texts).await?,
+        Check::Match(hazard) => record_match(tx, step, id, hazard, Warned::Text).await?,
+        Check::BeepQuestion => {
+            let mut said = Vec::new();
+            let asked = ask_beep(tx, step, id, language, &mut said).await?;
+            texts.extend(queued(said));
+            asked
+        }
         Check::Clear => Screened::Clear,
     };
     audit_action(tx, Actor::Homeowner(homeowner), "intake.consent_sent", id).await?;
@@ -510,62 +541,195 @@ async fn queue_as(
     })
 }
 
-/// Records a 911-list match whose INT-004 text was queued now: the event (the SAFE hold,
-/// INT-005) and its audit row (JOB-005, IDs only).
+/// Renders one reply to the message's sender in request `conversation` under the subject
+/// `[conversation, inbox]` (TXT-011): queued as a text, or for the page through
+/// `handlers::page_reply`, which shows it only on this session's web request (D-5989).
+async fn say(
+    tx: &mut PgConnection,
+    step: &Step<'_, '_>,
+    conversation: Uuid,
+    text: (&'static str, Language),
+    values: &[(&str, &str)],
+) -> Result<Said, IntakeError> {
+    let subject = [conversation, step.msg.inbox_id];
+    let Out::Page(session) = step.out else {
+        return Ok(Said::Text(queue(tx, step, text, &subject, values).await?));
+    };
+    let body = render(
+        text.0,
+        text.1,
+        step.settings.spanish_conversations_on,
+        values,
+    )
+    .map_err(|_| IntakeError::Template)?
+    .body;
+    let ids = (conversation, session);
+    Ok(Said::Page(page_reply(tx, ids, (text.0, body)).await?))
+}
+
+/// The queued texts of `said`, in order.
+fn queued(said: Vec<Said>) -> Vec<Queued> {
+    said.into_iter()
+        .filter_map(|s| match s {
+            Said::Text(q) => Some(q),
+            Said::Page(_) => None,
+        })
+        .collect()
+}
+
+/// The page replies of `said`, in order.
+fn shown(said: Vec<Said>) -> Vec<PageReply> {
+    said.into_iter()
+        .filter_map(|s| match s {
+            Said::Page(p) => Some(p),
+            Said::Text(_) => None,
+        })
+        .collect()
+}
+
+/// Records a 911-list match that starts a SAFE hold (INT-004, INT-005): the event, stamped now
+/// with how the INT-004 warning went (`warned`, D-5989), and its audit row (JOB-005, IDs only);
+/// a hold whose text the guard refused (`Warned::None`) also raises the call-back alert.
 async fn record_match(
     tx: &mut PgConnection,
     step: &Step<'_, '_>,
     conversation: Uuid,
     hazard: Hazard,
+    warned: Warned,
 ) -> Result<Screened, IntakeError> {
-    let at = step.msg.received_at;
-    let ids = (conversation, step.msg.inbox_id);
-    models::insert_event(tx, ids, hazard.code(), Some(at), at).await?;
-    audit_action(tx, Actor::System, "intake.emergency_matched", conversation).await?;
+    let msg = step.msg;
+    let hold = (conversation, msg.inbox_id, msg.contact);
+    start_hold(tx, hold, (hazard.code(), warned), msg.received_at).await?;
     Ok(Screened::Matched(hazard))
 }
 
-/// Queues the INT-037 question in the request's language and records that it was asked.
+/// INT-004, INT-005, TXT-023 (D-5989, D-5997, D-6101): starts the SAFE hold of inbound text
+/// `inbox` in `conversation`: the event stamped at `at` with `warned`, the
+/// `intake.emergency_matched` audit row and, for `Warned::None`, the High call-back alert on her
+/// contact ([`call_back`]); `order_dispatch`'s gas or burning answer shares it.
+pub(crate) async fn start_hold(
+    tx: &mut PgConnection,
+    (conversation, inbox, contact): (Uuid, Uuid, Uuid),
+    (matched, warned): (&str, Warned),
+    at: Timestamp,
+) -> Result<(), IntakeError> {
+    models::insert_event(tx, (conversation, inbox), matched, Some((at, warned)), at).await?;
+    audit_action(tx, Actor::System, "intake.emergency_matched", conversation).await?;
+    if warned == Warned::None {
+        call_back(tx, (contact, inbox), at).await?;
+    }
+    Ok(())
+}
+
+/// The `core.task` kind that raises the call-back alert of a refused INT-004 text again when
+/// raising it with the hold failed (TXT-023, D-5989, D-6101); payload `{"inbox": <event inbox>}`.
+pub const SAFETY_CALL_BACK_KIND: &str = "intake.safety_call_back";
+
+/// TXT-023, D-5989, D-6101: raises the High [`CALL_BACK_ALERT`] on her contact once
+/// (`ops::api::raise_alert_once`) in a savepoint; when that fails only the savepoint rolls back,
+/// one fixed line with the event's inbox ID is logged and one [`SAFETY_CALL_BACK_KIND`] task,
+/// keyed by that inbox ID, is queued in the hold's transaction so the queue retries it.
+async fn call_back(
+    tx: &mut PgConnection,
+    (contact, inbox): (Uuid, Uuid),
+    at: Timestamp,
+) -> Result<(), IntakeError> {
+    let mut sp = tx.begin().await.map_err(|_| IntakeError::Database)?;
+    let subject = ("privacy.contact", contact);
+    if raise_alert_once(&mut sp, CALL_BACK_ALERT, Severity::High, subject)
+        .await
+        .is_ok()
+    {
+        return sp.commit().await.map_err(|_| IntakeError::Database);
+    }
+    sp.rollback().await.map_err(|_| IntakeError::Database)?;
+    tracing::warn!(%inbox, "intake: a refused 911 text's call-back alert failed; retry queued");
+    let payload = serde_json::json!({ "inbox": inbox });
+    let mut task = NewTask::new(SAFETY_CALL_BACK_KIND, payload, at);
+    task.dedupe_key = Some(format!("{SAFETY_CALL_BACK_KIND}.{inbox}"));
+    enqueue_task(tx, &task)
+        .await
+        .map(|_| ())
+        .map_err(|_| IntakeError::Database)
+}
+
+/// The [`SAFETY_CALL_BACK_KIND`] handler (TXT-023, D-6101): raises the High call-back alert on
+/// the contact of the request whose hold is the payload's inbox ID, once per open alert.
+///
+/// # Errors
+///
+/// [`HandlerError`] for a bad payload, an unknown hold or a failed raise (the queue retries).
+pub async fn run_safety_call_back(pool: PgPool, task: Claimed) -> Result<(), HandlerError> {
+    const FAILED: HandlerError = HandlerError("safety call-back alert not raised");
+    let inbox = task
+        .payload
+        .get("inbox")
+        .and_then(serde_json::Value::as_str);
+    let inbox = inbox
+        .and_then(|v| Uuid::parse_str(v).ok())
+        .ok_or(HandlerError("bad safety call-back payload"))?;
+    let mut db = pool.acquire().await.map_err(|_| FAILED)?;
+    let contact = models::event_contact(&mut db, inbox)
+        .await
+        .map_err(|_| FAILED)?;
+    let subject = ("privacy.contact", contact.ok_or(FAILED)?);
+    raise_alert_once(&mut db, CALL_BACK_ALERT, Severity::High, subject)
+        .await
+        .map(|_| ())
+        .map_err(|_| FAILED)
+}
+
+/// Asks the INT-037 question in the request's language (as a text or on the page) and records
+/// that it was asked (the `beep_question` event, no hold).
 async fn ask_beep(
     tx: &mut PgConnection,
     step: &Step<'_, '_>,
     conversation: Uuid,
     language: Language,
-    texts: &mut Vec<Queued>,
+    said: &mut Vec<Said>,
 ) -> Result<Screened, IntakeError> {
-    let subject = [conversation, step.msg.inbox_id];
-    texts.push(queue(tx, step, (BEEP_TEMPLATE, language), &subject, &[]).await?);
+    said.push(say(tx, step, conversation, (BEEP_TEMPLATE, language), &[]).await?);
     let at = step.msg.received_at;
     let ids = (conversation, step.msg.inbox_id);
     models::insert_event(tx, ids, BEEP_EVENT, None, at).await?;
     Ok(Screened::BeepAsked)
 }
 
-/// Screens a reply in open request `id` (INT-002, INT-025, INT-037): a 911-list match queues the
-/// INT-004 text (in the message's language; its Spanish stays on); a beeping alarm gets the
+/// Screens a reply in open request `id` (INT-002, INT-025, INT-037): a 911-list match issues the
+/// INT-004 warning (in the message's language; its Spanish stays on); a beeping alarm gets the
 /// INT-037 question; the safe reply ends a waiting SAFE hold; the answer to an open INT-037
-/// question is stored, and answer 2 sends the INT-004 text and holds the cards.
+/// question is stored, and answer 2 issues the INT-004 warning and holds the cards.
 async fn screen_reply(
     tx: &mut PgConnection,
     step: &Step<'_, '_>,
     id: Uuid,
     then: Then,
 ) -> Result<Handled, IntakeError> {
+    let (screened, said) = screen(tx, step, id).await?;
+    Ok(handled(Some(id), queued(said), then, screened))
+}
+
+/// [`screen_reply`]'s screen, whichever way its replies go (D-5989, D-5997 (a)).
+async fn screen(
+    tx: &mut PgConnection,
+    step: &Step<'_, '_>,
+    id: Uuid,
+) -> Result<(Screened, Vec<Said>), IntakeError> {
     let msg = step.msg;
     let wanted = wanted_language(msg.inbound.words, msg.inbound.ai_spanish);
-    let mut texts = Vec::new();
+    let mut said = Vec::new();
     let screened = match step.check {
-        Check::Match(hazard) => match_reply(tx, step, (id, wanted), hazard, &mut texts).await?,
+        Check::Match(hazard) => match_reply(tx, step, (id, wanted), hazard, &mut said).await?,
         Check::BeepQuestion => {
             let row = models::conversation(tx, id)
                 .await?
                 .ok_or(IntakeError::Database)?;
             let language = language_from_code(&row.language);
-            ask_beep(tx, step, id, language, &mut texts).await?
+            ask_beep(tx, step, id, language, &mut said).await?
         }
-        Check::Clear => clear_reply(tx, step, id, &mut texts).await?,
+        Check::Clear => clear_reply(tx, step, id, &mut said).await?,
     };
-    Ok(handled(Some(id), texts, then, screened))
+    Ok((screened, said))
 }
 
 /// A reply with no 911-list words: the safe reply while a 911 text waits for it (INT-025), or the
@@ -574,7 +738,7 @@ async fn clear_reply(
     tx: &mut PgConnection,
     step: &Step<'_, '_>,
     id: Uuid,
-    texts: &mut Vec<Queued>,
+    said: &mut Vec<Said>,
 ) -> Result<Screened, IntakeError> {
     let msg = step.msg;
     if is_safe_reply(msg.inbound.words) && models::mark_safe(tx, id, msg.received_at).await? {
@@ -591,28 +755,114 @@ async fn clear_reply(
         return Ok(Screened::Clear);
     }
     let wanted = wanted_language(msg.inbound.words, msg.inbound.ai_spanish);
-    match_reply(tx, step, (id, wanted), Hazard::CoAlarm, texts).await
+    match_reply(tx, step, (id, wanted), Hazard::CoAlarm, said).await
 }
 
-/// A 911-list match in a reply (INT-004, INT-005, D-982): the INT-004 text goes once per hold, so
-/// while an earlier 911 text still waits for SAFE the match is recorded with no text queued and
-/// the hold stays ("we're safe outside but still smell gas" keeps the cards held and gets no
-/// second text); otherwise the text is queued and the new hold recorded.
+/// A 911-list match in a reply (INT-004, INT-005, D-982): the INT-004 warning goes once per hold,
+/// so while an earlier one still waits for SAFE (by text, on the page or refused) the match is
+/// recorded unstamped and the hold stays ("we're safe outside but still smell gas" keeps the cards
+/// held and gets nothing more); otherwise the warning goes and the new hold is recorded. On the
+/// page it is shown (`warned_by` 'page'); a text first asks the guard with the step's kind
+/// (D-5989, D-6101), and a refusal is a value, not an error: the hold, its audit row and the
+/// call-back alert are kept with `warned_by` 'none' and no text.
 async fn match_reply(
     tx: &mut PgConnection,
     step: &Step<'_, '_>,
     (id, language): (Uuid, Language),
     hazard: Hazard,
-    texts: &mut Vec<Queued>,
+    said: &mut Vec<Said>,
 ) -> Result<Screened, IntakeError> {
-    if !models::release_state(tx, id).await?.waiting_safe {
-        let subject = [id, step.msg.inbox_id];
-        texts.push(queue(tx, step, (SAFETY_TEMPLATE, language), &subject, &[]).await?);
-        return record_match(tx, step, id, hazard).await;
+    if models::release_state(tx, id).await?.waiting_safe {
+        let at = step.msg.received_at;
+        models::insert_event(tx, (id, step.msg.inbox_id), hazard.code(), None, at).await?;
+        return Ok(Screened::Matched(hazard));
     }
-    let at = step.msg.received_at;
-    models::insert_event(tx, (id, step.msg.inbox_id), hazard.code(), None, at).await?;
-    Ok(Screened::Matched(hazard))
+    let warned = match step.out {
+        Out::Page(_) => Warned::Page,
+        Out::Text => warning(tx, id, step.safety).await?,
+    };
+    if warned != Warned::None {
+        said.push(say(tx, step, id, (SAFETY_TEMPLATE, language), &[]).await?);
+    }
+    record_match(tx, step, id, hazard, warned).await
+}
+
+/// The guard's answer for an INT-004 text of `kind` in request `id` (CON-021, D-5989):
+/// `Warned::Text` when it may be queued, `Warned::None` on `NoConsent`; other errors are kept.
+pub(crate) async fn warning(
+    tx: &mut PgConnection,
+    id: Uuid,
+    kind: TextKind,
+) -> Result<Warned, IntakeError> {
+    match request_text(tx, Some(id), kind).await {
+        Ok(Delivery::Outbox) => Ok(Warned::Text),
+        Err(IntakeError::NoConsent) => Ok(Warned::None),
+        Err(e) => Err(e),
+    }
+}
+
+/// What the page screen did with one page turn (D-5989, D-5997 (a)).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PageScreened {
+    /// What the 911-list screen did.
+    pub screened: Screened,
+    /// The replies for the page, in order; never an outbox or email row.
+    pub replies: Vec<PageReply>,
+}
+
+/// The 911-list screen of a web chat page turn in web request `conversation` of chat session
+/// `session` (INT-002, INT-004, INT-005, INT-025, INT-037, TXT-034; D-5989, D-5997 (a)): every
+/// `Check` outcome as a text reply gets it, its words shown on the page. A match starts the SAFE
+/// hold stamped `warned_by` 'page' with the INT-004 words, in this transaction, and no outbox or
+/// email row (a match while a hold waits records an unstamped event and shows nothing more); a
+/// beeping alarm gets the INT-037 question, whose answer 2 holds as a match does and 1 or any
+/// other answer goes on; SAFE ends the hold. `asked` as for [`receive_answer`].
+///
+/// # Errors
+///
+/// As [`ask_how_soon_for_page`]; nothing is kept on an error.
+pub async fn screen_for_page(
+    db: &mut PgConnection,
+    (session, conversation): (Uuid, Uuid),
+    (msg, asked): (&TextIn<'_>, Asked),
+    settings: Settings,
+) -> Result<PageScreened, IntakeError> {
+    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    page_ok(&mut tx, (session, conversation)).await?;
+    let none = SecretString::from(String::new());
+    let step = Step {
+        check: emergency::check(msg.inbound.words, asked == Asked::NameAndAddress),
+        ..page_step(&none, msg, settings, session)
+    };
+    let (screened, said) = screen(&mut tx, &step, conversation).await?;
+    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    Ok(PageScreened {
+        screened,
+        replies: shown(said),
+    })
+}
+
+/// Whether web request `conversation` has a SAFE hold whose INT-004 warning was shown on the page
+/// and still waits for SAFE (`warned_by` 'page', D-5989, D-6036): T858 then leads every page
+/// reply with the INT-004 words.
+///
+/// # Errors
+///
+/// [`IntakeError::Database`].
+pub async fn page_warned(db: &mut PgConnection, conversation: Uuid) -> Result<bool, IntakeError> {
+    models::page_warned(db, conversation).await
+}
+
+/// Refuses a page step for any request but chat session `session`'s web request (D-5989), before
+/// anything is kept: `handlers::page_reply`'s check, its reply unused.
+async fn page_ok(
+    db: &mut PgConnection,
+    (session, conversation): (Uuid, Uuid),
+) -> Result<(), IntakeError> {
+    let ids = (conversation, session);
+    page_reply(db, ids, (SAFETY_TEMPLATE, String::new()))
+        .await
+        .map(|_| ())
 }
 
 /// Whether an INT-037 question was asked in `id` and not yet answered.
@@ -728,6 +978,28 @@ pub async fn ask_how_soon(
     queue(db, &step, (HOW_SOON_TEMPLATE, language), &subject, &[]).await
 }
 
+/// [`ask_how_soon`] on the web chat page of chat session `session` (INT-030, TXT-034, D-5989):
+/// the same question, shown through `handlers::page_reply`; nothing is queued.
+///
+/// # Errors
+///
+/// [`IntakeError::UnknownRequest`] for another session or a request that is not a web request,
+/// [`IntakeError::Database`] or [`IntakeError::Template`].
+pub async fn ask_how_soon_for_page(
+    db: &mut PgConnection,
+    (session, conversation): (Uuid, Uuid),
+    msg: &TextIn<'_>,
+    settings: Settings,
+) -> Result<PageReply, IntakeError> {
+    let none = SecretString::from(String::new());
+    let step = page_step(&none, msg, settings, session);
+    let language = request_language(db, conversation).await?;
+    match say(db, &step, conversation, (HOW_SOON_TEMPLATE, language), &[]).await? {
+        Said::Page(reply) => Ok(reply),
+        Said::Text(_) => Err(IntakeError::Outbox),
+    }
+}
+
 /// Stores the "How soon?" answer as the urgent flag and card field (INT-030, CARD-007). Answer 4
 /// asks the day, whatever came before; answer 1, or any other answer once a 911 text was answered
 /// SAFE, leads to the emergency-or-regular choice ([`offer_choice`], INT-006); 2 and 3 send
@@ -745,8 +1017,62 @@ pub async fn answer_how_soon(
     trade: &Trade<'_>,
     settings: Settings,
 ) -> Result<Answered, IntakeError> {
+    let step = plain_step(secret, msg, settings);
+    let (said, done) = answer_soon(db, &step, conversation, trade).await?;
+    Ok(Answered {
+        texts: queued(said),
+        ..done
+    })
+}
+
+/// What a page variant of the timing steps showed (INT-030, INT-006, INT-033, D-5989): the
+/// replies for the page in order, and what was read, as [`Answered`] says it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PageAnswered {
+    /// The replies for the page, in order; never an outbox row.
+    pub replies: Vec<PageReply>,
+    /// As `Answered::read`.
+    pub read: Option<&'static str>,
+    /// As `Answered::choice_after_safe`: the conversation calls
+    /// [`offer_emergency_choice_for_page`] once SAFE is in.
+    pub choice_after_safe: bool,
+}
+
+/// [`answer_how_soon`] on the web chat page of chat session `session` (INT-030, INT-006, INT-033,
+/// TXT-034, D-5989): the same transitions (urgency, answer 4 and the day question, the night
+/// count 0 and above, no choice while a SAFE hold waits), its words shown on the page; nothing is
+/// queued.
+///
+/// # Errors
+///
+/// As [`ask_how_soon_for_page`]; nothing is kept on an error.
+pub async fn answer_how_soon_for_page(
+    db: &mut PgConnection,
+    (session, conversation): (Uuid, Uuid),
+    msg: &TextIn<'_>,
+    (trade, settings): (&Trade<'_>, Settings),
+) -> Result<PageAnswered, IntakeError> {
+    page_ok(db, (session, conversation)).await?;
+    let none = SecretString::from(String::new());
+    let step = page_step(&none, msg, settings, session);
+    let (said, done) = answer_soon(db, &step, conversation, trade).await?;
+    Ok(PageAnswered {
+        replies: shown(said),
+        read: done.read,
+        choice_after_safe: done.choice_after_safe,
+    })
+}
+
+/// [`answer_how_soon`]'s transitions, whichever way the words go (INT-030, INT-006, D-982).
+async fn answer_soon(
+    db: &mut PgConnection,
+    step: &Step<'_, '_>,
+    conversation: Uuid,
+    trade: &Trade<'_>,
+) -> Result<(Vec<Said>, Answered), IntakeError> {
+    let msg = step.msg;
     let Some(urgency) = emergency::urgency(msg.inbound.words) else {
-        return Ok(answered(Vec::new(), None, false));
+        return Ok((Vec::new(), answered(Vec::new(), None, false)));
     };
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
     let ids = (conversation, msg.inbox_id);
@@ -757,22 +1083,20 @@ pub async fn answer_how_soon(
         .iter()
         .any(|e| e.text_queued_at.is_some() && e.safe_at.is_none());
     let had_911 = events.iter().any(|e| e.text_queued_at.is_some());
-    let step = plain_step(secret, msg, settings);
     let wants_choice = urgency != Urgency::ByDay && (urgency == Urgency::Today || had_911);
-    let texts = if urgency == Urgency::ByDay {
+    let said = if urgency == Urgency::ByDay {
         let language = request_language(&mut tx, conversation).await?;
-        let subject = [conversation, msg.inbox_id];
         let template = (NEEDED_BY_TEMPLATE, language);
-        vec![queue(&mut tx, &step, template, &subject, &[]).await?]
+        vec![say(&mut tx, step, conversation, template, &[]).await?]
     } else if wants_choice && !waiting {
-        offer_choice(&mut tx, &step, conversation, trade).await?
+        offer_choice(&mut tx, step, conversation, trade).await?
     } else {
         Vec::new()
     };
     tx.commit().await.map_err(|_| IntakeError::Database)?;
-    let mut done = answered(texts, Some(urgency.code()), false);
+    let mut done = answered(Vec::new(), Some(urgency.code()), false);
     done.choice_after_safe = wants_choice && waiting;
-    Ok(done)
+    Ok((said, done))
 }
 
 /// Offers the emergency-or-regular choice (INT-006, INT-033) to a request whose "How soon?" answer
@@ -789,6 +1113,39 @@ pub async fn offer_emergency_choice(
     trade: &Trade<'_>,
     settings: Settings,
 ) -> Result<Vec<Queued>, IntakeError> {
+    let step = plain_step(secret, msg, settings);
+    Ok(queued(
+        offer_after_safe(db, &step, conversation, trade).await?,
+    ))
+}
+
+/// [`offer_emergency_choice`] on the web chat page of chat session `session` (INT-006, INT-033,
+/// TXT-034, D-5989): nothing while the hold is still on; nothing is queued.
+///
+/// # Errors
+///
+/// As [`ask_how_soon_for_page`]; nothing is kept on an error.
+pub async fn offer_emergency_choice_for_page(
+    db: &mut PgConnection,
+    (session, conversation): (Uuid, Uuid),
+    msg: &TextIn<'_>,
+    (trade, settings): (&Trade<'_>, Settings),
+) -> Result<Vec<PageReply>, IntakeError> {
+    page_ok(db, (session, conversation)).await?;
+    let none = SecretString::from(String::new());
+    let step = page_step(&none, msg, settings, session);
+    Ok(shown(
+        offer_after_safe(db, &step, conversation, trade).await?,
+    ))
+}
+
+/// The choice once no SAFE hold waits (INT-005, INT-006, D-982), whichever way the words go.
+async fn offer_after_safe(
+    db: &mut PgConnection,
+    step: &Step<'_, '_>,
+    conversation: Uuid,
+    trade: &Trade<'_>,
+) -> Result<Vec<Said>, IntakeError> {
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
     if models::release_state(&mut tx, conversation)
         .await?
@@ -796,30 +1153,28 @@ pub async fn offer_emergency_choice(
     {
         return Ok(Vec::new());
     }
-    let step = plain_step(secret, msg, settings);
-    let texts = offer_choice(&mut tx, &step, conversation, trade).await?;
+    let said = offer_choice(&mut tx, step, conversation, trade).await?;
     tx.commit().await.map_err(|_| IntakeError::Database)?;
-    Ok(texts)
+    Ok(said)
 }
 
-/// Queues the INT-006 choice, at night after the INT-033 count; with a night count of 0 only the
+/// Says the INT-006 choice, at night after the INT-033 count; with a night count of 0 only the
 /// zero text goes and the job is stored as regular (INT-033).
 async fn offer_choice(
     tx: &mut PgConnection,
     step: &Step<'_, '_>,
     conversation: Uuid,
     trade: &Trade<'_>,
-) -> Result<Vec<Queued>, IntakeError> {
+) -> Result<Vec<Said>, IntakeError> {
     let at = step.msg.received_at;
     let n = emergency_count::count(tx, (trade.category, trade.town), at).await?;
     let offer = emergency_count::offer(at, n);
     let language = request_language(tx, conversation).await?;
     let n_text = n.to_string();
     let values = [("count", n_text.as_str()), ("trade", trade.label)];
-    let subject = [conversation, step.msg.inbox_id];
     let mut texts = Vec::with_capacity(offer.templates.len());
     for template in offer.templates {
-        texts.push(queue(tx, step, (template, language), &subject, &values).await?);
+        texts.push(say(tx, step, conversation, (template, language), &values).await?);
     }
     if !offer.offered {
         let ids = (conversation, step.msg.inbox_id);
@@ -992,6 +1347,22 @@ fn plain_step<'s, 'm>(
         msg,
         settings,
         check: Check::Clear,
+        out: Out::Text,
+        safety: TextKind::Request,
+    }
+}
+
+/// A step whose words go to the page of chat session `session` (D-5989). `none` is an empty
+/// outbox key: a page step queues nothing, so it is never used.
+fn page_step<'s, 'm>(
+    none: &'s SecretString,
+    msg: &'s TextIn<'m>,
+    settings: Settings,
+    session: Uuid,
+) -> Step<'s, 'm> {
+    Step {
+        out: Out::Page(session),
+        ..plain_step(none, msg, settings)
     }
 }
 

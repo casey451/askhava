@@ -105,6 +105,7 @@ pub use crate::order::{
     CardIn, Path, SPANISH_NOT_YET_TEMPLATE, Step, answer_narrowing, choose_with_card, keep_words,
     order, show_built_card, spanish_line,
 };
+pub use crate::order_dispatch::hold_911_for_page;
 pub use crate::order_dispatch::{TRADE_ASK_TEMPLATE, WHICH_FITS_TEMPLATE};
 pub use crate::photos::{
     LEAVE_OUT_LINE, MAX_PHOTO_ASKS, NO_PHOTO_LINE, PHOTO_ASK_TEMPLATE, PHOTO_CHECK_TEMPLATE,
@@ -156,6 +157,11 @@ pub use crate::service::{
     how_soon, may_text, offer_emergency_choice, on_opt_out, paused_by_homeowner, receive_answer,
     receive_text, record_terms_acceptance, release_emergency, safe_hold, sole_cancel,
     terms_acceptances,
+};
+pub use crate::service::{
+    PageAnswered, PageScreened, SAFETY_CALL_BACK_KIND, answer_how_soon_for_page,
+    ask_how_soon_for_page, offer_emergency_choice_for_page, page_warned, run_safety_call_back,
+    screen_for_page,
 };
 pub use crate::service::{may_text_request, receive_chat};
 pub use crate::summary_step::{
