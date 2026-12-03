@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-03T23:12:58Z by runner 2d43e0b67f9c (actions).
+Updated 2026-12-03T23:13:50Z by runner 2d43e0b67f9c (actions).
 
-**Building: T874 in progress since 20:40Z; 773 of 923 done; week 1% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 23:12Z; 773 of 923 done; week 1% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 773 of 923 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T874 claimed 20:40Z, lease until 01:59Z
+- **Lane:** idle since 23:12Z (no task in progress)
 - **Week:** 1% used, 191.2M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:01Z, 11 min before this update
+- **Last run:** 23:01Z, 12 min before this update
 - **Keeper:** last ran 22:51Z, next wake 01:25Z
 
 ## Needs attention
@@ -19,8 +19,9 @@ Updated 2026-12-03T23:12:58Z by runner 2d43e0b67f9c (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T874 | intake: a page variant of the last question (first name and  | MERGE_PENDING | 3 | 2 h 32 min | 23:12Z | Budget stop. Reviewer finding: app/intake/src/conversation.rs coverage below 84.0 floor (generic stop_with and ask_name_ |
 | T995 | server tests: TD-PRIV-21's masking check counts `0199` only  | done | 1 | 39 min | 21:30Z |  |
-| T874 | intake: a page variant of the last question (first name and  | BLOCKED | 2 | 4 h 14 min | 14:54Z | Budget stop. Reviewer finding: app/intake/src/conversation.rs coverage below 84.0 floor (generic stop_with and ask_name_ |
+| T874 | intake: a page variant of the last question (first name and  | BLOCKED | 2 | 4 h 14 min | 14:54Z |  |
 | T874 | intake: a page variant of the last question (first name and  | check_failed | 1 | 64 min | 09:12Z |  |
 | T966 | Sentinel Rust router panic, log/Sentry and AI transport proo | done | 2 | 75 min | 08:34Z | Reviewer 2 (head b96bd52c36980bcf2de7e2b2425d654c391cc1fc) FINDINGS: app/server/tests/sentinel.rs:198-206 passes sentry_ |
 | T897 | runner (harness): rule (b) proves a worker's quiet commit fr | done | 1 | 74 min | 07:45Z |  |
@@ -93,7 +94,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T874 (lease until 2026-12-04T01:59:00Z)
 
 ## Last usage reading
-- {"task": "T995", "at": "2026-12-03T21:30:21Z", "input_tokens": 44, "cache_read_input_tokens": 651588, "output_tokens": 8614, "cache_creation_input_tokens": 53654}
+- {"task": "T874", "at": "2026-12-03T23:12:55Z", "output_tokens": 29633, "cache_creation_input_tokens": 130203, "cache_read_input_tokens": 4099114, "input_tokens": 160}
