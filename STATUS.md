@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-03T02:45:51Z by runner 1f5641755510 (actions).
+Updated 2026-12-03T02:46:07Z by runner 1f5641755510 (actions).
 
 **Building: T963 in progress since 02:40Z; 763 of 920 done; week 85% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 763 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T963 claimed 02:40Z, lease until 05:45Z; lane 3: T964 claimed 02:41Z, lease until 05:43Z; lane 4: T955 claimed 02:07Z, lease until 05:23Z
+- **Lane:** lane 1: T963 claimed 02:40Z, lease until 05:45Z; lane 3: T964 claimed 02:41Z, lease until 05:43Z
 - **Week:** 85% used, 20.6M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 02:45Z, 0 min before this update
 - **Keeper:** last ran 02:22Z, next wake 02:42Z
@@ -31,9 +31,10 @@ Updated 2026-12-03T02:45:51Z by runner 1f5641755510 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T955 | E2e harness: shared positive-first journey evidence and fake | MERGE_PENDING | 3 | 37 min | 02:45Z | Reviewer 2 on head 1c8e9acc29ea773e3f7281fc0a4357ce7a1861eb: FINDINGS. tests/e2e/journey_proof.ts:76-81 phoneForms() cov |
 | T957 | Licensing: preserve full state-record subclass names | MERGE_PENDING | 1 | 61 min | 02:09Z |  |
 | T873 | intake: transport-neutral page variants of the timing, night | done | 2 | 69 min | 01:57Z | T873: built and committed (317763ae58 on 90a4fb4e70): migration 0219 warned_by, page variants in service.rs, consent gua |
-| T955 | E2e harness: shared positive-first journey evidence and fake | QUEUED | 2 | 35 min | 01:41Z | Reviewer 2 on head 1c8e9acc29ea773e3f7281fc0a4357ce7a1861eb: FINDINGS. tests/e2e/journey_proof.ts:76-81 phoneForms() cov |
+| T955 | E2e harness: shared positive-first journey evidence and fake | QUEUED | 2 | 35 min | 01:41Z |  |
 | T955 | E2e harness: shared positive-first journey evidence and fake | QUEUED | 1 | 1 min | 00:59Z |  |
 | T924 | intake, privacy and core: CR-VAULT phone-in-address, release | BLOCKED | 4 | 19 min | 00:57Z | Reviewer after the findings round (head d71765991e4223d24b055c7f97183e4f756eb347) still found: phone_shaped (app/privacy |
 | T850 | e2e: clock-aware seed options in `keyed.ts` and `j2.ts`, old | done | 1 | 49 min | 23:48Z |  |
@@ -114,7 +115,6 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T963 (lease until 2026-12-03T05:45:27Z)
 - lane 3: T964 (lease until 2026-12-03T05:43:16Z)
-- lane 4: T955 (lease until 2026-12-03T05:23:38Z)
 
 ## Last usage reading
-- {"task": "T957", "at": "2026-12-03T02:09:56Z", "cache_read_input_tokens": 2057606, "cache_creation_input_tokens": 90260, "input_tokens": 99, "output_tokens": 19681}
+- {"task": "T955", "at": "2026-12-03T02:45:46Z", "cache_creation_input_tokens": 78857, "output_tokens": 12336, "input_tokens": 61, "cache_read_input_tokens": 1195070}
