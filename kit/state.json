@@ -139828,7 +139828,14 @@
      "attempt": 2,
      "note": "T955 review: both prior findings fixed; 7-digit local phone form missed by scan"
     }
-   ]
+   ],
+   "wip": {
+    "ref": "claude/wip/T955-a2",
+    "sha": "1c8e9acc29ea773e3f7281fc0a4357ce7a1861eb",
+    "attempt": 2,
+    "kind": "review",
+    "at": "2026-12-03T01:42:18Z"
+   }
   },
   {
    "id": "T956",
@@ -150230,7 +150237,7 @@
    }
   }
  },
- "updated_at": "2026-12-03T01:41:21Z",
+ "updated_at": "2026-12-03T01:42:19Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
