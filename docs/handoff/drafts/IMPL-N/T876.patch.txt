@@ -1,0 +1,979 @@
+diff --git a/app/intake/CLAUDE.md b/app/intake/CLAUDE.md
+index ebad58a..d292862 100644
+--- a/app/intake/CLAUDE.md
++++ b/app/intake/CLAUDE.md
+@@ -45,5 +45,6 @@ The layer-7 crate that turns a homeowner's inbound text into a request (`docs/ar
+ - A correction only lowers a tier: `tests::age_stop_review_false_stops::td_int_61_*`. More: `(never 72)` in NOTES.md.
+ - The code POST replays only on a fresh open, never past a 911 or age hit: `web_dispatch_zip.rs`. More: `(never 73)` in NOTES.md.
+ - Web update choice markers are once-only; both addresses and channel share the caller transaction: `tests/integration/tests/web_update_store.rs` (INT-050).
++- Web-only cards-out uses the update address, with card rollback and replay: `tests/integration/tests/cards_out_email.rs` (TD-TXT-40).
+ ## Detail
+ Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/intake/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/intake/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
+diff --git a/app/intake/NOTES.md b/app/intake/NOTES.md
+index b004665..05ef75a 100644
+--- a/app/intake/NOTES.md
++++ b/app/intake/NOTES.md
+@@ -477,3 +477,5 @@
+ - [INT-038 INT-043] (never 73) The code POST replays only on a fresh open, keeps nothing on a 911 or age hit and attaches under the homeowner lock: `tests/integration/tests/web_dispatch_zip.rs`.
+ 
+ - [INT-050, TXT-018, TXT-034, INT-038] (change) `web_update_store` keeps six request markers and stores both sealed addresses and the explicit Email/Both preference in the caller transaction; queues no text.
++
++- [TXT-032, TXT-034, TXT-018] (change) `cards_out` queues a web-only email in the same transaction as new card recipients, based on request consent origin and the stored update preference.
+diff --git a/app/intake/src/cards_out.rs b/app/intake/src/cards_out.rs
+index 50463f1..27cecbb 100644
+--- a/app/intake/src/cards_out.rs
++++ b/app/intake/src/cards_out.rs
+@@ -45,7 +45,10 @@ use std::sync::Arc;
+ 
+ use askhava_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
+ use askhava_jobs::api::{JobStatus, job_number, lock_for_quote_change, move_to, record_job_facts};
+-use askhava_messaging::api::{SendWindow, SendingNumber, held_until, load_lines, send_window};
++use askhava_messaging::api::{
++    CARDS_OUT_WEB_EMAIL, SendWindow, SendingNumber, cards_out_email_ready, held_until, load_lines,
++    queue_cards_out_email, render, send_window,
++};
+ use askhava_ops::api::Actor;
+ use askhava_privacy::api::Vault;
+ use askhava_quotes::api::{
+@@ -64,7 +67,7 @@ use crate::models::{self, IntakeError};
+ use crate::order_dispatch::send_pairs;
+ use crate::rules::language_from_code;
+ use crate::service::{
+-    EMERGENCY_RELEASED_KIND, Queued, card_allowed, how_soon, may_text, safe_hold,
++    EMERGENCY_RELEASED_KIND, Queued, card_allowed, how_soon, may_text_request, safe_hold,
+ };
+ use crate::summary_step::{CARDS_APPROVED_KIND, approved_card};
+ 
+@@ -389,15 +392,15 @@ async fn send_stored(
+         return Ok(CardsSent::Stopped);
+     }
+     let floor = band.as_deref().and_then(band_floor_cents);
++    let pool = matched_pool(
++        &mut tx,
++        (conversation, stored),
++        (&town, zip.as_deref()),
++        (text, floor),
++        now,
++    )
++    .await?;
+     let quotes = |_| IntakeError::Quotes;
+-    let trade = stored.facts.category.as_str();
+-    let pairs = send_pairs(&mut tx, conversation, trade).await?;
+-    let place = ((town.as_str(), zip.as_deref()), &stored.facts);
+-    let pool = match pairs {
+-        Some(pairs) => pair_pool_at(&mut tx, place, (text, floor), &pairs, now).await,
+-        None => card_pool_at(&mut tx, place, text, floor, now).await,
+-    };
+-    let pool = pool.map_err(quotes)?;
+     mark_card_sent(&mut tx, stored.job, &stored.digest, now)
+         .await
+         .map_err(quotes)?;
+@@ -419,6 +422,9 @@ async fn send_stored(
+     .map_err(|_| IntakeError::Job)?;
+     let parts = (&pool, keys.business.clone());
+     let count = notices(&mut tx, (conversation, stored), parts, &new, now).await?;
++    if !new.is_empty() {
++        web_cards_email(&mut tx, keys, (conversation, stored), (&pool, count), now).await?;
++    }
+     tx.commit().await.map_err(|_| IntakeError::Database)?;
+     let text = cards_out(db, keys, (conversation, stored), (&pool, count), now).await?;
+     Ok(CardsSent::Sent {
+@@ -427,6 +433,77 @@ async fn send_stored(
+     })
+ }
+ 
++/// CARD-001, CARD-016: choose the same pool as the stored trade and job-type answers.
++async fn matched_pool(
++    tx: &mut PgConnection,
++    (conversation, stored): (Uuid, &StoredCard),
++    (town, zip): (&str, Option<&str>),
++    (text, floor): (String, Option<u64>),
++    now: Timestamp,
++) -> Result<CardPool, IntakeError> {
++    let pairs = send_pairs(tx, conversation, stored.facts.category.as_str()).await?;
++    let place = ((town, zip), &stored.facts);
++    match pairs {
++        Some(pairs) => pair_pool_at(tx, place, (text, floor), &pairs, now).await,
++        None => card_pool_at(tx, place, text, floor, now).await,
++    }
++    .map_err(|_| IntakeError::Quotes)
++}
++
++/// TXT-032, TXT-034, TXT-018: queue the web-only cards-out email with the card transaction.
++/// The savepoint reverses the link issue if no email is created (ineligible or deduplicated).
++async fn web_cards_email(
++    tx: &mut PgConnection,
++    keys: &CardsOutKeys,
++    (conversation, stored): (Uuid, &StoredCard),
++    (pool, count): (&CardPool, u32),
++    now: Timestamp,
++) -> Result<(), IntakeError> {
++    let consent = models::consent_records(tx, conversation).await?;
++    if !consent.iter().any(|c| c.channel == "web_chat")
++        || consent.iter().any(|c| c.channel == "sms")
++    {
++        return Ok(());
++    }
++    let (contact, language) = models::recipient(tx, conversation)
++        .await?
++        .ok_or(IntakeError::UnknownRequest)?;
++    if !cards_out_email_ready(tx, contact)
++        .await
++        .map_err(|_| IntakeError::Outbox)?
++    {
++        return Ok(());
++    }
++    let number = job_number(tx, stored.job)
++        .await
++        .map_err(|_| IntakeError::Job)?
++        .to_string();
++    let count = count.to_string();
++    let values = [
++        ("job", number.as_str()),
++        ("count", count.as_str()),
++        ("trade", pool.category_name.as_str()),
++    ];
++    let body = render(CARDS_OUT_WEB_EMAIL, language_from_code(&language), true, &values)
++        .map_err(|_| IntakeError::Template)?;
++    let mut sp = tx.begin().await.map_err(|_| IntakeError::Database)?;
++    let link = crate::replies::quote_link(&mut sp, &keys.outbox, stored.job, now).await?;
++    let queued = queue_cards_out_email(
++        &mut sp,
++        &keys.outbox,
++        (contact, stored.job),
++        (&body.body, &link),
++    )
++    .await
++    .map_err(|_| IntakeError::Outbox)?;
++    if queued.is_some_and(|(_, created)| created) {
++        sp.commit().await.map_err(|_| IntakeError::Database)?;
++    } else {
++        sp.rollback().await.map_err(|_| IntakeError::Database)?;
++    }
++    Ok(())
++}
++
+ /// CARD-001, CARD-024, D-1521: the job's own town and its ZIP (none: towns only) from the
+ /// newest property of request `conversation`'s homeowner.
+ ///
+@@ -551,7 +628,7 @@ async fn cards_out(
+     let Some((contact, language)) = models::recipient(db, conversation).await? else {
+         return Err(IntakeError::UnknownRequest);
+     };
+-    if count == 0 || !may_text(db, contact).await? {
++    if count == 0 || !may_text_request(db, conversation).await? {
+         return Ok(None);
+     }
+     let window = send_window(db, &keys.vault, contact, now)
+diff --git a/app/messaging/CLAUDE.md b/app/messaging/CLAUDE.md
+index 274aa92..8229a82 100644
+--- a/app/messaging/CLAUDE.md
++++ b/app/messaging/CLAUDE.md
+@@ -42,5 +42,6 @@ The layer-3 crate that sends and receives messages (`docs/architecture.md` secti
+ - `suppress_indexed` lists only by the digests given, in the caller's transaction: `app/server/tests/web_chat_stops.rs`. More: `(never 34)` in NOTES.md.
+ - Only `UPDATE_TEMPLATES` rows are emailed as updates, only to the update address: `tests/integration/tests/update_email_sends.rs` (T730). More: `(never 35)` in NOTES.md.
+ 
++- Web-only cards-out sends only to the update-address row; `tests/integration/tests/cards_out_email.rs` (TD-TXT-40).
+ ## Detail
+ Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/messaging/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/messaging/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
+diff --git a/app/messaging/NOTES.md b/app/messaging/NOTES.md
+index 359739d..563506d 100644
+--- a/app/messaging/NOTES.md
++++ b/app/messaging/NOTES.md
+@@ -330,3 +330,5 @@
+ - [QH-006 TXT-014] (task 923) `models::claim` leaves a row `queued` while its `not_before` is ahead of the claim time (`at`, else the database's now) on every path, public `send` included; `send` does no suppression read (tests only; production goes through `optout::send_checked`) (D-6192 TR-11, D-6240).
+ - [QH-001 QH-003 QH-004] (task 923) `outbox_sender` re-reads a batch row's exemption at its own send instant (`models::still_exempt`); a `QuietHoursError::Zone` holds the row `RETRY_LAST` (an exempt row goes), other errors expire; `OutboxSender::with_window(WindowCheck)` is the fault seam, `rules::retry` by default (D-6241).
+ - [CON-009 CON-018 TXT-035] (task 923) a business phone's STOP confirmation and HELP reply go to the line it wrote from: `optout::reply_recipient` finds it by number (`sender_line`) and records it in `inbox_contact`, which `keywords::help_recipient` reads back; business ID when none (D-6242). Tests `tests/integration/tests/text_send_path_review.rs`.
++
++- [TXT-032, TXT-018, SEC-028] (change) `update_emails::queue_cards_out_email` uses the update-address row, explicit quote link, and existing confirm/footer/dedupe path; not a routed text.
+diff --git a/app/messaging/src/api.rs b/app/messaging/src/api.rs
+index 9166d5e..d205ec5 100644
+--- a/app/messaging/src/api.rs
++++ b/app/messaging/src/api.rs
+@@ -182,8 +182,9 @@ pub use crate::templates::{
+     Audience, Encoding, Language, Registry, Segments, TemplateError, Text, count_segments,
+ };
+ pub use crate::update_emails::{
+-    DATA_REQUEST_TEMPLATE, DataLinkKind, LinkEmail, TEXT_ONLY_UPDATES, UPDATE_EMAIL_PREFIX,
+-    UPDATE_TEMPLATES, queue_data_request_link, queue_update_email, set_update_footer,
++    CARDS_OUT_WEB_EMAIL, DATA_REQUEST_TEMPLATE, DataLinkKind, LinkEmail, TEXT_ONLY_UPDATES,
++    UPDATE_EMAIL_PREFIX, UPDATE_TEMPLATES, cards_out_email_ready, queue_cards_out_email,
++    queue_data_request_link, queue_update_email, set_update_footer,
+ };
+ 
+ /// Renders template `id` for a person whose wanted language is `wanted`, filling each `{name}` from
+diff --git a/app/messaging/src/update_emails.rs b/app/messaging/src/update_emails.rs
+index d81f9ba..4acaaf7 100644
+--- a/app/messaging/src/update_emails.rs
++++ b/app/messaging/src/update_emails.rs
+@@ -36,7 +36,7 @@ use crate::email::{
+     set_update_channel, update_channel,
+ };
+ use crate::models::{EmailError, OutboxError};
+-use crate::service::NewText;
++use crate::service::{NewText, Relation};
+ use crate::templates::{Audience, Language};
+ 
+ /// TXT-018, D-5533: the proactive quote updates that go by email when she chose it.
+@@ -161,6 +161,67 @@ pub async fn queue_update_email(
+     Ok(queued.map(|(_, id, created)| (id, created)))
+ }
+ 
++/// TXT-032, TXT-034: the web-only cards-out email's registry key, not a routed text.
++pub const CARDS_OUT_WEB_EMAIL: &str = "cards_out_web_email";
++
++/// TXT-018, TXT-032: whether the cards-out email can be queued now, without opening the address.
++///
++/// # Errors
++/// [`OutboxError::Database`] when a preference or address-state read fails.
++pub async fn cards_out_email_ready(
++    db: &mut PgConnection,
++    contact: Uuid,
++) -> Result<bool, OutboxError> {
++    Ok(cards_out_status(db, contact).await?.is_some())
++}
++
++/// TXT-018, TXT-032: the current unbounced update address, only with an email preference and footer.
++async fn cards_out_status(
++    db: &mut PgConnection,
++    contact: Uuid,
++) -> Result<Option<UpdateStatus>, OutboxError> {
++    if FOOTER.get().is_none()
++        || update_channel(db, contact).await.map_err(db_err)? == UpdateChannel::Text
++    {
++        return Ok(None);
++    }
++    Ok(update_status(db, contact)
++        .await
++        .map_err(|_| OutboxError::Database)?
++        .filter(|status| !status.bounced))
++}
++
++/// TXT-018, TXT-032, TXT-034, SEC-028: queue one web-only cards-out email in the caller's
++/// transaction. The caller verifies the request origin and passes its actual quote-page link.
++/// The update address is read only at send time, never the pick-shared address. Dedupes by job
++/// and address row; returns the queued row ID and whether it was created, or None if ineligible.
++///
++/// # Errors
++/// [`OutboxError::Database`] on a failed eligibility read or queue write.
++pub async fn queue_cards_out_email(
++    db: &mut PgConnection,
++    secret: &SecretString,
++    (contact, job): (Uuid, Uuid),
++    (body, link): (&str, &str),
++) -> Result<Option<(Uuid, bool)>, OutboxError> {
++    let Some(postal) = FOOTER.get() else {
++        return Ok(None);
++    };
++    let Some(status) = cards_out_status(db, contact).await? else {
++        return Ok(None);
++    };
++    let text = NewText {
++        template_id: CARDS_OUT_WEB_EMAIL,
++        subject: &[job],
++        recipient: contact,
++        relation: Relation::OpenRequest,
++        body,
++    };
++    queue_update(db, (secret, postal), (&text, link), &status)
++        .await
++        .map(Some)
++}
++
+ /// TXT-018: queues `text`'s update email when every rule of [`route`] but the homeowner check
+ /// holds, returning her channel, the email's ID and whether this call stored it.
+ async fn emailed(
+diff --git a/app/messaging/templates/en.json b/app/messaging/templates/en.json
+index b5c5e3d..7da6b71 100644
+--- a/app/messaging/templates/en.json
++++ b/app/messaging/templates/en.json
+@@ -64,6 +64,11 @@
+     "segments": 1,
+     "text": "{brand_short}: Request {job} is out to {count} {trade} businesses. Not every business answers. We'll text you when the first quote comes in."
+   },
++  "cards_out_web_email": {
++    "audience": "homeowner",
++    "segments": 2,
++    "text": "{brand_short}: Request {job} is out to {count} {trade} businesses. Not every business answers. We'll email you when the first quote comes in."
++  },
+   "first_quote": {
+     "audience": "homeowner",
+     "segments": 2,
+diff --git a/app/messaging/templates/es.json b/app/messaging/templates/es.json
+index b174ff0..92479bc 100644
+--- a/app/messaging/templates/es.json
++++ b/app/messaging/templates/es.json
+@@ -84,6 +84,12 @@
+     "segments": 3,
+     "text": "{brand_short}: La solicitud {job} se envió a {count} negocios de {trade}. No todos responden. Le escribiremos cuando llegue la primera cotización."
+   },
++  "cards_out_web_email": {
++    "audience": "homeowner",
++    "draft": true,
++    "segments": 3,
++    "text": "{brand_short}: La solicitud {job} se envió a {count} negocios de {trade}. No todos responden. Le avisaremos por correo electrónico cuando llegue la primera cotización."
++  },
+   "first_quote": {
+     "audience": "homeowner",
+     "draft": true,
+diff --git a/docs/architecture.md b/docs/architecture.md
+index 5f105c8..f1bf9d1 100644
+--- a/docs/architecture.md
++++ b/docs/architecture.md
+@@ -190,6 +190,8 @@ Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/archi
+ 
+ - INT-050: `intake::web_update_store` stores step 11a markers in `intake.intake_answer` and calls the two privacy address stores and messaging channel writer in the page dispatcher transaction.
+ 
++- TXT-032, TXT-018: web-only cards-out uses `messaging::api::queue_cards_out_email` inside the card transaction, with an explicit quote-page link and the update-address row as a subject; the SMS routing list is unchanged.
++
+ ## 3. Modules, what each owns, and its tables
+ 
+ Each module owns its files and its tables, and no module reaches into another's tables (`BUILD_BRIEF.md:126`). Each module's tables live in a Postgres schema named after it (D-091). "Calls" lists the lower crates whose `api` it may use, which are exactly the path dependencies in its `Cargo.toml`; `core` is always allowed and is not repeated.
+diff --git a/tests/integration/tests/cards_out_email.rs b/tests/integration/tests/cards_out_email.rs
+new file mode 100644
+index 0000000..f58fa70
+--- /dev/null
++++ b/tests/integration/tests/cards_out_email.rs
+@@ -0,0 +1,642 @@
++//! T876; TD-TXT-40; D-5989, D-5995, D-5997. Real cards-out worker, verified web-chat
++//! request, update-address APIs, fixed clock; fake data only.
++
++use std::collections::BTreeSet;
++use std::sync::Mutex;
++
++use askhava_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
++
++use askhava_businesses::api::{
++    Checks, Event, JobTypeChoice, add_owner, apply, create, pause_self, request_welcome,
++    save_business_name, set_job_types, set_towns, welcome_sent,
++};
++use askhava_catalog::api::load_embedded;
++use askhava_intake::api::rules::{Inbound, Settings};
++use askhava_intake::api::{
++    CardsOutKeys, CardsSent, ChatError, ChatIn, ChatSettings, Checked, CodeStep, JobStart, Opened,
++    TextIn, WebUpdateMark, ZipStep, answer_zip, answer_zip_for_page, ask_zip, ask_zip_for_page,
++    begin_job, chat_contact, chat_message, check_code, close_from_page, has_web_update_mark,
++    mark_web_update, receive_text, send_approved, send_code, start_chat, store_web_update,
++    web_dispatch,
++};
++use askhava_integration::set_app_role;
++use askhava_licensing::api::import_city_list;
++use askhava_messaging::api::{
++    DailyLimit, EmailSent, EmailTo, Language, MailboxKind, PostalAddress, UpdateChannel,
++    send_email, set_update_channel, set_update_footer, update_channel,
++};
++use askhava_ops::api::Actor;
++use askhava_privacy::api::{
++    CommonWords, Known, NameMemory, NewContact, UpdateAddress, Vault, confirm_update_address,
++    mark_update_bounced, scrub, store_contact, store_shared_email, store_update_address, update_status,
++};
++
++use askhava_quotes::api::{
++    CardFacts, CardParts, DEFAULT_MIN_WORDS, JobCard, Place, build_card, card_digest, keep_card,
++    keep_description,
++};
++use base64::Engine as _;
++use base64::engine::general_purpose::STANDARD;
++use jiff::Timestamp;
++use jiff::civil::date;
++use jiff_sqlx::ToSqlx;
++use secrecy::SecretString;
++use sqlx::types::Uuid;
++use sqlx::{Connection, PgConnection, PgPool};
++
++const TOWN: &str = "lake_havasu_city";
++const CLEANING: &str = "house_cleaning";
++const REGULAR: &str = "regular cleaning";
++const CITY: &str = "license_number,business_name,trade_name,owner_name,issued_on\n\
++CL-9001,Sample Shine One LLC,,,2019-03-04\nCL-9002,Sample Shine Two LLC,,,2019-03-04\n\
++CL-9003,Sample Shine Three LLC,,,2019-03-04\nCL-9004,Sample Shine Four LLC,,,2019-03-04\n";
++
++/// 10:00 Arizona.
++const DAY: &str = "2026-11-02T17:00:00Z";
++
++/// Parse a fixed instant.
++fn ts(s: &str) -> Timestamp {
++    s.parse().expect("instant")
++}
++
++/// Later.
++fn later(s: &str, minutes: i64) -> Timestamp {
++    ts(s) + jiff::SignedDuration::from_mins(minutes)
++}
++
++/// Vault.
++fn vault() -> Vault {
++    let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
++    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
++    Vault::new(&key(0x51), &key(0x61), &url).expect("vault")
++}
++
++/// Secret.
++fn secret() -> SecretString {
++    SecretString::from("test-only-id-secret-not-a-real-key-251".to_owned())
++}
++
++/// Keys.
++fn keys() -> CardsOutKeys {
++    CardsOutKeys::new(secret(), vault())
++}
++
++/// Text.
++fn text<'a>(contact: Uuid, words: &'a str, at: Timestamp) -> TextIn<'a> {
++    let inbound = Inbound {
++        words,
++        opt_out: false,
++        help: false,
++        emergency: false,
++        ai_spanish: None,
++    };
++    TextIn {
++        inbox_id: Uuid::new_v4(),
++        contact,
++        inbound,
++        received_at: at,
++    }
++}
++
++/// One request: her contact, the request and its job.
++#[derive(Clone, Copy)]
++struct Request {
++    her: Uuid,
++    conversation: Uuid,
++    job: Uuid,
++}
++
++/// A homeowner with `phone` texts in, gets a house-cleaning job and answers the ZIP question.
++async fn request(db: &mut PgConnection, phone: &str, at: Timestamp) -> Request {
++    let new = NewContact {
++        name: None,
++        phone: Some(SecretString::from(phone.to_owned())),
++        email: None,
++        address: None,
++        onsite_contact: None,
++    };
++    let her = store_contact(db, &vault(), &new).await.expect("contact");
++    let words = "please clean my whole house every other week";
++    let handled = receive_text(db, &secret(), &text(her, words, at), Settings::default()).await;
++    let conversation = handled.expect("open").conversation.expect("request");
++    let job = job(db, conversation, CLEANING, at).await;
++    let first = text(her, "", at);
++    ask_zip(db, &secret(), (&first, conversation), Settings::default())
++        .await
++        .expect("asked");
++    let reply = text(her, "86403", at);
++    let zip = answer_zip(db, &secret(), (&reply, conversation), Settings::default()).await;
++    assert!(matches!(zip.expect("zip"), ZipStep::Stored(_)));
++    Request {
++        her,
++        conversation,
++        job,
++    }
++}
++
++/// Job.
++async fn job(db: &mut PgConnection, conversation: Uuid, trade: &str, at: Timestamp) -> Uuid {
++    let start = JobStart {
++        conversation,
++        words: "please clean my whole house every other week",
++        emergency: false,
++        trade,
++        at,
++    };
++    let Ok(Opened::Created(job)) = begin_job(db, &start).await else {
++        panic!("a new job");
++    };
++    job
++}
++
++/// Stores her scrubbed words and the card for `job` with its facts; returns the card.
++async fn store(db: &mut PgConnection, r: Request, job: Uuid, emergency: bool) -> JobCard {
++    let words = "Whole house cleaning every other week, three bedrooms";
++    let common = CommonWords::default();
++    let known = Known {
++        common: &common,
++        vault_name: None,
++    };
++    let scrubbed = scrub(words, &known, &mut NameMemory::default());
++    let at = ts(DAY);
++    let kept = keep_description(db, (r.conversation, job), Uuid::new_v4(), &scrubbed, at).await;
++    assert_eq!(kept, Ok(true));
++    let card = build_card(&parts(scrubbed.as_str()), DEFAULT_MIN_WORDS);
++    let facts = CardFacts {
++        category: CLEANING.to_owned(),
++        candidates: vec![REGULAR.to_owned()],
++        emergency,
++    };
++    let digest = card_digest(card.text());
++    let ids = (r.conversation, job);
++    keep_card(db, ids, &digest, &card, &facts, at)
++        .await
++        .expect("kept");
++    card
++}
++
++/// Parts.
++fn parts(words: &str) -> CardParts {
++    CardParts {
++        category: "House cleaning".to_owned(),
++        town: "Lake Havasu City".to_owned(),
++        place: Place::House,
++        description: words.to_owned(),
++        answers: Vec::new(),
++        timing: None,
++        danger: None,
++        photos: Vec::new(),
++        concept: None,
++    }
++}
++
++/// How a test business differs from an ordinary one that may get the card.
++#[derive(Clone, Copy, Default)]
++struct Shape {
++    /// No welcome email went, so `may_get_cards` is false (TD-BIZ-41).
++    no_consent: bool,
++    /// A capability row: (largest job in cents or none for no limit, recurring work).
++    capability: Option<(Option<i64>, bool)>,
++    /// It paused itself.
++    paused: bool,
++}
++
++/// An active business numbered `n` (1 to 4, its city-list name) serving the town and ticking
++/// regular cleaning.
++async fn business(db: &mut PgConnection, n: u128, shape: Shape) -> Uuid {
++    let t = ts("2026-11-01T17:00:00Z");
++    let b = create(db, false, t).await.expect("business");
++    add_owner(db, b, Uuid::new_v4(), t).await.expect("owner");
++    let ok = Checks {
++        code_done: true,
++        match_passed: true,
++        flagged: false,
++    };
++    apply(db, b, Event::Checked(ok), Actor::System, t)
++        .await
++        .expect("active");
++    if !shape.no_consent {
++        request_welcome(db, b, t).await.expect("welcome");
++        welcome_sent(db, b, t).await.expect("sent");
++    }
++    let name = ["One", "Two", "Three", "Four"][usize::try_from(n - 1).expect("n")];
++    let name = format!("Sample Shine {name} LLC");
++    save_business_name(db, b, (&name, None), None)
++        .await
++        .expect("name");
++    let actor = Actor::Business(b);
++    set_towns(db, b, &[TOWN], actor).await.expect("towns");
++    let choice = JobTypeChoice::new(CLEANING, REGULAR);
++    let allowed: BTreeSet<_> = [choice.clone()].into();
++    set_job_types(db, b, &[choice], &allowed, actor)
++        .await
++        .expect("job types");
++    finish_shape(db, b, shape).await;
++    b
++}
++
++/// Finish shape.
++async fn finish_shape(db: &mut PgConnection, b: Uuid, shape: Shape) {
++    if let Some((largest, recurring)) = shape.capability {
++        sqlx::query(
++            "INSERT INTO businesses.capability (business_id, largest_job_cents, recurring, \
++             changed_at) VALUES ($1, $2, $3, now())",
++        )
++        .bind(b)
++        .bind(largest)
++        .bind(recurring)
++        .execute(&mut *db)
++        .await
++        .expect("capability");
++    }
++    if shape.paused {
++        pause_self(db, b, ts("2026-11-01T18:00:00Z"))
++            .await
++            .expect("paused");
++    }
++}
++
++/// The catalog and the fake city list, once per database; then the app role, as production runs.
++async fn setup(pool: &PgPool) -> PgConnection {
++    let mut db = pool.acquire().await.expect("conn").detach();
++    load_embedded(&mut db).await.expect("catalog");
++    import_city_list(&mut db, date(2026, 11, 1), CITY)
++        .await
++        .expect("city list");
++    set_app_role(&mut db).await.expect("SET ROLE askhava_app");
++    db
++}
++
++/// (card rows, card-notice tasks) of `job`.
++async fn counts(db: &mut PgConnection, job: Uuid) -> (i64, i64) {
++    sqlx::query_as(
++        "SELECT (SELECT count(*) FROM quotes.job_card WHERE job_id = $1), \
++         (SELECT count(*) FROM core.task WHERE kind = 'messaging.business_notice' \
++          AND payload->>'job' = $1::text)",
++    )
++    .bind(job)
++    .fetch_one(db)
++    .await
++    .expect("counts")
++}
++
++/// Verify stand-in used by the existing web chat harness.
++struct ChatVerify;
++impl CodeStep for ChatVerify {
++    /// Record-free fake send.
++    async fn send(&self, _: &SecretString, _: &str) -> Result<(), ChatError> {
++        Ok(())
++    }
++    /// Accept only the test code.
++    async fn check(&self, _: &SecretString, code: &str) -> Result<bool, ChatError> {
++        Ok(code == "246810")
++    }
++}
++
++/// Open a verified web-only request, and seed the ZIP via the real page ZIP route.
++async fn web_request(db: &mut PgConnection) -> Request {
++    let (conversation, session, her) = verify_web(db, "fake-t876-chat-session", ts(DAY)).await;
++    let at = ts(DAY);
++    let job = job(db, conversation, CLEANING, at).await;
++    ask_zip_for_page(
++        db,
++        session,
++        (&text(her, "", at), conversation),
++        Settings::default(),
++    )
++    .await
++    .expect("ask zip");
++    let zip = answer_zip_for_page(
++        db,
++        session,
++        (&text(her, "86403", at), conversation),
++        Settings::default(),
++    )
++    .await
++    .expect("zip");
++    assert!(matches!(zip, ZipStep::Stored(_)));
++    Request { her, conversation, job }
++}
++
++/// A new real verified session on the same test phone.
++async fn verify_web(db: &mut PgConnection, session_key: &str, at: Timestamp) -> (Uuid, Uuid, Uuid) {
++    let key = SecretString::from(session_key.to_owned());
++    let phone = SecretString::from("928-555-0176");
++    let v = vault();
++    let s = secret();
++    start_chat(db, &key, None, at).await.expect("chat");
++    let first = ChatIn {
++        message_id: Uuid::new_v4(),
++        words: "please clean my whole house every other week",
++        received_at: at,
++    };
++    chat_message(db, &s, &key, &first, Settings::default())
++        .await
++        .expect("message");
++    send_code(db, (&v, &ChatVerify), &key, &phone, at)
++        .await
++        .expect("send");
++    let settings = ChatSettings {
++        language: Language::En,
++        settings: Settings::default(),
++        ip: None,
++    };
++    let Checked::Verified(conversation, _) = check_code(
++        db,
++        (&s, &v, &ChatVerify),
++        &key,
++        (&phone, "246810"),
++        (settings, at),
++    )
++    .await
++    .expect("verify") else {
++        panic!("web request not verified")
++    };
++    let her = chat_contact(db, &key)
++        .await
++        .expect("contact lookup")
++        .expect("contact");
++    let session: Uuid = sqlx::query_scalar("SELECT web_chat_session FROM intake.consent_record WHERE conversation_id = $1 AND channel = 'web_chat'").bind(conversation).fetch_one(&mut *db).await.expect("session");
++    (conversation, session, her)
++}
++
++/// Create one approved card, using the durable approval marker read by approved_card.
++/// This fixture bypasses UI approval only; send_approved itself is the real worker path.
++async fn approved(db: &mut PgConnection, r: Request) -> String {
++    let card = store(db, r, r.job, false).await;
++    let digest = card_digest(card.text());
++    let question = format!("card.{}", r.job.simple());
++    let choice = format!("sent.{digest}");
++    sqlx::query("INSERT INTO intake.intake_answer (conversation_id, question_id, choice, answered_at) VALUES ($1, $2, $3, now())")
++        .bind(r.conversation).bind(question).bind(choice).execute(&mut *db).await.expect("approval fixture");
++    assert!(
++        askhava_intake::api::approved_card(db, (r.conversation, r.job), &card)
++            .await
++            .expect("approved")
++    );
++    digest
++}
++
++/// One fake address, independent of the vault contact's shared email.
++async fn address(db: &mut PgConnection, r: Request) -> Uuid {
++    let typed = UpdateAddress::parse("zelda@example.invalid").expect("address shape");
++    store_update_address(db, &vault(), r.her, &typed, ts(DAY))
++        .await
++        .expect("address stored")
++}
++
++/// The actual queued cards-out email's subject IDs and rendered plain body.
++async fn emails(db: &mut PgConnection, r: Request) -> Vec<(Vec<Uuid>, String)> {
++    sqlx::query_as("SELECT subject_ids, coalesce(plain, '') FROM messaging.email_outbox WHERE recipient_id = $1 AND template_id = 'update.cards_out_web_email'")
++        .bind(r.her).fetch_all(db).await.expect("email rows")
++}
++
++/// Run the real regular cards-out worker, returning the number of new card recipients.
++async fn run(db: &mut PgConnection, r: Request, digest: &str) -> usize {
++    let sent = send_approved(db, &keys(), (r.conversation, r.job, digest), later(DAY, 40))
++        .await
++        .expect("send approved");
++    let CardsSent::Sent { recipients, .. } = sent else {
++        panic!("cards not sent")
++    };
++    recipients.len()
++}
++
++/// A fixture with one eligible business and a web-only or SMS request.
++async fn fixture(pool: &PgPool, web: bool) -> (PgConnection, Request, String) {
++    let postal = PostalAddress::new("PO Box 0730, Sample City, AZ 86400", MailboxKind::PoBox)
++        .expect("postal");
++    set_update_footer(postal);
++    let mut db = setup(pool).await;
++    business(&mut db, 1, Shape::default()).await;
++    let r = if web {
++        web_request(&mut db).await
++    } else {
++        request(&mut db, "+19285550177", ts(DAY)).await
++    };
++    let digest = approved(&mut db, r).await;
++    (db, r, digest)
++}
++
++/// Test the row's job/address binding, copy and confirm-link policy without printing contact data.
++async fn assert_email(db: &mut PgConnection, r: Request, row: Uuid, confirm: bool) {
++    let rows = emails(db, r).await;
++    assert_eq!(rows.len(), 1);
++    let sms: i64 = sqlx::query_scalar("SELECT count(*) FROM messaging.outbox WHERE recipient_id = $1 AND template_id IN ('request_out', 'request_out_held', 'request_out_today', 'request_out_slow')").bind(r.her).fetch_one(&mut *db).await.expect("cards-out SMS rows");
++    assert_eq!(sms, 0);
++    let (ids, plain) = &rows[0];
++    assert!(ids.contains(&r.job) && ids.contains(&row));
++    assert!(plain.contains("is out to 1 House cleaning businesses."));
++    assert!(plain.contains("Not every business answers."));
++    assert!(plain.contains("We'll email you when the first quote comes in."));
++    assert!(plain.contains("Your quote page:"));
++    assert_eq!(plain.contains("Confirm this email:"), confirm);
++}
++
++/// Email channel, unconfirmed address, exactly one update; replay creates no second email.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_txt_40_email_unconfirmed_and_replay(pool: PgPool) {
++    let (mut db, r, digest) = fixture(&pool, true).await;
++    let row = address(&mut db, r).await;
++    set_update_channel(&mut db, r.her, UpdateChannel::Email, ts(DAY))
++        .await
++        .expect("channel");
++    assert_eq!(run(&mut db, r, &digest).await, 1);
++    assert_email(&mut db, r, row, true).await;
++    assert_eq!(run(&mut db, r, &digest).await, 0);
++    assert_email(&mut db, r, row, true).await;
++}
++
++/// Both channel and confirmed address get the same email with no confirm link.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_txt_40_both_confirmed_no_confirm_link(pool: PgPool) {
++    let (mut db, r, digest) = fixture(&pool, true).await;
++    let row = address(&mut db, r).await;
++    set_update_channel(&mut db, r.her, UpdateChannel::Both, ts(DAY))
++        .await
++        .expect("channel");
++    assert!(
++        confirm_update_address(&mut db, row, ts(DAY))
++            .await
++            .expect("confirmed")
++    );
++    assert_eq!(run(&mut db, r, &digest).await, 1);
++    assert_email(&mut db, r, row, false).await;
++}
++
++/// No stored address means no email even if the stored channel is Email.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_txt_40_no_address_no_email(pool: PgPool) {
++    let (mut db, r, digest) = fixture(&pool, true).await;
++    set_update_channel(&mut db, r.her, UpdateChannel::Email, ts(DAY))
++        .await
++        .expect("channel");
++    assert_eq!(run(&mut db, r, &digest).await, 1);
++    assert!(emails(&mut db, r).await.is_empty());
++}
++
++/// A bounced address cannot receive cards-out even if its channel is still Email.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_txt_40_bounced_no_email(pool: PgPool) {
++    let (mut db, r, digest) = fixture(&pool, true).await;
++    let row = address(&mut db, r).await;
++    set_update_channel(&mut db, r.her, UpdateChannel::Email, ts(DAY))
++        .await
++        .expect("channel");
++    assert!(
++        mark_update_bounced(&mut db, row, ts(DAY))
++            .await
++            .expect("bounce")
++    );
++    assert_eq!(run(&mut db, r, &digest).await, 1);
++    assert!(emails(&mut db, r).await.is_empty());
++}
++
++/// A stored Text choice cannot receive the new email even with an address.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_txt_40_text_channel_no_email(pool: PgPool) {
++    let (mut db, r, digest) = fixture(&pool, true).await;
++    address(&mut db, r).await;
++    set_update_channel(&mut db, r.her, UpdateChannel::Text, ts(DAY))
++        .await
++        .expect("channel");
++    assert_eq!(run(&mut db, r, &digest).await, 1);
++    assert!(emails(&mut db, r).await.is_empty());
++}
++
++/// SMS request remains outside the web-only email branch.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_txt_40_sms_request_no_cards_out_email(pool: PgPool) {
++    let (mut db, r, digest) = fixture(&pool, false).await;
++    address(&mut db, r).await;
++    set_update_channel(&mut db, r.her, UpdateChannel::Both, ts(DAY))
++        .await
++        .expect("channel");
++    assert_eq!(run(&mut db, r, &digest).await, 1);
++    assert!(emails(&mut db, r).await.is_empty());
++}
++
++/// Fault injection proves card rows and notice tasks roll back if the email insert fails.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_txt_40_email_failure_rolls_back_cards_transaction(pool: PgPool) {
++    let (mut db, r, digest) = fixture(&pool, true).await;
++    let row = address(&mut db, r).await;
++    set_update_channel(&mut db, r.her, UpdateChannel::Email, ts(DAY))
++        .await
++        .expect("channel");
++    sqlx::query("CREATE FUNCTION public.fail_cards_email() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.template_id = 'update.cards_out_web_email' THEN RAISE EXCEPTION 'test injected failure'; END IF; RETURN NEW; END $$").execute(&pool).await.expect("fault function");
++    sqlx::query("CREATE TRIGGER fail_cards_email BEFORE INSERT ON messaging.email_outbox FOR EACH ROW EXECUTE FUNCTION public.fail_cards_email()").execute(&pool).await.expect("fault trigger");
++    let failed = send_approved(
++        &mut db,
++        &keys(),
++        (r.conversation, r.job, &digest),
++        later(DAY, 40),
++    )
++    .await;
++    assert!(
++        failed.is_err(),
++        "email insertion failure must fail cards worker"
++    );
++    assert_eq!(counts(&mut db, r.job).await, (0, 0));
++    assert!(emails(&mut db, r).await.is_empty());
++    sqlx::query("DROP TRIGGER fail_cards_email ON messaging.email_outbox")
++        .execute(&pool)
++        .await
++        .expect("remove fault");
++    assert_eq!(run(&mut db, r, &digest).await, 1);
++    assert_eq!(counts(&mut db, r.job).await, (1, 1));
++    assert_email(&mut db, r, row, true).await;
++}
++/// The three routed quote update templates are unchanged; cards-out email is a direct queue path.
++#[test]
++fn td_txt_40_quote_update_templates_unchanged() {
++    assert_eq!(
++        askhava_messaging::api::UPDATE_TEMPLATES,
++        ["first_quote", "quote_update", "all_quotes_in"]
++    );
++}
++
++/// N01: exercise the actual reply dispatcher; a missing T878 seam must fail, not fake a choice.
++async fn later_choice(db: &mut PgConnection, earlier: Request, channel: UpdateChannel, choice: &str) -> (Request, i64) {
++    let mut tx = db.begin().await.expect("choice transaction");
++    assert!(store_web_update(&mut tx, &vault(), earlier.her, "zelda@example.invalid", channel, ts(DAY)).await.expect("store earlier choice"));
++    tx.commit().await.expect("earlier commit");
++    assert!(close_from_page(db, earlier.job, later(DAY, 1)).await.expect("close earlier request"));
++    let (conversation, session, her) = verify_web(db, "fake-t876-later-session", later(DAY, 2)).await;
++    assert_eq!(her, earlier.her);
++    assert_ne!(conversation, earlier.conversation);
++    let job = job(db, conversation, CLEANING, later(DAY, 2)).await;
++    let mut tx = db.begin().await.expect("marker transaction");
++    assert!(mark_web_update(&mut tx, conversation, WebUpdateMark::Asked, later(DAY, 3)).await.expect("open 11a fixture"));
++    tx.commit().await.expect("marker commit");
++    let before = update_status(db, her).await.expect("status").expect("address");
++    let sms_before = homeowner_sms(db, her).await;
++    let turn = web_dispatch(db, (session, conversation), &text(her, choice, later(DAY, 4)), Settings::default()).await.expect("actual page choice");
++    assert!(turn.replies.iter().any(|r| r.body.contains("You're getting updates by email now.")));
++    let marker = if choice == "SKIP" { WebUpdateMark::Closed } else { WebUpdateMark::TextUnavailable };
++    assert!(has_web_update_mark(db, conversation, marker).await.expect("choice marker"));
++    assert_eq!(update_channel(db, her).await.expect("durable channel"), channel);
++    assert_eq!(update_status(db, her).await.expect("status"), Some(before));
++    assert_eq!(homeowner_sms(db, her).await, sms_before);
++    (Request { her, conversation, job }, sms_before)
++}
++
++async fn homeowner_sms(db: &mut PgConnection, contact: Uuid) -> i64 {
++    sqlx::query_scalar("SELECT count(*) FROM messaging.outbox WHERE recipient_id = $1")
++        .bind(contact).fetch_one(db).await.expect("homeowner SMS count")
++}
++
++/// Send through the real update-prefix resolver with a distinct pick-shared address.
++#[derive(Default)]
++struct Capture(Mutex<Vec<String>>);
++impl EmailAdapter for Capture {
++    async fn send_email(&self, _: &IdempotencyKey, email: &Email<'_>) -> Result<String, AdapterError> {
++        self.0.lock().expect("capture").push(email.to.to_owned());
++        Ok("re_fake_t876".to_owned())
++    }
++    async fn remove_suppression(&self, _: &IdempotencyKey, _: &str) -> Result<(), AdapterError> { Ok(()) }
++}
++async fn drain_update(db: &mut PgConnection, r: Request) {
++    store_shared_email(db, &vault(), r.her, &SecretString::from("pick-only@example.com".to_owned())).await.expect("distinct pick email");
++    let id: Uuid = sqlx::query_scalar("SELECT id FROM messaging.email_outbox WHERE recipient_id = $1 AND template_id = 'update.cards_out_web_email'").bind(r.her).fetch_one(&mut *db).await.expect("email ID");
++    let now = later(DAY, 41);
++    let queued = later(DAY, 40);
++    sqlx::query("UPDATE messaging.email_outbox SET queued_at = $1, not_before = $1 WHERE id = $2").bind(queued.to_sqlx()).bind(id).execute(&mut *db).await.expect("fixture clock");
++    let capture = Capture::default();
++    let limit = DailyLimit::new(100, 90).expect("limit");
++    let sent = send_email(db, (&secret(), &capture, limit), id, EmailTo::Homeowner(&vault()), now).await.expect("real drain");
++    assert!(matches!(sent, EmailSent::Sent(_)));
++    assert_eq!(*capture.0.lock().expect("capture"), vec!["zelda@example.invalid".to_owned()]);
++}
++
++/// Each choice starts in an independent migrated database and uses a later real request.
++async fn choice_vector(pool: PgPool, channel: UpdateChannel, choice: &str) {
++    let (mut db, earlier, _) = fixture(&pool, true).await;
++    let (r, sms_before) = later_choice(&mut db, earlier, channel, choice).await;
++    let row = update_status(&mut db, r.her).await.expect("status").expect("address").row;
++    let digest = approved(&mut db, r).await;
++    assert_eq!(run(&mut db, r, &digest).await, 1);
++    assert_email(&mut db, r, row, true).await;
++    assert_eq!(run(&mut db, r, &digest).await, 0);
++    assert_email(&mut db, r, row, true).await;
++    drain_update(&mut db, r).await;
++    assert_eq!(homeowner_sms(&mut db, r.her).await, sms_before);
++}
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_txt_40_earlier_email_then_skip(pool: PgPool) {
++    choice_vector(pool, UpdateChannel::Email, "SKIP").await;
++}
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_txt_40_earlier_both_then_text(pool: PgPool) {
++    choice_vector(pool, UpdateChannel::Both, "2").await;
++}
++/// Independent of T878: the queued prefix resolves the update address, never the pick address.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_txt_40_real_drain_uses_update_address(pool: PgPool) {
++    let (mut db, r, digest) = fixture(&pool, true).await;
++    let row = address(&mut db, r).await;
++    set_update_channel(&mut db, r.her, UpdateChannel::Email, ts(DAY)).await.expect("channel");
++    assert_eq!(run(&mut db, r, &digest).await, 1);
++    assert_email(&mut db, r, row, true).await;
++    drain_update(&mut db, r).await;
++}
