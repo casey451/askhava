@@ -1,0 +1,358 @@
+diff --git a/app/server/NOTES.md b/app/server/NOTES.md
+index a692c4f4a..e6ee0d292 100644
+--- a/app/server/NOTES.md
++++ b/app/server/NOTES.md
+@@ -428,3 +428,4 @@
+ - [INT-038 TXT-034] (task 864) D-6421: `ChatParts::check_replay` passes the code POST's replayed `said` to `intake::api::check_code_replay` with the same secret, vault and code step as `check`.
+ - [PRIV-031 SEC-046] (task 870) D-5972, D-6311: `her_with_proof` returns `DownloadOwner`; `held_file` (GET `/h/my-data` and the verified copy code) passes it and the vault to `portals::api::own_conversation_item`, so a read failure answers 500 with no partial file; guarded by `tests/integration/tests/conversation_email_download.rs`.
+ - [PRIV-016 PRIV-028] (task 966) D-6506, TD-PRIV-02, TD-PRIV-13: `tests/sentinel.rs` panics a test-only route behind `build_router` (500, no-store, empty body; JSON log and stub Sentry event hold no fake contact) and sends a `read_inbound_for` scrub through `ai::api::read_intake` to a recording transport; each capture has planted leak controls.
++- [SEC-043 FEE-046] (task 982) `owner_reports::money_csv` requires `OwnerAction::DataExport` (`require_owner_step_up`, same `now`) before reading or serializing money, drops the gate connection before the export and returns the standard step-up 401 with no attachment for a stale factor; the ordinary money view stays readable. Test: `tests/owner_o01_csv_export.rs`.
+diff --git a/app/server/src/owner_reports.rs b/app/server/src/owner_reports.rs
+index 4d7e43717..58a7e9cde 100644
+--- a/app/server/src/owner_reports.rs
++++ b/app/server/src/owner_reports.rs
+@@ -3,7 +3,7 @@
+ //! FEE-028, SEC-005, SEC-034, SEC-042, SEC-048; T305, D-2128, D-3890, D-4897, D-5318).
+ //!
+ //! [`routes`] serves `portals`' pages: `GET` [`OWNER_SCORECARD_ROUTE`], [`OWNER_INTAKE_REPORT_ROUTE`],
+-//! [`OWNER_MONEY_ROUTE`] and [`OWNER_MONEY_CSV_ROUTE`] (each reads only; the month a
++//! [`OWNER_MONEY_ROUTE`] and [`OWNER_MONEY_CSV_ROUTE`] (reads only; CSV requires a fresh factor; the month a
+ //! `?month=YYYY-MM` query value, this Arizona month when absent or unreadable) and the `POST`s
+ //! [`OWNER_SCORECARD_MINUTES_ROUTE`] and [`OWNER_EXPENSE_ROUTE`]. The layers are `owner_ai_routes`':
+ //! every response is `no-store`; every `POST` passes `refuse_cross_site` and the CSRF form check
+@@ -19,10 +19,11 @@ use askhava_core::api::{Clock, Settings, SystemClock, arizona_time};
+ use askhava_portals::api::{
+     CookieJar, CsrfField, CsrfForm, ExpenseAnswer, ExpenseForm, LinesError, MinutesForm,
+     MinutesNotice, OWNER_EXPENSE_ROUTE, OWNER_INTAKE_REPORT_ROUTE, OWNER_MONEY_CSV_ROUTE,
+-    OWNER_MONEY_ROUTE, OWNER_SCORECARD_MINUTES_ROUTE, OWNER_SCORECARD_ROUTE, OwnerToolError,
+-    ScorecardInputs, ScorecardLines, WebSecurity, csrf_token, intake_report_page,
+-    money_view_csv_file, money_view_page, month_start, no_store, owner_record_minutes,
+-    owner_scorecard_page, post_expense, refuse_cross_site,
++    OWNER_MONEY_ROUTE, OWNER_SCORECARD_MINUTES_ROUTE, OWNER_SCORECARD_ROUTE, OwnerAction,
++    OwnerAuthError, OwnerToolError, ScorecardInputs, ScorecardLines, StepUpScreen, WebSecurity,
++    csrf_token, intake_report_page, money_view_csv_file, money_view_page, month_start, no_store,
++    owner_record_minutes, owner_scorecard_page, owner_step_up_page, post_expense,
++    refuse_cross_site, require_owner_step_up,
+ };
+ use axum::Router;
+ use axum::extract::{Extension, FromRef, Query, State};
+@@ -314,7 +315,7 @@ async fn money(
+ }
+ 
+ /// `GET` [`OWNER_MONEY_CSV_ROUTE`]: the month's CSV as `payments` makes it, a download
+-/// (FEE-046, SEC-034). Reads only.
++/// (FEE-046, SEC-034, SEC-043). Requires a fresh factor before export.
+ async fn money_csv(
+     State(reports): State<Reports>,
+     Extension(site): Extension<OwnerSite>,
+@@ -322,8 +323,25 @@ async fn money_csv(
+     Query(query): Query<MonthBody>,
+ ) -> Response {
+     let now = reports.clock.now();
+-    if let Err(refused) = require_owner(&reports.pool, &jar, &site, now).await {
+-        return *refused;
++    let principal = match require_owner(&reports.pool, &jar, &site, now).await {
++        Ok(principal) => principal,
++        Err(refused) => return *refused,
++    };
++    let Ok(mut db) = reports.pool.acquire().await else {
++        return failed("database");
++    };
++    let gate = require_owner_step_up(
++        &mut db,
++        &principal,
++        (OwnerAction::DataExport, OWNER_MONEY_CSV_ROUTE),
++        now,
++    )
++    .await;
++    drop(db);
++    match gate {
++        Ok(()) => {}
++        Err(OwnerAuthError::NeedsFreshFactor) => return csv_step_up(&jar),
++        Err(_) => return failed("money csv authorization"),
+     }
+     let Some(first) = month_of(&query, now) else {
+         return StatusCode::BAD_REQUEST.into_response();
+@@ -342,6 +360,17 @@ async fn money_csv(
+     }
+ }
+ 
++/// SEC-043: the standard fresh-factor form, never CSV or an attachment.
++fn csv_step_up(jar: &CookieJar) -> Response {
++    let Some(csrf) = csrf_token(jar) else {
++        return failed("csrf token");
++    };
++    match owner_step_up_page(&csrf, StepUpScreen::Ask) {
++        Ok(html) => (StatusCode::UNAUTHORIZED, Html(html)).into_response(),
++        Err(_) => failed("step-up render"),
++    }
++}
++
+ /// `POST` [`OWNER_EXPENSE_ROUTE`]: stores one expense, never a ledger row, and answers 303 to its
+ /// month's page, or the page again with the field's error and the values kept, as a 400
+ /// (FEE-046, FEE-028, SEC-042).
+diff --git a/app/server/tests/owner_o01_csv_export.rs b/app/server/tests/owner_o01_csv_export.rs
+new file mode 100644
+index 000000000..586d08e0c
+--- /dev/null
++++ b/app/server/tests/owner_o01_csv_export.rs
+@@ -0,0 +1,250 @@
++//! CR-OWNER O01; tests-first, no task ID assigned; TD-SEC-48, SEC-043, FEE-046; D-2128, D-4728. Fake data only.
++
++use askhava_core::api::MIGRATOR;
++use askhava_portals::api::{
++    CookieJar, OwnerAuth, Realm, SecondFactor, bootstrap_owner, owner_sign_in, start_session,
++};
++use askhava_server::{RouterParts, build_router};
++use axum::Router;
++use axum::body::{Body, to_bytes};
++use axum::extract::ConnectInfo;
++use axum::http::{HeaderMap, HeaderValue, Request, header};
++use hmac::{Hmac, KeyInit, Mac};
++use jiff::{SignedDuration, Timestamp};
++use secrecy::ExposeSecret;
++use sha1::Sha1;
++use sqlx::PgPool;
++use sqlx::types::Uuid;
++use std::collections::BTreeMap;
++use std::net::{IpAddr, Ipv4Addr, SocketAddr};
++use totp_rs::Secret;
++use tower::ServiceExt;
++
++const HOST: &str = "askhava.test";
++const TOKEN: &str = "fake-owner-regression-token-0123456789";
++const PASSWORD: &str = "fake owner regression pass phrase";
++const VENDOR: &str = "Zelda Test Supplies";
++type Jar = BTreeMap<String, String>;
++struct World {
++    app: Router,
++    pool: PgPool,
++    jar: Jar,
++    recovery: secrecy::SecretString,
++}
++struct Reply {
++    status: u16,
++    text: String,
++    attachment: bool,
++}
++
++/// Sign in using the real owner bootstrap and TOTP path.
++async fn world(pool: &PgPool) -> World {
++    let mut db = pool.acquire().await.expect("db");
++    let now = Timestamp::now();
++    let enrollment = bootstrap_owner(&mut db, Some(TOKEN), PASSWORD, now)
++        .await
++        .expect("bootstrap");
++    let secret = Secret::try_from_base32(enrollment.totp_secret.expose_secret()).expect("secret");
++    let code = totp_code(secret.as_bytes(), now);
++    let auth = OwnerAuth::new(HOST, "https://askhava.test").expect("auth");
++    let jar = owner_sign_in(
++        &mut db,
++        CookieJar::new(),
++        (PASSWORD, SecondFactor::Totp(&code)),
++        &auth,
++        now,
++    )
++    .await
++    .expect("sign in");
++    let recovery = enrollment
++        .recovery_codes
++        .into_iter()
++        .next()
++        .expect("recovery code");
++    drop(db);
++    World {
++        app: build_router(
++            pool.clone(),
++            Router::new(),
++            RouterParts::from((None, None, None, None)),
++        ),
++        pool: pool.clone(),
++        jar: own_jar(&jar),
++        recovery,
++    }
++}
++
++/// Test fixture or observation.
++fn totp_code(secret: &[u8], at: Timestamp) -> String {
++    let step = u64::try_from(at.as_second() / 30).expect("step");
++    let mut mac = <Hmac<Sha1> as KeyInit>::new_from_slice(secret).expect("key");
++    mac.update(&step.to_be_bytes());
++    let hash = mac.finalize().into_bytes();
++    let offset = usize::from(hash[19] & 0x0f);
++    let word = u32::from_be_bytes(hash[offset..offset + 4].try_into().expect("four bytes"));
++    format!("{:06}", (word & 0x7fff_ffff) % 1_000_000)
++}
++
++/// Test fixture or observation.
++fn own_jar(jar: &CookieJar) -> Jar {
++    jar.iter()
++        .map(|c| (c.name().to_owned(), c.value().to_owned()))
++        .collect()
++}
++
++/// Test fixture or observation.
++async fn realm_session(pool: &PgPool, realm: Realm) -> Jar {
++    let mut db = pool.acquire().await.expect("db");
++    let life = SignedDuration::from_hours(1);
++    let who = (realm, Uuid::new_v4());
++    let jar = start_session(&mut db, CookieJar::new(), who, life, Timestamp::now()).await;
++    own_jar(&jar.expect("session"))
++}
++
++/// Test fixture or observation.
++fn request(method: &str, path: &str, jar: &Jar, body: String) -> Request<Body> {
++    let cookies: Vec<String> = jar.iter().map(|(k, v)| format!("{k}={v}")).collect();
++    let mut request = Request::builder()
++        .method(method)
++        .uri(path)
++        .header(header::HOST, HOST)
++        .header(header::ORIGIN, format!("https://{HOST}"))
++        .header("sec-fetch-site", "same-origin")
++        .header(header::COOKIE, cookies.join("; "))
++        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
++        .body(Body::from(body))
++        .expect("request");
++    let peer = SocketAddr::new(IpAddr::V4(Ipv4Addr::new(203, 0, 113, 48)), 40_000);
++    request.extensions_mut().insert(ConnectInfo(peer));
++    request
++}
++
++/// Dispatch a real HTTP request through the test router.
++async fn answer(w: &World, req: Request<Body>) -> Reply {
++    let response = w.app.clone().oneshot(req).await.expect("response");
++    let (parts, body) = response.into_parts();
++    assert!(
++        parts
++            .headers
++            .get(header::CACHE_CONTROL)
++            .is_some_and(|v| v.to_str().is_ok_and(|s| s.contains("no-store")))
++    );
++    let attachment = parts.headers.contains_key(header::CONTENT_DISPOSITION);
++    let bytes = to_bytes(body, 1 << 20).await.expect("body");
++    Reply {
++        status: parts.status.as_u16(),
++        text: String::from_utf8_lossy(&bytes).into_owned(),
++        attachment,
++    }
++}
++
++/// Read the owner's report without a body.
++async fn get(w: &World, path: &str, jar: &Jar) -> Reply {
++    answer(w, request("GET", path, jar, String::new())).await
++}
++
++const CSV: &str = "/owner/money/csv";
++
++/// Seed a real expense and prove the fresh export is a download.
++async fn seeded(pool: &PgPool) -> World {
++    let w = world(pool).await;
++    let now = Timestamp::now();
++    let date = now.to_zoned(askhava_core::api::arizona()).date();
++    let expense = askhava_payments::api::NewExpense::new(date, VENDOR, 1250, "Software", "")
++        .expect("expense");
++    askhava_payments::api::add_expense(pool, &expense, now)
++        .await
++        .expect("seed expense");
++    w
++}
++
++/// Fresh TOTP owner can export the seeded month.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn o01_fresh_totp_can_export(pool: PgPool) {
++    let w = seeded(&pool).await;
++    let csv = get(&w, CSV, &w.jar).await;
++    assert_eq!(csv.status, 200);
++    assert!(csv.attachment && csv.text.contains(VENDOR));
++}
++
++/// No financial data or attachment may leave the stale-factor door.
++async fn refused(w: &World, jar: &Jar) -> Reply {
++    let csv = get(w, CSV, jar).await;
++    assert!((400..500).contains(&csv.status));
++    assert!(!csv.attachment && !csv.text.contains(VENDOR));
++    assert!(!csv.text.contains(askhava_payments::api::CSV_HEADER));
++    csv
++}
++
++/// A six-minute factor remains within idle life but cannot export.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn o01_six_minute_factor_requires_step_up(pool: PgPool) {
++    let w = seeded(&pool).await;
++    sqlx::query("UPDATE portals.owner_session SET factor_at = now() - interval '6 minutes'")
++        .execute(&w.pool)
++        .await
++        .expect("age factor");
++    assert_eq!(get(&w, "/owner/money", &w.jar).await.status, 200);
++    let denial = refused(&w, &w.jar).await;
++    assert!(denial.text.contains("/owner/step-up"));
++    let events: i64 = sqlx::query_scalar("SELECT count(*) FROM portals.security_event WHERE kind = 'authz_denied' AND route = '/owner/money/csv' AND actor_ref IS NOT NULL")
++        .fetch_one(&pool).await.expect("security events");
++    assert_eq!(events, 1);
++}
++
++/// Recovery-code sign-in after enrolling a second factor starts stale and cannot export.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn o01_recovery_sign_in_cannot_export(pool: PgPool) {
++    use askhava_portals::api::{add_owner_totp, owner_principal};
++    let w = seeded(&pool).await;
++    let mut db = pool.acquire().await.expect("db");
++    let now = Timestamp::now();
++    let mut headers = HeaderMap::new();
++    let cookies: Vec<String> = w.jar.iter().map(|(k, v)| format!("{k}={v}")).collect();
++    headers.insert(
++        header::COOKIE,
++        HeaderValue::from_str(&cookies.join("; ")).expect("cookie"),
++    );
++    let prior = CookieJar::from_headers(&headers);
++    let owner = owner_principal(&mut db, &prior, now)
++        .await
++        .expect("principal")
++        .expect("owner");
++    add_owner_totp(&mut db, &owner, "/owner/settings", now)
++        .await
++        .expect("second factor");
++    let auth = OwnerAuth::new(HOST, "https://askhava.test").expect("auth");
++    let recovery = owner_sign_in(
++        &mut db,
++        prior,
++        (
++            PASSWORD,
++            SecondFactor::RecoveryCode(w.recovery.expose_secret()),
++        ),
++        &auth,
++        now,
++    )
++    .await
++    .expect("recovery sign in");
++    drop(db);
++    let jar = own_jar(&recovery);
++    assert_eq!(get(&w, "/owner/money", &jar).await.status, 200);
++    let denial = refused(&w, &jar).await;
++    assert!(denial.text.contains("/owner/step-up"));
++}
++
++/// Anonymous, business, homeowner and expired owner sessions cannot export.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn o01_other_realms_and_expired_owner_are_refused(pool: PgPool) {
++    let w = seeded(&pool).await;
++    for jar in [
++        Jar::new(),
++        realm_session(&pool, Realm::Business).await,
++        realm_session(&pool, Realm::Homeowner).await,
++    ] {
++        refused(&w, &jar).await;
++    }
++    sqlx::query("UPDATE portals.session SET created_at = now() - interval '2 days', expires_at = now() - interval '1 day' WHERE realm = 'owner'")
++        .execute(&pool).await.expect("expire session");
++    refused(&w, &w.jar).await;
++}
+diff --git a/docs/decisions.md b/docs/decisions.md
+index cdabdb613..aab1cee2b 100644
+--- a/docs/decisions.md
++++ b/docs/decisions.md
+@@ -3334,3 +3334,4 @@ Casey: "make Ask Hava's existing development blueprint as complete, internally c
+ - **D-6503** Question (T897 fix round; runner full smoke red on f469958256): `_quiet_proven` called the injected `git` with `rev-parse --show-toplevel` for every check, so `tests/test_runner_review_missing.py::test_an_omitted_worker_id_holds_and_a_rerun_naming_it_passes` (not owned, protected), whose fake git does not expect that call, raised `IndexError`. Choice: the top level is looked up lazily, once, and only when a command actually has a leading `cd <absolute path> && ` to check; `_cd_prefix`/`_commit_subject` take a callable instead of a string; plain-commit paths make no new Git call. `cd`-prefix behaviour unchanged. The not-owned test is untouched. Test: `test_quiet_commit_toplevel_only_for_cd_prefix` (plain commit: no toplevel call; checkout `cd`: one call, accepted; `/tmp/fake-repo` `cd`: one call, refused). Changed: `runner/review_proof.py`, `tests/test_runner_quiet_commit.py`, `docs/architecture.md`, `docs/decisions.md`. Kind: implementation. Source: runner smoke failure on f469958256.
+ - **D-6506** Choice (T966, December 3, 2026; D-3891, D-3892, D-6223, D-6334, D-6355, D-6406, D-6239; TD-PRIV-02, TD-PRIV-13; PRIV-005, PRIV-016, PRIV-028): the Rust sentinel tests land as `app/server/tests/sentinel.rs` from the PREREVIEW draft (`docs/handoff/drafts/PREREVIEW/T966.patch.txt`), which keeps every TESTS-23 assertion and adds Arabic-Indic, Devanagari and fullwidth digit folding plus checks for a real Sentry event item and the logged `[redacted]` field; taken unchanged apart from rustfmt. `app/server/Cargo.toml` gains exactly two workspace dev-dependencies, `sentry` and `tracing-subscriber` (both already workspace libraries, so no new library entry; `Cargo.lock` changes only those two lines). The panic test drives the real `build_router` layers with a test-only route (no production panic switch); the AI test drives `read_inbound_for` into `ai::api::read_intake` over a recording transport: a separate transport proof, not a claim that the Stage 6 served AI client is wired. Run on the claim base: 3 of 3 pass; proven red by planting the phone in the panic log line and the name in the recorded AI request (both fail on the leak assertion). Reason: TD-PRIV-02 and TD-PRIV-13 need a real capture with positive leak controls on each surface. Changed: `app/server/tests/sentinel.rs`, `app/server/Cargo.toml`, `Cargo.lock`, `app/server/NOTES.md`, `docs/decisions.md`. Kind: build. Source: T966 worker run, December 3, 2026.
+ - **D-6507** Choice (T966, December 3, 2026; D-6506; TD-PRIV-13; PRIV-005, PRIV-016): the TD-PRIV-13 panic test builds its Sentry client from `sentry::apply_defaults(sentry_options(..))`, as production's `sentry::init` does (`app/core/src/logging.rs`), so the default integrations and the panic hook run, and it asserts a sent exception whose mechanism is `panic`; its panic payload carries the clear fake phone. Reason: the reviewer found that `Client::with_options` alone skipped the panic integration, so deleting the exception-value scrub left the test green. Proven: without that scrub line the test fails on `sentinel leaked`; without `apply_defaults` it fails on `missing Sentry panic exception`; restored, 3 of 3 pass. Changed: `app/server/tests/sentinel.rs`, `docs/decisions.md`. Kind: build. Source: T966 worker run, December 3, 2026.
++- **D-NNN1** Choice (T982, December 3, 2026; D-6390, D-6396; SEC-043, SEC-005, FEE-046): the monthly money CSV (`/owner/money/csv`) is a data export under SEC-043; `owner_reports::money_csv` keeps the owner principal, runs `portals`' `require_owner_step_up` with `OwnerAction::DataExport` at the same `now` on a short pooled connection that is dropped before the pool-based export, and answers a stale factor (six minutes, or a recovery-code sign-in) with the standard 401 step-up page and no attachment or CSV bytes (one `authz_denied` event recorded by `portals`); any other gate error is the generic 500. The ordinary money view stays readable in a live stale-factor session; no accounting exemption. Reason: SEC-043 names data export. Kind: build. Source: T982; `docs/handoff/drafts/IMPL-E/T982.patch.txt`.

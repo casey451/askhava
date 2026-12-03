@@ -1,0 +1,55 @@
+# IMPL-V3 — T899 / T906 handoff
+
+PLAN GAP: app/intake/src/replies.rs T241 (original dispatcher owner, app/intake/NOTES.md; current task graph omitted) grant T906 explicit ownership of this path and raise its owned-file cap from 3 to 4.
+
+**Status: implementation draft; not merge-ready until the overseer runs Rust/PostgreSQL checks and resolves the safety edge cases below.**
+
+## Apply order
+
+From unmodified supplied `repo/` (main 4ceee7fa):
+
+```sh
+git apply --check T899.patch
+git apply T899.patch
+git apply --check T906.patch
+git apply T906.patch
+```
+
+Both are full replacement patches, not incremental edits to the supplied drafts. Do not apply both the old and new versions of either task.
+
+## What changed
+
+- T899: retain the supplied production behavior, SQLx metadata and test setup/assertions. Manually reflow the integration test and the audit chain in `conversation.rs`.
+- T906: retain the supplied cancellation retries, paid-stage exception, exhausted-retry alert, begin-job recheck and integration fixtures. Reflow the Rust source and integration test by hand, aiming for edition 2024 and width 100 (SQL strings may exceed this width).
+- `replies.rs`: `reply_in` previously read the open request, then could wait inside `consent_first`, proceed to `in_request`/`after_help`, and write `heard` after the stop committed. Now it locks the homeowner via `models::lock_homeowner` followed by `models::lock_conversation` and checks the latter's returned open flag before dispatching any consent, check-in, HELP, LIST, pick, name/address or intake step. Keep that transaction through dispatch and commit. This is the same order as `begin_job` and the stop's homeowner-first order. A stale ordinary reply returns `Reply::Handled` with no conversation, no texts, `Then::Nothing`, and no dispatch; it neither writes a replacement answer nor enters the first-text path to reopen a request.
+- Split the dispatcher body into `dispatch_reply` to keep the functions small. Normal still-open and genuinely first-message paths retain their previous processing and transactional commit. Bare HELP/opt-out remain handled elsewhere.
+- Explicit own-age messages are deliberately not silently discarded when an ordinary closer wins: use `stop_if_under_18` on the original request. For a non-clear own-age message, the existing safety screen precedes that explicit stop. This preserves D-6047's closed-request stop intent rather than turning a concurrent normal close into a way around the purge. Existing direct stop API semantics are unchanged.
+- No new SQL or SQLx metadata; reuse existing checked model queries. No assertions or fixture logic changed relative to the supplied T899/T906 drafts. The supplied T899 already had a changed existing conversation test assertion relative to main; that original draft change is retained, not a V3 change.
+
+## Remaining review risks
+
+- The supplied schema/queries expose a closed flag, not a reliable close-reason marker for every request closed by a sender-wide age stop. This handoff suppresses stale ordinary replies on *any* close. It does not separately deliver a 911-only or beep-only stale reply; INT-002/INT-037 handling of a safety-only text racing an ordinary closer versus an age stop needs an explicit ruling and a race test before merge. Do not assume the supplied ordinary `plumbing` race proves this edge case.
+- An explicit own-age declaration racing a close still takes the independent stop path (which can queue the age response and purge), rather than being treated as an ordinary stale reply. If the statement also requires the safety screen, the existing screen may open a new carrier request before the original-request stop closes it; verify emergency-first, purge, deduplication and no surviving reopened request. This is not a proof of a zero-write outcome for every possible inbound message racing an earlier age stop. The brief's no-write requirement and INT-038's closed-request age-declaration requirement need to be interpreted together.
+- Web chat already takes the conversation row lock in `web_chat.rs::still_open` before reaching its downstream reply path. The existing reverse-order concern D-6062(H) remains. The carrier reply path is now homeowner-first; do not claim global deadlock freedom. Run web-chat concurrency/regression tests.
+- `docs/decisions.md`, `kit/tasks.json`, original ahead-written handoffs and other prompts were excluded from this package. No invented decision entry or authoritative task ownership reassignment is made here. T241 is the original owner identified in the supplied code/notes; the current queued owner cannot be confirmed from the slim snapshot.
+
+## Budget
+
+T906 against the formatted replacement T899: `git diff --numstat` = 803 insertions + 35 deletions = 838 raw changed lines, including 659 lines in `age_stop_races.rs`. Non-test changes: 144 insertions + 35 deletions = 179 changed lines. All V3 test edits are formatting only; D-6239 exempts copied unchanged ahead-written lines (including rustfmt-only changes), not the supplied draft's earlier fixture corrections/additions. The original handoff file is absent, so the exact adjusted budget cannot be independently certified. There are 4 non-shared paths vs the current cap of 3, including the additional `replies.rs` path; ownership/cap change above required. Context percentage not verified.
+
+## Checks actually run
+
+- Original supplied drafts: `git apply --check` in order — PASS.
+- Replacement patches: fresh unmodified supplied base, `git apply --check` and actual application for T899 then T906 — PASS for each.
+- `git diff --check` on the replacement changes — PASS (whitespace errors; not a Rust formatter check).
+- Independent normalized Rust lexical token comparison of both integration test files against their supplied draft versions — PASS. Normalization ignores formatting whitespace, trailing commas before closing delimiters, the equivalent keyword closure's added block braces, and movement of the same `Arc` import. No assertion expressions or literal values changed. This is not a compiler or runtime check.
+- `cargo fmt --check`, `cargo check`, `cargo clippy`, SQLx preparation, all Rust unit/integration tests and PostgreSQL race reruns — **NOT RUN**. Rust/Cargo/rustfmt/PostgreSQL binaries unavailable. Hand formatting is best-effort, not proof of rustfmt parity. Run pinned Rust 1.99.0 rustfmt and fix any remaining formatting-only differences.
+
+## Overseer checks
+
+1. `cargo fmt --all -- --check`
+2. `cargo test -p askhava-integration --test age_stop_races td_int_65_an_order_dispatch_reply_waiting_on_the_stop_queues_nothing` — must pass unchanged; run full `age_stop_races` repeatedly under 1 and 2 test threads.
+3. Re-run `under_13_purge_sender`, `under_13_purge`, `under_13_purge_complete`, `line_close_paths`, intake lib, ops lib and applicable inbound/reply/web-chat regression suites. Run the architecture checks and clippy as specified in the prompts.
+4. Review the stale safety/age overlap and existing web lock order explicitly; do not merge merely because the supplied 14 tests pass.
+
+A2's earlier 13/14 T906 and passing T899 results are the overseer's supplied historical results, not results from this V3 run.

@@ -1,0 +1,59 @@
+# T749 rescue — IMPL-U1
+
+**Disposition: NO FIX NEEDED in T749. Keep the template deletions and decision.** Static tracing of the supplied task branch finds no causal path from the removed key to the failing masking assertion. The assertion itself has a concrete timestamp-dependent false-positive mechanism. This is the leading explanation, not a confirmed diagnosis of smoke commit `4a9ce9b82ef5` (the failing response and exact smoke checkout are not supplied). Rust/PostgreSQL tests: **not run**; cargo/rustc are unavailable here. No source, test, or masking rule was edited. All paths/line numbers below refer to the supplied `repo/`.
+
+## 1. Change isolation and template lookup
+
+- `T749-branch.diff` removes only the business-audience `business_pick_waiting` entry in English and Spanish, and appends D-5973. `kit/prompts/T749.md:9–11` explicitly restricts scope to that retirement and the decision. Both current JSON files parse, have 116 entries each, and the same key set; `rg -n 'business_pick_waiting' app tests scripts` finds no matches. The decision text itself is not executable.
+- `app/messaging/src/templates.rs:104–127,147–175,200–217`: registry is keyed by string, not positional index; embedded JSON is parsed and validated for remaining entries, including bilingual key parity. `:249–285` uses keyed lookup; a missing key returns `TemplateError::Unknown`, never raw body text. `app/messaging/src/api.rs:197–204` forwards that result. No masking code uses this registry. Enumeration does exist for Spanish review versions (`app/messaging/src/spanish_switch.rs:156–172`), so this is not a claim that every conceivable registry consumer is unaffected; that path is not part of the held-message export.
+- The test seeds a normal intake and an explicit synthetic note (`app/server/tests/homeowner_portal_route.rs:636–662,694–697`). Intake uses `consent` or `consent_safety_call` (`app/intake/src/rules.rs:20–23,130–132`), renders before enqueue (`app/intake/src/service.rs:308–332`) and propagates template failures. Consent version hashes the particular rendered consent body (`:227–247,454–465`), not the entire registry. The note's template ID is `fake_notice`, deliberately not a registry key even before T749; its supplied body enters enqueue directly.
+- `app/messaging/src/service.rs:147–171,214–232` routes and stores the explicit body; the exemption list does not contain either relevant missing key. Update-email routing requires a whitelisted ID (`app/messaging/src/update_emails.rs:43,129–142,166–189`); neither consent nor fake_notice qualifies. `app/messaging/src/models.rs:179–207` invokes `retention::language_of` for language metadata only, and binds the original body to the INSERT. `app/messaging/src/retention.rs:74–94` checks only the supplied ID (or HELP variants); an unknown ID yields `None` for language, not a masking bypass. `fake_notice` therefore has identical behavior with or without T749. Even a missing consent lookup would fail the fixture's `request.expect` at test line 653, rather than produce the logged assertion failure.
+
+## 2. Export path and exact fake note
+
+1. `app/server/src/homeowner_portal.rs:426–439,517–530,647–653`: GET checks the homeowner session proof, reads her own `OnFile`, then calls `file_answer`.
+2. `:621–632`: gets her contact ID, reads requests, quotes, additional items and `held_words`, labels every held message `Section::Messages`, then calls `download_file`. `:635–644` sends the result as JSON or returns an error, with no raw-body fallback.
+3. `app/messaging/src/held_messages.rs:52–69`: queries only non-null outbox bodies for `recipient_kind = 'homeowner' AND recipient_id = $1`, ordered by created_at and id. No template join, template ID, language or audience check. Every returned body is passed through `scrub_text`.
+4. `app/core/src/logging.rs:36–38,275–315`: scrub_text masks email words and ASCII digit/phone punctuation runs of seven or more digits. The fixture's ten-digit `928-555-0199` becomes `[redacted]`. The URL remains for the next stage.
+5. `app/portals/src/data_download.rs:487–489,523–551,579–609,765–783`: only Requests and Consent skip masking of words. Every matching-contact Messages item is passed through `mask_contact_details`, which masks seven-or-more digit runs and whitespace-separated tokens containing `://`, `@` or a domain. The synthetic URL `https://example.test/q` becomes `[removed]`. Resulting note by source-level evaluation: `Fake note for her: call [redacted] or see [removed]`. The first scrub and the second mask are independent of the template registry. Neither stage has an unknown-template fallback. Serialization emits only `at` and `words` per item, after filtering by contact and section.
+6. Requests use fixed descriptive wording; Consent uses fixed descriptive wording plus the consent version (`app/server/src/homeowner_portal.rs:550–584`); additional opt-out/HELP consent words are fixed (`app/portals/src/data_download.rs:722–758`). None copies the fake held note. The other data sections are masked as in step 5.
+
+**Conclusion:** on the supplied source, the specific deletion cannot stop masking the fixture's phone/URL or cause the held note to bypass it. This is not a proof that all possible masking inputs or other revisions are safe.
+
+## 3. Concrete nondeterminism: timestamp false positive
+
+The failed check `app/server/tests/homeowner_portal_route.rs:717` is `assert!(!text.contains("0199") && !text.contains("example.test"));`, where `text` is the entire JSON serialization, not message text. It does not report which condition failed or the matching field.
+
+- `app/portals/src/data_download.rs:778` includes `i.at.to_string()` in every item without masking. These timestamps legitimately retain fractional seconds (Jiff Timestamp display).
+- `app/server/tests/homeowner_portal_route.rs:646–651` assigns `Timestamp::now()` to the incoming message. `app/intake/src/service.rs:283–296,243–245` passes that time into the request/consent records. `app/intake/src/models.rs:247–266,296–315,318–344` persists and reads these times, and `app/server/src/homeowner_portal.rs:571–581` exports them.
+- Outbox inserts omit created_at (`app/messaging/src/models.rs:192–207`), so `migrations/0042_messaging_outbox.sql:32` supplies database `now()`. `held_messages.rs:57–67` returns that timestamp. PostgreSQL timestamps have microsecond resolution. Thus there are multiple time-dependent fields, and they can contain the exact four digits `0199` even though the note is correctly masked. Some timestamps are shared or correlated; four passing runs do not rule this out.
+
+Concrete synthetic JSON fragment (not captured from the failing run):
+
+```json
+{"messages":[{"at":"2026-12-03T13:39:00.120199Z","words":"Fake note for her: call [redacted] or see [removed]"}]}
+```
+
+A Python check of this example reproduced the failure of the exact whole-file substring predicate while the words-only predicate passed. This demonstrates the assertion's ambiguity, not execution of Rust or reproduction of the original smoke.
+
+Other candidates:
+
+- Consent wording version includes 12 hex digits of SHA-256 (`app/intake/src/service.rs:454–465`). In principle another brand/wording could contain `0199`; the supplied embedded brand and English consent body produce `consent:en:5a8d0918ae6d` (Python calculation), which does not. It is stable for unchanged wording/brand and independent of UUIDs and T749. A different checkout could have different content.
+- Random inbox ID (test line 647), DB-generated row IDs (e.g. migration 0042 line 22), and session IDs do not enter the serialized item fields. Timestamp ties may change item ordering (SQL uses created_at,id); the assertions use counts and substring containment, so ordering alone cannot create the failure. Contact fixtures are fixed fake inputs (test lines 46–49,157–166); the test is `#[sqlx::test(migrator = ...)]` (line 690) with its own PgPool, so ordinary SQLx database isolation is expected. No demonstrated cross-test row contamination; runtime/global-state behavior not independently exercised. Session times also vary (lines 169–175) but a failed session would fail earlier checks.
+- A real masking regression on a different smoke checkout remains possible; neither the exact smoke tree nor failing JSON is included. A timestamp cannot explain a literal `example.test` occurrence, so a match for that literal needs investigation of the actual returned field.
+
+## 4. Recommended runner action (before spending last attempt)
+
+1. On the actual current T749 merge candidate, verify its diff against the intended main and use an isolated test PostgreSQL instance with the normal runner environment. Execute the existing test unchanged:
+   `cargo test -p askhava-server --locked --test homeowner_portal_route td_priv_21_download_my_data_holds_only_her_own_items -- --exact --nocapture`
+2. If it fails, use debugger inspection or separately authorized disposable diagnostic instrumentation on fake fixtures only to locate `0199` and `example.test` by JSON section/item/field. Preserve the original test and masking. Do not log real exports. Compare the same code and environment with main. Do not treat a successful rerun as proof of the cause.
+3. If only `at` (or legitimate consent-version metadata) matched, record a confirmed test-design issue and request a separately authorized plan fix: assert masking over the parsed free-text fields, and preserve/strengthen checks for the exact fake phone and URL plus correct contact isolation and metadata. Do not weaken or edit the existing test in T749. Do not truncate timestamps or redact arbitrary metadata to satisfy a substring assertion. If actual words contain the fake phone/URL, investigate the actual smoke revision and fix the responsible privacy path under authorized ownership before requeue.
+4. Keep T749's existing changes; no `T749-fix.patch` is supplied because no causal defect was identified in its change. A fresh attempt is a runner/owner decision; avoid spending it on an uncharacterized red smoke.
+
+## 5. Checks actually performed
+
+- Read the entire BRIEF.md, failure.txt, branch diff and relevant task/source/test paths in the uploaded bundle. The omitted files/full git history were not reconstructed or accessed externally.
+- Parsed both JSON template files, compared key sets, and searched app/tests/scripts for the retired key.
+- Ran unchanged Python template checks from the supplied tree: `PYTHONPATH=scripts python -m pytest -q -p no:cacheprovider tests/docs/test_template_scan.py tests/docs/test_no_phone_numbers_in_templates.py tests/docs/test_campaign.py`: **595 passed in 0.93 s**.
+- Ran the synthetic JSON predicate demonstration and computed the embedded English consent version in Python. These are not Rust runtime tests.
+- Rust registry tests, SQLx route tests, and runner smoke: **not run** (Rust toolchain unavailable; no configured test PostgreSQL environment established). The reported 13/13 on main across four runs and 12/13 on attempt 2 come from the brief/log, not independent reruns here.
