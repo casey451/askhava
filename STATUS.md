@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-03T07:51:45Z by runner a07ce12bef88 (actions).
+Updated 2026-12-03T07:53:43Z by runner a07ce12bef88 (actions).
 
 **Building: T966 in progress since 07:18Z; 768 of 922 done; week 87% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 768 of 922 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 5: T966 claimed 07:18Z, lease until 10:51Z
+- **Lane:** lane 5: T966 claimed 07:18Z, lease until 10:53Z
 - **Week:** 87% used, 17.7M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 07:51Z, 0 min before this update
+- **Last run:** 07:51Z, 1 min before this update
 - **Keeper:** last ran 07:49Z, next wake 10:21Z
 
 ## Needs attention
@@ -52,7 +52,6 @@ Updated 2026-12-03T07:51:45Z by runner a07ce12bef88 (actions).
 | T924 | intake, privacy and core: CR-VAULT phone-in-address, release | QUEUED | 1 | 46 min | 13:54Z |  |
 | T862 | privacy: the email she types in her own conversation is kept | done | 5 | 59 min | 11:48Z | Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings: / 1. app/privacy/ |
 | T933 | jobs and calls: CR-COMMS C08, a queued line close closes onl | done | 1 | 83 min | 10:09Z |  |
-| T891 | server tests: the statement CSV stays on the real month afte | done | 3 | 54 min | 07:53Z | review_missing on 5f416f4431f2 (D-3728): not proven reviewed or worker-made / (b) fba118ad11c4 T891: D-6350 states the f |
 
 ### Plan and harness merges on main
 - none
@@ -104,7 +103,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 5: T966 (lease until 2026-12-03T10:51:45Z)
+- lane 5: T966 (lease until 2026-12-03T10:53:43Z)
 
 ## Last usage reading
 - {"task": "T897", "at": "2026-12-03T07:45:46Z", "input_tokens": 174, "cache_creation_input_tokens": 203139, "output_tokens": 49473, "cache_read_input_tokens": 3140024}
