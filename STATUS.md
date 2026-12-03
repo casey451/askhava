@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-03T11:20:30Z by runner 5ee042e5bc8a (actions).
+Updated 2026-12-03T11:51:05Z by runner 5b100ec7dd98 (actions).
 
 **Building: T874 in progress since 10:39Z; 772 of 922 done; week 87% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 772 of 922 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 5: T874 claimed 10:39Z, lease until 14:20Z
+- **Lane:** lane 5: T874 claimed 10:39Z, lease until 14:51Z
 - **Week:** 87% used, 20.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:08Z, 12 min before this update
+- **Last run:** 11:20Z, 30 min before this update
 - **Keeper:** last ran 11:08Z, next wake 13:57Z
 
 ## Needs attention
@@ -52,7 +52,6 @@ Updated 2026-12-03T11:20:30Z by runner 5ee042e5bc8a (actions).
 | T924 | intake, privacy and core: CR-VAULT phone-in-address, release | QUEUED | 2 | 52 min | 14:59Z |  |
 | T926 | privacy and ai: CR-VAULT scrub known-name, ScrubbedText Debu | done | 1 | 86 min | 14:49Z |  |
 | T924 | intake, privacy and core: CR-VAULT phone-in-address, release | QUEUED | 1 | 46 min | 13:54Z |  |
-| T862 | privacy: the email she types in her own conversation is kept | done | 5 | 59 min | 11:48Z | Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings: / 1. app/privacy/ |
 
 ### Plan and harness merges on main
 - none
@@ -104,7 +103,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 5: T874 (lease until 2026-12-03T14:20:29Z)
+- lane 5: T874 (lease until 2026-12-03T14:51:05Z)
 
 ## Last usage reading
 - {"task": "T874", "at": "2026-12-03T09:12:25Z", "cache_read_input_tokens": 4137272, "output_tokens": 30157, "cache_creation_input_tokens": 143840, "input_tokens": 127}
