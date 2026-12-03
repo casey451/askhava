@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-03T00:38:49Z by runner 3483af315b37 (actions).
+Updated 2026-12-03T00:42:18Z by runner 4f6126b062e9 (actions).
 
-**Building: T924 in progress since 00:37Z; 760 of 920 done; week 84% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T924 in progress since 00:37Z; 761 of 920 done; week 84% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 760 of 920 build tasks (owner gates not counted)
+- **Tasks done:** 761 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T924 claimed 00:37Z, lease until 03:38Z
 - **Week:** 84% used, 26.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:37Z, 1 min before this update
+- **Last run:** 00:38Z, 3 min before this update
 - **Keeper:** last ran 00:00Z, next wake 00:20Z
 
 ## Needs attention
@@ -21,7 +21,7 @@ Updated 2026-12-03T00:38:49Z by runner 3483af315b37 (actions).
 |---|---|---|---|---|---|---|
 | T850 | e2e: clock-aware seed options in `keyed.ts` and `j2.ts`, old | done | 1 | 49 min | 23:48Z |  |
 | T936 | portals: CR-PORTALS P02, a Confirm code is checked against a | MERGE_PENDING | 1 | 2 h 3 min | 23:43Z |  |
-| T880 | harness: the vault-reader scan covers T862's two conversatio | MERGE_PENDING | 1 | 39 min | 23:38Z |  |
+| T880 | harness: the vault-reader scan covers T862's two conversatio | done | 1 | 39 min | 23:38Z |  |
 | T873 | intake: transport-neutral page variants of the timing, night | BLOCKED | 1 | 30 min | 22:49Z | T873: built and committed (317763ae58 on 90a4fb4e70): migration 0219 warned_by, page variants in service.rs, consent gua |
 | T956 | Stand-ins (harness): fake Verify email and attempt evidence | done | 1 | 56 min | 21:54Z |  |
 | T864 | intake: web dispatch after the code through ZIP, the replaye | done | 1 | 91 min | 21:27Z |  |
@@ -58,7 +58,7 @@ Updated 2026-12-03T00:38:49Z by runner 3483af315b37 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
-**Tasks merged (throughput only):** 760 of 920
+**Tasks merged (throughput only):** 761 of 920
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -94,7 +94,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 403 of 456 done
+- stage 5: 404 of 456 done
 - stage 6: 0 of 112 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
