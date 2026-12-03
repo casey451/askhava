@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-03T01:14:46Z by runner bffbf080c382 (actions).
+Updated 2026-12-03T01:17:55Z by runner 1d22d85ac38a (actions).
 
 **Building: T873 in progress since 00:48Z; 762 of 920 done; week 84% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 762 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T873 claimed 00:48Z, lease until 04:01Z; lane 2: T957 claimed 01:08Z, lease until 04:08Z; lane 3: T955 claimed 01:05Z, lease until 04:14Z
+- **Lane:** lane 1: T873 claimed 00:48Z, lease until 04:01Z; lane 2: T957 claimed 01:08Z, lease until 04:17Z; lane 3: T955 claimed 01:05Z, lease until 04:14Z
 - **Week:** 84% used, 22.8M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:10Z, 4 min before this update
+- **Last run:** 01:14Z, 3 min before this update
 - **Keeper:** last ran 01:00Z, next wake 01:20Z
 
 ## Needs attention
@@ -26,7 +26,7 @@ Updated 2026-12-03T01:14:46Z by runner bffbf080c382 (actions).
 (b) a4ef922a96d0 T924: CR-VAULT phone-in-address, release grant and request-ID fixes (D-6194, D-6385): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 11 problem(s) on tasks still to run (+387 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
+- Strict plan check red: 10 problem(s) on tasks still to run (+387 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -116,7 +116,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T873 (lease until 2026-12-03T04:01:51Z)
-- lane 2: T957 (lease until 2026-12-03T04:08:42Z)
+- lane 2: T957 (lease until 2026-12-03T04:17:55Z)
 - lane 3: T955 (lease until 2026-12-03T04:14:46Z)
 
 ## Last usage reading
