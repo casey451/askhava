@@ -3,7 +3,7 @@
 Over the worker's head H, from the subagent transcripts (`find_transcripts`) and git on the checkout:
 (a) when the task has a reviewer, a `--reviewer-agent` transcript approved exactly H after its own
 `git rev-parse HEAD`; (b) a `--worker-agent` transcript shows Git's `[<branch> <abbrev>]` line for each
-commit since main and the hand-off's `branch_start` (clean main merges exempt; skipped with a log line
+commit since main and the hand-off's `branch_start` (or T897's quiet commit evidence; clean main merges exempt; skipped with a log line
 when there is no `branch_start`). `check` answers '' or the refusal log, which starts with REVIEW_MISSING
 and holds one `(a)` or `(b)` line per failing commit; `rules_in` reads the rules back for `--after`'s
 hold (runner/__main__.py). The full rule is D-3728 in docs/decisions.md.
@@ -17,10 +17,14 @@ its later approval of the head and rule (b) takes the commit.
 from __future__ import annotations
 
 import json
+import os
 import posixpath
 import re
+import shlex
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -30,6 +34,8 @@ REVIEW_MISSING = "review_missing"
 VERDICT = re.compile(r"^REVIEW-VERDICT: (?:APPROVED ([0-9a-f]{40})|FINDINGS)[ \t]*$", re.M)
 SUBAGENT_FILE = re.compile(r"agent-[0-9a-z]+\.jsonl")
 RULE_LINE = re.compile(r"^\((a|b)\) ", re.M)
+PIPED_HEAD = re.compile(r"[ \t]+(?:2>&1[ \t]+)?\|[ \t]+head[ \t]+-1[ \t]*$")
+COMMIT_OK = re.compile(r"(?:\(Bash completed with no output\))?|\[[^\]\n]+ [0-9a-f]{7,40}\] [^\n]*")
 MIN_ABBREV = 7
 MAX_DOC_LINES = 10  # added plus deleted lines a doc-only fix may change (D-6091)
 NEVER_DOC = ("docs/architecture.md",)  # compiled in by app/server/tests and read by runner/cycle.py (D-6091)
@@ -71,6 +77,7 @@ class Transcript:
     texts: list[str]
     results: list[str]
     order: list[tuple[str, str]] = field(default_factory=list)
+    quiet_calls: list[tuple[int, str]] = field(default_factory=list)
 
 
 def check(task: dict[str, Any], branch: str, head: str, main: str, proof: Proof, git: Git, log: list[str]) -> str:
@@ -83,7 +90,10 @@ def check(task: dict[str, Any], branch: str, head: str, main: str, proof: Proof,
     if cycle.reviewer_model(task):
         problems += approval_problems(task, branch, head, proof, reviewers, git, fixes)
     if proof.branch_start:
-        problems += authorship_problems(branch, head, [main, proof.branch_start], workers, git, set(fixes.values()))
+        reviewer_paths = {Path(p).resolve() for p in proof.reviewers}
+        quiet_workers = [t for t in workers if Path(t.path).resolve() not in reviewer_paths]
+        problems += authorship_problems(branch, head, [main, proof.branch_start], workers, git,
+                                        set(fixes.values()), quiet_workers)
     else:
         line = "review proof (b) skipped: the hand-off has no branch_start (prepare_branch returned {}: a dry run or a git failure)"
         print(f"runner: {line}")
@@ -128,7 +138,154 @@ def read(path: str) -> Transcript:
             elif block.get("type") == "tool_result":
                 results.append(_result_text(block.get("content")))
                 order.append(("result", results[-1]))
-    return Transcript(path, verify.models_in_transcript(lines), texts, results, order)
+    return Transcript(path, verify.models_in_transcript(lines), texts, results, order, _quiet_calls(lines))
+
+
+def _seconds(value: Any) -> int | None:
+    """D-6117: parse offset-aware timestamps at reflog second resolution."""
+    try:
+        stamp = datetime.fromisoformat(value)
+        return int(stamp.timestamp() // 1) if stamp.utcoffset() is not None else None
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
+
+
+def _quiet_calls(lines: list[str]) -> list[tuple[int, str]]:
+    """T897: only unique assistant Bash calls with one later successful user result."""
+    calls: dict[str, list[tuple[int, str] | None]] = {}
+    results: dict[str, list[bool]] = {}
+    for line in lines:
+        try:
+            record = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(record, dict) or not isinstance(message := record.get("message"), dict):
+            continue
+        content = message.get("content")
+        for block in content if isinstance(content, list) else []:
+            if not isinstance(block, dict):
+                continue
+            if message.get("role") == "assistant" and block.get("type") == "tool_use":
+                ident = block.get("id")
+                if not isinstance(ident, str) or not ident:
+                    continue
+                args = block.get("input")
+                cmd = args.get("command") if isinstance(args, dict) else None
+                stamp = _seconds(record.get("timestamp"))
+                valid = (block.get("name") == "Bash" and isinstance(cmd, str) and stamp is not None
+                         and ident not in results)
+                calls.setdefault(ident, []).append((stamp, cmd) if valid else None)
+            elif message.get("role") == "user" and block.get("type") == "tool_result":
+                ident = block.get("tool_use_id")
+                if isinstance(ident, str):
+                    results.setdefault(ident, []).append(_result_proves(calls.get(ident, [None])[-1], block))
+    return [values[0] for ident, values in calls.items()
+            if len(values) == 1 and values[0] is not None and results.get(ident) == [True]]
+
+
+def _result_proves(call: tuple[int, str] | None, block: dict[str, Any]) -> bool:
+    """T897: a non-error result for a valid call; a `| head -1` call exits with head's status, so its
+    output must also be empty or Git's `[<branch> <sha>] ` success line, never a failure message."""
+    if call is None or block.get("is_error", False) is not False:
+        return False
+    text = _result_text(block.get("content")).strip()
+    return not PIPED_HEAD.search(call[1]) or bool(COMMIT_OK.fullmatch(text))
+
+
+def _cd_prefix(command: str, top: Callable[[], str | None]) -> str:
+    """T897: drop one leading `cd <absolute path> && ` only when the path is the checkout's top level,
+    so a commit made in another repository proves nothing; `top` is asked only when a prefix is found."""
+    found = re.match(r"cd[ \t]+(/[\w./-]*)[ \t]+&&[ \t]+", command)
+    if not found:
+        return command
+    root = top()
+    same = root is not None and os.path.realpath(found.group(1)) == os.path.realpath(root.strip())
+    return command[found.end():] if same else ""
+
+
+def _commit_subject(command: str, top: Callable[[], str | None]) -> str | None:
+    """T897: narrow literal commit invocation in the checkout `top`, not echoed/logged text or dry runs."""
+    command = PIPED_HEAD.sub("", _cd_prefix(command, top))
+    if any(token in command for token in ("$", "`", "\n", ";", "&", "|", "<", ">", "\\", "*", "?", "[", "~", "{", "}")):
+        return None
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        return None
+    if words[:2] != ["git", "commit"]:
+        return None
+    args = words[2:]
+    messages = []
+    while args:
+        arg = args.pop(0)
+        if arg in ("-m", "--message") or re.fullmatch(r"-[aq]+m", arg):
+            if not args:
+                return None
+            messages.append(args.pop(0))
+        elif arg.startswith("--message="):
+            messages.append(arg.removeprefix("--message="))
+        elif arg not in ("--amend", "--quiet", "--all") and not re.fullmatch(r"-[aq]+", arg):
+            return None
+    return messages[0].splitlines()[0] if messages and messages[0].strip() else None
+
+
+def _reflog_commits(git: Git) -> list[tuple[str, int, str]]:
+    """T897: HEAD reflog commit entries, oldest first (including same-second ties)."""
+    rows = []
+    log = git("reflog", "--date=iso-strict", "--format=%H%x09%gd%x09%gs") or ""
+    for line in reversed(log.splitlines()):
+        parts = line.split("\t", 2)
+        if len(parts) != 3:
+            return []
+        sha, selector, message = parts
+        if not message.startswith(("commit: ", "commit (amend): ", "commit (initial): ", "commit (merge): ")):
+            continue
+        stamp = re.search(r"@\{(.*)\}$", selector)
+        second = _seconds(stamp.group(1)) if stamp else None
+        if second is None:
+            return []
+        rows.append((sha, second, message))
+    return rows
+
+
+def _quiet_proven(head: str, start: str, workers: list[Transcript], git: Git) -> set[str]:
+    """T897: require a unique subject, exact reflog commit and earliest commit after call."""
+    known: list[str | None] = []
+
+    def top() -> str | None:
+        if not known:
+            known.append(git("rev-parse", "--show-toplevel"))
+        return known[0]
+
+    calls = [(second, _commit_subject(cmd, top)) for t in workers for second, cmd in t.quiet_calls]
+    if not any(message is not None for _, message in calls):
+        return set()
+    entries = _reflog_commits(git)
+    if not entries:
+        return set()
+    history = git("log", "--format=%H%x09%s", head, f"^{start}")
+    if history is None:
+        return set()
+    subjects = {}
+    for row in history.splitlines():
+        sha, sep, subject = row.partition("\t")
+        if not sep:
+            return set()
+        subjects[sha] = subject
+    counts = Counter(subjects.values())
+    occurrences = Counter(sha for sha, _, _ in entries)
+    proven = set()
+    for second, message in calls:
+        if message is None or counts[message] != 1:
+            continue
+        first = next((row for row in entries if row[1] >= second), None)
+        if first is None:
+            continue
+        sha, stamp, action = first
+        if (occurrences[sha] == 1 and subjects.get(sha) == message and stamp - second <= 300
+                and action in (f"commit: {message}", f"commit (amend): {message}")):
+            proven.add(sha)
+    return proven
 
 
 def _result_text(content: Any) -> str:
@@ -185,17 +342,21 @@ def _commit_at(transcript: Transcript, branch: str) -> int | None:
 
 
 def authorship_problems(branch: str, head: str, excluded: list[str], workers: list[Transcript],
-                        git: Git, doc_fixed: set[str] | None = None) -> list[tuple[str, str, str]]:
+                        git: Git, doc_fixed: set[str] | None = None,
+                        quiet_workers: list[Transcript] | None = None) -> list[tuple[str, str, str]]:
     """Rule (b): one problem per commit since the branch start and main that no worker transcript shows
     being made; a clean merge of main passes without one, and so does a `doc_fixes` commit in `doc_fixed`."""
     listed = git("rev-list", "--parents", head, *[f"^{sha}" for sha in excluded if sha])
     if listed is None:
         return [(head, "b", "git could not list the commits since the branch start")]
     abbrevs = [a for t in workers for a in commit_abbrevs(branch, t)]
+    quiet = _quiet_proven(head, excluded[-1], workers if quiet_workers is None else quiet_workers, git)
     problems: list[tuple[str, str, str]] = []
     for row in listed.splitlines():
         sha, *parents = row.split()
         if (len(parents) >= 2 and clean_merge(sha, parents, excluded[0], git)) or sha in (doc_fixed or set()):
+            continue
+        if len(parents) < 2 and sha in quiet:
             continue
         if not any(sha.startswith(a) and unique(a, git) for a in abbrevs):
             problems.append((sha, "b", f"no --worker-agent transcript holds Git's `[{branch} <abbrev>]` line for it"))
