@@ -105,12 +105,14 @@ pub use crate::business_signup::{
     submit_signup,
 };
 pub use crate::checkin::{CHECK_IN_ROUTE, checkin_routes};
+pub use crate::code_challenge::ConfirmCodeProof;
 pub use crate::confirm_pay::CONFIRM_SEND_ROUTE;
 pub use crate::confirm_pay::PressCodes;
 pub use crate::confirm_pay::bank_answer_pairs;
 pub use crate::confirm_pay::check_link_code;
 pub use crate::confirm_pay::confirm_page_with_tier;
 pub use crate::confirm_pay::confirm_routes_with;
+pub use crate::confirm_pay::consume_confirm_link_code;
 pub use crate::confirm_pay::send_link_code;
 pub use crate::confirm_pay::{Answer, SAVE_CODE_LABEL};
 pub use crate::confirm_pay::{

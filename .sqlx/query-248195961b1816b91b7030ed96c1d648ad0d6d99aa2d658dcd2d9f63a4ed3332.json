@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE portals.code_challenge SET tries = tries + 1\n           WHERE id = (SELECT max(id) FROM portals.code_challenge\n                       WHERE purpose = $1 AND subject_id = $2 AND actor_id = $3)\n             AND used_at IS NULL AND sent_at > $4 AND tries < $5\n           RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "portals.code_challenge",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Uuid",
+        "Timestamptz",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "248195961b1816b91b7030ed96c1d648ad0d6d99aa2d658dcd2d9f63a4ed3332"
+}
