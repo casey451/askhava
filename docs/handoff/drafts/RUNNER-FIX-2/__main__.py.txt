@@ -572,7 +572,9 @@ def after(args: argparse.Namespace, cfg: cycle.Config, env: GitHubEnv) -> str:
             env.log.append(line)
     # The review proof (D-3728); only the real GitHubEnv takes it, the tests' stand-in envs keep their signature.
     smoke = after_smoke_record(handoff)
-    checked = {"proof": review_proof.Proof(workers, reviewers, handoff.get("branch_start"), dict(cfg.models)), "smoke": smoke, "session": cfg.session} \
+    # Only the config supplies the session; a stand-in without one must not record provenance.
+    checked = {"proof": review_proof.Proof(workers, reviewers, handoff.get("branch_start"), dict(cfg.models)),
+               "smoke": smoke, "session": getattr(cfg, "session", "")} \
         if isinstance(env, GitHubEnv) else {}
 
     def collect(task: dict[str, Any], why: str = outcome, text: str = log) -> cycle.WorkerResult:
