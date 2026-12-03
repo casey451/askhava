@@ -1,0 +1,68 @@
+# T719 — request-level no-reply clock
+
+**Disposition: partial hand-in, PLAN GAP, runtime unverified. Do not mark DONE.**
+
+PLAN GAP: `docs/handoff/drafts/TESTS-10/request_no_reply.rs.txt:384-401` versus `app/intake/src/handlers.rs:545-558` and `app/intake/src/replies.rs:327-333`: the copied test expects a LIST on a request with zero jobs not to restart its wait. The existing LIST handler returns an empty vector when there is no job, so the reply falls through to `hear`. D-6037 expressly exempts a LIST **answered before hear**, not every LIST. The no-job LIST case cannot exercise that exemption on this base. Smallest ruling: allow the no-job LIST assertion to expect a restarted generation, and independently cover a genuinely answered LIST (or expressly change LIST semantics and authorize its owning files). No assertion was changed and no production workaround was introduced. Predicted failure, not executed.
+
+PLAN GAP: `app/intake/src/conversation.rs:133-160` (existing `begin_job`, outside T719 owns) reads open state before acquiring the homeowner lock and does not re-read it afterward. A competing clock close can win after that read and before the lock, then this older call can create a job linked to the closed request. Smallest change: authorize the owner of `conversation.rs` to use the same request/homeowner locking order, re-read open state under lock before creating a job, and add a deterministic close/open interleaving test. The request-clock worker itself locks and re-reads the request and homeowner; the ordered dispatcher rechecks open state under its lock. Direct begin_job race is not solved by this patch. Static finding, not a reproduced PostgreSQL trace. The locked graph is omitted; can't tell the exact task owner of begin_job beyond the file being outside this task's scope.
+
+## Implementation
+
+- `app/intake/src/request_wait.rs` (new): request-ID keyed reminder, close and held Tell tasks, with step/start/run instant in dedupe key; 24h/72h schedule from opening or max heard; old runs reconcile later heard; job or closed request supersedes wait. Reuse `models::conversation`, `request_jobs`, `latest_answer_time`, `lock_conversation`, `lock_homeowner`, `close_request` and `recipient`. Audit action marks ownership of a close; close, audit, and immediate queue or held Tell are atomic. The existing outbox key gives at most one reminder and one close text per request, including replay. Same microsecond heard time has the same deadlines, consistent with the specified strictly-later comparison.
+- `app/intake/src/order_dispatch.rs`: schedule after first text/page replay and after the reply walker (including its early guard path); skip when a job exists. Page replay is included for the actual web-only consent vector; legacy check_code without a replay and page-only turns that never write a heard row are not given a new transport implementation. Text paths that bypass the walker are recovered by old tasks from heard rows.
+- `app/quotes/src/update_texts.rs`: add both non-update keys.
+- `tests/integration/tests/request_no_reply.rs`: copy all draft cases and assertions; add exact audit, silent missing-consent close, earlier SMS/current verified web-only consent isolation, held Tell suppression with consent intact and real send_checked on the existing reminder row.
+- Shared: intake `src/lib.rs`, `src/api.rs`, `CLAUDE.md`, `NOTES.md`; server `src/lib.rs` (one registration call); `app/messaging/templates/en.json`, `es.json`; `docs/architecture.md`. `handlers.rs`, migrations, and all existing tests untouched. No new SQL macros: uses existing compile-checked helpers and metadata. No new .sqlx files necessary.
+- `docs/decisions.md` is absent from the supplied slim snapshot, so the proposed append is below, not a patch creating/replacing a real decision log.
+
+## Budget
+
+4 owned files (limit 4). Owned changed lines: 392 (limit 450), calculated from 270 new product module lines + 7 walker changed lines + 4 registry changed lines + 111 test changes (107 added and 4 removed draft-status comments; 530 unchanged draft lines excluded per D-6239/D-6433). Shared changes excluded as directed. Full patch: 944 insertions, 2 deletions (including draft and shared paths; see git apply --stat). No test assertions removed, loosened or substituted. No setup corrections to the copied draft were needed in static review. Rustfmt unavailable; draft formatting retained, added code formatted manually; actual fmt may require changes. No claim of context percentage measurement.
+
+## Test proof map (not executed)
+
+All original TD-INT-56 test cases preserved, including the disputed LIST case.
+
+| Test suffix | Requirement/nearest wrong behavior |
+|---|---|
+| two_word_before_zip_reminder_and_close_once | INT-019/049, JOB-005: exact due instants, replay both, no jobs, one close audit, restart copy |
+| no_trade_after_zip_restarts_wait | INT-019/049: stale reminder and close cannot act; new generation does |
+| night_reminder_and_held_close_tell | QH-001, INT-019: 8 a.m. reminder, exact night close, held Tell replay |
+| stale_wait_recovers_latest_heard | D-6037, INT-019: heard without walker reconciles both new tasks |
+| list_does_not_restart_wait | D-6037: draft preserved; predicted conflict as above |
+| job_opening_ends_request_wait | INT-019: job wait exists, request tasks no-op |
+| missing_consent_sends_nothing | D-6325 L04, CON-021: no wait text and close at 72h |
+| opted_out_contact_sends_nothing | CON-013, L05: strict no new wait outbox rows |
+| closed_request_gets_no_wait_text | INT-019: unrelated manual closure stays unchanged |
+| held_tell_rechecks_consent | CON-021: removed consent independently denies held close text |
+| template_registry | TXT-040/D-1293: both keys once in NOT_UPDATE_TEXTS and not in UPDATE_TEXTS |
+| web_request_needs_its_own_sms | D-6325 L04: actual old SMS request then separate verified web request same contact, no wait-template delta before its own carrier inbound, both waits afterward |
+| held_tell_rechecks_suppression | L05: actual quiet close, consent remains, suppressed before Tell, no close row, real send_checked refuses previously queued reminder and fake carrier receives no calls |
+
+The audit assertion compares the actual subject, action, system actor, NULL actor ID, no status/field text; replay is pinned by the original subject count. Web test checks current request identity and real consent predicate, not an invented fixture record. It proves denial of the web-only reminder and later SMS permission; the distinct missing-consent test proves silent close. A separate web-only-through-close case would strengthen the matrix, but is not claimed here.
+
+## Actual checks
+
+- `python3 scripts/check_copy.py`: exit 0, `check_copy: 0 problem(s)`.
+- `python3 scripts/check_ai_smell.py`: exit 0, `AI smell: 0 hit(s)`.
+- `python3 scripts/check_code_docs.py`: exit 0, `check_code_docs: 0 problem(s)` (rerun after staging).
+- `git diff --cached --check`: exit 0.
+- `git apply --check T719.patch` against a pristine worktree of the supplied base for every changed path: exit 0. The ahead-written draft is copied into the new test path by the patch itself (do not separately apply the same draft to that target first).
+- `rg -l 'receive_raw_reply|receive_reply|/webhooks/twilio/sms' app tests`: 41 matching files identified; discovery only, none of those tests run.
+- Rust/Cargo/rustfmt and PostgreSQL executables absent. `cargo test -p askhava-integration --test request_no_reply`, full affected SMS/reply suites, all Rust compile/fmt/clippy/workspace checks, smoke, prehandin, Ally, main and late E2E, coverage and CI/Twin not run. No remote access or real calls. Archive has no actual git history; local synthetic base records original changed paths only. Can't verify ancestry or pre-claim smoke. Independent cold reader and owner copy panel not available, not done. Predicted other test results conditional on compilation and fixtures; do not accept the patch as green.
+
+## Self-review and fixes
+
+1. A contact-wide consent gate or the existing web-chat exemption would disclose an SMS about the wrong request. Fixed by `may_text_request` at preflight and before every queue (including held Tell); keep `queue_body` as the guarded enqueue. No contact-wide fallback.
+2. An initial attempt considered relying on Arizona-only quiet-time and sender-side suppression. Fixed by reusing `messaging::api::send_window` (real suppression list, both time zones, existing vault send grant). It must be called before the write transaction (`send_window.rs:69`); after locking the worker re-reads state and checks consent again. If opt-out commits after that preflight, a queued row may exist but the actual sender rechecks suppression at delivery. A known opt-out at preflight queues no new wait row. No keys with valid consent is a retryable worker error, not permission to text or silently discard a promised text. Missing consent does not need keys and closes silently.
+3. A held closing text cannot be authorized by closed_at alone. Fixed by exact deadline plus `ops::api::audited` with fixed close action and request ID. Close and audit are in the same DB transaction; unrelated close remains untouched. Reuse `audit`, `audited`, `queue_body`, `spanish_switch`, `language_from_code`, `render`, and `texting_window` rather than new SQL or duplicate privacy rules.
+4. Scheduling before the walker opened a job could create unnecessary request tasks. Moved schedule to the end of normal first/reply processing and preserved the guarded early return schedule. Existing old tasks no-op after any job opening.
+5. Draft opt-out strict no-enqueue contract retained and real sender control added. Draft no-consent test strengthened with actual closed timestamp. Exact audit payload assertion added. Two blockers above remain; do not claim strict reviewer approval or runtime verification. No money behavior changed.
+
+## Decision text to append to real docs/decisions.md (number to be assigned by overseer)
+
+- **T719 (D-4441, D-6037, D-6325 L04/L05; INT-019, INT-049, JOB-005, QH-001, CON-021, CON-013)** Choice: no-job request-level wait uses `intake.request_no_reply` tasks, with the request ID, step and generation timestamp. Reminder at +24h in the texting window, close at +72h, held close text at next allowed window; later heard repairs stale generations, and job opening supersedes request tasks. A close writes exactly one `ops.audit_log` entry: actor_kind `system`, actor_id NULL, action `intake.request_closed_no_reply`, subject_kind `intake.conversation`, subject_id the closed request UUID, from_status/to_status/field NULL. The close, audit and immediate enqueue or held Tell commit together. A Tell must find this audit and the expected closed_at. With no SMS consent for this specific request, close silently on time. Suppressed/non-textable contacts receive no new wait row when the preflight messaging gate refuses; delivery still independently refuses suppression changes after enqueue. Use the existing messaging send-window gate outside the transaction; recheck request consent and latest generation inside it. No change to `handlers.rs` or job waits. English/Spanish no-number drafts for owner copy panel; Spanish draft flag set, English restart line unchanged. The locked decision log and source changes file are not supplied: can't tell their exact omitted lines beyond the quoted prompt. LIST and legacy begin_job lock ordering need the separate rulings above; neither acceptance oracle was weakened.
+
+## Suggested progress entry
+
+T719 patch prepared; request-specific consent, quiet-window, clock, audit and template code written with ahead-written test cases retained. Static copy/doc checks and patch apply pass. PostgreSQL and Rust checks outstanding; no-job LIST test contract and legacy direct begin_job race require rulings. Not DONE.
