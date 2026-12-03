@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-03T01:01:52Z by runner 838f7a312837 (actions).
+Updated 2026-12-03T01:06:10Z by runner 1d22d85ac38a (actions).
 
 **Building: T873 in progress since 00:48Z; 762 of 920 done; week 84% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 762 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T873 claimed 00:48Z, lease until 04:01Z
+- **Lane:** lane 1: T873 claimed 00:48Z, lease until 04:01Z; lane 3: T955 claimed 01:05Z, lease until 04:05Z
 - **Week:** 84% used, 24.6M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:00Z, 1 min before this update
+- **Last run:** 01:02Z, 4 min before this update
 - **Keeper:** last ran 01:00Z, next wake 01:20Z
 
 ## Needs attention
@@ -26,8 +26,7 @@ Updated 2026-12-03T01:01:52Z by runner 838f7a312837 (actions).
 (b) a4ef922a96d0 T924: CR-VAULT phone-in-address, release grant and request-ID fixes (D-6194, D-6385): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- PLAN GAP T957 (since 2026-12-03T00:58:25Z, no attempt used; a plan change fixes it): T957: dependency T936 is DONE but its owned file migrations/0224_portals_confirm_challenge.sql is not on main; T957: dependency T936 is DONE but its owned file app/server/tests/confirm_code_pick_binding.rs is not on main
-- Strict plan check red: 13 problem(s) on tasks still to run (+387 on DONE tasks); first: T704: stored context_pct 33% but it measures 37%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+387 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -101,7 +100,7 @@ Updated 2026-12-03T01:01:52Z by runner 838f7a312837 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-02T23:59:59Z (week)): week: 169.4M used, 24.6M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-18T02:02:48Z.
+- Pacing (session_reading 2026-12-03T00:59:21Z (week)): week: 169.4M used, 24.6M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-18T02:43:25Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -117,6 +116,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T873 (lease until 2026-12-03T04:01:51Z)
+- lane 3: T955 (lease until 2026-12-03T04:05:59Z)
 
 ## Last usage reading
 - {"task": "T924", "at": "2026-12-03T00:57:02Z", "input_tokens": 79, "output_tokens": 14517, "cache_read_input_tokens": 1525418, "cache_creation_input_tokens": 105292}
