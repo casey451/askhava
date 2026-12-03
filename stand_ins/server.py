@@ -29,11 +29,7 @@ closes with no answer), `stripe_detach` `fail` (every card detach answers Stripe
 `api_error`, D-4749), `ai` `529` (a `/anthropic/v1/messages` request without its own
 `x-stand-in-fault` header answers as if it carried `529`), and `null` clears one; DELETE clears
 all, GET shows them. A faulted request stores nothing; control routes, Verify, Resend and Lob
-never fail. `/_stand_in/stripe/confirm_fault` (POST `payment_intent`, `fault` `unavailable`;
-DELETE `?payment_intent=`) answers 503 to Confirm of that one created intent only, recording the
-attempt first; `/_stand_in/stripe/confirm_attempts?payment_intent=` lists its Confirm attempts as
-key digests and outcomes, never keys or secrets (D-6333, D-6341, D-6479).
-It binds to 127.0.0.1 only and holds fake data only.
+never fail. It binds to 127.0.0.1 only and holds fake data only.
 
 Usage: python3 -m stand_ins.server [--port 4010]; `--port 0` binds a free port, and the
 "listening" line names the port actually bound, so a test can start it without a port race.
@@ -354,7 +350,8 @@ def control_faults(s: StandIns, req: Request, m: re.Match[str]) -> Out:
 
 
 def control_confirm_fault(s: StandIns, req: Request, m: re.Match[str]) -> Out:
-    """D-6333: loopback-only fault for Confirm of one already-persisted intent."""
+    """D-6333, D-6479: loopback-only 503 for Confirm of one already-persisted intent; POST arms it
+    (`fault` `unavailable`), DELETE `?payment_intent=` clears it; the global fault is untouched."""
     body = req.json() if req.method == "POST" else req.query
     intent = body.get("payment_intent")
     if not isinstance(intent, str) or not s.stripe.is_payment_intent(intent):
