@@ -16661,7 +16661,8 @@
     "T861",
     "T915",
     "T955",
-    "T957"
+    "T957",
+    "T994"
    ],
    "model": "claude-sonnet-5-5",
    "effort": "medium",
@@ -16717,7 +16718,8 @@
     "D-6333",
     "D-6239",
     "D-6433",
-    "D-6440"
+    "D-6440",
+    "D-6494"
    ],
    "cites": [],
    "budget": {
@@ -39697,7 +39699,7 @@
    "id": "T960",
    "slug": "journey-auxiliary-controls",
    "title": "Harness: close deferred reminder and HOLD/Away/BUSY vectors",
-   "goal": "Plan change D-6333: Read D-6333 residual log; trace and drive any missing M02 reminder link, HOLD/Away/BUSY controls using actual delivered member/pick-specific URLs or served controls only as permitted. Never mint token or infer from a route alone. Preserve expiry, one use, scope and no release/charge for non-pay outcomes; if missing producer, add narrowly owned repair in listed files only; otherwise require explicit plan change for any other path before declaring done. Run all affected variants. Update docs/decisions.md.",
+   "goal": "Plan change D-6333: Read D-6333 residual log; trace and drive any missing M02 reminder link, HOLD/Away/BUSY controls using actual delivered member/pick-specific URLs or served controls only as permitted. Never mint token or infer from a route alone. Preserve expiry, one use, scope and no release/charge for non-pay outcomes; if missing producer, add narrowly owned repair in listed files only; otherwise require explicit plan change for any other path before declaring done. Run all affected variants. Update docs/decisions.md. D-6494: a pick-notice reminder that still lacks the recipient's Confirm link after T994 is this task's residual to trace and drive.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -39711,7 +39713,8 @@
     "T735",
     "T792",
     "T793",
-    "T900"
+    "T900",
+    "T994"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -39737,7 +39740,8 @@
    "requirements": [],
    "tests": [],
    "decisions": [
-    "D-6333"
+    "D-6333",
+    "D-6494"
    ],
    "cites": [],
    "budget": {
@@ -42437,7 +42441,8 @@
     "T313",
     "T425",
     "T520",
-    "T526"
+    "T526",
+    "T994"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -49282,7 +49287,8 @@
     "T379",
     "T588",
     "T746",
-    "T936"
+    "T936",
+    "T994"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -49337,7 +49343,7 @@
    "budget": {
     "files": 4,
     "lines": 500,
-    "context_pct": 35
+    "context_pct": 39
    },
    "checks": [
     "Ci",
@@ -52260,7 +52266,8 @@
    "module": "portals",
    "deps": [
     "T678",
-    "T734"
+    "T734",
+    "T994"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -54928,7 +54935,8 @@
    "title": "messaging and picks: a business notice's night hold reads the job's real emergency flag and every recipient's area-code zone",
    "goal": "Plan change D-5229 (outside code review 3, findings 1 and 2, verified by Opus; Fable decided; QH-004, QH-005, PICK-037; supersedes D-1829 (1)'s Arizona-only rule for business notices and restores D-767; closes D-5035's open item). (1) `parse` (`app/messaging/src/business_notices.rs:263`) reads `subject` and `first_line` whenever the payload carries them, not only under `emergency: true`, and only `emergency: true` skips the night hold (`business_notice`, `:511`); `app/picks/src/reminder_run.rs:190` passes the job's real emergency flag in place of a fixed `true`, so a Confirm reminder of a non-emergency job queued at 7:59 p.m. and sent after 8 p.m. is held to the morning (QH-004, QH-005). (2) `SendChecks` (`business_notices.rs:79`) gains a method answering a linked phone's area-code zone, with a default body that answers no zone, so `NoBusiness` (`app/messaging/src/outbox_sender.rs:128`) and every test fake stay unchanged; `server`'s `NoticeChecks` (`app/server/src/lib.rs:2142`, a shared path) implements it through `LinePhones` (`app/server/src/business_text_phone.rs`), so `messaging` still never holds a business number (D-492). `run_business_notice` (`business_notices.rs:553` to `:565`) calls `business_notice` inside `pool.begin()`, and `privacy::api::read_staff_phone` refuses inside a transaction (`ensure_bare`, `app/privacy/src/business_contacts.rs:414`), so the zones are resolved in `run_business_notice` on a bare pool connection before `pool.begin()` (D-752) and passed into the hold decision; each read is under `BusinessPurpose::BusinessText` (the only notice-side purpose that opens a linked phone) and writes its `vault_read.server.business_text` audit row and read count, which SEC-047's hourly count sees; the number itself is dropped once its zone is known. The whole notice holds until every recipient's window is open in the stricter of Arizona and that recipient's zone (QH-005: every channel of one notice is sent or held together); a recipient with email only and no phone stays on Arizona time. `held_until(now)` keeps its signature (`tests/integration/tests/business_notices.rs:315` to `:317` pins it); the zone hold is a separate step. Tests in the new `tests/integration/tests/business_notice_zones.rs`, PostgreSQL, fake numbers only: a non-emergency reminder near 8 p.m. is held; an emergency one is not; a notice queued at 6:30 p.m. Arizona time to a recipient with an Eastern area code (8:30 p.m. there) is held until 8 a.m. Arizona; an email-only recipient follows Arizona. `tests/integration/tests/confirm_reminders_sent.rs:115` (DONE) asserts `notice[\"emergency\"] == true` for every reminder; by logged spec change (D-5229, `BUILD_BRIEF.md:69`) that one assertion narrows to `emergency` equalling the job's own flag, the rest of the file unchanged; every other business-notice test passes unchanged. Update `app/messaging/NOTES.md` and `docs/decisions.md`.",
    "deps": [
-    "T735"
+    "T735",
+    "T994"
    ],
    "owns": [
     "app/messaging/src/business_notices.rs",
@@ -54994,7 +55002,8 @@
     "T792",
     "T922",
     "T923",
-    "T977"
+    "T977",
+    "T994"
    ],
    "owns": [
     "app/messaging/src/email_due.rs",
@@ -57746,7 +57755,8 @@
    "deps": [
     "T850",
     "T916",
-    "T955"
+    "T955",
+    "T994"
    ],
    "model": "claude-sonnet-5-5",
    "effort": "medium",
@@ -57791,7 +57801,8 @@
     "D-6376",
     "D-6239",
     "D-6433",
-    "D-6440"
+    "D-6440",
+    "D-6494"
    ],
    "cites": [],
    "budget": {
@@ -61171,7 +61182,8 @@
     "T678",
     "T735",
     "T792",
-    "T793"
+    "T793",
+    "T994"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -65740,6 +65752,70 @@
    "branch": "claude/task/T993-picture-text-fetch-boundary",
    "prompt": "kit/prompts/T993.md",
    "acceptance": "In `picture_text_fetch_boundary.rs`, with a real-source fixture that pauses deterministically after the fetch (a barrier, never a sleep): queue media for request A, then close A or change its eligible request or channel before processing resumes, and prove no stored photo row or object, no step advance and no success notice on A or on any other request B, and the media discarded at the provider; the positive own-SMS case still stores the photo and then deletes it at the provider; a provider-delete failure after storage keeps today's retry; the existing `intake_order_photos` and `picture_text_delete` cases pass with only their setup adapted; every other existing test passes unchanged; no database lock is held across the fetch; two Opus review rounds."
+  },
+  {
+   "id": "T994",
+   "slug": "pick-email-confirm-link",
+   "title": "messaging and server: every pick-notice email carries the recipient's own Confirm link and PICK-037's fee sentence",
+   "goal": "Plan change D-6494 (Fable's ruling on T851 attempt 1's PLAN GAP; stage 5 because PICK-037 says the pick email links to the Confirm review step, PICK-021, D-6333 (3) makes a missing original Confirm a hard gap needing one stage-5 predecessor, and Confirm accepts a paid introduction). Every pick-notice email (templates `pick_notice` and `pick_notice_emergency`, so reminders sent on those templates too) carries exactly one Confirm link per recipient. The link is minted at send by `portals::api::mint_action_link` with `ActionKind::Confirm`, through a `SendChecks` hook (`app/messaging/src/business_notices.rs`) composed in the server's shared composition (`app/server/src/lib.rs`, a shared path; never cite it by line), since messaging cannot call portals (`kit/layers.json`). Its scope is that pick, that business and the recipient's own member; a backup address (BIZ-043) gets its member's link. Its life runs from the send to the notice's \"Accept by\" end, as the digest's links do (D-5017). The code and one-use rules of T457, T811, T814 and T936 are unchanged. Email only: texts keep T714's link, and the Confirm link goes in the email's link slot, never in the one-segment text. No link minted means no email sent; the link (and its token) is never logged; the \"Can't take it\" link (PICK-050) stays. Money wording (overseer addition, same email): PICK-037's body sentence is in no pick email today, so the email body opens as PICK-037 says (`docs/spec/quotes-pick.md`, PICK-037: \"A homeowner picked your quote for job <n> (<job type>, <town>). To accept the introduction, tap Confirm and pay $<fee> by <time>. Then we share their first name and job address, as they asked.\", and only \"tap Confirm\" when no fee is due: a free first win, a repeat customer or a fee-free job type, D-478), in English and Spanish (`app/messaging/templates/en.json`, `es.json`, both changed together), with the job-size introduction fee read from the existing fee source, never hard-coded (today $25 / $75 / $199); never the word \"commission\". Tests in the new `tests/integration/tests/pick_email_confirm.rs` (a new file rather than the existing `business_notices.rs`, which earlier tasks own: only a harness task may change it, and the existing tests stay unchanged). Fake data only; no real vendor, address or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md` files, `docs/architecture.md` and `docs/decisions.md`.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "messaging",
+   "deps": [
+    "T457",
+    "T811",
+    "T814",
+    "T936",
+    "T749",
+    "T878"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "money",
+    "privacy"
+   ],
+   "owns": [
+    "app/messaging/src/business_notices.rs",
+    "app/messaging/src/outbox_sender.rs",
+    "app/server/src/lib.rs",
+    "app/messaging/templates/en.json",
+    "app/messaging/templates/es.json",
+    "tests/integration/tests/pick_email_confirm.rs"
+   ],
+   "reads": [
+    "docs/architecture/02-messaging.md",
+    "docs/code-docs.md",
+    "docs/spec/quotes-pick.md",
+    "kit/layers.json"
+   ],
+   "requirements": [
+    "PICK-037",
+    "PICK-050"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-478",
+    "D-5017",
+    "D-6333",
+    "D-6494"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 6,
+    "lines": 450,
+    "context_pct": 44
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T994-pick-email-confirm-link",
+   "prompt": "kit/prompts/T994.md",
+   "acceptance": "In the new `pick_email_confirm.rs`: two Confirm-and-billing members of one business get different Confirm links in their pick-notice emails, and a backup address gets its member's link; member A's link is refused for member B, for another pick and after the \"Accept by\" end; the emergency template carries the link the same way; a send whose link cannot be minted sends no email; no log line holds the link or its token; the text path is unchanged; the body's fee sentence shows the right introduction fee for each job size, from the fee source, in English and Spanish, and \"tap Confirm\" alone when no fee is due; \"Can't take it\" is still in the email; every existing test passes unchanged; two Opus review rounds."
   }
  ]
 }
