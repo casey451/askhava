@@ -1,0 +1,252 @@
+diff --git a/app/intake/NOTES.md b/app/intake/NOTES.md
+index 38f006d..04014a2 100644
+--- a/app/intake/NOTES.md
++++ b/app/intake/NOTES.md
+@@ -475,3 +475,5 @@
+ - [INT-043 INT-022 INT-016 INT-017 TXT-034] (task 864) D-6421: `order_dispatch` steps 4 and 5 (`ask_first_zip`, `zip_answer`, `trade_check`, `fit_turn`, `tell`, `tell_also`, `ask_trade`) take a private `Seam`: `TextSink` queues as before, `PageSink` returns `PageReply`; `web_dispatch::web_dispatch` runs a verified page turn from the ZIP to the coverage line, nothing queued.
+ - [INT-002 INT-038 PRIV-008] (task 864) D-6421: `web_chat::check_code_replay` replays the capped raw `said` (20 lines of 2,000 characters) only on a fresh open, in its transaction: age or opt-out before the open, then 911, `read_inbound_for` in a savepoint, age again, `first_for_page`; an attach (precheck under the homeowner row lock) or an early return replays nothing.
+ - [INT-038 INT-043] (never 73) The code POST replays only on a fresh open, keeps nothing on a 911 or age hit and attaches under the homeowner lock: `tests/integration/tests/web_dispatch_zip.rs`.
++- [INT-041 CARD-007] (task 875) Partial helper: `order::keep_page_card` commits a regular revision without marking it shown; the authorized page card step must still guard it (D-5997).
++- [TXT-031 TXT-034 CON-005] (task 875) Partial helper: `handlers::answer_list_for_page` validates the open web request, contact and session before issuing a private quote token; dispatch still must re-show the open question and apply INT-004 warning-first (D-5989).
+diff --git a/app/intake/src/api.rs b/app/intake/src/api.rs
+index 2cc8b0b..37ad283 100644
+--- a/app/intake/src/api.rs
++++ b/app/intake/src/api.rs
+@@ -76,7 +76,7 @@ pub use crate::handlers::{
+     queue_call_back, receive_help_email, run_help_request_opened, run_no_reply, run_no_reply_at,
+     texting_window,
+ };
+-pub use crate::handlers::{PageReply, page_reply};
++pub use crate::handlers::{ListOnPage, PageReply, answer_list_for_page, page_reply};
+ pub use crate::job_answers::{JobAnswer, job_answers};
+ pub use crate::job_language::job_language;
+ pub use crate::job_texts::run_job_text_at;
+@@ -104,8 +104,8 @@ pub use crate::opted_out_live::{STILL_OPEN_EMAIL, StillOpenSender, run_opted_out
+ pub use crate::order::TRADE_QUESTION_TEMPLATE;
+ pub use crate::order::{ask_last_question, ask_last_question_for_page};
+ pub use crate::order::{
+-    CardIn, Path, SPANISH_NOT_YET_TEMPLATE, Step, answer_narrowing, choose_with_card, keep_words,
+-    order, show_built_card, spanish_line,
++    CardIn, Path, SPANISH_NOT_YET_TEMPLATE, Step, answer_narrowing, choose_with_card, keep_page_card,
++    keep_words, order, show_built_card, spanish_line,
+ };
+ pub use crate::order_dispatch::{TRADE_ASK_TEMPLATE, WHICH_FITS_TEMPLATE};
+ pub use crate::photos::{
+diff --git a/app/intake/src/handlers.rs b/app/intake/src/handlers.rs
+index 869471c..01cadd7 100644
+--- a/app/intake/src/handlers.rs
++++ b/app/intake/src/handlers.rs
+@@ -556,14 +556,7 @@ pub async fn answer_list(
+     let Some(&(job, number)) = jobs.first() else {
+         return Ok(Vec::new());
+     };
+-    let row = models::conversation(db, conversation).await?;
+-    let code = row.ok_or(IntakeError::UnknownRequest)?.language;
+-    let wanted = if ask.spanish {
+-        Language::Es
+-    } else {
+-        language_from_code(&code)
+-    };
+-    let reader = Reader { wanted, spanish_on };
++    let reader = list_reader(db, conversation, ask, spanish_on).await?;
+     let number = number.to_string();
+     let (template, bodies) = if jobs.len() > 1 {
+         let which = which_job_text(reader, &number).map_err(|_| IntakeError::Template)?;
+@@ -580,6 +573,91 @@ pub async fn answer_list(
+     Ok(queued)
+ }
+ 
++/// TXT-031, TXT-039: both LIST transports use the same request language and LISTA override.
++async fn list_reader(
++    db: &mut PgConnection,
++    conversation: Uuid,
++    ask: ListAsk,
++    spanish_on: bool,
++) -> Result<Reader, IntakeError> {
++    let row = models::conversation(db, conversation).await?;
++    let code = row.ok_or(IntakeError::UnknownRequest)?.language;
++    let wanted = if ask.spanish {
++        Language::Es
++    } else {
++        language_from_code(&code)
++    };
++    Ok(Reader { wanted, spanish_on })
++}
++
++/// TXT-031, TXT-034, D-5989: a LIST reply and whether the open question must be re-shown.
++#[derive(Debug, Clone, PartialEq, Eq)]
++pub struct ListOnPage {
++    /// Page replies only; the dispatch caller must apply the warning-first gate before display.
++    pub replies: Vec<PageReply>,
++    /// No pickable quotes matched the request number; re-show the open question.
++    pub none: bool,
++}
++
++/// TXT-031, TXT-034, CON-005, D-5989: answer LIST on the verified page, not by SMS.
++/// The dispatch caller re-shows the open question when `none` is true, and passes all replies
++/// through its INT-004 warning-first gate. No question answer is written here.
++///
++/// # Errors
++/// Unknown or closed request, wrong session or contact, or a database, quote, job or template error.
++pub async fn answer_list_for_page(
++    db: &mut PgConnection,
++    (secret, session): (&SecretString, Uuid),
++    msg: &TextIn<'_>,
++    (conversation, spanish_on): (Uuid, bool),
++) -> Result<Option<ListOnPage>, IntakeError> {
++    let Some(ask) = list_ask(msg.inbound.words) else {
++        return Ok(None);
++    };
++    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
++    if !models::lock_conversation(&mut tx, conversation).await?
++        || models::recipient(&mut tx, conversation).await?.map(|r| r.0) != Some(msg.contact)
++    {
++        return Err(IntakeError::UnknownRequest);
++    }
++    let ids = (conversation, session);
++    // Check the page transport before issuing any private token.
++    page_reply(&mut tx, ids, ("web_list_none", String::new())).await?;
++    let jobs = quoted_jobs(&mut tx, conversation, ask.job).await?;
++    let reader = list_reader(&mut tx, conversation, ask, spanish_on).await?;
++    let (template, body) = match jobs.as_slice() {
++        [] => ("web_list_none", list_page_body("web_list_none", reader, &[])?),
++        [(job, _)] => {
++            let link = crate::replies::quote_link(&mut tx, secret, *job, msg.received_at).await?;
++            (
++                "web_list_link",
++                list_page_body("web_list_link", reader, &[("link", &link)])?,
++            )
++        }
++        [(_, number), ..] => (
++            "quote_list_which",
++            which_job_text(reader, &number.to_string()).map_err(|_| IntakeError::Template)?,
++        ),
++    };
++    let reply = page_reply(&mut tx, ids, (template, body)).await?;
++    tx.commit().await.map_err(|_| IntakeError::Database)?;
++    Ok(Some(ListOnPage {
++        replies: vec![reply],
++        none: jobs.is_empty(),
++    }))
++}
++
++/// TXT-034, TXT-039: render a LIST page line in the shared reader's language.
++fn list_page_body(
++    template: &str,
++    reader: Reader,
++    values: &[(&str, &str)],
++) -> Result<String, IntakeError> {
++    render(template, reader.wanted, reader.spanish_on, values)
++        .map(|text| text.body)
++        .map_err(|_| IntakeError::Template)
++}
++
+ /// The request's jobs with a shown quote, with their numbers; only number `wanted` when given.
+ async fn quoted_jobs(
+     db: &mut PgConnection,
+diff --git a/app/intake/src/order.rs b/app/intake/src/order.rs
+index 2844000..133c94c 100644
+--- a/app/intake/src/order.rs
++++ b/app/intake/src/order.rs
+@@ -374,6 +374,23 @@ pub async fn show_built_card(
+     Ok(shown)
+ }
+ 
++/// INT-041, CARD-007, D-5997: persist a regular page card revision without marking it shown.
++/// The authorized page step must check consent, the SAFE hold, emergency and refusal first;
++/// T860 owns showing the card and starting its timer.
++///
++/// # Errors
++/// [`IntakeError::Quotes`] or [`IntakeError::Database`]; no revision is kept on error.
++pub async fn keep_page_card(
++    db: &mut PgConnection,
++    card: &CardIn,
++    at: Timestamp,
++) -> Result<JobCard, IntakeError> {
++    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
++    let built = build_and_keep(&mut tx, card, false, at).await?;
++    tx.commit().await.map_err(|_| IntakeError::Database)?;
++    Ok(built)
++}
++
+ /// INT-029, INT-006, D-3189: the reply to the emergency-or-regular question. When it is a choice,
+ /// the card is built and stored first (the emergency mark only on the Emergency choice), then
+ /// `answer_choice` stores it and may release the job, all in one transaction.
+diff --git a/app/messaging/templates/en.json b/app/messaging/templates/en.json
+index b5c5e3d..da27690 100644
+--- a/app/messaging/templates/en.json
++++ b/app/messaging/templates/en.json
+@@ -239,6 +239,16 @@
+     "segments": 1,
+     "text": "{brand_short}: You have quotes on more than one request. Reply LIST and the request number, for example LIST {job}."
+   },
++  "web_list_link": {
++    "audience": "homeowner",
++    "segments": 1,
++    "text": "{brand_short}: You can see your quotes here: {link}"
++  },
++  "web_list_none": {
++    "audience": "homeowner",
++    "segments": 1,
++    "text": "{brand_short}: No quotes yet."
++  },
+   "request_out_held": {
+     "audience": "homeowner",
+     "segments": 1,
+diff --git a/app/messaging/templates/es.json b/app/messaging/templates/es.json
+index b174ff0..dfa6e20 100644
+--- a/app/messaging/templates/es.json
++++ b/app/messaging/templates/es.json
+@@ -295,6 +295,18 @@
+     "segments": 2,
+     "text": "{brand_short}: Tiene cotizaciones en más de una solicitud. Responda LISTA y el número de la solicitud, por ejemplo LISTA {job}."
+   },
++  "web_list_link": {
++    "audience": "homeowner",
++    "draft": true,
++    "segments": 1,
++    "text": "{brand_short}: Puede ver sus cotizaciones aquí: {link}"
++  },
++  "web_list_none": {
++    "audience": "homeowner",
++    "draft": true,
++    "segments": 1,
++    "text": "{brand_short}: Aún no hay cotizaciones."
++  },
+   "request_out_held": {
+     "audience": "homeowner",
+     "draft": true,
+diff --git a/app/quotes/src/update_texts.rs b/app/quotes/src/update_texts.rs
+index a46df8e..cd6e22f 100644
+--- a/app/quotes/src/update_texts.rs
++++ b/app/quotes/src/update_texts.rs
+@@ -113,7 +113,7 @@ pub const UPDATE_TEXTS: [(&str, Shape); 25] = [
+ /// intake), the card review texts (INT-041), and the command replies that are not updates
+ /// (CLOSE, LIST-which, the other `text_pick_*` replies, the missed-call note). A template is
+ /// in this list or in [`UPDATE_TEXTS`], never both (`src/tests/update_texts.rs`).
+-pub const NOT_UPDATE_TEXTS: [&str; 47] = [
++pub const NOT_UPDATE_TEXTS: [&str; 49] = [
+     "consent",
+     "consent_safety_call",
+     "who_is_this",
+@@ -161,6 +161,8 @@ pub const NOT_UPDATE_TEXTS: [&str; 47] = [
+     "card_link",
+     "card_edit",
+     "business_signup_reply",
++    "web_list_link",
++    "web_list_none",
+ ];
+ 
+ /// One way a text breaks TXT-040.
+diff --git a/docs/architecture.md b/docs/architecture.md
+index d44ad2f..4a90455 100644
+--- a/docs/architecture.md
++++ b/docs/architecture.md
+@@ -184,6 +184,7 @@ Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/archi
+ - Direct callers and background gates (T865, D-6029): `intake`'s `routing::apply`/`tell_coverage`, `closing::answer_close`, `zip_step::ask_zip`/`answer_zip` and the help auto-answer hand every reply to a private `Sink` (guarded `queue_body`, or `page_reply` for the `..._for_page` variants, which return `PageReply` and queue nothing); the job and quote-update text gates ask `service::may_text_request` for the job's own request.
+ - Page ZIP step check (T893, D-6038, D-6039, D-6287): `zip_step::ask_zip_for_page` and `answer_zip_for_page` open one transaction and first run the private `page_request_check`: `models::lock_conversation` (request before homeowner, as the takeover; closed or missing refuses), then `handlers::page_reply`'s web-request check (called, not copied), then `models::recipient` must name `msg.contact`; any refusal is `UnknownRequest` with no property, `zip` marker, close or audit row kept. The SMS variants are unchanged.
+ - Web dispatch after the code (T864, D-5848, D-6036, D-6091, D-6421): `intake`'s `order_dispatch` walks steps 4 and 5 (`ask_first_zip`, `zip_answer`, `trade_check`, `fit_turn`, `tell`) through a private `Seam` with two sinks: `TextSink` (the unchanged SMS path, `Queued`) and `PageSink` (`PageReply`, nothing queued). `web_chat::check_code_replay` (called by the server's `ChatKeys::check_replay` on the code POST) locks the session row, then the homeowner row by contact before its attach precheck, checks a stated age or opt-out in the capped raw `said` before `open_verified`, and on a fresh open only runs `web_dispatch::replay` in the same transaction: the 911 list, `read_inbound_for` in a savepoint, INT-038 again, then `first_for_page`; any failure rolls the open back. `web_dispatch::web_dispatch` is the later page turn (ZIP to the coverage line); T801 switches the served chat to it.
++- Page card and LIST helpers (T875, partial; D-5989, D-5997): `order::keep_page_card` stores a regular card revision without shown state or timer, for the guarded page card step. `handlers::answer_list_for_page` checks the open web request, contact and session before issuing a private quote token; web dispatch must still apply the warning-first gate and re-show an open question when no quotes match.
+ - INT-038 own-age grammar (T898, D-6147): `intake`'s `age.rs` holds `age_stop` (re-exported by `rules.rs`, so no caller changed); a deterministic lexer and grammar over the scrubbed words, no AI, the lowest stated age or school form deciding; the school and grade forms are `age_school.rs` (T912, D-6281).
+ - Clock composition (T849, D-5836, D-5902, D-5903, D-5955; SEC-035, PICK-022): the `web` binary takes `TestControl::clock()` once (the system clock in the release build) and serves `server::build_router_with_clock`, built with `webhooks_with_clock` (inbound text, voice, voice status and call status share its `Arc`) and `release_sink::stripe_webhook_with_clock` (Stripe dispatch, Confirm, `PickReleaser`); the pick flow, quote page, feedback, check-in and action links read it too, the business portal, owner pages, help, digest, job page, sign-in, sign-up and refusal log stay on `SystemClock`. `PickReleaser` settles with `picks::api::settle_at` at the release instant. The worker's session sweep and rate-limit prune schedule on `now()` and cut off at `real_now()`. `j1_homeowner.spec.ts` runs in the e2e `late` project, since its clock advance would expire `main`'s links.
+ 

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO licensing.agency_record (import_id,source,list_date,license_number,class_code,status) SELECT id,source,list_date,'ROC900130',$1,'active' FROM licensing.list_import",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a8505580c930083ed1a1121e564fecd168095e9147cdda63790d25de96a26d05"
+}

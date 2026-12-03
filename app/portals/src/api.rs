@@ -105,12 +105,14 @@ pub use crate::business_signup::{
     submit_signup,
 };
 pub use crate::checkin::{CHECK_IN_ROUTE, checkin_routes};
+pub use crate::code_challenge::ConfirmCodeProof;
 pub use crate::confirm_pay::CONFIRM_SEND_ROUTE;
 pub use crate::confirm_pay::PressCodes;
 pub use crate::confirm_pay::bank_answer_pairs;
 pub use crate::confirm_pay::check_link_code;
 pub use crate::confirm_pay::confirm_page_with_tier;
 pub use crate::confirm_pay::confirm_routes_with;
+pub use crate::confirm_pay::consume_confirm_link_code;
 pub use crate::confirm_pay::send_link_code;
 pub use crate::confirm_pay::{Answer, SAVE_CODE_LABEL};
 pub use crate::confirm_pay::{
@@ -129,8 +131,8 @@ pub use crate::confirm_waiver::{
 pub use crate::data_download::more_held_items;
 pub use crate::data_download::{
     ANSWER_WITHIN, Acted, DATA_CODE_ROUTE, DATA_REQUEST_ROUTE, DOWNLOAD_ROUTE, DataRequest,
-    DataRequestKind, DeleteError, HeldItem, RequestError, Section, confirm_request,
-    delete_her_data, download_file, open_request, resend_request_code,
+    DataRequestKind, DeleteError, DownloadOwner, HeldItem, RequestError, Section, confirm_request,
+    delete_her_data, download_file, open_request, own_conversation_item, resend_request_code,
 };
 pub use crate::data_request_link::{
     DATA_LINK_LIFE, DATA_LINK_ROUTE, LinkPage, LinkScreen, LinkSent, confirm_data_link,

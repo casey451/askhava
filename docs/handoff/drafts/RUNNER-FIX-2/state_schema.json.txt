@@ -1,0 +1,1073 @@
+{
+  "$comment": "Shape of kit/state.json on claude/kit-state, checked by scripts/check_state.py at runner start (D-486). Unknown keys are kept, never rejected (D-121). Subset of JSON Schema: type, enum, required, properties, items, additionalProperties (as a schema), pattern, minLength.",
+  "type": "object",
+  "required": [
+    "schema",
+    "tasks"
+  ],
+  "properties": {
+    "schema": {
+      "type": "integer",
+      "enum": [
+        1
+      ]
+    },
+    "phase": {
+      "type": "string"
+    },
+    "current": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "backup_runner": {
+      "type": "string",
+      "enum": [
+        "on",
+        "off"
+      ]
+    },
+    "build_hold": {
+      "type": [
+        "string",
+        "boolean",
+        "null"
+      ]
+    },
+    "runner_sha": {
+      "type": "string"
+    },
+    "starter": {
+      "type": "string",
+      "enum": [
+        "actions",
+        "routine",
+        "manual"
+      ]
+    },
+    "updated_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "lease": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "task",
+        "session",
+        "expires"
+      ],
+      "properties": {
+        "task": {
+          "type": "string",
+          "minLength": 1
+        },
+        "session": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expires": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+        }
+      }
+    },
+    "lanes": {
+      "type": "integer"
+    },
+    "leases": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "required": [
+          "task",
+          "session",
+          "expires"
+        ],
+        "properties": {
+          "task": {
+            "type": "string",
+            "minLength": 1
+          },
+          "session": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expires": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+          },
+          "lane": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "next_decision": {
+      "type": "integer"
+    },
+    "plan_reservations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "number",
+          "at",
+          "reason",
+          "session"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer"
+          },
+          "at": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "session": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "main_red": {
+      "type": [
+        "object",
+        "boolean",
+        "null"
+      ],
+      "required": [
+        "check",
+        "sha"
+      ],
+      "properties": {
+        "check": {
+          "type": "string",
+          "enum": [
+            "tree",
+            "nightly",
+            "smoke",
+            "Ci",
+            "Twin",
+            "Ally",
+            "review"
+          ]
+        },
+        "sha": {
+          "type": "string"
+        },
+        "task": {
+          "type": "string"
+        },
+        "revert_sha": {
+          "type": "string"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "fix_main_rounds": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "round",
+              "at",
+              "reason"
+            ],
+            "properties": {
+              "round": {
+                "type": "integer"
+              },
+              "at": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+              },
+              "blocked_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "deps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "IN_PROGRESS",
+              "MERGE_PENDING",
+              "DONE",
+              "BLOCKED",
+              "RETRY_AFTER_RESET",
+              "RETRY_LATER",
+              "WAITING_FOR_OWNER",
+              "SKIPPED"
+            ]
+          },
+          "attempts": {
+            "type": "integer"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "reviewed_sha": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "review_lease": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "merged_sha": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "attempt",
+                "model",
+                "model_evidence_count",
+                "head_sha",
+                "pr",
+                "checks",
+                "reviewer_model",
+                "path_check_ok",
+                "started_at",
+                "ended_at",
+                "result"
+              ],
+              "properties": {
+                "attempt": {
+                  "type": "integer"
+                },
+                "model": {
+                  "type": "string"
+                },
+                "model_evidence_count": {
+                  "type": "integer"
+                },
+                "head_sha": {
+                  "type": "string"
+                },
+                "pr": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "checks": {
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                },
+                "reviewer_model": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "path_check_ok": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "started_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "ended_at": {
+                  "type": "string"
+                },
+                "result": {
+                  "type": "string"
+                },
+                "usage": {
+                  "type": "object",
+                  "properties": {
+                    "worker": {
+                      "type": "object",
+                      "required": [
+                        "tokens",
+                        "turns"
+                      ],
+                      "properties": {
+                        "tokens": {
+                          "type": "integer"
+                        },
+                        "turns": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "reviewer": {
+                      "type": "object",
+                      "required": [
+                        "tokens",
+                        "turns"
+                      ],
+                      "properties": {
+                        "tokens": {
+                          "type": "integer"
+                        },
+                        "turns": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                },
+                "api_error": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "api_error_free": {
+                  "type": "boolean"
+                },
+                "continued_from": {
+                  "$comment": "Optional: the WIP ref this attempt's branch continued (D-4720).",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "wip_dropped": {
+                  "$comment": "Optional: why a WIP offered to this attempt was not continued; it started as usual (D-4720).",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "wip_skipped": {
+                  "$comment": "Optional: why this attempt's failed head was not kept on a WIP ref (D-4720).",
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "wip": {
+            "$comment": "Optional: a failed attempt's head kept on the ref claude/wip/<id>-a<attempt>, recorded before the push; absent means no WIP (D-4720).",
+            "type": "object",
+            "required": [
+              "ref",
+              "sha",
+              "attempt",
+              "kind",
+              "at"
+            ],
+            "properties": {
+              "ref": {
+                "type": "string",
+                "pattern": "^claude/wip/T[0-9]+[A-Za-z]?-a[0-9]+$"
+              },
+              "sha": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40}$"
+              },
+              "attempt": {
+                "type": "integer"
+              },
+              "kind": {
+                "enum": [
+                  "review",
+                  "plan_gap",
+                  "stopped",
+                  "blocked"
+                ]
+              },
+              "at": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+              }
+            }
+          },
+          "wip_used": {
+            "$comment": "Optional: a claim offered this task its WIP once; no later attempt pushes or continues one (D-4720).",
+            "type": "boolean"
+          },
+          "wip_claim": {
+            "$comment": "Optional: the claim's branch facts its finish reads (D-4720): the attempt, origin's task branch tip ('' when absent), and continued_from or wip_dropped.",
+            "type": "object",
+            "required": [
+              "attempt",
+              "remote_sha"
+            ],
+            "properties": {
+              "attempt": {
+                "type": "integer"
+              },
+              "remote_sha": {
+                "type": "string"
+              }
+            }
+          },
+          "decision_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "lane": {
+            "type": "string",
+            "pattern": "^([1-9][0-9]*|fix)$"
+          },
+          "resync": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "attempt",
+              "from",
+              "paths",
+              "at"
+            ]
+          },
+          "resyncs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "attempt",
+                "from",
+                "paths",
+                "at"
+              ]
+            }
+          },
+          "merge_turn_since": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decision_moves": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["task", "attempt", "session", "branch", "from", "to", "base", "reviewed", "paths", "at"],
+              "properties": {
+                "task": {"type": "string", "minLength": 1},
+                "attempt": {"type": "integer"},
+                "session": {"type": "string", "minLength": 1},
+                "branch": {"type": "string", "minLength": 1},
+                "from": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+                "to": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+                "base": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+                "reviewed": {"type": ["string", "null"]},
+                "at": {"type": "string"},
+                "paths": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["path", "before", "after"],
+                    "properties": {
+                      "path": {"type": "string", "enum": ["docs/decisions.md"]},
+                      "before": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+                      "after": {"type": "string", "pattern": "^[0-9a-f]{40}$"}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "update_merges": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "from",
+                "to",
+                "how",
+                "at"
+              ],
+              "properties": {
+                "from": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "to": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "how": {
+                  "type": "string",
+                  "enum": [
+                    "runner",
+                    "adopted",
+                    "hand-in"
+                  ]
+                },
+                "at": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "plan_gap": {
+            "type": "object",
+            "required": [
+              "at",
+              "problems"
+            ],
+            "properties": {
+              "at": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+              },
+              "problems": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "paths": {
+                "$comment": "Optional: the paths a worker's `PLAN GAP: outside ownership:` report named (D-4720).",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "plan_gap_strikes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "at",
+                "paths",
+                "attempt"
+              ],
+              "properties": {
+                "at": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+                },
+                "paths": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "attempt": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "fix_main_rounds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "round",
+                "at",
+                "reason"
+              ],
+              "properties": {
+                "round": {
+                  "type": "integer"
+                },
+                "at": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+                },
+                "blocked_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "blocked_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "escalated_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "window_model": {
+            "type": "object",
+            "required": [
+              "model",
+              "alias"
+            ],
+            "properties": {
+              "model": {
+                "type": "string",
+                "pattern": "^claude-[a-z]+(-[0-9]+)+$"
+              },
+              "alias": {
+                "type": "string",
+                "pattern": "^[a-z]+$"
+              }
+            }
+          },
+          "api_death_requeues": {
+            "type": "integer"
+          },
+          "progress": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "at",
+                "attempt",
+                "note"
+              ],
+              "properties": {
+                "at": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "attempt": {
+                  "type": "integer"
+                },
+                "note": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "lanes_fallback": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "at",
+        "lane",
+        "why"
+      ]
+    },
+    "lane_strikes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "last": {
+            "type": "array"
+          }
+        }
+      }
+    },
+    "deviations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "rule",
+          "decision",
+          "expiry",
+          "owner"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rule": {
+            "type": "string",
+            "minLength": 1
+          },
+          "decision": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expiry": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "owner": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "usage": {
+      "type": "object",
+      "properties": {
+        "by_task": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "worker_tokens": {
+                "type": "integer"
+              },
+              "worker_turns": {
+                "type": "integer"
+              },
+              "reviewer_tokens": {
+                "type": "integer"
+              },
+              "reviewer_turns": {
+                "type": "integer"
+              },
+              "usage_counting": {
+                "type": "string",
+                "enum": [
+                  "message_id"
+                ]
+              }
+            }
+          }
+        },
+        "source": {
+          "type": "string",
+          "pattern": "^(ledger|quota_cmd|session_reading)( .*|; .*)?$"
+        },
+        "session_reading": {
+          "type": "object",
+          "required": [
+            "at"
+          ],
+          "properties": {
+            "at": {
+              "type": "string"
+            },
+            "week": {
+              "type": "object"
+            },
+            "five_hour": {
+              "type": "object"
+            }
+          }
+        },
+        "windows": {
+          "type": "object",
+          "properties": {
+            "five_hour": {
+              "type": "object",
+              "required": [
+                "start",
+                "tokens"
+              ],
+              "properties": {
+                "start": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tokens": {
+                  "type": "integer"
+                }
+              }
+            },
+            "week": {
+              "type": "object",
+              "required": [
+                "start",
+                "tokens"
+              ],
+              "properties": {
+                "start": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tokens": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "limit_hit": {
+          "type": "object",
+          "required": [
+            "task",
+            "reset_at"
+          ],
+          "properties": {
+            "task": {
+              "type": "string"
+            },
+            "reset_at": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "owner_answers": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "inbox_processed": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "stage_proofs": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "evidence"
+        ],
+        "properties": {
+          "evidence": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "smoke_runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "sha",
+          "ok",
+          "at"
+        ],
+        "properties": {
+          "sha": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "at": {
+            "type": "string"
+          },
+          "reused": {
+            "$comment": "Optional: a reuse's entry (no smoke ran), the time of the real green run it stands on (D-2560).",
+            "type": "string"
+          },
+          "base": {
+            "$comment": "Optional: an ancestry reuse's entry, the SHA of the ancestor whose real green run stands for this head (D-3058).",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "ci_flags": {
+      "type": "object"
+    },
+    "keeper": {
+      "$comment": "Optional: the self-scheduling runner's last run and next wake (D-1451); STATUS.md shows 'keeper: unknown' while absent (D-1462).",
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "next_wake_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "last_run_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "pacing": {
+      "type": "object",
+      "properties": {
+        "last": {
+          "type": "string"
+        },
+        "decision": {
+          "type": "string",
+          "enum": [
+            "claim",
+            "wait",
+            "defer"
+          ]
+        },
+        "waiting_until": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "projected_finish": {
+          "type": "string"
+        },
+        "remaining_estimate": {
+          "type": "integer"
+        }
+      }
+    },
+    "model_window_refused": {
+      "type": "object",
+      "required": [
+        "model",
+        "from",
+        "at",
+        "why"
+      ],
+      "properties": {
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "from": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+        },
+        "at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+        },
+        "why": {
+          "type": "string"
+        }
+      }
+    },
+    "model_window_ended": {
+      "type": "object",
+      "required": [
+        "model",
+        "from",
+        "at",
+        "why"
+      ],
+      "properties": {
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "from": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+        },
+        "at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+        },
+        "why": {
+          "type": "string",
+          "enum": [
+            "limit"
+          ]
+        }
+      }
+    },
+    "api_deaths": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "task",
+          "at",
+          "signature"
+        ],
+        "properties": {
+          "task": {
+            "type": "string",
+            "minLength": 1
+          },
+          "at": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+          },
+          "signature": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "api_deaths_alarm_at": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    }
+  }
+}

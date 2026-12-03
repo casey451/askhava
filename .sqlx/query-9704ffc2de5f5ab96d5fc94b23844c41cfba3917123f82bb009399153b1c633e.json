@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT warned_by FROM intake.emergency_event WHERE conversation_id = $1 AND text_queued_at IS NOT NULL AND safe_at IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "warned_by",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "intake.emergency_event",
+            "name": "warned_by"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "9704ffc2de5f5ab96d5fc94b23844c41cfba3917123f82bb009399153b1c633e"
+}
