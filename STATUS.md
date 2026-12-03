@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-03T20:21:38Z by runner 7dae7961c54e (actions).
+Updated 2026-12-03T20:26:00Z by runner 955427e3bb3b (actions).
 
 **Idle since 14:54Z; 772 of 923 done; week 1% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-03T20:21:38Z by runner 7dae7961c54e (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 14:54Z (no task in progress)
 - **Week:** 1% used, 20.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:21Z, 0 min before this update
+- **Last run:** 20:25Z, 0 min before this update
 - **Keeper:** last ran 20:21Z, next wake 02:01Z
 
 ## Needs attention
@@ -45,7 +45,6 @@ Updated 2026-12-03T20:21:38Z by runner 7dae7961c54e (actions).
 | T873 | intake: transport-neutral page variants of the timing, night | BLOCKED | 1 | 30 min | 22:49Z |  |
 | T956 | Stand-ins (harness): fake Verify email and attempt evidence | done | 1 | 56 min | 21:54Z |  |
 | T864 | intake: web dispatch after the code through ZIP, the replaye | done | 1 | 91 min | 21:27Z |  |
-| T746 | server and portals: the business's Quote page and Confirm pa | done | 1 | 100 min | 20:24Z |  |
 
 ### Plan and harness merges on main
 - 18:32Z Harness: re-point the stale sole-word CANCEL mutant after T873 (D-6523) (#1758)
