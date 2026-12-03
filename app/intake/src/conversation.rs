@@ -358,18 +358,7 @@ async fn stop_with<S: crate::routing::Sink>(
     };
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
     models::lock_homeowner(&mut tx, homeowner).await?;
-    if let Some(session) = page {
-        // The web request check alone (D-6038, D-6464): this session's request, no `sms` record.
-        page_reply(
-            &mut tx,
-            (conversation, session),
-            (UNDER_18_TEMPLATE, String::new()),
-        )
-        .await?;
-        if models::recipient(&mut tx, conversation).await?.map(|r| r.0) != Some(msg.contact) {
-            return Err(IntakeError::UnknownRequest);
-        }
-    }
+    authorize_page(&mut tx, (conversation, msg.contact), page).await?;
     let jobs = models::request_jobs(&mut tx, conversation).await?;
     if !models::close_request(&mut tx, conversation, msg.received_at).await? {
         return Ok(None);
@@ -384,6 +373,41 @@ async fn stop_with<S: crate::routing::Sink>(
     audit_stop(&mut tx, conversation).await?;
     tx.commit().await.map_err(|_| IntakeError::Database)?;
     Ok(Some((stop, queued)))
+}
+
+/// INT-038, D-6038, D-6464: a page stop (`page`, its session) passes only for this request's
+/// verified page session (the web request check alone, no `sms` record) and its homeowner;
+/// a text stop (`None`) passes. Kept out of the generic [`stop_with`] so each branch is one path.
+async fn authorize_page(
+    tx: &mut PgConnection,
+    (conversation, contact): (Uuid, Uuid),
+    page: Option<Uuid>,
+) -> Result<(), IntakeError> {
+    let Some(session) = page else {
+        return Ok(());
+    };
+    page_reply(
+        tx,
+        (conversation, session),
+        (UNDER_18_TEMPLATE, String::new()),
+    )
+    .await?;
+    same_recipient(tx, conversation, contact).await
+}
+
+/// INT-027, INT-038, D-6464: `contact` is `conversation`'s homeowner, else
+/// [`IntakeError::UnknownRequest`].
+async fn same_recipient(
+    tx: &mut PgConnection,
+    conversation: Uuid,
+    contact: Uuid,
+) -> Result<(), IntakeError> {
+    let owner = models::recipient(tx, conversation).await?.map(|r| r.0);
+    if owner == Some(contact) {
+        Ok(())
+    } else {
+        Err(IntakeError::UnknownRequest)
+    }
 }
 
 /// INT-038: render the existing age-stop template through the selected sink.
@@ -579,16 +603,7 @@ pub(crate) async fn ask_name_address_with<S: crate::routing::Sink>(
     };
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
     models::lock_homeowner(&mut tx, homeowner).await?;
-    if models::recipient(&mut tx, conversation).await?.map(|r| r.0) != Some(msg.contact) {
-        return Err(IntakeError::UnknownRequest);
-    }
-    if !matches!(
-        models::conversation_state(&mut tx, conversation).await?,
-        Some((_, true))
-    ) {
-        return Ok(None);
-    }
-    if models::latest_property(&mut tx, homeowner).await?.is_none() {
+    if !name_address_due(&mut tx, (conversation, homeowner), msg.contact).await? {
         return Ok(None);
     }
     let language = crate::service::request_language(&mut tx, conversation).await?;
@@ -607,6 +622,20 @@ pub(crate) async fn ask_name_address_with<S: crate::routing::Sink>(
     models::insert_plain(&mut tx, conversation, asked, msg.received_at).await?;
     tx.commit().await.map_err(|_| IntakeError::Database)?;
     Ok(Some(ask))
+}
+
+/// INT-027, INT-043: under the homeowner lock, whether the name-and-address ask is due: the
+/// sender is the request's homeowner (else [`IntakeError::UnknownRequest`]), the request is
+/// still open and the area check made a property row.
+async fn name_address_due(
+    tx: &mut PgConnection,
+    (conversation, homeowner): (Uuid, Uuid),
+    contact: Uuid,
+) -> Result<bool, IntakeError> {
+    same_recipient(tx, conversation, contact).await?;
+    let state = models::conversation_state(tx, conversation).await?;
+    let area = models::latest_property(tx, homeowner).await?;
+    Ok(matches!((state, area), (Some((_, true)), Some(_))))
 }
 
 /// Whether the open request of vault contact `contact` waits for her name-and-address answer
