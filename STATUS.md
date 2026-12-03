@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-03T21:52:15Z by runner 2d43e0b67f9c (actions).
+Updated 2026-12-03T21:54:38Z by runner b8ae85fbdbe7 (actions).
 
 **Building: T874 in progress since 20:40Z; 772 of 923 done; week 1% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,13 @@ Updated 2026-12-03T21:52:15Z by runner 2d43e0b67f9c (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T874 claimed 20:40Z, lease until 00:52Z
 - **Week:** 1% used, 191.2M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:50Z, 2 min before this update
+- **Last run:** 21:53Z, 1 min before this update
 - **Keeper:** last ran 21:44Z, next wake 00:43Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 15 problem(s) on tasks still to run (+392 on DONE tasks); first: T704: stored context_pct 33% but it measures 38%; regenerate
+- Strict plan check red: 14 problem(s) on tasks still to run (+392 on DONE tasks); first: T704: stored context_pct 33% but it measures 37%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -43,7 +43,6 @@ Updated 2026-12-03T21:52:15Z by runner 2d43e0b67f9c (actions).
 | T936 | portals: CR-PORTALS P02, a Confirm code is checked against a | done | 1 | 2 h 3 min | 23:43Z |  |
 | T880 | harness: the vault-reader scan covers T862's two conversatio | done | 1 | 39 min | 23:38Z |  |
 | T873 | intake: transport-neutral page variants of the timing, night | BLOCKED | 1 | 30 min | 22:49Z |  |
-| T956 | Stand-ins (harness): fake Verify email and attempt evidence | done | 1 | 56 min | 21:54Z |  |
 
 ### Plan and harness merges on main
 - 18:32Z Harness: re-point the stale sole-word CANCEL mutant after T873 (D-6523) (#1758)
