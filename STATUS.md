@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-03T05:33:49Z by runner a27f9c0ebba6 (actions).
+Updated 2026-12-03T05:34:17Z by runner d85a273fc7e0 (actions).
 
-**Idle since 05:31Z; 768 of 920 done; week 86% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T749 in progress since 05:34Z; 768 of 920 done; week 86% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 768 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 05:31Z (no task in progress)
+- **Lane:** lane 2: T749 claimed 05:34Z, lease until 08:34Z
 - **Week:** 86% used, 22.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 05:33Z, 0 min before this update
 - **Keeper:** last ran 05:33Z, next wake 05:53Z
@@ -64,7 +64,6 @@ Updated 2026-12-03T05:33:49Z by runner a27f9c0ebba6 (actions).
 | T891 | server tests: the statement CSV stays on the real month afte | done | 3 | 54 min | 07:53Z | review_missing on 5f416f4431f2 (D-3728): not proven reviewed or worker-made / (b) fba118ad11c4 T891: D-6350 states the f |
 | T932 | calls: CR-COMMS C02 and C03, a replayed or PIN-requested cal | done | 2 | 92 min | 06:56Z | PLAN GAP: outside ownership: app/core/src/db.rs, app/server/src/inbound_voice.rs / The parent-CallSid advisory lock (app |
 | T891 | server tests: the statement CSV stays on the real month afte | QUEUED | 2 | 26 min | 06:45Z |  |
-| T990 | site: V6 polish from UI-REVIEW (skip link, header, footer, r | done | 1 | 84 min | 05:33Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -100,7 +99,7 @@ Updated 2026-12-03T05:33:49Z by runner a27f9c0ebba6 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-03T05:16:14Z (week)): week: 172.0M used, 22.0M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-18T05:06:51Z.
+- Pacing (session_reading 2026-12-03T05:33:18Z (week)): week: 172.0M used, 22.0M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-18T04:13:32Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -116,6 +115,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
+- lane 2: T749 (lease until 2026-12-03T08:34:06Z)
 
 ## Last usage reading
 - {"task": "T222", "at": "2026-12-03T05:31:54Z", "input_tokens": 100, "output_tokens": 15925, "cache_read_input_tokens": 2721864, "cache_creation_input_tokens": 134299}
