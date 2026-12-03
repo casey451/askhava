@@ -1,0 +1,781 @@
+diff --git a/app/intake/CLAUDE.md b/app/intake/CLAUDE.md
+index f2afed6..abc0bac 100644
+--- a/app/intake/CLAUDE.md
++++ b/app/intake/CLAUDE.md
+@@ -4,6 +4,8 @@
+ The layer-7 crate that turns a homeowner's inbound text into a request (`docs/architecture.md` section 3).
+ 
+ ## Never break
++
++- INT-044, CON-021, PRIV-014: `picture_text_fetch_boundary` guards carrier fetch outside the final write transaction, exact-request revalidation before attachment, and provider cleanup after commit.
+ - The English consent text equals CON-031, GSM-7 in 2 segments: `tests::consent::td_con_18_english_consent_text_is_con_031_exactly`.
+ - Spanish consent only while the setting is on: `td_con_18_spanish_consent_text_only_while_spanish_is_on`, `td_txt_24_*`.
+ - Consent first and once per request: `tests::prop_consent_first::td_con_01_*`. More: `(never 56)` in NOTES.md.
+diff --git a/app/intake/NOTES.md b/app/intake/NOTES.md
+index a891507..69c9879 100644
+--- a/app/intake/NOTES.md
++++ b/app/intake/NOTES.md
+@@ -480,3 +480,5 @@
+ - [INT-004 INT-005 INT-037 TXT-034] (task 873) D-6441: page variants `screen_for_page`, `ask_how_soon_for_page`, `answer_how_soon_for_page`, `offer_emergency_choice_for_page`, `hold_911_for_page` share the text transitions via `Step.out`/`say`; a page match stamps `warned_by` 'page', no outbox or email row; `page_warned` is T858's reader. Tests: `tests::page_timing_safety` (D-6414).
+ - [INT-004 CON-021 TXT-023] (task 873) D-6442, D-6443: text `match_reply` and `hold_911` ask the guard (`CarrierSafety` only from `first_text_in`/`open_request`, else `Request`); a refusal keeps the hold as 'none' with its audit and the High `CALL_BACK_ALERT`, retried by `intake.safety_call_back` (key by inbox ID) if raising fails. Tests: `tests::emergency`, `order_dispatch::tests`.
+ - [INT-004 INT-005] (never 74) A page-warned hold queues no outbox or email row and holds every release until SAFE; a refused INT-004 text never rolls its hold back: `tests::page_timing_safety`.
++
++- [INT-044 CON-021 PRIV-014 SEC-041] (task 993) Prepare carrier media without a transaction; attach only after exact request revalidation under the homeowner and conversation locks; clean up provider media after commit.
+diff --git a/app/intake/src/picture_text.rs b/app/intake/src/picture_text.rs
+index 0575e4f..060c76b 100644
+--- a/app/intake/src/picture_text.rs
++++ b/app/intake/src/picture_text.rs
+@@ -9,8 +9,8 @@
+ //! ([`run_picture_text_at`]) is generic over a [`PictureSource`], which names only `privacy::api`
+ //! types; the server's implementation rebuilds each Twilio media URL from its configured account
+ //! SID and the `{message SID}/{media SID}` tail this file passes ([`media_tail`]), and calls
+-//! `privacy::api::take_picture_text` (SEC-041's guarded fetch, the on-server checks, the provider
+-//! delete only after the store committed). The tests implement it over the media and storage
++//! `privacy::api::prepare_picture_text` and `attach_picture_text` (SEC-041 guarded fetch,
++//! CON-021 exact-request revalidation and provider delete after commit). The tests implement it over the media and storage
+ //! stand-ins.
+ //!
+ //! A request with no job yet (her first text named no trade) holds the picture: nothing is kept or
+@@ -35,7 +35,7 @@ use std::sync::Arc;
+ use askhava_core::api::{Claimed, DEFAULT_MAX_ATTEMPTS, HandlerError, NewTask, enqueue};
+ use askhava_messaging::api::spanish_switch;
+ use askhava_privacy::api::{
+-    DEFAULT_MIN_SHORT_SIDE, MediaState, PhotoError, PhotoTaken, PictureText,
++    DEFAULT_MIN_SHORT_SIDE, MediaState, PhotoError, PhotoTaken, PreparedPicture,
+ };
+ use jiff::{SignedDuration, Timestamp};
+ use secrecy::SecretString;
+@@ -46,7 +46,7 @@ use sqlx::{Connection, PgConnection, PgPool};
+ use crate::models::{self, IntakeError};
+ use crate::photos::{PhotoJob, PhotoStep, after_photo, picture_request, picture_step, reasked};
+ use crate::rules::Inbound;
+-use crate::service::{TextIn, may_text};
++use crate::service::TextIn;
+ 
+ /// The task kind the inbound route queues and `server` registers (T675).
+ pub const PICTURE_TEXT_KIND: &str = "intake.picture_text";
+@@ -68,15 +68,13 @@ pub const PICTURE_DELETE_KIND: &str = "intake.picture_delete";
+ /// A picture text's media, as the handler reaches it (D-5337). `url` is always the tail
+ /// `{message SID}/{media SID}` ([`media_tail`]); only the implementation builds the provider URL.
+ pub trait PictureSource {
+-    /// SEC-041, INT-044, PRIV-014: fetches the media and takes it as a photo of `job` (the re-ask
+-    /// size `min_side`, at `at`), then deletes it at the provider once the store committed.
+-    fn take(
+-        &self,
+-        db: &mut PgConnection,
+-        job: Uuid,
+-        url: &str,
+-        at: (u32, Timestamp),
+-    ) -> impl Future<Output = Result<PictureText, PhotoError>> + Send;
++    /// SEC-041, INT-044: fetch and clean without a database transaction.
++    fn fetch(&self, url: &str, min_side: u32) -> impl Future<Output = Result<PreparedPicture, PhotoError>> + Send;
++    /// PRIV-014: attach the prepared photo under the caller's final write lock.
++    fn attach(&self, db: &mut PgConnection, job: Uuid, prepared: PreparedPicture, at: Timestamp)
++        -> impl Future<Output = Result<PhotoTaken, PhotoError>> + Send;
++    /// PRIV-014, SEC-018: delete successfully fetched media after the durable commit.
++    fn cleanup(&self, job: Uuid, url: &str) -> impl Future<Output = bool> + Send;
+     /// Deletes the media at the provider, keeping nothing; whether the delete went.
+     fn discard(&self, url: &str) -> impl Future<Output = bool> + Send;
+ }
+@@ -210,7 +208,9 @@ pub async fn run_picture_text_at<P: PictureSource + Send + Sync>(
+         Hold::Take(conversation, job) => {
+             let last = task.attempts >= DEFAULT_MAX_ATTEMPTS;
+             let ids = (conversation, job);
+-            let steps = take_all(&mut db, &keys, (&picture, ids), (last, now)).await?;
++            let Some(steps) = take_all(&mut db, &keys, (&picture, ids), (last, now)).await? else {
++                return Ok(());
++            };
+             drive(&mut db, &keys.secret, (&picture, ids), &steps, now)
+                 .await
+                 .map_err(|_| HandlerError(FAILED))
+@@ -218,86 +218,101 @@ pub async fn run_picture_text_at<P: PictureSource + Send + Sync>(
+     }
+ }
+ 
+-/// Each media taken once, outside any held transaction, as its [`PhotoStep`].
++/// INT-044, CON-021, PRIV-014: after the network fetch, lock and re-read the exact
++/// inbox/request/job. No alternate conversation can acquire the media (D-6325 L10).
++async fn eligible(
++    db: &mut PgConnection, picture: &Picture, (conversation, job): (Uuid, Uuid),
++) -> Result<bool, IntakeError> {
++    let Some((homeowner, true)) = models::conversation_state(db, conversation).await? else {
++        return Ok(false);
++    };
++    models::lock_homeowner(db, homeowner).await?;
++    if !models::lock_conversation(db, conversation).await? {
++        return Ok(false);
++    }
++    let inbox = askhava_messaging::api::inbox_message(db, picture.inbox).await
++        .map_err(|_| IntakeError::Database)?;
++    let original = picture_request(db, picture.inbox).await?;
++    let row = models::conversation(db, conversation).await?;
++    if !inbox.is_some_and(|(sid, _)| sid == picture.message)
++        || !original.is_some_and(|(id, _)| id == conversation)
++        || !row.is_some_and(|r| r.homeowner_id == homeowner && r.job_id == Some(job) && r.closed_at.is_none())
++        || !models::sms_consented(db, conversation).await?
++        || models::is_paused(db, job).await?
++    {
++        return Ok(false);
++    }
++    let status = match askhava_jobs::api::lock_for_quote_change(db, job).await {
++        Ok(status) => status,
++        Err(askhava_jobs::api::JobsError::NotFound) => return Ok(false),
++        Err(_) => return Err(IntakeError::Database),
++    };
++    if status.is_final() { return Ok(false); }
++    let Some((contact, _)) = models::recipient(db, conversation).await? else { return Ok(false); };
++    let records = askhava_messaging::api::optout_records(db, contact).await.map_err(|_| IntakeError::Database)?;
++    Ok(records.last().is_none_or(|record| record.start))
++}
++
++/// Each media's outcome is committed before provider cleanup. A stale request stops the batch.
+ async fn take_all<P: PictureSource>(
+-    db: &mut PgConnection,
+-    keys: &PictureKeys<P>,
+-    (picture, (conversation, job)): (&Picture, (Uuid, Uuid)),
+-    (last, now): (bool, Timestamp),
+-) -> Result<Vec<PhotoStep>, HandlerError> {
++    db: &mut PgConnection, keys: &PictureKeys<P>,
++    (picture, ids): (&Picture, (Uuid, Uuid)), (last, now): (bool, Timestamp),
++) -> Result<Option<Vec<PhotoStep>>, HandlerError> {
+     let fail = |_| HandlerError(FAILED);
+-    let again = reasked(db, conversation).await.map_err(fail)?;
+-    let done = outcomes(db, conversation).await.map_err(fail)?;
++    let again = reasked(db, ids.0).await.map_err(fail)?;
+     let mut steps = Vec::new();
+-    for media in &picture.media {
++    for (index, media) in picture.media.iter().enumerate() {
+         let question = format!("{PHOTO_MEDIA}{}", media.to_lowercase());
+-        let known = done
+-            .iter()
+-            .find(|(q, _)| *q == question)
+-            .map(|(_, c)| c.as_str());
+-        let taken = match known {
+-            Some(code) => taken_of(code),
+-            None => {
+-                let tail = media_tail(&picture.message, media);
+-                let one = take_one(db, &keys.source, (job, &tail), now).await;
+-                match one {
+-                    None if last => {
+-                        discard_or_queue(db, &keys.source, &tail, now).await?;
+-                        PhotoTaken::Refused
+-                    }
+-                    Some(one) => {
+-                        let at = (conversation, question.as_str(), tail.as_str());
+-                        keep_one(db, &keys.source, at, one, now).await?
+-                    }
+-                    None => return Err(HandlerError(FAILED)),
++        let tail = media_tail(&picture.message, media);
++        let done = outcomes(db, ids.0).await.map_err(fail)?;
++        let known = done.iter().find(|(q, _)| *q == question);
++        let taken = if let Some((_, code)) = known {
++            taken_of(code)
++        } else {
++            let Some(taken) = take_one(db, &keys.source, (picture, ids), (&question, &tail), (last, now)).await? else {
++                for remaining in &picture.media[index..] {
++                    discard_or_queue(db, &keys.source, &media_tail(&picture.message, remaining), now).await?;
+                 }
+-            }
++                return Ok(None);
++            };
++            taken
+         };
+         steps.push(after_photo(taken, again));
+     }
+-    Ok(steps)
++    Ok(Some(steps))
+ }
+ 
+-/// Writes media `tail`'s `photo_media` outcome under `question`, then, when its provider delete
+-/// is still owed, calls [`discard_or_queue`]: the outcome first, so a failed queue write never
+-/// makes a rerun take the media twice (T783 fix, D-5844).
+-async fn keep_one<P: PictureSource>(
+-    db: &mut PgConnection,
+-    source: &P,
+-    (conversation, question, tail): (Uuid, &str, &str),
+-    (taken, pending): (PhotoTaken, bool),
+-    now: Timestamp,
+-) -> Result<PhotoTaken, HandlerError> {
++/// Fetch without a transaction; then revalidate and write the outcome atomically with attachment.
++async fn take_one<P: PictureSource>(
++    db: &mut PgConnection, source: &P, (picture, ids): (&Picture, (Uuid, Uuid)),
++    (question, tail): (&str, &str), (last, now): (bool, Timestamp),
++) -> Result<Option<PhotoTaken>, HandlerError> {
++    let prepared = source.fetch(tail, DEFAULT_MIN_SHORT_SIDE).await;
++    let mut tx = db.begin().await.map_err(|_| HandlerError(FAILED))?;
++    if !eligible(&mut tx, picture, ids).await.map_err(|_| HandlerError(FAILED))? {
++        return Ok(None);
++    }
++    let (taken, delete) = match prepared {
++        Ok(PreparedPicture::FetchRefused(MediaState::NothingToDelete)) => (PhotoTaken::Refused, false),
++        Ok(PreparedPicture::FetchRefused(_)) | Err(_) if last => (PhotoTaken::Refused, true),
++        Ok(PreparedPicture::FetchRefused(_)) | Err(_) => return Err(HandlerError(FAILED)),
++        Ok(photo) => match source.attach(&mut tx, ids.1, photo, now).await {
++            Ok(taken) => (taken, true),
++            Err(_) if last => {
++                tx.rollback().await.map_err(|_| HandlerError(FAILED))?;
++                discard_or_queue(db, source, tail, now).await?;
++                return Ok(Some(PhotoTaken::Refused));
++            }
++            Err(_) => return Err(HandlerError(FAILED)),
++        },
++    };
+     let code = code_of(taken);
+-    models::insert_plain(db, conversation, (question, &code), now)
+-        .await
+-        .map_err(|_| HandlerError(FAILED))?;
+-    if pending {
++    models::insert_plain(&mut tx, ids.0, (question, &code), now).await.map_err(|_| HandlerError(FAILED))?;
++    tx.commit().await.map_err(|_| HandlerError(FAILED))?;
++    if delete && !source.cleanup(ids.1, tail).await {
+         discard_or_queue(db, source, tail, now).await?;
+     }
+-    Ok(taken)
+-}
+-
+-/// One media taken, with whether its provider delete is still owed; `None` for a store error
+-/// (nothing deleted at the provider) or a fetch that reached or tried Twilio and failed, both
+-/// retried. A stored photo whose provider delete failed comes back `Some((taken, true))` for
+-/// [`keep_one`].
+-async fn take_one<P: PictureSource>(
+-    db: &mut PgConnection,
+-    source: &P,
+-    (job, tail): (Uuid, &str),
+-    now: Timestamp,
+-) -> Option<(PhotoTaken, bool)> {
+-    let taken = source
+-        .take(db, job, tail, (DEFAULT_MIN_SHORT_SIDE, now))
+-        .await;
+-    match taken.ok()? {
+-        PictureText {
+-            taken: PhotoTaken::Refused,
+-            media: MediaState::DeletePending,
+-        } => None,
+-        PictureText { taken, media } => Some((taken, media == MediaState::DeletePending)),
+-    }
++    Ok(Some(taken))
+ }
+ 
+ /// INT-044, PRIV-014 (T783, D-5550, D-5646): deletes media `tail` at the provider through
+@@ -399,8 +414,7 @@ async fn job_trade(
+     .map_err(|_| IntakeError::Database)
+ }
+ 
+-/// INT-044, CON-009: under the homeowner lock, `photos::picture_step` for the open request; a
+-/// contact `service::may_text` refuses gets nothing.
++/// INT-044, CON-021: revalidate the original request under its lock before driving the step.
+ async fn drive(
+     db: &mut PgConnection,
+     secret: &SecretString,
+@@ -409,18 +423,12 @@ async fn drive(
+     now: Timestamp,
+ ) -> Result<(), IntakeError> {
+     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+-    let Some((homeowner, true)) = models::conversation_state(&mut tx, conversation).await? else {
++    if !eligible(&mut tx, picture, (conversation, job)).await? {
+         return Ok(());
+-    };
+-    models::lock_homeowner(&mut tx, homeowner).await?;
++    }
+     let to = models::recipient(&mut tx, conversation).await?;
+     let trade = job_trade(&mut tx, (conversation, job)).await?;
+-    let (Some((contact, _)), Some(trade)) = (to, trade) else {
+-        return Ok(());
+-    };
+-    if !may_text(&mut tx, contact).await? {
+-        return Ok(());
+-    }
++    let (Some((contact, _)), Some(trade)) = (to, trade) else { return Ok(()); };
+     let spanish = spanish_switch(&mut tx).await;
+     let spanish_on = spanish.map_err(|_| IntakeError::Database)?.is_on();
+     let msg = TextIn {
+diff --git a/app/privacy/CLAUDE.md b/app/privacy/CLAUDE.md
+index 5188188..c15595c 100644
+--- a/app/privacy/CLAUDE.md
++++ b/app/privacy/CLAUDE.md
+@@ -4,6 +4,8 @@
+ The layer-2 crate that holds every homeowner contact detail (name, phone, email, street address, on-site contact), each sealed on its own under `VAULT_KEY`, and the only code that opens one (PRIV-001, PRIV-002). Every other record refers to a contact by its ID. Plaintext leaves only through `api`, each read audit-logged with its reader and purpose (PRIV-003, PRIV-004);
+ 
+ ## Never break
++
++- INT-044, CON-021, PRIV-014: `picture_text_fetch_boundary` guards carrier fetch outside the final write transaction, exact-request revalidation before attachment, and provider cleanup after commit.
+ - A sealed value copied to another row or column never opens: `tests/integration/tests/vault.rs::a_sealed_value_opens_only_in_its_own_place`.
+ - No contact-field column outside `privacy`: `no_column_outside_privacy_holds_a_contact_field`.
+ - Every plaintext read is audited with reader, purpose and field: `every_plaintext_read_is_audited_with_reader_and_purpose`.
+diff --git a/app/privacy/NOTES.md b/app/privacy/NOTES.md
+index d47621e..784f9c4 100644
+--- a/app/privacy/NOTES.md
++++ b/app/privacy/NOTES.md
+@@ -178,3 +178,5 @@
+ - [AI-003 AI-004 PRIV-016] (task 926) `mark_known` removes every one-letter vault or remembered name word except `READ_LETTERS` ("m", "o", read by INT-038), besides the `AGE_WORDS`/`READ_WORDS`/`NEVER_A_NAME` exemptions; `ScrubbedText`'s Debug is the fixed `ScrubbedText([redacted])` (D-6391); tests `tests/integration/tests/vault_scrub_photo_review.rs`.
+ - [PRIV-014 PRIV-023] (task 926) `open_link` re-reads the link's photo row `FOR SHARE OF p` in the audit transaction (`lock_live_link`), so a purge or delete after the object read returns `LinkDead`, no bytes; the bearer link stays unbound to a viewer (D-6222, D-6392); tests `vault_scrub_photo_review.rs` (race: `v09_open_racing_a_delete_is_refused`).
+ - [TXT-018 INT-050 PRIV-001] (task 877) `store_web_chat_address` + migration 0220: the web chat's update-choice address is stored in `privacy.update_email` with source `web_chat`, through the same private `store` as `store_update_address` (seal keyed by row ID, one row per contact, `update_email_stored` audit); a replacement in either direction takes the new source. Tests: `tests/integration/tests/update_email_web_chat.rs` (TD-PRIV-33, D-6399).
++
++- [INT-044 CON-021 PRIV-014 SEC-041] (task 993) Prepare carrier media without a transaction; attach only after exact request revalidation under the homeowner and conversation locks; clean up provider media after commit.
+diff --git a/app/privacy/src/api.rs b/app/privacy/src/api.rs
+index 21fa250..1fa7cdc 100644
+--- a/app/privacy/src/api.rs
++++ b/app/privacy/src/api.rs
+@@ -38,7 +38,8 @@ pub use crate::handlers::{
+ pub use crate::media_fetch::{
+     CONCEPT_CHANGES, CONCEPT_LABEL, Concept, ConceptImageAdapter, DEFAULT_MIN_SHORT_SIDE,
+     MAX_PROJECT_FILE, MediaState, PhotoKeys, PictureText, PictureTextMedia, ProjectFile,
+-    Taken as PhotoTaken, fetch_twilio_media, make_concept, shorter_side, take_picture_text,
++    PreparedPicture, Taken as PhotoTaken, attach_picture_text, delete_picture_text, fetch_twilio_media,
++    make_concept, prepare_picture_text, shorter_side, take_picture_text,
+     take_upload,
+ };
+ pub use crate::message_body::delete_job_words;
+diff --git a/app/privacy/src/media_fetch.rs b/app/privacy/src/media_fetch.rs
+index 0dd53e7..89aa5af 100644
+--- a/app/privacy/src/media_fetch.rs
++++ b/app/privacy/src/media_fetch.rs
+@@ -140,20 +140,24 @@ pub async fn take_upload<S: StorageAdapter>(
+     min_side: u32,
+     at: Timestamp,
+ ) -> Result<Taken, PhotoError> {
++    let prepared = prepare_upload(upload, min_side).await?;
++    attach_picture_text(db, keys, job, prepared, at).await
++}
++
++/// INT-044, PRIV-025: shared format, metadata and minimum-size checks.
++async fn prepare_upload(upload: Vec<u8>, min_side: u32) -> Result<PreparedPicture, PhotoError> {
+     let photo = match clean(upload).await {
+         Ok(photo) => photo,
+-        Err(PhotoError::Undecodable | PhotoError::NotAPhoto) => return Ok(Taken::ReAsk),
+-        Err(PhotoError::Heic) => return Ok(Taken::Heic),
+-        Err(PhotoError::TooLarge) => return Ok(Taken::Refused),
+-        Err(PhotoError::TooManyPixels) => return Ok(Taken::TooManyPixels),
++        Err(PhotoError::Undecodable | PhotoError::NotAPhoto) => return Ok(PreparedPicture::Outcome(Taken::ReAsk)),
++        Err(PhotoError::Heic) => return Ok(PreparedPicture::Outcome(Taken::Heic)),
++        Err(PhotoError::TooLarge) => return Ok(PreparedPicture::Outcome(Taken::Refused)),
++        Err(PhotoError::TooManyPixels) => return Ok(PreparedPicture::Outcome(Taken::TooManyPixels)),
+         Err(other) => return Err(other),
+     };
+     if shorter_side(&photo).is_none_or(|side| side < min_side) {
+-        return Ok(Taken::ReAsk);
++        return Ok(PreparedPicture::Outcome(Taken::ReAsk));
+     }
+-    store_photo(db, keys, job, &photo, at)
+-        .await
+-        .map(Taken::Stored)
++    Ok(PreparedPicture::Photo(photo))
+ }
+ 
+ /// INT-044, SEC-041, D-491: fetches a picture text's media at `url`, takes it as [`take_upload`]
+@@ -172,22 +176,64 @@ pub async fn take_picture_text<S: StorageAdapter, M: PictureTextMedia>(
+     (job, url): (Uuid, &str),
+     (min_side, at): (u32, Timestamp),
+ ) -> Result<PictureText, PhotoError> {
++    let prepared = prepare_picture_text(media, url, min_side).await?;
++    if let PreparedPicture::FetchRefused(state) = prepared {
++        return Ok(PictureText { taken: Taken::Refused, media: state });
++    }
++    let taken = attach_picture_text(db, keys, job, prepared, at).await?;
++    let media = if delete_picture_text(keys.2, media, job, url).await {
++        MediaState::Deleted
++    } else {
++        MediaState::DeletePending
++    };
++    Ok(PictureText { taken, media })
++}
++
++/// INT-044, PRIV-014, SEC-041: cleaned media, or its refusal; no job or storage side effects.
++pub enum PreparedPicture {
++    /// A cleaned, size-checked photo.
++    Photo(CleanPhoto),
++    /// A fetched file left off or re-asked, still owed a provider delete.
++    Outcome(Taken),
++    /// A failed fetch, with the existing provider-state classification.
++    FetchRefused(MediaState),
++}
++
++/// INT-044, PRIV-025, SEC-041: fetch and clean outside the final write transaction.
++///
++/// # Errors
++/// A photo-processing error that is not a normal refusal.
++pub async fn prepare_picture_text<M: PictureTextMedia>(
++    media: &M, url: &str, min_side: u32,
++) -> Result<PreparedPicture, PhotoError> {
+     let bytes = match media.fetch_media(url).await {
+         Ok(bytes) => bytes,
+-        Err(error) => {
+-            let media = MediaState::after_failed_fetch(&error);
+-            let taken = Taken::Refused;
+-            return Ok(PictureText { taken, media });
+-        }
++        Err(error) => return Ok(PreparedPicture::FetchRefused(MediaState::after_failed_fetch(&error))),
+     };
+-    let taken = take_upload(db, keys, (job, bytes), min_side, at).await?;
++    prepare_upload(bytes, min_side).await
++}
++
++/// INT-044, PRIV-014: attach only after the caller revalidates the request; no carrier calls.
++///
++/// # Errors
++/// The storage or database errors of `store_photo`.
++pub async fn attach_picture_text<S: StorageAdapter>(
++    db: &mut PgConnection, keys: PhotoKeys<'_, S>, job: Uuid, prepared: PreparedPicture, at: Timestamp,
++) -> Result<Taken, PhotoError> {
++    match prepared {
++        PreparedPicture::Photo(photo) => store_photo(db, keys, job, &photo, at).await.map(Taken::Stored),
++        PreparedPicture::Outcome(taken) => Ok(taken),
++        PreparedPicture::FetchRefused(_) => Ok(Taken::Refused),
++    }
++}
++
++/// PRIV-014, SEC-018: delete fetched media only after the caller's outer commit.
++pub async fn delete_picture_text<M: PictureTextMedia>(
++    secret: &SecretString, media: &M, job: Uuid, url: &str,
++) -> bool {
+     let job_id = job.simple().to_string();
+-    let key = IdempotencyKey::derive(keys.2, "picture_text.media_delete", &[&job_id, url]);
+-    let media = match media.delete_media(&key, url).await {
+-        Ok(()) => MediaState::Deleted,
+-        Err(_) => MediaState::DeletePending,
+-    };
+-    Ok(PictureText { taken, media })
++    let key = IdempotencyKey::derive(secret, "picture_text.media_delete", &[&job_id, url]);
++    media.delete_media(&key, url).await.is_ok()
+ }
+ 
+ /// The written project file a concept image is made from: size, layout, style and finishes in
+diff --git a/app/server/CLAUDE.md b/app/server/CLAUDE.md
+index c77c91b..bdd50ea 100644
+--- a/app/server/CLAUDE.md
++++ b/app/server/CLAUDE.md
+@@ -4,6 +4,8 @@
+ Builds the two processes from one crate: `server` (the `web` process, Axum) and `worker` (the task runner).
+ 
+ ## Never break
++
++- INT-044, CON-021, PRIV-014: `picture_text_fetch_boundary` guards carrier fetch outside the final write transaction, exact-request revalidation before attachment, and provider cleanup after commit.
+ - PICK-022, PRIV-005, D-1739: only `release_sink` mints a release proof, Guarded by `tests/release_recovery.rs`. More: `(never 1)` in NOTES.md.
+ - `rules_bridge` answers only through each crate's public `api`, reads nothing but stdin and the compiled-in files, Guarded by `tests/rules_bridge_contract.rs`. More: `(never 2)` in NOTES.md.
+ - SEC-016: the voice route answers nothing before `verify_webhook` passed, Guarded by `tests/inbound_voice.rs`. More: `(never 3)` in NOTES.md.
+diff --git a/app/server/NOTES.md b/app/server/NOTES.md
+index a692c4f..17fec98 100644
+--- a/app/server/NOTES.md
++++ b/app/server/NOTES.md
+@@ -428,3 +428,5 @@
+ - [INT-038 TXT-034] (task 864) D-6421: `ChatParts::check_replay` passes the code POST's replayed `said` to `intake::api::check_code_replay` with the same secret, vault and code step as `check`.
+ - [PRIV-031 SEC-046] (task 870) D-5972, D-6311: `her_with_proof` returns `DownloadOwner`; `held_file` (GET `/h/my-data` and the verified copy code) passes it and the vault to `portals::api::own_conversation_item`, so a read failure answers 500 with no partial file; guarded by `tests/integration/tests/conversation_email_download.rs`.
+ - [PRIV-016 PRIV-028] (task 966) D-6506, TD-PRIV-02, TD-PRIV-13: `tests/sentinel.rs` panics a test-only route behind `build_router` (500, no-store, empty body; JSON log and stub Sentry event hold no fake contact) and sends a `read_inbound_for` scrub through `ai::api::read_intake` to a recording transport; each capture has planted leak controls.
++
++- [INT-044 CON-021 PRIV-014 SEC-041] (task 993) Prepare carrier media without a transaction; attach only after exact request revalidation under the homeowner and conversation locks; clean up provider media after commit.
+diff --git a/app/server/src/lib.rs b/app/server/src/lib.rs
+index 28ce500..10eb0ea 100644
+--- a/app/server/src/lib.rs
++++ b/app/server/src/lib.rs
+@@ -1667,22 +1667,25 @@ impl ServerPictures {
+ }
+ 
+ impl askhava_intake::api::PictureSource for ServerPictures {
+-    /// SEC-041: `privacy::api::take_picture_text` over the rebuilt URL; a tail of another shape is
+-    /// refused with nothing fetched or deleted.
+-    async fn take(
+-        &self,
+-        db: &mut sqlx::PgConnection,
+-        job: Uuid,
+-        url: &str,
+-        (min_side, at): (u32, jiff::Timestamp),
+-    ) -> Result<askhava_privacy::api::PictureText, askhava_privacy::api::PhotoError> {
+-        use askhava_privacy::api::{MediaState, PhotoTaken, PictureText, take_picture_text};
++    /// SEC-041: guarded carrier fetch, with no database lock.
++    async fn fetch(&self, url: &str, min_side: u32) -> Result<askhava_privacy::api::PreparedPicture, askhava_privacy::api::PhotoError> {
++        use askhava_privacy::api::{MediaState, PreparedPicture, prepare_picture_text};
+         let Some(url) = self.url(url) else {
+-            let (taken, media) = (PhotoTaken::Refused, MediaState::NothingToDelete);
+-            return Ok(PictureText { taken, media });
++            return Ok(PreparedPicture::FetchRefused(MediaState::NothingToDelete));
+         };
++        prepare_picture_text(&self.media, &url, min_side).await
++    }
++
++    /// PRIV-014: attach only inside the intake worker's final write transaction.
++    async fn attach(&self, db: &mut sqlx::PgConnection, job: Uuid, prepared: askhava_privacy::api::PreparedPicture, at: jiff::Timestamp) -> Result<askhava_privacy::api::PhotoTaken, askhava_privacy::api::PhotoError> {
+         let keys = (&self.seal, &*self.storage, &self.id_secret);
+-        take_picture_text(db, keys, &self.media, (job, &url), (min_side, at)).await
++        askhava_privacy::api::attach_picture_text(db, keys, job, prepared, at).await
++    }
++
++    /// PRIV-014: the original idempotent delete after the outer commit.
++    async fn cleanup(&self, job: Uuid, tail: &str) -> bool {
++        let Some(url) = self.url(tail) else { return false; };
++        askhava_privacy::api::delete_picture_text(&self.id_secret, &self.media, job, &url).await
+     }
+ 
+     /// INT-044, SEC-018: deletes the media at Twilio, keyed on its URL.
+diff --git a/docs/architecture.md b/docs/architecture.md
+index a79f962..fac7f26 100644
+--- a/docs/architecture.md
++++ b/docs/architecture.md
+@@ -298,6 +298,8 @@ Moved verbatim to `docs/architecture/07-adapters.md` (the runner's logic paragra
+ - Stand-in picture texts (D-6232, T915; INT-044, SEC-041): `/_stand_in/twilio/inbound` with `picture_fixture: true` and `media` a nonempty list of `image/png` stores a deterministic synthetic 640x480 RGB PNG (`stand_ins.twilio.fixture_png`, standard library only) per picture, sends `https://api.twilio.com` plus the media path as `MediaUrl{n}` and signs those final fields over the request's `url`; any other flag or media value is a 400 that changes nothing, and an absent or false flag is the legacy local URL and placeholder bytes. `TwilioPictureMedia::fetch_media` first asks `TwilioSms::fetch_stand_in_media`: `None` outside stand-in mode (sandbox and live keep `privacy`'s `fetch_twilio_media`); in stand-in mode the read runs only with `core::test_control` compiled, a Dev or Ci environment (`TwilioConfig::environment`) and the API base exactly `http://127.0.0.1[:port]/twilio`, and only for this account's exact canonical media URL with hex `MM`/`SM` and `ME` SIDs; it GETs the configured root (never the URL's host) with Basic auth through the no-redirect, no-proxy vendor client, read by `read_capped` under `FetchPolicy::twilio_media` (10 MiB, 20 s); anything else is a typed `FetchError` with nothing sent.
+ - Outbox sender quiet-hours seam (D-6241, D-6245, T923; QH-001, QH-003): `messaging::api::WindowCheck` is the function type `fn(&AreaCodes, &Outgoing, Timestamp) -> Result<Decision, QuietHoursError>` the outbox sender judges each row's number with at its send instant; `OutboxSender` holds `rules::retry` by default and `OutboxSender::with_window` swaps it for a test's fault-injecting function (the composition in `server` never calls it). A `QuietHoursError::Zone` holds the row `RETRY_LAST` and is retried; only an unknown area code or a non-North-American number expires it.
+ 
++- Carrier picture text attachment (INT-044, CON-021, SEC-041, PRIV-014; T993): the carrier fetch and on-server cleaning precede the intake final write transaction. The worker revalidates the original inbox, request, job and request-local SMS consent under the write locks before attachment; provider cleanup follows the outer commit.
++
+ ## 8. Contact vault data flow
+ 
+ Moved verbatim to `docs/architecture/08-contact-vault.md` (D-6022). New notes for this section go here, below this line, until T885.
+diff --git a/tests/integration/tests/intake_order_photos.rs b/tests/integration/tests/intake_order_photos.rs
+index 45a5375..d824c3d 100644
+--- a/tests/integration/tests/intake_order_photos.rs
++++ b/tests/integration/tests/intake_order_photos.rs
+@@ -35,8 +35,8 @@ use askhava_licensing::api::import_city_list;
+ use askhava_ops::api::Actor;
+ use askhava_portals::api::PHOTO_UPLOAD_ROUTE;
+ use askhava_privacy::api::{
+-    NewContact, PhotoError, PhotoSeal, PictureText, PictureTextMedia, Vault, fetch_twilio_media,
+-    store_contact, take_picture_text,
++    NewContact, PhotoError, PhotoSeal, PhotoTaken, PreparedPicture, PictureTextMedia, Vault, fetch_twilio_media,
++    store_contact, attach_picture_text, delete_picture_text, prepare_picture_text,
+ };
+ use axum::body::Body;
+ use axum::http::{Request, StatusCode};
+@@ -170,17 +170,18 @@ struct StandIn {
+ }
+ 
+ impl PictureSource for StandIn {
+-    async fn take(
+-        &self,
+-        db: &mut PgConnection,
+-        job: Uuid,
+-        url: &str,
+-        at: (u32, Timestamp),
+-    ) -> Result<PictureText, PhotoError> {
++    async fn fetch(&self, url: &str, min_side: u32) -> Result<PreparedPicture, PhotoError> {
+         let (message, media) = url.split_once('/').expect("the SID tail");
+-        let url = media_url(message, media);
+-        let keys = (&self.seal, &self.storage, &self.secret);
+-        take_picture_text(db, keys, &self.media, (job, &url), at).await
++        prepare_picture_text(&self.media, &media_url(message, media), min_side).await
++    }
++
++    async fn attach(&self, db: &mut PgConnection, job: Uuid, prepared: PreparedPicture, at: Timestamp) -> Result<PhotoTaken, PhotoError> {
++        attach_picture_text(db, (&self.seal, &self.storage, &self.secret), job, prepared, at).await
++    }
++
++    async fn cleanup(&self, job: Uuid, url: &str) -> bool {
++        let (message, media) = url.split_once('/').expect("the SID tail");
++        delete_picture_text(&self.secret, &self.media, job, &media_url(message, media)).await
+     }
+ 
+     async fn discard(&self, url: &str) -> bool {
+diff --git a/tests/integration/tests/picture_text_delete.rs b/tests/integration/tests/picture_text_delete.rs
+index 9b19be2..8791f95 100644
+--- a/tests/integration/tests/picture_text_delete.rs
++++ b/tests/integration/tests/picture_text_delete.rs
+@@ -26,7 +26,7 @@ use askhava_intake::api::{
+ };
+ use askhava_integration::set_app_role;
+ use askhava_privacy::api::{
+-    PhotoError, PhotoSeal, PictureText, PictureTextMedia, take_picture_text,
++    PhotoError, PhotoSeal, PhotoTaken, PreparedPicture, PictureTextMedia, attach_picture_text, delete_picture_text, prepare_picture_text,
+ };
+ use base64::Engine as _;
+ use base64::engine::general_purpose::STANDARD;
+@@ -195,18 +195,16 @@ impl Faulty {
+ }
+ 
+ impl PictureSource for Faulty {
+-    async fn take(
+-        &self,
+-        db: &mut PgConnection,
+-        job: Uuid,
+-        url: &str,
+-        at: (u32, Timestamp),
+-    ) -> Result<PictureText, PhotoError> {
+-        let (keys, media) = (
+-            (&self.seal, &self.storage, &secret()),
+-            Media(&self.sms, self.deletes),
+-        );
+-        take_picture_text(db, keys, &media, (job, &self.url(url)), at).await
++    async fn fetch(&self, url: &str, min_side: u32) -> Result<PreparedPicture, PhotoError> {
++        prepare_picture_text(&Media(&self.sms, self.deletes), &self.url(url), min_side).await
++    }
++
++    async fn attach(&self, db: &mut PgConnection, job: Uuid, prepared: PreparedPicture, at: Timestamp) -> Result<PhotoTaken, PhotoError> {
++        attach_picture_text(db, (&self.seal, &self.storage, &secret()), job, prepared, at).await
++    }
++
++    async fn cleanup(&self, job: Uuid, url: &str) -> bool {
++        delete_picture_text(&secret(), &Media(&self.sms, self.deletes), job, &self.url(url)).await
+     }
+ 
+     async fn discard(&self, url: &str) -> bool {
+@@ -281,16 +279,22 @@ async fn kit(pool: &PgPool, test: &str, (broken, fails, deletes): (bool, u32, bo
+ /// A fake open request with a job, picture text `inbox` marked in it.
+ async fn request(pool: &PgPool, inbox: Uuid) {
+     let at = t0().to_sqlx();
++    let mut db = pool.acquire().await.expect("connection");
++    let job = askhava_jobs::api::create(&mut db, t0(), false, askhava_ops::api::Actor::System)
++        .await.expect("job");
++    drop(db);
+     sqlx::query(
+         "WITH h AS (INSERT INTO intake.homeowner (contact_id, created_at) VALUES ($1, $3) RETURNING id),
+          c AS (INSERT INTO intake.conversation (homeowner_id, job_id, language, first_inbox_id,
+                consent_template, consent_sent_at, opened_at)
+-               SELECT id, $2, 'en', $4, 'consent_en', $3, $3 FROM h RETURNING id)
++               SELECT id, $2, 'en', $4, 'consent_en', $3, $3 FROM h RETURNING id, homeowner_id),
++         consent AS (INSERT INTO intake.consent_record (homeowner_id, conversation_id, channel, inbox_id, consent_version, consented_at)
++             SELECT homeowner_id, id, 'sms', $4, 'consent_en', $3 FROM c)
+          INSERT INTO intake.intake_answer (conversation_id, question_id, choice, answered_at)
+          SELECT id, 'photo_pending', $5, $3 FROM c",
+     )
+     .bind(Uuid::new_v4())
+-    .bind(Uuid::new_v4())
++    .bind(job)
+     .bind(at)
+     .bind(Uuid::new_v4())
+     .bind(inbox.simple().to_string())
+@@ -303,6 +307,8 @@ async fn request(pool: &PgPool, inbox: Uuid) {
+ async fn queue(kit: &Kit, inbox: Uuid, tail: &str) {
+     let (message, media) = tail.split_once('/').expect("tail");
+     let mut db = kit.pool.acquire().await.expect("connection");
++    sqlx::query("INSERT INTO messaging.inbox (id,message_sid,received_at) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING")
++        .bind(inbox).bind(message).bind(t0().to_sqlx()).execute(&mut *db).await.expect("inbox fixture");
+     let queued = queue_picture_text(&mut db, inbox, (message, &[media]), t0()).await;
+     assert!(queued.expect("queued"));
+ }
+diff --git a/tests/integration/tests/picture_text_fetch_boundary.rs b/tests/integration/tests/picture_text_fetch_boundary.rs
+new file mode 100644
+index 0000000..0dd90cd
+--- /dev/null
++++ b/tests/integration/tests/picture_text_fetch_boundary.rs
+@@ -0,0 +1,134 @@
++//! T993: INT-044, CON-021, PRIV-014, SEC-041: carrier fetch boundary (D-6325 L10).
++use std::sync::{Arc, atomic::{AtomicUsize, Ordering}};
++use askhava_adapters::api::{AdapterError, FetchError, IdempotencyKey, LocalStorage};
++use askhava_core::api::Claimed;
++use askhava_intake::api::{PICTURE_TEXT_KIND, PictureKeys, PictureSource, picture_payload, run_picture_text_at};
++use askhava_privacy::api::{PhotoError, PhotoSeal, PhotoTaken, PictureTextMedia, PreparedPicture, attach_picture_text, prepare_picture_text};
++use base64::{Engine as _, engine::general_purpose::STANDARD};
++use jiff::Timestamp;
++use secrecy::SecretString;
++use sqlx::{PgConnection, PgPool, types::Uuid};
++use tokio::sync::Barrier;
++
++const MESSAGE: &str = "MM00000000000000000000000000000001";
++const MEDIA: &str = "ME00000000000000000000000000000001";
++
++struct Source {
++    pause: Barrier,
++    resume: Barrier,
++    storage: LocalStorage,
++    seal: PhotoSeal,
++    secret: SecretString,
++    deleted: AtomicUsize,
++    pool: PgPool,
++}
++
++impl PictureTextMedia for Source {
++    async fn fetch_media(&self, _: &str) -> Result<Vec<u8>, FetchError> {
++        let mut bytes = Vec::new();
++        image::RgbImage::from_pixel(640, 480, image::Rgb([120, 130, 140]))
++            .write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Png)
++            .expect("fake png");
++        Ok(bytes)
++    }
++    async fn delete_media(&self, _: &IdempotencyKey, _: &str) -> Result<(), AdapterError> {
++        self.deleted.fetch_add(1, Ordering::SeqCst);
++        Ok(())
++    }
++}
++
++impl PictureSource for Source {
++    async fn fetch(&self, url: &str, min: u32) -> Result<PreparedPicture, PhotoError> {
++        let result = prepare_picture_text(self, url, min).await;
++        self.pause.wait().await;
++        self.resume.wait().await;
++        result
++    }
++    async fn attach(&self, db: &mut PgConnection, job: Uuid, prepared: PreparedPicture, now: Timestamp) -> Result<PhotoTaken, PhotoError> {
++        attach_picture_text(db, (&self.seal, &self.storage, &self.secret), job, prepared, now).await
++    }
++    async fn cleanup(&self, job: Uuid, url: &str) -> bool {
++        let count: i64 = sqlx::query_scalar("SELECT count(*) FROM privacy.photo WHERE job_id=$1")
++            .bind(job).fetch_one(&self.pool).await.expect("durable photo before delete");
++        assert_eq!(count, 1);
++        self.discard(url).await
++    }
++    async fn discard(&self, _: &str) -> bool {
++        self.deleted.fetch_add(1, Ordering::SeqCst);
++        true
++    }
++}
++
++async fn request(pool: &PgPool, inbox: Uuid, message: &str) -> (Uuid, Uuid) {
++    let (conversation, homeowner) = (Uuid::new_v4(), Uuid::new_v4());
++    let mut db = pool.acquire().await.expect("connection");
++    let job = askhava_jobs::api::create(&mut db, Timestamp::now(), false, askhava_ops::api::Actor::System).await.expect("job");
++    drop(db);
++    sqlx::query("INSERT INTO messaging.inbox (id,message_sid,received_at) VALUES ($1,$2,now())")
++        .bind(inbox).bind(message).execute(pool).await.expect("inbox");
++    sqlx::query("INSERT INTO intake.homeowner (id,contact_id,created_at) VALUES ($1,$2,now())")
++        .bind(homeowner).bind(Uuid::new_v4()).execute(pool).await.expect("homeowner");
++    sqlx::query("INSERT INTO intake.conversation (id,homeowner_id,job_id,language,first_inbox_id,consent_template,consent_sent_at,opened_at) VALUES ($1,$2,$3,'en',$4,'consent_en',now(),now())")
++        .bind(conversation).bind(homeowner).bind(job).bind(inbox).execute(pool).await.expect("request");
++    sqlx::query("INSERT INTO intake.consent_record (homeowner_id,conversation_id,channel,inbox_id,consent_version,consented_at) VALUES ($1,$2,'sms',$3,'consent_en',now())")
++        .bind(homeowner).bind(conversation).bind(inbox).execute(pool).await.expect("own consent");
++    sqlx::query("INSERT INTO intake.intake_answer (conversation_id,question_id,choice,answered_at) VALUES ($1,'photo_pending',$2,now())")
++        .bind(conversation).bind(inbox.simple().to_string()).execute(pool).await.expect("marker");
++    (conversation, job)
++}
++
++async fn count(pool: &PgPool, table: &str) -> i64 {
++    sqlx::query_scalar(&format!("SELECT count(*) FROM {table}"))
++        .fetch_one(pool).await.expect("count")
++}
++
++async fn boundary(pool: PgPool, change: Option<&str>) {
++    let inbox = Uuid::new_v4();
++    let (a, _) = request(&pool, inbox, MESSAGE).await;
++    let (_, other_job) = request(&pool, Uuid::new_v4(), "MM00000000000000000000000000000002").await;
++    let root = std::env::temp_dir().join(format!("t993-{}", Uuid::new_v4()));
++    std::fs::create_dir_all(&root).expect("dir");
++    let secret = SecretString::from("fake-id-secret-for-fetch-boundary-0123456789");
++    let keys = Arc::new(PictureKeys { secret: secret.clone(), source: Source {
++        pause: Barrier::new(2), resume: Barrier::new(2),
++        storage: LocalStorage::new(&format!("file://{}", root.display())).expect("storage"),
++        seal: PhotoSeal::new(&SecretString::from(format!("1:{}", STANDARD.encode([5u8;32])))).expect("seal"),
++        secret, deleted: AtomicUsize::new(0), pool: pool.clone(),
++    }});
++    let task = Claimed { id: 1, kind: PICTURE_TEXT_KIND.to_owned(), payload: picture_payload(inbox, MESSAGE, &[MEDIA]), attempts: 1 };
++    let run = tokio::spawn(run_picture_text_at(pool.clone(), Arc::clone(&keys), task, Timestamp::now()));
++    keys.source.pause.wait().await;
++    if let Some(sql) = change {
++        sqlx::query(sql).bind(a).bind(other_job).execute(&pool).await.expect("change while fetch outstanding");
++    }
++    let answers = count(&pool, "intake.intake_answer").await;
++    let notices = count(&pool, "messaging.outbox").await;
++    keys.source.resume.wait().await;
++    run.await.expect("join").expect("worker");
++    assert_eq!(count(&pool, "privacy.photo").await, i64::from(change.is_none()));
++    assert_eq!(keys.source.deleted.load(Ordering::SeqCst), 1);
++    if change.is_some() {
++        assert_eq!(count(&pool, "intake.intake_answer").await, answers);
++        assert_eq!(count(&pool, "messaging.outbox").await, notices);
++        assert!(!root.join("photos").exists());
++    }
++    std::fs::remove_dir_all(root).expect("cleanup");
++}
++
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn closed_during_fetch(pool: PgPool) {
++    boundary(pool, Some("UPDATE intake.conversation SET closed_at=now() WHERE id=$1 AND $2::uuid IS NOT NULL")).await;
++}
++
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn job_changed_during_fetch(pool: PgPool) {
++    boundary(pool, Some("UPDATE intake.conversation SET job_id=$2 WHERE id=$1")).await;
++}
++
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn own_sms_stores(pool: PgPool) { boundary(pool, None).await; }
++
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn web_only_consent_during_fetch(pool: PgPool) {
++    boundary(pool, Some("UPDATE intake.consent_record SET channel='web_chat', inbox_id=NULL, web_chat_session=gen_random_uuid() WHERE conversation_id=$1 AND $2::uuid IS NOT NULL")).await;
++}

@@ -1,0 +1,34 @@
+# T982 draft: Owner CSV needs a fresh factor (O01)
+
+Base: origin/main 90ceb774d. Patch: `/tmp/claude-0/drafts-A/T982.patch` (git diff against origin/main).
+
+## What
+- `app/server/tests/owner_o01_csv_export.rs`: copied verbatim from `docs/handoff/drafts/TESTS-OWNER/owner_o01_csv_export.rs.txt`; the only change is `cargo fmt`. No assertion changed.
+- `app/server/src/owner_reports.rs`: the `IMPL-E/T982.patch.txt` code hunk, applied unchanged and then run through `cargo fmt`. `money_csv` keeps the `OwnerPrincipal` from `require_owner`. It takes one pooled connection, runs `require_owner_step_up(&mut db, &principal, (OwnerAction::DataExport, OWNER_MONEY_CSV_ROUTE), now)` with the same `now`, and drops the connection before the month parse and the pool-based export.
+- Results:
+  - A `NeedsFreshFactor` answer goes to the new `csv_step_up`, which returns a 401 with the standard `owner_step_up_page(StepUpScreen::Ask)`. There is no `Content-Disposition` and no CSV.
+  - Any other gate error goes to `failed(..)`, a generic 500 that logs only a static label.
+- Reused helpers (D-6041): `portals::require_owner_step_up`, which records the single `authz_denied` event with the session as `actor_ref`, and `owner_step_up_page` and `csrf_token`. This is the same pattern as `owner_ai_routes::change`. No new SQL, so no `.sqlx` change.
+- Shared files:
+  - One `app/server/NOTES.md` line (task 982).
+  - One `docs/decisions.md` entry numbered **D-NNN1** as a placeholder. The worker must swap in the number from its claim block. The draft's D-6391 is provisional and must not be used.
+- The draft's NOTES and decisions hunks no longer applied to the current main, so I rewrote them by hand.
+
+## Tests run (this repo, CARGO_TARGET_DIR=/tmp/claude-0/target-A)
+- `cargo build -j 2 -p askhava-server --tests`: exit 0.
+- `cargo clippy -j 2 -p askhava-ai -p askhava-server --all-targets -- -D warnings`: exit 0. This ran together with the T296 changes.
+- `cargo fmt -p askhava-server -- --check`: clean after `cargo fmt`.
+- `python3 scripts/check_code_docs.py`: 0 problems.
+- **DB tests not run.** PostgreSQL 16 was down (`pg_ctlcluster 16 main status`: no server running). Not run:
+  - `owner_o01_csv_export`, so the red-on-main proof was not done either.
+  - `owner_reports_route`.
+- The worker must still:
+  - Show red on main.
+  - Show 4 of 4 green after the fix.
+  - Run `owner_reports_route`, smoke and prehandin.
+- The overseer's earlier run on e5a88a5 reported 4 of 4 and 5 passing (`docs/handoff/drafts/IMPL-E/run-results.txt`). That was not reproduced here.
+
+## Plan gaps / concerns
+- No PLAN GAP: only owned files and shared paths were touched.
+- Concern for the reviewer, not a plan gap: the copied test uses runtime `sqlx::query(...)` and `sqlx::query_scalar(...)` (lines that age the factor, count `security_event` and expire the session). SEC-029 says "only SQLx query macros with literal SQL". The acceptance requires a verbatim copy, so I left them. If review rejects them, converting them to `query!` needs `.sqlx` entries and a D-number for the change.
+- If T296's patch is also applied, the two `docs/decisions.md` hunks overlap on the same trailing context. Re-append the second entry by hand.

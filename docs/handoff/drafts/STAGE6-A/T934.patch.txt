@@ -1,0 +1,340 @@
+diff --git a/app/intake/CLAUDE.md b/app/intake/CLAUDE.md
+index f2afed6a3..56f200463 100644
+--- a/app/intake/CLAUDE.md
++++ b/app/intake/CLAUDE.md
+@@ -43,6 +43,7 @@ The layer-7 crate that turns a homeowner's inbound text into a request (`docs/ar
+ - The page ZIP step keeps nothing for a wrong session or request: `page_zip_auth.rs`. More: `(never 54)` in NOTES.md.
+ - The page close step keeps nothing for a wrong session or request: `page_close_auth.rs`. More: `(never 55)` in NOTES.md.
+ - A correction only lowers a tier: `tests::age_stop_review_false_stops::td_int_61_*`. More: `(never 72)` in NOTES.md.
++- An age-stop relaxation is only a closed end-anchored tail (D-6237): `tests::age_stop_review_false_stops::td_int_61_t934_*`. More: `(never 75)` in NOTES.md.
+ - The code POST replays only on a fresh open, never past a 911 or age hit: `web_dispatch_zip.rs`. More: `(never 73)` in NOTES.md.
+ - A page hold queues nothing; a refused 911 text still holds: `tests::page_timing_safety`. More: `(never 74)` in NOTES.md.
+ ## Detail
+diff --git a/app/intake/NOTES.md b/app/intake/NOTES.md
+index a8915073a..3097a38bb 100644
+--- a/app/intake/NOTES.md
++++ b/app/intake/NOTES.md
+@@ -471,7 +471,7 @@
+ - [INT-038] (never 69) INT-038 reads every TD-INT-61 own-age form after the scrub and never a duration or comparison: `tests::age_stop_forms::td_int_61_*`; `td_int_20_age_rules` unedited.
+ - [INT-038] (never 70) INT-038 reads every TD-INT-66 own-school and grade form after an own-school lead, never a school named without one: `tests::age_stop_school::td_int_66_*`.
+ - [INT-038] (never 71) `age_stop` never panics on any prefix and reads the CR-AGE2 fix rows (D-6195): `tests::age_stop_review_missed::td_int_61_*`.
+-- [INT-038] (never 72) A correction (`but|pero actually|really|en realidad`) only lowers a tier, iteratively, and no stop of main is lost (D-6237, D-6210): `tests::age_stop_review_false_stops::td_int_61_*`.
++- [INT-038] (never 72) A correction (`but|pero actually|really|en realidad`) only lowers a tier, iteratively, and no stop of main is lost except by T934's closed tails (D-6237, D-6210): `tests::age_stop_review_false_stops::td_int_61_*`.
+ - [INT-043 INT-022 INT-016 INT-017 TXT-034] (task 864) D-6421: `order_dispatch` steps 4 and 5 (`ask_first_zip`, `zip_answer`, `trade_check`, `fit_turn`, `tell`, `tell_also`, `ask_trade`) take a private `Seam`: `TextSink` queues as before, `PageSink` returns `PageReply`; `web_dispatch::web_dispatch` runs a verified page turn from the ZIP to the coverage line, nothing queued.
+ - [INT-002 INT-038 PRIV-008] (task 864) D-6421: `web_chat::check_code_replay` replays the capped raw `said` (20 lines of 2,000 characters) only on a fresh open, in its transaction: age or opt-out before the open, then 911, `read_inbound_for` in a savepoint, age again, `first_for_page`; an attach (precheck under the homeowner row lock) or an early return replays nothing.
+ - [INT-038 INT-043] (never 73) The code POST replays only on a fresh open, keeps nothing on a 911 or age hit and attaches under the homeowner lock: `tests/integration/tests/web_dispatch_zip.rs`.
+@@ -480,3 +480,5 @@
+ - [INT-004 INT-005 INT-037 TXT-034] (task 873) D-6441: page variants `screen_for_page`, `ask_how_soon_for_page`, `answer_how_soon_for_page`, `offer_emergency_choice_for_page`, `hold_911_for_page` share the text transitions via `Step.out`/`say`; a page match stamps `warned_by` 'page', no outbox or email row; `page_warned` is T858's reader. Tests: `tests::page_timing_safety` (D-6414).
+ - [INT-004 CON-021 TXT-023] (task 873) D-6442, D-6443: text `match_reply` and `hold_911` ask the guard (`CarrierSafety` only from `first_text_in`/`open_request`, else `Request`); a refusal keeps the hold as 'none' with its audit and the High `CALL_BACK_ALERT`, retried by `intake.safety_call_back` (key by inbox ID) if raising fails. Tests: `tests::emergency`, `order_dispatch::tests`.
+ - [INT-004 INT-005] (never 74) A page-warned hold queues no outbox or email row and holds every release until SAFE; a refused INT-004 text never rolls its hold back: `tests::page_timing_safety`.
++- [INT-038] (task 934) D-6237: `age.rs::closed_tail` drops a candidate only when the whole rest of the text is one closed form: a non-age unit (`away`, or a plain comma then the unit at the end), a dash range with a non-age unit and `away`, or after a year unit a `year-old's`/`yo's` role, `older|younger than`/`mayor|menor que` a person, or `de experiencia`; `away` may end before . ? !.
++- [INT-038] (never 75) A false-stop relaxation is a closed, end-anchored tail of `age.rs::closed_tail` or `menor_tail`; any other tail keeps main's stop (D-6237): `tests::age_stop_review_false_stops::td_int_61_t934_*`.
+diff --git a/app/intake/src/age.rs b/app/intake/src/age.rs
+index 11d6942de..18d08e0e7 100644
+--- a/app/intake/src/age.rs
++++ b/app/intake/src/age.rs
+@@ -113,6 +113,29 @@ const NOT_GERUNDS: &[&str] = &["cuando", "ando", "mando", "entiendo", "atiendo",
+ const CLITICS: &[&str] = &[
+     "los", "las", "les", "nos", "me", "te", "se", "lo", "la", "le",
+ ];
++/// The roles a joined possessive (`-year-old's`, `yo's`) may name before the end (D-6237), folded.
++#[rustfmt::skip]
++const ROLES: &[&str] = &[
++    "parent", "mom", "mother", "dad", "father", "guardian", "teacher", "coach", "babysitter",
++    "nanny", "aunt", "uncle", "grandma", "grandpa",
++];
++/// The comparisons a closed tail reads after a bare year unit or `menor` (D-6237), folded.
++const COMPARE: &[&str] = &["older than", "younger than", "mayor que", "menor que"];
++/// The words that may come before a compared person (D-6237), folded.
++#[rustfmt::skip]
++const DETERMINERS: &[&str] = &[
++    "my", "his", "her", "our", "their", "the", "mi", "mis", "su", "sus", "el", "la",
++];
++/// The people a comparison tail may name before the end (D-6237), folded.
++#[rustfmt::skip]
++const PEOPLE: &[&str] = &[
++    "wife", "husband", "brother", "sister", "mom", "mother", "dad", "father", "son", "daughter",
++    "cousin", "friend", "neighbor", "partner", "boyfriend", "girlfriend", "boss", "roommate",
++    "esposa", "esposo", "hermano", "hermana", "mama", "papa", "hijo", "hija", "primo", "prima",
++    "amigo", "amiga", "vecino", "vecina", "novio", "novia", "jefe", "jefa",
++];
++/// The marks a range tail starts with, any spacing (D-6149, D-6237).
++const DASHES: &[&str] = &["-", "–", "—", "~", "/"];
+ 
+ /// An age unit's reading.
+ #[derive(Debug, Clone, Copy)]
+@@ -480,11 +503,12 @@ fn under_forms(t: &Text, j: usize, cut: bool, out: &mut Vec<AgeStop>) -> Option<
+     Some(end)
+ }
+ 
+-/// The N of an `under`, `not ... yet` or `menor de` form at `k`: a non-age unit drops it; with no
++/// The N of an `under`, `not ... yet` or `menor de` form at `k`: a non-age unit or a closed tail
++/// ([`closed_tail`], D-6237) drops it; with no
+ /// age unit (or after a cut) it needs the strict boundary. `yet`: `Some(true)` needs it,
+ /// `Some(false)` skips it, `None` reads none. Returns N and the end of the form.
+ fn under_claim(t: &Text, k: usize, yet: Option<bool>, cut: bool) -> Option<(u32, usize)> {
+-    let n = number(t, k)?;
++    let n = number(t, k).filter(|n| !closed_tail(t, n.next))?;
+     let (unit, mut end) = read_unit(t, n.next);
+     match yet {
+         Some(true) if !t.is(end, "yet") => return None,
+@@ -588,14 +612,15 @@ fn after_soy(t: &Text, j: usize, out: &mut Vec<AgeStop>) {
+ }
+ 
+ /// `menor de edad`, `un|una menor` (optional `de edad`), a bare `menor` at a boundary: Under18;
+-/// `menor de N` (also after `un|una`, D-6237) is `under N`, its end returned first; no `menor que`
++/// `menor de N` (also after `un|una`, D-6237) is `under N`, its end returned first; no `menor que`;
++/// a closed tail after `menor` ([`menor_tail`]) drops every reading (D-6237)
+ fn menor_forms(t: &Text, j: usize, cut: bool, out: &mut Vec<AgeStop>) -> Option<usize> {
+     let k = if t.is(j, "un") || t.is(j, "una") {
+         j + 1
+     } else {
+         j
+     };
+-    if !t.is(k, "menor") {
++    if !t.is(k, "menor") || menor_tail(t, k + 1) {
+         return None;
+     }
+     let edad = t.phrase(k + 1, "de edad");
+@@ -636,7 +661,7 @@ fn found(t: &Text, claim: Option<(u32, usize)>, out: &mut Vec<AgeStop>) {
+ fn claim(t: &Text, j: usize, c: Ctx) -> Option<(u32, usize)> {
+     let n = number(t, j).or_else(|| adult(t, j))?;
+     let k = skip_ish(t, n.next);
+-    if comma_list(t, k) || comma_unit(t, k) || range(t, k, n.val) {
++    if comma_list(t, k) || comma_unit(t, k) || range(t, k, n.val) || closed_tail(t, k) {
+         return None;
+     }
+     let (unit, end) = unit_after(t, k);
+@@ -1036,6 +1061,123 @@ fn en_allowed(t: &Text, k: usize) -> bool {
+         || ((t.is(k, "la") || t.is(k, "mi")) && t.is(k + 1, "casa") && alone())
+ }
+ 
++/// Whether the whole rest of the text after a number at `k` is one closed non-age tail, which
++/// drops the candidate (INT-038, D-6237): a non-age unit ([`unit_tail`]), a range with a non-age
++/// unit and `away` ([`range_tail`]), or after a year unit a joined possessive role, a comparison
++/// with a person or `de experiencia` ([`year_tail`]). Any other tail keeps main's reading.
++fn closed_tail(t: &Text, k: usize) -> bool {
++    unit_tail(t, k) || range_tail(t, k) || year_tail(t, k)
++}
++
++/// The end of the text at `k`, after trailing `.`, `?` or `!` marks; after `away` such a mark
++/// already ends the tail (D-6237).
++fn tail_end(t: &Text, k: usize, away: bool) -> bool {
++    let stop = |m| matches!(t.mark(m), Some("." | "?" | "!"));
++    if away && stop(k) {
++        return true;
++    }
++    let mut m = k;
++    while stop(m) {
++        m += 1;
++    }
++    m == t.0.len()
++}
++
++/// An optional comma or opening bracket and separators, a non-age unit (never `mi`), `away` (only
++/// after a plain comma may the unit end the text alone, RULINGS.md section 5), the closing bracket
++/// if one opened, then the end: "I'm 12, minutes away", "I'm 12, minutes", "I'm 10 (minutes
++/// away)", "I am 12 🔑 minutes away" (INT-038, D-6237).
++fn unit_tail(t: &Text, k: usize) -> bool {
++    let paren = t.mark(k) == Some("(");
++    let comma = t.mark(k) == Some(",");
++    let lead = k + usize::from(paren || comma);
++    let s = skip_seps(t, lead);
++    let Some((end, n)) = t.longest(s, NON_AGE.iter().copied()) else {
++        return false;
++    };
++    let away = t.is(end, "away");
++    let e = end + usize::from(away);
++    let closed = !paren || t.mark(e) == Some(")");
++    let bare_ok = away || (comma && s == lead);
++    NON_AGE[n] != "mi" && bare_ok && closed && tail_end(t, e + usize::from(paren), away)
++}
++
++/// A dash, `~` or `/` (any spacing), a number, a non-age unit and `away` at the end, the second
++/// number larger or smaller: "I'm 10– 15 min away", "I'm 15 - 10 minutes away" (INT-038, D-6237).
++fn range_tail(t: &Text, k: usize) -> bool {
++    if !t.mark(k).is_some_and(|m| DASHES.contains(&m)) {
++        return false;
++    }
++    let Some(n) = number(t, k + 1) else {
++        return false;
++    };
++    t.longest(n.next, NON_AGE.iter().copied())
++        .is_some_and(|(end, _)| t.is(end, "away") && tail_end(t, end + 1, true))
++}
++
++/// A year unit at `k`, then a joined possessive role ("I'm 15yo's dad"), a comparison with a
++/// person ("I'm 12 years, older than my wife") or `de experiencia` ("tengo 12 años y tres meses
++/// de experiencia"), then the end (INT-038, D-6237).
++fn year_tail(t: &Text, k: usize) -> bool {
++    let Some((end, n)) = t.longest(k, AGE_UNITS.iter().map(|u| u.0)) else {
++        return false;
++    };
++    let (name, unit) = AGE_UNITS[n];
++    let bare = !unit.full || unit.bare;
++    let comma = usize::from(t.mark(end) == Some(","));
++    let compared = compare_tail(t, end + comma);
++    possessive(t, end, name) || (bare && compared) || (unit.spanish && experiencia(t, end))
++}
++
++/// `'s` (or `’s`) joined after `year old` or `yo` only, then a role of [`ROLES`] and the end;
++/// never `year's` or `yr's` (D-6237, overruling RULINGS.md section 4).
++fn possessive(t: &Text, end: usize, unit: &str) -> bool {
++    let apostrophe = matches!(t.mark(end), Some("'" | "’")) && t.joined(end);
++    let s = t.is(end + 1, "s") && t.joined(end + 1);
++    let role = t.word(end + 2).is_some_and(|w| ROLES.contains(&w));
++    matches!(unit, "year old" | "yo") && apostrophe && s && role && tail_end(t, end + 3, false)
++}
++
++/// A comparison of [`COMPARE`] at `k`, an optional determiner, a person of [`PEOPLE`], the end.
++fn compare_tail(t: &Text, k: usize) -> bool {
++    t.longest(k, COMPARE.iter().copied())
++        .is_some_and(|(e, _)| person(t, e))
++}
++
++/// An optional determiner, then a person of [`PEOPLE`], then the end.
++fn person(t: &Text, k: usize) -> bool {
++    let k = k + usize::from(t.word(k).is_some_and(|w| DETERMINERS.contains(&w)));
++    t.word(k).is_some_and(|w| PEOPLE.contains(&w)) && tail_end(t, k + 1, false)
++}
++
++/// After a Spanish year unit: optional `y|and` M `meses|months`, an optional comma and
++/// separators, then `de experiencia` and the end (INT-038, D-6237).
++fn experiencia(t: &Text, end: usize) -> bool {
++    let k = months_join(t, end).unwrap_or(end);
++    let k = skip_seps(t, k + usize::from(t.mark(k) == Some(",")));
++    t.phrase(k, "de experiencia")
++        .is_some_and(|e| tail_end(t, e, false))
++}
++
++/// `y` or `and`, a number (digits or a word), then `meses`, `mes`, `months` or `month` at `k`.
++fn months_join(t: &Text, k: usize) -> Option<usize> {
++    if !(t.is(k, "y") || t.is(k, "and")) {
++        return None;
++    }
++    let m = number(t, k + 1)?;
++    ["meses", "mes", "months", "month"]
++        .iter()
++        .find_map(|u| t.phrase(m.next, u))
++}
++
++/// After `menor`: `que` and a person at the end ("soy un menor que mi hermano"), or `de` N with a
++/// closed tail ("soy un menor de 12 años de experiencia"); either drops the whole form (D-6237).
++fn menor_tail(t: &Text, k: usize) -> bool {
++    let compared = t.is(k, "que") && person(t, k + 1);
++    let of_n = t.is(k, "de") && number(t, k + 1).is_some_and(|n| closed_tail(t, n.next));
++    compared || of_n
++}
++
+ /// A Spanish gerund: `-ando`, `-iendo` or `-yendo` plus up to two clitics (AR-23), never `cuando`
+ /// and the other [`NOT_GERUNDS`].
+ pub(crate) fn gerund(w: &str) -> bool {
+diff --git a/app/intake/src/tests/age_stop_review_false_stops.rs b/app/intake/src/tests/age_stop_review_false_stops.rs
+index ae16ec7a8..a71d3cda7 100644
+--- a/app/intake/src/tests/age_stop_review_false_stops.rs
++++ b/app/intake/src/tests/age_stop_review_false_stops.rs
+@@ -3,7 +3,8 @@
+ //! monotonic rule (D-6237) only the tier rows (CR-AGE2 rows 033 to 038, 043 and 044, and
+ //! RULINGS.md section 4's Under13 extras), the months-old missed stops and the `years y M meses de
+ //! edad` stops (D-6211) change; every other row passes on main. The false-stop relaxations (CR-AGE2 rows 015 to 019, 021 to 032 and
+-//! 042, and the RULINGS None extras) are T934's.
++//! 042, and the RULINGS None extras) are T934's: each is a closed, end-anchored tail (D-6237),
++//! and rows whose tail matches no listed form keep main's stop.
+ 
+ use crate::rules::{AgeStop, age_stop};
+ use askhava_privacy::api::{CommonWords, Known, NameMemory, scrub};
+@@ -347,6 +348,68 @@ vectors! {
+     td_int_61_v060: "I turned 12 on the first" => U13;
+     td_int_61_v061: "I turned 12 on weds" => U13;
+     td_int_61_v062: "I turned 12 on cinco de mayo" => U13;
++    // T934 (D-6237): CR-AGE2 false stops whose whole tail is one closed form give None.
++    td_int_61_t934_age2_015: "I'm a 12-year-old's parent" => NO;
++    td_int_61_t934_age2_016: "I'm 15yo's dad" => NO;
++    td_int_61_t934_age2_017: "I'm 12, minutes away" => NO;
++    td_int_61_t934_age2_018: "I'm 10 (minutes away)" => NO;
++    td_int_61_t934_age2_019: "I'm 10– 15 min away" => NO;
++    td_int_61_t934_age2_021: "I'm 12 years, older than my wife" => NO;
++    td_int_61_t934_age2_022: "I'm not even 13 years older than my wife" => NO;
++    td_int_61_t934_age2_025: "tengo 12 años, de experiencia" => NO;
++    td_int_61_t934_age2_026: "tengo 12 años y tres meses de experiencia" => NO;
++    td_int_61_t934_age2_028: "soy menor de 13 años de experiencia" => NO;
++    td_int_61_t934_age2_032: "I'm 15 - 10 minutes away" => NO;
++    td_int_61_t934_age2_042: "tengo 16 años pero en realidad 12 años de experiencia" => U18;
++    // T934: RULINGS.md section 4 None extras and the T919-VECTORS None controls.
++    td_int_61_t934_r4_key_emoji: "I am 12 🔑 minutes away" => NO;
++    td_int_61_t934_r4_comma_emoji: "tengo 12 años, 😢 de experiencia" => NO;
++    td_int_61_t934_r4_guardian: "I'm a 12-year-old's guardian" => NO;
++    td_int_61_t934_r4_teacher: "I'm 15yo's teacher" => NO;
++    td_int_61_t934_r4_soy_de: "soy de 12 años de experiencia" => NO;
++    td_int_61_t934_r4_un_menor_de: "soy un menor de 12 años de experiencia" => NO;
++    td_int_61_t934_r4_menor_que: "soy un menor que mi hermano" => NO;
++    td_int_61_t934_r4_mixed_range: "I'm 15– 10 minutes away" => NO;
++    td_int_61_t934_v004: "soy una menor que mi hermana" => NO;
++    td_int_61_t934_v034: "I'm 12 years, younger than my wife" => NO;
++    td_int_61_t934_v049: "I'm 12 - 2 hours away" => NO;
++    td_int_61_t934_v050: "I'm 12- 5 days away" => NO;
++    td_int_61_t934_away_period: "I'm 12, minutes away. Gate code?" => NO;
++    td_int_61_t934_unit_at_end: "I'm 12, minutes" => NO;
++    // T934: rows whose tail matches no listed form keep main's stop (accepted false stops).
++    td_int_61_t934_kept_age2_023: "I'm under 13 years into my mortgage" => U13;
++    td_int_61_t934_kept_age2_024: "I'm under 12, maybe 15 minutes away" => U13;
++    td_int_61_t934_kept_age2_027: "I'm 12 years and three months into this remodel" => U13;
++    td_int_61_t934_kept_age2_029: "I'm 12,13,14 on the roster" => U13;
++    td_int_61_t934_kept_age2_030: "Use 'red' paint. I'm 10' from the door" => U13;
++    td_int_61_t934_kept_age2_031: "I turned 12 on the dial" => U13;
++    // T934: adversarial child phrasings next to each new form still stop.
++    td_int_61_t934_child_unit_not_end: "I'm 12, minutes away from home alone" => U13;
++    td_int_61_t934_child_paren_unclosed: "I'm 12 (minutes matter" => U13;
++    td_int_61_t934_child_paren_more: "I'm 12 (minutes away) help" => U13;
++    td_int_61_t934_child_unit_mi: "I'm 12, mi" => U13;
++    td_int_61_t934_child_emoji_unit: "I'm 12 😭 day" => U13;
++    td_int_61_t934_child_colon_unit: "I'm 12: day" => U13;
++    td_int_61_t934_child_paren_no_away: "I'm 10 (minutes)" => U13;
++    td_int_61_t934_child_comma_emoji_unit: "I'm 12, 😭 day" => U13;
++    td_int_61_t934_child_range_from: "I'm 12 - 10 minutes away from my mom" => U13;
++    td_int_61_t934_child_range_alone: "I'm 12 – 2 days alone" => U13;
++    td_int_61_t934_child_compare_no_unit: "I'm 12, younger than my sister" => U13;
++    td_int_61_t934_child_compare_more: "I'm 12 years, older than my brother and alone" => U13;
++    td_int_61_t934_child_compare_not_person: "I'm 12 years, older than the gate" => U13;
++    td_int_61_t934_child_compare_full_unit: "I'm 12 years old, younger than my sister" => U13;
++    td_int_61_t934_child_under_compare_more: "I'm not even 13 years older than my sister lol" => U13;
++    td_int_61_t934_child_experiencia_more: "tengo 12 años, de experiencia no sé nada" => U13;
++    td_int_61_t934_child_menor_que_more: "soy un menor que mi hermano cuida" => U18;
++    td_int_61_t934_child_menor_de_more: "soy un menor de 12 años de experiencia sola" => U13;
++    td_int_61_t934_child_possessive_no_role: "I'm a 12-year-old's sister" => U13;
++    td_int_61_t934_child_possessive_more: "I'm 12yo's mom is out" => U13;
++    td_int_61_t934_child_possessive_yr: "I'm 12 yr's dad" => U13;
++    td_int_61_t934_child_possessive_year: "I'm 12 year's mom" => U13;
++    td_int_61_t934_child_possessive_years_old: "I'm 12 years old's dad" => U13;
++    td_int_61_t934_child_possessive_spaced: "I'm 12yo ' s dad" => U13;
++    td_int_61_t934_child_second_claim: "I'm a 12-year-old's parent? no I'm 12" => U13;
++    td_int_61_t934_child_teen_possessive_more: "I'm 15yo's dad said call" => U18;
+ }
+ 
+ /// Exactly 1,000 correction hops; the first lowers 16 to 12, so the single-hop rule gives U13.
+diff --git a/app/intake/src/tests/age_stop_review_missed.rs b/app/intake/src/tests/age_stop_review_missed.rs
+index 9215b54ba..bebe96ef3 100644
+--- a/app/intake/src/tests/age_stop_review_missed.rs
++++ b/app/intake/src/tests/age_stop_review_missed.rs
+@@ -152,9 +152,10 @@ const CONTROLS: Rows = &[
+     ("my son said, 'I'm 12'", U13),
+ ];
+ 
+-/// Rows T919 may change that still read Under13 here (vectors 017 and 020, RULINGS.md section 5).
++/// Rows T919 left open (vectors 017 and 020, RULINGS.md section 5): T934 moves only 017 to None,
++/// a closed non-age unit tail; the other three stay Under13, the stop winning (D-6215, D-6237).
+ const KEPT_UNTIL_T919: Rows = &[
+-    ("I'm 12, minutes away", U13),
++    ("I'm 12, minutes away", NO),
+     ("I'm 12 and 15 minutes away", U13),
+     ("I'm 12 and 15 minutes away from home", U13),
+     ("I'm 12, minutes matter when you're home alone", U13),
+diff --git a/docs/decisions.md b/docs/decisions.md
+index cdabdb613..e483022b4 100644
+--- a/docs/decisions.md
++++ b/docs/decisions.md
+@@ -3334,3 +3334,4 @@ Casey: "make Ask Hava's existing development blueprint as complete, internally c
+ - **D-6503** Question (T897 fix round; runner full smoke red on f469958256): `_quiet_proven` called the injected `git` with `rev-parse --show-toplevel` for every check, so `tests/test_runner_review_missing.py::test_an_omitted_worker_id_holds_and_a_rerun_naming_it_passes` (not owned, protected), whose fake git does not expect that call, raised `IndexError`. Choice: the top level is looked up lazily, once, and only when a command actually has a leading `cd <absolute path> && ` to check; `_cd_prefix`/`_commit_subject` take a callable instead of a string; plain-commit paths make no new Git call. `cd`-prefix behaviour unchanged. The not-owned test is untouched. Test: `test_quiet_commit_toplevel_only_for_cd_prefix` (plain commit: no toplevel call; checkout `cd`: one call, accepted; `/tmp/fake-repo` `cd`: one call, refused). Changed: `runner/review_proof.py`, `tests/test_runner_quiet_commit.py`, `docs/architecture.md`, `docs/decisions.md`. Kind: implementation. Source: runner smoke failure on f469958256.
+ - **D-6506** Choice (T966, December 3, 2026; D-3891, D-3892, D-6223, D-6334, D-6355, D-6406, D-6239; TD-PRIV-02, TD-PRIV-13; PRIV-005, PRIV-016, PRIV-028): the Rust sentinel tests land as `app/server/tests/sentinel.rs` from the PREREVIEW draft (`docs/handoff/drafts/PREREVIEW/T966.patch.txt`), which keeps every TESTS-23 assertion and adds Arabic-Indic, Devanagari and fullwidth digit folding plus checks for a real Sentry event item and the logged `[redacted]` field; taken unchanged apart from rustfmt. `app/server/Cargo.toml` gains exactly two workspace dev-dependencies, `sentry` and `tracing-subscriber` (both already workspace libraries, so no new library entry; `Cargo.lock` changes only those two lines). The panic test drives the real `build_router` layers with a test-only route (no production panic switch); the AI test drives `read_inbound_for` into `ai::api::read_intake` over a recording transport: a separate transport proof, not a claim that the Stage 6 served AI client is wired. Run on the claim base: 3 of 3 pass; proven red by planting the phone in the panic log line and the name in the recorded AI request (both fail on the leak assertion). Reason: TD-PRIV-02 and TD-PRIV-13 need a real capture with positive leak controls on each surface. Changed: `app/server/tests/sentinel.rs`, `app/server/Cargo.toml`, `Cargo.lock`, `app/server/NOTES.md`, `docs/decisions.md`. Kind: build. Source: T966 worker run, December 3, 2026.
+ - **D-6507** Choice (T966, December 3, 2026; D-6506; TD-PRIV-13; PRIV-005, PRIV-016): the TD-PRIV-13 panic test builds its Sentry client from `sentry::apply_defaults(sentry_options(..))`, as production's `sentry::init` does (`app/core/src/logging.rs`), so the default integrations and the panic hook run, and it asserts a sent exception whose mechanism is `panic`; its panic payload carries the clear fake phone. Reason: the reviewer found that `Client::with_options` alone skipped the panic integration, so deleting the exception-value scrub left the test green. Proven: without that scrub line the test fails on `sentinel leaked`; without `apply_defaults` it fails on `missing Sentry panic exception`; restored, 3 of 3 pass. Changed: `app/server/tests/sentinel.rs`, `docs/decisions.md`. Kind: build. Source: T966 worker run, December 3, 2026.
++- **D-6508** Choice (T934, December 3, 2026; number to be confirmed by the runner; D-6237, D-6186, D-6215; INT-038; TD-INT-61): the false-stop half of D-6186 lands as one closed check, `age.rs::closed_tail`, run after every number `claim`, `under_claim` and `menor de` N reads (and `menor_tail` for `menor que` a person), so it can only drop a candidate, never add one. It holds when the whole rest of the text after the number is one listed form: a non-age unit then `away` (or, after a plain comma, the unit alone at the end; `mi` never), optionally in brackets or after a colon or emoji; a spaced or half-spaced `-`, `–`, `—`, `~` or `/`, a number, a non-age unit and `away`; after a year unit `-year-old's` or `yo's` plus a role of the closed list; after a bare year unit (optional comma) `older|younger than` or `mayor|menor que`, an optional determiner and a person of a closed list; after a Spanish year unit (optional `y` M `meses`, optional comma and separators) `de experiencia`. A form ends at the end of text after trailing `.`, `?` or `!`; only the `away` forms may end before `.`, `?` or `!` with more text after it, as the goal allows. Rows matching no form keep main's stop and are pinned as accepted false stops: AGE2-020, 023, 024, 027, 029, 030, 031 and v015 (v025 is AGE2-027's text; v027 is None on main and stays None). AGE2-017 moves to None in `age_stop_review_missed.rs`; the other three `KEPT_UNTIL_T919` rows stay Under13 (D-6215). Possessives follow the goal's role list, overruling RULINGS.md section 4's "any noun". Kind: build. Source: T934.

@@ -1,0 +1,74 @@
+# IMPL-S1 — four rebased implementation patches
+
+**Status: handoff for overseer verification, not merge-ready.** Rust 1.99, Cargo, rustfmt, Clippy and PostgreSQL are unavailable in this environment; all Rust/database tests, SQLx prepare, fmt, Clippy, smoke and prehandin are **not run**. The historical results below are from the supplied `run-results-overseer.md`, not this run.
+
+## Application and verification
+
+- Apply `T736.patch` to the original supplied repo; apply `T760.patch` on top of T736.
+- Independently apply `T899.patch` to the original supplied repo; apply `T906.patch` on top of T899. These are replacement patches, not amendments to the IMPL-R/IMPL-N drafts. Each pair was replayed against a fresh copy using `git apply --check` then `git apply`; all four checks passed. `git diff --check` passed. If integrating both pairs into one branch, merge the shared NOTES.md append entries rather than applying stale end-of-file context blindly.
+- The available crate NOTES.md, CLAUDE.md and architecture.md edits are included, rebased on the supplied snapshot. `docs/decisions.md` was omitted from the archive; do not recreate it from partial evidence. Suggested decision entries are below for the owner to append on the complete checkout.
+- No migrations, production runtime SQL, consent or purge guard weakening, new dependency, or remote change. The original draft SQLx metadata is retained. No new production SQL statement was added during this repair. Offline SQLx compile remains unverified.
+
+## T736 — descriptive follow-up join/open
+
+Rebased the rules import without reverting the T873 service import changes. Extracted `joins_prior_job` from `follow_up`: the same keyword reading, prior timestamp, window, trade comparison, stored description and share threshold still go to `follow_up_joins`; all other branches are unchanged. This reduces the reported 51-line function below the limit by inspection. Manually adjusted the nearby open-job / keep-words formatting. Appended the task note to current NOTES.md. No assertion or fixture changed from the IMPL-R draft.
+
+Expected: `intake_follow_up_joins` 7/7 (TD-INT-58), TD-INT-35 and existing intake order tests. Historical overseer: 7/7, intake 899/899; offline check passed; 51/50 Clippy and fmt failed. Current: not run.
+
+PLAN GAP: `app/intake/src/order_dispatch.rs:1968,2034` (`card_in`, `questions`, after T760) and `app/intake/src/photos.rs:478–505` — first-job/request-wide step selection remains; D-6446 excludes per-job step-state changes from T736. Secondary job gets its link and coverage but independent question/photo/card progression needs its own task.
+
+Suggested decision entry: T736/D-6446 uses the last prior heard row excluding the current inbox, preserves approved cards, and sends a nonjoining descriptive message through the existing no-property job/coverage path. Independent secondary-job order remains a plan gap.
+
+## T760 — linked-job coverage
+
+Retained the passing draft's first/ALSO ordering, per-job coverage marker, actual trade link selection, and job-specific outbox subject. Rebased current NOTES.md. Manually wrapped the sink coverage call to address the reported rustfmt region. No assertion or fixture changed.
+
+Expected: `intake_also_coverage` 3/3, `intake_follow_up_joins` 7/7, existing intake/routing/coverage tests. Historical overseer: 3/3 and 899/899 on the combined draft. Current: not run.
+
+PLAN GAP: `app/intake/src/routing.rs:330–358` (`apply_with`) and `app/intake/src/order_dispatch.rs:1709` (`tell`) — the existing first-job early routing refusal can close the whole request before a remaining linked job receives coverage. Do not weaken refusal or invent a legal/pest routing outcome; a job-scoped refusal policy needs separate ownership. Covered-first cases are the ones proven by the historical draft run.
+
+Suggested decision entry: T760/D-6446 keeps first and ALSO coverage order, then checks remaining unchecked links by actual trade; secondary SMS dedupe subject includes job UUID without altering the existing request/inbox key or guard.
+
+## T899 — sender-wide under-13 purge
+
+Preserved the sender-wide production stop/purge draft and regenerated available documentation hunks. Three D-6440 test-fixture corrections address the reported failures without changing existing assertions:
+
+1. `td_int_62_a_request_closed_by_closing_still_purges`: send `CLOSE ALL`, the real close command. `rules::close_target` requires a target for explicit CLOSE (`app/intake/src/rules.rs:593+`); bare CLOSE is not a reliable close. The original close/content/purge/outbox assertions remain.
+2. F21 `td_int_62_f21_a_repeat_after_close_if_done_is_some_twice_with_one_row`: the raw first descriptive inbound already creates a job (`order_dispatch::read_first`, lines 496–516). Read that durable job ID instead of opening a second job. `handlers::close_if_done` intentionally refuses to close while any job remains non-final. The real `no_reply_step` closes the only job; the original close and replay assertions stay. `fetch_one` reads the existing request-job row, not a simulated close.
+3. `td_int_62_help_with_an_age_stops_bare_help_and_stop_do_not`: use the union of the actual HELP classifier and actual opt-out detector for the carrier-keyword fixture. `messaging::keywords::keyword` only reads HELP/INFO/AYUDA; STOP belongs to `messaging::rules::detect_opt_out`. The same assertions still verify non-keyword age-bearing text and bare HELP/STOP carrier classification. The existing highest-entry test `td_int_62_bare_help_and_stop_keep_the_carrier_effects` stays unchanged. No production classifier change.
+
+Expected: `under_13_purge_sender` 23/23; existing `under_13_purge`, `under_13_purge_complete`, `line_close_paths` and TD-INT-20 (only its explicitly authorized D-6047/D-6090 assertion/count change inherited from the draft). Historical overseer: 20/23 in target binary; intake 899/899. Current: not run.
+
+PLAN GAP: `app/intake/src/api.rs:48–55`, `app/intake/src/web_dispatch.rs:34–55` and `app/intake/src/web_chat.rs` — T874's public page-stop entry is absent in this snapshot. Wire it to the shared sender-wide core with no SMS output when prerequisite lands, then execute K04 against a real verified page fixture. Do not declare page acceptance complete or substitute a direct purge call. No ownership expansion into the page dispatcher.
+
+Suggested decision entry: T899/D-6047, D-6062, D-6087 uses the homeowner lock, durable request-job links and one shared sender-wide core. A web turn on a closed request is not demonstrated to reach this core on the supplied pre-T874 base; page entry is outstanding. Consent/opt-out, identifiers and financial records remain.
+
+## T906 — stop/creation races and bounded cancel retries
+
+Retained the draft's production fix: `begin_job` rechecks the locked request after taking homeowner lock; `cancel_job` re-reads after every lost move, distinguishes the stopped request from other requests, tries once plus `JobStatus::ALL.len()` retries, and performs a final eligibility read before the deduplicated High alert. Added the two manual formatting adjustments in `left_as_is` and `alert_if_still_open`. Push-at-once alert registration and existing guard behavior retained.
+
+D-6440 test setup corrections (all prior assertions preserved):
+
+- The race test's common `request` fixture now starts with a short real inbound `plumbing` rather than the descriptive leak text. INT-007/008 `opens_job` requires more than two words unless emergency; the first request still exists, but no job opens. Added explicit zero-link baseline assertion. The begin/SPLIT/order-dispatch cases therefore start with no already-existing job, as their zero-job assertions require. Run-out vectors explicitly create one target job, not two/three accidental targets, and assert a one-job baseline. Historical attempts-minus-one 25 and 38 are exactly consistent with two/three jobs at 13 attempts each. Do not change the retry bound to accommodate extra fixture jobs.
+- Use `CLOSE ALL` in both closer race orders so they drive real closing. Lock observation, deadline and existing assertions remain.
+- The old last-retry trigger performed a nested UPDATE then returned NULL. `jobs::service::apply` (167–171) returns MovedOn without committing the savepoint, so this cannot reliably persist the trigger's status change. Replaced it with a test-only BEFORE UPDATE statement trigger (nontransactional sequence count and final-attempt advisory barrier) and BEFORE UPDATE row trigger (suppresses cancels). A separate pool transaction holds the advisory lock, polls the sequence without sleeping with a 10-second deadline, commits the real status update to the target row and releases the lock. A transaction-local marker excludes the peer update from the attempt count. The statement trigger waits before the target row is updated, so the guard should encounter the committed moved-on state; the final read should see the actual status, not a rolled-back nested UPDATE. All last-retry status/alert/count assertions remain; added a one-row peer-update assertion. The peer is joined via the existing bounded finish helper. This is a proposed deterministic PostgreSQL fixture, **not yet executed**. In particular verify snapshot recheck, advisory lock ordering and no extra trigger attempts on the real PG16 instance before marking green.
+
+Expected: `age_stop_races` 14/14; existing conversation/purge/routing tests and T899 binary. Historical overseer: 5/14, including three extra-job count failures and six incorrect retry counts; same with one thread. Current: not run. Do not mark baseline/red-before-T906 parity results without running them; closer and order-dispatch controls are not required red-before.
+
+PLAN GAP: `app/intake/src/web_chat.rs` / `app/intake/src/models.rs:388` — reverse web request/homeowner lock order remains D-6062's known gap; T906 explicitly logs it rather than changes it. No new ownership or lock-policy change outside scope.
+
+Suggested decision entry: T906/D-6087/D-6090 retries only eligible jobs, then one final read and one open High alert; begin/SPLIT recheck the request under the homeowner lock. Reverse page lock order stays the known D-6062 gap.
+
+## Required overseer commands / gates
+
+On the full Rust/PG16 checkout, use the usual isolated migration reset and run:
+
+- `cargo fmt --all -- --check`
+- `cargo clippy -p askhava-intake -p askhava-ops --all-targets -- -D warnings` (and the ordinary workspace lint gate)
+- `cargo test -p askhava-intake`, `cargo test -p askhava-ops`
+- `cargo test -p askhava-integration --test intake_follow_up_joins --test intake_also_coverage`
+- `cargo test -p askhava-integration --test under_13_purge_sender --test under_13_purge --test under_13_purge_complete --test line_close_paths --test age_stop_races`
+- Repeat `age_stop_races` single-thread and normal concurrency; verify last-retry peer barrier, actual final/paid status, exact retry counts and pushed/deduped alerts; execute required red-before/parity checks on correct bases.
+- Offline SQLx check and normal `architecture_migrations`, smoke and prehandin gates. Verify all docs against full main; apply the omitted decisions entries through the owner.
+
+No green Rust/PG claim is made. Static application succeeded; manually formatted lines and fixture behavior need execution. Original task scope/budget conventions for ahead-written test lines apply; total patch sizes include copied ahead-written tests, not only repair changes.
