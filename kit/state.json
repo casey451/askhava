@@ -128670,7 +128670,7 @@
     "T758",
     "T922"
    ],
-   "status": "MERGE_PENDING",
+   "status": "DONE",
    "attempts": 1,
    "slug": "page-timing-safety",
    "type": "build",
@@ -128748,13 +128748,70 @@
      "model": "claude-opus-5-5",
      "model_evidence_count": 121,
      "head_sha": "67b9c523bcf454cfeafa3267c29407592183b6db",
-     "pr": null,
-     "checks": null,
+     "pr": 1735,
+     "checks": [
+      {
+       "name": "backup lane ${{ needs.gate.outputs.lane }}",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "keeper",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "gate",
+       "conclusion": "success"
+      },
+      {
+       "name": "Governance",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ci",
+       "conclusion": "success"
+      },
+      {
+       "name": "CodeRabbit",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "E2e",
+       "conclusion": "success"
+      },
+      {
+       "name": "Coverage",
+       "conclusion": "success"
+      },
+      {
+       "name": "Python",
+       "conclusion": "success"
+      },
+      {
+       "name": "Checks",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ally",
+       "conclusion": "success"
+      },
+      {
+       "name": "auto-pr",
+       "conclusion": "success"
+      },
+      {
+       "name": "Lint and slow tests",
+       "conclusion": "success"
+      },
+      {
+       "name": "Twin",
+       "conclusion": "success"
+      }
+     ],
      "reviewer_model": "claude-opus-5-5",
      "path_check_ok": true,
      "started_at": "2026-12-03T00:48:44Z",
      "ended_at": "2026-12-03T01:57:51Z",
-     "result": "MERGE_PENDING",
+     "result": "done",
      "usage": {
       "worker": {
        "tokens": 6954122,
@@ -128807,7 +128864,41 @@
    ],
    "update_waiting_since": null,
    "update_push_failures": null,
-   "merge_turn_since": "2026-12-03T02:07:48Z"
+   "merge_turn_since": "2026-12-03T02:07:48Z",
+   "merged_sha": "8d0d8d05eaae1f25c926fb6c5a4749ca408d11d2",
+   "merged_at": "2026-12-03T02:30:32Z",
+   "files": [
+    ".sqlx/query-1a59072e477dc2728fb277cf588a1ba7a875f7eb53bc9e26de626cd46501fbbf.json",
+    ".sqlx/query-1d4bb919d21af43550f5c89bef5e8bbb5154e4a8c68d970e1e88245cfa5433d5.json",
+    ".sqlx/query-27dcf7541676de0810511bfe560cf37a33100614147ffa5f14d770b38b942d52.json",
+    ".sqlx/query-373112aa74e5a4034e532483ee09a52bf252928d3d0a38b59436caed1192929c.json",
+    ".sqlx/query-48751324e18683f1e6f94263d517c1f6aa72e4392b6b8024eef140826b79c84d.json",
+    ".sqlx/query-64703e56d0eddd12dbca577f0a771ed0dd86850d51b314254f3496a7ad1d0548.json",
+    ".sqlx/query-8b91c2b9d320ffa63711f6b0fad1fa5f7004daaf967a305633e3fed29fce506c.json",
+    ".sqlx/query-94071656f75900801dca04da54a3ea9a0e4a2219066f2468555a1b9970178525.json",
+    ".sqlx/query-941a5771d646a0189612df25ececea9aaf36b816307b20dd883abfaf170f8c60.json",
+    ".sqlx/query-9704ffc2de5f5ab96d5fc94b23844c41cfba3917123f82bb009399153b1c633e.json",
+    ".sqlx/query-a96132ba122071fe86d473b8d93fafe935e002404a89e0c96fb48e551947236e.json",
+    ".sqlx/query-b653d3c9273bd6bf5e73a4175229b666335199863fef66b0180ee3d3d65b8cd9.json",
+    ".sqlx/query-c9dccc51b25c408edeef58c9629ea661ee25872d4f52479389309fbae4198fff.json",
+    ".sqlx/query-cde525a00479e63a3e81af04de335ea6414f206a31600985d88327e1b937c3a7.json",
+    ".sqlx/query-d8a67f79987d261bdc1f1120f4e8879cb498be9b2099fe1e5ee977f9cc92d961.json",
+    ".sqlx/query-eab85a2e21e357b9c09ba5b5a869c0bcf9afdd627f38670c9a3bcf7b5a87f31f.json",
+    ".sqlx/query-ecbe9b22f5def28c547abb59ba82eb320d523154c9777f5510fcc8a822d09ec6.json",
+    "app/intake/CLAUDE.md",
+    "app/intake/NOTES.md",
+    "app/intake/src/api.rs",
+    "app/intake/src/models.rs",
+    "app/intake/src/order_dispatch.rs",
+    "app/intake/src/service.rs",
+    "app/intake/src/tests/emergency.rs",
+    "app/intake/src/tests/mod.rs",
+    "app/intake/src/tests/page_timing_safety.rs",
+    "app/server/src/lib.rs",
+    "docs/architecture.md",
+    "docs/decisions.md",
+    "migrations/0219_intake_emergency_warned_by.sql"
+   ]
   },
   {
    "id": "T874",
@@ -140126,7 +140217,7 @@
      }
     }
    ],
-   "reviewed_sha": "1d1ead0ada22fe379a4cac29328f3780ed5e3855",
+   "reviewed_sha": "4a66e467831456cbcd8f59a11ff0afd61da00516",
    "review_lease": {
     "task": "T957",
     "session": "actions-47007815635",
@@ -140146,10 +140237,22 @@
      "main": "42a351ba7ba85b35d9868af128cd42b903a8dfa3",
      "how": "hand-in",
      "at": "2026-12-03T02:09:59Z"
+    },
+    {
+     "from": "1d1ead0ada22fe379a4cac29328f3780ed5e3855",
+     "to": "4a66e467831456cbcd8f59a11ff0afd61da00516",
+     "main": "8d0d8d05eaae1f25c926fb6c5a4749ca408d11d2",
+     "how": "runner",
+     "checks": {
+      "Ally": "success",
+      "Twin": "success"
+     },
+     "at": "2026-12-03T02:34:54Z"
     }
    ],
    "update_waiting_since": null,
-   "update_push_failures": null
+   "update_push_failures": null,
+   "merge_turn_since": "2026-12-03T02:34:54Z"
   },
   {
    "id": "T963",
@@ -150348,7 +150451,7 @@
    }
   }
  },
- "updated_at": "2026-12-03T02:23:38Z",
+ "updated_at": "2026-12-03T02:35:05Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -150446,7 +150549,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "1f56417555101a3d8a169f3cbe900967e2f999c9",
+ "runner_sha": "8d0d8d05eaae1f25c926fb6c5a4749ca408d11d2",
  "starter": "actions",
  "smoke_runs": [
   {
