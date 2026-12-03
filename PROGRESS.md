@@ -13797,3 +13797,4 @@
 - 2026-12-03T10:00:20Z runner a3793ae478b3 (actions): {}
 - 2026-12-03T10:00:42Z runner a3793ae478b3 (actions): {}
 - 2026-12-03T10:40:03Z runner 90ceb774d9e0 (actions): {"T874": "MERGE_PENDING -> QUEUED"}
+- 2026-12-03T10:40:17Z runner 90ceb774d9e0 (actions): {"T874": "QUEUED -> IN_PROGRESS"}; T874 estimated 787k tokens (calibrated); week has 20.0M left (no five-hour budget, D-3056) (session_reading 2026-12-03T10:00:19Z (week)); claimed
