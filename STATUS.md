@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-03T22:41:01Z by runner 3df47662b11b (actions).
+Updated 2026-12-03T22:45:21Z by runner a9b822a15eb1 (actions).
 
-**Building: T874 in progress since 20:40Z; 772 of 923 done; week 1% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T874 in progress since 20:40Z; 773 of 923 done; week 1% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 772 of 923 build tasks (owner gates not counted)
+- **Tasks done:** 773 of 923 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T874 claimed 20:40Z, lease until 01:23Z
 - **Week:** 1% used, 191.2M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:40Z, 0 min before this update
+- **Last run:** 22:41Z, 3 min before this update
 - **Keeper:** last ran 22:41Z, next wake 01:26Z
 
 ## Needs attention
@@ -19,7 +19,7 @@ Updated 2026-12-03T22:41:01Z by runner 3df47662b11b (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T995 | server tests: TD-PRIV-21's masking check counts `0199` only  | MERGE_PENDING | 1 | 39 min | 21:30Z |  |
+| T995 | server tests: TD-PRIV-21's masking check counts `0199` only  | done | 1 | 39 min | 21:30Z |  |
 | T874 | intake: a page variant of the last question (first name and  | BLOCKED | 2 | 4 h 14 min | 14:54Z | Budget stop. Reviewer finding: app/intake/src/conversation.rs coverage below 84.0 floor (generic stop_with and ask_name_ |
 | T874 | intake: a page variant of the last question (first name and  | check_failed | 1 | 64 min | 09:12Z |  |
 | T966 | Sentinel Rust router panic, log/Sentry and AI transport proo | done | 2 | 75 min | 08:34Z | Reviewer 2 (head b96bd52c36980bcf2de7e2b2425d654c391cc1fc) FINDINGS: app/server/tests/sentinel.rs:198-206 passes sentry_ |
@@ -50,7 +50,7 @@ Updated 2026-12-03T22:41:01Z by runner 3df47662b11b (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 436 of 736 (59.2%) · partial 291 · unstarted 9
-**Tasks merged (throughput only):** 772 of 923
+**Tasks merged (throughput only):** 773 of 923
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -86,7 +86,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 415 of 459 done
+- stage 5: 416 of 459 done
 - stage 6: 0 of 112 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
