@@ -71,7 +71,7 @@ use crate::order_dispatch::{first_text, reply_step, show_card_step};
 use crate::routing::{Sink, ToOutbox, ToPage};
 use crate::rules::{
     AgeStop, CloseReading, Settings, age_stop, close_reading, language_from_code,
-    split_name_address,
+    split_address_for_screen,
 };
 use crate::service::{
     Asked, Handled, Queued, Screened, TextIn, consent_on_first_reply, receive_answer, receive_chat,
@@ -423,7 +423,7 @@ const STREET_WORDS: usize = 3;
 /// not her answer, so they are screened as any reply.
 #[must_use]
 pub fn reads_as_address(raw: &str) -> bool {
-    let Some((name, street)) = split_name_address(raw) else {
+    let Some((name, street)) = split_address_for_screen(raw) else {
         return false;
     };
     let mut words = street.split_whitespace();
