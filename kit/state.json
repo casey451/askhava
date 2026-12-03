@@ -139753,8 +139753,8 @@
     "T861",
     "T536"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 1,
+   "status": "QUEUED",
+   "attempts": 2,
    "slug": "journey-proof-capture",
    "type": "harness",
    "stage": "5",
@@ -139767,7 +139767,7 @@
     6462,
     6463
    ],
-   "last_failure": "session ended without handing in",
+   "last_failure": "Reviewer 2 on head 1c8e9acc29ea773e3f7281fc0a4357ce7a1861eb: FINDINGS. tests/e2e/journey_proof.ts:76-81 phoneForms() covers only 10- and 11-digit renderings and the folded check only the full 10 digits; a 7-digit local rendering (555-0199, 5550199) passes on every surface including a released business message (confirmed with a scratch proveJourney run). Fix: add 7-digit forms (prefix-end, prefix+end) to phoneForms with spec cases for each pre-release surface and the released message. Note: authorizedRelease must be set only for the portal release view (PICK-024); add to the D-6459 residual on caller-supplied Observed.",
    "history": [
     {
      "attempt": 1,
@@ -139791,12 +139791,31 @@
        "turns": 0
       }
      }
+    },
+    {
+     "attempt": 2,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 144,
+     "head_sha": "1c8e9acc29ea773e3f7281fc0a4357ce7a1861eb",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-03T01:05:59Z",
+     "ended_at": "2026-12-03T01:41:46Z",
+     "result": "QUEUED",
+     "usage": {
+      "worker": {
+       "tokens": 5319432,
+       "turns": 74
+      },
+      "reviewer": {
+       "tokens": 1460238,
+       "turns": 33
+      }
+     }
     }
    ],
-   "wip_claim": {
-    "attempt": 2,
-    "remote_sha": ""
-   },
    "progress": [
     {
      "at": "2026-12-03T01:14:46Z",
@@ -140765,12 +140784,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T924",
-   "at": "2026-12-03T00:57:02Z",
-   "input_tokens": 79,
-   "output_tokens": 14517,
-   "cache_read_input_tokens": 1525418,
-   "cache_creation_input_tokens": 105292
+   "task": "T955",
+   "at": "2026-12-03T01:41:46Z",
+   "cache_creation_input_tokens": 236576,
+   "input_tokens": 203,
+   "output_tokens": 53003,
+   "cache_read_input_tokens": 6489888
   },
   "source": "session_reading 2026-12-03T00:59:21Z (week)",
   "by_task": {
@@ -150212,7 +150231,17 @@
    },
    "T955": {
     "estimated_bytes": 647766,
-    "estimated_tokens": 1862705
+    "estimated_tokens": 1862705,
+    "usage_counting": "message_id",
+    "cache_creation_input_tokens": 236576,
+    "input_tokens": 203,
+    "output_tokens": 53003,
+    "cache_read_input_tokens": 6489888,
+    "worker_tokens": 5319432,
+    "worker_turns": 74,
+    "reviewer_tokens": 1460238,
+    "reviewer_turns": 33,
+    "last_model": "claude-opus-5-5"
    },
    "T957": {
     "estimated_bytes": 112039,
@@ -150222,11 +150251,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-03T00:57:02Z",
-    "tokens": 272429
+    "tokens": 1211199
    },
    "week": {
     "start": "2026-11-26T20:01:04Z",
-    "tokens": 107956132
+    "tokens": 108894902
    }
   },
   "session_reading": {
@@ -150237,7 +150266,7 @@
    }
   }
  },
- "updated_at": "2026-12-03T01:42:19Z",
+ "updated_at": "2026-12-03T01:42:28Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
