@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-03T23:15:48Z by runner 955427e3bb3b (actions).
+Updated 2026-12-03T23:44:35Z by runner a9b822a15eb1 (actions).
 
 **Idle since 23:12Z; 773 of 923 done; week 1% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-03T23:15:48Z by runner 955427e3bb3b (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 23:12Z (no task in progress)
 - **Week:** 1% used, 191.2M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:15Z, 0 min before this update
+- **Last run:** 23:16Z, 28 min before this update
 - **Keeper:** last ran 23:15Z, next wake 23:35Z
 
 ## Needs attention
@@ -41,8 +41,6 @@ Updated 2026-12-03T23:15:48Z by runner 955427e3bb3b (actions).
 | T955 | E2e harness: shared positive-first journey evidence and fake | QUEUED | 1 | 1 min | 00:59Z |  |
 | T924 | intake, privacy and core: CR-VAULT phone-in-address, release | BLOCKED | 4 | 19 min | 00:57Z |  |
 | T850 | e2e: clock-aware seed options in `keyed.ts` and `j2.ts`, old | done | 1 | 49 min | 23:48Z |  |
-| T936 | portals: CR-PORTALS P02, a Confirm code is checked against a | done | 1 | 2 h 3 min | 23:43Z |  |
-| T880 | harness: the vault-reader scan covers T862's two conversatio | done | 1 | 39 min | 23:38Z |  |
 
 ### Plan and harness merges on main
 - 18:32Z Harness: re-point the stale sole-word CANCEL mutant after T873 (D-6523) (#1758)
