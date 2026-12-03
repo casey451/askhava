@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-03T02:56:22Z by runner 84503468f8ba (actions).
+Updated 2026-12-03T02:56:33Z by runner 8d0d8d05eaae (actions).
 
 **Building: T963 in progress since 02:40Z; 763 of 920 done; week 85% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -26,7 +26,7 @@ Updated 2026-12-03T02:56:22Z by runner 84503468f8ba (actions).
 (b) a4ef922a96d0 T924: CR-VAULT phone-in-address, release grant and request-ID fixes (D-6194, D-6385): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 13 problem(s) on tasks still to run (+390 on DONE tasks); first: T704: stored context_pct 33% but it measures 37%; regenerate
+- Strict plan check red: 13 problem(s) on tasks still to run (+389 on DONE tasks); first: T704: stored context_pct 33% but it measures 37%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
