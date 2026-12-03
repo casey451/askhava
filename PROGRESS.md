@@ -13858,3 +13858,4 @@
 - 2026-12-03T20:42:05Z runner 955427e3bb3b (manual): {}
 - 2026-12-03T20:42:33Z runner ad0718141e72 (actions): {}
 - 2026-12-03T20:44:53Z runner 955427e3bb3b (manual): {}
+- 2026-12-03T20:51:00Z runner 955427e3bb3b (actions): {"T995": "QUEUED -> IN_PROGRESS"}; T995 estimated 2.2M tokens (calibrated); week has 191.2M left (no five-hour budget, D-3056) after 791k still running in another lane (session_reading 2026-12-03T20:25:59Z (week)); claimed
