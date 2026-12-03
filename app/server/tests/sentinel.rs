@@ -183,11 +183,12 @@ impl SentryTransport for Sink {
     }
 }
 
-/// A test-only handler, holding all four Redacted values, with a panic payload never read by the app.
+/// A test-only handler, holding all four Redacted values; its panic payload also carries the
+/// clear fake phone, so logging or forwarding the panic message fails the leak check.
 async fn panics() -> &'static str {
     let held = [NAME, PHONE, EMAIL, STREET].map(Redacted::new);
     tracing::info!(contact = ?held, "test contact held");
-    panic!("test-only forced panic: {held:?}");
+    panic!("test-only forced panic: {held:?} {PHONE}");
 }
 
 /// TD-PRIV-13: caught panic generates a real stub event and JSON log, neither contains contact data.
