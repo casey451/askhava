@@ -1,17 +1,18 @@
 # Ask Hava build status
 
-Updated 2026-12-03T05:30:59Z by runner a27f9c0ebba6 (actions).
+Updated 2026-12-03T05:31:54Z by runner a27f9c0ebba6 (actions).
 
-**Building: T222 in progress since 05:26Z; 767 of 920 done; week 86% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 05:31Z; 767 of 920 done; week 86% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 767 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T222 claimed 05:26Z, lease until 08:30Z
+- **Lane:** idle since 05:31Z (no task in progress)
 - **Week:** 86% used, 22.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:30Z, 0 min before this update
+- **Last run:** 05:31Z, 0 min before this update
 - **Keeper:** last ran 05:27Z, next wake 05:47Z
 
 ## Needs attention
+- BLOCKED T222: plan gap reported: PLAN GAP: app/picks/src/handlers.rs:107-110 and app/picks/src/reminder_run.rs:189-191: the original pick email (template pick_notice, app/messaging/templates/en.json:352-356) and its first reminder carry no Confirm link, only "Can't take it". T222 M02/Q2 (kit/prompts/T222.md:11) makes a missing original-email Confirm link a hard PLAN GAP: add one narrow stage-5 predecessor adding a per-recipient signed Confirm link (ActionKind::Confirm) to the pick notice and reminder, with T222, T851, T853, T533 depending on it. Only Confirm link today is the open-cards digest (open_cards_run.rs:221, server l; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T222 --plan-fix D-### --reason "..."` (D-2859)
 - BLOCKED T851: plan gap reported: PLAN GAP: app/picks/src/handlers.rs:109 and app/messaging/templates/en.json:352 — the original pick email has no Confirm action link (pick_notice carries only {job, window, cant_take}; business_notices.rs:368/398-404 adds no /b/a/confirm link; mint_action_link Confirm is minted only in the open-cards digest, lib.rs:2008). T851 cannot drive "Confirm signed out from the email" without a minted token (D-6333 Q2). Reviewer confirmed; no task owns the fix. Needs a narrow stage-5 predecessor adding a member-specific Confirm link to pick_notice/pick_notice_emergency (both languages).; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T851 --plan-fix D-### --reason "..."` (D-2859)
 - BLOCKED T924: review_missing on 3483af315b37 (D-3728): not proven reviewed or worker-made
 (b) 1e33c3e38072 Merge main into claude/task/T924-vault-release-phone-and-grant-fixes (runner update merge, D-620): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it
@@ -32,6 +33,7 @@ Updated 2026-12-03T05:30:59Z by runner a27f9c0ebba6 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 4 | 4 min | 05:31Z | PLAN GAP: app/picks/src/handlers.rs:107-110 and app/picks/src/reminder_run.rs:189-191: the original pick email (template |
 | T870 | server and portals: her data download includes the conversat | MERGE_PENDING | 1 | 64 min | 04:30Z |  |
 | T964 | Harness: conditional post-intent Confirm fault | done | 1 | 54 min | 03:36Z |  |
 | T963 | Site: suspension banner status role | done | 1 | 49 min | 03:30Z |  |
@@ -114,7 +116,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T222 (lease until 2026-12-03T08:30:59Z)
 
 ## Last usage reading
-- {"task": "T870", "at": "2026-12-03T04:30:13Z", "output_tokens": 17622, "cache_read_input_tokens": 2424611, "cache_creation_input_tokens": 96556, "input_tokens": 98}
+- {"task": "T222", "at": "2026-12-03T05:31:54Z", "input_tokens": 100, "output_tokens": 15925, "cache_read_input_tokens": 2721864, "cache_creation_input_tokens": 134299}
