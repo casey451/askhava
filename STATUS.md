@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-03T04:40:56Z by runner f8f205a5631c (actions).
+Updated 2026-12-03T04:55:06Z by runner a27f9c0ebba6 (actions).
 
-**Idle since 04:30Z; 766 of 920 done; week 86% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 04:50Z; 767 of 920 done; week 86% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 766 of 920 build tasks (owner gates not counted)
+- **Tasks done:** 767 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 04:30Z (no task in progress)
+- **Lane:** idle since 04:50Z (no task in progress)
 - **Week:** 86% used, 20.7M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:40Z, 0 min before this update
+- **Last run:** 04:48Z, 6 min before this update
 - **Keeper:** last ran 04:40Z, next wake 05:00Z
 
 ## Needs attention
@@ -33,7 +33,7 @@ Updated 2026-12-03T04:40:56Z by runner f8f205a5631c (actions).
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T870 | server and portals: her data download includes the conversat | MERGE_PENDING | 1 | 64 min | 04:30Z |  |
-| T964 | Harness: conditional post-intent Confirm fault | MERGE_PENDING | 1 | 54 min | 03:36Z |  |
+| T964 | Harness: conditional post-intent Confirm fault | done | 1 | 54 min | 03:36Z |  |
 | T963 | Site: suspension banner status role | done | 1 | 49 min | 03:30Z |  |
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 1 | 3 min | 03:15Z | PLAN GAP: app/picks/src/handlers.rs:109 and app/messaging/templates/en.json:352 — the original pick email has no Confirm |
 | T955 | E2e harness: shared positive-first journey evidence and fake | done | 3 | 37 min | 02:45Z | Reviewer 2 on head 1c8e9acc29ea773e3f7281fc0a4357ce7a1861eb: FINDINGS. tests/e2e/journey_proof.ts:76-81 phoneForms() cov |
@@ -70,7 +70,7 @@ Updated 2026-12-03T04:40:56Z by runner f8f205a5631c (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
-**Tasks merged (throughput only):** 766 of 920
+**Tasks merged (throughput only):** 767 of 920
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -106,7 +106,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 409 of 456 done
+- stage 5: 410 of 456 done
 - stage 6: 0 of 112 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
