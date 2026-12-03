@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-03T02:10:04Z by runner a7009452df42 (actions).
+Updated 2026-12-03T02:10:14Z by runner a7009452df42 (actions).
 
-**Building: T957 in progress since 01:08Z; 762 of 920 done; week 85% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T955 in progress since 02:07Z; 762 of 920 done; week 85% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 762 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T957 claimed 01:08Z, lease until 04:36Z; lane 4: T955 claimed 02:07Z, lease until 05:07Z
+- **Lane:** lane 4: T955 claimed 02:07Z, lease until 05:07Z
 - **Week:** 85% used, 23.7M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 02:09Z, 0 min before this update
 - **Keeper:** last ran 02:00Z, next wake 02:20Z
@@ -31,6 +31,7 @@ Updated 2026-12-03T02:10:04Z by runner a7009452df42 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T957 | Licensing: preserve full state-record subclass names | MERGE_PENDING | 1 | 61 min | 02:09Z |  |
 | T873 | intake: transport-neutral page variants of the timing, night | MERGE_PENDING | 2 | 69 min | 01:57Z | T873: built and committed (317763ae58 on 90a4fb4e70): migration 0219 warned_by, page variants in service.rs, consent gua |
 | T955 | E2e harness: shared positive-first journey evidence and fake | QUEUED | 2 | 35 min | 01:41Z | Reviewer 2 on head 1c8e9acc29ea773e3f7281fc0a4357ce7a1861eb: FINDINGS. tests/e2e/journey_proof.ts:76-81 phoneForms() cov |
 | T955 | E2e harness: shared positive-first journey evidence and fake | QUEUED | 1 | 1 min | 00:59Z |  |
@@ -113,8 +114,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T957 (lease until 2026-12-03T04:36:15Z)
 - lane 4: T955 (lease until 2026-12-03T05:07:48Z)
 
 ## Last usage reading
-- {"task": "T873", "at": "2026-12-03T01:57:51Z", "input_tokens": 187, "cache_read_input_tokens": 8044614, "output_tokens": 52629, "cache_creation_input_tokens": 198871}
+- {"task": "T957", "at": "2026-12-03T02:09:56Z", "cache_read_input_tokens": 2057606, "cache_creation_input_tokens": 90260, "input_tokens": 99, "output_tokens": 19681}
