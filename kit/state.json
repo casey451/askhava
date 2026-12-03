@@ -139817,6 +139817,11 @@
      "at": "2026-12-03T01:26:45Z",
      "attempt": 2,
      "note": "T955 review: diff read, post-release allowance exempts homeowner phone, Ally setup failure traced to runner target dir"
+    },
+    {
+     "at": "2026-12-03T01:29:56Z",
+     "attempt": 2,
+     "note": "fix round; done: PRIV-020 released scan + partial name/street sentinels committed; next: prehandin; tests: journey_proof 22 passed; turns: 14"
     }
    ]
   },
@@ -150210,7 +150215,7 @@
    }
   }
  },
- "updated_at": "2026-12-03T01:26:45Z",
+ "updated_at": "2026-12-03T01:29:56Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -150308,7 +150313,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "bffbf080c38237e627d6c9d25cb5d62ff93151f4",
+ "runner_sha": "1c8e9acc29ea773e3f7281fc0a4357ce7a1861eb",
  "starter": "actions",
  "smoke_runs": [
   {
