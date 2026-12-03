@@ -902,6 +902,7 @@ dependencies = [
  "jiff",
  "rustls",
  "secrecy",
+ "sentry",
  "serde",
  "serde_json",
  "sha1",
@@ -912,6 +913,7 @@ dependencies = [
  "tower",
  "tower-http 0.7.1",
  "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
