@@ -414,10 +414,19 @@ pub use crate::age::{AgeStop, age_stop};
 
 /// Splits the raw name-and-address answer (INT-027): the name is the words before the first one
 /// that holds a digit, the street address is the rest from that word. `None` when no word holds a
-/// digit (no street number), so the question is asked again. The caller keeps both in the vault
-/// only (D-146).
+/// digit or a phone-shaped run holds (`privacy::api::phone_shaped`, PICK-023, PRIV-020, D-6194
+/// V03), so the question is asked again. The caller keeps both in the vault only (D-146).
 #[must_use]
 pub fn split_name_address(raw: &str) -> Option<(String, String)> {
+    if askhava_privacy::api::phone_shaped(raw) {
+        return None;
+    }
+    split_address_for_screen(raw)
+}
+
+/// The name-and-address split without the phone check (INT-002, INT-027): only for deciding that a
+/// reply is her answer rather than a message to screen (`reads_as_address`); never stored.
+pub(crate) fn split_address_for_screen(raw: &str) -> Option<(String, String)> {
     let words: Vec<&str> = raw.split_whitespace().collect();
     let at = words
         .iter()
