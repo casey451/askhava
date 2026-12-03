@@ -2,12 +2,7 @@
  "lease": null,
  "leases": {
   "1": null,
-  "2": {
-   "task": "T749",
-   "session": "actions-47036457761",
-   "expires": "2026-12-03T09:15:44Z",
-   "lane": "2"
-  },
+  "2": null,
   "3": null,
   "4": null,
   "5": null,
@@ -15,7 +10,7 @@
   "7": null,
   "fix": null
  },
- "seq": 13624,
+ "seq": 13625,
  "runner_sha": "4a9ce9b82ef5a062f65b4eab1d46453572bcdaf5",
  "starter": "actions"
 }
