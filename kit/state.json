@@ -135857,7 +135857,13 @@
     6388,
     6389
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-03T00:38:49Z",
+     "attempt": 4,
+     "note": "merged reviewed head into a4; done: merge, stale NOTES dupes dropped; next: tests and prehandin; tests: not run; turns: 12"
+    }
+   ],
    "last_failure": "Reviewer after the findings round (head d71765991e4223d24b055c7f97183e4f756eb347) still found: phone_shaped (app/privacy/src/models.rs:403-411) treats only ASCII 0-9 as digits, so a callback number in non-ASCII digits or joined by invisible format characters is not flagged: \"Zelda 12 Test St \u0669\u0662\u0668-\u0665\u0665\u0665-\u0660\u0661\u0664\u0662\" (Arabic-Indic), \"Zelda 12 Test St \uff19\uff12\uff18-\uff15\uff15\uff15-\uff10\uff11\uff14\uff12\" (fullwidth), \"Zelda 12 Test St 928\\u{200B}555\\u{200B}0142\" (zero-width space) all return false. Suggested fix: run the digit-group logic on crate::scrub::normalize(text) (NFKC, drops Cf chars, maps Arabic-Indic/Devanagari digits) and add those cases to the must-flag list in v03_phone_shaped_boundaries. Lesser: U+2012 figure dash is neither a joiner nor mapped by the scrubber; add it or log it next to the comma residual in D-6387. Everything else verified OK (V10, V11, 50 tests pass).\nREVIEW-VERDICT: FINDINGS\nre-queued after plan fix D-6426: Third head passed review; merge train failed only on the yanked pin-project-lite crate (fixed by D-6412). Keep the reviewed head, merge main, rerun checks and review.",
    "history": [
     {
@@ -149919,7 +149925,7 @@
    }
   }
  },
- "updated_at": "2026-12-03T00:37:39Z",
+ "updated_at": "2026-12-03T00:38:49Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -150017,7 +150023,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "b6265d8061b7efaf9bc5c2a770f3892f974c3599",
+ "runner_sha": "3483af315b3701d0d1ae20c2d07e4edddc1256cb",
  "starter": "actions",
  "smoke_runs": [
   {
