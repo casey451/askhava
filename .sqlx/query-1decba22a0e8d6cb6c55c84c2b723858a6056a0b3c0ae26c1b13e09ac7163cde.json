@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO intake.property (homeowner_id, contact_id, town, created_at) SELECT homeowner_id, $2, 'lake_havasu_city', opened_at + interval '1 minute' FROM intake.conversation WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1decba22a0e8d6cb6c55c84c2b723858a6056a0b3c0ae26c1b13e09ac7163cde"
+}

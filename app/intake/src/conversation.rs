@@ -29,7 +29,7 @@ use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
 use crate::address_wait::address_arrived;
-use crate::handlers::{queue_body, restart_no_reply, schedule_no_reply};
+use crate::handlers::{PageReply, page_reply, queue_body, restart_no_reply, schedule_no_reply};
 use crate::models::{self, IntakeError};
 use crate::order::{Path, Step, order};
 use crate::rules::{
@@ -301,36 +301,216 @@ pub async fn stop_if_under_18(
     conversation: Uuid,
     spanish_on: bool,
 ) -> Result<Option<(AgeStop, Option<Queued>)>, IntakeError> {
+    stop_with(
+        db,
+        &crate::routing::ToOutbox(secret),
+        (msg, conversation, None),
+        spanish_on,
+        text_unless_refused,
+    )
+    .await
+}
+
+/// INT-038: close or purge the verified request, returning a page reply, never an SMS.
+/// Under the request lock it first checks that `session` is this request's verified page
+/// session and `msg.contact` its homeowner; otherwise it closes, cancels, purges and audits
+/// nothing (D-5997, D-6464).
+///
+/// # Errors
+/// As [`stop_if_under_18`], or [`IntakeError::UnknownRequest`] for another session or contact.
+pub async fn stop_if_under_18_for_page(
+    db: &mut PgConnection,
+    session: Uuid,
+    msg: &TextIn<'_>,
+    conversation: Uuid,
+    spanish_on: bool,
+) -> Result<Option<(AgeStop, Option<PageReply>)>, IntakeError> {
+    stop_with(
+        db,
+        &crate::routing::ToPage(session),
+        (msg, conversation, Some(session)),
+        spanish_on,
+        page_kept,
+    )
+    .await
+}
+
+type Kept<T> = Result<Option<T>, IntakeError>;
+
+/// How a sink's delivery result is kept: a refused text is `None`, a page reply always shows.
+type Keep<T> = fn(Result<T, IntakeError>) -> Kept<T>;
+
+/// Why a shared step ends early: nothing to do (`Skip`, the caller sees `None`) or a failure.
+/// D-6514: the generic sink bodies carry no `if`, `let ... else` or `match`; every check lives in
+/// a non-generic helper that returns `Halt`, so each branch is measured once.
+enum Halt {
+    Skip,
+    Fail(IntakeError),
+}
+
+impl From<IntakeError> for Halt {
+    fn from(error: IntakeError) -> Self {
+        Halt::Fail(error)
+    }
+}
+
+/// A `Skip` is no error; a `Fail` keeps its error.
+fn unless_failed(halt: Halt) -> Result<(), IntakeError> {
+    match halt {
+        Halt::Skip => Ok(()),
+        Halt::Fail(error) => Err(error),
+    }
+}
+
+/// A finished step is `Some`, a skipped one `None`, a failed one its error (no branch here).
+fn kept<T>(done: Result<T, Halt>) -> Kept<T> {
+    done.map(Some)
+        .or_else(|halt| unless_failed(halt).map(|()| None))
+}
+
+/// An age stop after its close and job cancels, before its reply, purge and audit.
+struct OpenStop<'c> {
+    tx: sqlx::Transaction<'c, sqlx::Postgres>,
+    stop: AgeStop,
+    homeowner: Uuid,
+    jobs: Vec<Uuid>,
+}
+
+/// INT-038, PRIV-007: one close/cancel/purge transaction for both sinks; a page stop
+/// (`request.2`, its session) is authorized under the homeowner lock before anything changes.
+async fn stop_with<S: crate::routing::Sink>(
+    db: &mut PgConnection,
+    sink: &S,
+    request: (&TextIn<'_>, Uuid, Option<Uuid>),
+    spanish_on: bool,
+    keep: Keep<S::Out>,
+) -> Result<Option<(AgeStop, Option<S::Out>)>, IntakeError> {
+    kept(stop_steps(db, sink, request, spanish_on, keep).await)
+}
+
+/// INT-038: open the stop, hand its reply to `sink`, then purge, audit and commit.
+async fn stop_steps<S: crate::routing::Sink>(
+    db: &mut PgConnection,
+    sink: &S,
+    (msg, conversation, page): (&TextIn<'_>, Uuid, Option<Uuid>),
+    spanish_on: bool,
+    keep: Keep<S::Out>,
+) -> Result<(AgeStop, Option<S::Out>), Halt> {
+    let mut open = open_stop(db, (msg, conversation), page).await?;
+    let queued = keep(age_reply(&mut open.tx, sink, msg, conversation, spanish_on).await)?;
+    let stop = finish_stop(open, msg, conversation).await?;
+    Ok((stop, queued))
+}
+
+/// INT-038, D-6464: `Skip` without an age stop or once the request is closed; otherwise, under
+/// the homeowner lock and after the page check, the request closed and its jobs cancelled.
+async fn open_stop<'c>(
+    db: &'c mut PgConnection,
+    (msg, conversation): (&TextIn<'_>, Uuid),
+    page: Option<Uuid>,
+) -> Result<OpenStop<'c>, Halt> {
     let Some(stop) = age_stop(msg.inbound.words) else {
-        return Ok(None);
+        return Err(Halt::Skip);
     };
     let Some((homeowner, _)) = models::conversation_state(db, conversation).await? else {
-        return Err(IntakeError::UnknownRequest);
+        return Err(Halt::Fail(IntakeError::UnknownRequest));
     };
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
     models::lock_homeowner(&mut tx, homeowner).await?;
+    authorize_page(&mut tx, (conversation, msg.contact), page).await?;
     let jobs = models::request_jobs(&mut tx, conversation).await?;
     if !models::close_request(&mut tx, conversation, msg.received_at).await? {
-        return Ok(None);
+        return Err(Halt::Skip);
     }
     for &job in &jobs {
         cancel_job(&mut tx, job, msg.received_at).await?;
     }
-    let language = wanted_language(msg.inbound.words, msg.inbound.ai_spanish);
-    let subject = [conversation, msg.inbox_id];
-    let queued = queue_text(
-        &mut tx,
-        secret,
-        msg.contact,
-        (UNDER_18_TEMPLATE, language),
-        &subject,
-        spanish_on,
-    )
-    .await;
-    let queued = text_unless_refused(queued)?;
+    Ok(OpenStop {
+        tx,
+        stop,
+        homeowner,
+        jobs,
+    })
+}
+
+/// INT-038, PRIV-007: under 13 purge the child's data; then audit and commit the stop.
+async fn finish_stop(
+    open: OpenStop<'_>,
+    msg: &TextIn<'_>,
+    conversation: Uuid,
+) -> Result<AgeStop, IntakeError> {
+    let OpenStop {
+        mut tx,
+        stop,
+        homeowner,
+        jobs,
+    } = open;
     if stop == AgeStop::Under13 {
         purge_child(&mut tx, (conversation, homeowner), msg, &jobs).await?;
     }
+    audit_stop(&mut tx, conversation).await?;
+    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    Ok(stop)
+}
+
+/// INT-038, D-6038, D-6464: a page stop (`page`, its session) passes only for this request's
+/// verified page session (the web request check alone, no `sms` record) and its homeowner;
+/// a text stop (`None`) passes. Kept out of the generic [`stop_steps`] so each branch is one path.
+async fn authorize_page(
+    tx: &mut PgConnection,
+    (conversation, contact): (Uuid, Uuid),
+    page: Option<Uuid>,
+) -> Result<(), IntakeError> {
+    let Some(session) = page else {
+        return Ok(());
+    };
+    page_reply(
+        tx,
+        (conversation, session),
+        (UNDER_18_TEMPLATE, String::new()),
+    )
+    .await?;
+    same_recipient(tx, conversation, contact).await
+}
+
+/// INT-027, INT-038, D-6464: `contact` is `conversation`'s homeowner, else
+/// [`IntakeError::UnknownRequest`].
+async fn same_recipient(
+    tx: &mut PgConnection,
+    conversation: Uuid,
+    contact: Uuid,
+) -> Result<(), IntakeError> {
+    let owner = models::recipient(tx, conversation).await?.map(|r| r.0);
+    if owner == Some(contact) {
+        Ok(())
+    } else {
+        Err(IntakeError::UnknownRequest)
+    }
+}
+
+/// INT-038: render the existing age-stop template through the selected sink.
+async fn age_reply<S: crate::routing::Sink>(
+    db: &mut PgConnection,
+    sink: &S,
+    msg: &TextIn<'_>,
+    conversation: Uuid,
+    spanish_on: bool,
+) -> Result<S::Out, IntakeError> {
+    let language = wanted_language(msg.inbound.words, msg.inbound.ai_spanish);
+    let subject = [conversation, msg.inbox_id];
+    let body = render(UNDER_18_TEMPLATE, language, spanish_on, &[])
+        .map_err(|_| IntakeError::Template)?
+        .body;
+    sink.deliver(
+        db,
+        (conversation, msg.contact),
+        (UNDER_18_TEMPLATE, &subject, body),
+    )
+    .await
+}
+
+/// INT-038: audit a durable close, without the child's words.
+async fn audit_stop(tx: &mut PgConnection, conversation: Uuid) -> Result<(), IntakeError> {
     let entry = AuditEntry {
         actor: Actor::System,
         action: "intake.under_18_closed",
@@ -338,11 +518,15 @@ pub async fn stop_if_under_18(
         subject_id: conversation,
         change: Change::Action,
     };
-    audit(&mut tx, &entry)
+    audit(tx, &entry)
         .await
-        .map_err(|_| IntakeError::Audit)?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
-    Ok(Some((stop, queued)))
+        .map(|_| ())
+        .map_err(|_| IntakeError::Audit)
+}
+
+/// INT-038, D-6464: the page stop authorized its session first, so its reply always shows.
+fn page_kept(sent: Result<PageReply, IntakeError>) -> Kept<PageReply> {
+    sent.map(Some)
 }
 
 /// INT-038, PRIV-008, D-5982: the age stop's text as [`stop_if_under_18`] keeps it. A queued
@@ -452,31 +636,106 @@ pub async fn ask_name_address(
     conversation: Uuid,
     spanish_on: bool,
 ) -> Result<Option<Queued>, IntakeError> {
-    let Some((homeowner, true)) = models::conversation_state(db, conversation).await? else {
-        return Ok(None);
-    };
-    if models::latest_property(db, homeowner).await?.is_none() {
-        return Ok(None);
-    }
-    let row = models::conversation(db, conversation)
-        .await?
-        .ok_or(IntakeError::UnknownRequest)?;
-    let language = crate::rules::language_from_code(&row.language);
-    let subject = [conversation, msg.inbox_id];
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
-    let ask = queue_text(
-        &mut tx,
-        secret,
-        msg.contact,
-        (NAME_ADDRESS_TEMPLATE, language),
-        &subject,
+    ask_name_address_with(
+        db,
+        &crate::routing::ToOutbox(secret),
+        msg,
+        conversation,
         spanish_on,
     )
-    .await?;
+    .await
+}
+
+/// INT-027: return a name/address re-ask to the verified page; mark each successful ask.
+/// Dispatch authenticates the session and contact before calling.
+///
+/// # Errors
+/// As [`ask_name_address`], or [`IntakeError::UnknownRequest`].
+pub async fn ask_name_address_for_page(
+    db: &mut PgConnection,
+    session: Uuid,
+    msg: &TextIn<'_>,
+    conversation: Uuid,
+    spanish_on: bool,
+) -> Result<Option<PageReply>, IntakeError> {
+    ask_name_address_with(
+        db,
+        &crate::routing::ToPage(session),
+        msg,
+        conversation,
+        spanish_on,
+    )
+    .await
+}
+
+/// INT-027, INT-043: shared marker and transport selection, in one transaction.
+pub(crate) async fn ask_name_address_with<S: crate::routing::Sink>(
+    db: &mut PgConnection,
+    sink: &S,
+    msg: &TextIn<'_>,
+    conversation: Uuid,
+    spanish_on: bool,
+) -> Kept<S::Out> {
+    kept(name_address_steps(db, sink, msg, conversation, spanish_on).await)
+}
+
+/// INT-027, INT-043: render the ask, hand it to `sink`, mark it asked and commit.
+async fn name_address_steps<S: crate::routing::Sink>(
+    db: &mut PgConnection,
+    sink: &S,
+    msg: &TextIn<'_>,
+    conversation: Uuid,
+    spanish_on: bool,
+) -> Result<S::Out, Halt> {
+    let (mut tx, language) = open_name_address(db, msg, conversation).await?;
+    let subject = [conversation, msg.inbox_id];
+    let body = render(NAME_ADDRESS_TEMPLATE, language, spanish_on, &[])
+        .map_err(|_| IntakeError::Template)?
+        .body;
+    let ask = sink
+        .deliver(
+            &mut tx,
+            (conversation, msg.contact),
+            (NAME_ADDRESS_TEMPLATE, &subject, body),
+        )
+        .await?;
     let asked = (NAME_ADDRESS_ASKED, "asked");
     models::insert_plain(&mut tx, conversation, asked, msg.received_at).await?;
     tx.commit().await.map_err(|_| IntakeError::Database)?;
-    Ok(Some(ask))
+    Ok(ask)
+}
+
+/// INT-027, INT-043: `Skip` unless the request is open and, under the homeowner lock, the ask is
+/// due ([`name_address_due`]); otherwise the open transaction and the request's language.
+async fn open_name_address<'c>(
+    db: &'c mut PgConnection,
+    msg: &TextIn<'_>,
+    conversation: Uuid,
+) -> Result<(sqlx::Transaction<'c, sqlx::Postgres>, Language), Halt> {
+    let Some((homeowner, true)) = models::conversation_state(db, conversation).await? else {
+        return Err(Halt::Skip);
+    };
+    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    models::lock_homeowner(&mut tx, homeowner).await?;
+    if !name_address_due(&mut tx, (conversation, homeowner), msg.contact).await? {
+        return Err(Halt::Skip);
+    }
+    let language = crate::service::request_language(&mut tx, conversation).await?;
+    Ok((tx, language))
+}
+
+/// INT-027, INT-043: under the homeowner lock, whether the name-and-address ask is due: the
+/// sender is the request's homeowner (else [`IntakeError::UnknownRequest`]), the request is
+/// still open and the area check made a property row.
+async fn name_address_due(
+    tx: &mut PgConnection,
+    (conversation, homeowner): (Uuid, Uuid),
+    contact: Uuid,
+) -> Result<bool, IntakeError> {
+    same_recipient(tx, conversation, contact).await?;
+    let state = models::conversation_state(tx, conversation).await?;
+    let area = models::latest_property(tx, homeowner).await?;
+    Ok(matches!((state, area), (Some((_, true)), Some(_))))
 }
 
 /// Whether the open request of vault contact `contact` waits for her name-and-address answer
