@@ -126350,7 +126350,7 @@
     "T955",
     "T994"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 1,
    "slug": "journey-j2-full-core",
    "type": "build",
@@ -126364,8 +126364,8 @@
     6487,
     6488
    ],
-   "reason": "plan gap reported: PLAN GAP: app/picks/src/handlers.rs:109 and app/messaging/templates/en.json:352 \u2014 the original pick email has no Confirm action link (pick_notice carries only {job, window, cant_take}; business_notices.rs:368/398-404 adds no /b/a/confirm link; mint_action_link Confirm is minted only in the open-cards digest, lib.rs:2008). T851 cannot drive \"Confirm signed out from the email\" without a minted token (D-6333 Q2). Reviewer confirmed; no task owns the fix. Needs a narrow stage-5 predecessor adding a member-specific Confirm link to pick_notice/pick_notice_emergency (both languages).; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T851 --plan-fix D-### --reason \"...\"` (D-2859)",
-   "last_failure": "PLAN GAP: app/picks/src/handlers.rs:109 and app/messaging/templates/en.json:352 \u2014 the original pick email has no Confirm action link (pick_notice carries only {job, window, cant_take}; business_notices.rs:368/398-404 adds no /b/a/confirm link; mint_action_link Confirm is minted only in the open-cards digest, lib.rs:2008). T851 cannot drive \"Confirm signed out from the email\" without a minted token (D-6333 Q2). Reviewer confirmed; no task owns the fix. Needs a narrow stage-5 predecessor adding a member-specific Confirm link to pick_notice/pick_notice_emergency (both languages).",
+   "reason": null,
+   "last_failure": "PLAN GAP: app/picks/src/handlers.rs:109 and app/messaging/templates/en.json:352 \u2014 the original pick email has no Confirm action link (pick_notice carries only {job, window, cant_take}; business_notices.rs:368/398-404 adds no /b/a/confirm link; mint_action_link Confirm is minted only in the open-cards digest, lib.rs:2008). T851 cannot drive \"Confirm signed out from the email\" without a minted token (D-6333 Q2). Reviewer confirmed; no task owns the fix. Needs a narrow stage-5 predecessor adding a member-specific Confirm link to pick_notice/pick_notice_emergency (both languages).\nre-queued after plan fix D-6494: D-6494: plan fix merged in #1738",
    "history": [
     {
      "attempt": 1,
@@ -126389,6 +126389,21 @@
        "turns": 22
       }
      }
+    }
+   ],
+   "requeues": [
+    {
+     "at": "2026-12-03T06:23:08Z",
+     "reason": "D-6494: plan fix merged in #1738",
+     "by": "manual-9c54bb167f97",
+     "was": "plan gap reported: PLAN GAP: app/picks/src/handlers.rs:109 and app/messaging/templates/en.json:352 \u2014 the original pick email has no Confirm action link (pick_notice carries only {job, window, cant_take}; business_notices.rs:368/398-404 adds no /b/a/confirm link; mint_action_link Confirm is minted only in the open-cards digest, lib.rs:2008). T851 cannot drive \"Confirm signed out from the email\" without a minted token (D-6333 Q2). Reviewer confirmed; no task owns the fix. Needs a narrow stage-5 predecessor adding a member-specific Confirm link to pick_notice/pick_notice_emergency (both languages).; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T851 --plan-fix D-### --reason \"...\"` (D-2859)",
+     "attempts": 1,
+     "plan_fix": "D-6494",
+     "plan_since": "2026-12-03T03:12:37Z",
+     "plan_base": "eb22ae08945de803536ad57a093921a2df46157d",
+     "plan_head": "14ce39b5d0cad54fc40c91260a5421e6ed849db1",
+     "plan_then": "ea875127a0d97e85ddbc866223e6842ad6f8ebfc5a2a98f2000ad568c2468a99",
+     "plan_now": "188add9ed42d38023b06ee62d8c1a40d4a69111183a6c979c7fd38d03093cd98"
     }
    ]
   },
@@ -151352,7 +151367,7 @@
    }
   }
  },
- "updated_at": "2026-12-03T06:22:52Z",
+ "updated_at": "2026-12-03T06:23:08Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
