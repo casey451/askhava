@@ -1,0 +1,221 @@
+/// <reference types="node" />
+// T955, D-6333 M04; TD-PRIV-02 (partial), J1/J2/J4. Fake data only.
+// Pure proof boundary: callers must collect real scoped evidence, not fabricate rows.
+// Downstream journeys must supply real vault, DB, notice, provider, ledger and transition observations.
+// Sentry envelopes and AI input are expressly deferred to T958.
+import { join } from "node:path";
+import { closeSync, existsSync, fstatSync, openSync, readSync, statSync } from "node:fs";
+
+export const SURFACES = ["database", "webLog", "workerLog", "jobCard", "businessMessage"] as const;
+export type Surface = typeof SURFACES[number];
+export type Stage = "preRelease" | "postRelease";
+export type Outcome = "paid" | "waived" | "declined" | "expired" | "notReached";
+export interface Sentinel { name: string; phone: string; address: string; email?: string }
+export interface Capture {
+  surface: Surface; stage: Stage; run: string; start: number; end: number;
+  complete: boolean; text: string; observedActivity: boolean; authorizedRelease: boolean; recipient?: string;
+}
+export interface Notice { kind: string; recipient: string }
+export interface Money { kind: "charge" | "refund"; cents: number; reference: string }
+export interface Audit { action: string; subject: string; transition: string }
+export interface Expected {
+  outcome: Outcome; notices: readonly Notice[]; provider: readonly Money[];
+  ledger: readonly Money[]; releases: readonly string[]; audits: readonly Audit[];
+}
+export interface Observed extends Expected { run: string; vault: Sentinel; captures: readonly Capture[] }
+
+/** Throw a metadata-only failure, never a captured value or contact detail. */
+function requireProof(condition: boolean, reason: string): void {
+  if (!condition) throw new Error(`journey proof: ${reason}`);
+}
+
+/** Read exactly the announced byte range from a bounded scratch capture. */
+export function readCapture(path: string, start: number, end: number, limit: number): string {
+  requireProof(Number.isSafeInteger(start) && Number.isSafeInteger(end) && Number.isSafeInteger(limit)
+    && start >= 0 && end >= start && limit > 0 && end - start <= limit, "invalid capture range");
+  let fd: number;
+  try { fd = openSync(path, "r"); } catch { throw new Error("journey proof: missing capture"); }
+  try {
+    requireProof(fstatSync(fd).size >= end, "truncated capture");
+    const bytes = Buffer.alloc(end - start);
+    let offset = 0;
+    while (offset < bytes.length) {
+      const count = readSync(fd, bytes, offset, bytes.length - offset, start + offset);
+      requireProof(count > 0, "truncated capture");
+      offset += count;
+    }
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/** Assert a fake-only sentinel and derive its common phone renderings. */
+function variants(fake: Sentinel): string[] {
+  requireProof(/^\+192855501\d{2}$/.test(fake.phone) && fake.name.trim().length > 0
+    && compact(fake.name).length > 0 && compact(fake.address).length > 0 && (fake.email === undefined || fake.email.endsWith("@example.invalid")),
+  "invalid fake fixture");
+  const local = fake.phone.slice(2);
+  const area = local.slice(0, 3), prefix = local.slice(3, 6), end = local.slice(6);
+  const forms = [fake.name, fake.address, fake.phone, local, `1${local}`, `${area}-${prefix}-${end}`,
+    `(${area}) ${prefix}-${end}`, `+1 ${area} ${prefix} ${end}`, `${area} ${prefix} ${end}`,
+    `${area}.${prefix}.${end}`, `1-${area}-${prefix}-${end}`];
+  if (fake.email !== undefined) forms.push(fake.email);
+  return forms.map((value) => value.toLowerCase());
+}
+
+/** Verify fixture identity before examining any negative capture. */
+function positiveFixture(fake: Sentinel, vault: Sentinel): void {
+  requireProof(fake.name === vault.name && fake.phone === vault.phone && fake.address === vault.address
+    && fake.email === vault.email, "positive vault fixture missing");
+}
+
+/** Fold compatibility glyphs and decimal digit scripts; ignore separators for sentinel matching. */
+function compact(value: string): string {
+  return value.normalize("NFKC").toLowerCase().replace(/\p{Nd}/gu, (digit) => {
+    const code = digit.codePointAt(0) ?? 0;
+    if (code >= 48 && code <= 57) return digit;
+    let first = code;
+    while (first > 0 && /\p{Nd}/u.test(String.fromCodePoint(first - 1))) first--;
+    return String((code - first) % 10);
+  }).replace(/[^a-z0-9]/g, "");
+}
+
+/** Scan a positively observed capture; only the released business message may contain contact. */
+function scan(fake: Sentinel, run: string, capture: Capture, releasedRecipients: readonly string[]): void {
+  requireProof(capture.run === run && capture.complete && capture.observedActivity
+    && Number.isSafeInteger(capture.start) && Number.isSafeInteger(capture.end)
+    && capture.start >= 0 && capture.end > capture.start
+    && Buffer.byteLength(capture.text, "utf8") === capture.end - capture.start,
+  "missing, truncated or foreign capture");
+  requireProof(SURFACES.includes(capture.surface) && ["preRelease", "postRelease"].includes(capture.stage),
+    "invalid capture surface or stage");
+  const allowed = capture.surface === "businessMessage" && capture.stage === "postRelease"
+    && capture.authorizedRelease && capture.recipient !== undefined
+    && releasedRecipients.includes(capture.recipient);
+  if (!allowed) {
+    const text = capture.text.replace(/\\u([0-9a-f]{4})|%([0-9a-f]{2})/gi,
+      (_match: string, unicode: string | undefined, percent: string | undefined) => String.fromCharCode(Number.parseInt(unicode ?? percent ?? "0", 16)))
+      .normalize("NFKC").toLowerCase();
+    const joined = compact(text);
+    requireProof(!variants(fake).some((value) => text.includes(value) || joined.includes(compact(value))
+      || text.includes(Buffer.from(value).toString("hex"))), `sentinel leak on ${capture.surface}`);
+    for (const field of [fake.name, fake.phone, fake.address, fake.email]) {
+      if (field !== undefined) requireProof(!capture.text.includes(Buffer.from(field).toString("base64"))
+        && !text.includes(Buffer.from(field).toString("hex")), `sentinel leak on ${capture.surface}`);
+    }
+  }
+}
+
+/** Compare exact semantic multisets, including duplicates, with order-independent keys. */
+function same<T>(actual: readonly T[], expected: readonly T[], key: (row: T) => string, label: string): void {
+  const a = actual.map(key).sort();
+  const b = expected.map(key).sort();
+  requireProof(a.length === b.length && a.every((value, i) => value === b[i]), `${label} mismatch`);
+}
+
+/** Canonical notice identity (not a substring or a count). */
+function noticeKey(row: Notice): string { return JSON.stringify([row.kind, row.recipient]); }
+/** Canonical money identity; charge and refund are not netted. */
+function moneyKey(row: Money): string {
+  requireProof(["charge", "refund"].includes(row.kind) && Number.isSafeInteger(row.cents) && row.cents > 0 && row.reference.length > 0, "invalid money row");
+  return JSON.stringify([row.kind, row.cents, row.reference]);
+}
+/** Canonical transition identity. */
+function auditKey(row: Audit): string { return JSON.stringify([row.action, row.subject, row.transition]); }
+
+/** Exact expected outcome including zero money and positive non-money evidence. */
+function verifyOutcome(want: Expected, got: Observed): void {
+  requireProof(got.outcome === want.outcome && want.notices.length > 0 && want.audits.length > 0,
+    "outcome or positive activity missing");
+  requireProof(["paid", "waived", "declined", "expired", "notReached"].includes(want.outcome)
+    && want.notices.every((row) => row.kind.trim() && row.recipient.trim())
+    && want.audits.every((row) => row.action.trim() && row.subject.trim() && row.transition.trim())
+    && want.releases.every((row) => row.trim()), "invalid outcome evidence");
+  for (const rows of [want.provider, want.ledger]) rows.forEach(moneyKey);
+  // Provider and ledger references may differ, but each monetary operation must agree in kind and cents.
+  same(want.provider, want.ledger, (row) => JSON.stringify([row.kind, row.cents]), "provider/ledger amount");
+  if (want.outcome === "paid") {
+    requireProof(want.provider.some((row) => row.kind === "charge") && want.ledger.some((row) => row.kind === "charge")
+      && want.releases.length > 0, "paid evidence missing");
+  } else if (want.outcome === "expired") {
+    requireProof(want.releases.length === 0, "expired release forbidden");
+    for (const rows of [want.provider, want.ledger]) {
+      const charge = rows.filter((row) => row.kind === "charge").reduce((sum, row) => sum + BigInt(row.cents), 0n);
+      const refund = rows.filter((row) => row.kind === "refund").reduce((sum, row) => sum + BigInt(row.cents), 0n);
+      requireProof(charge === refund, "expired money must be refunded");
+    }
+  } else {
+    requireProof(want.provider.length === 0 && want.ledger.length === 0, "zero outcome has money");
+    requireProof(want.outcome === "waived" ? want.releases.length > 0 : want.releases.length === 0,
+      "incorrect release expectation");
+  }
+  same(got.notices, want.notices, noticeKey, "notice");
+  same(got.provider, want.provider, moneyKey, "provider");
+  same(got.ledger, want.ledger, moneyKey, "ledger");
+  same(got.releases, want.releases, (row) => row, "release");
+  same(got.audits, want.audits, auditKey, "audit");
+}
+
+/** Verify positive fixture/activity, exact outcomes and all pre-release surfaces. */
+export function proveJourney(fake: Sentinel, run: string, want: Expected, got: Observed): void {
+  requireProof(run.length > 0 && got.run === run, "foreign run");
+  variants(fake);
+  positiveFixture(fake, got.vault);
+  verifyOutcome(want, got);
+  for (const surface of SURFACES) {
+    requireProof(got.captures.some((row) => row.surface === surface && row.stage === "preRelease"),
+      `missing ${surface} capture`);
+  }
+  for (const capture of got.captures) scan(fake, run, capture, got.releases);
+}
+
+/** T955: independent bounded logs for both web binaries and the worker. */
+export const LOG_LIMIT = 16 * 1024 * 1024;
+export const LOG_SOURCES = ["web", "keyed-web", "worker"] as const;
+export type LogSource = typeof LOG_SOURCES[number];
+
+/** Snapshot a run-local file boundary; overflow or missing data is never negative evidence. */
+export function logBoundary(source: LogSource): { path: string; end: number; run: string } {
+  const dir = process.env.E2E_PROOF_DIR;
+  const run = process.env.E2E_PROOF_RUN;
+  requireProof(Boolean(dir && run) && LOG_SOURCES.includes(source), "missing run capture");
+  const path = join(dir ?? "", `${source}.log`);
+  requireProof(!existsSync(`${path}.incomplete`), "truncated capture");
+  let end: number;
+  try { end = statSync(path).size; } catch { throw new Error("journey proof: missing capture"); }
+  requireProof(end <= LOG_LIMIT, "truncated capture");
+  return { path, end, run: run ?? "" };
+}
+
+/** Read a scoped real log range between snapshots taken by the same journey. */
+export function captureLog(source: LogSource, start: ReturnType<typeof logBoundary>, stage: Stage, activity: string): Capture {
+  const end = logBoundary(source);
+  requireProof(end.path === start.path && end.run === start.run, "foreign run");
+  const text = readCapture(end.path, start.end, end.end, LOG_LIMIT);
+  requireProof(activity.length > 0 && text.includes(activity), "expected log activity missing");
+  requireProof(!existsSync(`${end.path}.incomplete`), "truncated capture");
+  return { surface: source === "worker" ? "workerLog" : "webLog", stage, run: end.run,
+    start: start.end, end: end.end, text, complete: true, observedActivity: true, authorizedRelease: false };
+}
+
+/** Exhaust provider pages; require an advancing cursor and reject malformed or unbounded results. */
+export async function allProviderRows<T extends { id: string }>(
+  page: (after?: string) => Promise<{ data: T[]; has_more: boolean }>,
+): Promise<T[]> {
+  const rows: T[] = [];
+  const seen = new Set<string>();
+  let cursor: string | undefined;
+  for (let i = 0; i < 1000; i++) {
+    const result = await page(cursor);
+    requireProof(Array.isArray(result.data) && typeof result.has_more === "boolean", "invalid provider page");
+    for (const row of result.data) {
+      requireProof(typeof row.id === "string" && row.id.length > 0 && !seen.has(row.id), "invalid provider cursor");
+      seen.add(row.id); rows.push(row);
+    }
+    if (!result.has_more) return rows;
+    requireProof(result.data.length > 0, "incomplete provider page");
+    cursor = result.data.at(-1)?.id;
+  }
+  throw new Error("journey proof: provider pagination limit");
+}
