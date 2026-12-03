@@ -141529,6 +141529,11 @@
      "at": "2026-12-03T07:51:18Z",
      "attempt": 2,
      "note": "hand-in; done: apply_defaults fix committed a07ce12bef, prehandin green; next: report; tests: sentinel 3/3 pass; turns: 14"
+    },
+    {
+     "at": "2026-12-03T07:51:45Z",
+     "attempt": 2,
+     "note": "worker done; done: fix commit a07ce12bef; next: suites then review; tests: sentinel 3 pass; turns: 3"
     }
    ],
    "last_failure": "Reviewer 2 (head b96bd52c36980bcf2de7e2b2425d654c391cc1fc) FINDINGS: app/server/tests/sentinel.rs:198-206 passes sentry_options straight to Client::with_options, skipping the Sentry panic hook/default integrations production gets via sentry::init (app/core/src/logging.rs:109). Removing scrub_option(&mut exception.value) at app/core/src/logging.rs:245 leaves TD-PRIV-13 green. Fix: before options.transport = ... at sentinel.rs:202 add `let mut options = sentry::apply_defaults(options);` and optionally assert a panic exception is in the captured Sentry output. Earlier finding (panic payload had no clear sentinel) is fixed in b96bd52c36.",
@@ -151663,7 +151668,7 @@
    }
   }
  },
- "updated_at": "2026-12-03T07:51:18Z",
+ "updated_at": "2026-12-03T07:51:45Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
