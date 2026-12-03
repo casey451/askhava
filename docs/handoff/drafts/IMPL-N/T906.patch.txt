@@ -1,0 +1,629 @@
+diff --git a/app/intake/CLAUDE.md b/app/intake/CLAUDE.md
+index 7128cfb..e6aa71c 100644
+--- a/app/intake/CLAUDE.md
++++ b/app/intake/CLAUDE.md
+@@ -4,6 +4,7 @@
+ The layer-7 crate that turns a homeowner's inbound text into a request (`docs/architecture.md` section 3).
+ 
+ ## Never break
++- INT-038: no job opens after a stop; lost cancel races retry with paid-stage exemption and bounded alert: `age_stop_races.rs`.
+ - INT-038: a stop on an already closed request closes and cancels sender-wide; under 13 purges all her requests, not another sender's: `under_13_purge_sender.rs`.
+ - The English consent text equals CON-031, GSM-7 in 2 segments: `tests::consent::td_con_18_english_consent_text_is_con_031_exactly`.
+ - Spanish consent only while the setting is on: `td_con_18_spanish_consent_text_only_while_spanish_is_on`, `td_txt_24_*`.
+diff --git a/app/intake/NOTES.md b/app/intake/NOTES.md
+index ac60a7e..494b337 100644
+--- a/app/intake/NOTES.md
++++ b/app/intake/NOTES.md
+@@ -477,3 +477,4 @@
+ - [INT-038 INT-043] (never 73) The code POST replays only on a fresh open, keeps nothing on a 911 or age hit and attaches under the homeowner lock: `tests/integration/tests/web_dispatch_zip.rs`.
+ 
+ - [INT-038 PRIV-007 PRIV-008] (task 899) The stop core verifies the recipient under the homeowner lock, closes both the stopped and any newer open request, cancels via durable links and purges all sender content under 13. Other-request paid-stage jobs are exempt from cancellation, not content purge.
++- [INT-038] (task 906) `begin_job` rechecks the request row under the homeowner lock. `cancel_job` rechecks eligibility after every lost move; one initial attempt plus `JobStatus::ALL.len()` retries, then a final read and one High open-job alert if still eligible.
+diff --git a/app/intake/src/api.rs b/app/intake/src/api.rs
+index c071e61..8c0551a 100644
+--- a/app/intake/src/api.rs
++++ b/app/intake/src/api.rs
+@@ -48,8 +48,8 @@ pub use crate::consent_purge::{
+ pub use crate::conversation::name_address_open;
+ pub use crate::conversation::{AfterQuestions, after_questions};
+ pub use crate::conversation::{
+-    Answer, JobStart, Opened, Recorded, Taken, ask_name_address, begin_job, hear, joining_job,
+-    record_answer, stop_if_under_18, take_name_address,
++    AGE_STOP_JOB_OPEN, Answer, JobStart, Opened, Recorded, Taken, ask_name_address, begin_job, hear,
++    joining_job, record_answer, stop_if_under_18, take_name_address,
+ };
+ pub use crate::conversation::{BUSINESS_SIGNUP_TEMPLATE, shows_business_intent};
+ pub use crate::design::{
+diff --git a/app/intake/src/conversation.rs b/app/intake/src/conversation.rs
+index c276508..4fc4b70 100644
+--- a/app/intake/src/conversation.rs
++++ b/app/intake/src/conversation.rs
+@@ -21,7 +21,7 @@
+ use askhava_core::api::Guarded;
+ use askhava_jobs::api::{JobStatus, LineCloseReason, create, current, move_to, queue_line_close};
+ use askhava_messaging::api::{Language, render};
+-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
++use askhava_ops::api::{Actor, AuditEntry, Change, Severity, audit, raise_alert_once};
+ use askhava_privacy::api::{Vault, set_name_address};
+ use jiff::{SignedDuration, Timestamp};
+ use secrecy::SecretString;
+@@ -139,6 +139,10 @@ pub async fn begin_job(db: &mut PgConnection, start: &JobStart<'_>) -> Result<Op
+     };
+     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+     models::lock_homeowner(&mut tx, homeowner).await?;
++    // INT-038, D-6062: a stop may have closed the request while we waited.
++    if !models::lock_conversation(&mut tx, start.conversation).await? {
++        return Ok(Opened::Refused);
++    }
+     let property = models::latest_property(&mut tx, homeowner).await?;
+     let kind = job_kind(start.trade, property)?;
+     let earlier = job_kind(start.trade, None)?;
+@@ -397,16 +401,13 @@ async fn close_requests(tx: &mut PgConnection, s: &Stopped) -> Result<(), Intake
+ async fn cancel_sender_jobs(tx: &mut PgConnection, s: &Stopped) -> Result<(), IntakeError> {
+     let own = crate::age_purge::own_jobs(tx, s.conversation).await?;
+     for &job in &own {
+-        cancel_job(tx, job, s.at).await?;
++        cancel_job(tx, job, s.at, JobOf::Stopped).await?;
+     }
+     for job in crate::purge::jobs_of_contact(tx, s.contact).await? {
+         if own.contains(&job) {
+             continue;
+         }
+-        let status = current(tx, job).await.map_err(|_| IntakeError::Job)?.status;
+-        if !matches!(status, JobStatus::PaymentPending | JobStatus::Connected) {
+-            cancel_job(tx, job, s.at).await?;
+-        }
++        cancel_job(tx, job, s.at, JobOf::Other).await?;
+     }
+     Ok(())
+ }
+@@ -430,24 +431,64 @@ pub(crate) fn text_unless_refused(
+     }
+ }
+ 
+-/// Cancels a job of a request that closed for INT-038, unless it already reached a final status;
+-/// an applied cancel queues the masked line's close in the same transaction (CALL-009, CALL-010,
+-/// D-4338).
+-async fn cancel_job(db: &mut PgConnection, job: Uuid, at: Timestamp) -> Result<(), IntakeError> {
+-    let status = current(db, job).await.map_err(|_| IntakeError::Job)?.status;
+-    if !status.is_final() {
++/// INT-038, D-6087: alert when the age stop exhausts its cancellation retries.
++pub const AGE_STOP_JOB_OPEN: &str = "intake.age_stop_job_open";
++
++/// INT-038: only another request has the paid-stage exemption (D-6062).
++#[derive(Clone, Copy, PartialEq, Eq)]
++enum JobOf {
++    Stopped,
++    Other,
++}
++
++/// INT-038, D-6062: re-evaluate final and exempt paid-stage jobs on every read.
++fn left_as_is(status: JobStatus, of: JobOf) -> bool {
++    status.is_final()
++        || (of == JobOf::Other
++            && matches!(status, JobStatus::PaymentPending | JobStatus::Connected))
++}
++
++/// INT-038, D-6087, D-6090: one initial move plus a bounded number of retries.
++/// An applied cancel queues the masked line's close (CALL-009, CALL-010); exhausted
++/// retries alert without undoing the stop unless the alert write itself fails.
++async fn cancel_job(
++    db: &mut PgConnection,
++    job: Uuid,
++    at: Timestamp,
++    of: JobOf,
++) -> Result<(), IntakeError> {
++    for _ in 0..=JobStatus::ALL.len() {
++        let status = current(db, job).await.map_err(|_| IntakeError::Job)?.status;
++        if left_as_is(status, of) {
++            return Ok(());
++        }
+         let moved = move_to(db, job, (status, JobStatus::Cancelled), at, Actor::System)
+             .await
+             .map_err(|_| IntakeError::Job)?;
+-        // A job that moved on first is that move's to settle; nothing more to do here.
+-        if let Guarded::MovedOn = moved {
++        if let Guarded::Applied(()) = moved {
++            queue_line_close(db, job, LineCloseReason::Cancelled, at)
++                .await
++                .map_err(|_| IntakeError::Job)?;
+             return Ok(());
+         }
+-        queue_line_close(db, job, LineCloseReason::Cancelled, at)
+-            .await
+-            .map_err(|_| IntakeError::Job)?;
+     }
+-    Ok(())
++    alert_if_still_open(db, job, of).await
++}
++
++/// INT-038, D-6087: one last read before raising a single open High alert.
++async fn alert_if_still_open(
++    db: &mut PgConnection,
++    job: Uuid,
++    of: JobOf,
++) -> Result<(), IntakeError> {
++    let status = current(db, job).await.map_err(|_| IntakeError::Job)?.status;
++    if left_as_is(status, of) {
++        return Ok(());
++    }
++    raise_alert_once(db, AGE_STOP_JOB_OPEN, Severity::High, ("jobs.job", job))
++        .await
++        .map(|_| ())
++        .map_err(|_| IntakeError::Alert)
+ }
+ 
+ /// Asks the name-and-address question (INT-027, D-238): the last intake question, only once the
+diff --git a/app/ops/src/alerts.rs b/app/ops/src/alerts.rs
+index 703fae7..84d2f5e 100644
+--- a/app/ops/src/alerts.rs
++++ b/app/ops/src/alerts.rs
+@@ -382,6 +382,7 @@ const LEDGER_NIGHTS_APART: SignedDuration = SignedDuration::from_hours(12);
+ pub const PUSH_AT_ONCE: &[&str] = &[
+     NUMBER_SUSPENDED_ALERT,
+     EMAIL_LIMIT_ALERT,
++    "intake.age_stop_job_open",
+     "privacy.vault_read_spike",
+     "privacy.vault_read_unregistered",
+ ];
+diff --git a/docs/architecture.md b/docs/architecture.md
+index eb5de02..591deba 100644
+--- a/docs/architecture.md
++++ b/docs/architecture.md
+@@ -184,6 +184,7 @@ Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/archi
+ - Direct callers and background gates (T865, D-6029): `intake`'s `routing::apply`/`tell_coverage`, `closing::answer_close`, `zip_step::ask_zip`/`answer_zip` and the help auto-answer hand every reply to a private `Sink` (guarded `queue_body`, or `page_reply` for the `..._for_page` variants, which return `PageReply` and queue nothing); the job and quote-update text gates ask `service::may_text_request` for the job's own request.
+ - Page ZIP step check (T893, D-6038, D-6039, D-6287): `zip_step::ask_zip_for_page` and `answer_zip_for_page` open one transaction and first run the private `page_request_check`: `models::lock_conversation` (request before homeowner, as the takeover; closed or missing refuses), then `handlers::page_reply`'s web-request check (called, not copied), then `models::recipient` must name `msg.contact`; any refusal is `UnknownRequest` with no property, `zip` marker, close or audit row kept. The SMS variants are unchanged.
+ - Web dispatch after the code (T864, D-5848, D-6036, D-6091, D-6421): `intake`'s `order_dispatch` walks steps 4 and 5 (`ask_first_zip`, `zip_answer`, `trade_check`, `fit_turn`, `tell`) through a private `Seam` with two sinks: `TextSink` (the unchanged SMS path, `Queued`) and `PageSink` (`PageReply`, nothing queued). `web_chat::check_code_replay` (called by the server's `ChatKeys::check_replay` on the code POST) locks the session row, then the homeowner row by contact before its attach precheck, checks a stated age or opt-out in the capped raw `said` before `open_verified`, and on a fresh open only runs `web_dispatch::replay` in the same transaction: the 911 list, `read_inbound_for` in a savepoint, INT-038 again, then `first_for_page`; any failure rolls the open back. `web_dispatch::web_dispatch` is the later page turn (ZIP to the coverage line); T801 switches the served chat to it.
++- INT-038 age-stop races (T906, D-6062): `begin_job` locks homeowner then request before opening; cancellation retries re-read status and alert once if the bounded retries exhaust. `ops::alerts::PUSH_AT_ONCE` includes the open-job alert. The reverse web lock order is the existing D-6062 gap.
+ - INT-038 sender-wide stop (T899, D-6047): `intake::conversation` closes under the homeowner lock and cancels durable jobs; `intake::age_purge` reads the stopped request’s durable links and clears all sender request/job content under 13. Consent, opt-out, IDs-only and financial records stay. The page-only caller requires the T874 entry.
+ - INT-038 own-age grammar (T898, D-6147): `intake`'s `age.rs` holds `age_stop` (re-exported by `rules.rs`, so no caller changed); a deterministic lexer and grammar over the scrubbed words, no AI, the lowest stated age or school form deciding; the school and grade forms are `age_school.rs` (T912, D-6281).
+ - Clock composition (T849, D-5836, D-5902, D-5903, D-5955; SEC-035, PICK-022): the `web` binary takes `TestControl::clock()` once (the system clock in the release build) and serves `server::build_router_with_clock`, built with `webhooks_with_clock` (inbound text, voice, voice status and call status share its `Arc`) and `release_sink::stripe_webhook_with_clock` (Stripe dispatch, Confirm, `PickReleaser`); the pick flow, quote page, feedback, check-in and action links read it too, the business portal, owner pages, help, digest, job page, sign-in, sign-up and refusal log stay on `SystemClock`. `PickReleaser` settles with `picks::api::settle_at` at the release instant. The worker's session sweep and rate-limit prune schedule on `now()` and cut off at `real_now()`. `j1_homeowner.spec.ts` runs in the e2e `late` project, since its clock advance would expire `main`'s links.
+diff --git a/tests/integration/tests/age_stop_races.rs b/tests/integration/tests/age_stop_races.rs
+new file mode 100644
+index 0000000..149e8f2
+--- /dev/null
++++ b/tests/integration/tests/age_stop_races.rs
+@@ -0,0 +1,443 @@
++//! T906; TD-INT-65, INT-038 (D-6062, D-6087, D-6090, D-6102). Fake data only.
++//! Real concurrent PostgreSQL sessions; observe lock waits, never sleep.
++
++use askhava_intake::api::rules::{AgeStop, Inbound, Settings};
++use askhava_intake::api::{
++    JobStart, Opened, RawReply, Reply, TextIn, answer_close, begin_job, receive_raw_reply,
++    stop_if_under_18,
++};
++use askhava_jobs::api::{JobStatus, current};
++use askhava_privacy::api::{NewContact, Vault, store_contact};
++use base64::Engine;
++use base64::engine::general_purpose::STANDARD;
++use jiff::Timestamp;
++use secrecy::SecretString;
++use sqlx::types::Uuid;
++
++type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;
++const LEAK: &str = "my kitchen sink is leaking under the cabinet";
++
++/// Fixed fake clock.
++fn at(minute: i64) -> Timestamp {
++    Timestamp::from_second(1_793_000_000 + minute * 60).expect("time")
++}
++
++/// Fake ID secret.
++fn secret() -> SecretString {
++    SecretString::from("test-only-id-secret-not-a-real-key".to_owned())
++}
++
++/// Fake vault keys.
++fn vault() -> Vault {
++    let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
++    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
++    Vault::new(&key(0x57), &key(0x58), &url).expect("vault")
++}
++
++/// Fake contact with a reserved 555 phone.
++async fn contact(db: &mut Db, n: u8) -> Uuid {
++    let new = NewContact {
++        phone: Some(SecretString::from(format!("+192855501{n:02}"))),
++        name: Some(SecretString::from("Zelda Canary".to_owned())),
++        address: Some(SecretString::from("12 Test St".to_owned())),
++        ..NewContact::default()
++    };
++    store_contact(db, &vault(), &new).await.expect("contact")
++}
++
++/// A deterministic inbound ID for replay.
++fn text(who: Uuid, words: &str, minute: i64) -> TextIn<'_> {
++    TextIn {
++        inbox_id: Uuid::from_u128(who.as_u128() ^ (0x899_0000 + minute as u128)),
++        contact: who,
++        inbound: Inbound {
++            words,
++            opt_out: false,
++            help: false,
++            emergency: words.contains("gas"),
++            ai_spanish: None,
++        },
++        received_at: at(minute),
++    }
++}
++
++/// Real raw-reply entry used by the SMS route.
++async fn reply(db: &mut Db, msg: &TextIn<'_>) -> Reply {
++    let raw = SecretString::from(msg.inbound.words.to_owned());
++    let v = vault();
++    let keys = RawReply { raw: &raw, vault: &v };
++    receive_raw_reply(db, &secret(), (msg, keys), (Settings::default(), &[]))
++        .await
++        .expect("reply")
++}
++
++/// A real open request.
++async fn request(db: &mut Db, who: Uuid, minute: i64) -> Uuid {
++    let Reply::Handled(got) = reply(db, &text(who, LEAK, minute)).await else {
++        panic!("first reply");
++    };
++    got.conversation.expect("request")
++}
++
++/// Real job creation.
++async fn job(db: &mut Db, req: Uuid, trade: &str, minute: i64) -> Uuid {
++    let start = JobStart {
++        conversation: req,
++        words: LEAK,
++        emergency: false,
++        trade,
++        at: at(minute),
++    };
++    let Opened::Created(id) = begin_job(db, &start).await.expect("job") else {
++        panic!("new job");
++    };
++    id
++}
++
++/// Scalar count for a single fake identifier.
++async fn count(db: &mut Db, sql: &'static str, id: Uuid) -> i64 {
++    sqlx::query_scalar(sql).bind(id).fetch_one(&mut **db).await.expect("count")
++}
++
++/// Seed an answer that is not a job link.
++async fn answer(db: &mut Db, req: Uuid) {
++    sqlx::query("INSERT INTO intake.intake_answer (conversation_id, question_id, choice, answered_at) VALUES ($1, 'how_soon', 'today', now())")
++        .bind(req).execute(&mut **db).await.expect("answer");
++}
++
++/// Read all remaining answer rows.
++async fn answers(db: &mut Db, req: Uuid) -> i64 {
++    count(db, "SELECT count(*) FROM intake.intake_answer WHERE conversation_id = $1", req).await
++}
++
++/// Count age replies independently of the returned queue handle.
++async fn age_replies(db: &mut Db, who: Uuid) -> i64 {
++    count(db, "SELECT count(*) FROM messaging.outbox WHERE recipient_id = $1 AND template_id = 'under_18'", who).await
++}
++
++/// Read durable close state.
++async fn closed(db: &mut Db, req: Uuid) -> bool {
++    sqlx::query_scalar("SELECT closed_at IS NOT NULL FROM intake.conversation WHERE id = $1")
++        .bind(req).fetch_one(&mut **db).await.expect("closed")
++}
++
++/// Seed a historical close with the same removal of job links as the real closer.
++async fn historical_close(db: &mut Db, req: Uuid) {
++    for sql in [
++        "UPDATE intake.conversation SET closed_at = opened_at WHERE id = $1",
++        "DELETE FROM intake.intake_answer WHERE conversation_id = $1 AND question_id LIKE 'job.%'",
++    ] {
++        sqlx::query(sql).bind(req).execute(&mut **db).await.expect("historical close");
++    }
++    assert!(closed(db, req).await);
++}
++
++/// Test-only status fixture; not an operation under test.
++async fn status(db: &mut Db, id: Uuid, value: JobStatus) {
++    sqlx::query("UPDATE jobs.job SET status = $2 WHERE id = $1")
++        .bind(id).bind(value.code()).execute(&mut **db).await.expect("status fixture");
++}
++
++/// Assert the public stop result, including a replay of a closed request.
++async fn stop(db: &mut Db, who: Uuid, req: Uuid, words: &str, minute: i64, tier: AgeStop) {
++    let msg = text(who, words, minute);
++    let got = stop_if_under_18(db, &secret(), &msg, req, false).await.expect("stop");
++    assert_eq!(got.map(|(s, _)| s), Some(tier));
++}
++
++use askhava_jobs::api::move_to;
++use askhava_ops::api::{Actor, alerts_to_push, record_push};
++use sqlx::{Acquire, PgPool};
++use std::time::{Duration, Instant};
++
++/// Get the backend PID before spawning the operation.
++async fn pid(db: &mut Db) -> i32 {
++    sqlx::query_scalar("SELECT pg_backend_pid()").fetch_one(&mut **db).await.expect("pid")
++}
++
++/// Observe B waiting on A, not an unrelated lock. Deadline includes diagnostics (F26).
++async fn wait_blocked(pool: &PgPool, a: i32, b: i32) {
++    let deadline = Instant::now() + Duration::from_secs(10);
++    loop {
++        let waiting: bool = sqlx::query_scalar(
++            "SELECT $1 = ANY(pg_blocking_pids($2)) AND EXISTS (SELECT 1 FROM pg_locks WHERE pid = $2 AND NOT granted AND locktype IN ('transactionid', 'tuple'))",
++        ).bind(a).bind(b).fetch_one(pool).await.expect("lock wait");
++        if waiting { return; }
++        if Instant::now() >= deadline {
++            let locks: Vec<String> = sqlx::query_scalar(
++                "SELECT row_to_json(l)::text FROM pg_locks l WHERE pid IN ($1, $2)",
++            ).bind(a).bind(b).fetch_all(pool).await.expect("lock diagnostics");
++            panic!("no observed wait: {locks:?}");
++        }
++        tokio::task::yield_now().await;
++    }
++}
++
++/// A bounded join, not a sleep.
++async fn finish<T>(task: tokio::task::JoinHandle<T>) -> T {
++    tokio::time::timeout(Duration::from_secs(10), task).await.expect("race deadline").expect("task")
++}
++
++/// Check durable final request state and under-13 purge, including non-vacuous answer fixture.
++async fn settled(db: &mut Db, req: Uuid, who: Uuid) {
++    assert!(closed(db, req).await);
++    assert_eq!(answers(db, req).await, 0);
++    assert_eq!(age_replies(db, who).await, 1);
++    let fields: (bool, bool, bool) = sqlx::query_as("SELECT name IS NULL, address IS NULL, phone IS NOT NULL FROM privacy.contact WHERE id = $1").bind(who).fetch_one(&mut **db).await.expect("vault fields");
++    assert_eq!(fields, (true, true, true));
++}
++
++/// Both lock orders for the real closer and the age stop.
++async fn closer_race(pool: PgPool, stop_first: bool) {
++    let mut a = pool.acquire().await.expect("A");
++    let mut b = pool.acquire().await.expect("B");
++    let (ap, bp) = (pid(&mut a).await, pid(&mut b).await);
++    let who = contact(&mut a, 41).await;
++    let req = request(&mut a, who, 0).await;
++    let j = job(&mut a, req, "plumbing", 1).await;
++    answer(&mut a, req).await;
++    let mut tx = a.begin().await.expect("outer A");
++    if stop_first {
++        let got = stop_if_under_18(&mut tx, &secret(), &text(who, "I'm 11", 10), req, false).await.expect("stop");
++        assert!(got.is_some());
++    } else {
++        answer_close(&mut tx, &secret(), &text(who, "CLOSE", 10)).await.expect("close");
++    }
++    let task = tokio::spawn(async move {
++        if stop_first {
++            let (_, queued) = answer_close(&mut b, &secret(), &text(who, "CLOSE", 11)).await.expect("close");
++            assert!(queued.is_none());
++        } else {
++            stop(&mut b, who, req, "I'm 11", 11, AgeStop::Under13).await;
++        }
++    });
++    wait_blocked(&pool, ap, bp).await;
++    tx.commit().await.expect("commit A");
++    finish(task).await;
++    settled(&mut a, req, who).await;
++    assert!(current(&mut a, j).await.expect("job").status.is_final());
++}
++
++/// Closer first; stop waits.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_int_65_a_close_then_the_stop_still_purges(pool: PgPool) {
++    closer_race(pool, false).await;
++}
++
++/// Stop first; closer waits.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_int_65_the_stop_then_a_close_finds_it_closed(pool: PgPool) {
++    closer_race(pool, true).await;
++}
++
++/// Begin or split reads open before A commits the stop; B must re-read after the wait.
++async fn begin_race(pool: PgPool, split: bool) {
++    let mut a = pool.acquire().await.expect("A");
++    let mut b = pool.acquire().await.expect("B");
++    let (ap, bp) = (pid(&mut a).await, pid(&mut b).await);
++    let who = contact(&mut a, 42).await;
++    let req = request(&mut a, who, 0).await;
++    answer(&mut a, req).await;
++    let mut tx = a.begin().await.expect("outer A");
++    let got = stop_if_under_18(&mut tx, &secret(), &text(who, "I'm 11", 10), req, false).await.expect("stop");
++    assert!(got.is_some());
++    let task = tokio::spawn(async move {
++        let start = JobStart { conversation: req, words: LEAK, emergency: false, trade: "plumbing", at: at(11) };
++        if split {
++            askhava_intake::api::split_request(&mut b, "SPLIT", &start).await.expect("split")
++        } else {
++            begin_job(&mut b, &start).await.expect("begin")
++        }
++    });
++    wait_blocked(&pool, ap, bp).await;
++    tx.commit().await.expect("commit A");
++    assert_eq!(finish(task).await, Opened::Refused);
++    settled(&mut a, req, who).await;
++    assert_eq!(count(&mut a, "SELECT count(*) FROM intake.request_job WHERE conversation_id = $1", req).await, 0);
++    assert_eq!(count(&mut a, "SELECT count(*) FROM intake.conversation WHERE id = $1 AND job_id IS NOT NULL", req).await, 0);
++    let jobs: i64 = sqlx::query_scalar("SELECT count(*) FROM jobs.job").fetch_one(&mut *a).await.expect("all jobs");
++    assert_eq!(jobs, 0);
++}
++
++/// Job creation waits on stop.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_int_65_a_begin_job_waiting_on_the_stop_opens_no_job(pool: PgPool) {
++    begin_race(pool, false).await;
++}
++
++/// Job creation waits on stop.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_int_65_a_split_request_waiting_on_the_stop_opens_no_job(pool: PgPool) {
++    begin_race(pool, true).await;
++}
++
++/// Drive a real guarded move against the stop while the job row is locked.
++async fn moved_race(pool: PgPool, from: JobStatus, to: JobStatus, other: bool) {
++    let mut a = pool.acquire().await.expect("A");
++    let mut b = pool.acquire().await.expect("B");
++    let (ap, bp) = (pid(&mut a).await, pid(&mut b).await);
++    let who = contact(&mut a, 43).await;
++    let first = request(&mut a, who, 0).await;
++    let j = job(&mut a, first, "plumbing", 1).await;
++    let req = if other {
++        historical_close(&mut a, first).await;
++        request(&mut a, who, 3).await
++    } else { first };
++    answer(&mut a, req).await;
++    status(&mut a, j, from).await;
++    let mut tx = a.begin().await.expect("outer A");
++    assert!(move_to(&mut tx, j, (from, to), at(5), Actor::System).await.expect("move").applied().is_some());
++    // I06: the cancellation session sees the old, eligible committed status while A holds the move.
++    assert_eq!(current(&mut b, j).await.expect("committed job").status, from);
++    assert_eq!(current(&mut tx, j).await.expect("uncommitted job").status, to);
++    let task = tokio::spawn(async move {
++        let (words, tier) = if other { ("I'm 15", AgeStop::Under18) } else { ("I'm 11", AgeStop::Under13) };
++        stop(&mut b, who, req, words, 10, tier).await;
++    });
++    wait_blocked(&pool, ap, bp).await;
++    tx.commit().await.expect("commit A");
++    finish(task).await;
++    assert!(closed(&mut a, req).await);
++    assert_eq!(age_replies(&mut a, who).await, 1);
++    if other {
++        assert_eq!(current(&mut a, j).await.expect("paid").status, to);
++        assert_eq!(alerts(&mut a, j).await, 0);
++    } else {
++        settled(&mut a, req, who).await;
++        assert_eq!(current(&mut a, j).await.expect("job").status, JobStatus::Cancelled);
++        assert_eq!(count(&mut a, "SELECT count(*) FROM core.task WHERE kind = 'calls.close_line' AND payload->>'job' = $1::uuid::text AND payload->>'reason' = 'cancelled'", j).await, 1);
++    }
++}
++
++/// Read after race Open → QuotesReady.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_int_65_a_moved_on_cancel_is_read_again(pool: PgPool) {
++    moved_race(pool, JobStatus::Open, JobStatus::QuotesReady, false).await;
++}
++
++/// Read after race QuotesReady → AwaitingConfirm.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_int_65_a_quotes_ready_to_awaiting_confirm_cycle_is_cancelled_on_the_re_read(pool: PgPool) {
++    moved_race(pool, JobStatus::QuotesReady, JobStatus::AwaitingConfirm, false).await;
++}
++
++/// Read after race AwaitingConfirm → PaymentPending.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_int_65_a_job_on_another_request_turned_paid_is_left(pool: PgPool) {
++    moved_race(pool, JobStatus::AwaitingConfirm, JobStatus::PaymentPending, true).await;
++}
++
++/// Count just the open alert for this job with its exact severity and subject kind.
++async fn alerts(db: &mut Db, j: Uuid) -> i64 {
++    count(db, "SELECT count(*) FROM ops.alert WHERE kind = 'intake.age_stop_job_open' AND subject_kind = 'jobs.job' AND subject_id = $1 AND severity = 'high' AND resolved_at IS NULL", j).await
++}
++
++/// F23/F24: refuse cancel updates and count every attempt with a nontransactional sequence.
++/// Last-attempt status injection follows the draft; PostgreSQL behavior must be verified.
++async fn refuse_cancel(db: &mut Db, last: Option<JobStatus>) {
++    sqlx::query("CREATE SEQUENCE public.t906_attempts").execute(&mut **db).await.expect("sequence");
++    sqlx::query("CREATE TABLE public.t906_config (last_n bigint, last_status text)").execute(&mut **db).await.expect("config table");
++    let (n, code) = match last { Some(status) => (Some(i64::try_from(JobStatus::ALL.len() + 1).expect("n")), Some(status.code())), None => (None, None) };
++    sqlx::query("INSERT INTO public.t906_config (last_n, last_status) VALUES ($1, $2)").bind(n).bind(code).execute(&mut **db).await.expect("config");
++    sqlx::query("CREATE FUNCTION public.t906_refuse() RETURNS trigger LANGUAGE plpgsql AS $$ DECLARE n bigint; cfg record; BEGIN IF NEW.status = 'cancelled' AND OLD.status <> 'cancelled' THEN n := nextval('public.t906_attempts'); SELECT last_n, last_status INTO cfg FROM public.t906_config LIMIT 1; IF cfg.last_status IS NOT NULL AND n = cfg.last_n THEN UPDATE jobs.job SET status = cfg.last_status WHERE id = NEW.id; END IF; RETURN NULL; END IF; RETURN NEW; END $$").execute(&mut **db).await.expect("function");
++    sqlx::query("CREATE TRIGGER t906_refuse BEFORE UPDATE ON jobs.job FOR EACH ROW EXECUTE FUNCTION public.t906_refuse()").execute(&mut **db).await.expect("trigger");
++}
++
++/// The first attempt is not a retry (draft reading of F24).
++async fn attempts(db: &mut Db) -> i64 {
++    sqlx::query_scalar("SELECT last_value FROM public.t906_attempts").fetch_one(&mut **db).await.expect("attempts")
++}
++
++/// Prepare one run-out job and a second request only for the other-request case.
++async fn run_out(db: &mut Db, last: Option<JobStatus>, other: bool) -> (Uuid, Uuid, Uuid) {
++    let who = contact(db, 44).await;
++    let first = request(db, who, 0).await;
++    let j = job(db, first, "plumbing", 1).await;
++    let req = if other {
++        historical_close(db, first).await;
++        request(db, who, 3).await
++    } else { first };
++    answer(db, req).await;
++    status(db, j, JobStatus::Open).await;
++    refuse_cancel(db, last).await;
++    stop(db, who, req, "I'm 11", 10, AgeStop::Under13).await;
++    settled(db, req, who).await;
++    assert_eq!(attempts(db).await - 1, JobStatus::ALL.len() as i64);
++    (who, req, j)
++}
++
++/// F24 run-out retry bound.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_int_65_retries_run_out_the_stop_commits_with_one_alert(mut db: Db) {
++    let (_, _, j) = run_out(&mut db, None, false).await;
++    assert_eq!(current(&mut db, j).await.expect("job").status, JobStatus::Open);
++    assert_eq!(alerts(&mut db, j).await, 1);
++}
++
++/// D-6090 replay while alert open.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_int_65_the_same_inbound_again_raises_no_second_alert(mut db: Db) {
++    let (who, req, j) = run_out(&mut db, None, false).await;
++    assert_eq!(alerts(&mut db, j).await, 1);
++    stop(&mut db, who, req, "I'm 11", 10, AgeStop::Under13).await;
++    assert_eq!(alerts(&mut db, j).await, 1);
++    assert_eq!(age_replies(&mut db, who).await, 1);
++}
++
++/// F23 last retry changes eligibility.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_int_65_a_job_final_at_the_last_retry_raises_none(mut db: Db) {
++    let (_, _, j) = run_out(&mut db, Some(JobStatus::Closed), false).await;
++    assert_eq!(current(&mut db, j).await.expect("job").status, JobStatus::Closed);
++    assert_eq!(alerts(&mut db, j).await, 0);
++}
++
++/// F23 last retry changes eligibility.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_int_65_a_job_payment_pending_on_another_request_at_the_last_retry_raises_none(mut db: Db) {
++    let (_, _, j) = run_out(&mut db, Some(JobStatus::PaymentPending), true).await;
++    assert_eq!(current(&mut db, j).await.expect("job").status, JobStatus::PaymentPending);
++    assert_eq!(alerts(&mut db, j).await, 0);
++}
++
++/// F23 last retry changes eligibility.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_int_65_a_job_payment_pending_on_the_stopped_request_at_the_last_retry_alerts(mut db: Db) {
++    let (_, _, j) = run_out(&mut db, Some(JobStatus::PaymentPending), false).await;
++    assert_eq!(current(&mut db, j).await.expect("job").status, JobStatus::PaymentPending);
++    assert_eq!(alerts(&mut db, j).await, 1);
++}
++
++/// D-6087 push at once and dedupe.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_int_65_the_alert_pushes_once(mut db: Db) {
++    let (_, _, j) = run_out(&mut db, None, false).await;
++    let pushed = alerts_to_push(&mut db, at(20)).await.expect("push read");
++    let matching: Vec<_> = pushed.iter().filter(|a| a.kind == "intake.age_stop_job_open" && a.subject_id == Some(j)).collect();
++    assert_eq!(matching.len(), 1);
++    let id = matching[0].id;
++    record_push(&mut db, id, at(20)).await.expect("record push");
++    assert!(!alerts_to_push(&mut db, at(21)).await.expect("push read").iter().any(|a| a.id == id));
++}
++
++/// Order dispatch in-flight reply.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_int_65_an_order_dispatch_reply_waiting_on_the_stop_queues_nothing(pool: PgPool) {
++    let mut a = pool.acquire().await.expect("A");
++    let mut b = pool.acquire().await.expect("B");
++    let (ap, bp) = (pid(&mut a).await, pid(&mut b).await);
++    let who = contact(&mut a, 45).await;
++    let req = request(&mut a, who, 0).await;
++    answer(&mut a, req).await;
++    let before = count(&mut a, "SELECT count(*) FROM messaging.outbox WHERE recipient_id = $1", who).await;
++    let mut tx = a.begin().await.expect("outer A");
++    let got = stop_if_under_18(&mut tx, &secret(), &text(who, "I'm 11", 10), req, false).await.expect("stop");
++    assert!(got.is_some());
++    let task = tokio::spawn(async move { let _ = reply(&mut b, &text(who, "plumbing", 11)).await; });
++    wait_blocked(&pool, ap, bp).await;
++    tx.commit().await.expect("commit A");
++    finish(task).await;
++    settled(&mut a, req, who).await;
++    assert_eq!(count(&mut a, "SELECT count(*) FROM messaging.outbox WHERE recipient_id = $1", who).await, before + 1);
++    assert_eq!(count(&mut a, "SELECT count(*) FROM intake.request_job WHERE conversation_id = $1", req).await, 0);
++}
