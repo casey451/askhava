@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-03T06:15:44Z by runner 4a9ce9b82ef5 (actions).
+Updated 2026-12-03T06:20:28Z by runner 4a9ce9b82ef5 (actions).
 
-**Building: T749 in progress since 05:34Z; 768 of 922 done; week 86% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 06:20Z; 768 of 922 done; week 86% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 768 of 922 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T749 claimed 05:34Z, lease until 09:15Z
+- **Lane:** idle since 06:20Z (no task in progress)
 - **Week:** 86% used, 22.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:15Z, 0 min before this update
+- **Last run:** 06:15Z, 4 min before this update
 - **Keeper:** last ran 06:04Z, next wake 08:49Z
 
 ## Needs attention
@@ -33,6 +33,7 @@ Updated 2026-12-03T06:15:44Z by runner 4a9ce9b82ef5 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T749 | messaging: the unused `business_pick_waiting` text template  | QUEUED | 2 | 46 min | 06:20Z | runner smoke red on 4a9ce9b82ef5 (bash scripts/smoke.sh, D-3530): / running 13 tests / test td_pick_36_the_code_page_doe |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 4 | 4 min | 05:31Z | PLAN GAP: app/picks/src/handlers.rs:107-110 and app/picks/src/reminder_run.rs:189-191: the original pick email (template |
 | T870 | server and portals: her data download includes the conversat | done | 1 | 64 min | 04:30Z |  |
 | T964 | Harness: conditional post-intent Confirm fault | done | 1 | 54 min | 03:36Z |  |
@@ -115,7 +116,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T749 (lease until 2026-12-03T09:15:44Z)
 
 ## Last usage reading
-- {"task": "T222", "at": "2026-12-03T05:31:54Z", "input_tokens": 100, "output_tokens": 15925, "cache_read_input_tokens": 2721864, "cache_creation_input_tokens": 134299}
+- {"task": "T749", "at": "2026-12-03T06:20:27Z", "output_tokens": 10433, "cache_creation_input_tokens": 61840, "input_tokens": 57, "cache_read_input_tokens": 696109}
