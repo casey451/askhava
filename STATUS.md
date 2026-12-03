@@ -1,27 +1,27 @@
 # Ask Hava build status
 
-Updated 2026-12-03T08:36:02Z by runner 9bb6fc6c37ce (actions).
+Updated 2026-12-03T08:42:12Z by runner a09979a5163c (actions).
 
-**Building: T874 in progress since 08:07Z; 769 of 922 done; week 87% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T874 in progress since 08:07Z; 770 of 922 done; week 87% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 769 of 922 build tasks (owner gates not counted)
+- **Tasks done:** 770 of 922 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T874 claimed 08:07Z, lease until 11:32Z
 - **Week:** 87% used, 17.6M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 08:35Z, 0 min before this update
+- **Last run:** 08:36Z, 5 min before this update
 - **Keeper:** last ran 08:36Z, next wake 11:35Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 13 problem(s) on tasks still to run (+391 on DONE tasks); first: T704: stored context_pct 33% but it measures 37%; regenerate
+- Strict plan check red: 13 problem(s) on tasks still to run (+392 on DONE tasks); first: T704: stored context_pct 33% but it measures 37%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T966 | Sentinel Rust router panic, log/Sentry and AI transport proo | MERGE_PENDING | 2 | 75 min | 08:34Z | Reviewer 2 (head b96bd52c36980bcf2de7e2b2425d654c391cc1fc) FINDINGS: app/server/tests/sentinel.rs:198-206 passes sentry_ |
 | T897 | runner (harness): rule (b) proves a worker's quiet commit fr | MERGE_PENDING | 1 | 74 min | 07:45Z |  |
-| T896 | payments: the payment timer re-checks its due time, the paus | MERGE_PENDING | 1 | 67 min | 07:38Z |  |
+| T896 | payments: the payment timer re-checks its due time, the paus | done | 1 | 67 min | 07:38Z |  |
 | T924 | intake, privacy and core: CR-VAULT phone-in-address, release | done | 5 | 49 min | 07:19Z | Reviewer after the findings round (head d71765991e4223d24b055c7f97183e4f756eb347) still found: phone_shaped (app/privacy |
 | T966 | Sentinel Rust router panic, log/Sentry and AI transport proo | QUEUED | 1 | 41 min | 07:14Z |  |
 | T749 | messaging: the unused `business_pick_waiting` text template  | QUEUED | 2 | 46 min | 06:20Z | runner smoke red on 4a9ce9b82ef5 (bash scripts/smoke.sh, D-3530): / running 13 tests / test td_pick_36_the_code_page_doe |
@@ -60,7 +60,7 @@ Updated 2026-12-03T08:36:02Z by runner 9bb6fc6c37ce (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
-**Tasks merged (throughput only):** 769 of 922
+**Tasks merged (throughput only):** 770 of 922
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -96,7 +96,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 412 of 458 done
+- stage 5: 413 of 458 done
 - stage 6: 0 of 112 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
