@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-03T02:41:02Z by runner 8d0d8d05eaae (actions).
+Updated 2026-12-03T02:41:51Z by runner 42a351ba7ba8 (actions).
 
 **Building: T963 in progress since 02:40Z; 763 of 920 done; week 85% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 763 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T963 claimed 02:40Z, lease until 05:40Z; lane 4: T955 claimed 02:07Z, lease until 05:23Z
-- **Week:** 85% used, 22.1M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:35Z, 5 min before this update
+- **Lane:** lane 1: T963 claimed 02:40Z, lease until 05:40Z; lane 3: T964 claimed 02:41Z, lease until 05:41Z; lane 4: T955 claimed 02:07Z, lease until 05:23Z
+- **Week:** 85% used, 20.6M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
+- **Last run:** 02:41Z, 0 min before this update
 - **Keeper:** last ran 02:22Z, next wake 02:42Z
 
 ## Needs attention
@@ -26,7 +26,7 @@ Updated 2026-12-03T02:41:02Z by runner 8d0d8d05eaae (actions).
 (b) a4ef922a96d0 T924: CR-VAULT phone-in-address, release grant and request-ID fixes (D-6194, D-6385): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 13 problem(s) on tasks still to run (+389 on DONE tasks); first: T704: stored context_pct 33% but it measures 37%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+387 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -97,7 +97,7 @@ Updated 2026-12-03T02:41:02Z by runner 8d0d8d05eaae (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-03T02:22:00Z (week)): week: 171.9M used, 22.1M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-18T06:38:40Z.
+- Pacing (session_reading 2026-12-03T02:22:00Z (week)): week: 173.4M used, 20.6M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-18T05:31:25Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -113,6 +113,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T963 (lease until 2026-12-03T05:40:31Z)
+- lane 3: T964 (lease until 2026-12-03T05:41:27Z)
 - lane 4: T955 (lease until 2026-12-03T05:23:38Z)
 
 ## Last usage reading

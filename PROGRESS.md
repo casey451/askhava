@@ -13593,3 +13593,4 @@
 - 2026-12-03T02:35:05Z runner 8d0d8d05eaae (actions): {"T873": "MERGE_PENDING -> DONE"}
 - 2026-12-03T02:40:49Z runner 8d0d8d05eaae (actions): {"T963": "QUEUED -> IN_PROGRESS"}; T963 estimated 1.6M tokens (calibrated); week has 22.1M left (no five-hour budget, D-3056) after 1.9M still running in another lane (session_reading 2026-12-03T02:22:00Z (week)); claimed
 - 2026-12-03T02:41:02Z runner 8d0d8d05eaae (actions): {}
+- 2026-12-03T02:41:51Z runner 42a351ba7ba8 (actions): {"T964": "QUEUED -> IN_PROGRESS"}; T964 estimated 1.7M tokens (calibrated); week has 20.6M left (no five-hour budget, D-3056) after 3.4M still running in another lane (session_reading 2026-12-03T02:22:00Z (week)); claimed
