@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-03T07:19:57Z by runner a68fe9b8728e (actions).
+Updated 2026-12-03T07:20:13Z by runner a68fe9b8728e (actions).
 
-**Building: T924 in progress since 06:30Z; 768 of 922 done; week 87% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T896 in progress since 06:30Z; 768 of 922 done; week 87% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 768 of 922 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T924 claimed 06:30Z, lease until 10:17Z; lane 2: T896 claimed 06:30Z, lease until 10:03Z; lane 4: T897 claimed 06:31Z, lease until 10:08Z; lane 5: T966 claimed 07:18Z, lease until 10:18Z
+- **Lane:** lane 2: T896 claimed 06:30Z, lease until 10:03Z; lane 4: T897 claimed 06:31Z, lease until 10:08Z; lane 5: T966 claimed 07:18Z, lease until 10:18Z
 - **Week:** 87% used, 17.7M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 07:19Z, 0 min before this update
 - **Keeper:** last ran 07:16Z, next wake 07:36Z
@@ -19,6 +19,7 @@ Updated 2026-12-03T07:19:57Z by runner a68fe9b8728e (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T924 | intake, privacy and core: CR-VAULT phone-in-address, release | MERGE_PENDING | 5 | 49 min | 07:19Z | Reviewer after the findings round (head d71765991e4223d24b055c7f97183e4f756eb347) still found: phone_shaped (app/privacy |
 | T966 | Sentinel Rust router panic, log/Sentry and AI transport proo | QUEUED | 1 | 41 min | 07:14Z | Reviewer 2 (head b96bd52c36980bcf2de7e2b2425d654c391cc1fc) FINDINGS: app/server/tests/sentinel.rs:198-206 passes sentry_ |
 | T749 | messaging: the unused `business_pick_waiting` text template  | QUEUED | 2 | 46 min | 06:20Z | runner smoke red on 4a9ce9b82ef5 (bash scripts/smoke.sh, D-3530): / running 13 tests / test td_pick_36_the_code_page_doe |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 4 | 4 min | 05:31Z | PLAN GAP: app/picks/src/handlers.rs:107-110 and app/picks/src/reminder_run.rs:189-191: the original pick email (template |
@@ -31,7 +32,7 @@ Updated 2026-12-03T07:19:57Z by runner a68fe9b8728e (actions).
 | T873 | intake: transport-neutral page variants of the timing, night | done | 2 | 69 min | 01:57Z | T873: built and committed (317763ae58 on 90a4fb4e70): migration 0219 warned_by, page variants in service.rs, consent gua |
 | T955 | E2e harness: shared positive-first journey evidence and fake | QUEUED | 2 | 35 min | 01:41Z |  |
 | T955 | E2e harness: shared positive-first journey evidence and fake | QUEUED | 1 | 1 min | 00:59Z |  |
-| T924 | intake, privacy and core: CR-VAULT phone-in-address, release | BLOCKED | 4 | 19 min | 00:57Z | Reviewer after the findings round (head d71765991e4223d24b055c7f97183e4f756eb347) still found: phone_shaped (app/privacy |
+| T924 | intake, privacy and core: CR-VAULT phone-in-address, release | BLOCKED | 4 | 19 min | 00:57Z |  |
 | T850 | e2e: clock-aware seed options in `keyed.ts` and `j2.ts`, old | done | 1 | 49 min | 23:48Z |  |
 | T936 | portals: CR-PORTALS P02, a Confirm code is checked against a | done | 1 | 2 h 3 min | 23:43Z |  |
 | T880 | harness: the vault-reader scan covers T862's two conversatio | done | 1 | 39 min | 23:38Z |  |
@@ -100,10 +101,10 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T924 (lease until 2026-12-03T10:17:32Z)
+- nothing
 - lane 2: T896 (lease until 2026-12-03T10:03:23Z)
 - lane 4: T897 (lease until 2026-12-03T10:08:09Z)
 - lane 5: T966 (lease until 2026-12-03T10:18:42Z)
 
 ## Last usage reading
-- {"task": "T966", "at": "2026-12-03T07:14:33Z", "cache_read_input_tokens": 2095368, "input_tokens": 123, "output_tokens": 23411, "cache_creation_input_tokens": 143854}
+- {"task": "T924", "at": "2026-12-03T07:19:55Z", "input_tokens": 45, "cache_read_input_tokens": 868713, "cache_creation_input_tokens": 84327, "output_tokens": 12533}
