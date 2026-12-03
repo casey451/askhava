@@ -1,17 +1,29 @@
 # Ask Hava build status
 
-Updated 2026-12-03T00:57:45Z by runner 3483af315b37 (actions).
+Updated 2026-12-03T00:57:56Z by runner 3483af315b37 (actions).
 
 **Building: T873 in progress since 00:48Z; 761 of 920 done; week 84% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 761 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T873 claimed 00:48Z, lease until 03:49Z; lane 2: T924 claimed 00:37Z, lease until 03:53Z
+- **Lane:** lane 1: T873 claimed 00:48Z, lease until 03:49Z
 - **Week:** 84% used, 25.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:56Z, 0 min before this update
+- **Last run:** 00:56Z, 1 min before this update
 - **Keeper:** last ran 00:00Z, next wake 00:20Z
 
 ## Needs attention
+- BLOCKED T924: review_missing on 3483af315b37 (D-3728): not proven reviewed or worker-made
+(b) 1e33c3e38072 Merge main into claude/task/T924-vault-release-phone-and-grant-fixes (runner update merge, D-620): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it
+(b) 46747774fa66 T924: phone_shaped reads the scrubber's normalized text, figure dash joins (D-6388): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it
+(b) a1b38872ca52 Merge main into claude/task/T924-vault-release-phone-and-grant-fixes for the next attempt (D-583): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it
+(b) d71765991e42 T924: phone_shaped joins on Unicode whitespace and dashes; comma residual logged (D-6387): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it
+(b) 7608aaf7367e T924: phone_shaped flags 7+ digit groups, any 10-digit split and / _ joiners (D-6386): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it
+(b) 8c65828f77ff Merge main into claude/task/T924-vault-release-phone-and-grant-fixes for the next attempt (D-583): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it
+(b) d3b94b6662d4 T924: phone_shaped catches ddd-dddd anywhere, unit plus ZIP+4 kept (D-6385): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it
+(b) d1ebef212447 T924: trim the intake guide under 5,500 bytes, details moved to NOTES (D-5080): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it
+(b) a73f80f743ed T924: intake guard as a NOTES test line, guide stays under its cap (D-5080, D-6385): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it
+(b) e99ecd2615be T924: keep the prompt's cited source lines in place (D-6385): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it
+(b) a4ef922a96d0 T924: CR-VAULT phone-in-address, release grant and request-ID fixes (D-6194, D-6385): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - Strict plan check red: 9 problem(s) on tasks still to run (+386 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
@@ -19,6 +31,7 @@ Updated 2026-12-03T00:57:45Z by runner 3483af315b37 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T924 | intake, privacy and core: CR-VAULT phone-in-address, release | BLOCKED | 4 | 19 min | 00:57Z | Reviewer after the findings round (head d71765991e4223d24b055c7f97183e4f756eb347) still found: phone_shaped (app/privacy |
 | T850 | e2e: clock-aware seed options in `keyed.ts` and `j2.ts`, old | done | 1 | 49 min | 23:48Z |  |
 | T936 | portals: CR-PORTALS P02, a Confirm code is checked against a | MERGE_PENDING | 1 | 2 h 3 min | 23:43Z |  |
 | T880 | harness: the vault-reader scan covers T862's two conversatio | done | 1 | 39 min | 23:38Z |  |
@@ -30,7 +43,7 @@ Updated 2026-12-03T00:57:45Z by runner 3483af315b37 (actions).
 | T935 | intake and portals: CR-PORTALS P01, a photo yes/remove answe | done | 1 | 90 min | 19:00Z |  |
 | T877 | privacy: the update address can come from the web chat (sour | QUEUED | 2 | 37 min | 18:48Z |  |
 | T877 | privacy: the update address can come from the web chat (sour | check_failed | 1 | 67 min | 16:42Z |  |
-| T924 | intake, privacy and core: CR-VAULT phone-in-address, release | check_failed | 3 | 49 min | 16:19Z | Reviewer after the findings round (head d71765991e4223d24b055c7f97183e4f756eb347) still found: phone_shaped (app/privacy |
+| T924 | intake, privacy and core: CR-VAULT phone-in-address, release | check_failed | 3 | 49 min | 16:19Z |  |
 | T924 | intake, privacy and core: CR-VAULT phone-in-address, release | QUEUED | 2 | 52 min | 14:59Z |  |
 | T926 | privacy and ai: CR-VAULT scrub known-name, ScrubbedText Debu | done | 1 | 86 min | 14:49Z |  |
 | T924 | intake, privacy and core: CR-VAULT phone-in-address, release | QUEUED | 1 | 46 min | 13:54Z |  |
@@ -102,7 +115,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T873 (lease until 2026-12-03T03:49:50Z)
-- lane 2: T924 (lease until 2026-12-03T03:53:15Z)
 
 ## Last usage reading
-- {"task": "T850", "at": "2026-12-02T23:48:13Z", "cache_read_input_tokens": 1685178, "cache_creation_input_tokens": 91744, "input_tokens": 86, "output_tokens": 16729}
+- {"task": "T924", "at": "2026-12-03T00:57:02Z", "input_tokens": 79, "output_tokens": 14517, "cache_read_input_tokens": 1525418, "cache_creation_input_tokens": 105292}
