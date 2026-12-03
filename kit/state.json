@@ -136345,7 +136345,7 @@
     "T922",
     "T862"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 4,
    "slug": "vault-release-phone-and-grant-fixes",
    "type": "build",
@@ -136375,7 +136375,7 @@
      "note": "review; done: read diff and spec; next: run tests; tests: not run; turns: 12"
     }
    ],
-   "last_failure": "Reviewer after the findings round (head d71765991e4223d24b055c7f97183e4f756eb347) still found: phone_shaped (app/privacy/src/models.rs:403-411) treats only ASCII 0-9 as digits, so a callback number in non-ASCII digits or joined by invisible format characters is not flagged: \"Zelda 12 Test St \u0669\u0662\u0668-\u0665\u0665\u0665-\u0660\u0661\u0664\u0662\" (Arabic-Indic), \"Zelda 12 Test St \uff19\uff12\uff18-\uff15\uff15\uff15-\uff10\uff11\uff14\uff12\" (fullwidth), \"Zelda 12 Test St 928\\u{200B}555\\u{200B}0142\" (zero-width space) all return false. Suggested fix: run the digit-group logic on crate::scrub::normalize(text) (NFKC, drops Cf chars, maps Arabic-Indic/Devanagari digits) and add those cases to the must-flag list in v03_phone_shaped_boundaries. Lesser: U+2012 figure dash is neither a joiner nor mapped by the scrubber; add it or log it next to the comma residual in D-6387. Everything else verified OK (V10, V11, 50 tests pass).\nREVIEW-VERDICT: FINDINGS\nre-queued after plan fix D-6426: Third head passed review; merge train failed only on the yanked pin-project-lite crate (fixed by D-6412). Keep the reviewed head, merge main, rerun checks and review.",
+   "last_failure": "Reviewer after the findings round (head d71765991e4223d24b055c7f97183e4f756eb347) still found: phone_shaped (app/privacy/src/models.rs:403-411) treats only ASCII 0-9 as digits, so a callback number in non-ASCII digits or joined by invisible format characters is not flagged: \"Zelda 12 Test St \u0669\u0662\u0668-\u0665\u0665\u0665-\u0660\u0661\u0664\u0662\" (Arabic-Indic), \"Zelda 12 Test St \uff19\uff12\uff18-\uff15\uff15\uff15-\uff10\uff11\uff14\uff12\" (fullwidth), \"Zelda 12 Test St 928\\u{200B}555\\u{200B}0142\" (zero-width space) all return false. Suggested fix: run the digit-group logic on crate::scrub::normalize(text) (NFKC, drops Cf chars, maps Arabic-Indic/Devanagari digits) and add those cases to the must-flag list in v03_phone_shaped_boundaries. Lesser: U+2012 figure dash is neither a joiner nor mapped by the scrubber; add it or log it next to the comma residual in D-6387. Everything else verified OK (V10, V11, 50 tests pass).\nREVIEW-VERDICT: FINDINGS\nre-queued after plan fix D-6426: Third head passed review; merge train failed only on the yanked pin-project-lite crate (fixed by D-6412). Keep the reviewed head, merge main, rerun checks and review.\nre-queued after plan fix D-6470: D-6470: plan fix merged in #1738",
    "history": [
     {
      "attempt": 1,
@@ -136542,7 +136542,7 @@
    "update_waiting_since": null,
    "update_push_failures": null,
    "merge_turn_since": "2026-12-02T16:31:22Z",
-   "reason": "review_missing on 3483af315b37 (D-3728): not proven reviewed or worker-made\n(b) 1e33c3e38072 Merge main into claude/task/T924-vault-release-phone-and-grant-fixes (runner update merge, D-620): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it\n(b) 46747774fa66 T924: phone_shaped reads the scrubber's normalized text, figure dash joins (D-6388): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it\n(b) a1b38872ca52 Merge main into claude/task/T924-vault-release-phone-and-grant-fixes for the next attempt (D-583): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it\n(b) d71765991e42 T924: phone_shaped joins on Unicode whitespace and dashes; comma residual logged (D-6387): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it\n(b) 7608aaf7367e T924: phone_shaped flags 7+ digit groups, any 10-digit split and / _ joiners (D-6386): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it\n(b) 8c65828f77ff Merge main into claude/task/T924-vault-release-phone-and-grant-fixes for the next attempt (D-583): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it\n(b) d3b94b6662d4 T924: phone_shaped catches ddd-dddd anywhere, unit plus ZIP+4 kept (D-6385): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it\n(b) d1ebef212447 T924: trim the intake guide under 5,500 bytes, details moved to NOTES (D-5080): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it\n(b) a73f80f743ed T924: intake guard as a NOTES test line, guide stays under its cap (D-5080, D-6385): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it\n(b) e99ecd2615be T924: keep the prompt's cited source lines in place (D-6385): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it\n(b) a4ef922a96d0 T924: CR-VAULT phone-in-address, release grant and request-ID fixes (D-6194, D-6385): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it",
+   "reason": null,
    "requeues": [
     {
      "at": "2026-12-02T23:30:20Z",
@@ -136556,6 +136556,19 @@
      "plan_head": "226e19a78370db3f46e98632b4a59927e511770f",
      "plan_then": "4d53f8424c764d3ece0e83534df42305c8086da20001fdb2567855b46632d09c",
      "plan_now": "ad3c13a5ee12e253394122eaaa02f4337a0467270b0d04f399b4a3bde086322f"
+    },
+    {
+     "at": "2026-12-03T06:22:52Z",
+     "reason": "D-6470: plan fix merged in #1738",
+     "by": "manual-b910e564ac88",
+     "was": "review_missing on 3483af315b37 (D-3728): not proven reviewed or worker-made\n(b) 1e33c3e38072 Merge main into claude/task/T924-vault-release-phone-and-grant-fixes (runner update merge, D-620): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it\n(b) 46747774fa66 T924: phone_shaped reads the scrubber's normalized text, figure dash joins (D-6388): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it\n(b) a1b38872ca52 Merge main into claude/task/T924-vault-release-phone-and-grant-fixes for the next attempt (D-583): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it\n(b) d71765991e42 T924: phone_shaped joins on Unicode whitespace and dashes; comma residual logged (D-6387): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it\n(b) 7608aaf7367e T924: phone_shaped flags 7+ digit groups, any 10-digit split and / _ joiners (D-6386): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it\n(b) 8c65828f77ff Merge main into claude/task/T924-vault-release-phone-and-grant-fixes for the next attempt (D-583): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it\n(b) d3b94b6662d4 T924: phone_shaped catches ddd-dddd anywhere, unit plus ZIP+4 kept (D-6385): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it\n(b) d1ebef212447 T924: trim the intake guide under 5,500 bytes, details moved to NOTES (D-5080): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it\n(b) a73f80f743ed T924: intake guard as a NOTES test line, guide stays under its cap (D-5080, D-6385): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it\n(b) e99ecd2615be T924: keep the prompt's cited source lines in place (D-6385): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it\n(b) a4ef922a96d0 T924: CR-VAULT phone-in-address, release grant and request-ID fixes (D-6194, D-6385): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it",
+     "attempts": 4,
+     "plan_fix": "D-6470",
+     "plan_since": "2026-12-03T00:37:11Z",
+     "plan_base": "b6265d8061b7efaf9bc5c2a770f3892f974c3599",
+     "plan_head": "14ce39b5d0cad54fc40c91260a5421e6ed849db1",
+     "plan_then": "ad3c13a5ee12e253394122eaaa02f4337a0467270b0d04f399b4a3bde086322f",
+     "plan_now": "e6be1fc237a7f196769a97d2fbaca23a05ea023a831aee4acafef1357c73a753"
     }
    ],
    "lane": "2",
@@ -151339,7 +151352,7 @@
    }
   }
  },
- "updated_at": "2026-12-03T06:21:25Z",
+ "updated_at": "2026-12-03T06:22:52Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -151437,8 +151450,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "d85a273fc7e09a27ed10067dfa674186519c726b",
- "starter": "actions",
+ "runner_sha": "14ce39b5d0cad54fc40c91260a5421e6ed849db1",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "9bbdea037ffa1040eb7fdc64d51b09ea0cb73cbd",
