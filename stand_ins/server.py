@@ -29,7 +29,11 @@ closes with no answer), `stripe_detach` `fail` (every card detach answers Stripe
 `api_error`, D-4749), `ai` `529` (a `/anthropic/v1/messages` request without its own
 `x-stand-in-fault` header answers as if it carried `529`), and `null` clears one; DELETE clears
 all, GET shows them. A faulted request stores nothing; control routes, Verify, Resend and Lob
-never fail. It binds to 127.0.0.1 only and holds fake data only.
+never fail. `/_stand_in/stripe/confirm_fault` (POST `payment_intent`, `fault` `unavailable`;
+DELETE `?payment_intent=`) answers 503 to Confirm of that one created intent only, recording the
+attempt first; `/_stand_in/stripe/confirm_attempts?payment_intent=` lists its Confirm attempts as
+key digests and outcomes, never keys or secrets (D-6333, D-6341, D-6479).
+It binds to 127.0.0.1 only and holds fake data only.
 
 Usage: python3 -m stand_ins.server [--port 4010]; `--port 0` binds a free port, and the
 "listening" line names the port actually bound, so a test can start it without a port race.
@@ -349,6 +353,29 @@ def control_faults(s: StandIns, req: Request, m: re.Match[str]) -> Out:
     return 200, {"faults": dict(s.faults)}, {}
 
 
+def control_confirm_fault(s: StandIns, req: Request, m: re.Match[str]) -> Out:
+    """D-6333: loopback-only fault for Confirm of one already-persisted intent."""
+    body = req.json() if req.method == "POST" else req.query
+    intent = body.get("payment_intent")
+    if not isinstance(intent, str) or not s.stripe.is_payment_intent(intent):
+        return 404, {"error": "unknown payment intent"}, {}
+    if req.method == "POST":
+        if body.get("fault") != "unavailable":
+            return 400, {"error": "unsupported confirm fault"}, {}
+        s.stripe.confirm_faults.add(intent)
+    else:
+        s.stripe.confirm_faults.discard(intent)
+    return 200, {"payment_intent": intent, "armed": intent in s.stripe.confirm_faults}, {}
+
+
+def control_confirm_attempts(s: StandIns, req: Request, m: re.Match[str]) -> Out:
+    """D-6341: digest-only evidence for the requested fake intent."""
+    intent = req.query.get("payment_intent", "")
+    if not s.stripe.is_payment_intent(intent):
+        return 404, {"error": "unknown payment intent"}, {}
+    return 200, {"attempts": list(s.stripe.confirm_attempts.get(intent, []))}, {}
+
+
 def stripe_fault(s: StandIns, req: Request) -> Out | None:
     """A sticky `stripe` fault for any `/stripe/v1/` request: a 503 or a dropped connection (D-3940)."""
     fault = s.faults.get("stripe") if req.path.startswith("/stripe/v1/") else None
@@ -485,6 +512,8 @@ ROUTES: list[tuple[str, re.Pattern[str], Handler]] = [
         ("POST", r"/_stand_in/lob/advance", control_lob_advance),
         ("POST", r"/_stand_in/lob/webhooks", control_lob_webhooks),
         ("GET|POST|DELETE", r"/_stand_in/faults", control_faults),
+        ("POST|DELETE", r"/_stand_in/stripe/confirm_fault", control_confirm_fault),
+        ("GET", r"/_stand_in/stripe/confirm_attempts", control_confirm_attempts),
         ("POST", r"/stripe/v1/(?P<kind>customers|setup_intents|payment_intents|refunds)", stripe_create),
         ("POST", PI + r"/(?P<step>confirm|stand_in_authenticate)", stripe_intent_step),
         ("GET", r"/stripe/v1/(payment_intents|setup_intents|customers|refunds)/(?P<id>\w+)", stripe_fetch),
