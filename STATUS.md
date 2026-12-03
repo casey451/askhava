@@ -1,17 +1,18 @@
 # Ask Hava build status
 
-Updated 2026-12-03T03:14:09Z by runner eb22ae08945d (actions).
+Updated 2026-12-03T03:15:47Z by runner eb22ae08945d (actions).
 
 **Building: T963 in progress since 02:40Z; 764 of 920 done; week 85% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 764 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T963 claimed 02:40Z, lease until 05:57Z; lane 3: T964 claimed 02:41Z, lease until 05:58Z; lane 4: T851 claimed 03:12Z, lease until 06:14Z
+- **Lane:** lane 1: T963 claimed 02:40Z, lease until 05:57Z; lane 3: T964 claimed 02:41Z, lease until 05:58Z
 - **Week:** 85% used, 20.7M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:13Z, 0 min before this update
+- **Last run:** 03:14Z, 1 min before this update
 - **Keeper:** last ran 02:56Z, next wake 05:57Z
 
 ## Needs attention
+- BLOCKED T851: plan gap reported: PLAN GAP: app/picks/src/handlers.rs:109 and app/messaging/templates/en.json:352 — the original pick email has no Confirm action link (pick_notice carries only {job, window, cant_take}; business_notices.rs:368/398-404 adds no /b/a/confirm link; mint_action_link Confirm is minted only in the open-cards digest, lib.rs:2008). T851 cannot drive "Confirm signed out from the email" without a minted token (D-6333 Q2). Reviewer confirmed; no task owns the fix. Needs a narrow stage-5 predecessor adding a member-specific Confirm link to pick_notice/pick_notice_emergency (both languages).; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T851 --plan-fix D-### --reason "..."` (D-2859)
 - BLOCKED T924: review_missing on 3483af315b37 (D-3728): not proven reviewed or worker-made
 (b) 1e33c3e38072 Merge main into claude/task/T924-vault-release-phone-and-grant-fixes (runner update merge, D-620): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it
 (b) 46747774fa66 T924: phone_shaped reads the scrubber's normalized text, figure dash joins (D-6388): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it
@@ -31,6 +32,7 @@ Updated 2026-12-03T03:14:09Z by runner eb22ae08945d (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 1 | 3 min | 03:15Z | PLAN GAP: app/picks/src/handlers.rs:109 and app/messaging/templates/en.json:352 — the original pick email has no Confirm |
 | T955 | E2e harness: shared positive-first journey evidence and fake | done | 3 | 37 min | 02:45Z | Reviewer 2 on head 1c8e9acc29ea773e3f7281fc0a4357ce7a1861eb: FINDINGS. tests/e2e/journey_proof.ts:76-81 phoneForms() cov |
 | T957 | Licensing: preserve full state-record subclass names | MERGE_PENDING | 1 | 61 min | 02:09Z |  |
 | T873 | intake: transport-neutral page variants of the timing, night | done | 2 | 69 min | 01:57Z | T873: built and committed (317763ae58 on 90a4fb4e70): migration 0219 warned_by, page variants in service.rs, consent gua |
@@ -114,7 +116,6 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T963 (lease until 2026-12-03T05:57:28Z)
 - lane 3: T964 (lease until 2026-12-03T05:58:06Z)
-- lane 4: T851 (lease until 2026-12-03T06:14:09Z)
 
 ## Last usage reading
-- {"task": "T955", "at": "2026-12-03T02:45:46Z", "cache_creation_input_tokens": 78857, "output_tokens": 12336, "input_tokens": 61, "cache_read_input_tokens": 1195070}
+- {"task": "T851", "at": "2026-12-03T03:15:47Z", "cache_creation_input_tokens": 109668, "cache_read_input_tokens": 1389599, "input_tokens": 73, "output_tokens": 13163}
