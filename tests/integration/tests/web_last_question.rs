@@ -544,6 +544,510 @@ async fn concurrent_final_question_has_one_winner(pool: PgPool) {
     assert_eq!(outbox(&mut a).await, before);
 }
 
+/// INT-027, INT-038, D-6464: missing requests, missing sessions and closed requests stay inert.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn direct_reask_and_stop_early_returns(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (request, session, contact) = web(&mut db, 21).await;
+    let missing = Uuid::new_v4();
+    let msg = text_in(contact, "I'm 13");
+    let before = outbox(&mut db).await;
+    for target in [request, missing] {
+        assert!(
+            ask_name_address_for_page(&mut db, session, &msg, target, true)
+                .await
+                .expect("no area or request")
+                .is_none()
+        );
+    }
+    assert!(matches!(
+        stop_if_under_18_for_page(&mut db, session, &msg, missing, true).await,
+        Err(IntakeError::UnknownRequest)
+    ));
+    area_done(&mut db, request, contact).await;
+    assert!(matches!(
+        ask_name_address_for_page(&mut db, missing, &msg, request, true).await,
+        Err(IntakeError::UnknownRequest)
+    ));
+    assert!(matches!(
+        stop_if_under_18_for_page(&mut db, missing, &msg, request, true).await,
+        Err(IntakeError::UnknownRequest)
+    ));
+    assert_eq!(markers(&mut db, request).await, 0);
+    let stop = stop_if_under_18_for_page(&mut db, session, &msg, request, true)
+        .await
+        .expect("close without job")
+        .expect("stop");
+    assert_eq!(stop.0, AgeStop::Under18);
+    assert_eq!(stop.1.expect("page").template, UNDER_18_TEMPLATE);
+    assert!(
+        stop_if_under_18_for_page(&mut db, session, &msg, request, true)
+            .await
+            .expect("already closed")
+            .is_none()
+    );
+    assert!(
+        ask_name_address_for_page(&mut db, session, &msg, request, true)
+            .await
+            .expect("closed request")
+            .is_none()
+    );
+    let audits: i64 = sqlx::query_scalar("SELECT count(*) FROM ops.audit_log WHERE subject_id = $1 AND action = 'intake.under_18_closed'")
+        .bind(request).fetch_one(&mut *db).await.expect("audit");
+    assert_eq!(audits, 1);
+    assert_eq!(markers(&mut db, request).await, 0);
+    assert_eq!(outbox(&mut db).await, before);
+}
+
+/// Execute fixture-only DDL; clear prepared statements after a schema change.
+async fn fixture_sql(db: &mut PgConnection, sql: &str) {
+    sqlx::raw_sql(sqlx::AssertSqlSafe(sql.to_owned()))
+        .execute(&mut *db)
+        .await
+        .expect("fixture DDL");
+    sqlx::Connection::clear_cached_statements(db)
+        .await
+        .expect("clear cache");
+}
+
+/// Hide or restore a column in this isolated database (no production schema change).
+async fn hide_column(db: &mut PgConnection, table: &str, column: &str, hide: bool) {
+    let hidden = format!("t874_hidden_{column}");
+    let (from, to) = if hide {
+        (column, hidden.as_str())
+    } else {
+        (hidden.as_str(), column)
+    };
+    fixture_sql(
+        db,
+        &format!("ALTER TABLE {table} RENAME COLUMN {from} TO {to}"),
+    )
+    .await;
+}
+
+/// INT-038, PRIV-007: failing reads leave the child request and job untouched.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn stop_read_faults_are_atomic(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (request, session, contact) = web(&mut db, 22).await;
+    let (job, before) = asked(&mut db, (request, session, contact)).await;
+    for (table, column, expected) in [
+        ("intake.conversation", "closed_at", IntakeError::Database),
+        ("intake.homeowner", "id", IntakeError::Database),
+        (
+            "intake.consent_record",
+            "web_chat_session",
+            IntakeError::Database,
+        ),
+        ("intake.homeowner", "contact_id", IntakeError::Database),
+        ("intake.intake_answer", "choice", IntakeError::Database),
+        ("jobs.job", "status", IntakeError::Job),
+    ] {
+        hide_column(&mut db, table, column, true).await;
+        let result =
+            stop_if_under_18_for_page(&mut db, session, &child(contact), request, true).await;
+        hide_column(&mut db, table, column, false).await;
+        assert_eq!(result.expect_err(column), expected);
+        assert_intact(&mut db, request, contact, job).await;
+        assert_eq!(outbox(&mut db).await, before);
+    }
+}
+
+/// INT-027, INT-043: a failed read never writes a re-ask marker or queues a text.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn reask_read_faults_are_atomic(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (request, session, contact) = web(&mut db, 23).await;
+    area_done(&mut db, request, contact).await;
+    let before = outbox(&mut db).await;
+    let msg = text_in(contact, "SAFE");
+    for (table, column) in [
+        ("intake.conversation", "closed_at"),
+        ("intake.homeowner", "id"),
+        ("intake.homeowner", "contact_id"),
+        ("intake.property", "created_at"),
+        ("intake.conversation", "first_inbox_id"),
+        ("intake.consent_record", "web_chat_session"),
+    ] {
+        hide_column(&mut db, table, column, true).await;
+        let result = ask_name_address_for_page(&mut db, session, &msg, request, true).await;
+        hide_column(&mut db, table, column, false).await;
+        assert_eq!(result.expect_err(column), IntakeError::Database);
+        assert_eq!(markers(&mut db, request).await, 0);
+        assert_eq!(outbox(&mut db).await, before);
+    }
+    let page = ask_name_address_for_page(&mut db, session, &msg, request, true)
+        .await
+        .expect("recovered")
+        .expect("page");
+    assert_eq!(page.template, NAME_ADDRESS_TEMPLATE);
+    assert_eq!(markers(&mut db, request).await, 1);
+}
+
+/// Install one failing trigger function, as in under_13_purge.rs.
+async fn fail_function(db: &mut PgConnection) {
+    fixture_sql(
+        db,
+        "CREATE FUNCTION public.t874_fail() RETURNS trigger LANGUAGE plpgsql AS \
+        $$ BEGIN RAISE EXCEPTION 'synthetic T874 failure'; END $$",
+    )
+    .await;
+}
+
+/// INT-038, PRIV-007, CALL-010: failed close, move, line-close, audit or commit is atomic.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn stop_write_faults_are_atomic(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (request, session, contact) = web(&mut db, 24).await;
+    let (job, before) = asked(&mut db, (request, session, contact)).await;
+    fail_function(&mut db).await;
+    for (table, spec, expected) in [
+        (
+            "intake.conversation",
+            "BEFORE UPDATE ON intake.conversation FOR EACH ROW",
+            IntakeError::Database,
+        ),
+        (
+            "jobs.status_history",
+            "BEFORE INSERT ON jobs.status_history FOR EACH ROW",
+            IntakeError::Job,
+        ),
+        (
+            "core.task",
+            "BEFORE INSERT ON core.task FOR EACH ROW WHEN (NEW.kind = 'calls.close_line')",
+            IntakeError::Job,
+        ),
+        (
+            "ops.audit_log",
+            "BEFORE INSERT ON ops.audit_log FOR EACH ROW WHEN (NEW.action = 'intake.under_18_closed')",
+            IntakeError::Audit,
+        ),
+        (
+            "intake.conversation",
+            "AFTER UPDATE ON intake.conversation DEFERRABLE INITIALLY DEFERRED FOR EACH ROW",
+            IntakeError::Database,
+        ),
+    ] {
+        let constraint = if spec.starts_with("AFTER") {
+            "CONSTRAINT "
+        } else {
+            ""
+        };
+        fixture_sql(
+            &mut db,
+            &format!(
+                "CREATE {constraint}TRIGGER t874_fault {spec} EXECUTE FUNCTION public.t874_fail()"
+            ),
+        )
+        .await;
+        let result =
+            stop_if_under_18_for_page(&mut db, session, &child(contact), request, true).await;
+        fixture_sql(&mut db, &format!("DROP TRIGGER t874_fault ON {table}")).await;
+        assert_eq!(result.expect_err(spec), expected);
+        assert_intact(&mut db, request, contact, job).await;
+        assert_eq!(outbox(&mut db).await, before);
+    }
+    let result = stop_if_under_18_for_page(&mut db, session, &child(contact), request, true)
+        .await
+        .expect("recovered")
+        .expect("stop");
+    assert_eq!(result.0, AgeStop::Under13);
+    stopped(&mut db, request, job).await;
+    assert_purged(&mut db, request, contact).await;
+}
+
+/// INT-027, INT-043: marker-write and deferred-commit failure cannot consume the ask.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn reask_write_faults_are_atomic(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (request, session, contact) = web(&mut db, 25).await;
+    area_done(&mut db, request, contact).await;
+    let before = outbox(&mut db).await;
+    fail_function(&mut db).await;
+    let msg = text_in(contact, "SAFE");
+    for spec in [
+        "TRIGGER t874_fault BEFORE INSERT ON intake.intake_answer FOR EACH ROW",
+        "CONSTRAINT TRIGGER t874_fault AFTER INSERT ON intake.intake_answer DEFERRABLE INITIALLY DEFERRED FOR EACH ROW",
+    ] {
+        fixture_sql(
+            &mut db,
+            &format!("CREATE {spec} EXECUTE FUNCTION public.t874_fail()"),
+        )
+        .await;
+        let result = ask_name_address_for_page(&mut db, session, &msg, request, true).await;
+        fixture_sql(&mut db, "DROP TRIGGER t874_fault ON intake.intake_answer").await;
+        assert_eq!(result.expect_err(spec), IntakeError::Database);
+        assert_eq!(markers(&mut db, request).await, 0);
+        assert_eq!(outbox(&mut db).await, before);
+    }
+    assert_eq!(
+        ask_name_address_for_page(&mut db, session, &msg, request, true)
+            .await
+            .expect("retry")
+            .expect("page")
+            .template,
+        NAME_ADDRESS_TEMPLATE
+    );
+    assert_eq!(markers(&mut db, request).await, 1);
+}
+
+/// INT-038, CON-021: a real outbox failure is not mistaken for a consent refusal.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn text_sink_failure_rolls_back_stop_and_reask(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (request, session, contact) = web(&mut db, 26).await;
+    let (job, before) = asked(&mut db, (request, session, contact)).await;
+    fail_function(&mut db).await;
+    fixture_sql(&mut db, "CREATE TRIGGER t874_fault BEFORE INSERT ON messaging.outbox FOR EACH ROW EXECUTE FUNCTION public.t874_fail()").await;
+    let msg = child(contact);
+    assert!(matches!(
+        stop_if_under_18(&mut db, &secret(), &msg, request, true).await,
+        Err(IntakeError::Outbox)
+    ));
+    assert!(matches!(
+        ask_name_address(&mut db, &secret(), &msg, request, true).await,
+        Err(IntakeError::Outbox)
+    ));
+    fixture_sql(&mut db, "DROP TRIGGER t874_fault ON messaging.outbox").await;
+    assert_intact(&mut db, request, contact, job).await;
+    assert_eq!(markers(&mut db, request).await, 1);
+    assert_eq!(outbox(&mut db).await, before);
+    let sent = ask_name_address(&mut db, &secret(), &msg, request, true)
+        .await
+        .expect("retry")
+        .expect("text");
+    assert_eq!(sent.template, NAME_ADDRESS_TEMPLATE);
+    assert_eq!(markers(&mut db, request).await, 2);
+    assert_eq!(outbox(&mut db).await, before + 1);
+}
+
+/// Wait for an exact pair of PostgreSQL backends, not a sleep-based race.
+async fn wait_for_backend(pool: &PgPool, worker: i32, holder: i32) {
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        loop {
+            let blocked: bool = sqlx::query_scalar("SELECT $2 = ANY(pg_blocking_pids($1))")
+                .bind(worker)
+                .bind(holder)
+                .fetch_one(pool)
+                .await
+                .expect("blocking state");
+            if blocked {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("worker never waited on expected lock");
+}
+
+/// Get the backend PID before starting the race.
+async fn backend(db: &mut PgConnection) -> i32 {
+    sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(db)
+        .await
+        .expect("backend")
+}
+
+/// INT-027, INT-038: a close winning the homeowner lock prevents a stale re-ask.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn reask_rechecks_closed_state_after_lock(pool: PgPool) {
+    let mut a = pool.acquire().await.expect("db");
+    let (request, session, contact) = web(&mut a, 27).await;
+    area_done(&mut a, request, contact).await;
+    let before = outbox(&mut a).await;
+    let mut b = pool.acquire().await.expect("worker");
+    let (holder, worker) = (backend(&mut a).await, backend(&mut b).await);
+    let mut tx = sqlx::Connection::begin(&mut *a).await.expect("lock tx");
+    sqlx::query("SELECT h.id FROM intake.homeowner h JOIN intake.conversation c ON c.homeowner_id = h.id WHERE c.id = $1 FOR UPDATE OF h")
+        .bind(request).execute(&mut *tx).await.expect("homeowner lock");
+    let racer = tokio::spawn(async move {
+        ask_name_address_for_page(&mut b, session, &text_in(contact, "SAFE"), request, true).await
+    });
+    wait_for_backend(&pool, worker, holder).await;
+    let closed =
+        stop_if_under_18_for_page(&mut tx, session, &text_in(contact, "I'm 13"), request, true)
+            .await
+            .expect("close")
+            .expect("stop");
+    assert_eq!(closed.0, AgeStop::Under18);
+    tx.commit().await.expect("unlock");
+    assert!(racer.await.expect("worker").expect("recheck").is_none());
+    assert_eq!(markers(&mut a, request).await, 0);
+    assert_eq!(outbox(&mut a).await, before);
+}
+
+/// Count masked-line close tasks for one job.
+async fn line_closes(db: &mut PgConnection, job: Uuid) -> i64 {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM core.task WHERE kind = 'calls.close_line' AND payload->>'job' = $1",
+    )
+    .bind(job.to_string())
+    .fetch_one(db)
+    .await
+    .expect("line tasks")
+}
+
+/// INT-038, CALL-010: an already-final job must not move or queue another line close.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn stop_keeps_final_job(pool: PgPool) {
+    use askhava_jobs::api::{JobStatus, current, move_to};
+    use askhava_ops::api::Actor;
+    let mut db = pool.acquire().await.expect("db");
+    let (request, session, contact) = web(&mut db, 28).await;
+    let (job, before) = asked(&mut db, (request, session, contact)).await;
+    let from = current(&mut db, job).await.expect("job").status;
+    assert!(matches!(
+        move_to(
+            &mut db,
+            job,
+            (from, JobStatus::Cancelled),
+            at(5),
+            Actor::System
+        )
+        .await
+        .expect("cancel"),
+        askhava_core::api::Guarded::Applied(())
+    ));
+    let final_row = current(&mut db, job).await.expect("final");
+    let lines = line_closes(&mut db, job).await;
+    let stop =
+        stop_if_under_18_for_page(&mut db, session, &text_in(contact, "I'm 13"), request, true)
+            .await
+            .expect("stop")
+            .expect("age");
+    assert_eq!(stop.0, AgeStop::Under18);
+    stopped(&mut db, request, job).await;
+    assert_eq!(
+        current(&mut db, job).await.expect("unchanged").version,
+        final_row.version
+    );
+    assert_eq!(line_closes(&mut db, job).await, lines);
+    assert_eq!(outbox(&mut db).await, before);
+}
+
+/// INT-038, CALL-010: a competing job move wins before the guarded cancel can apply.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn stop_does_not_repeat_a_racing_cancel(pool: PgPool) {
+    use askhava_jobs::api::{JobStatus, current, move_to};
+    use askhava_ops::api::Actor;
+    let mut a = pool.acquire().await.expect("db");
+    let (request, session, contact) = web(&mut a, 29).await;
+    let (job, before) = asked(&mut a, (request, session, contact)).await;
+    let old = current(&mut a, job).await.expect("job");
+    let mut b = pool.acquire().await.expect("worker");
+    let (holder, worker) = (backend(&mut a).await, backend(&mut b).await);
+    let mut tx = sqlx::Connection::begin(&mut *a).await.expect("lock tx");
+    sqlx::query("SELECT id FROM jobs.job WHERE id = $1 FOR UPDATE")
+        .bind(job)
+        .execute(&mut *tx)
+        .await
+        .expect("job lock");
+    let racer = tokio::spawn(async move {
+        stop_if_under_18_for_page(&mut b, session, &text_in(contact, "I'm 13"), request, true).await
+    });
+    wait_for_backend(&pool, worker, holder).await;
+    assert!(matches!(
+        move_to(
+            &mut tx,
+            job,
+            (old.status, JobStatus::Cancelled),
+            at(5),
+            Actor::System
+        )
+        .await
+        .expect("winning move"),
+        askhava_core::api::Guarded::Applied(())
+    ));
+    askhava_jobs::api::queue_line_close(
+        &mut tx,
+        job,
+        askhava_jobs::api::LineCloseReason::Cancelled,
+        at(5),
+    )
+    .await
+    .expect("winner's line close");
+    tx.commit().await.expect("unlock");
+    let result = racer.await.expect("worker").expect("stop").expect("age");
+    assert_eq!(result.0, AgeStop::Under18);
+    assert_eq!(result.1.expect("page").template, UNDER_18_TEMPLATE);
+    stopped(&mut a, request, job).await;
+    assert_eq!(
+        current(&mut a, job).await.expect("job").version,
+        old.version + 1
+    );
+    assert_eq!(line_closes(&mut a, job).await, 1);
+    assert_eq!(outbox(&mut a).await, before);
+}
+
+/// INT-027, CON-005, CON-021: no consent cannot produce a text or a name/address marker.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn reask_without_consent_keeps_no_marker(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let contact = Uuid::from_u128(0x874030);
+    // Same deliberately unconsented fixture as guarded_enqueue::no_consent.
+    let home: Uuid = sqlx::query_scalar(
+        "INSERT INTO intake.homeowner (contact_id, created_at) VALUES ($1, now()) RETURNING id",
+    )
+    .bind(contact)
+    .fetch_one(&mut *db)
+    .await
+    .expect("homeowner");
+    let msg = text_in(contact, "SAFE");
+    let request: Uuid = sqlx::query_scalar(
+        "INSERT INTO intake.conversation (homeowner_id, language, first_inbox_id, \
+         consent_template, consent_sent_at, opened_at) \
+         VALUES ($1, 'en', $2, 'consent', now(), now()) RETURNING id",
+    )
+    .bind(home)
+    .bind(msg.inbox_id)
+    .fetch_one(&mut *db)
+    .await
+    .expect("request");
+    area_done(&mut db, request, contact).await;
+    let before = outbox(&mut db).await;
+    assert!(matches!(
+        ask_name_address(&mut db, &secret(), &msg, request, true).await,
+        Err(IntakeError::NoConsent)
+    ));
+    assert_eq!(markers(&mut db, request).await, 0);
+    assert_eq!(outbox(&mut db).await, before);
+}
+
+/// INT-038, D-6464: if the second page lookup fails, even the authorized close rolls back.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn age_page_delivery_failure_rolls_back(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (request, session, contact) = web(&mut db, 31).await;
+    let (job, before) = asked(&mut db, (request, session, contact)).await;
+    // The initial page check occurs before the close. The transactional DDL is rolled back
+    // together with the close; it neither creates nor deletes any consent record.
+    fixture_sql(
+        &mut db,
+        "CREATE FUNCTION public.t874_hide_page() RETURNS trigger LANGUAGE plpgsql AS \
+         $$ BEGIN ALTER TABLE intake.consent_record RENAME COLUMN web_chat_session TO t874_hidden_web_chat_session; RETURN NEW; END $$; \
+         CREATE TRIGGER t874_fault AFTER UPDATE ON intake.conversation FOR EACH ROW \
+         EXECUTE FUNCTION public.t874_hide_page()",
+    )
+    .await;
+    let result = stop_if_under_18_for_page(&mut db, session, &child(contact), request, true).await;
+    fixture_sql(&mut db, "DROP TRIGGER t874_fault ON intake.conversation").await;
+    assert_eq!(
+        result.expect_err("second page lookup"),
+        IntakeError::Database
+    );
+    assert_intact(&mut db, request, contact, job).await;
+    assert_eq!(outbox(&mut db).await, before);
+    let stop = stop_if_under_18_for_page(&mut db, session, &child(contact), request, true)
+        .await
+        .expect("retry after rollback")
+        .expect("stop");
+    assert_eq!(stop.0, AgeStop::Under13);
+    assert_eq!(stop.1.expect("page").template, UNDER_18_TEMPLATE);
+    stopped(&mut db, request, job).await;
+    assert_purged(&mut db, request, contact).await;
+}
+
 /// INT-038: an unknown request is refused and a second stop on a closed request changes nothing.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn page_stop_refuses_unknown_and_closed_requests(pool: PgPool) {
