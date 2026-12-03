@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-03T19:37:08Z by runner 98086ec9c8b7 (actions).
+Updated 2026-12-03T20:21:16Z by runner 7dae7961c54e (actions).
 
-**Idle since 14:54Z; 772 of 923 done; week 0% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 14:54Z; 772 of 923 done; week 1% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 772 of 923 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 14:54Z (no task in progress)
-- **Week:** 0% used, 20.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 19:36Z, 0 min before this update
+- **Week:** 1% used, 20.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 20:21Z, 0 min before this update
 - **Keeper:** last ran 19:37Z, next wake 01:17Z
 
 ## Needs attention
@@ -46,7 +46,6 @@ Updated 2026-12-03T19:37:08Z by runner 98086ec9c8b7 (actions).
 | T956 | Stand-ins (harness): fake Verify email and attempt evidence | done | 1 | 56 min | 21:54Z |  |
 | T864 | intake: web dispatch after the code through ZIP, the replaye | done | 1 | 91 min | 21:27Z |  |
 | T746 | server and portals: the business's Quote page and Confirm pa | done | 1 | 100 min | 20:24Z |  |
-| T877 | privacy: the update address can come from the web chat (sour | done | 3 | 62 min | 20:17Z | review_missing on 21ab5add33ef (D-3728): not proven reviewed or worker-made / (b) 21ab5add33ef Move claude/task/T877-upd |
 
 ### Plan and harness merges on main
 - 18:32Z Harness: re-point the stale sole-word CANCEL mutant after T873 (D-6523) (#1758)
@@ -54,7 +53,7 @@ Updated 2026-12-03T19:37:08Z by runner 98086ec9c8b7 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
-**Tasks merged (throughput only):** 772 of 922
+**Tasks merged (throughput only):** 772 of 923
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
