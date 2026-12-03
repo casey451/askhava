@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-03T07:15:07Z by runner b96bd52c3698 (actions).
+Updated 2026-12-03T07:15:19Z by runner b96bd52c3698 (actions).
 
 **Building: T924 in progress since 06:30Z; 768 of 922 done; week 86% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 768 of 922 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T924 claimed 06:30Z, lease until 09:42Z; lane 2: T896 claimed 06:30Z, lease until 10:03Z; lane 3: T966 claimed 06:32Z, lease until 10:14Z; lane 4: T897 claimed 06:31Z, lease until 10:08Z
+- **Lane:** lane 1: T924 claimed 06:30Z, lease until 09:42Z; lane 2: T896 claimed 06:30Z, lease until 10:03Z; lane 4: T897 claimed 06:31Z, lease until 10:08Z
 - **Week:** 86% used, 19.7M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 07:14Z, 0 min before this update
+- **Last run:** 07:14Z, 1 min before this update
 - **Keeper:** last ran 06:44Z, next wake 09:37Z
 
 ## Needs attention
@@ -19,6 +19,7 @@ Updated 2026-12-03T07:15:07Z by runner b96bd52c3698 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T966 | Sentinel Rust router panic, log/Sentry and AI transport proo | QUEUED | 1 | 41 min | 07:14Z | Reviewer 2 (head b96bd52c36980bcf2de7e2b2425d654c391cc1fc) FINDINGS: app/server/tests/sentinel.rs:198-206 passes sentry_ |
 | T749 | messaging: the unused `business_pick_waiting` text template  | QUEUED | 2 | 46 min | 06:20Z | runner smoke red on 4a9ce9b82ef5 (bash scripts/smoke.sh, D-3530): / running 13 tests / test td_pick_36_the_code_page_doe |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 4 | 4 min | 05:31Z | PLAN GAP: app/picks/src/handlers.rs:107-110 and app/picks/src/reminder_run.rs:189-191: the original pick email (template |
 | T870 | server and portals: her data download includes the conversat | done | 1 | 64 min | 04:30Z |  |
@@ -101,8 +102,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T924 (lease until 2026-12-03T09:42:41Z)
 - lane 2: T896 (lease until 2026-12-03T10:03:23Z)
-- lane 3: T966 (lease until 2026-12-03T10:14:03Z)
 - lane 4: T897 (lease until 2026-12-03T10:08:09Z)
 
 ## Last usage reading
-- {"task": "T749", "at": "2026-12-03T06:20:27Z", "output_tokens": 10433, "cache_creation_input_tokens": 61840, "input_tokens": 57, "cache_read_input_tokens": 696109}
+- {"task": "T966", "at": "2026-12-03T07:14:33Z", "cache_read_input_tokens": 2095368, "input_tokens": 123, "output_tokens": 23411, "cache_creation_input_tokens": 143854}
