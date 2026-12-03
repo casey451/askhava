@@ -1,25 +1,25 @@
 # Ask Hava build status
 
-Updated 2026-12-03T23:46:01Z by runner a9b822a15eb1 (actions).
+Updated 2026-12-03T23:52:13Z by runner 57214ecc7733 (actions).
 
-**Idle since 23:12Z; 773 of 923 done; week 1% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 23:47Z; 774 of 923 done; week 1% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 773 of 923 build tasks (owner gates not counted)
+- **Tasks done:** 774 of 923 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 23:12Z (no task in progress)
+- **Lane:** idle since 23:47Z (no task in progress)
 - **Week:** 1% used, 191.2M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:45Z, 0 min before this update
+- **Last run:** 23:46Z, 5 min before this update
 - **Keeper:** last ran 23:46Z, next wake 05:26Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 14 problem(s) on tasks still to run (+392 on DONE tasks); first: T704: stored context_pct 33% but it measures 37%; regenerate
+- Strict plan check red: 14 problem(s) on tasks still to run (+393 on DONE tasks); first: T704: stored context_pct 33% but it measures 38%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T874 | intake: a page variant of the last question (first name and  | MERGE_PENDING | 3 | 2 h 32 min | 23:12Z | Budget stop. Reviewer finding: app/intake/src/conversation.rs coverage below 84.0 floor (generic stop_with and ask_name_ |
+| T874 | intake: a page variant of the last question (first name and  | done | 3 | 2 h 32 min | 23:12Z | Budget stop. Reviewer finding: app/intake/src/conversation.rs coverage below 84.0 floor (generic stop_with and ask_name_ |
 | T995 | server tests: TD-PRIV-21's masking check counts `0199` only  | done | 1 | 39 min | 21:30Z |  |
 | T874 | intake: a page variant of the last question (first name and  | BLOCKED | 2 | 4 h 14 min | 14:54Z |  |
 | T874 | intake: a page variant of the last question (first name and  | check_failed | 1 | 64 min | 09:12Z |  |
@@ -40,7 +40,6 @@ Updated 2026-12-03T23:46:01Z by runner a9b822a15eb1 (actions).
 | T955 | E2e harness: shared positive-first journey evidence and fake | QUEUED | 2 | 35 min | 01:41Z |  |
 | T955 | E2e harness: shared positive-first journey evidence and fake | QUEUED | 1 | 1 min | 00:59Z |  |
 | T924 | intake, privacy and core: CR-VAULT phone-in-address, release | BLOCKED | 4 | 19 min | 00:57Z |  |
-| T850 | e2e: clock-aware seed options in `keyed.ts` and `j2.ts`, old | done | 1 | 49 min | 23:48Z |  |
 
 ### Plan and harness merges on main
 - 18:32Z Harness: re-point the stale sole-word CANCEL mutant after T873 (D-6523) (#1758)
@@ -48,7 +47,7 @@ Updated 2026-12-03T23:46:01Z by runner a9b822a15eb1 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 436 of 736 (59.2%) · partial 291 · unstarted 9
-**Tasks merged (throughput only):** 773 of 923
+**Tasks merged (throughput only):** 774 of 923
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -84,7 +83,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 416 of 459 done
+- stage 5: 417 of 459 done
 - stage 6: 0 of 112 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
