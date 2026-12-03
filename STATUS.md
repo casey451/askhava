@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-03T05:30:05Z by runner a27f9c0ebba6 (actions).
+Updated 2026-12-03T05:30:59Z by runner a27f9c0ebba6 (actions).
 
 **Building: T222 in progress since 05:26Z; 767 of 920 done; week 86% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-03T05:30:05Z by runner a27f9c0ebba6 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T222 claimed 05:26Z, lease until 08:30Z
 - **Week:** 86% used, 22.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:29Z, 0 min before this update
+- **Last run:** 05:30Z, 0 min before this update
 - **Keeper:** last ran 05:27Z, next wake 05:47Z
 
 ## Needs attention
@@ -114,7 +114,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T222 (lease until 2026-12-03T08:30:05Z)
+- lane 3: T222 (lease until 2026-12-03T08:30:59Z)
 
 ## Last usage reading
 - {"task": "T870", "at": "2026-12-03T04:30:13Z", "output_tokens": 17622, "cache_read_input_tokens": 2424611, "cache_creation_input_tokens": 96556, "input_tokens": 98}
