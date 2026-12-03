@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-03T09:12:29Z by runner 9981fb6755e9 (actions).
+Updated 2026-12-03T09:12:45Z by runner 9981fb6755e9 (actions).
 
-**Building: T874 in progress since 08:07Z; 771 of 922 done; week 87% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 09:12Z; 771 of 922 done; week 87% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 771 of 922 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T874 claimed 08:07Z, lease until 12:07Z
+- **Lane:** idle since 09:12Z (no task in progress)
 - **Week:** 87% used, 17.6M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:08Z, 3 min before this update
+- **Last run:** 09:08Z, 4 min before this update
 - **Keeper:** last ran 09:08Z, next wake 12:09Z
 
 ## Needs attention
@@ -19,6 +19,7 @@ Updated 2026-12-03T09:12:29Z by runner 9981fb6755e9 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T874 | intake: a page variant of the last question (first name and  | MERGE_PENDING | 1 | 64 min | 09:12Z |  |
 | T966 | Sentinel Rust router panic, log/Sentry and AI transport proo | MERGE_PENDING | 2 | 75 min | 08:34Z | Reviewer 2 (head b96bd52c36980bcf2de7e2b2425d654c391cc1fc) FINDINGS: app/server/tests/sentinel.rs:198-206 passes sentry_ |
 | T897 | runner (harness): rule (b) proves a worker's quiet commit fr | done | 1 | 74 min | 07:45Z |  |
 | T896 | payments: the payment timer re-checks its due time, the paus | done | 1 | 67 min | 07:38Z |  |
@@ -104,7 +105,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T874 (lease until 2026-12-03T12:07:03Z)
 
 ## Last usage reading
-- {"task": "T966", "at": "2026-12-03T08:34:39Z", "cache_creation_input_tokens": 55635, "output_tokens": 9427, "input_tokens": 55, "cache_read_input_tokens": 825324}
+- {"task": "T874", "at": "2026-12-03T09:12:25Z", "cache_read_input_tokens": 4137272, "output_tokens": 30157, "cache_creation_input_tokens": 143840, "input_tokens": 127}
