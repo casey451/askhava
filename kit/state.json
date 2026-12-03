@@ -141441,7 +141441,14 @@
      "attempt": 1,
      "note": "T966 review: fix verified; found panic-hook Sentry path not exercised by test"
     }
-   ]
+   ],
+   "wip": {
+    "ref": "claude/wip/T966-a1",
+    "sha": "b96bd52c36980bcf2de7e2b2425d654c391cc1fc",
+    "attempt": 1,
+    "kind": "review",
+    "at": "2026-12-03T07:15:06Z"
+   }
   },
   {
    "id": "T967",
@@ -151511,7 +151518,7 @@
    }
   }
  },
- "updated_at": "2026-12-03T07:14:03Z",
+ "updated_at": "2026-12-03T07:15:07Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
