@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-03T17:56:34Z by runner 75634e4b3e5f (actions).
+Updated 2026-12-03T19:03:09Z by runner a2bb38d519e2 (actions).
 
 **Idle since 14:54Z; 772 of 922 done; week 0% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-03T17:56:34Z by runner 75634e4b3e5f (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 14:54Z (no task in progress)
 - **Week:** 0% used, 20.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:56Z, 0 min before this update
+- **Last run:** 19:02Z, 0 min before this update
 - **Keeper:** last ran 17:56Z, next wake 23:36Z
 
 ## Needs attention
@@ -47,11 +47,9 @@ Updated 2026-12-03T17:56:34Z by runner 75634e4b3e5f (actions).
 | T864 | intake: web dispatch after the code through ZIP, the replaye | done | 1 | 91 min | 21:27Z |  |
 | T746 | server and portals: the business's Quote page and Confirm pa | done | 1 | 100 min | 20:24Z |  |
 | T877 | privacy: the update address can come from the web chat (sour | done | 3 | 62 min | 20:17Z | review_missing on 21ab5add33ef (D-3728): not proven reviewed or worker-made / (b) 21ab5add33ef Move claude/task/T877-upd |
-| T935 | intake and portals: CR-PORTALS P01, a photo yes/remove answe | done | 1 | 90 min | 19:00Z |  |
-| T877 | privacy: the update address can come from the web chat (sour | QUEUED | 2 | 37 min | 18:48Z |  |
 
 ### Plan and harness merges on main
-- none
+- 18:32Z Harness: re-point the stale sole-word CANCEL mutant after T873 (D-6523) (#1758)
 
 ## Progress (requirements verified)
 
