@@ -195,10 +195,11 @@ async fn panics() -> &'static str {
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_priv_13_caught_panic_keeps_contact_out_of_log_and_sentry(pool: PgPool) {
     let (log, envelopes) = (Sink::default(), Sink::default());
-    let mut options = sentry_options(
+    // As production's `sentry::init`: default integrations, including the panic hook.
+    let mut options = sentry::apply_defaults(sentry_options(
         "https://fakepublic@example.invalid/1".parse().expect("dsn"),
         Environment::Ci,
-    );
+    ));
     options.transport = Some(Arc::new(Arc::new(envelopes.clone())));
     let hub = Arc::new(Hub::new(
         Some(Arc::new(Client::with_options(options))),
@@ -229,6 +230,19 @@ async fn td_priv_13_caught_panic_keeps_contact_out_of_log_and_sentry(pool: PgPoo
     assert_panic_captures(&log.text(), &envelopes.text());
 }
 
+/// TD-PRIV-13: the panic integration's exception event (its value is the panic message) was sent.
+fn has_panic_exception(sent: &str) -> bool {
+    sent.lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .filter_map(|value| value.pointer("/exception/values").cloned())
+        .filter_map(|values| values.as_array().cloned())
+        .flatten()
+        .any(|exception| {
+            exception.pointer("/mechanism/type").and_then(Value::as_str) == Some("panic")
+                && exception.get("value").is_some()
+        })
+}
+
 /// TD-PRIV-13: prove the event, JSON schema and planted leaks on both real captures.
 fn assert_panic_captures(logged: &str, sent: &str) {
     assert!(
@@ -251,6 +265,7 @@ fn assert_panic_captures(logged: &str, sent: &str) {
         }),
         "missing Sentry event item"
     );
+    assert!(has_panic_exception(sent), "missing Sentry panic exception");
     assert!(clean(logged) && clean(sent), "sentinel leaked");
     surface_controls(logged);
     surface_controls(sent);
