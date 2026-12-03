@@ -897,18 +897,16 @@ async fn stop_keeps_final_job(pool: PgPool) {
     let (request, session, contact) = web(&mut db, 28).await;
     let (job, before) = asked(&mut db, (request, session, contact)).await;
     let from = current(&mut db, job).await.expect("job").status;
-    assert!(matches!(
-        move_to(
-            &mut db,
-            job,
-            (from, JobStatus::Cancelled),
-            at(5),
-            Actor::System
-        )
-        .await
-        .expect("cancel"),
-        askhava_core::api::Guarded::Applied(())
-    ));
+    let applied = move_to(
+        &mut db,
+        job,
+        (from, JobStatus::Cancelled),
+        at(5),
+        Actor::System,
+    )
+    .await
+    .expect("cancel");
+    assert!(matches!(applied, askhava_core::api::Guarded::Applied(())));
     let final_row = current(&mut db, job).await.expect("final");
     let lines = line_closes(&mut db, job).await;
     let stop =
@@ -947,18 +945,16 @@ async fn stop_does_not_repeat_a_racing_cancel(pool: PgPool) {
         stop_if_under_18_for_page(&mut b, session, &text_in(contact, "I'm 13"), request, true).await
     });
     wait_for_backend(&pool, worker, holder).await;
-    assert!(matches!(
-        move_to(
-            &mut tx,
-            job,
-            (old.status, JobStatus::Cancelled),
-            at(5),
-            Actor::System
-        )
-        .await
-        .expect("winning move"),
-        askhava_core::api::Guarded::Applied(())
-    ));
+    let applied = move_to(
+        &mut tx,
+        job,
+        (old.status, JobStatus::Cancelled),
+        at(5),
+        Actor::System,
+    )
+    .await
+    .expect("winning move");
+    assert!(matches!(applied, askhava_core::api::Guarded::Applied(())));
     askhava_jobs::api::queue_line_close(
         &mut tx,
         job,
