@@ -5,9 +5,9 @@ use askhava_intake::api::rules::{
 };
 use askhava_intake::api::{
     ChatError, ChatIn, ChatSettings, Checked, CodeStep, IntakeError, JobStart, Opened, Taken,
-    TextIn, ask_last_question_for_page, ask_name_address_for_page, begin_job, chat_contact,
-    chat_message, check_code, name_address_open, send_code, start_chat, stop_if_under_18_for_page,
-    take_name_address,
+    TextIn, ask_last_question_for_page, ask_name_address, ask_name_address_for_page, begin_job,
+    chat_contact, chat_message, check_code, name_address_open, send_code, start_chat,
+    stop_if_under_18_for_page, take_name_address,
 };
 use askhava_messaging::api::Language;
 use askhava_privacy::api::Vault;
@@ -542,4 +542,78 @@ async fn concurrent_final_question_has_one_winner(pool: PgPool) {
     assert_ne!(x.expect("first").is_some(), y.expect("second").is_some());
     assert_eq!(markers(&mut a, request).await, 1);
     assert_eq!(outbox(&mut a).await, before);
+}
+
+/// INT-038: an unknown request is refused and a second stop on a closed request changes nothing.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn page_stop_refuses_unknown_and_closed_requests(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (request, session, contact) = web(&mut db, 21).await;
+    let (job, before) = asked(&mut db, (request, session, contact)).await;
+    let msg = text_in(contact, "I'm 13");
+    assert!(matches!(
+        stop_if_under_18_for_page(&mut db, session, &msg, Uuid::new_v4(), true).await,
+        Err(IntakeError::UnknownRequest)
+    ));
+    assert_intact(&mut db, request, contact, job).await;
+    let first = stop_if_under_18_for_page(&mut db, session, &msg, request, true)
+        .await
+        .expect("stop");
+    assert_eq!(first.map(|s| s.0), Some(AgeStop::Under18));
+    let again = stop_if_under_18_for_page(&mut db, session, &child(contact), request, true)
+        .await
+        .expect("closed");
+    assert!(again.is_none());
+    stopped(&mut db, request, job).await;
+    assert_eq!(outbox(&mut db).await, before);
+}
+
+/// INT-027: the page ask writes no marker before the area check, for an unknown or a closed request.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn page_name_address_waits_for_an_open_request_with_an_area(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (request, session, contact) = web(&mut db, 22).await;
+    let before = outbox(&mut db).await;
+    let msg = text_in(contact, "next");
+    for target in [request, Uuid::new_v4()] {
+        let page = ask_name_address_for_page(&mut db, session, &msg, target, true)
+            .await
+            .expect("not yet");
+        assert!(page.is_none());
+    }
+    assert_eq!(markers(&mut db, request).await, 0);
+    area_done(&mut db, request, contact).await;
+    let stop = text_in(contact, "I'm 13");
+    stop_if_under_18_for_page(&mut db, session, &stop, request, true)
+        .await
+        .expect("stop")
+        .expect("closed");
+    let closed = ask_name_address_for_page(&mut db, session, &msg, request, true)
+        .await
+        .expect("closed");
+    assert!(closed.is_none());
+    assert_eq!(markers(&mut db, request).await, 0);
+    assert_eq!(outbox(&mut db).await, before);
+}
+
+/// INT-027: the text ask, unchanged in signature, also refuses another contact and waits for the area.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn text_name_address_refuses_other_contact_and_waits_for_area(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (request, _, contact) = web(&mut db, 23).await;
+    let (_, _, other_contact) = web(&mut db, 24).await;
+    let before = outbox(&mut db).await;
+    let own = text_in(contact, "next");
+    let early = ask_name_address(&mut db, &secret(), &own, request, true)
+        .await
+        .expect("before area");
+    assert!(early.is_none());
+    area_done(&mut db, request, contact).await;
+    let forged = text_in(other_contact, "next");
+    assert!(matches!(
+        ask_name_address(&mut db, &secret(), &forged, request, true).await,
+        Err(IntakeError::UnknownRequest)
+    ));
+    assert_eq!(markers(&mut db, request).await, 0);
+    assert_eq!(outbox(&mut db).await, before);
 }
