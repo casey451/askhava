@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-03T21:30:23Z by runner ba00dd2eb26f (actions).
+Updated 2026-12-03T21:31:05Z by runner ba00dd2eb26f (actions).
 
-**Building: T995 in progress since 20:50Z; 772 of 923 done; week 1% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T874 in progress since 20:40Z; 772 of 923 done; week 1% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 772 of 923 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T995 claimed 20:50Z, lease until 00:08Z; lane 3: T874 claimed 20:40Z, lease until 00:14Z
+- **Lane:** lane 3: T874 claimed 20:40Z, lease until 00:14Z
 - **Week:** 1% used, 191.2M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:19Z, 11 min before this update
+- **Last run:** 21:19Z, 12 min before this update
 - **Keeper:** last ran 21:18Z, next wake 00:10Z
 
 ## Needs attention
@@ -19,6 +19,7 @@ Updated 2026-12-03T21:30:23Z by runner ba00dd2eb26f (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T995 | server tests: TD-PRIV-21's masking check counts `0199` only  | MERGE_PENDING | 1 | 39 min | 21:30Z |  |
 | T874 | intake: a page variant of the last question (first name and  | BLOCKED | 2 | 4 h 14 min | 14:54Z | Budget stop. Reviewer finding: app/intake/src/conversation.rs coverage below 84.0 floor (generic stop_with and ask_name_ |
 | T874 | intake: a page variant of the last question (first name and  | check_failed | 1 | 64 min | 09:12Z |  |
 | T966 | Sentinel Rust router panic, log/Sentry and AI transport proo | done | 2 | 75 min | 08:34Z | Reviewer 2 (head b96bd52c36980bcf2de7e2b2425d654c391cc1fc) FINDINGS: app/server/tests/sentinel.rs:198-206 passes sentry_ |
@@ -93,8 +94,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T995 (lease until 2026-12-04T00:08:07Z)
+- nothing
 - lane 3: T874 (lease until 2026-12-04T00:14:40Z)
 
 ## Last usage reading
-- {"task": "T874", "at": "2026-12-03T14:54:06Z", "input_tokens": 296, "cache_creation_input_tokens": 275128, "cache_read_input_tokens": 10410044, "output_tokens": 67411}
+- {"task": "T995", "at": "2026-12-03T21:30:21Z", "input_tokens": 44, "cache_read_input_tokens": 651588, "output_tokens": 8614, "cache_creation_input_tokens": 53654}
