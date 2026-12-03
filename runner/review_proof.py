@@ -192,17 +192,18 @@ def _result_proves(call: tuple[int, str] | None, block: dict[str, Any]) -> bool:
     return not PIPED_HEAD.search(call[1]) or bool(COMMIT_OK.fullmatch(text))
 
 
-def _cd_prefix(command: str, top: str | None) -> str:
+def _cd_prefix(command: str, top: Callable[[], str | None]) -> str:
     """T897: drop one leading `cd <absolute path> && ` only when the path is the checkout's top level,
-    so a commit made in another repository proves nothing."""
+    so a commit made in another repository proves nothing; `top` is asked only when a prefix is found."""
     found = re.match(r"cd[ \t]+(/[\w./-]*)[ \t]+&&[ \t]+", command)
     if not found:
         return command
-    same = top is not None and os.path.realpath(found.group(1)) == os.path.realpath(top.strip())
+    root = top()
+    same = root is not None and os.path.realpath(found.group(1)) == os.path.realpath(root.strip())
     return command[found.end():] if same else ""
 
 
-def _commit_subject(command: str, top: str | None) -> str | None:
+def _commit_subject(command: str, top: Callable[[], str | None]) -> str | None:
     """T897: narrow literal commit invocation in the checkout `top`, not echoed/logged text or dry runs."""
     command = PIPED_HEAD.sub("", _cd_prefix(command, top))
     if any(token in command for token in ("$", "`", "\n", ";", "&", "|", "<", ">", "\\", "*", "?", "[", "~", "{", "}")):
@@ -249,7 +250,13 @@ def _reflog_commits(git: Git) -> list[tuple[str, int, str]]:
 
 def _quiet_proven(head: str, start: str, workers: list[Transcript], git: Git) -> set[str]:
     """T897: require a unique subject, exact reflog commit and earliest commit after call."""
-    top = git("rev-parse", "--show-toplevel")
+    known: list[str | None] = []
+
+    def top() -> str | None:
+        if not known:
+            known.append(git("rev-parse", "--show-toplevel"))
+        return known[0]
+
     calls = [(second, _commit_subject(cmd, top)) for t in workers for second, cmd in t.quiet_calls]
     if not any(message is not None for _, message in calls):
         return set()

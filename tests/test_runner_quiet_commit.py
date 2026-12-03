@@ -207,6 +207,31 @@ def test_quiet_commit_duplicate_reflog_entry(work):
     refused(work, head, [evidence(work)], git_fn=duplicate)
 
 
+@pytest.mark.parametrize('command,valid,asked', [
+    ('git commit -qm "quiet work"', True, False),
+    ('cd ROOT && git commit -qm "quiet work"', True, True),
+    ('cd /tmp/fake-repo && git commit -qm "quiet work"', False, True)])
+def test_quiet_commit_toplevel_only_for_cd_prefix(work, command, valid, asked):
+    """The checkout's top level is looked up only when a `cd` prefix must be checked, so a plain
+    commit makes no extra Git call and a `cd` to another path is still refused (D-6503)."""
+    from test_runner_review_proof import gitter
+    head = quiet(work)
+    real = gitter(work['root'])
+    calls = []
+
+    def recording(*args):
+        """Record each Git call and return the real output."""
+        calls.append(args)
+        return real(*args)
+
+    worker = evidence(work, command=command.replace('ROOT', str(work['root'])))
+    if valid:
+        assert verdict(work, head, [worker], git_fn=recording) == ''
+    else:
+        refused(work, head, [worker], git_fn=recording)
+    assert calls.count(('rev-parse', '--show-toplevel')) == (1 if asked else 0)
+
+
 @pytest.mark.parametrize('command', ['echo git commit -qm "quiet work"', '# git commit -qm "quiet work"',
     'git log --grep="git commit quiet work"', 'git commit --dry-run -m "quiet work"',
     'git commit-tree HEAD -m "quiet work"'])
