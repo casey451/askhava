@@ -128689,6 +128689,11 @@
      "at": "2026-12-03T00:49:50Z",
      "attempt": 2,
      "note": "start; done: switched branch, read prompt; next: port web_timing_safety to in-crate page_timing_safety.rs; tests: not run; turns: 5"
+    },
+    {
+     "at": "2026-12-03T00:58:13Z",
+     "attempt": 2,
+     "note": "tests; done: in-crate page_timing_safety.rs 11 pass, web_timing_safety.rs removed; next: red check, emergency tests, docs, commit, prehandin; tests: page_timing_safety 11/11; turns: 45"
     }
    ],
    "reason": null,
@@ -150017,7 +150022,7 @@
    }
   }
  },
- "updated_at": "2026-12-03T00:57:56Z",
+ "updated_at": "2026-12-03T00:58:13Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -150115,7 +150120,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "3483af315b3701d0d1ae20c2d07e4edddc1256cb",
+ "runner_sha": "838f7a31283718c0d32c29c0d12ee4b17065b21e",
  "starter": "actions",
  "smoke_runs": [
   {
