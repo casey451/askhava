@@ -1,0 +1,71 @@
+# IMPL-W2 correction handoff — T899 + T906
+
+**Status: replacement patches, static application verified; runtime failures not independently reproduced or cleared. Do not merge on this evidence alone.**
+
+## Apply order (important)
+
+These are **full replacement** patches, not deltas to the previous drafts. Start with a fresh checkout of the overseer's unmodified main `75634e4` (or the matching pre-T899 source). Do not apply the previous T899 or T906 patches as well.
+
+```sh
+git apply --check /path/to/T899.patch
+git apply /path/to/T899.patch
+git apply --reverse --check /path/to/T899.patch
+git apply --check /path/to/T906.patch
+git apply /path/to/T906.patch
+git diff --check
+grep -nE 'stop_core\(|cancel_sender_jobs\(|fn cancel_job\(|for _ in 0\.\.=JobStatus::ALL.len\(\)|fn begin_job\(' app/intake/src/conversation.rs
+grep -nE 'fn lock_reply_request\(|fn closed_reply\(' app/intake/src/replies.rs
+grep -n 'intake.age_stop_job_open' app/ops/src/alerts.rs
+```
+
+All application commands should exit zero; stop if any fails. If using the original `IMPL-W2.zip` rather than main, that archive **already includes the old T899 draft**. First reverse `repo/docs/handoff/drafts/IMPL-V/T899.patch.txt` from its pristine repo, then apply both replacement patches. Do not reverse the old T899 after applying either new patch.
+
+## Diagnosis of overseer output
+
+Input `W2-run-results.md` (main 75634e4 + IMPL-V3 T899 + IMPL-W2 T906, PostgreSQL 16): T899 12/23, T906 3/20, Clippy red at `moved_race` (55/50). The reported `intake` target ran zero tests and is not evidence of a passing intake suite.
+
+The runtime failures closely match the **pre-T899/pre-T906 production behavior** reconstructed by reversing the shipped T899 patch, although the results header says both patches were applied. In particular:
+
+* Pre-T899 `stop_if_under_18` returns `Ok(None)` if `close_request` returns false, cancels only the named request's jobs, and lacks the recipient mismatch check. These predict the closed-request, replay, other-request cancel/purge, and mismatch failures in the log. The shipped T899 production code has `stop_core`, `close_requests`, `cancel_sender_jobs`, recipient validation and `age_purge::purge_sender`, and should not return `None` on a recognized closed-request age statement. Some tests using the same age string succeeded; do not replace the age parser or test words on an unsupported assumption.
+* Pre-T906 `begin_job` does not re-read the request under the homeowner lock, and its `cancel_job` returns on `MovedOn`. The logged Created/Refused, status not cancelled, no observed wait and zero/12 retry failures fit those paths. A pre-T906 reply can also continue after a close, accounting for the extra rows in stale reply tests. The shipped T906 patch contains the corresponding production fixes. Verify that both full patches are applied to the same checkout that Cargo actually builds, including `conversation.rs` and `replies.rs`; confirm the checked-out revision and diff. The supplied log is not sufficient to prove an application/build mismatch; if the signatures are present and a fresh build still fails, obtain the actual patched source and complete per-test output before another correction round.
+
+## T899.patch
+
+Retains all shipped T899 production changes and its original SQLx metadata. Explicit sender-wide close, durable job lookup, own/other distinction, validated recipient, consent-guarded deduplicated reply, under-13 sender-wide content purge, help body cleanup, Twilio body-delete enqueue, and audit are retained. The new correction removes the gap between reading an other-request job's paid-stage exemption and reading the status for its guarded cancellation: the same read now determines both. A moved-on transition remains T906's responsibility. Request-keyed privacy message bodies are also cleared using the existing `delete_job_words` API, alongside request-keyed quote words. Neither change narrows privacy or consent checks. No new SQL or metadata required by these corrections.
+
+Owned paths: `app/intake/src/conversation.rs`, `app/intake/src/age_purge.rs`, `app/intake/src/tests/conversation.rs`, `tests/integration/tests/under_13_purge_sender.rs`. Shared: `.sqlx/query-e32ad02936b1380203948e68f1608c0319d15af9f4e02844bf2c8fc620a0445b.json`, `app/intake/src/lib.rs`, `app/intake/{CLAUDE,NOTES}.md`, `docs/architecture.md`. Raw owned changes: 1,152 lines including the original 859-line draft test and original source changes. Exact adjusted draft exemption count not certified. Both test files match the W2 shipped T899 files byte-for-byte (including D-6521's previously authorized repeat assertion).
+
+## T906.patch
+
+Retains the bounded initial attempt + 12 retries; read-before-each-attempt final/other-paid-stage exemptions; one last read and once-only High alert on exhaustion; immediate push registration; locked begin-job recheck; carrier-only homeowner-then-request lock and recheck; stale ordinary reply check-in/drop; safety-first handling; age statement on original closed request; no new homeowner lock on chat. Refactors `reply_in` into one commit path, keeping the carrier lock across both closed/open branches. The T899 same-read fix is superseded by the per-attempt `JobOf` exemption check, as intended by T906. No replacement consent guard or new SQL.
+
+Clippy: the original `moved_race` outcomes moved to `assert_moved_race` (39 and 20 physical lines respectively); all original assertions remain in original execution order, including actual pg_locks observation, timing, paid-stage exemption, alert and line-close checks. No timeout, trigger, assertion condition or expected value changed. Other tests unchanged. Owned paths: `app/intake/src/conversation.rs`, `app/intake/src/replies.rs`, `app/ops/src/alerts.rs`, `tests/integration/tests/age_stop_races.rs`. Shared: `app/intake/{CLAUDE,NOTES}.md`, `app/intake/src/api.rs`, `docs/architecture.md`. Raw owned changes 1,050 lines (includes 873 lines in the ahead-written integration file). Prior W2 notes counted 659 draft test lines exempt; the helper extraction changes several of those lines, so exact adjusted budget needs overseer confirmation; no new test cases added in this round. T859 untouched.
+
+## Acceptance / requirement mapping
+
+- T899 TD-INT-62 / TD-INT-44 / TD-INT-20: INT-038, PRIV-007/008/027, INT-002, D-6047, D-6062, D-6087, D-6090, D-6102, D-6521. Replays, closed and newer open requests, second jobs, consent refusal, wrong-recipient error, under-13 sender-wide purge, under-18 cancellation without purge, retained records and another sender untouched.
+- T906 TD-INT-65: INT-038, INT-002/004, CON-005, JOB-015, CALL-009/010, D-6062, D-6087/6090/6102, D-6305, D-6516, D-6521. Begin/split race, moved/cyclic status, other paid job, bounded exhaustion, final-read and push-once, stale ordinary carrier reply, web-only consent, safety-first, safety+age, due/undue check-in, chat-lock control.
+
+## Verification actually performed
+
+- Recovered original W2 archive and original T906 result. Reversed the embedded T899 draft cleanly to reconstruct a pre-T899 base. This synthetic Git commit is not independently verified to be GitHub main 75634e4.
+- Separate clean worktree: `git apply --check` then actual application for T899 and T906 in order, both PASS. `git diff --cached --check` at each step PASS. Compared all T906 changed files with reconstructed expected tree; identical. Both T899 test files match shipped files exactly. Measured split function lines: 39/20.
+- Cargo, rustc, rustfmt, psql and postgres are absent in this environment. Clippy, Rust formatting/compilation, SQLx checks, unit and integration tests, smoke and prehandin are **NOT RUN**. Static inspection is not proof that all failures pass. Do not reuse stale test binaries.
+
+Run from the fresh applied checkout with the pinned Rust toolchain, local PostgreSQL 16, and the existing test environment. Use `cargo fmt --all` then inspect formatting-only edits and run `cargo fmt --all -- --check`. Run:
+
+```sh
+cargo test -p askhava-intake --lib
+cargo test -p askhava-integration --test under_13_purge_sender
+cargo test -p askhava-integration --test age_stop_races
+cargo test -p askhava-integration --test under_13_purge
+cargo test -p askhava-integration --test under_13_purge_complete
+cargo test -p askhava-integration --test line_close_paths
+cargo clippy --workspace --all-targets -- -D warnings
+```
+
+Expected acceptance targets: 23/23 T899, 20/20 T906, actual intake library tests nonzero, all existing regression checks and Clippy green. These are targets, not measured results.
+
+## Existing limitations / decision log
+
+The W2 snapshot's T899 test contains an existing blocker comment for the T874 page-stop seam; its landed no-outbox page API is not present in this snapshot. The prior D-6062(H) web-turn reverse lock order remains a logged concern; D-6521 explicitly excludes the new homeowner lock from chat. No T859 work or other-task edits. `docs/decisions.md` is omitted from the slim source; proposed entry: D-6521 authorizes the closed-request replay assertion and carrier-only recheck/closed dispatch; the age stop's other-request paid-stage decision must use the same status as its guarded move and recheck on MovedOn, and the under-13 purge deletes request-keyed retained privacy message bodies through the existing privacy API. Preserve the consent guard; no change to exemption policy. Review against authoritative main, log the decision, and run both required reviews before merging.
