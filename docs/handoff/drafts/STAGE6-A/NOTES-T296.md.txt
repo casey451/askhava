@@ -1,0 +1,42 @@
+# T296 draft: 3-second AI reply budget (AI-023)
+
+Base: origin/main 90ceb774d. Patch: `/tmp/claude-0/drafts-A/T296.patch` (git diff against origin/main).
+
+## What
+- `app/ai/src/models.rs`: `DEFAULT_TIMEOUT_SECONDS` goes from 20 to 3, and the `TIMEOUT_KEY` maximum from 120 to 5. 0 was already refused by `number` (minimum 1). The doc comment is updated. `service::send` is unchanged: it already wraps the attempts and the backoff in `tokio::time::timeout`.
+- `app/ai/src/tests/adapter_calls.rs`: TD-AI-14 moves to the new values from the IMPL-F draft. Every case is kept:
+  - The backoff case uses a 5-second budget: waits of 1 s and 2 s, 3 attempts.
+  - The 429 case uses `retry-after: 1` and waits 1 s.
+  - A hung call ends at 3 s.
+  - A 429 with `retry-after: 30` ends at 3 s after 1 attempt.
+- `app/ai/src/tests/reply_budget.rs` (new, TD-AI-22):
+  - Config bounds: default 3; 1 and 5 accepted; 0 and 6 refused with an error naming the key.
+  - Paused time: a late success at 3.5 s, and a 529 at 2.5 s, both end at 3 s after one attempt.
+  - DB: a 1-second budget with a transport that never answers returns `AiOff::CallEnded` within 2 s of wall time and writes exactly one `timed_out` row.
+- **One change from the draft:** the draft's DB read used runtime `sqlx::query_scalar("SELECT outcome FROM ai.call_stat")`, which SEC-029 forbids. I replaced it with `sqlx::query_scalar!("SELECT outcome FROM ai.call_stat ORDER BY at, outcome")`. That exact query already has a `.sqlx` entry (adapter_calls uses it), so offline builds work with no `.sqlx` change.
+- `app/ai/src/tests/mod.rs`: adds `mod reply_budget;`.
+- Shared files:
+  - A `## Never break` bullet in `app/ai/CLAUDE.md`.
+  - A NOTES.md line (task 296).
+  - A `docs/architecture.md` section-2 note. I re-placed it by hand because the draft's hunk no longer applied.
+  - A `docs/decisions.md` entry numbered **D-NNN2** as a placeholder. Take the number from the claim block.
+
+## Tests run (this repo, CARGO_TARGET_DIR=/tmp/claude-0/target-A)
+- **Red on main.** With the tests only, before the `models.rs` change, `cargo test -p askhava-ai`:
+  - `reply_budget::configuration_bounds` FAILED (default was 20).
+  - `reply_budget::late_answer_and_retry_are_cut_off` FAILED.
+  - `adapter_calls::a_call_past_three_seconds_ends` FAILED.
+  - Log: `t296-red.log`.
+- **Green after the fix.** `cargo test -j 2 -p askhava-ai`: 35 passed and 4 failed. All 4 failures are `DATABASE_URL must be set`, because the DB tests were not run:
+  - `adapter_calls::{every_ending_returns_the_ai_off_result, call_records_hold_model_instruction_version_and_request_id, unverified_web_chat_and_the_daily_cap_make_no_call}`
+  - `reply_budget::timeout_returns_ai_off_and_records_once`
+  - Log: `t296-green.log`.
+- `cargo clippy -j 2 -p askhava-ai -p askhava-server --all-targets -- -D warnings`: exit 0.
+- `cargo fmt --check` on `askhava-ai` and `askhava-server`: clean.
+- `python3 scripts/check_code_docs.py`: 0 problems.
+- **DB tests not run.** PostgreSQL 16 was not up. Workspace-wide clippy, smoke and prehandin were not run either.
+
+## Plan gaps
+- None. All edits are in owned files and shared paths.
+- `app/core/src/settings.rs` only lists the key name, so no change is needed there.
+- Note: `kit/prompts/T236.md:80` still pastes D-811's old "default 20, 1 to 120". That is historical decision text, not code, so I left it.

@@ -1,0 +1,47 @@
+# IMPL-S2 — T993 / T994 pre-draft handoff
+
+**Disposition: incomplete drafts; do not merge or mark either task DONE.** Both patches apply independently to the exact supplied snapshot. No Rust compilation or integration test result is claimed.
+
+## PLAN GAPs requiring overseer resolution
+
+- PLAN GAP: `tests/integration/tests/business_notices.rs:564` (earlier business-notice test, not owned by T994) requires the old plain-email opening; `docs/spec/quotes-pick.md:41` and T994 require the new body opening. Authorize a harness test-contract update (not a relaxed assertion) to test the new opening. The old test is unchanged. Evidence: `sed -n '550,568p' tests/integration/tests/business_notices.rs` shows `p.starts_with(&line)` where `line` is the old subject-like text; `grep -n 'PICK-037' docs/spec/quotes-pick.md` shows the different required opening.
+- PLAN GAP: `app/businesses/src/backup_address.rs:315` exposes flattened notice addresses without a verified member-to-backup-mailbox binding. T994 needs an authoritative recipient-to-member lookup in the businesses crate, authorized as owned work or a predecessor; do not guess by list position. The draft refuses an email for a mailbox whose eligible member cannot be identified. This means backup-address acceptance is NOT met. Evidence: `rg -n 'pub async fn notice_addresses' app/businesses/src/backup_address.rs` returns line 315; compare its return type with the member list API.
+- PLAN GAP: `tests/integration/tests/business_notices.rs:97` and `tests/integration/tests/confirm_reminders_sent.rs:130` use pre-T994 send-check fixtures that cannot mint recipient-bound links. A harness task must supply valid member/pick/mint setup without weakening existing assertions, in addition to resolving the above contradictory copy assertion. The new hook defaults to refusing a missing link; it does not bypass the new rule for old fixtures.
+- PLAN GAP / unresolved source contract: `app/picks/src/open_cards_run.rs:17` and the existing business notice/member data do not establish an authoritative per-recipient language for this send. Authorize an appropriate business language lookup or explicit locale propagation if required for production Spanish sends. Both template languages are drafted; production composition currently chooses English, and the test hook supplies Spanish. Do not claim end-to-end Spanish selection works.
+- PLAN GAP: `kit/prompts/T993.md:58` has a 400-changed-line limit. The draft's five owned files total 473 changed lines (192 + 86 + 25 + 36 + 134; `git show --numstat --format='' 54a0fb5`), excluding shared files. Reduce the diff or obtain a budget ruling before hand-in. This is not a request to weaken tests.
+- `docs/decisions.md` is explicitly omitted by BRIEF.md. No fabricated decision entries or replacement file are included. Append the approved decision entries on the full repository. Task owner assignments for the older tests could not be verified because `kit/tasks.json` and their prompts are omitted.
+
+## T993 — privacy: draft behavior
+
+- Split privacy preparation (guarded carrier fetch and cleaning, existing media-state classification) from attachment and provider cleanup. Preserve the original public wrapper for unaffected callers.
+- Worker performs fetch outside the final write transaction and re-reads the original inbox/request/conversation/job and request-local SMS eligibility under the final homeowner/conversation/job locks. Reuses existing `sms_consented`, `lock_homeowner`, `conversation_state`, `jobs::api::lock_for_quote_change`, opt-out records, guarded media fetch, photo cleaning/storage and discard-or-queue helpers. No new SQL query macro or migration.
+- Storage and outcome are intended to commit before provider deletion; failed cleanup uses the existing discard-or-queue route. Existing integration fixtures adapted for the split and persisted request setup, not by changing assertions.
+- New barrier-based fixture exercises `closed_during_fetch`, `job_changed_during_fetch`, `web_only_consent_during_fetch`, `own_sms_stores`; tests check rows/objects and outcomes in the synthetic fixture, and positive cleanup checks durable storage. The existing `picture_text_delete` fixture retains retry assertions. None was executed.
+
+### Remaining T993 safety issues / ordinary failures to resolve
+
+- Strict STOP/purge race not proven. The opt-out record read is not an authoritative suppression lock; concurrent STOP or deletion of the homeowner row may need a coordinated lock/order or an explicit missing-row discard outcome. Inspect the opt-out writer and privacy purge ordering before approval. Do not claim the draft fully covers these cases.
+- Add independent barrier tests for STOP and purge, and verify no step/notice on either request against real persisted step state (not merely counts in a minimal fixture). Verify delete retry under the new boundary and the no-lock-across-fetch invariant with the real source composition.
+- Check the process-crash window between commit and provider deletion/queue insertion. The draft follows the existing retry design, but has not established a durable cleanup obligation across a crash or failure to enqueue. Check refused/invalid-URL cleanup behavior and ensure no off-allowlist fetch/delete.
+- Formatting, function length, lint, trait compatibility and complete requirement coverage are unverified.
+
+## T994 — money: draft behavior
+
+- Add a `SendChecks` hook and server composition using `payments::api::pick_fee`, `businesses::api::members`, `quotes::api::sent_card`, `jobs::api::job_facts`, `picks::api::confirm_deadline`, emergency job timer and `portals::api::mint_action_link` with `ActionKind::Confirm`. Verify exact waiting pick on emergency via existing `waiting_picks_of`; this helper locks a business's waiting picks, so review lock ordering and contention before approval. Member must be owner or Confirm-and-billing member matching the mailbox. No direct messaging-to-portals dependency. No new query macro/migration.
+- Separate English/Spanish email-only keys from original pick templates. Draft fee copy formats stored cents, omits payment wording when zero, labels Confirm link and preserves Can't take it. Original text template keys are unchanged. No hard-coded fee in production hook. Refuse email when recipient binding or minting fails. No logging added by the draft.
+- New `pick_email_confirm.rs` uses the portal mint API in a controlled test hook to exercise distinct member links, target/expiry checks, refusal, emergency/fee copy and zero-fee cases. This is not a full production-composition proof. Backup mapping, actual persisted fee tiers, real locale selection, log capture, text-path regression and reminder end-to-end proof remain open. Verify outbox retry and deduplication semantics, initial send's deadline versus stored deadline, HOLD and reminders, and no token leakage through downstream logging. No test has been executed.
+- T749 and T878 are absent from supplied main as stated in BRIEF.md. Their exact future diffs were not available. Original pick text keys are retained and separate email keys added; reconcile any predecessor changes to pick copy, payloads, timing or link slot before applying T994.
+- Existing tests outside task ownership are unchanged. No bypass was introduced to make their missing-link mocks pass. T994 is intentionally not acceptance-ready.
+
+## Validation actually performed
+
+- Created a temporary Git baseline for the supplied repo snapshot, commit `1c375d5` (local snapshot identifier, not upstream main SHA).
+- Applied each patch independently to a fresh temporary index from that baseline using `git apply --cached --check`: PASS for T993 and T994.
+- Applied each patch to that temporary index and ran `git diff --cached --check 1c375d5`: PASS for both.
+- Parsed `app/messaging/templates/en.json` and `es.json` with `python -m json.tool`: PASS for both.
+- `command -v cargo`: no executable in PATH. Rust compiler, cargo, rustfmt not available. Required named Rust integration tests, crate tests, workspace build, fmt, clippy, SQLx verification, smoke/prehandin/Ally: **not run**. Documentation/copy scanners, full coverage and cold/copy-panel reviews: not run. Neither of the required two Opus review rounds performed.
+- No live sends, provider calls, charges, deployment or upstream push. No status change or mark-DONE action.
+
+## PROGRESS note
+
+T993 and T994 have independently applicable, uncompiled pre-draft patches. T993 needs privacy race and retry review plus budget resolution. T994 needs an approved recipient binding/locale contract and harness resolution of incompatible legacy tests. Overseer must resolve these gaps and run every required acceptance and CI gate before either task is eligible for hand-in.
