@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-03T02:11:40Z by runner 42a351ba7ba8 (manual).
+Updated 2026-12-03T02:20:50Z by runner 1f5641755510 (actions).
 
 **Building: T955 in progress since 02:07Z; 762 of 920 done; week 85% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 762 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 4: T955 claimed 02:07Z, lease until 05:10Z
+- **Lane:** lane 4: T955 claimed 02:07Z, lease until 05:20Z
 - **Week:** 85% used, 23.7M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:11Z, 0 min before this update
+- **Last run:** 02:11Z, 9 min before this update
 - **Keeper:** last ran 02:10Z, next wake 05:09Z
 
 ## Needs attention
@@ -26,7 +26,7 @@ Updated 2026-12-03T02:11:40Z by runner 42a351ba7ba8 (manual).
 (b) a4ef922a96d0 T924: CR-VAULT phone-in-address, release grant and request-ID fixes (D-6194, D-6385): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 9 problem(s) on tasks still to run (+387 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
+- Strict plan check red: 11 problem(s) on tasks still to run (+387 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -59,7 +59,6 @@ Updated 2026-12-03T02:11:40Z by runner 42a351ba7ba8 (manual).
 | T990 | site: V6 polish from UI-REVIEW (skip link, header, footer, r | done | 1 | 84 min | 05:33Z |  |
 | T931 | businesses and portals: CR-COMMS C06, a business that left g | done | 1 | 100 min | 04:30Z |  |
 | T932 | calls: CR-COMMS C02 and C03, a replayed or PIN-requested cal | BLOCKED | 1 | 56 min | 03:56Z |  |
-| T891 | server tests: the statement CSV stays on the real month afte | BLOCKED | 1 | 57 min | 02:12Z |  |
 
 ### Plan and harness merges on main
 - 04:27Z Plan: IMPL-D parts 2-3 pointers (D-6376); T932 close-on-drop lock guard (D-6377) (#1691)
@@ -114,7 +113,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 4: T955 (lease until 2026-12-03T05:10:51Z)
+- lane 4: T955 (lease until 2026-12-03T05:20:50Z)
 
 ## Last usage reading
 - {"task": "T957", "at": "2026-12-03T02:09:56Z", "cache_read_input_tokens": 2057606, "cache_creation_input_tokens": 90260, "input_tokens": 99, "output_tokens": 19681}
