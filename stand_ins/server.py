@@ -349,6 +349,30 @@ def control_faults(s: StandIns, req: Request, m: re.Match[str]) -> Out:
     return 200, {"faults": dict(s.faults)}, {}
 
 
+def control_confirm_fault(s: StandIns, req: Request, m: re.Match[str]) -> Out:
+    """D-6333, D-6479: loopback-only 503 for Confirm of one already-persisted intent; POST arms it
+    (`fault` `unavailable`), DELETE `?payment_intent=` clears it; the global fault is untouched."""
+    body = req.json() if req.method == "POST" else req.query
+    intent = body.get("payment_intent")
+    if not isinstance(intent, str) or not s.stripe.is_payment_intent(intent):
+        return 404, {"error": "unknown payment intent"}, {}
+    if req.method == "POST":
+        if body.get("fault") != "unavailable":
+            return 400, {"error": "unsupported confirm fault"}, {}
+        s.stripe.confirm_faults.add(intent)
+    else:
+        s.stripe.confirm_faults.discard(intent)
+    return 200, {"payment_intent": intent, "armed": intent in s.stripe.confirm_faults}, {}
+
+
+def control_confirm_attempts(s: StandIns, req: Request, m: re.Match[str]) -> Out:
+    """D-6341: digest-only evidence for the requested fake intent."""
+    intent = req.query.get("payment_intent", "")
+    if not s.stripe.is_payment_intent(intent):
+        return 404, {"error": "unknown payment intent"}, {}
+    return 200, {"attempts": list(s.stripe.confirm_attempts.get(intent, []))}, {}
+
+
 def stripe_fault(s: StandIns, req: Request) -> Out | None:
     """A sticky `stripe` fault for any `/stripe/v1/` request: a 503 or a dropped connection (D-3940)."""
     fault = s.faults.get("stripe") if req.path.startswith("/stripe/v1/") else None
@@ -485,6 +509,8 @@ ROUTES: list[tuple[str, re.Pattern[str], Handler]] = [
         ("POST", r"/_stand_in/lob/advance", control_lob_advance),
         ("POST", r"/_stand_in/lob/webhooks", control_lob_webhooks),
         ("GET|POST|DELETE", r"/_stand_in/faults", control_faults),
+        ("POST|DELETE", r"/_stand_in/stripe/confirm_fault", control_confirm_fault),
+        ("GET", r"/_stand_in/stripe/confirm_attempts", control_confirm_attempts),
         ("POST", r"/stripe/v1/(?P<kind>customers|setup_intents|payment_intents|refunds)", stripe_create),
         ("POST", PI + r"/(?P<step>confirm|stand_in_authenticate)", stripe_intent_step),
         ("GET", r"/stripe/v1/(payment_intents|setup_intents|customers|refunds)/(?P<id>\w+)", stripe_fetch),
