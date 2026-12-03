@@ -129304,7 +129304,7 @@
      }
     }
    ],
-   "reviewed_sha": "abd19bb355a6a09fb3b9c1ed3ad20dc8f36e10e4",
+   "reviewed_sha": "38811356bec4c0111d912537ffcdb41135f962ee",
    "review_lease": {
     "task": "T874",
     "session": "actions-47061584295",
@@ -129324,10 +129324,22 @@
      "main": "a3793ae478b358d40c456435b3115839f613cc4d",
      "how": "hand-in",
      "at": "2026-12-03T09:12:29Z"
+    },
+    {
+     "from": "abd19bb355a6a09fb3b9c1ed3ad20dc8f36e10e4",
+     "to": "38811356bec4c0111d912537ffcdb41135f962ee",
+     "main": "90ceb774d9e09dc8bea7e1775754100ceedb6e19",
+     "how": "runner",
+     "checks": {
+      "Ally": "success",
+      "Twin": "success"
+     },
+     "at": "2026-12-03T09:42:49Z"
     }
    ],
    "update_waiting_since": null,
-   "update_push_failures": null
+   "update_push_failures": null,
+   "merge_turn_since": "2026-12-03T09:42:49Z"
   },
   {
    "id": "T875",
@@ -141831,7 +141843,7 @@
     "T217",
     "T849"
    ],
-   "status": "MERGE_PENDING",
+   "status": "DONE",
    "attempts": 1,
    "slug": "sentinel-router-ai",
    "type": "harness",
@@ -141892,13 +141904,70 @@
      "model": "claude-opus-5-5",
      "model_evidence_count": 30,
      "head_sha": "a07ce12bef88119523a10e7f1ab63d969b5e11c2",
-     "pr": null,
-     "checks": null,
+     "pr": 1749,
+     "checks": [
+      {
+       "name": "backup lane ${{ needs.gate.outputs.lane }}",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "keeper",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "gate",
+       "conclusion": "success"
+      },
+      {
+       "name": "Governance",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ci",
+       "conclusion": "success"
+      },
+      {
+       "name": "CodeRabbit",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "auto-pr",
+       "conclusion": "success"
+      },
+      {
+       "name": "Checks",
+       "conclusion": "success"
+      },
+      {
+       "name": "Coverage",
+       "conclusion": "success"
+      },
+      {
+       "name": "E2e",
+       "conclusion": "success"
+      },
+      {
+       "name": "Lint and slow tests",
+       "conclusion": "success"
+      },
+      {
+       "name": "Python",
+       "conclusion": "success"
+      },
+      {
+       "name": "Twin",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ally",
+       "conclusion": "success"
+      }
+     ],
      "reviewer_model": "claude-opus-5-5",
      "path_check_ok": true,
      "started_at": "2026-12-03T07:18:42Z",
      "ended_at": "2026-12-03T08:34:39Z",
-     "result": "MERGE_PENDING",
+     "result": "done",
      "usage": {
       "worker": {
        "tokens": 588319,
@@ -141949,7 +142018,16 @@
    ],
    "update_waiting_since": null,
    "update_push_failures": null,
-   "merge_turn_since": "2026-12-03T09:03:47Z"
+   "merge_turn_since": "2026-12-03T09:03:47Z",
+   "merged_sha": "90ceb774d9e09dc8bea7e1775754100ceedb6e19",
+   "merged_at": "2026-12-03T09:42:17Z",
+   "files": [
+    "Cargo.lock",
+    "app/server/Cargo.toml",
+    "app/server/NOTES.md",
+    "app/server/tests/sentinel.rs",
+    "docs/decisions.md"
+   ]
   },
   {
    "id": "T967",
@@ -152063,7 +152141,7 @@
    }
   }
  },
- "updated_at": "2026-12-03T09:15:25Z",
+ "updated_at": "2026-12-03T09:43:01Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -152161,7 +152239,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "6e2d374cfe40b0bf2447324cd38e7e15c1bc10a1",
+ "runner_sha": "a3793ae478b358d40c456435b3115839f613cc4d",
  "starter": "actions",
  "smoke_runs": [
   {
