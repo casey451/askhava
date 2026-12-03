@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-03T06:34:35Z by runner 14ce39b5d0ca (actions).
+Updated 2026-12-03T06:38:02Z by runner 14ce39b5d0ca (actions).
 
 **Building: T924 in progress since 06:30Z; 768 of 922 done; week 86% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 768 of 922 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T924 claimed 06:30Z, lease until 09:32Z; lane 2: T896 claimed 06:30Z, lease until 09:34Z; lane 3: T966 claimed 06:32Z, lease until 09:32Z; lane 4: T897 claimed 06:31Z, lease until 09:33Z
+- **Lane:** lane 1: T924 claimed 06:30Z, lease until 09:32Z; lane 2: T896 claimed 06:30Z, lease until 09:34Z; lane 3: T966 claimed 06:32Z, lease until 09:38Z; lane 4: T897 claimed 06:31Z, lease until 09:33Z
 - **Week:** 86% used, 19.7M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:34Z, 0 min before this update
+- **Last run:** 06:34Z, 3 min before this update
 - **Keeper:** last ran 06:34Z, next wake 09:33Z
 
 ## Needs attention
@@ -103,7 +103,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T924 (lease until 2026-12-03T09:32:07Z)
 - lane 2: T896 (lease until 2026-12-03T09:34:34Z)
-- lane 3: T966 (lease until 2026-12-03T09:32:51Z)
+- lane 3: T966 (lease until 2026-12-03T09:38:02Z)
 - lane 4: T897 (lease until 2026-12-03T09:33:34Z)
 
 ## Last usage reading
