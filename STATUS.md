@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-03T06:04:21Z by runner 14ce39b5d0ca (actions).
+Updated 2026-12-03T06:15:44Z by runner 4a9ce9b82ef5 (actions).
 
 **Building: T749 in progress since 05:34Z; 768 of 922 done; week 86% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 768 of 922 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T749 claimed 05:34Z, lease until 08:46Z
+- **Lane:** lane 2: T749 claimed 05:34Z, lease until 09:15Z
 - **Week:** 86% used, 22.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:04Z, 0 min before this update
+- **Last run:** 06:15Z, 0 min before this update
 - **Keeper:** last ran 06:04Z, next wake 08:49Z
 
 ## Needs attention
@@ -28,7 +28,7 @@ Updated 2026-12-03T06:04:21Z by runner 14ce39b5d0ca (actions).
 (b) a4ef922a96d0 T924: CR-VAULT phone-in-address, release grant and request-ID fixes (D-6194, D-6385): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 13 problem(s) on tasks still to run (+391 on DONE tasks); first: T704: stored context_pct 33% but it measures 37%; regenerate
+- Strict plan check red: 14 problem(s) on tasks still to run (+391 on DONE tasks); first: T704: stored context_pct 33% but it measures 37%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -71,7 +71,7 @@ Updated 2026-12-03T06:04:21Z by runner 14ce39b5d0ca (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
-**Tasks merged (throughput only):** 768 of 922
+**Tasks merged (throughput only):** 768 of 920
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -115,7 +115,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T749 (lease until 2026-12-03T08:46:16Z)
+- lane 2: T749 (lease until 2026-12-03T09:15:44Z)
 
 ## Last usage reading
 - {"task": "T222", "at": "2026-12-03T05:31:54Z", "input_tokens": 100, "output_tokens": 15925, "cache_read_input_tokens": 2721864, "cache_creation_input_tokens": 134299}
