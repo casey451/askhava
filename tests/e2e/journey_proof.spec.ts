@@ -92,9 +92,14 @@ test("M04 missing, truncated, foreign range fails closed", () => {
   expect(() => { proof({ ...got, run: "other-run" }); }).toThrow("foreign run");
 });
 
+/** PRIV-020: an authorized post-release business message carrying `text`. */
+function releasedMessage(text: string): Capture {
+  return { ...capture("businessMessage", text), stage: "postRelease", authorizedRelease: true, recipient: "fake-release" };
+}
+
 test("M04 only authorized post-release business message may include contact", () => {
   const got = observed();
-  const released: Capture = { ...capture("businessMessage", fake.name), stage: "postRelease", authorizedRelease: true, recipient: "fake-release" };
+  const released = releasedMessage("Zelda, 12 Test St");
   expect(() => { proof({ ...got, captures: [...got.captures, released] }); }).not.toThrow();
   for (const invalid of [{ ...released, stage: "preRelease" as const }, { ...released, authorizedRelease: false },
     { ...released, surface: "webLog" as const }, { ...released, recipient: "wrong-recipient" }]) {
@@ -103,6 +108,42 @@ test("M04 only authorized post-release business message may include contact", ()
   const want = expected("declined");
   const zero = observed(want);
   expect(() => { proof({ ...zero, captures: [...zero.captures, released] }, want); }).toThrow("sentinel leak");
+});
+
+test("PRIV-020 released business message still refuses phone, email, surname and full name", () => {
+  const got = observed();
+  for (const value of [fake.phone, "(928) 555-0199", "928.555.0199", "9285550199", "zelda22@example.invalid",
+    "Canary22", "CANARY 22", fake.name, "Canary22, Zelda", Buffer.from("Canary22").toString("base64"),
+    Buffer.from(fake.phone).toString("hex")]) {
+    const leak = releasedMessage(`Zelda, 12 Test St ${value}`);
+    expect(() => { proof({ ...got, captures: [...got.captures, leak] }); }).toThrow("sentinel leak on businessMessage");
+  }
+});
+
+test("PRIV-020 partial name forms fail on every pre-release surface", () => {
+  for (const surface of SURFACES) {
+    for (const value of ["Zelda", "zelda", "Canary22", "Canary22, Zelda", "Hi ZELDA!"]) {
+      expect(() => { proof(plant(surface, `fake activity ${value}`)); }).toThrow(`sentinel leak on ${surface}`);
+    }
+  }
+  expect(() => { proof(plant("jobCard", "fake activity Zeld")); }).not.toThrow();
+});
+
+test("PRIV-020 street line alone fails on pre-release surfaces, allowed only once released", () => {
+  const vault: Sentinel = { ...fake, address: "12 Test St, Fakeville, AZ 86400" };
+  const got: Observed = { ...observed(), vault, captures: plant("jobCard", "fake activity 12 Test St").captures };
+  expect(() => { proveJourney(vault, run, expected(), got); }).toThrow("sentinel leak on jobCard");
+  const clean: Observed = { ...observed(), vault };
+  expect(() => { proveJourney(vault, run, expected(), clean); }).not.toThrow();
+  const released = releasedMessage("Zelda, 12 Test St, Fakeville, AZ 86400");
+  expect(() => { proveJourney(vault, run, expected(), { ...clean, captures: [...clean.captures, released] }); }).not.toThrow();
+});
+
+test("PRIV-020 fixture needs a distinct given name and surname of minimum length", () => {
+  for (const name of ["Zelda", "Zel Canary22", "Zelda Zelda", "Zelda Test"]) {
+    const vault: Sentinel = { ...fake, name };
+    expect(() => { proveJourney(vault, run, expected(), { ...observed(), vault }); }).toThrow("invalid fake fixture");
+  }
 });
 
 test("M04 exact notice recipient and transition audit are required", () => {

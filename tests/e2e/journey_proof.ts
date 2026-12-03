@@ -50,18 +50,34 @@ export function readCapture(path: string, start: number, end: number, limit: num
   }
 }
 
-/** Assert a fake-only sentinel and derive its common phone renderings. */
-function variants(fake: Sentinel): string[] {
-  requireProof(/^\+192855501\d{2}$/.test(fake.phone) && fake.name.trim().length > 0
-    && compact(fake.name).length > 0 && compact(fake.address).length > 0 && (fake.email === undefined || fake.email.endsWith("@example.invalid")),
+/** Minimum folded length of a name part or street line scanned on its own. */
+const PART_MIN = 4;
+
+/**
+ * PRIV-020: split a fake-only sentinel into fields never shared (surname, full name, phone, email)
+ * and fields a paid release may carry to the picked business (given name, address, street line).
+ * Each name part and the street line is its own sentinel, so partial leaks are caught.
+ */
+function sentinelFields(fake: Sentinel): { never: string[]; releasable: string[] } {
+  const parts = fake.name.split(/[\s,]+/).filter((part) => part.length > 0);
+  const [given = "", ...family] = parts;
+  const street = (fake.address.split(",")[0] ?? "").trim();
+  requireProof(/^\+192855501\d{2}$/.test(fake.phone) && parts.length >= 2
+    && parts.every((part) => compact(part).length >= PART_MIN) && new Set(parts.map(compact)).size === parts.length
+    && compact(street).length >= PART_MIN && (fake.email === undefined || fake.email.endsWith("@example.invalid"))
+    && family.every((part) => !compact(given).includes(compact(part)) && !compact(fake.address).includes(compact(part))),
   "invalid fake fixture");
-  const local = fake.phone.slice(2);
+  const never = [fake.name, ...family, fake.phone];
+  if (fake.email !== undefined) never.push(fake.email);
+  return { never, releasable: [given, fake.address, street] };
+}
+
+/** Common renderings of a fake E.164 phone. */
+function phoneForms(phone: string): string[] {
+  const local = phone.slice(2);
   const area = local.slice(0, 3), prefix = local.slice(3, 6), end = local.slice(6);
-  const forms = [fake.name, fake.address, fake.phone, local, `1${local}`, `${area}-${prefix}-${end}`,
-    `(${area}) ${prefix}-${end}`, `+1 ${area} ${prefix} ${end}`, `${area} ${prefix} ${end}`,
-    `${area}.${prefix}.${end}`, `1-${area}-${prefix}-${end}`];
-  if (fake.email !== undefined) forms.push(fake.email);
-  return forms.map((value) => value.toLowerCase());
+  return [local, `1${local}`, `${area}-${prefix}-${end}`, `(${area}) ${prefix}-${end}`, `+1 ${area} ${prefix} ${end}`,
+    `${area} ${prefix} ${end}`, `${area}.${prefix}.${end}`, `1-${area}-${prefix}-${end}`];
 }
 
 /** Verify fixture identity before examining any negative capture. */
@@ -81,7 +97,10 @@ function compact(value: string): string {
   }).replace(/[^a-z0-9]/g, "");
 }
 
-/** Scan a positively observed capture; only the released business message may contain contact. */
+/**
+ * Scan a positively observed capture (PRIV-020). Every surface is scanned; only an authorized
+ * post-release business message to a released recipient may carry the given name and address.
+ */
 function scan(fake: Sentinel, run: string, capture: Capture, releasedRecipients: readonly string[]): void {
   requireProof(capture.run === run && capture.complete && capture.observedActivity
     && Number.isSafeInteger(capture.start) && Number.isSafeInteger(capture.end)
@@ -93,17 +112,18 @@ function scan(fake: Sentinel, run: string, capture: Capture, releasedRecipients:
   const allowed = capture.surface === "businessMessage" && capture.stage === "postRelease"
     && capture.authorizedRelease && capture.recipient !== undefined
     && releasedRecipients.includes(capture.recipient);
-  if (!allowed) {
-    const text = capture.text.replace(/\\u([0-9a-f]{4})|%([0-9a-f]{2})/gi,
-      (_match: string, unicode: string | undefined, percent: string | undefined) => String.fromCharCode(Number.parseInt(unicode ?? percent ?? "0", 16)))
-      .normalize("NFKC").toLowerCase();
-    const joined = compact(text);
-    requireProof(!variants(fake).some((value) => text.includes(value) || joined.includes(compact(value))
-      || text.includes(Buffer.from(value).toString("hex"))), `sentinel leak on ${capture.surface}`);
-    for (const field of [fake.name, fake.phone, fake.address, fake.email]) {
-      if (field !== undefined) requireProof(!capture.text.includes(Buffer.from(field).toString("base64"))
-        && !text.includes(Buffer.from(field).toString("hex")), `sentinel leak on ${capture.surface}`);
-    }
+  const fields = sentinelFields(fake);
+  const raw = allowed ? fields.never : [...fields.never, ...fields.releasable];
+  const text = capture.text.replace(/\\u([0-9a-f]{4})|%([0-9a-f]{2})/gi,
+    (_match: string, unicode: string | undefined, percent: string | undefined) => String.fromCharCode(Number.parseInt(unicode ?? percent ?? "0", 16)))
+    .normalize("NFKC").toLowerCase();
+  const joined = compact(text);
+  const forms = [...raw, ...phoneForms(fake.phone)].map((value) => value.toLowerCase());
+  requireProof(!forms.some((value) => text.includes(value) || joined.includes(compact(value))
+    || text.includes(Buffer.from(value).toString("hex"))), `sentinel leak on ${capture.surface}`);
+  for (const field of raw) {
+    requireProof(!capture.text.includes(Buffer.from(field).toString("base64"))
+      && !text.includes(Buffer.from(field).toString("hex")), `sentinel leak on ${capture.surface}`);
   }
 }
 
@@ -160,7 +180,7 @@ function verifyOutcome(want: Expected, got: Observed): void {
 /** Verify positive fixture/activity, exact outcomes and all pre-release surfaces. */
 export function proveJourney(fake: Sentinel, run: string, want: Expected, got: Observed): void {
   requireProof(run.length > 0 && got.run === run, "foreign run");
-  variants(fake);
+  sentinelFields(fake);
   positiveFixture(fake, got.vault);
   verifyOutcome(want, got);
   for (const surface of SURFACES) {
