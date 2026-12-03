@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-03T21:18:26Z by runner a7880977b215 (actions).
+Updated 2026-12-03T21:30:23Z by runner ba00dd2eb26f (actions).
 
 **Building: T995 in progress since 20:50Z; 772 of 923 done; week 1% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-03T21:18:26Z by runner a7880977b215 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T995 claimed 20:50Z, lease until 00:08Z; lane 3: T874 claimed 20:40Z, lease until 00:14Z
 - **Week:** 1% used, 191.2M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:18Z, 0 min before this update
+- **Last run:** 21:19Z, 11 min before this update
 - **Keeper:** last ran 21:18Z, next wake 00:10Z
 
 ## Needs attention
@@ -43,7 +43,6 @@ Updated 2026-12-03T21:18:26Z by runner a7880977b215 (actions).
 | T880 | harness: the vault-reader scan covers T862's two conversatio | done | 1 | 39 min | 23:38Z |  |
 | T873 | intake: transport-neutral page variants of the timing, night | BLOCKED | 1 | 30 min | 22:49Z |  |
 | T956 | Stand-ins (harness): fake Verify email and attempt evidence | done | 1 | 56 min | 21:54Z |  |
-| T864 | intake: web dispatch after the code through ZIP, the replaye | done | 1 | 91 min | 21:27Z |  |
 
 ### Plan and harness merges on main
 - 18:32Z Harness: re-point the stale sole-word CANCEL mutant after T873 (D-6523) (#1758)
