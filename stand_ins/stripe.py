@@ -109,6 +109,8 @@ class FakeStripe:
         self._idem = IdempotencyStore()
         self._n = 0
         self.attached: dict[str, str | None] = {}
+        self.confirm_faults: set[str] = set()
+        self.confirm_attempts: dict[str, list[dict[str, str]]] = {}
 
     def _new(self, prefix: str, **fields: Any) -> dict[str, Any]:
         self._n += 1
@@ -294,7 +296,25 @@ class FakeStripe:
         if not idempotency_key:
             return error("invalid_request_error", "idempotency_key_missing", "Every confirm needs an Idempotency-Key.")
         scoped = {"confirm": intent_id, **params}
-        return self._once(idempotency_key, scoped, lambda: self._confirm(intent_id, params))
+        if intent_id in self.confirm_faults:
+            self._record_confirm(intent_id, idempotency_key, "unavailable")
+            return error("api_error", "service_unavailable", "Stripe is temporarily unavailable", 503)
+        reply = self._once(idempotency_key, scoped, lambda: self._confirm(intent_id, params))
+        self._record_confirm(intent_id, idempotency_key, str(reply[1].get("status", "error")))
+        return reply
+
+    def _record_confirm(self, intent_id: str, key: str, outcome: str) -> None:
+        """D-6341: record only a digest of the actual received key, never the key or card."""
+        if self.is_payment_intent(intent_id):
+            self.confirm_attempts.setdefault(intent_id, []).append({
+                "payment_intent": intent_id,
+                "idempotency_key_digest": hashlib.sha256(key.encode()).hexdigest(),
+                "outcome": outcome,
+            })
+
+    def is_payment_intent(self, intent_id: str) -> bool:
+        """Whether this fake has already persisted this intent."""
+        return self.objects.get(intent_id, {}).get("object") == "payment_intent"
 
     def _confirm(self, intent_id: str, params: dict[str, Any]) -> Reply:
         pi = self.objects.get(intent_id)
