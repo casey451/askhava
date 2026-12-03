@@ -1,0 +1,24 @@
+Cluster is already running.
+     Running tests/architecture_migrations.rs (/tmp/claude-0/tgt-impl/debug/deps/architecture_migrations-1f040fa19510dc78)
+test td_sec_10_migrations_and_sql_obey_the_rules ... FAILED
+thread 'td_sec_10_migrations_and_sql_obey_the_rules' (9642) panicked at tests/integration/tests/architecture_migrations.rs:791:5:
+assertion `left == right` failed
+test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.95s
+error: test failed, to rerun pass `-p askhava-integration --test architecture_migrations`
+     Running tests/confirm_terms.rs (/tmp/claude-0/tgt-impl/debug/deps/confirm_terms-efda3736802b0f49)
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.79s
+     Running tests/license_full_subclasses.rs (/tmp/claude-0/tgt-impl/debug/deps/license_full_subclasses-7e113635f7527a15)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.29s
+     Running tests/link_code_email.rs (/tmp/claude-0/tgt-impl/debug/deps/link_code_email-e5be4e3c62ee2ef7)
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.93s
+     Running tests/web_dispatch_zip.rs (/tmp/claude-0/tgt-impl/debug/deps/web_dispatch_zip-a0dbf2eaee987db4)
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 19.16s
+     Running tests/confirm_code_pick_binding.rs (/tmp/claude-0/tgt-impl/debug/deps/confirm_code_pick_binding-7068f0e24456e8fa)
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.73s
+error: 1 target failed:
+    `-p askhava-integration --test architecture_migrations`
+test result: ok. 889 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 40.13s
+test result: ok. 70 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.17s
+test result: ok. 160 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 27.92s
+DONE
+T873 page_timing_safety: does not compile (11x E0599: Uuid::new_v4 not available to askhava-intake tests); emergency tests not run for that reason.
