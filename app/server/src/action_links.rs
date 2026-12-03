@@ -102,9 +102,9 @@ use askhava_portals::api::{
     security_event_client, session_may, use_action_link,
 };
 use askhava_portals::api::{
-    CodeAddress, CodeCheck, CodeFuture, CodeSent, CodeStep, CodeTo, ConfirmCodes, PortalsError,
-    VERIFY_DAILY_THRESHOLD, check_link_code, confirm_code_needed, confirm_link_code_page,
-    confirm_link_session, send_link_code,
+    CodeAddress, CodeCheck, CodeFuture, CodeSent, CodeStep, CodeTo, ConfirmCodeProof, ConfirmCodes,
+    PortalsError, VERIFY_DAILY_THRESHOLD, check_link_code, confirm_code_needed,
+    confirm_link_code_page, confirm_link_session, consume_confirm_link_code, send_link_code,
 };
 use askhava_portals::api::{JobPageLinks, no_store};
 use askhava_portals::api::{SensitiveChange, StepUpError};
@@ -807,18 +807,18 @@ async fn confirm_post(
         return Ok(Redirect::to(&confirm_path(pick)).into_response());
     }
     tx.rollback().await.map_err(failed)?;
-    let who = (ip, grant.member(), grant.business());
+    let who = (ip, grant.member(), grant.business(), pick);
     let step = match (links.codes.as_deref(), code) {
         (None, _) => CodeStep {
             line: Some(CodeSent::Failed.line()),
             error: None,
         },
-        (Some(codes), None) => code_sent(links, codes, (ip, grant.member(), pick), now).await?,
+        (Some(codes), None) => code_sent(links, codes, (ip, grant.member(), pick), real).await?,
         (Some(codes), Some(code)) => {
             let checked = check_link_code(codes, &links.pool, who, code, real).await;
             match checked.map_err(failed)? {
-                CodeCheck::Right => {
-                    return code_passed(links, (pick, token), jar, (now, real)).await;
+                CodeCheck::Right(proof) => {
+                    return code_passed(links, (pick, token), jar, (now, real), proof).await;
                 }
                 wrong => CodeStep {
                     line: None,
@@ -867,10 +867,17 @@ async fn code_passed(
     (pick, token): (Uuid, &str),
     jar: CookieJar,
     (now, real): (Timestamp, Timestamp),
+    proof: ConfirmCodeProof,
 ) -> Result<Response, Stop> {
     let mut tx = links.pool.begin().await.map_err(failed)?;
     let grant = use_action_link(&mut tx, (ActionKind::Confirm, pick), token, None, now).await;
     let grant = grant.map_err(link_stop)?;
+    if !consume_confirm_link_code(&mut tx, proof, (pick, grant.member()), real)
+        .await
+        .map_err(failed)?
+    {
+        return Err(Stop::NotFound);
+    }
     let jar = confirm_link_session(&mut tx, jar, &grant, real).await;
     let jar = jar.map_err(failed)?;
     tx.commit().await.map_err(failed)?;
