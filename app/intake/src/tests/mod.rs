@@ -11,6 +11,7 @@ mod emergency;
 mod emergency_streets;
 mod intake_timeouts;
 mod job_texts;
+mod page_timing_safety;
 mod prop_consent_first;
 mod prop_keyword_boundary;
 mod prop_optout_no_close;

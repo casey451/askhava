@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT matched || ':' || warned_by AS \"got!\" FROM intake.emergency_event\n               WHERE conversation_id = $1 AND safe_at IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "got!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "8b91c2b9d320ffa63711f6b0fad1fa5f7004daaf967a305633e3fed29fce506c"
+}
