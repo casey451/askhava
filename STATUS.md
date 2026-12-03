@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-03T00:59:22Z by runner 3483af315b37 (actions).
+Updated 2026-12-03T00:59:37Z by runner 3483af315b37 (actions).
 
 **Building: T873 in progress since 00:48Z; 762 of 920 done; week 84% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 762 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T873 claimed 00:48Z, lease until 03:58Z; lane 2: T955 claimed 00:58Z, lease until 03:58Z
+- **Lane:** lane 1: T873 claimed 00:48Z, lease until 03:58Z
 - **Week:** 84% used, 24.6M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 00:59Z, 0 min before this update
 - **Keeper:** last ran 00:00Z, next wake 00:20Z
@@ -32,6 +32,7 @@ Updated 2026-12-03T00:59:22Z by runner 3483af315b37 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T955 | E2e harness: shared positive-first journey evidence and fake | QUEUED | 1 | 1 min | 00:59Z | session ended without handing in |
 | T924 | intake, privacy and core: CR-VAULT phone-in-address, release | BLOCKED | 4 | 19 min | 00:57Z | Reviewer after the findings round (head d71765991e4223d24b055c7f97183e4f756eb347) still found: phone_shaped (app/privacy |
 | T850 | e2e: clock-aware seed options in `keyed.ts` and `j2.ts`, old | done | 1 | 49 min | 23:48Z |  |
 | T936 | portals: CR-PORTALS P02, a Confirm code is checked against a | done | 1 | 2 h 3 min | 23:43Z |  |
@@ -116,7 +117,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T873 (lease until 2026-12-03T03:58:13Z)
-- lane 2: T955 (lease until 2026-12-03T03:58:25Z)
 
 ## Last usage reading
 - {"task": "T924", "at": "2026-12-03T00:57:02Z", "input_tokens": 79, "output_tokens": 14517, "cache_read_input_tokens": 1525418, "cache_creation_input_tokens": 105292}
