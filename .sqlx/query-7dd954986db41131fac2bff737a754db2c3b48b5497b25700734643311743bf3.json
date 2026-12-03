@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT choice AS \"choice!\" FROM intake.intake_answer WHERE conversation_id = $1 AND question_id = 'address_contact'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "choice!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "intake.intake_answer",
+            "name": "choice"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "7dd954986db41131fac2bff737a754db2c3b48b5497b25700734643311743bf3"
+}

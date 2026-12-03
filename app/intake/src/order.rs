@@ -36,12 +36,14 @@ use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
 use crate::conversation::{
-    ADDRESS_CONTACT, Answer, NAME_ADDRESS_ASKED, Recorded, ask_name_address, queue_text,
+    ADDRESS_CONTACT, Answer, NAME_ADDRESS_ASKED, Recorded, ask_name_address_with, queue_text,
     record_answer,
 };
 use crate::emergency::{Choice, choice};
+use crate::handlers::PageReply;
 use crate::models::{self, IntakeError};
 use crate::question_bank::{AiTurn, BankRun, BankSettings, Given, Heard, NOT_SURE, Next, Prompt};
+use crate::routing::{Sink, ToOutbox, ToPage};
 use crate::rules::{Settings, wanted_language};
 use crate::service::{Answered, Queued, TextIn, answer_choice};
 use crate::summary_step::{Preview, Shown, card_digest, show_card};
@@ -282,9 +284,32 @@ async fn build_and_keep(
 pub async fn ask_last_question(
     db: &mut PgConnection,
     secret: &SecretString,
-    (msg, conversation): (&TextIn<'_>, Uuid),
+    request: (&TextIn<'_>, Uuid),
     spanish_on: bool,
 ) -> Result<Option<Queued>, IntakeError> {
+    ask_last_with(db, &ToOutbox(secret), request, spanish_on).await
+}
+
+/// INT-027: return the once-per-request last question to an authenticated page.
+///
+/// # Errors
+/// As [`ask_last_question`], or a refused page session.
+pub async fn ask_last_question_for_page(
+    db: &mut PgConnection,
+    session: Uuid,
+    request: (&TextIn<'_>, Uuid),
+    spanish_on: bool,
+) -> Result<Option<PageReply>, IntakeError> {
+    ask_last_with(db, &ToPage(session), request, spanish_on).await
+}
+
+/// INT-027, INT-043, INT-049: same due check and homeowner lock for both transports.
+async fn ask_last_with<S: Sink>(
+    db: &mut PgConnection,
+    sink: &S,
+    (msg, conversation): (&TextIn<'_>, Uuid),
+    spanish_on: bool,
+) -> Result<Option<S::Out>, IntakeError> {
     let Some((homeowner, true)) = models::conversation_state(db, conversation).await? else {
         return Ok(None);
     };
@@ -294,7 +319,7 @@ pub async fn ask_last_question(
     if !state.consented || state.waiting_safe || !due_to_ask(&mut tx, conversation).await? {
         return Ok(None);
     }
-    let asked = ask_name_address(&mut tx, secret, msg, conversation, spanish_on).await?;
+    let asked = ask_name_address_with(&mut tx, sink, msg, conversation, spanish_on).await?;
     tx.commit().await.map_err(|_| IntakeError::Database)?;
     Ok(asked)
 }
