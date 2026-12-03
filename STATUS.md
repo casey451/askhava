@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-03T07:38:04Z by runner 29b643628da1 (actions).
+Updated 2026-12-03T07:38:20Z by runner 29b643628da1 (actions).
 
-**Building: T896 in progress since 06:30Z; 768 of 922 done; week 87% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T897 in progress since 06:31Z; 768 of 922 done; week 87% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 768 of 922 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T896 claimed 06:30Z, lease until 10:36Z; lane 4: T897 claimed 06:31Z, lease until 10:08Z; lane 5: T966 claimed 07:18Z, lease until 10:18Z
+- **Lane:** lane 4: T897 claimed 06:31Z, lease until 10:08Z; lane 5: T966 claimed 07:18Z, lease until 10:18Z
 - **Week:** 87% used, 17.7M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 07:36Z, 1 min before this update
 - **Keeper:** last ran 07:36Z, next wake 10:05Z
@@ -19,6 +19,7 @@ Updated 2026-12-03T07:38:04Z by runner 29b643628da1 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T896 | payments: the payment timer re-checks its due time, the paus | MERGE_PENDING | 1 | 67 min | 07:38Z |  |
 | T924 | intake, privacy and core: CR-VAULT phone-in-address, release | MERGE_PENDING | 5 | 49 min | 07:19Z | Reviewer after the findings round (head d71765991e4223d24b055c7f97183e4f756eb347) still found: phone_shaped (app/privacy |
 | T966 | Sentinel Rust router panic, log/Sentry and AI transport proo | QUEUED | 1 | 41 min | 07:14Z | Reviewer 2 (head b96bd52c36980bcf2de7e2b2425d654c391cc1fc) FINDINGS: app/server/tests/sentinel.rs:198-206 passes sentry_ |
 | T749 | messaging: the unused `business_pick_waiting` text template  | QUEUED | 2 | 46 min | 06:20Z | runner smoke red on 4a9ce9b82ef5 (bash scripts/smoke.sh, D-3530): / running 13 tests / test td_pick_36_the_code_page_doe |
@@ -102,9 +103,8 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T896 (lease until 2026-12-03T10:36:48Z)
 - lane 4: T897 (lease until 2026-12-03T10:08:09Z)
 - lane 5: T966 (lease until 2026-12-03T10:18:42Z)
 
 ## Last usage reading
-- {"task": "T924", "at": "2026-12-03T07:19:55Z", "input_tokens": 45, "cache_read_input_tokens": 868713, "cache_creation_input_tokens": 84327, "output_tokens": 12533}
+- {"task": "T896", "at": "2026-12-03T07:38:02Z", "cache_read_input_tokens": 2207851, "input_tokens": 89, "cache_creation_input_tokens": 106842, "output_tokens": 18450}
