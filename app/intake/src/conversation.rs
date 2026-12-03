@@ -32,7 +32,6 @@ use crate::address_wait::address_arrived;
 use crate::handlers::{PageReply, page_reply, queue_body, restart_no_reply, schedule_no_reply};
 use crate::models::{self, IntakeError};
 use crate::order::{Path, Step, order};
-use crate::routing::{Sink, ToOutbox, ToPage};
 use crate::rules::{
     AgeStop, NAME_ADDRESS_TEMPLATE, UNDER_18_TEMPLATE, accepts_word_answer, age_stop,
     joins_open_job, opens_job, pick_option, split_name_address, wanted_language,
@@ -304,7 +303,7 @@ pub async fn stop_if_under_18(
 ) -> Result<Option<(AgeStop, Option<Queued>)>, IntakeError> {
     stop_with(
         db,
-        &ToOutbox(secret),
+        &crate::routing::ToOutbox(secret),
         (msg, conversation, None),
         spanish_on,
         text_unless_refused,
@@ -328,7 +327,7 @@ pub async fn stop_if_under_18_for_page(
 ) -> Result<Option<(AgeStop, Option<PageReply>)>, IntakeError> {
     stop_with(
         db,
-        &ToPage(session),
+        &crate::routing::ToPage(session),
         (msg, conversation, Some(session)),
         spanish_on,
         page_kept,
@@ -343,7 +342,7 @@ type Keep<T> = fn(Result<T, IntakeError>) -> Kept<T>;
 
 /// INT-038, PRIV-007: one close/cancel/purge transaction for both sinks; a page stop
 /// (`request.2`, its session) is authorized under the homeowner lock before anything changes.
-async fn stop_with<S: Sink>(
+async fn stop_with<S: crate::routing::Sink>(
     db: &mut PgConnection,
     sink: &S,
     request: (&TextIn<'_>, Uuid, Option<Uuid>),
@@ -388,7 +387,7 @@ async fn stop_with<S: Sink>(
 }
 
 /// INT-038: render the existing age-stop template through the selected sink.
-async fn age_reply<S: Sink>(
+async fn age_reply<S: crate::routing::Sink>(
     db: &mut PgConnection,
     sink: &S,
     msg: &TextIn<'_>,
@@ -535,7 +534,14 @@ pub async fn ask_name_address(
     conversation: Uuid,
     spanish_on: bool,
 ) -> Result<Option<Queued>, IntakeError> {
-    ask_name_address_with(db, &ToOutbox(secret), msg, conversation, spanish_on).await
+    ask_name_address_with(
+        db,
+        &crate::routing::ToOutbox(secret),
+        msg,
+        conversation,
+        spanish_on,
+    )
+    .await
 }
 
 /// INT-027: return a name/address re-ask to the verified page; mark each successful ask.
@@ -550,11 +556,18 @@ pub async fn ask_name_address_for_page(
     conversation: Uuid,
     spanish_on: bool,
 ) -> Result<Option<PageReply>, IntakeError> {
-    ask_name_address_with(db, &ToPage(session), msg, conversation, spanish_on).await
+    ask_name_address_with(
+        db,
+        &crate::routing::ToPage(session),
+        msg,
+        conversation,
+        spanish_on,
+    )
+    .await
 }
 
 /// INT-027, INT-043: shared marker and transport selection, in one transaction.
-pub(crate) async fn ask_name_address_with<S: Sink>(
+pub(crate) async fn ask_name_address_with<S: crate::routing::Sink>(
     db: &mut PgConnection,
     sink: &S,
     msg: &TextIn<'_>,
