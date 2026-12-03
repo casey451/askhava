@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-03T06:23:08Z by runner 14ce39b5d0ca (manual).
+Updated 2026-12-03T06:23:24Z by runner 14ce39b5d0ca (manual).
 
 **Idle since 06:20Z; 768 of 922 done; week 86% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -12,7 +12,6 @@ Updated 2026-12-03T06:23:08Z by runner 14ce39b5d0ca (manual).
 - **Keeper:** last ran 06:21Z, next wake 06:41Z
 
 ## Needs attention
-- BLOCKED T222: plan gap reported: PLAN GAP: app/picks/src/handlers.rs:107-110 and app/picks/src/reminder_run.rs:189-191: the original pick email (template pick_notice, app/messaging/templates/en.json:352-356) and its first reminder carry no Confirm link, only "Can't take it". T222 M02/Q2 (kit/prompts/T222.md:11) makes a missing original-email Confirm link a hard PLAN GAP: add one narrow stage-5 predecessor adding a per-recipient signed Confirm link (ActionKind::Confirm) to the pick notice and reminder, with T222, T851, T853, T533 depending on it. Only Confirm link today is the open-cards digest (open_cards_run.rs:221, server l; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T222 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - Strict plan check red: 13 problem(s) on tasks still to run (+391 on DONE tasks); first: T704: stored context_pct 33% but it measures 37%; regenerate
