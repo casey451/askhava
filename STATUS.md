@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-03T04:30:15Z by runner 2b0c1b314af3 (actions).
+Updated 2026-12-03T04:30:30Z by runner 2b0c1b314af3 (actions).
 
-**Building: T870 in progress since 03:26Z; 765 of 920 done; week 86% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Idle since 04:30Z; 765 of 920 done; week 86% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 765 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 4: T870 claimed 03:26Z, lease until 06:56Z
+- **Lane:** idle since 04:30Z (no task in progress)
 - **Week:** 86% used, 20.7M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 04:10Z, 19 min before this update
 - **Keeper:** last ran 03:47Z, next wake 04:07Z
@@ -32,6 +32,7 @@ Updated 2026-12-03T04:30:15Z by runner 2b0c1b314af3 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T870 | server and portals: her data download includes the conversat | MERGE_PENDING | 1 | 64 min | 04:30Z |  |
 | T964 | Harness: conditional post-intent Confirm fault | MERGE_PENDING | 1 | 54 min | 03:36Z |  |
 | T963 | Site: suspension banner status role | MERGE_PENDING | 1 | 49 min | 03:30Z |  |
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 1 | 3 min | 03:15Z | PLAN GAP: app/picks/src/handlers.rs:109 and app/messaging/templates/en.json:352 — the original pick email has no Confirm |
@@ -114,7 +115,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 4: T870 (lease until 2026-12-03T06:56:58Z)
 
 ## Last usage reading
-- {"task": "T964", "at": "2026-12-03T03:36:26Z", "cache_creation_input_tokens": 71375, "input_tokens": 65, "output_tokens": 12249, "cache_read_input_tokens": 1240492}
+- {"task": "T870", "at": "2026-12-03T04:30:13Z", "output_tokens": 17622, "cache_read_input_tokens": 2424611, "cache_creation_input_tokens": 96556, "input_tokens": 98}
