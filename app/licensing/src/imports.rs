@@ -128,7 +128,7 @@ pub fn parse_roc_list(text: &str) -> Result<ParsedList<RocRow>, ImportError> {
         };
         Some(RocRow {
             license_number: field(&normalise_license_number(number), 64)?,
-            class_code: field(class, 16)?.to_ascii_uppercase(),
+            class_code: field(class, 128)?.to_ascii_uppercase(),
             status: RocStatus::parse(status)?,
             issued_on: date(issued)?,
         })
@@ -174,7 +174,10 @@ fn parse<T>(
         skipped: 0,
     };
     for line in lines {
-        match split(line).as_deref().and_then(&row) {
+        match split_fields(line, header == ROC_HEADER)
+            .as_deref()
+            .and_then(&row)
+        {
             Some(r) => parsed.rows.push(r),
             None => parsed.skipped += 1,
         }
@@ -195,6 +198,17 @@ pub(crate) fn shrank_too_far(recorded: u32, previous: Option<u32>) -> bool {
 /// Splits one line on commas, honouring double-quoted fields; `None` on an unclosed quote
 /// (`own_record` reads its records with it too).
 pub(crate) fn split(line: &str) -> Option<Vec<String>> {
+    split_fields(line, false)
+}
+
+/// Splits one line like [`split`]; when `strict` (the ROC list, LIC-035, D-6333) a NUL byte,
+/// a quote opening mid-field or text after a closing quote makes the row unreadable (`None`),
+/// so a malformed subclass name is never rebuilt into a recognised one.
+fn split_fields(line: &str, strict: bool) -> Option<Vec<String>> {
+    if strict && line.contains('\0') {
+        return None;
+    }
+    let mut closed = false;
     let (mut fields, mut current, mut quoted) = (Vec::new(), String::new(), false);
     let mut chars = line.trim_end_matches('\r').chars().peekable();
     while let Some(c) = chars.next() {
@@ -203,8 +217,21 @@ pub(crate) fn split(line: &str) -> Option<Vec<String>> {
                 current.push('"');
                 chars.next();
             }
-            ('"', _) => quoted = !quoted,
-            (',', false) => fields.push(std::mem::take(&mut current)),
+            ('"', true) => {
+                quoted = false;
+                closed = true;
+            }
+            ('"', false) => {
+                if strict && (closed || !current.trim().is_empty()) {
+                    return None;
+                }
+                quoted = true;
+            }
+            (',', false) => {
+                fields.push(std::mem::take(&mut current));
+                closed = false;
+            }
+            (_, false) if strict && closed && !c.is_whitespace() => return None,
             _ => current.push(c),
         }
     }
