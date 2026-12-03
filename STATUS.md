@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-03T03:16:42Z by runner eb22ae08945d (actions).
+Updated 2026-12-03T03:22:35Z by runner 84503468f8ba (actions).
 
 **Building: T963 in progress since 02:40Z; 764 of 920 done; week 85% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 764 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T963 claimed 02:40Z, lease until 05:57Z; lane 3: T964 claimed 02:41Z, lease until 05:58Z
+- **Lane:** lane 1: T963 claimed 02:40Z, lease until 05:57Z; lane 3: T964 claimed 02:41Z, lease until 06:22Z
 - **Week:** 85% used, 20.7M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:16Z, 0 min before this update
+- **Last run:** 03:16Z, 5 min before this update
 - **Keeper:** last ran 03:16Z, next wake 03:36Z
 
 ## Needs attention
@@ -27,7 +27,7 @@ Updated 2026-12-03T03:16:42Z by runner eb22ae08945d (actions).
 (b) a4ef922a96d0 T924: CR-VAULT phone-in-address, release grant and request-ID fixes (D-6194, D-6385): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 14 problem(s) on tasks still to run (+390 on DONE tasks); first: T704: stored context_pct 33% but it measures 37%; regenerate
+- Strict plan check red: 13 problem(s) on tasks still to run (+390 on DONE tasks); first: T704: stored context_pct 33% but it measures 37%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -115,7 +115,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T963 (lease until 2026-12-03T05:57:28Z)
-- lane 3: T964 (lease until 2026-12-03T05:58:06Z)
+- lane 3: T964 (lease until 2026-12-03T06:22:34Z)
 
 ## Last usage reading
 - {"task": "T851", "at": "2026-12-03T03:15:47Z", "cache_creation_input_tokens": 109668, "cache_read_input_tokens": 1389599, "input_tokens": 73, "output_tokens": 13163}
