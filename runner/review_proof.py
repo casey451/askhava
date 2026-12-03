@@ -17,6 +17,7 @@ its later approval of the head and rule (b) takes the commit.
 from __future__ import annotations
 
 import json
+import os
 import posixpath
 import re
 import shlex
@@ -33,6 +34,8 @@ REVIEW_MISSING = "review_missing"
 VERDICT = re.compile(r"^REVIEW-VERDICT: (?:APPROVED ([0-9a-f]{40})|FINDINGS)[ \t]*$", re.M)
 SUBAGENT_FILE = re.compile(r"agent-[0-9a-z]+\.jsonl")
 RULE_LINE = re.compile(r"^\((a|b)\) ", re.M)
+PIPED_HEAD = re.compile(r"[ \t]+(?:2>&1[ \t]+)?\|[ \t]+head[ \t]+-1[ \t]*$")
+COMMIT_OK = re.compile(r"(?:\(Bash completed with no output\))?|\[[^\]\n]+ [0-9a-f]{7,40}\] [^\n]*")
 MIN_ABBREV = 7
 MAX_DOC_LINES = 10  # added plus deleted lines a doc-only fix may change (D-6091)
 NEVER_DOC = ("docs/architecture.md",)  # compiled in by app/server/tests and read by runner/cycle.py (D-6091)
@@ -175,15 +178,33 @@ def _quiet_calls(lines: list[str]) -> list[tuple[int, str]]:
             elif message.get("role") == "user" and block.get("type") == "tool_result":
                 ident = block.get("tool_use_id")
                 if isinstance(ident, str):
-                    results.setdefault(ident, []).append(ident in calls and block.get("is_error", False) is False)
+                    results.setdefault(ident, []).append(_result_proves(calls.get(ident, [None])[-1], block))
     return [values[0] for ident, values in calls.items()
             if len(values) == 1 and values[0] is not None and results.get(ident) == [True]]
 
 
-def _commit_subject(command: str) -> str | None:
-    """T897: narrow literal commit invocation, not echoed/logged text or dry runs."""
-    command = re.sub(r"^cd[ \t]+[\w./-]+[ \t]+&&[ \t]+", "", command)
-    command = re.sub(r"[ \t]+(?:2>&1[ \t]+)?\|[ \t]+head[ \t]+-1[ \t]*$", "", command)
+def _result_proves(call: tuple[int, str] | None, block: dict[str, Any]) -> bool:
+    """T897: a non-error result for a valid call; a `| head -1` call exits with head's status, so its
+    output must also be empty or Git's `[<branch> <sha>] ` success line, never a failure message."""
+    if call is None or block.get("is_error", False) is not False:
+        return False
+    text = _result_text(block.get("content")).strip()
+    return not PIPED_HEAD.search(call[1]) or bool(COMMIT_OK.fullmatch(text))
+
+
+def _cd_prefix(command: str, top: str | None) -> str:
+    """T897: drop one leading `cd <absolute path> && ` only when the path is the checkout's top level,
+    so a commit made in another repository proves nothing."""
+    found = re.match(r"cd[ \t]+(/[\w./-]*)[ \t]+&&[ \t]+", command)
+    if not found:
+        return command
+    same = top is not None and os.path.realpath(found.group(1)) == os.path.realpath(top.strip())
+    return command[found.end():] if same else ""
+
+
+def _commit_subject(command: str, top: str | None) -> str | None:
+    """T897: narrow literal commit invocation in the checkout `top`, not echoed/logged text or dry runs."""
+    command = PIPED_HEAD.sub("", _cd_prefix(command, top))
     if any(token in command for token in ("$", "`", "\n", ";", "&", "|", "<", ">", "\\", "*", "?", "[", "~", "{", "}")):
         return None
     try:
@@ -228,7 +249,8 @@ def _reflog_commits(git: Git) -> list[tuple[str, int, str]]:
 
 def _quiet_proven(head: str, start: str, workers: list[Transcript], git: Git) -> set[str]:
     """T897: require a unique subject, exact reflog commit and earliest commit after call."""
-    calls = [(second, _commit_subject(cmd)) for t in workers for second, cmd in t.quiet_calls]
+    top = git("rev-parse", "--show-toplevel")
+    calls = [(second, _commit_subject(cmd, top)) for t in workers for second, cmd in t.quiet_calls]
     if not any(message is not None for _, message in calls):
         return set()
     entries = _reflog_commits(git)

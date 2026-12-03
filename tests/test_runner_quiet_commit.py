@@ -42,7 +42,7 @@ def quiet(w, subject=SUBJECT, seconds=0, amend=False):
     return git(root, 'rev-parse', 'HEAD')
 
 
-def evidence(w, offset=-5, command=None, result='ok', timestamp=None, agent='quiet'):
+def evidence(w, offset=-5, command=None, result='ok', timestamp=None, agent='quiet', text=''):
     """Write a Bash call and its paired result, with independently specified time."""
     path = Path(tx(w['home'], agent, MODELS['sonnet'], ('working',)))
     call = {'type': 'assistant', 'timestamp': timestamp if timestamp is not None else
@@ -52,7 +52,7 @@ def evidence(w, offset=-5, command=None, result='ok', timestamp=None, agent='qui
                     'command': command if command is not None else 'git commit -am "quiet work" -q 2>&1 | head -1'}}]}}
     response = {'type': 'user', 'message': {'role': 'user', 'content': [
         {'type': 'tool_result', 'tool_use_id': 'other' if result == 'wrong_id' else 'quiet-1',
-         'is_error': result == 'error', 'content': ''}]}}
+         'is_error': result == 'error', 'content': text}]}}
     with path.open('a') as out:
         out.write(json.dumps(call) + '\n')
         if result != 'missing':
@@ -83,14 +83,37 @@ def test_quiet_worker_commit_proven(work):
 
 
 @pytest.mark.parametrize('command,valid', [
-    ('cd /tmp/fake-repo && git commit -qm "quiet work"', True),
-    ('cd /tmp/fake-repo && echo git commit -qm "quiet work"', False),
+    ('cd ROOT && git commit -qm "quiet work"', True),
+    ('cd ROOT/. && git commit -qm "quiet work"', True),
+    ('cd /tmp/fake-repo && git commit -qm "quiet work"', False),
+    ('cd ROOT/docs && git commit -qm "quiet work"', False),
+    ('cd ROOT && echo git commit -qm "quiet work"', False),
     ('cd $HOME && git commit -qm "quiet work"', False),
-    ('git commit -qm "quiet work" && cd /tmp/fake-repo', False)])
+    ('git commit -qm "quiet work" && cd ROOT', False)])
 def test_quiet_commit_cd_prefix(work, command, valid):
-    """Only one leading plain-path `cd <path> && ` is set aside before the commit call is read."""
+    """Only a leading `cd <checkout top level> && ` is set aside; a commit in another repository or
+    a subdirectory path proves nothing (D-6502)."""
     head = quiet(work)
-    worker = evidence(work, command=command)
+    worker = evidence(work, command=command.replace('ROOT', str(work['root'])))
+    if valid:
+        assert verdict(work, head, [worker]) == ''
+    else:
+        refused(work, head, [worker])
+
+
+@pytest.mark.parametrize('command,text,valid', [
+    ('git commit -am "quiet work" -q 2>&1 | head -1', 'nothing to commit, working tree clean', False),
+    ('git commit -am "quiet work" -q 2>&1 | head -1', 'error: pre-commit hook refused', False),
+    ('git commit -qm "quiet work" | head -1', 'fatal: unable to auto-detect email address', False),
+    ('git commit -am "quiet work" -q 2>&1 | head -1', '(Bash completed with no output)', True),
+    ('git commit -am "quiet work" 2>&1 | head -1', '[claude/task/T999-x 1a2b3c4] quiet work', True),
+    ('git commit -am "quiet work" 2>&1 | head -1', '[claude/task/T999-x 1a2b3c] quiet work', False),
+    ('git commit -qm "quiet work"', 'nothing to commit, working tree clean', True)])
+def test_quiet_commit_piped_failure(work, command, text, valid):
+    """A `| head -1` call exits 0 even when the commit failed, so its output must be empty or Git's
+    success line (D-6502); an unpiped call relies on its error flag."""
+    head = quiet(work)
+    worker = evidence(work, command=command, text=text)
     if valid:
         assert verdict(work, head, [worker]) == ''
     else:
