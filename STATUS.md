@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-03T19:36:33Z by runner 7dae7961c54e (manual).
+Updated 2026-12-03T19:36:46Z by runner 98086ec9c8b7 (actions).
 
 **Idle since 14:54Z; 772 of 923 done; week 0% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -54,7 +54,7 @@ Updated 2026-12-03T19:36:33Z by runner 7dae7961c54e (manual).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
-**Tasks merged (throughput only):** 772 of 923
+**Tasks merged (throughput only):** 772 of 922
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
