@@ -48,7 +48,7 @@ pub use crate::message_body::{
 };
 pub use crate::models::{
     ContactDetails, Field, GRANTS, Grant, HoldSource, IndexPurpose, NewContact, OwnerPurpose,
-    PhotoError, PurgeStage, Purpose, Reader, VaultError, grant_for, normalize_phone,
+    PhotoError, PurgeStage, Purpose, Reader, VaultError, grant_for, normalize_phone, phone_shaped,
 };
 pub use crate::photos::{
     CleanPhoto, DECODE_PERMITS, DECODE_TIMEOUT, LINK_TTL_SECS, MAX_ALLOC, MAX_PHOTO_BYTES,
