@@ -139868,6 +139868,11 @@
      "at": "2026-12-03T02:20:50Z",
      "attempt": 3,
      "note": "worker done; done: 7-digit phone fix committed; next: suites then review; tests: journey_proof spec 23 pass; turns: 3"
+    },
+    {
+     "at": "2026-12-03T02:23:38Z",
+     "attempt": 3,
+     "note": "T955 review: diff read, checks green, verifying 7-digit fix"
     }
    ],
    "wip_claim": {
@@ -150343,7 +150348,7 @@
    }
   }
  },
- "updated_at": "2026-12-03T02:22:43Z",
+ "updated_at": "2026-12-03T02:23:38Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -150441,7 +150446,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "42a351ba7ba85b35d9868af128cd42b903a8dfa3",
+ "runner_sha": "1f56417555101a3d8a169f3cbe900967e2f999c9",
  "starter": "actions",
  "smoke_runs": [
   {
