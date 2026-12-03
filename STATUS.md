@@ -1,18 +1,17 @@
 # Ask Hava build status
 
-Updated 2026-12-03T20:26:18Z by runner 955427e3bb3b (actions).
+Updated 2026-12-03T20:40:59Z by runner 955427e3bb3b (actions).
 
-**Idle since 14:54Z; 772 of 923 done; week 1% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T874 in progress since 20:40Z; 772 of 923 done; week 1% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 772 of 923 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 14:54Z (no task in progress)
-- **Week:** 1% used, 20.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:26Z, 0 min before this update
+- **Lane:** lane 3: T874 claimed 20:40Z, lease until 23:40Z
+- **Week:** 1% used, 192.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 20:26Z, 14 min before this update
 - **Keeper:** last ran 20:26Z, next wake 02:06Z
 
 ## Needs attention
-- CLAIMS STOPPED: nightly red on a2bb38d519e2, failures_since_green 3; no stage passed its exit test
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - Strict plan check red: 14 problem(s) on tasks still to run (+392 on DONE tasks); first: T704: stored context_pct 33% but it measures 37%; regenerate
@@ -51,36 +50,36 @@ Updated 2026-12-03T20:26:18Z by runner 955427e3bb3b (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
+**Requirements verified:** 436 of 736 (59.2%) · partial 291 · unstarted 9
 **Tasks merged (throughput only):** 772 of 923
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 0 | 35 | 0 | 35 |
-| ai | 0 | 26 | 3 | 29 |
-| businesses | 0 | 57 | 1 | 58 |
-| calls | 0 | 25 | 0 | 25 |
-| consent | 0 | 35 | 0 | 35 |
-| fees | 0 | 52 | 0 | 52 |
-| intake | 0 | 43 | 1 | 44 |
-| job-cards | 0 | 24 | 0 | 24 |
-| licensing | 0 | 48 | 0 | 48 |
-| lifecycle | 0 | 28 | 0 | 28 |
-| messaging | 0 | 45 | 0 | 45 |
-| ops-recovery | 0 | 53 | 1 | 54 |
-| privacy | 0 | 31 | 0 | 31 |
-| quiet-hours | 0 | 9 | 0 | 9 |
-| quotes-pick | 0 | 56 | 0 | 56 |
-| recurring | 0 | 11 | 0 | 11 |
-| security | 0 | 52 | 3 | 55 |
-| terms | 0 | 35 | 0 | 35 |
-| website | 0 | 30 | 0 | 30 |
-| wording | 0 | 32 | 0 | 32 |
+| accessibility | 29 | 6 | 0 | 35 |
+| ai | 10 | 16 | 3 | 29 |
+| businesses | 37 | 20 | 1 | 58 |
+| calls | 18 | 7 | 0 | 25 |
+| consent | 20 | 15 | 0 | 35 |
+| fees | 21 | 31 | 0 | 52 |
+| intake | 12 | 31 | 1 | 44 |
+| job-cards | 16 | 8 | 0 | 24 |
+| licensing | 25 | 23 | 0 | 48 |
+| lifecycle | 26 | 2 | 0 | 28 |
+| messaging | 25 | 20 | 0 | 45 |
+| ops-recovery | 29 | 24 | 1 | 54 |
+| privacy | 9 | 22 | 0 | 31 |
+| quiet-hours | 5 | 4 | 0 | 9 |
+| quotes-pick | 30 | 26 | 0 | 56 |
+| recurring | 10 | 1 | 0 | 11 |
+| security | 22 | 30 | 3 | 55 |
+| terms | 34 | 1 | 0 | 35 |
+| website | 29 | 1 | 0 | 30 |
+| wording | 29 | 3 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-03T10:00:19Z (week)): week: 174.0M used, 20.0M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-18T08:28:14Z.
+- Pacing (session_reading 2026-12-03T20:25:59Z (week)): week: 2.0M used, 192.0M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-18T23:08:02Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -96,6 +95,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
+- lane 3: T874 (lease until 2026-12-03T23:40:49Z)
 
 ## Last usage reading
 - {"task": "T874", "at": "2026-12-03T14:54:06Z", "input_tokens": 296, "cache_creation_input_tokens": 275128, "cache_read_input_tokens": 10410044, "output_tokens": 67411}
