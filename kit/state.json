@@ -129257,6 +129257,11 @@
      "at": "2026-12-03T20:54:37Z",
      "attempt": 3,
      "note": "coverage measure; done: IMPL-V tests copied plus 4 earlier tests, 23/23 pass; next: clean llvm-cov result; tests: 23 pass 0 fail; turns: 12"
+    },
+    {
+     "at": "2026-12-03T21:14:40Z",
+     "attempt": 3,
+     "note": "full coverage run; done: tests committed 00606fa5, 23/23 pass, subset coverage covers all T874 branches; next: full 5-package coverage, prehandin; tests: 23 pass 0 fail; turns: 22"
     }
    ],
    "history": [
@@ -152267,7 +152272,7 @@
    }
   }
  },
- "updated_at": "2026-12-03T21:08:07Z",
+ "updated_at": "2026-12-03T21:14:40Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -152365,7 +152370,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "ba00dd2eb26fb2f1b41b933501ed5c1790304455",
+ "runner_sha": "00606fa54e6317ac31357384c59a544363e5e179",
  "starter": "actions",
  "smoke_runs": [
   {
