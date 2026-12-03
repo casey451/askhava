@@ -129233,7 +129233,7 @@
     "T864",
     "T924"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 2,
    "slug": "page-last-question",
    "type": "build",
@@ -129409,18 +129409,33 @@
    "update_waiting_since": null,
    "update_push_failures": null,
    "merge_turn_since": "2026-12-03T09:42:49Z",
-   "last_failure": "Budget stop. Reviewer finding: app/intake/src/conversation.rs coverage below 84.0 floor (generic stop_with and ask_name_address_with held branches; reviewer measured 74.12 vs main 84.72). Fix round moved all checks into non-generic helpers (open_stop, finish_stop, open_name_address) but prehandin coverage still reads conversation.rs 56.73 (about 73.7 without stale llvm-cov records from the reused /mnt/llvm-cov-target). Next: cargo llvm-cov clean --workspace, re-measure with the five-package set, add tests for remaining uncovered branches (cancel_job 608/613, 810, 848-864, 168-169, 100, 759-761, authorize_page page side 464). D-6514 added.",
+   "last_failure": "Budget stop. Reviewer finding: app/intake/src/conversation.rs coverage below 84.0 floor (generic stop_with and ask_name_address_with held branches; reviewer measured 74.12 vs main 84.72). Fix round moved all checks into non-generic helpers (open_stop, finish_stop, open_name_address) but prehandin coverage still reads conversation.rs 56.73 (about 73.7 without stale llvm-cov records from the reused /mnt/llvm-cov-target). Next: cargo llvm-cov clean --workspace, re-measure with the five-package set, add tests for remaining uncovered branches (cancel_job 608/613, 810, 848-864, 168-169, 100, 759-761, authorize_page page side 464). D-6514 added.\nre-queued after plan fix D-6519: D-6519: IMPL-V2 coverage tests (verified, every T874-added branch covered) as acceptance pointer; attempt 2 stopped on Coverage",
    "runner_closed_prs": [
     1750
    ],
-   "reason": "over budget: Budget stop. Reviewer finding: app/intake/src/conversation.rs coverage below 84.0 floor (generic stop_with and ask_name_address_with held branches; reviewer measured 74.12 vs main 84.72). Fix round moved all checks into non-generic helpers (open_stop, finish_stop, open_name_address) but prehandin coverage still reads conversation.rs 56.73 (about 73.7 without stale llvm-cov records from the reused /mnt/llvm-cov-target). Next: cargo llvm-cov clean --workspace, re-measure with the five-package set, add tests for remaining uncovered branches (cancel_job 608/613, 810, 848-864, 168-169, 100, 759-761; split the task or fix the plan, then run `python3 -m runner --requeue T874 --plan-fix D-### --reason \"...\"` (D-6028)",
+   "reason": null,
    "wip": {
     "ref": "claude/wip/T874-a2",
     "sha": "0014b2fcb338067be4a4eeab7d35be6722864f98",
     "attempt": 2,
     "kind": "blocked",
     "at": "2026-12-03T14:54:58Z"
-   }
+   },
+   "requeues": [
+    {
+     "at": "2026-12-03T16:39:09Z",
+     "reason": "D-6519: IMPL-V2 coverage tests (verified, every T874-added branch covered) as acceptance pointer; attempt 2 stopped on Coverage",
+     "by": "manual-d4fc4ca4f1ad",
+     "was": "over budget: Budget stop. Reviewer finding: app/intake/src/conversation.rs coverage below 84.0 floor (generic stop_with and ask_name_address_with held branches; reviewer measured 74.12 vs main 84.72). Fix round moved all checks into non-generic helpers (open_stop, finish_stop, open_name_address) but prehandin coverage still reads conversation.rs 56.73 (about 73.7 without stale llvm-cov records from the reused /mnt/llvm-cov-target). Next: cargo llvm-cov clean --workspace, re-measure with the five-package set, add tests for remaining uncovered branches (cancel_job 608/613, 810, 848-864, 168-169, 100, 759-761; split the task or fix the plan, then run `python3 -m runner --requeue T874 --plan-fix D-### --reason \"...\"` (D-6028)",
+     "attempts": 2,
+     "plan_fix": "D-6519",
+     "plan_since": "2026-12-03T10:39:56Z",
+     "plan_base": "90ceb774d9e09dc8bea7e1775754100ceedb6e19",
+     "plan_head": "208b1937049f98373c3ef437528446c7cd205e80",
+     "plan_then": "2dc192844c73bb1b78c0e0a744ff5090d59497ad0ead1553d881a80ae1bc56d4",
+     "plan_now": "5a2b16b8249a6f05d3029f944b3881d0455f7456a0a8a68a41af6fc93b324a78"
+    }
+   ]
   },
   {
    "id": "T875",
@@ -152223,7 +152238,7 @@
    }
   }
  },
- "updated_at": "2026-12-03T16:21:57Z",
+ "updated_at": "2026-12-03T16:39:09Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -152321,7 +152336,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "4ceee7fa1e296f369f693b5efd5cc16362e5b449",
+ "runner_sha": "208b1937049f98373c3ef437528446c7cd205e80",
  "starter": "manual",
  "smoke_runs": [
   {

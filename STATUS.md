@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-03T16:21:57Z by runner 4ceee7fa1e29 (manual).
+Updated 2026-12-03T16:39:09Z by runner 208b1937049f (manual).
 
 **Idle since 14:54Z; 772 of 922 done; week 88% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,12 +8,11 @@ Updated 2026-12-03T16:21:57Z by runner 4ceee7fa1e29 (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 14:54Z (no task in progress)
 - **Week:** 88% used, 20.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 14:56Z, 85 min before this update
+- **Last run:** 16:22Z, 16 min before this update
 - **Keeper:** last ran 14:55Z, next wake 20:35Z
 
 ## Needs attention
 - CLAIMS STOPPED: nightly red on 90ceb774d9e0, failures_since_green 2; no stage passed its exit test
-- BLOCKED T874: over budget: Budget stop. Reviewer finding: app/intake/src/conversation.rs coverage below 84.0 floor (generic stop_with and ask_name_address_with held branches; reviewer measured 74.12 vs main 84.72). Fix round moved all checks into non-generic helpers (open_stop, finish_stop, open_name_address) but prehandin coverage still reads conversation.rs 56.73 (about 73.7 without stale llvm-cov records from the reused /mnt/llvm-cov-target). Next: cargo llvm-cov clean --workspace, re-measure with the five-package set, add tests for remaining uncovered branches (cancel_job 608/613, 810, 848-864, 168-169, 100, 759-761; split the task or fix the plan, then run `python3 -m runner --requeue T874 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - Strict plan check red: 14 problem(s) on tasks still to run (+392 on DONE tasks); first: T704: stored context_pct 33% but it measures 37%; regenerate
