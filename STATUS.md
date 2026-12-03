@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-03T14:56:03Z by runner 90ceb774d9e0 (actions).
+Updated 2026-12-03T16:21:57Z by runner 4ceee7fa1e29 (manual).
 
 **Idle since 14:54Z; 772 of 922 done; week 88% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-03T14:56:03Z by runner 90ceb774d9e0 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 14:54Z (no task in progress)
 - **Week:** 88% used, 20.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 14:55Z, 0 min before this update
+- **Last run:** 14:56Z, 85 min before this update
 - **Keeper:** last ran 14:55Z, next wake 20:35Z
 
 ## Needs attention
@@ -51,8 +51,6 @@ Updated 2026-12-03T14:56:03Z by runner 90ceb774d9e0 (actions).
 | T935 | intake and portals: CR-PORTALS P01, a photo yes/remove answe | done | 1 | 90 min | 19:00Z |  |
 | T877 | privacy: the update address can come from the web chat (sour | QUEUED | 2 | 37 min | 18:48Z |  |
 | T877 | privacy: the update address can come from the web chat (sour | check_failed | 1 | 67 min | 16:42Z |  |
-| T924 | intake, privacy and core: CR-VAULT phone-in-address, release | check_failed | 3 | 49 min | 16:19Z |  |
-| T924 | intake, privacy and core: CR-VAULT phone-in-address, release | QUEUED | 2 | 52 min | 14:59Z |  |
 
 ### Plan and harness merges on main
 - none
