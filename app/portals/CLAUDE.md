@@ -38,6 +38,7 @@ The layer-8 crate for the homeowner, business and owner portals (`docs/architect
 - SEC-040, SEC-043, D-6248: owner sign-in (bad passkey) and step-up admit their counters while holding no connection, so a pool of one gives the normal answer: `app/server/tests/owner_auth_pool_one.rs`.
 - SEC-055, D-6435: a Confirm code (press or link) reaches Verify only against a live challenge of its own purpose, pick and person, at most 5 tries, used once with the action: `app/server/tests/confirm_code_pick_binding.rs`.
 - BIZ-051, SEC-004, D-6358: a business that left gets no sign-in link, link exchange, notice link or principal, and a mailbox shared with a staying business signs in to that one only: `tests/integration/tests/left_business_sign_in.rs` (TD-BIZ-32).
+- PRIV-031, SEC-046, D-6311: her download (GET and verified copy) carries only her own conversation address, read once through her proof (`portals::api::own_conversation_item`), as one `requests` item and none when absent: `tests/integration/tests/conversation_email_download.rs`.
 
 ## Detail
 Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/portals/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/portals/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
