@@ -30,9 +30,16 @@
 // `keyedSecrets().idSecret`, serves the worker and both web binaries, so a key, link or token the
 // worker mints for a row either binary wrote agrees with it. The suite's own web binary and the
 // stand-ins still get no vault key, Twilio token or Stripe or Resend key.
+//
+// T955 (D-6333 M04, D-6459): the worker and both web binaries' stdout and stderr are piped, written
+// on to this process's own streams unchanged, and teed into `<source>.log` in the per-run scratch
+// directory (`E2E_PROOF_DIR`, run ID `E2E_PROOF_RUN`, not secret), at most `LOG_LIMIT` bytes each;
+// overflow or a stream error writes `<source>.log.incomplete`, which `journey_proof.ts` refuses as
+// evidence. The teardown waits for every child to close, then removes the scratch directory.
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { LOG_LIMIT, type LogSource } from "./journey_proof";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -219,7 +226,7 @@ async function requirePortsFree(): Promise<void> {
 
 function stop(child: ChildProcess): Promise<void> {
   return new Promise((resolve) => {
-    if (child.exitCode !== null || child.signalCode !== null) {
+    if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) {
       resolve();
       return;
     }
@@ -234,31 +241,67 @@ function stop(child: ChildProcess): Promise<void> {
   });
 }
 
+/** T955: tee fake-process output into a bounded scratch file, preserving both output streams. */
+function tee(child: ChildProcess, scratch: string, source: LogSource): void {
+  const path = join(scratch, `${source}.log`);
+  writeFileSync(path, "", { mode: 0o600, flag: "wx" });
+  let size = 0;
+  let incomplete = false;
+  const fail = (): void => {
+    if (!incomplete) writeFileSync(`${path}.incomplete`, "", { mode: 0o600 });
+    incomplete = true;
+  };
+  const collect = (chunk: Buffer, output: NodeJS.WriteStream): void => {
+    output.write(chunk);
+    if (incomplete) return;
+    if (size + chunk.length > LOG_LIMIT) { fail(); return; }
+    try { appendFileSync(path, chunk); size += chunk.length; } catch { fail(); }
+  };
+  if (child.stdout === null || child.stderr === null) fail();
+  child.stdout?.on("data", (chunk: Buffer) => { collect(chunk, process.stdout); });
+  child.stderr?.on("data", (chunk: Buffer) => { collect(chunk, process.stderr); });
+  child.stdout?.on("error", fail);
+  child.stderr?.on("error", fail);
+  child.once("error", fail);
+}
+
 /** Playwright `globalSetup`: starts everything and returns the teardown. */
 export default async function setup(): Promise<() => Promise<void>> {
   const scratch = mkdtempSync(join(tmpdir(), "askhava-e2e-"));
-  const env = appEnv(scratch);
-  const keyed = keyedEnv(env);
   const children: ChildProcess[] = [];
+  const drained: Promise<void>[] = [];
   const teardown = async (): Promise<void> => {
     await Promise.all(children.map(stop));
+    await Promise.all(drained);
     rmSync(scratch, { recursive: true, force: true });
+    delete process.env.E2E_PROOF_DIR;
+    delete process.env.E2E_PROOF_RUN;
   };
   try {
+    process.env.E2E_PROOF_DIR = scratch;
+    process.env.E2E_PROOF_RUN = randomBytes(16).toString("hex");
+    const env = appEnv(scratch);
+    const keyed = keyedEnv(env);
     await requirePortsFree();
     const build = { ...env, SQLX_OFFLINE: "true" };
     run("cargo", ["build", "-p", "askhava-server", "--bins", "--features", "askhava-core/test-control"], build);
     run(join(REPO_ROOT, "target", "debug", "server"), ["migrate"], env);
-    const start = (name: string, command: string, args: string[], childEnv = env): Promise<never> => {
-      const child = spawn(command, args, { cwd: REPO_ROOT, env: childEnv, stdio: "inherit" });
+    const start = (name: string, command: string, args: string[], childEnv = env, source?: LogSource): Promise<never> => {
+      const child = spawn(command, args, { cwd: REPO_ROOT, env: childEnv,
+        stdio: source === undefined ? "inherit" : ["inherit", "pipe", "pipe"] });
       children.push(child);
+      drained.push(new Promise((resolve) => {
+        child.once("close", () => { resolve(); });
+        child.once("error", () => { if (child.pid === undefined) resolve(); });
+      }));
+      if (source !== undefined) tee(child, scratch, source);
       return exitedEarly(name, child);
     };
     const crashes = [
       start("stand-ins", "python3", ["-m", "stand_ins.server", "--port", String(STAND_IN_PORT)]),
-      start("worker", join(REPO_ROOT, "target", "debug", "worker"), [], keyed),
-      start("web", join(REPO_ROOT, "target", "debug", "server"), []),
-      start("keyed web", join(REPO_ROOT, "target", "debug", "server"), [], keyed),
+      start("worker", join(REPO_ROOT, "target", "debug", "worker"), [], keyed, "worker"),
+      start("web", join(REPO_ROOT, "target", "debug", "server"), [], env, "web"),
+      start("keyed web", join(REPO_ROOT, "target", "debug", "server"), [], keyed, "keyed-web"),
     ];
     const deadline = Date.now() + START_TIMEOUT_MS;
     const ports = [STAND_IN_PORT, webPort(), keyedPort()];
