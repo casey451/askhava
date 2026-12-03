@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-03T01:43:11Z by runner 1d22d85ac38a (actions).
+Updated 2026-12-03T01:57:53Z by runner 67b9c523bcf4 (actions).
 
 **Building: T873 in progress since 00:48Z; 762 of 920 done; week 85% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-03T01:43:11Z by runner 1d22d85ac38a (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T873 claimed 00:48Z, lease until 04:23Z; lane 2: T957 claimed 01:08Z, lease until 04:36Z
 - **Week:** 85% used, 22.8M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:42Z, 0 min before this update
+- **Last run:** 01:43Z, 14 min before this update
 - **Keeper:** last ran 01:43Z, next wake 02:03Z
 
 ## Needs attention
@@ -26,7 +26,7 @@ Updated 2026-12-03T01:43:11Z by runner 1d22d85ac38a (actions).
 (b) a4ef922a96d0 T924: CR-VAULT phone-in-address, release grant and request-ID fixes (D-6194, D-6385): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 9 problem(s) on tasks still to run (+387 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
+- Strict plan check red: 13 problem(s) on tasks still to run (+387 on DONE tasks); first: T704: stored context_pct 33% but it measures 37%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -58,15 +58,12 @@ Updated 2026-12-03T01:43:11Z by runner 1d22d85ac38a (actions).
 | T931 | businesses and portals: CR-COMMS C06, a business that left g | done | 1 | 100 min | 04:30Z |  |
 | T932 | calls: CR-COMMS C02 and C03, a replayed or PIN-requested cal | BLOCKED | 1 | 56 min | 03:56Z |  |
 | T891 | server tests: the statement CSV stays on the real month afte | BLOCKED | 1 | 57 min | 02:12Z |  |
-| T930 | server and businesses: CR-COMMS C05 and C07, queued notices  | done | 1 | 83 min | 01:57Z |  |
 
 ### Plan and harness merges on main
 - 04:27Z Plan: IMPL-D parts 2-3 pointers (D-6376); T932 close-on-drop lock guard (D-6377) (#1691)
 - 03:51Z Plan: IMPL-D part 1 drafts on T933, T936, T964; T746 draft fixes (D-6370) (#1689)
 - 03:42Z Plan: V6 polish from UI-REVIEW as claim-first task T990 (D-6369) (#1688)
 - 03:05Z Plan: IMPL-A/B/C pointers (D-6356, D-6363); T891 test moves to tests/integration (D-6357) (#1687)
-- 01:54Z Plan: TESTS-23 sentinel drafts as acceptance pointers on T966 to T969 (D-6355) (#1684)
-- 01:43Z Plan: PLAN-8N, PF-NEXT8N fixes (D-6343) (#1679)
 
 ## Progress (requirements verified)
 
