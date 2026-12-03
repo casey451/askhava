@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-03T06:55:17Z by runner f971f244296b (actions).
+Updated 2026-12-03T06:56:54Z by runner f971f244296b (actions).
 
 **Building: T924 in progress since 06:30Z; 768 of 922 done; week 86% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 768 of 922 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T924 claimed 06:30Z, lease until 09:42Z; lane 2: T896 claimed 06:30Z, lease until 09:34Z; lane 3: T966 claimed 06:32Z, lease until 09:55Z; lane 4: T897 claimed 06:31Z, lease until 09:50Z
+- **Lane:** lane 1: T924 claimed 06:30Z, lease until 09:42Z; lane 2: T896 claimed 06:30Z, lease until 09:34Z; lane 3: T966 claimed 06:32Z, lease until 09:56Z; lane 4: T897 claimed 06:31Z, lease until 09:50Z
 - **Week:** 86% used, 19.7M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:54Z, 0 min before this update
+- **Last run:** 06:55Z, 1 min before this update
 - **Keeper:** last ran 06:44Z, next wake 09:37Z
 
 ## Needs attention
@@ -49,7 +49,6 @@ Updated 2026-12-03T06:55:17Z by runner f971f244296b (actions).
 | T862 | privacy: the email she types in her own conversation is kept | done | 5 | 59 min | 11:48Z | Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings: / 1. app/privacy/ |
 | T933 | jobs and calls: CR-COMMS C08, a queued line close closes onl | done | 1 | 83 min | 10:09Z |  |
 | T891 | server tests: the statement CSV stays on the real month afte | done | 3 | 54 min | 07:53Z | review_missing on 5f416f4431f2 (D-3728): not proven reviewed or worker-made / (b) fba118ad11c4 T891: D-6350 states the f |
-| T932 | calls: CR-COMMS C02 and C03, a replayed or PIN-requested cal | done | 2 | 92 min | 06:56Z | PLAN GAP: outside ownership: app/core/src/db.rs, app/server/src/inbound_voice.rs / The parent-CallSid advisory lock (app |
 
 ### Plan and harness merges on main
 - none
@@ -102,7 +101,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T924 (lease until 2026-12-03T09:42:41Z)
 - lane 2: T896 (lease until 2026-12-03T09:34:34Z)
-- lane 3: T966 (lease until 2026-12-03T09:55:17Z)
+- lane 3: T966 (lease until 2026-12-03T09:56:54Z)
 - lane 4: T897 (lease until 2026-12-03T09:50:58Z)
 
 ## Last usage reading
