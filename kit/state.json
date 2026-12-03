@@ -129354,7 +129354,14 @@
    "update_waiting_since": null,
    "update_push_failures": null,
    "merge_turn_since": "2026-12-03T09:42:49Z",
-   "last_failure": "Ci: failure; Coverage: failure\nCoverage failed at step: Compare with tests/coverage_floor.json and refuse a lowered floor (D-694)\napp/picks/src/settle.rs: 100.0 (floor 95.0)\napp/picks/src/unreachable_refund.rs: 89.39393939393939 (floor 87.0)\napp/picks/src/unreachable_steps.rs: 88.0 (floor 86.0)\napp/portals/src/business_left.rs: 86.66666666666667 (floor 64.0)\napp/portals/src/confirm_pay.rs: 74.69135802469135 (floor 70.0)\napp/portals/src/confirm_waiver.rs: 100.0 (floor 48.0)\napp/portals/src/data_download.rs: 86.84210526315789 (floor 81.0)\napp/portals/src/job_release.rs: 53.333333333333336 (floor 51.0)\napp/quotes/src/job_text.rs: 100.0 (floor 95.0)\napp/server/src/business_contacts.rs: 70.0 (floor 68.0)\napp/server/src/inbound_text.rs: 46.42857142857143 (floor 25.0)\napp/server/src/offdb_stream.rs: 35.714285714285715 (floor 21.0)\napp/server/src/release_sink.rs: 86.66666666666667 (floor 78.0)\nFAIL: app/intake/src/conversation.rs 81.25 is below the floor 84.0\n##[error]Process completed with exit code 1.\nCi failed at step: All five jobs passed\nChecks: success, Lint and slow tests: success, Python: success, Coverage: failure, E2e: success\n##[error]Process completed with exit code 1."
+   "last_failure": "Ci: failure; Coverage: failure\nCoverage failed at step: Compare with tests/coverage_floor.json and refuse a lowered floor (D-694)\napp/picks/src/settle.rs: 100.0 (floor 95.0)\napp/picks/src/unreachable_refund.rs: 89.39393939393939 (floor 87.0)\napp/picks/src/unreachable_steps.rs: 88.0 (floor 86.0)\napp/portals/src/business_left.rs: 86.66666666666667 (floor 64.0)\napp/portals/src/confirm_pay.rs: 74.69135802469135 (floor 70.0)\napp/portals/src/confirm_waiver.rs: 100.0 (floor 48.0)\napp/portals/src/data_download.rs: 86.84210526315789 (floor 81.0)\napp/portals/src/job_release.rs: 53.333333333333336 (floor 51.0)\napp/quotes/src/job_text.rs: 100.0 (floor 95.0)\napp/server/src/business_contacts.rs: 70.0 (floor 68.0)\napp/server/src/inbound_text.rs: 46.42857142857143 (floor 25.0)\napp/server/src/offdb_stream.rs: 35.714285714285715 (floor 21.0)\napp/server/src/release_sink.rs: 86.66666666666667 (floor 78.0)\nFAIL: app/intake/src/conversation.rs 81.25 is below the floor 84.0\n##[error]Process completed with exit code 1.\nCi failed at step: All five jobs passed\nChecks: success, Lint and slow tests: success, Python: success, Coverage: failure, E2e: success\n##[error]Process completed with exit code 1.",
+   "wip_claim": {
+    "attempt": 2,
+    "remote_sha": "38811356bec4c0111d912537ffcdb41135f962ee"
+   },
+   "runner_closed_prs": [
+    1750
+   ]
   },
   {
    "id": "T875",
@@ -152156,7 +152163,7 @@
    }
   }
  },
- "updated_at": "2026-12-03T10:40:17Z",
+ "updated_at": "2026-12-03T10:40:26Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
