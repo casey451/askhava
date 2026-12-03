@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT 1 FROM intake.emergency_event WHERE conversation_id = $1 AND text_queued_at IS NOT NULL AND safe_at IS NULL AND warned_by = 'page') AS \"w!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "w!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "941a5771d646a0189612df25ececea9aaf36b816307b20dd883abfaf170f8c60"
+}

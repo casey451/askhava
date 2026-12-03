@@ -112,7 +112,7 @@ use crate::matching::{
     Candidates, FitStep, KeywordReading, Reading, candidates, keyword_reading, starts_second,
     stored_job_types_of, trade_label,
 };
-use crate::models::{self, IntakeError};
+use crate::models::{self, IntakeError, Warned};
 use crate::order::{
     BankTurn, CardIn, NEEDED_BY, TRADE_QUESTION_TEMPLATE, answer_day, bank_turn, choose_with_card,
     keep_words, show_built_card, spanish_line,
@@ -129,7 +129,7 @@ use crate::routing_confidence::after_fit;
 use crate::rules::{SAFETY_TEMPLATE, Settings, Then, opens_job};
 use crate::service::{
     Handled, NEEDED_BY_TEMPLATE, Queued, Screened, TextIn, Trade, answer_how_soon, ask_how_soon,
-    audit_action, offer_emergency_choice, release_emergency, request_language,
+    offer_emergency_choice, release_emergency, request_language, start_hold, warning,
 };
 use crate::summary_step::{AUTO_SEND_AFTER, CardStep, Shown, answer_card, card_reply};
 use crate::zip_step::{
@@ -1779,7 +1779,10 @@ async fn questions(
             );
             vec![queue_body(tx, secret, to, &subject, &prompt.render()).await?]
         }
-        BankTurn::Safety(kind) => vec![hold_911(tx, secret, request, kind).await?],
+        BankTurn::Safety(kind) => hold_911(tx, secret, request, kind)
+            .await?
+            .into_iter()
+            .collect(),
         BankTurn::Done => {
             let about = PhotoJob {
                 trade,
@@ -1792,25 +1795,126 @@ async fn questions(
 }
 
 /// INT-039, INT-004, INT-005: a smell answer of gas (`kind` 1) or burning (2) holds the order as a
-/// 911-list match does (`service::record_match` is private): the INT-004 text in the request's
-/// language (its Spanish stays on), the SAFE hold keyed with this reply's inbox ID, and the
-/// `intake.emergency_matched` audit row. SAFE then resumes at the next question.
+/// 911-list match does (`service::start_hold`): the INT-004 text in the request's language (its
+/// Spanish stays on) when the consent guard lets a `Request` text go, the SAFE hold keyed with
+/// this reply's inbox ID and the `intake.emergency_matched` audit row. A refused text is a value,
+/// not an error (D-5997 (b)): the hold and audit are kept with `warned_by` 'none', no text, and
+/// the High call-back alert is raised. SAFE then resumes at the next question.
 async fn hold_911(
     tx: &mut PgConnection,
     secret: &SecretString,
     (msg, conversation): (&TextIn<'_>, Uuid),
     kind: u32,
-) -> Result<Queued, IntakeError> {
-    let template = (SAFETY_TEMPLATE, request_language(tx, conversation).await?);
-    let subject = [conversation, msg.inbox_id];
-    let queued = queue_text(tx, secret, msg.contact, template, &subject, true).await?;
-    let hazard = if kind == 1 {
+) -> Result<Option<Queued>, IntakeError> {
+    let warned = warning(tx, conversation, TextKind::Request).await?;
+    let queued = if warned == Warned::Text {
+        let template = (SAFETY_TEMPLATE, request_language(tx, conversation).await?);
+        let subject = [conversation, msg.inbox_id];
+        Some(queue_text(tx, secret, msg.contact, template, &subject, true).await?)
+    } else {
+        None
+    };
+    let hold = (conversation, msg.inbox_id, msg.contact);
+    let matched = smell_hazard(kind).code();
+    start_hold(tx, hold, (matched, warned), msg.received_at).await?;
+    Ok(queued)
+}
+
+/// [`hold_911`] on the web chat page of chat session `session` (INT-039, INT-004, INT-005,
+/// TXT-034, D-5989), in the caller's transaction: the INT-004 words in the request's language
+/// for the page and the hold stamped `warned_by` 'page'; no outbox or email row.
+///
+/// # Errors
+///
+/// [`IntakeError::UnknownRequest`] for another session or a request that is not a web request,
+/// [`IntakeError::Database`], [`IntakeError::Template`] or [`IntakeError::Audit`].
+pub async fn hold_911_for_page(
+    tx: &mut PgConnection,
+    (session, conversation): (Uuid, Uuid),
+    msg: &TextIn<'_>,
+    kind: u32,
+) -> Result<PageReply, IntakeError> {
+    let language = request_language(tx, conversation).await?;
+    let body = render(SAFETY_TEMPLATE, language, true, &[])
+        .map_err(|_| IntakeError::Template)?
+        .body;
+    let reply = page_reply(tx, (conversation, session), (SAFETY_TEMPLATE, body)).await?;
+    let hold = (conversation, msg.inbox_id, msg.contact);
+    let matched = smell_hazard(kind).code();
+    start_hold(tx, hold, (matched, Warned::Page), msg.received_at).await?;
+    Ok(reply)
+}
+
+/// The 911-list code of a smell answer: gas (1), else burning (smoke or fire).
+fn smell_hazard(kind: u32) -> Hazard {
+    if kind == 1 {
         Hazard::Gas
     } else {
         Hazard::SmokeFire
-    };
-    let (ids, at) = ((conversation, msg.inbox_id), msg.received_at);
-    models::insert_event(tx, ids, hazard.code(), Some(at), at).await?;
-    audit_action(tx, Actor::System, "intake.emergency_matched", conversation).await?;
-    Ok(queued)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    //! D-5997 (b), T873: `hold_911`'s text path on a request whose `Request` text the guard
+    //! refuses (no consent record; `reply_step`'s own guard keeps the route from reaching it, so
+    //! the case calls it directly). Fake data only.
+
+    use askhava_ops::api::{alert_open, audited};
+    use secrecy::SecretString;
+    use sqlx::types::Uuid;
+
+    use super::hold_911;
+    use crate::rules::{Inbound, Settings};
+    use crate::service::{TextIn, on_text, safe_hold};
+
+    type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;
+
+    fn text(inbox: u128, words: &str) -> TextIn<'_> {
+        TextIn {
+            inbox_id: Uuid::from_u128(inbox),
+            contact: Uuid::from_u128(0x0873_0001),
+            inbound: Inbound {
+                words,
+                opt_out: false,
+                help: false,
+                emergency: false,
+                ai_spanish: None,
+            },
+            received_at: "2026-11-02T18:00:00Z".parse().expect("time"),
+        }
+    }
+
+    /// A refused INT-004 text never rolls the hold back: no text, the hold stamped 'none', its
+    /// audit row and the High call-back alert on her contact.
+    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    async fn a_refused_smell_text_still_holds(mut db: Db) {
+        let secret = SecretString::from("test-only-id-secret-not-a-real-key".to_owned());
+        let opened = on_text(
+            &mut db,
+            &secret,
+            &text(1, "my furnace"),
+            Settings::default(),
+        )
+        .await;
+        let id = opened.expect("open").conversation.expect("request");
+        let queued = hold_911(&mut db, &secret, (&text(2, "1"), id), 1).await;
+        assert_eq!(queued.expect("held"), None);
+        assert!(safe_hold(&mut db, id).await.expect("hold"));
+        let got = sqlx::query_scalar!(
+            "SELECT matched || ':' || warned_by FROM intake.emergency_event \
+             WHERE conversation_id = $1",
+            id
+        )
+        .fetch_all(&mut *db)
+        .await
+        .expect("events");
+        assert_eq!(got, [Some("gas:none".to_owned())]);
+        let her = ("privacy.contact", Uuid::from_u128(0x0873_0001));
+        let alert = askhava_messaging::api::CALL_BACK_ALERT;
+        assert!(alert_open(&mut db, alert, her).await.expect("alert"));
+        let matched = ("intake.conversation", id);
+        let audit = audited(&mut db, "intake.emergency_matched", matched).await;
+        assert!(audit.expect("audit"));
+    }
 }

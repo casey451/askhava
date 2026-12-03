@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT web_chat_session FROM intake.consent_record WHERE conversation_id = $1 AND channel = 'web_chat'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "web_chat_session",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "intake.consent_record",
+            "name": "web_chat_session"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "48751324e18683f1e6f94263d517c1f6aa72e4392b6b8024eef140826b79c84d"
+}
