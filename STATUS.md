@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-03T03:33:03Z by runner db39a3eb3d19 (actions).
+Updated 2026-12-03T03:33:23Z by runner 8d0d8d05eaae (actions).
 
 **Building: T964 in progress since 02:41Z; 764 of 920 done; week 86% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-03T03:33:03Z by runner db39a3eb3d19 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T964 claimed 02:41Z, lease until 06:22Z; lane 4: T870 claimed 03:26Z, lease until 06:29Z
 - **Week:** 86% used, 20.7M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:30Z, 2 min before this update
-- **Keeper:** last ran 03:16Z, next wake 03:36Z
+- **Last run:** 03:33Z, 0 min before this update
+- **Keeper:** last ran 03:33Z, next wake 06:25Z
 
 ## Needs attention
 - BLOCKED T851: plan gap reported: PLAN GAP: app/picks/src/handlers.rs:109 and app/messaging/templates/en.json:352 — the original pick email has no Confirm action link (pick_notice carries only {job, window, cant_take}; business_notices.rs:368/398-404 adds no /b/a/confirm link; mint_action_link Confirm is minted only in the open-cards digest, lib.rs:2008). T851 cannot drive "Confirm signed out from the email" without a minted token (D-6333 Q2). Reviewer confirmed; no task owns the fix. Needs a narrow stage-5 predecessor adding a member-specific Confirm link to pick_notice/pick_notice_emergency (both languages).; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T851 --plan-fix D-### --reason "..."` (D-2859)
