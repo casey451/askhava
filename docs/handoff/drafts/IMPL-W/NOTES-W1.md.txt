@@ -1,0 +1,79 @@
+# IMPL-W1-T858
+
+## NOTES.md
+
+# IMPL-W1 — T858 against supplied T874 head 38811356
+
+**Disposition: implementation candidate, mechanically verified; not approved to merge.** This refresh uses the exact supplied IMPL-U T858 draft on the supplied repository and applies the D-6520 changes. Cargo, rustfmt, rustc and PostgreSQL tooling are unavailable; runtime behavior, formatting and lint are unverified. No review round claimed.
+
+## Files and budget
+
+Eight owned files (8/8):
+
+| Path | Added | Removed | Purpose |
+|---|---:|---:|---|
+| `app/intake/src/conversation.rs` | 10 | 0 | Exact-request last-question marker check |
+| `app/intake/src/order_dispatch.rs` | 114 | 80 | Shared timing/bank/step decisions; page ZIP retry and SAFE continuation |
+| `app/intake/src/photos.rs` | 92 | 0 | Page-only photo/design ask, skip, re-show and split answer helper |
+| `app/intake/src/web_chat.rs` | 1 | 1 | Reuse exact-session forget helper |
+| `app/intake/src/web_dispatch.rs` | 141 | 29 | Atomic dispatch, replay, warning, age and retry |
+| `tests/integration/tests/web_chat_order_steps.rs` | 560 | 0 | Golden order and adversarial controls |
+| `tests/integration/tests/web_dispatch_zip.rs` | 4 | 4 | D-6434 import and three exact vectors only |
+| `tests/integration/tests/web_timing_safety.rs` | 424 | 0 | TESTS-8 assertions, D-6440 fixture replay |
+
+Shared edits: `app/intake/CLAUDE.md` (+1), `app/intake/NOTES.md` (+3), `docs/architecture.md` (+2). No migration, SQLx metadata, customer template, bank/catalog or unowned test changes. Existing compiled SQL helpers reused; test-only SQL is confined to integration tests.
+
+Raw diff: 1,466 changed lines (additions + removals). D-6239/D-6433: exact ordered line matching against the two supplied original test drafts yields 452 unchanged lines in TESTS-5 and 384 in TESTS-8. Conservatively charge **630/800** including six shared documentation lines (624 owned); 170 lines of headroom before formatting. No credit taken for other unchanged IMPL-U draft lines, or for equivalent-but-reformatted lines. Recalculate after rustfmt.
+
+## D-6520 and previous rulings
+
+- `replay` is 37 physical lines including signature/braces in the candidate; first dispatch moved to `replay_first`. The raw pre-scrub hazard gate is retained; the scrubbed-input safety predicate is computed once, and the matched/blank branches share rollback. `screen_for_page` continues its own existing authoritative safety classification on entry; removing that check would be outside T858 and would weaken safety. No new safety decision or weaker age check.
+- `dispatch_steps` uses a single short-circuit condition for non-hazard/non-beep and no waiting SAFE hold; retry rendering is isolated in `retry_page`, a rollback-only savepoint. Safety prefix remains centralized in `finish`; age stop and forget remain in the same transaction. `dispatch_steps` is 36 physical lines before formatting. `page_photo_steps` is 31 lines, with answer writes extracted to `page_photo_answer`; nonblank, design-description and marker semantics preserved. The named functions are below 50 physical lines as delivered; all function lengths after rustfmt are unverified.
+- D-6520 photo body stays derived by removing the existing link sentence, English and Spanish. The golden test's `send` helper has one compound assertion whenever the real photo reply is returned: no carrier/link sentence or HTTPS link and the exact leave-people/house-numbers/license-plates-out sentence remains. This asserts rendered page output, not a mock. No PHOTO_SHOWN write, no secret, no upload link or stored-photo consumption added.
+- D-6305 late failure is the existing test-only PostgreSQL trigger on the final page-turn marker insertion. The test proves no earlier answer-count growth or photo marker and now also checks the exact per-message marker count is zero after failure and one after the identical retry; photo marker is also one. No production fault hook. Existing conflicting-consent test is an early-refusal control, not late failure proof.
+- D-6414/D-6440: compared to supplied TESTS-8. All 31 original assertion invocations are text-identical and in order; one ZIP-replay assertion added. Three coverage-dependent fixtures (29–31) use original description and `check_code_replay`; all other cases use original `check_code`, including carrier-only case. Extracted verification setup helper to keep function length under 50; identity addition `minute + 0` simplified without changing time. Existing assertion values and carrier-only fixture unchanged.
+- D-6434: verified diff in `web_dispatch_zip.rs` contains only `HOW_SOON_TEMPLATE` import and three coverage-ending expected vectors. No other assertion/case/helper changed. TESTS-5 retains existing order/release assertions, with inherited approved emergency plumbing fixture and setup corrections; adds the rollback, ZIP retry/SAFE, blank photo, fresh-start and page-copy controls. No changes to supplied T874 `web_last_question.rs`.
+- Reused `models::lock_homeowner`, `lock_conversation`, `page_reply`, `screen_for_page`, `page_warned`, `release_state`, `stop_if_under_18_for_page`, `forget_session`, `timing_answer`, `bank_turn`, `photo_body`, `stage`, `insert_plain`, `insert_answer`, `ask_last_question_for_page`, `latest_answer`. Existing homeowner-first lock order, consent gates, and purge scope remain. Shared `TimingSink` implementation keeps existing text flow; no direct consent bypass or outbox substitution. Actual served post-code transition remains downstream as in provided draft; this is in-process proof, not E2E proof.
+
+## Test intent and predicted results (not executed)
+
+| Tests | Requirements / decisions | Predicted result |
+|---|---|---|
+| `td_int_30_regular_runs_the_web_column_in_order`, `td_int_30_urgent_regular_runs_the_web_column_in_order`, `td_int_30_emergency_releases_before_the_questions`, `td_int_30_night_with_safe_runs_the_web_column_in_order`, `td_int_30_any_swap_fails` | TD-INT-30, INT-043, INT-030, INT-006, INT-033, INT-039, INT-029, TXT-032, INT-044, INT-027 | Ordered replies, release task before bank question, markers, no homeowner outbox growth |
+| `td_int_30_design_category_asks_the_look_questions` | INT-044/045/046/027, TD-INT-30 | Photo skip then look/describe markers and last question; no concept generation claimed |
+| `page_hold_every_reply_starts_with_the_int_004_words` | INT-004/005, D-5989 | Exact warning first, no advance while held |
+| `page_under_13_stop_forgets_the_session_in_the_turn`, `page_under_18_stop_keeps_the_session` | INT-038, PRIV-007, D-6036/D-6091 | Exact session forgotten only below 13, fresh retry start, no new homeowner texts |
+| `page_retry_reshows_the_current_question_and_stores_nothing` | INT-043, D-6091 | Current question re-shown without additional durable writes |
+| `page_failed_render_rolls_back_and_asks_once` | INT-043, D-6305 early control | Refused consent leaves markers absent, next successful turn asks once |
+| `page_late_failure_rolls_back_answer_and_photo_marker` | INT-043/044, D-6305 I05 | Trigger rejects final marker; rollback of earlier write, identical retry writes once |
+| `page_unusable_timing_or_choice_reply_asks_again` | INT-030/006, D-6101 | Same timing decision re-asks |
+| `page_zip_retry_and_safe_preserve_single_reask` | INT-049, D-6091 | No restored ZIP re-ask budget; SAFE and older retry preserve current step |
+| `page_blank_photo_reply_does_not_advance` and page photo-body assertion in `send` | INT-044, PRIV-015, D-6520 | Blank does not skip; no upload/link sentence, privacy line retained |
+| `page_keyword_hold_and_safe`, `page_beep_answers`, `page_wrong_session_rolls_back`, `first_carrier_web_only_safety_then_consent`, `page_hold_blocks_text_warning` | INT-004/005/037/043, D-6414 | Hold, SAFE, beep, session, carrier controls unchanged |
+| `page_how_soon_and_date`, `page_night_zero`, `page_night_many` | INT-030/033/006, D-6440 | ZIP replay allows timing/choice cases to reach expected steps |
+| `web_dispatch_zip` | INT-016/030, INT-049, D-6434 | Three exact vectors extend; other cases unchanged |
+
+The three named test binaries are expected to pass if the inherited candidate and fixtures compile and operate as intended. The supplied IMPL-K historical report is not new evidence for this rebase; no pass counts are claimed for W1. Existing integration suites, real concurrency, age purge, PostgreSQL trigger behavior, emergency release and consent remain unverified by execution.
+
+## Checks actually run
+
+- Original IMPL-U draft `git apply --check` and apply: PASS on extracted supplied repo.
+- Final patch `git diff --check`: PASS on baseline-index comparison.
+- Fresh complete extraction of the exact IMPL-W1 ZIP: `git apply --check /mnt/data/w1/T858.patch`, `git apply`, `git apply --reverse --check`: all exit 0.
+- `python3 scripts/check_code_docs.py` on patched repository: 0 problems.
+- Static comparison of original TESTS-8 assertion invocations: 31/31 identical and ordered, plus ZIP assertion. D-6434 diff checked manually. Changed paths and line count verified from git diff.
+- NOT RUN: cargo build/test, all three named test binaries, rustfmt, Clippy, SQLx compile/prepare, PostgreSQL 16, smoke, prehandin, Ally, full workspace regressions and two independent Opus reviews. Toolchain/psql absent. The inherited draft contains compact/unformatted lines; formatting and clippy-clean status cannot be certified by inspection. In particular rerun function-length checks after rustfmt and repair any inherited lint or length issues before hand-in, without changing assertions. Static review is not a substitute for these gates.
+
+## Decision text to append to full `docs/decisions.md`
+
+**T858 build decision (runner allocates number; D-6091, D-6520):** The verified page turn records one `intake.intake_answer` marker keyed `page_turn.<simple message UUID>` (choice `yes`) per applied message, in the same transaction as screening, the step answer and markers, not a stored reply. A repeated applied message re-shows the current question under a rollback-only savepoint; warning prefix remains centralized, and an under-13 stop forgets the exact page session atomically. Use the existing page timing/choice and bank decisions, preserving the carrier path. Page photo/design asks and skip write the applicable PHOTO_ASKED/design markers, never PHOTO_SHOWN; existing photo body is derived without its link sentence until T859 supplies its own template. No photo secret/link or stored-photo consumption. D-6305 trigger test proves the intended rollback/retry boundary; D-6440 timing setup and D-6434 vector corrections implement the approved rulings without weakening prior assertions. Source: T858, D-6520; actual runtime checks pending.
+
+`docs/decisions.md` is intentionally omitted from the input, so the entry is provided here for the owner to append, not a patch creating a replacement file. Other omitted plan sources: can't tell. No reserved decision ID invented.
+
+## PLAN GAP / handoff
+
+No new demonstrated ownership contradiction or budget gap. The missing full decisions file is an explicit package limitation, not grounds to overwrite it. If runtime tests uncover an unowned seam or contradictory requirements, record the precise PLAN GAP rather than changing a protected test or narrowing safety. Before hand-in, append the decision text, run cargo fmt and all three named tests, clippy, smoke, prehandin/Ally and two independent reviews on the landed head. Do not mark done based on this ZIP.
+
+PROGRESS handoff: T858 IMPL-W1 refresh delivered against supplied T874 reviewed head; D-6520 edits and test comparisons applied, patch mechanics and documentation scanner pass; build, PostgreSQL, format, lint and independent review pending.
+
+
