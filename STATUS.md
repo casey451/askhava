@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-03T04:30:30Z by runner 2b0c1b314af3 (actions).
+Updated 2026-12-03T04:30:53Z by runner 2b0c1b314af3 (actions).
 
 **Idle since 04:30Z; 765 of 920 done; week 86% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-03T04:30:30Z by runner 2b0c1b314af3 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 04:30Z (no task in progress)
 - **Week:** 86% used, 20.7M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:10Z, 19 min before this update
+- **Last run:** 04:30Z, 0 min before this update
 - **Keeper:** last ran 03:47Z, next wake 04:07Z
 
 ## Needs attention
@@ -63,7 +63,6 @@ Updated 2026-12-03T04:30:30Z by runner 2b0c1b314af3 (actions).
 | T932 | calls: CR-COMMS C02 and C03, a replayed or PIN-requested cal | done | 2 | 92 min | 06:56Z | PLAN GAP: outside ownership: app/core/src/db.rs, app/server/src/inbound_voice.rs / The parent-CallSid advisory lock (app |
 | T891 | server tests: the statement CSV stays on the real month afte | QUEUED | 2 | 26 min | 06:45Z |  |
 | T990 | site: V6 polish from UI-REVIEW (skip link, header, footer, r | done | 1 | 84 min | 05:33Z |  |
-| T931 | businesses and portals: CR-COMMS C06, a business that left g | done | 1 | 100 min | 04:30Z |  |
 
 ### Plan and harness merges on main
 - none
