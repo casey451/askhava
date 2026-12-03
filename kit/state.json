@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T880",
+ "current": "T924",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -135844,12 +135844,12 @@
     "T922",
     "T862"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 3,
    "slug": "vault-release-phone-and-grant-fixes",
    "type": "build",
    "stage": "5",
-   "attempt_started_at": "2026-12-02T15:30:27Z",
+   "attempt_started_at": "2026-12-03T00:37:11Z",
    "decision_ids": [
     6385,
     6386,
@@ -135857,28 +135857,7 @@
     6388,
     6389
    ],
-   "progress": [
-    {
-     "at": "2026-12-02T15:32:14Z",
-     "attempt": 3,
-     "note": "fix; done: phone_shaped on normalized text, figure dash joiner, tests added; next: run tests, decision; tests: not run; turns: 5"
-    },
-    {
-     "at": "2026-12-02T15:44:05Z",
-     "attempt": 3,
-     "note": "worker done; done: fix commit 46747774fa; next: suites then reviewer; tests: pass; turns: 3"
-    },
-    {
-     "at": "2026-12-02T15:46:46Z",
-     "attempt": 3,
-     "note": "reviewing T924 phone_shaped, ran vault_phone_grant_review green, probing edge cases"
-    },
-    {
-     "at": "2026-12-02T16:18:39Z",
-     "attempt": 3,
-     "note": "hand-in; done: reviewed and approved; next: smoke pending in --after; tests: pass; turns: 5"
-    }
-   ],
+   "progress": [],
    "last_failure": "Reviewer after the findings round (head d71765991e4223d24b055c7f97183e4f756eb347) still found: phone_shaped (app/privacy/src/models.rs:403-411) treats only ASCII 0-9 as digits, so a callback number in non-ASCII digits or joined by invisible format characters is not flagged: \"Zelda 12 Test St \u0669\u0662\u0668-\u0665\u0665\u0665-\u0660\u0661\u0664\u0662\" (Arabic-Indic), \"Zelda 12 Test St \uff19\uff12\uff18-\uff15\uff15\uff15-\uff10\uff11\uff14\uff12\" (fullwidth), \"Zelda 12 Test St 928\\u{200B}555\\u{200B}0142\" (zero-width space) all return false. Suggested fix: run the digit-group logic on crate::scrub::normalize(text) (NFKC, drops Cf chars, maps Arabic-Indic/Devanagari digits) and add those cases to the must-flag list in v03_phone_shaped_boundaries. Lesser: U+2012 figure dash is neither a joiner nor mapped by the scrubber; add it or log it next to the comma residual in D-6387. Everything else verified OK (V10, V11, 50 tests pass).\nREVIEW-VERDICT: FINDINGS\nre-queued after plan fix D-6426: Third head passed review; merge train failed only on the yanked pin-project-lite crate (fixed by D-6412). Keep the reviewed head, merge main, rerun checks and review.",
    "history": [
     {
@@ -136038,7 +136017,8 @@
      "plan_then": "4d53f8424c764d3ece0e83534df42305c8086da20001fdb2567855b46632d09c",
      "plan_now": "ad3c13a5ee12e253394122eaaa02f4337a0467270b0d04f399b4a3bde086322f"
     }
-   ]
+   ],
+   "lane": "2"
   },
   {
    "id": "T925",
@@ -140478,7 +140458,7 @@
    "input_tokens": 86,
    "output_tokens": 16729
   },
-  "source": "session_reading 2026-12-02T22:50:59Z (week)",
+  "source": "session_reading 2026-12-02T23:59:59Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -149763,8 +149743,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T924": {
-    "estimated_bytes": 331374,
-    "estimated_tokens": 956810,
+    "estimated_bytes": 331833,
+    "estimated_tokens": 953021,
     "usage_counting": "message_id",
     "output_tokens": 109158,
     "cache_creation_input_tokens": 405695,
@@ -149935,7 +149915,7 @@
    }
   }
  },
- "updated_at": "2026-12-03T00:11:42Z",
+ "updated_at": "2026-12-03T00:37:26Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -150036,13 +150016,6 @@
  "runner_sha": "b6265d8061b7efaf9bc5c2a770f3892f974c3599",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "4dfa097a6a5080bd2092aae78dd5ef961d092548",
-   "ok": true,
-   "at": "2026-12-02T08:45:51Z",
-   "why": "start routine (background)",
-   "seconds": 1162
-  },
   {
    "sha": "d56d1d46f16c77324eb778d6b232e97afd157ce8",
    "ok": true,
@@ -150190,24 +150163,31 @@
    "why": "start routine (ancestry reuse of 9bbdea037ffa, 2026-12-02T20:57:06Z)",
    "reused": "2026-12-02T20:57:06Z",
    "base": "9bbdea037ffa1040eb7fdc64d51b09ea0cb73cbd"
+  },
+  {
+   "sha": "b6265d8061b7efaf9bc5c2a770f3892f974c3599",
+   "ok": true,
+   "at": "2026-12-03T00:37:11Z",
+   "why": "start routine (pre-session)",
+   "seconds": 1187
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T880 estimated 263k tokens (calibrated); week has 27.0M left (no five-hour budget, D-3056) after 1.0M still running in another lane (session_reading 2026-12-02T22:50:59Z (week)); claimed",
-  "at": "2026-12-02T22:59:25Z",
+  "last": "T924 estimated 953k tokens (calibrated); week has 26.0M left (no five-hour budget, D-3056) (session_reading 2026-12-02T23:59:59Z (week)); claimed",
+  "at": "2026-12-03T00:37:11Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 167004245,
+    "used": 168000000,
     "budget": 194000000,
-    "left": 26995755,
+    "left": 26000000,
     "resets_at": "2026-12-03T17:00:00Z"
    }
   },
-  "remaining_estimate": 415579145,
-  "projected_finish": "2026-12-17T22:52:24Z"
+  "remaining_estimate": 417208544,
+  "projected_finish": "2026-12-18T01:54:50Z"
  },
  "main_red_history": [
   {

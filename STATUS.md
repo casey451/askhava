@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-03T00:11:42Z by runner b6265d8061b7 (actions).
+Updated 2026-12-03T00:37:26Z by runner b6265d8061b7 (actions).
 
-**Idle since 00:07Z; 760 of 920 done; week 84% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T924 in progress since 00:37Z; 760 of 920 done; week 84% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 760 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 00:07Z (no task in progress)
-- **Week:** 84% used, 27.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:00Z, 11 min before this update
+- **Lane:** lane 2: T924 claimed 00:37Z, lease until 03:37Z
+- **Week:** 84% used, 26.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
+- **Last run:** 00:11Z, 25 min before this update
 - **Keeper:** last ran 00:00Z, next wake 00:20Z
 
 ## Needs attention
@@ -44,7 +44,6 @@ Updated 2026-12-03T00:11:42Z by runner b6265d8061b7 (actions).
 | T932 | calls: CR-COMMS C02 and C03, a replayed or PIN-requested cal | BLOCKED | 1 | 56 min | 03:56Z |  |
 | T891 | server tests: the statement CSV stays on the real month afte | BLOCKED | 1 | 57 min | 02:12Z |  |
 | T930 | server and businesses: CR-COMMS C05 and C07, queued notices  | done | 1 | 83 min | 01:57Z |  |
-| T925 | picks, payments and calls: CR-VAULT release, re-view and mas | done | 1 | 115 min | 00:12Z |  |
 
 ### Plan and harness merges on main
 - 04:27Z Plan: IMPL-D parts 2-3 pointers (D-6376); T932 close-on-drop lock guard (D-6377) (#1691)
@@ -87,7 +86,7 @@ Updated 2026-12-03T00:11:42Z by runner b6265d8061b7 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-02T22:50:59Z (week)): week: 167.0M used, 27.0M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-17T22:52:24Z.
+- Pacing (session_reading 2026-12-02T23:59:59Z (week)): week: 168.0M used, 26.0M left, resets 2026-12-03T17:00:00Z; projected finish 2026-12-18T01:54:50Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -103,6 +102,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
+- lane 2: T924 (lease until 2026-12-03T03:37:11Z)
 
 ## Last usage reading
 - {"task": "T850", "at": "2026-12-02T23:48:13Z", "cache_read_input_tokens": 1685178, "cache_creation_input_tokens": 91744, "input_tokens": 86, "output_tokens": 16729}
