@@ -120,6 +120,18 @@ test("PRIV-020 released business message still refuses phone, email, surname and
   }
 });
 
+test("PRIV-020 7-digit local phone forms fail on every pre-release surface and a released message", () => {
+  const got = observed();
+  for (const value of ["555-0199", "5550199", "555 0199", "555.0199", "Call 555-0199 today"]) {
+    for (const surface of SURFACES) {
+      expect(() => { proof(plant(surface, `fake activity ${value}`)); }).toThrow(`sentinel leak on ${surface}`);
+    }
+    const leak = releasedMessage(`Zelda, 12 Test St ${value}`);
+    expect(() => { proof({ ...got, captures: [...got.captures, leak] }); }).toThrow("sentinel leak on businessMessage");
+  }
+  expect(() => { proof(plant("jobCard", "fake activity 555-0198")); }).not.toThrow();
+});
+
 test("PRIV-020 partial name forms fail on every pre-release surface", () => {
   for (const surface of SURFACES) {
     for (const value of ["Zelda", "zelda", "Canary22", "Canary22, Zelda", "Hi ZELDA!"]) {

@@ -72,12 +72,12 @@ function sentinelFields(fake: Sentinel): { never: string[]; releasable: string[]
   return { never, releasable: [given, fake.address, street] };
 }
 
-/** Common renderings of a fake E.164 phone. */
+/** Common 11-, 10- and 7-digit renderings of a fake E.164 phone (the folded match covers other separators). */
 function phoneForms(phone: string): string[] {
   const local = phone.slice(2);
   const area = local.slice(0, 3), prefix = local.slice(3, 6), end = local.slice(6);
   return [local, `1${local}`, `${area}-${prefix}-${end}`, `(${area}) ${prefix}-${end}`, `+1 ${area} ${prefix} ${end}`,
-    `${area} ${prefix} ${end}`, `${area}.${prefix}.${end}`, `1-${area}-${prefix}-${end}`];
+    `${area} ${prefix} ${end}`, `${area}.${prefix}.${end}`, `1-${area}-${prefix}-${end}`, `${prefix}-${end}`, `${prefix}${end}`];
 }
 
 /** Verify fixture identity before examining any negative capture. */
