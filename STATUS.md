@@ -1,18 +1,18 @@
 # Ask Hava build status
 
-Updated 2026-12-03T19:03:29Z by runner a2bb38d519e2 (actions).
+Updated 2026-12-03T19:36:16Z by runner 98086ec9c8b7 (actions).
 
-**Idle since 14:54Z; 772 of 922 done; week 0% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 14:54Z; 772 of 923 done; week 0% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 772 of 922 build tasks (owner gates not counted)
+- **Tasks done:** 772 of 923 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 14:54Z (no task in progress)
 - **Week:** 0% used, 20.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 19:03Z, 0 min before this update
+- **Last run:** 19:03Z, 32 min before this update
 - **Keeper:** last ran 19:03Z, next wake 00:43Z
 
 ## Needs attention
-- CLAIMS STOPPED: nightly red on 90ceb774d9e0, failures_since_green 2; no stage passed its exit test
+- CLAIMS STOPPED: nightly red on a2bb38d519e2, failures_since_green 3; no stage passed its exit test
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - Strict plan check red: 14 problem(s) on tasks still to run (+392 on DONE tasks); first: T704: stored context_pct 33% but it measures 37%; regenerate
@@ -90,7 +90,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 415 of 458 done
+- stage 5: 415 of 459 done
 - stage 6: 0 of 112 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
