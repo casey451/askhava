@@ -1,0 +1,5 @@
+# T859 — IMPL-W3c
+
+- The current server-issued SAFE warning leads the rendered chat even when earlier chat history exists. The warning's apostrophes are emitted as literal text-node punctuation; every variable fragment retains Askama HTML escaping. Carried `said` history and its escaping are unchanged.
+- Split `web_photo_turn`, `photo_action`, and `upload_photo` into focused helpers, preserving transaction boundaries, lock order, form binding, SAFE gating, replay, marker order and cleaner/refusal behavior. Hand-formatted in edition-2024 style. The seven affected functions are 16–41 physical lines each.
+- Relative to D-6526, only `app/intake/src/web_dispatch.rs`, `app/site/src/chat.rs`, and `app/site/templates/request.html` changed. All test files are byte-identical to D-6526.
