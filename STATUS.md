@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-03T22:45:21Z by runner a9b822a15eb1 (actions).
+Updated 2026-12-03T22:51:01Z by runner a9b822a15eb1 (actions).
 
 **Building: T874 in progress since 20:40Z; 773 of 923 done; week 1% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-03T22:45:21Z by runner a9b822a15eb1 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T874 claimed 20:40Z, lease until 01:23Z
 - **Week:** 1% used, 191.2M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:41Z, 3 min before this update
+- **Last run:** 22:50Z, 0 min before this update
 - **Keeper:** last ran 22:41Z, next wake 01:26Z
 
 ## Needs attention
@@ -42,7 +42,6 @@ Updated 2026-12-03T22:45:21Z by runner a9b822a15eb1 (actions).
 | T850 | e2e: clock-aware seed options in `keyed.ts` and `j2.ts`, old | done | 1 | 49 min | 23:48Z |  |
 | T936 | portals: CR-PORTALS P02, a Confirm code is checked against a | done | 1 | 2 h 3 min | 23:43Z |  |
 | T880 | harness: the vault-reader scan covers T862's two conversatio | done | 1 | 39 min | 23:38Z |  |
-| T873 | intake: transport-neutral page variants of the timing, night | BLOCKED | 1 | 30 min | 22:49Z |  |
 
 ### Plan and harness merges on main
 - 18:32Z Harness: re-point the stale sole-word CANCEL mutant after T873 (D-6523) (#1758)
