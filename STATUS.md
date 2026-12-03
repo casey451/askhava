@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-03T10:00:42Z by runner a3793ae478b3 (actions).
+Updated 2026-12-03T10:40:03Z by runner 90ceb774d9e0 (actions).
 
 **Idle since 09:42Z; 772 of 922 done; week 87% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-03T10:00:42Z by runner a3793ae478b3 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 09:42Z (no task in progress)
 - **Week:** 87% used, 17.6M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:00Z, 0 min before this update
+- **Last run:** 10:00Z, 39 min before this update
 - **Keeper:** last ran 10:00Z, next wake 15:40Z
 
 ## Needs attention
@@ -19,7 +19,7 @@ Updated 2026-12-03T10:00:42Z by runner a3793ae478b3 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T874 | intake: a page variant of the last question (first name and  | MERGE_PENDING | 1 | 64 min | 09:12Z |  |
+| T874 | intake: a page variant of the last question (first name and  | check_failed | 1 | 64 min | 09:12Z | Ci: failure; Coverage: failure / Coverage failed at step: Compare with tests/coverage_floor.json and refuse a lowered fl |
 | T966 | Sentinel Rust router panic, log/Sentry and AI transport proo | done | 2 | 75 min | 08:34Z | Reviewer 2 (head b96bd52c36980bcf2de7e2b2425d654c391cc1fc) FINDINGS: app/server/tests/sentinel.rs:198-206 passes sentry_ |
 | T897 | runner (harness): rule (b) proves a worker's quiet commit fr | done | 1 | 74 min | 07:45Z |  |
 | T896 | payments: the payment timer re-checks its due time, the paus | done | 1 | 67 min | 07:38Z |  |
@@ -53,7 +53,6 @@ Updated 2026-12-03T10:00:42Z by runner a3793ae478b3 (actions).
 | T926 | privacy and ai: CR-VAULT scrub known-name, ScrubbedText Debu | done | 1 | 86 min | 14:49Z |  |
 | T924 | intake, privacy and core: CR-VAULT phone-in-address, release | QUEUED | 1 | 46 min | 13:54Z |  |
 | T862 | privacy: the email she types in her own conversation is kept | done | 5 | 59 min | 11:48Z | Reviewer 2 on head 11c9f7abb0d17247988d916ab49a94b147b5c50e: earlier two findings fixed; new findings: / 1. app/privacy/ |
-| T933 | jobs and calls: CR-COMMS C08, a queued line close closes onl | done | 1 | 83 min | 10:09Z |  |
 
 ### Plan and harness merges on main
 - none
