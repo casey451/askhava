@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-03T08:34:45Z by runner a07ce12bef88 (actions).
+Updated 2026-12-03T08:35:05Z by runner a07ce12bef88 (actions).
 
 **Building: T874 in progress since 08:07Z; 769 of 922 done; week 87% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 769 of 922 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T874 claimed 08:07Z, lease until 11:32Z; lane 5: T966 claimed 07:18Z, lease until 10:55Z
+- **Lane:** lane 3: T874 claimed 08:07Z, lease until 11:32Z
 - **Week:** 87% used, 17.6M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
 - **Last run:** 08:32Z, 2 min before this update
 - **Keeper:** last ran 08:32Z, next wake 10:58Z
@@ -19,10 +19,11 @@ Updated 2026-12-03T08:34:45Z by runner a07ce12bef88 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T966 | Sentinel Rust router panic, log/Sentry and AI transport proo | MERGE_PENDING | 2 | 75 min | 08:34Z | Reviewer 2 (head b96bd52c36980bcf2de7e2b2425d654c391cc1fc) FINDINGS: app/server/tests/sentinel.rs:198-206 passes sentry_ |
 | T897 | runner (harness): rule (b) proves a worker's quiet commit fr | MERGE_PENDING | 1 | 74 min | 07:45Z |  |
 | T896 | payments: the payment timer re-checks its due time, the paus | MERGE_PENDING | 1 | 67 min | 07:38Z |  |
 | T924 | intake, privacy and core: CR-VAULT phone-in-address, release | done | 5 | 49 min | 07:19Z | Reviewer after the findings round (head d71765991e4223d24b055c7f97183e4f756eb347) still found: phone_shaped (app/privacy |
-| T966 | Sentinel Rust router panic, log/Sentry and AI transport proo | QUEUED | 1 | 41 min | 07:14Z | Reviewer 2 (head b96bd52c36980bcf2de7e2b2425d654c391cc1fc) FINDINGS: app/server/tests/sentinel.rs:198-206 passes sentry_ |
+| T966 | Sentinel Rust router panic, log/Sentry and AI transport proo | QUEUED | 1 | 41 min | 07:14Z |  |
 | T749 | messaging: the unused `business_pick_waiting` text template  | QUEUED | 2 | 46 min | 06:20Z | runner smoke red on 4a9ce9b82ef5 (bash scripts/smoke.sh, D-3530): / running 13 tests / test td_pick_36_the_code_page_doe |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 4 | 4 min | 05:31Z | PLAN GAP: app/picks/src/handlers.rs:107-110 and app/picks/src/reminder_run.rs:189-191: the original pick email (template |
 | T870 | server and portals: her data download includes the conversat | done | 1 | 64 min | 04:30Z |  |
@@ -104,7 +105,6 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - nothing
 - lane 3: T874 (lease until 2026-12-03T11:32:23Z)
-- lane 5: T966 (lease until 2026-12-03T10:55:34Z)
 
 ## Last usage reading
-- {"task": "T897", "at": "2026-12-03T07:45:46Z", "input_tokens": 174, "cache_creation_input_tokens": 203139, "output_tokens": 49473, "cache_read_input_tokens": 3140024}
+- {"task": "T966", "at": "2026-12-03T08:34:39Z", "cache_creation_input_tokens": 55635, "output_tokens": 9427, "input_tokens": 55, "cache_read_input_tokens": 825324}
