@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-03T06:21:00Z by runner 4a9ce9b82ef5 (actions).
+Updated 2026-12-03T06:21:25Z by runner d85a273fc7e0 (actions).
 
 **Idle since 06:20Z; 768 of 922 done; week 86% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-03T06:21:00Z by runner 4a9ce9b82ef5 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 06:20Z (no task in progress)
 - **Week:** 86% used, 22.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:20Z, 0 min before this update
-- **Keeper:** last ran 06:04Z, next wake 08:49Z
+- **Last run:** 06:21Z, 0 min before this update
+- **Keeper:** last ran 06:21Z, next wake 06:41Z
 
 ## Needs attention
 - BLOCKED T222: plan gap reported: PLAN GAP: app/picks/src/handlers.rs:107-110 and app/picks/src/reminder_run.rs:189-191: the original pick email (template pick_notice, app/messaging/templates/en.json:352-356) and its first reminder carry no Confirm link, only "Can't take it". T222 M02/Q2 (kit/prompts/T222.md:11) makes a missing original-email Confirm link a hard PLAN GAP: add one narrow stage-5 predecessor adding a per-recipient signed Confirm link (ActionKind::Confirm) to the pick notice and reminder, with T222, T851, T853, T533 depending on it. Only Confirm link today is the open-cards digest (open_cards_run.rs:221, server l; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T222 --plan-fix D-### --reason "..."` (D-2859)
@@ -28,7 +28,7 @@ Updated 2026-12-03T06:21:00Z by runner 4a9ce9b82ef5 (actions).
 (b) a4ef922a96d0 T924: CR-VAULT phone-in-address, release grant and request-ID fixes (D-6194, D-6385): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 14 problem(s) on tasks still to run (+391 on DONE tasks); first: T704: stored context_pct 33% but it measures 37%; regenerate
+- Strict plan check red: 14 problem(s) on tasks still to run (+390 on DONE tasks); first: T704: stored context_pct 33% but it measures 37%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
