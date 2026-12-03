@@ -685,8 +685,44 @@ async fn open(app: &Router, jar: &CookieJar, kind: &str) -> String {
     request_id(&page.text)
 }
 
+/// TD-PRIV-21, PRIV-031: check all strings recursively and count the suffix only in valid times.
+fn assert_download_masked(value: &serde_json::Value) -> usize {
+    use serde_json::Value;
+
+    match value {
+        Value::Object(fields) => fields
+            .iter()
+            .map(|(key, value)| {
+                if key == "at" {
+                    let at = value.as_str().expect("at must be a timestamp string");
+                    assert!(
+                        at.parse::<Timestamp>()
+                            .is_ok_and(|time| time.to_string() == at),
+                        "at must be a canonical RFC 3339 timestamp"
+                    );
+                    at.matches("0199").count()
+                } else {
+                    assert_download_masked(value)
+                }
+            })
+            .sum(),
+        Value::Array(items) => items.iter().map(assert_download_masked).sum(),
+        Value::String(words) => {
+            assert!(
+                ["0199", "example.test", "https://"]
+                    .into_iter()
+                    .all(|needle| !words.contains(needle)),
+                "unmasked contact detail in a non-timestamp string"
+            );
+            0
+        }
+        _ => 0,
+    }
+}
+
 /// TD-PRIV-21 (PRIV-031, SEC-046): her file is a JSON download holding only her own request,
 /// consent record and held text, the text's phone number and web address masked.
+/// D-6527 (exact masking check; timestamps excluded only by key, and only if they parse as times).
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_priv_21_download_my_data_holds_only_her_own_items(pool: PgPool) {
     let verify = FakeVerify::default();
@@ -714,7 +750,24 @@ async fn td_priv_21_download_my_data_holds_only_her_own_items(pool: PgPool) {
     let text = &file.text;
     assert!(text.contains("Fake note for her") && text.contains("You agreed to our texts"));
     assert!(!text.contains("the other one"));
-    assert!(!text.contains("0199") && !text.contains("example.test"));
+    for phone in [
+        "928-555-0199",
+        "9285550199",
+        "555-0199",
+        "(928) 555",
+        "+1928555",
+    ] {
+        assert!(!text.contains(phone), "unmasked phone in the file");
+    }
+    assert!(!text.contains("example.test"));
+    // The exporter serializes a serde_json::Value; reject duplicate keys or alternate encodings.
+    let canonical = json.to_string();
+    assert!(text == &canonical, "expected the export's compact JSON");
+    assert_eq!(
+        text.matches("0199").count(),
+        assert_download_masked(&json),
+        "only valid timestamp values may contain the phone suffix"
+    );
     assert_eq!(verify.sends.load(Ordering::SeqCst), 0);
 }
 
