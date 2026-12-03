@@ -1,10 +1,10 @@
 # Ask Hava build status
 
-Updated 2026-12-03T00:58:13Z by runner 838f7a312837 (actions).
+Updated 2026-12-03T00:58:28Z by runner 3483af315b37 (actions).
 
-**Building: T873 in progress since 00:48Z; 761 of 920 done; week 84% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
+**Building: T873 in progress since 00:48Z; 762 of 920 done; week 84% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 761 of 920 build tasks (owner gates not counted)
+- **Tasks done:** 762 of 920 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T873 claimed 00:48Z, lease until 03:58Z
 - **Week:** 84% used, 25.0M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
@@ -26,14 +26,14 @@ Updated 2026-12-03T00:58:13Z by runner 838f7a312837 (actions).
 (b) a4ef922a96d0 T924: CR-VAULT phone-in-address, release grant and request-ID fixes (D-6194, D-6385): no --worker-agent transcript holds Git's `[claude/task/T924-vault-release-phone-and-grant-fixes-a4 <abbrev>]` line for it
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 13 problem(s) on tasks still to run (+387 on DONE tasks); first: T704: stored context_pct 33% but it measures 37%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+386 on DONE tasks); first: T507: stored context_pct 32% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T924 | intake, privacy and core: CR-VAULT phone-in-address, release | BLOCKED | 4 | 19 min | 00:57Z | Reviewer after the findings round (head d71765991e4223d24b055c7f97183e4f756eb347) still found: phone_shaped (app/privacy |
 | T850 | e2e: clock-aware seed options in `keyed.ts` and `j2.ts`, old | done | 1 | 49 min | 23:48Z |  |
-| T936 | portals: CR-PORTALS P02, a Confirm code is checked against a | MERGE_PENDING | 1 | 2 h 3 min | 23:43Z |  |
+| T936 | portals: CR-PORTALS P02, a Confirm code is checked against a | done | 1 | 2 h 3 min | 23:43Z |  |
 | T880 | harness: the vault-reader scan covers T862's two conversatio | done | 1 | 39 min | 23:38Z |  |
 | T873 | intake: transport-neutral page variants of the timing, night | BLOCKED | 1 | 30 min | 22:49Z | T873: built and committed (317763ae58 on 90a4fb4e70): migration 0219 warned_by, page variants in service.rs, consent gua |
 | T956 | Stand-ins (harness): fake Verify email and attempt evidence | done | 1 | 56 min | 21:54Z |  |
@@ -71,7 +71,7 @@ Updated 2026-12-03T00:58:13Z by runner 838f7a312837 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 0 of 736 (0.0%) · partial 727 · unstarted 9
-**Tasks merged (throughput only):** 761 of 920
+**Tasks merged (throughput only):** 762 of 920
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -107,7 +107,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 404 of 456 done
+- stage 5: 405 of 456 done
 - stage 6: 0 of 112 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
