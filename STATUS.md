@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-03T06:44:50Z by runner 5af6c74f5624 (actions).
+Updated 2026-12-03T06:48:40Z by runner f46995825652 (actions).
 
 **Building: T924 in progress since 06:30Z; 768 of 922 done; week 86% used, resets Thu 2026-12-03 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 768 of 922 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T924 claimed 06:30Z, lease until 09:42Z; lane 2: T896 claimed 06:30Z, lease until 09:34Z; lane 3: T966 claimed 06:32Z, lease until 09:38Z; lane 4: T897 claimed 06:31Z, lease until 09:44Z
+- **Lane:** lane 1: T924 claimed 06:30Z, lease until 09:42Z; lane 2: T896 claimed 06:30Z, lease until 09:34Z; lane 3: T966 claimed 06:32Z, lease until 09:38Z; lane 4: T897 claimed 06:31Z, lease until 09:48Z
 - **Week:** 86% used, 19.7M tokens left; resets Thu 2026-12-03 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:44Z, 0 min before this update
+- **Last run:** 06:44Z, 3 min before this update
 - **Keeper:** last ran 06:44Z, next wake 09:37Z
 
 ## Needs attention
@@ -50,7 +50,6 @@ Updated 2026-12-03T06:44:50Z by runner 5af6c74f5624 (actions).
 | T933 | jobs and calls: CR-COMMS C08, a queued line close closes onl | done | 1 | 83 min | 10:09Z |  |
 | T891 | server tests: the statement CSV stays on the real month afte | done | 3 | 54 min | 07:53Z | review_missing on 5f416f4431f2 (D-3728): not proven reviewed or worker-made / (b) fba118ad11c4 T891: D-6350 states the f |
 | T932 | calls: CR-COMMS C02 and C03, a replayed or PIN-requested cal | done | 2 | 92 min | 06:56Z | PLAN GAP: outside ownership: app/core/src/db.rs, app/server/src/inbound_voice.rs / The parent-CallSid advisory lock (app |
-| T891 | server tests: the statement CSV stays on the real month afte | QUEUED | 2 | 26 min | 06:45Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -104,7 +103,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - T924 (lease until 2026-12-03T09:42:41Z)
 - lane 2: T896 (lease until 2026-12-03T09:34:34Z)
 - lane 3: T966 (lease until 2026-12-03T09:38:02Z)
-- lane 4: T897 (lease until 2026-12-03T09:44:50Z)
+- lane 4: T897 (lease until 2026-12-03T09:48:40Z)
 
 ## Last usage reading
 - {"task": "T749", "at": "2026-12-03T06:20:27Z", "output_tokens": 10433, "cache_creation_input_tokens": 61840, "input_tokens": 57, "cache_read_input_tokens": 696109}
