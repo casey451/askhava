@@ -207,8 +207,8 @@ async fn quote_update_never_borrows_sms(pool: PgPool) {
         .expect("open");
     assert_eq!((owner.conversation, owner.contact), (request, her));
     assert_eq!(
-        current(&mut db, text.job).await.expect("job").status,
-        JobStatus::QuotesReady
+        current(&mut db, text.job).await.expect("job").status.code(),
+        "quotes_ready"
     );
     let before = all_rows(&mut db).await;
     let result = quote_update_step(&mut db, &keys(), (text.job, false), at(20))
@@ -252,8 +252,8 @@ async fn close(db: &mut PgConnection, her: Uuid, job: Uuid, minute: i64) {
         .expect("reply");
     assert!(matches!(reply, Reply::Closed(_, _)));
     assert_eq!(
-        current(db, job).await.expect("job").status,
-        JobStatus::Cancelled
+        current(db, job).await.expect("job").status.code(),
+        "cancelled"
     );
 }
 
