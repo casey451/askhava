@@ -133132,7 +133132,7 @@
     "T875",
     "T923"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 1,
    "slug": "job-request-resolver",
    "type": "build",
@@ -133177,24 +133177,8 @@
      "note": "review findings; done: worker+suites; next: fix round; tests: intake pass, 18 integration fixtures fail; turns: 2"
     }
    ],
-   "reason": "plan gap reported: PLAN GAP: outside ownership: tests/integration/tests/accepted_quote_email.rs, tests/integration/tests/connect_moves.rs, tests/integration/tests/vault_phone_grant_review.rs, tests/integration/tests/vault_release_races.rs (and probably app/server/tests/*). These fixtures link a job to its request only through a job.% answer (accepted_quote_email.rs:104-112 record_answer job.hvac.p0; connect_moves.rs:163; vault_phone_grant_review.rs:577; vault_release_races.rs:301) and never write intake.request_job. D-6038 forbids resolving by that answer. On the branch accepted_quote_email fails (td_pick_42...,; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T894 --plan-fix D-### --reason \"...\"` (D-2859)",
-   "last_failure": "PLAN GAP: outside ownership: tests/integration/tests/accepted_quote_email.rs, tests/integration/tests/connect_moves.rs, tests/integration/tests/vault_phone_grant_review.rs, tests/integration/tests/vault_release_races.rs (and probably app/server/tests/*). These fixtures link a job to its request only through a job.% answer (accepted_quote_email.rs:104-112 record_answer job.hvac.p0; connect_moves.rs:163; vault_phone_grant_review.rs:577; vault_release_races.rs:301) and never write intake.request_job. D-6038 forbids resolving by that answer. On the branch accepted_quote_email fails (td_pick_42..., line 312, 3 passed 1 failed); on origin/main 4 passed. Reviewer counted 18 failures across the four files. Smallest plan change: add these fixtures to T894's owned files, or a harness task, to write request_job the way set_first_job does. Confirmed by a second reviewer.",
-   "plan_gap": {
-    "at": "2026-12-04T12:24:12Z",
-    "problems": [
-     "outside ownership: tests/integration/tests/accepted_quote_email.rs, tests/integration/tests/connect_moves.rs, tests/integration/tests/vault_phone_grant_review.rs, tests/integration/tests/vault_release_races.rs (and probably app/server/tests/*). These fixtures link a job to its request only through a job.% answer (accepted_quote_email.rs:104-112 record_answer job.hvac.p0; connect_moves.rs:163; vault_phone_grant_review.rs:577; vault_release_races.rs:301) and never write intake.request_job. D-6038 forbids resolving by that answer. On the branch accepted_quote_email fails (td_pick_42..., line 312, 3 passed 1 failed); on origin/main 4 passed. Reviewer counted 18 failures across the four files. Smallest plan change: add these fixtures to T894's owned files, or a harness task, to write request_job the way set_first_job does. Confirmed by a second reviewer."
-    ],
-    "paths": [
-     "tests/integration/tests/accepted_quote_email.rs",
-     "tests/integration/tests/connect_moves.rs",
-     "tests/integration/tests/vault_phone_grant_review.rs",
-     "tests/integration/tests/vault_release_races.rs (and probably app/server/tests/*). These fixtures link a job to its request only through a job.% answer (accepted_quote_email.rs:104-112 record_answer job.hvac.p0; connect_moves.rs:163; vault_phone_grant_review.rs:577; vault_release_races.rs:301) and never write intake.request_job. D-6038 forbids resolving by that answer. On the branch accepted_quote_email fails (td_pick_42...",
-     "line 312",
-     "3 passed 1 failed); on origin/main 4 passed. Reviewer counted 18 failures across the four files. Smallest plan change: add these fixtures to T894's owned files",
-     "or a harness task",
-     "to write request_job the way set_first_job does. Confirmed by a second reviewer."
-    ]
-   },
+   "reason": null,
+   "last_failure": "PLAN GAP: outside ownership: tests/integration/tests/accepted_quote_email.rs, tests/integration/tests/connect_moves.rs, tests/integration/tests/vault_phone_grant_review.rs, tests/integration/tests/vault_release_races.rs (and probably app/server/tests/*). These fixtures link a job to its request only through a job.% answer (accepted_quote_email.rs:104-112 record_answer job.hvac.p0; connect_moves.rs:163; vault_phone_grant_review.rs:577; vault_release_races.rs:301) and never write intake.request_job. D-6038 forbids resolving by that answer. On the branch accepted_quote_email fails (td_pick_42..., line 312, 3 passed 1 failed); on origin/main 4 passed. Reviewer counted 18 failures across the four files. Smallest plan change: add these fixtures to T894's owned files, or a harness task, to write request_job the way set_first_job does. Confirmed by a second reviewer.\nre-queued after plan fix D-6582: D-6582 merged (#1793): T999 fixes server fixtures first; T894 harness owns four integration fixtures",
    "history": [
     {
      "attempt": 1,
@@ -133226,7 +133210,22 @@
     "attempt": 1,
     "kind": "plan_gap",
     "at": "2026-12-04T12:24:42Z"
-   }
+   },
+   "requeues": [
+    {
+     "at": "2026-12-04T13:32:51Z",
+     "reason": "D-6582 merged (#1793): T999 fixes server fixtures first; T894 harness owns four integration fixtures",
+     "by": "manual-8d143e7bcea5",
+     "was": "plan gap reported: PLAN GAP: outside ownership: tests/integration/tests/accepted_quote_email.rs, tests/integration/tests/connect_moves.rs, tests/integration/tests/vault_phone_grant_review.rs, tests/integration/tests/vault_release_races.rs (and probably app/server/tests/*). These fixtures link a job to its request only through a job.% answer (accepted_quote_email.rs:104-112 record_answer job.hvac.p0; connect_moves.rs:163; vault_phone_grant_review.rs:577; vault_release_races.rs:301) and never write intake.request_job. D-6038 forbids resolving by that answer. On the branch accepted_quote_email fails (td_pick_42...,; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T894 --plan-fix D-### --reason \"...\"` (D-2859)",
+     "attempts": 1,
+     "plan_fix": "D-6582",
+     "plan_since": "2026-12-04T11:51:39Z",
+     "plan_base": "45372b6f1f3a8ae5ac0d3478770f67766922d01c",
+     "plan_head": "130bb3deb590791ebed2b27b12729c38a4889f5c",
+     "plan_then": "be3b77b7b59a5b81a7b5fbce51748e6f7abdfb9108e237c649da257eb5384ea6",
+     "plan_now": "30cf95984a2704e3aee17a9d9680002f537848044122041c6da874bbff528991"
+    }
+   ]
   },
   {
    "id": "T895",
@@ -154061,7 +154060,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T13:30:37Z",
+ "updated_at": "2026-12-04T13:32:51Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -154159,8 +154158,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "67750d386fb22c85a51804e86a17ef532dac25e1",
- "starter": "actions",
+ "runner_sha": "130bb3deb590791ebed2b27b12729c38a4889f5c",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "90ceb774d9e09dc8bea7e1775754100ceedb6e19",
