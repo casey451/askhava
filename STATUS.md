@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-04T05:15:16Z by runner 75094e8899d4 (actions).
+Updated 2026-12-04T05:15:57Z by runner 75094e8899d4 (actions).
 
 **Building: T899 in progress since 04:45Z; 775 of 926 done; week 3% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-04T05:15:16Z by runner 75094e8899d4 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T899 claimed 04:45Z, lease until 08:14Z
 - **Week:** 3% used, 188.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:14Z, 0 min before this update
-- **Keeper:** last ran 04:34Z, next wake 04:54Z
+- **Last run:** 05:15Z, 0 min before this update
+- **Keeper:** last ran 05:15Z, next wake 08:16Z
 
 ## Needs attention
 - BLOCKED T859: over budget: Budget stop during the smoke-red fix round. Head 56da7ffe83 on claude/task/T859-web-photo-upload. Reviewer approved 320f0ded48 (intake side); runner smoke red there: architecture_migrations td_sec_10 rejects non-macro SQL in app/server/tests/web_chat_photos.rs. Fix round converted 6 reads to the query_scalar! helper value() (web_chat_photos 11/11 pass, fmt and clippy -p askhava-server clean); 3 fixture writes remain red: web_chat_photos.rs:395 INSERT intake.conversation (closed SMS request), :397 INSERT intake.consent_record, :479 INSERT businesses.signup in fixture_business. Query macros nami; split the task or fix the plan, then run `python3 -m runner --requeue T859 --plan-fix D-### --reason "..."` (D-6028)
