@@ -1177,6 +1177,38 @@ async fn multipart_guard_rejects_invalid_fields(pool: PgPool) {
     assert_eq!(counts(&pool, &k).await, before);
 }
 
+/// SEC-010, D-6561: pins `photo_fields`' closed list where the later steps would not refuse: an
+/// identical repeat of any text field, a `csrf` over 256 bytes and a non-UTF-8 `csrf` are 400 (a
+/// looser parser would answer 200 or 403), with no writes.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn photo_fields_closed_list_refuses_before_csrf(pool: PgPool) {
+    let k = photo_kit(&pool).await;
+    let before = counts(&pool, &k).await;
+    let mut bodies: Vec<Fields> = Vec::new();
+    for name in ["csrf", "chat", "request", "job", "message", "photo_id"] {
+        let mut f = upload_fields(&k, Uuid::new_v4(), png(400, 320));
+        let value = f.iter().find(|(n, _)| *n == name).expect("field").1.clone();
+        f.push((name, value));
+        bodies.push(f);
+    }
+    for csrf in [
+        format!("{}{}", k.token, "x".repeat(257)).into_bytes(),
+        vec![0xff, 0xfe],
+    ] {
+        let mut f = upload_fields(&k, Uuid::new_v4(), png(400, 320));
+        f.retain(|(n, _)| *n != "csrf");
+        f.push(("csrf", csrf));
+        bodies.push(f);
+    }
+    for f in &bodies {
+        assert_eq!(
+            post_photo(&k, f, "same-origin").await.status(),
+            StatusCode::BAD_REQUEST
+        );
+    }
+    assert_eq!(counts(&pool, &k).await, before);
+}
+
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn photo_csrf_and_cross_site_refused(pool: PgPool) {
     let k = photo_kit(&pool).await;

@@ -398,6 +398,9 @@ fn guard_mode(chat: Router, pool: PgPool, photos: bool) -> Router {
 /// `csrf_rejected` event; every request passes on with a pre-session cookie and its token, and a
 /// passing `POST` with its client IP as `site::api::ChatClientIp` (SEC-014, SEC-040, D-4292),
 /// unless that IP is unspecified (no peer and no edge header), so such posts share no bucket.
+/// Not only a token peek: on the mounted `/request/photos` it reads the whole multipart body
+/// (up to `PHOTO_FORM_LIMIT`, about 15 MiB) and hands it to [`check_photo_token`], whose
+/// [`photo_fields`] closed list the TD-SEC-05 scan does not see (D-6561).
 async fn check_token(
     State((pool, photos)): State<(PgPool, bool)>,
     request: Request,
