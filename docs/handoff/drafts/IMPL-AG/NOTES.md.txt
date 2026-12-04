@@ -1,0 +1,15 @@
+# IMPL-AG — T895 refresh
+
+- Base: supplied `handlers.rs` matches GitHub main blob `e90c8e40ab38c25c10d1bd9825ce237c9dc07d0d`; applied its T894 hunk first (blob `e181810c`).
+- Retained IMPL-N1's `models::recipient` identity check before `may_queue` and enqueue; resolver, consent and send-time suppression unchanged.
+- Replaced foreign-schema whole-outbox count with separate per-contact counts from `askhava_messaging::api::held_words` (D-6457).
+- Main: `app/messaging/src/held_messages.rs:52–68`; re-exported by `app/messaging/src/api.rs`; reads all body-bearing homeowner rows, including queued rows, for the given contact.
+- `app/messaging/src/models.rs:194–200` inserts the body and recipient kind on enqueue; the fixture invokes no sender or retention worker.
+- Retained exact returned-row check using `message_log`, `app/messaging/src/retention.rs:143–175`; acceptance requires +1 for the matching contact and no change for other fixture contacts.
+- All seven cases retained. Refusals compare each fake contact independently, including the unknown contact and both homeowners in that case.
+- Limitation: `held_words` excludes null-body rows, non-homeowner rows and unlisted contacts; it is not a global outbox count. The assertions assume ordinary fresh homeowner enqueues in isolated fixtures, as authorized by D-6457.
+- Main lacks `recipient_guard.rs`; added it and one registration line in `app/intake/src/tests/mod.rs`. No other file changes, per the job's narrower scope; overseer owns any broader task documentation updates.
+- Local static checks: `git diff --check` and `git apply --check` passed against a reconstructed baseline containing the exact handler and current test registration, with the relevant T894 hunk applied. Patch also applied successfully.
+- No raw SQLx runtime queries or foreign-schema SQL in the changed test. Existing intake-only SQLx macros retained.
+- Potential assertion failure: if fixture activity clears a body or independently queues a text, held counts can differ; the expected +1 also depends on the fresh subject avoiding deduplication.
+- Cargo, PostgreSQL tests, rustfmt, clippy, full architecture gates, coverage and independent reviews not run here. Overseer must run them before promotion; no merge-ready claim.
