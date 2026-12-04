@@ -580,6 +580,73 @@ pub async fn answer_list(
     Ok(queued)
 }
 
+/// TXT-031, D-5997, D-6458: page LIST copy. A single quoted job requires the ID secret;
+/// without it, refuse rather than mint a token from a session or job ID.
+/// `true` means no quoted job and the dispatcher should re-show the open question.
+pub(crate) async fn answer_list_for_page(
+    db: &mut PgConnection,
+    (session, id): (Uuid, Uuid),
+    ask: ListAsk,
+    spanish_on: bool,
+    secret: Option<&SecretString>,
+    at: Timestamp,
+) -> Result<(PageReply, bool), IntakeError> {
+    let jobs = quoted_jobs(db, id, ask.job).await?;
+    let wanted = if ask.spanish {
+        Language::Es
+    } else {
+        crate::service::request_language(db, id).await?
+    };
+    let (template, body, none) = match jobs.as_slice() {
+        [] => {
+            let body = render("web_list_none", wanted, spanish_on, &[])
+                .map_err(|_| IntakeError::Template)?
+                .body;
+            ("web_list_none", body, true)
+        }
+        [(job, _)] => {
+            let secret = secret.ok_or(IntakeError::Quotes)?;
+            let link = crate::replies::quote_link(db, secret, *job, at).await?;
+            let body = render("web_list_link", wanted, spanish_on, &[("link", &link)])
+                .map_err(|_| IntakeError::Template)?
+                .body;
+            ("web_list_link", body, false)
+        }
+        [(_, number), ..] => {
+            let reader = Reader { wanted, spanish_on };
+            let body =
+                which_job_text(reader, &number.to_string()).map_err(|_| IntakeError::Template)?;
+            ("quote_list_which", body, false)
+        }
+    };
+    Ok((page_reply(db, (id, session), (template, body)).await?, none))
+}
+
+/// INT-027: page LIST must not take the raw address or write a new question marker.
+pub(crate) async fn list_question_again(
+    db: &mut PgConnection,
+    (session, id): (Uuid, Uuid),
+    msg: &TextIn<'_>,
+    settings: crate::rules::Settings,
+) -> Result<Vec<PageReply>, IntakeError> {
+    if models::release_state(db, id).await?.waiting_safe {
+        return Ok(Vec::new());
+    }
+    if crate::conversation::name_address_open_for_request(db, id).await? {
+        let template = crate::rules::NAME_ADDRESS_TEMPLATE;
+        let language = crate::service::request_language(db, id).await?;
+        let body = render(template, language, settings.spanish_conversations_on, &[])
+            .map_err(|_| IntakeError::Template)?
+            .body;
+        return Ok(vec![page_reply(db, (id, session), (template, body)).await?]);
+    }
+    let mut point = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let replies =
+        crate::order_dispatch::page_steps(&mut point, session, (msg, id), settings, true).await;
+    point.rollback().await.map_err(|_| IntakeError::Database)?;
+    replies
+}
+
 /// The request's jobs with a shown quote, with their numbers; only number `wanted` when given.
 async fn quoted_jobs(
     db: &mut PgConnection,

@@ -490,3 +490,5 @@
 - [INT-044 CON-021 TXT-034] (task 859) Photo replies and carrier media admission require SMS consent for the exact request; carrier drive rechecks its request and job under the homeowner and request locks.
 - [INT-044 TXT-034] (task 859) Page photo asks use separate English and Spanish copy with no carrier or portal link.
 - [INT-044] (task 859) A page upload left off after the one re-ask (or refused, too many pixels) re-shows the branded page photo ask, keyed `photo_ask`; no new copy (D-6545).
+- [INT-027 INT-041 INT-043 TXT-031] (task 875) Page card builds a revision without showing; raw address uses the shared vault take/re-ask and returns the outcome. Page LIST precedes question parsing; one-job link uses T859's secret-bearing entry; without the ID secret the turn refuses and rolls back (D-6458).
+- [LIC-017 INT-041] (tests) `web_card_address_list::page_card_step_refuses_a_move_out_of_arizona` guards the page card refusal check: a move out of Arizona gives the not-covered page reply, no shown card, no outbox row (task 875).
