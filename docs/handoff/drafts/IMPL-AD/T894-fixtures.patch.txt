@@ -1,0 +1,136 @@
+diff --git a/tests/integration/tests/accepted_quote_email.rs b/tests/integration/tests/accepted_quote_email.rs
+index 50443cc..3676a90 100644
+--- a/tests/integration/tests/accepted_quote_email.rs
++++ b/tests/integration/tests/accepted_quote_email.rs
+@@ -110,6 +110,29 @@ async fn her_request(pool: &PgPool, job: Uuid, (email, es): (Option<&str>, bool)
+         reply: (Uuid::new_v4(), now()),
+     };
+     record_answer(&mut db, &answer).await.expect("job named");
++    link_job(&mut db, answer.conversation, job).await;
++}
++
++/// Mirror intake's set_first_job for this pre-created integration fixture.
++async fn link_job(db: &mut sqlx::PgConnection, conversation: Uuid, job: Uuid) {
++    sqlx::query("UPDATE intake.conversation SET job_id = COALESCE(job_id, $2) WHERE id = $1")
++        .bind(conversation)
++        .bind(job)
++        .execute(&mut *db)
++        .await
++        .expect("first job");
++    sqlx::query(
++        "INSERT INTO intake.request_job (conversation_id, job_id, opened_at) \
++         SELECT $1, $2, COALESCE((SELECT max(answered_at) FROM intake.intake_answer \
++         WHERE conversation_id = $1 AND question_id LIKE 'job.%' AND choice = $3), now()) \
++         ON CONFLICT (conversation_id, job_id) DO NOTHING",
++    )
++    .bind(conversation)
++    .bind(job)
++    .bind(job.simple().to_string())
++    .execute(db)
++    .await
++    .expect("request job");
+ }
+ 
+ fn card_job() -> CardJob {
+diff --git a/tests/integration/tests/connect_moves.rs b/tests/integration/tests/connect_moves.rs
+index ee850b1..63464e2 100644
+--- a/tests/integration/tests/connect_moves.rs
++++ b/tests/integration/tests/connect_moves.rs
+@@ -166,6 +166,29 @@ async fn her_request(pool: &PgPool, job: Uuid) {
+         reply: (Uuid::from_u128(0x663e10), now()),
+     };
+     record_answer(&mut db, &answer).await.expect("job named");
++    link_job(&mut db, answer.conversation, job).await;
++}
++
++/// Mirror intake's set_first_job for this pre-created integration fixture.
++async fn link_job(db: &mut sqlx::PgConnection, conversation: Uuid, job: Uuid) {
++    sqlx::query("UPDATE intake.conversation SET job_id = COALESCE(job_id, $2) WHERE id = $1")
++        .bind(conversation)
++        .bind(job)
++        .execute(&mut *db)
++        .await
++        .expect("first job");
++    sqlx::query(
++        "INSERT INTO intake.request_job (conversation_id, job_id, opened_at) \
++         SELECT $1, $2, COALESCE((SELECT max(answered_at) FROM intake.intake_answer \
++         WHERE conversation_id = $1 AND question_id LIKE 'job.%' AND choice = $3), now()) \
++         ON CONFLICT (conversation_id, job_id) DO NOTHING",
++    )
++    .bind(conversation)
++    .bind(job)
++    .bind(job.simple().to_string())
++    .execute(db)
++    .await
++    .expect("request job");
+ }
+ 
+ /// An active, verified R-39 business serving Lake Havasu City that ticked the job type.
+diff --git a/tests/integration/tests/vault_phone_grant_review.rs b/tests/integration/tests/vault_phone_grant_review.rs
+index fa93263..ae9bfdf 100644
+--- a/tests/integration/tests/vault_phone_grant_review.rs
++++ b/tests/integration/tests/vault_phone_grant_review.rs
+@@ -582,6 +582,29 @@ async fn name_job(pool: &PgPool, conversation: Uuid, job: Uuid) {
+     askhava_intake::api::record_answer(&mut db, &answer)
+         .await
+         .expect("job named");
++    link_job(&mut db, answer.conversation, job).await;
++}
++
++/// Mirror intake's set_first_job for this pre-created integration fixture.
++async fn link_job(db: &mut sqlx::PgConnection, conversation: Uuid, job: Uuid) {
++    sqlx::query("UPDATE intake.conversation SET job_id = COALESCE(job_id, $2) WHERE id = $1")
++        .bind(conversation)
++        .bind(job)
++        .execute(&mut *db)
++        .await
++        .expect("first job");
++    sqlx::query(
++        "INSERT INTO intake.request_job (conversation_id, job_id, opened_at) \
++         SELECT $1, $2, COALESCE((SELECT max(answered_at) FROM intake.intake_answer \
++         WHERE conversation_id = $1 AND question_id LIKE 'job.%' AND choice = $3), now()) \
++         ON CONFLICT (conversation_id, job_id) DO NOTHING",
++    )
++    .bind(conversation)
++    .bind(job)
++    .bind(job.simple().to_string())
++    .execute(db)
++    .await
++    .expect("request job");
+ }
+ 
+ /// Takes the real SMS answer then releases the contact via the real paid proof and release API.
+diff --git a/tests/integration/tests/vault_release_races.rs b/tests/integration/tests/vault_release_races.rs
+index a00a3cc..3fb003f 100644
+--- a/tests/integration/tests/vault_release_races.rs
++++ b/tests/integration/tests/vault_release_races.rs
+@@ -306,6 +306,29 @@ async fn name_job(pool: &PgPool, contact: Uuid, job: Uuid) {
+     askhava_intake::api::record_answer(&mut db, &answer)
+         .await
+         .expect("job named");
++    link_job(&mut db, answer.conversation, job).await;
++}
++
++/// Mirror intake's set_first_job for this pre-created integration fixture.
++async fn link_job(db: &mut sqlx::PgConnection, conversation: Uuid, job: Uuid) {
++    sqlx::query("UPDATE intake.conversation SET job_id = COALESCE(job_id, $2) WHERE id = $1")
++        .bind(conversation)
++        .bind(job)
++        .execute(&mut *db)
++        .await
++        .expect("first job");
++    sqlx::query(
++        "INSERT INTO intake.request_job (conversation_id, job_id, opened_at) \
++         SELECT $1, $2, COALESCE((SELECT max(answered_at) FROM intake.intake_answer \
++         WHERE conversation_id = $1 AND question_id LIKE 'job.%' AND choice = $3), now()) \
++         ON CONFLICT (conversation_id, job_id) DO NOTHING",
++    )
++    .bind(conversation)
++    .bind(job)
++    .bind(job.simple().to_string())
++    .execute(db)
++    .await
++    .expect("request job");
+ }
+ 
+ /// The release event counts, business notice, vault read and still-open line for this pick/job.
