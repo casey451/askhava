@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-04T04:31:28Z by runner 4905a37c120b (actions).
+Updated 2026-12-04T04:33:08Z by runner 4905a37c120b (actions).
 
-**Building: T899 in progress since 03:27Z; 775 of 926 done; week 3% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 04:33Z; 775 of 926 done; week 3% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 775 of 926 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T899 claimed 03:27Z, lease until 07:31Z
+- **Lane:** idle since 04:33Z (no task in progress)
 - **Week:** 3% used, 188.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:31Z, 0 min before this update
+- **Last run:** 04:32Z, 1 min before this update
 - **Keeper:** last ran 04:30Z, next wake 07:31Z
 
 ## Needs attention
@@ -20,8 +20,9 @@ Updated 2026-12-04T04:31:28Z by runner 4905a37c120b (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T899 | intake: an age stop holds even when the request already clos | QUEUED | 2 | 65 min | 04:33Z | review_missing on 4905a37c120b (D-3728): not proven reviewed or worker-made / (b) 7f6c989b27a1 T899: D-6540 describes TD |
 | T859 | intake and site: photo upload on the chat page for a web req | BLOCKED | 1 | 88 min | 04:26Z | Budget stop during the smoke-red fix round. Head 56da7ffe83 on claude/task/T859-web-photo-upload. Reviewer approved 320f |
-| T899 | intake: an age stop holds even when the request already clos | BLOCKED | 1 | 7 min | 03:05Z | PLAN GAP: outside ownership: tests/integration/tests/web_last_question.rs / T874's test asserts a stop on an already-clo |
+| T899 | intake: an age stop holds even when the request already clos | BLOCKED | 1 | 7 min | 03:05Z |  |
 | T858 | intake: the web request answers the remaining question steps | done | 1 | 91 min | 02:12Z |  |
 | T874 | intake: a page variant of the last question (first name and  | done | 3 | 2 h 32 min | 23:12Z | Budget stop. Reviewer finding: app/intake/src/conversation.rs coverage below 84.0 floor (generic stop_with and ask_name_ |
 | T995 | server tests: TD-PRIV-21's masking check counts `0199` only  | done | 1 | 39 min | 21:30Z |  |
@@ -85,7 +86,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T899 (lease until 2026-12-04T07:31:28Z)
 
 ## Last usage reading
-- {"task": "T859", "at": "2026-12-04T04:26:28Z", "output_tokens": 78577, "cache_read_input_tokens": 9679705, "cache_creation_input_tokens": 337222, "input_tokens": 363}
+- {"task": "T899", "at": "2026-12-04T04:33:07Z", "input_tokens": 345, "output_tokens": 77728, "cache_creation_input_tokens": 413398, "cache_read_input_tokens": 12062516}
