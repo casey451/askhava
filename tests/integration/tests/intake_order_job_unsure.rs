@@ -1,4 +1,8 @@
 //! T723, TD-INT-57, INT-040, D-4602, D-4618, D-5550, D-5876, D-6036; fake data only.
+//! T998 (D-6325 L01, D-6434, D-6550, D-6583): two-job precedence over SMS and web, the split
+//! order, signed picture texts that never clarify a job-type wait (a ZIP caption still answers
+//! ZIP) and the SAFE hold. Bare ZIPs and one-word commands never open a job (INT-007); the card
+//! audience is CARD-001's; no copy changes here (TXT-003, WORD-028).
 use std::collections::BTreeSet;
 
 use askhava_businesses::api::{
@@ -574,4 +578,660 @@ async fn web_partial_job_unsure(mut db: Db) {
     assert_eq!(templates(&got), [UNSURE]);
     assert_eq!(count(&mut db, sql, ids.2).await, before);
     notice(&mut db, ids.1).await;
+}
+
+/// The inbound route compiled in exactly as in TD-INT-49.
+#[path = r"../../../app/server/src/inbound_text.rs"]
+#[allow(dead_code, reason = "only the inbound route and Webhooks are used")]
+mod inbound_text;
+
+/// D-6325 L01 (INT-040, INT-044): real signed picture texts through the inbound route and the
+/// picture task never clarify a pending job-type wait; a ZIP caption still answers ZIP.
+mod picture_regression {
+    use super::inbound_text::{INBOUND_PATH, Webhooks, routes};
+    use super::{AC, COOLING, HOME_ZIP, HVAC, UNSURE, at, notice, post, request, secret, vault};
+    use super::{COUNT_ONE_TEMPLATE, WHICH_FITS_TEMPLATE};
+    use askhava_adapters::api::{AdapterError, FetchError, IdempotencyKey, LocalStorage};
+    use askhava_core::api::{Claimed, Environment, HandlerError, ManualClock};
+    use askhava_intake::api::rules::{SAFETY_TEMPLATE, Settings as IntakeSettings};
+    use askhava_intake::api::{PICTURE_TEXT_KIND, PictureKeys, PictureSource, run_picture_text_at};
+    use askhava_privacy::api::{NewContact, PhotoError, PhotoSeal, PictureText, PictureTextMedia};
+    use askhava_privacy::api::{store_contact, take_picture_text};
+    use axum::body::Body;
+    use axum::http::{Request, StatusCode};
+    use base64::Engine as _;
+    use base64::engine::general_purpose::STANDARD;
+    use hmac::{Hmac, KeyInit, Mac};
+    use jiff::Timestamp;
+    use jiff_sqlx::ToSqlx;
+    use secrecy::SecretString;
+    use serde_json::Value;
+    use sha1::Sha1;
+    use sqlx::types::Uuid;
+    use sqlx::{PgConnection, PgPool};
+    use std::sync::{Arc, Mutex};
+    use tower::ServiceExt;
+    const BASE: &str = "https://hooks.example.test";
+    const TOKEN: &str = "fake_twilio_auth_token";
+    const LAFTLY: &str = "+19285550100";
+    const TWILIO: &str = "https://api.twilio.com/2010-04-01/Accounts/";
+    const ACCOUNT: &str = "AC00000000000000000000000000000000";
+
+    /// Fake Twilio message and media SIDs for `n`.
+    fn sids(n: u32) -> (String, String) {
+        (format!("MM{n:032x}"), format!("ME{n:032x}"))
+    }
+
+    /// The fake Twilio media URL of `media` in `message`.
+    fn media_url(message: &str, media: &str) -> String {
+        format!("{TWILIO}{ACCOUNT}/Messages/{message}/Media/{media}")
+    }
+
+    /// A small grey PNG.
+    fn png() -> Vec<u8> {
+        let mut out = Vec::new();
+        image::RgbImage::from_pixel(640, 480, image::Rgb([120, 130, 140]))
+            .write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png)
+            .expect("png");
+        out
+    }
+
+    /// A temporary directory removed on drop.
+    struct Dir(std::path::PathBuf);
+
+    impl Drop for Dir {
+        /// Removes the directory.
+        fn drop(&mut self) {
+            let _gone = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    /// The Twilio media stand-in: serves the one picture and records every fetch and delete.
+    #[derive(Default)]
+    struct Media {
+        file: Mutex<Option<Vec<u8>>>,
+        fetched: Mutex<Vec<String>>,
+        deleted: Mutex<Vec<String>>,
+    }
+
+    impl PictureTextMedia for Media {
+        /// The served picture; none is a fetch that times out.
+        async fn fetch_media(&self, url: &str) -> Result<Vec<u8>, FetchError> {
+            self.fetched.lock().expect("fetched").push(url.to_owned());
+            let file = self.file.lock().expect("file").clone();
+            file.ok_or(FetchError::TimedOut)
+        }
+
+        /// Records the provider delete.
+        async fn delete_media(&self, _: &IdempotencyKey, url: &str) -> Result<(), AdapterError> {
+            self.deleted.lock().expect("deleted").push(url.to_owned());
+            Ok(())
+        }
+    }
+
+    /// The test `PictureSource` over the media and storage stand-ins (D-5337).
+    struct StandIn {
+        _dir: Dir,
+        storage: LocalStorage,
+        seal: PhotoSeal,
+        secret: SecretString,
+        media: Media,
+    }
+
+    impl PictureSource for StandIn {
+        /// Takes the picture through the real privacy step.
+        async fn take(
+            &self,
+            db: &mut PgConnection,
+            job: Uuid,
+            url: &str,
+            at: (u32, Timestamp),
+        ) -> Result<PictureText, PhotoError> {
+            let (message, media) = url.split_once('/').expect("the SID tail");
+            let url = media_url(message, media);
+            let keys = (&self.seal, &self.storage, &self.secret);
+            take_picture_text(db, keys, &self.media, (job, &url), at).await
+        }
+
+        /// Records the discard as a provider delete.
+        async fn discard(&self, url: &str) -> bool {
+            let (message, media) = url.split_once('/').expect("the SID tail");
+            let mut deleted = self.media.deleted.lock().expect("deleted");
+            deleted.push(media_url(message, media));
+            true
+        }
+    }
+
+    /// One test's parts: the app-role connection, the route, its clock, the task's keys and her.
+    struct Kit {
+        pool: PgPool,
+        db: PgConnection,
+        hooks: Arc<Webhooks>,
+        clock: Arc<ManualClock>,
+        keys: Arc<PictureKeys<StandIn>>,
+        her: Uuid,
+        phone: String,
+    }
+
+    impl Kit {
+        /// Every media URL fetched.
+        fn fetched(&self) -> Vec<String> {
+            self.keys.source.media.fetched.lock().expect("f").clone()
+        }
+
+        /// Every media URL deleted at the provider.
+        fn deleted(&self) -> Vec<String> {
+            self.keys.source.media.deleted.lock().expect("d").clone()
+        }
+    }
+
+    /// The task's stand-in keys over a fresh temporary store.
+    fn picture_keys(test: u32) -> Arc<PictureKeys<StandIn>> {
+        let root = std::env::temp_dir().join(format!("askhava-t998-{test}-{}", std::process::id()));
+        let _fresh = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("temporary directory");
+        let key = SecretString::from(format!("1:{}", STANDARD.encode([5u8; 32])));
+        let storage = LocalStorage::new(&format!("file://{}", root.display())).expect("storage");
+        let source = StandIn {
+            _dir: Dir(root),
+            storage,
+            seal: PhotoSeal::new(&key).expect("seal"),
+            secret: secret(),
+            media: Media::default(),
+        };
+        Arc::new(PictureKeys {
+            source,
+            secret: secret(),
+        })
+    }
+
+    /// One AC business, her fake vault contact and the route at minute 0.
+    async fn setup(pool: &PgPool, n: u32) -> Kit {
+        let mut db = pool.acquire().await.expect("conn").detach();
+        super::setup(&mut db, &[(Some(COOLING), AC)]).await;
+        let phone = format!("+1928555{n:04}");
+        let new = NewContact {
+            name: None,
+            phone: Some(SecretString::from(phone.clone())),
+            email: None,
+            address: None,
+            onsite_contact: None,
+        };
+        let her = store_contact(&mut db, &vault(), &new).await.expect("her");
+        let clock = Arc::new(ManualClock::new(at(0)));
+        let hooks = Arc::new(Webhooks {
+            pool: pool.clone(),
+            clock: Arc::clone(&clock) as _,
+            public_base: BASE.to_owned(),
+            auth_token: SecretString::from(TOKEN),
+            id_secret: secret(),
+            vault: vault(),
+            environment: Environment::Test,
+            intake: IntakeSettings::default(),
+        });
+        let (pool, keys) = (pool.clone(), picture_keys(n));
+        Kit {
+            pool,
+            db,
+            hooks,
+            clock,
+            keys,
+            her,
+            phone,
+        }
+    }
+
+    /// Form-encodes one value as Twilio does.
+    fn encode(text: &str) -> String {
+        text.bytes()
+            .map(|b| match b {
+                b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' => {
+                    (b as char).to_string()
+                }
+                _ => format!("%{b:02X}"),
+            })
+            .collect()
+    }
+
+    /// Her picture text `message` with body `words` and media `url`, posted signed to the inbound
+    /// route at `minute`; the route's status.
+    async fn picture(
+        kit: &Kit,
+        (message, words): (&str, &str),
+        url: &str,
+        minute: i64,
+    ) -> StatusCode {
+        kit.clock.set(at(minute));
+        let mut fields = vec![
+            ("MessageSid", message),
+            ("From", kit.phone.as_str()),
+            ("To", LAFTLY),
+            ("Body", words),
+            ("NumMedia", "1"),
+            ("MediaUrl0", url),
+        ];
+        let body: Vec<String> = fields
+            .iter()
+            .map(|(n, v)| format!("{n}={}", encode(v)))
+            .collect();
+        fields.sort_unstable();
+        let mut mac = <Hmac<Sha1> as KeyInit>::new_from_slice(TOKEN.as_bytes()).expect("key");
+        mac.update(format!("{BASE}{INBOUND_PATH}").as_bytes());
+        for (name, value) in fields {
+            mac.update(name.as_bytes());
+            mac.update(value.as_bytes());
+        }
+        let signature = STANDARD.encode(mac.finalize().into_bytes());
+        let request = Request::post(INBOUND_PATH)
+            .header("X-Twilio-Signature", signature)
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .body(Body::from(body.join("&")))
+            .expect("request");
+        let answer = routes(Arc::clone(&kit.hooks)).oneshot(request).await;
+        answer.expect("answer").status()
+    }
+
+    /// The picture tasks due at `minute` and not done.
+    async fn due(kit: &Kit, minute: i64) -> Vec<(i64, Value)> {
+        sqlx::query_as(
+            "SELECT id, payload FROM core.task WHERE kind = $1 AND done_at IS NULL AND run_at <= $2 \
+             ORDER BY id",
+        )
+        .bind(PICTURE_TEXT_KIND)
+        .bind(at(minute).to_sqlx())
+        .fetch_all(&kit.pool)
+        .await
+        .expect("tasks")
+    }
+
+    /// Runs every picture task due at `minute` as its first claim.
+    async fn run(kit: &Kit, minute: i64) -> Vec<Result<(), HandlerError>> {
+        let mut ran = Vec::new();
+        for (id, payload) in due(kit, minute).await {
+            let (kind, keys) = (PICTURE_TEXT_KIND.to_owned(), Arc::clone(&kit.keys));
+            let task = Claimed {
+                id,
+                kind,
+                payload,
+                attempts: 1,
+            };
+            ran.push(run_picture_text_at(kit.pool.clone(), keys, task, at(minute)).await);
+        }
+        ran
+    }
+
+    /// The number of stored photos of every job.
+    async fn photos(kit: &Kit) -> i64 {
+        let sql = "SELECT count(*) FROM privacy.photo";
+        sqlx::query_scalar(sql)
+            .fetch_one(&kit.pool)
+            .await
+            .expect("photos")
+    }
+
+    /// Her plain text at `minute`; the templates sent.
+    async fn send(kit: &mut Kit, words: &str, minute: i64) -> Vec<&'static str> {
+        let got = post(&mut kit.db, kit.her.as_u128(), words, minute).await;
+        got.into_iter().map(|(t, _)| t).collect()
+    }
+
+    /// An HVAC request left waiting on the job-type clarification (INT-040).
+    async fn waiting(kit: &mut Kit) -> Uuid {
+        send(kit, HVAC, 0).await;
+        assert_eq!(send(kit, HOME_ZIP, 1).await, [WHICH_FITS_TEMPLATE]);
+        assert_eq!(send(kit, "Not sure", 2).await, [UNSURE]);
+        request(&mut kit.db, kit.her.as_u128()).await
+    }
+
+    /// Posts picture `n` captioned `words` at `minute`, queues one picture task; its URL.
+    async fn ingress(kit: &Kit, n: u32, words: &str, minute: i64) -> String {
+        let (message, media) = sids(n);
+        let url = media_url(&message, &media);
+        *kit.keys.source.media.file.lock().expect("file") = Some(png());
+        assert_eq!(
+            picture(kit, (&message, words), &url, minute).await,
+            StatusCode::OK
+        );
+        assert_eq!(due(kit, minute).await.len(), 1);
+        url
+    }
+
+    /// The task stores the picture once and deletes it at the provider; nothing else changes.
+    async fn stored_once(kit: &mut Kit, id: Uuid, url: String, minute: i64) {
+        let before = super::snapshot(&mut kit.db, id).await;
+        assert_eq!(run(kit, minute).await, [Ok(())]);
+        assert_eq!(photos(kit).await, 1);
+        assert_eq!(kit.fetched().as_slice(), std::slice::from_ref(&url));
+        assert_eq!(kit.deleted(), [url]);
+        assert_eq!(super::snapshot(&mut kit.db, id).await, before);
+    }
+
+    /// A plain-text job type still clarifies the wait afterwards.
+    async fn finish(kit: &mut Kit, id: Uuid, minute: i64) {
+        let got = send(kit, "AC not cooling", minute).await;
+        assert_eq!(got.first(), Some(&COUNT_ONE_TEMPLATE));
+        let job = super::choices(&mut kit.db, id, "job_type.hvac_repair").await;
+        assert_eq!(job, ["ac_not_cooling"]);
+        let told = super::choices(&mut kit.db, id, "coverage_done.hvac_repair").await;
+        assert_eq!(told, ["told"]);
+        assert_eq!(super::count(&mut kit.db, super::LINKS, id).await, 1);
+        notice(&mut kit.db, id).await;
+    }
+
+    /// A captioned or bare picture text during the wait changes no marker and no notice.
+    async fn cannot_clarify(pool: PgPool, n: u32, caption: &str) {
+        let mut kit = setup(&pool, n).await;
+        let id = waiting(&mut kit).await;
+        let before = super::snapshot(&mut kit.db, id).await;
+        let url = ingress(&kit, n, caption, 3).await;
+        assert_eq!(super::snapshot(&mut kit.db, id).await, before);
+        stored_once(&mut kit, id, url, 4).await;
+        finish(&mut kit, id, 5).await;
+    }
+
+    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    async fn caption_cannot_clarify(pool: PgPool) {
+        cannot_clarify(pool, 731, "AC not cooling").await;
+    }
+
+    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    async fn uncaptioned_picture_cannot_clarify(pool: PgPool) {
+        cannot_clarify(pool, 733, "").await;
+    }
+
+    /// D-6434: under the SAFE hold a captioned picture is stored but clarifies nothing, and SAFE
+    /// alone does not finish the wait (D-6583).
+    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    async fn safe_hold_caption_cannot_clarify(pool: PgPool) {
+        let mut kit = setup(&pool, 732).await;
+        let id = waiting(&mut kit).await;
+        let alarm = send(&mut kit, "I smell gas in the kitchen", 3).await;
+        assert!(alarm.contains(&SAFETY_TEMPLATE), "{alarm:?}");
+        let before = super::snapshot(&mut kit.db, id).await;
+        let url = ingress(&kit, 732, "AC not cooling", 4).await;
+        assert_eq!(super::snapshot(&mut kit.db, id).await, before);
+        stored_once(&mut kit, id, url, 5).await;
+        assert!(
+            !send(&mut kit, "SAFE", 6)
+                .await
+                .contains(&COUNT_ONE_TEMPLATE)
+        );
+        finish(&mut kit, id, 7).await;
+    }
+
+    /// INT-044, D-6325 L01: a picture caption at the ZIP step still answers ZIP, so the next text
+    /// answers the which-fits question rather than the ZIP question.
+    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    async fn zip_caption_still_answers_zip(pool: PgPool) {
+        let mut kit = setup(&pool, 734).await;
+        send(&mut kit, HVAC, 0).await;
+        let id = request(&mut kit.db, kit.her.as_u128()).await;
+        assert_eq!(super::choices(&mut kit.db, id, "zip").await, ["asked"]);
+        assert!(
+            super::choices(&mut kit.db, id, "which_fits")
+                .await
+                .is_empty()
+        );
+        let url = ingress(&kit, 734, HOME_ZIP, 1).await;
+        assert!(
+            !super::choices(&mut kit.db, id, "which_fits")
+                .await
+                .is_empty()
+        );
+        assert_eq!(run(&kit, 2).await, [Ok(())]);
+        assert_eq!(photos(&kit).await, 1);
+        assert_eq!(kit.deleted(), [url]);
+        assert_eq!(send(&mut kit, "Not sure", 3).await, [UNSURE]);
+        finish(&mut kit, id, 4).await;
+    }
+}
+
+/// Exact marker rows (IDs, timestamps and job IDs included) and not-covered notice payloads.
+async fn snapshot(
+    db: &mut PgConnection,
+    id: Uuid,
+) -> (Vec<serde_json::Value>, Vec<serde_json::Value>) {
+    let markers = sqlx::query_scalar(
+        "SELECT to_jsonb(a) FROM intake.intake_answer a WHERE conversation_id=$1 \
+         AND (question_id LIKE 'job.%' OR question_id LIKE 'job_type.%' OR question_id LIKE 'job_set%' \
+         OR question_id LIKE 'fit_unsure.%' OR question_id LIKE 'job_unsure.%' \
+         OR question_id LIKE 'coverage_done.%' \
+         OR question_id IN ('trade_check','which_fits','how_soon')) ORDER BY id",
+    );
+    let markers = markers.bind(id).fetch_all(&mut *db).await.expect("markers");
+    let sql =
+        "SELECT payload FROM core.task WHERE kind=$1 AND payload->>'conversation'=$2 ORDER BY id";
+    let tasks = sqlx::query_scalar(sql)
+        .bind(NOT_COVERED_KIND)
+        .bind(id.to_string());
+    (markers, tasks.fetch_all(db).await.expect("notices"))
+}
+
+/// Writes one marker row, ordering the declared second trade independently of the keyword
+/// matcher; the request, ZIP, command, coverage and clarification still use the public entries.
+async fn marker(db: &mut PgConnection, id: Uuid, question: &str, choice: &str, minute: i64) {
+    sqlx::query(
+        "INSERT INTO intake.intake_answer (conversation_id, question_id, choice, answered_at) \
+         VALUES ($1, $2, $3, to_timestamp($4))",
+    )
+    .bind(id)
+    .bind(question)
+    .bind(choice)
+    .bind(at(minute).as_second())
+    .execute(db)
+    .await
+    .expect("marker");
+}
+
+/// Records the second trade reading: handyman (door repair) after HVAC, or HVAC after the door.
+async fn second_reading(db: &mut PgConnection, id: Uuid, hvac_first: bool) {
+    let other = if hvac_first {
+        "handyman"
+    } else {
+        "hvac_repair"
+    };
+    marker(db, id, "trade_reading", other, 4).await;
+    if hvac_first {
+        marker(db, id, "job_type.handyman", "door_repair", 4).await;
+    }
+}
+
+const DOOR_WORDS: &str = "my front door is sticking badly";
+/// Two-job orders: HVAC first or the door first, the ALSO/TAMBIÉN command before or after ZIP.
+const ORDERS: [(bool, bool, &str); 4] = [
+    (true, true, "ALSO"),
+    (true, false, "TAMBIÉN"),
+    (false, true, "TAMBIÉN"),
+    (false, false, "ALSO"),
+];
+
+/// A public entry: a carrier text, or a page turn that also leaves her outbox untouched.
+#[derive(Clone, Copy)]
+enum Channel {
+    Sms(u128),
+    Web((Uuid, Uuid, Uuid)),
+}
+
+impl Channel {
+    /// Sends `words` at `minute`; the reply templates.
+    async fn send(self, db: &mut PgConnection, words: &str, minute: i64) -> Vec<String> {
+        match self {
+            Self::Sms(c) => sent(db, c, words, minute)
+                .await
+                .into_iter()
+                .map(str::to_owned)
+                .collect(),
+            Self::Web(ids) => {
+                let sql = "SELECT count(*) FROM messaging.outbox \
+                           WHERE recipient_kind='homeowner' AND recipient_id=$1";
+                let before = count(db, sql, ids.2).await;
+                let got = page(db, ids, words, minute).await;
+                assert_eq!(count(db, sql, ids.2).await, before);
+                templates(&got).into_iter().map(str::to_owned).collect()
+            }
+        }
+    }
+}
+
+/// The number of `template` replies in `got`.
+fn times(got: &[String], template: &str) -> usize {
+    got.iter().filter(|t| *t == template).count()
+}
+
+/// HVAC first: its clarification is the earliest open question, so it finishes both jobs.
+async fn hvac_first(db: &mut PgConnection, channel: Channel, id: Uuid, early: bool, command: &str) {
+    assert_eq!(channel.send(db, "Not sure", 7).await, [UNSURE]);
+    if !early {
+        channel.send(db, command, 8).await;
+    }
+    assert!(choices(db, id, "coverage_done.handyman").await.is_empty());
+    let got = channel.send(db, "AC not cooling", 9).await;
+    assert_eq!(got.first().map(String::as_str), Some(COUNT_ONE_TEMPLATE));
+    assert_eq!(times(&got, COUNT_ONE_TEMPLATE), 2);
+    assert_eq!(choices(db, id, "coverage_done.handyman").await, ["told"]);
+}
+
+/// Door first: the later HVAC wait is clarified only once the earlier job's questions are done.
+async fn door_first(
+    db: &mut PgConnection,
+    channel: Channel,
+    id: Uuid,
+    zip: &[String],
+    command: Option<&str>,
+) {
+    assert_eq!(zip.first().map(String::as_str), Some(COUNT_ONE_TEMPLATE));
+    let asked = match command {
+        Some(command) => channel.send(db, command, 7).await,
+        None => zip.to_vec(),
+    };
+    assert_eq!(times(&asked, UNSURE), 1);
+    assert_eq!(choices(db, id, "job_unsure.hvac_repair").await, ["waiting"]);
+    let before = choices(db, id, "job_type.hvac_repair").await;
+    let got = channel.send(db, "AC not cooling", 9).await;
+    assert_eq!(times(&got, COUNT_ONE_TEMPLATE), 0);
+    assert_eq!(choices(db, id, "job_type.hvac_repair").await, before);
+    finish_earlier_question(db, channel, id).await;
+}
+
+/// D-6325 L01: one two-job order over `channel`, ending with both jobs linked and one notice.
+async fn two_job_case(
+    db: &mut PgConnection,
+    channel: Channel,
+    id: Uuid,
+    (hvac, early, command): (bool, bool, &str),
+) {
+    second_reading(db, id, hvac).await;
+    if early {
+        assert_eq!(channel.send(db, command, 5).await, [ZIP_QUESTION_TEMPLATE]);
+        assert_eq!(count(db, LINKS, id).await, 2);
+    }
+    let zip = channel.send(db, HOME_ZIP, 6).await;
+    if hvac {
+        assert_eq!(zip, [WHICH_FITS_TEMPLATE]);
+        hvac_first(db, channel, id, early, command).await;
+    } else {
+        door_first(db, channel, id, &zip, (!early).then_some(command)).await;
+    }
+    assert_eq!(count(db, LINKS, id).await, 2);
+    notice(db, id).await;
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn sms_two_job_precedence(mut db: Db) {
+    setup(&mut db, &[(None, PART), (Some(COOLING), AC)]).await;
+    for (n, order) in (1..).zip(ORDERS) {
+        let c = 0x0555_0900 + n;
+        sent(&mut db, c, if order.0 { HVAC } else { DOOR_WORDS }, 0).await;
+        let id = request(&mut db, c).await;
+        two_job_case(&mut db, Channel::Sms(c), id, order).await;
+    }
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn web_two_job_precedence(mut db: Db) {
+    setup(&mut db, &[(None, PART), (Some(COOLING), AC)]).await;
+    for (n, order) in (61..).zip(ORDERS) {
+        let ids = web_request(&mut db, n, if order.0 { HVAC } else { DOOR_WORDS }).await;
+        two_job_case(&mut db, Channel::Web(ids), ids.1, order).await;
+    }
+}
+
+/// Isolates precedence at the closed-card seam (T860 owns page-card presentation): the first
+/// job's address and card markers are planted, and the clarification still enters publicly.
+async fn finish_earlier_question(db: &mut PgConnection, channel: Channel, id: Uuid) {
+    let job: Uuid = sqlx::query_scalar("SELECT job_id FROM intake.conversation WHERE id=$1")
+        .bind(id)
+        .fetch_one(&mut *db)
+        .await
+        .expect("first job");
+    marker(db, id, "address_contact", "stored", 10).await;
+    marker(db, id, &format!("card.{}", job.simple()), "sent", 11).await;
+    let got = channel.send(db, "AC not cooling", 12).await;
+    assert_eq!(got, [COUNT_ONE_TEMPLATE]);
+    assert_eq!(
+        choices(db, id, "job_type.hvac_repair").await,
+        ["ac_not_cooling"]
+    );
+    assert_eq!(choices(db, id, "coverage_done.hvac_repair").await, ["told"]);
+    let rows = "SELECT count(*) FROM intake.intake_answer WHERE conversation_id=$1 \
+                AND question_id='coverage_done.hvac_repair'";
+    assert_eq!(count(db, rows, id).await, 1);
+}
+
+/// D-4488: the TD-INT-45 fixture plants the split offer, because the fake business set cannot
+/// make `Coverage::Split`; this checks the next-turn order from that offer: SPLIT opens the
+/// second job without answering ZIP and with no premature `job_unsure`.
+async fn split_precedence(db: &mut PgConnection, channel: Channel, id: Uuid) {
+    second_reading(db, id, false).await;
+    marker(db, id, "split_offer", "hvac_repair", 5).await;
+    assert!(choices(db, id, "job_unsure.hvac_repair").await.is_empty());
+    let before_zip = choices(db, id, "zip").await;
+    assert_eq!(channel.send(db, "SPLIT", 6).await, [ZIP_QUESTION_TEMPLATE]);
+    assert_eq!(
+        choices(db, id, "zip").await,
+        before_zip,
+        "SPLIT does not answer ZIP"
+    );
+    assert_eq!(count(db, LINKS, id).await, 2);
+    assert!(choices(db, id, "job_unsure.hvac_repair").await.is_empty());
+    let zip = channel.send(db, HOME_ZIP, 7).await;
+    assert_eq!(zip.first().map(String::as_str), Some(COUNT_ONE_TEMPLATE));
+    assert_eq!(times(&zip, UNSURE), 1);
+    assert_eq!(choices(db, id, "job_unsure.hvac_repair").await, ["waiting"]);
+    notice(db, id).await;
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn sms_split_before_wait(mut db: Db) {
+    setup(&mut db, &[(None, PART), (Some(COOLING), AC)]).await;
+    let c = 0x0555_0951;
+    sent(&mut db, c, DOOR_WORDS, 0).await;
+    let id = request(&mut db, c).await;
+    split_precedence(&mut db, Channel::Sms(c), id).await;
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn web_split_before_wait(mut db: Db) {
+    setup(&mut db, &[(None, PART), (Some(COOLING), AC)]).await;
+    let ids = web_request(&mut db, 65, DOOR_WORDS).await;
+    split_precedence(&mut db, Channel::Web(ids), ids.1).await;
+}
+
+/// INT-032: a non-command page turn after the offer consumes it, just as a carrier reply does.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn web_split_after_intervening_turn_opens_nothing(mut db: Db) {
+    setup(&mut db, &[(None, PART), (Some(COOLING), AC)]).await;
+    let ids = web_request(&mut db, 66, DOOR_WORDS).await;
+    let id = ids.1;
+    second_reading(&mut db, id, false).await;
+    marker(&mut db, id, "split_offer", "hvac_repair", 5).await;
+    let channel = Channel::Web(ids);
+    channel.send(&mut db, "not a ZIP", 6).await;
+    channel.send(&mut db, "SPLIT", 7).await;
+    assert_eq!(count(&mut db, LINKS, id).await, 1);
+    assert!(
+        choices(&mut db, id, "job_unsure.hvac_repair")
+            .await
+            .is_empty()
+    );
 }
