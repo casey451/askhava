@@ -5,7 +5,7 @@
 //! the path), both `intake` handlers running as `askhava_app` through the task queue on a manual
 //! clock. The stand-in cannot fail a media delete, so [`Faulty`]'s `discard` fails the first
 //! `fails` times and then calls the real stand-in delete; its `take` stores through
-//! `privacy::api::take_picture_text` with a fetch serving a fake PNG and a provider delete that
+//! the split privacy API with a fetch serving a fake PNG and a provider delete that
 //! fails, so a stored photo answers `MediaState::DeletePending` (or, with `deletes`, the real
 //! stand-in delete, `MediaState::Deleted`). Every number, SID, key and byte is fake.
 
@@ -26,7 +26,8 @@ use askhava_intake::api::{
 };
 use askhava_integration::set_app_role;
 use askhava_privacy::api::{
-    PhotoError, PhotoSeal, PictureText, PictureTextMedia, take_picture_text,
+    MediaState, PhotoError, PhotoSeal, PhotoTaken, PictureTextMedia, PreparedPicture,
+    delete_picture_text, prepare_picture_text, store_prepared_picture,
 };
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -195,18 +196,36 @@ impl Faulty {
 }
 
 impl PictureSource for Faulty {
-    async fn take(
+    async fn fetch(&self, url: &str, min_side: u32) -> Result<Option<PreparedPicture>, PhotoError> {
+        prepare_picture_text(&Media(&self.sms, self.deletes), &self.url(url), min_side)
+            .await
+            .map(Some)
+    }
+
+    async fn store(
         &self,
         db: &mut PgConnection,
         job: Uuid,
-        url: &str,
-        at: (u32, Timestamp),
-    ) -> Result<PictureText, PhotoError> {
-        let (keys, media) = (
+        prepared: PreparedPicture,
+        at: Timestamp,
+    ) -> Result<PhotoTaken, PhotoError> {
+        store_prepared_picture(
+            db,
             (&self.seal, &self.storage, &secret()),
-            Media(&self.sms, self.deletes),
-        );
-        take_picture_text(db, keys, &media, (job, &self.url(url)), at).await
+            job,
+            prepared,
+            at,
+        )
+        .await
+    }
+
+    async fn delete(&self, job: Uuid, url: &str) -> MediaState {
+        delete_picture_text(
+            &Media(&self.sms, self.deletes),
+            &secret(),
+            (job, &self.url(url)),
+        )
+        .await
     }
 
     async fn discard(&self, url: &str) -> bool {
@@ -281,6 +300,11 @@ async fn kit(pool: &PgPool, test: &str, (broken, fails, deletes): (bool, u32, bo
 /// A fake open request with a job, picture text `inbox` marked in it.
 async fn request(pool: &PgPool, inbox: Uuid) {
     let at = t0().to_sqlx();
+    let mut db = pool.acquire().await.expect("connection");
+    let job = askhava_jobs::api::create(&mut db, t0(), false, askhava_ops::api::Actor::System)
+        .await
+        .expect("job");
+    drop(db);
     sqlx::query(
         "WITH h AS (INSERT INTO intake.homeowner (contact_id, created_at) VALUES ($1, $3) RETURNING id),
          c AS (INSERT INTO intake.conversation (homeowner_id, job_id, language, first_inbox_id,
@@ -293,7 +317,7 @@ async fn request(pool: &PgPool, inbox: Uuid) {
          SELECT id, 'photo_pending', $5, $3 FROM c",
     )
     .bind(Uuid::new_v4())
-    .bind(Uuid::new_v4())
+    .bind(job)
     .bind(at)
     .bind(Uuid::new_v4())
     .bind(inbox.simple().to_string())
@@ -306,6 +330,8 @@ async fn request(pool: &PgPool, inbox: Uuid) {
 async fn queue(kit: &Kit, inbox: Uuid, tail: &str) {
     let (message, media) = tail.split_once('/').expect("tail");
     let mut db = kit.pool.acquire().await.expect("connection");
+    sqlx::query("INSERT INTO messaging.inbox (id,message_sid,received_at) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING")
+        .bind(inbox).bind(message).bind(t0().to_sqlx()).execute(&mut *db).await.expect("inbox fixture");
     let queued = queue_picture_text(&mut db, inbox, (message, &[media]), t0()).await;
     assert!(queued.expect("queued"));
 }
