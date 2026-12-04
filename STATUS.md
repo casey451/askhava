@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-04T06:18:59Z by runner 92a9541b0511 (actions).
+Updated 2026-12-04T06:20:52Z by runner 92a9541b0511 (actions).
 
 **Idle since 06:18Z; 775 of 926 done; week 4% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-04T06:18:59Z by runner 92a9541b0511 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 06:18Z (no task in progress)
 - **Week:** 4% used, 186.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:12Z, 6 min before this update
+- **Last run:** 06:19Z, 1 min before this update
 - **Keeper:** last ran 06:05Z, next wake 08:45Z
 
 ## Needs attention
@@ -34,7 +34,6 @@ Updated 2026-12-04T06:18:59Z by runner 92a9541b0511 (actions).
 | T896 | payments: the payment timer re-checks its due time, the paus | done | 1 | 67 min | 07:38Z |  |
 | T924 | intake, privacy and core: CR-VAULT phone-in-address, release | done | 5 | 49 min | 07:19Z | Reviewer after the findings round (head d71765991e4223d24b055c7f97183e4f756eb347) still found: phone_shaped (app/privacy |
 | T966 | Sentinel Rust router panic, log/Sentry and AI transport proo | QUEUED | 1 | 41 min | 07:14Z |  |
-| T749 | messaging: the unused `business_pick_waiting` text template  | QUEUED | 2 | 46 min | 06:20Z | runner smoke red on 4a9ce9b82ef5 (bash scripts/smoke.sh, D-3530): / running 13 tests / test td_pick_36_the_code_page_doe |
 
 ### Plan and harness merges on main
 - 18:32Z Harness: re-point the stale sole-word CANCEL mutant after T873 (D-6523) (#1758)
