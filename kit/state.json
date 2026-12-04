@@ -133365,7 +133365,11 @@
      "was": "plan gap reported: PLAN GAP: outside ownership: tests/integration/tests/web_last_question.rs\nT874's test asserts a stop on an already-closed request answers None (lines 583, 1066, 1140) and a choice fault case at 650. T899 acceptance (D-6047 B) requires Some plus sender-wide purge/cancel, and allows only TD-INT-20's second-call assertion to change. cargo test -p askhava-integration --test web_last_question: 19 passed, 4 failed (direct_reask_and_stop_early_returns, page_stop_refuses_unknown_and_closed_requests, stop_read_faults_are_atomic, text_stop_refuses_unknown_and_closed_requests). Confirmed by reviewer agen; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T899 --plan-fix D-### --reason \"...\"` (D-2859)",
      "attempts": 1
     }
-   ]
+   ],
+   "wip_claim": {
+    "attempt": 3,
+    "remote_sha": ""
+   }
   },
   {
    "id": "T900",
@@ -152910,7 +152914,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T04:45:53Z",
+ "updated_at": "2026-12-04T04:46:28Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
