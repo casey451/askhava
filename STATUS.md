@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-04T14:01:22Z by runner 70e30f0ed52a (actions).
+Updated 2026-12-04T14:04:42Z by runner 01197162bd47 (actions).
 
 **Building: T996 in progress since 14:00Z; 779 of 927 done; week 6% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 779 of 927 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T996 claimed 14:00Z, lease until 17:00Z
+- **Lane:** lane 1: T996 claimed 14:00Z, lease until 17:04Z
 - **Week:** 6% used, 182.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 14:00Z, 1 min before this update
+- **Last run:** 14:01Z, 2 min before this update
 - **Keeper:** last ran 13:30Z, next wake 13:50Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T999 (since 2026-12-04T13:37:15Z, no attempt used; a plan change fixes it): T999: prompt kit/prompts/T999.md is missing; run scripts/gen_prompts.py; T999: branch claude/task/T999-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
-- Strict plan check red: 27 problem(s) on tasks still to run (+402 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 24 problem(s) on tasks still to run (+403 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -45,7 +45,7 @@ Updated 2026-12-04T14:01:22Z by runner 70e30f0ed52a (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 437 of 736 (59.4%) · partial 290 · unstarted 9
-**Tasks merged (throughput only):** 779 of 926
+**Tasks merged (throughput only):** 779 of 927
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -88,7 +88,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T996 (lease until 2026-12-04T17:00:14Z)
+- T996 (lease until 2026-12-04T17:04:42Z)
 
 ## Last usage reading
 - {"task": "T993", "at": "2026-12-04T13:26:25Z", "cache_creation_input_tokens": 112531, "cache_read_input_tokens": 2382086, "input_tokens": 98, "output_tokens": 20258}
