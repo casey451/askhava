@@ -1,0 +1,25 @@
+# IMPL-X — T875 replacement patch
+
+Status: implementation draft delivered; local Rust/PostgreSQL verification required before merge.
+
+## Base and scope
+Apply against T874 branch head 38811356 after the T874 test file, T858 patch, and T859 patch specified in CHATGPT-JOB.md. Do not apply T875-rebased.patch.txt first: this is its complete replacement, not an incremental fix. The replacement covers the same 13 files (seven owned, six shared), with no new owned files.
+
+## Implementation
+- `app/intake/src/web_dispatch.rs:54,161,470,507`: four-argument entry passes None; authenticated T859 entry passes Some(secret). The new small `answer_page_steps` helper preserves LIST precedence and safety gating, forwarding the optional secret and the message timestamp.
+- `app/intake/src/handlers.rs:586`: one quoted job checks the secret before calling existing `replies::quote_link`; renders existing EN/ES `web_list_link` using only the link substitution, returns through `page_reply` without an outbox write. Missing secret returns `IntakeError::Quotes`; error propagation drops the uncommitted SQLx transaction, rolling back the turn before marker insertion/commit. No fallback URL, SMS, or UUID substitution.
+- `tests/integration/tests/web_card_address_list.rs:286`: uses the already supplied verified-session fixture (`key(75)`, `secret()`, `ChatIn`) and T859 entry; retains every original assertion. The specific server test mentioned in the job was not supplied, so the equivalent existing integration fixture was used.
+- `tests/integration/tests/web_card_address_list.rs:314`: new no-secret test checks error and unchanged total outbox and intake_answer row counts using the same connection. All other five tests remain byte-identical.
+- Updated existing T875 documentation entries. No new policy, template, migration, or dependency.
+
+## PLAN GAP
+No new plan gap identified for the requested fresh LIST turn. The supplied D-6458 refusal and secret-bearing route resolve the reported gap. Existing applied-message retry behavior (D-6091, `app/intake/src/web_dispatch.rs:457,478`) remains unchanged: it re-renders the current question in a rolled-back savepoint rather than issuing another link. This patch does not define a new private-link replay policy.
+
+## Verification performed here
+- Full replacement parses with git apply --stat / --numstat: 13 files, 670 additions, 17 deletions.
+- Reverse-applied the provided rebased patch to each of the four supplied postimages to reconstruct their pre-T875 versions. Replacement passes git apply --check, applies, and passes reverse --check on all four reconstructed paths. Untouched replies postimage matches the supplied file byte-for-byte.
+- Confirmed five existing test bodies are byte-identical and every original assertion of list_one_private_link remains. Seven test functions now present. Checked changed source diff for whitespace errors.
+- Other source sections retained from the supplied patch; documentation wording updated in two allowed shared files. Full-stack application against the real repository, Rust compilation, database tests, clippy and rustfmt NOT run: full checkout, Rust toolchain and PostgreSQL unavailable in this environment. Formatting of new code is manual; no claim of rustfmt/clippy cleanliness or test success. Supplied 5/6 and 899/899 results predate this replacement.
+
+## Merge gate (overseer)
+Apply to exact stack, run cargo fmt and inspect scope, then run web_card_address_list (expected 7/7), intake library, web_chat_order_steps, web_last_question, web_dispatch_zip, web_timing_safety, and clippy -D warnings using the repository's established commands; run the remaining required checks. Confirm the existing quote-link issuance works against the fixture and that both row-count assertions pass. Do not mark verified until actual results are recorded.
