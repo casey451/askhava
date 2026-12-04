@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-04T16:09:29Z by runner 492a255b0c47 (actions).
+Updated 2026-12-04T16:20:52Z by runner cda7035a2efa (actions).
 
 **Building: T749 in progress since 15:50Z; 782 of 929 done; week 7% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 782 of 929 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T749 claimed 15:50Z, lease until 19:06Z; lane 2: T718 claimed 15:39Z, lease until 19:03Z; lane 3: T894 claimed 16:07Z, lease until 19:09Z
+- **Lane:** lane 1: T749 claimed 15:50Z, lease until 19:06Z; lane 2: T718 claimed 15:39Z, lease until 19:20Z; lane 3: T894 claimed 16:07Z, lease until 19:09Z
 - **Week:** 7% used, 178.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:08Z, 0 min before this update
+- **Last run:** 16:10Z, 10 min before this update
 - **Keeper:** last ran 15:37Z, next wake 15:57Z
 
 ## Needs attention
@@ -33,7 +33,7 @@ E2e failed at step: The journeys (npx playwright test tests/e2e)
   ✘  153 [main] › tests/e2e/site_speed.spec.ts:210:1 › WEB-030: every .route( call of the site router is read, the home page among them; planted unread calls fail (11ms)
 ##[error]  1) [main] › tests/e2e/site_speed.spec.ts:210:1 › WEB-030: every .route( call of the site router is read, the home page among them; planted unread calls fail 
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 21 problem(s) on tasks still to run (+402 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 23 problem(s) on tasks still to run (+400 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -110,7 +110,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T749 (lease until 2026-12-04T19:06:44Z)
-- lane 2: T718 (lease until 2026-12-04T19:03:40Z)
+- lane 2: T718 (lease until 2026-12-04T19:20:52Z)
 - lane 3: T894 (lease until 2026-12-04T19:09:29Z)
 
 ## Last usage reading
