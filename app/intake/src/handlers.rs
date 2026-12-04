@@ -438,7 +438,7 @@ pub(crate) async fn queue_body(
 /// a close, or the request's first job). `None` for an empty subject, any other ID (an inbox-only
 /// subject is `service`'s business reply, never this sink's) or a job two requests name, so the
 /// caller refuses (fail closed). Never resolved by contact.
-async fn request_of_subject(
+pub(crate) async fn request_of_subject(
     db: &mut PgConnection,
     subject: &[Uuid],
 ) -> Result<Option<Uuid>, IntakeError> {
