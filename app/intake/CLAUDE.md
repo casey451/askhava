@@ -38,6 +38,7 @@ The layer-7 crate that turns a homeowner's inbound text into a request (`docs/ar
 - Trade questions ask at most twice: `intake_order_trade_questions.rs`, `intake_boundary_count.rs`. More: `(never 51)` in NOTES.md.
 - An under-13 purge keeps none of her words: `tests/integration/tests/under_13_purge_complete.rs`. More: `(never 68)` in NOTES.md.
 - No request text enters the outbox without T856's guard: `guarded_enqueue.rs`. More: `(never 52)` in NOTES.md.
+- CON-021: `queue_body` queues only to the resolved request's own homeowner contact, else `NoConsent` and nothing queued: `src/tests/recipient_guard.rs` (T895).
 
 - A job text uses only its own request's `sms` record: `guarded_direct_callers::*`. More: `(never 53)` in NOTES.md.
 - INT-038 reads every TD-INT-61 own-age form: `tests::age_stop_forms::td_int_61_*`. More: `(never 69)` in NOTES.md.
