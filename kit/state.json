@@ -107020,7 +107020,7 @@
     "T859",
     "T998"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 1,
    "slug": "intake-order-second-job-steps",
    "type": "build",
@@ -107066,21 +107066,8 @@
      "note": "review; done: diff read, targeted test run; next: report; tests: 50 pass 0 fail; turns: 16"
     }
    ],
-   "reason": "plan gap reported: PLAN GAP: outside ownership: app/intake/src/picture_text.rs, app/intake/src/web_dispatch.rs. picture_text.rs:200 binds a carrier picture to intake.conversation.job_id only (Some(job) => Hold::Take(conversation, job)), so a second job's picture text is stored on the first job; T718 needs it bound to the active job (order_dispatch::regular_place). web_dispatch.rs:160 photo_job reads the old photo_ask/photo_done keys for the first job only. Neither file is in T718's prompt (grep picture_text kit/prompts/T718.md: no match). Reviewer a220df5091fffd4a4 confirmed at head cda7035a2e; everything else r; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T718 --plan-fix D-### --reason \"...\"` (D-2859)",
-   "last_failure": "PLAN GAP: outside ownership: app/intake/src/picture_text.rs, app/intake/src/web_dispatch.rs. picture_text.rs:200 binds a carrier picture to intake.conversation.job_id only (Some(job) => Hold::Take(conversation, job)), so a second job's picture text is stored on the first job; T718 needs it bound to the active job (order_dispatch::regular_place). web_dispatch.rs:160 photo_job reads the old photo_ask/photo_done keys for the first job only. Neither file is in T718's prompt (grep picture_text kit/prompts/T718.md: no match). Reviewer a220df5091fffd4a4 confirmed at head cda7035a2e; everything else reviewed OK, 50 T718 tests pass.",
-   "plan_gap": {
-    "at": "2026-12-04T16:27:06Z",
-    "problems": [
-     "outside ownership: app/intake/src/picture_text.rs, app/intake/src/web_dispatch.rs. picture_text.rs:200 binds a carrier picture to intake.conversation.job_id only (Some(job) => Hold::Take(conversation, job)), so a second job's picture text is stored on the first job; T718 needs it bound to the active job (order_dispatch::regular_place). web_dispatch.rs:160 photo_job reads the old photo_ask/photo_done keys for the first job only. Neither file is in T718's prompt (grep picture_text kit/prompts/T718.md: no match). Reviewer a220df5091fffd4a4 confirmed at head cda7035a2e; everything else reviewed OK, 50 T718 tests pass."
-    ],
-    "paths": [
-     "app/intake/src/picture_text.rs",
-     "app/intake/src/web_dispatch.rs. picture_text.rs:200 binds a carrier picture to intake.conversation.job_id only (Some(job) => Hold::Take(conversation",
-     "job))",
-     "so a second job's picture text is stored on the first job; T718 needs it bound to the active job (order_dispatch::regular_place). web_dispatch.rs:160 photo_job reads the old photo_ask/photo_done keys for the first job only. Neither file is in T718's prompt (grep picture_text kit/prompts/T718.md: no match). Reviewer a220df5091fffd4a4 confirmed at head cda7035a2e; everything else reviewed OK",
-     "50 T718 tests pass."
-    ]
-   },
+   "reason": null,
+   "last_failure": "PLAN GAP: outside ownership: app/intake/src/picture_text.rs, app/intake/src/web_dispatch.rs. picture_text.rs:200 binds a carrier picture to intake.conversation.job_id only (Some(job) => Hold::Take(conversation, job)), so a second job's picture text is stored on the first job; T718 needs it bound to the active job (order_dispatch::regular_place). web_dispatch.rs:160 photo_job reads the old photo_ask/photo_done keys for the first job only. Neither file is in T718's prompt (grep picture_text kit/prompts/T718.md: no match). Reviewer a220df5091fffd4a4 confirmed at head cda7035a2e; everything else reviewed OK, 50 T718 tests pass.\nre-queued after plan fix D-6605: D-6605 merged (#1807): T718 owns picture_text.rs and web_dispatch.rs for second-job pictures; continue from claude/wip/T718-a1",
    "history": [
     {
      "attempt": 1,
@@ -107112,7 +107099,22 @@
     "attempt": 1,
     "kind": "plan_gap",
     "at": "2026-12-04T16:27:51Z"
-   }
+   },
+   "requeues": [
+    {
+     "at": "2026-12-04T17:57:47Z",
+     "reason": "D-6605 merged (#1807): T718 owns picture_text.rs and web_dispatch.rs for second-job pictures; continue from claude/wip/T718-a1",
+     "by": "manual-2d3c7e29b991",
+     "was": "plan gap reported: PLAN GAP: outside ownership: app/intake/src/picture_text.rs, app/intake/src/web_dispatch.rs. picture_text.rs:200 binds a carrier picture to intake.conversation.job_id only (Some(job) => Hold::Take(conversation, job)), so a second job's picture text is stored on the first job; T718 needs it bound to the active job (order_dispatch::regular_place). web_dispatch.rs:160 photo_job reads the old photo_ask/photo_done keys for the first job only. Neither file is in T718's prompt (grep picture_text kit/prompts/T718.md: no match). Reviewer a220df5091fffd4a4 confirmed at head cda7035a2e; everything else r; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T718 --plan-fix D-### --reason \"...\"` (D-2859)",
+     "attempts": 1,
+     "plan_fix": "D-6605",
+     "plan_since": "2026-12-04T15:39:22Z",
+     "plan_base": "1383d62ec03f0529ca6d26e14d76b893582ef2e1",
+     "plan_head": "c689622aa5174f7c5047997243ecd85ce1d98c15",
+     "plan_then": "bb6262f47cc0d3377cf0c4f02bf1782f9fd5c89365bdac84a68611e5f0535786",
+     "plan_now": "27bf9ff5f21d20a5b812e99e0e7918e9db5d37c516bee8b5c7566d4e24d38284"
+    }
+   ]
   },
   {
    "id": "T719",
@@ -154820,7 +154822,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T17:55:17Z",
+ "updated_at": "2026-12-04T17:57:47Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -154918,8 +154920,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "419de7e51b753a84ff719444a02b74049e176cbf",
- "starter": "actions",
+ "runner_sha": "c689622aa5174f7c5047997243ecd85ce1d98c15",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "08293ea930a2914d1ebb51e44242a5e933652a23",
