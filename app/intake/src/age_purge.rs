@@ -1,0 +1,68 @@
+//! INT-038, D-6047, D-6087: sender-wide age-stop job links and under-13 purge.
+//! Durable links survive a request closing. Consent, opt-out and IDs-only records stay.
+
+use askhava_privacy::api::{purge_contact, purge_photos};
+use jiff::Timestamp;
+use sqlx::PgConnection;
+use sqlx::types::Uuid;
+
+use crate::models::{self, IntakeError};
+
+/// INT-038, D-6087: the stopped request's durable job IDs, including its first job.
+pub(crate) async fn own_jobs(
+    db: &mut PgConnection,
+    conversation: Uuid,
+) -> Result<Vec<Uuid>, IntakeError> {
+    sqlx::query_scalar!(
+        r#"SELECT job_id AS "job!" FROM intake.request_job WHERE conversation_id = $1
+           UNION SELECT job_id AS "job!" FROM intake.conversation WHERE id = $1 AND job_id IS NOT NULL"#,
+        conversation,
+    )
+    .fetch_all(db)
+    .await
+    .map_err(|_| IntakeError::Database)
+}
+
+/// INT-038, PRIV-007, PRIV-008, PRIV-027: remove every request's content under the
+/// homeowner lock. Any failure rolls back the caller's stop transaction (D-6047).
+pub(crate) async fn purge_sender(
+    tx: &mut PgConnection,
+    (homeowner, contact): (Uuid, Uuid),
+    at: Timestamp,
+) -> Result<(), IntakeError> {
+    for job in crate::purge::jobs_of_contact(tx, contact).await? {
+        purge_photos(tx, job)
+            .await
+            .map_err(|_| IntakeError::Vault)?;
+        askhava_quotes::api::purge_job_text(tx, job)
+            .await
+            .map_err(|_| IntakeError::Quotes)?;
+        askhava_privacy::api::delete_job_words(tx, job)
+            .await
+            .map_err(|_| IntakeError::Vault)?;
+    }
+    for request in crate::api::conversations_of_contact(tx, contact).await? {
+        askhava_quotes::api::purge_job_text(tx, request)
+            .await
+            .map_err(|_| IntakeError::Quotes)?;
+        askhava_privacy::api::delete_job_words(tx, request)
+            .await
+            .map_err(|_| IntakeError::Vault)?;
+        models::purge_request(tx, request, homeowner).await?;
+    }
+    let helps = askhava_ops::api::help_requests_of_homeowner(tx, contact)
+        .await
+        .map_err(|_| IntakeError::Database)?;
+    for help in helps {
+        askhava_privacy::api::delete_job_words(tx, help)
+            .await
+            .map_err(|_| IntakeError::Vault)?;
+    }
+    askhava_messaging::api::queue_contact_body_deletes_now(tx, contact, at)
+        .await
+        .map_err(|_| IntakeError::Outbox)?;
+    purge_contact(tx, contact)
+        .await
+        .map_err(|_| IntakeError::Vault)?;
+    Ok(())
+}

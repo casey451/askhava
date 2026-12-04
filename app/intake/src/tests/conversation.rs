@@ -369,7 +369,15 @@ async fn td_int_20_an_under_18_sender_gets_one_reply_and_the_request_closes(mut 
     let again = stop_if_under_18(&mut db, &secret(), &msg, id, false)
         .await
         .expect("again");
-    assert_eq!(again, None);
+    assert_eq!(again.map(|(s, _)| s), Some(AgeStop::Under18));
+    let age_replies: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM messaging.outbox WHERE template_id = 'under_18' AND recipient_id = $1",
+    )
+    .bind(msg.contact)
+    .fetch_one(&mut *db)
+    .await
+    .expect("age replies");
+    assert_eq!(age_replies, 1);
     let row = conversation(&mut db, id).await.expect("read").expect("row");
     assert!(row.closed_at.is_some() && row.job_id.is_none());
     assert_eq!(
