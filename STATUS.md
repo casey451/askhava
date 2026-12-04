@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-04T15:21:36Z by runner a4b01cc902b9 (actions).
+Updated 2026-12-04T15:22:18Z by runner a4b01cc902b9 (actions).
 
 **Building: T996 in progress since 14:00Z; 781 of 929 done; week 7% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 781 of 929 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T996 claimed 14:00Z, lease until 17:43Z; lane 3: T999 claimed 14:24Z, lease until 18:18Z
+- **Lane:** lane 1: T996 claimed 14:00Z, lease until 17:43Z
 - **Week:** 7% used, 179.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 15:19Z, 2 min before this update
 - **Keeper:** last ran 14:59Z, next wake 17:45Z
@@ -18,6 +18,7 @@ Updated 2026-12-04T15:21:36Z by runner a4b01cc902b9 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T999 | test: server fixtures open a job through begin_job so it is  | MERGE_PENDING | 1 | 57 min | 15:21Z |  |
 | T998 | test: the remaining job-unsure vectors (two-job precedence,  | done | 1 | 36 min | 14:46Z |  |
 | T993 | privacy and intake: carrier picture text fetches, then reval | done | 2 | 82 min | 13:26Z | Ci: failure; Coverage: failure; Lint and slow tests: failure / Coverage failed at step: Branch coverage (cargo llvm-cov  |
 | T894 | intake: job texts and quote updates find a job's request onl | BLOCKED | 1 | 32 min | 12:24Z | PLAN GAP: outside ownership: tests/integration/tests/accepted_quote_email.rs, tests/integration/tests/connect_moves.rs,  |
@@ -88,7 +89,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T996 (lease until 2026-12-04T17:43:32Z)
-- lane 3: T999 (lease until 2026-12-04T18:18:41Z)
 
 ## Last usage reading
-- {"task": "T998", "at": "2026-12-04T14:46:16Z", "output_tokens": 36299, "cache_creation_input_tokens": 148704, "input_tokens": 115, "cache_read_input_tokens": 3688933}
+- {"task": "T999", "at": "2026-12-04T15:21:35Z", "output_tokens": 34595, "input_tokens": 133, "cache_read_input_tokens": 4301080, "cache_creation_input_tokens": 157485}
