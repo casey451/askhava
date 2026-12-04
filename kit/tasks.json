@@ -59904,7 +59904,8 @@
     "docs/spec/consent.md",
     "docs/spec/messaging.md",
     "docs/spec/privacy.md",
-    "docs/handoff/drafts/T894.md"
+    "docs/handoff/drafts/T894.md",
+    "docs/handoff/drafts/IMPL-AD/run-results.md"
    ],
    "requirements": [
     "CON-021",
@@ -59922,7 +59923,8 @@
     "D-6433",
     "D-6440",
     "D-6457",
-    "D-6582"
+    "D-6582",
+    "D-6588"
    ],
    "cites": [],
    "budget": {
@@ -59937,7 +59939,7 @@
    ],
    "branch": "claude/task/T894-job-request-resolver",
    "prompt": "kit/prompts/T894.md",
-   "acceptance": "`cargo test -p askhava-integration --test job_request_resolution` passes; `homeowner_of` and `job_homeowner` resolve through `request_of_subject` with no newest-of fallback and no copied query; a quote update never borrows another request's consent; the eligible job text's row is asserted exactly; a second job after a real close resolves through `intake.request_job`; an ambiguous job resolves to none; the changed lines are at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds. `docs/handoff/drafts/T894.md` is an unrun implementation draft (DRAFTS-12, D-6158, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6221: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-9/job_request_resolution.rs.txt`), and the overseer ran them on main with a local PostgreSQL (4 pass, 4 fail; three are the expected None answers; check whether `second_job_after_real_close` shows the defect or a fixture gap before fixing; `docs/handoff/drafts/TESTS-9/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6457: implementation draft written ahead (ChatGPT IMPL-N1): `docs/handoff/drafts/IMPL-N/T894.patch.txt`; on main 438e044's parent it passes `job_request_resolution` 8/8 and the full `askhava-intake` suite, and an Opus privacy review found no blockers (`docs/handoff/drafts/IMPL-N/run-results.txt`). Apply it, then fix the review's should-fix items: the `docs/decisions.md` and architecture entries, and a case for an open request's non-first job opened through `open_job` (`job_homeowner(second)` is `Some` with this request and contact; `job_text_step` queues one exact row); a starting point, not proof. D-6582: 13 fixture files linked a job only by a `job.%` answer and fail with this task's resolver (`docs/handoff/drafts/T894-gap/run-results.md`). T999 corrects the nine `app/server/tests/` ones ahead of this task. This task (now `harness` for this purpose only) owns the four `tests/integration/tests/` ones (`accepted_quote_email.rs`, `connect_moves.rs`, `vault_phone_grant_review.rs`, `vault_release_races.rs`) solely to add, right after each fixture's `job.%` answer, the `intake.request_job` insert and the `conversation.job_id` `COALESCE` update mirroring `set_first_job` (as `guarded_enqueue.rs` does); no assertion in them changes. Merge `main` into the work branch `claude/wip/T894-a1`, never rebase. Any other failing existing test is a defect in this task's code or a `PLAN GAP:`, never a reason to add a `job.%` fallback."
+   "acceptance": "`cargo test -p askhava-integration --test job_request_resolution` passes; `homeowner_of` and `job_homeowner` resolve through `request_of_subject` with no newest-of fallback and no copied query; a quote update never borrows another request's consent; the eligible job text's row is asserted exactly; a second job after a real close resolves through `intake.request_job`; an ambiguous job resolves to none; the changed lines are at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds. `docs/handoff/drafts/T894.md` is an unrun implementation draft (DRAFTS-12, D-6158, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6221: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-9/job_request_resolution.rs.txt`), and the overseer ran them on main with a local PostgreSQL (4 pass, 4 fail; three are the expected None answers; check whether `second_job_after_real_close` shows the defect or a fixture gap before fixing; `docs/handoff/drafts/TESTS-9/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6457: implementation draft written ahead (ChatGPT IMPL-N1): `docs/handoff/drafts/IMPL-N/T894.patch.txt`; on main 438e044's parent it passes `job_request_resolution` 8/8 and the full `askhava-intake` suite, and an Opus privacy review found no blockers (`docs/handoff/drafts/IMPL-N/run-results.txt`). Apply it, then fix the review's should-fix items: the `docs/decisions.md` and architecture entries, and a case for an open request's non-first job opened through `open_job` (`job_homeowner(second)` is `Some` with this request and contact; `job_text_step` queues one exact row); a starting point, not proof. D-6582: 13 fixture files linked a job only by a `job.%` answer and fail with this task's resolver (`docs/handoff/drafts/T894-gap/run-results.md`). T999 corrects the nine `app/server/tests/` ones ahead of this task. This task (now `harness` for this purpose only) owns the four `tests/integration/tests/` ones (`accepted_quote_email.rs`, `connect_moves.rs`, `vault_phone_grant_review.rs`, `vault_release_races.rs`) solely to add, right after each fixture's `job.%` answer, the `intake.request_job` insert and the `conversation.job_id` `COALESCE` update mirroring `set_first_job` (as `guarded_enqueue.rs` does); no assertion in them changes. Merge `main` into the work branch `claude/wip/T894-a1`, never rebase. Any other failing existing test is a defect in this task's code or a `PLAN GAP:`, never a reason to add a `job.%` fallback. D-6588: `docs/handoff/drafts/IMPL-AD/T894-fixtures.patch.txt` (ChatGPT IMPL-AD, verified on this task's work branch: the four files 175/175, `architecture_migrations` 7/7; `docs/handoff/drafts/IMPL-AD/run-results.md`) is the draft for the four integration fixtures; apply it unchanged unless a check fails."
   },
   {
    "id": "T999",
@@ -60000,7 +60002,8 @@
     "docs/code-docs.md",
     "docs/handoff/drafts/T894-gap/run-results.md",
     "docs/spec/consent.md",
-    "docs/spec/messaging.md"
+    "docs/spec/messaging.md",
+    "docs/handoff/drafts/IMPL-AD/run-results.md"
    ],
    "requirements": [
     "CON-021",
@@ -60013,7 +60016,8 @@
     "D-5553",
     "D-6038",
     "D-6551",
-    "D-6582"
+    "D-6582",
+    "D-6588"
    ],
    "cites": [],
    "budget": {
@@ -60028,7 +60032,7 @@
    ],
    "branch": "claude/task/T999-job-link-fixtures",
    "prompt": "kit/prompts/T999.md",
-   "acceptance": "No assertion changes or is removed, and no test is skipped or ignored. All nine owned files pass on this branch, and they also pass with T894's work branch `claude/wip/T894-a1` merged on top (run it locally; do not commit that merge). `tests/integration/tests/architecture_migrations.rs` passes (no raw SQL or cross-schema macro added under `app/`). A test whose assertion cannot hold under `begin_job`'s side effects moves unchanged to `tests/integration/tests/` per D-6551 and is logged in `docs/decisions.md`; if that would exceed the budget, it is a `PLAN GAP:`. Run `cargo fmt`, keep functions under 50 lines, clippy `-D warnings` clean."
+   "acceptance": "No assertion changes or is removed, and no test is skipped or ignored. All nine owned files pass on this branch, and they also pass with T894's work branch `claude/wip/T894-a1` merged on top (run it locally; do not commit that merge). `tests/integration/tests/architecture_migrations.rs` passes (no raw SQL or cross-schema macro added under `app/`). A test whose assertion cannot hold under `begin_job`'s side effects moves unchanged to `tests/integration/tests/` per D-6551 and is logged in `docs/decisions.md`; if that would exceed the budget, it is a `PLAN GAP:`. Run `cargo fmt`, keep functions under 50 lines, clippy `-D warnings` clean. D-6588: `docs/handoff/drafts/IMPL-AD/T999.patch.txt` (ChatGPT IMPL-AD, formatted and verified by the overseer: the nine files 44/44 on main and green with T894's branch on top; clippy clean; `docs/handoff/drafts/IMPL-AD/run-results.md`) is this task's draft; apply it unchanged unless a check fails."
   },
   {
    "id": "T895",
@@ -61703,7 +61707,9 @@
     "app/intake/src/age_purge.rs",
     "migrations/0223_intake_web_chat_age_stop.sql",
     "tests/integration/tests/web_age_bar.rs",
-    "app/server/tests/web_chat_stops.rs"
+    "app/server/tests/web_chat_stops.rs",
+    "tests/integration/tests/web_chat_order_steps.rs",
+    "tests/integration/tests/web_card_address_list.rs"
    ],
    "reads": [
     "docs/architecture.md",
@@ -61738,13 +61744,14 @@
     "D-6433",
     "D-6440",
     "D-6575",
-    "D-6581"
+    "D-6581",
+    "D-6588"
    ],
    "cites": [],
    "budget": {
-    "files": 5,
+    "files": 7,
     "lines": 500,
-    "context_pct": 22
+    "context_pct": 31
    },
    "checks": [
     "Ci",
@@ -61753,7 +61760,7 @@
    ],
    "branch": "claude/task/T901-web-age-bar",
    "prompt": "kit/prompts/T901.md",
-   "acceptance": "`cargo test -p askhava-server --test web_age_bar` passes (the unverified-session cases fail on `main`); a stopped session can neither request nor check a code nor open a request, checked on the server; an under-13 stop keeps one marker row with no contact and deletes her other sessions on the web and SMS paths; TD-INT-43 passes unchanged; in `web_chat_stops.rs` only the TD-CON-36 session assertion at `:559` changes (row kept, no contact, flag set, D-6047); two Opus review rounds. D-6223: step 1 is done ahead. ChatGPT wrote this task's tests (`docs/handoff/drafts/TESTS-15/web_age_bar.rs.txt`; `docs/handoff/drafts/TESTS-15/web_chat_stops.rs.txt` with only the D-6047 assertion changed), and the overseer ran them on main with a local PostgreSQL (all new rows fail as expected; `docs/handoff/drafts/TESTS-15/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6311 (PF-NEXT8K, `docs/handoff/drafts/PF-NEXT8K/PF-NEXT8K-review.md`): K09: do not copy the TESTS-15 `web_chat_stops.rs` draft over the landed file: it predates T801 and would undo T801's assertions and tests; move in only the TD-CON-36 marker assertion (draft lines 559 to 568) into the landed function and keep every T801 line; copy `web_age_bar.rs` normally; rerun T801's tests and TD-INT-43 unchanged. K10: add a verified 13-to-17 stop vector (flag and retention as the privacy contract says, then message, send and check again: no Verify call, no new request, no new outbox, the exact age line) and repeat send and check on the detached under-13 marker (it stays detached), with a fresh-session success pin; the stop flag is checked before the existing Verified shortcut and re-read under the lock that opens a request; for a check started before the stop, use a blocked fake Verify and observed barriers, never sleeps, and keep T899's sender lock order. D-6323: a pre-claim implementation draft (ChatGPT DRAFTS-18, unrun) is in `docs/handoff/drafts/T901.md`; read it first; this goal, acceptance and the TD rows win over it. Plan change D-6325: the migration is `migrations/0223_intake_web_chat_age_stop.sql` (T863 takes `0222`); any other migration number in this entry is history. D-6575 (applies D-6551): `web_age_bar` lives at `tests/integration/tests/web_age_bar.rs` (composition root by `#[path]` as `task_registry.rs` does, `askhava_server::` to `server::`, raw SQL as drafted, no allow-list entry; `cargo test -p askhava-integration --test web_age_bar`). In the landed `app/server/tests/web_chat_stops.rs` the marker assertion (row kept, no contact, flag set) is written through that file's existing `count`/`value` helpers; no new `sqlx::` call is added there. A missing integration dev-dependency that is already a workspace crate is added by this task (as D-6574); otherwise it is a `PLAN GAP:`. D-6581: `docs/handoff/drafts/IMPL-AC/web_age_bar.rs.txt` is the TESTS-15 draft already moved to `tests/integration/tests/web_age_bar.rs` (ChatGPT IMPL-AC; compiles on main; fixtures and assertions unchanged); use it in place of the TESTS-15 copy."
+   "acceptance": "`cargo test -p askhava-server --test web_age_bar` passes (the unverified-session cases fail on `main`); a stopped session can neither request nor check a code nor open a request, checked on the server; an under-13 stop keeps one marker row with no contact and deletes her other sessions on the web and SMS paths; TD-INT-43 passes unchanged; in `web_chat_stops.rs` only the TD-CON-36 session assertion at `:559` changes (row kept, no contact, flag set, D-6047); two Opus review rounds. D-6223: step 1 is done ahead. ChatGPT wrote this task's tests (`docs/handoff/drafts/TESTS-15/web_age_bar.rs.txt`; `docs/handoff/drafts/TESTS-15/web_chat_stops.rs.txt` with only the D-6047 assertion changed), and the overseer ran them on main with a local PostgreSQL (all new rows fail as expected; `docs/handoff/drafts/TESTS-15/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6311 (PF-NEXT8K, `docs/handoff/drafts/PF-NEXT8K/PF-NEXT8K-review.md`): K09: do not copy the TESTS-15 `web_chat_stops.rs` draft over the landed file: it predates T801 and would undo T801's assertions and tests; move in only the TD-CON-36 marker assertion (draft lines 559 to 568) into the landed function and keep every T801 line; copy `web_age_bar.rs` normally; rerun T801's tests and TD-INT-43 unchanged. K10: add a verified 13-to-17 stop vector (flag and retention as the privacy contract says, then message, send and check again: no Verify call, no new request, no new outbox, the exact age line) and repeat send and check on the detached under-13 marker (it stays detached), with a fresh-session success pin; the stop flag is checked before the existing Verified shortcut and re-read under the lock that opens a request; for a check started before the stop, use a blocked fake Verify and observed barriers, never sleeps, and keep T899's sender lock order. D-6323: a pre-claim implementation draft (ChatGPT DRAFTS-18, unrun) is in `docs/handoff/drafts/T901.md`; read it first; this goal, acceptance and the TD rows win over it. Plan change D-6325: the migration is `migrations/0223_intake_web_chat_age_stop.sql` (T863 takes `0222`); any other migration number in this entry is history. D-6575 (applies D-6551): `web_age_bar` lives at `tests/integration/tests/web_age_bar.rs` (composition root by `#[path]` as `task_registry.rs` does, `askhava_server::` to `server::`, raw SQL as drafted, no allow-list entry; `cargo test -p askhava-integration --test web_age_bar`). In the landed `app/server/tests/web_chat_stops.rs` the marker assertion (row kept, no contact, flag set) is written through that file's existing `count`/`value` helpers; no new `sqlx::` call is added there. A missing integration dev-dependency that is already a workspace crate is added by this task (as D-6574); otherwise it is a `PLAN GAP:`. D-6581: `docs/handoff/drafts/IMPL-AC/web_age_bar.rs.txt` is the TESTS-15 draft already moved to `tests/integration/tests/web_age_bar.rs` (ChatGPT IMPL-AC; compiles on main; fixtures and assertions unchanged); use it in place of the TESTS-15 copy. D-6588 (ChatGPT AUDIT-2, `docs/handoff/drafts/AUDIT-2/AUDIT.md`): two existing tests assert the deleted session that this task's retained marker replaces: `web_chat_order_steps.rs::page_under_13_stop_forgets_the_session_in_the_turn` (old session count 0) and `web_card_address_list.rs::raw_under_13_forgets_session` (session count 0). This task owns those two files solely to change those assertions to one detached, age-stopped marker for the old session (same-session use still refused; a fresh key gets a fresh session; no new request or outbox row); every other assertion in them stays, including the answer purge, retained consent and outbox counts."
   },
   {
    "id": "T902",
