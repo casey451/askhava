@@ -17,6 +17,7 @@ mod prop_keyword_boundary;
 mod prop_optout_no_close;
 mod property_zip_town;
 mod question_bank;
+mod recipient_guard;
 mod replies;
 mod routing_outcomes;
 mod safety_text;

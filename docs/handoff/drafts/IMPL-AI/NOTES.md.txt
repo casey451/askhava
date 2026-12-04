@@ -1,0 +1,12 @@
+# IMPL-AI — T537
+- Added distinct `Notice::OwnerReply { words }` (OPS-036/D-6594), not `TextFailed`.
+- Uses existing Askama layout, automatic HTML escaping, recipient `lang`, and SEC-028 footer; no API re-export needed.
+- Fixed body prefix from T537 uses the brand short name; owner words remain verbatim in plain text. Subject chosen as `<brand>: Reply from the owner`; no translation of owner words.
+- Integration test queues each notice twice, checks same row/created=false on duplicate, drains twice with real server resolver and fake adapter, asserts two deliveries on first drain and none on repeat, sent state, distinct addresses, exact body, lang and escaping `<b>&"'`.
+- No PLAN GAP for homeowner drain: `email_due.rs:269-270` selects `EmailTo::Homeowner`; `email.rs` resolves the contact's vault email. This does not select a separate quote-update address.
+- T740 must provide the homeowner contact ID or business mailbox ID, and for business include its business ID in subject IDs (server resolver requires current membership); include a stable unique reply ID per reply to avoid deduping different replies.
+- `owner_reply` is the test's template ID; coordinate the same ID in T740. Neither T740 nor screening logic is changed here.
+- Scope: two owned files only; existing brand, vault, queue, renderer and resolver reused.
+- Uploaded email.rs blob matches fetched main blob ffa30b5b67588fe65d6cb7317ab8ecae896cb726; patch context and whitespace checked locally, no repository mutations.
+- Draft only: Rust compilation, rustfmt, clippy, smoke and PostgreSQL integration tests not run. No known expected assertion failure; runtime and any downstream exhaustive matches remain unverified.
+- Overseer: run `cargo test -p askhava-integration --test owner_reply_email` and standard task checks; record required shared build note on main per T537.

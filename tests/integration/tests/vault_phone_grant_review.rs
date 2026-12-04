@@ -582,6 +582,29 @@ async fn name_job(pool: &PgPool, conversation: Uuid, job: Uuid) {
     askhava_intake::api::record_answer(&mut db, &answer)
         .await
         .expect("job named");
+    link_job(&mut db, answer.conversation, job).await;
+}
+
+/// Mirror intake's set_first_job for this pre-created integration fixture.
+async fn link_job(db: &mut sqlx::PgConnection, conversation: Uuid, job: Uuid) {
+    sqlx::query("UPDATE intake.conversation SET job_id = COALESCE(job_id, $2) WHERE id = $1")
+        .bind(conversation)
+        .bind(job)
+        .execute(&mut *db)
+        .await
+        .expect("first job");
+    sqlx::query(
+        "INSERT INTO intake.request_job (conversation_id, job_id, opened_at) \
+         SELECT $1, $2, COALESCE((SELECT max(answered_at) FROM intake.intake_answer \
+         WHERE conversation_id = $1 AND question_id LIKE 'job.%' AND choice = $3), now()) \
+         ON CONFLICT (conversation_id, job_id) DO NOTHING",
+    )
+    .bind(conversation)
+    .bind(job)
+    .bind(job.simple().to_string())
+    .execute(db)
+    .await
+    .expect("request job");
 }
 
 /// Takes the real SMS answer then releases the contact via the real paid proof and release API.

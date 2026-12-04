@@ -15,7 +15,8 @@
 //! T857 (CON-021, CON-007, CON-005, TXT-034, D-5848): [`queue_body`] is the one guarded sink of
 //! request texts (`conversation::queue_text` renders and calls it). It resolves the request from
 //! `subject[0]` only (a request ID, or a job ID through `intake.request_job`, closed requests
-//! included; never by contact) and asks T856's guard (`consent_guard::may_queue`): an `sms` request
+//! included; never by contact), checks the request's own vault contact (T895, D-6038), and asks
+//! T856's guard (`consent_guard::may_queue`): an `sms` request
 //! goes to the outbox, a `web_chat`-only request too under the guard's chat exemption until T801,
 //! anything else is refused with nothing queued. [`page_reply`] is web dispatch's sink: a web
 //! request's reply returned as [`PageReply`] for the page, never an outbox row.
@@ -398,11 +399,13 @@ async fn spanish_on(db: &mut PgConnection) -> Result<bool, IntakeError> {
 /// Queues `body` from `template` to the request's homeowner `recipient` about `subject`
 /// (TXT-011: the outbox key is over template, recipient and subject), only after T856's guard
 /// (CON-021, CON-007, D-5848): the request is `subject[0]`'s ([`request_of_subject`], never found
-/// by contact) and `consent_guard::may_queue` must allow it; otherwise nothing is queued.
+/// by contact), its homeowner must be `recipient` (D-6038), and `consent_guard::may_queue` must
+/// allow it; otherwise nothing is queued.
 ///
 /// # Errors
 ///
-/// [`IntakeError::NoConsent`] when no one request is found or the guard refuses it;
+/// [`IntakeError::NoConsent`] when no one request is found, the recipient differs or the guard
+/// refuses it;
 /// [`IntakeError::Outbox`] when the outbox fails; [`IntakeError::Database`].
 pub(crate) async fn queue_body(
     db: &mut PgConnection,
@@ -414,6 +417,9 @@ pub(crate) async fn queue_body(
     let Some(request) = request_of_subject(db, subject).await? else {
         return Err(IntakeError::NoConsent);
     };
+    if models::recipient(db, request).await?.map(|r| r.0) != Some(recipient) {
+        return Err(IntakeError::NoConsent);
+    }
     if !may_queue(db, request, TextKind::Request).await? {
         return Err(IntakeError::NoConsent);
     }
@@ -438,7 +444,7 @@ pub(crate) async fn queue_body(
 /// a close, or the request's first job). `None` for an empty subject, any other ID (an inbox-only
 /// subject is `service`'s business reply, never this sink's) or a job two requests name, so the
 /// caller refuses (fail closed). Never resolved by contact.
-async fn request_of_subject(
+pub(crate) async fn request_of_subject(
     db: &mut PgConnection,
     subject: &[Uuid],
 ) -> Result<Option<Uuid>, IntakeError> {

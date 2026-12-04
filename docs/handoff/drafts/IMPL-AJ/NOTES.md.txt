@@ -1,0 +1,7 @@
+# T538 / D-6607
+
+- `sync_graph` now copies changed task types to all unfinished entries, preserving DONE and SKIPPED types. It remains 29 lines. Existing dependency and stage handling are unchanged.
+- Regression tests cover all nine statuses, unchanged graph identity, input immutability, and a stage-5 proof-blocked cleanup retyped to build: its dependent becomes eligible only after `cycle.release_proven` marks it DONE.
+- Validation: `git apply --check` and Python compilation passed. Focused pytest: 11 passed (including the existing dependency test); against original state.py, 8 failed as expected and 3 passed.
+- Test environment: Python 3.13.5, pytest 9.0.2; isolated harness used the exact supplied `_proof_ok` and `release_proven` functions and import-only placeholders for omitted outbox/verify modules. Full repository suite and Python 3.12 were not available; run the full suite there before merging.
+- Only runner/state.py and tests/test_runner_logic.py are in the patch. No cycle.py or documentation edits, per CHATGPT-JOB.md's explicit scope; the goal's documentation follow-up is left to the orchestrator.
