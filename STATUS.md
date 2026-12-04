@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-04T11:28:05Z by runner 45372b6f1f3a (manual).
+Updated 2026-12-04T11:28:34Z by runner 45372b6f1f3a (actions).
 
 **Building: T723 in progress since 10:17Z; 777 of 926 done; week 5% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
