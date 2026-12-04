@@ -362,22 +362,20 @@ async fn td_int_20_an_under_18_sender_gets_one_reply_and_the_request_closes(mut 
     let stop = stop_if_under_18(&mut db, &secret(), &msg, id, false)
         .await
         .expect("stop");
+    let (kind, first) = stop.expect("age stop");
     assert_eq!(
-        stop.map(|(s, q)| (s, q.map(|q| q.template))),
-        Some((AgeStop::Under18, Some("under_18")))
+        (kind, first.as_ref().map(|q| q.template)),
+        (AgeStop::Under18, Some("under_18"))
     );
     let again = stop_if_under_18(&mut db, &secret(), &msg, id, false)
         .await
         .expect("again");
-    assert_eq!(again.map(|(s, _)| s), Some(AgeStop::Under18));
-    let age_replies: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM messaging.outbox WHERE template_id = 'under_18' AND recipient_id = $1",
-    )
-    .bind(msg.contact)
-    .fetch_one(&mut *db)
-    .await
-    .expect("age replies");
-    assert_eq!(age_replies, 1);
+    // One reply in all: the repeat stop holds and names the same outbox row; the row count itself
+    // is checked across schemas in `td_int_62_the_same_inbound_twice_writes_one_outbox_row`.
+    assert_eq!(
+        again.map(|(s, q)| (s, q.map(|q| q.outbox_id))),
+        Some((AgeStop::Under18, first.map(|q| q.outbox_id)))
+    );
     let row = conversation(&mut db, id).await.expect("read").expect("row");
     assert!(row.closed_at.is_some() && row.job_id.is_none());
     assert_eq!(
