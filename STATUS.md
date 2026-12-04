@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-04T00:55:17Z by runner 57214ecc7733 (actions).
+Updated 2026-12-04T00:55:59Z by runner 14daa4571d55 (actions).
 
 **Building: T858 in progress since 00:41Z; 774 of 925 done; week 2% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 774 of 925 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T858 claimed 00:41Z, lease until 03:48Z
+- **Lane:** lane 1: T858 claimed 00:41Z, lease until 03:55Z
 - **Week:** 2% used, 192.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 00:55Z, 0 min before this update
 - **Keeper:** last ran 00:54Z, next wake 03:50Z
@@ -14,7 +14,7 @@ Updated 2026-12-04T00:55:17Z by runner 57214ecc7733 (actions).
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 14 problem(s) on tasks still to run (+393 on DONE tasks); first: T704: stored context_pct 33% but it measures 38%; regenerate
+- Strict plan check red: 21 problem(s) on tasks still to run (+393 on DONE tasks); first: T704: stored context_pct 33% but it measures 38%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -47,7 +47,7 @@ Updated 2026-12-04T00:55:17Z by runner 57214ecc7733 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 436 of 736 (59.2%) · partial 291 · unstarted 9
-**Tasks merged (throughput only):** 774 of 923
+**Tasks merged (throughput only):** 774 of 925
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -90,7 +90,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T858 (lease until 2026-12-04T03:48:05Z)
+- T858 (lease until 2026-12-04T03:55:57Z)
 
 ## Last usage reading
 - {"task": "T874", "at": "2026-12-03T23:12:55Z", "output_tokens": 29633, "cache_creation_input_tokens": 130203, "cache_read_input_tokens": 4099114, "input_tokens": 160}
