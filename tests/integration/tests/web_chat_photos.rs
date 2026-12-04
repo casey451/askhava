@@ -976,8 +976,11 @@ async fn photo_kit(pool: &PgPool) -> PhotoKit {
         secret(),
         (seal, storage.clone()),
     );
-    // D-6575: the only `.route(` for the upload before T801, inside the real photo guard.
-    let app = photo_guard(page.route(UPLOAD, upload), pool.clone());
+    // D-6575, D-6602: the only router for the upload before T801, inside the real photo guard.
+    let chat = Router::new()
+        .route(askhava_site::api::REQUEST_PATH, page)
+        .route(UPLOAD, upload);
+    let app = photo_guard(chat, pool.clone());
     let (cookie, token) = browser(&app).await;
     let (session, request, job) = step_nine(&mut pool.acquire().await.expect("db")).await;
     PhotoKit {

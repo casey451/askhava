@@ -49,7 +49,7 @@ use crate::routes::banner_shown;
 
 /// WEB-003, D-3878: the request page and web chat.
 pub const REQUEST_PATH: &str = "/request";
-/// INT-044: the guarded step-9 form's path. No `.route(` names it in `app/` before T801
+/// INT-044: the guarded step-9 form's path. No router under `app/` mounts it before T801
 /// (D-6575): only the integration fixture mounts it, so the name avoids the served-path suffixes.
 pub const REQUEST_PHOTOS: &str = "/request/photos";
 
@@ -379,16 +379,17 @@ pub fn chat_routes<C: ChatKeys>(
         .with_state(chat)
 }
 
-/// D-6036, D-6325, D-6575: prepared verified fixture only: the page-dispatch chat router and,
-/// apart, the real upload handler over the same state, for the caller to mount at
-/// [`REQUEST_PHOTOS`] inside `server`'s photo guard (its bounded multipart CSRF check).
+/// D-6036, D-6325, D-6575, D-6602: prepared verified fixture only: the page-dispatch chat
+/// handlers (for [`REQUEST_PATH`]) and, apart, the real upload handler (for [`REQUEST_PHOTOS`])
+/// over the same state, both as `MethodRouter`s: the caller's test router mounts them inside
+/// `server`'s photo guard (its bounded multipart CSRF check), so no router is built under `app/`.
 /// T801, not T996, mounts these page-dispatch routes in production.
 pub fn chat_photo_fixture<C: ChatKeys>(
     pool: PgPool,
     intake: IntakeSettings,
     scrub: Scrub,
     keys: C,
-) -> (Router, MethodRouter) {
+) -> (MethodRouter, MethodRouter) {
     let chat = Chat {
         pool,
         env: Environment::Ci,
@@ -398,9 +399,7 @@ pub fn chat_photo_fixture<C: ChatKeys>(
         page_dispatch: true,
     };
     let upload = axum::routing::post(photo_post::<C>).with_state(chat.clone());
-    let page = Router::new()
-        .route(REQUEST_PATH, get(page::<C>).post(carry::<C>))
-        .with_state(chat);
+    let page = get(page::<C>).post(carry::<C>).with_state(chat);
     (page, upload)
 }
 

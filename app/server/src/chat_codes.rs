@@ -237,9 +237,9 @@ impl PageUpload for ChatPhotoStore {
     }
 }
 
-/// D-6325, D-6575: the real page-dispatch chat router and, apart, its real upload handler over
-/// a prepared verified session, for a test fixture to mount at `site::api::REQUEST_PHOTOS` and
-/// wrap in [`photo_guard`]. No Verify provider is installed and the production builder does not
+/// D-6325, D-6575, D-6602: the real page-dispatch chat handlers and, apart, its real upload
+/// handler over a prepared verified session, for a test fixture's own router to mount at
+/// `site::api::REQUEST_PATH` and `site::api::REQUEST_PHOTOS` and wrap in [`photo_guard`]. No Verify provider is installed and the production builder does not
 /// call this constructor; T801 mounts the upload route in production.
 pub fn photo_fixture_parts(
     pool: PgPool,
@@ -247,7 +247,7 @@ pub fn photo_fixture_parts(
     vault: Vault,
     secret: SecretString,
     (seal, storage): (PhotoSeal, LocalStorage),
-) -> (Router, MethodRouter) {
+) -> (MethodRouter, MethodRouter) {
     let photos = ChatPhotoStore {
         seal,
         storage,
