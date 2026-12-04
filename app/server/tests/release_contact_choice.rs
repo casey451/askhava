@@ -15,8 +15,8 @@ use askhava_adapters::api::{MaskedPool, TwilioConfig};
 use askhava_businesses::api::{AccountStatus, add_owner};
 use askhava_core::api::{Guarded, MIGRATOR, ManualClock, Settings};
 use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{Answer, TextIn, ZipStep, answer_zip, receive_text, record_answer};
-use askhava_jobs::api::{JobStatus, create, move_to, record_job_facts};
+use askhava_intake::api::{JobStart, Opened, TextIn, ZipStep, answer_zip, begin_job, receive_text};
+use askhava_jobs::api::{JobStatus, move_to, record_job_facts};
 use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
 use askhava_ops::api::Actor;
 use askhava_payments::api::{EntryKind, LedgerEntry, NewEntry, ledger_append, no_fee_release};
@@ -82,9 +82,9 @@ fn masked() -> MaskedPool {
         .clone()
 }
 
-/// A business and its owner, an emergency job carded to it and quoted (Quotes ready, its facts
-/// recorded, D-3118): `(business, owner, job)`.
-async fn quoted_job(pool: &PgPool) -> (Uuid, Uuid, Uuid) {
+/// A business and its owner, her emergency `job` carded to it and quoted (Quotes ready, its facts
+/// recorded, D-3118): `(business, owner)`.
+async fn quoted_job(pool: &PgPool, job: Uuid) -> (Uuid, Uuid) {
     let mut db = pool.acquire().await.expect("db");
     let business = askhava_businesses::api::create(&mut db, false, now())
         .await
@@ -92,9 +92,6 @@ async fn quoted_job(pool: &PgPool) -> (Uuid, Uuid, Uuid) {
     let person = add_owner(&mut db, business, Uuid::new_v4(), now())
         .await
         .expect("owner");
-    let job = create(&mut db, now(), true, Actor::System)
-        .await
-        .expect("job");
     askhava_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
@@ -108,7 +105,7 @@ async fn quoted_job(pool: &PgPool) -> (Uuid, Uuid, Uuid) {
     carded(&mut db, business, job).await;
     let saved = submit_quote(&mut db, (job, business), &quote(), now()).await;
     assert_eq!(saved.expect("quote"), Submitted::Saved);
-    (business, person, job)
+    (business, person)
 }
 
 /// `job`'s card sent to `business` alone (`hvac_repair`, `AC not cooling`).
@@ -161,9 +158,10 @@ fn quote() -> askhava_quotes::api::Quote {
     parse_quote(form, &rules).expect("quote")
 }
 
-/// Her request naming `job` and her ZIP, her vault contact holding her fake phone and the fake
-/// email (`n` tells homeowners apart); returns the contact.
-async fn her_request(pool: &PgPool, job: Uuid, n: u128) -> Uuid {
+/// Her request with its emergency AC job opened by `begin_job` (so linked by
+/// `intake.request_job`, D-5553) and her ZIP, her vault contact holding her fake phone and the
+/// fake email (`n` tells homeowners apart); returns `(contact, job)`.
+async fn her_request(pool: &PgPool, n: u128) -> (Uuid, Uuid) {
     let mut db = pool.acquire().await.expect("db");
     let new = NewContact {
         phone: Some(SecretString::from(format!("+1928555{:04}", 260 + n))),
@@ -193,20 +191,21 @@ async fn her_request(pool: &PgPool, job: Uuid, n: u128) -> Uuid {
         .await
         .expect("request");
     let conversation = handled.conversation.expect("open request");
-    let code = job.simple().to_string();
-    let answer = Answer {
+    let start = JobStart {
         conversation,
-        question: "job.hvac.p0",
-        options: Some(&[(code.as_str(), "fakejob")]),
-        words: "fakejob",
-        reply: (Uuid::from_u128(0x266f00 + n), now()),
+        words: "my AC is out",
+        emergency: true,
+        trade: "hvac",
+        at: now(),
     };
-    record_answer(&mut db, &answer).await.expect("job named");
+    let Ok(Opened::Created(job)) = begin_job(&mut db, &start).await else {
+        panic!("a new job");
+    };
     let zip = text("86403", 1);
     let (secret, settings) = (id_secret(), IntakeSettings::default());
     let step = answer_zip(&mut db, &secret, (&zip, conversation), settings).await;
     assert!(matches!(step.expect("zip"), ZipStep::Stored(_)));
-    contact
+    (contact, job)
 }
 
 /// A quoted job, her request and page pick with `choice` stored in the pick's transaction
@@ -218,8 +217,8 @@ async fn picked(
     choice: Option<ContactChoice>,
     address: bool,
 ) -> (Uuid, Uuid, Uuid, Uuid, Uuid) {
-    let (business, person, job) = quoted_job(pool).await;
-    let contact = her_request(pool, job, n).await;
+    let (contact, job) = her_request(pool, n).await;
+    let (business, person) = quoted_job(pool, job).await;
     if address {
         named(pool, contact).await;
     }

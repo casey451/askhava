@@ -580,12 +580,13 @@ async fn direct_reask_and_stop_early_returns(pool: PgPool) {
         .expect("stop");
     assert_eq!(stop.0, AgeStop::Under18);
     assert_eq!(stop.1.expect("page").template, UNDER_18_TEMPLATE);
-    assert!(
-        stop_if_under_18_for_page(&mut db, session, &msg, request, true)
-            .await
-            .expect("already closed")
-            .is_none()
-    );
+    // D-6047 B, D-6549: a stop on the already-closed request still holds and answers `Some`.
+    let again = stop_if_under_18_for_page(&mut db, session, &msg, request, true)
+        .await
+        .expect("already closed")
+        .expect("stop holds");
+    assert_eq!(again.0, AgeStop::Under18);
+    assert_eq!(again.1.expect("page").template, UNDER_18_TEMPLATE);
     assert!(
         ask_name_address_for_page(&mut db, session, &msg, request, true)
             .await
@@ -594,7 +595,7 @@ async fn direct_reask_and_stop_early_returns(pool: PgPool) {
     );
     let audits: i64 = sqlx::query_scalar("SELECT count(*) FROM ops.audit_log WHERE subject_id = $1 AND action = 'intake.under_18_closed'")
         .bind(request).fetch_one(&mut *db).await.expect("audit");
-    assert_eq!(audits, 1);
+    assert_eq!(audits, 2);
     assert_eq!(markers(&mut db, request).await, 0);
     assert_eq!(outbox(&mut db).await, before);
 }
@@ -640,7 +641,9 @@ async fn stop_read_faults_are_atomic(pool: PgPool) {
             IntakeError::Database,
         ),
         ("intake.homeowner", "contact_id", IntakeError::Database),
-        ("intake.intake_answer", "choice", IntakeError::Database),
+        // D-6047 B, D-6549: the stop reads its own jobs from `intake.request_job`, never
+        // the `job.*` answers `close_request` deletes, so that link is the job read faulted.
+        ("intake.request_job", "job_id", IntakeError::Database),
         ("jobs.job", "status", IntakeError::Job),
     ] {
         hide_column(&mut db, table, column, true).await;
@@ -1044,7 +1047,18 @@ async fn age_page_delivery_failure_rolls_back(pool: PgPool) {
     assert_purged(&mut db, request, contact).await;
 }
 
-/// INT-038: an unknown request is refused and a second stop on a closed request changes nothing.
+/// INT-038, D-6047 B: the stop audit rows of `request`; each stop that holds writes one.
+async fn stop_audits(db: &mut PgConnection, request: Uuid) -> i64 {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM ops.audit_log WHERE subject_id = $1 AND action = 'intake.under_18_closed'",
+    )
+    .bind(request)
+    .fetch_one(&mut *db)
+    .await
+    .expect("audits")
+}
+
+/// INT-038: an unknown request is refused; a second stop on a closed request holds (D-6047 B).
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn page_stop_refuses_unknown_and_closed_requests(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
@@ -1060,11 +1074,14 @@ async fn page_stop_refuses_unknown_and_closed_requests(pool: PgPool) {
         .await
         .expect("stop");
     assert_eq!(first.map(|s| s.0), Some(AgeStop::Under18));
+    stopped(&mut db, request, job).await;
+    // D-6047 B, D-6549: an under-13 stop on the closed request holds: `Some`, purged, no text.
     let again = stop_if_under_18_for_page(&mut db, session, &child(contact), request, true)
         .await
         .expect("closed");
-    assert!(again.is_none());
-    stopped(&mut db, request, job).await;
+    assert_eq!(again.map(|s| s.0), Some(AgeStop::Under13));
+    assert_eq!(stop_audits(&mut db, request).await, 2);
+    assert_purged(&mut db, request, contact).await;
     assert_eq!(outbox(&mut db).await, before);
 }
 
@@ -1118,7 +1135,7 @@ async fn text_name_address_refuses_other_contact_and_waits_for_area(pool: PgPool
     assert_eq!(outbox(&mut db).await, before);
 }
 
-/// INT-038: the text stop, unchanged in signature, refuses an unknown request and never reopens a closed one.
+/// INT-038: the text stop, unchanged in signature, refuses an unknown request; on a closed one it holds (D-6047 B).
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn text_stop_refuses_unknown_and_closed_requests(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
@@ -1134,10 +1151,22 @@ async fn text_stop_refuses_unknown_and_closed_requests(pool: PgPool) {
         .await
         .expect("stop")
         .expect("closed");
-    let again = stop_if_under_18(&mut db, &secret(), &child(contact), request, true)
-        .await
-        .expect("closed");
-    assert!(again.is_none());
     stopped(&mut db, request, job).await;
-    assert_eq!(outbox(&mut db).await, before);
+    // D-6047 B, D-6549: the text stop on the closed request holds: `Some`, purged, its reply
+    // queued once, and a repeat of that inbound adds no second outbox row.
+    let msg = child(contact);
+    let again = stop_if_under_18(&mut db, &secret(), &msg, request, true)
+        .await
+        .expect("closed")
+        .expect("stop holds");
+    assert_eq!(again.0, AgeStop::Under13);
+    assert_eq!(stop_audits(&mut db, request).await, 2);
+    assert_purged(&mut db, request, contact).await;
+    assert!(again.1.is_some(), "the age reply is queued once");
+    assert_eq!(outbox(&mut db).await, before + 1);
+    let repeat = stop_if_under_18(&mut db, &secret(), &msg, request, true)
+        .await
+        .expect("repeat");
+    assert_eq!(repeat.map(|s| s.0), Some(AgeStop::Under13));
+    assert_eq!(outbox(&mut db).await, before + 1);
 }
