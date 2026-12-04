@@ -107022,8 +107022,8 @@
     "T998",
     "T993"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 2,
+   "status": "BLOCKED",
+   "attempts": 3,
    "slug": "intake-order-second-job-steps",
    "type": "build",
    "stage": "5",
@@ -107063,8 +107063,8 @@
      "note": "reviewing T718 diff; running second-job and photo suites"
     }
    ],
-   "reason": null,
-   "last_failure": "runner smoke red on b551af35769d (bash scripts/smoke.sh, D-3530):\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.22s\n\n     Running tests/architecture_migrations.rs (/home/runner/work/askhava/askhava/target/smoke/debug/deps/architecture_migrations-eb8b61c62253fa9c)\n\nrunning 7 tests\ntest td_sec_10_clean_plant_passes ... ok\ntest td_sec_10_missing_migrations_folder_fails ... ok\ntest td_sec_10_cross_schema_calls_are_exactly_the_listed_ones ... ok\ntest td_sec_35_core_default_revoke_exception_is_narrow ... ok\ntest td_sec_36_dynamic_sql_is_a_finding_unless_allow_listed ... ok\ntest td_sec_10_planted_violations_fail ... ok\ntest td_sec_10_migrations_and_sql_obey_the_rules ... FAILED\n\nfailures:\n\n---- td_sec_10_migrations_and_sql_obey_the_rules stdout ----\n\nthread 'td_sec_10_migrations_and_sql_obey_the_rules' (352009) panicked at tests/integration/tests/architecture_migrations.rs:791:5:\nassertion `left == right` failed\n  left: [\"app/intake/src/order_dispatch.rs: SQL outside the query macros: `query_scalar`\", \"app/intake/src/photos.rs: SQL outside the query macros: `query_scalar`\"]\n right: []\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    td_sec_10_migrations_and_sql_obey_the_rules\n\ntest result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.92s\n\nerror: test failed, to rerun pass `-p askhava-integration --test architecture_migrations`",
+   "reason": "over budget: Budget stop latched; runner smoke red on 867f7b898050: askhava-site lib test failed to compile: \"error: queries overflow the depth limit! consider increasing the recursion limit by adding #![recursion_limit = \"256\"] to askhava_site\" (layout of async block in chat::carry<chat::tests::NoCalls> as axum Handler). Python tests 6535 passed. Reviewer approved head 867f7b898050.; the last pre-hand-in gate before it: runner smoke red on 867f7b898050 (bash scripts/smoke.sh, D-3530):\n..                                                                       [100%]\n6535 passed, 19 skipped in 407.92s (0:06:4; split the task or fix the plan, then run `python3 -m runner --requeue T718 --plan-fix D-### --reason \"...\"` (D-6028)",
+   "last_failure": "Budget stop latched; runner smoke red on 867f7b898050: askhava-site lib test failed to compile: \"error: queries overflow the depth limit! consider increasing the recursion limit by adding #![recursion_limit = \"256\"] to askhava_site\" (layout of async block in chat::carry<chat::tests::NoCalls> as axum Handler). Python tests 6535 passed. Reviewer approved head 867f7b898050.; the last pre-hand-in gate before it: runner smoke red on 867f7b898050 (bash scripts/smoke.sh, D-3530):\n..                                                                       [100%]\n6535 passed, 19 skipped in 407.92s (0:06:47)\n\n== Rust format, lint and tests\n    Checking askhava-intake v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/intake)\n    Checking askhava-portals v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/portals)\n    Checking askhava-site v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/site)\n    Checking askhava-server v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/server)\n    Checking askhava-integration v0.1.0 (/home/runner/work/_temp/askhava-smoke/tests/integration)\n    Checking askhava-security v0.1.0 (/home/runner/work/_temp/askhava-smoke/tests/security)\n    Finished `dev` profile [unoptimized] target(s) in 2m 49s\nwarning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1\nnote: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`\n   Compiling askhava-intake v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/intake)\n   Compiling askhava-portals v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/portals)\n   Compiling askhava-site v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/site)\n   Compiling askhava-server v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/server)\n    Finished `dev` profile [unoptimized] target(s) in 46.33s\nwarning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1\nnote: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`\n   Compiling askhava-intake v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/intake)\n   Compiling askhava-portals v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/portals)\n   Compiling askhava-site v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/site)\nerror: queries overflow the depth limit!\n  |\n  = help: consider increasing the recursion limit by adding a `#![recursion_limit = \"256\"]` attribute to your crate (`askhava_site`)\n  = note: query depth increased by 130 when computing layout of `{async block@<chat::carry<chat::tests::NoCalls> as axum::handler::Handler<(axum_core::extract::private::ViaRequest, axum::extract::stat\n\nerror: could not compile `askhava-site` (lib test) due to 1 previous error\nwarning: build failed, waiting for other jobs to finish...",
    "history": [
     {
      "attempt": 1,
@@ -107112,6 +107112,30 @@
       }
      },
      "continued_from": "claude/wip/T718-a1"
+    },
+    {
+     "attempt": 3,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 216,
+     "head_sha": "867f7b898050ae350a759cd185f70f51fa221a35",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-04T21:04:38Z",
+     "ended_at": "2026-12-04T22:38:56Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 14129455,
+       "turns": 124
+      },
+      "reviewer": {
+       "tokens": 1329758,
+       "turns": 23
+      }
+     },
+     "over_budget": true
     }
    ],
    "requeues": [
@@ -107130,10 +107154,6 @@
     }
    ],
    "wip_used": true,
-   "wip_claim": {
-    "attempt": 3,
-    "remote_sha": ""
-   },
    "wip": {
     "ref": "claude/wip/T718-a3",
     "sha": "867f7b898050ae350a759cd185f70f51fa221a35",
@@ -145533,12 +145553,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T996",
-   "at": "2026-12-04T21:08:18Z",
-   "cache_creation_input_tokens": 257101,
-   "output_tokens": 51494,
-   "input_tokens": 236,
-   "cache_read_input_tokens": 4811750
+   "task": "T718",
+   "at": "2026-12-04T22:38:56Z",
+   "output_tokens": 67143,
+   "input_tokens": 281,
+   "cache_creation_input_tokens": 243295,
+   "cache_read_input_tokens": 15148494
   },
   "source": "session_reading 2026-12-04T21:21:56Z (week)",
   "by_task": {
@@ -155276,14 +155296,14 @@
     "estimated_bytes": 497295,
     "estimated_tokens": 1401706,
     "usage_counting": "message_id",
-    "output_tokens": 97727,
-    "input_tokens": 439,
-    "cache_read_input_tokens": 15464615,
-    "cache_creation_input_tokens": 476576,
-    "worker_tokens": 12552542,
-    "worker_turns": 161,
-    "reviewer_tokens": 3486815,
-    "reviewer_turns": 63,
+    "output_tokens": 164870,
+    "input_tokens": 720,
+    "cache_read_input_tokens": 30613109,
+    "cache_creation_input_tokens": 719871,
+    "worker_tokens": 26681997,
+    "worker_turns": 285,
+    "reviewer_tokens": 4816573,
+    "reviewer_turns": 86,
     "last_model": "claude-opus-5-5"
    },
    "T895": {
@@ -155312,11 +155332,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-04T20:20:00Z",
-    "tokens": 1958914
+    "tokens": 3784482
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 17967904
+    "tokens": 19793472
    }
   },
   "session_reading": {
@@ -155327,7 +155347,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T22:39:42Z",
+ "updated_at": "2026-12-04T22:40:29Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",

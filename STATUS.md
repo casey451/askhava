@@ -1,17 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-04T22:39:42Z by runner 867f7b898050 (actions).
+Updated 2026-12-04T22:40:29Z by runner 867f7b898050 (actions).
 
-**Building: T718 in progress since 21:04Z; 785 of 930 done; week 10% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T538 in progress since 22:33Z; 785 of 930 done; week 10% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 785 of 930 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T718 claimed 21:04Z, lease until 01:18Z; lane 2: T538 claimed 22:33Z, lease until 01:33Z; lane 3: T997 claimed 22:24Z, lease until 01:36Z
+- **Lane:** lane 2: T538 claimed 22:33Z, lease until 01:33Z; lane 3: T997 claimed 22:24Z, lease until 01:36Z
 - **Week:** 10% used, 171.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:38Z, 0 min before this update
+- **Last run:** 22:38Z, 1 min before this update
 - **Keeper:** last ran 21:22Z, next wake 00:16Z
 
 ## Needs attention
+- BLOCKED T718: over budget: Budget stop latched; runner smoke red on 867f7b898050: askhava-site lib test failed to compile: "error: queries overflow the depth limit! consider increasing the recursion limit by adding #![recursion_limit = "256"] to askhava_site" (layout of async block in chat::carry<chat::tests::NoCalls> as axum Handler). Python tests 6535 passed. Reviewer approved head 867f7b898050.; the last pre-hand-in gate before it: runner smoke red on 867f7b898050 (bash scripts/smoke.sh, D-3530):
+..                                                                       [100%]
+6535 passed, 19 skipped in 407.92s (0:06:4; split the task or fix the plan, then run `python3 -m runner --requeue T718 --plan-fix D-### --reason "..."` (D-6028)
 - BLOCKED T749: stage proof missing (the proof waits for: stage 5's proof is recorded by hand (`python3 -m runner --record-proof 5 --evidence TEXT`) (its twin chaos run runs inside T126, not in nightly-main, and T125's no-Critical-or-High audit is a report))
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 23 problem(s) on tasks still to run (+399 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
@@ -19,8 +22,9 @@ Updated 2026-12-04T22:39:42Z by runner 867f7b898050 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | BLOCKED | 3 | 94 min | 22:38Z | Budget stop latched; runner smoke red on 867f7b898050: askhava-site lib test failed to compile: "error: queries overflow |
 | T996 | server and site: the guarded step-9 photo upload route on th | done | 4 | 2 h 33 min | 21:08Z | PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs / tests/security/tests/auth_matrix.rs:~649 (td_sec_01)  |
-| T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | QUEUED | 2 | 101 min | 20:51Z | runner smoke red on b551af35769d (bash scripts/smoke.sh, D-3530): / test result: ok. 3 passed; 0 failed; 0 ignored; 0 me |
+| T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | QUEUED | 2 | 101 min | 20:51Z |  |
 | T895 | intake: the guarded text sink queues only to the request's o | done | 1 | 61 min | 20:20Z |  |
 | T894 | intake: job texts and quote updates find a job's request onl | done | 2 | 2 h 1 min | 18:09Z | PLAN GAP: outside ownership: tests/integration/tests/accepted_quote_email.rs, tests/integration/tests/connect_moves.rs,  |
 | T749 | messaging: the unused `business_pick_waiting` text template  | proof_missing | 3 | 51 min | 16:41Z | runner smoke red on 4a9ce9b82ef5 (bash scripts/smoke.sh, D-3530): / running 13 tests / test td_pick_36_the_code_page_doe |
@@ -95,9 +99,9 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T718 (lease until 2026-12-05T01:18:45Z)
+- nothing
 - lane 2: T538 (lease until 2026-12-05T01:33:13Z)
 - lane 3: T997 (lease until 2026-12-05T01:36:08Z)
 
 ## Last usage reading
-- {"task": "T996", "at": "2026-12-04T21:08:18Z", "cache_creation_input_tokens": 257101, "output_tokens": 51494, "input_tokens": 236, "cache_read_input_tokens": 4811750}
+- {"task": "T718", "at": "2026-12-04T22:38:56Z", "output_tokens": 67143, "input_tokens": 281, "cache_creation_input_tokens": 243295, "cache_read_input_tokens": 15148494}
