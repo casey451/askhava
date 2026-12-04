@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-04T15:49:48Z by runner 1383d62ec03f (actions).
+Updated 2026-12-04T15:51:25Z by runner 1383d62ec03f (actions).
 
-**Building: T718 in progress since 15:39Z; 781 of 929 done; week 7% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T749 in progress since 15:50Z; 781 of 929 done; week 7% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 781 of 929 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T718 claimed 15:39Z, lease until 18:49Z
-- **Week:** 7% used, 180.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:48Z, 1 min before this update
+- **Lane:** lane 1: T749 claimed 15:50Z, lease until 18:50Z; lane 2: T718 claimed 15:39Z, lease until 18:49Z
+- **Week:** 7% used, 178.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 15:50Z, 0 min before this update
 - **Keeper:** last ran 15:37Z, next wake 15:57Z
 
 ## Needs attention
@@ -33,7 +33,7 @@ E2e failed at step: The journeys (npx playwright test tests/e2e)
   ✘  153 [main] › tests/e2e/site_speed.spec.ts:210:1 › WEB-030: every .route( call of the site router is read, the home page among them; planted unread calls fail (11ms)
 ##[error]  1) [main] › tests/e2e/site_speed.spec.ts:210:1 › WEB-030: every .route( call of the site router is read, the home page among them; planted unread calls fail 
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 23 problem(s) on tasks still to run (+402 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 21 problem(s) on tasks still to run (+402 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -94,7 +94,7 @@ E2e failed at step: The journeys (npx playwright test tests/e2e)
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-04T15:36:41Z (week)): week: 14.0M used, 180.0M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-19T19:53:19Z.
+- Pacing (session_reading 2026-12-04T15:36:41Z (week)): week: 15.3M used, 178.7M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-19T20:04:26Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -109,7 +109,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T749 (lease until 2026-12-04T18:50:29Z)
 - lane 2: T718 (lease until 2026-12-04T18:49:48Z)
 
 ## Last usage reading
