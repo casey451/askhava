@@ -57069,7 +57069,8 @@
     "T912",
     "T858",
     "T922",
-    "T924"
+    "T924",
+    "T999"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -57134,7 +57135,7 @@
    "budget": {
     "files": 7,
     "lines": 600,
-    "context_pct": 41
+    "context_pct": 47
    },
    "checks": [
     "Ci",
@@ -59868,14 +59869,16 @@
    "slug": "job-request-resolver",
    "title": "intake: job texts and quote updates find a job's request only through the fail-closed resolver",
    "goal": "Plan change D-6038 (CR-CONSENT-SONNET findings 2, 3, 5, 6 and 7, Opus-verified; Fable's ruling 2). A job text and a quote update find the job's request by older rules than T857's fail-closed resolver: `homeowner_of` (`app/intake/src/job_texts.rs:569` to `:586`) takes the newest of `c.job_id` or a `job.%` answer (`ORDER BY opened_at DESC LIMIT 1`), and `job_homeowner` (`:609` to `:623`, via `models::request_of_job`, `app/intake/src/models.rs:937`) takes any one open match; `close_request` deletes the `job.%` links (`models.rs:770` to `:775`), so a closed request's second (ALSO or SPLIT) job is `Skipped(NoRequest)`. The rule (Fable): a job's request is resolved only through T857's resolver, `request_of_subject` (`app/intake/src/handlers.rs:430` to `:449`): `intake.request_job` (kept after a close) or the request's first job, exactly one request or none; never a `job.%` answer, never newest-of, never by contact, never a guessed recipient. So a second job after a real close resolves to its request through `intake.request_job`, and a job two requests name resolves to none. (1) Make `request_of_subject` `pub(crate)` (or extract its job part into a named `pub(crate)` function it calls itself), its query and rules unchanged; no second copy of the query. (2) `homeowner_of` resolves through it, then reads her vault contact ID and the language from that request (`models::recipient`, `models.rs:921`); none gives `Skipped(NoRequest)` as today. (3) `job_homeowner` resolves through it and keeps its open-request rule and signature for its callers (`app/server/src/release_sink.rs:281`, `app/intake/src/accepted_quote.rs:60`, `app/intake/src/address_wait.rs`, `app/intake/src/quote_updates.rs:120`); `models::request_of_job` and its other callers are unchanged. `quote_updates.rs` changes only if needed. T865's per-request gates stay as T865 leaves them. Tests in the new `tests/integration/tests/job_request_resolution.rs` (fixtures copied from `tests/integration/tests/guarded_direct_callers.rs`, not imported): (a) finding 6: one fake contact with two requests, the job on request B with no `sms` record and request A with its own: `quote_update_step` for B's job queues nothing (zero new outbox rows) and returns a skip; (b) finding 5: on the eligible path `job_text_step` queues exactly one row whose template, recipient (the request's own vault contact) and subject IDs are asserted exactly, not only 'not NoConsent'; (c) finding 7: a second job opened through the production job-opening path, both jobs closed through the production close (a CLOSE text with each job's number through `intake::api::receive_raw_reply`, as `tests/integration/tests/close_by_text.rs` drives it, since two open jobs get \"Close which?\", JOB-021; not a hand-set `closed_at`), so the request closes, then a job text for that second job queues one row to this request's contact, and `job_homeowner` for it is `None`; (d) a job that two requests name in `intake.request_job` gives `Skipped(NoRequest)` and `job_homeowner` `None`, zero rows; (e) the first job of an open request resolves as today. Every existing test passes unchanged. Low priority; before Gate C: T127 (the account checkpoint) depends on this task. This is privacy code (BUILD_BRIEF.md:481): the lines this task changes are held at or above 95% branch coverage, measured with `cargo llvm-cov --branch` and stated in the hand-in (`tests/coverage_floor.json` is a harness file, not edited here). Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`.",
-   "type": "build",
+   "type": "harness",
    "phase": 1,
    "stage": "5",
    "module": "intake",
    "deps": [
     "T865",
     "T875",
-    "T923"
+    "T923",
+    "T999",
+    "T925"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -59888,7 +59891,11 @@
     "app/intake/src/job_texts.rs",
     "app/intake/src/quote_updates.rs",
     "app/intake/src/handlers.rs",
-    "tests/integration/tests/job_request_resolution.rs"
+    "tests/integration/tests/job_request_resolution.rs",
+    "tests/integration/tests/accepted_quote_email.rs",
+    "tests/integration/tests/connect_moves.rs",
+    "tests/integration/tests/vault_phone_grant_review.rs",
+    "tests/integration/tests/vault_release_races.rs"
    ],
    "reads": [
     "docs/architecture.md",
@@ -59914,13 +59921,14 @@
     "D-6239",
     "D-6433",
     "D-6440",
-    "D-6457"
+    "D-6457",
+    "D-6582"
    ],
    "cites": [],
    "budget": {
-    "files": 4,
-    "lines": 450,
-    "context_pct": 22
+    "files": 8,
+    "lines": 600,
+    "context_pct": 38
    },
    "checks": [
     "Ci",
@@ -59929,7 +59937,98 @@
    ],
    "branch": "claude/task/T894-job-request-resolver",
    "prompt": "kit/prompts/T894.md",
-   "acceptance": "`cargo test -p askhava-integration --test job_request_resolution` passes; `homeowner_of` and `job_homeowner` resolve through `request_of_subject` with no newest-of fallback and no copied query; a quote update never borrows another request's consent; the eligible job text's row is asserted exactly; a second job after a real close resolves through `intake.request_job`; an ambiguous job resolves to none; the changed lines are at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds. `docs/handoff/drafts/T894.md` is an unrun implementation draft (DRAFTS-12, D-6158, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6221: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-9/job_request_resolution.rs.txt`), and the overseer ran them on main with a local PostgreSQL (4 pass, 4 fail; three are the expected None answers; check whether `second_job_after_real_close` shows the defect or a fixture gap before fixing; `docs/handoff/drafts/TESTS-9/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6457: implementation draft written ahead (ChatGPT IMPL-N1): `docs/handoff/drafts/IMPL-N/T894.patch.txt`; on main 438e044's parent it passes `job_request_resolution` 8/8 and the full `askhava-intake` suite, and an Opus privacy review found no blockers (`docs/handoff/drafts/IMPL-N/run-results.txt`). Apply it, then fix the review's should-fix items: the `docs/decisions.md` and architecture entries, and a case for an open request's non-first job opened through `open_job` (`job_homeowner(second)` is `Some` with this request and contact; `job_text_step` queues one exact row); a starting point, not proof."
+   "acceptance": "`cargo test -p askhava-integration --test job_request_resolution` passes; `homeowner_of` and `job_homeowner` resolve through `request_of_subject` with no newest-of fallback and no copied query; a quote update never borrows another request's consent; the eligible job text's row is asserted exactly; a second job after a real close resolves through `intake.request_job`; an ambiguous job resolves to none; the changed lines are at or above 95% branch coverage; every existing test passes unchanged; two Opus review rounds. `docs/handoff/drafts/T894.md` is an unrun implementation draft (DRAFTS-12, D-6158, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6221: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-9/job_request_resolution.rs.txt`), and the overseer ran them on main with a local PostgreSQL (4 pass, 4 fail; three are the expected None answers; check whether `second_job_after_real_close` shows the defect or a fixture gap before fixing; `docs/handoff/drafts/TESTS-9/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6457: implementation draft written ahead (ChatGPT IMPL-N1): `docs/handoff/drafts/IMPL-N/T894.patch.txt`; on main 438e044's parent it passes `job_request_resolution` 8/8 and the full `askhava-intake` suite, and an Opus privacy review found no blockers (`docs/handoff/drafts/IMPL-N/run-results.txt`). Apply it, then fix the review's should-fix items: the `docs/decisions.md` and architecture entries, and a case for an open request's non-first job opened through `open_job` (`job_homeowner(second)` is `Some` with this request and contact; `job_text_step` queues one exact row); a starting point, not proof. D-6582: 13 fixture files linked a job only by a `job.%` answer and fail with this task's resolver (`docs/handoff/drafts/T894-gap/run-results.md`). T999 corrects the nine `app/server/tests/` ones ahead of this task. This task (now `harness` for this purpose only) owns the four `tests/integration/tests/` ones (`accepted_quote_email.rs`, `connect_moves.rs`, `vault_phone_grant_review.rs`, `vault_release_races.rs`) solely to add, right after each fixture's `job.%` answer, the `intake.request_job` insert and the `conversation.job_id` `COALESCE` update mirroring `set_first_job` (as `guarded_enqueue.rs` does); no assertion in them changes. Merge `main` into the work branch `claude/wip/T894-a1`, never rebase. Any other failing existing test is a defect in this task's code or a `PLAN GAP:`, never a reason to add a `job.%` fallback."
+  },
+  {
+   "id": "T999",
+   "slug": "job-link-fixtures",
+   "title": "test: server fixtures open a job through begin_job so it is linked by intake.request_job, ahead of T894 (D-6582)",
+   "goal": "Plan change D-6582 (T894's PLAN GAP; Fable's ruling in `docs/handoff/drafts/T894-gap/run-results.md`). Thirteen existing test fixtures create a job and link it to its request only through `askhava_intake::api::record_answer` on a `job.<trade>.p0` question, a state production never produces: both job openers (`begin_job`, `order_dispatch`'s `open_job`) also write `intake.request_job` through `models::set_first_job` (D-5553). T894 (D-6038) resolves a job's request only through `request_of_subject`, so these fixtures fail on T894's branch (39 tests; the table in `run-results.md`). This task corrects the nine `app/server/tests/` fixtures on `main` (T894 itself corrects the four `tests/integration/tests/` ones): in each, open the job through `askhava_intake::api::begin_job` (precedent: `app/server/tests/text_pick_route.rs`, `opted_out_pick_route.rs`, `job_answers_shown.rs`, `web_chat_after_code.rs`) and build the rest of the fixture (job facts, moves, cards, quotes) on the returned job ID; a second job on one request uses a second trade (else `begin_job` returns `Opened::Existing`, which skips `set_first_job`); no raw `sqlx::query*` or cross-schema macro in any `app/` file (TD-SEC-10, D-6551). `begin_job` creates the job as `Actor::Homeowner` and queues no-reply tasks; where a count or audit assertion depended on the old fixture shape, adjust the fixture (for example settle or account for those tasks), never the assertion.",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": "intake",
+   "deps": [
+    "T009",
+    "T057",
+    "T075",
+    "T100",
+    "T254",
+    "T255",
+    "T261",
+    "T266",
+    "T287",
+    "T337",
+    "T343",
+    "T352",
+    "T359",
+    "T408",
+    "T432",
+    "T517",
+    "T663",
+    "T672",
+    "T673",
+    "T675",
+    "T707",
+    "T715",
+    "T767",
+    "T813",
+    "T849",
+    "T966"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "compliance"
+   ],
+   "owns": [
+    "app/server/tests/clock_composition.rs",
+    "app/server/tests/safe_mode_release.rs",
+    "app/server/tests/safe_mode_release_once.rs",
+    "app/server/tests/address_rerelease.rs",
+    "app/server/tests/confirm_route.rs",
+    "app/server/tests/name_address_answer.rs",
+    "app/server/tests/release_contact_choice.rs",
+    "app/server/tests/release_recovery.rs",
+    "app/server/tests/safe_mode_address_in.rs"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/architecture/02-intake.md",
+    "docs/code-docs.md",
+    "docs/handoff/drafts/T894-gap/run-results.md",
+    "docs/spec/consent.md",
+    "docs/spec/messaging.md"
+   ],
+   "requirements": [
+    "CON-021",
+    "CON-007",
+    "TXT-017",
+    "TXT-011"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-5553",
+    "D-6038",
+    "D-6551",
+    "D-6582"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 9,
+    "lines": 700,
+    "context_pct": 38
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T999-job-link-fixtures",
+   "prompt": "kit/prompts/T999.md",
+   "acceptance": "No assertion changes or is removed, and no test is skipped or ignored. All nine owned files pass on this branch, and they also pass with T894's work branch `claude/wip/T894-a1` merged on top (run it locally; do not commit that merge). `tests/integration/tests/architecture_migrations.rs` passes (no raw SQL or cross-schema macro added under `app/`). A test whose assertion cannot hold under `begin_job`'s side effects moves unchanged to `tests/integration/tests/` per D-6551 and is logged in `docs/decisions.md`; if that would exceed the budget, it is a `PLAN GAP:`. Run `cargo fmt`, keep functions under 50 lines, clippy `-D warnings` clean."
   },
   {
    "id": "T895",
