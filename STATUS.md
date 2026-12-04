@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-04T09:04:58Z by runner 8edc703cb674 (actions).
+Updated 2026-12-04T09:06:10Z by runner 813f33ace6c1 (actions).
 
 **Building: T993 in progress since 08:17Z; 776 of 926 done; week 4% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 776 of 926 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T993 claimed 08:17Z, lease until 12:03Z; lane 2: T875 claimed 08:07Z, lease until 11:26Z
+- **Lane:** lane 1: T993 claimed 08:17Z, lease until 12:06Z; lane 2: T875 claimed 08:07Z, lease until 11:26Z
 - **Week:** 4% used, 183.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:04Z, 0 min before this update
+- **Last run:** 09:04Z, 1 min before this update
 - **Keeper:** last ran 08:40Z, next wake 11:26Z
 
 ## Needs attention
@@ -32,7 +32,7 @@ error: prepare check failed: one or more query files differ (query-e32ad02936b13
 Ci failed at
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 26 problem(s) on tasks still to run (+395 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 25 problem(s) on tasks still to run (+393 on DONE tasks); first: T704: stored context_pct 33% but it measures 38%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -100,7 +100,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T993 (lease until 2026-12-04T12:03:45Z)
+- T993 (lease until 2026-12-04T12:06:10Z)
 - lane 2: T875 (lease until 2026-12-04T11:26:07Z)
 
 ## Last usage reading
