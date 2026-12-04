@@ -1,0 +1,60 @@
+# IMPL-AK / T860 — replacement implementation, NOT TESTED
+
+## Apply
+Apply `T860.patch.txt` once to main e58b35b PLUS T718-stack.patch.txt. It replaces IMPL-AH; do not apply both T860 patches. The archive supplied the post-IMPL-AH versions, not the full repository. I reversed the prior T860 patch to reconstruct the touched-file baseline and produced a fresh unified diff. `app/server/src/lib.rs` is a context hunk against the supplied lines 1140–1260, with adjusted line numbers and no synthetic full-file blob hash.
+
+## Delivered
+- Retained the earlier render transaction, distinct timer, no-SMS page SEND/EDIT, and transactional page-notice implementation.
+- `app/intake/src/api.rs`: exports CARDS_OUT_WEB_TEMPLATE, PAGE_CARD_TIMER_KIND, PageCardTimer, page_card_timer_step, run_page_card_timer_at, web_dispatch_rendered, and reshow_page_card.
+- `app/server/src/lib.rs:1215`: registers page timer immediately after the existing SMS timer, using the same injected clock. Existing T718 handler remains intact.
+- `app/messaging/templates/{en,es}.json`: adds exact requested homeowner copy, EN 2 segments, ES 3 segments and draft:true. Existing keys unchanged. `app/quotes/src/update_texts.rs:90`: Capped retained.
+- `tests/integration/tests/web_card_on_page.rs:275`: queries the exact request and binds p.her.simple().to_string() for address_contact.choice (D-6604; conversation.rs:832–833). The original count=1 assertion remains.
+- Additional tests cover explicit re-show, a timer due relative to render completion rather than received_at, one-second-before/deadline/retry behavior, and obsolete revision rejection.
+- No change to chat.rs or request.html: prepared fixture returns WebTurn to a server-side renderer, as explicitly scoped by the job. No route addition, deployment, message or charge. The served route remains T801-owned.
+
+## New SQLx macros (three)
+1. `app/intake/src/cards_out.rs:607`, save_page_notice: INSERT intake.page_notice(job,kind,count,held_until,email_on_file,created_at) ON CONFLICT (job,kind) DO NOTHING. UUID, text, bigint (i64::from(count)), nullable timestamptz, bool, timestamptz; execute, no returned columns.
+2. `app/intake/src/web_dispatch.rs:665`, append_notices: SELECT count, held_until, email_on_file FROM intake.page_notice WHERE job=$1 AND kind='cards_out_web' AND shown_at IS NULL FOR UPDATE. count bigint NOT NULL -> i64, held_until nullable timestamptz -> Option timestamp converted via to_jiff(), email_on_file boolean NOT NULL. count checked to u32 before formatting.
+3. `app/intake/src/web_dispatch.rs:571`, commit_render_effects: UPDATE intake.page_notice SET shown_at=GREATEST(created_at,$2) WHERE job=$1 AND kind='cards_out_web' AND shown_at IS NULL. UUID and timestamptz; execute, no returned columns.
+All three use only intake schema. Migration 0221 is included. The existing app macros are unchanged; the new test SQL is runtime-bound SQL in integration tests only. `.sqlx` metadata was not supplied or generated; apply migration and regenerate against the actual workspace.
+
+## Static trace of all integration tests
+This is a source review, NOT a pass. The unprovided modules (notably order_dispatch, replies, models, web_chat, privacy, quotes, messaging and the full migrations) prevent verifying all external signatures and DB behavior. The supplied job states the earlier implementation compiled with live SQLx; that is historical evidence only.
+- page_card_follows_stored_address_without_outbox: setup/open, verified replay, steps 4–10, address at 11, raw_address_turn -> T875 Taken::Stored -> prepare_page_reply -> render callback -> mark_page_rendered; new address SQL binds request and exact simple UUID; no approval before SEND.
+- page_address_smoke_word_is_not_a_911_hold: name/address context goes before general safety screen except LIST; depends on T875's address classifier treating the fake compound address as an address rather than an alarm.
+- page_kept_card_never_rendered_has_no_timer: show_built_card_for_page(db,(session,contact),&CardIn,at), not the render hook; verifies no timer, approval or SMS.
+- page_address_replay_keeps_original_timer: same inbox UUID, applied marker -> current_card_reply; no RenderEffects.card on replay, no new timer.
+- page_send_approves_shown_revision_once: verified dispatch, shown digest, answer_page_card -> approve with job-deduped event; repeated inbox UUID does not reapply. SMS count stays at baseline.
+- page_edit_does_not_queue_ask_edit_text: page EDIT marks edit state and returns CARD_EDIT_TEMPLATE; new description goes through keep_words and prepared card path; no approval or homeowner SMS. Actual rebuild depends on T875/order_dispatch implementation, absent here.
+- cards_out_notice_is_durable_original_and_shown_once: approval payload deserialized as Claimed(id:i64,kind,payload,attempts); real worker takes recipient transaction, stores count with ON CONFLICT, next authorized render locks row, renders, updates shown_at; retry preserves snapshot; no notice on later turn. Runtime pool eligibility and actual count require database run.
+- cards_out_notice_requires_verified_current_session: wrong session to legacy web_dispatch rejected by lock_page_turn/page_reply; row unchanged; correct prepared turn displays and stamps it.
+- cards_out_email_channel_snapshot / both / bounced / text: set address and channel before worker; save_page_notice reads update_channel and update_status without opening address; stored bool dictates email/link copy after channel changes; four cases exercise expected true,true,false,false.
+- page_hold_warning_leads_added_replies: raw address classifier safety branch and finish prefix; depends on T875 outcome and page_warned state. No approval or SMS.
+- cards_out_web_template_is_capped_and_passes_scan: registry key present once in UPDATE_TEXTS, Capped, absent from NOT_UPDATE_TEXTS; both language entries now exist. Actual scan() behavior and interpolation fixture not supplied.
+- page_failed_render_never_starts_timer: renderer Err(IntakeError::Template) before commit_render_effects and tx.commit, drop rolls transaction back; same inbox retry should render and produce one timer.
+- page_explicit_reshow_keeps_timer: verifies exact template and timer ID/due snapshot before/after reshow_page_card.
+- page_timer_boundary_and_retry: address received at 11, renderer reports completion at 13, timer due at 43; real task payload consumed via run_page_card_timer_at(PgPool,Claimed,Timestamp), no approval at 42:59, one at 43, still one at 44. Direct handler calls are not a worker scheduling integration test.
+- page_stale_timer_cannot_approve_edit: captures original task before EDIT, edits and renders at 13, expects a second timer due 43, old task at 41 cannot approve, current task at 43 approves once.
+Runtime query_as timer rows map (i64,String,jiff_sqlx::Timestamp), notice rows map (i64,bool,Option<Timestamp>,Option<Timestamp>) with count cast bigint; dynamic count and job ownership queries use UUID binds. The test task helpers use existing Claimed construction in the prior test. No direct assertion was removed; 67 original assertion snippets preserved verbatim, 14 more added, 18 test functions total.
+
+## Remaining gaps / uncertainties
+- PLAN GAP for full served-page HTTP coverage: `app/intake/src/web_dispatch.rs:536–561` is only a prepared trusted render seam. Actual route adapter, client transcript forgery/truncation and raw-word scrubbing are T801-owned; the job explicitly forbids switching routes in T860. Do not use an untrusted client render acknowledgment or feed unsanitized non-address input to the prepared API. The fixture uses synthetic render completion and is not evidence of HTML accessibility or escaping.
+- `app/intake/src/web_dispatch.rs:556` returns photo=None. Prepared path does not replicate the served photo form path (`web_dispatch_with_secret:234–254`); T859/T801 integration must be verified. T718 second-job continuation after page SEND and page timer is unproven: existing SMS worker calls run_card_timer_then_next_at; page worker currently only approves. Inspect T718 page continuation behavior in actual order_dispatch and test it before enabling this path.
+- `app/intake/src/cards_out.rs:600–605`: notice creation checks per-request SMS permission and web consent at worker time. SMS switch before/after worker, no duplicate notice across switch, worker retry/consent races and actual quiet-hour copy need integration tests. No HTTP transcript test is claimed.
+- `app/intake/src/web_dispatch.rs:690–708`: display trade_label(category) must be verified against worker pool.category_name, and the SMS suffix prefix assumption against actual cards_out_text output in both languages. Confirm Spanish copy with native review. Actual scan, cold read and copy-panel checks unrun.
+- `app/intake/src/summary_step.rs:560–577`: state() locks homeowner before reading show state; timer compares exact show identity, locks request and checks release/card gates. Worker cards-out gate separately holds until SAFE (cards_out.rs:245–251); full SAFE/timer interactions and closed/opted-out behavior need execution.
+- `migrations/0221_intake_page_notice.sql`: verify retention and purge coverage in full repo; no purge module supplied.
+- Missing shared documentation, code-doc checks and SQLx metadata require full repository (outside explicit supplied editing envelope). Several inherited compact Rust lines may need rustfmt; existing functions already over 50 lines and the line-budget treatment of ahead-written tests need runner verification. The patch contains additional tests, so the 500-line budget after draft exemption may be exceeded. No claim that this is within the budget.
+- Unavailable full workspace, Cargo, rustfmt and database: cannot validate Rust type checking, Clippy, SQLx offline metadata, integration tests, full smoke, prehandin, a11y, or two independent Opus reviews. Not ready to merge on this evidence.
+
+## Executed checks
+- Prior patch reverse apply --check: PASS on supplied files.
+- New unified patch git diff --cached --check: PASS.
+- Fresh reconstructed baseline git apply --check, git apply, reverse --check: PASS. Result matched all changed supplied file bytes. This is not a full-repository apply proof.
+- JSON parsing: PASS; each language has precisely one new key with specified metadata and copy; all prior parsed entries equal.
+- Original assertions: all 67 assertion snippets retained in the revised test.
+- No cargo or rustfmt executable available in sandbox. No tests run.
+- No live calls, no GitHub write, no deployment.
+
+## Run next on repository
+Apply T718 first, then this patch, apply migrations in disposable test DB, regenerate `cargo sqlx prepare --workspace` with appropriate workspace settings; run `cargo fmt --all`, `cargo fmt --check`, `cargo test -p askhava-integration --test web_card_on_page`, `cargo clippy --workspace --all-targets -- -D warnings`; run required smoke/prehandin/ally, copy checks, docs checks and independent reviews. Resolve the remaining coverage and ownership/budget questions before merge. Do not mark T860 done.
