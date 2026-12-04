@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-04T04:34:45Z by runner 83f79073ec5a (actions).
+Updated 2026-12-04T04:45:53Z by runner 75094e8899d4 (actions).
 
-**Idle since 04:33Z; 775 of 926 done; week 3% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T899 in progress since 04:45Z; 775 of 926 done; week 3% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 775 of 926 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 04:33Z (no task in progress)
-- **Week:** 3% used, 188.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:34Z, 0 min before this update
+- **Lane:** lane 3: T899 claimed 04:45Z, lease until 07:45Z
+- **Week:** 3% used, 188.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 04:35Z, 10 min before this update
 - **Keeper:** last ran 04:34Z, next wake 04:54Z
 
 ## Needs attention
@@ -42,7 +42,7 @@ Updated 2026-12-04T04:34:45Z by runner 83f79073ec5a (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 436 of 736 (59.2%) · partial 291 · unstarted 9
-**Tasks merged (throughput only):** 775 of 925
+**Tasks merged (throughput only):** 775 of 926
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -70,7 +70,7 @@ Updated 2026-12-04T04:34:45Z by runner 83f79073ec5a (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-04T03:17:02Z (week)): week: 5.4M used, 188.6M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-19T06:33:20Z.
+- Pacing (session_reading 2026-12-04T04:33:57Z (week)): week: 6.0M used, 188.0M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-19T09:43:38Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -86,6 +86,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
+- lane 3: T899 (lease until 2026-12-04T07:45:48Z)
 
 ## Last usage reading
 - {"task": "T899", "at": "2026-12-04T04:33:07Z", "input_tokens": 345, "output_tokens": 77728, "cache_creation_input_tokens": 413398, "cache_read_input_tokens": 12062516}
