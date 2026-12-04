@@ -89,12 +89,7 @@ async fn web(db: &mut PgConnection) -> (Uuid, Uuid) {
     let Checked::Verified(request, _) = checked else {
         panic!("verified");
     };
-    let contact: Uuid =
-        sqlx::query_scalar("SELECT contact_id FROM intake.web_chat_session WHERE id = $1")
-            .bind(session)
-            .fetch_one(db)
-            .await
-            .expect("contact");
+    let contact = session_contact(db, session).await;
     (request, contact)
 }
 
@@ -114,12 +109,28 @@ fn msg(contact: Uuid) -> TextIn<'static> {
     }
 }
 
+/// The single value `sql` reads as `v`, through `query_to_xml` as `web_chat_stops.rs`'s `value`
+/// reads (the same compiled query, so no new `.sqlx/` entry, SEC-029).
+async fn value(db: &mut PgConnection, sql: &str) -> String {
+    let v = sqlx::query_scalar!(
+        r#"SELECT coalesce((xpath('/row/v/text()', query_to_xml($1::text, false, true, '')))[1]::text, '') AS "v!""#,
+        sql
+    )
+    .fetch_one(db)
+    .await;
+    v.expect("value")
+}
+
+/// The web chat session's contact.
+async fn session_contact(db: &mut PgConnection, session: Uuid) -> Uuid {
+    let sql = format!("SELECT contact_id AS v FROM intake.web_chat_session WHERE id = '{session}'");
+    value(db, &sql).await.parse().expect("contact")
+}
+
 /// Total rows, including unintended recipients.
 async fn rows(db: &mut PgConnection) -> i64 {
-    sqlx::query_scalar("SELECT count(*) FROM messaging.outbox")
-        .fetch_one(db)
-        .await
-        .expect("rows")
+    let sql = "SELECT count(*) AS v FROM messaging.outbox";
+    value(db, sql).await.parse().expect("rows")
 }
 
 /// Web photo replies never fall back to SMS, even during the legacy chat exemption.
@@ -164,12 +175,19 @@ async fn sms_photo_text_unchanged(pool: PgPool) {
     .await
     .expect("reply")
     .expect("text");
-    let row: (String, Uuid) =
-        sqlx::query_as("SELECT template_id, recipient_id FROM messaging.outbox WHERE id = $1")
-            .bind(queued.outbox_id)
-            .fetch_one(&mut *db)
+    let at = |col: &str| {
+        format!(
+            "SELECT {col} AS v FROM messaging.outbox WHERE id = '{}'",
+            queued.outbox_id
+        )
+    };
+    let row = (
+        value(&mut db, &at("template_id")).await,
+        value(&mut db, &at("recipient_id"))
             .await
-            .expect("row");
+            .parse()
+            .expect("recipient"),
+    );
     assert_eq!(row, (PHOTO_REASK_TEMPLATE.to_owned(), contact));
     assert_eq!(rows(&mut db).await, before + 1);
 }
@@ -708,8 +726,18 @@ async fn turn(
 }
 /// (photo rows of `job`, `photo_shown` markers, photo links, outbox rows, all answers).
 async fn tally(db: &mut PgConnection, job: Uuid) -> (i64, i64, i64, i64, i64) {
-    sqlx::query_as("SELECT (SELECT count(*) FROM privacy.photo WHERE job_id = $1), (SELECT count(*) FROM intake.intake_answer WHERE question_id = 'photo_shown'), (SELECT count(*) FROM privacy.photo_link), (SELECT count(*) FROM messaging.outbox), (SELECT count(*) FROM intake.intake_answer)")
-        .bind(job).fetch_one(db).await.expect("tally")
+    let mut n = Vec::new();
+    for from in [
+        format!("privacy.photo WHERE job_id = '{job}'"),
+        "intake.intake_answer WHERE question_id = 'photo_shown'".to_owned(),
+        "privacy.photo_link".to_owned(),
+        "messaging.outbox".to_owned(),
+        "intake.intake_answer".to_owned(),
+    ] {
+        let sql = format!("SELECT count(*) AS v FROM {from}");
+        n.push(value(db, &sql).await.parse::<i64>().expect("tally"));
+    }
+    (n[0], n[1], n[2], n[3], n[4])
 }
 
 #[sqlx::test(migrator = "MIGRATOR")]
@@ -822,12 +850,7 @@ async fn four_argument_entry_refuses_pending_preview_and_press_is_photo_bound(po
     .photo
     .expect("preview")
     .photo_id;
-    let contact: Uuid =
-        sqlx::query_scalar("SELECT contact_id FROM intake.web_chat_session WHERE id = $1")
-            .bind(session)
-            .fetch_one(&mut *db)
-            .await
-            .expect("contact");
+    let contact = session_contact(&mut db, session).await;
     let before = tally(&mut db, job).await;
     let legacy = web_dispatch(
         &mut db,
@@ -864,7 +887,11 @@ async fn four_argument_entry_refuses_pending_preview_and_press_is_photo_bound(po
         .await
         .expect("confirm");
     assert!(page.photo.is_none());
-    let ok: i64 = sqlx::query_scalar("SELECT count(*) FROM intake.intake_answer WHERE question_id = 'photo_answered' AND choice = $1").bind(shown.simple().to_string()).fetch_one(&mut *db).await.expect("answered");
+    let answered = format!(
+        "SELECT count(*) AS v FROM intake.intake_answer WHERE question_id = 'photo_answered' AND choice = '{}'",
+        shown.simple()
+    );
+    let ok: i64 = value(&mut db, &answered).await.parse().expect("answered");
     assert_eq!(ok, 1);
     assert_eq!(tally(&mut db, job).await.3, before.3);
 }
