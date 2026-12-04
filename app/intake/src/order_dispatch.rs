@@ -1100,7 +1100,12 @@ async fn linked_live_trade(
     job: Uuid,
 ) -> Result<Option<String>, IntakeError> {
     let row = askhava_jobs::api::current(tx, job).await;
-    if row.map_err(|_| IntakeError::Job)?.status != JobStatus::Intake {
+    // Only Intake has the arrow to Closed early (JOB-002), so this reads "still in Intake".
+    if !row
+        .map_err(|_| IntakeError::Job)?
+        .status
+        .can_move_to(JobStatus::ClosedEarly)
+    {
         return Ok(None);
     }
     crate::picture_text::job_trade(tx, (conversation, job)).await
