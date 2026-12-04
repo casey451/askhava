@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-04T16:26:39Z by runner d4b2625283fa (actions).
+Updated 2026-12-04T16:27:51Z by runner cda7035a2efa (actions).
 
 **Building: T749 in progress since 15:50Z; 782 of 929 done; week 7% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-04T16:26:39Z by runner d4b2625283fa (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T749 claimed 15:50Z, lease until 19:06Z; lane 2: T718 claimed 15:39Z, lease until 19:25Z; lane 3: T894 claimed 16:07Z, lease until 19:26Z
 - **Week:** 7% used, 178.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:26Z, 0 min before this update
+- **Last run:** 16:26Z, 1 min before this update
 - **Keeper:** last ran 15:37Z, next wake 15:57Z
 
 ## Needs attention
@@ -33,7 +33,7 @@ E2e failed at step: The journeys (npx playwright test tests/e2e)
   ✘  153 [main] › tests/e2e/site_speed.spec.ts:210:1 › WEB-030: every .route( call of the site router is read, the home page among them; planted unread calls fail (11ms)
 ##[error]  1) [main] › tests/e2e/site_speed.spec.ts:210:1 › WEB-030: every .route( call of the site router is read, the home page among them; planted unread calls fail 
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 21 problem(s) on tasks still to run (+402 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 23 problem(s) on tasks still to run (+400 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
