@@ -1,20 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-04T14:21:58Z by runner adb0e90638a3 (actions).
+Updated 2026-12-04T14:24:20Z by runner cc6a095e98bf (actions).
 
 **Building: T996 in progress since 14:00Z; 780 of 927 done; week 6% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 780 of 927 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T996 claimed 14:00Z, lease until 17:04Z; lane 2: T998 claimed 14:09Z, lease until 17:21Z
-- **Week:** 6% used, 180.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 14:21Z, 0 min before this update
+- **Lane:** lane 1: T996 claimed 14:00Z, lease until 17:04Z; lane 2: T998 claimed 14:09Z, lease until 17:21Z; lane 3: T999 claimed 14:24Z, lease until 17:24Z
+- **Week:** 6% used, 179.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 14:22Z, 1 min before this update
 - **Keeper:** last ran 13:30Z, next wake 13:50Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- PLAN GAP T999 (since 2026-12-04T13:37:15Z, no attempt used; a plan change fixes it): T999: prompt kit/prompts/T999.md is missing; run scripts/gen_prompts.py; T999: branch claude/task/T999-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
-- Strict plan check red: 24 problem(s) on tasks still to run (+402 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 23 problem(s) on tasks still to run (+401 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -73,7 +72,7 @@ Updated 2026-12-04T14:21:58Z by runner adb0e90638a3 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-04T13:29:31Z (week)): week: 13.4M used, 180.6M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-19T18:28:16Z.
+- Pacing (session_reading 2026-12-04T13:29:31Z (week)): week: 14.6M used, 179.4M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-19T18:00:03Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -90,6 +89,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T996 (lease until 2026-12-04T17:04:42Z)
 - lane 2: T998 (lease until 2026-12-04T17:21:58Z)
+- lane 3: T999 (lease until 2026-12-04T17:24:06Z)
 
 ## Last usage reading
 - {"task": "T993", "at": "2026-12-04T13:26:25Z", "cache_creation_input_tokens": 112531, "cache_read_input_tokens": 2382086, "input_tokens": 98, "output_tokens": 20258}
