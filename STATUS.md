@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-04T16:43:58Z by runner 1c375262fbd7 (manual).
+Updated 2026-12-04T16:44:23Z by runner 2f1891eb0367 (actions).
 
 **Building: T894 in progress since 16:07Z; 782 of 929 done; week 7% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-04T16:43:58Z by runner 1c375262fbd7 (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T894 claimed 16:07Z, lease until 19:26Z
 - **Week:** 7% used, 178.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:43Z, 0 min before this update
-- **Keeper:** last ran 16:30Z, next wake 19:09Z
+- **Last run:** 16:44Z, 0 min before this update
+- **Keeper:** last ran 16:43Z, next wake 19:09Z
 
 ## Needs attention
 - BLOCKED T718: plan gap reported: PLAN GAP: outside ownership: app/intake/src/picture_text.rs, app/intake/src/web_dispatch.rs. picture_text.rs:200 binds a carrier picture to intake.conversation.job_id only (Some(job) => Hold::Take(conversation, job)), so a second job's picture text is stored on the first job; T718 needs it bound to the active job (order_dispatch::regular_place). web_dispatch.rs:160 photo_job reads the old photo_ask/photo_done keys for the first job only. Neither file is in T718's prompt (grep picture_text kit/prompts/T718.md: no match). Reviewer a220df5091fffd4a4 confirmed at head cda7035a2e; everything else r; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T718 --plan-fix D-### --reason "..."` (D-2859)
@@ -49,31 +49,31 @@ Updated 2026-12-04T16:43:58Z by runner 1c375262fbd7 (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 148 of 736 (20.1%) · partial 579 · unstarted 9
+**Requirements verified:** 437 of 736 (59.4%) · partial 290 · unstarted 9
 **Tasks merged (throughput only):** 782 of 929
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 6 | 29 | 0 | 35 |
-| ai | 0 | 26 | 3 | 29 |
-| businesses | 7 | 50 | 1 | 58 |
-| calls | 1 | 24 | 0 | 25 |
-| consent | 3 | 32 | 0 | 35 |
-| fees | 0 | 52 | 0 | 52 |
-| intake | 1 | 42 | 1 | 44 |
-| job-cards | 2 | 22 | 0 | 24 |
-| licensing | 1 | 47 | 0 | 48 |
-| lifecycle | 0 | 28 | 0 | 28 |
-| messaging | 3 | 42 | 0 | 45 |
-| ops-recovery | 26 | 27 | 1 | 54 |
-| privacy | 3 | 28 | 0 | 31 |
-| quiet-hours | 0 | 9 | 0 | 9 |
-| quotes-pick | 4 | 52 | 0 | 56 |
-| recurring | 3 | 8 | 0 | 11 |
-| security | 4 | 48 | 3 | 55 |
-| terms | 32 | 3 | 0 | 35 |
-| website | 28 | 2 | 0 | 30 |
-| wording | 24 | 8 | 0 | 32 |
+| accessibility | 29 | 6 | 0 | 35 |
+| ai | 10 | 16 | 3 | 29 |
+| businesses | 37 | 20 | 1 | 58 |
+| calls | 18 | 7 | 0 | 25 |
+| consent | 20 | 15 | 0 | 35 |
+| fees | 21 | 31 | 0 | 52 |
+| intake | 12 | 31 | 1 | 44 |
+| job-cards | 16 | 8 | 0 | 24 |
+| licensing | 25 | 23 | 0 | 48 |
+| lifecycle | 26 | 2 | 0 | 28 |
+| messaging | 25 | 20 | 0 | 45 |
+| ops-recovery | 29 | 24 | 1 | 54 |
+| privacy | 9 | 22 | 0 | 31 |
+| quiet-hours | 5 | 4 | 0 | 9 |
+| quotes-pick | 30 | 26 | 0 | 56 |
+| recurring | 10 | 1 | 0 | 11 |
+| security | 23 | 29 | 3 | 55 |
+| terms | 34 | 1 | 0 | 35 |
+| website | 29 | 1 | 0 | 30 |
+| wording | 29 | 3 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
