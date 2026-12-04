@@ -295,6 +295,18 @@
     "segments": 2,
     "text": "{brand_short}: Tiene cotizaciones en más de una solicitud. Responda LISTA y el número de la solicitud, por ejemplo LISTA {job}."
   },
+  "web_list_link": {
+    "audience": "homeowner",
+    "draft": true,
+    "segments": 2,
+    "text": "{brand_short}: Puede ver sus cotizaciones aquí: {link}"
+  },
+  "web_list_none": {
+    "audience": "homeowner",
+    "draft": true,
+    "segments": 1,
+    "text": "{brand_short}: Aún no hay cotizaciones."
+  },
   "request_out_held": {
     "audience": "homeowner",
     "draft": true,

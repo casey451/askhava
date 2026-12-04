@@ -56,7 +56,7 @@ pub async fn web_dispatch(
     {
         return Err(IntakeError::UnknownRequest);
     }
-    let replies = dispatch_steps(&mut tx, session, (msg, conversation), settings).await?;
+    let replies = dispatch_steps(&mut tx, session, (msg, conversation), settings, None).await?;
     tx.commit().await.map_err(|_| IntakeError::Database)?;
     Ok(WebTurn {
         conversation,
@@ -217,7 +217,14 @@ pub async fn web_dispatch_with_secret(
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
     let (session, conversation, contact) = lock_verified_page(&mut tx, key).await?;
     let msg = page_input(contact, input);
-    let replies = dispatch_steps(&mut tx, session, (&msg, conversation), settings).await?;
+    let replies = dispatch_steps(
+        &mut tx,
+        session,
+        (&msg, conversation),
+        settings,
+        Some(secret),
+    )
+    .await?;
     let mut photo = None;
     if replies
         .last()
@@ -576,6 +583,7 @@ async fn dispatch_steps(
     session: Uuid,
     request: (&TextIn<'_>, Uuid),
     settings: Settings,
+    secret: Option<&SecretString>,
 ) -> Result<Vec<PageReply>, IntakeError> {
     let (msg, id) = request;
     if applied(db, id, msg.inbox_id).await? {
@@ -601,11 +609,8 @@ async fn dispatch_steps(
             return Ok(replies);
         }
     }
-    if !matches!(screened, Screened::Matched(_) | Screened::BeepAsked)
-        && !models::release_state(db, id).await?.waiting_safe
-    {
-        replies
-            .extend(page_steps(db, session, request, settings, screened == Screened::Safe).await?);
+    if !matches!(screened, Screened::Matched(_) | Screened::BeepAsked) {
+        replies.extend(answer_page_steps(db, session, request, settings, secret, screened).await?);
     }
     if models::lock_conversation(db, id).await? {
         models::insert_answer(
@@ -617,6 +622,40 @@ async fn dispatch_steps(
         .await?;
     }
     finish(db, (id, session), replies, settings).await
+}
+
+/// TXT-031: LIST precedes question parsing, including while waiting for SAFE.
+async fn answer_page_steps(
+    db: &mut PgConnection,
+    session: Uuid,
+    request: (&TextIn<'_>, Uuid),
+    settings: Settings,
+    secret: Option<&SecretString>,
+    screened: Screened,
+) -> Result<Vec<PageReply>, IntakeError> {
+    let (msg, id) = request;
+    if let Some(ask) = crate::handlers::list_ask(msg.inbound.words) {
+        let (reply, none) = crate::handlers::answer_list_for_page(
+            db,
+            (session, id),
+            ask,
+            settings.spanish_conversations_on,
+            secret,
+            msg.received_at,
+        )
+        .await?;
+        let mut replies = vec![reply];
+        if none {
+            replies.extend(
+                crate::handlers::list_question_again(db, (session, id), msg, settings).await?,
+            );
+        }
+        return Ok(replies);
+    }
+    if models::release_state(db, id).await?.waiting_safe {
+        return Ok(Vec::new());
+    }
+    page_steps(db, session, request, settings, screened == Screened::Safe).await
 }
 
 pub(crate) enum Replay {
