@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-04T11:14:56Z by runner 208f5e7a287f (actions).
+Updated 2026-12-04T11:15:39Z by runner 208f5e7a287f (actions).
 
 **Building: T723 in progress since 10:17Z; 777 of 926 done; week 5% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 777 of 926 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T723 claimed 10:17Z, lease until 13:53Z; lane 3: T899 claimed 10:14Z, lease until 13:35Z
+- **Lane:** lane 2: T723 claimed 10:17Z, lease until 13:53Z
 - **Week:** 5% used, 183.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:54Z, 20 min before this update
+- **Last run:** 10:54Z, 21 min before this update
 - **Keeper:** last ran 10:50Z, next wake 13:38Z
 
 ## Needs attention
@@ -18,11 +18,12 @@ Updated 2026-12-04T11:14:56Z by runner 208f5e7a287f (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T899 | intake: an age stop holds even when the request already clos | MERGE_PENDING | 5 | 60 min | 11:14Z | review_missing on 4905a37c120b (D-3728): not proven reviewed or worker-made / (b) 7f6c989b27a1 T899: D-6540 describes TD |
 | T993 | privacy and intake: carrier picture text fetches, then reval | MERGE_PENDING | 1 | 2 h 19 min | 10:36Z |  |
 | T875 | intake: the card, the raw-address path and LIST on the page | done | 2 | 57 min | 09:04Z | Reviewer 2 on head c7cdade960a1d6c263bef6ba6d00da1ae404d3a8: FINDINGS. Test-coverage (compliance/licensing), app/intake/ |
 | T996 | server and site: the guarded step-9 photo upload route on th | check_failed | 1 | 81 min | 08:26Z | Ci: failure; Checks: failure; Lint and slow tests: failure / Lint and slow tests failed at step: The SPLIT_TESTS tests ( |
 | T875 | intake: the card, the raw-address path and LIST on the page | QUEUED | 1 | 57 min | 07:52Z |  |
-| T899 | intake: an age stop holds even when the request already clos | check_failed | 4 | 59 min | 07:21Z | review_missing on 4905a37c120b (D-3728): not proven reviewed or worker-made / (b) 7f6c989b27a1 T899: D-6540 describes TD |
+| T899 | intake: an age stop holds even when the request already clos | check_failed | 4 | 59 min | 07:21Z |  |
 | T859 | intake and site: photo upload on the chat page for a web req | done | 2 | 52 min | 06:18Z | Budget stop during the smoke-red fix round. Head 56da7ffe83 on claude/task/T859-web-photo-upload. Reviewer approved 320f |
 | T899 | intake: an age stop holds even when the request already clos | BLOCKED | 3 | 76 min | 06:02Z |  |
 | T899 | intake: an age stop holds even when the request already clos | QUEUED | 2 | 65 min | 04:33Z |  |
@@ -84,7 +85,6 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - nothing
 - lane 2: T723 (lease until 2026-12-04T13:53:28Z)
-- lane 3: T899 (lease until 2026-12-04T13:35:56Z)
 
 ## Last usage reading
-- {"task": "T993", "at": "2026-12-04T10:36:56Z", "cache_creation_input_tokens": 218820, "cache_read_input_tokens": 5018201, "output_tokens": 45737, "input_tokens": 200}
+- {"task": "T899", "at": "2026-12-04T11:14:55Z", "output_tokens": 11935, "cache_creation_input_tokens": 105780, "cache_read_input_tokens": 1683929, "input_tokens": 68}
