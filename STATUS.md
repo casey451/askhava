@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-04T15:37:23Z by runner 1383d62ec03f (actions).
+Updated 2026-12-04T15:38:20Z by runner 1383d62ec03f (actions).
 
 **Idle since 15:22Z; 781 of 929 done; week 7% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,17 +8,37 @@ Updated 2026-12-04T15:37:23Z by runner 1383d62ec03f (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 15:22Z (no task in progress)
 - **Week:** 7% used, 179.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:36Z, 0 min before this update
+- **Last run:** 15:37Z, 0 min before this update
 - **Keeper:** last ran 15:36Z, next wake 15:56Z
 
 ## Needs attention
+- BLOCKED T996: E2e: failure; Ally: failure
+Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing)
+    + ]
+      13 |   expect(ROUTES.length).toBeGreaterThan(0);
+      14 |   const missing = ROUTES.filter((route) => !PAGE_STATES.some((state) => state.route === route));
+    > 15 |   expect(missing, "routes with no entry in PAGE_STATES").toEqual([]);
+         |                                                          ^
+      16 | });
+      17 |
+      18 | for (const state of STATES_TO_CHECK) {
+        at /home/runner/work/askhava/askhava/tests/a11y/axe_all_pages.spec.ts:15:58
+    Error Context: test-results/a11y/axe_all_pages-A11Y-002-eve-0bf54-route-table-has-page-states-main/error-context.md
+  1 failed
+    [main] › tests/a11y/axe_all_pages.spec.ts:12:1 › A11Y-002: every GET route in the route table has page states 
+  1 did not run
+  1611 passed (10.3m)
+##[error]Process completed with exit code 1.
+E2e failed at step: The journeys (npx playwright test tests/e2e)
+  ✘  153 [main] › tests/e2e/site_speed.spec.ts:210:1 › WEB-030: every .route( call of the site router is read, the home page among them; planted unread calls fail (11ms)
+##[error]  1) [main] › tests/e2e/site_speed.spec.ts:210:1 › WEB-030: every .route( call of the site router is read, the home page among them; planted unread calls fail 
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 21 problem(s) on tasks still to run (+402 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T996 | server and site: the guarded step-9 photo upload route on th | MERGE_PENDING | 3 | 82 min | 15:22Z | PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs / tests/security/tests/auth_matrix.rs:~649 (td_sec_01)  |
+| T996 | server and site: the guarded step-9 photo upload route on th | check_failed | 3 | 82 min | 15:22Z | PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs / tests/security/tests/auth_matrix.rs:~649 (td_sec_01)  |
 | T999 | test: server fixtures open a job through begin_job so it is  | MERGE_PENDING | 1 | 57 min | 15:21Z |  |
 | T998 | test: the remaining job-unsure vectors (two-job precedence,  | done | 1 | 36 min | 14:46Z |  |
 | T993 | privacy and intake: carrier picture text fetches, then reval | done | 2 | 82 min | 13:26Z | Ci: failure; Coverage: failure; Lint and slow tests: failure / Coverage failed at step: Branch coverage (cargo llvm-cov  |

@@ -144215,8 +144215,8 @@
     "T656",
     "T990"
    ],
-   "status": "MERGE_PENDING",
-   "attempts": 2,
+   "status": "BLOCKED",
+   "attempts": 3,
    "slug": "web-photo-upload-route",
    "type": "harness",
    "stage": "5",
@@ -144343,13 +144343,50 @@
      "model": "claude-opus-5-5",
      "model_evidence_count": 60,
      "head_sha": "5ba6b55efa8d1eb6795718f55ea2faa0834771c2",
-     "pr": null,
-     "checks": null,
+     "pr": 1801,
+     "checks": [
+      {
+       "name": "CodeRabbit",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "Lint and slow tests",
+       "conclusion": null
+      },
+      {
+       "name": "Coverage",
+       "conclusion": null
+      },
+      {
+       "name": "Python",
+       "conclusion": "success"
+      },
+      {
+       "name": "Checks",
+       "conclusion": null
+      },
+      {
+       "name": "E2e",
+       "conclusion": null
+      },
+      {
+       "name": "auto-pr",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ally",
+       "conclusion": "failure"
+      },
+      {
+       "name": "Twin",
+       "conclusion": "success"
+      }
+     ],
      "reviewer_model": "claude-opus-5-5",
      "path_check_ok": true,
      "started_at": "2026-12-04T14:00:14Z",
      "ended_at": "2026-12-04T15:22:14Z",
-     "result": "MERGE_PENDING",
+     "result": "check_failed",
      "usage": {
       "worker": {
        "tokens": 2219729,
@@ -144379,7 +144416,7 @@
    "runner_closed_prs": [
     1780
    ],
-   "reason": null,
+   "reason": "E2e: failure; Ally: failure\nAlly failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing)\n    + ]\n      13 |   expect(ROUTES.length).toBeGreaterThan(0);\n      14 |   const missing = ROUTES.filter((route) => !PAGE_STATES.some((state) => state.route === route));\n    > 15 |   expect(missing, \"routes with no entry in PAGE_STATES\").toEqual([]);\n         |                                                          ^\n      16 | });\n      17 |\n      18 | for (const state of STATES_TO_CHECK) {\n        at /home/runner/work/askhava/askhava/tests/a11y/axe_all_pages.spec.ts:15:58\n    Error Context: test-results/a11y/axe_all_pages-A11Y-002-eve-0bf54-route-table-has-page-states-main/error-context.md\n  1 failed\n    [main] \u203a tests/a11y/axe_all_pages.spec.ts:12:1 \u203a A11Y-002: every GET route in the route table has page states \n  1 did not run\n  1611 passed (10.3m)\n##[error]Process completed with exit code 1.\nE2e failed at step: The journeys (npx playwright test tests/e2e)\n  \u2718  153 [main] \u203a tests/e2e/site_speed.spec.ts:210:1 \u203a WEB-030: every .route( call of the site router is read, the home page among them; planted unread calls fail (11ms)\n##[error]  1) [main] \u203a tests/e2e/site_speed.spec.ts:210:1 \u203a WEB-030: every .route( call of the site router is read, the home page among them; planted unread calls fail ",
    "requeues": [
     {
      "at": "2026-12-04T13:13:59Z",
@@ -154504,7 +154541,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T15:37:23Z",
+ "updated_at": "2026-12-04T15:38:20Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
