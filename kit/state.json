@@ -133609,6 +133609,11 @@
      "at": "2026-12-04T10:23:09Z",
      "attempt": 5,
      "note": "sqlx regen; done: cargo sqlx prepare --workspace, --check passes; next: commit, run tests, prehandin; tests: not run; turns: 9"
+    },
+    {
+     "at": "2026-12-04T10:32:35Z",
+     "attempt": 5,
+     "note": "worker returned; done: sqlx regenerated; next: suites then review; tests: pass; turns: 1"
     }
    ],
    "reason": null,
@@ -153570,7 +153575,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T10:27:57Z",
+ "updated_at": "2026-12-04T10:32:35Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -153668,7 +153673,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "45372b6f1f3a8ae5ac0d3478770f67766922d01c",
+ "runner_sha": "208f5e7a287f98456575c8fecf79afcc699a10a7",
  "starter": "actions",
  "smoke_runs": [
   {
