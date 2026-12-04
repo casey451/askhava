@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-04T22:42:54Z by runner 867f7b898050 (actions).
+Updated 2026-12-04T22:44:01Z by runner da379f75a335 (actions).
 
 **Building: T538 in progress since 22:33Z; 785 of 930 done; week 10% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 785 of 930 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T538 claimed 22:33Z, lease until 01:33Z; lane 3: T997 claimed 22:24Z, lease until 01:41Z
+- **Lane:** lane 2: T538 claimed 22:33Z, lease until 01:33Z; lane 3: T997 claimed 22:24Z, lease until 01:44Z
 - **Week:** 10% used, 171.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:42Z, 0 min before this update
+- **Last run:** 22:43Z, 0 min before this update
 - **Keeper:** last ran 21:22Z, next wake 00:16Z
 
 ## Needs attention
@@ -17,7 +17,7 @@ Updated 2026-12-04T22:42:54Z by runner 867f7b898050 (actions).
 6535 passed, 19 skipped in 407.92s (0:06:4; split the task or fix the plan, then run `python3 -m runner --requeue T718 --plan-fix D-### --reason "..."` (D-6028)
 - BLOCKED T749: stage proof missing (the proof waits for: stage 5's proof is recorded by hand (`python3 -m runner --record-proof 5 --evidence TEXT`) (its twin chaos run runs inside T126, not in nightly-main, and T125's no-Critical-or-High audit is a report))
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 23 problem(s) on tasks still to run (+399 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 20 problem(s) on tasks still to run (+403 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -101,7 +101,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - nothing
 - lane 2: T538 (lease until 2026-12-05T01:33:13Z)
-- lane 3: T997 (lease until 2026-12-05T01:41:53Z)
+- lane 3: T997 (lease until 2026-12-05T01:44:00Z)
 
 ## Last usage reading
 - {"task": "T718", "at": "2026-12-04T22:38:56Z", "output_tokens": 67143, "input_tokens": 281, "cache_creation_input_tokens": 243295, "cache_read_input_tokens": 15148494}
