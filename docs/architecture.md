@@ -33,6 +33,8 @@ One web app and one PostgreSQL database do all the work; every outside service s
 
 ## 2. Processes and code layout
 
+The verified intake page dispatcher shares the ZIP, trade, timing and question-bank state transitions with the text path. A page turn uses the existing `intake.intake_answer` table for its message-specific replay marker and commits it with the step markers; replies are rendered from current state, not stored (INT-043, D-6091).
+
 | Process | Runs | Notes |
 |---|---|---|
 | `web` | The `server` binary (Axum on Tokio): pages, portals, web chat, webhooks, `/healthz` | Stateless; any number of replicas; server-rendered Askama pages that work without JS (`BUILD_BRIEF.md:106`) |

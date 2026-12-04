@@ -765,6 +765,16 @@ pub async fn name_address_open(db: &mut PgConnection, contact: Uuid) -> Result<b
     .map_err(|_| IntakeError::Database)
 }
 
+/// INT-027: the open address question of this exact request, not another of her requests.
+pub(crate) async fn name_address_open_for_request(
+    db: &mut PgConnection,
+    request: Uuid,
+) -> Result<bool, IntakeError> {
+    let asked = models::latest_answer_time(db, request, NAME_ADDRESS_ASKED).await?;
+    let answered = models::latest_answer_time(db, request, ADDRESS_CONTACT).await?;
+    Ok(asked.is_some() && asked > answered)
+}
+
 /// What [`take_name_address`] did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Taken {

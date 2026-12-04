@@ -133,8 +133,8 @@ use crate::service::{
 };
 use crate::summary_step::{AUTO_SEND_AFTER, CardStep, Shown, answer_card, card_reply};
 use crate::zip_step::{
-    ZIP_QUESTION_TEMPLATE, ZipPlace, ZipStep, answer_zip, answer_zip_for_page, ask_zip,
-    ask_zip_for_page, read_zip, zip_body,
+    ZIP_AGAIN_TEMPLATE, ZIP_QUESTION_TEMPLATE, ZipPlace, ZipStep, answer_zip, answer_zip_for_page,
+    ask_zip, ask_zip_for_page, read_zip, zip_body,
 };
 
 /// One stored candidate: (catalog category ID, job type label) (D-4602).
@@ -443,7 +443,139 @@ impl Seam for PageSink {
     }
 }
 
-/// First verified page description; no SMS dispatch.
+/// INT-030, INT-006, INT-039: transport-specific operations of the shared timing walker.
+trait TimingSink: Seam {
+    async fn soon(
+        &self,
+        tx: &mut PgConnection,
+        r: (&TextIn<'_>, Uuid),
+        s: Settings,
+    ) -> Result<Self::Out, IntakeError>;
+    async fn answer_soon(
+        &self,
+        tx: &mut PgConnection,
+        r: (&TextIn<'_>, Uuid),
+        t: &Trade<'_>,
+        s: Settings,
+    ) -> Result<(Vec<Self::Out>, bool), IntakeError>;
+    async fn choice(
+        &self,
+        tx: &mut PgConnection,
+        r: (&TextIn<'_>, Uuid),
+        t: &Trade<'_>,
+        s: Settings,
+    ) -> Result<Vec<Self::Out>, IntakeError>;
+    async fn hold(
+        &self,
+        tx: &mut PgConnection,
+        r: (&TextIn<'_>, Uuid),
+        s: Settings,
+        kind: u32,
+    ) -> Result<Vec<Self::Out>, IntakeError>;
+    async fn photos(
+        &self,
+        tx: &mut PgConnection,
+        r: (&TextIn<'_>, Uuid),
+        about: PhotoJob<'_>,
+        hear: bool,
+    ) -> Result<Vec<Self::Out>, IntakeError>;
+}
+impl TimingSink for TextSink<'_> {
+    async fn soon(
+        &self,
+        tx: &mut PgConnection,
+        (msg, id): (&TextIn<'_>, Uuid),
+        s: Settings,
+    ) -> Result<Queued, IntakeError> {
+        ask_how_soon(tx, self.0, msg, id, s).await
+    }
+    async fn answer_soon(
+        &self,
+        tx: &mut PgConnection,
+        r: (&TextIn<'_>, Uuid),
+        t: &Trade<'_>,
+        s: Settings,
+    ) -> Result<(Vec<Queued>, bool), IntakeError> {
+        let a = answer_how_soon(tx, self.0, r, t, s).await?;
+        Ok((a.texts, a.read.is_some()))
+    }
+    async fn choice(
+        &self,
+        tx: &mut PgConnection,
+        r: (&TextIn<'_>, Uuid),
+        t: &Trade<'_>,
+        s: Settings,
+    ) -> Result<Vec<Queued>, IntakeError> {
+        offer_emergency_choice(tx, self.0, r, t, s).await
+    }
+    async fn hold(
+        &self,
+        tx: &mut PgConnection,
+        r: (&TextIn<'_>, Uuid),
+        _: Settings,
+        kind: u32,
+    ) -> Result<Vec<Queued>, IntakeError> {
+        Ok(hold_911(tx, self.0, r, kind).await?.into_iter().collect())
+    }
+    async fn photos(
+        &self,
+        tx: &mut PgConnection,
+        r: (&TextIn<'_>, Uuid),
+        about: PhotoJob<'_>,
+        hear: bool,
+    ) -> Result<Vec<Queued>, IntakeError> {
+        photo_steps(tx, self.0, r, about, hear).await
+    }
+}
+impl TimingSink for PageSink {
+    async fn soon(
+        &self,
+        tx: &mut PgConnection,
+        r: (&TextIn<'_>, Uuid),
+        s: Settings,
+    ) -> Result<PageReply, IntakeError> {
+        crate::service::ask_how_soon_for_page(tx, (self.0, r.1), r.0, s).await
+    }
+    async fn answer_soon(
+        &self,
+        tx: &mut PgConnection,
+        r: (&TextIn<'_>, Uuid),
+        t: &Trade<'_>,
+        s: Settings,
+    ) -> Result<(Vec<PageReply>, bool), IntakeError> {
+        let a = crate::service::answer_how_soon_for_page(tx, (self.0, r.1), r.0, (t, s)).await?;
+        Ok((a.replies, a.read.is_some()))
+    }
+    async fn choice(
+        &self,
+        tx: &mut PgConnection,
+        r: (&TextIn<'_>, Uuid),
+        t: &Trade<'_>,
+        s: Settings,
+    ) -> Result<Vec<PageReply>, IntakeError> {
+        crate::service::offer_emergency_choice_for_page(tx, (self.0, r.1), r.0, (t, s)).await
+    }
+    async fn hold(
+        &self,
+        tx: &mut PgConnection,
+        r: (&TextIn<'_>, Uuid),
+        _: Settings,
+        kind: u32,
+    ) -> Result<Vec<PageReply>, IntakeError> {
+        Ok(vec![hold_911_for_page(tx, (self.0, r.1), r.0, kind).await?])
+    }
+    async fn photos(
+        &self,
+        tx: &mut PgConnection,
+        r: (&TextIn<'_>, Uuid),
+        about: PhotoJob<'_>,
+        hear: bool,
+    ) -> Result<Vec<PageReply>, IntakeError> {
+        crate::photos::page_photo_steps(tx, self.0, r, about, hear).await
+    }
+}
+
+/// INT-043: first verified page description; no SMS dispatch.
 pub(crate) async fn first_for_page(
     tx: &mut PgConnection,
     session: Uuid,
@@ -455,19 +587,38 @@ pub(crate) async fn first_for_page(
     ask_first_zip(tx, &PageSink(session), r, settings).await
 }
 
-/// Page steps end at the coverage line; later steps belong to T858.
+/// INT-043: continue after coverage, or re-show an open question without hearing an answer.
 pub(crate) async fn page_steps(
     tx: &mut PgConnection,
     session: Uuid,
     r: (&TextIn<'_>, Uuid),
     settings: Settings,
+    again: bool,
 ) -> Result<Vec<PageReply>, IntakeError> {
-    let place = locked(tx, r.1).await?.ok_or(IntakeError::UnknownRequest)?;
-    if place.waiting_safe || place.told {
+    let Some(place) = locked(tx, r.1).await? else {
+        return Ok(Vec::new());
+    };
+    if place.waiting_safe {
         return Ok(Vec::new());
     }
     let sink = PageSink(session);
-    match (place.zip_asked, place.town.as_deref()) {
+    let again = again || answered_beep(tx, r).await?;
+    if place.told {
+        return if again {
+            ask_step(tx, &sink, r, &place, settings).await
+        } else {
+            timing_answer(tx, &sink, r, &place, settings).await
+        };
+    }
+    if again {
+        if place.town.is_some() {
+            return open_question_again(tx, &sink, r, &place, settings).await;
+        }
+        return Ok(vec![
+            page_zip_again(tx, &sink, r, settings, place.zip_asked).await?,
+        ]);
+    }
+    let mut replies = match (place.zip_asked, place.town.as_deref()) {
         (_, Some(town)) => {
             trade_check(
                 tx,
@@ -476,11 +627,37 @@ pub(crate) async fn page_steps(
                 (&place, (town, place.zip.as_deref())),
                 settings,
             )
-            .await
+            .await?
         }
-        (false, None) => first_for_page(tx, session, r, settings).await,
-        (true, None) => zip_answer(tx, &sink, r, &place, settings).await,
+        (false, None) => first_for_page(tx, session, r, settings).await?,
+        (true, None) => zip_answer(tx, &sink, r, &place, settings).await?,
+    };
+    if let Some(now) = locked(tx, r.1).await?.filter(|p| p.told) {
+        replies.extend(ask_step(tx, &sink, r, &now, settings).await?);
     }
+    Ok(replies)
+}
+
+/// INT-049, D-6091: re-show the open ZIP prompt without resetting its single re-ask.
+async fn page_zip_again(
+    tx: &mut PgConnection,
+    sink: &PageSink,
+    request: (&TextIn<'_>, Uuid),
+    settings: Settings,
+    asked: bool,
+) -> Result<PageReply, IntakeError> {
+    if !asked {
+        return sink.zip_question(tx, request, settings).await;
+    }
+    let latest = models::latest_answer(tx, request.1, "zip").await?;
+    let template = if latest.as_deref() == Some("again") {
+        ZIP_AGAIN_TEMPLATE
+    } else {
+        ZIP_QUESTION_TEMPLATE
+    };
+    let language = request_language(tx, request.1).await?;
+    let body = zip_body(template, language, settings.spanish_conversations_on);
+    sink.body(tx, request, template, &body).await
 }
 
 /// Shared first-message trade reading and description persistence.
@@ -612,7 +789,7 @@ pub(crate) async fn reply_step(
         && !offered_now(tx, request).await?
         && let Some(now) = locked(tx, conversation).await?.filter(|p| p.told)
     {
-        texts.extend(ask_step(tx, secret, request, &now, settings).await?);
+        texts.extend(ask_step(tx, &TextSink(secret), request, &now, settings).await?);
     }
     Ok(texts)
 }
@@ -656,7 +833,7 @@ async fn step_answer(
             let reached = (town, place.zip.as_deref());
             trade_check(tx, &TextSink(secret), request, (place, reached), settings).await?
         }
-        (_, Some(_)) => timing_answer(tx, secret, request, place, settings).await?,
+        (_, Some(_)) => timing_answer(tx, &TextSink(secret), request, place, settings).await?,
         (false, None) => ask_first_zip(tx, &TextSink(secret), request, settings).await?,
         (true, None) => zip_answer(tx, &TextSink(secret), request, place, settings).await?,
     })
@@ -707,9 +884,9 @@ pub(crate) async fn ask_open_again(
     let (msg, conversation) = request;
     if place.town.is_some() {
         if !place.told {
-            return open_question_again(tx, secret, request, &place, settings).await;
+            return open_question_again(tx, &TextSink(secret), request, &place, settings).await;
         }
-        let mut texts = ask_step(tx, secret, request, &place, settings).await?;
+        let mut texts = ask_step(tx, &TextSink(secret), request, &place, settings).await?;
         if texts.is_empty() {
             texts.extend(card_again(tx, secret, request, &place).await?);
         }
@@ -750,7 +927,7 @@ pub(crate) async fn show_card_step(
     if emergency || place.waiting_safe || !may_queue(tx, conversation, TextKind::Request).await? {
         return Ok(Vec::new());
     }
-    if let Some(told) = refuse_card(tx, secret, (msg, conversation), &place).await? {
+    if let Some(told) = refuse_card(tx, &TextSink(secret), (msg, conversation), &place).await? {
         return Ok(told);
     }
     let soon = open_step(tx, conversation).await?.1;
@@ -790,7 +967,9 @@ async fn card_answer(
             Ok(Some(shown))
         }
         Some(shown) if shown.starts_with(CARD_SHOWN) => {
-            if let Some(told) = refuse_card(tx, secret, (msg, conversation), place).await? {
+            if let Some(told) =
+                refuse_card(tx, &TextSink(secret), (msg, conversation), place).await?
+            {
                 return Ok(Some(told));
             }
             let step = answer_card(tx, secret, msg, (conversation, job)).await?;
@@ -1041,21 +1220,19 @@ async fn kept_words(tx: &mut PgConnection, job: Uuid) -> Result<String, IntakeEr
 /// INT-014, INT-015, D-4441: the open step-5 question again with no row written: `trade_ask` once
 /// asked while no trade is read, else "Which fits best?" while asked and not answered; else
 /// nothing.
-async fn open_question_again(
+async fn open_question_again<S: Seam>(
     tx: &mut PgConnection,
-    secret: &SecretString,
+    sink: &S,
     request: (&TextIn<'_>, Uuid),
     place: &Place,
     settings: Settings,
-) -> Result<Vec<Queued>, IntakeError> {
+) -> Result<Vec<S::Out>, IntakeError> {
     let conversation = request.1;
     let Some(trade) = place.trades.first() else {
         if asked(tx, conversation, TRADE_ASK).await? == 0 {
             return Ok(Vec::new());
         }
-        return Ok(vec![
-            send_trade_ask(tx, &TextSink(secret), request, settings).await?,
-        ]);
+        return Ok(vec![send_trade_ask(tx, sink, request, settings).await?]);
     };
     let latest = models::latest_answer(tx, conversation, WHICH_FITS).await?;
     if latest.as_deref() != Some(ASKED) {
@@ -1065,9 +1242,7 @@ async fn open_question_again(
     let Some(options) = found.which_fits else {
         return Ok(Vec::new());
     };
-    Ok(vec![
-        ask_fit(tx, &TextSink(secret), request, &options, settings).await?,
-    ])
+    Ok(vec![ask_fit(tx, sink, request, &options, settings).await?])
 }
 
 /// How many times step-marker question `question` was asked in `conversation`.
@@ -1553,14 +1728,14 @@ async fn open_step(
 /// INT-043, INT-030, INT-006, INT-033, INT-039, INT-027: asks the open step's question of a
 /// request step 5 told the coverage: "How soon?", the day, the choice (the night count first,
 /// INT-033; nothing while a SAFE hold waits, INT-005), else the next trade question or step 11.
-async fn ask_step(
+async fn ask_step<S: TimingSink>(
     tx: &mut PgConnection,
-    secret: &SecretString,
+    sink: &S,
     request: (&TextIn<'_>, Uuid),
     place: &Place,
     settings: Settings,
-) -> Result<Vec<Queued>, IntakeError> {
-    let (msg, conversation) = request;
+) -> Result<Vec<S::Out>, IntakeError> {
+    let (_, conversation) = request;
     let (Some(trade), Some(town)) = (place.trades.first(), place.town.as_deref()) else {
         return Ok(Vec::new());
     };
@@ -1571,20 +1746,19 @@ async fn ask_step(
         label: &label,
     };
     Ok(match open_step(tx, conversation).await?.0 {
-        Open::HowSoon => vec![ask_how_soon(tx, secret, msg, conversation, settings).await?],
+        Open::HowSoon => vec![sink.soon(tx, request, settings).await?],
         Open::Day => {
             let template = (
                 NEEDED_BY_TEMPLATE,
                 request_language(tx, conversation).await?,
             );
-            let (subject, on) = (
-                [conversation, msg.inbox_id],
-                settings.spanish_conversations_on,
-            );
-            vec![queue_text(tx, secret, msg.contact, template, &subject, on).await?]
+            vec![
+                sink.template(tx, request, template, settings.spanish_conversations_on)
+                    .await?,
+            ]
         }
-        Open::Choice => offer_emergency_choice(tx, secret, request, &within, settings).await?,
-        Open::Questions => questions(tx, secret, request, place, (settings, false)).await?,
+        Open::Choice => sink.choice(tx, request, &within, settings).await?,
+        Open::Questions => questions(tx, sink, request, place, (settings, false)).await?,
     })
 }
 
@@ -1592,13 +1766,13 @@ async fn ask_step(
 /// step 5, through the step's own function. An unreadable answer gets the question again; an
 /// answer that leaves no question open (2 or 3, the day, the choice, a night count of 0) goes on
 /// to the trade questions in the same turn, after the cards on the emergency path.
-async fn timing_answer(
+async fn timing_answer<S: TimingSink>(
     tx: &mut PgConnection,
-    secret: &SecretString,
+    sink: &S,
     request: (&TextIn<'_>, Uuid),
     place: &Place,
     settings: Settings,
-) -> Result<Vec<Queued>, IntakeError> {
+) -> Result<Vec<S::Out>, IntakeError> {
     let (msg, conversation) = request;
     let (Some(trade), Some(town)) = (place.trades.first(), place.town.as_deref()) else {
         return Ok(Vec::new());
@@ -1610,27 +1784,24 @@ async fn timing_answer(
         label: &label,
     };
     let (mut texts, read) = match open_step(tx, conversation).await? {
-        (Open::HowSoon, _) => {
-            let answered = answer_how_soon(tx, secret, request, &within, settings).await?;
-            (answered.texts, answered.read.is_some())
-        }
+        (Open::HowSoon, _) => sink.answer_soon(tx, request, &within, settings).await?,
         (Open::Day, _) => (Vec::new(), answer_day(tx, request).await?),
         (Open::Choice, soon) => {
-            if let Some(told) = refuse_card(tx, secret, request, place).await? {
+            if let Some(told) = refuse_card(tx, sink, request, place).await? {
                 return Ok(told);
             }
             let Some(card) = card_in(tx, conversation, place, soon.as_deref()).await? else {
                 return Ok(Vec::new());
             };
             let answered = choose_with_card(tx, msg, &card).await?;
-            (answered.texts, answered.read.is_some())
+            (Vec::new(), answered.read.is_some())
         }
         (Open::Questions, _) => {
-            return questions(tx, secret, request, place, (settings, true)).await;
+            return questions(tx, sink, request, place, (settings, true)).await;
         }
     };
     if !read || open_step(tx, conversation).await?.0 == Open::Questions {
-        texts.extend(ask_step(tx, secret, request, place, settings).await?);
+        texts.extend(ask_step(tx, sink, request, place, settings).await?);
     }
     Ok(texts)
 }
@@ -1641,12 +1812,12 @@ async fn timing_answer(
 /// `routing::apply` (the INT-017 reply, the request closed, no recruiting-demand row, D-1008).
 /// `Some` with the reply (none when the request was already closed) when refused, so the caller
 /// stores, shows and sends no card; `None` when the card may go on.
-async fn refuse_card(
+async fn refuse_card<S: Seam>(
     tx: &mut PgConnection,
-    secret: &SecretString,
+    sink: &S,
     (msg, conversation): (&TextIn<'_>, Uuid),
     place: &Place,
-) -> Result<Option<Vec<Queued>>, IntakeError> {
+) -> Result<Option<Vec<S::Out>>, IntakeError> {
     let (Some(trade), Some(job), Some(town)) =
         (place.trades.first(), place.job, place.town.as_deref())
     else {
@@ -1677,7 +1848,7 @@ async fn refuse_card(
         label: &label,
         job_type: None,
     };
-    let told = apply(tx, secret, (&req, outcome), &routing).await?;
+    let told = sink.apply(tx, (&req, outcome), &routing).await?;
     Ok(Some(told.into_iter().collect()))
 }
 
@@ -1751,13 +1922,13 @@ async fn danger(tx: &mut PgConnection, conversation: Uuid) -> Result<Option<Dang
 /// the set is done, steps 9 and 10 (`photos::photo_steps`: the photo ask, her answers to shown
 /// photos, the look questions of a design category) and then step 11 (`order::ask_last_question`,
 /// once per request; T675, D-4360).
-async fn questions(
+async fn questions<S: TimingSink>(
     tx: &mut PgConnection,
-    secret: &SecretString,
+    sink: &S,
     request: (&TextIn<'_>, Uuid),
     place: &Place,
     (settings, hear): (Settings, bool),
-) -> Result<Vec<Queued>, IntakeError> {
+) -> Result<Vec<S::Out>, IntakeError> {
     let (msg, conversation) = request;
     let (Some(trade), Some(job)) = (place.trades.first(), place.job) else {
         return Ok(Vec::new());
@@ -1772,24 +1943,18 @@ async fn questions(
     let about = (trade.as_str(), &candidates[..], (state.emergency, spanish));
     let turn = bank_turn(tx, (conversation, job), about, hear.then_some(msg)).await?;
     Ok(match turn {
-        BankTurn::Ask(prompt) => {
-            let (to, subject) = (
-                (msg.contact, TRADE_QUESTION_TEMPLATE),
-                [conversation, msg.inbox_id],
-            );
-            vec![queue_body(tx, secret, to, &subject, &prompt.render()).await?]
-        }
-        BankTurn::Safety(kind) => hold_911(tx, secret, request, kind)
-            .await?
-            .into_iter()
-            .collect(),
+        BankTurn::Ask(prompt) => vec![
+            sink.body(tx, request, TRADE_QUESTION_TEMPLATE, &prompt.render())
+                .await?,
+        ],
+        BankTurn::Safety(kind) => sink.hold(tx, request, settings, kind).await?,
         BankTurn::Done => {
             let about = PhotoJob {
                 trade,
                 job,
                 spanish_on,
             };
-            photo_steps(tx, secret, request, about, hear).await?
+            sink.photos(tx, request, about, hear).await?
         }
     })
 }
