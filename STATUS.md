@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-04T08:26:51Z by runner bec18d842d79 (actions).
+Updated 2026-12-04T08:27:07Z by runner bec18d842d79 (actions).
 
 **Building: T993 in progress since 08:17Z; 776 of 926 done; week 4% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 776 of 926 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T993 claimed 08:17Z, lease until 11:23Z; lane 2: T875 claimed 08:07Z, lease until 11:26Z; lane 3: T996 claimed 07:04Z, lease until 10:47Z
+- **Lane:** lane 1: T993 claimed 08:17Z, lease until 11:23Z; lane 2: T875 claimed 08:07Z, lease until 11:26Z
 - **Week:** 4% used, 183.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 08:26Z, 0 min before this update
 - **Keeper:** last ran 07:56Z, next wake 08:16Z
@@ -37,6 +37,7 @@ Ci failed at
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T996 | server and site: the guarded step-9 photo upload route on th | MERGE_PENDING | 1 | 81 min | 08:26Z |  |
 | T875 | intake: the card, the raw-address path and LIST on the page | QUEUED | 1 | 57 min | 07:52Z | Reviewer 2 on head c7cdade960a1d6c263bef6ba6d00da1ae404d3a8: FINDINGS. Test-coverage (compliance/licensing), app/intake/ |
 | T899 | intake: an age stop holds even when the request already clos | check_failed | 4 | 59 min | 07:21Z | review_missing on 4905a37c120b (D-3728): not proven reviewed or worker-made / (b) 7f6c989b27a1 T899: D-6540 describes TD |
 | T859 | intake and site: photo upload on the chat page for a web req | done | 2 | 52 min | 06:18Z | Budget stop during the smoke-red fix round. Head 56da7ffe83 on claude/task/T859-web-photo-upload. Reviewer approved 320f |
@@ -102,7 +103,6 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T993 (lease until 2026-12-04T11:23:11Z)
 - lane 2: T875 (lease until 2026-12-04T11:26:07Z)
-- lane 3: T996 (lease until 2026-12-04T10:47:56Z)
 
 ## Last usage reading
-- {"task": "T875", "at": "2026-12-04T07:52:16Z", "cache_read_input_tokens": 7205629, "output_tokens": 64924, "cache_creation_input_tokens": 282044, "input_tokens": 244}
+- {"task": "T996", "at": "2026-12-04T08:26:06Z", "input_tokens": 112, "cache_read_input_tokens": 3699939, "output_tokens": 26808, "cache_creation_input_tokens": 141490}
