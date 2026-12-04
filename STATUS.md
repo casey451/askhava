@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-04T07:35:35Z by runner 0460bed91375 (actions).
+Updated 2026-12-04T07:41:48Z by runner bec18d842d79 (actions).
 
 **Building: T875 in progress since 06:54Z; 776 of 926 done; week 4% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 776 of 926 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T875 claimed 06:54Z, lease until 10:34Z; lane 3: T996 claimed 07:04Z, lease until 10:16Z
+- **Lane:** lane 2: T875 claimed 06:54Z, lease until 10:34Z; lane 3: T996 claimed 07:04Z, lease until 10:41Z
 - **Week:** 4% used, 183.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 07:35Z, 0 min before this update
+- **Last run:** 07:35Z, 6 min before this update
 - **Keeper:** last ran 07:35Z, next wake 10:19Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 25 problem(s) on tasks still to run (+395 on DONE tasks); first: T704: stored context_pct 33% but it measures 38%; regenerate
+- Strict plan check red: 26 problem(s) on tasks still to run (+395 on DONE tasks); first: T704: stored context_pct 33% but it measures 38%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -32,7 +32,6 @@ Updated 2026-12-04T07:35:35Z by runner 0460bed91375 (actions).
 | T874 | intake: a page variant of the last question (first name and  | check_failed | 1 | 64 min | 09:12Z |  |
 | T966 | Sentinel Rust router panic, log/Sentry and AI transport proo | done | 2 | 75 min | 08:34Z | Reviewer 2 (head b96bd52c36980bcf2de7e2b2425d654c391cc1fc) FINDINGS: app/server/tests/sentinel.rs:198-206 passes sentry_ |
 | T897 | runner (harness): rule (b) proves a worker's quiet commit fr | done | 1 | 74 min | 07:45Z |  |
-| T896 | payments: the payment timer re-checks its due time, the paus | done | 1 | 67 min | 07:38Z |  |
 
 ### Plan and harness merges on main
 - 18:32Z Harness: re-point the stale sole-word CANCEL mutant after T873 (D-6523) (#1758)
@@ -85,7 +84,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - nothing
 - lane 2: T875 (lease until 2026-12-04T10:34:57Z)
-- lane 3: T996 (lease until 2026-12-04T10:16:31Z)
+- lane 3: T996 (lease until 2026-12-04T10:41:48Z)
 
 ## Last usage reading
 - {"task": "T899", "at": "2026-12-04T07:21:32Z", "cache_creation_input_tokens": 118038, "input_tokens": 65, "cache_read_input_tokens": 1625588, "output_tokens": 13493}
