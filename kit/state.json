@@ -107036,7 +107036,13 @@
     6600,
     6601
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-04T21:06:30Z",
+     "attempt": 3,
+     "note": "start; done: switched branch; next: locate prior attempt work; tests: not run; turns: 6"
+    }
+   ],
    "reason": null,
    "last_failure": "runner smoke red on b551af35769d (bash scripts/smoke.sh, D-3530):\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.22s\n\n     Running tests/architecture_migrations.rs (/home/runner/work/askhava/askhava/target/smoke/debug/deps/architecture_migrations-eb8b61c62253fa9c)\n\nrunning 7 tests\ntest td_sec_10_clean_plant_passes ... ok\ntest td_sec_10_missing_migrations_folder_fails ... ok\ntest td_sec_10_cross_schema_calls_are_exactly_the_listed_ones ... ok\ntest td_sec_35_core_default_revoke_exception_is_narrow ... ok\ntest td_sec_36_dynamic_sql_is_a_finding_unless_allow_listed ... ok\ntest td_sec_10_planted_violations_fail ... ok\ntest td_sec_10_migrations_and_sql_obey_the_rules ... FAILED\n\nfailures:\n\n---- td_sec_10_migrations_and_sql_obey_the_rules stdout ----\n\nthread 'td_sec_10_migrations_and_sql_obey_the_rules' (352009) panicked at tests/integration/tests/architecture_migrations.rs:791:5:\nassertion `left == right` failed\n  left: [\"app/intake/src/order_dispatch.rs: SQL outside the query macros: `query_scalar`\", \"app/intake/src/photos.rs: SQL outside the query macros: `query_scalar`\"]\n right: []\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    td_sec_10_migrations_and_sql_obey_the_rules\n\ntest result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.92s\n\nerror: test failed, to rerun pass `-p askhava-integration --test architecture_migrations`",
    "history": [
@@ -155151,7 +155157,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T21:05:44Z",
+ "updated_at": "2026-12-04T21:06:30Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -155249,7 +155255,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "871957883ec2d083e76307980cb2ea52b1a29acc",
+ "runner_sha": "80c14c5cbb5965a735da4a9d41b07516f33ec5d7",
  "starter": "actions",
  "smoke_runs": [
   {
