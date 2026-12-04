@@ -795,3 +795,75 @@ async fn td_int_55_same_design_trade_jobs_each_get_their_steps(pool: PgPool) {
     assert_eq!(texts(&mut db, her, LOOK_DESCRIBE_TEMPLATE).await, 2);
     assert_eq!(texts(&mut db, her, NAME_ADDRESS_TEMPLATE).await, 1);
 }
+// TD-INT-49's route and picture fixture, reused for a carrier picture on job two (D-6605).
+#[path = "intake_order_photos.rs"]
+#[allow(
+    clippy::duplicate_mod,
+    reason = "the route fixture and the composition root each load inbound_text.rs"
+)]
+mod fixture;
+/// Runs every due picture task once through the real handler at fixture `minute`.
+async fn run_pictures(kit: &fixture::Kit, minute: i64) {
+    for (id, payload) in fixture::due(kit, minute).await {
+        let task = Claimed {
+            id,
+            kind: askhava_intake::api::PICTURE_TEXT_KIND.to_owned(),
+            payload,
+            attempts: 1,
+        };
+        let keys = Arc::clone(&kit.keys);
+        askhava_intake::api::run_picture_text_at(kit.pool.clone(), keys, task, fixture::at(minute))
+            .await
+            .expect("picture task");
+    }
+}
+/// Her texts `words`, one a minute from `minute`, through the signed inbound route.
+async fn route_texts(kit: &fixture::Kit, words: &[&str], minute: i64) {
+    for (m, words) in (minute..).zip(words) {
+        let sid = fixture::mm(700 + u32::try_from(m).expect("minute"));
+        let posted = fixture::picture(kit, (&sid, words), &[], m).await;
+        assert_eq!(posted.as_u16(), 200);
+    }
+}
+/// INT-044 (D-6605): a carrier picture sent at the second job's photo step is stored on the
+/// second job, never the first (`intake.conversation.job_id`).
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_55_second_job_picture_binds_to_the_second_job(pool: PgPool) {
+    let mut conn = pool.acquire().await.expect("db").detach();
+    setup(&mut conn, &[DOOR, TOILET]).await;
+    let mut kit = fixture::make_kit(&pool, conn, 718, false).await;
+    route_texts(&kit, &[TWO, "ALSO", "86403"], 0).await;
+    let req = request(&mut kit.db, kit.her).await;
+    let first = linked(&mut kit.db, req, "job.handyman.none").await;
+    let second = linked(&mut kit.db, req, "job.plumbing_repair.none").await;
+    let to_card = [
+        "2",
+        "door repair",
+        "1",
+        "not sure",
+        "it sticks at the top",
+        "no",
+        ADDRESS,
+    ];
+    route_texts(&kit, &to_card, 3).await;
+    route_texts(&kit, &["SEND"], 20).await;
+    assert_eq!(fixture::texts(&kit, PHOTO_ASK_TEMPLATE).await, 1);
+    route_texts(&kit, &["2", "5", "1", "1", "the tank keeps filling"], 21).await;
+    assert_eq!(
+        fixture::texts(&kit, PHOTO_ASK_TEMPLATE).await,
+        2,
+        "job two's photo step"
+    );
+    let (message, media) = (fixture::mm(30), fixture::me(30));
+    let url = fixture::media_url(&message, &media);
+    let posted = fixture::picture(&kit, (&message, "here"), &[&url], 30).await;
+    assert_eq!(posted.as_u16(), 200);
+    kit.serve(&media, fixture::png(640, 480));
+    run_pictures(&kit, 31).await;
+    let jobs: Vec<Uuid> = sqlx::query_scalar("SELECT job_id FROM privacy.photo")
+        .fetch_all(&pool)
+        .await
+        .expect("photos");
+    assert_eq!(jobs, [second], "stored on job two");
+    assert_ne!(first, second);
+}
