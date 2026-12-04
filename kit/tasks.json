@@ -35991,7 +35991,8 @@
     "T910",
     "T921",
     "T990",
-    "T993"
+    "T993",
+    "T538"
    ],
    "model": null,
    "effort": null,
@@ -60262,6 +60263,62 @@
    "branch": "claude/task/T999-job-link-fixtures",
    "prompt": "kit/prompts/T999.md",
    "acceptance": "No assertion changes or is removed, and no test is skipped or ignored. All nine owned files pass on this branch, and they also pass with T894's work branch `claude/wip/T894-a1` merged on top (run it locally; do not commit that merge). `tests/integration/tests/architecture_migrations.rs` passes (no raw SQL or cross-schema macro added under `app/`). A test whose assertion cannot hold under `begin_job`'s side effects moves unchanged to `tests/integration/tests/` per D-6551 and is logged in `docs/decisions.md`; if that would exceed the budget, it is a `PLAN GAP:`. Run `cargo fmt`, keep functions under 50 lines, clippy `-D warnings` clean. D-6588: `docs/handoff/drafts/IMPL-AD/T999.patch.txt` (ChatGPT IMPL-AD, formatted and verified by the overseer: the nine files 44/44 on main and green with T894's branch on top; clippy clean; `docs/handoff/drafts/IMPL-AD/run-results.md`) is this task's draft; apply it unchanged unless a check fails."
+  },
+  {
+   "id": "T538",
+   "slug": "sync-graph-copies-type",
+   "title": "runner (harness): a plan change's retype reaches kit-state, so a retyped cleanup task is not held for its stage proof",
+   "goal": "Plan change D-6607 (overseer's call under Casey's standing words \"Do what you think is best\"; D-1126, D-3796, D-551, D-6588). D-6588 retyped T749 from `cleanup` to `build` in `kit/tasks.json`, but `runner/state.py` `sync_graph` copies only `deps` and `stage` from the graph onto existing entries, never `type`. T749's kit-state entry kept `type: cleanup`; when its PR #1806 merged (17:32Z, Dec 4), `runner/cycle.py` `_mark_done` found no stage-5 proof (`_proof_ok` reads the entry's type) and set it BLOCKED with reason `stage proof missing`. Stage 5's proof is hand-recorded (`runner/proof.py` `HAND_RECORDED`, not in `MACHINE_PROOFS`), so `state.eligible` treats T749 as unsatisfied and it holds T126, T549, T550, T971 and T994; T126 is the stage-5 cleanup whose twin chaos run the proof needs, so stage 5 would deadlock. Change, in `sync_graph` only: copy a changed `type` from the graph onto every entry not DONE or SKIPPED, as `deps` and `stage` are copied (a finished entry keeps the type it ran with); update the docstring. Nothing else changes: `release_proven` (`runner/cycle.py`, owned by queued T395, not touched) already turns a BLOCKED `stage proof missing` entry DONE once `_proof_ok` is true, and `_proof_ok` is true for any non-cleanup type, so on the first cycle after the merge T749 becomes DONE with the merge facts it already holds. Tests in `tests/test_runner_logic.py` (fake data, no network; every existing case passes unchanged): a QUEUED entry retyped in the graph gets the new type; a DONE entry keeps its old type; a BLOCKED `stage proof missing` entry with type cleanup retyped to build gets type build and then `eligible` counts its dependents as met only after `release_proven` marks it DONE (import `runner.cycle` read-only in the test); an unchanged graph changes nothing. Update `docs/architecture.md` (the runner state note, if it describes what `sync_graph` copies) and `docs/decisions.md`.",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T170",
+    "T437",
+    "T445",
+    "T596",
+    "T843"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness"
+   ],
+   "owns": [
+    "runner/state.py",
+    "tests/test_runner_logic.py"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "runner/cycle.py",
+    "runner/proof.py",
+    "docs/governance.md"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-551",
+    "D-1126",
+    "D-3796",
+    "D-6588",
+    "D-6607"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 2,
+    "lines": 120,
+    "context_pct": 44
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T538-sync-graph-copies-type",
+   "prompt": "kit/prompts/T538.md",
+   "acceptance": "`python3 -m pytest tests/test_runner_logic.py` and then every `tests/test_runner_*.py` pass, with the new cases failing against main before the change (show it). `sync_graph` stays under 50 lines. No other runner file changes. The hand-in states the pytest commands and results."
   },
   {
    "id": "T895",
