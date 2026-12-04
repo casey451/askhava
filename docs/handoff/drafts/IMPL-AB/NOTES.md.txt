@@ -1,0 +1,64 @@
+# IMPL-AB — integration test relocation
+
+**Status:** five relocation drafts prepared; source-preservation checks passed. Compilation, PostgreSQL execution, TD-SEC-10 and Clippy remain unverified because this archive contains neither the repository nor the integration Cargo manifest. Do not treat this as a tested or merged patch.
+
+## Placement and contract
+
+Copy each `<name>.rs.txt` to `tests/integration/tests/<name>.rs` (strip `.txt`). Do not create the corresponding `app/server/tests` files. No Cargo dependency, architecture allow-list, production code, test bodies, SQL, or assertions were changed. Plan/runner changes are outside this job.
+
+Each file replaces its original server import with the composition-root declaration and `use server::*;`, following the supplied `task_registry` example and D-6546. The glob is intentional: composition-root `crate::…` module references require the root imports. All four owner drafts now use the fully qualified integration migrator; the fence draft already did. No formatting-only edits outside these lines.
+
+## Per-file changes
+
+### `fence_e01_lifecycle.rs.txt`
+- Original line 13: replaced `use askhava_server::session_minter;` with composition-root `#[path]`, scoped `dead_code` allowance, `mod server;` and `use server::*;`.
+- Eight existing qualified migrator attributes unchanged (original lines 352, 358, 364, 370, 376, 382, 388, 394).
+- `session_minter()` calls at original lines 194 and 337 unchanged. Visibility/export of this symbol in the actual `lib.rs` must be confirmed by compilation.
+- 8 SQLx test attributes retained; reverse transformation reproduced original bytes exactly.
+
+### `owner_o01_csv_export.rs.txt`
+- Original line 7: replaced `use askhava_server::{RouterParts, build_router};` with composition-root `#[path]`, scoped `dead_code` allowance, `mod server;` and `use server::*;`.
+- Original line 5: removed unused bare `MIGRATOR` import.
+- Original lines 116, 134, 148, 170: qualified 4 migrator attributes.
+- `RouterParts` and `build_router` call sites unchanged; root glob supplies these names per D-6546.
+- 4 SQLx test attributes retained; reverse transformation reproduced original bytes exactly.
+
+### `owner_o05_future_terms.rs.txt`
+- Original line 11: replaced `use askhava_server::{RouterParts, build_router};` with composition-root `#[path]`, scoped `dead_code` allowance, `mod server;` and `use server::*;`.
+- Original line 7: removed unused bare `MIGRATOR` import (retained `Environment`).
+- Original lines 150, 162, 176, 189, 201: qualified 5 migrator attributes.
+- `RouterParts` and `build_router` call sites unchanged; root glob supplies these names per D-6546.
+- 5 SQLx test attributes retained; reverse transformation reproduced original bytes exactly.
+
+### `owner_o06_help_audit.rs.txt`
+- Original line 7: replaced `use askhava_server::{RouterParts, build_router};` with composition-root `#[path]`, scoped `dead_code` allowance, `mod server;` and `use server::*;`.
+- Original line 5: removed unused bare `MIGRATOR` import.
+- Original lines 127, 139, 151, 202, 210: qualified 5 migrator attributes.
+- `RouterParts` and `build_router` call sites unchanged; root glob supplies these names per D-6546.
+- 5 SQLx test attributes retained; reverse transformation reproduced original bytes exactly.
+
+### `owner_o02_expense_replay.rs.txt`
+- Original line 7: replaced `use askhava_server::{RouterParts, build_router};` with composition-root `#[path]`, scoped `dead_code` allowance, `mod server;` and `use server::*;`.
+- Original line 5: removed unused bare `MIGRATOR` import.
+- Original lines 127, 147, 160, 176, 185: qualified 5 migrator attributes.
+- `RouterParts` and `build_router` call sites unchanged; root glob supplies these names per D-6546.
+- 5 SQLx test attributes retained; reverse transformation reproduced original bytes exactly.
+
+## PLAN GAP assessment and unresolved verification
+
+No confirmed server-only dependency reference remains in the drafts. The supplied material establishes the `#[path]`/glob approach, but does not include `app/server/src/lib.rs` or `tests/integration/Cargo.toml`; direct dependencies, features and symbol visibility cannot be verified. The following are **conditional PLAN GAP candidates**, not established missing dependencies (line numbers refer to original drafts):
+
+- `fence_e01_lifecycle`: line 13 (`session_minter` export), lines 14–15 (`base64`), lines 5–12 (`askhava_core`, `askhava_intake`, `askhava_portals`, `askhava_privacy`), and Tokio usage beginning at line 148.
+- `owner_o01_csv_export`: line 7 (router exports), lines 8–19 (HTTP and TOTP dependencies, especially `hmac` 12, `sha1` 15, `totp_rs` 18, `tower` 19); lines 110–111 and 129 (`askhava_payments`).
+- `owner_o05_future_terms`: line 6 (`askhava_ai`), line 11 (router exports), lines 12–23 (HTTP and TOTP dependencies, especially `hmac` 16, `sha1` 20, `totp_rs` 22, `tower` 23).
+- `owner_o06_help_audit`: line 7 (router exports), lines 8–19 (HTTP and TOTP dependencies, especially `hmac` 12, `sha1` 15, `totp_rs` 18, `tower` 19); line 100 (`askhava_ops`), lines 168–169 (`askhava_intake`).
+- `owner_o02_expense_replay`: line 7 (router exports), lines 8–18 (HTTP and TOTP dependencies, especially `hmac` 12, `sha1` 15, `totp_rs` 17, `tower` 18); line 120 (`askhava_payments`), lines 165 and 168 (Tokio barrier/join).
+
+Direct external-crate paths are not resolved by importing the composition root. If any are absent from the integration manifest, report the exact unresolved import or feature as a PLAN GAP for Fable; do not add `askhava-server`, loosen TD-SEC-10, or replace test fixtures. The composition root itself may have additional dependencies not visible in the supplied example.
+
+## Verification and next gate
+
+- Five source files; 27 SQLx test attributes retained (8 + 4 + 5 + 5 + 5).
+- Allowed edits reversed and compared to each original byte sequence: all five exact matches. All raw SQL, assertion expressions, test bodies and helper bodies preserved.
+- No remaining `askhava_server::` paths in the rewritten drafts; no bare `MIGRATOR` attributes.
+- In the real checkout, compile all five integration targets, run all five with local PostgreSQL, run `td_sec_10_migrations_and_sql_obey_the_rules`, and run the applicable formatting and Clippy checks. Do not report a pass until these have actually run.
