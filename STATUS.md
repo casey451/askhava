@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-04T01:50:26Z by runner 52ce8ee24610 (actions).
+Updated 2026-12-04T02:03:23Z by runner 8f94169ab574 (actions).
 
 **Building: T858 in progress since 00:41Z; 774 of 925 done; week 2% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 774 of 925 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T858 claimed 00:41Z, lease until 04:35Z
+- **Lane:** lane 1: T858 claimed 00:41Z, lease until 05:03Z
 - **Week:** 2% used, 192.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:50Z, 0 min before this update
+- **Last run:** 01:51Z, 12 min before this update
 - **Keeper:** last ran 01:50Z, next wake 04:37Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 14 problem(s) on tasks still to run (+393 on DONE tasks); first: T704: stored context_pct 33% but it measures 38%; regenerate
+- Strict plan check red: 21 problem(s) on tasks still to run (+393 on DONE tasks); first: T704: stored context_pct 33% but it measures 38%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -36,7 +36,6 @@ Updated 2026-12-04T01:50:26Z by runner 52ce8ee24610 (actions).
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 1 | 3 min | 03:15Z | PLAN GAP: app/picks/src/handlers.rs:109 and app/messaging/templates/en.json:352 — the original pick email has no Confirm |
 | T955 | E2e harness: shared positive-first journey evidence and fake | done | 3 | 37 min | 02:45Z | Reviewer 2 on head 1c8e9acc29ea773e3f7281fc0a4357ce7a1861eb: FINDINGS. tests/e2e/journey_proof.ts:76-81 phoneForms() cov |
 | T957 | Licensing: preserve full state-record subclass names | done | 1 | 61 min | 02:09Z |  |
-| T873 | intake: transport-neutral page variants of the timing, night | done | 2 | 69 min | 01:57Z | T873: built and committed (317763ae58 on 90a4fb4e70): migration 0219 warned_by, page variants in service.rs, consent gua |
 
 ### Plan and harness merges on main
 - 18:32Z Harness: re-point the stale sole-word CANCEL mutant after T873 (D-6523) (#1758)
@@ -87,7 +86,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T858 (lease until 2026-12-04T04:35:18Z)
+- T858 (lease until 2026-12-04T05:03:23Z)
 
 ## Last usage reading
 - {"task": "T874", "at": "2026-12-03T23:12:55Z", "output_tokens": 29633, "cache_creation_input_tokens": 130203, "cache_read_input_tokens": 4099114, "input_tokens": 160}
