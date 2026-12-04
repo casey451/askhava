@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-04T04:30:10Z by runner 4905a37c120b (actions).
+Updated 2026-12-04T04:30:56Z by runner 1ce61fd419e5 (actions).
 
 **Building: T899 in progress since 03:27Z; 775 of 926 done; week 3% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -9,13 +9,13 @@ Updated 2026-12-04T04:30:10Z by runner 4905a37c120b (actions).
 - **Lane:** lane 2: T899 claimed 03:27Z, lease until 07:30Z
 - **Week:** 3% used, 188.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 04:30Z, 0 min before this update
-- **Keeper:** last ran 04:16Z, next wake 07:01Z
+- **Keeper:** last ran 04:30Z, next wake 07:31Z
 
 ## Needs attention
 - BLOCKED T859: over budget: Budget stop during the smoke-red fix round. Head 56da7ffe83 on claude/task/T859-web-photo-upload. Reviewer approved 320f0ded48 (intake side); runner smoke red there: architecture_migrations td_sec_10 rejects non-macro SQL in app/server/tests/web_chat_photos.rs. Fix round converted 6 reads to the query_scalar! helper value() (web_chat_photos 11/11 pass, fmt and clippy -p askhava-server clean); 3 fixture writes remain red: web_chat_photos.rs:395 INSERT intake.conversation (closed SMS request), :397 INSERT intake.consent_record, :479 INSERT businesses.signup in fixture_business. Query macros nami; split the task or fix the plan, then run `python3 -m runner --requeue T859 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 21 problem(s) on tasks still to run (+392 on DONE tasks); first: T704: stored context_pct 33% but it measures 38%; regenerate
+- Strict plan check red: 20 problem(s) on tasks still to run (+394 on DONE tasks); first: T704: stored context_pct 33% but it measures 38%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -34,7 +34,6 @@ Updated 2026-12-04T04:30:10Z by runner 4905a37c120b (actions).
 | T966 | Sentinel Rust router panic, log/Sentry and AI transport proo | QUEUED | 1 | 41 min | 07:14Z |  |
 | T749 | messaging: the unused `business_pick_waiting` text template  | QUEUED | 2 | 46 min | 06:20Z | runner smoke red on 4a9ce9b82ef5 (bash scripts/smoke.sh, D-3530): / running 13 tests / test td_pick_36_the_code_page_doe |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 4 | 4 min | 05:31Z | PLAN GAP: app/picks/src/handlers.rs:107-110 and app/picks/src/reminder_run.rs:189-191: the original pick email (template |
-| T870 | server and portals: her data download includes the conversat | done | 1 | 64 min | 04:30Z |  |
 
 ### Plan and harness merges on main
 - 18:32Z Harness: re-point the stale sole-word CANCEL mutant after T873 (D-6523) (#1758)
