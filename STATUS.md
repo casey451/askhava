@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-04T20:59:44Z by runner 871957883ec2 (manual).
+Updated 2026-12-04T21:00:14Z by runner 871957883ec2 (actions).
 
-**Building: T996 in progress since 18:35Z; 783 of 930 done; week 10% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T996 in progress since 18:35Z; 784 of 930 done; week 10% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 783 of 930 build tasks (owner gates not counted)
+- **Tasks done:** 784 of 930 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T996 claimed 18:35Z, lease until 23:35Z
 - **Week:** 10% used, 173.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:54Z, 5 min before this update
+- **Last run:** 20:59Z, 0 min before this update
 - **Keeper:** last ran 20:53Z, next wake 21:13Z
 
 ## Needs attention
@@ -20,7 +20,7 @@ Updated 2026-12-04T20:59:44Z by runner 871957883ec2 (manual).
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | QUEUED | 2 | 101 min | 20:51Z | runner smoke red on b551af35769d (bash scripts/smoke.sh, D-3530): / test result: ok. 3 passed; 0 failed; 0 ignored; 0 me |
-| T895 | intake: the guarded text sink queues only to the request's o | MERGE_PENDING | 1 | 61 min | 20:20Z |  |
+| T895 | intake: the guarded text sink queues only to the request's o | done | 1 | 61 min | 20:20Z |  |
 | T894 | intake: job texts and quote updates find a job's request onl | done | 2 | 2 h 1 min | 18:09Z | PLAN GAP: outside ownership: tests/integration/tests/accepted_quote_email.rs, tests/integration/tests/connect_moves.rs,  |
 | T749 | messaging: the unused `business_pick_waiting` text template  | proof_missing | 3 | 51 min | 16:41Z | runner smoke red on 4a9ce9b82ef5 (bash scripts/smoke.sh, D-3530): / running 13 tests / test td_pick_36_the_code_page_doe |
 | T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | BLOCKED | 1 | 47 min | 16:27Z |  |
@@ -51,8 +51,8 @@ Updated 2026-12-04T20:59:44Z by runner 871957883ec2 (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 442 of 736 (60.1%) · partial 285 · unstarted 9
-**Tasks merged (throughput only):** 783 of 930
+**Requirements verified:** 443 of 736 (60.2%) · partial 284 · unstarted 9
+**Tasks merged (throughput only):** 784 of 930
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -68,7 +68,7 @@ Updated 2026-12-04T20:59:44Z by runner 871957883ec2 (manual).
 | lifecycle | 26 | 2 | 0 | 28 |
 | messaging | 26 | 19 | 0 | 45 |
 | ops-recovery | 30 | 23 | 1 | 54 |
-| privacy | 8 | 23 | 0 | 31 |
+| privacy | 9 | 22 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
 | quotes-pick | 30 | 26 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
@@ -88,7 +88,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 426 of 465 done
+- stage 5: 427 of 465 done
 - stage 6: 0 of 113 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
