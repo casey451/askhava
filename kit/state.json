@@ -133571,7 +133571,7 @@
     "T858",
     "T924"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 4,
    "slug": "age-stop-purge-sender",
    "type": "build",
@@ -133607,8 +133607,8 @@
      "note": "hand-in; done: worker+reviewer approved; next: runner smoke verdict; tests: worker green; turns: 1"
     }
    ],
-   "reason": "Ci: failure; Lint and slow tests: failure\nLint and slow tests failed at step: Migrations and offline query data (stale .sqlx fails, D-488)\n    Checking askhava-ai v0.1.0 (/home/runner/work/askhava/askhava/app/ai)\n    Checking askhava-businesses v0.1.0 (/home/runner/work/askhava/askhava/app/businesses)\n    Checking askhava-recovery v0.1.0 (/home/runner/work/askhava/askhava/app/recovery)\n    Checking askhava-calls v0.1.0 (/home/runner/work/askhava/askhava/app/calls)\n    Checking askhava-quotes v0.1.0 (/home/runner/work/askhava/askhava/app/quotes)\n    Checking askhava-picks v0.1.0 (/home/runner/work/askhava/askhava/app/picks)\n    Checking askhava-intake v0.1.0 (/home/runner/work/askhava/askhava/app/intake)\n    Checking askhava-site v0.1.0 (/home/runner/work/askhava/askhava/app/site)\n    Checking askhava-portals v0.1.0 (/home/runner/work/askhava/askhava/app/portals)\n    Checking askhava-server v0.1.0 (/home/runner/work/askhava/askhava/app/server)\n    Finished `dev` profile [unoptimized] target(s) in 2m 06s\nwarning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1\nnote: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`\nerror: prepare check failed: one or more query files differ (query-e32ad02936b1380203948e68f1608c0319d15af9f4e02844bf2c8fc620a0445b.json); you should re-run sqlx prepare\n##[error]Process completed with exit code 1.\nCi failed at",
-   "last_failure": "review_missing on 4905a37c120b (D-3728): not proven reviewed or worker-made\n(b) 7f6c989b27a1 T899: D-6540 describes TD-INT-20's replay check as it is (returned Queued, SEC-029): no --worker-agent transcript holds Git's `[claude/task/T899-age-stop-purge-sender <abbrev>]` line for it\nre-queued after plan fix D-6552: Two review_missing blocks from reviewer-made doc commits; D-6552 (#1776): reviewer never commits; start from claude/wip/T899-a3",
+   "reason": null,
+   "last_failure": "review_missing on 4905a37c120b (D-3728): not proven reviewed or worker-made\n(b) 7f6c989b27a1 T899: D-6540 describes TD-INT-20's replay check as it is (returned Queued, SEC-029): no --worker-agent transcript holds Git's `[claude/task/T899-age-stop-purge-sender <abbrev>]` line for it\nre-queued after plan fix D-6552: Two review_missing blocks from reviewer-made doc commits; D-6552 (#1776): reviewer never commits; start from claude/wip/T899-a3\nre-queued after plan fix D-6568: Attempt 4 approved and green except stale .sqlx; D-6568 (#1783): regenerate with cargo sqlx prepare from the attempt-4 branch",
    "history": [
     {
      "attempt": 1,
@@ -133769,6 +133769,19 @@
      "plan_head": "0dacb09f9f90b8236d64a9673860a356dede8622",
      "plan_then": "2d6254c231e234d12f7b88f366f1ccdddfd80f07952a07f63fb91356f33df008",
      "plan_now": "b32473ee551bd951f04f534bb80ac188a62515b0799fefd50b2844c63a8009c5"
+    },
+    {
+     "at": "2026-12-04T09:45:06Z",
+     "reason": "Attempt 4 approved and green except stale .sqlx; D-6568 (#1783): regenerate with cargo sqlx prepare from the attempt-4 branch",
+     "by": "manual-85affef3a638",
+     "was": "Ci: failure; Lint and slow tests: failure\nLint and slow tests failed at step: Migrations and offline query data (stale .sqlx fails, D-488)\n    Checking askhava-ai v0.1.0 (/home/runner/work/askhava/askhava/app/ai)\n    Checking askhava-businesses v0.1.0 (/home/runner/work/askhava/askhava/app/businesses)\n    Checking askhava-recovery v0.1.0 (/home/runner/work/askhava/askhava/app/recovery)\n    Checking askhava-calls v0.1.0 (/home/runner/work/askhava/askhava/app/calls)\n    Checking askhava-quotes v0.1.0 (/home/runner/work/askhava/askhava/app/quotes)\n    Checking askhava-picks v0.1.0 (/home/runner/work/askhava/askhava/app/picks)\n    Checking askhava-intake v0.1.0 (/home/runner/work/askhava/askhava/app/intake)\n    Checking askhava-site v0.1.0 (/home/runner/work/askhava/askhava/app/site)\n    Checking askhava-portals v0.1.0 (/home/runner/work/askhava/askhava/app/portals)\n    Checking askhava-server v0.1.0 (/home/runner/work/askhava/askhava/app/server)\n    Finished `dev` profile [unoptimized] target(s) in 2m 06s\nwarning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1\nnote: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`\nerror: prepare check failed: one or more query files differ (query-e32ad02936b1380203948e68f1608c0319d15af9f4e02844bf2c8fc620a0445b.json); you should re-run sqlx prepare\n##[error]Process completed with exit code 1.\nCi failed at",
+     "attempts": 4,
+     "plan_fix": "D-6568",
+     "plan_since": "2026-12-04T06:22:31Z",
+     "plan_base": "0dacb09f9f90b8236d64a9673860a356dede8622",
+     "plan_head": "45372b6f1f3a8ae5ac0d3478770f67766922d01c",
+     "plan_then": "b32473ee551bd951f04f534bb80ac188a62515b0799fefd50b2844c63a8009c5",
+     "plan_now": "7aec7a50d8721f7d041b9af3e472d8e3935de0bb5172fa13b73043b20e67cfad"
     }
    ],
    "wip_used": true,
@@ -153542,7 +153555,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T09:40:05Z",
+ "updated_at": "2026-12-04T09:45:06Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -153640,8 +153653,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "813f33ace6c19ba45603ef8f5b58408b333bf161",
- "starter": "actions",
+ "runner_sha": "45372b6f1f3a8ae5ac0d3478770f67766922d01c",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "14ce39b5d0cad54fc40c91260a5421e6ed849db1",
