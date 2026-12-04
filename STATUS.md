@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-04T16:43:03Z by runner 1c375262fbd7 (manual).
+Updated 2026-12-04T16:43:13Z by runner 04f0efda8667 (actions).
 
-**Building: T749 in progress since 15:50Z; 782 of 929 done; week 7% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T894 in progress since 16:07Z; 782 of 929 done; week 7% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 782 of 929 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T749 claimed 15:50Z, lease until 19:06Z; lane 3: T894 claimed 16:07Z, lease until 19:26Z
+- **Lane:** lane 3: T894 claimed 16:07Z, lease until 19:26Z
 - **Week:** 7% used, 178.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:42Z, 0 min before this update
+- **Last run:** 16:43Z, 0 min before this update
 - **Keeper:** last ran 16:30Z, next wake 19:09Z
 
 ## Needs attention
@@ -20,6 +20,7 @@ Updated 2026-12-04T16:43:03Z by runner 1c375262fbd7 (manual).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T749 | messaging: the unused `business_pick_waiting` text template  | MERGE_PENDING | 3 | 51 min | 16:41Z | runner smoke red on 4a9ce9b82ef5 (bash scripts/smoke.sh, D-3530): / running 13 tests / test td_pick_36_the_code_page_doe |
 | T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | BLOCKED | 1 | 47 min | 16:27Z | PLAN GAP: outside ownership: app/intake/src/picture_text.rs, app/intake/src/web_dispatch.rs. picture_text.rs:200 binds a |
 | T996 | server and site: the guarded step-9 photo upload route on th | check_failed | 3 | 82 min | 15:22Z | PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs / tests/security/tests/auth_matrix.rs:~649 (td_sec_01)  |
 | T999 | test: server fixtures open a job through begin_job so it is  | done | 1 | 57 min | 15:21Z |  |
@@ -48,31 +49,31 @@ Updated 2026-12-04T16:43:03Z by runner 1c375262fbd7 (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 148 of 736 (20.1%) · partial 579 · unstarted 9
+**Requirements verified:** 437 of 736 (59.4%) · partial 290 · unstarted 9
 **Tasks merged (throughput only):** 782 of 929
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 6 | 29 | 0 | 35 |
-| ai | 0 | 26 | 3 | 29 |
-| businesses | 7 | 50 | 1 | 58 |
-| calls | 1 | 24 | 0 | 25 |
-| consent | 3 | 32 | 0 | 35 |
-| fees | 0 | 52 | 0 | 52 |
-| intake | 1 | 42 | 1 | 44 |
-| job-cards | 2 | 22 | 0 | 24 |
-| licensing | 1 | 47 | 0 | 48 |
-| lifecycle | 0 | 28 | 0 | 28 |
-| messaging | 3 | 42 | 0 | 45 |
-| ops-recovery | 26 | 27 | 1 | 54 |
-| privacy | 3 | 28 | 0 | 31 |
-| quiet-hours | 0 | 9 | 0 | 9 |
-| quotes-pick | 4 | 52 | 0 | 56 |
-| recurring | 3 | 8 | 0 | 11 |
-| security | 4 | 48 | 3 | 55 |
-| terms | 32 | 3 | 0 | 35 |
-| website | 28 | 2 | 0 | 30 |
-| wording | 24 | 8 | 0 | 32 |
+| accessibility | 29 | 6 | 0 | 35 |
+| ai | 10 | 16 | 3 | 29 |
+| businesses | 37 | 20 | 1 | 58 |
+| calls | 18 | 7 | 0 | 25 |
+| consent | 20 | 15 | 0 | 35 |
+| fees | 21 | 31 | 0 | 52 |
+| intake | 12 | 31 | 1 | 44 |
+| job-cards | 16 | 8 | 0 | 24 |
+| licensing | 25 | 23 | 0 | 48 |
+| lifecycle | 26 | 2 | 0 | 28 |
+| messaging | 25 | 20 | 0 | 45 |
+| ops-recovery | 29 | 24 | 1 | 54 |
+| privacy | 9 | 22 | 0 | 31 |
+| quiet-hours | 5 | 4 | 0 | 9 |
+| quotes-pick | 30 | 26 | 0 | 56 |
+| recurring | 10 | 1 | 0 | 11 |
+| security | 23 | 29 | 3 | 55 |
+| terms | 34 | 1 | 0 | 35 |
+| website | 29 | 1 | 0 | 30 |
+| wording | 29 | 3 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
@@ -92,8 +93,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T749 (lease until 2026-12-04T19:06:44Z)
+- nothing
 - lane 3: T894 (lease until 2026-12-04T19:26:39Z)
 
 ## Last usage reading
-- {"task": "T718", "at": "2026-12-04T16:27:06Z", "output_tokens": 51515, "input_tokens": 199, "cache_read_input_tokens": 9081556, "cache_creation_input_tokens": 217902}
+- {"task": "T749", "at": "2026-12-04T16:41:52Z", "input_tokens": 54, "cache_creation_input_tokens": 57399, "output_tokens": 8598, "cache_read_input_tokens": 814875}
