@@ -517,7 +517,7 @@ index 7405b37..c7ed0ab 100644
 +    ))
 +}
 diff --git a/app/intake/src/web_dispatch.rs b/app/intake/src/web_dispatch.rs
-index ab32bdf..acece2f 100644
+index ab32bdf..412dc89 100644
 --- a/app/intake/src/web_dispatch.rs
 +++ b/app/intake/src/web_dispatch.rs
 @@ -4,21 +4,28 @@
@@ -568,7 +568,7 @@ index ab32bdf..acece2f 100644
      )
      .await?;
      let mut photo = None;
-@@ -520,6 +529,355 @@ pub(crate) async fn lock_page_turn(
+@@ -520,6 +529,345 @@ pub(crate) async fn lock_page_turn(
      Ok(())
  }
  
@@ -848,7 +848,7 @@ index ab32bdf..acece2f 100644
 +}
 +
 +/// TXT-032: use stored count/channel and the existing SMS held/urgent/slow suffixes, not its
-+/// text-update promise. The shared registry entry takes a server-created followup placeholder.
++/// text-update promise. Both followups use registered templates.
 +async fn page_notice_body(
 +    tx: &mut PgConnection,
 +    (id, job): (Uuid, Uuid),
@@ -859,7 +859,6 @@ index ab32bdf..acece2f 100644
 +) -> Result<String, IntakeError> {
 +    let language = request_language(tx, id).await?;
 +    let on = settings.spanish_conversations_on;
-+    let spanish = language == Language::Es && on;
 +    let number = askhava_jobs::api::job_number(tx, job)
 +        .await
 +        .map_err(|_| IntakeError::Job)?
@@ -871,12 +870,11 @@ index ab32bdf..acece2f 100644
 +        ("count", n.as_str()),
 +        ("trade", trade.as_str()),
 +    ];
-+    let followup = page_notice_followup(tx, job, (email, spanish), (secret, now)).await?;
-+    let mut values = base.to_vec();
-+    values.push(("followup", followup.as_str()));
-+    let web = render(CARDS_OUT_WEB_TEMPLATE, language, on, &values)
-+        .map_err(|_| IntakeError::Template)?
-+        .body;
++    let reader = Reader {
++        wanted: language,
++        spanish_on: on,
++    };
++    let web = render_page_notice(tx, job, email, (secret, now), (language, on), &base).await?;
 +    let sms = render(CARDS_OUT_TEMPLATE, language, on, &base)
 +        .map_err(|_| IntakeError::Template)?
 +        .body;
@@ -888,43 +886,35 @@ index ab32bdf..acece2f 100644
 +        today: crate::service::how_soon(tx, id).await?.as_deref() == Some("today"),
 +        slow_at_most: SLOW_AT_MOST,
 +    };
-+    let reader = Reader {
-+        wanted: language,
-+        spanish_on: on,
-+    };
 +    let all = cards_out_text(reader, &out, &[]).map_err(|_| IntakeError::Template)?;
 +    let suffix = all.strip_prefix(&sms).ok_or(IntakeError::Template)?;
 +    Ok(format!("{web}{suffix}"))
 +}
 +
-+/// TXT-032: the page promise uses email or an actual quote-page link.
-+async fn page_notice_followup(
++/// TXT-032: render the email promise or an actual quote-page link.
++async fn render_page_notice(
 +    tx: &mut PgConnection,
 +    job: Uuid,
-+    (email, spanish): (bool, bool),
++    email: bool,
 +    (secret, now): (&SecretString, Timestamp),
++    (language, on): (Language, bool),
++    base: &[(&str, &str)],
 +) -> Result<String, IntakeError> {
-+    Ok(if email {
-+        if spanish {
-+            "Le avisaremos por correo electrónico cuando llegue la primera cotización."
-+        } else {
-+            "We'll email you when the first quote comes in."
-+        }
-+        .to_owned()
++    let rendered = if email {
++        render("cards_out_web_page_email", language, on, base)
 +    } else {
 +        let link = crate::replies::quote_link(tx, secret, job, now).await?;
-+        if spanish {
-+            format!("Sus cotizaciones aparecerán en su página de cotizaciones: {link}")
-+        } else {
-+            format!("Your quotes will show on your quote page: {link}")
-+        }
-+    })
++        let mut values = base.to_vec();
++        values.push(("link", link.as_str()));
++        render(CARDS_OUT_WEB_TEMPLATE, language, on, &values)
++    };
++    Ok(rendered.map_err(|_| IntakeError::Template)?.body)
 +}
 +
  /// INT-043, D-6091: a durable marker per applied message, not a stored reply.
  fn turn_marker(message: Uuid) -> String {
      format!("page_turn.{}", message.simple())
-@@ -584,13 +942,45 @@ async fn dispatch_steps(
+@@ -584,13 +932,45 @@ async fn dispatch_steps(
      request: (&TextIn<'_>, Uuid),
      settings: Settings,
      secret: Option<&SecretString>,
@@ -971,7 +961,7 @@ index ab32bdf..acece2f 100644
      if age_stop(msg.inbound.words).is_some() {
          replies = finish(db, (id, session), replies, settings).await?;
          if let Some((stop, page)) = crate::conversation::stop_if_under_18_for_page(
-@@ -610,8 +1000,18 @@ async fn dispatch_steps(
+@@ -610,8 +990,18 @@ async fn dispatch_steps(
          }
      }
      if !matches!(screened, Screened::Matched(_) | Screened::BeepAsked) {
@@ -991,7 +981,7 @@ index ab32bdf..acece2f 100644
      if models::lock_conversation(db, id).await? {
          models::insert_answer(
              db,
-@@ -621,6 +1021,30 @@ async fn dispatch_steps(
+@@ -621,6 +1011,30 @@ async fn dispatch_steps(
          )
          .await?;
      }
@@ -1022,7 +1012,7 @@ index ab32bdf..acece2f 100644
      finish(db, (id, session), replies, settings).await
  }
  
-@@ -631,7 +1055,7 @@ async fn answer_page_steps(
+@@ -631,7 +1045,7 @@ async fn answer_page_steps(
      request: (&TextIn<'_>, Uuid),
      settings: Settings,
      secret: Option<&SecretString>,
@@ -1031,7 +1021,7 @@ index ab32bdf..acece2f 100644
  ) -> Result<Vec<PageReply>, IntakeError> {
      let (msg, id) = request;
      if let Some(ask) = crate::handlers::list_ask(msg.inbound.words) {
-@@ -655,6 +1079,17 @@ async fn answer_page_steps(
+@@ -655,6 +1069,17 @@ async fn answer_page_steps(
      if models::release_state(db, id).await?.waiting_safe {
          return Ok(Vec::new());
      }
@@ -1050,26 +1040,31 @@ index ab32bdf..acece2f 100644
  }
  
 diff --git a/app/messaging/templates/en.json b/app/messaging/templates/en.json
-index 3b7857d..37d4b06 100644
+index 3b7857d..e818e31 100644
 --- a/app/messaging/templates/en.json
 +++ b/app/messaging/templates/en.json
-@@ -69,6 +69,11 @@
+@@ -69,6 +69,16 @@
      "segments": 1,
      "text": "{brand_short}: Request {job} is out to {count} {trade} businesses. Not every business answers. We'll text you when the first quote comes in."
    },
 +  "cards_out_web": {
 +    "audience": "homeowner",
 +    "segments": 2,
-+    "text": "{brand_short}: Request {job} is out to {count} {trade} businesses. Not every business answers. {followup}"
++    "text": "{brand_short}: Request {job} is out to {count} {trade} businesses. Not every business answers. Your quotes will show on your quote page: {link}"
++  },
++  "cards_out_web_page_email": {
++    "audience": "homeowner",
++    "segments": 2,
++    "text": "{brand_short}: Request {job} is out to {count} {trade} businesses. Not every business answers. We'll email you when the first quote comes in."
 +  },
    "first_quote": {
      "audience": "homeowner",
      "segments": 2,
 diff --git a/app/messaging/templates/es.json b/app/messaging/templates/es.json
-index 5cc5aa3..fc390ef 100644
+index 5cc5aa3..e83ee99 100644
 --- a/app/messaging/templates/es.json
 +++ b/app/messaging/templates/es.json
-@@ -90,6 +90,12 @@
+@@ -90,6 +90,18 @@
      "segments": 3,
      "text": "{brand_short}: La solicitud {job} se envió a {count} negocios de {trade}. No todos responden. Le escribiremos cuando llegue la primera cotización."
    },
@@ -1077,13 +1072,19 @@ index 5cc5aa3..fc390ef 100644
 +    "audience": "homeowner",
 +    "draft": true,
 +    "segments": 3,
-+    "text": "{brand_short}: La solicitud {job} se envió a {count} negocios de {trade}. No todos responden. {followup}"
++    "text": "{brand_short}: La solicitud {job} se envió a {count} negocios de {trade}. No todos responden. Sus cotizaciones aparecerán en su página de cotizaciones: {link}"
++  },
++  "cards_out_web_page_email": {
++    "audience": "homeowner",
++    "draft": true,
++    "segments": 3,
++    "text": "{brand_short}: La solicitud {job} se envió a {count} negocios de {trade}. No todos responden. Le avisaremos por correo electrónico cuando llegue la primera cotización."
 +  },
    "first_quote": {
      "audience": "homeowner",
      "draft": true,
 diff --git a/app/quotes/src/update_texts.rs b/app/quotes/src/update_texts.rs
-index 0239283..17b4817 100644
+index 0239283..bb032a5 100644
 --- a/app/quotes/src/update_texts.rs
 +++ b/app/quotes/src/update_texts.rs
 @@ -79,7 +79,7 @@ impl Shape {
@@ -1091,15 +1092,16 @@ index 0239283..17b4817 100644
  /// the other texts after intake held to the 20-word limit only (D-1293, D-1842); the
  /// who's-calling texts are `Capped`: TXT-027 fixes their words (T318, TD-TXT-29).
 -pub const UPDATE_TEXTS: [(&str, Shape); 25] = [
-+pub const UPDATE_TEXTS: [(&str, Shape); 26] = [
++pub const UPDATE_TEXTS: [(&str, Shape); 27] = [
      ("first_quote", Shape::Fixed),
      ("quote_update", Shape::Update),
      ("text_pick_package", Shape::Update),
-@@ -87,6 +87,7 @@ pub const UPDATE_TEXTS: [(&str, Shape); 25] = [
+@@ -87,6 +87,8 @@ pub const UPDATE_TEXTS: [(&str, Shape); 25] = [
      ("quote_list", Shape::List),
      ("quote_list_end", Shape::List),
      ("request_out", Shape::Capped),
 +    ("cards_out_web", Shape::Capped),
++    ("cards_out_web_page_email", Shape::Capped),
      ("request_out_held", Shape::Capped),
      ("request_out_today", Shape::Capped),
      ("request_out_slow", Shape::Capped),
