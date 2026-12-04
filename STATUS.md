@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-04T02:12:43Z by runner 8f94169ab574 (actions).
+Updated 2026-12-04T02:13:26Z by runner 8f94169ab574 (actions).
 
-**Building: T858 in progress since 00:41Z; 774 of 925 done; week 2% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 02:12Z; 774 of 925 done; week 2% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 774 of 925 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T858 claimed 00:41Z, lease until 05:03Z
+- **Lane:** idle since 02:12Z (no task in progress)
 - **Week:** 2% used, 192.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:03Z, 8 min before this update
+- **Last run:** 02:03Z, 9 min before this update
 - **Keeper:** last ran 01:50Z, next wake 04:37Z
 
 ## Needs attention
@@ -19,6 +19,7 @@ Updated 2026-12-04T02:12:43Z by runner 8f94169ab574 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T858 | intake: the web request answers the remaining question steps | MERGE_PENDING | 1 | 91 min | 02:12Z |  |
 | T874 | intake: a page variant of the last question (first name and  | done | 3 | 2 h 32 min | 23:12Z | Budget stop. Reviewer finding: app/intake/src/conversation.rs coverage below 84.0 floor (generic stop_with and ask_name_ |
 | T995 | server tests: TD-PRIV-21's masking check counts `0199` only  | done | 1 | 39 min | 21:30Z |  |
 | T874 | intake: a page variant of the last question (first name and  | BLOCKED | 2 | 4 h 14 min | 14:54Z |  |
@@ -85,7 +86,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T858 (lease until 2026-12-04T05:03:23Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T874", "at": "2026-12-03T23:12:55Z", "output_tokens": 29633, "cache_creation_input_tokens": 130203, "cache_read_input_tokens": 4099114, "input_tokens": 160}
+- {"task": "T858", "at": "2026-12-04T02:12:41Z", "input_tokens": 238, "output_tokens": 57273, "cache_read_input_tokens": 7468081, "cache_creation_input_tokens": 302581}
