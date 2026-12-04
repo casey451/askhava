@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-04T22:44:01Z by runner da379f75a335 (actions).
+Updated 2026-12-04T22:44:39Z by runner 871957883ec2 (actions).
 
 **Building: T538 in progress since 22:33Z; 785 of 930 done; week 10% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-04T22:44:01Z by runner da379f75a335 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T538 claimed 22:33Z, lease until 01:33Z; lane 3: T997 claimed 22:24Z, lease until 01:44Z
 - **Week:** 10% used, 171.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:43Z, 0 min before this update
-- **Keeper:** last ran 21:22Z, next wake 00:16Z
+- **Last run:** 22:44Z, 0 min before this update
+- **Keeper:** last ran 22:43Z, next wake 01:35Z
 
 ## Needs attention
 - BLOCKED T718: over budget: Budget stop latched; runner smoke red on 867f7b898050: askhava-site lib test failed to compile: "error: queries overflow the depth limit! consider increasing the recursion limit by adding #![recursion_limit = "256"] to askhava_site" (layout of async block in chat::carry<chat::tests::NoCalls> as axum Handler). Python tests 6535 passed. Reviewer approved head 867f7b898050.; the last pre-hand-in gate before it: runner smoke red on 867f7b898050 (bash scripts/smoke.sh, D-3530):
@@ -17,7 +17,7 @@ Updated 2026-12-04T22:44:01Z by runner da379f75a335 (actions).
 6535 passed, 19 skipped in 407.92s (0:06:4; split the task or fix the plan, then run `python3 -m runner --requeue T718 --plan-fix D-### --reason "..."` (D-6028)
 - BLOCKED T749: stage proof missing (the proof waits for: stage 5's proof is recorded by hand (`python3 -m runner --record-proof 5 --evidence TEXT`) (its twin chaos run runs inside T126, not in nightly-main, and T125's no-Critical-or-High audit is a report))
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 20 problem(s) on tasks still to run (+403 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 20 problem(s) on tasks still to run (+402 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
