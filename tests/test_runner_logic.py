@@ -490,6 +490,42 @@ def test_sync_graph_copies_changed_deps_onto_unfinished_entries() -> None:
     assert st.eligible(st.sync_graph(s, graph), NOW) == ["T002", "T003"], "unchanged deps change nothing"
 
 
+@pytest.mark.parametrize("status", [st.QUEUED, st.IN_PROGRESS, st.MERGE_PENDING, st.BLOCKED,
+                                    st.RETRY_AFTER_RESET, st.RETRY_LATER, st.WAITING_FOR_OWNER,
+                                    st.DONE, st.SKIPPED])
+def test_sync_graph_copies_changed_type_only_onto_unfinished_entries(status: str) -> None:
+    """A plan retyping reaches every unfinished entry, but preserves finished history (D-6607)."""
+    graph = [task("T001", type="cleanup", stage=5)]
+    s = st.with_task(st.sync_graph(st.new_state(), graph), "T001", status=status)
+    out = st.sync_graph(s, [task("T001", type="build", stage=5)])
+    expected = "cleanup" if status in st.SATISFIED else "build"
+    assert st.entry(out, "T001")["type"] == expected
+    assert out == st.with_task(s, "T001", type=expected)
+    assert st.entry(s, "T001")["type"] == "cleanup"
+    assert st.sync_graph(s, graph) is s, "an unchanged graph changes nothing"
+
+
+def test_sync_graph_retyped_cleanup_releases_missing_proof_block() -> None:
+    """A merged task retyped from cleanup to build no longer holds its dependents (D-6607)."""
+    from runner import cycle
+
+    graph = [task("T001", type="cleanup", stage=5), task("T002", ["T001"], stage=5)]
+    s = st.sync_graph(st.new_state(), graph)
+    s = st.with_task(s, "T001", status=st.BLOCKED, reason=st.PROOF_MISSING)
+    assert cycle.release_proven(s) == s
+    assert "T002" not in st.eligible(s, NOW)
+    out = st.sync_graph(s, [task("T001", type="build", stage=5), graph[1]])
+    assert st.entry(out, "T001")["type"] == "build"
+    assert st.status(out, "T001") == st.BLOCKED
+    assert st.entry(out, "T001")["reason"] == st.PROOF_MISSING
+    assert "T002" not in st.eligible(out, NOW)
+    released = cycle.release_proven(out)
+    assert st.status(released, "T001") == st.DONE
+    assert st.entry(released, "T001")["reason"] is None
+    assert "T002" in st.eligible(released, NOW)
+    assert not released.get("stage_proofs")
+
+
 # ---- the war-games go gate (D-1339, D-1473)
 
 
