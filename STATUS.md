@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-04T06:18:15Z by runner 92a9541b0511 (actions).
+Updated 2026-12-04T06:18:59Z by runner 92a9541b0511 (actions).
 
-**Building: T859 in progress since 05:25Z; 775 of 926 done; week 4% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 06:18Z; 775 of 926 done; week 4% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 775 of 926 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T859 claimed 05:25Z, lease until 08:42Z
+- **Lane:** idle since 06:18Z (no task in progress)
 - **Week:** 4% used, 186.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 06:12Z, 6 min before this update
 - **Keeper:** last ran 06:05Z, next wake 08:45Z
@@ -19,9 +19,10 @@ Updated 2026-12-04T06:18:15Z by runner 92a9541b0511 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T859 | intake and site: photo upload on the chat page for a web req | MERGE_PENDING | 2 | 52 min | 06:18Z | Budget stop during the smoke-red fix round. Head 56da7ffe83 on claude/task/T859-web-photo-upload. Reviewer approved 320f |
 | T899 | intake: an age stop holds even when the request already clos | BLOCKED | 3 | 76 min | 06:02Z | review_missing on 4905a37c120b (D-3728): not proven reviewed or worker-made / (b) 7f6c989b27a1 T899: D-6540 describes TD |
 | T899 | intake: an age stop holds even when the request already clos | QUEUED | 2 | 65 min | 04:33Z |  |
-| T859 | intake and site: photo upload on the chat page for a web req | BLOCKED | 1 | 88 min | 04:26Z | Budget stop during the smoke-red fix round. Head 56da7ffe83 on claude/task/T859-web-photo-upload. Reviewer approved 320f |
+| T859 | intake and site: photo upload on the chat page for a web req | BLOCKED | 1 | 88 min | 04:26Z |  |
 | T899 | intake: an age stop holds even when the request already clos | BLOCKED | 1 | 7 min | 03:05Z |  |
 | T858 | intake: the web request answers the remaining question steps | done | 1 | 91 min | 02:12Z |  |
 | T874 | intake: a page variant of the last question (first name and  | done | 3 | 2 h 32 min | 23:12Z | Budget stop. Reviewer finding: app/intake/src/conversation.rs coverage below 84.0 floor (generic stop_with and ask_name_ |
@@ -85,7 +86,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T859 (lease until 2026-12-04T08:42:41Z)
 
 ## Last usage reading
-- {"task": "T899", "at": "2026-12-04T06:02:28Z", "cache_creation_input_tokens": 408896, "input_tokens": 341, "cache_read_input_tokens": 12659019, "output_tokens": 73526}
+- {"task": "T859", "at": "2026-12-04T06:18:13Z", "cache_read_input_tokens": 1684699, "input_tokens": 82, "cache_creation_input_tokens": 88486, "output_tokens": 15077}
