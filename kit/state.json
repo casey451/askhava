@@ -133263,11 +133263,6 @@
    ],
    "progress": [
     {
-     "at": "2026-12-04T16:09:29Z",
-     "attempt": 2,
-     "note": "apply fixtures; done: IMPL-AD fixtures applied; next: run tests; tests: not run; turns: 8"
-    },
-    {
      "at": "2026-12-04T16:26:39Z",
      "attempt": 2,
      "note": "broad tests; done: fixtures committed, 5 named tests green, clippy clean; next: wait broad run, coverage; tests: 274 pass 0 fail; turns: 18"
@@ -133291,6 +133286,11 @@
      "at": "2026-12-04T17:17:27Z",
      "attempt": 2,
      "note": "T894 review: intake and server suites green; running the full integration crate, clippy and doc checks."
+    },
+    {
+     "at": "2026-12-04T17:28:55Z",
+     "attempt": 2,
+     "note": "T894 review: 63 integration binaries green before timeout; running clippy and fmt on the changed crates."
     }
    ],
    "reason": null,
@@ -154751,7 +154751,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T17:17:27Z",
+ "updated_at": "2026-12-04T17:28:55Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
