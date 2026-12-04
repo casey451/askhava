@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-04T20:36:54Z by runner 871957883ec2 (actions).
+Updated 2026-12-04T20:37:40Z by runner 871957883ec2 (actions).
 
 **Building: T718 in progress since 19:10Z; 783 of 930 done; week 9% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-04T20:36:54Z by runner 871957883ec2 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T718 claimed 19:10Z, lease until 23:28Z; lane 2: T996 claimed 18:35Z, lease until 23:35Z
 - **Week:** 9% used, 173.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:36Z, 0 min before this update
-- **Keeper:** last ran 20:25Z, next wake 23:22Z
+- **Last run:** 20:37Z, 0 min before this update
+- **Keeper:** last ran 20:37Z, next wake 23:31Z
 
 ## Needs attention
 - BLOCKED T749: stage proof missing (the proof waits for: stage 5's proof is recorded by hand (`python3 -m runner --record-proof 5 --evidence TEXT`) (its twin chaos run runs inside T126, not in nightly-main, and T125's no-Critical-or-High audit is a report))
