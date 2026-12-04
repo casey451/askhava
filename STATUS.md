@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-04T18:23:45Z by runner 1c375262fbd7 (actions).
+Updated 2026-12-04T18:24:44Z by runner 1c375262fbd7 (actions).
 
 **Idle since 18:09Z; 782 of 929 done; week 8% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-04T18:23:45Z by runner 1c375262fbd7 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 18:09Z (no task in progress)
 - **Week:** 8% used, 178.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:22Z, 1 min before this update
-- **Keeper:** last ran 18:12Z, next wake 18:32Z
+- **Last run:** 18:24Z, 0 min before this update
+- **Keeper:** last ran 18:24Z, next wake 18:44Z
 
 ## Needs attention
 - BLOCKED T749: stage proof missing (the proof waits for: stage 5's proof is recorded by hand (`python3 -m runner --record-proof 5 --evidence TEXT`) (its twin chaos run runs inside T126, not in nightly-main, and T125's no-Critical-or-High audit is a report))
