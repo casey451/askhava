@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-04T15:38:27Z by runner 1383d62ec03f (actions).
+Updated 2026-12-04T15:39:43Z by runner 1383d62ec03f (actions).
 
-**Idle since 15:22Z; 781 of 929 done; week 7% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T718 in progress since 15:39Z; 781 of 929 done; week 7% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 781 of 929 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 15:22Z (no task in progress)
-- **Week:** 7% used, 179.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:37Z, 1 min before this update
+- **Lane:** lane 2: T718 claimed 15:39Z, lease until 18:39Z
+- **Week:** 7% used, 180.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 15:39Z, 0 min before this update
 - **Keeper:** last ran 15:37Z, next wake 15:57Z
 
 ## Needs attention
@@ -94,7 +94,7 @@ E2e failed at step: The journeys (npx playwright test tests/e2e)
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-04T13:29:31Z (week)): week: 14.6M used, 179.4M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-19T18:00:03Z.
+- Pacing (session_reading 2026-12-04T15:36:41Z (week)): week: 14.0M used, 180.0M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-19T19:53:19Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -110,6 +110,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
+- lane 2: T718 (lease until 2026-12-04T18:39:22Z)
 
 ## Last usage reading
 - {"task": "T996", "at": "2026-12-04T15:22:14Z", "output_tokens": 25483, "cache_read_input_tokens": 3440255, "cache_creation_input_tokens": 147639, "input_tokens": 115}
