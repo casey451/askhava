@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-04T10:35:56Z by runner 208f5e7a287f (actions).
+Updated 2026-12-04T10:37:00Z by runner 4ee189a0dd65 (actions).
 
 **Building: T993 in progress since 08:17Z; 777 of 926 done; week 4% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,12 +8,12 @@ Updated 2026-12-04T10:35:56Z by runner 208f5e7a287f (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T993 claimed 08:17Z, lease until 12:56Z; lane 2: T723 claimed 10:17Z, lease until 13:27Z; lane 3: T899 claimed 10:14Z, lease until 13:35Z
 - **Week:** 4% used, 183.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:35Z, 0 min before this update
+- **Last run:** 10:36Z, 0 min before this update
 - **Keeper:** last ran 09:22Z, next wake 12:12Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 26 problem(s) on tasks still to run (+394 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 24 problem(s) on tasks still to run (+394 on DONE tasks); first: T704: stored context_pct 33% but it measures 38%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |

@@ -143502,7 +143502,26 @@
      "attempt": 1,
      "note": "T993 review: sqlx entry verified, clippy running"
     }
-   ]
+   ],
+   "reviewed_sha": "7edf331872305d9db6ca20a5bb08b5b436128493",
+   "review_lease": {
+    "task": "T993",
+    "session": "actions-47295022758",
+    "expires": "2026-12-04T12:56:34Z"
+   },
+   "branch": "claude/task/T993-picture-text-fetch-boundary",
+   "head_check_since": null,
+   "update_merges": [
+    {
+     "from": "4ee189a0dd65e708e12945a21f940ce6ad775e53",
+     "to": "7edf331872305d9db6ca20a5bb08b5b436128493",
+     "main": "45372b6f1f3a8ae5ac0d3478770f67766922d01c",
+     "how": "hand-in",
+     "at": "2026-12-04T10:37:00Z"
+    }
+   ],
+   "update_waiting_since": null,
+   "update_push_failures": null
   },
   {
    "id": "T994",
@@ -153580,7 +153599,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T10:35:56Z",
+ "updated_at": "2026-12-04T10:37:00Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -153678,7 +153697,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "208f5e7a287f98456575c8fecf79afcc699a10a7",
+ "runner_sha": "4ee189a0dd65e708e12945a21f940ce6ad775e53",
  "starter": "actions",
  "smoke_runs": [
   {
