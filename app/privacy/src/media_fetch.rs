@@ -178,7 +178,7 @@ pub struct PreparedPicture {
 impl PreparedPicture {
     /// SEC-041: a malformed carrier tail, with no network request or deletion.
     #[must_use]
-    pub fn refused() -> Self {
+    pub fn declined() -> Self {
         Self {
             photo: Err(Taken::Refused),
             media: MediaState::NothingToDelete,
@@ -216,7 +216,7 @@ pub async fn prepare_picture_text<M: PictureTextMedia>(
         }),
         Err(error) => Ok(PreparedPicture {
             media: MediaState::after_failed_fetch(&error),
-            ..PreparedPicture::refused()
+            ..PreparedPicture::declined()
         }),
     }
 }

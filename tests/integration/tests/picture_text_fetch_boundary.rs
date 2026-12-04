@@ -160,16 +160,18 @@ async fn state(pool: &PgPool) -> (Vec<serde_json::Value>, Vec<serde_json::Value>
 }
 
 /// Requests A and B at step 9, A's picture text queued; A's claimed task and media URL.
-async fn two_requests(pool: &PgPool) -> (Kit, Kit, Claimed, String) {
-    let mut a = setup(pool, 901, ("handyman", "door repair"), false).await;
+/// `n` numbers A (B is `n + 1`); each test uses its own pair, so the per-process photo
+/// directories `askhava-t675-{n}-{pid}` of tests running in parallel never collide.
+async fn two_requests(pool: &PgPool, n: u32) -> (Kit, Kit, Claimed, String) {
+    let mut a = setup(pool, n, ("handyman", "door repair"), false).await;
     let mut db = pool.acquire().await.expect("B connection").detach();
     askhava_integration::set_app_role(&mut db)
         .await
         .expect("role");
-    let mut b = make_kit(pool, db, 902, false).await;
+    let mut b = make_kit(pool, db, n + 1, false).await;
     to_step_9(&mut a).await;
     to_step_9(&mut b).await;
-    let (message, media) = (mm(901), me(901));
+    let (message, media) = (mm(n), me(n));
     let url = media_url(&message, &media);
     a.serve(&media, png(640, 480));
     assert_eq!(
@@ -187,7 +189,8 @@ async fn two_requests(pool: &PgPool) -> (Kit, Kit, Claimed, String) {
 }
 
 async fn boundary(pool: PgPool, change: Change) {
-    let (mut a, b, task, url) = two_requests(&pool).await;
+    let n = 901 + 2 * change as u32;
+    let (mut a, b, task, url) = two_requests(&pool, n).await;
     let (a_id, _) = request(&a).await;
     let b_ids = request(&b).await;
     let keys = Arc::new(PictureKeys {

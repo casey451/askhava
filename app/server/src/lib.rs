@@ -1676,7 +1676,7 @@ impl askhava_intake::api::PictureSource for ServerPictures {
     {
         use askhava_privacy::api::{PreparedPicture, prepare_picture_text};
         let Some(url) = self.url(url) else {
-            return Ok(Some(PreparedPicture::refused()));
+            return Ok(Some(PreparedPicture::declined()));
         };
         prepare_picture_text(&self.media, &url, min_side)
             .await
