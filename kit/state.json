@@ -107036,7 +107036,13 @@
     6600,
     6601
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-04T23:34:24Z",
+     "attempt": 4,
+     "note": "fix site recursion; done: recursion_limit in site lib, site 62/62; next: T718 tests, prehandin; tests: site 62 pass; turns: 14"
+    }
+   ],
    "reason": null,
    "last_failure": "Budget stop latched; runner smoke red on 867f7b898050: askhava-site lib test failed to compile: \"error: queries overflow the depth limit! consider increasing the recursion limit by adding #![recursion_limit = \"256\"] to askhava_site\" (layout of async block in chat::carry<chat::tests::NoCalls> as axum Handler). Python tests 6535 passed. Reviewer approved head 867f7b898050.; the last pre-hand-in gate before it: runner smoke red on 867f7b898050 (bash scripts/smoke.sh, D-3530):\n..                                                                       [100%]\n6535 passed, 19 skipped in 407.92s (0:06:47)\n\n== Rust format, lint and tests\n    Checking askhava-intake v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/intake)\n    Checking askhava-portals v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/portals)\n    Checking askhava-site v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/site)\n    Checking askhava-server v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/server)\n    Checking askhava-integration v0.1.0 (/home/runner/work/_temp/askhava-smoke/tests/integration)\n    Checking askhava-security v0.1.0 (/home/runner/work/_temp/askhava-smoke/tests/security)\n    Finished `dev` profile [unoptimized] target(s) in 2m 49s\nwarning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1\nnote: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`\n   Compiling askhava-intake v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/intake)\n   Compiling askhava-portals v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/portals)\n   Compiling askhava-site v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/site)\n   Compiling askhava-server v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/server)\n    Finished `dev` profile [unoptimized] target(s) in 46.33s\nwarning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1\nnote: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`\n   Compiling askhava-intake v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/intake)\n   Compiling askhava-portals v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/portals)\n   Compiling askhava-site v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/site)\nerror: queries overflow the depth limit!\n  |\n  = help: consider increasing the recursion limit by adding a `#![recursion_limit = \"256\"]` attribute to your crate (`askhava_site`)\n  = note: query depth increased by 130 when computing layout of `{async block@<chat::carry<chat::tests::NoCalls> as axum::handler::Handler<(axum_core::extract::private::ViaRequest, axum::extract::stat\n\nerror: could not compile `askhava-site` (lib test) due to 1 previous error\nwarning: build failed, waiting for other jobs to finish...\nre-queued after plan fix D-6630: D-6630 merged (#1822): askhava-site recursion_limit fix; continue from claude/wip/T718-a3",
    "history": [
@@ -155471,7 +155477,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T23:31:40Z",
+ "updated_at": "2026-12-04T23:34:24Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -155569,7 +155575,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "9c92ef8795cf31dca4c976653b44bbd71e7cd821",
+ "runner_sha": "6241830c5f395a288c70e05da0735891b9efffc4",
  "starter": "actions",
  "smoke_runs": [
   {
