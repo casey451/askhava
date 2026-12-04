@@ -144283,7 +144283,7 @@
     "T656",
     "T990"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 3,
    "slug": "web-photo-upload-route",
    "type": "harness",
@@ -144480,11 +144480,11 @@
     "why": "auto-merge on #1801 (gh pr merge)",
     "head": "73f5a9de30f5ec909d951b4c6e33e161cc72213b"
    },
-   "last_failure": "PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs\ntests/security/tests/auth_matrix.rs:~649 (td_sec_01) treats every `.route(` in app/**/src as served and demands a `yes` row in docs/architecture.md section 13 for POST /request/photos; app/server/tests/route_wiring.rs:12-13 (D-6036) forbids a `yes` row for a route not mounted in build_router, and T996 must keep the row `| POST | /request/photos | site | T801 |` with the route unmounted. T996 does not own auth_matrix.rs (owned by T088, T231, T302, T308, T348, T489, T766). Smallest plan change: T996 also owns auth_matrix.rs so a probed path whose section 13 row names a queued task passes td_sec_01. Secondary, fixable in owned files: chat.rs:36 imports `post as post_route`, which auth_matrix's parser (methods_in, line ~280) does not read (\"no method read\"); use axum::routing::post(...) at chat.rs:~399. Reviewer confirmed: PLAN-GAP: CONFIRMED.\nre-queued after plan fix D-6575: D-6575 merged (#1788): route stays out of app/**/src until T801; auth_matrix conflict resolved",
+   "last_failure": "PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs\ntests/security/tests/auth_matrix.rs:~649 (td_sec_01) treats every `.route(` in app/**/src as served and demands a `yes` row in docs/architecture.md section 13 for POST /request/photos; app/server/tests/route_wiring.rs:12-13 (D-6036) forbids a `yes` row for a route not mounted in build_router, and T996 must keep the row `| POST | /request/photos | site | T801 |` with the route unmounted. T996 does not own auth_matrix.rs (owned by T088, T231, T302, T308, T348, T489, T766). Smallest plan change: T996 also owns auth_matrix.rs so a probed path whose section 13 row names a queued task passes td_sec_01. Secondary, fixable in owned files: chat.rs:36 imports `post as post_route`, which auth_matrix's parser (methods_in, line ~280) does not read (\"no method read\"); use axum::routing::post(...) at chat.rs:~399. Reviewer confirmed: PLAN-GAP: CONFIRMED.\nre-queued after plan fix D-6575: D-6575 merged (#1788): route stays out of app/**/src until T801; auth_matrix conflict resolved\nre-queued after plan fix D-6602: D-6602 merged (#1799): upload test router lives in tests/integration; no .route( under app/",
    "runner_closed_prs": [
     1780
    ],
-   "reason": "E2e: failure; Ally: failure\nAlly failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing)\n    + ]\n      13 |   expect(ROUTES.length).toBeGreaterThan(0);\n      14 |   const missing = ROUTES.filter((route) => !PAGE_STATES.some((state) => state.route === route));\n    > 15 |   expect(missing, \"routes with no entry in PAGE_STATES\").toEqual([]);\n         |                                                          ^\n      16 | });\n      17 |\n      18 | for (const state of STATES_TO_CHECK) {\n        at /home/runner/work/askhava/askhava/tests/a11y/axe_all_pages.spec.ts:15:58\n    Error Context: test-results/a11y/axe_all_pages-A11Y-002-eve-0bf54-route-table-has-page-states-main/error-context.md\n  1 failed\n    [main] \u203a tests/a11y/axe_all_pages.spec.ts:12:1 \u203a A11Y-002: every GET route in the route table has page states \n  1 did not run\n  1611 passed (10.3m)\n##[error]Process completed with exit code 1.\nE2e failed at step: The journeys (npx playwright test tests/e2e)\n  \u2718  153 [main] \u203a tests/e2e/site_speed.spec.ts:210:1 \u203a WEB-030: every .route( call of the site router is read, the home page among them; planted unread calls fail (11ms)\n##[error]  1) [main] \u203a tests/e2e/site_speed.spec.ts:210:1 \u203a WEB-030: every .route( call of the site router is read, the home page among them; planted unread calls fail ",
+   "reason": null,
    "requeues": [
     {
      "at": "2026-12-04T13:13:59Z",
@@ -144498,6 +144498,19 @@
      "plan_head": "91f3109e67645330402d269aa3d9158baf348a7d",
      "plan_then": "91eac4e64c3bd4b8107994b81c1dca7713c62c7dc789959b42f8e5a1b4260b7c",
      "plan_now": "48a8b93386504c1a63bea75285b8e2e5ce7157cb67905046e60b93a05c20a231"
+    },
+    {
+     "at": "2026-12-04T16:43:01Z",
+     "reason": "D-6602 merged (#1799): upload test router lives in tests/integration; no .route( under app/",
+     "by": "manual-e7f9284180d6",
+     "was": "E2e: failure; Ally: failure\nAlly failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing)\n    + ]\n      13 |   expect(ROUTES.length).toBeGreaterThan(0);\n      14 |   const missing = ROUTES.filter((route) => !PAGE_STATES.some((state) => state.route === route));\n    > 15 |   expect(missing, \"routes with no entry in PAGE_STATES\").toEqual([]);\n         |                                                          ^\n      16 | });\n      17 |\n      18 | for (const state of STATES_TO_CHECK) {\n        at /home/runner/work/askhava/askhava/tests/a11y/axe_all_pages.spec.ts:15:58\n    Error Context: test-results/a11y/axe_all_pages-A11Y-002-eve-0bf54-route-table-has-page-states-main/error-context.md\n  1 failed\n    [main] \u203a tests/a11y/axe_all_pages.spec.ts:12:1 \u203a A11Y-002: every GET route in the route table has page states \n  1 did not run\n  1611 passed (10.3m)\n##[error]Process completed with exit code 1.\nE2e failed at step: The journeys (npx playwright test tests/e2e)\n  \u2718  153 [main] \u203a tests/e2e/site_speed.spec.ts:210:1 \u203a WEB-030: every .route( call of the site router is read, the home page among them; planted unread calls fail (11ms)\n##[error]  1) [main] \u203a tests/e2e/site_speed.spec.ts:210:1 \u203a WEB-030: every .route( call of the site router is read, the home page among them; planted unread calls fail ",
+     "attempts": 3,
+     "plan_fix": "D-6602",
+     "plan_since": "2026-12-04T14:00:14Z",
+     "plan_base": "130bb3deb590791ebed2b27b12729c38a4889f5c",
+     "plan_head": "1c375262fbd7b208f04434b76581433ed9f0aeb2",
+     "plan_then": "48a8b93386504c1a63bea75285b8e2e5ce7157cb67905046e60b93a05c20a231",
+     "plan_now": "58af4f183e0a0f8a4d54466a564554a0971e016dc4be71e2965e682f92db849f"
     }
    ],
    "wip_used": true,
@@ -154693,7 +154706,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T16:42:53Z",
+ "updated_at": "2026-12-04T16:43:03Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -154791,8 +154804,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "2f1891eb03670d1b59067c281b7b373e3fe4a22b",
- "starter": "actions",
+ "runner_sha": "1c375262fbd7b208f04434b76581433ed9f0aeb2",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "75094e8899d449b20b847c6ad2ce5b720c543d49",
