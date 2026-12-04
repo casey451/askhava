@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-04T12:10:31Z by runner e088572b6325 (actions).
+Updated 2026-12-04T12:11:28Z by runner e088572b6325 (actions).
 
 **Building: T894 in progress since 11:51Z; 778 of 926 done; week 5% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 778 of 926 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T894 claimed 11:51Z, lease until 14:54Z; lane 2: T723 claimed 10:17Z, lease until 14:31Z; lane 3: T993 claimed 12:03Z, lease until 15:03Z
+- **Lane:** lane 1: T894 claimed 11:51Z, lease until 14:54Z; lane 3: T993 claimed 12:03Z, lease until 15:03Z
 - **Week:** 5% used, 181.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 12:04Z, 5 min before this update
+- **Last run:** 12:04Z, 6 min before this update
 - **Keeper:** last ran 11:41Z, next wake 12:01Z
 
 ## Needs attention
@@ -21,6 +21,7 @@ tests/security/tests/auth_matrix.rs:~649 (td_sec_01) treats every `.route(` in a
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T723 | intake: a job type still unsure after "Which fits best?" get | MERGE_PENDING | 1 | 113 min | 12:10Z |  |
 | T996 | server and site: the guarded step-9 photo upload route on th | BLOCKED | 2 | 5 min | 11:38Z | PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs / tests/security/tests/auth_matrix.rs:~649 (td_sec_01)  |
 | T899 | intake: an age stop holds even when the request already clos | done | 5 | 60 min | 11:14Z | review_missing on 4905a37c120b (D-3728): not proven reviewed or worker-made / (b) 7f6c989b27a1 T899: D-6540 describes TD |
 | T993 | privacy and intake: carrier picture text fetches, then reval | check_failed | 1 | 2 h 19 min | 10:36Z | Ci: failure; Coverage: failure; Lint and slow tests: failure / Coverage failed at step: Branch coverage (cargo llvm-cov  |
@@ -88,8 +89,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T894 (lease until 2026-12-04T14:54:30Z)
-- lane 2: T723 (lease until 2026-12-04T14:31:30Z)
 - lane 3: T993 (lease until 2026-12-04T15:03:49Z)
 
 ## Last usage reading
-- {"task": "T996", "at": "2026-12-04T11:38:30Z", "cache_creation_input_tokens": 57216, "cache_read_input_tokens": 669573, "input_tokens": 45, "output_tokens": 10173}
+- {"task": "T723", "at": "2026-12-04T12:10:27Z", "cache_creation_input_tokens": 258370, "output_tokens": 61162, "input_tokens": 234, "cache_read_input_tokens": 7162110}
