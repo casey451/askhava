@@ -25,8 +25,8 @@ use askhava_core::api::{
     Claimed, ClientIpPolicy, Guarded, MIGRATOR, ManualClock, Settings, SystemClock, WorkerId, claim,
 };
 use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{Answer, TextIn, on_opt_out, receive_text, record_answer};
-use askhava_jobs::api::{JobStatus, TEXT_KIND, create, move_to, record_job_facts};
+use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, on_opt_out, receive_text};
+use askhava_jobs::api::{JobStatus, TEXT_KIND, move_to, record_job_facts};
 use askhava_licensing::api::{
     ClassMap, DailyCheck, Holder, Job, LicenseKind, arizona_day, check_license, import_roc_list,
 };
@@ -381,8 +381,9 @@ async fn signed_in(pool: &PgPool, to: SignInAddress) -> CookieJar {
     CookieJar::from_headers(&headers)
 }
 
-/// Her contact and request naming `job` (fake data); returns her contact.
-async fn her_request(pool: &PgPool, job: Uuid) -> Uuid {
+/// Her contact and request with its AC job opened by `begin_job` (so linked by
+/// `intake.request_job`, D-5553; fake data); returns `(contact, job)`.
+async fn her_request(pool: &PgPool) -> (Uuid, Uuid) {
     let mut db = pool.acquire().await.expect("db");
     let new = NewContact {
         name: Some(SecretString::from("Dana Testperson")),
@@ -413,16 +414,17 @@ async fn her_request(pool: &PgPool, job: Uuid) -> Uuid {
     let secret = SecretString::from(ID_SECRET);
     let handled = receive_text(&mut db, &secret, &text, IntakeSettings::default()).await;
     let conversation = handled.expect("request").conversation.expect("open");
-    let code = job.simple().to_string();
-    let answer = Answer {
+    let start = JobStart {
         conversation,
-        question: "job.hvac.p0",
-        options: Some(&[(code.as_str(), "fakejob")]),
-        words: "fakejob",
-        reply: (Uuid::new_v4(), now()),
+        words: "my ac is out",
+        emergency: false,
+        trade: "hvac",
+        at: now(),
     };
-    record_answer(&mut db, &answer).await.expect("job named");
-    contact
+    let Ok(Opened::Created(job)) = begin_job(&mut db, &start).await else {
+        panic!("a new job");
+    };
+    (contact, job)
 }
 
 fn card(business: Uuid) -> (CardJob, CardBusiness) {
@@ -454,12 +456,10 @@ fn card(business: Uuid) -> (CardJob, CardBusiness) {
     (job, to)
 }
 
-/// A $325 firm quote, so the fee fixed at the pick is $25 (FEE-005).
-async fn quoted(pool: &PgPool, business: Uuid) -> Uuid {
+/// Her `job` opened with a $325 firm quote by `business`, so the fee fixed at the pick is $25
+/// (FEE-005).
+async fn quoted(pool: &PgPool, (business, job): (Uuid, Uuid)) {
     let mut db = pool.acquire().await.expect("db");
-    let job = create(&mut db, now(), false, Actor::System)
-        .await
-        .expect("job");
     askhava_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
@@ -497,7 +497,6 @@ async fn quoted(pool: &PgPool, business: Uuid) -> Uuid {
     let quote = parse_quote(form, &rules).expect("quote");
     let saved = submit_quote(&mut db, (job, business), &quote, now()).await;
     assert_eq!(saved.expect("saved"), Submitted::Saved);
-    job
 }
 
 /// A business, its owner signed in, a quoted job and her page pick, with the card authorization
@@ -571,8 +570,8 @@ async fn picked(pool: &PgPool, signup: bool) -> Picked {
     let owner = owner.expect("owner");
     eligible(&mut db, business, now()).await;
     drop(db);
-    let job = quoted(pool, business).await;
-    let contact = her_request(pool, job).await;
+    let (contact, job) = her_request(pool).await;
+    quoted(pool, (business, job)).await;
     let mut tx = pool.begin().await.expect("tx");
     let made = page_pick(&mut tx, (job, false), 1, Actor::System, now()).await;
     tx.commit().await.expect("commit");

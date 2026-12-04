@@ -23,10 +23,10 @@ use askhava_core::api::{
 };
 use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
 use askhava_intake::api::{
-    ADDRESS_IN_KIND, Answer, TextIn, ZipStep, answer_zip, receive_text, record_answer,
+    ADDRESS_IN_KIND, JobStart, Opened, TextIn, ZipStep, answer_zip, begin_job, receive_text,
     run_address_needed, take_name_address,
 };
-use askhava_jobs::api::{JobStatus, create, current, move_to, record_job_facts};
+use askhava_jobs::api::{JobStatus, current, move_to, record_job_facts};
 use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
 use askhava_ops::api::{
     Actor, NewAlert, Severity, acknowledge_alert, check_safe_mode, raise_alert, record_push,
@@ -187,15 +187,13 @@ fn quote() -> Quote {
     parse_quote(form, &rules).expect("quote")
 }
 
-/// A business with its owner and its quoted emergency job (Quotes ready): `(business, job)`.
-async fn emergency_job(pool: &PgPool) -> (Uuid, Uuid) {
+/// A business with its owner, her emergency `job` quoted by it (Quotes ready): the business.
+async fn emergency_job(pool: &PgPool, job: Uuid) -> Uuid {
     let mut db = pool.acquire().await.expect("db");
     let business = askhava_businesses::api::create(&mut db, false, now()).await;
     let business = business.expect("business");
     let owner = add_owner(&mut db, business, Uuid::new_v4(), now()).await;
     owner.expect("owner");
-    let job = create(&mut db, now(), true, Actor::System).await;
-    let job = job.expect("job");
     askhava_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
@@ -212,7 +210,7 @@ async fn emergency_job(pool: &PgPool) -> (Uuid, Uuid) {
     assert_eq!(sent.expect("cards").len(), 1);
     let saved = submit_quote(&mut db, (job, business), &quote(), now()).await;
     assert_eq!(saved.expect("quote"), Submitted::Saved);
-    (business, job)
+    business
 }
 
 fn text(contact: Uuid, words: &str, n: u128) -> TextIn<'_> {
@@ -231,8 +229,9 @@ fn text(contact: Uuid, words: &str, n: u128) -> TextIn<'_> {
     }
 }
 
-/// Her request (a contact holding only her fake phone) naming `job`, with her ZIP: the request.
-async fn her_request(pool: &PgPool, job: Uuid) -> Uuid {
+/// Her request (a contact holding only her fake phone) with its emergency AC job opened by
+/// `begin_job` (so linked by `intake.request_job`, D-5553), with her ZIP: `(request, job)`.
+async fn her_request(pool: &PgPool) -> (Uuid, Uuid) {
     let mut db = pool.acquire().await.expect("db");
     let new = NewContact {
         phone: Some(SecretString::from("+19285550192")),
@@ -244,25 +243,27 @@ async fn her_request(pool: &PgPool, job: Uuid) -> Uuid {
     let first = text(contact, "my AC is out", 0);
     let handled = receive_text(&mut db, &id_secret(), &first, settings).await;
     let conversation = handled.expect("request").conversation.expect("open");
-    let code = job.simple().to_string();
-    let answer = Answer {
+    let start = JobStart {
         conversation,
-        question: "job.hvac.p0",
-        options: Some(&[(code.as_str(), "fakejob")]),
-        words: "fakejob",
-        reply: (Uuid::from_u128(0x707f00), now()),
+        words: "my AC is out",
+        emergency: true,
+        trade: "hvac",
+        at: now(),
     };
-    record_answer(&mut db, &answer).await.expect("job named");
+    let Ok(Opened::Created(job)) = begin_job(&mut db, &start).await else {
+        panic!("a new job");
+    };
     let zip = text(contact, "86403", 1);
     let step = answer_zip(&mut db, &id_secret(), (&zip, conversation), settings).await;
     assert!(matches!(step.expect("zip"), ZipStep::Stored(_)));
-    conversation
+    (conversation, job)
 }
 
-/// An emergency job, her request and her page pick: `(business, job, conversation, pick)`.
+/// Her request and its emergency job, quoted, and her page pick:
+/// `(business, job, conversation, pick)`.
 async fn emergency_pick(pool: &PgPool) -> (Uuid, Uuid, Uuid, Uuid) {
-    let (business, job) = emergency_job(pool).await;
-    let conversation = her_request(pool, job).await;
+    let (conversation, job) = her_request(pool).await;
+    let business = emergency_job(pool, job).await;
     let mut tx = pool.begin().await.expect("tx");
     let picked = page_pick(&mut tx, (job, false), 1, Actor::System, now()).await;
     tx.commit().await.expect("commit");

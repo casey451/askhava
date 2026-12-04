@@ -26,8 +26,8 @@ use askhava_core::api::{
     Claimed, ClientIpPolicy, Guarded, MIGRATOR, ManualClock, Settings, WorkerId, claim,
 };
 use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{Answer, TextIn, receive_text, record_answer};
-use askhava_jobs::api::{JobStatus, create, job_number, move_to, record_job_facts};
+use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
+use askhava_jobs::api::{JobStatus, job_number, move_to, record_job_facts};
 use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
 use askhava_ops::api::Actor;
 use askhava_payments::api::{
@@ -132,9 +132,10 @@ async fn restarted(pool: &PgPool) -> PgPool {
         .expect("pool")
 }
 
-/// The homeowner's contact in the vault and her request naming each of `jobs`, through
-/// `privacy` and `intake`; returns the contact.
-async fn her_request(pool: &PgPool, jobs: &[Uuid]) -> Uuid {
+/// The homeowner's contact in the vault and her request with one job per `(trade, emergency)`
+/// in `trades`, each opened by `begin_job` (so linked by `intake.request_job`, D-5553), through
+/// `privacy` and `intake`; returns the jobs in order.
+async fn her_request(pool: &PgPool, trades: &[(&str, bool)]) -> Vec<Uuid> {
     let mut db = pool.acquire().await.expect("db");
     let new = NewContact {
         name: Some(SecretString::from(NAME)),
@@ -164,19 +165,21 @@ async fn her_request(pool: &PgPool, jobs: &[Uuid]) -> Uuid {
         .await
         .expect("request");
     let conversation = handled.conversation.expect("open request");
-    for (n, job) in jobs.iter().enumerate() {
-        let code = job.simple().to_string();
-        let question = format!("job.plumbing.p{n}");
-        let answer = Answer {
+    let mut jobs = Vec::new();
+    for &(trade, emergency) in trades {
+        let start = JobStart {
             conversation,
-            question: &question,
-            options: Some(&[(code.as_str(), "fakejob")]),
-            words: "fakejob",
-            reply: (Uuid::from_u128(0x254e10 + n as u128), now()),
+            words: "my sink leaks",
+            emergency,
+            trade,
+            at: now(),
         };
-        record_answer(&mut db, &answer).await.expect("job named");
+        let Ok(Opened::Created(job)) = begin_job(&mut db, &start).await else {
+            panic!("a new job");
+        };
+        jobs.push(job);
     }
-    contact
+    jobs
 }
 
 /// A business through `businesses` (pending; matching reads the in-memory record below).
@@ -246,17 +249,9 @@ fn quote() -> Quote {
     parse_quote(form, &rules).expect("quote")
 }
 
-/// A job, opened, carded to `quoters` and quoted by each in turn, so it is in Quotes ready.
-async fn quoted_job(pool: &PgPool, quoters: &[Uuid]) -> Uuid {
-    quoted_job_of(pool, quoters, false).await
-}
-
-/// [`quoted_job`], an emergency job when `emergency` (INT-029).
-async fn quoted_job_of(pool: &PgPool, quoters: &[Uuid], emergency: bool) -> Uuid {
+/// Her `job`, opened, carded to `quoters` and quoted by each in turn, so it is in Quotes ready.
+async fn quoted_job(pool: &PgPool, job: Uuid, quoters: &[Uuid]) {
     let mut db = pool.acquire().await.expect("db");
-    let job = create(&mut db, now(), emergency, Actor::System)
-        .await
-        .expect("job");
     askhava_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
@@ -274,7 +269,6 @@ async fn quoted_job_of(pool: &PgPool, quoters: &[Uuid], emergency: bool) -> Uuid
         let saved = submit_quote(&mut db, (job, *business), &quote(), now()).await;
         assert_eq!(saved.expect("quote"), Submitted::Saved);
     }
-    job
 }
 
 fn map() -> &'static ClassMap {
@@ -292,13 +286,13 @@ async fn page_picked(pool: &PgPool, job: Uuid, n: usize) -> Uuid {
     }
 }
 
-/// One business, its owner, a quoted job, her request naming it and her page pick:
+/// One business, its owner, her request and its quoted plumbing job, and her page pick:
 /// `(business, owner, job, pick)`.
 async fn picked(pool: &PgPool) -> (Uuid, Uuid, Uuid, Uuid) {
     let business = new_business(pool).await;
     let person = owner(pool, business).await;
-    let job = quoted_job(pool, &[business]).await;
-    her_request(pool, &[job]).await;
+    let job = her_request(pool, &[("plumbing", false)]).await[0];
+    quoted_job(pool, job, &[business]).await;
     let pick = page_picked(pool, job, 1).await;
     (business, person, job, pick)
 }
@@ -584,9 +578,10 @@ async fn td_pick_50_a_zero_fee_releases_free_and_a_cancelled_pick_nothing(pool: 
         new_business(&pool).await,
     );
     let person = owner(&pool, business).await;
-    let job = quoted_job(&pool, &[business]).await;
-    let replaced_job = quoted_job(&pool, &[one, two]).await;
-    her_request(&pool, &[job, replaced_job]).await;
+    let jobs = her_request(&pool, &[("plumbing", false), ("hvac", false)]).await;
+    let (job, replaced_job) = (jobs[0], jobs[1]);
+    quoted_job(&pool, job, &[business]).await;
+    quoted_job(&pool, replaced_job, &[one, two]).await;
     let pick = page_picked(&pool, job, 1).await;
     zero_fee(&pool, (business, job)).await;
     let gone = page_picked(&pool, replaced_job, 1).await;
@@ -702,8 +697,8 @@ async fn held_masked(pool: &PgPool) -> (sqlx::Transaction<'static, sqlx::Postgre
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_pick_50_an_error_before_the_claim_leaves_the_line_retry_unspent(pool: PgPool) {
     let business = new_business(&pool).await;
-    let job = quoted_job_of(&pool, &[business], true).await;
-    her_request(&pool, &[job]).await;
+    let job = her_request(&pool, &[("plumbing", true)]).await[0];
+    quoted_job(&pool, job, &[business]).await;
     let pick = page_picked(&pool, job, 1).await;
     zero_fee(&pool, (business, job)).await;
     let cleared = cleared_free(&pool, pick, (business, job)).await;
