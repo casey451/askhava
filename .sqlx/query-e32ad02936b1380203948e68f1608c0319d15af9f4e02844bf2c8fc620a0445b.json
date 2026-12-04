@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT job_id AS \"job!\" FROM intake.request_job WHERE conversation_id = $1\n           UNION SELECT job_id AS \"job!\" FROM intake.conversation WHERE id = $1 AND job_id IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "job!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "e32ad02936b1380203948e68f1608c0319d15af9f4e02844bf2c8fc620a0445b"
+}
