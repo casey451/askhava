@@ -387,7 +387,7 @@ fn taken_of(code: &str) -> PhotoTaken {
 }
 
 /// The trade of the request's `job` (its `job.<trade>.<property>` link row).
-async fn job_trade(
+pub(crate) async fn job_trade(
     db: &mut PgConnection,
     (conversation, job): (Uuid, Uuid),
 ) -> Result<Option<String>, IntakeError> {

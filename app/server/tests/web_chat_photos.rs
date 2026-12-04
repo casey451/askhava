@@ -11,10 +11,10 @@ use std::sync::{
 use askhava_core::api::{Claimed, MIGRATOR};
 use askhava_intake::api::rules::{Inbound, Settings};
 use askhava_intake::api::{
-    ChatError, ChatSettings, Checked, CodeStep, JobStart, Opened, PHOTO_REASK_TEMPLATE,
-    PICTURE_TEXT_KIND, PhotoText, PictureKeys, PictureSource, TextIn, begin_job, check_code,
-    may_text_request, note_picture_text, photo_text, picture_payload, receive_text,
-    run_picture_text_at, send_code, start_chat,
+    ChatError, ChatSettings, Checked, CodeStep, JobStart, Opened, PHOTO_ASK_TEMPLATE,
+    PHOTO_REASK_TEMPLATE, PICTURE_TEXT_KIND, PhotoText, PictureKeys, PictureSource, TextIn,
+    begin_job, check_code, may_text_request, note_picture_text, photo_text, picture_payload,
+    receive_text, run_picture_text_at, send_code, start_chat,
 };
 use askhava_messaging::api::Language;
 use askhava_privacy::api::{MediaState, PhotoError, PhotoTaken, PictureText, Vault, job_photos};
@@ -902,4 +902,32 @@ async fn held_photo_turn_leads_with_warning_and_writes_nothing(pool: PgPool) {
         (after.0, after.1, after.2, after.3),
         (before.0, before.1, before.2, before.3)
     );
+}
+
+/// D-6545: after the one re-ask a refused upload re-shows the branded page photo ask, keyed
+/// `photo_ask`, with no new words and no preview.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn left_off_upload_reshows_branded_page_ask(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (_, request, job) = step_nine(&mut db).await;
+    let up = test_upload();
+    let mut replies = Vec::new();
+    for _ in 0..2 {
+        let post = PagePhotoPost {
+            request,
+            job,
+            message: Uuid::new_v4(),
+            photo: Uuid::nil(),
+        };
+        let small = PagePhotoAction::Upload(png(100, 100));
+        let page = turn(&mut db, KEY, post, small, &up).await.expect("turn");
+        assert!(page.photo.expect("form").path.is_empty());
+        replies.push(page.replies.last().expect("reply").clone());
+    }
+    let opening = format!("{}: ", askhava_core::api::brand().short_name());
+    assert_eq!(replies[0].template, PHOTO_REASK_TEMPLATE);
+    assert_eq!(replies[1].template, PHOTO_ASK_TEMPLATE);
+    assert!(replies[1].body.starts_with(&opening), "{}", replies[1].body);
+    assert!(replies[1].body.contains("No photo is fine too."));
+    assert!(!replies[1].body.contains("couldn't"));
 }

@@ -489,3 +489,4 @@
 
 - [INT-044 CON-021 TXT-034] (task 859) Photo replies and carrier media admission require SMS consent for the exact request; carrier drive rechecks its request and job under the homeowner and request locks.
 - [INT-044 TXT-034] (task 859) Page photo asks use separate English and Spanish copy with no carrier or portal link.
+- [INT-044] (task 859) A page upload left off after the one re-ask (or refused, too many pixels) re-shows the branded page photo ask, keyed `photo_ask`; no new copy (D-6545).

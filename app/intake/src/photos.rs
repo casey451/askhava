@@ -852,7 +852,7 @@ pub(crate) async fn picture_request(
 }
 
 /// INT-044, TXT-034 (D-6520): the page-only photo ask, with no carrier or portal link.
-fn page_photo_body(about: &PhotoJob<'_>, language: Language) -> (&'static str, String) {
+pub(crate) fn page_photo_body(about: &PhotoJob<'_>, language: Language) -> (&'static str, String) {
     let spanish = about.spanish_on && language == Language::Es;
     let (opening, template, asks) = if spanish {
         (

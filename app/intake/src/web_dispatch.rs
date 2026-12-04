@@ -442,7 +442,8 @@ async fn mark_uploaded(
     Ok(())
 }
 
-/// INT-044: preserve the cleaner's refusal/reask notices without issuing a preview link.
+/// INT-044: preserve the cleaner's re-ask and HEIC notices without issuing a preview link; a
+/// photo left off re-shows the page photo ask (D-6520 words, no new copy, D-6545).
 async fn rejected_photo(
     db: &mut PgConnection,
     post: PagePhotoPost,
@@ -465,15 +466,17 @@ async fn rejected_photo(
             language,
             settings.spanish_conversations_on,
         ),
-        _ => (
-            PHOTO_ASK_TEMPLATE,
-            if settings.spanish_conversations_on && language == Language::Es {
-                "No pudimos usar esa foto. Puede continuar sin ella."
-            } else {
-                "We couldn't use that photo. You can go on without it."
-            }
-            .to_owned(),
-        ),
+        _ => {
+            let trade = crate::picture_text::job_trade(db, (post.request, post.job))
+                .await?
+                .ok_or(IntakeError::UnknownRequest)?;
+            let about = photos::PhotoJob {
+                trade: &trade,
+                job: post.job,
+                spanish_on: settings.spanish_conversations_on,
+            };
+            photos::page_photo_body(&about, language)
+        }
     };
     Ok((
         PagePhoto {
