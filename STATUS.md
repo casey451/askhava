@@ -1,29 +1,30 @@
 # Ask Hava build status
 
-Updated 2026-12-04T15:24:17Z by runner 1383d62ec03f (actions).
+Updated 2026-12-04T15:24:35Z by runner 5ba6b55efa8d (actions).
 
-**Building: T996 in progress since 14:00Z; 781 of 929 done; week 7% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 15:22Z; 781 of 929 done; week 7% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 781 of 929 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T996 claimed 14:00Z, lease until 17:43Z
+- **Lane:** idle since 15:22Z (no task in progress)
 - **Week:** 7% used, 179.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 15:22Z, 1 min before this update
 - **Keeper:** last ran 14:59Z, next wake 17:45Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 21 problem(s) on tasks still to run (+402 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 24 problem(s) on tasks still to run (+402 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T996 | server and site: the guarded step-9 photo upload route on th | MERGE_PENDING | 3 | 82 min | 15:22Z | PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs / tests/security/tests/auth_matrix.rs:~649 (td_sec_01)  |
 | T999 | test: server fixtures open a job through begin_job so it is  | MERGE_PENDING | 1 | 57 min | 15:21Z |  |
 | T998 | test: the remaining job-unsure vectors (two-job precedence,  | done | 1 | 36 min | 14:46Z |  |
 | T993 | privacy and intake: carrier picture text fetches, then reval | done | 2 | 82 min | 13:26Z | Ci: failure; Coverage: failure; Lint and slow tests: failure / Coverage failed at step: Branch coverage (cargo llvm-cov  |
 | T894 | intake: job texts and quote updates find a job's request onl | BLOCKED | 1 | 32 min | 12:24Z | PLAN GAP: outside ownership: tests/integration/tests/accepted_quote_email.rs, tests/integration/tests/connect_moves.rs,  |
 | T723 | intake: a job type still unsure after "Which fits best?" get | done | 1 | 113 min | 12:10Z |  |
-| T996 | server and site: the guarded step-9 photo upload route on th | BLOCKED | 2 | 5 min | 11:38Z | PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs / tests/security/tests/auth_matrix.rs:~649 (td_sec_01)  |
+| T996 | server and site: the guarded step-9 photo upload route on th | BLOCKED | 2 | 5 min | 11:38Z |  |
 | T899 | intake: an age stop holds even when the request already clos | done | 5 | 60 min | 11:14Z | review_missing on 4905a37c120b (D-3728): not proven reviewed or worker-made / (b) 7f6c989b27a1 T899: D-6540 describes TD |
 | T993 | privacy and intake: carrier picture text fetches, then reval | check_failed | 1 | 2 h 19 min | 10:36Z |  |
 | T875 | intake: the card, the raw-address path and LIST on the page | done | 2 | 57 min | 09:04Z | Reviewer 2 on head c7cdade960a1d6c263bef6ba6d00da1ae404d3a8: FINDINGS. Test-coverage (compliance/licensing), app/intake/ |
@@ -45,7 +46,7 @@ Updated 2026-12-04T15:24:17Z by runner 1383d62ec03f (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 437 of 736 (59.4%) · partial 290 · unstarted 9
-**Tasks merged (throughput only):** 781 of 929
+**Tasks merged (throughput only):** 781 of 927
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -88,7 +89,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T996 (lease until 2026-12-04T17:43:32Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T999", "at": "2026-12-04T15:21:35Z", "output_tokens": 34595, "input_tokens": 133, "cache_read_input_tokens": 4301080, "cache_creation_input_tokens": 157485}
+- {"task": "T996", "at": "2026-12-04T15:22:14Z", "output_tokens": 25483, "cache_read_input_tokens": 3440255, "cache_creation_input_tokens": 147639, "input_tokens": 115}
