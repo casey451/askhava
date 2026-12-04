@@ -1,0 +1,1086 @@
+diff --git a/app/intake/src/order_dispatch.rs b/app/intake/src/order_dispatch.rs
+index 8f052c1..7286554 100644
+--- a/app/intake/src/order_dispatch.rs
++++ b/app/intake/src/order_dispatch.rs
+@@ -87,7 +87,9 @@
+ //! A ZIP reply, a trade answer, a "Which fits best?" reply, ALSO or SPLIT is never kept as words
+ //! (INT-049). No words or ZIP are logged.
+ 
+-use askhava_jobs::api::create;
++use askhava_catalog::api::category;
++use askhava_core::api::{NewTask, arizona, enqueue as enqueue_task};
++use askhava_jobs::api::{create, job_number};
+ use askhava_messaging::api::Language;
+ use askhava_ops::api::Actor;
+ use askhava_quotes::api::{
+@@ -97,6 +99,7 @@ use askhava_quotes::api::{
+ use jiff::{SignedDuration, Timestamp};
+ use jiff_sqlx::ToSqlx;
+ use secrecy::SecretString;
++use serde_json::json;
+ use sqlx::{Connection, PgConnection};
+ use sqlx::types::Uuid;
+ 
+@@ -110,7 +113,7 @@ use crate::emergency::{Hazard, Urgency};
+ use crate::handlers::{PageReply, page_reply, queue_body, schedule_no_reply};
+ use crate::matching::{
+     Candidates, FitStep, KeywordReading, Reading, candidates, keyword_reading, starts_second,
+-    stored_job_types_of, trade_label,
++    job_types_of, stored_job_types_of, trade_label,
+ };
+ use crate::models::{self, IntakeError, Warned};
+ use crate::order::{
+@@ -122,7 +125,7 @@ use crate::question_bank::starts_now;
+ use crate::refusal_inputs::move_states;
+ use crate::replies::quote_link;
+ use crate::routing::{
+-    Outcome, Request, Routing, SPLIT_TEMPLATE, apply, apply_for_page, is_split_reply, route,
++    NOT_COVERED_KIND, Outcome, Request, Routing, SPLIT_TEMPLATE, apply, apply_for_page, is_split_reply, route,
+     tell_coverage, tell_coverage_for_page, trade_is_open,
+ };
+ use crate::routing_confidence::after_fit;
+@@ -167,6 +170,9 @@ const CARD_SHOWN: &str = "shown.";
+ /// The step-marker question prefix of one stored (trade, job type) pair, `job_type.<trade>`, its
+ /// choice the folded label (D-4602, D-4618).
+ const JOB_TYPE: &str = "job_type.";
++/// INT-040: the clarification wait is separate from the historical confidence marker.
++const JOB_UNSURE: &str = "job_unsure";
++const WAITING: &str = "waiting";
+ /// The step marker of "Which fits best?": `asked` at each asking, then `chosen` or `kept`.
+ const WHICH_FITS: &str = "which_fits";
+ /// The step marker written at each asking of `trade_ask`.
+@@ -701,6 +707,9 @@ async fn step_answer(
+     if let Some(texts) = second_job(tx, secret, request, place, settings).await? {
+         return Ok(texts);
+     }
++    if let Some(texts) = secondary_answer(tx, &TextSink(secret), request, place, settings).await? {
++        return Ok(texts);
++    }
+     Ok(match (place.zip_asked, place.town.as_deref()) {
+         (_, Some(town)) if !place.told => {
+             let reached = (town, place.zip.as_deref());
+@@ -712,6 +721,29 @@ async fn step_answer(
+     })
+ }
+ 
++/// T723: earlier job's address and card questions have priority over a second job's wait.
++async fn secondary_answer<S: Seam>(
++    tx: &mut PgConnection, sink: &S, request: (&TextIn<'_>, Uuid), place: &Place,
++    settings: Settings,
++) -> Result<Option<Vec<S::Out>>, IntakeError> {
++    let (msg, id) = request;
++    let (Some(first), Some(second), Some(town)) = (place.job, place.trades.get(1), place.town.as_deref()) else { return Ok(None); };
++    if !place.told || !place.job_trades.contains(second) || !waits(tx, id, second).await? {
++        return Ok(None);
++    }
++    if models::latest_answer(tx, id, ADDRESS_CONTACT).await?.is_none() { return Ok(None); }
++    let state = models::latest_answer(tx, id, &card_question(first)).await?;
++    if state.as_deref().is_some_and(|s| s == CARD_EDIT || s.starts_with(CARD_SHOWN)) { return Ok(None); }
++    if state.is_none() && !models::release_state(tx, id).await?.emergency { return Ok(None); }
++    let Some(pairs) = clarify(second, msg.inbound.words) else { return Ok(Some(Vec::new())); };
++    let Some(job) = models::request_jobs(tx, id).await?.into_iter().find(|j| *j != first) else { return Ok(None); };
++    replace_pairs(tx, id, second, &pairs, msg.received_at).await?;
++    let words = kept_words(tx, job).await?;
++    let reached = (town, place.zip.as_deref());
++    let told = (second.as_str(), job, (words.as_str(), pairs.as_slice()));
++    tell(tx, sink, request, told, (reached, settings, false)).await.map(Some)
++}
++
+ /// INT-037, D-361, D-4441: whether this reply answered an open INT-037 question (its
+ /// `emergency_beep` answer row, written by `service::clear_reply`, carries the reply's inbox ID).
+ async fn answered_beep(
+@@ -1008,10 +1040,16 @@ async fn trade_check<S: Seam>(
+         },
+     };
+     let request = (msg, conversation);
+-    let pairs = match fit_turn(tx, sink, request, &trade, settings).await? {
++    let pairs = if waits(tx, conversation, &trade).await? {
++        let Some(pairs) = clarify(&trade, msg.inbound.words) else {
++            return Ok(Vec::new());
++        };
++        replace_pairs(tx, conversation, &trade, &pairs, at).await?;
++        pairs
++    } else { match fit_turn(tx, sink, request, &trade, settings).await? {
+         Fit::Asked(queued) => return Ok(vec![queued]),
+         Fit::Go(pairs) => pairs,
+-    };
++    }};
+     let told = (trade.as_str(), job, (words.as_str(), &pairs[..]));
+     let mut texts = tell(tx, sink, request, told, (reached, settings, true)).await?;
+     let other = place.trades.iter().find(|t| **t != trade);
+@@ -1037,10 +1075,8 @@ async fn tell_also<S: Seam>(
+         return Ok(Vec::new());
+     };
+     let conversation = request.1;
+-    if models::latest_answer(tx, conversation, TRADE_CHECK)
+-        .await?
+-        .is_none()
+-    {
++    if models::latest_answer(tx, conversation, &format!("coverage_done.{second}")).await?.is_some()
++        || waits(tx, conversation, second).await? {
+         return Ok(Vec::new());
+     }
+     let jobs = models::request_jobs(tx, conversation).await?;
+@@ -1167,6 +1203,13 @@ async fn open_question_again<S: Seam>(
+             send_trade_ask(tx, sink, request, settings).await?,
+         ]);
+     };
++    if waits(tx, conversation, trade).await? {
++        let label = trade_label(trade);
++        let body = render(JOB_UNSURE, request_language(tx, conversation).await?,
++            settings.spanish_conversations_on, &[("trade", &label)])
++            .map_err(|_| IntakeError::Template)?.body;
++        return Ok(vec![sink.body(tx, request, JOB_UNSURE, &body).await?]);
++    }
+     let latest = models::latest_answer(tx, conversation, WHICH_FITS).await?;
+     if latest.as_deref() != Some(ASKED) {
+         return Ok(Vec::new());
+@@ -1308,9 +1351,9 @@ async fn fit_turn<S: Seam>(
+         return Ok(Fit::Go(found.job_types));
+     };
+     if mark == CHOSEN {
+-        let mut set = kept.job_types.clone();
+-        set.extend(other_job_pairs(tx, conversation, trade).await?);
+-        write_pairs(tx, conversation, &set, at).await?;
++        replace_pairs(tx, conversation, trade, &kept.job_types, at).await?;
++    } else if mark == "kept_unsure" {
++        mark_unsure(tx, conversation, trade, at).await?;
+     }
+     models::insert_plain(tx, conversation, (WHICH_FITS, mark), at).await?;
+     Ok(Fit::Go(kept.job_types))
+@@ -1389,7 +1432,9 @@ async fn newest_set(
+            FROM intake.intake_answer a WHERE a.conversation_id = $1 AND a.choice IS NOT NULL
+              AND starts_with(a.question_id, $2)
+              AND a.answered_at = (SELECT max(b.answered_at) FROM intake.intake_answer b
+-               WHERE b.conversation_id = $1 AND starts_with(b.question_id, $2))
++               WHERE b.conversation_id = $1 AND b.question_id = a.question_id)
++             AND ($5 OR a.answered_at = (SELECT max(b.answered_at) FROM intake.intake_answer b
++               WHERE b.conversation_id = $1 AND starts_with(b.question_id, $2)))
+              AND EXISTS (SELECT 1 FROM intake.intake_answer r WHERE r.conversation_id = $1
+                AND r.question_id = $3 AND r.choice = substr(a.question_id, 10) AND r.choice <> $4)
+                = $5
+@@ -1400,17 +1445,25 @@ async fn newest_set(
+         trade,
+         other
+     )
+-    .fetch_all(tx)
++    .fetch_all(&mut *tx)
+     .await
+     .map_err(|_| IntakeError::Database)?;
+-    Ok(rows
+-        .into_iter()
+-        .filter_map(|r| {
+-            let labels = stored_job_types_of(&r.trade);
+-            let label = labels.into_iter().find(|l| label_code(l) == r.choice)?;
+-            Some((r.trade, label.to_owned()))
+-        })
+-        .collect())
++    let mut pairs = Vec::new();
++    for r in rows {
++        let known = stored_job_types_of(&r.trade);
++        let label = if let Some(label) = known.into_iter().find(|l| label_code(l) == r.choice) {
++            Some(label.to_owned())
++        } else {
++            catalog_labels(tx, &r.trade).await?.into_iter().find(|l| label_code(l) == r.choice)
++        };
++        if let Some(label) = label {
++            let pair = (r.trade, label);
++            if !pairs.contains(&pair) {
++                pairs.push(pair);
++            }
++        }
++    }
++    Ok(pairs)
+ }
+ 
+ /// D-4602, INT-032: the newest stored set's pairs of the request's other `trade_reading` trade,
+@@ -1431,7 +1484,7 @@ async fn other_job_pairs(
+ /// own reading does not name stands as a reading of it.
+ fn rebuilt(trade: &str, pairs: &[(String, String)]) -> Candidates {
+     let mut kw = KeywordReading::default();
+-    let mut plain = None;
++    let mut plain = Vec::new();
+     for (t, j) in pairs {
+         let own = keyword_reading(j);
+         let same = |p: &&(&str, &str)| p.0 == t && p.1 == j;
+@@ -1443,14 +1496,21 @@ fn rebuilt(trade: &str, pairs: &[(String, String)]) -> Candidates {
+                 kw.boundary.push(p);
+             }
+         } else if t == trade {
+-            plain = Some(j.as_str());
++            plain.push(j.as_str());
+         }
+     }
+     let read = Reading {
+         trade,
+-        job_type: plain,
++        job_type: plain.first().copied(),
+     };
+-    candidates(trade, [read, read], &kw)
++    let mut found = candidates(trade, [read, read], &kw);
++    for label in plain {
++        let pair = (trade.to_owned(), label.to_owned());
++        if !found.job_types.contains(&pair) {
++            found.job_types.push(pair);
++        }
++    }
++    found
+ }
+ 
+ /// D-5606, CARD-001: the pairs a card send uses for `trade`'s job, read by [`final_pairs`] as
+@@ -1476,13 +1536,11 @@ async fn final_pairs(
+ ) -> Result<Vec<(String, String)>, IntakeError> {
+     let pairs = stored_pairs(tx, conversation, trade).await?;
+     let chosen = models::latest_answer(tx, conversation, WHICH_FITS).await?;
+-    if chosen.as_deref() != Some(CHOSEN) {
+-        return Ok(rebuilt(trade, &pairs).job_types);
++    let unsure = models::latest_answer(tx, conversation, &format!("fit_unsure.{trade}")).await?;
++    if !pairs.is_empty() && (chosen.as_deref() == Some(CHOSEN) || unsure.is_some()) {
++        return Ok(pairs);
+     }
+-    if pairs.is_empty() {
+-        return Ok(vec![(trade.to_owned(), format!("{trade}_other"))]);
+-    }
+-    Ok(pairs)
++    Ok(rebuilt(trade, &pairs).job_types)
+ }
+ 
+ /// D-5400, PRIV-008, INT-007: on the ZIP's turn that opens a short first text's `job`, keeps the
+@@ -1554,8 +1612,9 @@ async fn tell<S: Seam>(
+     (trade, job, (words, pairs)): (&str, Uuid, (&str, &[Pair])),
+     ((town, zip), settings, first): ((&str, Option<&str>), Settings, bool),
+ ) -> Result<Vec<S::Out>, IntakeError> {
++    let normalized = expanded_pairs(tx, trade, pairs).await?;
++    let job_types: Vec<&str> = normalized.iter().map(|(_, j)| j.as_str()).collect();
+     let area = [town];
+-    let job_types: Vec<&str> = pairs.iter().map(|(_, j)| j.as_str()).collect();
+     let req = Request {
+         town,
+         area: &area,
+@@ -1575,7 +1634,18 @@ async fn tell<S: Seam>(
+         job_type: None,
+     };
+     let coverage = match (route(&req), first) {
+-        (Outcome::Continue, _) => count(tx, (town, zip), trade, pairs).await?,
++        (Outcome::Continue, _) => {
++            if normalized.as_slice() != pairs {
++                replace_pairs(tx, conversation, trade, &normalized, msg.received_at).await?;
++                mark_unsure(tx, conversation, trade, msg.received_at).await?;
++            }
++            let coverage = count(tx, (town, zip), trade, &normalized).await?;
++            if coverage_waits(tx, &routing, &req, &normalized, (town, zip), &coverage).await? {
++                return unsure_reply(tx, sink, &routing, &req, job).await;
++            }
++            settle_wait(tx, conversation, trade, msg.received_at).await?;
++            coverage
++        }
+         (outcome, true) => {
+             let told = sink.apply(tx, (&req, outcome), &routing).await?;
+             return Ok(told.into_iter().collect());
+@@ -1585,10 +1655,149 @@ async fn tell<S: Seam>(
+     if first {
+         models::insert_plain(tx, conversation, (TRADE_CHECK, "told"), msg.received_at).await?;
+     }
++    let split = matches!(coverage, Coverage::Split);
+     let told = sink.coverage(tx, (&req, coverage, job), &routing).await?;
++    if told.is_some() && !split {
++        models::insert_plain(tx, conversation, (&format!("coverage_done.{trade}"), "told"), msg.received_at).await?;
++    }
+     Ok(told.into_iter().collect())
+ }
+ 
++/// D-4618: only actual catalog job types, never refused labels.
++async fn catalog_labels(tx: &mut PgConnection, trade: &str) -> Result<Vec<String>, IntakeError> {
++    let stored = category(tx, trade).await.map_err(|_| IntakeError::Database)?
++        .ok_or(IntakeError::Database)?;
++    Ok(stored.job_types.into_iter().map(|j| j.name).collect())
++}
++
++/// D-4602: expand the synthetic own-trade candidate; explicitly named pairs remain.
++async fn expanded_pairs(
++    tx: &mut PgConnection, trade: &str, pairs: &[Pair],
++) -> Result<Vec<Pair>, IntakeError> {
++    let placeholder = format!("{trade}_other");
++    if !pairs.iter().any(|(t, j)| t == trade && j == &placeholder) {
++        return Ok(pairs.to_vec());
++    }
++    let mut expanded: Vec<Pair> = pairs.iter()
++        .filter(|(t, j)| t != trade || j != &placeholder).cloned().collect();
++    if !expanded.iter().any(|(t, _)| t == trade) {
++        let mut labels: Vec<String> = job_types_of(trade).into_iter().map(str::to_owned).collect();
++        if labels.is_empty() {
++            labels = catalog_labels(tx, trade).await?;
++        }
++        for label in labels {
++            let pair = (trade.to_owned(), label);
++            if !expanded.contains(&pair) { expanded.push(pair); }
++        }
++    }
++    Ok(expanded)
++}
++
++/// Keep the other declared job's rows at the same turn time (T716's global-set contract).
++async fn replace_pairs(
++    tx: &mut PgConnection, id: Uuid, trade: &str, pairs: &[Pair], at: Timestamp,
++) -> Result<(), IntakeError> {
++    let mut set = pairs.to_vec();
++    for pair in other_job_pairs(tx, id, trade).await? {
++        if !set.contains(&pair) { set.push(pair); }
++    }
++    write_pairs(tx, id, &set, at).await
++}
++
++/// INT-019: only a named own-trade job type answers a pending clarification.
++fn clarify(trade: &str, words: &str) -> Option<Vec<Pair>> {
++    let read = Reading { trade, job_type: None };
++    let mut pairs = candidates(trade, [read, read], &keyword_reading(words)).job_types;
++    let placeholder = format!("{trade}_other");
++    if !pairs.iter().any(|(t, j)| t == trade && j != &placeholder) { return None; }
++    pairs.retain(|(t, j)| t != trade || j != &placeholder);
++    Some(pairs)
++}
++
++async fn mark_unsure(
++    tx: &mut PgConnection, id: Uuid, trade: &str, at: Timestamp,
++) -> Result<(), IntakeError> {
++    let question = format!("fit_unsure.{trade}");
++    if models::latest_answer(tx, id, &question).await?.as_deref() != Some("not_certain") {
++        models::insert_plain(tx, id, (&question, "not_certain"), at).await?;
++    }
++    Ok(())
++}
++
++async fn waits(tx: &mut PgConnection, id: Uuid, trade: &str) -> Result<bool, IntakeError> {
++    Ok(models::latest_answer(tx, id, &format!("{JOB_UNSURE}.{trade}")).await?.as_deref() == Some(WAITING))
++}
++
++async fn settle_wait(
++    tx: &mut PgConnection, id: Uuid, trade: &str, at: Timestamp,
++) -> Result<(), IntakeError> {
++    if waits(tx, id, trade).await? {
++        models::insert_plain(tx, id, (&format!("{JOB_UNSURE}.{trade}"), "resolved"), at).await?;
++    }
++    Ok(())
++}
++
++/// D-5550: a partial eligible pool, not a total refusal, triggers INT-040.
++async fn coverage_waits(
++    tx: &mut PgConnection, routing: &Routing<'_>, req: &Request<'_>, pairs: &[Pair],
++    reached: (&str, Option<&str>), coverage: &Coverage,
++) -> Result<bool, IntakeError> {
++    if !matches!(coverage, Coverage::NotCovered) || models::latest_answer(
++        tx, routing.conversation, &format!("fit_unsure.{}", req.trade),
++    ).await?.as_deref() != Some("not_certain") { return Ok(false); }
++    for pair in pairs.iter().filter(|(t, _)| t == req.trade) {
++        if matches!(count(tx, reached, req.trade, std::slice::from_ref(pair)).await?, Coverage::Send(n) if n > 0) {
++            return Ok(true);
++        }
++    }
++    Ok(false)
++}
++
++/// INT-040, WORD-028: send via the same guarded text or bound-page transport.
++async fn unsure_reply<S: Seam>(
++    tx: &mut PgConnection, sink: &S, routing: &Routing<'_>, req: &Request<'_>, job: Uuid,
++) -> Result<Vec<S::Out>, IntakeError> {
++    let id = routing.conversation;
++    let at = routing.msg.received_at;
++    if !waits(tx, id, req.trade).await? {
++        models::insert_plain(tx, id, (&format!("{JOB_UNSURE}.{}", req.trade), WAITING), at).await?;
++    }
++    unsure_demand(tx, routing, req, job).await?;
++    let body = render(JOB_UNSURE, routing.language, routing.spanish_on, &[("trade", routing.label)])
++        .map_err(|_| IntakeError::Template)?.body;
++    Ok(vec![sink.body(tx, (routing.msg, id), JOB_UNSURE, &body).await?])
++}
++
++/// OPS-041: one durable recruiting-demand row and notice per request/trade, no homeowner details.
++async fn unsure_demand(
++    tx: &mut PgConnection, routing: &Routing<'_>, req: &Request<'_>, job: Uuid,
++) -> Result<(), IntakeError> {
++    let id = routing.conversation;
++    let at = routing.msg.received_at;
++    let key = format!("{NOT_COVERED_KIND}.{id}.{}", req.trade);
++    let marker = format!("unsure_demand.{}", req.trade);
++    if models::latest_answer(tx, id, &marker).await?.is_some() { return Ok(()); }
++    models::insert_plain(tx, id, (&marker, "logged"), at).await?;
++    models::insert_demand(tx, id, (req.town, req.trade, None), at).await?;
++    let number = job_number(tx, job).await.map_err(|_| IntakeError::Job)?;
++    let payload = json!({"conversation": id, "trade": req.trade, "label": routing.label,
++        "town": req.town, "number": number, "month_count": demand_month_count(tx, at).await?});
++    let mut task = NewTask::new(NOT_COVERED_KIND, payload, at);
++    task.dedupe_key = Some(key);
++    enqueue_task(tx, &task).await.map(drop).map_err(|_| IntakeError::Database)
++}
++
++/// OPS-041: distinct requests in the Arizona month through this turn; T704 reuses this helper.
++pub(crate) async fn demand_month_count(db: &mut PgConnection, at: Timestamp) -> Result<i64, IntakeError> {
++    let first = at.to_zoned(arizona()).date().first_of_month();
++    let start = first.to_zoned(arizona()).map_err(|_| IntakeError::Database)?.timestamp();
++    sqlx::query_scalar!(
++        r#"SELECT count(DISTINCT conversation_id) AS "n!" FROM intake.recruiting_demand
++           WHERE created_at >= $1 AND created_at <= $2"#,
++        start.to_sqlx() as _, at.to_sqlx() as _,
++    ).fetch_one(db).await.map_err(|_| IntakeError::Database)
++}
++
+ /// CARD-001, INT-017, LIC-043, D-4777: the coverage `quotes::api::pair_coverage` counts in
+ /// `(town, zip)` for `trade`'s stored candidate `pairs`, each under its own trade's license.
+ async fn count(
+@@ -1956,6 +2165,7 @@ mod tests {
+ 
+     use askhava_ops::api::{alert_open, audited};
+     use secrecy::SecretString;
++use serde_json::json;
+     use sqlx::types::Uuid;
+ 
+     use super::hold_911;
+diff --git a/app/messaging/templates/en.json b/app/messaging/templates/en.json
+index c11aa04..9c1ccce 100644
+--- a/app/messaging/templates/en.json
++++ b/app/messaging/templates/en.json
+@@ -1,4 +1,9 @@
+ {
++  "job_unsure": {
++    "audience": "homeowner",
++    "segments": 2,
++    "text": "{brand_short}: We couldn't tell which kind of {trade} job this is, so we can't send it yet. Reply with a little more about what's wrong, or send a photo."
++  },
+   "consent": {
+     "audience": "homeowner",
+     "segments": 2,
+diff --git a/app/messaging/templates/es.json b/app/messaging/templates/es.json
+index 508a7a7..a92f97d 100644
+--- a/app/messaging/templates/es.json
++++ b/app/messaging/templates/es.json
+@@ -1,4 +1,10 @@
+ {
++  "job_unsure": {
++    "audience": "homeowner",
++    "draft": true,
++    "segments": 3,
++    "text": "{brand_short}: No pudimos identificar qué tipo de trabajo de {trade} es, así que aún no podemos enviarlo. Cuéntenos un poco más sobre el problema o envíenos una foto."
++  },
+   "consent": {
+     "audience": "homeowner",
+     "draft": true,
+diff --git a/app/quotes/src/update_texts.rs b/app/quotes/src/update_texts.rs
+index 38dd19e..86b9031 100644
+--- a/app/quotes/src/update_texts.rs
++++ b/app/quotes/src/update_texts.rs
+@@ -110,10 +110,10 @@ pub const UPDATE_TEXTS: [(&str, Shape); 25] = [
+ /// The homeowner templates outside TXT-040's scan, each for a reason (D-1293): the consent,
+ /// opt-out, HELP and safety texts (fixed carrier or safety wording),
+ /// the intake questions and replies before her request goes out (TXT-040 covers texts after
+-/// intake), the card review texts (INT-041), and the command replies that are not updates
++/// intake; `job_unsure` is INT-040, WORD-028), the card review texts (INT-041), and the command replies that are not updates
+ /// (CLOSE, LIST-which, the other `text_pick_*` replies, the missed-call note). A template is
+ /// in this list or in [`UPDATE_TEXTS`], never both (`src/tests/update_texts.rs`).
+-pub const NOT_UPDATE_TEXTS: [&str; 49] = [
++pub const NOT_UPDATE_TEXTS: [&str; 50] = [
+     "consent",
+     "consent_safety_call",
+     "who_is_this",
+@@ -145,6 +145,8 @@ pub const NOT_UPDATE_TEXTS: [&str; 49] = [
+     "split_offer",
+     "two_jobs",
+     "which_fits",
++    // WORD-028, INT-040: pre-send clarification, not an update.
++    "job_unsure",
+     "trade_ask",
+     "quote_list_which",
+     "web_list_link",
+diff --git a/tests/integration/tests/intake_order_job_unsure.rs b/tests/integration/tests/intake_order_job_unsure.rs
+new file mode 100644
+index 0000000..825b653
+--- /dev/null
++++ b/tests/integration/tests/intake_order_job_unsure.rs
+@@ -0,0 +1,588 @@
++//! T723, TD-INT-57, INT-040, D-4602, D-4618, D-5550, D-5876, D-6036; fake data only.
++use std::collections::BTreeSet;
++
++use askhava_businesses::api::{
++    Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
++    set_job_types, set_towns, welcome_sent,
++};
++use askhava_catalog::api::load_embedded;
++use askhava_intake::api::rules::{Inbound, Settings};
++use askhava_intake::api::{
++    COUNT_MANY_TEMPLATE, COUNT_ONE_TEMPLATE, Handled, NOT_COVERED_KIND, NOT_COVERED_TEMPLATE, RawReply, Reply,
++    TRADE_ASK_TEMPLATE, TextIn, WHICH_FITS_TEMPLATE, receive_raw_reply,
++};
++use askhava_integration::set_app_role;
++use askhava_licensing::api::{ROC_HEADER, import_city_list, import_roc_list};
++use askhava_ops::api::Actor;
++use askhava_privacy::api::{NewContact, Vault, store_contact};
++use askhava_core::api::Claimed;
++use askhava_intake::api::{CARDS_APPROVED_KIND, CARD_SHOWN_TEMPLATE, CardsOutKeys, HOW_SOON_TEMPLATE, PHOTO_ASK_TEMPLATE, TRADE_QUESTION_TEMPLATE, ZIP_QUESTION_TEMPLATE, run_cards_approved};
++use askhava_intake::api::rules::NAME_ADDRESS_TEMPLATE;
++use std::sync::Arc;
++use sqlx::PgPool;
++use askhava_quotes::api::NOT_UPDATE_TEXTS;
++use base64::Engine;
++use base64::engine::general_purpose::STANDARD;
++use jiff::Timestamp;
++use jiff::civil::date;
++use secrecy::SecretString;
++use sqlx::PgConnection;
++use sqlx::types::Uuid;
++
++type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;
++
++const TOWN: &str = "lake_havasu_city";
++/// A Lake Havasu City ZIP (INT-048).
++const HOME_ZIP: &str = "86403";
++/// A first text naming the handyman trade and none of its job types.
++const HANDYMAN: &str = "I need a handyman for a few things";
++const CITY: &str = "license_number,business_name,trade_name,owner_name,issued_on\n\
++CL-7301,Sample Hinge One LLC,,,2019-03-04\nCL-7302,Sample Hinge Two LLC,,,2019-03-04\n";
++const HVAC: &str = "I need HVAC service";
++const AC: &[(&str, &str)] = &[("hvac_repair", "AC not cooling")];
++const COOLING: &str = "R-39R Air Conditioning and Refrigeration";
++const DRAIN: &[(&str, &str)] = &[("plumbing_repair", "drain clearing")];
++const HEATER: &[(&str, &str)] = &[("plumbing_repair", "water heater replacement")];
++const DOOR: (&str, &str) = ("handyman", "door repair");
++const LINKS: &str = "SELECT count(*) FROM intake.intake_answer WHERE conversation_id = $1 \
++                     AND question_id LIKE 'job.%'";
++
++/// Test fixture or assertion helper.
++fn secret() -> SecretString {
++    SecretString::from("test-only-id-secret-not-a-real-key".to_owned())
++}
++
++/// Test fixture or assertion helper.
++fn vault() -> Vault {
++    let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
++    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
++    Vault::new(&key(0x73), &key(0x74), &url).expect("vault")
++}
++
++/// Test fixture or assertion helper.
++fn at(minute: i64) -> Timestamp {
++    Timestamp::from_second(1_793_200_000 + minute * 60).expect("time")
++}
++
++/// Test fixture or assertion helper.
++fn text_in(contact: u128, words: &str, minute: i64) -> TextIn<'_> {
++    TextIn {
++        inbox_id: Uuid::from_u128(contact.wrapping_mul(100).wrapping_add(0x73_0000 + minute.unsigned_abs() as u128)),
++        contact: Uuid::from_u128(contact),
++        inbound: Inbound {
++            words,
++            opt_out: false,
++            help: false,
++            emergency: false,
++            ai_spanish: None,
++        },
++        received_at: at(minute),
++    }
++}
++
++/// `words` from fake contact `contact` at `minute`: the queued texts' templates and outbox IDs.
++async fn post(
++    db: &mut PgConnection,
++    contact: u128,
++    words: &str,
++    minute: i64,
++) -> Vec<(&'static str, Uuid)> {
++    let msg = text_in(contact, words, minute);
++    let raw = SecretString::from(words.to_owned());
++    let vault = vault();
++    let keys = RawReply {
++        raw: &raw,
++        vault: &vault,
++    };
++    let reply = receive_raw_reply(db, &secret(), (&msg, keys), (Settings::default(), &[])).await;
++    match reply.expect("reply") {
++        Reply::Handled(Handled { texts, .. }) | Reply::NameAddress(_, Handled { texts, .. }) => {
++            texts.iter().map(|q| (q.template, q.outbox_id)).collect()
++        }
++        other => panic!("handled, got {other:?}"),
++    }
++}
++
++/// The templates `words` queued, in order.
++async fn sent(db: &mut PgConnection, contact: u128, words: &str, minute: i64) -> Vec<&'static str> {
++    let got = post(db, contact, words, minute).await;
++    got.into_iter().map(|(t, _)| t).collect()
++}
++
++/// Load the catalog, fake license lists and businesses with independently chosen ticks.
++async fn setup(db: &mut PgConnection, businesses: &[(Option<&str>, &[(&str, &str)])]) -> Vec<Uuid> {
++    load_embedded(db).await.expect("catalog");
++    import_city_list(db, date(2026, 11, 1), CITY).await.expect("city list");
++    let mut roc = format!("{ROC_HEADER}\nROC900000,R-37,Active,2012-05-01\n");
++    for (n, (class, _)) in businesses.iter().enumerate() {
++        if let Some(class) = class {
++            roc.push_str(&format!("ROC900{n:03}1,\"{class}\",Active,2012-05-01\n"));
++        }
++    }
++    import_roc_list(db, date(2026, 11, 1), &roc).await.expect("roc list");
++    let mut ids = Vec::new();
++    for (n, (class, ticked)) in businesses.iter().enumerate() {
++        ids.push(business(db, n, class.is_none(), ticked).await);
++    }
++    set_app_role(db).await.expect("SET ROLE askhava_app");
++    ids
++}
++
++/// Fake city-list or ROC holder; ticked interests do not define its license scope.
++async fn business(db: &mut PgConnection, n: usize, handyman: bool, ticked: &[(&str, &str)]) -> Uuid {
++    let b = create(db, false, at(0)).await.expect("business");
++    if handyman {
++        sqlx::query("INSERT INTO businesses.signup (business_id, mailbox_id, submitted_at, trades) \
++            VALUES ($1, $2, now(), ARRAY['handyman'])")
++            .bind(b).bind(Uuid::new_v4()).execute(&mut *db).await.expect("signup");
++    } else {
++        sqlx::query("INSERT INTO licensing.license_check (business_id, source, license_number, \
++            list_date, status, checked_at) VALUES ($1, 'roc', $2, '2026-11-01', 'active', now())")
++            .bind(b).bind(format!("ROC900{n:03}1")).execute(&mut *db).await.expect("license");
++    }
++    add_owner(db, b, Uuid::new_v4(), at(0))
++        .await
++        .expect("owner");
++    let ok = Checks {
++        code_done: true,
++        match_passed: true,
++        flagged: false,
++    };
++    apply(db, b, Event::Checked(ok), Actor::System, at(0))
++        .await
++        .expect("active");
++    request_welcome(db, b, at(0)).await.expect("welcome");
++    welcome_sent(db, b, at(0)).await.expect("sent");
++    let name = ["Sample Hinge One LLC", "Sample Hinge Two LLC"][n % 2];
++    save_business_name(db, b, (name, None), None)
++        .await
++        .expect("name");
++    let actor = Actor::Business(b);
++    set_towns(db, b, &[TOWN], actor).await.expect("towns");
++    let choices: Vec<_> = ticked
++        .iter()
++        .map(|(t, j)| JobTypeChoice::new(t, j))
++        .collect();
++    let allowed: BTreeSet<_> = choices.iter().cloned().collect();
++    set_job_types(db, b, &choices, &allowed, actor)
++        .await
++        .expect("job types");
++    b
++}
++
++/// Fake contact `contact`'s newest request.
++async fn request(db: &mut PgConnection, contact: u128) -> Uuid {
++    sqlx::query_scalar(
++        "SELECT c.id FROM intake.conversation c JOIN intake.homeowner h ON h.id = c.homeowner_id \
++         WHERE h.contact_id = $1 ORDER BY c.opened_at DESC LIMIT 1",
++    )
++    .bind(Uuid::from_u128(contact))
++    .fetch_one(db)
++    .await
++    .expect("request")
++}
++
++/// Test fixture or assertion helper.
++async fn count(db: &mut PgConnection, sql: &'static str, id: Uuid) -> i64 {
++    let n = sqlx::query_scalar(sql).bind(id).fetch_one(db).await;
++    n.expect(sql)
++}
++
++const ALL: &[(&str, &str)] = &[
++    ("handyman", "door repair"),
++    ("handyman", "drywall patch"),
++    ("handyman", "shelves"),
++    ("handyman", "fence repair"),
++];
++const PART: &[(&str, &str)] = &[DOOR];
++const POOL: &[(&str, &str)] = &[
++    ("pool_repair", "pump repair"),
++    ("pool_repair", "filter repair"),
++    ("pool_repair", "pool leak"),
++    ("pool_repair", "equipment replacement"),
++];
++const UNSURE: &str = "job_unsure";
++const DEMAND: &str = "SELECT count(*) FROM intake.recruiting_demand WHERE conversation_id = $1";
++
++/// Start a trade-only request and answer its ZIP.
++async fn start(db: &mut PgConnection, c: u128, words: &str) -> Uuid {
++    sent(db, c, words, 0).await;
++    assert_eq!(sent(db, c, HOME_ZIP, 1).await, [WHICH_FITS_TEMPLATE]);
++    request(db, c).await
++}
++
++/// Newest folded set for one trade; historical answers must not leak into it.
++async fn choices(db: &mut PgConnection, id: Uuid, question: &str) -> Vec<String> {
++    sqlx::query_scalar(
++        "SELECT choice FROM intake.intake_answer WHERE conversation_id=$1 \
++        AND question_id=$2 AND answered_at=(SELECT max(answered_at) FROM intake.intake_answer \
++        WHERE conversation_id=$1 AND question_id=$2) ORDER BY choice",
++    )
++    .bind(id)
++    .bind(question)
++    .fetch_all(db)
++    .await
++    .expect("choices")
++}
++
++/// Exactly one notice, IDs-only and aggregate fields; no free-form homeowner data.
++async fn notice(db: &mut PgConnection, id: Uuid) {
++    let rows: Vec<serde_json::Value> = sqlx::query_scalar(
++        "SELECT payload FROM core.task \
++        WHERE kind=$1 AND payload->>'conversation'=$2",
++    )
++    .bind(NOT_COVERED_KIND)
++    .bind(id.to_string())
++    .fetch_all(&mut *db)
++    .await
++    .expect("notice");
++    assert_eq!(rows.len(), 1);
++    let fields: BTreeSet<_> = rows[0]
++        .as_object()
++        .expect("object")
++        .keys()
++        .map(String::as_str)
++        .collect();
++    assert_eq!(
++        fields,
++        [
++            "conversation",
++            "trade",
++            "label",
++            "town",
++            "number",
++            "month_count"
++        ]
++        .into()
++    );
++    assert!(rows[0]["month_count"].as_i64().is_some_and(|n| n >= 1));
++    assert_eq!(count(db, DEMAND, id).await, 1);
++    let key: String = sqlx::query_scalar(
++        "SELECT dedupe_key FROM core.task WHERE kind=$1 AND payload->>'conversation'=$2",
++    )
++    .bind(NOT_COVERED_KIND)
++    .bind(id.to_string())
++    .fetch_one(db)
++    .await
++    .expect("dedupe key");
++    assert_eq!(
++        key,
++        format!(
++            "intake.not_covered.{id}.{}",
++            rows[0]["trade"].as_str().expect("trade")
++        )
++    );
++}
++
++/// D-6434: both full-license handymen count regardless of how many job types they tick.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn unsure_all(mut db: Db) {
++    setup(&mut db, &[(None, ALL), (None, PART)]).await;
++    let c = 0x0555_0811;
++    let id = start(&mut db, c, HANDYMAN).await;
++    let got = sent(&mut db, c, "Not sure", 2).await;
++    assert_eq!(got.first(), Some(&COUNT_MANY_TEMPLATE));
++    assert!(!got.contains(&NOT_COVERED_TEMPLATE));
++    assert_eq!(
++        choices(&mut db, id, "job_type.handyman").await,
++        ["door_repair", "drywall_patch", "fence_repair", "shelves"]
++    );
++    assert_eq!(
++        choices(&mut db, id, "fit_unsure.handyman").await,
++        ["not_certain"]
++    );
++    assert_eq!(count(&mut db, DEMAND, id).await, 0);
++}
++
++/// INT-040: partial match waits, logs a single recruiting notice and never closes.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn unsure_partial(mut db: Db) {
++    setup(&mut db, &[(Some(COOLING), AC)]).await;
++    let c = 0x0555_0812;
++    let id = start(&mut db, c, HVAC).await;
++    assert_eq!(sent(&mut db, c, "Not sure", 2).await, [UNSURE]);
++    assert_eq!(
++        count(
++            &mut db,
++            "SELECT count(*) FROM intake.conversation WHERE id=$1 AND closed_at IS NOT NULL",
++            id
++        )
++        .await,
++        0
++    );
++    assert_eq!(
++        count(
++            &mut db,
++            "SELECT count(*) FROM quotes.shown_card WHERE request_id=$1",
++            id
++        )
++        .await,
++        0
++    );
++    let status: String = sqlx::query_scalar(
++        "SELECT j.status FROM jobs.job j JOIN intake.conversation c ON c.job_id=j.id WHERE c.id=$1",
++    )
++    .bind(id)
++    .fetch_one(&mut *db)
++    .await
++    .expect("job status");
++    assert_eq!(status, "intake");
++    notice(&mut db, id).await;
++}
++
++/// INT-017: no eligible singleton follows the original not-covered path only.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn unsure_none(mut db: Db) {
++    setup(&mut db, &[]).await;
++    let c = 0x0555_0813;
++    let id = start(&mut db, c, HANDYMAN).await;
++    assert_eq!(
++        sent(&mut db, c, "Not sure", 2).await,
++        [NOT_COVERED_TEMPLATE]
++    );
++    notice(&mut db, id).await;
++}
++
++/// INT-015: two unusable replies settle the fit question, not a third ask.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn two_bad(mut db: Db) {
++    setup(&mut db, &[(Some(COOLING), AC)]).await;
++    let c = 0x0555_0814;
++    start(&mut db, c, HVAC).await;
++    assert_eq!(sent(&mut db, c, "purple", 2).await, [WHICH_FITS_TEMPLATE]);
++    assert_eq!(sent(&mut db, c, "purple", 3).await, [UNSURE]);
++}
++
++/// INT-019 and OPS-041: no answer is a wait; usable answer replaces, notice stays.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn wait_then_replacement(mut db: Db) {
++    setup(&mut db, &[(Some(COOLING), AC)]).await;
++    let c = 0x0555_0815;
++    let id = start(&mut db, c, HVAC).await;
++    assert_eq!(sent(&mut db, c, "Not sure", 2).await, [UNSURE]);
++    assert!(sent(&mut db, c, "purple", 3).await.is_empty());
++    let got = sent(&mut db, c, "AC not cooling", 4).await;
++    assert_eq!(got.first(), Some(&COUNT_ONE_TEMPLATE));
++    assert!(!got.contains(&TRADE_ASK_TEMPLATE));
++    assert_eq!(
++        choices(&mut db, id, "job_type.hvac_repair").await,
++        ["ac_not_cooling"]
++    );
++    assert_eq!(count(&mut db, LINKS, id).await, 1);
++    notice(&mut db, id).await;
++}
++
++/// D-4618: the two clarification phrases keep their licensed-only pair.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn licensed_clarification(mut db: Db) {
++    setup(&mut db, &[(Some("R-37R Sewers, Drains and Pipe Laying"), DRAIN), (Some("R-37"), HEATER)]).await;
++    for (c, phrase, expected) in [
++        (
++            0x0555_0816,
++            "water heater is leaking",
++            vec!["leak_repair", "water_heater_replacement"],
++        ),
++        (
++            0x0555_0817,
++            "it's the water heater",
++            vec!["water_heater_replacement"],
++        ),
++    ] {
++        let id = start(&mut db, c, "need a plumber").await;
++        assert_eq!(sent(&mut db, c, "Not sure", 2).await, [UNSURE]);
++        let got = sent(&mut db, c, phrase, 3).await;
++        assert_eq!(got.first(), Some(&COUNT_ONE_TEMPLATE));
++        assert!(!got.contains(&TRADE_ASK_TEMPLATE));
++        assert_eq!(
++            choices(&mut db, id, "job_type.plumbing_repair").await,
++            expected
++        );
++        assert_eq!(count(&mut db, LINKS, id).await, 1);
++        notice(&mut db, id).await;
++    }
++}
++
++/// D-5876: pool fallback is the four catalog types, never unnamed gas heater.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn pool_catalog(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("conn");
++    let ids = setup(&mut db, &[(Some("R-6"), POOL), (Some("B-6"), &POOL[..1]), (Some("R-11"), &POOL[..1])]).await;
++    let new = NewContact {
++        name: None, phone: Some(SecretString::from("+19285550178".to_owned())),
++        email: None, address: None, onsite_contact: None,
++    };
++    let c = store_contact(&mut db, &vault(), &new).await.expect("contact").as_u128();
++    sent(&mut db, c, "filtro de alberca roto", 0).await;
++    let got = sent(&mut db, c, HOME_ZIP, 1).await;
++    assert_eq!(got.first(), Some(&COUNT_MANY_TEMPLATE));
++    let id = request(&mut db, c).await;
++    assert_eq!(
++        choices(&mut db, id, "job_type.pool_repair").await,
++        [
++            "equipment_replacement",
++            "filter_repair",
++            "pool_leak",
++            "pump_repair"
++        ]
++    );
++    assert_eq!(got, [COUNT_MANY_TEMPLATE, HOW_SOON_TEMPLATE]);
++    release_pool_card(&mut db, &pool, c, &ids[..2]).await;
++    assert_eq!(count(&mut db, LINKS, id).await, 1);
++    assert_eq!(choices(&mut db, id, "job_type.pool_repair").await,
++        ["equipment_replacement", "filter_repair", "pool_leak", "pump_repair"]);
++}
++
++/// Drive the real regular bank/photo/address/SEND path, then the registered release handler.
++async fn release_pool_card(db: &mut PgConnection, pool: &PgPool, c: u128, eligible: &[Uuid]) {
++    let mut got = sent(db, c, "2", 2).await;
++    for minute in 3..9 {
++        assert_eq!(got, [TRADE_QUESTION_TEMPLATE], "bank turn {minute}");
++        got = sent(db, c, "1", minute).await;
++    }
++    assert_eq!(got.last(), Some(&PHOTO_ASK_TEMPLATE));
++    assert_eq!(sent(db, c, "no", 16).await.last(), Some(&NAME_ADDRESS_TEMPLATE));
++    assert_eq!(sent(db, c, "Testa 12 Sample Ave", 17).await.last(), Some(&CARD_SHOWN_TEMPLATE));
++    let holders = "SELECT business_id FROM quotes.job_card ORDER BY 1";
++    assert!(sqlx::query_scalar::<_, Uuid>(holders).fetch_all(&mut *db).await.expect("holders").is_empty());
++    assert!(sent(db, c, "SEND", 18).await.is_empty());
++    let tasks: Vec<(i64, serde_json::Value)> = sqlx::query_as("SELECT id, payload FROM core.task WHERE kind=$1")
++        .bind(CARDS_APPROVED_KIND).fetch_all(&mut *db).await.expect("approval");
++    assert_eq!(tasks.len(), 1);
++    for (id, payload) in tasks {
++        let task = Claimed { id, kind: CARDS_APPROVED_KIND.to_owned(), payload, attempts: 1 };
++        run_cards_approved(pool.clone(), Arc::new(CardsOutKeys::new(secret(), vault())), task).await.expect("release");
++    }
++    let actual: Vec<Uuid> = sqlx::query_scalar(holders).fetch_all(db).await.expect("holders");
++    let mut expected = eligible.to_vec();
++    expected.sort_unstable();
++    assert_eq!(actual, expected);
++}
++
++/// TD-TXT-25: homeowner clarification is never a quiet-window update.
++#[test]
++fn job_unsure_is_not_update_text() {
++    assert!(NOT_UPDATE_TEXTS.contains(&UNSURE));
++}
++
++// T864/T857 draft public page entry; opening through the same fake Verify fixture as consent_per_request.rs.
++use askhava_intake::api::{
++    ChatError, ChatIn, ChatSettings, Checked, CodeStep, PageReply, chat_contact, chat_message,
++    check_code_replay, send_code, start_chat, web_dispatch,
++};
++use askhava_messaging::api::Language;
++const RIGHT: &str = "246810";
++
++/// The fake Verify step: the right code is [`RIGHT`].
++struct FakeVerify;
++
++impl CodeStep for FakeVerify {
++    /// Stand-in verification send: no provider is called.
++    async fn send(&self, _number: &SecretString, _key: &str) -> Result<(), ChatError> {
++        Ok(())
++    }
++    /// Accept only the fixture code.
++    async fn check(&self, _number: &SecretString, code: &str) -> Result<bool, ChatError> {
++        Ok(code == RIGHT)
++    }
++}
++
++/// Test fixture or assertion helper.
++fn key(n: u8) -> SecretString {
++    SecretString::from(format!("fake-session-key-{n:02}"))
++}
++
++/// A carrier text from `contact` with inbox ID `inbox` at `minute`.
++fn text(contact: Uuid, inbox: u128, words: &str, minute: i64) -> TextIn<'_> {
++    TextIn {
++        inbox_id: Uuid::from_u128(inbox),
++        contact,
++        inbound: Inbound {
++            words,
++            opt_out: false,
++            help: false,
++            emergency: false,
++            ai_spanish: None,
++        },
++        received_at: at(minute),
++    }
++}
++
++/// Opens a web-chat request through the right code for fake number 928 555 01`k`; returns the
++/// request and her vault contact.
++async fn web_request(db: &mut PgConnection, k: u8, words: &str) -> (Uuid, Uuid, Uuid) {
++    let (secret, vault) = (secret(), vault());
++    start_chat(db, &key(k), None, at(0)).await.expect("start");
++    let first = ChatIn {
++        message_id: Uuid::from_u128(u128::from(k)),
++        words,
++        received_at: at(1),
++    };
++    chat_message(db, &secret, &key(k), &first, Settings::default())
++        .await
++        .expect("message");
++    let number = SecretString::from(format!("928-555-01{k:02}"));
++    send_code(db, (&vault, &FakeVerify), &key(k), &number, at(2))
++        .await
++        .expect("send");
++    let s = ChatSettings {
++        language: Language::En,
++        settings: Settings::default(),
++        ip: None,
++    };
++    let raw = SecretString::from(words.to_owned());
++    let (checked, shown) = check_code_replay(
++        db,
++        (&secret, &vault, &FakeVerify),
++        &key(k),
++        (&number, RIGHT, Some(&raw)),
++        (s, at(3)),
++    )
++    .await
++    .expect("check");
++    assert!(templates(&shown).contains(&ZIP_QUESTION_TEMPLATE));
++    let Checked::Verified(id, _) = checked else {
++        panic!("not verified");
++    };
++    let contact = chat_contact(db, &key(k))
++        .await
++        .expect("contact")
++        .expect("set");
++    let session: Uuid = sqlx::query_scalar("SELECT web_chat_session FROM intake.consent_record WHERE conversation_id=$1 AND channel='web_chat'")
++        .bind(id).fetch_one(db).await.expect("session");
++    (session, id, contact)
++}
++
++/// Real page dispatch using T864 draft's public signature; no direct internal calls.
++async fn page(
++    db: &mut PgConnection,
++    ids: (Uuid, Uuid, Uuid),
++    words: &str,
++    minute: i64,
++) -> Vec<PageReply> {
++    let (session, request, contact) = ids;
++    let msg = text(contact, Uuid::new_v4().as_u128(), words, minute);
++    web_dispatch(db, (session, request), &msg, Settings::default())
++        .await
++        .expect("page")
++        .replies
++}
++/// Reply template codes, not rendered contact values.
++fn templates(replies: &[PageReply]) -> Vec<&str> {
++    replies.iter().map(|r| r.template).collect()
++}
++
++/// D-6036: partial match returns page copy and not a homeowner outbox row.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn web_partial_job_unsure(mut db: Db) {
++    setup(&mut db, &[(Some(COOLING), AC)]).await;
++    let ids = web_request(&mut db, 51, HVAC).await;
++    let sql = "SELECT count(*) FROM messaging.outbox WHERE recipient_kind='homeowner' AND recipient_id=$1";
++    let before = count(&mut db, sql, ids.2).await;
++    let zip = page(&mut db, ids, HOME_ZIP, 5).await;
++    assert!(templates(&zip).contains(&WHICH_FITS_TEMPLATE));
++    let got = page(&mut db, ids, "Not sure", 6).await;
++    assert_eq!(templates(&got), [UNSURE]);
++    assert_eq!(count(&mut db, sql, ids.2).await, before);
++    notice(&mut db, ids.1).await;
++}
++// TODO(T723): extend through real picture ingress and split/ALSO question precedence; do not claim TD-INT-57 until these pass.
