@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-04T20:13:16Z by runner 97a7e69fe8a7 (actions).
+Updated 2026-12-04T20:14:37Z by runner 9f8b89394fb4 (actions).
 
 **Building: T718 in progress since 19:10Z; 783 of 930 done; week 9% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 783 of 930 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T718 claimed 19:10Z, lease until 23:09Z; lane 2: T996 claimed 18:35Z, lease until 23:13Z; lane 3: T895 claimed 19:18Z, lease until 22:41Z
+- **Lane:** lane 1: T718 claimed 19:10Z, lease until 23:09Z; lane 2: T996 claimed 18:35Z, lease until 23:13Z; lane 3: T895 claimed 19:18Z, lease until 23:14Z
 - **Week:** 9% used, 173.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:09Z, 3 min before this update
+- **Last run:** 20:13Z, 0 min before this update
 - **Keeper:** last ran 18:59Z, next wake 19:19Z
 
 ## Needs attention
 - BLOCKED T749: stage proof missing (the proof waits for: stage 5's proof is recorded by hand (`python3 -m runner --record-proof 5 --evidence TEXT`) (its twin chaos run runs inside T126, not in nightly-main, and T125's no-Critical-or-High audit is a report))
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 21 problem(s) on tasks still to run (+402 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 20 problem(s) on tasks still to run (+401 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -95,7 +95,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T718 (lease until 2026-12-04T23:09:09Z)
 - lane 2: T996 (lease until 2026-12-04T23:13:16Z)
-- lane 3: T895 (lease until 2026-12-04T22:41:40Z)
+- lane 3: T895 (lease until 2026-12-04T23:14:37Z)
 
 ## Last usage reading
 - {"task": "T894", "at": "2026-12-04T18:09:10Z", "cache_read_input_tokens": 2404176, "cache_creation_input_tokens": 97451, "input_tokens": 109, "output_tokens": 17256}
