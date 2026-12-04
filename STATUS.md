@@ -1,26 +1,29 @@
 # Ask Hava build status
 
-Updated 2026-12-04T12:24:43Z by runner 9986c104364d (actions).
+Updated 2026-12-04T12:25:22Z by runner 9986c104364d (actions).
 
-**Building: T894 in progress since 11:51Z; 778 of 926 done; week 5% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T993 in progress since 12:03Z; 778 of 926 done; week 5% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 778 of 926 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T894 claimed 11:51Z, lease until 15:21Z; lane 3: T993 claimed 12:03Z, lease until 15:14Z
+- **Lane:** lane 3: T993 claimed 12:03Z, lease until 15:14Z
 - **Week:** 5% used, 181.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 12:21Z, 2 min before this update
+- **Last run:** 12:21Z, 3 min before this update
 - **Keeper:** last ran 12:13Z, next wake 15:06Z
 
 ## Needs attention
+- BLOCKED T894: plan gap reported: PLAN GAP: outside ownership: tests/integration/tests/accepted_quote_email.rs, tests/integration/tests/connect_moves.rs, tests/integration/tests/vault_phone_grant_review.rs, tests/integration/tests/vault_release_races.rs (and probably app/server/tests/*). These fixtures link a job to its request only through a job.% answer (accepted_quote_email.rs:104-112 record_answer job.hvac.p0; connect_moves.rs:163; vault_phone_grant_review.rs:577; vault_release_races.rs:301) and never write intake.request_job. D-6038 forbids resolving by that answer. On the branch accepted_quote_email fails (td_pick_42...,; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T894 --plan-fix D-### --reason "..."` (D-2859)
 - BLOCKED T996: plan gap reported: PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs
 tests/security/tests/auth_matrix.rs:~649 (td_sec_01) treats every `.route(` in app/**/src as served and demands a `yes` row in docs/architecture.md section 13 for POST /request/photos; app/server/tests/route_wiring.rs:12-13 (D-6036) forbids a `yes` row for a route not mounted in build_router, and T996 must keep the row `| POST | /request/photos | site | T801 |` with the route unmounted. T996 does not own auth_matrix.rs (owned by T088, T231, T302, T308, T348, T489, T766). Smallest plan change: T996 also owns auth_matrix.rs so a pr; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T996 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
+- PLAN GAP T894 (since 2026-12-04T12:24:12Z, no attempt used; a plan change fixes it): outside ownership: tests/integration/tests/accepted_quote_email.rs, tests/integration/tests/connect_moves.rs, tests/integration/tests/vault_phone_grant_review.rs, tests/integration/tests/vault_release_races.rs (and probably app/server/tests/*). These fixtures link a job to its request only through a job.% answer (accepted_quote_email.rs:104-112 record_answer job.hvac.p0; connect_moves.rs:163; vault_phone_grant_review.rs:577; vault_release_races.rs:301) and never write intake.request_job. D-6038 forbids resolving by that answer. On the branch accepted_quote_email fails (td_pick_42..., line 312, 3 passed 1 failed); on origin/main 4 passed. Reviewer counted 18 failures across the four files. Smallest plan change: add these fixtures to T894's owned files, or a harness task, to write request_job the way set_first_job does. Confirmed by a second reviewer.
 - PLAN GAP T996 (since 2026-12-04T11:38:30Z, no attempt used; a plan change fixes it): outside ownership: tests/security/tests/auth_matrix.rs
 - Strict plan check red: 25 problem(s) on tasks still to run (+399 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T894 | intake: job texts and quote updates find a job's request onl | BLOCKED | 1 | 32 min | 12:24Z | PLAN GAP: outside ownership: tests/integration/tests/accepted_quote_email.rs, tests/integration/tests/connect_moves.rs,  |
 | T723 | intake: a job type still unsure after "Which fits best?" get | MERGE_PENDING | 1 | 113 min | 12:10Z |  |
 | T996 | server and site: the guarded step-9 photo upload route on th | BLOCKED | 2 | 5 min | 11:38Z | PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs / tests/security/tests/auth_matrix.rs:~649 (td_sec_01)  |
 | T899 | intake: an age stop holds even when the request already clos | done | 5 | 60 min | 11:14Z | review_missing on 4905a37c120b (D-3728): not proven reviewed or worker-made / (b) 7f6c989b27a1 T899: D-6540 describes TD |
@@ -88,8 +91,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T894 (lease until 2026-12-04T15:21:50Z)
+- nothing
 - lane 3: T993 (lease until 2026-12-04T15:14:31Z)
 
 ## Last usage reading
-- {"task": "T723", "at": "2026-12-04T12:10:27Z", "cache_creation_input_tokens": 258370, "output_tokens": 61162, "input_tokens": 234, "cache_read_input_tokens": 7162110}
+- {"task": "T894", "at": "2026-12-04T12:24:12Z", "cache_creation_input_tokens": 150189, "cache_read_input_tokens": 3704335, "input_tokens": 157, "output_tokens": 26170}

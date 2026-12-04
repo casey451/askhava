@@ -133054,8 +133054,8 @@
     "T875",
     "T923"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 0,
+   "status": "BLOCKED",
+   "attempts": 1,
    "slug": "job-request-resolver",
    "type": "build",
    "stage": "5",
@@ -133067,10 +133067,6 @@
     6579,
     6580
    ],
-   "wip_claim": {
-    "attempt": 1,
-    "remote_sha": ""
-   },
    "progress": [
     {
      "at": "2026-12-04T11:54:30Z",
@@ -133101,6 +133097,49 @@
      "at": "2026-12-04T12:21:50Z",
      "attempt": 1,
      "note": "review findings; done: worker+suites; next: fix round; tests: intake pass, 18 integration fixtures fail; turns: 2"
+    }
+   ],
+   "reason": "plan gap reported: PLAN GAP: outside ownership: tests/integration/tests/accepted_quote_email.rs, tests/integration/tests/connect_moves.rs, tests/integration/tests/vault_phone_grant_review.rs, tests/integration/tests/vault_release_races.rs (and probably app/server/tests/*). These fixtures link a job to its request only through a job.% answer (accepted_quote_email.rs:104-112 record_answer job.hvac.p0; connect_moves.rs:163; vault_phone_grant_review.rs:577; vault_release_races.rs:301) and never write intake.request_job. D-6038 forbids resolving by that answer. On the branch accepted_quote_email fails (td_pick_42...,; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T894 --plan-fix D-### --reason \"...\"` (D-2859)",
+   "last_failure": "PLAN GAP: outside ownership: tests/integration/tests/accepted_quote_email.rs, tests/integration/tests/connect_moves.rs, tests/integration/tests/vault_phone_grant_review.rs, tests/integration/tests/vault_release_races.rs (and probably app/server/tests/*). These fixtures link a job to its request only through a job.% answer (accepted_quote_email.rs:104-112 record_answer job.hvac.p0; connect_moves.rs:163; vault_phone_grant_review.rs:577; vault_release_races.rs:301) and never write intake.request_job. D-6038 forbids resolving by that answer. On the branch accepted_quote_email fails (td_pick_42..., line 312, 3 passed 1 failed); on origin/main 4 passed. Reviewer counted 18 failures across the four files. Smallest plan change: add these fixtures to T894's owned files, or a harness task, to write request_job the way set_first_job does. Confirmed by a second reviewer.",
+   "plan_gap": {
+    "at": "2026-12-04T12:24:12Z",
+    "problems": [
+     "outside ownership: tests/integration/tests/accepted_quote_email.rs, tests/integration/tests/connect_moves.rs, tests/integration/tests/vault_phone_grant_review.rs, tests/integration/tests/vault_release_races.rs (and probably app/server/tests/*). These fixtures link a job to its request only through a job.% answer (accepted_quote_email.rs:104-112 record_answer job.hvac.p0; connect_moves.rs:163; vault_phone_grant_review.rs:577; vault_release_races.rs:301) and never write intake.request_job. D-6038 forbids resolving by that answer. On the branch accepted_quote_email fails (td_pick_42..., line 312, 3 passed 1 failed); on origin/main 4 passed. Reviewer counted 18 failures across the four files. Smallest plan change: add these fixtures to T894's owned files, or a harness task, to write request_job the way set_first_job does. Confirmed by a second reviewer."
+    ],
+    "paths": [
+     "tests/integration/tests/accepted_quote_email.rs",
+     "tests/integration/tests/connect_moves.rs",
+     "tests/integration/tests/vault_phone_grant_review.rs",
+     "tests/integration/tests/vault_release_races.rs (and probably app/server/tests/*). These fixtures link a job to its request only through a job.% answer (accepted_quote_email.rs:104-112 record_answer job.hvac.p0; connect_moves.rs:163; vault_phone_grant_review.rs:577; vault_release_races.rs:301) and never write intake.request_job. D-6038 forbids resolving by that answer. On the branch accepted_quote_email fails (td_pick_42...",
+     "line 312",
+     "3 passed 1 failed); on origin/main 4 passed. Reviewer counted 18 failures across the four files. Smallest plan change: add these fixtures to T894's owned files",
+     "or a harness task",
+     "to write request_job the way set_first_job does. Confirmed by a second reviewer."
+    ]
+   },
+   "history": [
+    {
+     "attempt": 1,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 71,
+     "head_sha": "9986c104364d451fd7a3068a60203865e1677420",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-04T11:51:39Z",
+     "ended_at": "2026-12-04T12:24:12Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 2070147,
+       "turns": 42
+      },
+      "reviewer": {
+       "tokens": 1810704,
+       "turns": 39
+      }
+     }
     }
    ],
    "wip": {
@@ -144173,12 +144212,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T723",
-   "at": "2026-12-04T12:10:27Z",
-   "cache_creation_input_tokens": 258370,
-   "output_tokens": 61162,
-   "input_tokens": 234,
-   "cache_read_input_tokens": 7162110
+   "task": "T894",
+   "at": "2026-12-04T12:24:12Z",
+   "cache_creation_input_tokens": 150189,
+   "cache_read_input_tokens": 3704335,
+   "input_tokens": 157,
+   "output_tokens": 26170
   },
   "source": "session_reading 2026-12-04T11:40:35Z (week)",
   "by_task": {
@@ -153872,17 +153911,27 @@
    },
    "T894": {
     "estimated_bytes": 336915,
-    "estimated_tokens": 963945
+    "estimated_tokens": 963945,
+    "usage_counting": "message_id",
+    "cache_creation_input_tokens": 150189,
+    "cache_read_input_tokens": 3704335,
+    "input_tokens": 157,
+    "output_tokens": 26170,
+    "worker_tokens": 2070147,
+    "worker_turns": 42,
+    "reviewer_tokens": 1810704,
+    "reviewer_turns": 39,
+    "last_model": "claude-opus-5-5"
    }
   },
   "windows": {
    "five_hour": {
     "start": "2026-12-04T08:26:06Z",
-    "tokens": 3067742
+    "tokens": 3614691
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 11716810
+    "tokens": 12263759
    }
   },
   "session_reading": {
@@ -153893,7 +153942,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T12:24:43Z",
+ "updated_at": "2026-12-04T12:25:22Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
