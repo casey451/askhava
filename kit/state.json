@@ -144107,7 +144107,7 @@
     "T656",
     "T990"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 2,
    "slug": "web-photo-upload-route",
    "type": "harness",
@@ -144235,27 +144235,33 @@
     "head": "bec18d842d79331955a37fa88fc2dd94cfcab8ea"
    },
    "merge_turn_since": "2026-12-04T08:38:20Z",
-   "last_failure": "PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs\ntests/security/tests/auth_matrix.rs:~649 (td_sec_01) treats every `.route(` in app/**/src as served and demands a `yes` row in docs/architecture.md section 13 for POST /request/photos; app/server/tests/route_wiring.rs:12-13 (D-6036) forbids a `yes` row for a route not mounted in build_router, and T996 must keep the row `| POST | /request/photos | site | T801 |` with the route unmounted. T996 does not own auth_matrix.rs (owned by T088, T231, T302, T308, T348, T489, T766). Smallest plan change: T996 also owns auth_matrix.rs so a probed path whose section 13 row names a queued task passes td_sec_01. Secondary, fixable in owned files: chat.rs:36 imports `post as post_route`, which auth_matrix's parser (methods_in, line ~280) does not read (\"no method read\"); use axum::routing::post(...) at chat.rs:~399. Reviewer confirmed: PLAN-GAP: CONFIRMED.",
+   "last_failure": "PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs\ntests/security/tests/auth_matrix.rs:~649 (td_sec_01) treats every `.route(` in app/**/src as served and demands a `yes` row in docs/architecture.md section 13 for POST /request/photos; app/server/tests/route_wiring.rs:12-13 (D-6036) forbids a `yes` row for a route not mounted in build_router, and T996 must keep the row `| POST | /request/photos | site | T801 |` with the route unmounted. T996 does not own auth_matrix.rs (owned by T088, T231, T302, T308, T348, T489, T766). Smallest plan change: T996 also owns auth_matrix.rs so a probed path whose section 13 row names a queued task passes td_sec_01. Secondary, fixable in owned files: chat.rs:36 imports `post as post_route`, which auth_matrix's parser (methods_in, line ~280) does not read (\"no method read\"); use axum::routing::post(...) at chat.rs:~399. Reviewer confirmed: PLAN-GAP: CONFIRMED.\nre-queued after plan fix D-6575: D-6575 merged (#1788): route stays out of app/**/src until T801; auth_matrix conflict resolved",
    "runner_closed_prs": [
     1780
    ],
-   "reason": "plan gap reported: PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs\ntests/security/tests/auth_matrix.rs:~649 (td_sec_01) treats every `.route(` in app/**/src as served and demands a `yes` row in docs/architecture.md section 13 for POST /request/photos; app/server/tests/route_wiring.rs:12-13 (D-6036) forbids a `yes` row for a route not mounted in build_router, and T996 must keep the row `| POST | /request/photos | site | T801 |` with the route unmounted. T996 does not own auth_matrix.rs (owned by T088, T231, T302, T308, T348, T489, T766). Smallest plan change: T996 also owns auth_matrix.rs so a pr; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T996 --plan-fix D-### --reason \"...\"` (D-2859)",
-   "plan_gap": {
-    "at": "2026-12-04T11:38:30Z",
-    "problems": [
-     "outside ownership: tests/security/tests/auth_matrix.rs"
-    ],
-    "paths": [
-     "tests/security/tests/auth_matrix.rs"
-    ]
-   },
+   "reason": null,
    "wip": {
     "ref": "claude/wip/T996-a2",
     "sha": "cd7e35b46ec763225d2f82ce74fb6e55ac5fb624",
     "attempt": 2,
     "kind": "plan_gap",
     "at": "2026-12-04T11:39:07Z"
-   }
+   },
+   "requeues": [
+    {
+     "at": "2026-12-04T13:13:59Z",
+     "reason": "D-6575 merged (#1788): route stays out of app/**/src until T801; auth_matrix conflict resolved",
+     "by": "manual-26734b742eba",
+     "was": "plan gap reported: PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs\ntests/security/tests/auth_matrix.rs:~649 (td_sec_01) treats every `.route(` in app/**/src as served and demands a `yes` row in docs/architecture.md section 13 for POST /request/photos; app/server/tests/route_wiring.rs:12-13 (D-6036) forbids a `yes` row for a route not mounted in build_router, and T996 must keep the row `| POST | /request/photos | site | T801 |` with the route unmounted. T996 does not own auth_matrix.rs (owned by T088, T231, T302, T308, T348, T489, T766). Smallest plan change: T996 also owns auth_matrix.rs so a pr; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T996 --plan-fix D-### --reason \"...\"` (D-2859)",
+     "attempts": 2,
+     "plan_fix": "D-6575",
+     "plan_since": "2026-12-04T11:33:23Z",
+     "plan_base": "45372b6f1f3a8ae5ac0d3478770f67766922d01c",
+     "plan_head": "91f3109e67645330402d269aa3d9158baf348a7d",
+     "plan_then": "91eac4e64c3bd4b8107994b81c1dca7713c62c7dc789959b42f8e5a1b4260b7c",
+     "plan_now": "48a8b93386504c1a63bea75285b8e2e5ce7157cb67905046e60b93a05c20a231"
+    }
+   ]
   },
   {
    "id": "T997",
@@ -154035,7 +154041,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T13:00:07Z",
+ "updated_at": "2026-12-04T13:14:00Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -154133,7 +154139,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "70e30f0ed52aacaf4bf1c66683e97bf9dcb6292e",
+ "runner_sha": "91f3109e67645330402d269aa3d9158baf348a7d",
  "starter": "manual",
  "smoke_runs": [
   {
