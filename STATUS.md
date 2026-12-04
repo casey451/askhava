@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-04T12:04:48Z by runner 67750d386fb2 (actions).
+Updated 2026-12-04T12:10:31Z by runner e088572b6325 (actions).
 
 **Building: T894 in progress since 11:51Z; 778 of 926 done; week 5% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-04T12:04:48Z by runner 67750d386fb2 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T894 claimed 11:51Z, lease until 14:54Z; lane 2: T723 claimed 10:17Z, lease until 14:31Z; lane 3: T993 claimed 12:03Z, lease until 15:03Z
 - **Week:** 5% used, 181.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:59Z, 4 min before this update
+- **Last run:** 12:04Z, 5 min before this update
 - **Keeper:** last ran 11:41Z, next wake 12:01Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-04T12:04:48Z by runner 67750d386fb2 (actions).
 tests/security/tests/auth_matrix.rs:~649 (td_sec_01) treats every `.route(` in app/**/src as served and demands a `yes` row in docs/architecture.md section 13 for POST /request/photos; app/server/tests/route_wiring.rs:12-13 (D-6036) forbids a `yes` row for a route not mounted in build_router, and T996 must keep the row `| POST | /request/photos | site | T801 |` with the route unmounted. T996 does not own auth_matrix.rs (owned by T088, T231, T302, T308, T348, T489, T766). Smallest plan change: T996 also owns auth_matrix.rs so a pr; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T996 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T996 (since 2026-12-04T11:38:30Z, no attempt used; a plan change fixes it): outside ownership: tests/security/tests/auth_matrix.rs
-- Strict plan check red: 25 problem(s) on tasks still to run (+395 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 27 problem(s) on tasks still to run (+398 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
