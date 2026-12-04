@@ -1,0 +1,29 @@
+# IMPL-Y4 — T723 full replacement (unrun)
+
+Apply `T723.patch.txt` to the original T874 + T858 + T859 W3c + T875 IMPL-X base, **not** on top of Y3. All five Y3 paths are retained; Y4 edits only order_dispatch.rs and the owned integration test. Existing tests and snapshots are not loosened.
+
+## Failure 1 — picture ingress
+
+The prior source bundle confirms `app/server/src/inbound_text.rs:832–850` marks a picture's inbox before calling `receive_raw_reply` if the request is already open. `app/intake/src/photos.rs:670–684,806–850` describes the per-inbox `photo_pending` marker and provides `picture_request`. The previous order walker reached step 5 before the picture check in step 9, so `trade_check` could treat the caption as clarification and replace the candidate set, resolve the wait and send coverage. The log shows these changes occurred at ingress, not in the media worker.
+
+Y4 `app/intake/src/order_dispatch.rs:672–705` uses the existing checked `picture_request` lookup, matching the current inbox and conversation, and exits before either SAFE/re-ask or normal order-step processing for a marked MMS. It does not suppress normal upstream emergency/consent processing or change picture storage/worker code. Existing SAFE hold checks remain. A later plain text has a distinct inbox and can clarify as before. This protects already-open requests (including waits) regardless of caption; a first-ever MMS that opens a new request is marked by the server only after first-text dispatch and is not claimed to be covered by this guard. If the requirement is interpreted to forbid first-description job-type markers on that initial MMS too, that is an upstream ownership PLAN GAP in `inbound_text.rs:832–850` / `order_dispatch.rs::first_text`, because the media marker is not available at first-text dispatch. T723's supplied failure and acceptance concern the existing job waiting for clarification.
+
+Added an uncaptioned signed-MMS regression and an immediate post-ingress snapshot assertion in the existing SAFE-hold regression; the captioned regression's exact original assertions remain. These are in addition to the subsequent media worker and plain clarification assertions.
+
+## Failure 2 — page SPLIT
+
+The actual failing assertion is Y3 integration test line 1077, `assert_eq!(opened, [ZIP_QUESTION_TEMPLATE])` on **SPLIT at minute 6**, not the later ZIP at minute 7. The latter expects `COUNT_ONE_TEMPLATE` plus `job_unsure`, not `zip_question`.
+
+Y3 `order_dispatch.rs::split_trade` (Y4 line 1203) searches a carrier `heard` row keyed by the current inbox. Verified page dispatch in the prior base `web_dispatch.rs:420–506` records `page_turn.<message>` after applying a fresh turn instead; it does not write a carrier `heard` row. The SMS-specific predicate therefore cannot recognize the page SPLIT. It falls through to `zip_answer`, which consumes its single invalid ZIP re-ask (`zip_step.rs::answer_zip_for_page`), explaining `zip_again`. This is not a stale ZIP marker or a `secondary_answer` vs timing order issue.
+
+Y4 selects a page-specific SPLIT predicate in `open_second_reply` (line 1160) using the existing transport seam. `page_split_trade` (line 1234) requires a real offer before the current fresh turn, no intervening persisted page turn or carrier heard row after that offer, and no existing job link for its trade. The offer-producing turn at the same timestamp does not invalidate itself. A valid command is handled before ZIP/timing; existing `page_open_again`/`page_zip_again` re-show the original ZIP without recording an answer. SMS lookup and re-ask behavior remain unchanged. The new page predicate follows the existing strict timestamp comparison; no new ordering guarantee for different turns with identical timestamps is claimed. Existing page retry dispatch is still responsible for rejecting already-applied message IDs.
+
+The Y3 SPLIT expectation is correct under INT-032/D-4441 (a valid command answers no step); it has not been changed. Added a ZIP-state assertion in the shared SMS/page test, and an intervening-page-turn test (late SPLIT does not open another job or start a clarification wait).
+
+## Verification and limitations
+
+- Recovered the earlier base file from IMPL-Y-job; its `order_dispatch.rs` blob hash exactly matches Y3's preimage (`8f052c1ceaaaff06d0e138621cc1dde4130d8cb3`). Recovered prior W3 sources for photo marker semantics and Y base web dispatch for page turn semantics. The new order/test hunks were regenerated against the original base, and the other three Y3 hunks retained verbatim.
+- `git apply --check` and actual apply on a fresh reconstruction of the five target paths passed. Resulting order and test files match the edited files byte-for-byte. Both template JSON files parse; `git diff --check` passed. This is a patch/preimage check, not a build.
+- No Rust toolchain or PostgreSQL executable is available in this session. I did not compile, run tests, clippy, rustfmt, or the copy checks; the reported 13/15, 163/163, 900 and clippy outcomes are Y3's overseer results, not Y4's. New helpers are small in source; post-rustfmt function-length compliance is not certified.
+- New page predicate uses a checked `sqlx::query_scalar!` macro. Run with live DATABASE_URL or regenerate SQLx offline metadata in the runner; no `.sqlx` path was modified because it was not in the owned list. Existing Y3 queries remain intact.
+- Recommended runner sequence: apply on the clean named stack; format (edition 2024); run `intake_order_job_unsure` (17 cases now); run the same 17 other suites and intake lib, `cargo clippy -p askhava-intake --all-targets -- -D warnings`, plus copy checks. Inspect the new page predicate with the real DB and verify all exact marker snapshots and no homeowner outbox writes on web. Do not accept this as verified until the runner passes.
