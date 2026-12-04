@@ -122338,7 +122338,8 @@
     "T912",
     "T858",
     "T922",
-    "T924"
+    "T924",
+    "T999"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -133130,7 +133131,9 @@
    "deps": [
     "T865",
     "T875",
-    "T923"
+    "T923",
+    "T999",
+    "T925"
    ],
    "status": "QUEUED",
    "attempts": 1,
@@ -144313,6 +144316,42 @@
    "slug": "intake-order-job-unsure-vectors",
    "type": "harness",
    "stage": "5"
+  },
+  {
+   "id": "T999",
+   "deps": [
+    "T009",
+    "T057",
+    "T075",
+    "T100",
+    "T254",
+    "T255",
+    "T261",
+    "T266",
+    "T287",
+    "T337",
+    "T343",
+    "T352",
+    "T359",
+    "T408",
+    "T432",
+    "T517",
+    "T663",
+    "T672",
+    "T673",
+    "T675",
+    "T707",
+    "T715",
+    "T767",
+    "T813",
+    "T849",
+    "T966"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "job-link-fixtures",
+   "type": "harness",
+   "stage": "5"
   }
  ],
  "owner_waits": [],
@@ -154070,7 +154109,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T13:36:12Z",
+ "updated_at": "2026-12-04T13:38:13Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
