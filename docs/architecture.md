@@ -316,6 +316,8 @@ Moved verbatim to `docs/architecture/08-contact-vault.md` (D-6022). New notes fo
 
 - T875 (D-5997, D-6458): page card preparation commits the revision without starting the shown timer (T860). The page raw-address API shares vault capture and re-ask, returns the stored outcome and delegates age to T874. LIST dispatch precedes question parsing; a one-job private quote link uses T859's secret-bearing page entry; without the ID secret the turn refuses and rolls back.
 
+- D-6563 (T993, D-6471; INT-044, CON-021, SEC-041, PRIV-014): the carrier picture-text worker is split at the network fetch. `privacy::api::prepare_picture_text` fetches and cleans with no database handle and returns a `PreparedPicture` (cleaned photo or refusal, plus its `MediaState`); `store_prepared_picture` stores it; `delete_picture_text` is the idempotent provider delete; `take_picture_text` stays as their wrapper. `intake::api::PictureSource` gains `fetch`, `store` and `delete` (the legacy `take` stays a default for sources that only classify). `picture_text::fetch_and_keep` fetches with no lock held, then in one transaction locks homeowner and request, re-reads the inbox binding, open request, job, consent rows and opt-out, and only then stores and records the `photo_media` outcome; a stale request stores nothing, drives no step and discards the media at the provider. An outcome prefixed `delete.` or `discard.` records an owed provider delete, done after commit and then cleared.
+
 ## 9. Environments and deployment shape
 
 Moved verbatim to `docs/architecture/09-environments.md` (D-6022). New notes for this section go here, below this line, until T885.
