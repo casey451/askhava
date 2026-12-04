@@ -1,25 +1,25 @@
 # Ask Hava build status
 
-Updated 2026-12-04T14:12:22Z by runner 130bb3deb590 (actions).
+Updated 2026-12-04T14:17:44Z by runner cc6a095e98bf (actions).
 
-**Building: T996 in progress since 14:00Z; 779 of 927 done; week 6% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T996 in progress since 14:00Z; 780 of 927 done; week 6% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 779 of 927 build tasks (owner gates not counted)
+- **Tasks done:** 780 of 927 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T996 claimed 14:00Z, lease until 17:04Z; lane 2: T998 claimed 14:09Z, lease until 17:12Z
 - **Week:** 6% used, 180.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 14:12Z, 0 min before this update
+- **Last run:** 14:12Z, 5 min before this update
 - **Keeper:** last ran 13:30Z, next wake 13:50Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T999 (since 2026-12-04T13:37:15Z, no attempt used; a plan change fixes it): T999: prompt kit/prompts/T999.md is missing; run scripts/gen_prompts.py; T999: branch claude/task/T999-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
-- Strict plan check red: 24 problem(s) on tasks still to run (+402 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 23 problem(s) on tasks still to run (+401 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T993 | privacy and intake: carrier picture text fetches, then reval | MERGE_PENDING | 2 | 82 min | 13:26Z | Ci: failure; Coverage: failure; Lint and slow tests: failure / Coverage failed at step: Branch coverage (cargo llvm-cov  |
+| T993 | privacy and intake: carrier picture text fetches, then reval | done | 2 | 82 min | 13:26Z | Ci: failure; Coverage: failure; Lint and slow tests: failure / Coverage failed at step: Branch coverage (cargo llvm-cov  |
 | T894 | intake: job texts and quote updates find a job's request onl | BLOCKED | 1 | 32 min | 12:24Z | PLAN GAP: outside ownership: tests/integration/tests/accepted_quote_email.rs, tests/integration/tests/connect_moves.rs,  |
 | T723 | intake: a job type still unsure after "Which fits best?" get | done | 1 | 113 min | 12:10Z |  |
 | T996 | server and site: the guarded step-9 photo upload route on th | BLOCKED | 2 | 5 min | 11:38Z | PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs / tests/security/tests/auth_matrix.rs:~649 (td_sec_01)  |
@@ -45,7 +45,7 @@ Updated 2026-12-04T14:12:22Z by runner 130bb3deb590 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 437 of 736 (59.4%) · partial 290 · unstarted 9
-**Tasks merged (throughput only):** 779 of 927
+**Tasks merged (throughput only):** 780 of 927
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -81,7 +81,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 422 of 463 done
+- stage 5: 423 of 463 done
 - stage 6: 0 of 112 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
