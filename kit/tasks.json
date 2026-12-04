@@ -51651,7 +51651,7 @@
     "D-6440",
     "D-6458",
     "D-6615",
-    "D-6617"
+    "D-6618"
    ],
    "cites": [],
    "budget": {
@@ -52498,7 +52498,7 @@
     "D-6446",
     "D-6516",
     "D-6575",
-    "D-6617"
+    "D-6618"
    ],
    "cites": [],
    "budget": {
@@ -54258,7 +54258,6 @@
     "D-6446",
     "D-6464",
     "D-6516",
-    "D-6617",
     "D-6618"
    ],
    "cites": [],
@@ -59137,8 +59136,6 @@
     "docs/spec/messaging.md",
     "docs/spec/consent.md",
     "docs/handoff/pf-2026-11-28/PF-ES-WEB_opus_verification.md",
-    "docs/handoff/drafts/IMPL-AK/run-results.md",
-    "docs/handoff/drafts/IMPL-AM/run-results.md",
     "docs/handoff/drafts/IMPL-AN/run-results.md"
    ],
    "requirements": [
@@ -59164,7 +59161,7 @@
     "D-6604",
     "D-6614",
     "D-6615",
-    "D-6617"
+    "D-6618"
    ],
    "cites": [],
    "budget": {
@@ -60465,7 +60462,6 @@
     "D-6440",
     "D-6473",
     "D-6615",
-    "D-6617",
     "D-6618"
    ],
    "cites": [],
@@ -60600,7 +60596,7 @@
     "D-6239",
     "D-6433",
     "D-6440",
-    "D-6617"
+    "D-6618"
    ],
    "cites": [],
    "budget": {
