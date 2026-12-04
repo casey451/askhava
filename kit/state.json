@@ -144637,7 +144637,8 @@
    },
    "last_failure": "PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs\ntests/security/tests/auth_matrix.rs:~649 (td_sec_01) treats every `.route(` in app/**/src as served and demands a `yes` row in docs/architecture.md section 13 for POST /request/photos; app/server/tests/route_wiring.rs:12-13 (D-6036) forbids a `yes` row for a route not mounted in build_router, and T996 must keep the row `| POST | /request/photos | site | T801 |` with the route unmounted. T996 does not own auth_matrix.rs (owned by T088, T231, T302, T308, T348, T489, T766). Smallest plan change: T996 also owns auth_matrix.rs so a probed path whose section 13 row names a queued task passes td_sec_01. Secondary, fixable in owned files: chat.rs:36 imports `post as post_route`, which auth_matrix's parser (methods_in, line ~280) does not read (\"no method read\"); use axum::routing::post(...) at chat.rs:~399. Reviewer confirmed: PLAN-GAP: CONFIRMED.\nre-queued after plan fix D-6575: D-6575 merged (#1788): route stays out of app/**/src until T801; auth_matrix conflict resolved\nre-queued after plan fix D-6602: D-6602 merged (#1799): upload test router lives in tests/integration; no .route( under app/",
    "runner_closed_prs": [
-    1780
+    1780,
+    1801
    ],
    "reason": null,
    "requeues": [
@@ -144679,7 +144680,11 @@
     }
    ],
    "update_waiting_since": null,
-   "update_push_failures": null
+   "update_push_failures": null,
+   "wip_claim": {
+    "attempt": 4,
+    "remote_sha": "73f5a9de30f5ec909d951b4c6e33e161cc72213b"
+   }
   },
   {
    "id": "T997",
@@ -154861,7 +154866,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T18:41:13Z",
+ "updated_at": "2026-12-04T18:41:55Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
