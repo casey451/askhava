@@ -1,0 +1,33 @@
+# IMPL-AO — implementation handoff (uncompiled)
+
+Status: two sequential implementation patches against the supplied base snapshots. Not release-ready; no Rust compiler, cargo, rustfmt, PostgreSQL migration set, full repository, or coverage harness available in this environment. No claim that the tests pass, clippy passes, or 95% branch coverage was met. No Opus review rounds performed. Do not merge before the repository-side checks below.
+
+## A: T860
+- Kept `cards_out_web` as the logical PageReply/notice ID and the link registry variant. Added `cards_out_web_email` for email rendering only. Both are Capped exactly once in UPDATE_TEXTS; no change to NOT_UPDATE_TEXTS. Both languages use existing sample placeholders and Spanish remains draft. Existing suffix construction is unchanged. The existing integration and registry tests were not edited.
+- Both JSON documents parsed successfully. Static inspection of the sample keys, English and Spanish strings, and the classification succeeded. No actual registry render or SMS encoding execution was available. Segment ceilings retain existing 2/3 budgets; verify with registry test.
+
+## B: T892
+- Public API via intake::api: `WebUpdateMark`, `has_web_update_mark(db, request, mark)`, `mark_web_update(db, request, mark, now)`, `store_web_update_address(db, vault, contact, typed, channel, now)`. Marker writer serializes with existing request lock; caller must already hold homeowner lock and own the verified page transaction. POST IDs do not become separate marker rows; the marker is once per request. T878 must check state under its lock before emitting copy and must roll back on every store error. These APIs are internal service operations, not authorization boundaries or public HTTP handlers.
+- Explicit discrepancy resolved: supplied privacy/update_email.rs:96-122 has two APIs; `store_update_address` records quote_page and `store_web_chat_address` records web_chat. Used the latter through privacy::api (api.rs:81). Used `UpdateAddress::parse`, `keep_conversation_address`, `set_update_channel`, and intake models `lock_conversation`, `latest_answer`, `insert_plain` (as used by web_dispatch.rs:517, 893 and conversation.rs:700). No cross-schema direct production SQL. No new query! macros; no SQLx offline metadata additions needed for this patch. Model helper implementation itself was not supplied, so its lock and insert semantics need verification in full tree.
+- Validates literal address before any store/audit. The text-only choice refuses without writes. Each privacy helper may open its own savepoint, but the new module opens/commits none. All-or-none relies on caller rollback, including if a later privacy API returns false unexpectedly. Channel errors map to Database and privacy errors to Vault; no raw address/error details returned. Existing purge.rs:435-445 calls both address deletion helpers; no changes there.
+- Test draft copied to owned path and adapters wired. D-6311 K06 requires changing absolute-zero outbox assertions to the captured baseline; this is the only original assertion correction (not a relaxation: exact unchanged count). K07 real APIs; K08 test-created final-write trigger, preexisting row control, observed earlier writes in the failed caller transaction, rollback equality of IDs/ciphertexts/channel and audits, retry with both addresses and channel checked. Trigger creation/reset-role and SQLx savepoint rollback must be tested on real PostgreSQL. D-6322 literal, case/trim and no-audit tests added. All data fake.
+
+## Branch coverage map (planned, not measured)
+- WebUpdateMark::key: six variants exercised by original marker tests.
+- has_web_update_mark: present and absent in once(), missing request, email-vs-both and closed-state cases.
+- mark_web_update: new row and duplicate (same and distinct POST IDs), closed guard (existing Asked and new ForEmail), missing request lock false. Database errors not injected for marker lock/read/write.
+- literal_address: missing/multiple @, angle brackets with exactly one @ (and without preceding whitespace), embedded ASCII/Unicode whitespace, valid literal, malformed parsed shapes, and trim/case normalization. Existing parser performs additional shape checking.
+- store_web_update_address: Text-only reject, invalid-address reject, accepted Email and Both, replacement, caller rollback, purge, final-write error via K08. No injected first-store or channel-write failure yet; defensive `keep_conversation_address == false` after identical validation cannot ordinarily be reached with supplied parsers. Do not remove that guard to inflate coverage. Measure with llvm-cov and add focused fault cases if necessary; branch floor remains unverified.
+
+## Documentation and remaining full-repo steps
+No confirmed ownership PLAN GAP requiring changing another task's files was found. Missing snapshots are input limitations, not evidence of a blueprint contradiction. Required documentation not included, so do not blindly fabricate hunks. Apply these facts to the actual `app/intake/CLAUDE.md` (Never break, guarding-test entry), `app/intake/NOTES.md`, `docs/architecture.md` and `docs/decisions.md` using repository conventions before hand-in:
+- [INT-050, PRIV-001, PRIV-002, TXT-018] (task 892) web step 11a marks are request-scoped, word-free and once-only; after Closed no mark can reopen it.
+- [INT-050, PICK-029, D-6322] (task 892) the verified page caller's transaction stores literal normalized web-chat address in both privacy stores and latest explicit email/both channel; malformed input writes no address, channel or audit; caller rolls back on error.
+- [INT-038, PRIV-007] (task 892) under-13 page purge deletes both address rows; storage and page age stop add no homeowner outbox rows; `web_update_store` guards these properties including late-write rollback.
+
+## Apply and verify
+From actual base (main + both supplied base stacks, already applied):
+1. `git apply --check T860-template.patch.txt && git apply T860-template.patch.txt`
+2. `git apply --check T892.patch.txt && git apply T892.patch.txt`
+3. `cargo fmt --all` then verify no unrelated edits; run messaging registry and quote classification tests, `cargo test -p askhava-integration --test web_card_on_page`, `cargo test -p askhava-integration --test web_update_store` with migrated test database. Inspect fixture failures separately from product failures.
+4. Run `cargo llvm-cov --branch` using repo coverage harness and inspect web_update_store.rs coverage (>=95% branch), clippy -D warnings, smoke, prehandin, then both review rounds. Apply documentation updates above. Confirm T878 authorization/lock/rollback integration and real model helpers before merging.

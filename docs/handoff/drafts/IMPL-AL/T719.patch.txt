@@ -355,10 +355,10 @@ index 0000000..d3a14a7
 +    Ok(())
 +}
 diff --git a/app/messaging/templates/en.json b/app/messaging/templates/en.json
-index 37d4b06..6bc8dd1 100644
+index e818e31..ad82380 100644
 --- a/app/messaging/templates/en.json
 +++ b/app/messaging/templates/en.json
-@@ -279,6 +279,16 @@
+@@ -284,6 +284,16 @@
      "segments": 1,
      "text": "{brand_short}: We closed request {job} because we didn't hear back. No problem. Text us any time and we'll start again."
    },
@@ -376,10 +376,10 @@ index 37d4b06..6bc8dd1 100644
      "audience": "homeowner",
      "segments": 1,
 diff --git a/app/messaging/templates/es.json b/app/messaging/templates/es.json
-index fc390ef..85f359d 100644
+index e83ee99..c216659 100644
 --- a/app/messaging/templates/es.json
 +++ b/app/messaging/templates/es.json
-@@ -343,6 +343,18 @@
+@@ -349,6 +349,18 @@
      "segments": 2,
      "text": "{brand_short}: Cerramos la solicitud {job} porque no tuvimos respuesta. No hay problema. Escríbanos cuando quiera y empezamos de nuevo."
    },
@@ -399,10 +399,10 @@ index fc390ef..85f359d 100644
      "audience": "homeowner",
      "draft": true,
 diff --git a/app/quotes/src/update_texts.rs b/app/quotes/src/update_texts.rs
-index 17b4817..3e89e80 100644
+index bb032a5..29e4845 100644
 --- a/app/quotes/src/update_texts.rs
 +++ b/app/quotes/src/update_texts.rs
-@@ -114,7 +114,7 @@ pub const UPDATE_TEXTS: [(&str, Shape); 26] = [
+@@ -115,7 +115,7 @@ pub const UPDATE_TEXTS: [(&str, Shape); 27] = [
  /// intake; `job_unsure` is INT-040's, cold-read under WORD-028), the card review texts
  /// (INT-041), and the command replies that are not updates (CLOSE, LIST-which, the other
  /// `text_pick_*` replies, the missed-call note). A template is in this list or in [`UPDATE_TEXTS`], never both (`src/tests/update_texts.rs`).
@@ -411,7 +411,7 @@ index 17b4817..3e89e80 100644
      "consent",
      "consent_safety_call",
      "who_is_this",
-@@ -154,6 +154,8 @@ pub const NOT_UPDATE_TEXTS: [&str; 50] = [
+@@ -155,6 +155,8 @@ pub const NOT_UPDATE_TEXTS: [&str; 50] = [
      "web_list_none",
      "intake_reminder",
      "intake_closed_no_reply",
