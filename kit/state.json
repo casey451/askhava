@@ -143683,7 +143683,14 @@
    "update_push_failures": null,
    "merge_turn_since": "2026-12-04T10:49:26Z",
    "last_failure": "Ci: failure; Coverage: failure; Lint and slow tests: failure\nCoverage failed at step: Branch coverage (cargo llvm-cov on the pinned nightly)\nassertion failed: !a.keys.source.has_objects() && !b.keys.source.has_objects()\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n---- own_sms_stores_before_delete stdout ----\nthread 'own_sms_stores_before_delete' (36675) panicked at tests/integration/tests/picture_text_fetch_boundary.rs:229:9:\nassertion failed: a.keys.source.has_objects()\nfailures:\n    own_sms_stores_before_delete\n    stop_during_fetch\ntest result: FAILED. 18 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 24.16s\nerror: test failed, to rerun pass `-p askhava-integration --test picture_text_fetch_boundary`\nerror: process didn't exit successfully: `/home/runner/.rustup/toolchains/nightly-2026-10-15-x86_64-unknown-linux-gnu/bin/cargo test --tests --manifest-path /home/runner/work/askhava/askhava/Cargo.tom\nreal\t27m21.473s\nuser\t27m23.128s\nsys\t4m59.574s\n##[error]Process completed with exit code 101.\nLint and slow tests failed at step: The SPLIT_TESTS tests (Checks' test command, with the filters instead of --skip, D-3142)\ntest result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.75s\nerror: test failed, to rerun pass `-p askhava-security --test security_event_cap`\nreal\t10m27.010s\nuser\t26m22.756s\nsys\t2m55.783s\n##[error]Process completed with exit code 101.\nCi failed at step: All five jobs passed",
-   "lane": "3"
+   "lane": "3",
+   "wip_claim": {
+    "attempt": 2,
+    "remote_sha": "7edf331872305d9db6ca20a5bb08b5b436128493"
+   },
+   "runner_closed_prs": [
+    1784
+   ]
   },
   {
    "id": "T994",
@@ -153793,7 +153800,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T12:04:03Z",
+ "updated_at": "2026-12-04T12:04:48Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
