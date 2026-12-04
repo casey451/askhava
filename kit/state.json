@@ -129902,7 +129902,13 @@
     6556,
     6557
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-04T08:11:40Z",
+     "attempt": 2,
+     "note": "fix round; done: page card refusal test added and mutation-checked; next: docs, fmt/clippy, prehandin; tests: web_card_address_list 11/11; turns: 16"
+    }
+   ],
    "last_failure": "Reviewer 2 on head c7cdade960a1d6c263bef6ba6d00da1ae404d3a8: FINDINGS. Test-coverage (compliance/licensing), app/intake/src/order_dispatch.rs:997: the page card's refusal check (refuse_card with PageSink, returning PageCard::Replies) is never run by any test; deleting the three-line refusal block left all 10 tests in web_card_address_list passing. Fix: add a test in tests/integration/tests/web_card_address_list.rs reaching a stored address on a refused request (e.g. a move leaving Arizona, LIC-018, or a property-management ask) asserting PageCard::Replies with the NotCovered template, zero quotes.shown_card rows and no new outbox rows. Findings 1 and 2 of reviewer 1 were verified fixed.",
    "history": [
     {
@@ -153281,7 +153287,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T08:08:55Z",
+ "updated_at": "2026-12-04T08:11:41Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -153379,7 +153385,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "0460bed91375fc00a0a7fa2b712f2006a07bba6a",
+ "runner_sha": "c7cdade960a1d6c263bef6ba6d00da1ae404d3a8",
  "starter": "actions",
  "smoke_runs": [
   {
