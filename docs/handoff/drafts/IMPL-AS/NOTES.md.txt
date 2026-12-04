@@ -1,0 +1,33 @@
+# T823 / IMPL-AS — first implementation draft
+
+Status: IMPLEMENTED DRAFT, NOT BUILD-VERIFIED. Patch is against the exact supplied `files/app` snapshot (main + T718 + T860/T719/T736/T760), not against main alone. Apply after those stacks. No repository checkout or complete Cargo workspace was supplied. No cargo, rustfmt, or psql executable is available in this environment. The patch was generated from a local synthetic Git baseline; `git diff --check` and `git apply --reverse --check` succeeded. No compile, database test, clippy, fmt, smoke, prehandin, copy scanner, or E2E success is claimed.
+
+## Changes
+- `app/intake/src/emergency.rs`: adds `Urgency::NotSure` / `not_sure`. Matches adjacent exact folded words, not `Folded::any_phrase` (that helper matches a prefix of its last word; `not surely` must remain unreadable).
+- `app/intake/src/order_dispatch.rs`: shares bounded two-miss counting for timing, choice, address; existing request/homeowner lock and `models::latest_answer` / `insert_plain` helpers. At most two fixed miss markers and two inbox-keyed markers per question; replay of a counted inbox does not consume another miss. Uses the existing timing and choice paths with a canonical fixed fallback (`not sure` / `2`) and original IDs/time. This avoids changing the unowned `service.rs` or duplicating answer-2 / emergency-choice behavior. No routing, secondary-job, coverage, clarification, or T998 precedence changes. Existing outer ingress replay guarantees still need verification, particularly a replay after a step has already advanced.
+- `app/intake/src/replies.rs`: gates check-in branch only (keeps `consent_first`'s original plain flag), re-asks raw name/address only on the first distinct miss, excludes SAFE hold from miss counting, leaves later usable answers and existing vault path intact. Shared with the page. Does not change the privacy screen's looser classification helper.
+- `app/intake/src/rules.rs`: validates first 1–6 ASCII-digit token after punctuation trim, nonempty digit-free prefix, following street token. Retains `privacy::api::phone_shaped` and unchanged `split_address_for_screen` / `reads_as_address` privacy screen.
+- `app/quotes/src/cards.rs`: adds `Timing::NotSure` and fixed `Not sure` line value. Existing card builder provides `How soon:` prefix.
+- `app/server/tests/name_address_answer.rs`: exactly the permitted assertion and doc comment change on the current base; the old draft file was NOT blindly copied because its setup differs materially from the supplied base. No new raw SQL in this test; no other assertion changed.
+- `tests/integration/tests/intake_second_miss.rs`: copied draft, preserved existing assertions, added actual verified-page replay/rendered dispatch tests (T860's fixture provides the signatures), marker and outbox assertions, earlier connected-job fixture, transactional adult PROBLEM control (roll back so child sees same state), exact-request consent and test-only outbox insert trigger to observe order. Existing raw SQL is confined to integration tests. The trigger lives only in the isolated SQLx test DB.
+
+## SQLx metadata / API
+New `query!` or `query_scalar!` macros: NONE. No new product SQL; uses existing models helpers. Integration tests use raw SQL only in allowed `tests/integration/tests/` path. No public signature changes; new enum variants may require exhaustive-match checks in omitted files. No dependency added.
+
+## Uncertainties / blockers
+- Full workspace, migrations, `models.rs`, `conversation.rs`, `order.rs`, `check_in_replies.rs`, jobs followup implementation, twin, shared documentation, and Cargo metadata were not in the supplied snapshot. Need compile, check all callers and enum matches, actual locking/deduplication semantics and database constraints against claim base.
+- `tests/integration/tests/intake_second_miss.rs::connected_job` and `due_control`: existing draft seeds a connected job at -22000 minutes. New positive control explicitly fails if it is not an eligible due check-in; actual check-in scheduling/window is not supplied. If fixture needs a sent/eligible check-in record, align using landed jobs API/real fixture before running; do not remove the control or weaken the original assertions. Also verify actual ops and privacy table columns used by copied draft, the trigger's permissions/schema, and exact consent preservation after under-13 purge. The page fixture uses `check_code_replay` and `web_dispatch_rendered` signatures evidenced by supplied T860 stack; execution unverified.
+- Check name/address valid and invalid replies during hold, whole-word parser, no third ask, page transition and all existing timing/photo/second-job/clarification suites. Check formatter and function length on new and copied tests. Rustfmt not available; several long test assertion lines still need formatting.
+- Shared docs and twin aren't attached as actual files. No fabricated shared-doc hunks or decision number. On the real checkout, inspect `twin/app.py` for any model of these three policies; if it does model them, report the required PLAN GAP (T823.md Goal). Cannot determine whether a twin plan gap exists from supplied files. No confirmed outside-owner PLAN GAP identified from this partial snapshot.
+
+## Suggested append-only build-note text (apply on actual base after validation)
+- intake NOTES: `[INT-015 INT-030 INT-006 INT-027 PRIV-008] (task 823) Count distinct screened misses for timing, emergency choice and address; timing defaults to not_sure, choice Regular, address stays open without another ask. SAFE holds/re-asks do not consume misses.`
+- intake NOTES: `[INT-038 CON-005] (task 823) Age stops before check-in parsing, after first carrier consent; retain existing consent and safety ordering.`
+- quotes NOTES: `[CARD-007 INT-030] (task 823) Timing::NotSure renders How soon: Not sure.`
+- decisions: log D-5400/D-6062/D-6101 implementation, shared marker scheme and test proof once run. No new decision number reserved here.
+
+## Run on claim base
+1. `git apply --check T823.patch.txt` then `git apply T823.patch.txt`.
+2. `cargo fmt --all`; inspect diff for only owned changes.
+3. `cargo test -p askhava-integration --test intake_second_miss` and `cargo test -p askhava-server --test name_address_answer`.
+4. Run existing timing/card/order/job-unsure and web parity suites; full workspace clippy/tests and required smoke/prehandin/ally gates. Follow T823 prompt's full handoff rules. Do not mark done until green.
