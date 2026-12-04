@@ -35,11 +35,11 @@ use askhava_intake::api::rules::{
     Check, Inbound, NAME_ADDRESS_TEMPLATE, Settings as IntakeSettings, check,
 };
 use askhava_intake::api::{
-    ADDRESS_IN_KIND, Answer, RawReply, Reply, Taken, TextIn, ZipStep, answer_zip,
-    ask_last_question, emergency_events, name_address_open, reads_as_address, receive_raw_reply,
-    record_answer, run_address_needed, safe_hold,
+    ADDRESS_IN_KIND, JobStart, Opened, RawReply, Reply, Taken, TextIn, ZipStep, answer_zip,
+    ask_last_question, begin_job, emergency_events, name_address_open, reads_as_address,
+    receive_raw_reply, run_address_needed, safe_hold,
 };
-use askhava_jobs::api::{JobStatus, create, move_to, record_job_facts};
+use askhava_jobs::api::{JobStatus, move_to, record_job_facts};
 use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind, import_city_list};
 use askhava_ops::api::{Actor, export_audit};
 use askhava_payments::api::{EntryKind, LedgerEntry, NewEntry, ledger_append, no_fee_release};
@@ -62,8 +62,8 @@ use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
 use secrecy::{ExposeSecret, SecretString};
 use sha1::Sha1;
-use sqlx::PgPool;
 use sqlx::types::Uuid;
+use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 use tracing::field::{Field, Visit};
 use tracing::span::{Attributes, Id, Record};
@@ -283,22 +283,14 @@ async fn handyman(pool: &PgPool, name: &str) {
         .expect("job types");
 }
 
-/// Her vault contact (phone only), her request opened by her first text through
-/// `receive_raw_reply`, each of `jobs` named in it and her ZIP checked: `(contact, request)`.
-/// With no job named, two covering businesses are seeded first (D-4544, INT-043).
-async fn her_request(pool: &PgPool, jobs: &[Uuid]) -> (Uuid, Uuid) {
-    if jobs.is_empty() {
-        coverage(pool).await;
-    }
-    let mut db = pool.acquire().await.expect("db");
+/// Her vault contact (phone only) and her request opened by her first text through
+/// `receive_raw_reply`: `(contact, request)`.
+async fn her_first_text(db: &mut PgConnection) -> (Uuid, Uuid) {
     let new = NewContact {
         phone: Some(SecretString::from(HER)),
         ..NewContact::default()
     };
-    let contact = store_contact(&mut db, &vault(), &new)
-        .await
-        .expect("contact");
-    let (secret, settings) = (secret(), IntakeSettings::default());
+    let contact = store_contact(db, &vault(), &new).await.expect("contact");
     let first = her_text(contact, FIRST);
     let raw = SecretString::from(FIRST);
     let vault = vault();
@@ -306,27 +298,49 @@ async fn her_request(pool: &PgPool, jobs: &[Uuid]) -> (Uuid, Uuid) {
         raw: &raw,
         vault: &vault,
     };
-    let handled = receive_raw_reply(&mut db, &secret, (&first, keys), (settings, &[])).await;
+    let settings = (IntakeSettings::default(), &[][..]);
+    let handled = receive_raw_reply(db, &secret(), (&first, keys), settings).await;
     let Reply::Handled(handled) = handled.expect("first text") else {
         panic!("a first text");
     };
-    let request = handled.conversation.expect("open");
-    for (i, job) in jobs.iter().enumerate() {
-        let code = job.simple().to_string();
-        let question = format!("job.hvac.p{i}");
-        let answer = Answer {
-            conversation: request,
-            question: &question,
-            options: Some(&[(code.as_str(), "fakejob")]),
-            words: "fakejob",
-            reply: (Uuid::new_v4(), now()),
-        };
-        record_answer(&mut db, &answer).await.expect("job named");
-    }
+    (contact, handled.conversation.expect("open"))
+}
+
+/// Her ZIP checked on `request`.
+async fn her_zip(db: &mut PgConnection, (contact, request): (Uuid, Uuid)) {
     let zip = her_text(contact, "86403");
-    let step = answer_zip(&mut db, &secret, (&zip, request), settings).await;
+    let settings = IntakeSettings::default();
+    let step = answer_zip(db, &secret(), (&zip, request), settings).await;
     assert!(matches!(step.expect("zip"), ZipStep::Stored(_)));
+}
+
+/// [`her_first_text`] and her ZIP, two covering businesses seeded first (D-4544, INT-043):
+/// `(contact, request)`.
+async fn her_request(pool: &PgPool) -> (Uuid, Uuid) {
+    coverage(pool).await;
+    let mut db = pool.acquire().await.expect("db");
+    let (contact, request) = her_first_text(&mut db).await;
+    her_zip(&mut db, (contact, request)).await;
     (contact, request)
+}
+
+/// [`her_first_text`], her emergency AC job opened by `begin_job` (so linked by
+/// `intake.request_job`, D-5553) and her ZIP: `(contact, job)`.
+async fn her_job_request(pool: &PgPool) -> (Uuid, Uuid) {
+    let mut db = pool.acquire().await.expect("db");
+    let (contact, request) = her_first_text(&mut db).await;
+    let start = JobStart {
+        conversation: request,
+        words: FIRST,
+        emergency: true,
+        trade: "hvac",
+        at: now(),
+    };
+    let Ok(Opened::Created(job)) = begin_job(&mut db, &start).await else {
+        panic!("a new job");
+    };
+    her_zip(&mut db, (contact, request)).await;
+    (contact, job)
 }
 
 /// Whether her name-and-address question is open now.
@@ -365,7 +379,7 @@ async fn scrubbed(pool: &PgPool, contact: Uuid, raw: &str) -> String {
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_int_42_a_regular_answer_lands_on_her_own_contact(pool: PgPool) {
     let logs = Logs::default();
-    let (contact, request) = her_request(&pool, &[]).await;
+    let (contact, request) = her_request(&pool).await;
     assert!(!open(&pool, contact).await, "not before a reply");
     text(&pool, &logs, 2, "the unit upstairs").await;
     // D-4851: steps 6 to 8 come first: "How soon?" (2), then the four trade questions, then
@@ -417,7 +431,7 @@ async fn td_int_42_a_regular_answer_lands_on_her_own_contact(pool: PgPool) {
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_int_42_a_street_is_no_hazard_and_no_number_asks_again(pool: PgPool) {
     let logs = Logs::default();
-    let (contact, request) = her_request(&pool, &[]).await;
+    let (contact, request) = her_request(&pool).await;
     text(&pool, &logs, 2, "the unit upstairs").await;
     // D-4851: steps 6 to 8 come first: "How soon?" (2), then the four trade questions, then
     // "no" to step 9's photo ask (D-5459); the texts after them are numbered 30 and up, so the
@@ -520,12 +534,9 @@ fn quote() -> askhava_quotes::api::Quote {
     parse_quote(form, &rules).expect("quote")
 }
 
-/// An emergency job, opened, carded to `business` and quoted, so it is in Quotes ready.
-async fn emergency_job(pool: &PgPool, business: Uuid) -> Uuid {
+/// Her emergency `job`, opened, carded to `business` and quoted, so it is in Quotes ready.
+async fn emergency_job(pool: &PgPool, (business, job): (Uuid, Uuid)) {
     let mut db = pool.acquire().await.expect("db");
-    let job = create(&mut db, now(), true, Actor::System)
-        .await
-        .expect("job");
     askhava_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
@@ -556,7 +567,6 @@ async fn emergency_job(pool: &PgPool, business: Uuid) -> Uuid {
     assert_eq!(sent.expect("cards").len(), 1);
     let saved = submit_quote(&mut db, (job, business), &quote(), now()).await;
     assert_eq!(saved.expect("quote"), Submitted::Saved);
-    job
 }
 
 /// The $0 free-first-win release of `pick`, cleared and settled through the real sink.
@@ -605,8 +615,8 @@ async fn td_int_42_an_emergency_release_that_waited_gets_the_address_once(pool: 
         .await
         .expect("owner");
     drop(db);
-    let job = emergency_job(&pool, business).await;
-    let (contact, _) = her_request(&pool, &[job]).await;
+    let (contact, job) = her_job_request(&pool).await;
+    emergency_job(&pool, (business, job)).await;
     let mut tx = pool.begin().await.expect("tx");
     let picked = page_pick(&mut tx, (job, false), 1, Actor::System, now()).await;
     tx.commit().await.expect("commit");
@@ -669,7 +679,7 @@ fn td_int_42_only_a_numbered_street_skips_the_screen() {
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_int_42_a_hazard_keeps_its_911_text_and_safe_asks_again(pool: PgPool) {
     let logs = Logs::default();
-    let (contact, request) = her_request(&pool, &[]).await;
+    let (contact, request) = her_request(&pool).await;
     text(&pool, &logs, 2, "the unit upstairs").await;
     // D-4851: steps 6 to 8 come first: "How soon?" (2), then the four trade questions, then
     // "no" to step 9's photo ask (D-5459); the texts after them are numbered 30 and up, so the
