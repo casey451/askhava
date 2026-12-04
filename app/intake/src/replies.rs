@@ -473,17 +473,121 @@ async fn answer_name_address(
         }
         Screened::Matched(_) | Screened::BeepAsked => return Ok(Reply::Handled(handled)),
     }
-    let ids = (conversation, msg.inbox_id);
-    let taken = take_name_address(tx, raw.vault, ids, raw.raw, msg.received_at).await?;
-    if taken == Taken::Again {
-        let again = ask_name_address(tx, secret, msg, conversation, spanish_on).await?;
-        handled.texts.extend(again);
-    }
+    let (taken, again) = take_and_reask(
+        tx,
+        &ToOutbox(secret),
+        (msg, raw),
+        (conversation, spanish_on),
+    )
+    .await?;
+    handled.texts.extend(again);
     if matches!(taken, Taken::Stored(_)) {
         let shown = show_card_step(tx, secret, (msg, conversation)).await?;
         handled.texts.extend(shown);
     }
     Ok(Reply::NameAddress(taken, handled))
+}
+
+/// INT-027: take the raw answer and handle the first miss once for both transports.
+async fn take_and_reask<S: Sink>(
+    tx: &mut PgConnection,
+    sink: &S,
+    (msg, raw): (&TextIn<'_>, RawReply<'_>),
+    (conversation, spanish_on): (Uuid, bool),
+) -> Result<(Taken, Option<S::Out>), IntakeError> {
+    let ids = (conversation, msg.inbox_id);
+    let taken = take_name_address(tx, raw.vault, ids, raw.raw, msg.received_at).await?;
+    let again = if taken == Taken::Again {
+        crate::conversation::ask_name_address_with(tx, sink, msg, conversation, spanish_on).await?
+    } else {
+        None
+    };
+    Ok((taken, again))
+}
+
+/// T875's raw address result. The caller does not show a card until T860's regular path.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PageNameAddress {
+    /// None when screening, SAFE or age consumed the turn; otherwise the vault outcome.
+    pub taken: Option<Taken>,
+    /// The age stop, if any. Under 13 forgets the page session in the same transaction.
+    pub age: Option<AgeStop>,
+    /// Ordered replies for the authenticated page, no queued homeowner text.
+    pub replies: Vec<PageReply>,
+}
+
+/// INT-027, INT-038, D-5997: the raw address reply, after command dispatch. Authenticates
+/// the exact request and keeps raw words in the vault path, never the question bank.
+///
+/// # Errors
+/// Refused page session/contact or address question not open, or screen/vault errors.
+pub async fn answer_name_address_for_page(
+    db: &mut PgConnection,
+    (session, id): (Uuid, Uuid),
+    (msg, raw): (&TextIn<'_>, RawReply<'_>),
+    settings: Settings,
+) -> Result<PageNameAddress, IntakeError> {
+    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    crate::web_dispatch::lock_page_turn(&mut tx, (session, id), msg.contact).await?;
+    if !crate::conversation::name_address_open_for_request(&mut tx, id).await? {
+        return Err(IntakeError::UnknownRequest);
+    }
+    let result = page_address_turn(&mut tx, (session, id), (msg, raw), settings).await?;
+    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    Ok(result)
+}
+
+/// INT-002, INT-038: raw address classification, safety and age before the vault write.
+async fn page_address_turn(
+    tx: &mut PgConnection,
+    (session, id): (Uuid, Uuid),
+    (msg, raw): (&TextIn<'_>, RawReply<'_>),
+    settings: Settings,
+) -> Result<PageNameAddress, IntakeError> {
+    let asked = if reads_as_address(raw.raw.expose_secret()) {
+        Asked::NameAndAddress
+    } else {
+        Asked::Other
+    };
+    let screen = crate::service::screen_for_page(tx, (session, id), (msg, asked), settings).await?;
+    let mut replies = screen.replies;
+    let on = settings.spanish_conversations_on;
+    if age_stop(msg.inbound.words).is_some() {
+        replies = crate::web_dispatch::finish(tx, (id, session), replies, settings).await?;
+        if let Some((stop, page)) =
+            crate::conversation::stop_if_under_18_for_page(tx, session, msg, id, on).await?
+        {
+            replies.extend(page);
+            if stop == AgeStop::Under13 {
+                crate::web_chat::forget_session(tx, session).await?;
+            }
+            return Ok(PageNameAddress {
+                taken: None,
+                age: Some(stop),
+                replies,
+            });
+        }
+    }
+    let taken = match screen.screened {
+        Screened::Safe => {
+            replies.extend(
+                crate::conversation::ask_name_address_for_page(tx, session, msg, id, on).await?,
+            );
+            None
+        }
+        Screened::Clear if !models::release_state(tx, id).await?.waiting_safe => {
+            let (taken, again) = take_and_reask(tx, &ToPage(session), (msg, raw), (id, on)).await?;
+            replies.extend(again);
+            Some(taken)
+        }
+        _ => None,
+    };
+    let replies = crate::web_dispatch::finish(tx, (id, session), replies, settings).await?;
+    Ok(PageNameAddress {
+        taken,
+        age: None,
+        replies,
+    })
 }
 
 /// `answer_list` inside a savepoint (D-1310): when `quotes` cannot build the list (a business
