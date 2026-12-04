@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T894",
+ "current": "T996",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -144454,13 +144454,13 @@
     "T656",
     "T990"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 3,
    "slug": "web-photo-upload-route",
    "type": "harness",
    "stage": "5",
-   "attempt_started_at": "2026-12-04T14:00:14Z",
-   "lane": "1",
+   "attempt_started_at": "2026-12-04T18:35:16Z",
+   "lane": "2",
    "decision_ids": [
     6558,
     6559,
@@ -144468,23 +144468,7 @@
     6561,
     6562
    ],
-   "progress": [
-    {
-     "at": "2026-12-04T14:04:42Z",
-     "attempt": 3,
-     "note": "fix; done: upload route moved out of app src into fixture; next: tests; tests: not run; turns: 22"
-    },
-    {
-     "at": "2026-12-04T14:38:41Z",
-     "attempt": 3,
-     "note": "worker returned; done: fix committed 5ba6b55efa; next: suites then reviewer; tests: worker reports pass; turns: 1"
-    },
-    {
-     "at": "2026-12-04T14:43:32Z",
-     "attempt": 3,
-     "note": "review; done: read diff; next: run tests; tests: pending; turns: 12"
-    }
-   ],
+   "progress": [],
    "history": [
     {
      "attempt": 1,
@@ -145112,7 +145096,7 @@
    "input_tokens": 109,
    "output_tokens": 17256
   },
-  "source": "session_reading 2026-12-04T15:36:41Z (week)",
+  "source": "session_reading 2026-12-04T18:23:44Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -154761,8 +154745,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T996": {
-    "estimated_bytes": 506416,
-    "estimated_tokens": 1448903,
+    "estimated_bytes": 509716,
+    "estimated_tokens": 1448311,
     "usage_counting": "message_id",
     "input_tokens": 272,
     "cache_read_input_tokens": 7809767,
@@ -154877,7 +154861,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T18:26:47Z",
+ "updated_at": "2026-12-04T18:41:13Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -154978,14 +154962,6 @@
  "runner_sha": "1c375262fbd7b208f04434b76581433ed9f0aeb2",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "0dacb09f9f90b8236d64a9673860a356dede8622",
-   "ok": true,
-   "at": "2026-12-04T06:22:31Z",
-   "why": "start routine (ancestry reuse of 75094e8899d4, 2026-12-04T04:45:48Z)",
-   "reused": "2026-12-04T04:45:48Z",
-   "base": "75094e8899d449b20b847c6ad2ce5b720c543d49"
-  },
   {
    "sha": "0460bed91375fc00a0a7fa2b712f2006a07bba6a",
    "ok": true,
@@ -155125,24 +155101,31 @@
    "why": "start routine (background, ancestor of c689622aa517)",
    "seconds": 2100,
    "timed_out": true
+  },
+  {
+   "sha": "e58b35be59fb729af87971ef8e6604d64967cc8e",
+   "ok": true,
+   "at": "2026-12-04T18:35:16Z",
+   "why": "start routine (background)",
+   "seconds": 1262
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T894 estimated 1.3M tokens (calibrated); week has 178.3M left (no five-hour budget, D-3056) after 1.7M still running in another lane (session_reading 2026-12-04T15:36:41Z (week)); claimed",
-  "at": "2026-12-04T16:07:34Z",
+  "last": "T996 estimated 1.4M tokens (calibrated); week has 178.0M left (no five-hour budget, D-3056) (session_reading 2026-12-04T18:23:44Z (week)); claimed",
+  "at": "2026-12-04T18:35:16Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 15689120,
+    "used": 16000000,
     "budget": 194000000,
-    "left": 178310880,
+    "left": 178000000,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
-  "remaining_estimate": 418403083,
-  "projected_finish": "2026-12-19T18:27:17Z"
+  "remaining_estimate": 419396388,
+  "projected_finish": "2026-12-19T21:46:35Z"
  },
  "main_red_history": [
   {

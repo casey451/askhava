@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-04T18:26:47Z by runner 1c375262fbd7 (actions).
+Updated 2026-12-04T18:41:13Z by runner 1c375262fbd7 (actions).
 
-**Idle since 18:09Z; 782 of 929 done; week 8% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T996 in progress since 18:35Z; 782 of 929 done; week 8% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 782 of 929 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 18:09Z (no task in progress)
-- **Week:** 8% used, 178.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:25Z, 1 min before this update
+- **Lane:** lane 2: T996 claimed 18:35Z, lease until 21:35Z
+- **Week:** 8% used, 178.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 18:35Z, 6 min before this update
 - **Keeper:** last ran 18:24Z, next wake 18:44Z
 
 ## Needs attention
@@ -45,7 +45,7 @@ Updated 2026-12-04T18:26:47Z by runner 1c375262fbd7 (actions).
 | T995 | server tests: TD-PRIV-21's masking check counts `0199` only  | done | 1 | 39 min | 21:30Z |  |
 
 ### Plan and harness merges on main
-- 18:32Z Harness: re-point the stale sole-word CANCEL mutant after T873 (D-6523) (#1758)
+- none
 
 ## Progress (requirements verified)
 
@@ -78,7 +78,7 @@ Updated 2026-12-04T18:26:47Z by runner 1c375262fbd7 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-04T15:36:41Z (week)): week: 15.7M used, 178.3M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-19T18:27:17Z.
+- Pacing (session_reading 2026-12-04T18:23:44Z (week)): week: 16.0M used, 178.0M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-19T21:46:35Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -94,6 +94,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
+- lane 2: T996 (lease until 2026-12-04T21:35:16Z)
 
 ## Last usage reading
 - {"task": "T894", "at": "2026-12-04T18:09:10Z", "cache_read_input_tokens": 2404176, "cache_creation_input_tokens": 97451, "input_tokens": 109, "output_tokens": 17256}
