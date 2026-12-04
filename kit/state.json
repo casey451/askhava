@@ -133309,11 +133309,6 @@
    ],
    "progress": [
     {
-     "at": "2026-12-04T05:14:07Z",
-     "attempt": 3,
-     "note": "worker returned; done: T899 impl committed; next: suites then review; tests: worker green; turns: n/a"
-    },
-    {
      "at": "2026-12-04T05:18:17Z",
      "attempt": 3,
      "note": "T899 review: code diff read, checking tests and running suites"
@@ -133337,6 +133332,11 @@
      "at": "2026-12-04T05:57:55Z",
      "attempt": 3,
      "note": "T899 review: tests green; D-6539 prose lags the TD-INT-20 fix, doc-only edit next"
+    },
+    {
+     "at": "2026-12-04T06:01:32Z",
+     "attempt": 3,
+     "note": "T899 review: diff read, intake and integration suites green, checking last items"
     }
    ],
    "reason": null,
@@ -152946,7 +152946,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T05:59:37Z",
+ "updated_at": "2026-12-04T06:01:32Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
