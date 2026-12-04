@@ -87,7 +87,9 @@
 //! A ZIP reply, a trade answer, a "Which fits best?" reply, ALSO or SPLIT is never kept as words
 //! (INT-049). No words or ZIP are logged.
 
-use askhava_jobs::api::create;
+use askhava_catalog::api::category;
+use askhava_core::api::{NewTask, arizona, enqueue as enqueue_task};
+use askhava_jobs::api::{create, job_number};
 use askhava_messaging::api::Language;
 use askhava_ops::api::Actor;
 use askhava_quotes::api::{
@@ -97,6 +99,7 @@ use askhava_quotes::api::{
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
+use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
@@ -109,21 +112,21 @@ use crate::conversation::{ADDRESS_CONTACT, name_address_open, queue_text};
 use crate::emergency::{Hazard, Urgency};
 use crate::handlers::{PageReply, page_reply, queue_body, schedule_no_reply};
 use crate::matching::{
-    Candidates, FitStep, KeywordReading, Reading, candidates, keyword_reading, starts_second,
-    stored_job_types_of, trade_label,
+    Candidates, FitStep, KeywordReading, Reading, candidates, job_types_of, keyword_reading,
+    starts_second, stored_job_types_of, trade_label,
 };
 use crate::models::{self, IntakeError, Warned};
 use crate::order::{
     BankTurn, CardIn, NEEDED_BY, TRADE_QUESTION_TEMPLATE, answer_day, bank_turn, choose_with_card,
     keep_words, show_built_card, spanish_line,
 };
-use crate::photos::{PhotoJob, confirmed_photos, photo_steps};
+use crate::photos::{PhotoJob, confirmed_photos, photo_steps, picture_request};
 use crate::question_bank::starts_now;
 use crate::refusal_inputs::move_states;
 use crate::replies::quote_link;
 use crate::routing::{
-    Outcome, Request, Routing, SPLIT_TEMPLATE, apply, apply_for_page, is_split_reply, route,
-    tell_coverage, tell_coverage_for_page, trade_is_open,
+    NOT_COVERED_KIND, Outcome, Request, Routing, SPLIT_TEMPLATE, apply, apply_for_page,
+    is_split_reply, route, tell_coverage, tell_coverage_for_page, trade_is_open,
 };
 use crate::routing_confidence::after_fit;
 use crate::rules::{SAFETY_TEMPLATE, Settings, Then, opens_job};
@@ -167,6 +170,9 @@ const CARD_SHOWN: &str = "shown.";
 /// The step-marker question prefix of one stored (trade, job type) pair, `job_type.<trade>`, its
 /// choice the folded label (D-4602, D-4618).
 const JOB_TYPE: &str = "job_type.";
+/// INT-040: the clarification wait is separate from the historical confidence marker.
+const JOB_UNSURE: &str = "job_unsure";
+const WAITING: &str = "waiting";
 /// The step marker of "Which fits best?": `asked` at each asking, then `chosen` or `kept`.
 const WHICH_FITS: &str = "which_fits";
 /// The step marker written at each asking of `trade_ask`.
@@ -285,6 +291,7 @@ impl Templated for PageReply {
 }
 trait Seam {
     type Out: Templated;
+    const PAGE: bool;
     async fn zip_question(
         &self,
         tx: &mut PgConnection,
@@ -328,6 +335,7 @@ struct TextSink<'a>(&'a SecretString);
 struct PageSink(Uuid);
 impl Seam for TextSink<'_> {
     type Out = Queued;
+    const PAGE: bool = false;
     async fn zip_question(
         &self,
         tx: &mut PgConnection,
@@ -388,6 +396,7 @@ impl Seam for TextSink<'_> {
 }
 impl Seam for PageSink {
     type Out = PageReply;
+    const PAGE: bool = true;
     async fn zip_question(
         &self,
         tx: &mut PgConnection,
@@ -603,20 +612,19 @@ pub(crate) async fn page_steps(
     }
     let sink = PageSink(session);
     let again = again || answered_beep(tx, r).await?;
-    if place.told {
-        return if again {
-            ask_step(tx, &sink, r, &place, settings).await
-        } else {
-            timing_answer(tx, &sink, r, &place, settings).await
-        };
-    }
     if again {
-        if place.town.is_some() {
-            return open_question_again(tx, &sink, r, &place, settings).await;
-        }
-        return Ok(vec![
-            page_zip_again(tx, &sink, r, settings, place.zip_asked).await?,
-        ]);
+        return page_open_again(tx, &sink, r, &place, settings).await;
+    }
+    if let Some(mut replies) = open_second_reply(tx, &sink, r, &place, settings).await? {
+        let now = locked(tx, r.1).await?.ok_or(IntakeError::UnknownRequest)?;
+        replies.extend(page_open_again(tx, &sink, r, &now, settings).await?);
+        return Ok(replies);
+    }
+    if let Some(replies) = secondary_answer(tx, &sink, r, &place, settings).await? {
+        return Ok(replies);
+    }
+    if place.told {
+        return timing_answer(tx, &sink, r, &place, settings).await;
     }
     let mut replies = match (place.zip_asked, place.town.as_deref()) {
         (_, Some(town)) => {
@@ -632,10 +640,31 @@ pub(crate) async fn page_steps(
         (false, None) => first_for_page(tx, session, r, settings).await?,
         (true, None) => zip_answer(tx, &sink, r, &place, settings).await?,
     };
-    if let Some(now) = locked(tx, r.1).await?.filter(|p| p.told) {
+    if !offered_now(tx, r).await?
+        && let Some(now) = locked(tx, r.1).await?.filter(|p| p.told)
+    {
         replies.extend(ask_step(tx, &sink, r, &now, settings).await?);
     }
     Ok(replies)
+}
+
+/// Re-ask without treating the command or SAFE as an answer to an open question.
+async fn page_open_again(
+    tx: &mut PgConnection,
+    sink: &PageSink,
+    request: (&TextIn<'_>, Uuid),
+    place: &Place,
+    settings: Settings,
+) -> Result<Vec<PageReply>, IntakeError> {
+    if place.told {
+        return ask_step(tx, sink, request, place, settings).await;
+    }
+    if place.town.is_some() {
+        return open_question_again(tx, sink, request, place, settings).await;
+    }
+    Ok(vec![
+        page_zip_again(tx, sink, request, settings, place.zip_asked).await?,
+    ])
 }
 
 /// INT-049, D-6091: re-show the open ZIP prompt without resetting its single re-ask.
@@ -828,6 +857,9 @@ async fn step_answer(
     if let Some(texts) = second_job(tx, secret, request, place, settings).await? {
         return Ok(texts);
     }
+    if let Some(texts) = secondary_answer(tx, &TextSink(secret), request, place, settings).await? {
+        return Ok(texts);
+    }
     Ok(match (place.zip_asked, place.town.as_deref()) {
         (_, Some(town)) if !place.told => {
             let reached = (town, place.zip.as_deref());
@@ -837,6 +869,61 @@ async fn step_answer(
         (false, None) => ask_first_zip(tx, &TextSink(secret), request, settings).await?,
         (true, None) => zip_answer(tx, &TextSink(secret), request, place, settings).await?,
     })
+}
+
+/// T723: earlier job's address and card questions have priority over a second job's wait.
+async fn secondary_answer<S: Seam>(
+    tx: &mut PgConnection,
+    sink: &S,
+    request: (&TextIn<'_>, Uuid),
+    place: &Place,
+    settings: Settings,
+) -> Result<Option<Vec<S::Out>>, IntakeError> {
+    let (msg, id) = request;
+    let (Some(first), Some(second), Some(town)) =
+        (place.job, place.trades.get(1), place.town.as_deref())
+    else {
+        return Ok(None);
+    };
+    if !place.told || !place.job_trades.contains(second) || !waits(tx, id, second).await? {
+        return Ok(None);
+    }
+    if models::latest_answer(tx, id, ADDRESS_CONTACT)
+        .await?
+        .is_none()
+    {
+        return Ok(None);
+    }
+    let state = models::latest_answer(tx, id, &card_question(first)).await?;
+    if state
+        .as_deref()
+        .is_some_and(|s| s == CARD_EDIT || s.starts_with(CARD_SHOWN))
+    {
+        return Ok(None);
+    }
+    if state.is_none() && !models::release_state(tx, id).await?.emergency {
+        return Ok(None);
+    }
+    if clarification_picture::<S>(tx, request).await? {
+        return Ok(Some(Vec::new()));
+    }
+    let Some(pairs) = clarify(second, msg.inbound.words) else {
+        return Ok(Some(Vec::new()));
+    };
+    let Some(job) = models::request_jobs(tx, id)
+        .await?
+        .into_iter()
+        .find(|j| *j != first)
+    else {
+        return Ok(None);
+    };
+    replace_pairs(tx, id, second, &pairs, msg.received_at).await?;
+    let words = kept_words(tx, job).await?;
+    let reached = (town, place.zip.as_deref());
+    let told = (second.as_str(), job, (words.as_str(), pairs.as_slice()));
+    tell(tx, sink, request, told, (reached, settings, false))
+        .await
+        .map(Some)
 }
 
 /// INT-037, D-361, D-4441: whether this reply answered an open INT-037 question (its
@@ -1139,9 +1226,20 @@ async fn trade_check<S: Seam>(
         },
     };
     let request = (msg, conversation);
-    let pairs = match fit_turn(tx, sink, request, &trade, settings).await? {
-        Fit::Asked(queued) => return Ok(vec![queued]),
-        Fit::Go(pairs) => pairs,
+    let pairs = if waits(tx, conversation, &trade).await? {
+        if clarification_picture::<S>(tx, request).await? {
+            return Ok(Vec::new());
+        }
+        let Some(pairs) = clarify(&trade, msg.inbound.words) else {
+            return Ok(Vec::new());
+        };
+        replace_pairs(tx, conversation, &trade, &pairs, at).await?;
+        pairs
+    } else {
+        match fit_turn(tx, sink, request, &trade, settings).await? {
+            Fit::Asked(queued) => return Ok(vec![queued]),
+            Fit::Go(pairs) => pairs,
+        }
     };
     let told = (trade.as_str(), job, (words.as_str(), &pairs[..]));
     let mut texts = tell(tx, sink, request, told, (reached, settings, true)).await?;
@@ -1171,6 +1269,10 @@ async fn tell_also<S: Seam>(
     if models::latest_answer(tx, conversation, TRADE_CHECK)
         .await?
         .is_none()
+        || models::latest_answer(tx, conversation, &format!("coverage_done.{second}"))
+            .await?
+            .is_some()
+        || waits(tx, conversation, second).await?
     {
         return Ok(Vec::new());
     }
@@ -1193,30 +1295,71 @@ async fn second_job(
     place: &Place,
     settings: Settings,
 ) -> Result<Option<Vec<Queued>>, IntakeError> {
+    let Some(mut texts) =
+        open_second_reply(tx, &TextSink(secret), request, place, settings).await?
+    else {
+        return Ok(None);
+    };
+    texts.extend(ask_open_again(tx, secret, request, settings).await?);
+    Ok(Some(texts))
+}
+
+/// Shared ALSO/SPLIT transition; the caller re-asks its own transport's open question.
+async fn open_second_reply<S: Seam>(
+    tx: &mut PgConnection,
+    sink: &S,
+    request: (&TextIn<'_>, Uuid),
+    place: &Place,
+    settings: Settings,
+) -> Result<Option<Vec<S::Out>>, IntakeError> {
     let (msg, conversation) = request;
     let ids = (place.homeowner, conversation);
     let at = msg.received_at;
     let mut texts = Vec::new();
-    if let Some(trade) = split_trade(tx, request, place).await? {
+    let split = if S::PAGE {
+        page_split_trade(tx, request, place).await?
+    } else {
+        split_trade(tx, request, place).await?
+    };
+    if let Some(trade) = split {
         let property = models::latest_property(tx, place.homeowner).await?;
-        open_job(tx, ids, (&trade, property), (false, at)).await?;
+        let job = open_job(tx, ids, (&trade, property), (false, at)).await?;
+        // A real split offer names a declared second trade. A legacy offer with no reading
+        // only opens the job; it must not invent a coverage candidate set.
+        if place.trades.contains(&trade) {
+            texts.extend(
+                tell_opened_second(tx, sink, request, place, (&trade, job), settings).await?,
+            );
+        }
     } else if let Some(trade) = also_trade(tx, msg, place).await? {
         let job = open_job(tx, ids, (trade, None), (false, at)).await?;
-        if let Some(town) = place.town.as_deref().filter(|_| place.told) {
-            let words = match place.job {
-                Some(first) => kept_words(tx, first).await?,
-                None => String::new(),
-            };
-            let pairs = rebuilt(trade, &stored_pairs(tx, conversation, trade).await?).job_types;
-            let told = (trade, job, (words.as_str(), &pairs[..]));
-            let reached = ((town, place.zip.as_deref()), settings, false);
-            texts.extend(tell(tx, &TextSink(secret), request, told, reached).await?);
-        }
+        texts.extend(tell_opened_second(tx, sink, request, place, (trade, job), settings).await?);
     } else {
         return Ok(None);
     }
-    texts.extend(ask_open_again(tx, secret, request, settings).await?);
     Ok(Some(texts))
+}
+
+/// A declared second job opened after coverage uses the same path for ALSO and SPLIT.
+async fn tell_opened_second<S: Seam>(
+    tx: &mut PgConnection,
+    sink: &S,
+    request: (&TextIn<'_>, Uuid),
+    place: &Place,
+    (trade, job): (&str, Uuid),
+    settings: Settings,
+) -> Result<Vec<S::Out>, IntakeError> {
+    let Some(town) = place.town.as_deref().filter(|_| place.told) else {
+        return Ok(Vec::new());
+    };
+    let words = match place.job {
+        Some(first) => kept_words(tx, first).await?,
+        None => String::new(),
+    };
+    let pairs = rebuilt(trade, &stored_pairs(tx, request.1, trade).await?).job_types;
+    let told = (trade, job, (words.as_str(), &pairs[..]));
+    let reached = ((town, place.zip.as_deref()), settings, false);
+    tell(tx, sink, request, told, reached).await
 }
 
 /// INT-032, D-1020, D-4441: the trade a SPLIT or DIVIDIR reply opens: the choice of the request's
@@ -1243,6 +1386,37 @@ async fn split_trade(
         SPLIT_OFFER,
         HEARD,
         msg.inbox_id
+    )
+    .fetch_optional(tx)
+    .await
+    .map_err(|_| IntakeError::Database)?;
+    Ok(offered.filter(|t| !place.job_trades.contains(t)))
+}
+
+/// INT-032: a fresh page turn has no carrier `heard` row. The page dispatch writes
+/// `page_turn.<message>` after applying the turn; an intervening page or carrier reply
+/// therefore consumes the offer. The offer-producing turn itself does not consume it.
+async fn page_split_trade(
+    tx: &mut PgConnection,
+    (msg, conversation): (&TextIn<'_>, Uuid),
+    place: &Place,
+) -> Result<Option<String>, IntakeError> {
+    if !is_split_reply(msg.inbound.words) {
+        return Ok(None);
+    }
+    let received = msg.received_at.to_sqlx();
+    let offered = sqlx::query_scalar!(
+        r#"SELECT o.choice AS "choice!" FROM intake.intake_answer o
+           WHERE o.conversation_id = $1 AND o.question_id = $2 AND o.choice IS NOT NULL
+             AND o.answered_at < $3
+             AND NOT EXISTS (SELECT 1 FROM intake.intake_answer h WHERE h.conversation_id = $1
+               AND (h.question_id = $4 OR starts_with(h.question_id, 'page_turn.'))
+               AND h.answered_at > o.answered_at)
+           ORDER BY o.answered_at DESC, o.id DESC LIMIT 1"#,
+        conversation,
+        SPLIT_OFFER,
+        received,
+        HEARD
     )
     .fetch_optional(tx)
     .await
@@ -1296,6 +1470,18 @@ async fn open_question_again<S: Seam>(
         }
         return Ok(vec![send_trade_ask(tx, sink, request, settings).await?]);
     };
+    if waits(tx, conversation, trade).await? {
+        let label = trade_label(trade);
+        let body = render(
+            JOB_UNSURE,
+            request_language(tx, conversation).await?,
+            settings.spanish_conversations_on,
+            &[("trade", &label)],
+        )
+        .map_err(|_| IntakeError::Template)?
+        .body;
+        return Ok(vec![sink.body(tx, request, JOB_UNSURE, &body).await?]);
+    }
     let latest = models::latest_answer(tx, conversation, WHICH_FITS).await?;
     if latest.as_deref() != Some(ASKED) {
         return Ok(Vec::new());
@@ -1435,9 +1621,9 @@ async fn fit_turn<S: Seam>(
         return Ok(Fit::Go(found.job_types));
     };
     if mark == CHOSEN {
-        let mut set = kept.job_types.clone();
-        set.extend(other_job_pairs(tx, conversation, trade).await?);
-        write_pairs(tx, conversation, &set, at).await?;
+        replace_pairs(tx, conversation, trade, &kept.job_types, at).await?;
+    } else if mark == "kept_unsure" {
+        mark_unsure(tx, conversation, trade, at).await?;
     }
     models::insert_plain(tx, conversation, (WHICH_FITS, mark), at).await?;
     Ok(Fit::Go(kept.job_types))
@@ -1490,66 +1676,135 @@ async fn write_pairs(
     Ok(())
 }
 
-/// D-4602, D-4618, INT-032: the newest stored set of (trade, job type) pairs for `trade`'s job,
-/// each choice read back only by matching a label `matching::stored_job_types_of(trade)` gives,
-/// folded the same way; a choice matching none is dropped, and so is a pair of the request's other
-/// `trade_reading` trade, which is its own job (INT-032's ALSO or SPLIT), not this one's.
+/// D-4602: a replacement owns a complete snapshot, including cross-trade boundary pairs.
+/// Before any replacement the original T716 partition is the source of the initial candidates.
 async fn stored_pairs(
     tx: &mut PgConnection,
     conversation: Uuid,
     trade: &str,
 ) -> Result<Vec<(String, String)>, IntakeError> {
-    newest_set(tx, conversation, trade, false).await
+    let rows = match scope_generation(tx, conversation, trade).await? {
+        Some(generation) => scoped_rows(tx, conversation, generation).await?,
+        None => legacy_rows(tx, conversation, trade).await?,
+    };
+    decode_pairs(tx, rows).await
 }
 
-/// D-4602: the newest stored set's pairs, folded back to labels as [`stored_pairs`] says; with
-/// `other` false those that are not of the request's other `trade_reading` trade (`trade`'s job),
-/// with `other` true only those that are (the other job's).
-async fn newest_set(
+/// Legacy initial reading: never resurrect an older per-trade row.
+async fn legacy_rows(
     tx: &mut PgConnection,
     conversation: Uuid,
     trade: &str,
-    other: bool,
-) -> Result<Vec<(String, String)>, IntakeError> {
+) -> Result<Vec<Pair>, IntakeError> {
     let rows = sqlx::query!(
         r#"SELECT substr(a.question_id, 10) AS "trade!", a.choice AS "choice!"
            FROM intake.intake_answer a WHERE a.conversation_id = $1 AND a.choice IS NOT NULL
              AND starts_with(a.question_id, $2)
              AND a.answered_at = (SELECT max(b.answered_at) FROM intake.intake_answer b
                WHERE b.conversation_id = $1 AND starts_with(b.question_id, $2))
-             AND EXISTS (SELECT 1 FROM intake.intake_answer r WHERE r.conversation_id = $1
+             AND NOT EXISTS (SELECT 1 FROM intake.intake_answer r WHERE r.conversation_id = $1
                AND r.question_id = $3 AND r.choice = substr(a.question_id, 10) AND r.choice <> $4)
-               = $5
            ORDER BY a.question_id, a.choice"#,
         conversation,
         JOB_TYPE,
         TRADE_READING,
-        trade,
-        other
+        trade
     )
     .fetch_all(tx)
     .await
     .map_err(|_| IntakeError::Database)?;
-    Ok(rows
-        .into_iter()
-        .filter_map(|r| {
-            let labels = stored_job_types_of(&r.trade);
-            let label = labels.into_iter().find(|l| label_code(l) == r.choice)?;
-            Some((r.trade, label.to_owned()))
-        })
-        .collect())
+    Ok(rows.into_iter().map(|r| (r.trade, r.choice)).collect())
 }
 
-/// D-4602, INT-032: the newest stored set's pairs of the request's other `trade_reading` trade,
-/// its own ALSO or SPLIT job; "Which fits best?" for `trade`'s job writes them again with the
-/// chosen pair, so the other job keeps its job type, candidates and license check (CARD-001,
-/// LIC-043).
-async fn other_job_pairs(
+/// Numeric generations distinguish replacements even when two turns share a timestamp.
+async fn scope_generation(
     tx: &mut PgConnection,
-    conversation: Uuid,
+    id: Uuid,
     trade: &str,
-) -> Result<Vec<(String, String)>, IntakeError> {
-    newest_set(tx, conversation, trade, true).await
+) -> Result<Option<i64>, IntakeError> {
+    let question = format!("job_set.{trade}");
+    sqlx::query_scalar!(
+        "SELECT max(choice::bigint) FROM intake.intake_answer \
+         WHERE conversation_id=$1 AND question_id=$2",
+        id,
+        question
+    )
+    .fetch_one(tx)
+    .await
+    .map_err(|_| IntakeError::Database)
+}
+
+async fn scoped_rows(
+    tx: &mut PgConnection,
+    id: Uuid,
+    generation: i64,
+) -> Result<Vec<Pair>, IntakeError> {
+    let prefix = format!("job_set_pair.{generation}.");
+    let rows = sqlx::query!(
+        r#"SELECT substr(question_id, length($2)+1) AS "trade!", choice AS "choice!"
+           FROM intake.intake_answer
+           WHERE conversation_id=$1 AND starts_with(question_id,$2) AND choice IS NOT NULL
+           ORDER BY question_id, choice"#,
+        id,
+        prefix
+    )
+    .fetch_all(tx)
+    .await
+    .map_err(|_| IntakeError::Database)?;
+    Ok(rows.into_iter().map(|r| (r.trade, r.choice)).collect())
+}
+
+/// Only known keyword, licensed-only or catalog labels can enter the matching set.
+async fn decode_pairs(tx: &mut PgConnection, rows: Vec<Pair>) -> Result<Vec<Pair>, IntakeError> {
+    let mut pairs = Vec::new();
+    for (trade, choice) in rows {
+        let known = stored_job_types_of(&trade);
+        let label = if let Some(label) = known.into_iter().find(|l| label_code(l) == choice) {
+            Some(label.to_owned())
+        } else {
+            catalog_labels(tx, &trade)
+                .await?
+                .into_iter()
+                .find(|l| label_code(l) == choice)
+        };
+        if let Some(label) = label {
+            let pair = (trade, label);
+            if !pairs.contains(&pair) {
+                pairs.push(pair);
+            }
+        }
+    }
+    Ok(pairs)
+}
+
+/// A scope's generation is allocated under the existing request turn lock. Pair rows and its
+/// marker commit together. Question/choice values contain only catalog codes and a counter.
+async fn save_scope(
+    tx: &mut PgConnection,
+    id: Uuid,
+    trade: &str,
+    pairs: &[Pair],
+    at: Timestamp,
+) -> Result<(), IntakeError> {
+    let generation = sqlx::query_scalar!(
+        r#"SELECT coalesce(max(choice::bigint),0)+1 AS "generation!" FROM intake.intake_answer
+           WHERE conversation_id=$1 AND starts_with(question_id,'job_set.')"#,
+        id
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(|_| IntakeError::Database)?;
+    for (candidate, label) in pairs {
+        let question = format!("job_set_pair.{generation}.{candidate}");
+        models::insert_plain(tx, id, (&question, &label_code(label)), at).await?;
+    }
+    models::insert_plain(
+        tx,
+        id,
+        (&format!("job_set.{trade}"), &generation.to_string()),
+        at,
+    )
+    .await
 }
 
 /// D-4602, D-105, D-102: `trade`'s candidates rebuilt from stored `pairs` by
@@ -1558,7 +1813,7 @@ async fn other_job_pairs(
 /// own reading does not name stands as a reading of it.
 fn rebuilt(trade: &str, pairs: &[(String, String)]) -> Candidates {
     let mut kw = KeywordReading::default();
-    let mut plain = None;
+    let mut plain = Vec::new();
     for (t, j) in pairs {
         let own = keyword_reading(j);
         let same = |p: &&(&str, &str)| p.0 == t && p.1 == j;
@@ -1570,14 +1825,21 @@ fn rebuilt(trade: &str, pairs: &[(String, String)]) -> Candidates {
                 kw.boundary.push(p);
             }
         } else if t == trade {
-            plain = Some(j.as_str());
+            plain.push(j.as_str());
         }
     }
     let read = Reading {
         trade,
-        job_type: plain,
+        job_type: plain.first().copied(),
     };
-    candidates(trade, [read, read], &kw)
+    let mut found = candidates(trade, [read, read], &kw);
+    for label in plain {
+        let pair = (trade.to_owned(), label.to_owned());
+        if !found.job_types.contains(&pair) {
+            found.job_types.push(pair);
+        }
+    }
+    found
 }
 
 /// D-5606, CARD-001: the pairs a card send uses for `trade`'s job, read by [`final_pairs`] as
@@ -1603,13 +1865,17 @@ async fn final_pairs(
 ) -> Result<Vec<(String, String)>, IntakeError> {
     let pairs = stored_pairs(tx, conversation, trade).await?;
     let chosen = models::latest_answer(tx, conversation, WHICH_FITS).await?;
-    if chosen.as_deref() != Some(CHOSEN) {
-        return Ok(rebuilt(trade, &pairs).job_types);
+    let unsure = models::latest_answer(tx, conversation, &format!("fit_unsure.{trade}")).await?;
+    let scoped = scope_generation(tx, conversation, trade).await?.is_some();
+    let final_set = models::latest_answer(tx, conversation, &format!("job_set_final.{trade}"))
+        .await?
+        .is_some();
+    if !pairs.is_empty()
+        && (final_set || (!scoped && chosen.as_deref() == Some(CHOSEN)) || unsure.is_some())
+    {
+        return Ok(pairs);
     }
-    if pairs.is_empty() {
-        return Ok(vec![(trade.to_owned(), format!("{trade}_other"))]);
-    }
-    Ok(pairs)
+    Ok(rebuilt(trade, &pairs).job_types)
 }
 
 /// D-5400, PRIV-008, INT-007: on the ZIP's turn that opens a short first text's `job`, keeps the
@@ -1681,8 +1947,9 @@ async fn tell<S: Seam>(
     (trade, job, (words, pairs)): (&str, Uuid, (&str, &[Pair])),
     ((town, zip), settings, first): ((&str, Option<&str>), Settings, bool),
 ) -> Result<Vec<S::Out>, IntakeError> {
+    let normalized = expanded_pairs(tx, trade, pairs).await?;
+    let job_types: Vec<&str> = normalized.iter().map(|(_, j)| j.as_str()).collect();
     let area = [town];
-    let job_types: Vec<&str> = pairs.iter().map(|(_, j)| j.as_str()).collect();
     let req = Request {
         town,
         area: &area,
@@ -1701,19 +1968,312 @@ async fn tell<S: Seam>(
         label: &label,
         job_type: None,
     };
-    let coverage = match (route(&req), first) {
-        (Outcome::Continue, _) => count(tx, (town, zip), trade, pairs).await?,
+    tell_routed(
+        tx,
+        sink,
+        &routing,
+        &req,
+        (job, pairs, &normalized),
+        ((town, zip), first),
+    )
+    .await
+}
+
+/// Route the normalized candidates, then write coverage markers only for an actual answer.
+async fn tell_routed<S: Seam>(
+    tx: &mut PgConnection,
+    sink: &S,
+    routing: &Routing<'_>,
+    req: &Request<'_>,
+    (job, original, normalized): (Uuid, &[Pair], &[Pair]),
+    (reached, first): ((&str, Option<&str>), bool),
+) -> Result<Vec<S::Out>, IntakeError> {
+    let (conversation, at, trade) = (routing.conversation, routing.msg.received_at, req.trade);
+    let coverage = match (route(req), first) {
+        (Outcome::Continue, _) => {
+            if normalized != original {
+                replace_pairs(tx, conversation, trade, normalized, at).await?;
+                mark_unsure(tx, conversation, trade, at).await?;
+            }
+            let coverage = count(tx, reached, trade, normalized).await?;
+            if coverage_waits(tx, routing, req, normalized, reached, &coverage).await? {
+                return unsure_reply(tx, sink, routing, req, job).await;
+            }
+            settle_wait(tx, conversation, trade, at).await?;
+            coverage
+        }
         (outcome, true) => {
-            let told = sink.apply(tx, (&req, outcome), &routing).await?;
+            let told = sink.apply(tx, (req, outcome), routing).await?;
             return Ok(told.into_iter().collect());
         }
         (_, false) => Coverage::NotCovered,
     };
     if first {
-        models::insert_plain(tx, conversation, (TRADE_CHECK, "told"), msg.received_at).await?;
+        models::insert_plain(tx, conversation, (TRADE_CHECK, "told"), at).await?;
     }
-    let told = sink.coverage(tx, (&req, coverage, job), &routing).await?;
+    let split = matches!(coverage, Coverage::Split);
+    let told = sink.coverage(tx, (req, coverage, job), routing).await?;
+    if told.is_some() && !split {
+        let marker = format!("coverage_done.{trade}");
+        models::insert_plain(tx, conversation, (&marker, "told"), at).await?;
+    }
     Ok(told.into_iter().collect())
+}
+
+/// D-4618: only actual catalog job types, never refused labels.
+async fn catalog_labels(tx: &mut PgConnection, trade: &str) -> Result<Vec<String>, IntakeError> {
+    let stored = category(tx, trade)
+        .await
+        .map_err(|_| IntakeError::Database)?
+        .ok_or(IntakeError::Database)?;
+    Ok(stored.job_types.into_iter().map(|j| j.name).collect())
+}
+
+/// D-4602: expand the synthetic own-trade candidate; explicitly named pairs remain.
+async fn expanded_pairs(
+    tx: &mut PgConnection,
+    trade: &str,
+    pairs: &[Pair],
+) -> Result<Vec<Pair>, IntakeError> {
+    let placeholder = format!("{trade}_other");
+    if !pairs.iter().any(|(t, j)| t == trade && j == &placeholder) {
+        return Ok(pairs.to_vec());
+    }
+    let mut expanded: Vec<Pair> = pairs
+        .iter()
+        .filter(|(t, j)| t != trade || j != &placeholder)
+        .cloned()
+        .collect();
+    if !expanded.iter().any(|(t, _)| t == trade) {
+        let mut labels: Vec<String> = job_types_of(trade).into_iter().map(str::to_owned).collect();
+        if labels.is_empty() {
+            labels = catalog_labels(tx, trade).await?;
+        }
+        for label in labels {
+            let pair = (trade.to_owned(), label);
+            if !expanded.contains(&pair) {
+                expanded.push(pair);
+            }
+        }
+    }
+    Ok(expanded)
+}
+
+/// Keep independent snapshots; also maintain T716's turn-time `job_type.*` projection.
+async fn replace_pairs(
+    tx: &mut PgConnection,
+    id: Uuid,
+    trade: &str,
+    pairs: &[Pair],
+    at: Timestamp,
+) -> Result<(), IntakeError> {
+    let others = sqlx::query_scalar!(
+        r#"SELECT DISTINCT choice AS "choice!" FROM intake.intake_answer WHERE conversation_id=$1
+           AND question_id=$2 AND choice IS NOT NULL AND choice<>$3"#,
+        id,
+        TRADE_READING,
+        trade
+    )
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(|_| IntakeError::Database)?;
+    let mut set = pairs.to_vec();
+    for other in others {
+        let other_pairs = stored_pairs(tx, id, &other).await?;
+        if scope_generation(tx, id, &other).await?.is_none() {
+            save_scope(tx, id, &other, &other_pairs, at).await?;
+        }
+        for pair in other_pairs {
+            if !set.contains(&pair) {
+                set.push(pair);
+            }
+        }
+    }
+    save_scope(tx, id, trade, pairs, at).await?;
+    models::insert_plain(tx, id, (&format!("job_set_final.{trade}"), "yes"), at).await?;
+    write_pairs(tx, id, &set, at).await
+}
+
+/// Only a pending clarification treats a marked carrier picture as photo-only.
+/// Page turns and captions answering other order questions keep their normal path.
+async fn clarification_picture<S: Seam>(
+    tx: &mut PgConnection,
+    (msg, id): (&TextIn<'_>, Uuid),
+) -> Result<bool, IntakeError> {
+    if S::PAGE {
+        return Ok(false);
+    }
+    Ok(picture_request(tx, msg.inbox_id)
+        .await?
+        .is_some_and(|(owner, _)| owner == id))
+}
+
+/// INT-019: only a named own-trade job type answers a pending clarification.
+fn clarify(trade: &str, words: &str) -> Option<Vec<Pair>> {
+    let read = Reading {
+        trade,
+        job_type: None,
+    };
+    let mut pairs = candidates(trade, [read, read], &keyword_reading(words)).job_types;
+    let placeholder = format!("{trade}_other");
+    if !pairs.iter().any(|(t, j)| t == trade && j != &placeholder) {
+        return None;
+    }
+    pairs.retain(|(t, j)| t != trade || j != &placeholder);
+    Some(pairs)
+}
+
+async fn mark_unsure(
+    tx: &mut PgConnection,
+    id: Uuid,
+    trade: &str,
+    at: Timestamp,
+) -> Result<(), IntakeError> {
+    let question = format!("fit_unsure.{trade}");
+    if models::latest_answer(tx, id, &question).await?.as_deref() != Some("not_certain") {
+        models::insert_plain(tx, id, (&question, "not_certain"), at).await?;
+    }
+    Ok(())
+}
+
+async fn waits(tx: &mut PgConnection, id: Uuid, trade: &str) -> Result<bool, IntakeError> {
+    Ok(
+        models::latest_answer(tx, id, &format!("{JOB_UNSURE}.{trade}"))
+            .await?
+            .as_deref()
+            == Some(WAITING),
+    )
+}
+
+async fn settle_wait(
+    tx: &mut PgConnection,
+    id: Uuid,
+    trade: &str,
+    at: Timestamp,
+) -> Result<(), IntakeError> {
+    if waits(tx, id, trade).await? {
+        models::insert_plain(tx, id, (&format!("{JOB_UNSURE}.{trade}"), "resolved"), at).await?;
+    }
+    Ok(())
+}
+
+/// D-5550: a partial eligible pool, not a total refusal, triggers INT-040.
+async fn coverage_waits(
+    tx: &mut PgConnection,
+    routing: &Routing<'_>,
+    req: &Request<'_>,
+    pairs: &[Pair],
+    reached: (&str, Option<&str>),
+    coverage: &Coverage,
+) -> Result<bool, IntakeError> {
+    if !matches!(route(req), Outcome::Continue)
+        || !matches!(coverage, Coverage::NotCovered)
+        || models::latest_answer(
+            tx,
+            routing.conversation,
+            &format!("fit_unsure.{}", req.trade),
+        )
+        .await?
+        .as_deref()
+            != Some("not_certain")
+    {
+        return Ok(false);
+    }
+    for pair in pairs.iter().filter(|(t, _)| t == req.trade) {
+        let job_types = [pair.1.as_str()];
+        let single = Request {
+            job_types: &job_types,
+            ..*req
+        };
+        if matches!(route(&single), Outcome::Continue)
+            && matches!(count(tx, reached, req.trade, std::slice::from_ref(pair)).await?, Coverage::Send(n) if n > 0)
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// INT-040, WORD-028: send via the same guarded text or bound-page transport.
+async fn unsure_reply<S: Seam>(
+    tx: &mut PgConnection,
+    sink: &S,
+    routing: &Routing<'_>,
+    req: &Request<'_>,
+    job: Uuid,
+) -> Result<Vec<S::Out>, IntakeError> {
+    let id = routing.conversation;
+    let at = routing.msg.received_at;
+    if !waits(tx, id, req.trade).await? {
+        models::insert_plain(
+            tx,
+            id,
+            (&format!("{JOB_UNSURE}.{}", req.trade), WAITING),
+            at,
+        )
+        .await?;
+    }
+    unsure_demand(tx, routing, req, job).await?;
+    let body = render(
+        JOB_UNSURE,
+        routing.language,
+        routing.spanish_on,
+        &[("trade", routing.label)],
+    )
+    .map_err(|_| IntakeError::Template)?
+    .body;
+    Ok(vec![
+        sink.body(tx, (routing.msg, id), JOB_UNSURE, &body).await?,
+    ])
+}
+
+/// OPS-041: one durable recruiting-demand row and notice per request/trade, no homeowner details.
+async fn unsure_demand(
+    tx: &mut PgConnection,
+    routing: &Routing<'_>,
+    req: &Request<'_>,
+    job: Uuid,
+) -> Result<(), IntakeError> {
+    let id = routing.conversation;
+    let at = routing.msg.received_at;
+    let key = format!("{NOT_COVERED_KIND}.{id}.{}", req.trade);
+    let marker = format!("unsure_demand.{}", req.trade);
+    if models::latest_answer(tx, id, &marker).await?.is_some() {
+        return Ok(());
+    }
+    models::insert_plain(tx, id, (&marker, "logged"), at).await?;
+    models::insert_demand(tx, id, (req.town, req.trade, None), at).await?;
+    let number = job_number(tx, job).await.map_err(|_| IntakeError::Job)?;
+    let payload = json!({"conversation": id, "trade": req.trade, "label": routing.label,
+        "town": req.town, "number": number, "month_count": demand_month_count(tx, at).await?});
+    let mut task = NewTask::new(NOT_COVERED_KIND, payload, at);
+    task.dedupe_key = Some(key);
+    enqueue_task(tx, &task)
+        .await
+        .map(drop)
+        .map_err(|_| IntakeError::Database)
+}
+
+/// OPS-041: distinct requests in the Arizona month through this turn; T704 reuses this helper.
+pub(crate) async fn demand_month_count(
+    db: &mut PgConnection,
+    at: Timestamp,
+) -> Result<i64, IntakeError> {
+    let first = at.to_zoned(arizona()).date().first_of_month();
+    let start = first
+        .to_zoned(arizona())
+        .map_err(|_| IntakeError::Database)?
+        .timestamp();
+    let (start, at) = (start.to_sqlx(), at.to_sqlx());
+    sqlx::query_scalar!(
+        r#"SELECT count(DISTINCT conversation_id) AS "count!" FROM intake.recruiting_demand
+           WHERE created_at >= $1 AND created_at <= $2"#,
+        start,
+        at
+    )
+    .fetch_one(db)
+    .await
+    .map_err(|_| IntakeError::Database)
 }
 
 /// CARD-001, INT-017, LIC-043, D-4777: the coverage `quotes::api::pair_coverage` counts in
@@ -2092,6 +2652,57 @@ mod tests {
     use sqlx::types::Uuid;
 
     use super::hold_911;
+    use super::{replace_pairs, stored_pairs};
+
+    /// Same-clock replacements do not resurrect another job's old or boundary candidates.
+    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    async fn scoped_replacements_at_same_time(mut db: Db) {
+        let secret = SecretString::from("test-only-id-secret-not-a-real-key".to_owned());
+        let msg = text(1, "my furnace");
+        let id = on_text(&mut db, &secret, &msg, Settings::default())
+            .await
+            .expect("open")
+            .conversation
+            .expect("request");
+        let at = msg.received_at;
+        crate::models::insert_plain(&mut db, id, (super::TRADE_READING, "handyman"), at)
+            .await
+            .expect("first");
+        crate::models::insert_plain(&mut db, id, (super::TRADE_READING, "hvac_repair"), at)
+            .await
+            .expect("second");
+        let first = vec![
+            ("handyman".to_owned(), "door repair".to_owned()),
+            ("plumbing_repair".to_owned(), "leak repair".to_owned()),
+        ];
+        let second = vec![("hvac_repair".to_owned(), "AC not cooling".to_owned())];
+        let replacement = vec![("handyman".to_owned(), "drywall patch".to_owned())];
+        replace_pairs(&mut db, id, "handyman", &first, at)
+            .await
+            .expect("first set");
+        replace_pairs(&mut db, id, "hvac_repair", &second, at)
+            .await
+            .expect("second set");
+        assert_eq!(
+            stored_pairs(&mut db, id, "handyman")
+                .await
+                .expect("unchanged first"),
+            first
+        );
+        replace_pairs(&mut db, id, "handyman", &replacement, at)
+            .await
+            .expect("replace");
+        assert_eq!(
+            stored_pairs(&mut db, id, "handyman").await.expect("first"),
+            replacement
+        );
+        assert_eq!(
+            stored_pairs(&mut db, id, "hvac_repair")
+                .await
+                .expect("second"),
+            second
+        );
+    }
     use crate::rules::{Inbound, Settings};
     use crate::service::{TextIn, on_text, safe_hold};
 
