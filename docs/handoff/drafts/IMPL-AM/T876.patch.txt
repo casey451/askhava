@@ -251,7 +251,7 @@ index 29e4845..5059d06 100644
  /// One way a text breaks TXT-040.
 diff --git a/tests/integration/tests/cards_out_email.rs b/tests/integration/tests/cards_out_email.rs
 new file mode 100644
-index 0000000..3bd6f7f
+index 0000000..12d16d8
 --- /dev/null
 +++ b/tests/integration/tests/cards_out_email.rs
 @@ -0,0 +1,742 @@
@@ -273,7 +273,7 @@ index 0000000..3bd6f7f
 +    CardsOutKeys, CardsSent, ChatError, ChatIn, ChatSettings, Checked, CodeStep, JobStart, Opened,
 +    TextIn, WebUpdateMark, ZipStep, answer_zip, answer_zip_for_page, ask_zip, ask_zip_for_page,
 +    begin_job, chat_contact, chat_message, check_code, close_from_page, has_web_update_mark,
-+    mark_web_update, receive_text, send_approved, send_code, start_chat, store_web_update,
++    mark_web_update, receive_text, send_approved, send_code, start_chat, store_web_update_address,
 +    web_dispatch,
 +};
 +use askhava_integration::set_app_role;
@@ -827,7 +827,7 @@ index 0000000..3bd6f7f
 +) -> (Request, i64) {
 +    let mut tx = db.begin().await.expect("choice transaction");
 +    assert!(
-+        store_web_update(
++        store_web_update_address(
 +            &mut tx,
 +            &vault(),
 +            earlier.her,

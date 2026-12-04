@@ -1,0 +1,64 @@
+# IMPL-AQ — T760 replacement
+
+Status: PATCH READY FOR REPO VALIDATION; NOT COMPILED OR DATABASE-TESTED.
+
+## Regression and correction
+
+`finish_trade_check` called the new `tell_remaining` after `tell_also` returned nothing. When `tell_routed` took `coverage_waits` -> `unsure_reply`, it wrote `job_unsure.<trade>=waiting` and returned `job_unsure` without writing the first `TRADE_CHECK` marker. The legacy `tell_also` correctly declined to run, but T760's fallback independently walked all linked jobs and could tell the handyman count in the same turn. This explains the observed `[job_unsure, coverage_count_one]` instead of `[job_unsure]`.
+
+The replacement uses the existing transport-neutral `Templated` interface to detect `JOB_UNSURE`, `TWO_JOBS_TEMPLATE` (ALSO), and `SPLIT_TEMPLATE`. It returns the existing first-job replies before either linked-job pass if a clarification was just emitted; retains the first SPLIT offer marker write before returning; skips `tell_remaining` if `tell_also` produced a clarification; and stops the remaining-job loop immediately after any iteration emits a clarification. No replies are queued and then filtered out: the subsequent coverage calls are never made. Existing closed-conversation, per-job coverage/final-status, and trade-wait guards remain. No new SQL, SQLx metadata, schema, template, or API change is introduced by this correction.
+
+## T998 manual trace (both transports)
+
+Both SMS and web dispatch share `trade_check`/`finish_trade_check`, with `Queued` or `PageReply` implementing `Templated`. Each of the four ORDERS vectors in the two precedence tests has the following path:
+
+| Vector | Expected path after correction |
+| --- | --- |
+| HVAC first, early ALSO | ALSO opens the handyman link before ZIP. ZIP produces WHICH_FITS via the existing early return. Not sure produces only JOB_UNSURE: first-job check has not completed and the new pause returns before linked coverage. AC not cooling resolves the HVAC wait, writes TRADE_CHECK, produces COUNT_ONE, then legacy tell_also produces the handyman COUNT_ONE. The fallback skips first and checked job. One handyman coverage_done marker. |
+| HVAC first, late TAMBIÉN | ZIP produces WHICH_FITS; Not sure pauses as above. TAMBIÉN opens the handyman job while place.told is false, so tell_opened_second does not check it; existing open-question re-ask remains. AC not cooling resolves the first wait and checks both jobs in order, as above. |
+| Door first, early TAMBIÉN | Second link is already present. ZIP produces first COUNT_ONE, then tell_also produces HVAC JOB_UNSURE. Those existing replies are retained; the fallback is skipped. Existing first-job timing/address/card flow remains eligible. Early AC not cooling cannot resolve the later HVAC wait; secondary_answer's existing address/card gates remain. After fixture plants address/card completion, AC not cooling resolves HVAC, producing exactly one COUNT_ONE and one coverage_done.hvac_repair marker. |
+| Door first, late ALSO | ZIP first checks the door, with no second job to check. ALSO opens HVAC after place.told, so tell_opened_second (unchanged) asks JOB_UNSURE. Secondary_answer still requires completion of the earlier address/card questions. The later AC not cooling then resolves HVAC only once. |
+
+SPLIT tests: fixture's pre-ZIP offer is consumed by SPLIT, which opens the second link without answering ZIP and re-asks ZIP through the existing path. The subsequent ZIP follows door-first early behavior (COUNT_ONE, JOB_UNSURE). An intervening page turn consumes the offer as before; the patch does not change page_split_trade or split_trade. A newly emitted first-job SPLIT retains its offer marker and prevents fallback checks in that turn.
+
+Other T998 tests, manually traced against the changed call sites:
+- unsure_all: full pool produces COUNT_MANY; no additional linked job; existing candidate/fit markers and zero demand unchanged.
+- unsure_partial: JOB_UNSURE alone, no card or closure; existing single demand/notice path unchanged.
+- unsure_none: original NOT_COVERED and close behavior retained; fallback still blocked.
+- two_bad: first bad fit returns before finish_trade_check; second bad fit can produce JOB_UNSURE and now pauses immediately.
+- wait_then_replacement: unrecognized clarification returns before finish_trade_check; recognized one resolves the wait and produces coverage as before.
+- licensed_clarification: both explicit plumber clarification vectors use the existing candidate replacement/licensing path; one job and no fallback.
+- pool_catalog: ordinary count and timing are not pause templates; existing pool candidates and HOW_SOON unchanged.
+- job_unsure_is_not_update_text: constant classification unchanged.
+- web_partial_job_unsure: page JOB_UNSURE stops fallback; existing page sink does not queue an SMS.
+- caption_cannot_clarify, uncaptioned_picture_cannot_clarify, safe_hold_caption_cannot_clarify: existing picture/SAFE handling and clarification_picture early returns are unchanged; valid later textual clarification produces count normally.
+- zip_caption_still_answers_zip: ZIP caption reaches fit-question early return; later Not sure pauses and the subsequent valid text can settle the wait.
+
+This is a manual control-flow trace, not an executed assertion result.
+
+## T760 three tests (manual trace)
+
+- also_before_zip_gets_coverage_once: COUNT_MANY then linked NOT_COVERED are not pause templates; both coverage lines remain; existing terminal status/per-job markers prevent repeats.
+- linked_job_outside_tell_also_gets_coverage: first count and second NOT_COVERED permit the remaining third job check. Third NOT_COVERED also is not a pause template. Per-job durable subjects, demand and retry behavior are unchanged.
+- already_checked_live_job_is_not_told_again: coverage marker and normal later timing paths unchanged. No new coverage calls for the already checked job.
+
+## Patch construction and scope
+
+Reversed the supplied T760-current owned-file diff on the supplied stack versions; recovered pre-T760 order_dispatch and routing blob prefixes 1bee79b and d3d0480, matching the original diff. Generated a complete replacement against those reconstructed base files, not an incremental patch on top of T760. The routing diff and T760-owned test addition are retained unchanged. The supplied current patch also contained an unrelated rustfmt-only hunk in intake_follow_up_joins.rs; omitted it because T760.md does not grant ownership of that file and CHATGPT-JOB.md forbids editing another task's tests. If the base needs that formatting change, the owner/overseer should handle it separately. No T998 test changes.
+
+Verified git apply --check and actual apply on a clean reconstructed base; compared resulting source against the prepared version, and routing, T760 tests and T998 tests byte-for-byte against the supplied stack. git diff --check passed. The archive lacks the full Cargo workspace, Rust toolchain and PostgreSQL test setup here; compile, rustfmt, clippy and integration test execution are not verified. The new logic deliberately controls coverage emission for the current turn; broader continuation scheduling for more than two linked jobs after a secondary clarification is not established by the supplied tests and should be separately validated (not silently treated as solved).
+
+## Required runner verification
+
+Apply this patch in place of the old T760 patch, not on top of it. Use the intended main + T718 + T860 + T719 + T736 base; then reapply subsequent stack patches as applicable.
+
+Run:
+- cargo fmt --all -- --check
+- cargo test -p askhava-integration --test intake_order_job_unsure (expect 18/18)
+- cargo test -p askhava-integration --test intake_also_coverage (expect 3/3)
+- cargo test -p askhava-integration --test intake_follow_up_joins
+- cargo test -p askhava-intake --lib
+- cargo clippy -p askhava-intake --all-targets -- -D warnings
+- remaining intake order tests and repo smoke per T760.md
+
+Do not mark the task green solely on this manual trace.

@@ -51651,7 +51651,7 @@
     "D-6440",
     "D-6458",
     "D-6615",
-    "D-6617"
+    "D-6618"
    ],
    "cites": [],
    "budget": {
@@ -52498,7 +52498,7 @@
     "D-6446",
     "D-6516",
     "D-6575",
-    "D-6617"
+    "D-6618"
    ],
    "cites": [],
    "budget": {
@@ -54238,7 +54238,8 @@
     "docs/architecture/02-intake.md",
     "docs/code-docs.md",
     "docs/spec/intake.md",
-    "docs/handoff/drafts/IMPL-AN/run-results.md"
+    "docs/handoff/drafts/IMPL-AN/run-results.md",
+    "docs/handoff/drafts/IMPL-AR/run-results.md"
    ],
    "requirements": [
     "INT-032",
@@ -54257,7 +54258,7 @@
     "D-6446",
     "D-6464",
     "D-6516",
-    "D-6617"
+    "D-6618"
    ],
    "cites": [],
    "budget": {
@@ -54272,7 +54273,7 @@
    ],
    "branch": "claude/task/T760-also-job-coverage",
    "prompt": "kit/prompts/T760.md",
-   "acceptance": "`tests/integration/tests/intake_also_coverage.rs` passes against PostgreSQL; every intake order test passes unchanged. D-6221: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-11/intake_also_coverage.rs.txt`), and the overseer ran it on main with a local PostgreSQL (2 pass, 1 expected fail; `docs/handoff/drafts/TESTS-11/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6326: a pre-claim implementation draft (ChatGPT DRAFTS-20, unrun) is in `docs/handoff/drafts/T760.md`; read it first; this goal, acceptance and the TD rows win over it. D-6446 (Fable): T760 also owns `app/intake/src/routing.rs` for one additive change: a coverage reply told for a named linked job carries that job's ID in its outbox subject, so two uncovered jobs in one turn give two rows and an exact retry gives none. Existing callers, their keys, the consent sink and reply wording are unchanged, with a test for distinct jobs and for retry. Partial draft written ahead (ChatGPT IMPL-L, untested, on T736's): `docs/handoff/drafts/IMPL-L/T760.patch.txt`; a starting point, not proof. D-6464 (Fable): when the first job's check closes the request (`routing::apply_with`), T760 queues no coverage line for linked jobs and nothing after the close; one case pins this (one refusal text, every linked job out of intake). Job-scoped refusal is a stage-6 item. D-6516: implementation draft written ahead (ChatGPT IMPL-S1): `docs/handoff/drafts/IMPL-S/S1/T760.patch.txt`, which applies on top of T736's draft (notes `NOTES-S1.md.txt`). Overseer run on main 90ceb774d with PostgreSQL 16, T736 and T760 applied together: `intake_follow_up_joins` 7/7, `intake_also_coverage` 3/3, askhava-intake lib 899/899, clippy clean; `cargo fmt --check` fails in `order_dispatch.rs`, `intake_also_coverage.rs` and `intake_follow_up_joins.rs` (run `cargo fmt`) (`docs/handoff/drafts/IMPL-S/run-results.md`). The goal, acceptance and TD rows win over the draft; correct a test only toward the spec and change only setup, every assertion unchanged (D-6440); a starting point, not proof. D-6617: start from `docs/handoff/drafts/IMPL-AN/T760.patch.txt` (ChatGPT IMPL-AN, rebased onto T736's draft): `intake_also_coverage` 3/3, but it breaks T998's `intake_order_job_unsure` `sms_two_job_precedence` and `web_two_job_precedence` (line 1083: an extra `coverage_count_one` reply while the job-unsure clarification is open); fix the code so they pass unchanged (`docs/handoff/drafts/IMPL-AN/run-results.md`). It supersedes IMPL-S1."
+   "acceptance": "`tests/integration/tests/intake_also_coverage.rs` passes against PostgreSQL; every intake order test passes unchanged. D-6221: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-11/intake_also_coverage.rs.txt`), and the overseer ran it on main with a local PostgreSQL (2 pass, 1 expected fail; `docs/handoff/drafts/TESTS-11/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6326: a pre-claim implementation draft (ChatGPT DRAFTS-20, unrun) is in `docs/handoff/drafts/T760.md`; read it first; this goal, acceptance and the TD rows win over it. D-6446 (Fable): T760 also owns `app/intake/src/routing.rs` for one additive change: a coverage reply told for a named linked job carries that job's ID in its outbox subject, so two uncovered jobs in one turn give two rows and an exact retry gives none. Existing callers, their keys, the consent sink and reply wording are unchanged, with a test for distinct jobs and for retry. Partial draft written ahead (ChatGPT IMPL-L, untested, on T736's): `docs/handoff/drafts/IMPL-L/T760.patch.txt`; a starting point, not proof. D-6464 (Fable): when the first job's check closes the request (`routing::apply_with`), T760 queues no coverage line for linked jobs and nothing after the close; one case pins this (one refusal text, every linked job out of intake). Job-scoped refusal is a stage-6 item. D-6516: implementation draft written ahead (ChatGPT IMPL-S1): `docs/handoff/drafts/IMPL-S/S1/T760.patch.txt`, which applies on top of T736's draft (notes `NOTES-S1.md.txt`). Overseer run on main 90ceb774d with PostgreSQL 16, T736 and T760 applied together: `intake_follow_up_joins` 7/7, `intake_also_coverage` 3/3, askhava-intake lib 899/899, clippy clean; `cargo fmt --check` fails in `order_dispatch.rs`, `intake_also_coverage.rs` and `intake_follow_up_joins.rs` (run `cargo fmt`) (`docs/handoff/drafts/IMPL-S/run-results.md`). The goal, acceptance and TD rows win over the draft; correct a test only toward the spec and change only setup, every assertion unchanged (D-6440); a starting point, not proof. D-6617: start from `docs/handoff/drafts/IMPL-AN/T760.patch.txt` (ChatGPT IMPL-AN, rebased onto T736's draft): `intake_also_coverage` 3/3, and, after D-6618's replacement (ChatGPT IMPL-AQ: no coverage pass while a clarification was just sent), T998's `intake_order_job_unsure` 18/18 (`docs/handoff/drafts/IMPL-AR/run-results.md`). It supersedes IMPL-S1."
   },
   {
    "id": "T761",
@@ -59135,8 +59136,6 @@
     "docs/spec/messaging.md",
     "docs/spec/consent.md",
     "docs/handoff/pf-2026-11-28/PF-ES-WEB_opus_verification.md",
-    "docs/handoff/drafts/IMPL-AK/run-results.md",
-    "docs/handoff/drafts/IMPL-AM/run-results.md",
     "docs/handoff/drafts/IMPL-AN/run-results.md"
    ],
    "requirements": [
@@ -59162,7 +59161,7 @@
     "D-6604",
     "D-6614",
     "D-6615",
-    "D-6617"
+    "D-6618"
    ],
    "cites": [],
    "budget": {
@@ -60439,7 +60438,8 @@
     "docs/handoff/pf-2026-11-27/PF-CHAIN2_fable_rulings.md",
     "docs/spec/privacy.md",
     "docs/handoff/drafts/IMPL-AM/run-results.md",
-    "docs/handoff/drafts/IMPL-AN/run-results.md"
+    "docs/handoff/drafts/IMPL-AN/run-results.md",
+    "docs/handoff/drafts/IMPL-AR/run-results.md"
    ],
    "requirements": [
     "TXT-032",
@@ -60462,13 +60462,13 @@
     "D-6440",
     "D-6473",
     "D-6615",
-    "D-6617"
+    "D-6618"
    ],
    "cites": [],
    "budget": {
     "files": 4,
     "lines": 250,
-    "context_pct": 15
+    "context_pct": 19
    },
    "checks": [
     "Ci",
@@ -60477,7 +60477,7 @@
    ],
    "branch": "claude/task/T876-cards-out-email",
    "prompt": "kit/prompts/T876.md",
-   "acceptance": "TD-TXT-40 passes: a web-only request whose stored update channel is Email or Both with an update address that is not bounced gets one cards-out email, queued inside the cards-out transaction, carrying the confirm link only while the address is unconfirmed; an earlier Email or Both choice still sends after a later SKIP or Text; none with no update address, a bounced one or the channel Text, and none for an `sms` request; replays queue nothing twice; every existing test passes unchanged. D-6223: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-14/cards_out_email.rs.txt`), and the overseer ran it on main with a local PostgreSQL (5 pass, 3 expected fail; `docs/handoff/drafts/TESTS-14/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6325: a pre-claim implementation draft (ChatGPT DRAFTS-19, unrun) is in `docs/handoff/drafts/T876.md`; read it first; this goal, acceptance and the TD rows win over it. D-6343 (PF-NEXT8N): N01 \u2014 In the owned `tests/integration/tests/cards_out_email.rs`, add two independent real web-request vectors: earlier durable Email then a later request's actual 11a SKIP; earlier durable Both then a later request's actual 11a Text. Drive the landed T860/T878 choice path, assert the conflicting request choice actually occurred and the durable channel/address remained eligible, then run the real cards-out worker and assert exactly one correctly addressed cards-out email, address-row subject, no homeowner SMS, and no duplicate on replay. Do not merely set the stored preference before running the worker. Use different update and pick-shared addresses and prove the update address is selected by the real drain, or retain and name the unchanged exact prefix-resolver proof separately if this owned integration boundary cannot drive the drain, and state in the hand-in why the drain could not be driven; prove the queued subject uses the update address row either way. Preserve rollback, bounce, absent-address, Text, SMS-origin, confirmation-link and unchanged three-template assertions. Evidence: `docs/handoff/drafts/TESTS-14/cards_out_email.rs.txt:290\u2013351,429\u2013455`; `docs/handoff/drafts/T876.md:61\u201364`; `app/messaging/src/email.rs:777\u2013792`. Keep all existing assertions and gates; this amendment adds proof and removes none; D-6239 applies to unchanged ahead-test copies. D-6473: T876 also owns `app/quotes/src/update_texts.rs`, only to classify its new homeowner template `cards_out_web_email` in `NOT_UPDATE_TEXTS` so TD-TXT-25 (every homeowner template in exactly one list, `app/quotes/src/tests/update_texts.rs`) holds; nothing else in that file changes. D-6615: start from `docs/handoff/drafts/IMPL-AM/T876.patch.txt` (ChatGPT IMPL-AM part B, IMPL-N3 rebased onto T860's draft, with the `NOT_UPDATE_TEXTS` entry for `cards_out_web_email`; notes `NOTES.md.txt`): its application code compiles and is clippy-clean on the T718, T860 and T719 stack; its test imports T878's web-update API, so it has not run (`docs/handoff/drafts/IMPL-AM/run-results.md`); the goal and acceptance win over it; a starting point, not proof. D-6617: the patch was re-applied after T860 renamed its page email key to `cards_out_web_page_email`, so `cards_out_web_email` is this task's alone (`docs/handoff/drafts/IMPL-AN/run-results.md`).",
+   "acceptance": "TD-TXT-40 passes: a web-only request whose stored update channel is Email or Both with an update address that is not bounced gets one cards-out email, queued inside the cards-out transaction, carrying the confirm link only while the address is unconfirmed; an earlier Email or Both choice still sends after a later SKIP or Text; none with no update address, a bounced one or the channel Text, and none for an `sms` request; replays queue nothing twice; every existing test passes unchanged. D-6223: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-14/cards_out_email.rs.txt`), and the overseer ran it on main with a local PostgreSQL (5 pass, 3 expected fail; `docs/handoff/drafts/TESTS-14/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6325: a pre-claim implementation draft (ChatGPT DRAFTS-19, unrun) is in `docs/handoff/drafts/T876.md`; read it first; this goal, acceptance and the TD rows win over it. D-6343 (PF-NEXT8N): N01 \u2014 In the owned `tests/integration/tests/cards_out_email.rs`, add two independent real web-request vectors: earlier durable Email then a later request's actual 11a SKIP; earlier durable Both then a later request's actual 11a Text. Drive the landed T860/T878 choice path, assert the conflicting request choice actually occurred and the durable channel/address remained eligible, then run the real cards-out worker and assert exactly one correctly addressed cards-out email, address-row subject, no homeowner SMS, and no duplicate on replay. Do not merely set the stored preference before running the worker. Use different update and pick-shared addresses and prove the update address is selected by the real drain, or retain and name the unchanged exact prefix-resolver proof separately if this owned integration boundary cannot drive the drain, and state in the hand-in why the drain could not be driven; prove the queued subject uses the update address row either way. Preserve rollback, bounce, absent-address, Text, SMS-origin, confirmation-link and unchanged three-template assertions. Evidence: `docs/handoff/drafts/TESTS-14/cards_out_email.rs.txt:290\u2013351,429\u2013455`; `docs/handoff/drafts/T876.md:61\u201364`; `app/messaging/src/email.rs:777\u2013792`. Keep all existing assertions and gates; this amendment adds proof and removes none; D-6239 applies to unchanged ahead-test copies. D-6473: T876 also owns `app/quotes/src/update_texts.rs`, only to classify its new homeowner template `cards_out_web_email` in `NOT_UPDATE_TEXTS` so TD-TXT-25 (every homeowner template in exactly one list, `app/quotes/src/tests/update_texts.rs`) holds; nothing else in that file changes. D-6615: start from `docs/handoff/drafts/IMPL-AM/T876.patch.txt` (ChatGPT IMPL-AM part B, IMPL-N3 rebased onto T860's draft, with the `NOT_UPDATE_TEXTS` entry for `cards_out_web_email`; notes `NOTES.md.txt`): its application code compiles and is clippy-clean on the T718, T860 and T719 stack; its test imports T878's web-update API, so it has not run (`docs/handoff/drafts/IMPL-AM/run-results.md`); the goal and acceptance win over it; a starting point, not proof. D-6617: the patch was re-applied after T860 renamed its page email key to `cards_out_web_page_email`, so `cards_out_web_email` is this task's alone (`docs/handoff/drafts/IMPL-AN/run-results.md`). D-6618: its test now calls T892's real `store_web_update_address` (the draft called a nonexistent `store_web_update`); `cards_out_email` 11/11 on the stack with T878's draft (`docs/handoff/drafts/IMPL-AR/run-results.md`).",
    "copy": true
   },
   {
@@ -60596,7 +60596,7 @@
     "D-6239",
     "D-6433",
     "D-6440",
-    "D-6617"
+    "D-6618"
    ],
    "cites": [],
    "budget": {
@@ -60652,7 +60652,8 @@
     "docs/spec/messaging.md",
     "docs/spec/consent.md",
     "docs/handoff/pf-2026-11-27/web_update_choice_ruling.md",
-    "docs/handoff/pf-2026-11-28/PF-ES-WEB_opus_verification.md"
+    "docs/handoff/pf-2026-11-28/PF-ES-WEB_opus_verification.md",
+    "docs/handoff/drafts/IMPL-AR/run-results.md"
    ],
    "requirements": [
     "INT-050",
@@ -60679,13 +60680,14 @@
     "D-6326",
     "D-6239",
     "D-6433",
-    "D-6440"
+    "D-6440",
+    "D-6618"
    ],
    "cites": [],
    "budget": {
     "files": 6,
     "lines": 600,
-    "context_pct": 21
+    "context_pct": 26
    },
    "checks": [
     "Ci",
@@ -60694,7 +60696,7 @@
    ],
    "branch": "claude/task/T878-web-update-choice",
    "prompt": "kit/prompts/T878.md",
-   "acceptance": "TD-INT-59 and TD-INT-60 pass; on the regular path the card and then the question come in one reply, and her next reply settles step 11a, except the email prompt and the one reply after texts-unavailable, and 11a never holds the card (an unrecognised reply closes it and acts on the card); it is asked once per request and queues no homeowner text; a stored address goes through T892's one store; no number typed on the page is texted and no consent is recorded by the choice; Text and SKIP set nothing and never erase an email channel; an opt-out word or an age stop at either prompt sets nothing; the ten copy keys exist in English and Spanish (draft) and are in `NOT_UPDATE_TEXTS`, and TD-TXT-25 passes; every existing test passes unchanged; two Opus review rounds. D-6101: an exact-ID retry at either prompt sets nothing new, re-stores nothing and reopens nothing. D-6221: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-12/web_update_choice.rs.txt`); it compiles on main, but its shared setup requires the no-text web code check that T801 adds, so re-run it on the claim base before trusting any result (`docs/handoff/drafts/TESTS-12/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6326: a pre-claim implementation draft (ChatGPT DRAFTS-20, unrun) is in `docs/handoff/drafts/T878.md`; read it first; this goal, acceptance and the TD rows win over it.",
+   "acceptance": "TD-INT-59 and TD-INT-60 pass; on the regular path the card and then the question come in one reply, and her next reply settles step 11a, except the email prompt and the one reply after texts-unavailable, and 11a never holds the card (an unrecognised reply closes it and acts on the card); it is asked once per request and queues no homeowner text; a stored address goes through T892's one store; no number typed on the page is texted and no consent is recorded by the choice; Text and SKIP set nothing and never erase an email channel; an opt-out word or an age stop at either prompt sets nothing; the ten copy keys exist in English and Spanish (draft) and are in `NOT_UPDATE_TEXTS`, and TD-TXT-25 passes; every existing test passes unchanged; two Opus review rounds. D-6101: an exact-ID retry at either prompt sets nothing new, re-stores nothing and reopens nothing. D-6221: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-12/web_update_choice.rs.txt`); it compiles on main, but its shared setup requires the no-text web code check that T801 adds, so re-run it on the claim base before trusting any result (`docs/handoff/drafts/TESTS-12/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6326: a pre-claim implementation draft (ChatGPT DRAFTS-20, unrun) is in `docs/handoff/drafts/T878.md`; read it first; this goal, acceptance and the TD rows win over it. D-6618: start from `docs/handoff/drafts/IMPL-AR/T878.patch.txt` (ChatGPT IMPL-AR; notes `NOTES.md.txt`): it compiles on the T718 to T876 stack and keeps 28 suites green, but `web_update_choice` passes 1/27, every failure in the shared setup (line 205: `check_code_replay` queues a `consent` text, the T801 dependency named above) (`docs/handoff/drafts/IMPL-AR/run-results.md`).",
    "copy": true
   },
   {

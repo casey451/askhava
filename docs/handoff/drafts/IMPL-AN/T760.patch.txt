@@ -1,5 +1,5 @@
 diff --git a/app/intake/src/order_dispatch.rs b/app/intake/src/order_dispatch.rs
-index 1bee79b..210a990 100644
+index 1bee79b..66d638e 100644
 --- a/app/intake/src/order_dispatch.rs
 +++ b/app/intake/src/order_dispatch.rs
 @@ -132,7 +132,8 @@ use crate::refusal_inputs::move_states;
@@ -43,7 +43,7 @@ index 1bee79b..210a990 100644
      ) -> Result<Option<PageReply>, IntakeError> {
          tell_coverage_for_page(tx, self.0, t, r).await
      }
-@@ -1666,14 +1674,43 @@ async fn trade_check<S: Seam>(
+@@ -1666,17 +1674,60 @@ async fn trade_check<S: Seam>(
              Fit::Go(pairs) => pairs,
          }
      };
@@ -75,21 +75,38 @@ index 1bee79b..210a990 100644
 -        models::insert_plain(tx, conversation, (SPLIT_OFFER, other), at).await?;
 +        models::insert_plain(tx, conversation, (SPLIT_OFFER, other), msg.received_at).await?;
 +    }
-+    if !models::conversation_state(tx, conversation)
-+        .await?
-+        .is_some_and(|(_, open)| open)
++    if coverage_paused(&texts)
++        || !models::conversation_state(tx, conversation)
++            .await?
++            .is_some_and(|(_, open)| open)
 +    {
 +        return Ok(texts);
      }
      let also = (job, words.as_str());
 -    texts.extend(tell_also(tx, sink, request, (place, also), (reached, settings)).await?);
 +    let (next, checked) = tell_also(tx, sink, request, (place, also), (reached, settings)).await?;
++    let paused = coverage_paused(&next);
 +    texts.extend(next);
-+    texts.extend(tell_remaining(tx, sink, request, (job, checked), (reached, settings)).await?);
++    if !paused {
++        texts.extend(tell_remaining(tx, sink, request, (job, checked), (reached, settings)).await?);
++    }
      Ok(texts)
  }
  
-@@ -1686,28 +1723,112 @@ async fn tell_also<S: Seam>(
++/// D-6550: a clarification or job offer takes precedence over further coverage.
++fn coverage_paused<T: Templated>(texts: &[T]) -> bool {
++    texts.iter().any(|q| {
++        matches!(
++            q.template(),
++            JOB_UNSURE | TWO_JOBS_TEMPLATE | SPLIT_TEMPLATE
++        )
++    })
++}
++
+ /// INT-032, INT-017, D-4441: after the first job's coverage line, the coverage line of the second
+ /// job an ALSO opened before step 5 (the request's other job), through `routing::tell_coverage`;
+ /// nothing when step 5 told nothing (no `trade_check` marker) or no ALSO job is open.
+@@ -1686,28 +1737,117 @@ async fn tell_also<S: Seam>(
      request: (&TextIn<'_>, Uuid),
      (place, (first, words)): (&Place, (Uuid, &str)),
      (reached, settings): ((&str, Option<&str>), Settings),
@@ -184,7 +201,12 @@ index 1bee79b..210a990 100644
 +        let words = kept_words(tx, job).await?;
 +        let pairs = linked_pairs(tx, conversation, &trade, &words).await?;
 +        let told = (trade.as_str(), job, (words.as_str(), &pairs[..]));
-+        texts.extend(tell(tx, sink, request, told, (reached, settings, false)).await?);
++        let next = tell(tx, sink, request, told, (reached, settings, false)).await?;
++        let paused = coverage_paused(&next);
++        texts.extend(next);
++        if paused {
++            break;
++        }
 +    }
 +    Ok(texts)
 +}
@@ -214,7 +236,7 @@ index 1bee79b..210a990 100644
  }
  
  /// INT-032, D-1020, D-4441: SPLIT or ALSO before the step's answer, as the module comment says;
-@@ -2437,10 +2558,13 @@ async fn tell_routed<S: Seam>(
+@@ -2437,10 +2577,13 @@ async fn tell_routed<S: Seam>(
          models::insert_plain(tx, conversation, (TRADE_CHECK, "told"), at).await?;
      }
      let split = matches!(coverage, Coverage::Split);
@@ -589,26 +611,3 @@ index 0000000..152a25c
 +    }
 +    assert_eq!(coverage_count(&mut db, contact).await, 2);
 +}
-diff --git a/tests/integration/tests/intake_follow_up_joins.rs b/tests/integration/tests/intake_follow_up_joins.rs
-index 1379c00..d5ce97d 100644
---- a/tests/integration/tests/intake_follow_up_joins.rs
-+++ b/tests/integration/tests/intake_follow_up_joins.rs
-@@ -246,11 +246,13 @@ async fn association(db: &mut PgConnection, id: Uuid, job: Uuid, words: &str, se
- 
- /// Read the approved card separately from its underlying description.
- async fn card_snapshot(db: &mut PgConnection, job: Uuid) -> Vec<(String, String)> {
--    sqlx::query_as("SELECT digest, card_text FROM quotes.shown_card WHERE job_id = $1 ORDER BY digest")
--        .bind(job)
--        .fetch_all(db)
--        .await
--        .expect("card snapshot")
-+    sqlx::query_as(
-+        "SELECT digest, card_text FROM quotes.shown_card WHERE job_id = $1 ORDER BY digest",
-+    )
-+    .bind(job)
-+    .fetch_all(db)
-+    .await
-+    .expect("card snapshot")
- }
- 
- /// Pin a new job's link, same request, distinct ID, no property lookup, and coverage on this turn.

@@ -1,0 +1,50 @@
+# T878 / IMPL-AR — first implementation handoff
+
+Status: UNCOMPILED DRAFT; do not mark done or deploy. The patch applies to the supplied stack-version file snapshots. It is not a tested merge-ready commit.
+
+## Changes
+
+- `app/intake/src/web_update_choice.rs`: once-per-request choice, email retry/drop, fallback, raw literal address storage, existing-email notice, and live-number rendering. Uses T892's `has_web_update_mark`, `mark_web_update`, and `store_web_update_address`; no second address store, SMS consent, or homeowner outbox enqueue. Uses the existing messaging `update_channel` and privacy `update_status` APIs for the nonbounced Email/Both notice. Direct verified-page opt-out reuses `detect_opt_out`, `phone_digests`, `suppress_indexed` and the existing confirmation template, not a new suppression table.
+- `web_dispatch.rs`: append after prepared card/step-11 emergency reply; use existing card re-show path; handle choice after safety, age and LIST, before normal card answer; use existing applied-message marker; add a backward-compatible number-aware rendered entry point. No timer code or card digest changed. Existing entry point supplies no live number; only a server-resolved number may be passed to the new entry point.
+- Narrow `lib.rs` module declaration and `api.rs` re-export.
+- Ten keys in each language; all ten in `NOT_UPDATE_TEXTS` (53 to 63), Spanish draft true. English/Spanish brand literals replaced by registry tokens. Used `PF-ES-WEB_opus_verification.md` rows 3–10 and 9b from a read-only GitHub lookup, with row 6's first sentence for the Both-unavailable line. Included CON-025 disclosures and required registry prefix `{brand_short}:` (registry enforces the prefix). This means the exact question body follows the brand prefix, consistent with the existing page sink. Domain/brand tokens are filled by the existing renderer; number is the only additional sample value. Segment estimates cover raw placeholders and rendered samples; actual registry segment test still required.
+- `tests/integration/tests/web_update_choice.rs`: copied draft; replaced legacy `check_code` with `check_code_replay` and legacy `chat_raw_message` with T860's `web_dispatch_rendered` and typed `PageReply.template` extraction. Retained scrubber and original assertions. Changed fake mailbox domain to example.com as requested. Original assertion macro lines are unchanged (54). No unowned test edited.
+
+## T876 naming answer — definite mismatch
+
+PLAN GAP: `tests/integration/tests/cards_out_email.rs:19,573` (T876) imports and calls `store_web_update`, but T892's `app/intake/src/api.rs:195–197` and `app/intake/src/web_update_store.rs:97` expose `store_web_update_address`. Same argument shape; the T876 owner should replace the import and call with `store_web_update_address`. Do not add an alias or duplicate store in T878 to mask this stale name. No change to the unowned test is included.
+
+Evidence: `grep -n store_web_update files/tests/integration/tests/cards_out_email.rs files/app/intake/src/{api,web_update_store}.rs` identifies exactly those names. This is a source-level incompatibility; compiler output unavailable.
+
+## Integration gaps / uncertainties
+
+- PLAN GAP: `app/intake/src/web_dispatch.rs` (base :544, patched :560): T866 is intentionally absent. T725's actual API is `askhava_businesses::api::homeowner_texting_number(db, (number, launch), now)` (`app/businesses/src/texting_switch.rs:37–44`); verified from the repository's default branch and T866's prompt. The intake layer has neither configured SendingNumber nor Gate C launch date in `rules::Settings` (only the Spanish and safety-call flags). T866's D-6101 specifically promises the resolved live `Option<String>` from composition. The draft exposes `web_dispatch_rendered_with_number(..., Option<&str>, ...)`; T866/T801's composition owner must pass that resolved value, not a business number or a posted number. Old entry point remains non-live. Live production behavior therefore cannot be claimed on this base.
+- PLAN GAP: `app/intake/src/web_chat.rs:376–389` / `:511–534` (default-branch reference, not supplied stack file), T801/T866 served composition: `chat_opt_out` can short-circuit before the verified page dispatcher. The new direct page dispatcher closes 11a atomically with indexed suppression when it receives the opt-out. The existing separate opt-out path must close the same T892 marker in its own homeowner/request-locked transaction, or the served route must use the new dispatcher for this case. Coordinate this with its owner rather than editing the unowned file. Verify exact retry and STOP followed by another page reply on the served route; the supplied direct-page tests cannot prove this composition property.
+- Emergency/early-accept sequencing needs a real emergency fixture: the patch asks on stored step 11 when `release_state.emergency` is true. Confirm that this state means cards have gone out and any early-accept address re-ask is complete; do not add a speculative second card-release path. Confirm no cards-out notice email promise is retroactively altered. A regular refusal/no-built-card does not show the question in this draft; verify against the actual flow and spec.
+- Non-raw legacy `web_dispatch` can handle numerical/Text/SKIP choices (required by T876), but cannot store an address without the vault/raw pair. The served email path must use the prepared rendered entry point. No raw address is recovered from scrubbed words.
+- Exact-ID retries use the existing `applied` branch before 11a state changes. This preserves no re-store/reopen, but does not recreate a lost prompt verbatim; confirm expected retry UI under D-6101. Safety holds continue using existing `finish` lead. Check flags from the real scrubber, particularly STOP/cancel/PARAR and age.
+- The draft's existing test coverage gaps remain: actual timer-fired late answer and first later email confirm link, emergency and early-accept, live Text/Both with actual configured T725 number, full email-only routing before inbound consent, and stronger identity pins. Some are feasible once T860/T866/T801 composition and real database fixture are available. Existing T876 cases exercise non-erasure after its stale import is repaired. Do not count comments as tests or claim TD-INT-59/60 complete.
+- Required `app/intake/CLAUDE.md`, crate NOTES, `docs/architecture.md`, `docs/decisions.md` are not supplied as exact stack snapshots; no unsafe replacement hunks were manufactured. Add the narrow shared-path entries on the actual base (see below). Copy panel, cold read, native review and repository gates not executed.
+- Rust formatting and clippy have not been checked. The partial snapshot contains no Cargo.toml, workspace, migrations, SQLx metadata or runnable test infrastructure; `cargo`/`rustfmt` not available in this environment. Verify lifetime inference around the borrowed `Choice` / `RenderEffects` parameters and existing `IntakeError`/helper APIs on the merged base. Existing functions may need extraction to meet the 50-line rule after rustfmt. This is an ordinary unvalidated implementation limitation, not a proven plan contradiction.
+
+## SQL / migration inventory
+
+New production SQLx macros: **none**. No raw SQL added in `app/`; all reads/writes use existing helpers. No migration or offline metadata required by this patch alone. New test helper has a parameterized session lookup; integration fixture SQL is outside `app/`.
+
+## Proposed documentation entries (apply on real base, not included in patch)
+
+- Architecture: INT-050: `intake::web_update_choice` handles the verified page's once-per-request 11a via T892 storage in the render transaction. Card re-show uses the current revision, without creating or resetting the timer. Composition supplies the resolved T725 live number via the number-aware page entry point.
+- Intake NOTES: `- [INT-050 TXT-018 CON-025] (task 878) Step 11a uses web_update_store markers and its one address store, after card render or emergency step 11; page-only replies, no SMS consent or outbox, existing card timer unchanged.`
+- CLAUDE.md new guard: Preserve 11a once per request and zero homeowner SMS/consent, including exact retry; TD-INT-59/60 (`web_update_choice.rs`).
+- Decisions (append without inventing a reserved ID): implementation of D-5995/D-5997/D-6037/D-6101; T866 composition must supply T725 resolved number; T876 call spelling follows T892's public API. Record any separately approved plan changes with runner-assigned IDs.
+
+## Checks actually run
+
+- `git diff --check`: pass.
+- `git apply --check --reverse T878.patch.txt`: pass on modified snapshot.
+- `git apply --check T878.patch.txt` and `git apply T878.patch.txt`: pass on fresh original supplied snapshots; compared resulting new Rust files byte-for-byte.
+- Python JSON parse and key checks: pass, ten keys per language; all Spanish drafts; all homeowner audience; all registry prefixes; each key exactly once in `NOT_UPDATE_TEXTS`; array length 63.
+- Assertion macro line comparison: 54 unchanged. No assertion edits were made. This is static, not proof of runtime behavior.
+- No Rust compilation, cargo test, clippy, rustfmt, smoke, prehandin, Ally, SQLx verification, copy panel, or native review run. The supplied prior TESTS-12 report is historical, not a current test result.
+
+Next on full checkout: resolve owner gaps, apply patch, rustfmt, run `cargo test -p askhava-integration --test web_update_choice`, `cargo test -p askhava-integration --test cards_out_email` after owner fix, `cargo test -p askhava-quotes`, messaging registry tests, and all required smoke/prehandin checks. Add missing acceptance coverage before merge. The copied unchanged draft lines are exempt under D-6239/D-6433, not new implementation/test edits; remeasure the final patch after rustfmt.
