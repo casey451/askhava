@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T894",
+ "current": "T993",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -143574,12 +143574,12 @@
     "T868",
     "T783"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 1,
    "slug": "picture-text-fetch-boundary",
    "type": "harness",
    "stage": "5",
-   "attempt_started_at": "2026-12-04T08:17:44Z",
+   "attempt_started_at": "2026-12-04T12:03:49Z",
    "decision_ids": [
     6563,
     6564,
@@ -143587,38 +143587,7 @@
     6566,
     6567
    ],
-   "progress": [
-    {
-     "at": "2026-12-04T09:01:26Z",
-     "attempt": 1,
-     "note": "worker done; done: T993 committed; next: suites then review; tests: worker green; turns: n/a"
-    },
-    {
-     "at": "2026-12-04T09:06:10Z",
-     "attempt": 1,
-     "note": "reviewing T993 fixtures and boundary tests"
-    },
-    {
-     "at": "2026-12-04T09:09:58Z",
-     "attempt": 1,
-     "note": "T993 tests green, mutation caught; running clippy"
-    },
-    {
-     "at": "2026-12-04T09:40:05Z",
-     "attempt": 1,
-     "note": "smoke_red fix round; done: T993 reviewed; next: fix SQL-outside-macros in picture_text.rs; tests: smoke red architecture_migrations; turns: n/a"
-    },
-    {
-     "at": "2026-12-04T09:53:59Z",
-     "attempt": 1,
-     "note": "fix done; done: query! conversion + .sqlx entry, commit 4ee189a0dd; next: hand in; tests: intake 899/899, arch_migrations ok, boundary 20/20, delete 6/6, photos 13/13, prehandin green; turns: 12"
-    },
-    {
-     "at": "2026-12-04T09:56:34Z",
-     "attempt": 1,
-     "note": "T993 review: sqlx entry verified, clippy running"
-    }
-   ],
+   "progress": [],
    "history": [
     {
      "attempt": 1,
@@ -143713,7 +143682,8 @@
    "update_waiting_since": null,
    "update_push_failures": null,
    "merge_turn_since": "2026-12-04T10:49:26Z",
-   "last_failure": "Ci: failure; Coverage: failure; Lint and slow tests: failure\nCoverage failed at step: Branch coverage (cargo llvm-cov on the pinned nightly)\nassertion failed: !a.keys.source.has_objects() && !b.keys.source.has_objects()\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n---- own_sms_stores_before_delete stdout ----\nthread 'own_sms_stores_before_delete' (36675) panicked at tests/integration/tests/picture_text_fetch_boundary.rs:229:9:\nassertion failed: a.keys.source.has_objects()\nfailures:\n    own_sms_stores_before_delete\n    stop_during_fetch\ntest result: FAILED. 18 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 24.16s\nerror: test failed, to rerun pass `-p askhava-integration --test picture_text_fetch_boundary`\nerror: process didn't exit successfully: `/home/runner/.rustup/toolchains/nightly-2026-10-15-x86_64-unknown-linux-gnu/bin/cargo test --tests --manifest-path /home/runner/work/askhava/askhava/Cargo.tom\nreal\t27m21.473s\nuser\t27m23.128s\nsys\t4m59.574s\n##[error]Process completed with exit code 101.\nLint and slow tests failed at step: The SPLIT_TESTS tests (Checks' test command, with the filters instead of --skip, D-3142)\ntest result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.75s\nerror: test failed, to rerun pass `-p askhava-security --test security_event_cap`\nreal\t10m27.010s\nuser\t26m22.756s\nsys\t2m55.783s\n##[error]Process completed with exit code 101.\nCi failed at step: All five jobs passed"
+   "last_failure": "Ci: failure; Coverage: failure; Lint and slow tests: failure\nCoverage failed at step: Branch coverage (cargo llvm-cov on the pinned nightly)\nassertion failed: !a.keys.source.has_objects() && !b.keys.source.has_objects()\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n---- own_sms_stores_before_delete stdout ----\nthread 'own_sms_stores_before_delete' (36675) panicked at tests/integration/tests/picture_text_fetch_boundary.rs:229:9:\nassertion failed: a.keys.source.has_objects()\nfailures:\n    own_sms_stores_before_delete\n    stop_during_fetch\ntest result: FAILED. 18 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 24.16s\nerror: test failed, to rerun pass `-p askhava-integration --test picture_text_fetch_boundary`\nerror: process didn't exit successfully: `/home/runner/.rustup/toolchains/nightly-2026-10-15-x86_64-unknown-linux-gnu/bin/cargo test --tests --manifest-path /home/runner/work/askhava/askhava/Cargo.tom\nreal\t27m21.473s\nuser\t27m23.128s\nsys\t4m59.574s\n##[error]Process completed with exit code 101.\nLint and slow tests failed at step: The SPLIT_TESTS tests (Checks' test command, with the filters instead of --skip, D-3142)\ntest result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.75s\nerror: test failed, to rerun pass `-p askhava-security --test security_event_cap`\nreal\t10m27.010s\nuser\t26m22.756s\nsys\t2m55.783s\n##[error]Process completed with exit code 101.\nCi failed at step: All five jobs passed",
+   "lane": "3"
   },
   {
    "id": "T994",
@@ -153783,8 +153753,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T993": {
-    "estimated_bytes": 428687,
-    "estimated_tokens": 1229387,
+    "estimated_bytes": 429431,
+    "estimated_tokens": 1231521,
     "usage_counting": "message_id",
     "cache_creation_input_tokens": 218820,
     "cache_read_input_tokens": 5018201,
@@ -153823,7 +153793,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T11:59:13Z",
+ "updated_at": "2026-12-04T12:04:03Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -153924,14 +153894,6 @@
  "runner_sha": "67750d386fb22c85a51804e86a17ef532dac25e1",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "9bb6fc6c37cef7abc0d0b724d8a2f04826c847ed",
-   "ok": true,
-   "at": "2026-12-03T07:18:42Z",
-   "why": "start routine (ancestry reuse of a27f9c0ebba6, 2026-12-03T05:26:57Z)",
-   "reused": "2026-12-03T05:26:57Z",
-   "base": "a27f9c0ebba6cdf9ae50eb22fbf0c7deda10fb65"
-  },
   {
    "sha": "6e2d374cfe40b0bf2447324cd38e7e15c1bc10a1",
    "ok": true,
@@ -154070,24 +154032,32 @@
    "at": "2026-12-04T11:51:39Z",
    "why": "start routine (reused 2026-12-04T10:14:05Z)",
    "reused": "2026-12-04T10:14:05Z"
+  },
+  {
+   "sha": "67750d386fb22c85a51804e86a17ef532dac25e1",
+   "ok": true,
+   "at": "2026-12-04T12:03:49Z",
+   "why": "start routine (ancestry reuse of 45372b6f1f3a, 2026-12-04T10:14:05Z)",
+   "reused": "2026-12-04T10:14:05Z",
+   "base": "45372b6f1f3a8ae5ac0d3478770f67766922d01c"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T894 estimated 964k tokens (calibrated); week has 182.4M left (no five-hour budget, D-3056) after 1.6M still running in another lane (session_reading 2026-12-04T11:40:35Z (week)); claimed",
-  "at": "2026-12-04T11:51:39Z",
+  "last": "T993 estimated 1.2M tokens (calibrated); week has 181.4M left (no five-hour budget, D-3056) after 2.6M still running in another lane (session_reading 2026-12-04T11:40:35Z (week)); claimed",
+  "at": "2026-12-04T12:03:49Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 11607321,
+    "used": 12571266,
     "budget": 194000000,
-    "left": 182392679,
+    "left": 181428734,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
-  "remaining_estimate": 420198631,
-  "projected_finish": "2026-12-19T15:44:39Z"
+  "remaining_estimate": 420549236,
+  "projected_finish": "2026-12-19T16:15:02Z"
  },
  "main_red_history": [
   {
