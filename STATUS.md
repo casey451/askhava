@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-04T12:27:33Z by runner 45372b6f1f3a (actions).
+Updated 2026-12-04T12:28:01Z by runner 67750d386fb2 (actions).
 
 **Building: T993 in progress since 12:03Z; 778 of 926 done; week 5% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -18,7 +18,7 @@ tests/security/tests/auth_matrix.rs:~649 (td_sec_01) treats every `.route(` in a
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T894 (since 2026-12-04T12:24:12Z, no attempt used; a plan change fixes it): outside ownership: tests/integration/tests/accepted_quote_email.rs, tests/integration/tests/connect_moves.rs, tests/integration/tests/vault_phone_grant_review.rs, tests/integration/tests/vault_release_races.rs (and probably app/server/tests/*). These fixtures link a job to its request only through a job.% answer (accepted_quote_email.rs:104-112 record_answer job.hvac.p0; connect_moves.rs:163; vault_phone_grant_review.rs:577; vault_release_races.rs:301) and never write intake.request_job. D-6038 forbids resolving by that answer. On the branch accepted_quote_email fails (td_pick_42..., line 312, 3 passed 1 failed); on origin/main 4 passed. Reviewer counted 18 failures across the four files. Smallest plan change: add these fixtures to T894's owned files, or a harness task, to write request_job the way set_first_job does. Confirmed by a second reviewer.
 - PLAN GAP T996 (since 2026-12-04T11:38:30Z, no attempt used; a plan change fixes it): outside ownership: tests/security/tests/auth_matrix.rs
-- Strict plan check red: 25 problem(s) on tasks still to run (+396 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 25 problem(s) on tasks still to run (+395 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
