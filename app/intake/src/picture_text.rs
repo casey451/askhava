@@ -45,6 +45,7 @@ use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 
 use crate::models::{self, IntakeError};
+use crate::order_dispatch::photo_job_of;
 use crate::photos::{PhotoJob, PhotoStep, after_photo, picture_request, picture_step, reasked};
 use crate::rules::Inbound;
 use crate::service::{TextIn, may_text_request};
@@ -186,7 +187,8 @@ enum Hold {
 }
 
 /// INT-044, CON-021, TXT-034: the hold of this exact picture-text request, never borrowing
-/// another request's SMS consent.
+/// another request's SMS consent; it takes the request's active job (D-6605), so a second job's
+/// pictures land on that job.
 async fn hold(db: &mut PgConnection, inbox: Uuid, now: Timestamp) -> Result<Hold, IntakeError> {
     let Some((conversation, sent)) = picture_request(db, inbox).await? else {
         return Ok(Hold::Discard);
@@ -199,7 +201,7 @@ async fn hold(db: &mut PgConnection, inbox: Uuid, now: Timestamp) -> Result<Hold
     };
     Ok(match row.job_id {
         _ if row.closed_at.is_some() => Hold::Discard,
-        Some(job) => Hold::Take(conversation, job),
+        Some(first) => Hold::Take(conversation, photo_job_of(db, conversation, first).await?),
         None if now >= sent + HOLD_FOR => Hold::Discard,
         None => Hold::Wait,
     })

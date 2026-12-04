@@ -1207,9 +1207,9 @@ where
     let clock = Arc::clone(&stream.clock);
     let mut registry = Registry::new();
     register_intake_asks(&mut registry, &stream.id_secret, &clock);
-    let at = Arc::clone(&clock);
+    let (timer_secret, at) = (stream.id_secret.clone(), Arc::clone(&clock));
     registry.register(askhava_intake::api::CARD_TIMER_KIND, move |pool, task| {
-        askhava_intake::api::run_card_timer_at(pool, task, at.now())
+        askhava_intake::api::run_card_timer_next_at(pool, timer_secret.clone(), task, at.now())
     });
     offdb_stream::register(&mut registry, stream);
     registry.register(askhava_jobs::api::TIMER_KIND, askhava_jobs::api::run_timer);
