@@ -51,6 +51,7 @@ The layer-7 crate that turns a homeowner's inbound text into a request (`docs/ar
 - The page age stop changes nothing for another session or contact: `web_last_question.rs`. More: `(never 75)` in NOTES.md.
 - A still-unsure job type never gets INT-017 while a business covers a kept job type: `intake_order_job_unsure.rs` (T723).
 - INT-044: a stale carrier fetch attaches nothing and advances no step: `picture_text_fetch_boundary.rs` (T993, D-6471).
+- A job's request resolves only through `request_of_subject`, one request or none: `job_request_resolution.rs`. More: `(task 894)` in NOTES.md.
 ## Detail
 Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/intake/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/intake/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
 
