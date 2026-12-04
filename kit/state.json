@@ -144679,7 +144679,7 @@
     "T656",
     "T990"
    ],
-   "status": "IN_PROGRESS",
+   "status": "MERGE_PENDING",
    "attempts": 3,
    "slug": "web-photo-upload-route",
    "type": "harness",
@@ -144877,6 +144877,29 @@
       }
      },
      "continued_from": "claude/wip/T996-a2"
+    },
+    {
+     "attempt": 4,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 99,
+     "head_sha": "46fa3b4a678a6e223a0713ae0735345ead4355ad",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": true,
+     "started_at": "2026-12-04T18:35:16Z",
+     "ended_at": "2026-12-04T21:08:18Z",
+     "result": "MERGE_PENDING",
+     "usage": {
+      "worker": {
+       "tokens": 2695445,
+       "turns": 63
+      },
+      "reviewer": {
+       "tokens": 2425136,
+       "turns": 59
+      }
+     }
     }
    ],
    "reviewed_sha": "ffbbe3e491820973db7a9e68641990b11113cd69",
@@ -144889,8 +144912,8 @@
    "branch": "claude/task/T996-web-photo-upload-route",
    "auto_merge": {
     "enabled": true,
-    "why": "auto-merge on #1801 (gh pr merge)",
-    "head": "73f5a9de30f5ec909d951b4c6e33e161cc72213b"
+    "why": "auto-merge on #1818 (gh pr merge)",
+    "head": "ffbbe3e491820973db7a9e68641990b11113cd69"
    },
    "last_failure": "PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs\ntests/security/tests/auth_matrix.rs:~649 (td_sec_01) treats every `.route(` in app/**/src as served and demands a `yes` row in docs/architecture.md section 13 for POST /request/photos; app/server/tests/route_wiring.rs:12-13 (D-6036) forbids a `yes` row for a route not mounted in build_router, and T996 must keep the row `| POST | /request/photos | site | T801 |` with the route unmounted. T996 does not own auth_matrix.rs (owned by T088, T231, T302, T308, T348, T489, T766). Smallest plan change: T996 also owns auth_matrix.rs so a probed path whose section 13 row names a queued task passes td_sec_01. Secondary, fixable in owned files: chat.rs:36 imports `post as post_route`, which auth_matrix's parser (methods_in, line ~280) does not read (\"no method read\"); use axum::routing::post(...) at chat.rs:~399. Reviewer confirmed: PLAN-GAP: CONFIRMED.\nre-queued after plan fix D-6575: D-6575 merged (#1788): route stays out of app/**/src until T801; auth_matrix conflict resolved\nre-queued after plan fix D-6602: D-6602 merged (#1799): upload test router lives in tests/integration; no .route( under app/",
    "runner_closed_prs": [
@@ -144927,11 +144950,6 @@
     }
    ],
    "wip_used": true,
-   "wip_claim": {
-    "attempt": 4,
-    "remote_sha": "73f5a9de30f5ec909d951b4c6e33e161cc72213b"
-   },
-   "head_check_since": null,
    "update_merges": [
     {
      "from": "46fa3b4a678a6e223a0713ae0735345ead4355ad",
@@ -145373,12 +145391,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T718",
-   "at": "2026-12-04T20:51:42Z",
-   "input_tokens": 240,
-   "cache_creation_input_tokens": 258674,
-   "cache_read_input_tokens": 6383059,
-   "output_tokens": 46212
+   "task": "T996",
+   "at": "2026-12-04T21:08:18Z",
+   "cache_creation_input_tokens": 257101,
+   "output_tokens": 51494,
+   "input_tokens": 236,
+   "cache_read_input_tokens": 4811750
   },
   "source": "session_reading 2026-12-04T20:52:53Z (week)",
   "by_task": {
@@ -155032,14 +155050,14 @@
     "estimated_bytes": 509716,
     "estimated_tokens": 1448311,
     "usage_counting": "message_id",
-    "input_tokens": 272,
-    "cache_read_input_tokens": 7809767,
-    "output_tokens": 62464,
-    "cache_creation_input_tokens": 346345,
-    "worker_tokens": 6047335,
-    "worker_turns": 96,
-    "reviewer_tokens": 2171513,
-    "reviewer_turns": 44,
+    "input_tokens": 508,
+    "cache_read_input_tokens": 12621517,
+    "output_tokens": 113958,
+    "cache_creation_input_tokens": 603446,
+    "worker_tokens": 8742780,
+    "worker_turns": 159,
+    "reviewer_tokens": 4596649,
+    "reviewer_turns": 103,
     "last_model": "claude-opus-5-5"
    },
    "T993": {
@@ -155144,11 +155162,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-04T20:20:00Z",
-    "tokens": 1168908
+    "tokens": 1958914
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 17177898
+    "tokens": 17967904
    }
   },
   "session_reading": {
@@ -155159,7 +155177,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T21:08:22Z",
+ "updated_at": "2026-12-04T21:09:39Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",

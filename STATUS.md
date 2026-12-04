@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-04T21:08:22Z by runner 46fa3b4a678a (actions).
+Updated 2026-12-04T21:09:39Z by runner 46fa3b4a678a (actions).
 
 **Building: T718 in progress since 21:04Z; 784 of 930 done; week 10% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 784 of 930 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T718 claimed 21:04Z, lease until 00:06Z; lane 2: T996 claimed 18:35Z, lease until 23:35Z
+- **Lane:** lane 1: T718 claimed 21:04Z, lease until 00:06Z
 - **Week:** 10% used, 172.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:07Z, 1 min before this update
+- **Last run:** 21:09Z, 0 min before this update
 - **Keeper:** last ran 20:53Z, next wake 21:13Z
 
 ## Needs attention
@@ -20,12 +20,13 @@ Updated 2026-12-04T21:08:22Z by runner 46fa3b4a678a (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T996 | server and site: the guarded step-9 photo upload route on th | MERGE_PENDING | 4 | 2 h 33 min | 21:08Z | PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs / tests/security/tests/auth_matrix.rs:~649 (td_sec_01)  |
 | T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | QUEUED | 2 | 101 min | 20:51Z | runner smoke red on b551af35769d (bash scripts/smoke.sh, D-3530): / test result: ok. 3 passed; 0 failed; 0 ignored; 0 me |
 | T895 | intake: the guarded text sink queues only to the request's o | done | 1 | 61 min | 20:20Z |  |
 | T894 | intake: job texts and quote updates find a job's request onl | done | 2 | 2 h 1 min | 18:09Z | PLAN GAP: outside ownership: tests/integration/tests/accepted_quote_email.rs, tests/integration/tests/connect_moves.rs,  |
 | T749 | messaging: the unused `business_pick_waiting` text template  | proof_missing | 3 | 51 min | 16:41Z | runner smoke red on 4a9ce9b82ef5 (bash scripts/smoke.sh, D-3530): / running 13 tests / test td_pick_36_the_code_page_doe |
 | T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | BLOCKED | 1 | 47 min | 16:27Z |  |
-| T996 | server and site: the guarded step-9 photo upload route on th | check_failed | 3 | 82 min | 15:22Z | PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs / tests/security/tests/auth_matrix.rs:~649 (td_sec_01)  |
+| T996 | server and site: the guarded step-9 photo upload route on th | check_failed | 3 | 82 min | 15:22Z |  |
 | T999 | test: server fixtures open a job through begin_job so it is  | done | 1 | 57 min | 15:21Z |  |
 | T998 | test: the remaining job-unsure vectors (two-job precedence,  | done | 1 | 36 min | 14:46Z |  |
 | T993 | privacy and intake: carrier picture text fetches, then reval | done | 2 | 82 min | 13:26Z | Ci: failure; Coverage: failure; Lint and slow tests: failure / Coverage failed at step: Branch coverage (cargo llvm-cov  |
@@ -97,7 +98,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T718 (lease until 2026-12-05T00:06:30Z)
-- lane 2: T996 (lease until 2026-12-04T23:35:53Z)
 
 ## Last usage reading
-- {"task": "T718", "at": "2026-12-04T20:51:42Z", "input_tokens": 240, "cache_creation_input_tokens": 258674, "cache_read_input_tokens": 6383059, "output_tokens": 46212}
+- {"task": "T996", "at": "2026-12-04T21:08:18Z", "cache_creation_input_tokens": 257101, "output_tokens": 51494, "input_tokens": 236, "cache_read_input_tokens": 4811750}
