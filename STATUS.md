@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-04T17:04:23Z by runner 1c375262fbd7 (actions).
+Updated 2026-12-04T17:05:24Z by runner 1c375262fbd7 (actions).
 
 **Building: T894 in progress since 16:07Z; 782 of 929 done; week 8% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-04T17:04:23Z by runner 1c375262fbd7 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T894 claimed 16:07Z, lease until 20:02Z
 - **Week:** 8% used, 178.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:04Z, 0 min before this update
-- **Keeper:** last ran 16:46Z, next wake 17:06Z
+- **Last run:** 17:05Z, 0 min before this update
+- **Keeper:** last ran 17:05Z, next wake 20:05Z
 
 ## Needs attention
 - BLOCKED T718: plan gap reported: PLAN GAP: outside ownership: app/intake/src/picture_text.rs, app/intake/src/web_dispatch.rs. picture_text.rs:200 binds a carrier picture to intake.conversation.job_id only (Some(job) => Hold::Take(conversation, job)), so a second job's picture text is stored on the first job; T718 needs it bound to the active job (order_dispatch::regular_place). web_dispatch.rs:160 photo_job reads the old photo_ask/photo_done keys for the first job only. Neither file is in T718's prompt (grep picture_text kit/prompts/T718.md: no match). Reviewer a220df5091fffd4a4 confirmed at head cda7035a2e; everything else r; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T718 --plan-fix D-### --reason "..."` (D-2859)
