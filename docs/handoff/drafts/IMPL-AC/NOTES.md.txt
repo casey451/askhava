@@ -1,0 +1,33 @@
+# IMPL-AC — relocation-only handoff
+
+D-6575 / TD-SEC-10. Install the two `.rs.txt` files as `.rs` files under `tests/integration/tests/`, not under `app/`.
+
+## Changes per file
+
+### `web_age_bar.rs.txt`
+- Target: `tests/integration/tests/web_age_bar.rs`.
+- Added the example-style composition-root `#[path]`, scoped `#[allow(dead_code, reason = ...)]`, `mod server;`, and `use server::*;`.
+- Replaced the two `askhava_server::` imports with `server::inbound_text::Webhooks` and `server::{RouterParts, build_router}`.
+- Removed the now-unused imported `MIGRATOR`; changed all 7 SQLx test attributes to `#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]`.
+- Reversible diff check passed: all other bytes unchanged, including 6 raw SQL calls, all fixtures, snapshots (where present), assertions and test bodies.
+
+### `browser_tamper.rs.txt`
+- Target: `tests/integration/tests/browser_tamper.rs`.
+- Added the example-style composition-root `#[path]`, scoped `#[allow(dead_code, reason = ...)]`, `mod server;`, and `use server::*;`.
+- Replaced the two `askhava_server::` imports with `server::release_sink::PickReleaser` and `server::{RouterParts, build_router}`.
+- Removed the now-unused imported `MIGRATOR`; changed all 3 SQLx test attributes to `#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]`.
+- Reversible diff check passed: all other bytes unchanged, including 1 raw SQL calls, all fixtures, snapshots (where present), assertions and test bodies.
+
+## Integration crate dependency checks (unresolved)
+The integration Cargo.toml and composition root source were not supplied. Check direct dependencies (including workspace dependency features) against the following inventories; these are candidates to check, not confirmed missing dependencies.
+
+- Both: `askhava_core`, `askhava_intake`, `askhava_privacy`, `axum`, `base64`, `jiff`, `secrecy`, `sqlx`, `tower`.
+- `web_age_bar`: additionally `askhava_messaging`.
+- `browser_tamper`: additionally `askhava_adapters`, `askhava_businesses`, `askhava_catalog` (qualified call to `load_embedded`), `askhava_jobs`, `askhava_licensing`, `askhava_ops`, `askhava_payments`, `askhava_picks`, `askhava_portals`, `askhava_quotes`.
+- Neither draft directly references `totp_rs`. Do not add `askhava-server` as a dependency; follow the composition-root inclusion pattern. The included root may itself require other dependencies or visibility/feature checks. Preserve the glob import for composition-root `crate::` resolution as in the supplied example.
+
+## Existing limitations and verification
+- `web_age_bar`: the draft assumes migration 0222 uses `age_stopped`; unchanged and not independently verified.
+- `browser_tamper`: the draft explicitly says BLOCKED / partial route inventory, not a complete TD-SEC-14 pass; remaining route/field/log/asset work is outside this relocation. Referenced HANDOFF.md was not supplied.
+- Source-only verification: both files were compared with the originals by reversing the permitted edits and checking exact equality. Seven plus three test attributes migrated; no direct `askhava_server::` imports remain.
+- No full workspace, manifest, migrations or PostgreSQL test environment supplied. Compilation, rustfmt, Clippy, TD-SEC-10 and database test execution were not verified. No unrelated test changes attempted.
