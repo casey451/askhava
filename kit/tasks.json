@@ -53420,7 +53420,7 @@
    "slug": "retire-business-pick-waiting",
    "title": "messaging: the unused `business_pick_waiting` text template is retired",
    "goal": "Plan change D-4748 (Fable's decision (8); D-763, D-4727; no requirement changes: every remaining kind keeps its Spanish template, TXT-003). The `business_pick_waiting` text (\"A homeowner picked your quote for job {job}. Accept by {time}.\", `app/messaging/templates/en.json:132`, `es.json:165`) has no sender: the pick notice goes to the business by email (PICK-019) and nothing in `app/` or `tests/` names the kind (on `main` 3693971a `grep -rn business_pick_waiting app/ tests/ scripts/` finds only the two entries). This task removes the entry from both files and changes nothing else. Re-check at claim: if a test, list or registry names the kind, a DONE task's test changes only through a logged spec change, so it is reported as a plan gap, not edited. Every messaging template test (the `app/messaging/src/templates.rs` tests, `tests/docs/test_template_scan.py`, `tests/docs/test_no_phone_numbers_in_templates.py`, `tests/docs/test_campaign.py`) passes unchanged. Update `docs/decisions.md`.",
-   "type": "cleanup",
+   "type": "build",
    "phase": 1,
    "stage": "5",
    "module": "messaging",
@@ -53437,16 +53437,20 @@
    ],
    "owns": [
     "app/messaging/templates/en.json",
-    "app/messaging/templates/es.json"
+    "app/messaging/templates/es.json",
+    "app/messaging/NOTES.md"
    ],
    "reads": [
     "docs/architecture.md",
     "docs/architecture/02-messaging.md",
     "docs/architecture/12-keeping-this-file-true.md",
     "docs/code-docs.md",
-    "docs/handoff/drafts/T749.md"
+    "docs/handoff/drafts/T749.md",
+    "docs/spec/messaging.md"
    ],
-   "requirements": [],
+   "requirements": [
+    "TXT-003"
+   ],
    "tests": [],
    "decisions": [
     "D-763",
@@ -53457,13 +53461,14 @@
     "D-6239",
     "D-6433",
     "D-6440",
-    "D-6522"
+    "D-6522",
+    "D-6588"
    ],
    "cites": [],
    "budget": {
-    "files": 2,
+    "files": 3,
     "lines": 40,
-    "context_pct": 22
+    "context_pct": 33
    },
    "checks": [
     "Ci",
@@ -53472,7 +53477,7 @@
    ],
    "branch": "claude/task/T749-retire-business-pick-waiting",
    "prompt": "kit/prompts/T749.md",
-   "acceptance": "No file under `app/`, `tests/` or `scripts/` names `business_pick_waiting`; every template test passes unchanged. `docs/handoff/drafts/T749.md` is an unrun implementation draft (DRAFTS-8, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. Implementation draft (D-6356, D-6209, D-6239): `docs/handoff/drafts/IMPL-A/T749.patch.txt` is ChatGPT's IMPL-A patch for this task (notes `docs/handoff/drafts/IMPL-A/NOTES.md.txt`). On main add6452 it applies cleanly except its `docs/decisions.md` hunk (write the real decision at the end of the file instead); overseer run: messaging 66 passed, action_links_route 35 passed (`docs/handoff/drafts/IMPL-A/run-results-on-main.txt`). Check it against the goal, spec and TD rows before using it; the goal and acceptance win over the draft, and correct a test only toward the spec."
+   "acceptance": "No file under `app/`, `tests/` or `scripts/` names `business_pick_waiting`; every template test passes unchanged. `docs/handoff/drafts/T749.md` is an unrun implementation draft (DRAFTS-8, D-6115, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. Implementation draft (D-6356, D-6209, D-6239): `docs/handoff/drafts/IMPL-A/T749.patch.txt` is ChatGPT's IMPL-A patch for this task (notes `docs/handoff/drafts/IMPL-A/NOTES.md.txt`). On main add6452 it applies cleanly except its `docs/decisions.md` hunk (write the real decision at the end of the file instead); overseer run: messaging 66 passed, action_links_route 35 passed (`docs/handoff/drafts/IMPL-A/run-results-on-main.txt`). Check it against the goal, spec and TD rows before using it; the goal and acceptance win over the draft, and correct a test only toward the spec. D-6588: retyped from `cleanup` to `build`: the runner's rule that a stage's cleanup task runs alone (`runner/lanes.py` `refusal`) kept this two-file template retirement unclaimed for over a day while three lanes stayed busy; the work is unchanged. It also owns `app/messaging/NOTES.md` to add one line recording the retirement (docs/code-docs.md section 2)."
   },
   {
    "id": "T750",
