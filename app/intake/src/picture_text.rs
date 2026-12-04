@@ -46,7 +46,7 @@ use sqlx::{Connection, PgConnection, PgPool};
 use crate::models::{self, IntakeError};
 use crate::photos::{PhotoJob, PhotoStep, after_photo, picture_request, picture_step, reasked};
 use crate::rules::Inbound;
-use crate::service::{TextIn, may_text};
+use crate::service::{TextIn, may_text, may_text_request};
 
 /// The task kind the inbound route queues and `server` registers (T675).
 pub const PICTURE_TEXT_KIND: &str = "intake.picture_text";
@@ -160,11 +160,15 @@ enum Hold {
     Take(Uuid, Uuid),
 }
 
-/// The [`Hold`] of picture text `inbox` at `now`.
+/// INT-044, CON-021, TXT-034: the hold of this exact picture-text request, never borrowing
+/// another request's SMS consent.
 async fn hold(db: &mut PgConnection, inbox: Uuid, now: Timestamp) -> Result<Hold, IntakeError> {
     let Some((conversation, sent)) = picture_request(db, inbox).await? else {
         return Ok(Hold::Discard);
     };
+    if !may_text_request(db, conversation).await? {
+        return Ok(Hold::Discard);
+    }
     let Some(row) = models::conversation(db, conversation).await? else {
         return Ok(Hold::Discard);
     };
@@ -383,7 +387,7 @@ fn taken_of(code: &str) -> PhotoTaken {
 }
 
 /// The trade of the request's `job` (its `job.<trade>.<property>` link row).
-async fn job_trade(
+pub(crate) async fn job_trade(
     db: &mut PgConnection,
     (conversation, job): (Uuid, Uuid),
 ) -> Result<Option<String>, IntakeError> {
@@ -399,8 +403,8 @@ async fn job_trade(
     .map_err(|_| IntakeError::Database)
 }
 
-/// INT-044, CON-009: under the homeowner lock, `photos::picture_step` for the open request; a
-/// contact `service::may_text` refuses gets nothing.
+/// INT-044, CON-009, CON-021: under the homeowner then request lock, revalidate the exact
+/// picture-text request and job, including its own SMS consent, before driving its photo step.
 async fn drive(
     db: &mut PgConnection,
     secret: &SecretString,
@@ -413,6 +417,13 @@ async fn drive(
         return Ok(());
     };
     models::lock_homeowner(&mut tx, homeowner).await?;
+    if !models::lock_conversation(&mut tx, conversation).await? {
+        return Ok(());
+    }
+    let current = hold(&mut tx, picture.inbox, now).await?;
+    if !matches!(current, Hold::Take(c, j) if (c, j) == (conversation, job)) {
+        return Ok(());
+    }
     let to = models::recipient(&mut tx, conversation).await?;
     let trade = job_trade(&mut tx, (conversation, job)).await?;
     let (Some((contact, _)), Some(trade)) = (to, trade) else {
