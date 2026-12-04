@@ -6,7 +6,7 @@ use askhava_intake::api::{
     JobStart, Opened, RawReply, Reply, TextIn, answer_close, begin_job, receive_raw_reply,
     stop_if_under_18,
 };
-use askhava_jobs::api::{JobStatus, current};
+use askhava_jobs::api::current;
 use askhava_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -158,10 +158,10 @@ async fn historical_close(db: &mut Db, req: Uuid) {
 }
 
 /// Test-only status fixture; not an operation under test.
-async fn status(db: &mut Db, id: Uuid, value: JobStatus) {
+async fn status(db: &mut Db, id: Uuid, code: &str) {
     sqlx::query("UPDATE jobs.job SET status = $2 WHERE id = $1")
         .bind(id)
-        .bind(value.code())
+        .bind(code)
         .execute(&mut **db)
         .await
         .expect("status fixture");
@@ -253,15 +253,15 @@ async fn td_int_62_an_under_13_stop_purges_every_request_table_by_table(mut db: 
         assert_eq!(content_counts(&mut db, r, j).await, [0; 6]);
         assert!(closed(&mut db, r).await);
         assert_eq!(
-            current(&mut db, j).await.expect("job").status,
-            JobStatus::Cancelled
+            current(&mut db, j).await.expect("job").status.code(),
+            "cancelled"
         );
     }
     assert_eq!(content_counts(&mut db, c, jc).await, control);
     assert!(!closed(&mut db, c).await);
     assert_eq!(
-        current(&mut db, jc).await.expect("other").status,
-        JobStatus::Intake
+        current(&mut db, jc).await.expect("other").status.code(),
+        "intake"
     );
 }
 
@@ -295,8 +295,12 @@ async fn td_int_62_a_closed_requests_second_job_is_cancelled(mut db: Db) {
     );
     stop(&mut db, who, b, "I'm 11", 30, AgeStop::Under13).await;
     assert_eq!(
-        current(&mut db, second).await.expect("second").status,
-        JobStatus::Cancelled
+        current(&mut db, second)
+            .await
+            .expect("second")
+            .status
+            .code(),
+        "cancelled"
     );
 }
 
@@ -309,7 +313,7 @@ async fn td_int_62_a_stop_on_a_closed_request_cancels_its_connected_second_job(m
     let second = job(&mut db, a, "electrical", 2).await;
     assert_ne!(first, second);
     historical_close(&mut db, a).await;
-    status(&mut db, second, JobStatus::Connected).await;
+    status(&mut db, second, "connected").await;
     assert_eq!(
         count(
             &mut db,
@@ -321,8 +325,12 @@ async fn td_int_62_a_stop_on_a_closed_request_cancels_its_connected_second_job(m
     );
     stop(&mut db, who, a, "I'm 11", 30, AgeStop::Under13).await;
     assert_eq!(
-        current(&mut db, second).await.expect("second").status,
-        JobStatus::Cancelled
+        current(&mut db, second)
+            .await
+            .expect("second")
+            .status
+            .code(),
+        "cancelled"
     );
 }
 
@@ -334,8 +342,8 @@ async fn td_int_62_a_newer_open_request_closes_under_the_same_lock(mut db: Db) {
     stop(&mut db, who, a, "I'm 11", 30, AgeStop::Under13).await;
     assert!(closed(&mut db, b).await);
     assert_eq!(
-        current(&mut db, jb).await.expect("job").status,
-        JobStatus::Cancelled
+        current(&mut db, jb).await.expect("job").status.code(),
+        "cancelled"
     );
 }
 
@@ -349,8 +357,8 @@ async fn td_int_62_a_13_to_17_stop_cancels_other_jobs_and_purges_nothing(mut db:
     let before_b = content_counts(&mut db, b, jb).await;
     stop(&mut db, who, b, "I'm 15", 30, AgeStop::Under18).await;
     assert_eq!(
-        current(&mut db, ja).await.expect("old").status,
-        JobStatus::Cancelled
+        current(&mut db, ja).await.expect("old").status.code(),
+        "cancelled"
     );
     assert!(before_b.iter().all(|n| *n > 0));
     assert_eq!(content_counts(&mut db, a, ja).await, before_a);
@@ -361,16 +369,16 @@ async fn td_int_62_a_13_to_17_stop_cancels_other_jobs_and_purges_nothing(mut db:
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_int_62_under13_paymentpending_own_vs_other(mut db: Db) {
     let (who, _, ja, b, jb) = pair(&mut db, 20).await;
-    status(&mut db, ja, JobStatus::PaymentPending).await;
-    status(&mut db, jb, JobStatus::PaymentPending).await;
+    status(&mut db, ja, "payment_pending").await;
+    status(&mut db, jb, "payment_pending").await;
     stop(&mut db, who, b, "I'm 11", 30, AgeStop::Under13).await;
     assert_eq!(
-        current(&mut db, ja).await.expect("other").status,
-        JobStatus::PaymentPending
+        current(&mut db, ja).await.expect("other").status.code(),
+        "payment_pending"
     );
     assert_eq!(
-        current(&mut db, jb).await.expect("own").status,
-        JobStatus::Cancelled
+        current(&mut db, jb).await.expect("own").status.code(),
+        "cancelled"
     );
 }
 
@@ -378,16 +386,16 @@ async fn td_int_62_under13_paymentpending_own_vs_other(mut db: Db) {
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_int_62_under13_connected_own_vs_other(mut db: Db) {
     let (who, _, ja, b, jb) = pair(&mut db, 21).await;
-    status(&mut db, ja, JobStatus::Connected).await;
-    status(&mut db, jb, JobStatus::Connected).await;
+    status(&mut db, ja, "connected").await;
+    status(&mut db, jb, "connected").await;
     stop(&mut db, who, b, "I'm 11", 30, AgeStop::Under13).await;
     assert_eq!(
-        current(&mut db, ja).await.expect("other").status,
-        JobStatus::Connected
+        current(&mut db, ja).await.expect("other").status.code(),
+        "connected"
     );
     assert_eq!(
-        current(&mut db, jb).await.expect("own").status,
-        JobStatus::Cancelled
+        current(&mut db, jb).await.expect("own").status.code(),
+        "cancelled"
     );
 }
 
@@ -395,16 +403,16 @@ async fn td_int_62_under13_connected_own_vs_other(mut db: Db) {
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_int_62_under18_paymentpending_own_vs_other(mut db: Db) {
     let (who, _, ja, b, jb) = pair(&mut db, 22).await;
-    status(&mut db, ja, JobStatus::PaymentPending).await;
-    status(&mut db, jb, JobStatus::PaymentPending).await;
+    status(&mut db, ja, "payment_pending").await;
+    status(&mut db, jb, "payment_pending").await;
     stop(&mut db, who, b, "I'm 15", 30, AgeStop::Under18).await;
     assert_eq!(
-        current(&mut db, ja).await.expect("other").status,
-        JobStatus::PaymentPending
+        current(&mut db, ja).await.expect("other").status.code(),
+        "payment_pending"
     );
     assert_eq!(
-        current(&mut db, jb).await.expect("own").status,
-        JobStatus::Cancelled
+        current(&mut db, jb).await.expect("own").status.code(),
+        "cancelled"
     );
 }
 
@@ -412,16 +420,16 @@ async fn td_int_62_under18_paymentpending_own_vs_other(mut db: Db) {
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_int_62_under18_connected_own_vs_other(mut db: Db) {
     let (who, _, ja, b, jb) = pair(&mut db, 23).await;
-    status(&mut db, ja, JobStatus::Connected).await;
-    status(&mut db, jb, JobStatus::Connected).await;
+    status(&mut db, ja, "connected").await;
+    status(&mut db, jb, "connected").await;
     stop(&mut db, who, b, "I'm 15", 30, AgeStop::Under18).await;
     assert_eq!(
-        current(&mut db, ja).await.expect("other").status,
-        JobStatus::Connected
+        current(&mut db, ja).await.expect("other").status.code(),
+        "connected"
     );
     assert_eq!(
-        current(&mut db, jb).await.expect("own").status,
-        JobStatus::Cancelled
+        current(&mut db, jb).await.expect("own").status.code(),
+        "cancelled"
     );
 }
 
@@ -610,8 +618,8 @@ async fn td_int_62_f22_a_purge_fault_on_the_second_request_rolls_everything_back
     assert!(!closed(&mut db, b).await);
     assert_eq!(age_replies(&mut db, who).await, 0);
     assert_eq!(
-        current(&mut db, ja).await.expect("old job").status,
-        JobStatus::Intake
+        current(&mut db, ja).await.expect("old job").status.code(),
+        "intake"
     );
 }
 
@@ -704,7 +712,7 @@ async fn td_int_62_the_page_stop_takes_the_same_sender_wide_path(mut db: Db) {
     let a = request(&mut db, who, 0).await;
     let ja = job(&mut db, a, "plumbing", 1).await;
     let exempt = job(&mut db, a, "electrical", 2).await;
-    status(&mut db, exempt, JobStatus::Connected).await;
+    status(&mut db, exempt, "connected").await;
     content(&mut db, a, ja).await;
     historical_close(&mut db, a).await;
     let (b, session, page_who) = page_request(&mut db, 61, 10).await;
@@ -725,21 +733,21 @@ async fn td_int_62_the_page_stop_takes_the_same_sender_wide_path(mut db: Db) {
     assert_eq!(content_counts(&mut db, a, ja).await, [0; 6]);
     assert_eq!(content_counts(&mut db, b, jb).await, [0; 6]);
     assert_eq!(
-        current(&mut db, ja).await.expect("a").status,
-        JobStatus::Cancelled
+        current(&mut db, ja).await.expect("a").status.code(),
+        "cancelled"
     );
     assert_eq!(
-        current(&mut db, jb).await.expect("b").status,
-        JobStatus::Cancelled
+        current(&mut db, jb).await.expect("b").status.code(),
+        "cancelled"
     );
     assert_eq!(
-        current(&mut db, exempt).await.expect("x").status,
-        JobStatus::Connected
+        current(&mut db, exempt).await.expect("x").status.code(),
+        "connected"
     );
     assert_eq!(content_counts(&mut db, oa, oj).await, other_before);
     assert_eq!(
-        current(&mut db, oj).await.expect("o").status,
-        JobStatus::Intake
+        current(&mut db, oj).await.expect("o").status.code(),
+        "intake"
     );
     assert_eq!(outbox_rows(&mut db).await, before);
 }

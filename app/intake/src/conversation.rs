@@ -472,14 +472,16 @@ async fn cancel_sender_jobs(
     Ok(())
 }
 
+/// INT-038, D-6062: the status codes of Payment pending and Connected, the stages where a pick on
+/// her other request may be paid, so the age stop leaves that job as it is (SEC-031: compared by
+/// code, as `jobs::status` owns the enum).
+const PAID_STAGES: [&str; 2] = ["payment_pending", "connected"];
+
 /// INT-038, D-6062: a job of her other request that the age stop leaves as it is (Payment pending
 /// or Connected, read through `jobs::current`).
 async fn paid_stage(tx: &mut PgConnection, job: Uuid) -> Result<bool, IntakeError> {
     let status = current(tx, job).await.map_err(|_| IntakeError::Job)?.status;
-    Ok(matches!(
-        status,
-        JobStatus::PaymentPending | JobStatus::Connected
-    ))
+    Ok(PAID_STAGES.contains(&status.code()))
 }
 
 /// INT-038, PRIV-007, D-6047: under 13 purge every request of the sender
