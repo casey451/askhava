@@ -145100,7 +145100,7 @@
    "deps": [
     "T996"
    ],
-   "status": "IN_PROGRESS",
+   "status": "MERGE_PENDING",
    "attempts": 0,
    "slug": "web-photo-upload-vectors",
    "type": "harness",
@@ -145114,10 +145114,6 @@
     6622,
     6623
    ],
-   "wip_claim": {
-    "attempt": 1,
-    "remote_sha": ""
-   },
    "progress": [
     {
      "at": "2026-12-04T22:31:33Z",
@@ -145150,6 +145146,31 @@
      "note": "T997 review: copy vs draft verified faithful; running binding mutations"
     }
    ],
+   "history": [
+    {
+     "attempt": 1,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 66,
+     "head_sha": "da379f75a3355826704ea41b77b0fc064a0f81c0",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": true,
+     "started_at": "2026-12-04T22:24:00Z",
+     "ended_at": "2026-12-04T23:23:07Z",
+     "result": "MERGE_PENDING",
+     "usage": {
+      "worker": {
+       "tokens": 1788313,
+       "turns": 40
+      },
+      "reviewer": {
+       "tokens": 1348058,
+       "turns": 33
+      }
+     }
+    }
+   ],
    "reviewed_sha": "528f99873e4efa06ac06f018ca8cebf17652ea6a",
    "review_lease": {
     "task": "T997",
@@ -145158,7 +145179,11 @@
     "lane": "3"
    },
    "branch": "claude/task/T997-web-photo-upload-vectors",
-   "head_check_since": null,
+   "auto_merge": {
+    "enabled": true,
+    "why": "auto-merge on #1823 (gh pr merge)",
+    "head": "528f99873e4efa06ac06f018ca8cebf17652ea6a"
+   },
    "update_merges": [
     {
      "from": "da379f75a3355826704ea41b77b0fc064a0f81c0",
@@ -145613,12 +145638,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T718",
-   "at": "2026-12-04T22:38:56Z",
-   "output_tokens": 67143,
-   "input_tokens": 281,
-   "cache_creation_input_tokens": 243295,
-   "cache_read_input_tokens": 15148494
+   "task": "T997",
+   "at": "2026-12-04T23:23:07Z",
+   "input_tokens": 141,
+   "output_tokens": 32350,
+   "cache_read_input_tokens": 2926078,
+   "cache_creation_input_tokens": 177802
   },
   "source": "session_reading 2026-12-04T21:21:56Z (week)",
   "by_task": {
@@ -155382,7 +155407,17 @@
    },
    "T997": {
     "estimated_bytes": 453816,
-    "estimated_tokens": 1284315
+    "estimated_tokens": 1284315,
+    "usage_counting": "message_id",
+    "input_tokens": 141,
+    "output_tokens": 32350,
+    "cache_read_input_tokens": 2926078,
+    "cache_creation_input_tokens": 177802,
+    "worker_tokens": 1788313,
+    "worker_turns": 40,
+    "reviewer_tokens": 1348058,
+    "reviewer_turns": 33,
+    "last_model": "claude-opus-5-5"
    },
    "T538": {
     "estimated_bytes": 349135,
@@ -155392,11 +155427,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-04T20:20:00Z",
-    "tokens": 3784482
+    "tokens": 4287382
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 19793472
+    "tokens": 20296372
    }
   },
   "session_reading": {
@@ -155407,7 +155442,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T23:23:11Z",
+ "updated_at": "2026-12-04T23:23:50Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
