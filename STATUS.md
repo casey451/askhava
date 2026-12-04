@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-04T20:20:54Z by runner 9f8b89394fb4 (actions).
+Updated 2026-12-04T20:21:08Z by runner 9f8b89394fb4 (actions).
 
 **Building: T718 in progress since 19:10Z; 783 of 930 done; week 9% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 783 of 930 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T718 claimed 19:10Z, lease until 23:09Z; lane 2: T996 claimed 18:35Z, lease until 23:19Z; lane 3: T895 claimed 19:18Z, lease until 23:14Z
+- **Lane:** lane 1: T718 claimed 19:10Z, lease until 23:09Z; lane 2: T996 claimed 18:35Z, lease until 23:19Z
 - **Week:** 9% used, 173.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 20:20Z, 0 min before this update
 - **Keeper:** last ran 18:59Z, next wake 19:19Z
@@ -19,6 +19,7 @@ Updated 2026-12-04T20:20:54Z by runner 9f8b89394fb4 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T895 | intake: the guarded text sink queues only to the request's o | MERGE_PENDING | 1 | 61 min | 20:20Z |  |
 | T894 | intake: job texts and quote updates find a job's request onl | done | 2 | 2 h 1 min | 18:09Z | PLAN GAP: outside ownership: tests/integration/tests/accepted_quote_email.rs, tests/integration/tests/connect_moves.rs,  |
 | T749 | messaging: the unused `business_pick_waiting` text template  | proof_missing | 3 | 51 min | 16:41Z | runner smoke red on 4a9ce9b82ef5 (bash scripts/smoke.sh, D-3530): / running 13 tests / test td_pick_36_the_code_page_doe |
 | T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | BLOCKED | 1 | 47 min | 16:27Z | PLAN GAP: outside ownership: app/intake/src/picture_text.rs, app/intake/src/web_dispatch.rs. picture_text.rs:200 binds a |
@@ -95,7 +96,6 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T718 (lease until 2026-12-04T23:09:09Z)
 - lane 2: T996 (lease until 2026-12-04T23:19:43Z)
-- lane 3: T895 (lease until 2026-12-04T23:14:37Z)
 
 ## Last usage reading
-- {"task": "T894", "at": "2026-12-04T18:09:10Z", "cache_read_input_tokens": 2404176, "cache_creation_input_tokens": 97451, "input_tokens": 109, "output_tokens": 17256}
+- {"task": "T895", "at": "2026-12-04T20:20:00Z", "output_tokens": 11944, "cache_creation_input_tokens": 68148, "input_tokens": 77, "cache_read_input_tokens": 1453084}
