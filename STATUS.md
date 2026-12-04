@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-04T16:43:13Z by runner 04f0efda8667 (actions).
+Updated 2026-12-04T16:43:58Z by runner 1c375262fbd7 (manual).
 
 **Building: T894 in progress since 16:07Z; 782 of 929 done; week 7% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -49,31 +49,31 @@ Updated 2026-12-04T16:43:13Z by runner 04f0efda8667 (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 437 of 736 (59.4%) · partial 290 · unstarted 9
+**Requirements verified:** 148 of 736 (20.1%) · partial 579 · unstarted 9
 **Tasks merged (throughput only):** 782 of 929
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 29 | 6 | 0 | 35 |
-| ai | 10 | 16 | 3 | 29 |
-| businesses | 37 | 20 | 1 | 58 |
-| calls | 18 | 7 | 0 | 25 |
-| consent | 20 | 15 | 0 | 35 |
-| fees | 21 | 31 | 0 | 52 |
-| intake | 12 | 31 | 1 | 44 |
-| job-cards | 16 | 8 | 0 | 24 |
-| licensing | 25 | 23 | 0 | 48 |
-| lifecycle | 26 | 2 | 0 | 28 |
-| messaging | 25 | 20 | 0 | 45 |
-| ops-recovery | 29 | 24 | 1 | 54 |
-| privacy | 9 | 22 | 0 | 31 |
-| quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 30 | 26 | 0 | 56 |
-| recurring | 10 | 1 | 0 | 11 |
-| security | 23 | 29 | 3 | 55 |
-| terms | 34 | 1 | 0 | 35 |
-| website | 29 | 1 | 0 | 30 |
-| wording | 29 | 3 | 0 | 32 |
+| accessibility | 6 | 29 | 0 | 35 |
+| ai | 0 | 26 | 3 | 29 |
+| businesses | 7 | 50 | 1 | 58 |
+| calls | 1 | 24 | 0 | 25 |
+| consent | 3 | 32 | 0 | 35 |
+| fees | 0 | 52 | 0 | 52 |
+| intake | 1 | 42 | 1 | 44 |
+| job-cards | 2 | 22 | 0 | 24 |
+| licensing | 1 | 47 | 0 | 48 |
+| lifecycle | 0 | 28 | 0 | 28 |
+| messaging | 3 | 42 | 0 | 45 |
+| ops-recovery | 26 | 27 | 1 | 54 |
+| privacy | 3 | 28 | 0 | 31 |
+| quiet-hours | 0 | 9 | 0 | 9 |
+| quotes-pick | 4 | 52 | 0 | 56 |
+| recurring | 3 | 8 | 0 | 11 |
+| security | 4 | 48 | 3 | 55 |
+| terms | 32 | 3 | 0 | 35 |
+| website | 28 | 2 | 0 | 30 |
+| wording | 24 | 8 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
