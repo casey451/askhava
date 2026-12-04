@@ -60270,7 +60270,7 @@
    "id": "T538",
    "slug": "sync-graph-copies-type",
    "title": "runner (harness): a plan change's retype reaches kit-state, so a retyped cleanup task is not held for its stage proof",
-   "goal": "Plan change D-6607 (overseer's call under Casey's standing words \"Do what you think is best\"; D-1126, D-3796, D-551, D-6588). D-6588 retyped T749 from `cleanup` to `build` in `kit/tasks.json`, but `runner/state.py` `sync_graph` copies only `deps` and `stage` from the graph onto existing entries, never `type`. T749's kit-state entry kept `type: cleanup`; when its PR #1806 merged (17:32Z, Dec 4), `runner/cycle.py` `_mark_done` found no stage-5 proof (`_proof_ok` reads the entry's type) and set it BLOCKED with reason `stage proof missing`. Stage 5's proof is hand-recorded (`runner/proof.py` `HAND_RECORDED`, not in `MACHINE_PROOFS`), so `state.eligible` treats T749 as unsatisfied and it holds T126, T549, T550, T971 and T994; T126 is the stage-5 cleanup whose twin chaos run the proof needs, so stage 5 would deadlock. Change, in `sync_graph` only: copy a changed `type` from the graph onto every entry not DONE or SKIPPED, as `deps` and `stage` are copied (a finished entry keeps the type it ran with); update the docstring. Nothing else changes: `release_proven` (`runner/cycle.py`, owned by queued T395, not touched) already turns a BLOCKED `stage proof missing` entry DONE once `_proof_ok` is true, and `_proof_ok` is true for any non-cleanup type, so on the first cycle after the merge T749 becomes DONE with the merge facts it already holds. Tests in `tests/test_runner_logic.py` (fake data, no network; every existing case passes unchanged): a QUEUED entry retyped in the graph gets the new type; a DONE entry keeps its old type; a BLOCKED `stage proof missing` entry with type cleanup retyped to build gets type build and then `eligible` counts its dependents as met only after `release_proven` marks it DONE (import `runner.cycle` read-only in the test); an unchanged graph changes nothing. Update `docs/architecture.md` (the runner state note, if it describes what `sync_graph` copies) and `docs/decisions.md`.",
+   "goal": "Plan change D-6607 (overseer's call under Casey's standing words \"Do what you think is best\"; D-1126, D-3796, D-551, D-6588). D-6588 retyped T749 from `cleanup` to `build` in `kit/tasks.json`, but `runner/state.py` `sync_graph` copies only `deps` and `stage` from the graph onto existing entries, never `type`. T749's kit-state entry kept `type: cleanup`; when its PR #1806 merged (17:32Z, Dec 4), `runner/cycle.py` `_mark_done` found no stage-5 proof (`_proof_ok` reads the entry's type) and set it BLOCKED with reason `stage proof missing`. Stage 5's proof is hand-recorded (`runner/proof.py` `HAND_RECORDED`, not in `MACHINE_PROOFS`), so `state.eligible` treats T749 as unsatisfied and it holds T126, T549, T550, T971 and T994; T126 is the stage-5 cleanup whose twin chaos run the proof needs, so stage 5 would deadlock. Change, in `sync_graph` only: copy a changed `type` from the graph onto every entry not DONE or SKIPPED, as `deps` and `stage` are copied (a finished entry keeps the type it ran with); update the docstring. Nothing else changes: `release_proven` (`runner/cycle.py`, owned by queued T395, not touched) already turns a BLOCKED `stage proof missing` entry DONE once `_proof_ok` is true, and `_proof_ok` is true for any non-cleanup type, so on the first cycle after the merge T749 becomes DONE with the merge facts it already holds. Tests in `tests/test_runner_logic.py` (fake data, no network; every existing case passes unchanged): a QUEUED entry retyped in the graph gets the new type; a DONE entry keeps its old type; a BLOCKED `stage proof missing` entry with type cleanup retyped to build gets type build and then `eligible` counts its dependents as met only after `release_proven` marks it DONE (import `runner.cycle` read-only in the test); an unchanged graph changes nothing. Update `docs/architecture.md` (the runner state note, if it describes what `sync_graph` copies) and `docs/decisions.md`. Plan change D-6613: ChatGPT's IMPL-AJ is a verified draft of this task (`docs/handoff/drafts/IMPL-AJ/state.py.txt` and `test_runner_logic.py.txt`, full files; `run-results.md`: 65/65 in `tests/test_runner_logic.py`, the 8 new cases fail on main, 1840 runner tests pass). Apply it, check it against this goal, then add the architecture note and the decision entry.",
    "type": "harness",
    "phase": 1,
    "stage": "5",
@@ -60296,7 +60296,8 @@
     "docs/code-docs.md",
     "runner/cycle.py",
     "runner/proof.py",
-    "docs/governance.md"
+    "docs/governance.md",
+    "docs/handoff/drafts/IMPL-AJ/run-results.md"
    ],
    "requirements": [],
    "tests": [],
@@ -60305,7 +60306,8 @@
     "D-1126",
     "D-3796",
     "D-6588",
-    "D-6607"
+    "D-6607",
+    "D-6613"
    ],
    "cites": [],
    "budget": {
