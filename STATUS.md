@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-04T11:18:49Z by runner 25b407585056 (actions).
+Updated 2026-12-04T11:19:59Z by runner 45372b6f1f3a (actions).
 
 **Building: T723 in progress since 10:17Z; 777 of 926 done; week 5% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-04T11:18:49Z by runner 25b407585056 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T723 claimed 10:17Z, lease until 13:53Z
 - **Week:** 5% used, 183.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:18Z, 0 min before this update
+- **Last run:** 11:19Z, 0 min before this update
 - **Keeper:** last ran 11:18Z, next wake 13:55Z
 
 ## Needs attention
@@ -19,7 +19,7 @@ Updated 2026-12-04T11:18:49Z by runner 25b407585056 (actions).
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T899 | intake: an age stop holds even when the request already clos | MERGE_PENDING | 5 | 60 min | 11:14Z | review_missing on 4905a37c120b (D-3728): not proven reviewed or worker-made / (b) 7f6c989b27a1 T899: D-6540 describes TD |
-| T993 | privacy and intake: carrier picture text fetches, then reval | MERGE_PENDING | 1 | 2 h 19 min | 10:36Z |  |
+| T993 | privacy and intake: carrier picture text fetches, then reval | check_failed | 1 | 2 h 19 min | 10:36Z | Ci: failure; Coverage: failure; Lint and slow tests: failure / Coverage failed at step: Branch coverage (cargo llvm-cov  |
 | T875 | intake: the card, the raw-address path and LIST on the page | done | 2 | 57 min | 09:04Z | Reviewer 2 on head c7cdade960a1d6c263bef6ba6d00da1ae404d3a8: FINDINGS. Test-coverage (compliance/licensing), app/intake/ |
 | T996 | server and site: the guarded step-9 photo upload route on th | check_failed | 1 | 81 min | 08:26Z | Ci: failure; Checks: failure; Lint and slow tests: failure / Lint and slow tests failed at step: The SPLIT_TESTS tests ( |
 | T875 | intake: the card, the raw-address path and LIST on the page | QUEUED | 1 | 57 min | 07:52Z |  |

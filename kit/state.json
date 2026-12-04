@@ -133857,7 +133857,8 @@
    },
    "runner_closed_prs": [
     1779
-   ]
+   ],
+   "merge_turn_since": "2026-12-04T11:19:45Z"
   },
   {
    "id": "T900",
@@ -143482,8 +143483,8 @@
     "T868",
     "T783"
    ],
-   "status": "MERGE_PENDING",
-   "attempts": 0,
+   "status": "QUEUED",
+   "attempts": 1,
    "slug": "picture-text-fetch-boundary",
    "type": "harness",
    "stage": "5",
@@ -143533,13 +143534,58 @@
      "model": "claude-opus-5-5",
      "model_evidence_count": 116,
      "head_sha": "4ee189a0dd65e708e12945a21f940ce6ad775e53",
-     "pr": null,
-     "checks": null,
+     "pr": 1784,
+     "checks": [
+      {
+       "name": "Governance",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ci",
+       "conclusion": "failure"
+      },
+      {
+       "name": "CodeRabbit",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "Checks",
+       "conclusion": "success"
+      },
+      {
+       "name": "Coverage",
+       "conclusion": "failure"
+      },
+      {
+       "name": "Lint and slow tests",
+       "conclusion": "failure"
+      },
+      {
+       "name": "Python",
+       "conclusion": "success"
+      },
+      {
+       "name": "auto-pr",
+       "conclusion": "success"
+      },
+      {
+       "name": "E2e",
+       "conclusion": "success"
+      },
+      {
+       "name": "Twin",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ally",
+       "conclusion": "success"
+      }
+     ],
      "reviewer_model": "claude-opus-5-5",
      "path_check_ok": true,
      "started_at": "2026-12-04T08:17:44Z",
      "ended_at": "2026-12-04T10:36:56Z",
-     "result": "MERGE_PENDING",
+     "result": "check_failed",
      "usage": {
       "worker": {
        "tokens": 3295546,
@@ -143575,7 +143621,8 @@
    ],
    "update_waiting_since": null,
    "update_push_failures": null,
-   "merge_turn_since": "2026-12-04T10:49:26Z"
+   "merge_turn_since": "2026-12-04T10:49:26Z",
+   "last_failure": "Ci: failure; Coverage: failure; Lint and slow tests: failure\nCoverage failed at step: Branch coverage (cargo llvm-cov on the pinned nightly)\nassertion failed: !a.keys.source.has_objects() && !b.keys.source.has_objects()\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n---- own_sms_stores_before_delete stdout ----\nthread 'own_sms_stores_before_delete' (36675) panicked at tests/integration/tests/picture_text_fetch_boundary.rs:229:9:\nassertion failed: a.keys.source.has_objects()\nfailures:\n    own_sms_stores_before_delete\n    stop_during_fetch\ntest result: FAILED. 18 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 24.16s\nerror: test failed, to rerun pass `-p askhava-integration --test picture_text_fetch_boundary`\nerror: process didn't exit successfully: `/home/runner/.rustup/toolchains/nightly-2026-10-15-x86_64-unknown-linux-gnu/bin/cargo test --tests --manifest-path /home/runner/work/askhava/askhava/Cargo.tom\nreal\t27m21.473s\nuser\t27m23.128s\nsys\t4m59.574s\n##[error]Process completed with exit code 101.\nLint and slow tests failed at step: The SPLIT_TESTS tests (Checks' test command, with the filters instead of --skip, D-3142)\ntest result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.75s\nerror: test failed, to rerun pass `-p askhava-security --test security_event_cap`\nreal\t10m27.010s\nuser\t26m22.756s\nsys\t2m55.783s\n##[error]Process completed with exit code 101.\nCi failed at step: All five jobs passed"
   },
   {
    "id": "T994",
@@ -153663,7 +153710,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T11:18:49Z",
+ "updated_at": "2026-12-04T11:19:59Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -153761,7 +153808,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "25b407585056e835ede80b47e3e85d3f275cb1fc",
+ "runner_sha": "45372b6f1f3a8ae5ac0d3478770f67766922d01c",
  "starter": "actions",
  "smoke_runs": [
   {
