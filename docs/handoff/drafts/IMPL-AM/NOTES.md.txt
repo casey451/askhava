@@ -1,0 +1,46 @@
+# IMPL-AM — T860 split and T876 rebase
+
+Status: patch-application verified on the supplied partial base; NOT build-, rustfmt-, Clippy- or integration-test-verified; NOT merge-ready until the gaps below are resolved. No upstream repository or real customer data was accessed. The archive's CHATGPT-JOB.md takes precedence over the older T876 task's documentation and hand-in instructions.
+
+## Hand-in / apply order
+
+1. On the actual main + T718 + T860-IMPL-AK base, `git apply --check T860-split.patch.txt` then `git apply T860-split.patch.txt`.
+2. On that result, `git apply --check T876.patch.txt` then `git apply T876.patch.txt`.
+3. Complete the missing D-6473 classification against the real checkout: `python3 complete-classification.py . > T876-classification.patch.txt && git apply --check T876-classification.patch.txt && git apply T876-classification.patch.txt`. Use absolute paths to the delivered files if they are outside the repo. The helper refuses unexpected source shape, duplicate keys or count mismatches. If it refuses, add the single literal to NOT_UPDATE_TEXTS and adjust its declared array size manually; do not put it in UPDATE_TEXTS. Review the generated diff before applying. The helper is a supplemental hand-in tool, not application code. No guessed hunk is included in the primary patch.
+4. Run rustfmt, the workspace's required SQLx/offline checks, cargo clippy with -D warnings, the real web-card/page-notice and cards-out email tests, TD-TXT-25, full suite and smoke on the complete checkout. Do not weaken the existing tests. Format the test draft without changing assertions. Check the actual landed T878 signatures and align test calls only if needed.
+
+## A — behavior-preserving refactor
+
+- cards_out.rs:379 `send_stored`: delegates existing matching to `matched_pool` and recipient/facts writes to `send_matched_cards`. Property, band, description, transaction acquisition, status gate, matching, mark sent, recipient insert, facts insert, notices, page notice, commit, and post-commit homeowner text stay in the same order. Same error categories and same outer transaction. No SQL added or modified.
+- summary_step.rs:654 `answer_page_card`: the exact existing unsent-card check and EDIT branch move into private helpers. Same state, release, approval, page-reply and EDIT write order. No new branch or error mapping.
+- web_dispatch.rs:809 `page_notice_body`: extracts follow-up wording/link creation with unchanged conditions and render order. `dispatch_steps`: extracts the screened tail with the same screening, age stop, reply, marker and finish order. No new query.
+- Physical function counts including signature and closing brace: 41, 42, 47, 34 respectively. All added helper functions <=50 physical lines. Part B leaves send_stored at 44. These are measured source counts, NOT rustfmt measurements; see VERIFICATION.txt.
+
+## B — T876 refreshed draft
+
+- cards_out.rs:380,470: T860's page notice remains before commit; T876 email is added after that write and only if there are new recipients, within the same parent transaction. The gate is web_chat consent with no sms consent; it is not the per-request step 11a answer or pick-shared address. The old draft's may_text_request substitution is omitted because T860 already uses it. Business cards, notice and email writes roll back together on errors before commit. The savepoint rolls back a provisional quote link if enqueue returns ineligible or duplicate; successful enqueue releases the savepoint, not the outer transaction. T860's email-on-file page branch issues no separate link; its non-email branch is unchanged.
+- update_emails.rs:165–226: exports the new template key, readiness probe and direct enqueue via messaging::api. Requires durable Email or Both, non-bounced update status, and the configured postal footer. Calls queue_update with the actual link and [job] subject; queue_update appends the update-address row, uses update. prefix, and conditionally adds confirmation. Does not call route, read_update_address, or homeowner_has_email. No UPDATE_TEMPLATES or TEXT_ONLY_UPDATES changes. No new raw SQL in application source.
+- en.json and es.json: insert only cards_out_web_email immediately after T860 cards_out_web. Exact mandated English and Spanish words; Spanish remains draft. Existing registry entries untouched.
+- tests/integration/tests/cards_out_email.rs: all 642 lines of the earlier draft preserved byte for byte, including the two independent N01 choice vectors, rollback, bounce, absent address, Text, SMS origin, confirm-link, unchanged quote-template list, replay, and actual drain with separate pick address. The supplied source exposes the same web_dispatch signature as the draft; no call edit could be substantiated from the available files. The tests are evidence of intended coverage, not evidence of passing behavior.
+- No CLAUDE.md, crate NOTES.md, or docs hunks. No new unsafe, TODO or commented-out application code.
+
+## SQLx macro inventory
+
+New/changed query! or query_scalar! macros: NONE in either patch. No new .sqlx metadata or migrations indicated by these changes. The existing macros in affected files are unchanged (post-Part-B line numbers):
+- app/intake/src/cards_out.rs:563 query_scalar! (property ZIP), :724 query! (T860 page notice insert).
+- app/intake/src/web_dispatch.rs:138, :600, :768 query! (existing page dispatch and notice queries).
+- app/messaging/src/update_emails.rs:308 query_scalar! (transaction clock reused via queue_update), :350 query! (existing query).
+- app/messaging/src/api.rs:303, :325 query!, :371 query_scalar! (existing API queries).
+- The retained integration draft contains runtime fixture SQL under tests/, not new application SQL; unchanged as instructed.
+
+## PLAN GAP / blockers
+
+- PLAN GAP: app/quotes/src/update_texts.rs:116 (line reference from OLD-NOTES-T876; not independently verified in this archive). The file is absent. The T860 patch supplies only UPDATE_TEXTS context, not the NOT_UPDATE_TEXTS declaration or array count. D-6473 explicitly requires the new email-only key there. Use supplemental guarded generator or manual minimal edit; until then TD-TXT-25 is expected to fail. No fabricated source or patch context.
+- PLAN GAP: app/intake/src/web_dispatch.rs:50–72; tests/integration/tests/cards_out_email.rs:560–580. The supplied dispatcher does not show T878's real 11a SKIP/Text handling; prerequisite T878 and the actual marker API exports/store implementation are not provided. N01 cannot be verified here. The old test calls also reference close_from_page, store_web_update, check_code, ZIP helpers, email drain, and other APIs absent from this package. Verify signatures against landed code before testing. Do not replace real dispatcher or drain with direct writes or mocks. In particular check that later_choice's new request has the property data the worker expects.
+- PLAN GAP: app/intake/src/cards_out.rs:696–736 and app/intake/src/web_dispatch.rs:858–879: T860 snapshots email eligibility separately from T876's readiness/enqueue reads. Normal email-on-file notice branch does not issue a second link. If eligibility changes concurrently between reads, or a prior page-notice snapshot is false and a later run acquires new recipients, the old no-email notice can still mint a link; the underlying quote_link implementation and concurrency contracts are missing. Verify that this cannot revoke the email's link, and test the combined page notice and email rollback/link lifetime. Do not assume token reuse or a concurrency guarantee not shown. Also verify footer initialization; absent footer suppresses email despite the existing T860 notice's email-on-file snapshot. No modification to T860 behavior was made to mask these uncertainties.
+- PLAN GAP: app/messaging/src/update_emails.rs:204–226 and :267–302 (queue_update), app/messaging/src/email.rs:777–792 (T876 prompt reference): full email resolver and token helpers absent, so address rotation, confirmation, language detection, link lifetime and actual recipient routing are statically intended, not runtime verified. Need real PostgreSQL/adapter capture run. Exact Spanish rendering remains subject to the required copy review.
+- PLAN GAP: tests/integration/tests/cards_out_email.rs:1–642; full workspace, Cargo.toml, rustfmt config, database and toolchain absent. Rust/cargo/rustfmt/psql not installed in environment. No compile, Clippy, rustfmt, SQLx macro validation, PostgreSQL tests, coverage, smoke, Ally/prehandin, copy review or independent reviewer completed. Full test draft is unformatted in places; preserve its assertions when formatting on the actual repo. No claim main is green. No task state changed.
+
+## Verification performed
+
+See VERIFICATION.txt: clean worktree application of A then B, git diff --check, JSON parsing and exact preservation of existing entries, original test byte comparison, final tree match and physical source-line count. This validates patch mechanics only. No full checkout or runnable binaries were provided. The classification generator was tested on a synthetic array only, not the missing repository file.

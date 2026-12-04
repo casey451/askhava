@@ -38,7 +38,7 @@ index 1aaa590..aaa3d53 100644
  pub use crate::zip_step::{
      ZIP_AGAIN_TEMPLATE, ZIP_QUESTION_TEMPLATE, ZipPlace, ZipStep, answer_zip, answer_zip_for_page,
 diff --git a/app/intake/src/cards_out.rs b/app/intake/src/cards_out.rs
-index 50463f1..9d60603 100644
+index 50463f1..05c9845 100644
 --- a/app/intake/src/cards_out.rs
 +++ b/app/intake/src/cards_out.rs
 @@ -29,7 +29,7 @@
@@ -88,15 +88,97 @@ index 50463f1..9d60603 100644
  /// The "How soon?" code of "Today, it's urgent" (INT-030), for TXT-032's extra lines.
  const TODAY: &str = "today";
  const BAD_PAYLOAD: &str = "bad intake card sender payload";
-@@ -419,6 +424,7 @@ async fn send_stored(
-     .map_err(|_| IntakeError::Job)?;
-     let parts = (&pool, keys.business.clone());
-     let count = notices(&mut tx, (conversation, stored), parts, &new, now).await?;
+@@ -390,41 +395,70 @@ async fn send_stored(
+     }
+     let floor = band.as_deref().and_then(band_floor_cents);
+     let quotes = |_| IntakeError::Quotes;
+-    let trade = stored.facts.category.as_str();
+-    let pairs = send_pairs(&mut tx, conversation, trade).await?;
+-    let place = ((town.as_str(), zip.as_deref()), &stored.facts);
+-    let pool = match pairs {
+-        Some(pairs) => pair_pool_at(&mut tx, place, (text, floor), &pairs, now).await,
+-        None => card_pool_at(&mut tx, place, text, floor, now).await,
+-    };
+-    let pool = pool.map_err(quotes)?;
++    let pool = matched_pool(
++        &mut tx,
++        (conversation, stored),
++        (&town, zip.as_deref()),
++        (text, floor),
++        now,
++    )
++    .await?;
+     mark_card_sent(&mut tx, stored.job, &stored.digest, now)
+         .await
+         .map_err(quotes)?;
++    let new = send_matched_cards(&mut tx, stored, &pool, now).await?;
++    let parts = (&pool, keys.business.clone());
++    let count = notices(&mut tx, (conversation, stored), parts, &new, now).await?;
 +    save_page_notice(&mut tx, (conversation, stored), count, now).await?;
-     tx.commit().await.map_err(|_| IntakeError::Database)?;
-     let text = cards_out(db, keys, (conversation, stored), (&pool, count), now).await?;
-     Ok(CardsSent::Sent {
-@@ -551,7 +557,7 @@ async fn cards_out(
++    tx.commit().await.map_err(|_| IntakeError::Database)?;
++    let text = cards_out(db, keys, (conversation, stored), (&pool, count), now).await?;
++    Ok(CardsSent::Sent {
++        recipients: new,
++        text,
++    })
++}
++
++/// CARD-001, CARD-016: match the same stored trade and job-type pairs.
++async fn matched_pool(
++    tx: &mut PgConnection,
++    (conversation, stored): (Uuid, &StoredCard),
++    (town, zip): (&str, Option<&str>),
++    (text, floor): (String, Option<u64>),
++    now: Timestamp,
++) -> Result<CardPool, IntakeError> {
++    let pairs = send_pairs(tx, conversation, stored.facts.category.as_str()).await?;
++    let place = ((town, zip), &stored.facts);
++    match pairs {
++        Some(pairs) => pair_pool_at(tx, place, (text, floor), &pairs, now).await,
++        None => card_pool_at(tx, place, text, floor, now).await,
++    }
++    .map_err(|_| IntakeError::Quotes)
++}
++
++/// CARD-001: record the selected businesses, then the stored job facts.
++async fn send_matched_cards(
++    tx: &mut PgConnection,
++    stored: &StoredCard,
++    pool: &CardPool,
++    now: Timestamp,
++) -> Result<Vec<Recipient>, IntakeError> {
+     let chosen = Pool {
+         businesses: &pool.businesses,
+         pauses: &pool.pauses,
+     };
+     let matched = (&pool.job, &chosen, &pool.reach);
+-    let new = send_job_cards_in_reach(&mut tx, pool.map, stored.job, matched, now)
++    let new = send_job_cards_in_reach(tx, pool.map, stored.job, matched, now)
+         .await
+-        .map_err(quotes)?;
++        .map_err(|_| IntakeError::Quotes)?;
+     record_job_facts(
+-        &mut tx,
++        tx,
+         stored.job,
+         &stored.facts.category,
+         &stored.facts.candidates,
+     )
+     .await
+     .map_err(|_| IntakeError::Job)?;
+-    let parts = (&pool, keys.business.clone());
+-    let count = notices(&mut tx, (conversation, stored), parts, &new, now).await?;
+-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+-    let text = cards_out(db, keys, (conversation, stored), (&pool, count), now).await?;
+-    Ok(CardsSent::Sent {
+-        recipients: new,
+-        text,
+-    })
++    Ok(new)
+ }
+ 
+ /// CARD-001, CARD-024, D-1521: the job's own town and its ZIP (none: towns only) from the
+@@ -551,7 +585,7 @@ async fn cards_out(
      let Some((contact, language)) = models::recipient(db, conversation).await? else {
          return Err(IntakeError::UnknownRequest);
      };
@@ -105,7 +187,7 @@ index 50463f1..9d60603 100644
          return Ok(None);
      }
      let window = send_window(db, &keys.vault, contact, now)
-@@ -582,3 +588,49 @@ async fn cards_out(
+@@ -582,3 +616,49 @@ async fn cards_out(
          queue_body(db, &keys.outbox, to, &[stored.job], &body).await?,
      ))
  }
@@ -156,7 +238,7 @@ index 50463f1..9d60603 100644
 +    Ok(())
 +}
 diff --git a/app/intake/src/summary_step.rs b/app/intake/src/summary_step.rs
-index 7405b37..81669d2 100644
+index 7405b37..c7ed0ab 100644
 --- a/app/intake/src/summary_step.rs
 +++ b/app/intake/src/summary_step.rs
 @@ -48,6 +48,8 @@ pub const CARD_EDIT_TEMPLATE: &str = "card_edit";
@@ -186,7 +268,7 @@ index 7405b37..81669d2 100644
      tx: &mut PgConnection,
      conversation: Uuid,
      job: Uuid,
-@@ -499,3 +501,227 @@ async fn ask_edit(
+@@ -499,3 +501,247 @@ async fn ask_edit(
      )
      .await
  }
@@ -363,15 +445,7 @@ index 7405b37..81669d2 100644
 +    {
 +        return Ok(None);
 +    }
-+    let cards = askhava_quotes::api::unsent_cards(tx, conversation)
-+        .await
-+        .map_err(|_| IntakeError::Quotes)?;
-+    if !cards
-+        .iter()
-+        .any(|c| c.job == job && c.digest == digest && !c.facts.emergency)
-+    {
-+        return Err(IntakeError::UnknownRequest);
-+    }
++    check_page_card(tx, (conversation, job), digest).await?;
 +    crate::handlers::page_reply(
 +        tx,
 +        (conversation, session),
@@ -388,6 +462,34 @@ index 7405b37..81669d2 100644
 +        .await?;
 +        return Ok(None);
 +    }
++    edit_page_card(tx, (session, conversation, job), msg, spanish_on).await
++}
++
++/// INT-041: reject an absent, changed or emergency card before interpreting SEND/EDIT.
++async fn check_page_card(
++    tx: &mut PgConnection,
++    (conversation, job): (Uuid, Uuid),
++    digest: &str,
++) -> Result<(), IntakeError> {
++    let cards = askhava_quotes::api::unsent_cards(tx, conversation)
++        .await
++        .map_err(|_| IntakeError::Quotes)?;
++    if !cards
++        .iter()
++        .any(|c| c.job == job && c.digest == digest && !c.facts.emergency)
++    {
++        return Err(IntakeError::UnknownRequest);
++    }
++    Ok(())
++}
++
++/// INT-041: record EDIT and render the next question on the same page.
++async fn edit_page_card(
++    tx: &mut PgConnection,
++    (session, conversation, job): (Uuid, Uuid, Uuid),
++    msg: &TextIn<'_>,
++    spanish_on: bool,
++) -> Result<Option<crate::handlers::PageReply>, IntakeError> {
 +    let at = next_time(tx, (conversation, job), msg.received_at).await?;
 +    models::insert_answer(
 +        tx,
@@ -415,7 +517,7 @@ index 7405b37..81669d2 100644
 +    ))
 +}
 diff --git a/app/intake/src/web_dispatch.rs b/app/intake/src/web_dispatch.rs
-index ab32bdf..2f8cea6 100644
+index ab32bdf..acece2f 100644
 --- a/app/intake/src/web_dispatch.rs
 +++ b/app/intake/src/web_dispatch.rs
 @@ -4,21 +4,28 @@
@@ -466,7 +568,7 @@ index ab32bdf..2f8cea6 100644
      )
      .await?;
      let mut photo = None;
-@@ -520,6 +529,345 @@ pub(crate) async fn lock_page_turn(
+@@ -520,6 +529,355 @@ pub(crate) async fn lock_page_turn(
      Ok(())
  }
  
@@ -769,21 +871,7 @@ index ab32bdf..2f8cea6 100644
 +        ("count", n.as_str()),
 +        ("trade", trade.as_str()),
 +    ];
-+    let followup = if email {
-+        if spanish {
-+            "Le avisaremos por correo electrónico cuando llegue la primera cotización."
-+        } else {
-+            "We'll email you when the first quote comes in."
-+        }
-+        .to_owned()
-+    } else {
-+        let link = crate::replies::quote_link(tx, secret, job, now).await?;
-+        if spanish {
-+            format!("Sus cotizaciones aparecerán en su página de cotizaciones: {link}")
-+        } else {
-+            format!("Your quotes will show on your quote page: {link}")
-+        }
-+    };
++    let followup = page_notice_followup(tx, job, (email, spanish), (secret, now)).await?;
 +    let mut values = base.to_vec();
 +    values.push(("followup", followup.as_str()));
 +    let web = render(CARDS_OUT_WEB_TEMPLATE, language, on, &values)
@@ -809,10 +897,34 @@ index ab32bdf..2f8cea6 100644
 +    Ok(format!("{web}{suffix}"))
 +}
 +
++/// TXT-032: the page promise uses email or an actual quote-page link.
++async fn page_notice_followup(
++    tx: &mut PgConnection,
++    job: Uuid,
++    (email, spanish): (bool, bool),
++    (secret, now): (&SecretString, Timestamp),
++) -> Result<String, IntakeError> {
++    Ok(if email {
++        if spanish {
++            "Le avisaremos por correo electrónico cuando llegue la primera cotización."
++        } else {
++            "We'll email you when the first quote comes in."
++        }
++        .to_owned()
++    } else {
++        let link = crate::replies::quote_link(tx, secret, job, now).await?;
++        if spanish {
++            format!("Sus cotizaciones aparecerán en su página de cotizaciones: {link}")
++        } else {
++            format!("Your quotes will show on your quote page: {link}")
++        }
++    })
++}
++
  /// INT-043, D-6091: a durable marker per applied message, not a stored reply.
  fn turn_marker(message: Uuid) -> String {
      format!("page_turn.{}", message.simple())
-@@ -584,11 +932,23 @@ async fn dispatch_steps(
+@@ -584,13 +942,45 @@ async fn dispatch_steps(
      request: (&TextIn<'_>, Uuid),
      settings: Settings,
      secret: Option<&SecretString>,
@@ -834,23 +946,38 @@ index ab32bdf..2f8cea6 100644
 +        return raw_address_turn(db, session, request, *raw, settings, effects).await;
 +    }
      let screen = screen_for_page(db, (session, id), (msg, Asked::Other), settings).await?;
-     let (screened, mut replies) = (screen.screened, screen.replies);
+-    let (screened, mut replies) = (screen.screened, screen.replies);
++    dispatch_screened(
++        db,
++        session,
++        request,
++        settings,
++        secret,
++        (screen.screened, screen.replies, prepared.map(|(_, e)| e)),
++    )
++    .await
++}
++
++/// INT-043, INT-038: finish the screened turn, including age-stop and replay markers.
++async fn dispatch_screened(
++    db: &mut PgConnection,
++    session: Uuid,
++    request: (&TextIn<'_>, Uuid),
++    settings: Settings,
++    secret: Option<&SecretString>,
++    (screened, mut replies, effects): (Screened, Vec<PageReply>, Option<&mut RenderEffects>),
++) -> Result<Vec<PageReply>, IntakeError> {
++    let (msg, id) = request;
      if age_stop(msg.inbound.words).is_some() {
-@@ -610,8 +970,26 @@ async fn dispatch_steps(
+         replies = finish(db, (id, session), replies, settings).await?;
+         if let Some((stop, page)) = crate::conversation::stop_if_under_18_for_page(
+@@ -610,8 +1000,18 @@ async fn dispatch_steps(
          }
      }
      if !matches!(screened, Screened::Matched(_) | Screened::BeepAsked) {
 -        replies.extend(answer_page_steps(db, session, request, settings, secret, screened).await?);
 +        replies.extend(
-+            answer_page_steps(
-+                db,
-+                session,
-+                request,
-+                settings,
-+                secret,
-+                (screened, prepared.map(|(_, e)| e)),
-+            )
-+            .await?,
++            answer_page_steps(db, session, request, settings, secret, (screened, effects)).await?,
 +        );
      }
 +    mark_applied(db, request).await?;
@@ -864,7 +991,7 @@ index ab32bdf..2f8cea6 100644
      if models::lock_conversation(db, id).await? {
          models::insert_answer(
              db,
-@@ -621,6 +999,30 @@ async fn dispatch_steps(
+@@ -621,6 +1021,30 @@ async fn dispatch_steps(
          )
          .await?;
      }
@@ -895,7 +1022,7 @@ index ab32bdf..2f8cea6 100644
      finish(db, (id, session), replies, settings).await
  }
  
-@@ -631,7 +1033,7 @@ async fn answer_page_steps(
+@@ -631,7 +1055,7 @@ async fn answer_page_steps(
      request: (&TextIn<'_>, Uuid),
      settings: Settings,
      secret: Option<&SecretString>,
@@ -904,7 +1031,7 @@ index ab32bdf..2f8cea6 100644
  ) -> Result<Vec<PageReply>, IntakeError> {
      let (msg, id) = request;
      if let Some(ask) = crate::handlers::list_ask(msg.inbound.words) {
-@@ -655,6 +1057,17 @@ async fn answer_page_steps(
+@@ -655,6 +1079,17 @@ async fn answer_page_steps(
      if models::release_state(db, id).await?.waiting_safe {
          return Ok(Vec::new());
      }

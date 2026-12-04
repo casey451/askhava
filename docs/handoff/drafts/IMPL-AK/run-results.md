@@ -10,3 +10,5 @@ PostgreSQL 16 with every migration, live SQLx checking (`SQLX_OFFLINE` unset), `
 - `cargo clippy -D warnings`: four functions over 50 lines after rustfmt: `cards_out.rs` `send_stored` (51), `summary_step.rs` `answer_page_card` (69), `web_dispatch.rs` `page_notice_body` (54) and `dispatch_steps` (52). T860 must split them.
 
 Still T860's: split those four functions, `cargo sqlx prepare` for the three new intake macros, crate `CLAUDE.md`, `docs/architecture.md`, `docs/decisions.md`, and the copy and a11y checks. The draft changes neither `app/site/src/chat.rs` nor `request.html` and adds no route (the served switch is T801's).
+
+Update (about 21:05Z, D-6615): `T860.patch.txt` now also carries IMPL-AM part A (the four long functions split, rustfmt'd); `web_card_on_page` still passes 18/18. See `docs/handoff/drafts/IMPL-AM/run-results.md`.
