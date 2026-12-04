@@ -374,6 +374,32 @@ pub async fn show_built_card(
     Ok(shown)
 }
 
+/// INT-041, D-5997: build and commit the page revision, without marking it shown or
+/// starting a timer. The caller supplies the prepared card from the shared refusal check.
+///
+/// # Errors
+/// Refused page session/contact or foreign job, or the card's storage errors.
+pub async fn show_built_card_for_page(
+    db: &mut PgConnection,
+    (session, contact): (Uuid, Uuid),
+    card: &CardIn,
+    at: Timestamp,
+) -> Result<Option<JobCard>, IntakeError> {
+    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let id = card.conversation;
+    crate::web_dispatch::lock_page_turn(&mut tx, (session, id), contact).await?;
+    if !models::request_jobs(&mut tx, id).await?.contains(&card.job) {
+        return Err(IntakeError::UnknownRequest);
+    }
+    let state = models::release_state(&mut tx, id).await?;
+    if state.emergency || state.waiting_safe || !state.consented {
+        return Ok(None);
+    }
+    let built = build_and_keep(&mut tx, card, false, at).await?;
+    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    Ok(Some(built))
+}
+
 /// INT-029, INT-006, D-3189: the reply to the emergency-or-regular question. When it is a choice,
 /// the card is built and stored first (the emergency mark only on the Emergency choice), then
 /// `answer_choice` stores it and may release the job, all in one transaction.

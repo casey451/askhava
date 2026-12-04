@@ -97,8 +97,8 @@ use askhava_quotes::api::{
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
-use sqlx::PgConnection;
 use sqlx::types::Uuid;
+use sqlx::{Connection, PgConnection};
 
 use askhava_messaging::api::render;
 
@@ -941,6 +941,68 @@ pub(crate) async fn show_card_step(
         Shown::Texted(queued) => vec![queued],
         Shown::Emergency | Shown::NotAllowed | Shown::AlreadySent => Vec::new(),
     })
+}
+
+/// T875's prepared regular page card or the shared routing refusal; T860 owns presentation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PageCard {
+    /// Card revision committed; not yet shown. The job is for the internal T860 handoff.
+    Built(Uuid, askhava_quotes::api::JobCard),
+    /// The shared routing refusal's reply.
+    Replies(Vec<PageReply>),
+    /// No regular card is due, or a 911 hold waits for SAFE (INT-004; the page leads with it).
+    Skipped,
+}
+
+/// INT-041, INT-043: prepare the regular page card after address capture, using the same
+/// refusal and card inputs as text. Does not show the card or start its timer (D-5997); during
+/// a 911 hold or on an emergency job it builds nothing.
+///
+/// # Errors
+/// Refused page session/contact or card construction and routing errors.
+pub async fn show_card_step_for_page(
+    db: &mut PgConnection,
+    session: Uuid,
+    request: (&TextIn<'_>, Uuid),
+) -> Result<PageCard, IntakeError> {
+    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let (msg, id) = request;
+    crate::web_dispatch::lock_page_turn(&mut tx, (session, id), msg.contact).await?;
+    let result = prepare_page_card(&mut tx, session, request).await?;
+    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    Ok(result)
+}
+
+/// INT-041: use T865's page refusal before building, never a text or an emergency card.
+async fn prepare_page_card(
+    tx: &mut PgConnection,
+    session: Uuid,
+    request: (&TextIn<'_>, Uuid),
+) -> Result<PageCard, IntakeError> {
+    let (msg, id) = request;
+    let state = models::release_state(tx, id).await?;
+    if state.waiting_safe
+        || state.emergency
+        || models::latest_answer(tx, id, ADDRESS_CONTACT)
+            .await?
+            .is_none()
+    {
+        return Ok(PageCard::Skipped);
+    }
+    let Some(place) = locked(tx, id).await?.filter(|p| p.told) else {
+        return Ok(PageCard::Skipped);
+    };
+    if let Some(replies) = refuse_card(tx, &PageSink(session), request, &place).await? {
+        return Ok(PageCard::Replies(replies));
+    }
+    let soon = open_step(tx, id).await?.1;
+    let Some(card) = card_in(tx, id, &place, soon.as_deref()).await? else {
+        return Ok(PageCard::Skipped);
+    };
+    let built =
+        crate::order::show_built_card_for_page(tx, (session, msg.contact), &card, msg.received_at)
+            .await?;
+    Ok(built.map_or(PageCard::Skipped, |built| PageCard::Built(card.job, built)))
 }
 
 /// INT-041, PRIV-008, D-4360: her reply while the request's first job has a card row. A shown card
