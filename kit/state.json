@@ -133306,7 +133306,13 @@
     6542,
     6543
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-04T04:48:22Z",
+     "attempt": 3,
+     "note": "code; done: draft applied, stop core rewritten sender-wide; next: build and tests; tests: not run; turns: 20"
+    }
+   ],
    "reason": null,
    "last_failure": "review_missing on 4905a37c120b (D-3728): not proven reviewed or worker-made\n(b) 7f6c989b27a1 T899: D-6540 describes TD-INT-20's replay check as it is (returned Queued, SEC-029): no --worker-agent transcript holds Git's `[claude/task/T899-age-stop-purge-sender <abbrev>]` line for it",
    "history": [
@@ -152914,7 +152920,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T04:46:28Z",
+ "updated_at": "2026-12-04T04:48:22Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
