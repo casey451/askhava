@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-04T06:04:32Z by runner df7aaab60a01 (actions).
+Updated 2026-12-04T06:05:12Z by runner 08293ea930a2 (manual).
 
 **Building: T859 in progress since 05:25Z; 775 of 926 done; week 4% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-04T06:04:32Z by runner df7aaab60a01 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T859 claimed 05:25Z, lease until 08:42Z
 - **Week:** 4% used, 186.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:04Z, 0 min before this update
+- **Last run:** 06:05Z, 0 min before this update
 - **Keeper:** last ran 05:39Z, next wake 08:20Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-04T06:04:32Z by runner df7aaab60a01 (actions).
 (b) df7aaab60a01 T899: D-6539 records TD-INT-20's outbox-id check and where the one-row count lives (review): no --worker-agent transcript holds Git's `[claude/task/T899-age-stop-purge-sender <abbrev>]` line for it
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 21 problem(s) on tasks still to run (+392 on DONE tasks); first: T704: stored context_pct 33% but it measures 38%; regenerate
+- Strict plan check red: 20 problem(s) on tasks still to run (+394 on DONE tasks); first: T704: stored context_pct 33% but it measures 38%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
