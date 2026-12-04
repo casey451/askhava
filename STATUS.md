@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-04T04:07:11Z by runner 73ef6d4de3b6 (actions).
+Updated 2026-12-04T04:14:40Z by runner 75094e8899d4 (actions).
 
 **Building: T859 in progress since 02:58Z; 775 of 926 done; week 2% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,13 @@ Updated 2026-12-04T04:07:11Z by runner 73ef6d4de3b6 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T859 claimed 02:58Z, lease until 06:58Z; lane 2: T899 claimed 03:27Z, lease until 07:07Z
 - **Week:** 2% used, 188.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:01Z, 5 min before this update
+- **Last run:** 04:07Z, 6 min before this update
 - **Keeper:** last ran 03:18Z, next wake 06:07Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 21 problem(s) on tasks still to run (+392 on DONE tasks); first: T704: stored context_pct 33% but it measures 38%; regenerate
+- Strict plan check red: 20 problem(s) on tasks still to run (+394 on DONE tasks); first: T704: stored context_pct 33% but it measures 38%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -40,7 +40,7 @@ Updated 2026-12-04T04:07:11Z by runner 73ef6d4de3b6 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 436 of 736 (59.2%) · partial 291 · unstarted 9
-**Tasks merged (throughput only):** 775 of 925
+**Tasks merged (throughput only):** 775 of 926
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -76,7 +76,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 418 of 461 done
+- stage 5: 418 of 462 done
 - stage 6: 0 of 112 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
