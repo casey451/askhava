@@ -8,10 +8,11 @@ use askhava_intake::api::rules::{
     AgeStop, Inbound, NAME_ADDRESS_TEMPLATE, SAFETY_TEMPLATE, Settings, UNDER_18_TEMPLATE,
 };
 use askhava_intake::api::{
-    CardIn, ChatError, ChatIn, ChatSettings, Checked, CodeStep, JobStart, Opened, PageCard,
-    RawReply, Taken, TextIn, answer_name_address_for_page, ask_name_address_for_page, begin_job,
-    card_digest, chat_contact, chat_message, check_code, send_code, show_built_card_for_page,
-    show_card_step_for_page, start_chat, web_dispatch, web_dispatch_with_secret,
+    CardIn, ChatError, ChatIn, ChatSettings, Checked, CodeStep, JobStart, NOT_COVERED_TEMPLATE,
+    Opened, PageCard, RawReply, Taken, TextIn, answer_name_address_for_page,
+    ask_name_address_for_page, begin_job, card_digest, chat_contact, chat_message, check_code,
+    send_code, show_built_card_for_page, show_card_step_for_page, start_chat, web_dispatch,
+    web_dispatch_with_secret,
 };
 use askhava_integration::set_app_role;
 use askhava_licensing::api::import_city_list;
@@ -497,13 +498,19 @@ CL-7321,Sample Fixit One LLC,,,2019-03-04\nCL-7322,Sample Fixit Two LLC,,,2019-0
 
 /// An active, welcomed fake handyman business serving the town, ticking door repair.
 async fn business(db: &mut PgConnection, name: &str) {
+    business_for(db, name, ("handyman", "door repair")).await;
+}
+
+/// An active, welcomed fake business serving the town in one trade, ticking one job type.
+async fn business_for(db: &mut PgConnection, name: &str, (trade, job_type): (&str, &str)) {
     let b = create(db, false, at(-60)).await.expect("business");
     sqlx::query(
         "INSERT INTO businesses.signup (business_id, mailbox_id, submitted_at, trades) \
-         VALUES ($1, $2, now(), ARRAY['handyman'])",
+         VALUES ($1, $2, now(), ARRAY[$3])",
     )
     .bind(b)
     .bind(Uuid::new_v4())
+    .bind(trade)
     .execute(&mut *db)
     .await
     .expect("signed up as a handyman");
@@ -524,7 +531,7 @@ async fn business(db: &mut PgConnection, name: &str) {
         .expect("name");
     let actor = Actor::Business(b);
     set_towns(db, b, &[TOWN], actor).await.expect("towns");
-    let choice = JobTypeChoice::new("handyman", "door repair");
+    let choice = JobTypeChoice::new(trade, job_type);
     let allowed: BTreeSet<_> = [choice.clone()].into();
     let ticked = set_job_types(db, b, &[choice], &allowed, actor).await;
     ticked.expect("job types");
@@ -609,6 +616,67 @@ async fn page_card_step_skips_while_held(pool: PgPool) {
     let before = outbox(&mut db).await;
     let card = page_card(&mut db, ids, 22).await;
     assert_eq!(card, PageCard::Skipped);
+    assert_eq!(
+        count(&mut db, "SELECT count(*) FROM quotes.shown_card").await,
+        0
+    );
+    let timers = "SELECT count(*) FROM core.task WHERE kind = 'intake.card_timer'";
+    assert_eq!(count(&mut db, timers).await, 0);
+    assert_eq!(outbox(&mut db).await, before);
+}
+
+/// A fake moving request on the page answered up to a stored raw address, with one fake mover
+/// serving the town. Returns (request, session, contact).
+async fn mover_stored(db: &mut PgConnection, k: u8) -> (Uuid, Uuid, Uuid) {
+    load_embedded(db).await.expect("catalog");
+    let listed = import_city_list(db, date(2026, 11, 1), CITY).await;
+    listed.expect("city list");
+    business_for(db, "Sample Fixit One LLC", ("local_moving", "in-town move")).await;
+    set_app_role(db).await.expect("SET ROLE askhava_app");
+    let ids = web(db, k, "Need movers next week").await;
+    let words = [
+        "86403",
+        "86403",
+        "Need movers next week",
+        "2",
+        "1",
+        "1",
+        "1",
+        "1",
+        "no",
+    ];
+    for (minute, word) in (5..).zip(words) {
+        list_turn(db, ids, word, minute).await;
+    }
+    assert!(markers(db, ids.0).await > 0, "name/address asked");
+    let stored = raw_turn(db, ids, "Testa 12 Sample Street", 20).await;
+    assert_eq!(stored.taken, Some(Taken::Stored(ids.2)));
+    ids
+}
+
+/// LIC-017, INT-041 (D-5997): kept words naming a move out of Arizona, picked up after the
+/// address, refuse the page card through the shared routing refusal: the not-covered page reply,
+/// no card revision stored, no card timer and no homeowner text.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn page_card_step_refuses_a_move_out_of_arizona(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let ids = mover_stored(&mut db, 78).await;
+    sqlx::query(
+        "INSERT INTO quotes.job_description (request_id, job_id, message_id, words, recorded_at) \
+         SELECT id, job_id, $2, 'the truck goes to Vegas', now() FROM intake.conversation \
+         WHERE id = $1",
+    )
+    .bind(ids.0)
+    .bind(Uuid::new_v4())
+    .execute(&mut *db)
+    .await
+    .expect("kept words");
+    let before = outbox(&mut db).await;
+    let PageCard::Replies(replies) = page_card(&mut db, ids, 21).await else {
+        panic!("card not refused")
+    };
+    let templates: Vec<_> = replies.iter().map(|r| r.template).collect();
+    assert_eq!(templates, [NOT_COVERED_TEMPLATE]);
     assert_eq!(
         count(&mut db, "SELECT count(*) FROM quotes.shown_card").await,
         0
