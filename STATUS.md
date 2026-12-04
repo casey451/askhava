@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-04T23:27:51Z by runner a1235fa30bca (actions).
+Updated 2026-12-04T23:28:36Z by runner a1235fa30bca (actions).
 
-**Building: T538 in progress since 22:33Z; 785 of 930 done; week 10% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 23:27Z; 785 of 930 done; week 10% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 785 of 930 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T538 claimed 22:33Z, lease until 01:53Z
+- **Lane:** idle since 23:27Z (no task in progress)
 - **Week:** 10% used, 171.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:25Z, 1 min before this update
+- **Last run:** 23:25Z, 2 min before this update
 - **Keeper:** last ran 23:25Z, next wake 23:45Z
 
 ## Needs attention
@@ -19,6 +19,7 @@ Updated 2026-12-04T23:27:51Z by runner a1235fa30bca (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T538 | runner (harness): a plan change's retype reaches kit-state,  | MERGE_PENDING | 1 | 54 min | 23:27Z |  |
 | T997 | test: the remaining step-9 photo upload vectors over HTTP (T | MERGE_PENDING | 1 | 59 min | 23:23Z |  |
 | T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | BLOCKED | 3 | 94 min | 22:38Z | Budget stop latched; runner smoke red on 867f7b898050: askhava-site lib test failed to compile: "error: queries overflow |
 | T996 | server and site: the guarded step-9 photo upload route on th | done | 4 | 2 h 33 min | 21:08Z | PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs / tests/security/tests/auth_matrix.rs:~649 (td_sec_01)  |
@@ -97,7 +98,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T538 (lease until 2026-12-05T01:53:24Z)
 
 ## Last usage reading
-- {"task": "T997", "at": "2026-12-04T23:23:07Z", "input_tokens": 141, "output_tokens": 32350, "cache_read_input_tokens": 2926078, "cache_creation_input_tokens": 177802}
+- {"task": "T538", "at": "2026-12-04T23:27:48Z", "input_tokens": 53, "cache_read_input_tokens": 894848, "output_tokens": 10497, "cache_creation_input_tokens": 63696}
