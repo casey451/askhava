@@ -1,22 +1,32 @@
 //! T875, INT-027, INT-041, INT-043, INT-038, TXT-031. Fake data only.
+use askhava_businesses::api::{
+    Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
+    set_job_types, set_towns, welcome_sent,
+};
+use askhava_catalog::api::load_embedded;
 use askhava_intake::api::rules::{
     AgeStop, Inbound, NAME_ADDRESS_TEMPLATE, SAFETY_TEMPLATE, Settings, UNDER_18_TEMPLATE,
 };
 use askhava_intake::api::{
-    CardIn, ChatError, ChatIn, ChatSettings, Checked, CodeStep, JobStart, Opened, RawReply, Taken,
-    TextIn, answer_name_address_for_page, ask_name_address_for_page, begin_job, card_digest,
-    chat_contact, chat_message, check_code, send_code, show_built_card_for_page, start_chat,
-    web_dispatch, web_dispatch_with_secret,
+    CardIn, ChatError, ChatIn, ChatSettings, Checked, CodeStep, JobStart, Opened, PageCard,
+    RawReply, Taken, TextIn, answer_name_address_for_page, ask_name_address_for_page, begin_job,
+    card_digest, chat_contact, chat_message, check_code, send_code, show_built_card_for_page,
+    show_card_step_for_page, start_chat, web_dispatch, web_dispatch_with_secret,
 };
+use askhava_integration::set_app_role;
+use askhava_licensing::api::import_city_list;
 use askhava_messaging::api::Language;
+use askhava_ops::api::Actor;
 use askhava_privacy::api::Vault;
 use askhava_quotes::api::{CardParts, Place, stored_card};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use jiff::civil::date;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
+use std::collections::BTreeSet;
 
 const RIGHT: &str = "246810";
 
@@ -79,12 +89,12 @@ fn text_in(contact: Uuid, words: &str) -> TextIn<'_> {
 }
 
 /// A verified web-chat request on fake number `phone(k)`: (request, session, contact).
-async fn web(db: &mut PgConnection, k: u8) -> (Uuid, Uuid, Uuid) {
+async fn web(db: &mut PgConnection, k: u8, words: &str) -> (Uuid, Uuid, Uuid) {
     let (secret, vault) = (secret(), vault());
     let session = start_chat(db, &key(k), None, at(0)).await.expect("start");
     let first = ChatIn {
         message_id: Uuid::from_u128(0x8570_0000 + u128::from(k)),
-        words: "my sink leaks",
+        words,
         received_at: at(1),
     };
     let s = ChatSettings {
@@ -193,7 +203,7 @@ async fn raw_turn(
 }
 
 async fn ready(db: &mut PgConnection, k: u8) -> (Uuid, Uuid, Uuid) {
-    let ids = web(db, k).await;
+    let ids = web(db, k, "my sink leaks").await;
     area_done(db, ids.0, ids.2).await;
     job_of(db, ids.0).await;
     let msg = text_in(ids.2, "next");
@@ -244,11 +254,26 @@ async fn raw_address_reasks_and_stores_without_card(pool: PgPool) {
     assert_eq!(outbox(&mut db).await, before);
 }
 
-/// An age stop purges the session in the same transaction and stores no raw address.
+/// Rows of `table` (`intake_answer` or `consent_record`) for the request; never reads words.
+async fn rows(db: &mut PgConnection, table: &str, request: Uuid) -> i64 {
+    let sql = match table {
+        "intake_answer" => "SELECT count(*) FROM intake.intake_answer WHERE conversation_id = $1",
+        _ => "SELECT count(*) FROM intake.consent_record WHERE conversation_id = $1",
+    };
+    sqlx::query_scalar(sql)
+        .bind(request)
+        .fetch_one(db)
+        .await
+        .expect("rows")
+}
+
+/// An under-13 stop purges the session and the request's answers through T874's purge, keeps
+/// the consent record and stores no raw address.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn raw_under_13_forgets_session(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let ids = ready(&mut db, 72).await;
+    assert!(rows(&mut db, "intake_answer", ids.0).await > 0);
     let before = outbox(&mut db).await;
     let stop = raw_turn(&mut db, ids, "I am 12 years old", 6).await;
     assert_eq!(stop.age, Some(AgeStop::Under13));
@@ -261,6 +286,30 @@ async fn raw_under_13_forgets_session(pool: PgPool) {
             .await
             .expect("session");
     assert_eq!(sessions, 0);
+    assert_eq!(rows(&mut db, "intake_answer", ids.0).await, 0);
+    assert_eq!(rows(&mut db, "consent_record", ids.0).await, 1);
+    assert_eq!(outbox(&mut db).await, before);
+}
+
+/// A 13-17 stop closes the request, keeps its markers and consent record, and texts nothing.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn raw_under_18_closes_and_keeps_markers(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let ids = ready(&mut db, 75).await;
+    let before = outbox(&mut db).await;
+    let stop = raw_turn(&mut db, ids, "I am 15 years old", 6).await;
+    assert_eq!(stop.age, Some(AgeStop::Under18));
+    assert!(stop.replies.iter().any(|r| r.template == UNDER_18_TEMPLATE));
+    assert_eq!(stop.taken, None);
+    let closed: bool =
+        sqlx::query_scalar("SELECT closed_at IS NOT NULL FROM intake.conversation WHERE id = $1")
+            .bind(ids.0)
+            .fetch_one(&mut *db)
+            .await
+            .expect("closed");
+    assert!(closed);
+    assert!(markers(&mut db, ids.0).await > 0);
+    assert_eq!(rows(&mut db, "consent_record", ids.0).await, 1);
     assert_eq!(count_marker(&mut db, ids.0, "address_contact").await, 0);
     assert_eq!(outbox(&mut db).await, before);
 }
@@ -439,5 +488,132 @@ async fn list_several_asks_which(pool: PgPool) {
     assert_eq!(turn.replies.len(), 1);
     assert_eq!(turn.replies[0].template, "quote_list_which");
     assert_eq!(count_marker(&mut db, ids.0, "address_contact").await, 0);
+    assert_eq!(outbox(&mut db).await, before);
+}
+
+const TOWN: &str = "lake_havasu_city";
+const CITY: &str = "license_number,business_name,trade_name,owner_name,issued_on\n\
+CL-7321,Sample Fixit One LLC,,,2019-03-04\nCL-7322,Sample Fixit Two LLC,,,2019-03-04\n";
+
+/// An active, welcomed fake handyman business serving the town, ticking door repair.
+async fn business(db: &mut PgConnection, name: &str) {
+    let b = create(db, false, at(-60)).await.expect("business");
+    sqlx::query(
+        "INSERT INTO businesses.signup (business_id, mailbox_id, submitted_at, trades) \
+         VALUES ($1, $2, now(), ARRAY['handyman'])",
+    )
+    .bind(b)
+    .bind(Uuid::new_v4())
+    .execute(&mut *db)
+    .await
+    .expect("signed up as a handyman");
+    add_owner(db, b, Uuid::new_v4(), at(-60))
+        .await
+        .expect("owner");
+    let ok = Checks {
+        code_done: true,
+        match_passed: true,
+        flagged: false,
+    };
+    let checked = apply(db, b, Event::Checked(ok), Actor::System, at(-60)).await;
+    checked.expect("active");
+    request_welcome(db, b, at(-60)).await.expect("welcome");
+    welcome_sent(db, b, at(-60)).await.expect("sent");
+    save_business_name(db, b, (name, None), None)
+        .await
+        .expect("name");
+    let actor = Actor::Business(b);
+    set_towns(db, b, &[TOWN], actor).await.expect("towns");
+    let choice = JobTypeChoice::new("handyman", "door repair");
+    let allowed: BTreeSet<_> = [choice.clone()].into();
+    let ticked = set_job_types(db, b, &[choice], &allowed, actor).await;
+    ticked.expect("job types");
+}
+
+/// Catalog, fake city list, two fake businesses, app role; then a page request answered up to
+/// a stored raw address. Returns (request, session, contact).
+async fn address_stored(db: &mut PgConnection, k: u8) -> (Uuid, Uuid, Uuid) {
+    load_embedded(db).await.expect("catalog");
+    let listed = import_city_list(db, date(2026, 11, 1), CITY).await;
+    listed.expect("city list");
+    business(db, "Sample Fixit One LLC").await;
+    business(db, "Sample Fixit Two LLC").await;
+    set_app_role(db).await.expect("SET ROLE askhava_app");
+    let ids = web(db, k, "my front door is sticking badly").await;
+    // The first page turn asks the ZIP; her answers then follow the page order (TD-INT-30).
+    let words = [
+        "86403",
+        "86403",
+        "door repair",
+        "2",
+        "door repair",
+        "1",
+        "not sure",
+    ];
+    let last = ["it sticks at the top", "no"];
+    for (minute, word) in (5..).zip(words.into_iter().chain(last)) {
+        list_turn(db, ids, word, minute).await;
+    }
+    assert!(markers(db, ids.0).await > 0, "name/address asked");
+    let stored = raw_turn(db, ids, "Testa 12 Sample Street", 20).await;
+    assert_eq!(stored.taken, Some(Taken::Stored(ids.2)));
+    ids
+}
+
+/// Fixed-SQL count.
+async fn count(db: &mut PgConnection, sql: &'static str) -> i64 {
+    sqlx::query_scalar(sql).fetch_one(db).await.expect("count")
+}
+
+/// The page card step for request `ids` at `minute`.
+async fn page_card(db: &mut PgConnection, ids: (Uuid, Uuid, Uuid), minute: i64) -> PageCard {
+    let mut msg = text_in(ids.2, "");
+    msg.inbox_id = Uuid::new_v4();
+    msg.received_at = at(minute);
+    show_card_step_for_page(db, ids.1, (&msg, ids.0))
+        .await
+        .expect("page card")
+}
+
+/// INT-041, D-5997: the page step commits the card revision with no shown state, no card timer
+/// and no homeowner text.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn page_card_step_commits_revision_without_shown_state(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let ids = address_stored(&mut db, 76).await;
+    let before = outbox(&mut db).await;
+    let PageCard::Built(job, built) = page_card(&mut db, ids, 21).await else {
+        panic!("card not built")
+    };
+    let kept = stored_card(&mut db, job, &card_digest(built.text()))
+        .await
+        .expect("read")
+        .expect("revision");
+    assert_eq!(kept.card, built);
+    assert_eq!(
+        count_marker(&mut db, ids.0, &format!("card.{}", job.simple())).await,
+        0
+    );
+    let timers = "SELECT count(*) FROM core.task WHERE kind = 'intake.card_timer'";
+    assert_eq!(count(&mut db, timers).await, 0);
+    assert_eq!(outbox(&mut db).await, before);
+}
+
+/// INT-004, INT-041: during a 911 hold the page step builds no card and queues nothing.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn page_card_step_skips_while_held(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let ids = address_stored(&mut db, 77).await;
+    let hold = list_turn(&mut db, ids, "I smell gas", 21).await;
+    assert!(hold.replies.iter().any(|r| r.template == SAFETY_TEMPLATE));
+    let before = outbox(&mut db).await;
+    let card = page_card(&mut db, ids, 22).await;
+    assert_eq!(card, PageCard::Skipped);
+    assert_eq!(
+        count(&mut db, "SELECT count(*) FROM quotes.shown_card").await,
+        0
+    );
+    let timers = "SELECT count(*) FROM core.task WHERE kind = 'intake.card_timer'";
+    assert_eq!(count(&mut db, timers).await, 0);
     assert_eq!(outbox(&mut db).await, before);
 }

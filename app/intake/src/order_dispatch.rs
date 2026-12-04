@@ -948,14 +948,15 @@ pub(crate) async fn show_card_step(
 pub enum PageCard {
     /// Card revision committed; not yet shown. The job is for the internal T860 handoff.
     Built(Uuid, askhava_quotes::api::JobCard),
-    /// The refusal reply, or INT-004 lead while SAFE waits.
+    /// The shared routing refusal's reply.
     Replies(Vec<PageReply>),
-    /// No regular card is due.
+    /// No regular card is due, or a 911 hold waits for SAFE (INT-004; the page leads with it).
     Skipped,
 }
 
 /// INT-041, INT-043: prepare the regular page card after address capture, using the same
-/// refusal and card inputs as text. Does not show the card or start its timer (D-5997).
+/// refusal and card inputs as text. Does not show the card or start its timer (D-5997); during
+/// a 911 hold or on an emergency job it builds nothing.
 ///
 /// # Errors
 /// Refused page session/contact or card construction and routing errors.
@@ -963,12 +964,11 @@ pub async fn show_card_step_for_page(
     db: &mut PgConnection,
     session: Uuid,
     request: (&TextIn<'_>, Uuid),
-    settings: Settings,
 ) -> Result<PageCard, IntakeError> {
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
     let (msg, id) = request;
     crate::web_dispatch::lock_page_turn(&mut tx, (session, id), msg.contact).await?;
-    let result = prepare_page_card(&mut tx, session, request, settings).await?;
+    let result = prepare_page_card(&mut tx, session, request).await?;
     tx.commit().await.map_err(|_| IntakeError::Database)?;
     Ok(result)
 }
@@ -978,15 +978,11 @@ async fn prepare_page_card(
     tx: &mut PgConnection,
     session: Uuid,
     request: (&TextIn<'_>, Uuid),
-    settings: Settings,
 ) -> Result<PageCard, IntakeError> {
     let (msg, id) = request;
     let state = models::release_state(tx, id).await?;
-    if state.waiting_safe {
-        let replies = crate::web_dispatch::finish(tx, (id, session), Vec::new(), settings).await?;
-        return Ok(PageCard::Replies(replies));
-    }
-    if state.emergency
+    if state.waiting_safe
+        || state.emergency
         || models::latest_answer(tx, id, ADDRESS_CONTACT)
             .await?
             .is_none()
