@@ -1,0 +1,36 @@
+# IMPL-AH / T860 — PARTIAL, NOT READY TO MERGE
+Base: supplied main snapshot 2f1891e. Read-only GitHub inspection confirmed landed T875/T864 APIs. No application code, SQL migrations, or tests executed.
+
+## Changes (owned files only)
+- `app/intake/src/summary_step.rs`: separate page timer payload/handler, exact-current-card check, render-based 30-minute due time, idempotent show, page SEND/EDIT; existing SMS timer struct and payload untouched.
+- `app/intake/src/cards_out.rs`: T856 per-request SMS predicate; durable notice insert within recipient transaction; snapshot count, hold time and email availability via `update_channel` + `update_status` (no address read).
+- `app/intake/src/web_dispatch.rs`: opt-in prepared raw-address/render transaction, existing T875 address classifier before generic safety screen, card build, EDIT/SEND, re-show, notice read/acknowledgment, safety prefix. Legacy served dispatcher not switched.
+- `app/quotes/src/update_texts.rs`: registers `cards_out_web` as Capped; template registry addition below is required before scan can pass.
+- `migrations/0221_intake_page_notice.sql`: ID/code/time-only table, positive count, primary key (job, kind), app-role grants; no cross-schema FK.
+- `tests/integration/tests/web_card_on_page.rs`: copied draft; aligned T875 `show_built_card_for_page` call and prepared render fixture; 62 original assertion lines preserved; added failed-render rollback/retry vector.
+- `app/site/src/chat.rs`, `app/site/templates/request.html`: untouched; actual HTML render composition is not supplied by this draft, and T801 owns the served switch.
+
+## New API / SQLx preparation
+- `web_dispatch_rendered(db, (session, request), (&TextIn, RawReply, &SecretString), settings, renderer)`; renderer returns `(output, completed_at)` on success only. Returns `(WebTurn, output)`.
+- `reshow_page_card(db, (session, request), contact, settings)`; never starts/resets timer.
+- `PAGE_CARD_TIMER_KIND`, `PageCardTimer`, `page_card_timer_step`, `run_page_card_timer_at`; `CARDS_OUT_WEB_TEMPLATE`.
+- New query! #1 `cards_out.rs::save_page_notice`: INSERT intake.page_notice ON CONFLICT DO NOTHING.
+- New query! #2 `web_dispatch.rs::append_notices`: SELECT count, held_until, email_on_file FOR UPDATE by job/kind and unshown status.
+- New query! #3 `web_dispatch.rs::commit_render_effects`: UPDATE shown_at once, bounded by created_at.
+- All three are intake-schema macros; regenerate `.sqlx` after applying migration.
+
+## Gaps — required before build/acceptance
+- Job envelope permits only eight owned paths. No shared-file edits included. Export new public API through `app/intake/src/api.rs:172–190`; register `PAGE_CARD_TIMER_KIND` / `run_page_card_timer_at` in `app/server/src/bin/worker.rs` on injected clock.
+- `app/messaging/templates/en.json:67` and `es.json:87`: add homeowner key `cards_out_web` (EN segments 2, ES segments 3 with `draft: true`), using the exact base copy below; followup supplied by dispatch. Verify registry segment and placeholder checks.
+- EN: `{brand_short}: Request {job} is out to {count} {trade} businesses. Not every business answers. {followup}`
+- ES: `{brand_short}: La solicitud {job} se envió a {count} negocios de {trade}. No todos responden. {followup}`
+- PLAN GAP: `draft/web_card_on_page.rs.txt:279` asserts `address_contact.choice='stored'`; pinned `app/intake/src/conversation.rs:832–833` stores the contact UUID in simple-hex form. Do not change persistence or weaken assertion to satisfy draft. Overseer must authorize an exact-contact-UUID assertion correction under D-6440/D-6221; original retained here.
+- T801: wire actual trusted HTML rendering within the prepared transaction, not a client `said` marker or a simulated render receipt. Ensure raw input is separately vaulted/scrubbed; do not carry quote-link secrets in untrusted history. Prepared fixture uses a synthetic completion callback, not Askama.
+- T859 photo form integration, T718 same-trade/second-job progression, T878 continuation and SMS switch/SAFE boundary require integrated verification; current prepared API returns `photo: None`, so do not activate it as the served route yet.
+- Existing page EDIT wording is reused; native Spanish review, WORD-028/029, copy and a11y checks remain. Confirm category display wording matches the worker pool. Verify notice retention/deletion under existing request purge rules.
+- Shared docs (`CLAUDE.md`, crate NOTES, architecture/decisions), registry entries, SQLx metadata and worker registration remain overseer work.
+
+## Expected failures and verification
+- Build currently blocked by unexported new API and absent registry key; TD-TXT-25 scan will fail until key exists. Address test mismatch above blocks dependent acceptance tests. Other failures unknown.
+- No cargo/rustfmt/clippy/SQLx binaries in this environment; formatting and compile correctness unverified. Full smoke, tests, lint, migrations, exact timer-boundary, stale revision, SMS switch, transcript forgery, re-show, failed-render and worker-retry checks still required.
+- Static checks: unified diff whitespace check passed; reverse apply check passed on modified snapshot; original assertions preserved in order. Not a test pass, release verdict or claim of production readiness.
