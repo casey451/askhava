@@ -34,7 +34,7 @@ use sqlx::{Connection, PgConnection};
 use crate::design::{CONCEPT_OFFER_TEMPLATE, LOOK_ASK_TEMPLATE, LOOK_DESCRIBE_TEMPLATE};
 use crate::handlers::queue_body;
 use crate::models::{self, IntakeError};
-use crate::service::{Queued, TextIn, safe_hold};
+use crate::service::{Queued, TextIn, may_text_request, safe_hold};
 
 /// The photo ask (INT-044, PRIV-015): the job type's asks and the upload page link.
 pub const PHOTO_ASK_TEMPLATE: &str = "photo_ask";
@@ -208,8 +208,8 @@ pub fn photo_body(
 }
 
 /// INT-044 to INT-046, PRIV-015, PRIV-025: queues one photo or design text to the request's
-/// homeowner in its language; `None`, sending nothing, while a 911 text waits for SAFE or once the
-/// request is closed.
+/// homeowner in its language; `None`, sending nothing, without its own SMS consent (CON-021,
+/// TXT-034), while a 911 text waits for SAFE or once the request is closed.
 ///
 /// # Errors
 ///
@@ -221,7 +221,7 @@ pub async fn photo_text(
     text: PhotoText<'_>,
     spanish_on: bool,
 ) -> Result<Option<Queued>, IntakeError> {
-    if safe_hold(db, conversation).await? {
+    if !may_text_request(db, conversation).await? || safe_hold(db, conversation).await? {
         return Ok(None);
     }
     let Some(row) = models::conversation(db, conversation).await? else {
@@ -417,9 +417,9 @@ async fn pressed(
 /// steps 9 and 10 such a text never moves the order on; the picture task's photo step does.
 pub const PHOTO_PENDING: &str = "photo_pending";
 /// Step 9's marker: the photo ask was sent (INT-044).
-const PHOTO_ASKED: &str = "photo_ask";
+pub(crate) const PHOTO_ASKED: &str = "photo_ask";
 /// Step 9 is over: "no", any other text, or the photo step of a picture task that ended.
-const PHOTO_DONE: &str = "photo_done";
+pub(crate) const PHOTO_DONE: &str = "photo_done";
 /// Step 10's look-pictures question was sent (INT-045).
 const LOOK_ASKED: &str = "look_ask";
 /// Step 10's look pictures are over.
@@ -429,11 +429,11 @@ const DESCRIBE_ASKED: &str = "look_describe";
 /// Step 10's describe-the-look question was answered or skipped.
 const DESCRIBED: &str = "look_described";
 /// A photo was shown for her YES or REMOVE; the choice is the photo's 32-digit ID.
-const PHOTO_SHOWN: &str = "photo_shown";
+pub(crate) const PHOTO_SHOWN: &str = "photo_shown";
 /// Her answer to a shown photo came (YES, REMOVE or anything else); the choice is the photo's ID.
-const PHOTO_ANSWERED: &str = "photo_answered";
+pub(crate) const PHOTO_ANSWERED: &str = "photo_answered";
 /// The one re-ask was sent (INT-044).
-const PHOTO_REASKED: &str = "photo_reask";
+pub(crate) const PHOTO_REASKED: &str = "photo_reask";
 /// The choice of a step-9 or step-10 marker row (a choice is lowercase letters and digits).
 const MARKED: &str = "yes";
 /// Every step-9 and step-10 marker [`stage`] reads.
@@ -524,7 +524,7 @@ async fn choices(
 
 /// The job's photos, oldest first, split into the one shown and waiting for her answer and those
 /// never shown; a confirmed photo (a [`PHOTO_OK`] row, also from her upload page) is neither.
-async fn photo_queue(
+pub(crate) async fn photo_queue(
     db: &mut PgConnection,
     conversation: Uuid,
     job: Uuid,
@@ -726,7 +726,7 @@ pub(crate) async fn photo_steps(
 
 /// INT-044, CARD-013: her reply `msg` to shown `photo`: YES records [`PHOTO_OK`], REMOVE deletes
 /// it (`privacy::api::delete_photo`, of this job only), anything else leaves it off the card.
-async fn answer_shown(
+pub(crate) async fn answer_shown(
     db: &mut PgConnection,
     (conversation, job): (Uuid, Uuid),
     photo: Uuid,
@@ -851,25 +851,33 @@ pub(crate) async fn picture_request(
     Ok(row.map(|r| (r.conversation_id, r.answered_at.to_jiff())))
 }
 
-/// INT-044: reuse the photo ask without the carrier/upload instructions; T859 owns uploads.
+/// INT-044, TXT-034 (D-6520): the page-only photo ask, with no carrier or portal link.
 fn page_photo_body(about: &PhotoJob<'_>, language: Language) -> (&'static str, String) {
-    let asks = if about.spanish_on && language == Language::Es {
-        Vec::new()
+    let spanish = about.spanish_on && language == Language::Es;
+    let (opening, template, asks) = if spanish {
+        (
+            brand().es().short_name(),
+            "Una o dos fotos ayudan a los negocios a cotizar. Si no tiene foto, está bien. {asks}Por favor no incluya personas, números de casa ni placas en las fotos.",
+            String::new(),
+        )
     } else {
-        photo_asks(about.trade)
+        (
+            brand().short_name(),
+            "A photo or two helps businesses quote. No photo is fine too. {asks}Please leave people, house numbers and license plates out of photos.",
+            photo_asks(about.trade)
+                .into_iter()
+                .take(MAX_PHOTO_ASKS)
+                .collect::<Vec<_>>()
+                .join(" "),
+        )
     };
-    let (id, body) = photo_body(
-        PhotoText::Ask {
-            asks: &asks,
-            link: "",
-        },
-        language,
-        about.spanish_on,
-    );
-    let body = body
-        .replace("Text the photos here, or add them on your page:  ", "")
-        .replace("Mande las fotos aquí, o súbalas en su página:  ", "");
-    (id, body)
+    let asks = if asks.is_empty() {
+        asks
+    } else {
+        format!("{asks} ")
+    };
+    let body = template.replace("{asks}", &asks);
+    (PHOTO_ASK_TEMPLATE, format!("{opening}: {body}"))
 }
 
 /// INT-044, INT-045, INT-027: the page re-shows a question without changing its markers.
@@ -912,7 +920,8 @@ async fn page_photo_answer(
     now: Stage,
 ) -> Result<Stage, IntakeError> {
     let marker = match now {
-        Stage::Photos => Some(PHOTO_DONE),
+        Stage::Photos if photo_queue(db, id, about.job).await?.0.is_none() => Some(PHOTO_DONE),
+        Stage::Photos => None,
         Stage::Look => Some(LOOK_DONE),
         Stage::Describe => {
             let word = crate::rules::fold(msg.inbound.words.trim());
@@ -936,7 +945,7 @@ async fn page_photo_answer(
     Ok(now)
 }
 
-/// INT-044, INT-045: page asks and skips; never show, confirm or consume stored photos.
+/// INT-044, INT-045: page asks and skips; a waiting preview requires its explicit photo-bound press.
 pub(crate) async fn page_photo_steps(
     db: &mut PgConnection,
     session: Uuid,
