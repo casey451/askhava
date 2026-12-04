@@ -6,6 +6,7 @@ The layer-7 crate that turns a homeowner's inbound text into a request (`docs/ar
 ## Never break
 - Photo replies and carrier media require their exact request’s SMS consent: `tests/integration/tests/web_chat_photos.rs` (T859).
 - T858: page steps follow TD-INT-30; a retry never consumes the next answer and a page SAFE hold never advances (`web_chat_order_steps.rs`, `web_timing_safety.rs`).
+- INT-038: a stop on an already closed request closes and cancels sender-wide; under 13 purges all her requests, not another sender's: `under_13_purge_sender.rs`.
 - The English consent text equals CON-031, GSM-7 in 2 segments: `tests::consent::td_con_18_english_consent_text_is_con_031_exactly`.
 - Spanish consent only while the setting is on: `td_con_18_spanish_consent_text_only_while_spanish_is_on`, `td_txt_24_*`.
 - Consent first and once per request: `tests::prop_consent_first::td_con_01_*`. More: `(never 56)` in NOTES.md.
@@ -48,6 +49,7 @@ The layer-7 crate that turns a homeowner's inbound text into a request (`docs/ar
 - The code POST replays only on a fresh open, never past a 911 or age hit: `web_dispatch_zip.rs`. More: `(never 73)` in NOTES.md.
 - A page hold queues nothing; a refused 911 text still holds: `tests::page_timing_safety`. More: `(never 74)` in NOTES.md.
 - The page age stop changes nothing for another session or contact: `web_last_question.rs`. More: `(never 75)` in NOTES.md.
+- A still-unsure job type never gets INT-017 while a business covers a kept job type: `intake_order_job_unsure.rs` (T723).
 ## Detail
 Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/intake/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/intake/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
 
