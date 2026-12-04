@@ -1,27 +1,31 @@
 # Ask Hava build status
 
-Updated 2026-12-04T11:39:08Z by runner cd7e35b46ec7 (actions).
+Updated 2026-12-04T11:39:46Z by runner cd7e35b46ec7 (actions).
 
-**Building: T996 in progress since 11:33Z; 777 of 926 done; week 5% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T723 in progress since 10:17Z; 777 of 926 done; week 5% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 777 of 926 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T996 claimed 11:33Z, lease until 14:37Z; lane 2: T723 claimed 10:17Z, lease until 14:31Z
+- **Lane:** lane 2: T723 claimed 10:17Z, lease until 14:31Z
 - **Week:** 5% used, 182.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:37Z, 1 min before this update
+- **Last run:** 11:37Z, 2 min before this update
 - **Keeper:** last ran 11:29Z, next wake 11:49Z
 
 ## Needs attention
+- BLOCKED T996: plan gap reported: PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs
+tests/security/tests/auth_matrix.rs:~649 (td_sec_01) treats every `.route(` in app/**/src as served and demands a `yes` row in docs/architecture.md section 13 for POST /request/photos; app/server/tests/route_wiring.rs:12-13 (D-6036) forbids a `yes` row for a route not mounted in build_router, and T996 must keep the row `| POST | /request/photos | site | T801 |` with the route unmounted. T996 does not own auth_matrix.rs (owned by T088, T231, T302, T308, T348, T489, T766). Smallest plan change: T996 also owns auth_matrix.rs so a pr; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T996 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
+- PLAN GAP T996 (since 2026-12-04T11:38:30Z, no attempt used; a plan change fixes it): outside ownership: tests/security/tests/auth_matrix.rs
 - Strict plan check red: 26 problem(s) on tasks still to run (+396 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T996 | server and site: the guarded step-9 photo upload route on th | BLOCKED | 2 | 5 min | 11:38Z | PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs / tests/security/tests/auth_matrix.rs:~649 (td_sec_01)  |
 | T899 | intake: an age stop holds even when the request already clos | MERGE_PENDING | 5 | 60 min | 11:14Z | review_missing on 4905a37c120b (D-3728): not proven reviewed or worker-made / (b) 7f6c989b27a1 T899: D-6540 describes TD |
 | T993 | privacy and intake: carrier picture text fetches, then reval | check_failed | 1 | 2 h 19 min | 10:36Z | Ci: failure; Coverage: failure; Lint and slow tests: failure / Coverage failed at step: Branch coverage (cargo llvm-cov  |
 | T875 | intake: the card, the raw-address path and LIST on the page | done | 2 | 57 min | 09:04Z | Reviewer 2 on head c7cdade960a1d6c263bef6ba6d00da1ae404d3a8: FINDINGS. Test-coverage (compliance/licensing), app/intake/ |
-| T996 | server and site: the guarded step-9 photo upload route on th | check_failed | 1 | 81 min | 08:26Z | Ci: failure; Checks: failure; Lint and slow tests: failure / Lint and slow tests failed at step: The SPLIT_TESTS tests ( |
+| T996 | server and site: the guarded step-9 photo upload route on th | check_failed | 1 | 81 min | 08:26Z |  |
 | T875 | intake: the card, the raw-address path and LIST on the page | QUEUED | 1 | 57 min | 07:52Z |  |
 | T899 | intake: an age stop holds even when the request already clos | check_failed | 4 | 59 min | 07:21Z |  |
 | T859 | intake and site: photo upload on the chat page for a web req | done | 2 | 52 min | 06:18Z | Budget stop during the smoke-red fix round. Head 56da7ffe83 on claude/task/T859-web-photo-upload. Reviewer approved 320f |
@@ -83,8 +87,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T996 (lease until 2026-12-04T14:37:04Z)
+- nothing
 - lane 2: T723 (lease until 2026-12-04T14:31:30Z)
 
 ## Last usage reading
-- {"task": "T899", "at": "2026-12-04T11:14:55Z", "output_tokens": 11935, "cache_creation_input_tokens": 105780, "cache_read_input_tokens": 1683929, "input_tokens": 68}
+- {"task": "T996", "at": "2026-12-04T11:38:30Z", "cache_creation_input_tokens": 57216, "cache_read_input_tokens": 669573, "input_tokens": 45, "output_tokens": 10173}
