@@ -1,17 +1,18 @@
 # Ask Hava build status
 
-Updated 2026-12-04T04:27:01Z by runner 56da7ffe83a1 (actions).
+Updated 2026-12-04T04:28:10Z by runner 56da7ffe83a1 (actions).
 
-**Building: T859 in progress since 02:58Z; 775 of 926 done; week 3% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T899 in progress since 03:27Z; 775 of 926 done; week 3% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 775 of 926 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T859 claimed 02:58Z, lease until 07:25Z; lane 2: T899 claimed 03:27Z, lease until 07:23Z
+- **Lane:** lane 2: T899 claimed 03:27Z, lease until 07:23Z
 - **Week:** 3% used, 188.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:26Z, 0 min before this update
+- **Last run:** 04:27Z, 0 min before this update
 - **Keeper:** last ran 04:16Z, next wake 07:01Z
 
 ## Needs attention
+- BLOCKED T859: over budget: Budget stop during the smoke-red fix round. Head 56da7ffe83 on claude/task/T859-web-photo-upload. Reviewer approved 320f0ded48 (intake side); runner smoke red there: architecture_migrations td_sec_10 rejects non-macro SQL in app/server/tests/web_chat_photos.rs. Fix round converted 6 reads to the query_scalar! helper value() (web_chat_photos 11/11 pass, fmt and clippy -p askhava-server clean); 3 fixture writes remain red: web_chat_photos.rs:395 INSERT intake.conversation (closed SMS request), :397 INSERT intake.consent_record, :479 INSERT businesses.signup in fixture_business. Query macros nami; split the task or fix the plan, then run `python3 -m runner --requeue T859 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - Strict plan check red: 26 problem(s) on tasks still to run (+394 on DONE tasks); first: T704: stored context_pct 33% but it measures 38%; regenerate
@@ -19,6 +20,7 @@ Updated 2026-12-04T04:27:01Z by runner 56da7ffe83a1 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T859 | intake and site: photo upload on the chat page for a web req | BLOCKED | 1 | 88 min | 04:26Z | Budget stop during the smoke-red fix round. Head 56da7ffe83 on claude/task/T859-web-photo-upload. Reviewer approved 320f |
 | T899 | intake: an age stop holds even when the request already clos | BLOCKED | 1 | 7 min | 03:05Z | PLAN GAP: outside ownership: tests/integration/tests/web_last_question.rs / T874's test asserts a stop on an already-clo |
 | T858 | intake: the web request answers the remaining question steps | done | 1 | 91 min | 02:12Z |  |
 | T874 | intake: a page variant of the last question (first name and  | done | 3 | 2 h 32 min | 23:12Z | Budget stop. Reviewer finding: app/intake/src/conversation.rs coverage below 84.0 floor (generic stop_with and ask_name_ |
@@ -83,8 +85,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T859 (lease until 2026-12-04T07:25:42Z)
+- nothing
 - lane 2: T899 (lease until 2026-12-04T07:23:16Z)
 
 ## Last usage reading
-- {"task": "T899", "at": "2026-12-04T03:05:03Z", "cache_creation_input_tokens": 128399, "input_tokens": 78, "output_tokens": 21566, "cache_read_input_tokens": 2301883}
+- {"task": "T859", "at": "2026-12-04T04:26:28Z", "output_tokens": 78577, "cache_read_input_tokens": 9679705, "cache_creation_input_tokens": 337222, "input_tokens": 363}
