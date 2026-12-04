@@ -45,13 +45,15 @@ pub use crate::consent_purge::{
     CONSENT_PURGED, CONSENT_SWEEP_KIND, DueNumber, SweepStep, due_number, run_consent_sweep_at,
     schedule_consent_sweep, sweep_consent, sweep_number,
 };
-pub use crate::conversation::name_address_open;
 pub use crate::conversation::{AfterQuestions, after_questions};
 pub use crate::conversation::{
     Answer, JobStart, Opened, Recorded, Taken, ask_name_address, begin_job, hear, joining_job,
     record_answer, stop_if_under_18, take_name_address,
 };
 pub use crate::conversation::{BUSINESS_SIGNUP_TEMPLATE, shows_business_intent};
+pub use crate::conversation::{
+    ask_name_address_for_page, name_address_open, stop_if_under_18_for_page,
+};
 pub use crate::design::{
     CONCEPT_OFFER_TEMPLATE, CONCEPT_QUESTION, ConceptStep, LOOK_ASK_TEMPLATE,
     LOOK_DESCRIBE_TEMPLATE, concept_step, is_design_category,
@@ -100,11 +102,11 @@ pub use crate::models::{
 pub use crate::not_covered_counts::{NotCoveredCount, not_covered_by_trade};
 pub use crate::opted_out_live::{STILL_OPEN_EMAIL, StillOpenSender, run_opted_out_live};
 pub use crate::order::TRADE_QUESTION_TEMPLATE;
-pub use crate::order::ask_last_question;
 pub use crate::order::{
     CardIn, Path, SPANISH_NOT_YET_TEMPLATE, Step, answer_narrowing, choose_with_card, keep_words,
     order, show_built_card, spanish_line,
 };
+pub use crate::order::{ask_last_question, ask_last_question_for_page};
 pub use crate::order_dispatch::hold_911_for_page;
 pub use crate::order_dispatch::{TRADE_ASK_TEMPLATE, WHICH_FITS_TEMPLATE};
 pub use crate::photos::{
