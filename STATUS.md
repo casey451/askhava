@@ -1,19 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-04T13:32:51Z by runner 130bb3deb590 (manual).
+Updated 2026-12-04T13:36:12Z by runner 70e30f0ed52a (actions).
 
-**Idle since 13:26Z; 779 of 927 done; week 6% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 13:26Z; 779 of 926 done; week 6% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 779 of 927 build tasks (owner gates not counted)
+- **Tasks done:** 779 of 926 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 13:26Z (no task in progress)
 - **Week:** 6% used, 181.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 13:31Z, 1 min before this update
+- **Last run:** 13:33Z, 3 min before this update
 - **Keeper:** last ran 13:30Z, next wake 13:50Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 23 problem(s) on tasks still to run (+402 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 27 problem(s) on tasks still to run (+402 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -44,7 +44,7 @@ Updated 2026-12-04T13:32:51Z by runner 130bb3deb590 (manual).
 ## Progress (requirements verified)
 
 **Requirements verified:** 437 of 736 (59.4%) · partial 290 · unstarted 9
-**Tasks merged (throughput only):** 779 of 927
+**Tasks merged (throughput only):** 779 of 926
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
