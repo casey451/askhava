@@ -1,25 +1,25 @@
 # Ask Hava build status
 
-Updated 2026-12-04T06:40:14Z by runner 7d72cc6e8b6e (actions).
+Updated 2026-12-04T06:48:43Z by runner 27624f5eccd6 (actions).
 
-**Building: T899 in progress since 06:22Z; 775 of 926 done; week 4% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T899 in progress since 06:22Z; 776 of 926 done; week 4% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 775 of 926 build tasks (owner gates not counted)
+- **Tasks done:** 776 of 926 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T899 claimed 06:22Z, lease until 09:40Z
 - **Week:** 4% used, 186.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:38Z, 1 min before this update
+- **Last run:** 06:40Z, 7 min before this update
 - **Keeper:** last ran 06:21Z, next wake 06:41Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 21 problem(s) on tasks still to run (+392 on DONE tasks); first: T704: stored context_pct 33% but it measures 38%; regenerate
+- Strict plan check red: 25 problem(s) on tasks still to run (+395 on DONE tasks); first: T704: stored context_pct 33% but it measures 38%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T859 | intake and site: photo upload on the chat page for a web req | MERGE_PENDING | 2 | 52 min | 06:18Z | Budget stop during the smoke-red fix round. Head 56da7ffe83 on claude/task/T859-web-photo-upload. Reviewer approved 320f |
+| T859 | intake and site: photo upload on the chat page for a web req | done | 2 | 52 min | 06:18Z | Budget stop during the smoke-red fix round. Head 56da7ffe83 on claude/task/T859-web-photo-upload. Reviewer approved 320f |
 | T899 | intake: an age stop holds even when the request already clos | BLOCKED | 3 | 76 min | 06:02Z | review_missing on 4905a37c120b (D-3728): not proven reviewed or worker-made / (b) 7f6c989b27a1 T899: D-6540 describes TD |
 | T899 | intake: an age stop holds even when the request already clos | QUEUED | 2 | 65 min | 04:33Z |  |
 | T859 | intake and site: photo upload on the chat page for a web req | BLOCKED | 1 | 88 min | 04:26Z |  |
@@ -41,7 +41,7 @@ Updated 2026-12-04T06:40:14Z by runner 7d72cc6e8b6e (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 436 of 736 (59.2%) · partial 291 · unstarted 9
-**Tasks merged (throughput only):** 775 of 926
+**Tasks merged (throughput only):** 776 of 926
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -77,7 +77,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 418 of 462 done
+- stage 5: 419 of 462 done
 - stage 6: 0 of 112 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
