@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"count!\" FROM intake.intake_answer WHERE conversation_id = $1 AND (choice ILIKE '%zelda%' OR choice ILIKE '%test%street%')",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "a09b1575421cad7c7eda6e9c710caf7cb907ec686c71e7087b24738ee32dc580"
+}
