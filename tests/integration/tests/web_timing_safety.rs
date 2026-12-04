@@ -423,5 +423,56 @@ async fn page_night_many(mut db: Db) {
     );
     assert_eq!(deliveries(&mut db).await, before);
 }
+/// INT-004, INT-005: a 911-list description replayed at the code POST starts one page-warned
+/// SAFE hold, so the next page answer gets only the INT-004 words, not the ZIP step (D-6533).
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn replay_hazard_starts_page_hold(mut db: Db) {
+    let (secret, vault, k, words) = (secret(), vault(), 32, "I smell gas");
+    start_chat(&mut db, &key(k), None, at(0))
+        .await
+        .expect("start");
+    let first = ChatIn {
+        message_id: Uuid::from_u128(u128::from(k)),
+        words,
+        received_at: at(1),
+    };
+    chat_message(&mut db, &secret, &key(k), &first, Settings::default())
+        .await
+        .expect("message");
+    let number = SecretString::from(format!("928-555-01{k:02}"));
+    send_code(&mut db, (&vault, &FakeVerify), &key(k), &number, at(2))
+        .await
+        .expect("send");
+    let s = ChatSettings {
+        language: Language::En,
+        settings: Settings::default(),
+        ip: None,
+    };
+    let raw = SecretString::from(words.to_owned());
+    let (checked, replies) = check_code_replay(
+        &mut db,
+        (&secret, &vault, &FakeVerify),
+        &key(k),
+        (&number, RIGHT, Some(&raw)),
+        (s, at(3)),
+    )
+    .await
+    .expect("replay");
+    let Checked::Verified(id, _) = checked else {
+        panic!("not verified");
+    };
+    assert_eq!(templates(&replies).first(), Some(&SAFETY_TEMPLATE));
+    let held: i64 = sqlx::query_scalar("SELECT count(*) FROM intake.emergency_event WHERE conversation_id=$1 AND warned_by='page' AND safe_at IS NULL")
+        .bind(id).fetch_one(&mut *db).await.expect("held");
+    assert_eq!(held, 1);
+    let contact = chat_contact(&mut db, &key(k))
+        .await
+        .expect("contact")
+        .expect("set");
+    let session: Uuid = sqlx::query_scalar("SELECT web_chat_session FROM intake.consent_record WHERE conversation_id=$1 AND channel='web_chat'")
+        .bind(id).fetch_one(&mut *db).await.expect("session");
+    let next = page(&mut db, (session, id, contact), "86403", 5).await;
+    assert_eq!(templates(&next), [SAFETY_TEMPLATE]);
+}
 // BLOCKED: T873 bank safety and alert-retry tests need the landed page bank and task handler APIs.
 // BLOCKED: emergency choice release through page after SAFE requires predecessor wiring.
