@@ -496,7 +496,7 @@ async fn text_turn(
 }
 
 /// INT-038, PRIV-007, D-4726: an under-13 stop deletes the session row (its contact and language).
-async fn forget_session(tx: &mut PgConnection, id: Uuid) -> Result<(), IntakeError> {
+pub(crate) async fn forget_session(tx: &mut PgConnection, id: Uuid) -> Result<(), IntakeError> {
     sqlx::query!("DELETE FROM intake.web_chat_session WHERE id = $1", id)
         .execute(tx)
         .await

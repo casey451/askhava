@@ -850,3 +850,125 @@ pub(crate) async fn picture_request(
     .map_err(|_| IntakeError::Database)?;
     Ok(row.map(|r| (r.conversation_id, r.answered_at.to_jiff())))
 }
+
+/// INT-044: reuse the photo ask without the carrier/upload instructions; T859 owns uploads.
+fn page_photo_body(about: &PhotoJob<'_>, language: Language) -> (&'static str, String) {
+    let asks = if about.spanish_on && language == Language::Es {
+        Vec::new()
+    } else {
+        photo_asks(about.trade)
+    };
+    let (id, body) = photo_body(
+        PhotoText::Ask {
+            asks: &asks,
+            link: "",
+        },
+        language,
+        about.spanish_on,
+    );
+    let body = body
+        .replace("Text the photos here, or add them on your page:  ", "")
+        .replace("Mande las fotos aquí, o súbalas en su página:  ", "");
+    (id, body)
+}
+
+/// INT-044, INT-045, INT-027: the page re-shows a question without changing its markers.
+pub(crate) async fn reshow(
+    db: &mut PgConnection,
+    session: Uuid,
+    request: (&TextIn<'_>, Uuid),
+    about: &PhotoJob<'_>,
+) -> Result<Vec<crate::handlers::PageReply>, IntakeError> {
+    let (_, id) = request;
+    let language = crate::service::request_language(db, id).await?;
+    let now = stage(db, id, about.trade).await?;
+    let (template, body) = match now {
+        Stage::Ask | Stage::Photos => page_photo_body(about, language),
+        Stage::AskLook | Stage::Look => photo_body(PhotoText::LookAsk, language, about.spanish_on),
+        Stage::AskDescribe | Stage::Describe => {
+            photo_body(PhotoText::DescribeLook, language, about.spanish_on)
+        }
+        Stage::Done => {
+            if !crate::conversation::name_address_open_for_request(db, id).await? {
+                return Ok(Vec::new());
+            }
+            let template = crate::rules::NAME_ADDRESS_TEMPLATE;
+            let body = askhava_messaging::api::render(template, language, about.spanish_on, &[])
+                .map_err(|_| IntakeError::Template)?
+                .body;
+            (template, body)
+        }
+    };
+    Ok(vec![
+        crate::handlers::page_reply(db, (id, session), (template, body)).await?,
+    ])
+}
+
+/// INT-044, INT-045: advance an open page question only for a nonblank answer.
+async fn page_photo_answer(
+    db: &mut PgConnection,
+    (msg, id): (&TextIn<'_>, Uuid),
+    about: &PhotoJob<'_>,
+    now: Stage,
+) -> Result<Stage, IntakeError> {
+    let marker = match now {
+        Stage::Photos => Some(PHOTO_DONE),
+        Stage::Look => Some(LOOK_DONE),
+        Stage::Describe => {
+            let word = crate::rules::fold(msg.inbound.words.trim());
+            if !SKIP_WORDS.contains(&word.as_str()) {
+                crate::order::keep_words(
+                    db,
+                    (id, about.job),
+                    msg.inbox_id,
+                    (msg.inbound.words, msg.received_at),
+                )
+                .await?;
+            }
+            Some(DESCRIBED)
+        }
+        _ => None,
+    };
+    if let Some(marker) = marker {
+        models::insert_plain(db, id, (marker, MARKED), msg.received_at).await?;
+        return stage(db, id, about.trade).await;
+    }
+    Ok(now)
+}
+
+/// INT-044, INT-045: page asks and skips; never show, confirm or consume stored photos.
+pub(crate) async fn page_photo_steps(
+    db: &mut PgConnection,
+    session: Uuid,
+    request: (&TextIn<'_>, Uuid),
+    about: PhotoJob<'_>,
+    hear: bool,
+) -> Result<Vec<crate::handlers::PageReply>, IntakeError> {
+    let (msg, id) = request;
+    let mut now = stage(db, id, about.trade).await?;
+    if hear && !msg.inbound.words.trim().is_empty() {
+        now = page_photo_answer(db, request, &about, now).await?;
+    }
+    if now == Stage::Done && !crate::conversation::name_address_open_for_request(db, id).await? {
+        return Ok(crate::order::ask_last_question_for_page(
+            db,
+            session,
+            request,
+            about.spanish_on,
+        )
+        .await?
+        .into_iter()
+        .collect());
+    }
+    let replies = reshow(db, session, request, &about).await?;
+    let marker = match now {
+        Stage::Ask => Some(PHOTO_ASKED),
+        Stage::AskLook => Some(LOOK_ASKED),
+        Stage::AskDescribe => Some(DESCRIBE_ASKED),
+        _ => None,
+    };
+    if let Some(marker) = marker.filter(|_| !replies.is_empty()) {
+        models::insert_plain(db, id, (marker, MARKED), msg.received_at).await?;
+    }
+    Ok(replies)
+}

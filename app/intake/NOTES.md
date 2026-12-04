@@ -483,3 +483,6 @@
 - [INT-027 INT-043 TXT-034] (task 874) D-6511: `ask_last_question_for_page` and `ask_name_address_for_page` share `ask_last_with` / `ask_name_address_with` with the text steps over `routing::Sink`; one `NAME_ADDRESS_ASKED` marker on every ask, once per request via `due_to_ask`; `PageReply`, no outbox row: `tests/integration/tests/web_last_question.rs`.
 - [INT-038 PRIV-007] (task 874) D-6512, D-6464: `stop_if_under_18_for_page` shares `stop_with` (lock, close, cancels, under-13 purge, audit) with the text stop; it first checks the verified page session and the request's contact under the homeowner lock, else `UnknownRequest` with nothing changed.
 - [INT-038] (never 75) The page age stop changes nothing for another session or contact and queues no outbox row: `web_last_question.rs` (`child_stop_refuses_wrong_session_or_contact`).
+
+- [INT-043 INT-030 INT-006 INT-033 INT-039] (task 858) The authenticated `web_dispatch` runs the shared timing and question walker after coverage; page sinks do not queue homeowner SMS.
+- [INT-004 INT-005 INT-038 INT-044 INT-045 INT-027] (task 858) Page holds prefix the warning; the age stop and session forget are atomic. Page photo/design asks mark only successful replies and do not consume stored photos. `page_turn.<message-id>` markers re-show the open question without storing a reply.

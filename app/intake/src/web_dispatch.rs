@@ -1,6 +1,6 @@
 //! Web dispatch after the Verify code (INT-043, INT-022, INT-016, INT-017, TXT-034; D-5848, D-6091).
 //! [`web_dispatch`] runs a verified page turn through `order_dispatch`'s page sink, from the ZIP
-//! and area check to the coverage line; every reply is a `PageReply`, never an outbox row.
+//! and area check through the remaining intake questions; every reply is a `PageReply`, never an outbox row.
 //! [`replay`] reads the pre-code description on a fresh open, inside the opening transaction:
 //! the 911 list (INT-002) and INT-038 before anything is kept, the vault scrub in a savepoint
 //! (PRIV-008), then the first-message steps; the server never keeps the pre-code words (D-4292).
@@ -9,7 +9,7 @@ use crate::handlers::{PageReply, page_reply};
 use crate::models::{self, IntakeError};
 use crate::order_dispatch::{first_for_page, page_steps};
 use crate::rules::{AgeStop, Inbound, SAFETY_TEMPLATE, Settings, age_stop, wanted_language};
-use crate::service::TextIn;
+use crate::service::{Asked, Screened, TextIn, request_language, screen_for_page};
 use crate::web_chat::ChatError;
 use askhava_messaging::api::{Language, render};
 use askhava_privacy::api::{InboundWords, Vault, VaultError, read_inbound_for};
@@ -27,7 +27,7 @@ pub struct WebTurn {
     pub replies: Vec<PageReply>,
 }
 
-/// Run the shared ZIP and trade steps for the verified page.
+/// INT-043: run the shared ZIP, trade and subsequent question steps for the verified page.
 ///
 /// # Errors
 /// Rejects another session, contact or closed request, or a failed intake step.
@@ -38,25 +38,144 @@ pub async fn web_dispatch(
     settings: Settings,
 ) -> Result<WebTurn, IntakeError> {
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
-    if !models::lock_conversation(&mut tx, conversation).await? {
-        return Err(IntakeError::UnknownRequest);
-    }
-    // The web request check alone (D-6038): this session's web request with no `sms` record.
-    page_reply(
-        &mut tx,
-        (conversation, session),
-        (WEB_DESCRIBE_AGAIN_TEMPLATE, String::new()),
-    )
-    .await?;
-    if models::recipient(&mut tx, conversation).await?.map(|r| r.0) != Some(msg.contact) {
-        return Err(IntakeError::UnknownRequest);
-    }
-    let replies = page_steps(&mut tx, session, (msg, conversation), settings).await?;
+    lock_page_turn(&mut tx, (session, conversation), msg.contact).await?;
+    let replies = dispatch_steps(&mut tx, session, (msg, conversation), settings).await?;
     tx.commit().await.map_err(|_| IntakeError::Database)?;
     Ok(WebTurn {
         conversation,
         replies,
     })
+}
+
+/// Authorize a page turn under the homeowner-then-request lock order (PRIV-007).
+pub(crate) async fn lock_page_turn(
+    db: &mut PgConnection,
+    (session, conversation): (Uuid, Uuid),
+    contact: Uuid,
+) -> Result<(), IntakeError> {
+    let Some((homeowner, true)) = models::conversation_state(db, conversation).await? else {
+        return Err(IntakeError::UnknownRequest);
+    };
+    models::lock_homeowner(db, homeowner).await?;
+    if !models::lock_conversation(db, conversation).await? {
+        return Err(IntakeError::UnknownRequest);
+    }
+    page_reply(
+        db,
+        (conversation, session),
+        (WEB_DESCRIBE_AGAIN_TEMPLATE, String::new()),
+    )
+    .await?;
+    if models::recipient(db, conversation).await?.map(|r| r.0) != Some(contact) {
+        return Err(IntakeError::UnknownRequest);
+    }
+    Ok(())
+}
+
+/// INT-043, D-6091: a durable marker per applied message, not a stored reply.
+fn turn_marker(message: Uuid) -> String {
+    format!("page_turn.{}", message.simple())
+}
+
+/// INT-043: identify retries, including older applied messages, before interpreting words.
+async fn applied(
+    db: &mut PgConnection,
+    conversation: Uuid,
+    message: Uuid,
+) -> Result<bool, IntakeError> {
+    Ok(
+        models::latest_answer(db, conversation, &turn_marker(message))
+            .await?
+            .is_some(),
+    )
+}
+
+/// INT-004, INT-005: prefix all replies while the page warning awaits SAFE.
+pub(crate) async fn finish(
+    db: &mut PgConnection,
+    ids: (Uuid, Uuid),
+    mut replies: Vec<PageReply>,
+    settings: Settings,
+) -> Result<Vec<PageReply>, IntakeError> {
+    if models::page_warned(db, ids.0).await?
+        && !replies
+            .first()
+            .is_some_and(|r| r.template == SAFETY_TEMPLATE)
+    {
+        let language = request_language(db, ids.0).await?;
+        let body = render(
+            SAFETY_TEMPLATE,
+            language,
+            settings.spanish_conversations_on,
+            &[],
+        )
+        .map_err(|_| IntakeError::Template)?
+        .body;
+        replies.insert(0, page_reply(db, ids, (SAFETY_TEMPLATE, body)).await?);
+    }
+    Ok(replies)
+}
+
+/// D-6091: render the current question in a rolled-back savepoint, never apply the retry.
+async fn retry_page(
+    db: &mut PgConnection,
+    session: Uuid,
+    request: (&TextIn<'_>, Uuid),
+    settings: Settings,
+) -> Result<Vec<PageReply>, IntakeError> {
+    let mut sp = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let again = page_steps(&mut sp, session, request, settings, true).await;
+    sp.rollback().await.map_err(|_| IntakeError::Database)?;
+    finish(db, (request.1, session), again?, settings).await
+}
+
+/// INT-043, INT-038: a turn's screening, answer and page markers commit together.
+async fn dispatch_steps(
+    db: &mut PgConnection,
+    session: Uuid,
+    request: (&TextIn<'_>, Uuid),
+    settings: Settings,
+) -> Result<Vec<PageReply>, IntakeError> {
+    let (msg, id) = request;
+    if applied(db, id, msg.inbox_id).await? {
+        return retry_page(db, session, request, settings).await;
+    }
+    let screen = screen_for_page(db, (session, id), (msg, Asked::Other), settings).await?;
+    let (screened, mut replies) = (screen.screened, screen.replies);
+    if age_stop(msg.inbound.words).is_some() {
+        replies = finish(db, (id, session), replies, settings).await?;
+        if let Some((stop, page)) = crate::conversation::stop_if_under_18_for_page(
+            db,
+            session,
+            msg,
+            id,
+            settings.spanish_conversations_on,
+        )
+        .await?
+        {
+            if stop == AgeStop::Under13 {
+                crate::web_chat::forget_session(db, session).await?;
+            }
+            replies.extend(page);
+            return Ok(replies);
+        }
+    }
+    if !matches!(screened, Screened::Matched(_) | Screened::BeepAsked)
+        && !models::release_state(db, id).await?.waiting_safe
+    {
+        replies
+            .extend(page_steps(db, session, request, settings, screened == Screened::Safe).await?);
+    }
+    if models::lock_conversation(db, id).await? {
+        models::insert_answer(
+            db,
+            (id, msg.inbox_id),
+            (&turn_marker(msg.inbox_id), "yes"),
+            msg.received_at,
+        )
+        .await?;
+    }
+    finish(db, (id, session), replies, settings).await
 }
 
 pub(crate) enum Replay {
@@ -70,7 +189,7 @@ const NO_WORDS: InboundWords<'static> = InboundWords {
     start: &[],
 };
 
-/// The outer opening transaction owns all writes, including the vault scrub.
+/// INT-002, INT-038, PRIV-008: the outer opening transaction owns all writes, including the vault scrub.
 pub(crate) async fn replay(
     tx: &mut PgConnection,
     (vault, session, contact): (&Vault, Uuid, Uuid),
@@ -80,7 +199,14 @@ pub(crate) async fn replay(
 ) -> Result<Replay, ChatError> {
     let ids = (conversation, session);
     if matches!(check(raw, false), Check::Match(_)) {
-        return reply(tx, ids, SAFETY_TEMPLATE, raw, settings).await;
+        return replay_safety(
+            tx,
+            session,
+            (contact, conversation, first),
+            (raw, now),
+            settings,
+        )
+        .await;
     }
     if raw.trim().is_empty() {
         return reply(tx, ids, WEB_DESCRIBE_AGAIN_TEMPLATE, raw, settings).await;
@@ -95,20 +221,42 @@ pub(crate) async fn replay(
         sp.rollback().await.map_err(|_| IntakeError::Database)?;
         return Ok(Replay::Age(stop));
     }
-    let stop = if matches!(check(&words, false), Check::Match(_)) {
-        Some(SAFETY_TEMPLATE)
-    } else if words.trim().is_empty() {
-        Some(WEB_DESCRIBE_AGAIN_TEMPLATE)
-    } else {
-        None
-    };
-    if let Some(template) = stop {
+    let safety = matches!(check(&words, false), Check::Match(_));
+    if safety || words.trim().is_empty() {
         sp.rollback().await.map_err(|_| IntakeError::Database)?;
-        return reply(tx, ids, template, raw, settings).await;
+        if safety {
+            return replay_safety(
+                tx,
+                session,
+                (contact, conversation, first),
+                (&words, now),
+                settings,
+            )
+            .await;
+        }
+        return reply(tx, ids, WEB_DESCRIBE_AGAIN_TEMPLATE, raw, settings).await;
     }
     sp.commit().await.map_err(|_| IntakeError::Database)?;
+    replay_first(
+        tx,
+        session,
+        (contact, conversation, first),
+        (&words, now),
+        settings,
+    )
+    .await
+}
+
+/// INT-043, PRIV-008: dispatch only the scrubbed, age-checked description.
+async fn replay_first(
+    tx: &mut PgConnection,
+    session: Uuid,
+    (contact, conversation, first): (Uuid, Uuid, Uuid),
+    (words, now): (&str, Timestamp),
+    settings: Settings,
+) -> Result<Replay, ChatError> {
     let inbound = Inbound {
-        words: &words,
+        words,
         opt_out: false,
         help: false,
         emergency: false,
@@ -151,4 +299,33 @@ async fn reply(
     Ok(Replay::Page(vec![
         page_reply(tx, ids, (template, body)).await?,
     ]))
+}
+
+/// INT-004, PRIV-008: record a replay warning without retaining the raw description.
+async fn replay_safety(
+    tx: &mut PgConnection,
+    session: Uuid,
+    (contact, id, first): (Uuid, Uuid, Uuid),
+    (words, now): (&str, Timestamp),
+    settings: Settings,
+) -> Result<Replay, ChatError> {
+    let inbound = Inbound {
+        words,
+        opt_out: false,
+        help: false,
+        emergency: false,
+        ai_spanish: None,
+    };
+    let msg = TextIn {
+        inbox_id: first,
+        contact,
+        inbound,
+        received_at: now,
+    };
+    let replies = screen_for_page(tx, (session, id), (&msg, Asked::Other), settings)
+        .await?
+        .replies;
+    Ok(Replay::Page(
+        finish(tx, (id, session), replies, settings).await?,
+    ))
 }
