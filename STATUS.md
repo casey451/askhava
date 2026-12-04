@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-04T07:22:18Z by runner 7d72cc6e8b6e (actions).
+Updated 2026-12-04T07:22:29Z by runner 7d72cc6e8b6e (actions).
 
-**Building: T899 in progress since 06:22Z; 776 of 926 done; week 4% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T875 in progress since 06:54Z; 776 of 926 done; week 4% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 776 of 926 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T899 claimed 06:22Z, lease until 10:15Z; lane 2: T875 claimed 06:54Z, lease until 10:21Z; lane 3: T996 claimed 07:04Z, lease until 10:16Z
+- **Lane:** lane 2: T875 claimed 06:54Z, lease until 10:21Z; lane 3: T996 claimed 07:04Z, lease until 10:16Z
 - **Week:** 4% used, 183.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 07:22Z, 0 min before this update
 - **Keeper:** last ran 06:21Z, next wake 06:41Z
@@ -19,8 +19,9 @@ Updated 2026-12-04T07:22:18Z by runner 7d72cc6e8b6e (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T899 | intake: an age stop holds even when the request already clos | MERGE_PENDING | 4 | 59 min | 07:21Z | review_missing on 4905a37c120b (D-3728): not proven reviewed or worker-made / (b) 7f6c989b27a1 T899: D-6540 describes TD |
 | T859 | intake and site: photo upload on the chat page for a web req | done | 2 | 52 min | 06:18Z | Budget stop during the smoke-red fix round. Head 56da7ffe83 on claude/task/T859-web-photo-upload. Reviewer approved 320f |
-| T899 | intake: an age stop holds even when the request already clos | BLOCKED | 3 | 76 min | 06:02Z | review_missing on 4905a37c120b (D-3728): not proven reviewed or worker-made / (b) 7f6c989b27a1 T899: D-6540 describes TD |
+| T899 | intake: an age stop holds even when the request already clos | BLOCKED | 3 | 76 min | 06:02Z |  |
 | T899 | intake: an age stop holds even when the request already clos | QUEUED | 2 | 65 min | 04:33Z |  |
 | T859 | intake and site: photo upload on the chat page for a web req | BLOCKED | 1 | 88 min | 04:26Z |  |
 | T899 | intake: an age stop holds even when the request already clos | BLOCKED | 1 | 7 min | 03:05Z |  |
@@ -82,9 +83,9 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T899 (lease until 2026-12-04T10:15:08Z)
+- nothing
 - lane 2: T875 (lease until 2026-12-04T10:21:29Z)
 - lane 3: T996 (lease until 2026-12-04T10:16:31Z)
 
 ## Last usage reading
-- {"task": "T859", "at": "2026-12-04T06:18:13Z", "cache_read_input_tokens": 1684699, "input_tokens": 82, "cache_creation_input_tokens": 88486, "output_tokens": 15077}
+- {"task": "T899", "at": "2026-12-04T07:21:32Z", "cache_creation_input_tokens": 118038, "input_tokens": 65, "cache_read_input_tokens": 1625588, "output_tokens": 13493}
