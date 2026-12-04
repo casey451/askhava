@@ -127646,7 +127646,7 @@
     "T656",
     "T990"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 1,
    "slug": "web-photo-upload",
    "type": "build",
@@ -127691,8 +127691,8 @@
      "note": "budget stop after smoke-fix worker; done: 6 SQL reads fixed, 3 fixture writes remain; next: hand in over_budget; tests: architecture_migrations red 3 hits; turns: 6"
     }
    ],
-   "reason": "over budget: Budget stop during the smoke-red fix round. Head 56da7ffe83 on claude/task/T859-web-photo-upload. Reviewer approved 320f0ded48 (intake side); runner smoke red there: architecture_migrations td_sec_10 rejects non-macro SQL in app/server/tests/web_chat_photos.rs. Fix round converted 6 reads to the query_scalar! helper value() (web_chat_photos 11/11 pass, fmt and clippy -p askhava-server clean); 3 fixture writes remain red: web_chat_photos.rs:395 INSERT intake.conversation (closed SMS request), :397 INSERT intake.consent_record, :479 INSERT businesses.signup in fixture_business. Query macros nami; split the task or fix the plan, then run `python3 -m runner --requeue T859 --plan-fix D-### --reason \"...\"` (D-6028)",
-   "last_failure": "Budget stop during the smoke-red fix round. Head 56da7ffe83 on claude/task/T859-web-photo-upload. Reviewer approved 320f0ded48 (intake side); runner smoke red there: architecture_migrations td_sec_10 rejects non-macro SQL in app/server/tests/web_chat_photos.rs. Fix round converted 6 reads to the query_scalar! helper value() (web_chat_photos 11/11 pass, fmt and clippy -p askhava-server clean); 3 fixture writes remain red: web_chat_photos.rs:395 INSERT intake.conversation (closed SMS request), :397 INSERT intake.consent_record, :479 INSERT businesses.signup in fixture_business. Query macros naming another module's schema are also rejected (15 hits), query_to_xml is read-only, no public fixture API exists. Options: move carrier_picture_never_borrows_sms and the four page-upload tests into the owned tests/integration/tests/picture_text_delete.rs (raw SQL allowed there), or rebuild the fixtures from public APIs (receive_text, close, sign_up). prehandin.sh not run on 56da7ffe83. The new head needs a new reviewer.; the last pre-hand-in gate before it: runner smoke red on 320f0ded48c7 (bash scripts/smoke.sh, D-3530):\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.88s\n\n     Running tests/architecture_migrations.rs (/home/runner/work/askhava/askhava/target/smoke/debug/deps/architecture_migrations-eb8b61c62253fa9c)\n\nrunning 7 tests\ntest td_sec_10_clean_plant_passes ... ok\ntest td_sec_10_missing_migrations_folder_fails ... ok\ntest td_sec_10_cross_schema_calls_are_exactly_the_listed_ones ... ok\ntest td_sec_36_dynamic_sql_is_a_finding_unless_allow_listed ... ok\ntest td_sec_10_planted_violations_fail ... ok\ntest td_sec_35_core_default_revoke_exception_is_narrow ... ok\ntest td_sec_10_migrations_and_sql_obey_the_rules ... FAILED\n\nfailures:\n\n---- td_sec_10_migrations_and_sql_obey_the_rules stdout ----\n\nthread 'td_sec_10_migrations_and_sql_obey_the_rules' (187886) panicked at tests/integration/tests/architecture_migrations.rs:791:5:\nassertion `left == right` failed\n  left: [\"app/server/tests/web_chat_photos.rs: SQL outside the query macros: `query_scalar`\", \"app/server/tests/web_chat_photos.rs: SQL outside the query macros: `query_scalar`\", \"app/server/tests/web\n right: []\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    td_sec_10_migrations_and_sql_obey_the_rules\n\ntest result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.73s\n\nerror: test failed, to rerun pass `-p askhava-integration --test architecture_migrations`",
+   "reason": null,
+   "last_failure": "Budget stop during the smoke-red fix round. Head 56da7ffe83 on claude/task/T859-web-photo-upload. Reviewer approved 320f0ded48 (intake side); runner smoke red there: architecture_migrations td_sec_10 rejects non-macro SQL in app/server/tests/web_chat_photos.rs. Fix round converted 6 reads to the query_scalar! helper value() (web_chat_photos 11/11 pass, fmt and clippy -p askhava-server clean); 3 fixture writes remain red: web_chat_photos.rs:395 INSERT intake.conversation (closed SMS request), :397 INSERT intake.consent_record, :479 INSERT businesses.signup in fixture_business. Query macros naming another module's schema are also rejected (15 hits), query_to_xml is read-only, no public fixture API exists. Options: move carrier_picture_never_borrows_sms and the four page-upload tests into the owned tests/integration/tests/picture_text_delete.rs (raw SQL allowed there), or rebuild the fixtures from public APIs (receive_text, close, sign_up). prehandin.sh not run on 56da7ffe83. The new head needs a new reviewer.; the last pre-hand-in gate before it: runner smoke red on 320f0ded48c7 (bash scripts/smoke.sh, D-3530):\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.88s\n\n     Running tests/architecture_migrations.rs (/home/runner/work/askhava/askhava/target/smoke/debug/deps/architecture_migrations-eb8b61c62253fa9c)\n\nrunning 7 tests\ntest td_sec_10_clean_plant_passes ... ok\ntest td_sec_10_missing_migrations_folder_fails ... ok\ntest td_sec_10_cross_schema_calls_are_exactly_the_listed_ones ... ok\ntest td_sec_36_dynamic_sql_is_a_finding_unless_allow_listed ... ok\ntest td_sec_10_planted_violations_fail ... ok\ntest td_sec_35_core_default_revoke_exception_is_narrow ... ok\ntest td_sec_10_migrations_and_sql_obey_the_rules ... FAILED\n\nfailures:\n\n---- td_sec_10_migrations_and_sql_obey_the_rules stdout ----\n\nthread 'td_sec_10_migrations_and_sql_obey_the_rules' (187886) panicked at tests/integration/tests/architecture_migrations.rs:791:5:\nassertion `left == right` failed\n  left: [\"app/server/tests/web_chat_photos.rs: SQL outside the query macros: `query_scalar`\", \"app/server/tests/web_chat_photos.rs: SQL outside the query macros: `query_scalar`\", \"app/server/tests/web\n right: []\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    td_sec_10_migrations_and_sql_obey_the_rules\n\ntest result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.73s\n\nerror: test failed, to rerun pass `-p askhava-integration --test architecture_migrations`\nre-queued after plan fix D-6551: TD-SEC-10 plan gap fixed by D-6551 (#1775): page-photo tests move to tests/integration/tests/web_chat_photos.rs",
    "history": [
     {
      "attempt": 1,
@@ -127725,7 +127725,22 @@
     "attempt": 1,
     "kind": "blocked",
     "at": "2026-12-04T04:27:00Z"
-   }
+   },
+   "requeues": [
+    {
+     "at": "2026-12-04T05:17:51Z",
+     "reason": "TD-SEC-10 plan gap fixed by D-6551 (#1775): page-photo tests move to tests/integration/tests/web_chat_photos.rs",
+     "by": "manual-e959b490075b",
+     "was": "over budget: Budget stop during the smoke-red fix round. Head 56da7ffe83 on claude/task/T859-web-photo-upload. Reviewer approved 320f0ded48 (intake side); runner smoke red there: architecture_migrations td_sec_10 rejects non-macro SQL in app/server/tests/web_chat_photos.rs. Fix round converted 6 reads to the query_scalar! helper value() (web_chat_photos 11/11 pass, fmt and clippy -p askhava-server clean); 3 fixture writes remain red: web_chat_photos.rs:395 INSERT intake.conversation (closed SMS request), :397 INSERT intake.consent_record, :479 INSERT businesses.signup in fixture_business. Query macros nami; split the task or fix the plan, then run `python3 -m runner --requeue T859 --plan-fix D-### --reason \"...\"` (D-6028)",
+     "attempts": 1,
+     "plan_fix": "D-6551",
+     "plan_since": "2026-12-04T02:58:11Z",
+     "plan_base": "1ce61fd419e5af27d45f06476d60c8db17b86bba",
+     "plan_head": "08293ea930a2914d1ebb51e44242a5e933652a23",
+     "plan_then": "36754b94c555ff6cb59b1a996969486031f3b5607a77b8a2c15565ed627773d8",
+     "plan_now": "257bf336c19221ae4bde5675da08cc511c4ea9591ce38df0bdd3e5e85711e2f6"
+    }
+   ]
   },
   {
    "id": "T860",
@@ -152930,7 +152945,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T05:16:52Z",
+ "updated_at": "2026-12-04T05:17:51Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -153028,8 +153043,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "5382450f69e7dcb0087580c0e88f9bfedbfd6f75",
- "starter": "actions",
+ "runner_sha": "08293ea930a2914d1ebb51e44242a5e933652a23",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "eb22ae08945de803536ad57a093921a2df46157d",
