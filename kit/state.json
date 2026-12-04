@@ -118673,7 +118673,8 @@
     "T866",
     "T878",
     "T824",
-    "T990"
+    "T990",
+    "T997"
    ],
    "status": "QUEUED",
    "attempts": 1,
@@ -127496,7 +127497,8 @@
     "T723",
     "T718",
     "T877",
-    "T990"
+    "T990",
+    "T997"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -140511,7 +140513,8 @@
     "T949",
     "T975",
     "T976",
-    "T977"
+    "T977",
+    "T997"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -141858,7 +141861,8 @@
     "T901",
     "T957",
     "T127",
-    "T860"
+    "T860",
+    "T997"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -141896,7 +141900,8 @@
     "T860",
     "T901",
     "T975",
-    "T127"
+    "T127",
+    "T997"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -141944,7 +141949,8 @@
     "T976",
     "T478",
     "T127",
-    "T980"
+    "T980",
+    "T997"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -142870,6 +142876,34 @@
     "app/server/tests/homeowner_portal_route.rs",
     "docs/decisions.md"
    ]
+  },
+  {
+   "id": "T996",
+   "deps": [
+    "T859",
+    "T858",
+    "T783",
+    "T831",
+    "T609",
+    "T656",
+    "T990"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "web-photo-upload-route",
+   "type": "harness",
+   "stage": "5"
+  },
+  {
+   "id": "T997",
+   "deps": [
+    "T996"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "web-photo-upload-vectors",
+   "type": "harness",
+   "stage": "5"
   }
  ],
  "owner_waits": [],
@@ -152515,7 +152549,7 @@
    }
   }
  },
- "updated_at": "2026-12-03T23:52:13Z",
+ "updated_at": "2026-12-04T00:26:13Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
