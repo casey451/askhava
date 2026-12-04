@@ -51421,6 +51421,80 @@
    "acceptance": "Both new test files pass (the site one with no database, the businesses one against PostgreSQL); the home page with no texting value is byte-for-byte what `main` renders; with a value the number and the consent line appear together and the line matches `docs/copy/site-copy.md:23` word for word; the Spanish home page with no texting value is byte-for-byte what `main` renders, and with one shows the number and its Spanish line together; `tests/docs/test_required_lines.py` passes unchanged; T161's site-copy test passes; `check_copy.py`, `check_ai_smell.py` and `Ally` pass."
   },
   {
+   "id": "T993",
+   "slug": "picture-text-fetch-boundary",
+   "title": "privacy and intake: carrier picture text fetches, then revalidates the exact request under the final write lock before storing (D-6325 L10)",
+   "goal": "Plan change D-6471 (D-6464 ruling 4, Fable; IMPL-R's T859 pre-draft, `docs/handoff/drafts/IMPL-R/NOTES-R1-T859.md.txt`, found the seam missing). Today `privacy::api` `take_picture_text` (`app/privacy/src/media_fetch.rs`) fetches the carrier media, stores it through `take_upload` and then deletes it at the provider in one call, and `PictureSource` (`app/intake/src/picture_text.rs`) exposes only that combined `take` and `discard`, so the picture-text worker cannot revalidate the original request after the fetch and before the photo is attached: a request closed or made ineligible while the fetch is outstanding still gets the photo stored. Split it: a privacy-owned fetch-and-prepare stage that returns the cleaned photo with the existing media-state classification, then a separate attach-and-cleanup stage; the original `take_picture_text` stays as a wrapper for unaffected callers. The worker fetches outside any database lock, then, under the final write lock, re-reads the original inbox row, request, job and strict `sms_consented` (CON-021, INT-044) and only then stores the photo; a closed, changed or ineligible request stores nothing, advances no step and queues no success notice on that request or any other, and the media is discarded at the provider. Provider deletion still happens only after durable storage and stays idempotent (SEC-041, PRIV-014). Never hold a database lock across the network fetch. The shared composition in `app/server/src/lib.rs` (a shared path) moves to the split. The two existing integration source fixtures (`tests/integration/tests/intake_order_photos.rs`, `tests/integration/tests/picture_text_delete.rs`) implement the trait: adapt their setup only (every case, assertion and expected value unchanged, D-6440); that is why this task is `harness` (validate_tasks: only a harness task changes an earlier task's tests/ file). Tests in the new `tests/integration/tests/picture_text_fetch_boundary.rs`. Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md` files, `docs/architecture.md` and `docs/decisions.md`. D-6526: the `sms` consent row in `picture_text_delete.rs`'s fixture is already added by T859.",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": "privacy",
+   "deps": [
+    "T859",
+    "T675",
+    "T868",
+    "T783"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "compliance",
+    "security"
+   ],
+   "owns": [
+    "app/privacy/src/media_fetch.rs",
+    "app/intake/src/picture_text.rs",
+    "tests/integration/tests/intake_order_photos.rs",
+    "tests/integration/tests/picture_text_delete.rs",
+    "tests/integration/tests/picture_text_fetch_boundary.rs"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/architecture/02-intake.md",
+    "docs/architecture/08-contact-vault.md",
+    "docs/code-docs.md",
+    "docs/spec/intake.md",
+    "docs/spec/consent.md",
+    "docs/spec/security.md",
+    "docs/handoff/drafts/IMPL-R/NOTES-R1-T859.md.txt",
+    "docs/handoff/drafts/PF-NEXT8L/PF-NEXT8L-review.md",
+    "docs/spec/privacy.md"
+   ],
+   "requirements": [
+    "INT-044",
+    "CON-021",
+    "SEC-041",
+    "PRIV-014"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-6325",
+    "D-6464",
+    "D-6471",
+    "D-6440",
+    "D-6517",
+    "D-6526",
+    "D-6550",
+    "D-6575"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 5,
+    "lines": 600,
+    "context_pct": 31
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T993-picture-text-fetch-boundary",
+   "prompt": "kit/prompts/T993.md",
+   "acceptance": "In `picture_text_fetch_boundary.rs`, with a real-source fixture that pauses deterministically after the fetch (a barrier, never a sleep): queue media for request A, then close A or change its eligible request or channel before processing resumes, and prove no stored photo row or object, no step advance and no success notice on A or on any other request B, and the media discarded at the provider; the positive own-SMS case still stores the photo and then deletes it at the provider; a provider-delete failure after storage keeps today's retry; the existing `intake_order_photos` and `picture_text_delete` cases pass with only their setup adapted; every other existing test passes unchanged; no database lock is held across the fetch; two Opus review rounds. D-6517: an UNTESTED implementation draft written ahead (ChatGPT IMPL-S2): `docs/handoff/drafts/IMPL-S/S2/T993.patch.txt` (notes `NOTES-S2.md.txt`); never run here, and its STOP and purge barrier tests are still missing (add them; trimming privacy tests to fit is refused); the goal and acceptance win over it; a starting point, not proof. D-6550: `docs/handoff/drafts/IMPL-Z2/T993-as-run.patch.txt` (ChatGPT's IMPL-Z2 plus one missing import; verified on the T874 + T858 + T859 + T875 + T723 drafts: `picture_text_fetch_boundary` 20/20, `picture_text_delete` 6/6, `intake_order_photos` 13/13, photo suites 119/119, `web_chat_photos` 23/23 unchanged, privacy 87, intake 900; `docs/handoff/drafts/IMPL-Z2/run-results.md`) is this task's verified draft; about 647 owned lines before rustfmt vs 600: trim implementation overhead, never tests; fix the test's `unnecessary clone` lint. D-6575 (Fable): the `intake.intake_answer` update in `app/intake/src/picture_text.rs` is a static `sqlx::query!` (intake-local, no allow-list entry; the function form is a TD-SEC-10 finding even intake-local), with its `.sqlx/` metadata from `cargo sqlx prepare` committed (generated entries are not budgeted files; never hand-written). `picture_text_fetch_boundary` (all tests, including `own_sms_stores_before_delete` and `stop_during_fetch`, which failed only under attempt 1's coverage build) passes 20 of 20 consecutive runs under the instrumented coverage build as well as the plain build; ordering comes from explicit barriers or locks, never sleeps or timeouts; no assertion weakened. If attempt 1's `security_event_cap` failure reproduces on main without this diff, report it as a `PLAN GAP:` with file:line; otherwise fix it in owned code."
+  },
+  {
    "id": "T718",
    "slug": "intake-order-second-job-steps",
    "title": "intake: the dispatcher's steps 8 to 12 for a request's second job: its trade questions, photos and card, after the first job's",
@@ -66279,80 +66353,6 @@
    "branch": "claude/task/T972-cleanup-server",
    "prompt": "kit/prompts/T972.md",
    "acceptance": "Task report records scoped scan outputs, every changed or retained group and reason, exact tests/results, unresolved findings and file/line budget; no test changes. No stage-proof claim.  For security route duplicates (sign-in/session/link-token/CSRF) preserve each actor, binding and response; document exact guarding tests. Do not coalesce merely identical-looking methods. Close or explicitly block all outstanding cross-shard groups; a remaining finding is not a pass. Never SKIP; server-member groups must close or block for an exact predecessor. Removing an unused dependency is reported, not done (neither task owns `Cargo.lock`)."
-  },
-  {
-   "id": "T993",
-   "slug": "picture-text-fetch-boundary",
-   "title": "privacy and intake: carrier picture text fetches, then revalidates the exact request under the final write lock before storing (D-6325 L10)",
-   "goal": "Plan change D-6471 (D-6464 ruling 4, Fable; IMPL-R's T859 pre-draft, `docs/handoff/drafts/IMPL-R/NOTES-R1-T859.md.txt`, found the seam missing). Today `privacy::api` `take_picture_text` (`app/privacy/src/media_fetch.rs`) fetches the carrier media, stores it through `take_upload` and then deletes it at the provider in one call, and `PictureSource` (`app/intake/src/picture_text.rs`) exposes only that combined `take` and `discard`, so the picture-text worker cannot revalidate the original request after the fetch and before the photo is attached: a request closed or made ineligible while the fetch is outstanding still gets the photo stored. Split it: a privacy-owned fetch-and-prepare stage that returns the cleaned photo with the existing media-state classification, then a separate attach-and-cleanup stage; the original `take_picture_text` stays as a wrapper for unaffected callers. The worker fetches outside any database lock, then, under the final write lock, re-reads the original inbox row, request, job and strict `sms_consented` (CON-021, INT-044) and only then stores the photo; a closed, changed or ineligible request stores nothing, advances no step and queues no success notice on that request or any other, and the media is discarded at the provider. Provider deletion still happens only after durable storage and stays idempotent (SEC-041, PRIV-014). Never hold a database lock across the network fetch. The shared composition in `app/server/src/lib.rs` (a shared path) moves to the split. The two existing integration source fixtures (`tests/integration/tests/intake_order_photos.rs`, `tests/integration/tests/picture_text_delete.rs`) implement the trait: adapt their setup only (every case, assertion and expected value unchanged, D-6440); that is why this task is `harness` (validate_tasks: only a harness task changes an earlier task's tests/ file). Tests in the new `tests/integration/tests/picture_text_fetch_boundary.rs`. Fake data only; no real vendor or number. Never weaken or edit a test you do not own; a needed change to an unowned file is a `PLAN GAP:` with file:line. Update the crate `CLAUDE.md` files, `docs/architecture.md` and `docs/decisions.md`. D-6526: the `sms` consent row in `picture_text_delete.rs`'s fixture is already added by T859.",
-   "type": "harness",
-   "phase": 1,
-   "stage": "5",
-   "module": "privacy",
-   "deps": [
-    "T859",
-    "T675",
-    "T868",
-    "T783"
-   ],
-   "model": "claude-opus-5-5",
-   "effort": "high",
-   "reviewer_model": "claude-opus-5-5",
-   "review_areas": [
-    "privacy",
-    "compliance",
-    "security"
-   ],
-   "owns": [
-    "app/privacy/src/media_fetch.rs",
-    "app/intake/src/picture_text.rs",
-    "tests/integration/tests/intake_order_photos.rs",
-    "tests/integration/tests/picture_text_delete.rs",
-    "tests/integration/tests/picture_text_fetch_boundary.rs"
-   ],
-   "reads": [
-    "docs/architecture.md",
-    "docs/architecture/02-intake.md",
-    "docs/architecture/08-contact-vault.md",
-    "docs/code-docs.md",
-    "docs/spec/intake.md",
-    "docs/spec/consent.md",
-    "docs/spec/security.md",
-    "docs/handoff/drafts/IMPL-R/NOTES-R1-T859.md.txt",
-    "docs/handoff/drafts/PF-NEXT8L/PF-NEXT8L-review.md",
-    "docs/spec/privacy.md"
-   ],
-   "requirements": [
-    "INT-044",
-    "CON-021",
-    "SEC-041",
-    "PRIV-014"
-   ],
-   "tests": [],
-   "decisions": [
-    "D-6325",
-    "D-6464",
-    "D-6471",
-    "D-6440",
-    "D-6517",
-    "D-6526",
-    "D-6550",
-    "D-6575"
-   ],
-   "cites": [],
-   "budget": {
-    "files": 5,
-    "lines": 600,
-    "context_pct": 31
-   },
-   "checks": [
-    "Ci",
-    "Twin",
-    "Ally"
-   ],
-   "branch": "claude/task/T993-picture-text-fetch-boundary",
-   "prompt": "kit/prompts/T993.md",
-   "acceptance": "In `picture_text_fetch_boundary.rs`, with a real-source fixture that pauses deterministically after the fetch (a barrier, never a sleep): queue media for request A, then close A or change its eligible request or channel before processing resumes, and prove no stored photo row or object, no step advance and no success notice on A or on any other request B, and the media discarded at the provider; the positive own-SMS case still stores the photo and then deletes it at the provider; a provider-delete failure after storage keeps today's retry; the existing `intake_order_photos` and `picture_text_delete` cases pass with only their setup adapted; every other existing test passes unchanged; no database lock is held across the fetch; two Opus review rounds. D-6517: an UNTESTED implementation draft written ahead (ChatGPT IMPL-S2): `docs/handoff/drafts/IMPL-S/S2/T993.patch.txt` (notes `NOTES-S2.md.txt`); never run here, and its STOP and purge barrier tests are still missing (add them; trimming privacy tests to fit is refused); the goal and acceptance win over it; a starting point, not proof. D-6550: `docs/handoff/drafts/IMPL-Z2/T993-as-run.patch.txt` (ChatGPT's IMPL-Z2 plus one missing import; verified on the T874 + T858 + T859 + T875 + T723 drafts: `picture_text_fetch_boundary` 20/20, `picture_text_delete` 6/6, `intake_order_photos` 13/13, photo suites 119/119, `web_chat_photos` 23/23 unchanged, privacy 87, intake 900; `docs/handoff/drafts/IMPL-Z2/run-results.md`) is this task's verified draft; about 647 owned lines before rustfmt vs 600: trim implementation overhead, never tests; fix the test's `unnecessary clone` lint. D-6575 (Fable): the `intake.intake_answer` update in `app/intake/src/picture_text.rs` is a static `sqlx::query!` (intake-local, no allow-list entry; the function form is a TD-SEC-10 finding even intake-local), with its `.sqlx/` metadata from `cargo sqlx prepare` committed (generated entries are not budgeted files; never hand-written). `picture_text_fetch_boundary` (all tests, including `own_sms_stores_before_delete` and `stop_during_fetch`, which failed only under attempt 1's coverage build) passes 20 of 20 consecutive runs under the instrumented coverage build as well as the plain build; ordering comes from explicit barriers or locks, never sleeps or timeouts; no assertion weakened. If attempt 1's `security_event_cap` failure reproduces on main without this diff, report it as a `PLAN GAP:` with file:line; otherwise fix it in owned code."
   },
   {
    "id": "T994",
