@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-04T05:14:07Z by runner 5382450f69e7 (actions).
+Updated 2026-12-04T05:15:16Z by runner 75094e8899d4 (actions).
 
 **Building: T899 in progress since 04:45Z; 775 of 926 done; week 3% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,14 +8,14 @@ Updated 2026-12-04T05:14:07Z by runner 5382450f69e7 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T899 claimed 04:45Z, lease until 08:14Z
 - **Week:** 3% used, 188.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:13Z, 0 min before this update
+- **Last run:** 05:14Z, 0 min before this update
 - **Keeper:** last ran 04:34Z, next wake 04:54Z
 
 ## Needs attention
 - BLOCKED T859: over budget: Budget stop during the smoke-red fix round. Head 56da7ffe83 on claude/task/T859-web-photo-upload. Reviewer approved 320f0ded48 (intake side); runner smoke red there: architecture_migrations td_sec_10 rejects non-macro SQL in app/server/tests/web_chat_photos.rs. Fix round converted 6 reads to the query_scalar! helper value() (web_chat_photos 11/11 pass, fmt and clippy -p askhava-server clean); 3 fixture writes remain red: web_chat_photos.rs:395 INSERT intake.conversation (closed SMS request), :397 INSERT intake.consent_record, :479 INSERT businesses.signup in fixture_business. Query macros nami; split the task or fix the plan, then run `python3 -m runner --requeue T859 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 21 problem(s) on tasks still to run (+392 on DONE tasks); first: T704: stored context_pct 33% but it measures 38%; regenerate
+- Strict plan check red: 20 problem(s) on tasks still to run (+394 on DONE tasks); first: T704: stored context_pct 33% but it measures 38%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
