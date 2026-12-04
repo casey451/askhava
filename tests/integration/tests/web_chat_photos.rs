@@ -1,7 +1,7 @@
-//! T859; TD-INT-27, TD-INT-48, TD-INT-49, TD-SEC-72, TD-SEC-73, TD-CON-03;
+//! T859, T996; TD-INT-27, TD-INT-48, TD-INT-49, TD-SEC-72, TD-SEC-73, TD-CON-03;
 //! INT-044, TXT-034, SEC-042, CON-021; D-5848, D-5989, D-5997, D-6036, D-6157.
-//! Fake data only. The legacy router and carrier path are real. The fixture-only
-//! verified page-dispatch router is not in the supplied snapshot; see BLOCKED vectors below.
+//! Fake data only. The legacy router and carrier path are real; T996 adds the fixture-only
+//! verified page-dispatch router (real route, real CSRF guard); T997 binds the remaining vectors.
 
 use std::sync::{
     Arc,
@@ -39,8 +39,8 @@ use tower::ServiceExt;
 mod server;
 use server::*;
 
-// BLOCKED: the draft proposes this path; bind to the landed route constant at claim.
-const UPLOAD: &str = "/request/photos";
+/// The chat page's step-9 upload route (T996), mounted only by the fixture router before T801.
+const UPLOAD: &str = askhava_site::api::REQUEST_PHOTOS_PATH;
 const PRE: &str = "__Host-askhava-pre";
 const WORDS: &str = "my kitchen sink leaks";
 
@@ -938,4 +938,284 @@ async fn left_off_upload_reshows_branded_page_ask(pool: PgPool) {
     assert!(replies[1].body.starts_with(&opening), "{}", replies[1].body);
     assert!(replies[1].body.contains("No photo is fine too."));
     assert!(!replies[1].body.contains("couldn't"));
+}
+
+// T996 (D-6526, D-6532): the real page-dispatch fixture router and its guarded multipart route.
+use askhava_adapters::api::StorageDelete;
+use server::chat_codes::photo_fixture_router;
+
+/// The fixture router over a verified chat at step 9, with its browser cookie and token.
+struct PhotoKit {
+    app: Router,
+    storage: LocalStorage,
+    folder: PathBuf,
+    cookie: String,
+    token: String,
+    session: Uuid,
+    request: Uuid,
+    job: Uuid,
+}
+impl Drop for PhotoKit {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.folder);
+    }
+}
+async fn photo_kit(pool: &PgPool) -> PhotoKit {
+    let folder = std::env::temp_dir().join(format!("t859-{}", Uuid::new_v4()));
+    std::fs::create_dir_all(&folder).expect("folder");
+    let storage = LocalStorage::new(&format!("file://{}", folder.display())).expect("store");
+    let seal = PhotoSeal::new(&SecretString::from(format!(
+        "1:{}",
+        STANDARD.encode([0x36; 32])
+    )))
+    .expect("seal");
+    let app = photo_fixture_router(
+        pool.clone(),
+        Settings::default(),
+        vault(),
+        secret(),
+        (seal, storage.clone()),
+    );
+    let (cookie, token) = browser(&app).await;
+    let (session, request, job) = step_nine(&mut pool.acquire().await.expect("db")).await;
+    PhotoKit {
+        app,
+        storage,
+        folder,
+        cookie,
+        token,
+        session,
+        request,
+        job,
+    }
+}
+
+const BOUNDARY: &str = "t859-test-boundary";
+type Fields = Vec<(&'static str, Vec<u8>)>;
+fn fields(k: &PhotoKit, message: Uuid, photo: Uuid) -> Fields {
+    [
+        ("csrf", k.token.clone()),
+        ("chat", KEY.to_owned()),
+        ("request", k.request.to_string()),
+        ("job", k.job.to_string()),
+        ("message", message.to_string()),
+        ("photo_id", photo.to_string()),
+    ]
+    .into_iter()
+    .map(|(n, v)| (n, v.into_bytes()))
+    .collect()
+}
+fn multipart(fields: &Fields) -> Vec<u8> {
+    let mut body = Vec::new();
+    for (name, bytes) in fields {
+        body.extend(
+            format!("--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"{name}\"").as_bytes(),
+        );
+        if *name == "photo" {
+            body.extend(b"; filename=\"fake.png\"\r\nContent-Type: image/png");
+        }
+        body.extend(b"\r\n\r\n");
+        body.extend(bytes);
+        body.extend(b"\r\n");
+    }
+    body.extend(format!("--{BOUNDARY}--\r\n").as_bytes());
+    body
+}
+async fn post_photo(k: &PhotoKit, fields: &Fields, site: &str) -> axum::response::Response {
+    send(
+        &k.app,
+        "POST",
+        UPLOAD,
+        &k.cookie,
+        site,
+        &format!("multipart/form-data; boundary={BOUNDARY}"),
+        multipart(fields),
+    )
+    .await
+}
+fn upload_fields(k: &PhotoKit, photo: Uuid, bytes: Vec<u8>) -> Fields {
+    let mut f = fields(k, Uuid::new_v4(), photo);
+    f.push(("photo", bytes));
+    f
+}
+fn press(k: &PhotoKit, photo: Uuid, answer: &str) -> Fields {
+    let mut f = fields(k, Uuid::new_v4(), photo);
+    f.push(("answer", answer.as_bytes().to_vec()));
+    f
+}
+async fn html(response: axum::response::Response) -> String {
+    assert_eq!(response.status(), StatusCode::OK);
+    String::from_utf8(
+        to_bytes(response.into_body(), 1 << 20)
+            .await
+            .expect("body")
+            .to_vec(),
+    )
+    .expect("html")
+}
+fn field<'a>(html: &'a str, start: &str) -> &'a str {
+    html.split(start)
+        .nth(1)
+        .and_then(|s| s.split('"').next())
+        .expect("field")
+}
+fn preview_id(html: &str) -> Uuid {
+    Uuid::parse_str(field(html, "name=\"photo_id\" value=\"")).expect("photo ID")
+}
+#[derive(Debug, PartialEq, Eq)]
+struct Counts {
+    photo: i64,
+    link: i64,
+    shown: i64,
+    answers: i64,
+    issued: i64,
+    audit: i64,
+    outbox: i64,
+    objects: usize,
+}
+async fn counts(pool: &PgPool, k: &PhotoKit) -> Counts {
+    let (photo, link, shown, answers, issued, audit, outbox) = sqlx::query_as("SELECT (SELECT count(*) FROM privacy.photo), (SELECT count(*) FROM privacy.photo_link), (SELECT count(*) FROM intake.intake_answer WHERE question_id='photo_shown'), (SELECT count(*) FROM intake.intake_answer), (SELECT count(*) FROM ops.audit_log WHERE action='privacy.photo_link_issued'), (SELECT count(*) FROM ops.audit_log), (SELECT count(*) FROM messaging.outbox)")
+        .fetch_one(pool).await.expect("counts");
+    let objects = k
+        .storage
+        .list_objects("photos/")
+        .await
+        .expect("objects")
+        .len();
+    Counts {
+        photo,
+        link,
+        shown,
+        answers,
+        issued,
+        audit,
+        outbox,
+        objects,
+    }
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn step9_upload_and_replay_same_photo(pool: PgPool) {
+    let k = photo_kit(&pool).await;
+    let image = png(400, 320);
+    assert!(image.len() > 65_536);
+    let f = upload_fields(&k, Uuid::nil(), image);
+    let before = counts(&pool, &k).await;
+    let first = html(post_photo(&k, &f, "same-origin").await).await;
+    let id = preview_id(&first);
+    assert!(!id.is_nil());
+    let path = field(&first, "<img src=\"");
+    assert!(path.starts_with("/photos/"));
+    let mut db = pool.acquire().await.expect("db");
+    assert_eq!(job_photos(&mut db, k.job).await.expect("photos"), [id]);
+    let bound: Uuid =
+        sqlx::query_scalar("SELECT conversation_id FROM intake.web_chat_session WHERE id=$1")
+            .bind(k.session)
+            .fetch_one(&mut *db)
+            .await
+            .expect("bound");
+    assert_eq!(bound, k.request);
+    let mut after = counts(&pool, &k).await;
+    assert_eq!(after.photo, before.photo + 1);
+    assert_eq!(after.objects, before.objects + 1);
+    assert_eq!(after.shown, before.shown + 1);
+    assert_eq!(after.outbox, before.outbox);
+    let second = html(post_photo(&k, &f, "same-origin").await).await;
+    assert_eq!(preview_id(&second), id);
+    assert!(path != field(&second, "<img src=\""));
+    after.link += 1;
+    after.issued += 1;
+    after.audit += 1;
+    assert_eq!(counts(&pool, &k).await, after);
+    let next = html(post_photo(&k, &press(&k, id, "yes"), "same-origin").await).await;
+    assert!(!next.contains("action=\"/request/photos\""));
+    assert_eq!(
+        askhava_intake::api::confirmed_photos(&mut db, k.job)
+            .await
+            .expect("confirmed"),
+        [id]
+    );
+    assert_eq!(counts(&pool, &k).await.outbox, before.outbox);
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn multipart_guard_rejects_invalid_fields(pool: PgPool) {
+    let k = photo_kit(&pool).await;
+    let before = counts(&pool, &k).await;
+    for name in ["csrf", "photo", "job", "unknown", "answer"] {
+        let mut f = upload_fields(&k, Uuid::nil(), png(400, 320));
+        f.push((name, b"yes".to_vec()));
+        assert_eq!(
+            post_photo(&k, &f, "same-origin").await.status(),
+            StatusCode::BAD_REQUEST
+        );
+    }
+    for name in ["job", "request", "message", "photo_id", "chat"] {
+        let mut f = upload_fields(&k, Uuid::nil(), png(400, 320));
+        f.retain(|(n, _)| *n != name);
+        assert_eq!(
+            post_photo(&k, &f, "same-origin").await.status(),
+            StatusCode::BAD_REQUEST
+        );
+    }
+    let r = send(
+        &k.app,
+        "POST",
+        UPLOAD,
+        &k.cookie,
+        "same-origin",
+        "multipart/form-data",
+        b"bad boundary".to_vec(),
+    )
+    .await;
+    assert_eq!(r.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(counts(&pool, &k).await, before);
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn photo_csrf_and_cross_site_refused(pool: PgPool) {
+    let k = photo_kit(&pool).await;
+    let before = counts(&pool, &k).await;
+    for kind in ["wrong", "missing", "cross-site"] {
+        let mut f = upload_fields(&k, Uuid::nil(), png(400, 320));
+        if kind != "cross-site" {
+            f.retain(|(n, _)| *n != "csrf");
+        }
+        if kind == "wrong" {
+            f.push(("csrf", b"bad-token".to_vec()));
+        }
+        assert_eq!(
+            post_photo(
+                &k,
+                &f,
+                if kind == "cross-site" {
+                    kind
+                } else {
+                    "same-origin"
+                }
+            )
+            .await
+            .status(),
+            StatusCode::FORBIDDEN
+        );
+        let after = counts(&pool, &k).await;
+        assert_eq!(
+            (
+                after.photo,
+                after.link,
+                after.shown,
+                after.answers,
+                after.outbox,
+                after.objects
+            ),
+            (
+                before.photo,
+                before.link,
+                before.shown,
+                before.answers,
+                before.outbox,
+                before.objects
+            )
+        );
+    }
 }

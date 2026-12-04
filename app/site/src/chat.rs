@@ -24,15 +24,16 @@ use std::sync::Arc;
 
 use askama::Template;
 use askhava_core::api::Environment;
-use askhava_intake::api::rules::{Settings as IntakeSettings, language_from_code};
+use askhava_intake::api::rules::{SAFETY_TEMPLATE, Settings as IntakeSettings, language_from_code};
 use askhava_intake::api::{
-    ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, PageReply, chat_message, chat_opt_out,
-    start_chat, web_chat_consent_text,
+    ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, PagePhoto, PagePhotoAction,
+    PagePhotoPost, PageReply, WebTurn, chat_message, chat_opt_out, start_chat,
+    web_chat_consent_text,
 };
-use axum::extract::{Query, State};
+use axum::extract::{Query, Request, State};
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Response};
-use axum::routing::get;
+use axum::routing::{get, post as post_route};
 use axum::{Extension, Form, Router};
 use jiff::Timestamp;
 use rand::TryRng;
@@ -48,6 +49,19 @@ use crate::routes::banner_shown;
 
 /// WEB-003, D-3878: the request page and web chat.
 pub const REQUEST_PATH: &str = "/request";
+/// INT-044: guarded step-9 form; only the prepared fixture mounts this before T801.
+pub const REQUEST_PHOTOS_PATH: &str = "/request/photos";
+
+/// SEC-042: a bounded, parsed, CSRF-checked photo form from the composition guard.
+#[derive(Clone)]
+pub struct CheckedPhotoPost {
+    /// Secret key of the verified session, not a caller-selected session UUID.
+    pub key: SecretString,
+    /// Exact form binding.
+    pub binding: PagePhotoPost,
+    /// File or explicit preview press.
+    pub action: PagePhotoAction,
+}
 
 /// The most chat lines a page carries forward.
 const MAX_SAID: usize = 20;
@@ -83,6 +97,25 @@ pub struct ChatRead {
 pub trait ChatKeys: Send + Sync + 'static {
     /// `ASKHAVA_ID_SECRET`, for the text path's outbox keys (SEC-018).
     fn secret(&self) -> &SecretString;
+    /// INT-043, D-6458: verified page dispatch (fixture before T801, no legacy fallback).
+    fn page_turn(
+        &self,
+        _db: &mut PgConnection,
+        _key: &SecretString,
+        _msg: &ChatIn<'_>,
+        _intake: IntakeSettings,
+    ) -> impl Future<Output = Result<WebTurn, ChatError>> + Send {
+        async { Err(ChatError::UnknownSession) }
+    }
+    /// INT-044, D-6526: the guarded photo action on the verified page.
+    fn photo_turn(
+        &self,
+        _db: &mut PgConnection,
+        _post: CheckedPhotoPost,
+        _intake: IntakeSettings,
+    ) -> impl Future<Output = Result<WebTurn, ChatError>> + Send {
+        async { Err(ChatError::UnknownSession) }
+    }
     /// T103's `send_code` for the session of `key`: whether a code went.
     fn send(
         &self,
@@ -175,6 +208,14 @@ const FAILED: Notice = ("Something went wrong on our side. Please try again.", t
 struct Said {
     ours: bool,
     text: String,
+    leading_warning: bool,
+}
+
+impl Said {
+    /// INT-004: apostrophes are literal in a text node; each part is still HTML-escaped.
+    fn warning_parts(&self) -> Vec<&str> {
+        self.text.split('\'').collect()
+    }
 }
 
 /// A posted chat form; every field may be absent (SEC-042's token was checked in `server`).
@@ -222,6 +263,12 @@ struct Turn {
     g: String,
     said: Vec<Said>,
     number: String,
+    photo: Option<PhotoView>,
+}
+
+struct PhotoView {
+    request: Uuid,
+    form: PagePhoto,
 }
 
 impl Turn {
@@ -238,6 +285,7 @@ impl Turn {
             g: form.g.clone(),
             said: said.into_iter().skip(skip).collect(),
             number: form.number.trim().to_owned(),
+            photo: None,
         })
     }
 
@@ -251,10 +299,35 @@ impl Turn {
         SecretString::from(self.chat.clone())
     }
 
+    /// Keep the signed path out of the carried `said` field (PRIV-014).
+    fn show_page(&mut self, page: WebTurn) {
+        for (index, reply) in page.replies.into_iter().enumerate() {
+            self.said.push(Said {
+                ours: true,
+                text: reply.body.replace(['\r', '\n'], " "),
+                leading_warning: index == 0 && reply.template == SAFETY_TEMPLATE,
+            });
+        }
+        self.photo = page.photo.map(|form| PhotoView {
+            request: page.conversation,
+            form,
+        });
+    }
+
+    /// INT-004: the current server warning leads the display, not the carried history.
+    fn displayed_said(&self) -> Vec<&Said> {
+        self.said
+            .iter()
+            .filter(|s| s.leading_warning)
+            .chain(self.said.iter().filter(|s| !s.leading_warning))
+            .collect()
+    }
+
     fn add(&mut self, ours: bool, text: &str) {
         self.said.push(Said {
             ours,
             text: text.replace(['\r', '\n'], " "),
+            leading_warning: false,
         });
     }
 }
@@ -267,6 +340,7 @@ struct Chat<C> {
     intake: IntakeSettings,
     scrub: Scrub,
     keys: Option<Arc<C>>,
+    page_dispatch: bool,
 }
 
 impl<C> Clone for Chat<C> {
@@ -277,6 +351,7 @@ impl<C> Clone for Chat<C> {
             intake: self.intake,
             scrub: self.scrub,
             keys: self.keys.clone(),
+            page_dispatch: self.page_dispatch,
         }
     }
 }
@@ -296,10 +371,69 @@ pub fn chat_routes<C: ChatKeys>(
         intake,
         scrub,
         keys,
+        page_dispatch: false,
     };
     Router::new()
         .route(REQUEST_PATH, get(page::<C>).post(carry::<C>))
         .with_state(chat)
+}
+
+/// D-6036, D-6325: prepared verified fixture only, retaining the same guard in server.
+/// T801, not T859, mounts these page-dispatch routes in production.
+pub fn chat_photo_fixture<C: ChatKeys>(
+    pool: PgPool,
+    intake: IntakeSettings,
+    scrub: Scrub,
+    keys: C,
+) -> Router {
+    let chat = Chat {
+        pool,
+        env: Environment::Ci,
+        intake,
+        scrub,
+        keys: Some(Arc::new(keys)),
+        page_dispatch: true,
+    };
+    Router::new()
+        .route(REQUEST_PATH, get(page::<C>).post(carry::<C>))
+        .route(REQUEST_PHOTOS_PATH, post_route(photo_post::<C>))
+        .with_state(chat)
+}
+
+/// INT-044, SEC-042: only a form admitted by the composition guard can reach storage.
+async fn photo_post<C: ChatKeys>(
+    State(chat): State<Chat<C>>,
+    csrf: Option<Extension<ChatCsrf>>,
+    mut request: Request,
+) -> Response {
+    let Some(post) = request.extensions_mut().remove::<CheckedPhotoPost>() else {
+        return StatusCode::FORBIDDEN.into_response();
+    };
+    let Some(keys) = &chat.keys else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    let Ok(mut db) = chat.pool.acquire().await else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    let mut turn = Turn {
+        csrf: token(csrf),
+        chat: post.key.expose_secret().to_owned(),
+        g: String::new(),
+        said: Vec::new(),
+        number: String::new(),
+        photo: None,
+    };
+    match keys.photo_turn(&mut db, post, chat.intake).await {
+        Ok(page) => {
+            turn.show_page(page);
+            chat.render(turn, (Ask::Message, None), String::new()).await
+        }
+        Err(
+            ChatError::Intake(askhava_intake::api::IntakeError::UnknownRequest)
+            | ChatError::UnknownSession,
+        ) => StatusCode::CONFLICT.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
 }
 
 /// Count raw lines before history truncation. Never replay a truncated prefix or suffix.
@@ -327,7 +461,11 @@ fn said_line(line: &str) -> Option<Said> {
         _ => return None,
     };
     let text = text.to_owned();
-    Some(Said { ours, text })
+    Some(Said {
+        ours,
+        text,
+        leading_warning: false,
+    })
 }
 
 fn token(csrf: Option<Extension<ChatCsrf>>) -> String {
@@ -346,6 +484,7 @@ async fn page<C: ChatKeys>(
         g: link.g,
         said: Vec::new(),
         number: String::new(),
+        photo: None,
     };
     chat.render(turn, (Ask::Message, None), String::new()).await
 }
@@ -435,6 +574,30 @@ impl<C: ChatKeys> Chat<C> {
         })
     }
 
+    /// D-6458: on the page dispatch, her scrubbed words through the keys' secret-carrying
+    /// [`ChatKeys::page_turn`]; a vault read that fell back is refused, never sent on.
+    async fn page_message(
+        &self,
+        db: &mut PgConnection,
+        turn: &mut Turn,
+        (id, words, now): (Uuid, &str, Timestamp),
+        go_on: bool,
+    ) -> Step {
+        let keys = self.keys.as_ref().ok_or(ChatError::UnknownSession)?;
+        if !go_on {
+            return Err(ChatError::Vault);
+        }
+        let msg = ChatIn {
+            message_id: id,
+            words,
+            received_at: now,
+        };
+        let page = keys.page_turn(db, &turn.key(), &msg, self.intake).await?;
+        turn.add(false, words);
+        turn.show_page(page);
+        Ok((Ask::Message, None))
+    }
+
     /// INT-002, PRIV-008, AI-003, D-4294: her words, scrubbed by the keys' [`ChatKeys::read`]
     /// (with no keys by [`Scrub`]), as T103's chat message under message ID `id`.
     async fn message(&self, db: &mut PgConnection, turn: &mut Turn, id: Uuid, raw: &str) -> Step {
@@ -450,6 +613,11 @@ impl<C: ChatKeys> Chat<C> {
         let words = read.words;
         if words.trim().is_empty() {
             return Ok((Ask::Message, Some(EMPTY)));
+        }
+        if self.page_dispatch {
+            return self
+                .page_message(db, turn, (id, &words, now), read.go_on)
+                .await;
         }
         start_chat(
             db,
@@ -565,6 +733,7 @@ impl<C: ChatKeys> Chat<C> {
             g: String::new(),
             said: Vec::new(),
             number: String::new(),
+            photo: None,
         };
         let words = job.chars().take(WORDS_MAX_CHARS).collect();
         self.render(turn, (Ask::Message, None), words).await
@@ -825,6 +994,7 @@ mod tests {
             g: String::new(),
             said: super::said_line("you My sink leaks").into_iter().collect(),
             number: TYPED.to_owned(),
+            photo: None,
         };
         let page = RequestPage {
             banner_shown: false,
