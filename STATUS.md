@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-04T02:03:23Z by runner 8f94169ab574 (actions).
+Updated 2026-12-04T02:12:43Z by runner 8f94169ab574 (actions).
 
 **Building: T858 in progress since 00:41Z; 774 of 925 done; week 2% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-04T02:03:23Z by runner 8f94169ab574 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T858 claimed 00:41Z, lease until 05:03Z
 - **Week:** 2% used, 192.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:51Z, 12 min before this update
+- **Last run:** 02:03Z, 8 min before this update
 - **Keeper:** last ran 01:50Z, next wake 04:37Z
 
 ## Needs attention
@@ -35,7 +35,6 @@ Updated 2026-12-04T02:03:23Z by runner 8f94169ab574 (actions).
 | T963 | Site: suspension banner status role | done | 1 | 49 min | 03:30Z |  |
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 1 | 3 min | 03:15Z | PLAN GAP: app/picks/src/handlers.rs:109 and app/messaging/templates/en.json:352 — the original pick email has no Confirm |
 | T955 | E2e harness: shared positive-first journey evidence and fake | done | 3 | 37 min | 02:45Z | Reviewer 2 on head 1c8e9acc29ea773e3f7281fc0a4357ce7a1861eb: FINDINGS. tests/e2e/journey_proof.ts:76-81 phoneForms() cov |
-| T957 | Licensing: preserve full state-record subclass names | done | 1 | 61 min | 02:09Z |  |
 
 ### Plan and harness merges on main
 - 18:32Z Harness: re-point the stale sole-word CANCEL mutant after T873 (D-6523) (#1758)
