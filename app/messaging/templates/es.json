@@ -1,4 +1,10 @@
 {
+  "job_unsure": {
+    "audience": "homeowner",
+    "draft": true,
+    "segments": 3,
+    "text": "{brand_short}: No sabemos bien qué tipo de trabajo de {trade} es, así que todavía no se lo hemos mandado a ningún negocio. Cuéntenos un poco más del problema o mándenos una foto."
+  },
   "consent": {
     "audience": "homeowner",
     "draft": true,

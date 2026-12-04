@@ -6,8 +6,8 @@
 //! rules are in [`crate::rules`]; this file is the database side. [`begin_job`] is the one
 //! job-opening path: the first job of a request, and the second job after an ALSO reply (INT-032;
 //! the two-trade detection and the reply are T042's). [`stop_if_under_18`] sends the one INT-038
-//! reply and closes the request; when the consent guard refuses that reply, the close, the job
-//! cancels and an under-13 purge still commit (D-5982). The name-and-address answer goes to the
+//! reply and closes the request, even one already closed, and cancels her jobs sender-wide
+//! (D-6047; a refused reply still commits, D-5982). The name-and-address answer goes to the
 //! vault and nowhere else
 //! (INT-027, D-146): nothing in this file touches an AI. A new job's no-reply wait and each
 //! reply's restart of it are `handlers`' (INT-019).
@@ -22,7 +22,7 @@ use askhava_core::api::Guarded;
 use askhava_jobs::api::{JobStatus, LineCloseReason, create, current, move_to, queue_line_close};
 use askhava_messaging::api::{Language, render};
 use askhava_ops::api::{Actor, AuditEntry, Change, audit};
-use askhava_privacy::api::{Vault, purge_contact, purge_photos, set_name_address};
+use askhava_privacy::api::{Vault, set_name_address};
 use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
@@ -275,13 +275,13 @@ pub async fn record_answer(
     Ok(Recorded::Stored(choice.to_owned()))
 }
 
-/// The INT-038 reply, if the sender stated an age under 18 or said they are in school, and the
-/// request closed (no card ever goes). Under 13, the request and its data are deleted too, except
-/// the consent record, and the sender's vault contact (`msg.contact`) is cleared by
-/// `privacy::api::purge_contact` (name, email, address, on-site contact and stated names; the
-/// sealed phone kept for the consent and opt-out records), in this same transaction (PRIV-007,
-/// D-4051, D-4142). Every job the request opened is cancelled (no card, no timer left); a job of an
-/// earlier request is left as it is. The reply goes once: a closed request gets none. The caller
+/// The INT-038 reply, if the sender stated an age under 18 or said they are in school; the stop
+/// holds whoever closed the request first (D-6047 B): closed or not, it closes her open requests,
+/// cancels the request's own jobs and, on her other requests, every non-final job but Payment
+/// pending and Connected (D-6062), replies once per inbound (subject `[conversation, inbox]`) and
+/// answers `Some`. Under 13, every request of hers and its data are deleted except the consent and
+/// opt-out record, and `purge_contact` clears her vault contact (phone kept), in this transaction
+/// (PRIV-007, D-4142, `age_purge`). `msg.contact` must be the request's homeowner. The caller
 /// screens for an emergency first (INT-002), so its 911 text is already queued before this one.
 ///
 /// D-5982 (child safety): the text is `None` only when the consent guard refused it with
@@ -292,8 +292,8 @@ pub async fn record_answer(
 /// # Errors
 ///
 /// [`IntakeError::Template`], [`IntakeError::Outbox`], [`IntakeError::Audit`], [`IntakeError::Job`],
-/// [`IntakeError::Vault`], [`IntakeError::Quotes`] or [`IntakeError::Database`]; nothing is kept.
-/// Never [`IntakeError::NoConsent`].
+/// [`IntakeError::Vault`], [`IntakeError::Quotes`], [`IntakeError::UnknownRequest`] or
+/// [`IntakeError::Database`]; nothing is kept. Never [`IntakeError::NoConsent`].
 pub async fn stop_if_under_18(
     db: &mut PgConnection,
     secret: &SecretString,
@@ -373,7 +373,6 @@ struct OpenStop<'c> {
     tx: sqlx::Transaction<'c, sqlx::Postgres>,
     stop: AgeStop,
     homeowner: Uuid,
-    jobs: Vec<Uuid>,
 }
 
 /// INT-038, PRIV-007: one close/cancel/purge transaction for both sinks; a page stop
@@ -402,8 +401,9 @@ async fn stop_steps<S: crate::routing::Sink>(
     Ok((stop, queued))
 }
 
-/// INT-038, D-6464: `Skip` without an age stop or once the request is closed; otherwise, under
-/// the homeowner lock and after the page check, the request closed and its jobs cancelled.
+/// INT-038, D-6464, D-6047 B: `Skip` without an age stop; otherwise, under the homeowner lock
+/// and after the sender check, her requests closed ([`close_requests`], whoever closed the stopped
+/// one) and her jobs cancelled sender-wide ([`cancel_sender_jobs`]).
 async fn open_stop<'c>(
     db: &'c mut PgConnection,
     (msg, conversation): (&TextIn<'_>, Uuid),
@@ -418,22 +418,69 @@ async fn open_stop<'c>(
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
     models::lock_homeowner(&mut tx, homeowner).await?;
     authorize_page(&mut tx, (conversation, msg.contact), page).await?;
-    let jobs = models::request_jobs(&mut tx, conversation).await?;
-    if !models::close_request(&mut tx, conversation, msg.received_at).await? {
-        return Err(Halt::Skip);
-    }
-    for &job in &jobs {
-        cancel_job(&mut tx, job, msg.received_at).await?;
-    }
+    close_requests(&mut tx, (conversation, msg.contact), msg.received_at).await?;
+    cancel_sender_jobs(&mut tx, (conversation, msg.contact), msg.received_at).await?;
     Ok(OpenStop {
         tx,
         stop,
         homeowner,
-        jobs,
     })
 }
 
-/// INT-038, PRIV-007: under 13 purge the child's data; then audit and commit the stop.
+/// INT-038, D-6047 B: closes the stopped request if still open (one already closed by
+/// `close_if_done`, `closing` or `routing` stays closed and the stop goes on), then her other open
+/// request if any: a stop on a closed request can leave a newer one open.
+async fn close_requests(
+    tx: &mut PgConnection,
+    (conversation, contact): (Uuid, Uuid),
+    at: Timestamp,
+) -> Result<(), IntakeError> {
+    models::close_request(tx, conversation, at).await?;
+    if let Some(other) = models::open_conversation(tx, contact).await?
+        && other != conversation
+    {
+        models::close_request(tx, other, at).await?;
+    }
+    Ok(())
+}
+
+/// INT-038, SEC-029, D-6062, D-6087: both tiers cancel the stopped request's own jobs (its
+/// `intake.request_job` rows and `conversation.job_id`, never the `job.*` answers `close_request`
+/// deletes) at any non-final status; on her other requests every non-final job except Payment
+/// pending and Connected ones (a pick there may be paid; T680 settles those). The status is read
+/// through `jobs::current`, never `picks.pick`.
+async fn cancel_sender_jobs(
+    tx: &mut PgConnection,
+    (conversation, contact): (Uuid, Uuid),
+    at: Timestamp,
+) -> Result<(), IntakeError> {
+    let own = crate::age_purge::own_jobs(tx, conversation).await?;
+    for &job in &own {
+        cancel_job(tx, job, at).await?;
+    }
+    for job in crate::purge::jobs_of_contact(tx, contact).await? {
+        if own.contains(&job) || paid_stage(tx, job).await? {
+            continue;
+        }
+        cancel_job(tx, job, at).await?;
+    }
+    Ok(())
+}
+
+/// INT-038, D-6062: the status codes of Payment pending and Connected, the stages where a pick on
+/// her other request may be paid, so the age stop leaves that job as it is (SEC-031: compared by
+/// code, as `jobs::status` owns the enum).
+const PAID_STAGES: [&str; 2] = ["payment_pending", "connected"];
+
+/// INT-038, D-6062: a job of her other request that the age stop leaves as it is (Payment pending
+/// or Connected, read through `jobs::current`).
+async fn paid_stage(tx: &mut PgConnection, job: Uuid) -> Result<bool, IntakeError> {
+    let status = current(tx, job).await.map_err(|_| IntakeError::Job)?.status;
+    Ok(PAID_STAGES.contains(&status.code()))
+}
+
+/// INT-038, PRIV-007, D-6047: under 13 purge every request of the sender
+/// ([`crate::age_purge::purge_sender`]); then audit and commit the stop.
 async fn finish_stop(
     open: OpenStop<'_>,
     msg: &TextIn<'_>,
@@ -443,10 +490,10 @@ async fn finish_stop(
         mut tx,
         stop,
         homeowner,
-        jobs,
     } = open;
     if stop == AgeStop::Under13 {
-        purge_child(&mut tx, (conversation, homeowner), msg, &jobs).await?;
+        let sender = (homeowner, msg.contact);
+        crate::age_purge::purge_sender(&mut tx, sender, msg.received_at).await?;
     }
     audit_stop(&mut tx, conversation).await?;
     tx.commit().await.map_err(|_| IntakeError::Database)?;
@@ -455,14 +502,16 @@ async fn finish_stop(
 
 /// INT-038, D-6038, D-6464: a page stop (`page`, its session) passes only for this request's
 /// verified page session (the web request check alone, no `sms` record) and its homeowner;
-/// a text stop (`None`) passes. Kept out of the generic [`stop_steps`] so each branch is one path.
+/// a text stop (`None`) passes only for the request's homeowner, since the stop now closes,
+/// cancels and purges sender-wide by `contact` (D-6047). Kept out of the generic [`stop_steps`]
+/// so each branch is one path.
 async fn authorize_page(
     tx: &mut PgConnection,
     (conversation, contact): (Uuid, Uuid),
     page: Option<Uuid>,
 ) -> Result<(), IntakeError> {
     let Some(session) = page else {
-        return Ok(());
+        return same_recipient(tx, conversation, contact).await;
     };
     page_reply(
         tx,
@@ -546,58 +595,6 @@ pub(crate) fn text_unless_refused(
         Err(IntakeError::NoConsent) => Ok(None),
         Err(other) => Err(other),
     }
-}
-
-/// INT-038, PRIV-007, PRIV-008, D-4142, D-4294: under 13, each of `jobs` (the request's jobs,
-/// read before `models::close_request` deletes the `job.*` links, D-4377) loses its photo rows
-/// (`purge_photos`, each sealed object's delete queued) and its kept words and cards
-/// (`purge_job_text`), then the words a short first text held under the request's own ID before
-/// its job opened (`purge_job_text` of the request, D-5617), then the request's data (`models::purge_request`), then the sender's vault
-/// contact (`purge_contact`, a savepoint), so a failure of any keeps nothing.
-/// PRIV-008, PRIV-027, D-5639: each job's and each of her help requests' kept message words
-/// (`delete_job_words`) go too, and every provider SID of her texts gets its body delete queued
-/// due at `msg.received_at` (`queue_contact_body_deletes_now`), not on day 31.
-/// The caller took the homeowner row first, so the contact row comes after it, as in the
-/// retention lock order (D-1839).
-/// The contact is the sender's, not the request's alone: an earlier request's paid pick loses the
-/// name and address too (INT-038 has no paid-pick exception), its job left as it is.
-async fn purge_child(
-    tx: &mut PgConnection,
-    (conversation, homeowner): (Uuid, Uuid),
-    msg: &TextIn<'_>,
-    jobs: &[Uuid],
-) -> Result<(), IntakeError> {
-    let contact = msg.contact;
-    for &job in jobs {
-        purge_photos(tx, job)
-            .await
-            .map_err(|_| IntakeError::Vault)?;
-        askhava_quotes::api::purge_job_text(tx, job)
-            .await
-            .map_err(|_| IntakeError::Quotes)?;
-        askhava_privacy::api::delete_job_words(tx, job)
-            .await
-            .map_err(|_| IntakeError::Vault)?;
-    }
-    askhava_quotes::api::purge_job_text(tx, conversation)
-        .await
-        .map_err(|_| IntakeError::Quotes)?;
-    let helps = askhava_ops::api::help_requests_of_homeowner(tx, contact)
-        .await
-        .map_err(|_| IntakeError::Database)?;
-    for help in helps {
-        askhava_privacy::api::delete_job_words(tx, help)
-            .await
-            .map_err(|_| IntakeError::Vault)?;
-    }
-    models::purge_request(tx, conversation, homeowner).await?;
-    askhava_messaging::api::queue_contact_body_deletes_now(tx, contact, msg.received_at)
-        .await
-        .map_err(|_| IntakeError::Outbox)?;
-    purge_contact(tx, contact)
-        .await
-        .map_err(|_| IntakeError::Vault)?;
-    Ok(())
 }
 
 /// Cancels a job of a request that closed for INT-038, unless it already reached a final status;
