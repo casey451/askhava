@@ -196,12 +196,12 @@ index d81f9ba..658ceb4 100644
  /// holds, returning her channel, the email's ID and whether this call stored it.
  async fn emailed(
 diff --git a/app/messaging/templates/en.json b/app/messaging/templates/en.json
-index 6bc8dd1..d06ebaa 100644
+index ad82380..b5e786b 100644
 --- a/app/messaging/templates/en.json
 +++ b/app/messaging/templates/en.json
-@@ -74,6 +74,11 @@
+@@ -79,6 +79,11 @@
      "segments": 2,
-     "text": "{brand_short}: Request {job} is out to {count} {trade} businesses. Not every business answers. {followup}"
+     "text": "{brand_short}: Request {job} is out to {count} {trade} businesses. Not every business answers. We'll email you when the first quote comes in."
    },
 +  "cards_out_web_email": {
 +    "audience": "homeowner",
@@ -212,12 +212,12 @@ index 6bc8dd1..d06ebaa 100644
      "audience": "homeowner",
      "segments": 2,
 diff --git a/app/messaging/templates/es.json b/app/messaging/templates/es.json
-index 85f359d..1bc031a 100644
+index c216659..0f3da31 100644
 --- a/app/messaging/templates/es.json
 +++ b/app/messaging/templates/es.json
-@@ -96,6 +96,12 @@
+@@ -102,6 +102,12 @@
      "segments": 3,
-     "text": "{brand_short}: La solicitud {job} se envió a {count} negocios de {trade}. No todos responden. {followup}"
+     "text": "{brand_short}: La solicitud {job} se envió a {count} negocios de {trade}. No todos responden. Le avisaremos por correo electrónico cuando llegue la primera cotización."
    },
 +  "cards_out_web_email": {
 +    "audience": "homeowner",
@@ -229,10 +229,10 @@ index 85f359d..1bc031a 100644
      "audience": "homeowner",
      "draft": true,
 diff --git a/app/quotes/src/update_texts.rs b/app/quotes/src/update_texts.rs
-index 3e89e80..748fa4e 100644
+index 29e4845..5059d06 100644
 --- a/app/quotes/src/update_texts.rs
 +++ b/app/quotes/src/update_texts.rs
-@@ -114,7 +114,7 @@ pub const UPDATE_TEXTS: [(&str, Shape); 26] = [
+@@ -115,7 +115,7 @@ pub const UPDATE_TEXTS: [(&str, Shape); 27] = [
  /// intake; `job_unsure` is INT-040's, cold-read under WORD-028), the card review texts
  /// (INT-041), and the command replies that are not updates (CLOSE, LIST-which, the other
  /// `text_pick_*` replies, the missed-call note). A template is in this list or in [`UPDATE_TEXTS`], never both (`src/tests/update_texts.rs`).
@@ -241,7 +241,7 @@ index 3e89e80..748fa4e 100644
      "consent",
      "consent_safety_call",
      "who_is_this",
-@@ -168,6 +168,7 @@ pub const NOT_UPDATE_TEXTS: [&str; 52] = [
+@@ -169,6 +169,7 @@ pub const NOT_UPDATE_TEXTS: [&str; 52] = [
      "card_link",
      "card_edit",
      "business_signup_reply",

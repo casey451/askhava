@@ -24,15 +24,17 @@ use std::sync::Arc;
 
 use crate::inbound_text::answer_words;
 use askhava_adapters::api::{
-    CodeChannel, IdempotencyKey, TwilioConfig, TwilioVerify, VerifyAdapter, twilio_clients,
+    CodeChannel, IdempotencyKey, LocalStorage, TwilioConfig, TwilioVerify, VerifyAdapter,
+    twilio_clients,
 };
 use askhava_businesses::api::public_names;
 use askhava_core::api::{IdSecret, Settings, SystemClock};
 use askhava_intake::api::rules::Settings as IntakeSettings;
 use askhava_intake::api::{
-    ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, IntakeError, PageReply,
-    RawReply, chat_contact, chat_raw_message, check_code, check_code_replay, list_ask,
-    name_address_open, open_request_jobs, reads_as_address, send_code,
+    ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, IntakeError, PagePhotoAction,
+    PagePhotoPost, PageReply, PageUpload, RawReply, WebTurn, chat_contact, chat_raw_message,
+    check_code, check_code_replay, list_ask, name_address_open, open_request_jobs,
+    reads_as_address, send_code, web_dispatch_with_secret, web_photo_turn,
 };
 use askhava_portals::api::{
     CookieJar, SecurityEvent, SecurityEventKind, WebSecurity, admit_security_event, csrf_matches,
@@ -40,19 +42,21 @@ use askhava_portals::api::{
     security_event_client,
 };
 use askhava_privacy::api::{
-    CommonWords, InboundWords, Known, NameMemory, Vault, VaultError, read_inbound_for, scrub,
+    CommonWords, DEFAULT_MIN_SHORT_SIDE, InboundWords, Known, MAX_PHOTO_BYTES, NameMemory,
+    PhotoSeal, PhotoTaken, Vault, VaultError, read_inbound_for, scrub, take_upload,
 };
 use askhava_quotes::api::quoted_prices;
 use askhava_site::api::{
-    ChatClientIp, ChatCsrf, ChatKeys, ChatRead, HOME_PATH, OLD_CATEGORIES_PATH, OLD_EVENTS_PATH,
-    REQUEST_PATH,
+    ChatClientIp, ChatCsrf, ChatKeys, ChatRead, CheckedPhotoPost, HOME_PATH, OLD_CATEGORIES_PATH,
+    OLD_EVENTS_PATH, REQUEST_PATH, REQUEST_PHOTOS, chat_photo_fixture,
 };
 use axum::Router;
 use axum::body::{Body, to_bytes};
-use axum::extract::{FromRequest, Request, State};
+use axum::extract::{DefaultBodyLimit, FromRequest, Multipart, Request, State};
 use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::middleware::{Next, from_fn, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
+use axum::routing::MethodRouter;
 use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::postgres::PgConnection;
@@ -86,14 +90,47 @@ impl CodeStep for ChatCodes {
 /// D-963, D-3144: the chat's code step: T103's calls over the vault and [`ChatCodes`], with
 /// `ASKHAVA_ID_SECRET`. No `Debug` (R6).
 pub struct ChatParts {
-    code: ChatCodes,
+    code: Option<ChatCodes>,
     vault: Vault,
     secret: SecretString,
+    photos: Option<ChatPhotoStore>,
 }
 
 impl ChatKeys for ChatParts {
     fn secret(&self) -> &SecretString {
         &self.secret
+    }
+
+    async fn page_turn(
+        &self,
+        db: &mut PgConnection,
+        key: &SecretString,
+        msg: &ChatIn<'_>,
+        intake: IntakeSettings,
+    ) -> Result<WebTurn, ChatError> {
+        web_dispatch_with_secret(db, &self.secret, key, msg, intake)
+            .await
+            .map_err(ChatError::from)
+    }
+
+    async fn photo_turn(
+        &self,
+        db: &mut PgConnection,
+        post: CheckedPhotoPost,
+        intake: IntakeSettings,
+    ) -> Result<WebTurn, ChatError> {
+        let storage = self.photos.as_ref().ok_or(ChatError::Vault)?;
+        web_photo_turn(
+            db,
+            &self.secret,
+            &post.key,
+            post.binding,
+            post.action,
+            storage,
+            intake,
+        )
+        .await
+        .map_err(ChatError::from)
     }
 
     async fn send(
@@ -103,7 +140,8 @@ impl ChatKeys for ChatParts {
         number: &SecretString,
         now: Timestamp,
     ) -> Result<bool, ChatError> {
-        send_code(db, (&self.vault, &self.code), key, number, now).await
+        let code = self.code.as_ref().ok_or(ChatError::CodeStep)?;
+        send_code(db, (&self.vault, code), key, number, now).await
     }
 
     async fn check(
@@ -113,7 +151,8 @@ impl ChatKeys for ChatParts {
         typed: (&SecretString, &str),
         at: (ChatSettings, Timestamp),
     ) -> Result<Checked, ChatError> {
-        let parts = (&self.secret, &self.vault, &self.code);
+        let code = self.code.as_ref().ok_or(ChatError::CodeStep)?;
+        let parts = (&self.secret, &self.vault, code);
         check_code(db, parts, key, typed, at).await
     }
 
@@ -124,9 +163,10 @@ impl ChatKeys for ChatParts {
         (number, typed, said): (&SecretString, &str, &SecretString),
         at: (ChatSettings, Timestamp),
     ) -> Result<(Checked, Vec<PageReply>), ChatError> {
+        let code = self.code.as_ref().ok_or(ChatError::CodeStep)?;
         check_code_replay(
             db,
-            (&self.secret, &self.vault, &self.code),
+            (&self.secret, &self.vault, code),
             key,
             (number, typed, Some(said)),
             at,
@@ -168,6 +208,66 @@ impl ChatKeys for ChatParts {
         let said = (msg, (raw, names.as_slice()));
         chat_raw_message(db, (&self.secret, key), said, intake).await
     }
+}
+
+/// PRIV-025: the actual photo API, used by the guarded fixture and future T801 page routing.
+struct ChatPhotoStore {
+    seal: PhotoSeal,
+    storage: LocalStorage,
+    secret: SecretString,
+}
+
+impl PageUpload for ChatPhotoStore {
+    async fn take(
+        &self,
+        db: &mut PgConnection,
+        job: Uuid,
+        bytes: Vec<u8>,
+        now: Timestamp,
+    ) -> Result<PhotoTaken, IntakeError> {
+        take_upload(
+            db,
+            (&self.seal, &self.storage, &self.secret),
+            (job, bytes),
+            DEFAULT_MIN_SHORT_SIDE,
+            now,
+        )
+        .await
+        .map_err(|_| IntakeError::Database)
+    }
+}
+
+/// D-6325, D-6575, D-6602: the real page-dispatch chat handlers and, apart, its real upload
+/// handler over a prepared verified session, for a test fixture's own router to mount at
+/// `site::api::REQUEST_PATH` and `site::api::REQUEST_PHOTOS` and wrap in [`photo_guard`]. No Verify provider is installed and the production builder does not
+/// call this constructor; T801 mounts the upload route in production.
+pub fn photo_fixture_parts(
+    pool: PgPool,
+    intake: IntakeSettings,
+    vault: Vault,
+    secret: SecretString,
+    (seal, storage): (PhotoSeal, LocalStorage),
+) -> (MethodRouter, MethodRouter) {
+    let photos = ChatPhotoStore {
+        seal,
+        storage,
+        secret: secret.clone(),
+    };
+    let keys = ChatParts {
+        code: None,
+        vault,
+        secret,
+        photos: Some(photos),
+    };
+    chat_photo_fixture(pool, intake, scrubbed, keys)
+}
+
+/// SEC-042, PRIV-025, D-5989 #6: [`guard`] with the upload's route-specific branch: a `POST` to
+/// `site::api::REQUEST_PHOTOS` is read as multipart under its own cap
+/// (`MAX_PHOTO_BYTES + FORM_LIMIT`) and its CSRF field checked; every other chat `POST` keeps
+/// `FORM_LIMIT` and its URL-encoded token, all inside the cross-site refusal.
+pub fn photo_guard(chat: Router, pool: PgPool) -> Router {
+    guard_mode(chat, pool, true)
 }
 
 /// AI-003, AI-020, PRIV-026, D-2088, D-4294: `raw` read for vault `contact` as the SMS path's
@@ -274,17 +374,22 @@ where
         secret: secret.clone(),
     };
     Ok(Some(ChatParts {
-        code,
+        code: Some(code),
         vault,
         secret,
+        photos: None,
     }))
 }
 
 /// SEC-042, SEC-048, SEC-034, D-3882: `chat` behind the token check, `no-store` and the
 /// cross-site refusal (outermost), recording refusals over `pool`.
 pub fn guard(chat: Router, pool: PgPool) -> Router {
+    guard_mode(chat, pool, false)
+}
+
+fn guard_mode(chat: Router, pool: PgPool, photos: bool) -> Router {
     let security = WebSecurity::new(pool.clone(), Arc::new(SystemClock));
-    chat.layer(from_fn_with_state(pool, check_token))
+    chat.layer(from_fn_with_state((pool, photos), check_token))
         .layer(from_fn(no_store))
         .layer(from_fn_with_state(security, refuse_cross_site))
 }
@@ -293,15 +398,28 @@ pub fn guard(chat: Router, pool: PgPool) -> Router {
 /// `csrf_rejected` event; every request passes on with a pre-session cookie and its token, and a
 /// passing `POST` with its client IP as `site::api::ChatClientIp` (SEC-014, SEC-040, D-4292),
 /// unless that IP is unspecified (no peer and no edge header), so such posts share no bucket.
-async fn check_token(State(pool): State<PgPool>, request: Request, next: Next) -> Response {
+/// Not only a token peek: on the mounted `/request/photos` it reads the whole multipart body
+/// (up to `PHOTO_FORM_LIMIT`, about 15 MiB) and hands it to [`check_photo_token`], whose
+/// [`photo_fields`] closed list the TD-SEC-05 scan does not see (D-6561).
+async fn check_token(
+    State((pool, photos)): State<(PgPool, bool)>,
+    request: Request,
+    next: Next,
+) -> Response {
     let jar = CookieJar::from_headers(request.headers());
     let mut request = request;
     if request.method() == Method::POST {
         let ip = security_event_client(&request);
+        let photo = photos && request.uri().path() == REQUEST_PHOTOS;
+        let limit = if photo { PHOTO_FORM_LIMIT } else { FORM_LIMIT };
         let (parts, body) = request.into_parts();
-        let Ok(bytes) = to_bytes(body, FORM_LIMIT).await else {
+        let Ok(bytes) = to_bytes(body, limit).await else {
             return StatusCode::PAYLOAD_TOO_LARGE.into_response();
         };
+        if photo {
+            let request = Request::from_parts(parts, Body::from(bytes));
+            return check_photo_token(pool, jar, request, next, ip).await;
+        }
         if !csrf_matches(&jar, &posted_csrf(bytes.clone()).await) {
             return refuse(&pool, ip, &parts.headers).await;
         }
@@ -311,6 +429,115 @@ async fn check_token(State(pool): State<PgPool>, request: Request, next: Next) -
         }
     }
     with_token(jar, request, next).await
+}
+
+/// SEC-042, PRIV-025: route-specific cap; ordinary chat POSTs still use FORM_LIMIT.
+const PHOTO_FORM_LIMIT: usize = MAX_PHOTO_BYTES + FORM_LIMIT;
+
+/// SEC-042: parse the multipart body [`check_token`] already read under `PHOTO_FORM_LIMIT`, then
+/// check the same cookie token.
+async fn check_photo_token(
+    pool: PgPool,
+    jar: CookieJar,
+    request: Request,
+    next: Next,
+    ip: IpAddr,
+) -> Response {
+    let (parts, body) = request.into_parts();
+    let Ok((mut text, file)) = photo_fields(Request::from_parts(parts.clone(), body)).await else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    if !csrf_matches(&jar, &text.remove("csrf").unwrap_or_default()) {
+        return refuse(&pool, ip, &parts.headers).await;
+    }
+    let Some(post) = photo_form(text, file) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    let mut request = Request::from_parts(parts, Body::empty());
+    request.extensions_mut().insert(post);
+    with_token(jar, request, next).await
+}
+
+/// SEC-010: `request`'s multipart fields: no unknown or duplicate field, no truncated multipart
+/// body, no unbounded text field.
+async fn photo_fields(
+    mut request: Request,
+) -> Result<(std::collections::BTreeMap<String, String>, Option<Vec<u8>>), StatusCode> {
+    DefaultBodyLimit::max(PHOTO_FORM_LIMIT).apply(&mut request);
+    let mut parts = Multipart::from_request(request, &())
+        .await
+        .map_err(|_| StatusCode::BAD_REQUEST)?;
+    let mut text = std::collections::BTreeMap::new();
+    let mut file = None;
+    while let Some(field) = parts
+        .next_field()
+        .await
+        .map_err(|_| StatusCode::BAD_REQUEST)?
+    {
+        let name = field.name().ok_or(StatusCode::BAD_REQUEST)?.to_owned();
+        if name == "photo" {
+            if file.is_some() {
+                return Err(StatusCode::BAD_REQUEST);
+            }
+            file = Some(
+                field
+                    .bytes()
+                    .await
+                    .map_err(|_| StatusCode::BAD_REQUEST)?
+                    .to_vec(),
+            );
+        } else {
+            if ![
+                "csrf", "chat", "request", "job", "message", "photo_id", "answer",
+            ]
+            .contains(&name.as_str())
+                || text.contains_key(&name)
+            {
+                return Err(StatusCode::BAD_REQUEST);
+            }
+            let value = field.bytes().await.map_err(|_| StatusCode::BAD_REQUEST)?;
+            if value.len() > 256 {
+                return Err(StatusCode::BAD_REQUEST);
+            }
+            text.insert(
+                name,
+                String::from_utf8(value.to_vec()).map_err(|_| StatusCode::BAD_REQUEST)?,
+            );
+        }
+    }
+    Ok((text, file))
+}
+
+/// INT-044, SEC-019: exactly one upload or explicit photo press, with all binding fields present.
+fn photo_form(
+    mut fields: std::collections::BTreeMap<String, String>,
+    file: Option<Vec<u8>>,
+) -> Option<CheckedPhotoPost> {
+    let chat = fields.remove("chat")?;
+    if chat.len() != 32
+        || !chat.bytes().all(|b| b.is_ascii_hexdigit())
+        || chat.bytes().all(|b| b == b'0')
+    {
+        return None;
+    }
+    let key = SecretString::from(chat);
+    let binding = PagePhotoPost {
+        request: Uuid::parse_str(&fields.remove("request")?).ok()?,
+        job: Uuid::parse_str(&fields.remove("job")?).ok()?,
+        message: Uuid::parse_str(&fields.remove("message")?).ok()?,
+        photo: Uuid::parse_str(&fields.remove("photo_id")?).ok()?,
+    };
+    let action = match (file, fields.remove("answer").as_deref()) {
+        (Some(bytes), None) => PagePhotoAction::Upload(bytes),
+        (None, Some("yes")) if !binding.photo.is_nil() => PagePhotoAction::Confirm,
+        (None, Some("remove")) if !binding.photo.is_nil() => PagePhotoAction::Remove,
+        _ => return None,
+    };
+    Some(CheckedPhotoPost {
+        key,
+        binding,
+        action,
+    })
 }
 
 /// SEC-042: `request` passed on with a pre-session cookie (set when `jar` has none) and its token
