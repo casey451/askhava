@@ -36,8 +36,8 @@
 {%- if !turn.said.is_empty() %}
 <h2>Your chat with {{ brand }}</h2>
 <ol>
-{%- for s in turn.said %}
-<li class="{% if s.ours %}said-ours{% else %}said-hers{% endif %}">{% if s.ours %}{{ brand }}{% else %}You{% endif %}: {{ s.text }}</li>
+{%- for s in turn.displayed_said() %}
+<li class="{% if s.ours %}said-ours{% else %}said-hers{% endif %}">{% if s.ours %}{{ brand }}{% else %}You{% endif %}: {% if s.leading_warning %}{% for part in s.warning_parts() %}{% if !loop.first %}'{% endif %}{{ part }}{% endfor %}{% else %}{{ s.text }}{% endif %}</li>
 {%- endfor %}
 </ol>
 {%- endif %}
@@ -77,4 +77,34 @@
 <p><button type="submit">Check the code</button></p>
 {%- endmatch %}
 </form>
+{% if let Some(photo) = turn.photo %}
+<section class="card form-card" aria-labelledby="chat-photo-title">
+<h2 id="chat-photo-title">A photo of the problem (optional)</h2>
+{% if !photo.form.path.is_empty() %}
+<p>Businesses will see this photo. Make sure it shows no people, house numbers or license plates.</p>
+<img src="{{ photo.form.path }}" alt="Your photo as businesses will see it" referrerpolicy="no-referrer">
+<form method="post" action="/request/photos" enctype="multipart/form-data">
+<input type="hidden" name="csrf" value="{{ turn.csrf }}">
+<input type="hidden" name="chat" value="{{ turn.chat }}">
+<input type="hidden" name="request" value="{{ photo.request }}">
+<input type="hidden" name="job" value="{{ photo.form.job }}">
+<input type="hidden" name="message" value="{{ message }}">
+<input type="hidden" name="photo_id" value="{{ photo.form.photo_id }}">
+<button type="submit" name="answer" value="yes">Send this photo</button>
+<button type="submit" name="answer" value="remove">Take it off</button>
+</form>
+{% endif %}
+<form method="post" action="/request/photos" enctype="multipart/form-data">
+<input type="hidden" name="csrf" value="{{ turn.csrf }}">
+<input type="hidden" name="chat" value="{{ turn.chat }}">
+<input type="hidden" name="request" value="{{ photo.request }}">
+<input type="hidden" name="job" value="{{ photo.form.job }}">
+<input type="hidden" name="message" value="{{ message }}">
+<input type="hidden" name="photo_id" value="{{ photo.form.photo_id }}">
+<label for="chat-photo">Choose a photo (JPEG or PNG)</label>
+<input id="chat-photo" type="file" name="photo" accept="image/jpeg,image/png" required>
+<button type="submit">Upload photo</button>
+</form>
+</section>
+{% endif %}
 {% endblock %}
