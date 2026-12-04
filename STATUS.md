@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-04T16:06:44Z by runner 04f0efda8667 (actions).
+Updated 2026-12-04T16:07:37Z by runner 1383d62ec03f (actions).
 
-**Building: T749 in progress since 15:50Z; 781 of 929 done; week 7% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T749 in progress since 15:50Z; 782 of 929 done; week 7% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 781 of 929 build tasks (owner gates not counted)
+- **Tasks done:** 782 of 929 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T749 claimed 15:50Z, lease until 19:06Z; lane 2: T718 claimed 15:39Z, lease until 19:03Z
 - **Week:** 7% used, 178.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:04Z, 1 min before this update
+- **Last run:** 16:07Z, 0 min before this update
 - **Keeper:** last ran 15:37Z, next wake 15:57Z
 
 ## Needs attention
@@ -39,7 +39,7 @@ E2e failed at step: The journeys (npx playwright test tests/e2e)
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T996 | server and site: the guarded step-9 photo upload route on th | check_failed | 3 | 82 min | 15:22Z | PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs / tests/security/tests/auth_matrix.rs:~649 (td_sec_01)  |
-| T999 | test: server fixtures open a job through begin_job so it is  | MERGE_PENDING | 1 | 57 min | 15:21Z |  |
+| T999 | test: server fixtures open a job through begin_job so it is  | done | 1 | 57 min | 15:21Z |  |
 | T998 | test: the remaining job-unsure vectors (two-job precedence,  | done | 1 | 36 min | 14:46Z |  |
 | T993 | privacy and intake: carrier picture text fetches, then reval | done | 2 | 82 min | 13:26Z | Ci: failure; Coverage: failure; Lint and slow tests: failure / Coverage failed at step: Branch coverage (cargo llvm-cov  |
 | T894 | intake: job texts and quote updates find a job's request onl | BLOCKED | 1 | 32 min | 12:24Z | PLAN GAP: outside ownership: tests/integration/tests/accepted_quote_email.rs, tests/integration/tests/connect_moves.rs,  |
@@ -66,7 +66,7 @@ E2e failed at step: The journeys (npx playwright test tests/e2e)
 ## Progress (requirements verified)
 
 **Requirements verified:** 437 of 736 (59.4%) · partial 290 · unstarted 9
-**Tasks merged (throughput only):** 781 of 929
+**Tasks merged (throughput only):** 782 of 929
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -102,7 +102,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 424 of 464 done
+- stage 5: 425 of 464 done
 - stage 6: 0 of 113 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
