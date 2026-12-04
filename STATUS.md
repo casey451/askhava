@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-04T07:19:21Z by runner 8f2c4f4c8b2a (actions).
+Updated 2026-12-04T07:21:29Z by runner 8f2c4f4c8b2a (actions).
 
 **Building: T899 in progress since 06:22Z; 776 of 926 done; week 4% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 776 of 926 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T899 claimed 06:22Z, lease until 10:15Z; lane 2: T875 claimed 06:54Z, lease until 10:19Z; lane 3: T996 claimed 07:04Z, lease until 10:16Z
+- **Lane:** lane 1: T899 claimed 06:22Z, lease until 10:15Z; lane 2: T875 claimed 06:54Z, lease until 10:21Z; lane 3: T996 claimed 07:04Z, lease until 10:16Z
 - **Week:** 4% used, 183.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 07:18Z, 0 min before this update
+- **Last run:** 07:19Z, 1 min before this update
 - **Keeper:** last ran 06:21Z, next wake 06:41Z
 
 ## Needs attention
@@ -32,7 +32,6 @@ Updated 2026-12-04T07:19:21Z by runner 8f2c4f4c8b2a (actions).
 | T966 | Sentinel Rust router panic, log/Sentry and AI transport proo | done | 2 | 75 min | 08:34Z | Reviewer 2 (head b96bd52c36980bcf2de7e2b2425d654c391cc1fc) FINDINGS: app/server/tests/sentinel.rs:198-206 passes sentry_ |
 | T897 | runner (harness): rule (b) proves a worker's quiet commit fr | done | 1 | 74 min | 07:45Z |  |
 | T896 | payments: the payment timer re-checks its due time, the paus | done | 1 | 67 min | 07:38Z |  |
-| T924 | intake, privacy and core: CR-VAULT phone-in-address, release | done | 5 | 49 min | 07:19Z | Reviewer after the findings round (head d71765991e4223d24b055c7f97183e4f756eb347) still found: phone_shaped (app/privacy |
 
 ### Plan and harness merges on main
 - 18:32Z Harness: re-point the stale sole-word CANCEL mutant after T873 (D-6523) (#1758)
@@ -84,7 +83,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T899 (lease until 2026-12-04T10:15:08Z)
-- lane 2: T875 (lease until 2026-12-04T10:19:21Z)
+- lane 2: T875 (lease until 2026-12-04T10:21:29Z)
 - lane 3: T996 (lease until 2026-12-04T10:16:31Z)
 
 ## Last usage reading
