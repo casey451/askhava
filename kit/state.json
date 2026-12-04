@@ -152832,7 +152832,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T03:29:53Z",
+ "updated_at": "2026-12-04T03:31:20Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -152930,8 +152930,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "9c541fdd1364a03a7e3c614d183cc469dfa9b98c",
- "starter": "actions",
+ "runner_sha": "83f79073ec5a38cf699241b65f940bd50eb86030",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "8d0d8d05eaae1f25c926fb6c5a4749ca408d11d2",
@@ -153222,7 +153222,7 @@
    "why": "smoke red while Ci, Twin and Ally were green on the head"
   }
  ],
- "next_decision": 6550,
+ "next_decision": 6551,
  "stage_proofs": {
   "1": {
    "evidence": "Recorded by the runner (D-551): nightly-main green (Ci, Twin, Ally) on main 5d45d8ef0bee8d8e290462e58aa81c580bf57c1e, which contains every stage-1 merge (T002 739f29a31cec, T003 7161be09784c, T004 36b13e66ddf4, T172 189cfe54c716, T005 f55fa02095c0, T006 1e9c2dbb261b, T007 d57693ea8e79, T008 d57693ea8e79, T170 1cdbd960f712, T154 b4f7265f01d2, T167 5d45d8ef0bee); the exit row's tests ran in it (tests/twin/test_gate.py, tests/test_check_catalog.py, tests/test_matching_examples.py, tests/contract/test_stand_in_server.py); every requirement owned only by tasks of stage 1 or earlier is verified (OPS-053).",
@@ -156341,6 +156341,12 @@
    "at": "2026-12-04T03:07:23Z",
    "reason": "T899 PLAN GAP: own web_last_question.rs to align T874's closed-request stop cases with D-6047 B",
    "session": "manual-734af8596899"
+  },
+  {
+   "number": 6550,
+   "at": "2026-12-04T03:31:20Z",
+   "reason": "IMPL-Y5 (T723) and IMPL-Z2 (T993) verified pointers; Fable split T723 -> T723 + T998 vectors",
+   "session": "manual-44f8b3d4cb91"
   }
  ],
  "lanes_fallback_history": [
