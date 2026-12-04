@@ -13907,3 +13907,4 @@
 - 2026-12-03T23:46:01Z runner a9b822a15eb1 (actions): {}
 - 2026-12-03T23:52:13Z runner 57214ecc7733 (actions): {"T874": "MERGE_PENDING -> DONE"}
 - 2026-12-04T00:26:13Z runner 57214ecc7733 (actions): {"T996": "None -> QUEUED", "T997": "None -> QUEUED"}
+- 2026-12-04T00:46:50Z runner 57214ecc7733 (actions): {"T858": "QUEUED -> IN_PROGRESS"}; T858 estimated 1.4M tokens (calibrated); week has 192.0M left (no five-hour budget, D-3056) (session_reading 2026-12-03T23:45:16Z (week)); claimed
