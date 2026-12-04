@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-04T13:26:28Z by runner d59c1d49eb9f (actions).
+Updated 2026-12-04T13:27:50Z by runner d59c1d49eb9f (actions).
 
-**Building: T993 in progress since 12:03Z; 779 of 926 done; week 5% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 13:26Z; 779 of 926 done; week 5% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 779 of 926 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T993 claimed 12:03Z, lease until 15:40Z
+- **Lane:** idle since 13:26Z (no task in progress)
 - **Week:** 5% used, 181.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 13:21Z, 5 min before this update
+- **Last run:** 13:27Z, 0 min before this update
 - **Keeper:** last ran 12:37Z, next wake 15:37Z
 
 ## Needs attention
@@ -20,11 +20,12 @@ Updated 2026-12-04T13:26:28Z by runner d59c1d49eb9f (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T993 | privacy and intake: carrier picture text fetches, then reval | MERGE_PENDING | 2 | 82 min | 13:26Z | Ci: failure; Coverage: failure; Lint and slow tests: failure / Coverage failed at step: Branch coverage (cargo llvm-cov  |
 | T894 | intake: job texts and quote updates find a job's request onl | BLOCKED | 1 | 32 min | 12:24Z | PLAN GAP: outside ownership: tests/integration/tests/accepted_quote_email.rs, tests/integration/tests/connect_moves.rs,  |
 | T723 | intake: a job type still unsure after "Which fits best?" get | done | 1 | 113 min | 12:10Z |  |
 | T996 | server and site: the guarded step-9 photo upload route on th | BLOCKED | 2 | 5 min | 11:38Z | PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs / tests/security/tests/auth_matrix.rs:~649 (td_sec_01)  |
 | T899 | intake: an age stop holds even when the request already clos | done | 5 | 60 min | 11:14Z | review_missing on 4905a37c120b (D-3728): not proven reviewed or worker-made / (b) 7f6c989b27a1 T899: D-6540 describes TD |
-| T993 | privacy and intake: carrier picture text fetches, then reval | check_failed | 1 | 2 h 19 min | 10:36Z | Ci: failure; Coverage: failure; Lint and slow tests: failure / Coverage failed at step: Branch coverage (cargo llvm-cov  |
+| T993 | privacy and intake: carrier picture text fetches, then reval | check_failed | 1 | 2 h 19 min | 10:36Z |  |
 | T875 | intake: the card, the raw-address path and LIST on the page | done | 2 | 57 min | 09:04Z | Reviewer 2 on head c7cdade960a1d6c263bef6ba6d00da1ae404d3a8: FINDINGS. Test-coverage (compliance/licensing), app/intake/ |
 | T996 | server and site: the guarded step-9 photo upload route on th | check_failed | 1 | 81 min | 08:26Z |  |
 | T875 | intake: the card, the raw-address path and LIST on the page | QUEUED | 1 | 57 min | 07:52Z |  |
@@ -89,7 +90,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T993 (lease until 2026-12-04T15:40:48Z)
 
 ## Last usage reading
-- {"task": "T894", "at": "2026-12-04T12:24:12Z", "cache_creation_input_tokens": 150189, "cache_read_input_tokens": 3704335, "input_tokens": 157, "output_tokens": 26170}
+- {"task": "T993", "at": "2026-12-04T13:26:25Z", "cache_creation_input_tokens": 112531, "cache_read_input_tokens": 2382086, "input_tokens": 98, "output_tokens": 20258}

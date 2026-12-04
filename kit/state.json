@@ -143768,7 +143768,7 @@
     "T868",
     "T783"
    ],
-   "status": "IN_PROGRESS",
+   "status": "MERGE_PENDING",
    "attempts": 1,
    "slug": "picture-text-fetch-boundary",
    "type": "harness",
@@ -143871,6 +143871,29 @@
        "turns": 41
       }
      }
+    },
+    {
+     "attempt": 2,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 34,
+     "head_sha": "d59c1d49eb9f4b547fe8ad5326904ce6ae76b367",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": true,
+     "started_at": "2026-12-04T12:03:49Z",
+     "ended_at": "2026-12-04T13:26:25Z",
+     "result": "MERGE_PENDING",
+     "usage": {
+      "worker": {
+       "tokens": 1024656,
+       "turns": 23
+      },
+      "reviewer": {
+       "tokens": 1490317,
+       "turns": 27
+      }
+     }
     }
    ],
    "reviewed_sha": "63814253ba9ed7ba1cfab4d1897707cf954f6b72",
@@ -143883,19 +143906,14 @@
    "branch": "claude/task/T993-picture-text-fetch-boundary",
    "auto_merge": {
     "enabled": true,
-    "why": "auto-merge on #1784 (gh pr merge)",
-    "head": "7edf331872305d9db6ca20a5bb08b5b436128493"
+    "why": "auto-merge on #1794 (gh pr merge)",
+    "head": "63814253ba9ed7ba1cfab4d1897707cf954f6b72"
    },
    "last_failure": "Ci: failure; Coverage: failure; Lint and slow tests: failure\nCoverage failed at step: Branch coverage (cargo llvm-cov on the pinned nightly)\nassertion failed: !a.keys.source.has_objects() && !b.keys.source.has_objects()\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n---- own_sms_stores_before_delete stdout ----\nthread 'own_sms_stores_before_delete' (36675) panicked at tests/integration/tests/picture_text_fetch_boundary.rs:229:9:\nassertion failed: a.keys.source.has_objects()\nfailures:\n    own_sms_stores_before_delete\n    stop_during_fetch\ntest result: FAILED. 18 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 24.16s\nerror: test failed, to rerun pass `-p askhava-integration --test picture_text_fetch_boundary`\nerror: process didn't exit successfully: `/home/runner/.rustup/toolchains/nightly-2026-10-15-x86_64-unknown-linux-gnu/bin/cargo test --tests --manifest-path /home/runner/work/askhava/askhava/Cargo.tom\nreal\t27m21.473s\nuser\t27m23.128s\nsys\t4m59.574s\n##[error]Process completed with exit code 101.\nLint and slow tests failed at step: The SPLIT_TESTS tests (Checks' test command, with the filters instead of --skip, D-3142)\ntest result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.75s\nerror: test failed, to rerun pass `-p askhava-security --test security_event_cap`\nreal\t10m27.010s\nuser\t26m22.756s\nsys\t2m55.783s\n##[error]Process completed with exit code 101.\nCi failed at step: All five jobs passed",
    "lane": "3",
-   "wip_claim": {
-    "attempt": 2,
-    "remote_sha": "7edf331872305d9db6ca20a5bb08b5b436128493"
-   },
    "runner_closed_prs": [
     1784
    ],
-   "head_check_since": null,
    "update_merges": [
     {
      "from": "d59c1d49eb9f4b547fe8ad5326904ce6ae76b367",
@@ -144312,12 +144330,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T894",
-   "at": "2026-12-04T12:24:12Z",
-   "cache_creation_input_tokens": 150189,
-   "cache_read_input_tokens": 3704335,
-   "input_tokens": 157,
-   "output_tokens": 26170
+   "task": "T993",
+   "at": "2026-12-04T13:26:25Z",
+   "cache_creation_input_tokens": 112531,
+   "cache_read_input_tokens": 2382086,
+   "input_tokens": 98,
+   "output_tokens": 20258
   },
   "source": "session_reading 2026-12-04T11:40:35Z (week)",
   "by_task": {
@@ -153985,14 +154003,14 @@
     "estimated_bytes": 429431,
     "estimated_tokens": 1231521,
     "usage_counting": "message_id",
-    "cache_creation_input_tokens": 218820,
-    "cache_read_input_tokens": 5018201,
-    "output_tokens": 45737,
-    "input_tokens": 200,
-    "worker_tokens": 3295546,
-    "worker_turns": 63,
-    "reviewer_tokens": 1987412,
-    "reviewer_turns": 41,
+    "cache_creation_input_tokens": 331351,
+    "cache_read_input_tokens": 7400287,
+    "output_tokens": 65995,
+    "input_tokens": 298,
+    "worker_tokens": 4320202,
+    "worker_turns": 86,
+    "reviewer_tokens": 3477729,
+    "reviewer_turns": 68,
     "last_model": "claude-opus-5-5"
    },
    "T723": {
@@ -154026,12 +154044,12 @@
   },
   "windows": {
    "five_hour": {
-    "start": "2026-12-04T08:26:06Z",
-    "tokens": 3614691
+    "start": "2026-12-04T13:26:25Z",
+    "tokens": 371095
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 12263759
+    "tokens": 12634854
    }
   },
   "session_reading": {
@@ -154042,7 +154060,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T13:26:28Z",
+ "updated_at": "2026-12-04T13:27:50Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
