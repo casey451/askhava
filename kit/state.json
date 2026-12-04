@@ -144879,11 +144879,12 @@
      "continued_from": "claude/wip/T996-a2"
     }
    ],
-   "reviewed_sha": "73f5a9de30f5ec909d951b4c6e33e161cc72213b",
+   "reviewed_sha": "ffbbe3e491820973db7a9e68641990b11113cd69",
    "review_lease": {
     "task": "T996",
-    "session": "actions-47336926954",
-    "expires": "2026-12-04T17:43:32Z"
+    "session": "actions-47381268686",
+    "expires": "2026-12-04T23:35:53Z",
+    "lane": "2"
    },
    "branch": "claude/task/T996-web-photo-upload-route",
    "auto_merge": {
@@ -144926,21 +144927,22 @@
     }
    ],
    "wip_used": true,
-   "update_merges": [
-    {
-     "from": "5ba6b55efa8d1eb6795718f55ea2faa0834771c2",
-     "to": "73f5a9de30f5ec909d951b4c6e33e161cc72213b",
-     "main": "1383d62ec03f0529ca6d26e14d76b893582ef2e1",
-     "how": "hand-in",
-     "at": "2026-12-04T15:23:04Z"
-    }
-   ],
-   "update_waiting_since": null,
-   "update_push_failures": null,
    "wip_claim": {
     "attempt": 4,
     "remote_sha": "73f5a9de30f5ec909d951b4c6e33e161cc72213b"
-   }
+   },
+   "head_check_since": null,
+   "update_merges": [
+    {
+     "from": "46fa3b4a678a6e223a0713ae0735345ead4355ad",
+     "to": "ffbbe3e491820973db7a9e68641990b11113cd69",
+     "main": "5114a5a3b53042b3154ecad0f04b0b9a76c1394a",
+     "how": "hand-in",
+     "at": "2026-12-04T21:08:22Z"
+    }
+   ],
+   "update_waiting_since": null,
+   "update_push_failures": null
   },
   {
    "id": "T997",
@@ -155157,7 +155159,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T21:06:30Z",
+ "updated_at": "2026-12-04T21:08:22Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -155255,7 +155257,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "80c14c5cbb5965a735da4a9d41b07516f33ec5d7",
+ "runner_sha": "46fa3b4a678a6e223a0713ae0735345ead4355ad",
  "starter": "actions",
  "smoke_runs": [
   {
