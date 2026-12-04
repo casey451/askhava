@@ -107020,8 +107020,8 @@
     "T859",
     "T998"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 0,
+   "status": "BLOCKED",
+   "attempts": 1,
    "slug": "intake-order-second-job-steps",
    "type": "build",
    "stage": "5",
@@ -107034,10 +107034,6 @@
     6600,
     6601
    ],
-   "wip_claim": {
-    "attempt": 1,
-    "remote_sha": ""
-   },
    "progress": [
     {
      "at": "2026-12-04T15:47:35Z",
@@ -107068,6 +107064,46 @@
      "at": "2026-12-04T16:25:55Z",
      "attempt": 1,
      "note": "review; done: diff read, targeted test run; next: report; tests: 50 pass 0 fail; turns: 16"
+    }
+   ],
+   "reason": "plan gap reported: PLAN GAP: outside ownership: app/intake/src/picture_text.rs, app/intake/src/web_dispatch.rs. picture_text.rs:200 binds a carrier picture to intake.conversation.job_id only (Some(job) => Hold::Take(conversation, job)), so a second job's picture text is stored on the first job; T718 needs it bound to the active job (order_dispatch::regular_place). web_dispatch.rs:160 photo_job reads the old photo_ask/photo_done keys for the first job only. Neither file is in T718's prompt (grep picture_text kit/prompts/T718.md: no match). Reviewer a220df5091fffd4a4 confirmed at head cda7035a2e; everything else r; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T718 --plan-fix D-### --reason \"...\"` (D-2859)",
+   "last_failure": "PLAN GAP: outside ownership: app/intake/src/picture_text.rs, app/intake/src/web_dispatch.rs. picture_text.rs:200 binds a carrier picture to intake.conversation.job_id only (Some(job) => Hold::Take(conversation, job)), so a second job's picture text is stored on the first job; T718 needs it bound to the active job (order_dispatch::regular_place). web_dispatch.rs:160 photo_job reads the old photo_ask/photo_done keys for the first job only. Neither file is in T718's prompt (grep picture_text kit/prompts/T718.md: no match). Reviewer a220df5091fffd4a4 confirmed at head cda7035a2e; everything else reviewed OK, 50 T718 tests pass.",
+   "plan_gap": {
+    "at": "2026-12-04T16:27:06Z",
+    "problems": [
+     "outside ownership: app/intake/src/picture_text.rs, app/intake/src/web_dispatch.rs. picture_text.rs:200 binds a carrier picture to intake.conversation.job_id only (Some(job) => Hold::Take(conversation, job)), so a second job's picture text is stored on the first job; T718 needs it bound to the active job (order_dispatch::regular_place). web_dispatch.rs:160 photo_job reads the old photo_ask/photo_done keys for the first job only. Neither file is in T718's prompt (grep picture_text kit/prompts/T718.md: no match). Reviewer a220df5091fffd4a4 confirmed at head cda7035a2e; everything else reviewed OK, 50 T718 tests pass."
+    ],
+    "paths": [
+     "app/intake/src/picture_text.rs",
+     "app/intake/src/web_dispatch.rs. picture_text.rs:200 binds a carrier picture to intake.conversation.job_id only (Some(job) => Hold::Take(conversation",
+     "job))",
+     "so a second job's picture text is stored on the first job; T718 needs it bound to the active job (order_dispatch::regular_place). web_dispatch.rs:160 photo_job reads the old photo_ask/photo_done keys for the first job only. Neither file is in T718's prompt (grep picture_text kit/prompts/T718.md: no match). Reviewer a220df5091fffd4a4 confirmed at head cda7035a2e; everything else reviewed OK",
+     "50 T718 tests pass."
+    ]
+   },
+   "history": [
+    {
+     "attempt": 1,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 138,
+     "head_sha": "cda7035a2efa2a1bfda49135064897ea699b3682",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-04T15:39:22Z",
+     "ended_at": "2026-12-04T16:27:06Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 7975615,
+       "turns": 82
+      },
+      "reviewer": {
+       "tokens": 1375557,
+       "turns": 20
+      }
+     }
     }
    ],
    "wip": {
@@ -144885,12 +144921,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T996",
-   "at": "2026-12-04T15:22:14Z",
-   "output_tokens": 25483,
-   "cache_read_input_tokens": 3440255,
-   "cache_creation_input_tokens": 147639,
-   "input_tokens": 115
+   "task": "T718",
+   "at": "2026-12-04T16:27:06Z",
+   "output_tokens": 51515,
+   "input_tokens": 199,
+   "cache_read_input_tokens": 9081556,
+   "cache_creation_input_tokens": 217902
   },
   "source": "session_reading 2026-12-04T15:36:41Z (week)",
   "by_task": {
@@ -154626,17 +154662,27 @@
    },
    "T718": {
     "estimated_bytes": 443624,
-    "estimated_tokens": 1263396
+    "estimated_tokens": 1263396,
+    "usage_counting": "message_id",
+    "output_tokens": 51515,
+    "input_tokens": 199,
+    "cache_read_input_tokens": 9081556,
+    "cache_creation_input_tokens": 217902,
+    "worker_tokens": 7975615,
+    "worker_turns": 82,
+    "reviewer_tokens": 1375557,
+    "reviewer_turns": 20,
+    "last_model": "claude-opus-5-5"
    }
   },
   "windows": {
    "five_hour": {
     "start": "2026-12-04T13:26:25Z",
-    "tokens": 2064689
+    "tokens": 3242460
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 14328448
+    "tokens": 15506219
    }
   },
   "session_reading": {
@@ -154647,7 +154693,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T16:27:51Z",
+ "updated_at": "2026-12-04T16:28:35Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
