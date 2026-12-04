@@ -1,24 +1,24 @@
 # Ask Hava build status
 
-Updated 2026-12-04T15:05:53Z by runner e8c75569a76b (manual).
+Updated 2026-12-04T15:17:51Z by runner 1383d62ec03f (actions).
 
-**Building: T996 in progress since 14:00Z; 780 of 929 done; week 7% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T996 in progress since 14:00Z; 781 of 929 done; week 7% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 780 of 929 build tasks (owner gates not counted)
+- **Tasks done:** 781 of 929 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T996 claimed 14:00Z, lease until 17:43Z; lane 3: T999 claimed 14:24Z, lease until 17:44Z
 - **Week:** 7% used, 179.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:00Z, 5 min before this update
+- **Last run:** 15:06Z, 11 min before this update
 - **Keeper:** last ran 14:59Z, next wake 17:45Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 21 problem(s) on tasks still to run (+401 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 21 problem(s) on tasks still to run (+402 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T998 | test: the remaining job-unsure vectors (two-job precedence,  | MERGE_PENDING | 1 | 36 min | 14:46Z |  |
+| T998 | test: the remaining job-unsure vectors (two-job precedence,  | done | 1 | 36 min | 14:46Z |  |
 | T993 | privacy and intake: carrier picture text fetches, then reval | done | 2 | 82 min | 13:26Z | Ci: failure; Coverage: failure; Lint and slow tests: failure / Coverage failed at step: Branch coverage (cargo llvm-cov  |
 | T894 | intake: job texts and quote updates find a job's request onl | BLOCKED | 1 | 32 min | 12:24Z | PLAN GAP: outside ownership: tests/integration/tests/accepted_quote_email.rs, tests/integration/tests/connect_moves.rs,  |
 | T723 | intake: a job type still unsure after "Which fits best?" get | done | 1 | 113 min | 12:10Z |  |
@@ -44,7 +44,7 @@ Updated 2026-12-04T15:05:53Z by runner e8c75569a76b (manual).
 ## Progress (requirements verified)
 
 **Requirements verified:** 437 of 736 (59.4%) · partial 290 · unstarted 9
-**Tasks merged (throughput only):** 780 of 929
+**Tasks merged (throughput only):** 781 of 929
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -80,7 +80,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 423 of 464 done
+- stage 5: 424 of 464 done
 - stage 6: 0 of 113 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
