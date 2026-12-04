@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-04T05:29:38Z by runner 75094e8899d4 (actions).
+Updated 2026-12-04T05:39:25Z by runner 92a9541b0511 (actions).
 
 **Building: T859 in progress since 05:25Z; 775 of 926 done; week 3% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 775 of 926 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T859 claimed 05:25Z, lease until 08:28Z; lane 3: T899 claimed 04:45Z, lease until 08:18Z
+- **Lane:** lane 2: T859 claimed 05:25Z, lease until 08:38Z; lane 3: T899 claimed 04:45Z, lease until 08:18Z
 - **Week:** 3% used, 186.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:28Z, 0 min before this update
+- **Last run:** 05:38Z, 0 min before this update
 - **Keeper:** last ran 05:28Z, next wake 08:20Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 20 problem(s) on tasks still to run (+394 on DONE tasks); first: T704: stored context_pct 33% but it measures 38%; regenerate
+- Strict plan check red: 26 problem(s) on tasks still to run (+394 on DONE tasks); first: T704: stored context_pct 33% but it measures 38%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -33,7 +33,6 @@ Updated 2026-12-04T05:29:38Z by runner 75094e8899d4 (actions).
 | T924 | intake, privacy and core: CR-VAULT phone-in-address, release | done | 5 | 49 min | 07:19Z | Reviewer after the findings round (head d71765991e4223d24b055c7f97183e4f756eb347) still found: phone_shaped (app/privacy |
 | T966 | Sentinel Rust router panic, log/Sentry and AI transport proo | QUEUED | 1 | 41 min | 07:14Z |  |
 | T749 | messaging: the unused `business_pick_waiting` text template  | QUEUED | 2 | 46 min | 06:20Z | runner smoke red on 4a9ce9b82ef5 (bash scripts/smoke.sh, D-3530): / running 13 tests / test td_pick_36_the_code_page_doe |
-| T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 4 | 4 min | 05:31Z | PLAN GAP: app/picks/src/handlers.rs:107-110 and app/picks/src/reminder_run.rs:189-191: the original pick email (template |
 
 ### Plan and harness merges on main
 - 18:32Z Harness: re-point the stale sole-word CANCEL mutant after T873 (D-6523) (#1758)
@@ -85,7 +84,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T859 (lease until 2026-12-04T08:28:50Z)
+- lane 2: T859 (lease until 2026-12-04T08:38:50Z)
 - lane 3: T899 (lease until 2026-12-04T08:18:17Z)
 
 ## Last usage reading
