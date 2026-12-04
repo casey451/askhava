@@ -1,0 +1,1942 @@
+diff --git a/app/intake/src/api.rs b/app/intake/src/api.rs
+index 1aaa590..aaa3d53 100644
+--- a/app/intake/src/api.rs
++++ b/app/intake/src/api.rs
+@@ -32,9 +32,9 @@ pub use crate::address_wait::{
+ };
+ pub use crate::ai_on::ai_on;
+ pub use crate::cards_out::{
+-    CARDS_OUT_TEMPLATE, CardsOutKeys, CardsSent, HOLD_RECHECK, run_cards_approved,
+-    run_cards_approved_at, run_emergency_released, run_emergency_released_at, send_approved,
+-    send_emergency, send_emergency_job,
++    CARDS_OUT_TEMPLATE, CARDS_OUT_WEB_TEMPLATE, CardsOutKeys, CardsSent, HOLD_RECHECK,
++    run_cards_approved, run_cards_approved_at, run_emergency_released, run_emergency_released_at,
++    send_approved, send_emergency, send_emergency_job,
+ };
+ pub use crate::closing::{
+     CLOSE_MENTION_TEMPLATE, CLOSE_WHICH_TEMPLATE, Closing, JOB_CLOSED_TEMPLATE,
+@@ -173,8 +173,9 @@ pub use crate::service::{may_text_request, receive_chat};
+ pub use crate::summary_step::{
+     APPROVED_ACTION, AUTO_SEND_AFTER, AUTO_SENT_ACTION, CARD_EDIT_TEMPLATE, CARD_LINK_TEMPLATE,
+     CARD_SHOWN_TEMPLATE, CARD_SLOT, CARD_TIMER_KIND, CARDS_APPROVED_KIND, CardReply, CardStep,
+-    CardTimer, MAX_CARD_SEGMENTS, Preview, RECHECK_AFTER, Shown, answer_card, approved_card,
+-    card_digest, card_reply, card_timer_step, preview_text, run_card_timer, run_card_timer_at,
++    CardTimer, MAX_CARD_SEGMENTS, PAGE_CARD_TIMER_KIND, PageCardTimer, Preview, RECHECK_AFTER,
++    Shown, answer_card, approved_card, card_digest, card_reply, card_timer_step,
++    page_card_timer_step, preview_text, run_card_timer, run_card_timer_at, run_page_card_timer_at,
+     show_card,
+ };
+ pub use crate::text_failed_urgency::contact_urgent;
+@@ -187,7 +188,8 @@ pub use crate::web_chat::{
+ pub use crate::web_chat::{ChatRaw, chat_contact, chat_opt_out, chat_raw_message};
+ pub use crate::web_dispatch::{
+     PagePhoto, PagePhotoAction, PagePhotoPost, PageUpload, WEB_DESCRIBE_AGAIN_TEMPLATE, WebTurn,
+-    web_dispatch, web_dispatch_with_secret, web_photo_turn,
++    reshow_page_card, web_dispatch, web_dispatch_rendered, web_dispatch_with_secret,
++    web_photo_turn,
+ };
+ pub use crate::zip_step::{
+     ZIP_AGAIN_TEMPLATE, ZIP_QUESTION_TEMPLATE, ZipPlace, ZipStep, answer_zip, answer_zip_for_page,
+diff --git a/app/intake/src/cards_out.rs b/app/intake/src/cards_out.rs
+index 50463f1..05c9845 100644
+--- a/app/intake/src/cards_out.rs
++++ b/app/intake/src/cards_out.rs
+@@ -29,7 +29,7 @@
+ //! category and candidates) and queues each new card's notice: `queue_card_notice` (held whole
+ //! by quiet hours in `messaging`, its 24 hours from the actual send) or, on the emergency path,
+ //! `queue_emergency_card`. After the commit the homeowner's TXT-032 text goes through the steps
+-//! T240's job texts use: `may_text`, `messaging::api::send_window` (opt-out, quiet hours: a held
++//! T240's job texts use: `may_text_request`, `messaging::api::send_window` (opt-out, quiet hours: a held
+ //! row waits in the outbox, whose sender holds it to the window) and one outbox row per job.
+ //!
+ //! T249 (CARD-024, D-1519, D-1521): the pool also gets the ZIP of the same `intake.property` row,
+@@ -45,9 +45,11 @@ use std::sync::Arc;
+ 
+ use askhava_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
+ use askhava_jobs::api::{JobStatus, job_number, lock_for_quote_change, move_to, record_job_facts};
+-use askhava_messaging::api::{SendWindow, SendingNumber, held_until, load_lines, send_window};
++use askhava_messaging::api::{
++    SendWindow, SendingNumber, UpdateChannel, held_until, load_lines, send_window, update_channel,
++};
+ use askhava_ops::api::Actor;
+-use askhava_privacy::api::Vault;
++use askhava_privacy::api::{Vault, update_status};
+ use askhava_quotes::api::{
+     CardLines, CardNotice, CardPool, CardsOut, Pool, Reader, Recipient, SLOW_AT_MOST, StoredCard,
+     band_floor_cents, card_holders, card_pool_at, cards_out_text, description, mark_card_sent,
+@@ -55,6 +57,7 @@ use askhava_quotes::api::{
+     stored_card, unsent_cards,
+ };
+ use jiff::{SignedDuration, Timestamp};
++use jiff_sqlx::ToSqlx;
+ use secrecy::SecretString;
+ use sqlx::types::Uuid;
+ use sqlx::{Connection, PgConnection, PgPool};
+@@ -64,12 +67,14 @@ use crate::models::{self, IntakeError};
+ use crate::order_dispatch::send_pairs;
+ use crate::rules::language_from_code;
+ use crate::service::{
+-    EMERGENCY_RELEASED_KIND, Queued, card_allowed, how_soon, may_text, safe_hold,
++    EMERGENCY_RELEASED_KIND, Queued, card_allowed, how_soon, may_text_request, safe_hold,
+ };
+ use crate::summary_step::{CARDS_APPROVED_KIND, approved_card};
+ 
+ /// TXT-032's template ID, the cards-out text's first sentence.
+ pub const CARDS_OUT_TEMPLATE: &str = "request_out";
++/// TXT-032: durable web-only cards-out notice kind.
++pub const CARDS_OUT_WEB_TEMPLATE: &str = "cards_out_web";
+ /// The "How soon?" code of "Today, it's urgent" (INT-030), for TXT-032's extra lines.
+ const TODAY: &str = "today";
+ const BAD_PAYLOAD: &str = "bad intake card sender payload";
+@@ -390,41 +395,70 @@ async fn send_stored(
+     }
+     let floor = band.as_deref().and_then(band_floor_cents);
+     let quotes = |_| IntakeError::Quotes;
+-    let trade = stored.facts.category.as_str();
+-    let pairs = send_pairs(&mut tx, conversation, trade).await?;
+-    let place = ((town.as_str(), zip.as_deref()), &stored.facts);
+-    let pool = match pairs {
+-        Some(pairs) => pair_pool_at(&mut tx, place, (text, floor), &pairs, now).await,
+-        None => card_pool_at(&mut tx, place, text, floor, now).await,
+-    };
+-    let pool = pool.map_err(quotes)?;
++    let pool = matched_pool(
++        &mut tx,
++        (conversation, stored),
++        (&town, zip.as_deref()),
++        (text, floor),
++        now,
++    )
++    .await?;
+     mark_card_sent(&mut tx, stored.job, &stored.digest, now)
+         .await
+         .map_err(quotes)?;
++    let new = send_matched_cards(&mut tx, stored, &pool, now).await?;
++    let parts = (&pool, keys.business.clone());
++    let count = notices(&mut tx, (conversation, stored), parts, &new, now).await?;
++    save_page_notice(&mut tx, (conversation, stored), count, now).await?;
++    tx.commit().await.map_err(|_| IntakeError::Database)?;
++    let text = cards_out(db, keys, (conversation, stored), (&pool, count), now).await?;
++    Ok(CardsSent::Sent {
++        recipients: new,
++        text,
++    })
++}
++
++/// CARD-001, CARD-016: match the same stored trade and job-type pairs.
++async fn matched_pool(
++    tx: &mut PgConnection,
++    (conversation, stored): (Uuid, &StoredCard),
++    (town, zip): (&str, Option<&str>),
++    (text, floor): (String, Option<u64>),
++    now: Timestamp,
++) -> Result<CardPool, IntakeError> {
++    let pairs = send_pairs(tx, conversation, stored.facts.category.as_str()).await?;
++    let place = ((town, zip), &stored.facts);
++    match pairs {
++        Some(pairs) => pair_pool_at(tx, place, (text, floor), &pairs, now).await,
++        None => card_pool_at(tx, place, text, floor, now).await,
++    }
++    .map_err(|_| IntakeError::Quotes)
++}
++
++/// CARD-001: record the selected businesses, then the stored job facts.
++async fn send_matched_cards(
++    tx: &mut PgConnection,
++    stored: &StoredCard,
++    pool: &CardPool,
++    now: Timestamp,
++) -> Result<Vec<Recipient>, IntakeError> {
+     let chosen = Pool {
+         businesses: &pool.businesses,
+         pauses: &pool.pauses,
+     };
+     let matched = (&pool.job, &chosen, &pool.reach);
+-    let new = send_job_cards_in_reach(&mut tx, pool.map, stored.job, matched, now)
++    let new = send_job_cards_in_reach(tx, pool.map, stored.job, matched, now)
+         .await
+-        .map_err(quotes)?;
++        .map_err(|_| IntakeError::Quotes)?;
+     record_job_facts(
+-        &mut tx,
++        tx,
+         stored.job,
+         &stored.facts.category,
+         &stored.facts.candidates,
+     )
+     .await
+     .map_err(|_| IntakeError::Job)?;
+-    let parts = (&pool, keys.business.clone());
+-    let count = notices(&mut tx, (conversation, stored), parts, &new, now).await?;
+-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+-    let text = cards_out(db, keys, (conversation, stored), (&pool, count), now).await?;
+-    Ok(CardsSent::Sent {
+-        recipients: new,
+-        text,
+-    })
++    Ok(new)
+ }
+ 
+ /// CARD-001, CARD-024, D-1521: the job's own town and its ZIP (none: towns only) from the
+@@ -551,7 +585,7 @@ async fn cards_out(
+     let Some((contact, language)) = models::recipient(db, conversation).await? else {
+         return Err(IntakeError::UnknownRequest);
+     };
+-    if count == 0 || !may_text(db, contact).await? {
++    if count == 0 || !may_text_request(db, conversation).await? {
+         return Ok(None);
+     }
+     let window = send_window(db, &keys.vault, contact, now)
+@@ -582,3 +616,49 @@ async fn cards_out(
+         queue_body(db, &keys.outbox, to, &[stored.job], &body).await?,
+     ))
+ }
++
++/// TXT-032, D-5989, D-6037: snapshot the original count and update channel in the
++/// recipients' transaction, independent of the SMS send window and without opening an address.
++async fn save_page_notice(
++    tx: &mut PgConnection,
++    (conversation, stored): (Uuid, &StoredCard),
++    count: u32,
++    now: Timestamp,
++) -> Result<(), IntakeError> {
++    if count == 0 || may_text_request(tx, conversation).await? {
++        return Ok(());
++    }
++    if !models::consent_records(tx, conversation)
++        .await?
++        .iter()
++        .any(|r| r.channel == "web_chat")
++    {
++        return Ok(());
++    }
++    let (contact, _) = models::recipient(tx, conversation)
++        .await?
++        .ok_or(IntakeError::UnknownRequest)?;
++    let channel = update_channel(tx, contact)
++        .await
++        .map_err(|_| IntakeError::Database)?;
++    let email = matches!(channel, UpdateChannel::Email | UpdateChannel::Both)
++        && update_status(tx, contact)
++            .await
++            .map_err(|_| IntakeError::Vault)?
++            .is_some_and(|s| !s.bounced);
++    let held = (!stored.facts.emergency).then(|| held_until(now)).flatten();
++    sqlx::query!(
++        "INSERT INTO intake.page_notice (job, kind, count, held_until, email_on_file, created_at) \
++         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (job, kind) DO NOTHING",
++        stored.job,
++        CARDS_OUT_WEB_TEMPLATE,
++        i64::from(count),
++        held.map(|t| t.to_sqlx()) as _,
++        email,
++        now.to_sqlx() as _
++    )
++    .execute(tx)
++    .await
++    .map_err(|_| IntakeError::Database)?;
++    Ok(())
++}
+diff --git a/app/intake/src/summary_step.rs b/app/intake/src/summary_step.rs
+index 7405b37..c7ed0ab 100644
+--- a/app/intake/src/summary_step.rs
++++ b/app/intake/src/summary_step.rs
+@@ -48,6 +48,8 @@ pub const CARD_EDIT_TEMPLATE: &str = "card_edit";
+ pub const CARD_SLOT: &str = "[card]";
+ /// The `core.task` kind of the no-reply auto-send (INT-041).
+ pub const CARD_TIMER_KIND: &str = "intake.card_timer";
++/// INT-041: page auto-send runs from successful render, never an outbox status.
++pub const PAGE_CARD_TIMER_KIND: &str = "intake.page_card_timer";
+ /// The event the card sender handles once a job's card is approved (INT-041, CARD-007).
+ pub const CARDS_APPROVED_KIND: &str = "intake.cards_approved";
+ /// INT-041's default wait before the cards go out as shown (a setting, D-460).
+@@ -385,7 +387,7 @@ fn shown_choice(digest: &str, show: Timestamp) -> String {
+ }
+ 
+ /// The card digest of a `shown.<digest>.<show>` state, `None` for any other state.
+-fn shown_digest(state: &str) -> Option<&str> {
++pub(crate) fn shown_digest(state: &str) -> Option<&str> {
+     let rest = state.strip_prefix("shown.")?;
+     rest.split_once('.').map(|(digest, _)| digest)
+ }
+@@ -402,7 +404,7 @@ async fn next_time(
+ }
+ 
+ /// Locks the request's homeowner and reads the job's card state ("" when none), with the homeowner.
+-async fn state(
++pub(crate) async fn state(
+     tx: &mut PgConnection,
+     conversation: Uuid,
+     job: Uuid,
+@@ -499,3 +501,247 @@ async fn ask_edit(
+     )
+     .await
+ }
++
++/// INT-041: the exact page revision and successful render time; no outbox fields.
++#[derive(Debug, Clone, PartialEq, Eq)]
++pub struct PageCardTimer {
++    /// Job whose card was rendered.
++    pub job: Uuid,
++    /// Request owning the job.
++    pub conversation: Uuid,
++    /// Digest of the exact rendered card.
++    pub card: String,
++    /// Durable show identity (the state row's time).
++    pub show: Timestamp,
++    /// End of the render-based wait.
++    pub due: Timestamp,
++}
++
++/// INT-041: acknowledge a freshly rendered current card under the verified page lock.
++/// Called only after the render succeeds, within the render transaction.
++/// # Errors
++/// Rejects a foreign or stale card, or a failed database operation.
++pub(crate) async fn mark_page_rendered(
++    tx: &mut PgConnection,
++    (session, conversation, job): (Uuid, Uuid, Uuid),
++    digest: &str,
++    at: Timestamp,
++) -> Result<(), IntakeError> {
++    crate::handlers::page_reply(
++        tx,
++        (conversation, session),
++        (CARD_SHOWN_TEMPLATE, String::new()),
++    )
++    .await?;
++    let (_, current) = state(tx, conversation, job).await?;
++    if current.starts_with("sent.") || shown_digest(&current) == Some(digest) {
++        return Ok(());
++    }
++    let release = models::release_state(tx, conversation).await?;
++    let cards = askhava_quotes::api::unsent_cards(tx, conversation)
++        .await
++        .map_err(|_| IntakeError::Quotes)?;
++    if release.waiting_safe
++        || release.emergency
++        || !release.consented
++        || !cards
++            .iter()
++            .any(|c| c.job == job && c.digest == digest && !c.facts.emergency)
++    {
++        return Err(IntakeError::UnknownRequest);
++    }
++    let show = next_time(tx, (conversation, job), at).await?;
++    models::insert_plain(
++        tx,
++        conversation,
++        (&question(job), &shown_choice(digest, show)),
++        show,
++    )
++    .await?;
++    let timer = PageCardTimer {
++        job,
++        conversation,
++        card: digest.to_owned(),
++        show,
++        due: at + AUTO_SEND_AFTER,
++    };
++    queue_page_timer(tx, &timer).await
++}
++
++/// INT-041: one timer per render identity, not per HTTP retry.
++async fn queue_page_timer(tx: &mut PgConnection, t: &PageCardTimer) -> Result<(), IntakeError> {
++    let show = t.show.as_microsecond();
++    let payload = json!({"job": t.job, "conversation": t.conversation,
++        "card": t.card, "show": show, "due": t.due.as_microsecond()});
++    let mut task = NewTask::new(PAGE_CARD_TIMER_KIND, payload, t.due);
++    task.dedupe_key = Some(format!("{PAGE_CARD_TIMER_KIND}.{}.{show}", t.job));
++    enqueue_task(tx, &task)
++        .await
++        .map(|_| ())
++        .map_err(|_| IntakeError::Database)
++}
++
++/// INT-041: approve only the exact still-waiting page show, no delivery-status poll.
++/// # Errors
++/// A database or audit error.
++pub async fn page_card_timer_step(
++    db: &mut PgConnection,
++    t: &PageCardTimer,
++    now: Timestamp,
++) -> Result<bool, IntakeError> {
++    if now < t.due {
++        return Ok(false);
++    }
++    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
++    if state(&mut tx, t.conversation, t.job).await?.1 != shown_choice(&t.card, t.show) {
++        return Ok(false);
++    }
++    if !models::lock_conversation(&mut tx, t.conversation).await? {
++        return Ok(false);
++    }
++    let release = models::release_state(&mut tx, t.conversation).await?;
++    if !release.consented || release.emergency || !card_allowed(&mut tx, t.conversation).await? {
++        return Ok(false);
++    }
++    let cards = askhava_quotes::api::unsent_cards(&mut tx, t.conversation)
++        .await
++        .map_err(|_| IntakeError::Quotes)?;
++    if !cards
++        .iter()
++        .any(|c| c.job == t.job && c.digest == t.card && !c.facts.emergency)
++    {
++        return Ok(false);
++    }
++    approve(
++        &mut tx,
++        (t.conversation, t.job),
++        (&t.card, (Actor::System, AUTO_SENT_ACTION)),
++        now,
++    )
++    .await?;
++    tx.commit().await.map_err(|_| IntakeError::Database)?;
++    Ok(true)
++}
++
++fn parse_page_timer(p: &Value) -> Option<PageCardTimer> {
++    let id = |key: &str| p[key].as_str().and_then(|s| Uuid::parse_str(s).ok());
++    Some(PageCardTimer {
++        job: id("job")?,
++        conversation: id("conversation")?,
++        card: p["card"].as_str()?.to_owned(),
++        show: Timestamp::from_microsecond(p["show"].as_i64()?).ok()?,
++        due: Timestamp::from_microsecond(p["due"].as_i64()?).ok()?,
++    })
++}
++
++/// INT-041: worker entry on the injected clock.
++/// # Errors
++/// Invalid payload or failed approval.
++pub async fn run_page_card_timer_at(
++    pool: PgPool,
++    task: Claimed,
++    now: Timestamp,
++) -> Result<(), HandlerError> {
++    let timer = parse_page_timer(&task.payload).ok_or(HandlerError(BAD_PAYLOAD))?;
++    let mut db = pool.acquire().await.map_err(|_| HandlerError(FAILED))?;
++    page_card_timer_step(&mut db, &timer, now)
++        .await
++        .map(|_| ())
++        .map_err(|_| HandlerError(FAILED))
++}
++
++/// INT-041: page SEND/EDIT acts on the exact current shown revision, without a text queue.
++pub(crate) async fn answer_page_card(
++    tx: &mut PgConnection,
++    (session, conversation, job): (Uuid, Uuid, Uuid),
++    msg: &TextIn<'_>,
++    spanish_on: bool,
++) -> Result<Option<crate::handlers::PageReply>, IntakeError> {
++    let Some(reply) =
++        card_reply(msg.inbound.words).filter(|_| !msg.inbound.opt_out && !msg.inbound.help)
++    else {
++        return Ok(None);
++    };
++    let (homeowner, current) = state(tx, conversation, job).await?;
++    let Some(digest) = shown_digest(&current) else {
++        return Ok(None);
++    };
++    let release = models::release_state(tx, conversation).await?;
++    if release.waiting_safe
++        || release.emergency
++        || !release.consented
++        || !card_allowed(tx, conversation).await?
++    {
++        return Ok(None);
++    }
++    check_page_card(tx, (conversation, job), digest).await?;
++    crate::handlers::page_reply(
++        tx,
++        (conversation, session),
++        (CARD_EDIT_TEMPLATE, String::new()),
++    )
++    .await?;
++    if reply == CardReply::Send {
++        approve(
++            tx,
++            (conversation, job),
++            (digest, (Actor::Homeowner(homeowner), APPROVED_ACTION)),
++            msg.received_at,
++        )
++        .await?;
++        return Ok(None);
++    }
++    edit_page_card(tx, (session, conversation, job), msg, spanish_on).await
++}
++
++/// INT-041: reject an absent, changed or emergency card before interpreting SEND/EDIT.
++async fn check_page_card(
++    tx: &mut PgConnection,
++    (conversation, job): (Uuid, Uuid),
++    digest: &str,
++) -> Result<(), IntakeError> {
++    let cards = askhava_quotes::api::unsent_cards(tx, conversation)
++        .await
++        .map_err(|_| IntakeError::Quotes)?;
++    if !cards
++        .iter()
++        .any(|c| c.job == job && c.digest == digest && !c.facts.emergency)
++    {
++        return Err(IntakeError::UnknownRequest);
++    }
++    Ok(())
++}
++
++/// INT-041: record EDIT and render the next question on the same page.
++async fn edit_page_card(
++    tx: &mut PgConnection,
++    (session, conversation, job): (Uuid, Uuid, Uuid),
++    msg: &TextIn<'_>,
++    spanish_on: bool,
++) -> Result<Option<crate::handlers::PageReply>, IntakeError> {
++    let at = next_time(tx, (conversation, job), msg.received_at).await?;
++    models::insert_answer(
++        tx,
++        (conversation, msg.inbox_id),
++        (&question(job), "edit"),
++        at,
++    )
++    .await?;
++    let language = crate::service::request_language(tx, conversation).await?;
++    let number = job_number(tx, job)
++        .await
++        .map_err(|_| IntakeError::Job)?
++        .to_string();
++    let body = render(
++        CARD_EDIT_TEMPLATE,
++        language,
++        spanish_on,
++        &[("job", &number)],
++    )
++    .map_err(|_| IntakeError::Template)?
++    .body;
++    Ok(Some(
++        crate::handlers::page_reply(tx, (conversation, session), (CARD_EDIT_TEMPLATE, body))
++            .await?,
++    ))
++}
+diff --git a/app/intake/src/web_dispatch.rs b/app/intake/src/web_dispatch.rs
+index ab32bdf..412dc89 100644
+--- a/app/intake/src/web_dispatch.rs
++++ b/app/intake/src/web_dispatch.rs
+@@ -4,21 +4,28 @@
+ //! [`replay`] reads the pre-code description on a fresh open, inside the opening transaction:
+ //! the 911 list (INT-002) and INT-038 before anything is kept, the vault scrub in a savepoint
+ //! (PRIV-008), then the first-message steps; the server never keeps the pre-code words (D-4292).
++use crate::cards_out::{CARDS_OUT_TEMPLATE, CARDS_OUT_WEB_TEMPLATE};
+ use crate::emergency::{Check, check};
+ use crate::handlers::{PageReply, page_reply};
+ use crate::models::{self, IntakeError};
+-use crate::order_dispatch::{first_for_page, page_steps};
++use crate::order_dispatch::{PageCard, first_for_page, page_steps, show_card_step_for_page};
+ use crate::photos::{
+     self, PHOTO_ANSWERED, PHOTO_ASK_TEMPLATE, PHOTO_ASKED, PHOTO_DONE, PHOTO_REASKED, PHOTO_SHOWN,
+ };
++use crate::replies::RawReply;
+ use crate::rules::{AgeStop, Inbound, SAFETY_TEMPLATE, Settings, age_stop, wanted_language};
+ use crate::service::{Asked, Screened, TextIn, request_language, screen_for_page};
++use crate::summary_step::{self, AUTO_SEND_AFTER, CARD_SHOWN_TEMPLATE, CARD_SLOT};
+ use crate::web_chat::{ChatError, ChatIn};
+ use askhava_core::api::IdSecret;
+ use askhava_messaging::api::{Language, render};
+ use askhava_privacy::api::{InboundWords, Vault, VaultError, read_inbound_for};
+ use askhava_privacy::api::{PhotoTaken, issue_link, photo_path};
++use askhava_quotes::api::{
++    CardsOut, JobCard, Reader, SLOW_AT_MOST, cards_out_text, sent_card, unsent_cards,
++};
+ use jiff::Timestamp;
++use jiff_sqlx::ToSqlx;
+ use secrecy::{ExposeSecret, SecretString};
+ use sha2::{Digest, Sha256};
+ use sqlx::{Connection, PgConnection, types::Uuid};
+@@ -56,7 +63,8 @@ pub async fn web_dispatch(
+     {
+         return Err(IntakeError::UnknownRequest);
+     }
+-    let replies = dispatch_steps(&mut tx, session, (msg, conversation), settings, None).await?;
++    let replies =
++        dispatch_steps(&mut tx, session, (msg, conversation), settings, None, None).await?;
+     tx.commit().await.map_err(|_| IntakeError::Database)?;
+     Ok(WebTurn {
+         conversation,
+@@ -223,6 +231,7 @@ pub async fn web_dispatch_with_secret(
+         (&msg, conversation),
+         settings,
+         Some(secret),
++        None,
+     )
+     .await?;
+     let mut photo = None;
+@@ -520,6 +529,345 @@ pub(crate) async fn lock_page_turn(
+     Ok(())
+ }
+ 
++/// INT-041, TXT-032: pending server-owned render effects. No client transcript is consulted.
++#[derive(Default)]
++struct RenderEffects {
++    card: Option<(Uuid, String)>,
++    notices: Vec<Uuid>,
++}
++
++/// INT-041, INT-027, TXT-032: prepared verified-page POST with the raw address kept in the
++/// vault path. The renderer returns its output and completion time only on success; a failed
++/// render rolls back the turn and all effects. T801 must wire its actual HTML renderer here.
++/// # Errors
++/// Unauthorized request, failed intake, failed render or failed durable commit.
++pub async fn web_dispatch_rendered<R>(
++    db: &mut PgConnection,
++    ids: (Uuid, Uuid),
++    (msg, raw, secret): (&TextIn<'_>, RawReply<'_>, &SecretString),
++    settings: Settings,
++    render_page: impl FnOnce(&WebTurn) -> Result<(R, Timestamp), IntakeError>,
++) -> Result<(WebTurn, R), IntakeError> {
++    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
++    lock_page_turn(&mut tx, ids, msg.contact).await?;
++    let mut effects = RenderEffects::default();
++    let mut replies = dispatch_steps(
++        &mut tx,
++        ids.0,
++        (msg, ids.1),
++        settings,
++        Some(secret),
++        Some((raw, &mut effects)),
++    )
++    .await?;
++    if models::conversation_state(&mut tx, ids.1)
++        .await?
++        .is_some_and(|(_, open)| open)
++    {
++        append_notices(
++            &mut tx,
++            ids,
++            secret,
++            msg.received_at,
++            (&mut replies, &mut effects),
++            settings,
++        )
++        .await?;
++        replies = finish(&mut tx, (ids.1, ids.0), replies, settings).await?;
++    }
++    let turn = WebTurn {
++        conversation: ids.1,
++        replies,
++        photo: None,
++    };
++    let (output, at) = render_page(&turn)?;
++    commit_render_effects(&mut tx, ids, effects, at).await?;
++    tx.commit().await.map_err(|_| IntakeError::Database)?;
++    Ok((turn, output))
++}
++
++/// INT-041, TXT-032: commit only effects of the successful render under the same authorization lock.
++async fn commit_render_effects(
++    tx: &mut PgConnection,
++    (session, conversation): (Uuid, Uuid),
++    effects: RenderEffects,
++    at: Timestamp,
++) -> Result<(), IntakeError> {
++    if let Some((job, digest)) = effects.card {
++        summary_step::mark_page_rendered(tx, (session, conversation, job), &digest, at).await?;
++    }
++    for job in effects.notices {
++        sqlx::query!(
++            "UPDATE intake.page_notice SET shown_at = GREATEST(created_at, $2) \
++             WHERE job = $1 AND kind = 'cards_out_web' AND shown_at IS NULL",
++            job,
++            at.to_sqlx() as _
++        )
++        .execute(&mut *tx)
++        .await
++        .map_err(|_| IntakeError::Database)?;
++    }
++    Ok(())
++}
++
++/// INT-041: re-show the exact still-waiting revision through the page sink; never starts a timer.
++/// # Errors
++/// Unauthorized page or failed card read/render.
++pub async fn reshow_page_card(
++    db: &mut PgConnection,
++    ids: (Uuid, Uuid),
++    contact: Uuid,
++    settings: Settings,
++) -> Result<Vec<PageReply>, IntakeError> {
++    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
++    lock_page_turn(&mut tx, ids, contact).await?;
++    let replies = current_card_reply(&mut tx, ids, settings)
++        .await?
++        .into_iter()
++        .collect();
++    let replies = finish(&mut tx, (ids.1, ids.0), replies, settings).await?;
++    tx.commit().await.map_err(|_| IntakeError::Database)?;
++    Ok(replies)
++}
++
++/// INT-041: build the full card, never the SMS fallback link.
++async fn card_page_reply(
++    tx: &mut PgConnection,
++    (session, id): (Uuid, Uuid),
++    job: Uuid,
++    card: &JobCard,
++    settings: Settings,
++) -> Result<PageReply, IntakeError> {
++    let number = askhava_jobs::api::job_number(tx, job)
++        .await
++        .map_err(|_| IntakeError::Job)?
++        .to_string();
++    let language = request_language(tx, id).await?;
++    let unit = if language == Language::Es && settings.spanish_conversations_on {
++        "minutos"
++    } else {
++        "minutes"
++    };
++    let wait = format!("{} {unit}", AUTO_SEND_AFTER.as_mins());
++    let values = [("job", number.as_str()), ("time", wait.as_str())];
++    let body = render(
++        CARD_SHOWN_TEMPLATE,
++        language,
++        settings.spanish_conversations_on,
++        &values,
++    )
++    .map_err(|_| IntakeError::Template)?
++    .body
++    .replacen(CARD_SLOT, card.text(), 1);
++    page_reply(tx, (id, session), (CARD_SHOWN_TEMPLATE, body)).await
++}
++
++/// INT-041: only a current, shown and still unsent revision is eligible for replay.
++async fn current_card_reply(
++    tx: &mut PgConnection,
++    ids: (Uuid, Uuid),
++    settings: Settings,
++) -> Result<Option<PageReply>, IntakeError> {
++    if models::release_state(tx, ids.1).await?.waiting_safe {
++        return Ok(None);
++    }
++    for card in unsent_cards(tx, ids.1)
++        .await
++        .map_err(|_| IntakeError::Quotes)?
++    {
++        let (_, state) = summary_step::state(tx, ids.1, card.job).await?;
++        if summary_step::shown_digest(&state) == Some(card.digest.as_str()) && !card.facts.emergency
++        {
++            return Ok(Some(
++                card_page_reply(tx, ids, card.job, &card.card, settings).await?,
++            ));
++        }
++    }
++    Ok(None)
++}
++
++/// INT-041: consume T875's stored outcome; the render transaction owns the subsequent show.
++async fn prepare_page_reply(
++    tx: &mut PgConnection,
++    session: Uuid,
++    request: (&TextIn<'_>, Uuid),
++    settings: Settings,
++    effects: &mut RenderEffects,
++) -> Result<Vec<PageReply>, IntakeError> {
++    match show_card_step_for_page(tx, session, request).await? {
++        PageCard::Built(job, card) => {
++            let reply = card_page_reply(tx, (session, request.1), job, &card, settings).await?;
++            effects.card = Some((job, summary_step::card_digest(card.text())));
++            Ok(vec![reply])
++        }
++        PageCard::Replies(replies) => Ok(replies),
++        PageCard::Skipped => Ok(Vec::new()),
++    }
++}
++
++/// INT-041: EDIT keeps scrubbed new words; SEND/EDIT command words never become job text.
++async fn page_card_answer(
++    tx: &mut PgConnection,
++    session: Uuid,
++    request: (&TextIn<'_>, Uuid),
++    settings: Settings,
++    effects: &mut RenderEffects,
++) -> Result<Option<Vec<PageReply>>, IntakeError> {
++    let (msg, id) = request;
++    for card in unsent_cards(tx, id)
++        .await
++        .map_err(|_| IntakeError::Quotes)?
++    {
++        if card.facts.emergency {
++            continue;
++        }
++        let (_, state) = summary_step::state(tx, id, card.job).await?;
++        if state == "edit" {
++            if summary_step::card_reply(msg.inbound.words).is_none()
++                && !msg.inbound.opt_out
++                && !msg.inbound.help
++            {
++                crate::order::keep_words(
++                    tx,
++                    (id, card.job),
++                    msg.inbox_id,
++                    (msg.inbound.words, msg.received_at),
++                )
++                .await?;
++                return Ok(Some(
++                    prepare_page_reply(tx, session, request, settings, effects).await?,
++                ));
++            }
++            return Ok(Some(Vec::new()));
++        }
++        if summary_step::shown_digest(&state) == Some(card.digest.as_str()) {
++            let reply = summary_step::answer_page_card(
++                tx,
++                (session, id, card.job),
++                msg,
++                settings.spanish_conversations_on,
++            )
++            .await?;
++            return Ok(Some(reply.into_iter().collect()));
++        }
++    }
++    Ok(None)
++}
++
++/// TXT-032: pending notices are selected by request job ownership, never by carried history.
++async fn append_notices(
++    tx: &mut PgConnection,
++    (session, id): (Uuid, Uuid),
++    secret: &SecretString,
++    now: Timestamp,
++    (replies, effects): (&mut Vec<PageReply>, &mut RenderEffects),
++    settings: Settings,
++) -> Result<(), IntakeError> {
++    page_reply(tx, (id, session), (CARDS_OUT_WEB_TEMPLATE, String::new())).await?;
++    for job in models::request_jobs(tx, id).await? {
++        let row = sqlx::query!(
++            "SELECT count, held_until, email_on_file FROM intake.page_notice \
++             WHERE job = $1 AND kind = 'cards_out_web' AND shown_at IS NULL FOR UPDATE",
++            job
++        )
++        .fetch_optional(&mut *tx)
++        .await
++        .map_err(|_| IntakeError::Database)?;
++        let Some(row) = row else {
++            continue;
++        };
++        let card = sent_card(tx, job)
++            .await
++            .map_err(|_| IntakeError::Quotes)?
++            .ok_or(IntakeError::NoStoredCard)?;
++        if card.request != id {
++            return Err(IntakeError::UnknownRequest);
++        }
++        let count = u32::try_from(row.count).map_err(|_| IntakeError::Quotes)?;
++        let snapshot = (
++            count,
++            row.held_until.map(|t| t.to_jiff()),
++            row.email_on_file,
++        );
++        let body = page_notice_body(
++            tx,
++            (id, job),
++            &card.facts.category,
++            snapshot,
++            (secret, now),
++            settings,
++        )
++        .await?;
++        replies.push(page_reply(tx, (id, session), (CARDS_OUT_WEB_TEMPLATE, body)).await?);
++        effects.notices.push(job);
++    }
++    Ok(())
++}
++
++/// TXT-032: use stored count/channel and the existing SMS held/urgent/slow suffixes, not its
++/// text-update promise. Both followups use registered templates.
++async fn page_notice_body(
++    tx: &mut PgConnection,
++    (id, job): (Uuid, Uuid),
++    category: &str,
++    (count, held_until, email): (u32, Option<Timestamp>, bool),
++    (secret, now): (&SecretString, Timestamp),
++    settings: Settings,
++) -> Result<String, IntakeError> {
++    let language = request_language(tx, id).await?;
++    let on = settings.spanish_conversations_on;
++    let number = askhava_jobs::api::job_number(tx, job)
++        .await
++        .map_err(|_| IntakeError::Job)?
++        .to_string();
++    let trade = crate::matching::trade_label(category);
++    let n = count.to_string();
++    let base = [
++        ("job", number.as_str()),
++        ("count", n.as_str()),
++        ("trade", trade.as_str()),
++    ];
++    let reader = Reader {
++        wanted: language,
++        spanish_on: on,
++    };
++    let web = render_page_notice(tx, job, email, (secret, now), (language, on), &base).await?;
++    let sms = render(CARDS_OUT_TEMPLATE, language, on, &base)
++        .map_err(|_| IntakeError::Template)?
++        .body;
++    let out = CardsOut {
++        job: &number,
++        count,
++        trade: &trade,
++        held_until,
++        today: crate::service::how_soon(tx, id).await?.as_deref() == Some("today"),
++        slow_at_most: SLOW_AT_MOST,
++    };
++    let all = cards_out_text(reader, &out, &[]).map_err(|_| IntakeError::Template)?;
++    let suffix = all.strip_prefix(&sms).ok_or(IntakeError::Template)?;
++    Ok(format!("{web}{suffix}"))
++}
++
++/// TXT-032: render the email promise or an actual quote-page link.
++async fn render_page_notice(
++    tx: &mut PgConnection,
++    job: Uuid,
++    email: bool,
++    (secret, now): (&SecretString, Timestamp),
++    (language, on): (Language, bool),
++    base: &[(&str, &str)],
++) -> Result<String, IntakeError> {
++    let rendered = if email {
++        render("cards_out_web_page_email", language, on, base)
++    } else {
++        let link = crate::replies::quote_link(tx, secret, job, now).await?;
++        let mut values = base.to_vec();
++        values.push(("link", link.as_str()));
++        render(CARDS_OUT_WEB_TEMPLATE, language, on, &values)
++    };
++    Ok(rendered.map_err(|_| IntakeError::Template)?.body)
++}
++
+ /// INT-043, D-6091: a durable marker per applied message, not a stored reply.
+ fn turn_marker(message: Uuid) -> String {
+     format!("page_turn.{}", message.simple())
+@@ -584,13 +932,45 @@ async fn dispatch_steps(
+     request: (&TextIn<'_>, Uuid),
+     settings: Settings,
+     secret: Option<&SecretString>,
++    mut prepared: Option<(RawReply<'_>, &mut RenderEffects)>,
+ ) -> Result<Vec<PageReply>, IntakeError> {
+     let (msg, id) = request;
+     if applied(db, id, msg.inbox_id).await? {
++        if prepared.is_some()
++            && let Some(card) = current_card_reply(db, (session, id), settings).await?
++        {
++            return finish(db, (id, session), vec![card], settings).await;
++        }
+         return retry_page(db, session, request, settings).await;
+     }
++    if let Some((raw, effects)) = prepared.as_mut()
++        && crate::conversation::name_address_open_for_request(db, id).await?
++        && crate::handlers::list_ask(msg.inbound.words).is_none()
++    {
++        return raw_address_turn(db, session, request, *raw, settings, effects).await;
++    }
+     let screen = screen_for_page(db, (session, id), (msg, Asked::Other), settings).await?;
+-    let (screened, mut replies) = (screen.screened, screen.replies);
++    dispatch_screened(
++        db,
++        session,
++        request,
++        settings,
++        secret,
++        (screen.screened, screen.replies, prepared.map(|(_, e)| e)),
++    )
++    .await
++}
++
++/// INT-043, INT-038: finish the screened turn, including age-stop and replay markers.
++async fn dispatch_screened(
++    db: &mut PgConnection,
++    session: Uuid,
++    request: (&TextIn<'_>, Uuid),
++    settings: Settings,
++    secret: Option<&SecretString>,
++    (screened, mut replies, effects): (Screened, Vec<PageReply>, Option<&mut RenderEffects>),
++) -> Result<Vec<PageReply>, IntakeError> {
++    let (msg, id) = request;
+     if age_stop(msg.inbound.words).is_some() {
+         replies = finish(db, (id, session), replies, settings).await?;
+         if let Some((stop, page)) = crate::conversation::stop_if_under_18_for_page(
+@@ -610,8 +990,18 @@ async fn dispatch_steps(
+         }
+     }
+     if !matches!(screened, Screened::Matched(_) | Screened::BeepAsked) {
+-        replies.extend(answer_page_steps(db, session, request, settings, secret, screened).await?);
++        replies.extend(
++            answer_page_steps(db, session, request, settings, secret, (screened, effects)).await?,
++        );
+     }
++    mark_applied(db, request).await?;
++    finish(db, (id, session), replies, settings).await
++}
++
++async fn mark_applied(
++    db: &mut PgConnection,
++    (msg, id): (&TextIn<'_>, Uuid),
++) -> Result<(), IntakeError> {
+     if models::lock_conversation(db, id).await? {
+         models::insert_answer(
+             db,
+@@ -621,6 +1011,30 @@ async fn dispatch_steps(
+         )
+         .await?;
+     }
++    Ok(())
++}
++
++/// INT-027, INT-002: raw address classification must precede the generic alarm screen.
++async fn raw_address_turn(
++    db: &mut PgConnection,
++    session: Uuid,
++    request: (&TextIn<'_>, Uuid),
++    raw: RawReply<'_>,
++    settings: Settings,
++    effects: &mut RenderEffects,
++) -> Result<Vec<PageReply>, IntakeError> {
++    let (msg, id) = request;
++    let outcome =
++        crate::replies::answer_name_address_for_page(db, (session, id), (msg, raw), settings)
++            .await?;
++    let mut replies = outcome.replies;
++    if outcome.age.is_some() {
++        return Ok(replies);
++    }
++    if matches!(outcome.taken, Some(crate::conversation::Taken::Stored(_))) {
++        replies.extend(prepare_page_reply(db, session, request, settings, effects).await?);
++    }
++    mark_applied(db, request).await?;
+     finish(db, (id, session), replies, settings).await
+ }
+ 
+@@ -631,7 +1045,7 @@ async fn answer_page_steps(
+     request: (&TextIn<'_>, Uuid),
+     settings: Settings,
+     secret: Option<&SecretString>,
+-    screened: Screened,
++    (screened, effects): (Screened, Option<&mut RenderEffects>),
+ ) -> Result<Vec<PageReply>, IntakeError> {
+     let (msg, id) = request;
+     if let Some(ask) = crate::handlers::list_ask(msg.inbound.words) {
+@@ -655,6 +1069,17 @@ async fn answer_page_steps(
+     if models::release_state(db, id).await?.waiting_safe {
+         return Ok(Vec::new());
+     }
++    if let Some(effects) = effects {
++        if screened == Screened::Safe {
++            if let Some(card) = current_card_reply(db, (session, id), settings).await? {
++                return Ok(vec![card]);
++            }
++        } else if let Some(replies) =
++            page_card_answer(db, session, request, settings, effects).await?
++        {
++            return Ok(replies);
++        }
++    }
+     page_steps(db, session, request, settings, screened == Screened::Safe).await
+ }
+ 
+diff --git a/app/messaging/templates/en.json b/app/messaging/templates/en.json
+index 3b7857d..e818e31 100644
+--- a/app/messaging/templates/en.json
++++ b/app/messaging/templates/en.json
+@@ -69,6 +69,16 @@
+     "segments": 1,
+     "text": "{brand_short}: Request {job} is out to {count} {trade} businesses. Not every business answers. We'll text you when the first quote comes in."
+   },
++  "cards_out_web": {
++    "audience": "homeowner",
++    "segments": 2,
++    "text": "{brand_short}: Request {job} is out to {count} {trade} businesses. Not every business answers. Your quotes will show on your quote page: {link}"
++  },
++  "cards_out_web_page_email": {
++    "audience": "homeowner",
++    "segments": 2,
++    "text": "{brand_short}: Request {job} is out to {count} {trade} businesses. Not every business answers. We'll email you when the first quote comes in."
++  },
+   "first_quote": {
+     "audience": "homeowner",
+     "segments": 2,
+diff --git a/app/messaging/templates/es.json b/app/messaging/templates/es.json
+index 5cc5aa3..e83ee99 100644
+--- a/app/messaging/templates/es.json
++++ b/app/messaging/templates/es.json
+@@ -90,6 +90,18 @@
+     "segments": 3,
+     "text": "{brand_short}: La solicitud {job} se envió a {count} negocios de {trade}. No todos responden. Le escribiremos cuando llegue la primera cotización."
+   },
++  "cards_out_web": {
++    "audience": "homeowner",
++    "draft": true,
++    "segments": 3,
++    "text": "{brand_short}: La solicitud {job} se envió a {count} negocios de {trade}. No todos responden. Sus cotizaciones aparecerán en su página de cotizaciones: {link}"
++  },
++  "cards_out_web_page_email": {
++    "audience": "homeowner",
++    "draft": true,
++    "segments": 3,
++    "text": "{brand_short}: La solicitud {job} se envió a {count} negocios de {trade}. No todos responden. Le avisaremos por correo electrónico cuando llegue la primera cotización."
++  },
+   "first_quote": {
+     "audience": "homeowner",
+     "draft": true,
+diff --git a/app/quotes/src/update_texts.rs b/app/quotes/src/update_texts.rs
+index 0239283..bb032a5 100644
+--- a/app/quotes/src/update_texts.rs
++++ b/app/quotes/src/update_texts.rs
+@@ -79,7 +79,7 @@ impl Shape {
+ /// TXT-040: every homeowner update template after intake about her quotes, and its shape, then
+ /// the other texts after intake held to the 20-word limit only (D-1293, D-1842); the
+ /// who's-calling texts are `Capped`: TXT-027 fixes their words (T318, TD-TXT-29).
+-pub const UPDATE_TEXTS: [(&str, Shape); 25] = [
++pub const UPDATE_TEXTS: [(&str, Shape); 27] = [
+     ("first_quote", Shape::Fixed),
+     ("quote_update", Shape::Update),
+     ("text_pick_package", Shape::Update),
+@@ -87,6 +87,8 @@ pub const UPDATE_TEXTS: [(&str, Shape); 25] = [
+     ("quote_list", Shape::List),
+     ("quote_list_end", Shape::List),
+     ("request_out", Shape::Capped),
++    ("cards_out_web", Shape::Capped),
++    ("cards_out_web_page_email", Shape::Capped),
+     ("request_out_held", Shape::Capped),
+     ("request_out_today", Shape::Capped),
+     ("request_out_slow", Shape::Capped),
+diff --git a/app/server/src/lib.rs b/app/server/src/lib.rs
+index ededfb8..7f1cdc6 100644
+--- a/app/server/src/lib.rs
++++ b/app/server/src/lib.rs
+@@ -1211,6 +1211,10 @@ where
+     registry.register(askhava_intake::api::CARD_TIMER_KIND, move |pool, task| {
+         askhava_intake::api::run_card_timer_then_next_at(pool, secret.clone(), task, at.now())
+     });
++    let page_clock = Arc::clone(&clock);
++    registry.register(askhava_intake::api::PAGE_CARD_TIMER_KIND, move |pool, task| {
++        askhava_intake::api::run_page_card_timer_at(pool, task, page_clock.now())
++    });
+     offdb_stream::register(&mut registry, stream);
+     registry.register(askhava_jobs::api::TIMER_KIND, askhava_jobs::api::run_timer);
+     registry.register(
+diff --git a/migrations/0221_intake_page_notice.sql b/migrations/0221_intake_page_notice.sql
+new file mode 100644
+index 0000000..b163289
+--- /dev/null
++++ b/migrations/0221_intake_page_notice.sql
+@@ -0,0 +1,14 @@
++-- intake (T860)
++-- TXT-032, D-5989, D-6037: web-only cards-out snapshot, no address or message body.
++-- Job IDs refer across schemas by ID only (D-492).
++CREATE TABLE intake.page_notice (
++  job uuid NOT NULL,
++  kind text NOT NULL CHECK (kind = 'cards_out_web'),
++  count bigint NOT NULL CHECK (count > 0),
++  held_until timestamptz,
++  email_on_file boolean NOT NULL,
++  created_at timestamptz NOT NULL,
++  shown_at timestamptz CHECK (shown_at IS NULL OR shown_at >= created_at),
++  PRIMARY KEY (job, kind)
++);
++GRANT SELECT, INSERT, UPDATE, DELETE ON intake.page_notice TO askhava_app;
+diff --git a/tests/integration/tests/web_card_on_page.rs b/tests/integration/tests/web_card_on_page.rs
+new file mode 100644
+index 0000000..7ac41ef
+--- /dev/null
++++ b/tests/integration/tests/web_card_on_page.rs
+@@ -0,0 +1,794 @@
++//! T860 (INT-041, TXT-032, CON-007, TXT-034, CON-021; TD-TXT-25; D-5848,
++//! D-5989, D-5995, D-5997, D-6037, D-6101, D-6146). Fake data only.
++//! Prepared verified page dispatch follows T864/T858/T875 drafts; never switches the served chat.
++//! The fixture acknowledges a successful server render; the served route remains T801-owned.
++use askhava_businesses::api::{
++    Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
++    set_job_types, set_towns, welcome_sent,
++};
++use askhava_catalog::api::load_embedded;
++use askhava_core::api::Claimed;
++use askhava_intake::api::rules::{NAME_ADDRESS_TEMPLATE, SAFETY_TEMPLATE};
++use askhava_intake::api::{
++    CARD_EDIT_TEMPLATE, CARD_SHOWN_TEMPLATE, CARD_TIMER_KIND, CARDS_APPROVED_KIND, CardIn,
++    CardsOutKeys, ChatError, ChatIn, ChatSettings, Checked, CodeStep, PAGE_CARD_TIMER_KIND,
++    PageReply, RawReply, chat_contact, chat_message, check_code_replay, reshow_page_card,
++    run_cards_approved_at, run_page_card_timer_at, safe_hold, send_code, show_built_card_for_page,
++    start_chat, web_dispatch, web_dispatch_rendered,
++};
++use askhava_integration::set_app_role;
++use askhava_licensing::api::{ROC_HEADER, import_city_list, import_roc_list};
++use askhava_messaging::api::{Language, UpdateChannel, set_update_channel};
++use askhava_ops::api::Actor;
++use askhava_privacy::api::{UpdateAddress, mark_update_bounced, store_update_address};
++use askhava_quotes::api::{CardParts, NOT_UPDATE_TEXTS, Place, Shape, UPDATE_TEXTS, scan};
++use jiff::civil::date;
++use serde_json::Value;
++use std::collections::BTreeSet;
++use std::sync::Arc;
++use std::sync::atomic::{AtomicUsize, Ordering};
++const TOWN: &str = "lake_havasu_city";
++const CITY: &str = "license_number,business_name,trade_name,owner_name,issued_on\nCL-7301,Sample Hinge One LLC,,,2019-03-04\nCL-7302,Sample Hinge Two LLC,,,2019-03-04\n";
++const ROC_NUMBER: &str = "ROC900137";
++const DOOR: (bool, (&str, &str)) = (true, ("handyman", "door repair"));
++const FIRST: &str = "my front door is sticking badly";
++const ADDRESS: &str = "Zelda 12 Test St";
++const RIGHT: &str = "246810";
++const NOTICE: &str = "cards_out_web";
++/// A fixed page/worker clock in minutes after 11:00 Arizona.
++fn at(minute: i64) -> Timestamp {
++    az("2026-11-02T11:00:00-07:00") + SignedDuration::from_mins(minute)
++}
++use askhava_intake::api::TextIn;
++use askhava_intake::api::rules::{Inbound, Settings};
++use askhava_privacy::api::Vault;
++use base64::Engine;
++use base64::engine::general_purpose::STANDARD;
++use jiff::{SignedDuration, Timestamp};
++use secrecy::SecretString;
++use sqlx::types::Uuid;
++use sqlx::{PgConnection, PgPool};
++/// A fake ID secret matching the worker fixture.
++fn secret() -> SecretString {
++    SecretString::from("test-only-id-secret-not-a-real-key-000".to_owned())
++}
++/// Fake vault keys matching the worker fixture.
++fn vault() -> Vault {
++    let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
++    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
++    Vault::new(&key(0), &key(4), &url).expect("vault")
++}
++/// A fixed Arizona instant.
++fn az(s: &str) -> Timestamp {
++    s.parse().expect("instant")
++}
++/// An inbound turn, with a unique fake message ID.
++fn msg(her: Uuid, words: &str, at: Timestamp, id: u128) -> TextIn<'_> {
++    TextIn {
++        inbox_id: Uuid::from_u128(id),
++        contact: her,
++        inbound: Inbound {
++            words,
++            opt_out: false,
++            help: false,
++            emergency: false,
++            ai_spanish: None,
++        },
++        received_at: at,
++    }
++}
++/// An ID-scoped scalar count; SQL must be a literal.
++async fn count(db: &mut PgConnection, sql: &'static str, id: Uuid) -> i64 {
++    sqlx::query_scalar(sql)
++        .bind(id)
++        .fetch_one(db)
++        .await
++        .expect("count")
++}
++/// The fake code step: the right code is [`RIGHT`]; every call is counted.
++#[derive(Default)]
++struct FakeVerify {
++    sends: AtomicUsize,
++    checks: AtomicUsize,
++}
++
++impl CodeStep for FakeVerify {
++    /// Fake delivery, never contacts a vendor.
++    async fn send(&self, _number: &SecretString, _key: &str) -> Result<(), ChatError> {
++        self.sends.fetch_add(1, Ordering::SeqCst);
++        Ok(())
++    }
++    /// Fake verification, fixed code.
++    async fn check(&self, _number: &SecretString, code: &str) -> Result<bool, ChatError> {
++        self.checks.fetch_add(1, Ordering::SeqCst);
++        Ok(code == RIGHT)
++    }
++}
++
++/// The catalog, the fake city and ROC lists, `businesses` (signed up as `handyman` or holding
++/// R-37, each ticking its job type and serving the town), then the app role.
++async fn setup(db: &mut PgConnection, businesses: &[(bool, (&str, &str))]) -> Vec<Uuid> {
++    load_embedded(db).await.expect("catalog");
++    import_city_list(db, date(2026, 11, 1), CITY)
++        .await
++        .expect("city list");
++    let roc = format!("{ROC_HEADER}\n{ROC_NUMBER},R-37,Active,2012-05-01\n");
++    import_roc_list(db, date(2026, 11, 1), &roc)
++        .await
++        .expect("roc list");
++    let mut ids = Vec::new();
++    for (n, (handyman, ticked)) in businesses.iter().enumerate() {
++        ids.push(business(db, n, *handyman, *ticked).await);
++    }
++    set_app_role(db).await.expect("SET ROLE askhava_app");
++    ids
++}
++
++/// The `n`th active, welcomed business serving the town, ticking `ticked`: a handyman matched on
++/// the city list (LIC-031), else an R-37 holder with an Active check.
++async fn business(db: &mut PgConnection, n: usize, handyman: bool, ticked: (&str, &str)) -> Uuid {
++    let b = create(db, false, at(0)).await.expect("business");
++    let signup = "INSERT INTO businesses.signup (business_id, mailbox_id, submitted_at, trades) \
++                  VALUES ($1, $2, now(), ARRAY['handyman'])";
++    let check = "INSERT INTO licensing.license_check (business_id, source, license_number, \
++                 list_date, status, checked_at) VALUES ($1, 'roc', $2, '2026-11-01', 'active', now())";
++    let (sql, value) = if handyman {
++        (signup, Uuid::from_u128(0x710000 + n as u128).to_string())
++    } else {
++        (check, ROC_NUMBER.to_owned())
++    };
++    let bound = sqlx::query(sql).bind(b);
++    let bound = if handyman {
++        bound.bind(Uuid::parse_str(&value).expect("uuid"))
++    } else {
++        bound.bind(value)
++    };
++    bound.execute(&mut *db).await.expect("license");
++    add_owner(db, b, Uuid::from_u128(0x720000 + n as u128), at(0))
++        .await
++        .expect("owner");
++    let ok = Checks {
++        code_done: true,
++        match_passed: true,
++        flagged: false,
++    };
++    apply(db, b, Event::Checked(ok), Actor::System, at(0))
++        .await
++        .expect("active");
++    request_welcome(db, b, at(0)).await.expect("welcome");
++    welcome_sent(db, b, at(0)).await.expect("sent");
++    let name = ["Sample Hinge One LLC", "Sample Hinge Two LLC"][n % 2];
++    save_business_name(db, b, (name, None), None)
++        .await
++        .expect("name");
++    let actor = Actor::Business(b);
++    set_towns(db, b, &[TOWN], actor).await.expect("towns");
++    let choice = JobTypeChoice::new(ticked.0, ticked.1);
++    let allowed: BTreeSet<_> = [choice.clone()].into();
++    set_job_types(db, b, &[choice], &allowed, actor)
++        .await
++        .expect("job types");
++    b
++}
++
++/// A verified session and its own request, contact and first job.
++#[derive(Clone, Copy)]
++struct Page {
++    session: Uuid,
++    req: Uuid,
++    her: Uuid,
++    job: Uuid,
++}
++/// Open the real page fixture from T864's draft, replaying the homeowner's pre-code description.
++async fn open(db: &mut PgConnection) -> Page {
++    let key = SecretString::from("fake-session-key-t860".to_owned());
++    let phone = SecretString::from("+19285550181".to_owned());
++    let fake = FakeVerify::default();
++    let session = start_chat(db, &key, None, at(0)).await.expect("session");
++    let first = ChatIn {
++        message_id: Uuid::from_u128(0x860001),
++        words: FIRST,
++        received_at: at(1),
++    };
++    chat_message(db, &secret(), &key, &first, Settings::default())
++        .await
++        .expect("message");
++    send_code(db, (&vault(), &fake), &key, &phone, at(2))
++        .await
++        .expect("code");
++    let said = SecretString::from(format!("you {FIRST}"));
++    let settings = ChatSettings {
++        language: Language::En,
++        settings: Settings::default(),
++        ip: None,
++    };
++    let (checked, _) = check_code_replay(
++        db,
++        (&secret(), &vault(), &fake),
++        &key,
++        (&phone, RIGHT, Some(&said)),
++        (settings, at(3)),
++    )
++    .await
++    .expect("verified");
++    let Checked::Verified(req, _) = checked else {
++        panic!("verified request")
++    };
++    let her = chat_contact(db, &key)
++        .await
++        .expect("contact result")
++        .expect("contact");
++    let job = sqlx::query_scalar("SELECT job_id FROM intake.conversation WHERE id=$1")
++        .bind(req)
++        .fetch_one(db)
++        .await
++        .expect("first job");
++    Page {
++        session,
++        req,
++        her,
++        job,
++    }
++}
++/// Prepared verified dispatch with an explicit successful render completion.
++async fn turn(
++    db: &mut PgConnection,
++    p: Page,
++    words: &str,
++    minute: i64,
++    id: u128,
++) -> Vec<PageReply> {
++    let input = msg(p.her, words, at(minute), id);
++    let raw = SecretString::from(words.to_owned());
++    let (turn, _) = web_dispatch_rendered(
++        db,
++        (p.session, p.req),
++        (
++            &input,
++            RawReply {
++                raw: &raw,
++                vault: &vault(),
++            },
++            &secret(),
++        ),
++        Settings::default(),
++        |_| Ok(((), at(minute))),
++    )
++    .await
++    .expect("page turn");
++    turn.replies
++}
++/// A turn through the same verified page, with a distinct message ID.
++async fn page(db: &mut PgConnection, p: Page, words: &str, minute: i64) -> Vec<PageReply> {
++    turn(db, p, words, minute, 0x860100 + minute as u128).await
++}
++/// Homeowner carrier outbox baseline (only after verification).
++async fn outbox(db: &mut PgConnection, p: Page) -> i64 {
++    count(db, "SELECT count(*) FROM messaging.outbox WHERE recipient_kind='homeowner' AND recipient_id=$1", p.her).await
++}
++/// Advance to the open name/address question using the existing TD-INT-47 sequence.
++async fn to_address(db: &mut PgConnection, p: Page) {
++    let mut last = Vec::new();
++    for (minute, words) in (4..).zip([
++        "86403",
++        "2",
++        "door repair",
++        "1",
++        "not sure",
++        "it sticks at the top",
++        "no",
++    ]) {
++        last = page(db, p, words, minute).await;
++    }
++    assert!(
++        last.iter().any(|r| r.template == NAME_ADDRESS_TEMPLATE),
++        "address question is open"
++    );
++}
++/// The card follows durable address storage. Do not require adjacency; T878 may add step 11a.
++async fn address_card(db: &mut PgConnection, p: Page, address: &str) -> Vec<PageReply> {
++    let lines = page(db, p, address, 11).await;
++    let stored: i64 = sqlx::query_scalar(
++        "SELECT count(*) FROM intake.intake_answer WHERE conversation_id=$1 \
++         AND question_id='address_contact' AND choice=$2",
++    )
++    .bind(p.req)
++    .bind(p.her.simple().to_string())
++    .fetch_one(&mut *db)
++    .await
++    .expect("stored address contact");
++    assert_eq!(stored, 1, "address stored");
++    assert!(
++        lines
++            .iter()
++            .any(|r| r.template == CARD_SHOWN_TEMPLATE || r.body.contains("door is sticking")),
++        "card returned on page"
++    );
++    assert!(
++        lines
++            .iter()
++            .all(|r| !r.body.contains("12 Test St") && !r.body.contains("Zelda")),
++        "no contact echo"
++    );
++    lines
++}
++/// All timer rows for this job, including SMS legacy timers; snapshot identity and due time.
++async fn timers(db: &mut PgConnection, p: Page) -> Vec<(i64, String, jiff_sqlx::Timestamp)> {
++    sqlx::query_as("SELECT id,kind,run_at FROM core.task WHERE payload->>'job'=$1 AND kind LIKE '%card%timer%' ORDER BY id")
++        .bind(p.job.to_string()).fetch_all(db).await.expect("timers")
++}
++/// Actual approved events for this job.
++async fn approvals(db: &mut PgConnection, p: Page) -> i64 {
++    sqlx::query_scalar("SELECT count(*) FROM core.task WHERE kind=$1 AND payload->>'job'=$2")
++        .bind(CARDS_APPROVED_KIND)
++        .bind(p.job.to_string())
++        .fetch_one(db)
++        .await
++        .expect("approvals")
++}
++/// An authorized web address results in the card, with no new SMS homeowner rows.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn page_card_follows_stored_address_without_outbox(
++    mut db: sqlx::pool::PoolConnection<sqlx::Postgres>,
++) {
++    setup(&mut db, &[DOOR, DOOR]).await;
++    let p = open(&mut db).await;
++    let base = outbox(&mut db, p).await;
++    to_address(&mut db, p).await;
++    assert!(timers(&mut db, p).await.is_empty());
++    address_card(&mut db, p, ADDRESS).await;
++    assert_eq!(outbox(&mut db, p).await, base);
++    assert_eq!(approvals(&mut db, p).await, 0);
++}
++/// D-6146: address-screen context precedes the general 911 screen; fake street with smoke token.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn page_address_smoke_word_is_not_a_911_hold(
++    mut db: sqlx::pool::PoolConnection<sqlx::Postgres>,
++) {
++    setup(&mut db, &[DOOR, DOOR]).await;
++    let p = open(&mut db).await;
++    let base = outbox(&mut db, p).await;
++    to_address(&mut db, p).await;
++    // Exact Smoketree Ave is specified in D-6146 but prohibited by BRIEF's fake-street rule.
++    // Use an invented compound address with the same smoke token; exact vector needs ruling.
++    let lines = address_card(&mut db, p, "Zelda 12 Smoke Test St").await;
++    assert!(!lines.iter().any(|r| r.template == SAFETY_TEMPLATE));
++    assert!(!safe_hold(&mut db, p.req).await.expect("hold"));
++    assert_eq!(outbox(&mut db, p).await, base);
++}
++/// Keeping a card without ever rendering it does not start either timer or approve the card.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn page_kept_card_never_rendered_has_no_timer(
++    mut db: sqlx::pool::PoolConnection<sqlx::Postgres>,
++) {
++    setup(&mut db, &[DOOR, DOOR]).await;
++    let p = open(&mut db).await;
++    let base = outbox(&mut db, p).await;
++    let parts = CardParts {
++        category: "Handyman".to_owned(),
++        town: "Lake Havasu City".to_owned(),
++        place: Place::House,
++        description: String::new(),
++        answers: Vec::new(),
++        timing: None,
++        danger: None,
++        photos: Vec::new(),
++        concept: None,
++    };
++    let input = CardIn {
++        conversation: p.req,
++        job: p.job,
++        parts,
++        category: "handyman".to_owned(),
++        candidates: vec!["door repair".to_owned()],
++    };
++    // Keeping the card alone is not a successful page render.
++    show_built_card_for_page(&mut db, (p.session, p.her), &input, at(5))
++        .await
++        .expect("kept card");
++    assert!(timers(&mut db, p).await.is_empty());
++    assert_eq!(approvals(&mut db, p).await, 0);
++    assert_eq!(outbox(&mut db, p).await, base);
++}
++/// Rendered current revision gets a distinct page timer due 30 minutes after render.
++async fn shown(db: &mut PgConnection, p: Page) -> Vec<(i64, String, jiff_sqlx::Timestamp)> {
++    to_address(db, p).await;
++    address_card(db, p, ADDRESS).await;
++    let rows = timers(db, p).await;
++    assert_eq!(rows.len(), 1);
++    assert_ne!(rows[0].1, CARD_TIMER_KIND);
++    assert_eq!(rows[0].2.to_jiff(), at(41));
++    rows
++}
++/// D-6101: same address POST after success re-shows the card; timer ID/due unchanged.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn page_address_replay_keeps_original_timer(
++    mut db: sqlx::pool::PoolConnection<sqlx::Postgres>,
++) {
++    setup(&mut db, &[DOOR, DOOR]).await;
++    let p = open(&mut db).await;
++    let base = outbox(&mut db, p).await;
++    let original = shown(&mut db, p).await;
++    let replay = turn(&mut db, p, ADDRESS, 12, 0x860100 + 11).await;
++    assert!(
++        replay
++            .iter()
++            .any(|r| r.template == CARD_SHOWN_TEMPLATE || r.body.contains("door is sticking"))
++    );
++    assert_eq!(timers(&mut db, p).await, original);
++    assert_eq!(outbox(&mut db, p).await, base);
++}
++/// SEND applies once to the shown revision without an SMS outbox.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn page_send_approves_shown_revision_once(
++    mut db: sqlx::pool::PoolConnection<sqlx::Postgres>,
++) {
++    setup(&mut db, &[DOOR, DOOR]).await;
++    let p = open(&mut db).await;
++    let base = outbox(&mut db, p).await;
++    shown(&mut db, p).await;
++    assert_eq!(approvals(&mut db, p).await, 0);
++    page(&mut db, p, "SEND", 12).await;
++    assert_eq!(approvals(&mut db, p).await, 1);
++    turn(&mut db, p, "SEND", 13, 0x860100 + 12).await;
++    assert_eq!(approvals(&mut db, p).await, 1);
++    assert_eq!(outbox(&mut db, p).await, base);
++}
++/// EDIT asks on page, stores no approval, and the changed card needs its own revision.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn page_edit_does_not_queue_ask_edit_text(
++    mut db: sqlx::pool::PoolConnection<sqlx::Postgres>,
++) {
++    setup(&mut db, &[DOOR, DOOR]).await;
++    let p = open(&mut db).await;
++    let base = outbox(&mut db, p).await;
++    shown(&mut db, p).await;
++    let edit = page(&mut db, p, "EDIT", 12).await;
++    assert!(edit.iter().any(|r| r.template == CARD_EDIT_TEMPLATE));
++    assert_eq!(approvals(&mut db, p).await, 0);
++    let changed = page(&mut db, p, "the top hinge is loose too", 13).await;
++    assert!(changed.iter().any(|r| r.body.contains("hinge is loose")));
++    assert_eq!(approvals(&mut db, p).await, 0);
++    assert_eq!(outbox(&mut db, p).await, base);
++}
++/// Cards-out handler consumes the real approval event, not a planted page notice.
++async fn cards_out(pool: &PgPool, p: Page) {
++    let (id, payload): (i64, Value) = sqlx::query_as("SELECT id,payload FROM core.task WHERE kind=$1 AND payload->>'job'=$2 ORDER BY id DESC LIMIT 1")
++        .bind(CARDS_APPROVED_KIND).bind(p.job.to_string()).fetch_one(pool).await.expect("approval");
++    let task = Claimed {
++        id,
++        kind: CARDS_APPROVED_KIND.to_owned(),
++        payload,
++        attempts: 1,
++    };
++    run_cards_approved_at(
++        pool.clone(),
++        Arc::new(CardsOutKeys::new(secret(), vault())),
++        task,
++        at(14),
++    )
++    .await
++    .expect("cards out");
++}
++/// Durable notice data, as written by the worker and not reconstructed from browser text.
++type Notice = (
++    i64,
++    bool,
++    Option<jiff_sqlx::Timestamp>,
++    Option<jiff_sqlx::Timestamp>,
++);
++/// Fetch the durable notice rows created by migration 0221.
++async fn notices(db: &mut PgConnection, p: Page) -> Vec<Notice> {
++    sqlx::query_as("SELECT count::bigint,email_on_file,held_until,shown_at FROM intake.page_notice WHERE job=$1 ORDER BY kind")
++        .bind(p.job).fetch_all(db).await.expect("notices")
++}
++/// Get one approved web job before cards-out; test may change update channel before the worker.
++async fn approved(db: &mut PgConnection) -> (Page, i64) {
++    setup(db, &[DOOR, DOOR]).await;
++    let p = open(db).await;
++    let base = outbox(db, p).await;
++    shown(db, p).await;
++    page(db, p, "SEND", 12).await;
++    assert_eq!(approvals(db, p).await, 1);
++    (p, base)
++}
++/// Worker after browser response; repeat worker preserves count; authorized next turn displays once.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn cards_out_notice_is_durable_original_and_shown_once(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let (p, base) = approved(&mut db).await;
++    assert!(notices(&mut db, p).await.is_empty());
++    cards_out(&pool, p).await;
++    let pending = notices(&mut db, p).await;
++    assert_eq!(pending.len(), 1);
++    assert_eq!(pending[0].0, 2);
++    assert!(!pending[0].1);
++    assert!(pending[0].3.is_none());
++    cards_out(&pool, p).await;
++    assert_eq!(notices(&mut db, p).await, pending);
++    let next = page(&mut db, p, "anything else", 15).await;
++    assert_eq!(next.iter().filter(|r| r.template == NOTICE).count(), 1);
++    let body = &next
++        .iter()
++        .find(|r| r.template == NOTICE)
++        .expect("notice")
++        .body;
++    assert!(body.contains("Your quotes will show on your quote page:"));
++    let displayed = notices(&mut db, p).await;
++    assert_eq!(displayed[0].0, pending[0].0);
++    assert!(displayed[0].3.is_some());
++    assert!(
++        !page(&mut db, p, "anything else", 16)
++            .await
++            .iter()
++            .any(|r| r.template == NOTICE)
++    );
++    assert_eq!(notices(&mut db, p).await, displayed);
++    assert_eq!(outbox(&mut db, p).await, base);
++}
++/// Wrong session cannot display or stamp the notice, while the correct session can.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn cards_out_notice_requires_verified_current_session(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let (p, base) = approved(&mut db).await;
++    cards_out(&pool, p).await;
++    let pending = notices(&mut db, p).await;
++    let wrong = msg(p.her, "show me", at(15), 0x860777);
++    let denied = web_dispatch(
++        &mut db,
++        (Uuid::from_u128(0x860bad), p.req),
++        &wrong,
++        Settings::default(),
++    )
++    .await;
++    assert!(denied.is_err());
++    assert_eq!(notices(&mut db, p).await, pending);
++    assert!(
++        page(&mut db, p, "anything else", 16)
++            .await
++            .iter()
++            .any(|r| r.template == NOTICE)
++    );
++    assert_eq!(outbox(&mut db, p).await, base);
++}
++/// Update-address and channel state are snapshotted at write, not reconstructed at display.
++async fn email_case(pool: PgPool, channel: UpdateChannel, bounced: bool, expected: bool) {
++    let mut db = pool.acquire().await.expect("db");
++    let (p, base) = approved(&mut db).await;
++    let address = UpdateAddress::parse("zelda@example.invalid").expect("fake email");
++    let row = store_update_address(&mut db, &vault(), p.her, &address, at(13))
++        .await
++        .expect("stored update address");
++    set_update_channel(&mut db, p.her, channel, at(13))
++        .await
++        .expect("channel");
++    if bounced {
++        mark_update_bounced(&mut db, row, at(13))
++            .await
++            .expect("bounce");
++    }
++    cards_out(&pool, p).await;
++    let saved = notices(&mut db, p).await;
++    assert_eq!(saved.len(), 1);
++    assert_eq!(saved[0].1, expected);
++    set_update_channel(
++        &mut db,
++        p.her,
++        if expected {
++            UpdateChannel::Text
++        } else {
++            UpdateChannel::Both
++        },
++        at(15),
++    )
++    .await
++    .expect("change channel");
++    cards_out(&pool, p).await;
++    assert_eq!(notices(&mut db, p).await, saved);
++    let shown = page(&mut db, p, "anything else", 16).await;
++    let body = &shown
++        .iter()
++        .find(|r| r.template == NOTICE)
++        .expect("notice")
++        .body;
++    assert_eq!(
++        body.contains("We'll email you when the first quote comes in."),
++        expected
++    );
++    assert_eq!(
++        body.contains("Your quotes will show on your quote page:"),
++        !expected
++    );
++    assert_eq!(outbox(&mut db, p).await, base);
++}
++/// Email channel, not bounced.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn cards_out_email_channel_snapshot(pool: PgPool) {
++    email_case(pool, UpdateChannel::Email, false, true).await;
++}
++/// Both channel, not bounced.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn cards_out_both_channel_snapshot(pool: PgPool) {
++    email_case(pool, UpdateChannel::Both, false, true).await;
++}
++/// A bounced update address is not on file for this copy decision.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn cards_out_bounced_email_snapshot(pool: PgPool) {
++    email_case(pool, UpdateChannel::Email, true, false).await;
++}
++/// An address with Text channel does not qualify for email wording.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn cards_out_text_channel_snapshot(pool: PgPool) {
++    email_case(pool, UpdateChannel::Text, false, false).await;
++}
++/// Every page-added reply must lead with the INT-004 warning while page SAFE is pending.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn page_hold_warning_leads_added_replies(mut db: sqlx::pool::PoolConnection<sqlx::Postgres>) {
++    setup(&mut db, &[DOOR, DOOR]).await;
++    let p = open(&mut db).await;
++    let base = outbox(&mut db, p).await;
++    to_address(&mut db, p).await;
++    let alarm = page(&mut db, p, "I smell gas in the kitchen", 11).await;
++    assert_eq!(alarm.first().map(|r| r.template), Some(SAFETY_TEMPLATE));
++    let held = page(&mut db, p, ADDRESS, 12).await;
++    assert_eq!(held.first().map(|r| r.template), Some(SAFETY_TEMPLATE));
++    assert_eq!(approvals(&mut db, p).await, 0);
++    assert_eq!(outbox(&mut db, p).await, base);
++}
++/// Capped homeowner update registry and actual TD-TXT-25 scan.
++#[test]
++fn cards_out_web_template_is_capped_and_passes_scan() {
++    assert_eq!(
++        UPDATE_TEXTS
++            .iter()
++            .filter(|(key, _)| *key == NOTICE)
++            .count(),
++        1
++    );
++    assert!(
++        UPDATE_TEXTS
++            .iter()
++            .any(|(key, shape)| *key == NOTICE && *shape == Shape::Capped)
++    );
++    assert!(!NOT_UPDATE_TEXTS.contains(&NOTICE));
++    assert!(scan().expect("update scan").is_empty());
++}
++/// A failed render must roll back the stored address, show marker and timer together.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn page_failed_render_never_starts_timer(mut db: sqlx::pool::PoolConnection<sqlx::Postgres>) {
++    setup(&mut db, &[DOOR, DOOR]).await;
++    let p = open(&mut db).await;
++    let base = outbox(&mut db, p).await;
++    to_address(&mut db, p).await;
++    let input = msg(p.her, ADDRESS, at(11), 0x860abc);
++    let raw = SecretString::from(ADDRESS.to_owned());
++    let failed = web_dispatch_rendered::<()>(
++        &mut db,
++        (p.session, p.req),
++        (
++            &input,
++            RawReply {
++                raw: &raw,
++                vault: &vault(),
++            },
++            &secret(),
++        ),
++        Settings::default(),
++        |_| Err(askhava_intake::api::IntakeError::Template),
++    )
++    .await;
++    assert!(failed.is_err());
++    assert!(timers(&mut db, p).await.is_empty());
++    assert_eq!(approvals(&mut db, p).await, 0);
++    let retry = turn(&mut db, p, ADDRESS, 11, 0x860abc).await;
++    assert!(retry.iter().any(|r| r.template == CARD_SHOWN_TEMPLATE));
++    let rows = timers(&mut db, p).await;
++    assert_eq!(rows.len(), 1);
++    assert_eq!(rows[0].2.to_jiff(), at(41));
++    assert_eq!(outbox(&mut db, p).await, base);
++}
++
++/// Read the actual timer payload for the current job, without fabricating a timer.
++async fn page_timer_task(db: &mut PgConnection, p: Page) -> Claimed {
++    let (id, payload): (i64, Value) = sqlx::query_as(
++        "SELECT id,payload FROM core.task WHERE kind=$1 AND payload->>'job'=$2 \
++         ORDER BY id DESC LIMIT 1",
++    )
++    .bind(PAGE_CARD_TIMER_KIND)
++    .bind(p.job.to_string())
++    .fetch_one(db)
++    .await
++    .expect("page timer task");
++    Claimed {
++        id,
++        kind: PAGE_CARD_TIMER_KIND.to_owned(),
++        payload,
++        attempts: 1,
++    }
++}
++
++/// INT-041: a re-show never queues or resets a timer.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn page_explicit_reshow_keeps_timer(mut db: sqlx::pool::PoolConnection<sqlx::Postgres>) {
++    setup(&mut db, &[DOOR, DOOR]).await;
++    let p = open(&mut db).await;
++    let original = shown(&mut db, p).await;
++    let replies = reshow_page_card(&mut db, (p.session, p.req), p.her, Settings::default())
++        .await
++        .expect("re-show");
++    assert!(replies.iter().any(|r| r.template == CARD_SHOWN_TEMPLATE));
++    assert_eq!(timers(&mut db, p).await, original);
++    assert_eq!(approvals(&mut db, p).await, 0);
++}
++
++/// INT-041: the worker acts at the render deadline, not one second before it.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn page_timer_boundary_and_retry(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    setup(&mut db, &[DOOR, DOOR]).await;
++    let p = open(&mut db).await;
++    let base = outbox(&mut db, p).await;
++    to_address(&mut db, p).await;
++    let input = msg(p.her, ADDRESS, at(11), 0x860abc);
++    let raw = SecretString::from(ADDRESS.to_owned());
++    web_dispatch_rendered(
++        &mut db,
++        (p.session, p.req),
++        (
++            &input,
++            RawReply {
++                raw: &raw,
++                vault: &vault(),
++            },
++            &secret(),
++        ),
++        Settings::default(),
++        |_| Ok(((), at(13))),
++    )
++    .await
++    .expect("successful render");
++    let rows = timers(&mut db, p).await;
++    assert_eq!(rows.len(), 1);
++    assert_eq!(rows[0].2.to_jiff(), at(43));
++    let task = page_timer_task(&mut db, p).await;
++    run_page_card_timer_at(pool.clone(), task, at(43) - SignedDuration::from_secs(1))
++        .await
++        .expect("before deadline");
++    assert_eq!(approvals(&mut db, p).await, 0);
++    let task = page_timer_task(&mut db, p).await;
++    run_page_card_timer_at(pool.clone(), task, at(43))
++        .await
++        .expect("at deadline");
++    assert_eq!(approvals(&mut db, p).await, 1);
++    let task = page_timer_task(&mut db, p).await;
++    run_page_card_timer_at(pool.clone(), task, at(44))
++        .await
++        .expect("retry");
++    assert_eq!(approvals(&mut db, p).await, 1);
++    assert_eq!(outbox(&mut db, p).await, base);
++}
++
++/// INT-041: an old revision's timer cannot approve an edited card.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn page_stale_timer_cannot_approve_edit(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    setup(&mut db, &[DOOR, DOOR]).await;
++    let p = open(&mut db).await;
++    shown(&mut db, p).await;
++    let old = page_timer_task(&mut db, p).await;
++    page(&mut db, p, "EDIT", 12).await;
++    let changed = page(&mut db, p, "the top hinge is loose too", 13).await;
++    assert!(changed.iter().any(|r| r.body.contains("hinge is loose")));
++    let rows = timers(&mut db, p).await;
++    assert_eq!(rows.len(), 2);
++    assert_eq!(rows[1].2.to_jiff(), at(43));
++    run_page_card_timer_at(pool.clone(), old, at(41))
++        .await
++        .expect("stale timer");
++    assert_eq!(approvals(&mut db, p).await, 0);
++    let current = page_timer_task(&mut db, p).await;
++    run_page_card_timer_at(pool.clone(), current, at(43))
++        .await
++        .expect("current timer");
++    assert_eq!(approvals(&mut db, p).await, 1);
++}

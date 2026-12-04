@@ -1,0 +1,61 @@
+# IMPL-AN — T736 then T760 refreshed against supplied base
+
+Status: DRAFT / exact-base patch application verified; not compiled or runtime-verified. Do not treat the older IMPL-S passing tests as evidence for this refreshed stack.
+
+## Apply
+
+From the complete repository with the supplied T718 + T860 + T719 base already present:
+
+```sh
+git apply --check T736.patch.txt
+git apply T736.patch.txt
+git apply --check T760.patch.txt
+git apply T760.patch.txt
+cargo sqlx prepare --workspace
+cargo fmt --all
+cargo fmt --all -- --check
+cargo test -p askhava-integration --test intake_follow_up_joins
+cargo test -p askhava-integration --test intake_also_coverage
+cargo test -p askhava-integration --test intake_order_second_job
+cargo test -p askhava-intake --lib
+cargo clippy -p askhava-intake -p askhava-integration --all-targets -- -D warnings
+```
+
+Run SQLx preparation against the migrated PostgreSQL database with the repository's normal SQLx environment. Also run all existing intake order, wait scheduling, coverage, consent and card/timer integration cases and the repository prehandin checks. Apply each task separately in its own worker branch if required by the runner.
+
+## T736
+
+- Ported the prior-heard query, keyword-only join/open, scrubbed job-description association and inbox marker. `step_answer` retains card answers, ALSO/SPLIT and T723 clarification precedence. T719's four request-wait schedule calls are untouched.
+- Reuses T718's exact card digest check. `regular_place` walks subsequent linked jobs, skipping approved cards and jobs not in Intake, rather than rejecting requests with more than two job links. Existing T718 bank/photo/card/second_asked paths and timer registration are retained. A count reply on a new covered job invokes the existing `ask_open_again` path, so the opening text is not interpreted as a bank answer.
+- Replaced the base's raw, cross-schema `linked_live_trade` query with the jobs API status check and an intake-only SQLx macro. No raw generic SQLx query remains in the supplied production files.
+- Seven old draft tests retained byte-for-byte, including stronger association and card-snapshot assertions added after the standalone TESTS-11 draft.
+
+## T760
+
+- Preserves first coverage and SPLIT offer ordering, then existing ALSO logic, then other linked jobs. Uses exact job link and per-job marker; retains T718/T723's trade-level coverage_done and clarification markers. A just-processed ALSO job is excluded from the remaining pass, even if it returned a clarification or SPLIT rather than final coverage. A closed request stops the pass. Final jobs are skipped.
+- Existing first-job outbox subject and page sink unchanged. Secondary SMS coverage adds job ID through the existing ToOutbox consent sink. No change to text templates.
+- All three old draft tests retained; the distinct-subject assertion block is extracted into a helper to reduce function length, without dropping assertions or changing fixture values. Exact retry assertion retained. The strengthened OLD-T760 test is used rather than the weaker standalone TESTS-11 copy.
+
+## New SQLx macros (T736 only; final combined line numbers)
+
+1. app/intake/src/order_dispatch.rs:986 (`prior_job`): `query!` SELECT trade and GREATEST of job link opening and previous heard timestamp, excluding current inbox. Parameters UUID, TEXT, UUID; outputs non-null text and timestamptz. Same SQL as the previously tested draft. Do not reuse the hand-derived metadata.
+2. app/intake/src/order_dispatch.rs:1312 (`linked_live_trade`): `query_scalar!` SELECT split_part(question_id, '.', 2) AS "trade!" from intake.intake_answer for request UUID and job ID text, ordered by answered_at/id, limit 1. Job status is read separately via jobs API. New metadata required.
+T760 introduces no macros. No .sqlx or repository NOTES.md hunks included, as requested.
+
+## PLAN GAP / verification priorities
+
+- app/intake/src/order_dispatch.rs:1126, 2406, 2609: candidate snapshots are still keyed by request/trade, not by job. A new same-trade job with different candidate labels can inherit old candidate state at later bank/card steps; a new different trade may have no stored snapshot if normalization does not change its pairs. The refreshed draft retains existing candidate machinery to avoid changing an approved job's send facts. A job-keyed candidate handoff needs a spec/ownership decision and a regression that goes through the new job's actual send; do not infer that a coverage-count test proves this. Same-trade sequential clarification is not proven.
+- app/intake/src/order_dispatch.rs:906, 1779: existing secondary clarification is selected from place.trades[1] and a non-first job. More than two jobs or a follow-up trade outside that reading can have an ambiguous wait target. General job-scoped clarification and candidate state are outside this narrow refresh; verify before shipping. Coverage checks skip trades with an open clarification rather than sending a misleading final coverage line.
+- app/intake/src/order_dispatch.rs:1006: the draft uses JOIN_WINDOW and JOIN_SHARE_PERCENT as the old tested patch did; the supplied sources do not contain rules.rs or models.rs, so cannot establish whether a per-request override exists or whether newest_job excludes final jobs. The current request's link is checked before acting. Emergency paths with no regular card and other explicit no-question markers are not independently validated.
+- app/intake/src/order_dispatch.rs:1755: existing pre-deployment coverage_done.<trade> rows do not identify the particular job. The new per-job marker is written for actual non-SPLIT coverage; migration/backfill and replay of old open requests with same-trade links are not validated. Existing tests are for newly created requests. Also verify first-check refusal/closure; the supplied old T760 draft has no dedicated closure test despite the task prompt calling for one. No test was invented to claim this coverage.
+- app/intake/src/order_dispatch.rs:1273: progression across more than two live jobs is an intentional extension of T718's two-job selector to avoid its explicit third-link Database error; test timer, SEND, all-final and emergency cases on full workspace. First-job completion logic is retained (including existing limitations for a first job finalized before its card).
+- app/intake/src/order_dispatch.rs:1310: JobStatus::Intake, SQLx result inference, `ToSqlx`/`to_jiff`, and current API compatibility need actual compilation against complete base; old drafts only established compatibility with old main. `cargo`, `rustfmt`, complete repository, migrations, and PostgreSQL were not supplied in the execution environment. Functions were kept short and a long test block extracted, but actual rustfmt output, clippy line counts and warnings cannot be certified. The retained tests include the prior known rustfmt failures; run fmt, then clippy, without changing assertions. No assertion should be relaxed if the new immediate step question changes a fixture.
+
+## Verification actually performed
+
+- Original archive opened and exact provided base source copied into a temporary Git workspace.
+- `git apply --check` and `git apply` for T736 against exact base: PASS.
+- `git apply --check` and `git apply` for T760 against resulting T736: PASS.
+- `git diff --cached --check` on combined result: PASS.
+- Four `request_wait::schedule` call sites retained. No new unsafe, TODO, commented-out code or .sqlx cache entries. No raw generic SQLx query in the supplied app/intake/src files.
+- No Rust build, rustfmt, clippy, PostgreSQL test or smoke/prehandin run performed. Old results 7/7, 3/3 and 899/899 refer to old main 90ceb774d only.
