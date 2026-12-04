@@ -112253,11 +112253,11 @@
      }
     }
    ],
-   "reviewed_sha": "093b96af719b36a181a23cee3ff3ee0e4adfd409",
+   "reviewed_sha": "1d06fe1e2e403c2c44e85b0a7eb7e4c64d8a5696",
    "review_lease": {
     "task": "T749",
-    "session": "actions-46024543604",
-    "expires": "2026-11-27T19:03:40Z"
+    "session": "actions-47367165173",
+    "expires": "2026-12-04T19:06:44Z"
    },
    "branch": "claude/task/T749-retire-business-pick-waiting",
    "auto_merge": {
@@ -112265,18 +112265,6 @@
     "why": "auto-merge on #1517 (gh pr merge)",
     "head": "093b96af719b36a181a23cee3ff3ee0e4adfd409"
    },
-   "update_merges": [
-    {
-     "from": "21801148630442d544f13c5c2134dfb2c15da9e6",
-     "to": "093b96af719b36a181a23cee3ff3ee0e4adfd409",
-     "main": "84f4b331d0691e6d4b1e3eaa6352338b39f03715",
-     "how": "hand-in",
-     "at": "2026-11-27T16:48:39Z"
-    }
-   ],
-   "update_waiting_since": null,
-   "update_push_failures": null,
-   "merge_turn_since": "2026-11-27T16:50:32Z",
    "last_failure": "runner smoke red on 4a9ce9b82ef5 (bash scripts/smoke.sh, D-3530):\nrunning 13 tests\ntest td_pick_36_the_code_page_does_not_wait_on_verify ... ok\ntest td_priv_21_a_check_past_the_limit_calls_no_verify ... ok\ntest td_priv_21_a_delete_request_acts_only_after_its_code ... ok\ntest td_priv_21_a_copy_request_hands_over_the_file_only_after_its_code ... ok\ntest td_priv_21_download_my_data_holds_only_her_own_items ... FAILED\ntest td_priv_21_no_homeowner_session_gets_the_sign_in_link_and_no_detail ... ok\ntest td_priv_21_cross_site_and_wrong_token_posts_are_refused_and_logged ... ok\ntest td_priv_21_a_send_past_the_limit_sends_nothing ... ok\ntest td_priv_21_texts_off_lists_her_number_at_once ... ok\ntest td_priv_21_the_data_routes_keep_the_doors ... ok\ntest td_priv_21_sign_in_by_texted_code_and_the_same_answer_for_any_number ... ok\ntest td_priv_21_request_codes_past_the_limits_send_and_check_nothing ... ok\ntest td_priv_21_the_home_shows_only_her_own_record ... ok\n\nfailures:\n\n---- td_priv_21_download_my_data_holds_only_her_own_items stdout ----\n\nthread 'td_priv_21_download_my_data_holds_only_her_own_items' (308488) panicked at app/server/tests/homeowner_portal_route.rs:717:5:\nassertion failed: !text.contains(\"0199\") && !text.contains(\"example.test\")\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    td_priv_21_download_my_data_holds_only_her_own_items\n\ntest result: FAILED. 12 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.79s\n\nerror: test failed, to rerun pass `-p askhava-server --test homeowner_portal_route`",
    "lane": "1",
    "runner_closed_prs": [
@@ -112302,7 +112290,19 @@
    "wip_claim": {
     "attempt": 3,
     "remote_sha": "093b96af719b36a181a23cee3ff3ee0e4adfd409"
-   }
+   },
+   "head_check_since": null,
+   "update_merges": [
+    {
+     "from": "04f0efda8667cb0c211cc1f27c4af338bd730401",
+     "to": "1d06fe1e2e403c2c44e85b0a7eb7e4c64d8a5696",
+     "main": "43b036c7ba118ffb8a01ff7775bcb65463769e41",
+     "how": "hand-in",
+     "at": "2026-12-04T16:41:54Z"
+    }
+   ],
+   "update_waiting_since": null,
+   "update_push_failures": null
   },
   {
    "id": "T750",
@@ -154693,7 +154693,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T16:37:29Z",
+ "updated_at": "2026-12-04T16:42:28Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -154791,8 +154791,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "43b036c7ba118ffb8a01ff7775bcb65463769e41",
- "starter": "manual",
+ "runner_sha": "04f0efda8667cb0c211cc1f27c4af338bd730401",
+ "starter": "actions",
  "smoke_runs": [
   {
    "sha": "75094e8899d449b20b847c6ad2ce5b720c543d49",
