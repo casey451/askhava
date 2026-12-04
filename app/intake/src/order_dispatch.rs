@@ -1404,19 +1404,20 @@ async fn page_split_trade(
     if !is_split_reply(msg.inbound.words) {
         return Ok(None);
     }
-    let offered = sqlx::query_scalar::<_, String>(
-        r#"SELECT o.choice FROM intake.intake_answer o
+    let received = msg.received_at.to_sqlx();
+    let offered = sqlx::query_scalar!(
+        r#"SELECT o.choice AS "choice!" FROM intake.intake_answer o
            WHERE o.conversation_id = $1 AND o.question_id = $2 AND o.choice IS NOT NULL
              AND o.answered_at < $3
              AND NOT EXISTS (SELECT 1 FROM intake.intake_answer h WHERE h.conversation_id = $1
                AND (h.question_id = $4 OR starts_with(h.question_id, 'page_turn.'))
                AND h.answered_at > o.answered_at)
            ORDER BY o.answered_at DESC, o.id DESC LIMIT 1"#,
+        conversation,
+        SPLIT_OFFER,
+        received,
+        HEARD
     )
-    .bind(conversation)
-    .bind(SPLIT_OFFER)
-    .bind(msg.received_at.to_sqlx())
-    .bind(HEARD)
     .fetch_optional(tx)
     .await
     .map_err(|_| IntakeError::Database)?;
@@ -1695,8 +1696,8 @@ async fn legacy_rows(
     conversation: Uuid,
     trade: &str,
 ) -> Result<Vec<Pair>, IntakeError> {
-    sqlx::query_as::<_, Pair>(
-        r#"SELECT substr(a.question_id, 10), a.choice
+    let rows = sqlx::query!(
+        r#"SELECT substr(a.question_id, 10) AS "trade!", a.choice AS "choice!"
            FROM intake.intake_answer a WHERE a.conversation_id = $1 AND a.choice IS NOT NULL
              AND starts_with(a.question_id, $2)
              AND a.answered_at = (SELECT max(b.answered_at) FROM intake.intake_answer b
@@ -1704,14 +1705,15 @@ async fn legacy_rows(
              AND NOT EXISTS (SELECT 1 FROM intake.intake_answer r WHERE r.conversation_id = $1
                AND r.question_id = $3 AND r.choice = substr(a.question_id, 10) AND r.choice <> $4)
            ORDER BY a.question_id, a.choice"#,
+        conversation,
+        JOB_TYPE,
+        TRADE_READING,
+        trade
     )
-    .bind(conversation)
-    .bind(JOB_TYPE)
-    .bind(TRADE_READING)
-    .bind(trade)
     .fetch_all(tx)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(|_| IntakeError::Database)?;
+    Ok(rows.into_iter().map(|r| (r.trade, r.choice)).collect())
 }
 
 /// Numeric generations distinguish replacements even when two turns share a timestamp.
@@ -1720,12 +1722,13 @@ async fn scope_generation(
     id: Uuid,
     trade: &str,
 ) -> Result<Option<i64>, IntakeError> {
-    sqlx::query_scalar::<_, Option<i64>>(
+    let question = format!("job_set.{trade}");
+    sqlx::query_scalar!(
         "SELECT max(choice::bigint) FROM intake.intake_answer \
          WHERE conversation_id=$1 AND question_id=$2",
+        id,
+        question
     )
-    .bind(id)
-    .bind(format!("job_set.{trade}"))
     .fetch_one(tx)
     .await
     .map_err(|_| IntakeError::Database)
@@ -1737,16 +1740,18 @@ async fn scoped_rows(
     generation: i64,
 ) -> Result<Vec<Pair>, IntakeError> {
     let prefix = format!("job_set_pair.{generation}.");
-    sqlx::query_as::<_, Pair>(
-        "SELECT substr(question_id, length($2)+1), choice FROM intake.intake_answer \
-         WHERE conversation_id=$1 AND starts_with(question_id,$2) AND choice IS NOT NULL \
-         ORDER BY question_id, choice",
+    let rows = sqlx::query!(
+        r#"SELECT substr(question_id, length($2)+1) AS "trade!", choice AS "choice!"
+           FROM intake.intake_answer
+           WHERE conversation_id=$1 AND starts_with(question_id,$2) AND choice IS NOT NULL
+           ORDER BY question_id, choice"#,
+        id,
+        prefix
     )
-    .bind(id)
-    .bind(prefix)
     .fetch_all(tx)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(|_| IntakeError::Database)?;
+    Ok(rows.into_iter().map(|r| (r.trade, r.choice)).collect())
 }
 
 /// Only known keyword, licensed-only or catalog labels can enter the matching set.
@@ -1781,11 +1786,11 @@ async fn save_scope(
     pairs: &[Pair],
     at: Timestamp,
 ) -> Result<(), IntakeError> {
-    let generation = sqlx::query_scalar::<_, i64>(
-        "SELECT coalesce(max(choice::bigint),0)+1 FROM intake.intake_answer \
-         WHERE conversation_id=$1 AND starts_with(question_id,'job_set.')",
+    let generation = sqlx::query_scalar!(
+        r#"SELECT coalesce(max(choice::bigint),0)+1 AS "generation!" FROM intake.intake_answer
+           WHERE conversation_id=$1 AND starts_with(question_id,'job_set.')"#,
+        id
     )
-    .bind(id)
     .fetch_one(&mut *tx)
     .await
     .map_err(|_| IntakeError::Database)?;
@@ -2062,13 +2067,13 @@ async fn replace_pairs(
     pairs: &[Pair],
     at: Timestamp,
 ) -> Result<(), IntakeError> {
-    let others = sqlx::query_scalar::<_, String>(
-        "SELECT DISTINCT choice FROM intake.intake_answer WHERE conversation_id=$1 \
-         AND question_id=$2 AND choice IS NOT NULL AND choice<>$3",
+    let others = sqlx::query_scalar!(
+        r#"SELECT DISTINCT choice AS "choice!" FROM intake.intake_answer WHERE conversation_id=$1
+           AND question_id=$2 AND choice IS NOT NULL AND choice<>$3"#,
+        id,
+        TRADE_READING,
+        trade
     )
-    .bind(id)
-    .bind(TRADE_READING)
-    .bind(trade)
     .fetch_all(&mut *tx)
     .await
     .map_err(|_| IntakeError::Database)?;
@@ -2259,12 +2264,13 @@ pub(crate) async fn demand_month_count(
         .to_zoned(arizona())
         .map_err(|_| IntakeError::Database)?
         .timestamp();
-    sqlx::query_scalar::<_, i64>(
-        "SELECT count(DISTINCT conversation_id) FROM intake.recruiting_demand \
-         WHERE created_at >= $1 AND created_at <= $2",
+    let (start, at) = (start.to_sqlx(), at.to_sqlx());
+    sqlx::query_scalar!(
+        r#"SELECT count(DISTINCT conversation_id) AS "count!" FROM intake.recruiting_demand
+           WHERE created_at >= $1 AND created_at <= $2"#,
+        start,
+        at
     )
-    .bind(start.to_sqlx())
-    .bind(at.to_sqlx())
     .fetch_one(db)
     .await
     .map_err(|_| IntakeError::Database)
