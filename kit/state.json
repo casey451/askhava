@@ -107041,6 +107041,11 @@
      "at": "2026-12-04T23:34:24Z",
      "attempt": 4,
      "note": "fix site recursion; done: recursion_limit in site lib, site 62/62; next: T718 tests, prehandin; tests: site 62 pass; turns: 14"
+    },
+    {
+     "at": "2026-12-04T23:54:06Z",
+     "attempt": 4,
+     "note": "hand-in; done: site recursion fix committed 5b5fd72e5f, T718 64/64, prehandin green; next: report; tests: site 62 pass, second_job 64 pass, arch_migrations 7 pass; turns: 20"
     }
    ],
    "reason": null,
@@ -155477,7 +155482,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T23:41:52Z",
+ "updated_at": "2026-12-04T23:54:06Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -155575,7 +155580,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "9c92ef8795cf31dca4c976653b44bbd71e7cd821",
+ "runner_sha": "5b5fd72e5f95ad72d82b068b5024595e99429f3f",
  "starter": "actions",
  "smoke_runs": [
   {
