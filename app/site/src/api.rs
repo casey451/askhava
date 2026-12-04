@@ -9,7 +9,7 @@
 pub use crate::chat::ChatRead;
 pub use crate::chat::WORDS_MAX_CHARS;
 pub use crate::chat::{
-    ChatClientIp, ChatCsrf, ChatKeys, CheckedPhotoPost, REQUEST_PATH, REQUEST_PHOTOS_PATH,
+    ChatClientIp, ChatCsrf, ChatKeys, CheckedPhotoPost, REQUEST_PATH, REQUEST_PHOTOS,
     chat_photo_fixture, chat_routes,
 };
 pub use crate::legal_pages::{

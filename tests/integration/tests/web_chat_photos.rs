@@ -40,7 +40,7 @@ mod server;
 use server::*;
 
 /// The chat page's step-9 upload route (T996), mounted only by the fixture router before T801.
-const UPLOAD: &str = askhava_site::api::REQUEST_PHOTOS_PATH;
+const UPLOAD: &str = askhava_site::api::REQUEST_PHOTOS;
 const PRE: &str = "__Host-askhava-pre";
 const WORDS: &str = "my kitchen sink leaks";
 
@@ -942,7 +942,7 @@ async fn left_off_upload_reshows_branded_page_ask(pool: PgPool) {
 
 // T996 (D-6526, D-6532): the real page-dispatch fixture router and its guarded multipart route.
 use askhava_adapters::api::StorageDelete;
-use server::chat_codes::photo_fixture_router;
+use server::chat_codes::{photo_fixture_parts, photo_guard};
 
 /// The fixture router over a verified chat at step 9, with its browser cookie and token.
 struct PhotoKit {
@@ -969,13 +969,15 @@ async fn photo_kit(pool: &PgPool) -> PhotoKit {
         STANDARD.encode([0x36; 32])
     )))
     .expect("seal");
-    let app = photo_fixture_router(
+    let (page, upload) = photo_fixture_parts(
         pool.clone(),
         Settings::default(),
         vault(),
         secret(),
         (seal, storage.clone()),
     );
+    // D-6575: the only `.route(` for the upload before T801, inside the real photo guard.
+    let app = photo_guard(page.route(UPLOAD, upload), pool.clone());
     let (cookie, token) = browser(&app).await;
     let (session, request, job) = step_nine(&mut pool.acquire().await.expect("db")).await;
     PhotoKit {

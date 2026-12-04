@@ -48,7 +48,7 @@ use askhava_privacy::api::{
 use askhava_quotes::api::quoted_prices;
 use askhava_site::api::{
     ChatClientIp, ChatCsrf, ChatKeys, ChatRead, CheckedPhotoPost, HOME_PATH, OLD_CATEGORIES_PATH,
-    OLD_EVENTS_PATH, REQUEST_PATH, REQUEST_PHOTOS_PATH, chat_photo_fixture,
+    OLD_EVENTS_PATH, REQUEST_PATH, REQUEST_PHOTOS, chat_photo_fixture,
 };
 use axum::Router;
 use axum::body::{Body, to_bytes};
@@ -56,6 +56,7 @@ use axum::extract::{DefaultBodyLimit, FromRequest, Multipart, Request, State};
 use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::middleware::{Next, from_fn, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
+use axum::routing::MethodRouter;
 use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::postgres::PgConnection;
@@ -236,15 +237,17 @@ impl PageUpload for ChatPhotoStore {
     }
 }
 
-/// D-6325: mount the actual page route and its real guard over a prepared verified session.
-/// No Verify provider is installed and the production builder does not call this constructor.
-pub fn photo_fixture_router(
+/// D-6325, D-6575: the real page-dispatch chat router and, apart, its real upload handler over
+/// a prepared verified session, for a test fixture to mount at `site::api::REQUEST_PHOTOS` and
+/// wrap in [`photo_guard`]. No Verify provider is installed and the production builder does not
+/// call this constructor; T801 mounts the upload route in production.
+pub fn photo_fixture_parts(
     pool: PgPool,
     intake: IntakeSettings,
     vault: Vault,
     secret: SecretString,
     (seal, storage): (PhotoSeal, LocalStorage),
-) -> Router {
+) -> (Router, MethodRouter) {
     let photos = ChatPhotoStore {
         seal,
         storage,
@@ -256,11 +259,15 @@ pub fn photo_fixture_router(
         secret,
         photos: Some(photos),
     };
-    guard_mode(
-        chat_photo_fixture(pool.clone(), intake, scrubbed, keys),
-        pool,
-        true,
-    )
+    chat_photo_fixture(pool, intake, scrubbed, keys)
+}
+
+/// SEC-042, PRIV-025, D-5989 #6: [`guard`] with the upload's route-specific branch: a `POST` to
+/// `site::api::REQUEST_PHOTOS` is read as multipart under its own cap
+/// (`MAX_PHOTO_BYTES + FORM_LIMIT`) and its CSRF field checked; every other chat `POST` keeps
+/// `FORM_LIMIT` and its URL-encoded token, all inside the cross-site refusal.
+pub fn photo_guard(chat: Router, pool: PgPool) -> Router {
+    guard_mode(chat, pool, true)
 }
 
 /// AI-003, AI-020, PRIV-026, D-2088, D-4294: `raw` read for vault `contact` as the SMS path's
@@ -400,7 +407,7 @@ async fn check_token(
     let mut request = request;
     if request.method() == Method::POST {
         let ip = security_event_client(&request);
-        if photos && request.uri().path() == REQUEST_PHOTOS_PATH {
+        if photos && request.uri().path() == REQUEST_PHOTOS {
             return check_photo_token(pool, jar, request, next, ip).await;
         }
         let (parts, body) = request.into_parts();

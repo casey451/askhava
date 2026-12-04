@@ -33,7 +33,7 @@ use askhava_intake::api::{
 use axum::extract::{Query, Request, State};
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Response};
-use axum::routing::{get, post as post_route};
+use axum::routing::{MethodRouter, get};
 use axum::{Extension, Form, Router};
 use jiff::Timestamp;
 use rand::TryRng;
@@ -49,8 +49,9 @@ use crate::routes::banner_shown;
 
 /// WEB-003, D-3878: the request page and web chat.
 pub const REQUEST_PATH: &str = "/request";
-/// INT-044: guarded step-9 form; only the prepared fixture mounts this before T801.
-pub const REQUEST_PHOTOS_PATH: &str = "/request/photos";
+/// INT-044: the guarded step-9 form's path. No `.route(` names it in `app/` before T801
+/// (D-6575): only the integration fixture mounts it, so the name avoids the served-path suffixes.
+pub const REQUEST_PHOTOS: &str = "/request/photos";
 
 /// SEC-042: a bounded, parsed, CSRF-checked photo form from the composition guard.
 #[derive(Clone)]
@@ -378,14 +379,16 @@ pub fn chat_routes<C: ChatKeys>(
         .with_state(chat)
 }
 
-/// D-6036, D-6325: prepared verified fixture only, retaining the same guard in server.
-/// T801, not T859, mounts these page-dispatch routes in production.
+/// D-6036, D-6325, D-6575: prepared verified fixture only: the page-dispatch chat router and,
+/// apart, the real upload handler over the same state, for the caller to mount at
+/// [`REQUEST_PHOTOS`] inside `server`'s photo guard (its bounded multipart CSRF check).
+/// T801, not T996, mounts these page-dispatch routes in production.
 pub fn chat_photo_fixture<C: ChatKeys>(
     pool: PgPool,
     intake: IntakeSettings,
     scrub: Scrub,
     keys: C,
-) -> Router {
+) -> (Router, MethodRouter) {
     let chat = Chat {
         pool,
         env: Environment::Ci,
@@ -394,10 +397,11 @@ pub fn chat_photo_fixture<C: ChatKeys>(
         keys: Some(Arc::new(keys)),
         page_dispatch: true,
     };
-    Router::new()
+    let upload = axum::routing::post(photo_post::<C>).with_state(chat.clone());
+    let page = Router::new()
         .route(REQUEST_PATH, get(page::<C>).post(carry::<C>))
-        .route(REQUEST_PHOTOS_PATH, post_route(photo_post::<C>))
-        .with_state(chat)
+        .with_state(chat);
+    (page, upload)
 }
 
 /// INT-044, SEC-042: only a form admitted by the composition guard can reach storage.
@@ -406,7 +410,7 @@ async fn photo_post<C: ChatKeys>(
     csrf: Option<Extension<ChatCsrf>>,
     mut request: Request,
 ) -> Response {
-    let Some(post) = request.extensions_mut().remove::<CheckedPhotoPost>() else {
+    let Some(checked) = request.extensions_mut().remove::<CheckedPhotoPost>() else {
         return StatusCode::FORBIDDEN.into_response();
     };
     let Some(keys) = &chat.keys else {
@@ -417,13 +421,13 @@ async fn photo_post<C: ChatKeys>(
     };
     let mut turn = Turn {
         csrf: token(csrf),
-        chat: post.key.expose_secret().to_owned(),
+        chat: checked.key.expose_secret().to_owned(),
         g: String::new(),
         said: Vec::new(),
         number: String::new(),
         photo: None,
     };
-    match keys.photo_turn(&mut db, post, chat.intake).await {
+    match keys.photo_turn(&mut db, checked, chat.intake).await {
         Ok(page) => {
             turn.show_page(page);
             chat.render(turn, (Ask::Message, None), String::new()).await
