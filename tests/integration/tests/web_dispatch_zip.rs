@@ -204,8 +204,9 @@ use askhava_businesses::api::{
 };
 use askhava_catalog::api::load_embedded;
 use askhava_intake::api::{
-    COUNT_MANY_TEMPLATE, NOT_COVERED_TEMPLATE, OUT_OF_AREA_TEMPLATE, TRADE_ASK_TEMPLATE,
-    WEB_DESCRIBE_AGAIN_TEMPLATE, WHICH_FITS_TEMPLATE, ZIP_AGAIN_TEMPLATE, ZIP_QUESTION_TEMPLATE,
+    COUNT_MANY_TEMPLATE, HOW_SOON_TEMPLATE, NOT_COVERED_TEMPLATE, OUT_OF_AREA_TEMPLATE,
+    TRADE_ASK_TEMPLATE, WEB_DESCRIBE_AGAIN_TEMPLATE, WHICH_FITS_TEMPLATE, ZIP_AGAIN_TEMPLATE,
+    ZIP_QUESTION_TEMPLATE,
 };
 use askhava_integration::set_app_role;
 use askhava_licensing::api::{ROC_HEADER, import_city_list, import_roc_list};
@@ -301,7 +302,10 @@ async fn replayed_job_reaches_the_coverage_line_on_the_page_with_no_new_outbox_r
     let (x, shown) = open(&mut db, 1, SINK, 0).await;
     assert_eq!(templates(&shown), [ZIP_QUESTION_TEMPLATE]);
     let base = outbox(&mut db).await;
-    assert_eq!(send(&mut db, x, "86403", 4).await, [COUNT_MANY_TEMPLATE]);
+    assert_eq!(
+        send(&mut db, x, "86403", 4).await,
+        [COUNT_MANY_TEMPLATE, HOW_SOON_TEMPLATE]
+    );
     assert_eq!(count(&mut db, PROPERTY, x.contact).await, 1);
     assert_eq!(count(&mut db, KEPT, x.request).await, 1);
     assert_eq!(
@@ -371,7 +375,7 @@ async fn no_trade_read_gets_trade_ask_then_the_answer_reaches_the_count(mut db: 
     assert_eq!(send(&mut db, x, "plumbing", 5).await, [WHICH_FITS_TEMPLATE]);
     assert_eq!(
         send(&mut db, x, "leak repair", 6).await,
-        [COUNT_MANY_TEMPLATE]
+        [COUNT_MANY_TEMPLATE, HOW_SOON_TEMPLATE]
     );
     assert_eq!(count(&mut db,"SELECT count(*) FROM quotes.job_description WHERE request_id=$1 AND words LIKE '%it is broken%'",x.request).await,0);
     assert_eq!(outbox(&mut db).await, base);
@@ -383,7 +387,10 @@ async fn which_fits_is_asked_on_the_page_before_the_count(mut db: Db) {
     let (x, _) = open(&mut db, 6, "I need a handyman for a few things", 0).await;
     let base = outbox(&mut db).await;
     assert_eq!(send(&mut db, x, "86403", 4).await, [WHICH_FITS_TEMPLATE]);
-    assert_eq!(send(&mut db, x, "1", 5).await, [COUNT_MANY_TEMPLATE]);
+    assert_eq!(
+        send(&mut db, x, "1", 5).await,
+        [COUNT_MANY_TEMPLATE, HOW_SOON_TEMPLATE]
+    );
     assert_eq!(outbox(&mut db).await, base);
 }
 /// Another session or sender is refused before any mutation.
