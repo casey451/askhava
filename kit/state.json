@@ -144468,7 +144468,13 @@
     6561,
     6562
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-04T18:43:38Z",
+     "attempt": 4,
+     "note": "fix D-6602; done: fixture returns MethodRouters, test builds router; next: tests; tests: not run; turns: 14"
+    }
+   ],
    "history": [
     {
      "attempt": 1,
@@ -154866,7 +154872,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T18:41:55Z",
+ "updated_at": "2026-12-04T18:43:39Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -154964,7 +154970,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "1c375262fbd7b208f04434b76581433ed9f0aeb2",
+ "runner_sha": "8dbe0dcc2d45930f86a46190372299b569e61178",
  "starter": "actions",
  "smoke_runs": [
   {
