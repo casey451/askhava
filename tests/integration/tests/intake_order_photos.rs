@@ -5,7 +5,7 @@
 //! (`app/server/src/inbound_text.rs`, compiled in by `#[path]`), so the task, its IDs-only payload
 //! and the picture text's marker are the route's. The task runs through
 //! `intake::api::run_picture_text_at` over [`StandIn`], a `PictureSource` that rebuilds the fake
-//! Twilio URL from the SID tail and calls `privacy::api::take_picture_text`. Every first text but
+//! Twilio URL from the SID tail and uses the split privacy API. Every first text but
 //! the held cases' names one trade and one job type of it (D-4441).
 
 use std::collections::BTreeMap;
@@ -35,8 +35,9 @@ use askhava_licensing::api::import_city_list;
 use askhava_ops::api::Actor;
 use askhava_portals::api::PHOTO_UPLOAD_ROUTE;
 use askhava_privacy::api::{
-    NewContact, PhotoError, PhotoSeal, PictureText, PictureTextMedia, Vault, fetch_twilio_media,
-    store_contact, take_picture_text,
+    MediaState, NewContact, PhotoError, PhotoSeal, PhotoTaken, PictureTextMedia, PreparedPicture,
+    Vault, delete_picture_text, fetch_twilio_media, prepare_picture_text, store_contact,
+    store_prepared_picture,
 };
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
@@ -90,34 +91,34 @@ fn secret() -> SecretString {
     SecretString::from("test-only-id-secret-not-a-real-key".to_owned())
 }
 
-fn vault() -> Vault {
+pub(crate) fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
     let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
     Vault::new(&key(0x93), &key(0x94), &url).expect("vault")
 }
 
 /// `minute` minutes after 11:00 Arizona on a fixed day.
-fn at(minute: i64) -> Timestamp {
+pub(crate) fn at(minute: i64) -> Timestamp {
     let start: Timestamp = "2026-11-02T11:00:00-07:00".parse().expect("time");
     start + SignedDuration::from_mins(minute)
 }
 
 /// A fake Twilio message SID.
-fn mm(n: u32) -> String {
+pub(crate) fn mm(n: u32) -> String {
     format!("MM{n:032x}")
 }
 
 /// A fake Twilio media SID.
-fn me(n: u32) -> String {
+pub(crate) fn me(n: u32) -> String {
     format!("ME{n:032x}")
 }
 
 /// The fake Twilio media URL of `media` in `message`.
-fn media_url(message: &str, media: &str) -> String {
+pub(crate) fn media_url(message: &str, media: &str) -> String {
     format!("{TWILIO}{ACCOUNT}/Messages/{message}/Media/{media}")
 }
 
-fn png(width: u32, height: u32) -> Vec<u8> {
+pub(crate) fn png(width: u32, height: u32) -> Vec<u8> {
     let mut out = Vec::new();
     image::RgbImage::from_pixel(width, height, image::Rgb([120, 130, 140]))
         .write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png)
@@ -161,7 +162,7 @@ impl PictureTextMedia for Media {
 }
 
 /// The test `PictureSource` over the media and storage stand-ins (D-5337).
-struct StandIn {
+pub(crate) struct StandIn {
     _dir: Dir,
     storage: LocalStorage,
     seal: PhotoSeal,
@@ -169,18 +170,42 @@ struct StandIn {
     media: Media,
 }
 
+impl StandIn {
+    #[allow(
+        dead_code,
+        reason = "used by picture_text_fetch_boundary integration target"
+    )]
+    pub(crate) fn has_objects(&self) -> bool {
+        self._dir
+            .0
+            .join("photos")
+            .read_dir()
+            .is_ok_and(|mut entries| entries.next().is_some())
+    }
+}
+
 impl PictureSource for StandIn {
-    async fn take(
+    async fn fetch(&self, url: &str, min_side: u32) -> Result<Option<PreparedPicture>, PhotoError> {
+        let (message, media) = url.split_once('/').expect("the SID tail");
+        prepare_picture_text(&self.media, &media_url(message, media), min_side)
+            .await
+            .map(Some)
+    }
+
+    async fn store(
         &self,
         db: &mut PgConnection,
         job: Uuid,
-        url: &str,
-        at: (u32, Timestamp),
-    ) -> Result<PictureText, PhotoError> {
-        let (message, media) = url.split_once('/').expect("the SID tail");
-        let url = media_url(message, media);
+        prepared: PreparedPicture,
+        at: Timestamp,
+    ) -> Result<PhotoTaken, PhotoError> {
         let keys = (&self.seal, &self.storage, &self.secret);
-        take_picture_text(db, keys, &self.media, (job, &url), at).await
+        store_prepared_picture(db, keys, job, prepared, at).await
+    }
+
+    async fn delete(&self, job: Uuid, url: &str) -> MediaState {
+        let (message, media) = url.split_once('/').expect("the SID tail");
+        delete_picture_text(&self.media, &self.secret, (job, &media_url(message, media))).await
     }
 
     async fn discard(&self, url: &str) -> bool {
@@ -195,26 +220,26 @@ impl PictureSource for StandIn {
 }
 
 /// One test's parts: the app-role connection, the route, its clock, the task's keys and her.
-struct Kit {
-    pool: PgPool,
-    db: PgConnection,
+pub(crate) struct Kit {
+    pub(crate) pool: PgPool,
+    pub(crate) db: PgConnection,
     hooks: Arc<Webhooks>,
     clock: Arc<ManualClock>,
-    keys: Arc<PictureKeys<StandIn>>,
-    her: Uuid,
-    phone: String,
+    pub(crate) keys: Arc<PictureKeys<StandIn>>,
+    pub(crate) her: Uuid,
+    pub(crate) phone: String,
 }
 
 impl Kit {
-    fn fetched(&self) -> Vec<String> {
+    pub(crate) fn fetched(&self) -> Vec<String> {
         self.keys.source.media.fetched.lock().expect("f").clone()
     }
 
-    fn deleted(&self) -> Vec<String> {
+    pub(crate) fn deleted(&self) -> Vec<String> {
         self.keys.source.media.deleted.lock().expect("d").clone()
     }
 
-    fn serve(&self, media: &str, bytes: Vec<u8>) {
+    pub(crate) fn serve(&self, media: &str, bytes: Vec<u8>) {
         let files = &self.keys.source.media.files;
         files.lock().expect("files").insert(media.to_owned(), bytes);
     }
@@ -283,13 +308,23 @@ async fn business(db: &mut PgConnection, trade: &str, job_type: &str) {
 
 /// The catalog, the fake city list and one business of `trade` ticking `job_type`, then the app
 /// role; a fake homeowner with 555 number `n` in the vault, and the route over this pool.
-async fn setup(pool: &PgPool, n: u32, (trade, job_type): (&str, &str), broken: bool) -> Kit {
+pub(crate) async fn setup(
+    pool: &PgPool,
+    n: u32,
+    (trade, job_type): (&str, &str),
+    broken: bool,
+) -> Kit {
     let mut db = pool.acquire().await.expect("conn").detach();
     load_embedded(&mut db).await.expect("catalog");
     let listed = import_city_list(&mut db, date(2026, 11, 1), CITY).await;
     listed.expect("city list");
     business(&mut db, trade, job_type).await;
     set_app_role(&mut db).await.expect("SET ROLE askhava_app");
+    make_kit(pool, db, n, broken).await
+}
+
+/// A second homeowner over the same catalog, with its own request and source.
+pub(crate) async fn make_kit(pool: &PgPool, mut db: PgConnection, n: u32, broken: bool) -> Kit {
     let phone = format!("+1928555{n:04}");
     let new = NewContact {
         name: None,
@@ -362,7 +397,7 @@ async fn walk(kit: &mut Kit, words: &[&str], minute: i64) -> Vec<&'static str> {
 }
 
 /// [`DOOR`] and [`TO_STEP_9`] in minutes 0 to 6: the photo ask is the last text.
-async fn to_step_9(kit: &mut Kit) {
+pub(crate) async fn to_step_9(kit: &mut Kit) {
     sent(kit, DOOR, 0).await;
     let last = walk(kit, &TO_STEP_9, 1).await;
     assert_eq!(
@@ -383,7 +418,7 @@ fn encode(text: &str) -> String {
 
 /// Her picture text `message` with body `words` and media `urls`, posted signed to the inbound
 /// route at `minute`; the route's status.
-async fn picture(
+pub(crate) async fn picture(
     kit: &Kit,
     (message, words): (&str, &str),
     urls: &[&str],
@@ -423,7 +458,7 @@ async fn picture(
 }
 
 /// The picture tasks due at `minute` and not done.
-async fn due(kit: &Kit, minute: i64) -> Vec<(i64, Value)> {
+pub(crate) async fn due(kit: &Kit, minute: i64) -> Vec<(i64, Value)> {
     sqlx::query_as(
         "SELECT id, payload FROM core.task WHERE kind = $1 AND done_at IS NULL AND run_at <= $2 \
          ORDER BY id",
@@ -469,7 +504,7 @@ async fn count(kit: &Kit, sql: &'static str, bind: &str) -> i64 {
 }
 
 /// How many `template` texts were queued.
-async fn texts(kit: &Kit, template: &str) -> i64 {
+pub(crate) async fn texts(kit: &Kit, template: &str) -> i64 {
     count(
         kit,
         "SELECT count(*) FROM messaging.outbox WHERE template_id = $1",
@@ -479,7 +514,7 @@ async fn texts(kit: &Kit, template: &str) -> i64 {
 }
 
 /// The stored photos of every job.
-async fn photos(kit: &Kit) -> Vec<Uuid> {
+pub(crate) async fn photos(kit: &Kit) -> Vec<Uuid> {
     sqlx::query_scalar("SELECT id FROM privacy.photo ORDER BY stored_at")
         .fetch_all(&kit.pool)
         .await

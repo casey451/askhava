@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE intake.intake_answer SET choice = $1 WHERE conversation_id = $2 AND question_id = $3 AND choice = $4",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "449724a12fc134fd3533ba300ce81397a1dc14a9221b8b50c92d38df41aabe62"
+}
