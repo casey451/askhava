@@ -506,6 +506,11 @@ async fn fixture_business(db: &mut PgConnection, name: &str, now: Timestamp) {
 }
 
 async fn page_words(db: &mut PgConnection, words: &str) -> WebTurn {
+    page_words_as(db, KEY, words).await
+}
+
+/// One page turn on the chat opened with `key`.
+async fn page_words_as(db: &mut PgConnection, key: &str, words: &str) -> WebTurn {
     let input = ChatIn {
         message_id: Uuid::new_v4(),
         words,
@@ -514,7 +519,7 @@ async fn page_words(db: &mut PgConnection, words: &str) -> WebTurn {
     web_dispatch_with_secret(
         db,
         &secret(),
-        &SecretString::from(KEY.to_owned()),
+        &SecretString::from(key.to_owned()),
         &input,
         Settings::default(),
     )
@@ -534,11 +539,16 @@ async fn coverage_fixtures(db: &mut PgConnection, now: Timestamp) {
 
 /// The page chat opened, described and verified, at the ZIP question: (session, request).
 async fn verified_chat(db: &mut PgConnection) -> (Uuid, Uuid) {
+    coverage_fixtures(db, Timestamp::now()).await;
+    verified_as(db, KEY, "+19285550159").await
+}
+
+/// A page chat opened with `key`, described and verified with fake `phone`: (session, request).
+async fn verified_as(db: &mut PgConnection, key: &str, phone: &str) -> (Uuid, Uuid) {
     use askhava_intake::api::ZIP_QUESTION_TEMPLATE;
     let now = Timestamp::now();
-    coverage_fixtures(db, now).await;
-    let key = SecretString::from(KEY.to_owned());
-    let number = SecretString::from("+19285550159".to_owned());
+    let key = SecretString::from(key.to_owned());
+    let number = SecretString::from(phone.to_owned());
     let session = start_chat(db, &key, None, now).await.expect("session");
     let first = ChatIn {
         message_id: Uuid::new_v4(),
@@ -583,11 +593,17 @@ async fn verified_chat(db: &mut PgConnection) -> (Uuid, Uuid) {
 
 /// The verified page chat walked through T858's order to step 9's photo ask.
 async fn step_nine(db: &mut PgConnection) -> (Uuid, Uuid, Uuid) {
+    let (session, request) = verified_chat(db).await;
+    let job = to_photo_ask(db, KEY, request).await;
+    (session, request, job)
+}
+
+/// Walks the verified page chat opened with `key` from the ZIP question to step 9: its job.
+async fn to_photo_ask(db: &mut PgConnection, key: &str, request: Uuid) -> Uuid {
     use askhava_intake::api::{
         COUNT_MANY_TEMPLATE, HOW_SOON_TEMPLATE, PHOTO_ASK_TEMPLATE, TRADE_QUESTION_TEMPLATE,
     };
-    let (session, request) = verified_chat(db).await;
-    let coverage = page_words(db, "86403").await;
+    let coverage = page_words_as(db, key, "86403").await;
     assert_eq!(
         coverage
             .replies
@@ -597,13 +613,13 @@ async fn step_nine(db: &mut PgConnection) -> (Uuid, Uuid, Uuid) {
         [COUNT_MANY_TEMPLATE, HOW_SOON_TEMPLATE]
     );
     for words in ["2", "door repair", "1", "not sure"] {
-        let page = page_words(db, words).await;
+        let page = page_words_as(db, key, words).await;
         assert_eq!(
             page.replies.iter().map(|r| r.template).collect::<Vec<_>>(),
             [TRADE_QUESTION_TEMPLATE]
         );
     }
-    let page = page_words(db, "it sticks at the top").await;
+    let page = page_words_as(db, key, "it sticks at the top").await;
     assert_eq!(
         page.replies.iter().map(|r| r.template).collect::<Vec<_>>(),
         [PHOTO_ASK_TEMPLATE]
@@ -611,7 +627,7 @@ async fn step_nine(db: &mut PgConnection) -> (Uuid, Uuid, Uuid) {
     let form = page.photo.expect("step nine form");
     assert!(form.photo_id.is_nil());
     assert_eq!(page.conversation, request);
-    (session, request, form.job)
+    form.job
 }
 
 // Fake image, independent of a vendor or image encoder dependency.
@@ -1296,23 +1312,48 @@ async fn photo_csrf_and_cross_site_refused(pool: PgPool) {
     }
 }
 
+/// A second homeowner's step-9 page chat, own key, session and contact: (request, job).
+async fn other_step_nine(pool: &PgPool, k: &PhotoKit) -> (Uuid, Uuid) {
+    let mut db = pool.acquire().await.expect("db");
+    let key = Uuid::new_v4().simple().to_string();
+    let (session, request) = verified_as(&mut db, &key, "+19285550172").await;
+    let job = to_photo_ask(&mut db, &key, request).await;
+    let contacts: Vec<Uuid> =
+        sqlx::query_scalar("SELECT contact_id FROM intake.web_chat_session WHERE id = ANY($1)")
+            .bind([k.session, session])
+            .fetch_all(&mut *db)
+            .await
+            .expect("contacts");
+    assert_eq!(contacts.len(), 2);
+    assert_ne!(contacts[0], contacts[1]);
+    assert!(session != k.session && request != k.request && job != k.job);
+    (request, job)
+}
+
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn upload_binding_rejects_wrong_job_request_and_key(pool: PgPool) {
     let k = photo_kit(&pool).await;
+    let (other_request, other_job) = other_step_nine(&pool, &k).await;
     let before = counts(&pool, &k).await;
-    for name in ["job", "request", "chat"] {
+    let cases = [
+        ("job", Uuid::new_v4().to_string()),
+        ("request", Uuid::new_v4().to_string()),
+        ("chat", Uuid::new_v4().simple().to_string()),
+        ("job", other_job.to_string()),
+        ("request", other_request.to_string()),
+    ];
+    for (name, wrong) in cases {
         let mut f = upload_fields(&k, Uuid::nil(), png(400, 320));
-        let wrong = if name == "chat" {
-            Uuid::new_v4().simple().to_string()
-        } else {
-            Uuid::new_v4().to_string()
-        };
         f.iter_mut().find(|(n, _)| *n == name).expect("field").1 = wrong.into_bytes();
         assert_eq!(
             post_photo(&k, &f, "same-origin").await.status(),
             StatusCode::CONFLICT
         );
         assert_eq!(counts(&pool, &k).await, before);
+    }
+    let mut db = pool.acquire().await.expect("db");
+    for job in [k.job, other_job] {
+        assert!(job_photos(&mut db, job).await.expect("photos").is_empty());
     }
 }
 
