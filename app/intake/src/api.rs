@@ -106,8 +106,8 @@ pub use crate::order::{
     CardIn, Path, SPANISH_NOT_YET_TEMPLATE, Step, answer_narrowing, choose_with_card, keep_words,
     order, show_built_card, spanish_line,
 };
-pub use crate::order::{ask_last_question, ask_last_question_for_page};
-pub use crate::order_dispatch::hold_911_for_page;
+pub use crate::order::{ask_last_question, ask_last_question_for_page, show_built_card_for_page};
+pub use crate::order_dispatch::{PageCard, hold_911_for_page, show_card_step_for_page};
 pub use crate::order_dispatch::{TRADE_ASK_TEMPLATE, WHICH_FITS_TEMPLATE};
 pub use crate::photos::{
     LEAVE_OUT_LINE, MAX_PHOTO_ASKS, NO_PHOTO_LINE, PHOTO_ASK_TEMPLATE, PHOTO_CHECK_TEMPLATE,
@@ -129,7 +129,10 @@ pub use crate::question_bank::{
     SMELL_ES, asks_smell_kind, keyword_answer, starts_now,
 };
 pub use crate::quote_updates::{QuoteUpdateStep, quote_update_step, run_quote_update_at};
-pub use crate::replies::{RawReply, auto_answer_for_page, reads_as_address, receive_raw_reply};
+pub use crate::replies::{
+    PageNameAddress, RawReply, answer_name_address_for_page, auto_answer_for_page,
+    reads_as_address, receive_raw_reply,
+};
 pub use crate::replies::{Reply, receive_reply};
 pub use crate::resubscribe::{pause_on_repeat_cancel, restart_after_start};
 pub use crate::routing::{
