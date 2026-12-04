@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-04T08:28:59Z by runner 27624f5eccd6 (actions).
+Updated 2026-12-04T08:38:24Z by runner 0460bed91375 (actions).
 
 **Building: T993 in progress since 08:17Z; 776 of 926 done; week 4% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-04T08:28:59Z by runner 27624f5eccd6 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T993 claimed 08:17Z, lease until 11:23Z; lane 2: T875 claimed 08:07Z, lease until 11:26Z
 - **Week:** 4% used, 183.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 08:28Z, 0 min before this update
+- **Last run:** 08:29Z, 8 min before this update
 - **Keeper:** last ran 08:28Z, next wake 11:25Z
 
 ## Needs attention
@@ -50,7 +50,6 @@ Ci failed at
 | T995 | server tests: TD-PRIV-21's masking check counts `0199` only  | done | 1 | 39 min | 21:30Z |  |
 | T874 | intake: a page variant of the last question (first name and  | BLOCKED | 2 | 4 h 14 min | 14:54Z |  |
 | T874 | intake: a page variant of the last question (first name and  | check_failed | 1 | 64 min | 09:12Z |  |
-| T966 | Sentinel Rust router panic, log/Sentry and AI transport proo | done | 2 | 75 min | 08:34Z | Reviewer 2 (head b96bd52c36980bcf2de7e2b2425d654c391cc1fc) FINDINGS: app/server/tests/sentinel.rs:198-206 passes sentry_ |
 
 ### Plan and harness merges on main
 - 18:32Z Harness: re-point the stale sole-word CANCEL mutant after T873 (D-6523) (#1758)
