@@ -59137,8 +59137,6 @@
     "docs/spec/messaging.md",
     "docs/spec/consent.md",
     "docs/handoff/pf-2026-11-28/PF-ES-WEB_opus_verification.md",
-    "docs/handoff/drafts/IMPL-AK/run-results.md",
-    "docs/handoff/drafts/IMPL-AM/run-results.md",
     "docs/handoff/drafts/IMPL-AN/run-results.md"
    ],
    "requirements": [
@@ -59170,7 +59168,7 @@
    "budget": {
     "files": 9,
     "lines": 500,
-    "context_pct": 49
+    "context_pct": 50
    },
    "checks": [
     "Ci",
