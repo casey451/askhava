@@ -431,14 +431,14 @@ async fn finish_outcome<P: PictureSource>(
     } else {
         return Ok(taken_of(code));
     };
-    sqlx::query(
+    sqlx::query!(
         "UPDATE intake.intake_answer SET choice = $1 \
          WHERE conversation_id = $2 AND question_id = $3 AND choice = $4",
+        outcome,
+        conversation,
+        question,
+        code,
     )
-    .bind(outcome)
-    .bind(conversation)
-    .bind(question)
-    .bind(code)
     .execute(db)
     .await
     .map_err(|_| HandlerError(FAILED))?;
