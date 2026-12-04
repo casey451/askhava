@@ -143588,7 +143588,16 @@
      "attempt": 1,
      "note": "tests green; checking clippy and T646 cite"
     }
-   ]
+   ],
+   "reviewed_sha": "bec18d842d79331955a37fa88fc2dd94cfcab8ea",
+   "review_lease": {
+    "task": "T996",
+    "session": "actions-47283144315",
+    "expires": "2026-12-04T10:47:56Z",
+    "lane": "3"
+   },
+   "branch": "claude/task/T996-web-photo-upload-route",
+   "head_check_since": null
   },
   {
    "id": "T997",
@@ -153320,7 +153329,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T08:26:07Z",
+ "updated_at": "2026-12-04T08:26:51Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -153418,7 +153427,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "8edc703cb6740a979af00ecc4f38ce70f164edbf",
+ "runner_sha": "bec18d842d79331955a37fa88fc2dd94cfcab8ea",
  "starter": "actions",
  "smoke_runs": [
   {
