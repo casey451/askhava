@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-04T20:36:27Z by runner 46fa3b4a678a (actions).
+Updated 2026-12-04T20:36:39Z by runner 871957883ec2 (actions).
 
 **Building: T718 in progress since 19:10Z; 783 of 930 done; week 9% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,13 @@ Updated 2026-12-04T20:36:27Z by runner 46fa3b4a678a (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T718 claimed 19:10Z, lease until 23:28Z; lane 2: T996 claimed 18:35Z, lease until 23:35Z
 - **Week:** 9% used, 173.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:34Z, 2 min before this update
+- **Last run:** 20:36Z, 0 min before this update
 - **Keeper:** last ran 20:25Z, next wake 23:22Z
 
 ## Needs attention
 - BLOCKED T749: stage proof missing (the proof waits for: stage 5's proof is recorded by hand (`python3 -m runner --record-proof 5 --evidence TEXT`) (its twin chaos run runs inside T126, not in nightly-main, and T125's no-Critical-or-High audit is a report))
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 22 problem(s) on tasks still to run (+403 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 20 problem(s) on tasks still to run (+402 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -51,7 +51,7 @@ Updated 2026-12-04T20:36:27Z by runner 46fa3b4a678a (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 443 of 736 (60.2%) · partial 284 · unstarted 9
-**Tasks merged (throughput only):** 783 of 929
+**Tasks merged (throughput only):** 783 of 930
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -87,7 +87,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 426 of 464 done
+- stage 5: 426 of 465 done
 - stage 6: 0 of 113 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
