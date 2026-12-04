@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-04T18:09:13Z by runner 419de7e51b75 (actions).
+Updated 2026-12-04T18:10:49Z by runner 419de7e51b75 (actions).
 
-**Building: T894 in progress since 16:07Z; 782 of 929 done; week 8% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 18:09Z; 782 of 929 done; week 8% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 782 of 929 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T894 claimed 16:07Z, lease until 20:55Z
+- **Lane:** idle since 18:09Z (no task in progress)
 - **Week:** 8% used, 178.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:09Z, 0 min before this update
+- **Last run:** 18:10Z, 0 min before this update
 - **Keeper:** last ran 17:05Z, next wake 20:05Z
 
 ## Needs attention
@@ -19,13 +19,14 @@ Updated 2026-12-04T18:09:13Z by runner 419de7e51b75 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T894 | intake: job texts and quote updates find a job's request onl | MERGE_PENDING | 2 | 2 h 1 min | 18:09Z | PLAN GAP: outside ownership: tests/integration/tests/accepted_quote_email.rs, tests/integration/tests/connect_moves.rs,  |
 | T749 | messaging: the unused `business_pick_waiting` text template  | proof_missing | 3 | 51 min | 16:41Z | runner smoke red on 4a9ce9b82ef5 (bash scripts/smoke.sh, D-3530): / running 13 tests / test td_pick_36_the_code_page_doe |
 | T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | BLOCKED | 1 | 47 min | 16:27Z | PLAN GAP: outside ownership: app/intake/src/picture_text.rs, app/intake/src/web_dispatch.rs. picture_text.rs:200 binds a |
 | T996 | server and site: the guarded step-9 photo upload route on th | check_failed | 3 | 82 min | 15:22Z | PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs / tests/security/tests/auth_matrix.rs:~649 (td_sec_01)  |
 | T999 | test: server fixtures open a job through begin_job so it is  | done | 1 | 57 min | 15:21Z |  |
 | T998 | test: the remaining job-unsure vectors (two-job precedence,  | done | 1 | 36 min | 14:46Z |  |
 | T993 | privacy and intake: carrier picture text fetches, then reval | done | 2 | 82 min | 13:26Z | Ci: failure; Coverage: failure; Lint and slow tests: failure / Coverage failed at step: Branch coverage (cargo llvm-cov  |
-| T894 | intake: job texts and quote updates find a job's request onl | BLOCKED | 1 | 32 min | 12:24Z | PLAN GAP: outside ownership: tests/integration/tests/accepted_quote_email.rs, tests/integration/tests/connect_moves.rs,  |
+| T894 | intake: job texts and quote updates find a job's request onl | BLOCKED | 1 | 32 min | 12:24Z |  |
 | T723 | intake: a job type still unsure after "Which fits best?" get | done | 1 | 113 min | 12:10Z |  |
 | T996 | server and site: the guarded step-9 photo upload route on th | BLOCKED | 2 | 5 min | 11:38Z |  |
 | T899 | intake: an age stop holds even when the request already clos | done | 5 | 60 min | 11:14Z | review_missing on 4905a37c120b (D-3728): not proven reviewed or worker-made / (b) 7f6c989b27a1 T899: D-6540 describes TD |
@@ -93,7 +94,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T894 (lease until 2026-12-04T20:55:16Z)
 
 ## Last usage reading
-- {"task": "T749", "at": "2026-12-04T16:41:52Z", "input_tokens": 54, "cache_creation_input_tokens": 57399, "output_tokens": 8598, "cache_read_input_tokens": 814875}
+- {"task": "T894", "at": "2026-12-04T18:09:10Z", "cache_read_input_tokens": 2404176, "cache_creation_input_tokens": 97451, "input_tokens": 109, "output_tokens": 17256}
