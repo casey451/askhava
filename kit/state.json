@@ -107035,7 +107035,13 @@
     6600,
     6601
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-04T19:12:27Z",
+     "attempt": 2,
+     "note": "reading; done: ownership check ok; next: bind pictures to active job; tests: not run; turns: 10"
+    }
+   ],
    "reason": null,
    "last_failure": "PLAN GAP: outside ownership: app/intake/src/picture_text.rs, app/intake/src/web_dispatch.rs. picture_text.rs:200 binds a carrier picture to intake.conversation.job_id only (Some(job) => Hold::Take(conversation, job)), so a second job's picture text is stored on the first job; T718 needs it bound to the active job (order_dispatch::regular_place). web_dispatch.rs:160 photo_job reads the old photo_ask/photo_done keys for the first job only. Neither file is in T718's prompt (grep picture_text kit/prompts/T718.md: no match). Reviewer a220df5091fffd4a4 confirmed at head cda7035a2e; everything else reviewed OK, 50 T718 tests pass.\nre-queued after plan fix D-6605: D-6605 merged (#1807): T718 owns picture_text.rs and web_dispatch.rs for second-job pictures; continue from claude/wip/T718-a1",
    "history": [
@@ -154925,7 +154931,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T19:11:19Z",
+ "updated_at": "2026-12-04T19:12:27Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -155023,7 +155029,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "e58b35be59fb729af87971ef8e6604d64967cc8e",
+ "runner_sha": "0b7eac6dbeb4c7436b4cccb25f1cae84be3a891b",
  "starter": "actions",
  "smoke_runs": [
   {
