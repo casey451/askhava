@@ -1,0 +1,217 @@
+//! CR-OWNER O06; tests-first, no task ID assigned; TD-OPS-11, TD-OPS-22, TD-OPS-23, TD-SEC-48, OPS-036, SEC-006; D-3883, D-4726. Fake data only.
+
+use std::collections::BTreeMap;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use askhava_core::api::MIGRATOR;
+use askhava_portals::api::{CookieJar, OwnerAuth, SecondFactor, bootstrap_owner, csrf_token, owner_sign_in};
+use askhava_server::{RouterParts, build_router};
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::extract::ConnectInfo;
+use axum::http::{HeaderMap, HeaderValue, Request, header};
+use hmac::{Hmac, KeyInit, Mac};
+use jiff::{SignedDuration, Timestamp};
+use secrecy::ExposeSecret;
+use sha1::Sha1;
+use sqlx::PgPool;
+use sqlx::types::Uuid;
+use totp_rs::Secret;
+use tower::ServiceExt;
+
+const HOST: &str = "askhava.test";
+const TOKEN: &str = "fake-owner-regression-token-0123456789";
+const PASSWORD: &str = "fake owner regression pass phrase";
+type Jar = BTreeMap<String, String>;
+struct World { app: Router, pool: PgPool, jar: Jar }
+struct Reply { status: u16, text: String }
+
+/// Sign in using the real owner bootstrap and TOTP path.
+async fn world(pool: &PgPool) -> World {
+    let mut db = pool.acquire().await.expect("db");
+    let now = Timestamp::now();
+    let enrollment = bootstrap_owner(&mut db, Some(TOKEN), PASSWORD, now).await.expect("bootstrap");
+    let secret = Secret::try_from_base32(enrollment.totp_secret.expose_secret()).expect("secret");
+    let code = totp_code(secret.as_bytes(), now);
+    let auth = OwnerAuth::new(HOST, "https://askhava.test").expect("auth");
+    let jar = owner_sign_in(&mut db, CookieJar::new(), (PASSWORD, SecondFactor::Totp(&code)), &auth, now).await.expect("sign in");
+    drop(db);
+    World { app: build_router(pool.clone(), Router::new(), RouterParts::from((None, None, None, None))), pool: pool.clone(), jar: own_jar(&jar) }
+}
+
+/// Test fixture or observation.
+fn totp_code(secret: &[u8], at: Timestamp) -> String {
+    let step = u64::try_from(at.as_second() / 30).expect("step");
+    let mut mac = <Hmac<Sha1> as KeyInit>::new_from_slice(secret).expect("key");
+    mac.update(&step.to_be_bytes());
+    let hash = mac.finalize().into_bytes();
+    let offset = usize::from(hash[19] & 0x0f);
+    let word = u32::from_be_bytes(hash[offset..offset + 4].try_into().expect("four bytes"));
+    format!("{:06}", (word & 0x7fff_ffff) % 1_000_000)
+}
+
+/// Test fixture or observation.
+fn own_jar(jar: &CookieJar) -> Jar {
+    jar.iter()
+        .map(|c| (c.name().to_owned(), c.value().to_owned()))
+        .collect()
+}
+
+/// Test fixture or observation.
+fn csrf(jar: &Jar) -> String {
+    let mut headers = HeaderMap::new();
+    let cookies: Vec<String> = jar.iter().map(|(k, v)| format!("{k}={v}")).collect();
+    let value = HeaderValue::from_str(&cookies.join("; ")).expect("cookie");
+    headers.insert(header::COOKIE, value);
+    csrf_token(&CookieJar::from_headers(&headers)).unwrap_or_default()
+}
+
+/// Test fixture or observation.
+fn request(method: &str, path: &str, jar: &Jar, body: String) -> Request<Body> {
+    let cookies: Vec<String> = jar.iter().map(|(k, v)| format!("{k}={v}")).collect();
+    let mut request = Request::builder()
+        .method(method)
+        .uri(path)
+        .header(header::HOST, HOST)
+        .header(header::ORIGIN, format!("https://{HOST}"))
+        .header("sec-fetch-site", "same-origin")
+        .header(header::COOKIE, cookies.join("; "))
+        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .body(Body::from(body))
+        .expect("request");
+    let peer = SocketAddr::new(IpAddr::V4(Ipv4Addr::new(203, 0, 113, 48)), 40_000);
+    request.extensions_mut().insert(ConnectInfo(peer));
+    request
+}
+
+/// Dispatch a real HTTP request through the test router.
+async fn answer(w: &World, req: Request<Body>) -> Reply {
+    let response = w.app.clone().oneshot(req).await.expect("response");
+    let (parts, body) = response.into_parts();
+    assert!(parts.headers.get(header::CACHE_CONTROL).is_some_and(|v| v.to_str().is_ok_and(|s| s.contains("no-store"))));
+    let bytes = to_bytes(body, 1 << 20).await.expect("body");
+    Reply { status: parts.status.as_u16(), text: String::from_utf8_lossy(&bytes).into_owned() }
+}
+
+/// Same-origin request with the owner's CSRF token.
+async fn post(w: &World, path: &str, fields: &str) -> Reply {
+    answer(w, request("POST", path, &w.jar, format!("csrf={}&{fields}", csrf(&w.jar)))).await
+}
+
+use askhava_ops::api::{Asker, HelpLimits, open_help_request};
+use askhava_core::api::ManualClock;
+use std::sync::Arc;
+use secrecy::SecretString;
+const CLOSE: &str = "/owner/help/close";
+const REPLY: &str = "/owner/help/reply";
+
+/// Seed a real request with a push item using the service's normal entry.
+async fn help(w: &World, asker: Asker) -> Uuid {
+    let mut db = w.pool.acquire().await.expect("db");
+    let now = Timestamp::now();
+    open_help_request(&mut db, asker, (Uuid::new_v4(), now, now + SignedDuration::from_hours(48)), HelpLimits::default()).await.expect("help").request()
+}
+
+/// A request and its active push item must agree.
+async fn state(w: &World, id: Uuid) -> (bool, i64) {
+    let closed = sqlx::query_scalar("SELECT closed_at IS NOT NULL FROM ops.help_request WHERE id = $1").bind(id).fetch_one(&w.pool).await.expect("request");
+    let active = sqlx::query_scalar("SELECT count(*) FROM ops.push_item WHERE subject_id = $1 AND done_at IS NULL").bind(id).fetch_one(&w.pool).await.expect("push");
+    (closed, active)
+}
+
+/// Count only owner-attributed audit rows for this request (action code not yet specified).
+async fn audits(w: &World, id: Uuid) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM ops.audit_log WHERE actor_kind = 'owner' AND subject_id = $1 AND actor_id IN (SELECT id FROM portals.owner)").bind(id).fetch_one(&w.pool).await.expect("audit")
+}
+
+/// The normal close and reopen routes preserve the push state.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn o06_normal_close_reopen(pool: PgPool) {
+    let w = world(&pool).await;
+    let id = help(&w, Asker::Business(Uuid::new_v4())).await;
+    assert_eq!(state(&w, id).await, (false, 1));
+    assert_eq!(post(&w, CLOSE, &format!("request={id}")).await.status, 200);
+    assert_eq!(state(&w, id).await, (true, 0));
+    assert_eq!(post(&w, CLOSE, &format!("request={id}&reopen=yes")).await.status, 200);
+    assert_eq!(state(&w, id).await, (false, 1));
+}
+
+/// Close and reopen each persist one owner audit; replay does not create another.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn o06_close_reopen_are_attributed(pool: PgPool) {
+    let w = world(&pool).await;
+    let id = help(&w, Asker::Business(Uuid::new_v4())).await;
+    let before = audits(&w, id).await;
+    for fields in [format!("request={id}"), format!("request={id}&reopen=yes")] {
+        for _ in 0..2 { assert_eq!(post(&w, CLOSE, &fields).await.status, 200); }
+    }
+    assert_eq!(audits(&w, id).await, before + 2);
+}
+
+/// A fault during the push update must leave the request unchanged; retry repairs normally.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn o06_push_failure_is_atomic_and_retryable(pool: PgPool) {
+    let w = world(&pool).await;
+    let id = help(&w, Asker::Business(Uuid::new_v4())).await;
+    sqlx::query("CREATE FUNCTION ops.o06_fail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'synthetic push fault'; END $$").execute(&pool).await.expect("function");
+    sqlx::query("CREATE TRIGGER o06_fail BEFORE UPDATE ON ops.push_item FOR EACH ROW EXECUTE FUNCTION ops.o06_fail()").execute(&pool).await.expect("trigger");
+    let form = format!("request={id}");
+    assert_eq!(post(&w, CLOSE, &form).await.status, 500);
+    let after_fault = state(&w, id).await;
+    sqlx::query("DROP TRIGGER o06_fail ON ops.push_item").execute(&pool).await.expect("remove fault");
+    assert_eq!(post(&w, CLOSE, &form).await.status, 200);
+    let after_retry = state(&w, id).await;
+    assert_eq!((after_fault, after_retry), ((false, 1), (true, 0)));
+}
+
+/// A consented fake homeowner with an inbound SMS and a real help request.
+async fn homeowner(w: &World) -> Uuid {
+    use askhava_intake::api::{TextIn, receive_text};
+    use askhava_intake::api::rules::{Inbound, Settings};
+    let contact = Uuid::new_v4();
+    let mut db = w.pool.acquire().await.expect("db");
+    let msg = TextIn { inbox_id: Uuid::new_v4(), contact, inbound: Inbound { words: "my kitchen sink leaks", opt_out: false, help: false, emergency: false, ai_spanish: None }, received_at: Timestamp::now() };
+    let key = SecretString::from("fake-owner-help-id-secret-not-real");
+    receive_text(&mut db, &key, &msg, Settings::default()).await.expect("inbound");
+    assert!(askhava_intake::api::may_text(&mut db, contact).await.expect("consent"));
+    drop(db);
+    help(w, Asker::Homeowner(contact)).await
+}
+
+/// Build the production help router with its public fake clock and ID-secret seam.
+async fn reply_world(pool: &PgPool) -> World {
+    let mut w = world(pool).await;
+    let clock = Arc::new(ManualClock::new(Timestamp::now()));
+    let key = SecretString::from("fake-owner-help-id-secret-not-real");
+    w.app = askhava_portals::api::owner_help_routes(pool.clone(), clock, None, Some(key));
+    w
+}
+
+/// Send the same authorized reply twice and count stored messages.
+async fn reply_twice(w: &World, id: Uuid) {
+    let fields = format!("request={id}&press={}&text=We+are+checking+on+this", Uuid::new_v4());
+    for _ in 0..2 {
+        let reply = post(w, REPLY, &fields).await;
+        assert_eq!(reply.status, 200);
+        assert!(reply.text.contains("Reply saved."));
+    }
+    let replies: i64 = sqlx::query_scalar("SELECT count(*) FROM ops.help_message WHERE request_id = $1 AND from_owner").bind(id).fetch_one(&w.pool).await.expect("reply count");
+    assert_eq!(replies, 1);
+}
+
+/// Normal reply replay must still store one message.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn o06_reply_replay_stores_one_message(pool: PgPool) {
+    let w = reply_world(&pool).await;
+    let id = homeowner(&w).await;
+    reply_twice(&w, id).await;
+}
+
+/// Replaying one allowed reply stores one owner attribution.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn o06_reply_replay_is_attributed_once(pool: PgPool) {
+    let w = reply_world(&pool).await;
+    let id = homeowner(&w).await;
+    let before = audits(&w, id).await;
+    reply_twice(&w, id).await;
+    assert_eq!(audits(&w, id).await, before + 1);
+}

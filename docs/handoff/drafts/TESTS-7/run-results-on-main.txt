@@ -1,0 +1,5 @@
+TESTS-7 run on main 409cc10d with local PostgreSQL 16 (same setup as TESTS-6). Files only rustfmt'ed.
+T870 conversation_email_download.rs: compiles; signed_out_and_business_realm_reveal_nothing passes; 5 fail as expected because T862's capture is not on main (requests carry no conversation address; privacy.conversation_email does not exist).
+T874 web_last_question.rs: does not compile on main: it imports askhava_intake::api::{ask_last_question_for_page, ask_name_address_for_page, stop_if_under_18_for_page}, the API T874 adds (names from docs/handoff/drafts/T874.md). Expected.
+T877 update_email_web_chat.rs: does not compile on main: it imports askhava_privacy::api::store_web_chat_address, which T877 adds (name from docs/handoff/drafts/T877.md:28). Expected.
+New query! macros need .sqlx metadata (the worker runs the repo's sqlx prepare step).

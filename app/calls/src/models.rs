@@ -305,6 +305,55 @@ pub(crate) async fn insert_call_start(
     Ok(row.is_some())
 }
 
+/// How many times [`lock_parent`] tries the parent lock, [`PARENT_LOCK_PAUSE`] apart (D-6377).
+const PARENT_LOCK_TRIES: u8 = 8;
+
+/// The pause between two tries of [`lock_parent`], in seconds (`pg_sleep`, D-6377).
+const PARENT_LOCK_PAUSE: f64 = 0.25;
+
+/// Takes the session-level advisory lock of parent CallSid `parent` with `pg_try_advisory_lock`,
+/// tried [`PARENT_LOCK_TRIES`] times [`PARENT_LOCK_PAUSE`] apart (at most 2 s, no session setting);
+/// `false` when another turn of the call still holds it, and the caller then fails closed (no
+/// contact read, no dial, no start). Every caller releases it with [`unlock_parent`] on every path
+/// that returns; a dropped turn's connection is closed, not pooled, by the voice route's guard
+/// (`server::inbound_voice`). Held outside any transaction, so the vault read of the bridge runs
+/// under it (SEC-017, CALL-002, D-1836, D-6343, D-6377).
+pub(crate) async fn lock_parent(conn: &mut PgConnection, parent: &str) -> Result<bool, CallsError> {
+    for tried in 1..=PARENT_LOCK_TRIES {
+        let locked = db(sqlx::query_scalar!(
+            r#"SELECT pg_try_advisory_lock(hashtextextended('calls.call_start:' || $1::text, 0))
+                 AS "locked!""#,
+            parent
+        )
+        .fetch_one(&mut *conn)
+        .await)?;
+        if locked {
+            return Ok(true);
+        }
+        if tried < PARENT_LOCK_TRIES {
+            db(sqlx::query_scalar!(
+                r#"SELECT 1 AS "slept!" FROM pg_sleep($1)"#,
+                PARENT_LOCK_PAUSE
+            )
+            .fetch_one(&mut *conn)
+            .await)?;
+        }
+    }
+    Ok(false)
+}
+
+/// Releases the lock [`lock_parent`] took for `parent` (D-6343).
+pub(crate) async fn unlock_parent(conn: &mut PgConnection, parent: &str) -> Result<(), CallsError> {
+    db(sqlx::query_scalar!(
+        r#"SELECT pg_advisory_unlock(hashtextextended('calls.call_start:' || $1::text, 0))
+             AS "unlocked!""#,
+        parent
+    )
+    .fetch_one(conn)
+    .await)?;
+    Ok(())
+}
+
 /// The stored start of the call with parent CallSid `parent`: its line and start time.
 pub(crate) async fn call_start(
     conn: &mut PgConnection,

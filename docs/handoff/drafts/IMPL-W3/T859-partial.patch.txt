@@ -1,0 +1,607 @@
+diff --git a/app/intake/CLAUDE.md b/app/intake/CLAUDE.md
+index 77ddcb8..3dafa06 100644
+--- a/app/intake/CLAUDE.md
++++ b/app/intake/CLAUDE.md
+@@ -4,6 +4,7 @@
+ The layer-7 crate that turns a homeowner's inbound text into a request (`docs/architecture.md` section 3).
+ 
+ ## Never break
++- Photo replies and carrier media require their exact request’s SMS consent: `app/server/tests/web_chat_photos.rs` (T859).
+ - T858: page steps follow TD-INT-30; a retry never consumes the next answer and a page SAFE hold never advances (`web_chat_order_steps.rs`, `web_timing_safety.rs`).
+ - The English consent text equals CON-031, GSM-7 in 2 segments: `tests::consent::td_con_18_english_consent_text_is_con_031_exactly`.
+ - Spanish consent only while the setting is on: `td_con_18_spanish_consent_text_only_while_spanish_is_on`, `td_txt_24_*`.
+diff --git a/app/intake/NOTES.md b/app/intake/NOTES.md
+index 4a37e02..c479c0f 100644
+--- a/app/intake/NOTES.md
++++ b/app/intake/NOTES.md
+@@ -486,3 +486,6 @@
+ 
+ - [INT-043 INT-030 INT-006 INT-033 INT-039] (task 858) The authenticated `web_dispatch` runs the shared timing and question walker after coverage; page sinks do not queue homeowner SMS.
+ - [INT-004 INT-005 INT-038 INT-044 INT-045 INT-027] (task 858) Page holds prefix the warning; the age stop and session forget are atomic. Page photo/design asks mark only successful replies and do not consume stored photos. `page_turn.<message-id>` markers re-show the open question without storing a reply.
++
++- [INT-044 CON-021 TXT-034] (task 859) Photo replies and carrier media admission require SMS consent for the exact request; carrier drive rechecks its request and job under the homeowner and request locks.
++- [INT-044 TXT-034] (task 859) Page photo asks use separate English and Spanish copy with no carrier or portal link.
+diff --git a/app/intake/src/photos.rs b/app/intake/src/photos.rs
+index 8c845ae..f1d360e 100644
+--- a/app/intake/src/photos.rs
++++ b/app/intake/src/photos.rs
+@@ -34,7 +34,7 @@ use sqlx::{Connection, PgConnection};
+ use crate::design::{CONCEPT_OFFER_TEMPLATE, LOOK_ASK_TEMPLATE, LOOK_DESCRIBE_TEMPLATE};
+ use crate::handlers::queue_body;
+ use crate::models::{self, IntakeError};
+-use crate::service::{Queued, TextIn, safe_hold};
++use crate::service::{Queued, TextIn, may_text_request, safe_hold};
+ 
+ /// The photo ask (INT-044, PRIV-015): the job type's asks and the upload page link.
+ pub const PHOTO_ASK_TEMPLATE: &str = "photo_ask";
+@@ -208,8 +208,8 @@ pub fn photo_body(
+ }
+ 
+ /// INT-044 to INT-046, PRIV-015, PRIV-025: queues one photo or design text to the request's
+-/// homeowner in its language; `None`, sending nothing, while a 911 text waits for SAFE or once the
+-/// request is closed.
++/// homeowner in its language; `None`, sending nothing, without its own SMS consent (CON-021,
++/// TXT-034), while a 911 text waits for SAFE or once the request is closed.
+ ///
+ /// # Errors
+ ///
+@@ -221,7 +221,7 @@ pub async fn photo_text(
+     text: PhotoText<'_>,
+     spanish_on: bool,
+ ) -> Result<Option<Queued>, IntakeError> {
+-    if safe_hold(db, conversation).await? {
++    if !may_text_request(db, conversation).await? || safe_hold(db, conversation).await? {
+         return Ok(None);
+     }
+     let Some(row) = models::conversation(db, conversation).await? else {
+@@ -851,13 +851,29 @@ pub(crate) async fn picture_request(
+     Ok(row.map(|r| (r.conversation_id, r.answered_at.to_jiff())))
+ }
+ 
+-/// INT-044: reuse the photo ask without the carrier/upload instructions; T859 owns uploads.
++/// INT-044, TXT-034 (D-6520): the page-only photo ask, with no carrier or portal link.
+ fn page_photo_body(about: &PhotoJob<'_>, language: Language) -> (&'static str, String) {
+-    let asks = if about.spanish_on && language == Language::Es { Vec::new() } else { photo_asks(about.trade) };
+-    let (id, body) = photo_body(PhotoText::Ask { asks: &asks, link: "" }, language, about.spanish_on);
+-    let body = body.replace("Text the photos here, or add them on your page:  ", "")
+-        .replace("Mande las fotos aquí, o súbalas en su página:  ", "");
+-    (id, body)
++    let spanish = about.spanish_on && language == Language::Es;
++    let (opening, template, asks) = if spanish {
++        (
++            brand().es().short_name(),
++            "Una o dos fotos ayudan a los negocios a cotizar. Si no tiene foto, está bien. {asks}Por favor no incluya personas, números de casa ni placas en las fotos.",
++            String::new(),
++        )
++    } else {
++        (
++            brand().short_name(),
++            "A photo or two helps businesses quote. No photo is fine too. {asks}Please leave people, house numbers and license plates out of photos.",
++            photo_asks(about.trade)
++                .into_iter()
++                .take(MAX_PHOTO_ASKS)
++                .collect::<Vec<_>>()
++                .join(" "),
++        )
++    };
++    let asks = if asks.is_empty() { asks } else { format!("{asks} ") };
++    let body = template.replace("{asks}", &asks);
++    (PHOTO_ASK_TEMPLATE, format!("{opening}: {body}"))
+ }
+ 
+ /// INT-044, INT-045, INT-027: the page re-shows a question without changing its markers.
+diff --git a/app/intake/src/picture_text.rs b/app/intake/src/picture_text.rs
+index 0575e4f..bfe8d62 100644
+--- a/app/intake/src/picture_text.rs
++++ b/app/intake/src/picture_text.rs
+@@ -46,7 +46,7 @@ use sqlx::{Connection, PgConnection, PgPool};
+ use crate::models::{self, IntakeError};
+ use crate::photos::{PhotoJob, PhotoStep, after_photo, picture_request, picture_step, reasked};
+ use crate::rules::Inbound;
+-use crate::service::{TextIn, may_text};
++use crate::service::{TextIn, may_text, may_text_request};
+ 
+ /// The task kind the inbound route queues and `server` registers (T675).
+ pub const PICTURE_TEXT_KIND: &str = "intake.picture_text";
+@@ -160,11 +160,15 @@ enum Hold {
+     Take(Uuid, Uuid),
+ }
+ 
+-/// The [`Hold`] of picture text `inbox` at `now`.
++/// INT-044, CON-021, TXT-034: the hold of this exact picture-text request, never borrowing
++/// another request's SMS consent.
+ async fn hold(db: &mut PgConnection, inbox: Uuid, now: Timestamp) -> Result<Hold, IntakeError> {
+     let Some((conversation, sent)) = picture_request(db, inbox).await? else {
+         return Ok(Hold::Discard);
+     };
++    if !may_text_request(db, conversation).await? {
++        return Ok(Hold::Discard);
++    }
+     let Some(row) = models::conversation(db, conversation).await? else {
+         return Ok(Hold::Discard);
+     };
+@@ -399,8 +403,8 @@ async fn job_trade(
+     .map_err(|_| IntakeError::Database)
+ }
+ 
+-/// INT-044, CON-009: under the homeowner lock, `photos::picture_step` for the open request; a
+-/// contact `service::may_text` refuses gets nothing.
++/// INT-044, CON-009, CON-021: under the homeowner then request lock, revalidate the exact
++/// picture-text request and job, including its own SMS consent, before driving its photo step.
+ async fn drive(
+     db: &mut PgConnection,
+     secret: &SecretString,
+@@ -413,6 +417,13 @@ async fn drive(
+         return Ok(());
+     };
+     models::lock_homeowner(&mut tx, homeowner).await?;
++    if !models::lock_conversation(&mut tx, conversation).await? {
++        return Ok(());
++    }
++    let current = hold(&mut tx, picture.inbox, now).await?;
++    if !matches!(current, Hold::Take(c, j) if (c, j) == (conversation, job)) {
++        return Ok(());
++    }
+     let to = models::recipient(&mut tx, conversation).await?;
+     let trade = job_trade(&mut tx, (conversation, job)).await?;
+     let (Some((contact, _)), Some(trade)) = (to, trade) else {
+diff --git a/app/server/tests/web_chat_photos.rs b/app/server/tests/web_chat_photos.rs
+new file mode 100644
+index 0000000..f8434f9
+--- /dev/null
++++ b/app/server/tests/web_chat_photos.rs
+@@ -0,0 +1,442 @@
++//! T859; TD-INT-27, TD-INT-48, TD-INT-49, TD-SEC-72, TD-SEC-73, TD-CON-03;
++//! INT-044, TXT-034, SEC-042, CON-021; D-5848, D-5989, D-5997, D-6036, D-6157.
++//! Fake data only. The legacy router and carrier path are real. The fixture-only
++//! verified page-dispatch router is not in the supplied snapshot; see BLOCKED vectors below.
++
++use std::sync::{
++    Arc,
++    atomic::{AtomicUsize, Ordering},
++};
++
++use askhava_core::api::{Claimed, MIGRATOR};
++use askhava_intake::api::rules::{Inbound, Settings};
++use askhava_intake::api::{
++    ChatError, ChatSettings, Checked, CodeStep, JobStart, Opened, PHOTO_REASK_TEMPLATE,
++    PICTURE_TEXT_KIND, PhotoText, PictureKeys, PictureSource, TextIn, begin_job, check_code,
++    may_text_request, note_picture_text, photo_text, picture_payload, receive_text,
++    run_picture_text_at, send_code, start_chat,
++};
++use askhava_messaging::api::Language;
++use askhava_privacy::api::{MediaState, PhotoError, PhotoTaken, PictureText, Vault, job_photos};
++use askhava_server::{RouterParts, build_router};
++use axum::{
++    Router,
++    body::{Body, to_bytes},
++    http::{Request, StatusCode, header},
++};
++use base64::Engine as _;
++use base64::engine::general_purpose::STANDARD;
++use jiff::Timestamp;
++use secrecy::SecretString;
++use sqlx::{PgConnection, PgPool, types::Uuid};
++use tower::ServiceExt;
++
++// BLOCKED: the draft proposes this path; bind to the landed route constant at claim.
++const UPLOAD: &str = "/request/photos";
++const PRE: &str = "__Host-askhava-pre";
++const WORDS: &str = "my kitchen sink leaks";
++
++/// Fixed fake key.
++fn secret() -> SecretString {
++    SecretString::from("test-only-id-secret-not-a-real-key-0859".to_owned())
++}
++
++/// Fake vault, same construction as web_chat_stops.rs.
++fn vault() -> Vault {
++    let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
++    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
++    Vault::new(&key(0x36), &key(0x63), &url).expect("vault")
++}
++
++/// Fake code verifier that never calls a vendor.
++struct FakeCode;
++impl CodeStep for FakeCode {
++    /// Accept a fake send.
++    async fn send(&self, _: &SecretString, _: &str) -> Result<(), ChatError> {
++        Ok(())
++    }
++    /// Accept the known test code only.
++    async fn check(&self, _: &SecretString, code: &str) -> Result<bool, ChatError> {
++        Ok(code == "123456")
++    }
++}
++
++/// Existing verified session path, not the missing prepared step-9 dispatcher.
++async fn web(db: &mut PgConnection) -> (Uuid, Uuid) {
++    let key = SecretString::from("0123456789abcdef0123456789abcdef".to_owned());
++    let number = SecretString::from("+19285550159".to_owned());
++    let vault = vault();
++    let now = Timestamp::now();
++    let session = start_chat(db, &key, None, now).await.expect("session");
++    assert_eq!(
++        send_code(db, (&vault, &FakeCode), &key, &number, now).await,
++        Ok(true)
++    );
++    let settings = ChatSettings {
++        language: Language::En,
++        settings: Settings::default(),
++        ip: None,
++    };
++    let checked = check_code(
++        db,
++        (&secret(), &vault, &FakeCode),
++        &key,
++        (&number, "123456"),
++        (settings, now),
++    )
++    .await
++    .expect("check");
++    let Checked::Verified(request, _) = checked else {
++        panic!("verified");
++    };
++    let contact: Uuid =
++        sqlx::query_scalar("SELECT contact_id FROM intake.web_chat_session WHERE id = $1")
++            .bind(session)
++            .fetch_one(db)
++            .await
++            .expect("contact");
++    (request, contact)
++}
++
++/// One fake carrier-shaped input for the real photo reply API.
++fn msg(contact: Uuid) -> TextIn<'static> {
++    TextIn {
++        inbox_id: Uuid::new_v4(),
++        contact,
++        inbound: Inbound {
++            words: WORDS,
++            opt_out: false,
++            help: false,
++            emergency: false,
++            ai_spanish: None,
++        },
++        received_at: Timestamp::now(),
++    }
++}
++
++/// Total rows, including unintended recipients.
++async fn rows(db: &mut PgConnection) -> i64 {
++    sqlx::query_scalar("SELECT count(*) FROM messaging.outbox")
++        .fetch_one(db)
++        .await
++        .expect("rows")
++}
++
++/// Web photo replies never fall back to SMS, even during the legacy chat exemption.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn web_photo_text_queues_no_sms(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let (request, contact) = web(&mut db).await;
++    assert!(!may_text_request(&mut db, request).await.expect("consent"));
++    let before = rows(&mut db).await;
++    let result = photo_text(
++        &mut db,
++        &secret(),
++        (&msg(contact), request),
++        PhotoText::ReAsk,
++        false,
++    )
++    .await
++    .expect("reply");
++    assert!(result.is_none());
++    assert_eq!(rows(&mut db).await, before);
++}
++
++/// Positive control: a carrier request's photo reply still queues its original template.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn sms_photo_text_unchanged(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let contact = Uuid::new_v4();
++    let request = receive_text(&mut db, &secret(), &msg(contact), Settings::default())
++        .await
++        .expect("open")
++        .conversation
++        .expect("request");
++    assert!(may_text_request(&mut db, request).await.expect("consent"));
++    let before = rows(&mut db).await;
++    let queued = photo_text(
++        &mut db,
++        &secret(),
++        (&msg(contact), request),
++        PhotoText::ReAsk,
++        false,
++    )
++    .await
++    .expect("reply")
++    .expect("text");
++    let row: (String, Uuid) =
++        sqlx::query_as("SELECT template_id, recipient_id FROM messaging.outbox WHERE id = $1")
++            .bind(queued.outbox_id)
++            .fetch_one(&mut *db)
++            .await
++            .expect("row");
++    assert_eq!(row, (PHOTO_REASK_TEMPLATE.to_owned(), contact));
++    assert_eq!(rows(&mut db).await, before + 1);
++}
++
++/// Existing assembled router, intentionally without an opt-in photo route.
++fn router(pool: &PgPool) -> Router {
++    build_router(
++        pool.clone(),
++        Router::new(),
++        RouterParts::from((None, None, None, None)),
++    )
++}
++
++/// HTTP against the assembled router, retaining its cross-site middleware.
++async fn send(
++    app: &Router,
++    method: &str,
++    path: &str,
++    cookie: &str,
++    site: &str,
++    content_type: &str,
++    body: Vec<u8>,
++) -> axum::response::Response {
++    let request = Request::builder()
++        .method(method)
++        .uri(path)
++        .header(header::HOST, "askhava.test")
++        .header(header::COOKIE, cookie)
++        .header("sec-fetch-site", site)
++        .header(header::CONTENT_TYPE, content_type)
++        .body(Body::from(body))
++        .expect("request");
++    app.clone().oneshot(request).await.expect("response")
++}
++
++/// Browser's actual pre-session token and cookie from GET /request.
++async fn browser(app: &Router) -> (String, String) {
++    let page = send(
++        app,
++        "GET",
++        "/request",
++        "",
++        "same-origin",
++        "application/x-www-form-urlencoded",
++        vec![],
++    )
++    .await;
++    assert_eq!(page.status(), StatusCode::OK);
++    let cookie = page
++        .headers()
++        .get_all(header::SET_COOKIE)
++        .iter()
++        .filter_map(|h| h.to_str().ok()?.split(';').next())
++        .find(|s| s.starts_with(PRE))
++        .expect("cookie")
++        .to_owned();
++    let body = to_bytes(page.into_body(), 1 << 20).await.expect("body");
++    let body = String::from_utf8(body.to_vec()).expect("html");
++    let token = body
++        .split("name=\"csrf\" value=\"")
++        .nth(1)
++        .and_then(|s| s.split('"').next())
++        .expect("token");
++    (cookie, token.to_owned())
++}
++
++/// The ordinary form cap is not expanded for multipart uploads.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn ordinary_request_keeps_64k_cap(pool: PgPool) {
++    let app = router(&pool);
++    let (cookie, token) = browser(&app).await;
++    let body = format!("csrf={token}&words={}", "x".repeat(65_537));
++    let mut db = pool.acquire().await.expect("db");
++    let before = rows(&mut db).await;
++    let answer = send(
++        &app,
++        "POST",
++        "/request",
++        &cookie,
++        "same-origin",
++        "application/x-www-form-urlencoded",
++        body.into_bytes(),
++    )
++    .await;
++    assert_eq!(answer.status(), StatusCode::PAYLOAD_TOO_LARGE);
++    assert_eq!(rows(&mut db).await, before);
++}
++
++/// The cross-site guard remains outside the body cap on the ordinary route.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn ordinary_cross_site_still_refused(pool: PgPool) {
++    let app = router(&pool);
++    let (cookie, token) = browser(&app).await;
++    let body = format!("csrf={token}&words={}", "x".repeat(65_537));
++    let mut db = pool.acquire().await.expect("db");
++    let before = rows(&mut db).await;
++    let answer = send(
++        &app,
++        "POST",
++        "/request",
++        &cookie,
++        "cross-site",
++        "application/x-www-form-urlencoded",
++        body.into_bytes(),
++    )
++    .await;
++    assert_eq!(answer.status(), StatusCode::FORBIDDEN);
++    assert_eq!(rows(&mut db).await, before);
++}
++
++/// D-6036: the proposed upload route must not be mounted in build_router before T801.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn default_router_does_not_mount_upload(pool: PgPool) {
++    let app = router(&pool);
++    let (cookie, token) = browser(&app).await;
++    let body = format!("csrf={token}");
++    let answer = send(
++        &app,
++        "POST",
++        UPLOAD,
++        &cookie,
++        "same-origin",
++        "application/x-www-form-urlencoded",
++        body.into_bytes(),
++    )
++    .await;
++    assert_eq!(answer.status(), StatusCode::NOT_FOUND);
++}
++
++/// Count calls at the real carrier worker's existing PictureSource boundary.
++#[derive(Default)]
++struct Spy {
++    takes: AtomicUsize,
++}
++impl PictureSource for Spy {
++    /// Return an undecodable-media outcome without a vendor or object write.
++    async fn take(
++        &self,
++        _: &mut PgConnection,
++        _: Uuid,
++        _: &str,
++        _: (u32, Timestamp),
++    ) -> Result<PictureText, PhotoError> {
++        self.takes.fetch_add(1, Ordering::SeqCst);
++        Ok(PictureText {
++            taken: PhotoTaken::ReAsk,
++            media: MediaState::Deleted,
++        })
++    }
++    /// Pretend the fake provider removed the media.
++    async fn discard(&self, _: &str) -> bool {
++        true
++    }
++}
++
++/// Open a job with the real intake job-opening API.
++async fn job(db: &mut PgConnection, request: Uuid) -> Uuid {
++    let start = JobStart {
++        conversation: request,
++        words: WORDS,
++        emergency: false,
++        trade: "plumbing",
++        at: Timestamp::now(),
++    };
++    let Opened::Created(job) = begin_job(db, &start).await.expect("job") else {
++        panic!("new job");
++    };
++    job
++}
++
++/// Mark and dispatch a real picture task on this request's exact inbox marker.
++async fn picture(pool: &PgPool, db: &mut PgConnection, contact: Uuid) -> usize {
++    let now = Timestamp::now();
++    let inbox = Uuid::new_v4();
++    assert!(
++        note_picture_text(db, contact, inbox, now)
++            .await
++            .expect("marker")
++    );
++    let payload = picture_payload(
++        inbox,
++        "MM00000000000000000000000000000859",
++        &["ME00000000000000000000000000000859"],
++    );
++    let task = Claimed {
++        id: 859,
++        kind: PICTURE_TEXT_KIND.to_owned(),
++        payload,
++        attempts: 1,
++    };
++    let keys = Arc::new(PictureKeys {
++        source: Spy::default(),
++        secret: secret(),
++    });
++    run_picture_text_at(pool.clone(), Arc::clone(&keys), task, now)
++        .await
++        .expect("worker");
++    keys.source.takes.load(Ordering::SeqCst)
++}
++
++/// An earlier SMS record on the same contact must not admit a current web-only picture task.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn carrier_picture_never_borrows_sms(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let (request, contact) = web(&mut db).await;
++    let job = job(&mut db, request).await;
++    // Historical fixture only: the old closed request and its distinct SMS record.
++    let old: Uuid = sqlx::query_scalar("INSERT INTO intake.conversation (homeowner_id, language, first_inbox_id, consent_template, consent_sent_at, opened_at, closed_at) SELECT homeowner_id, 'en', $2, 'consent', now() - interval '1 day', now() - interval '1 day', now() - interval '1 day' FROM intake.conversation WHERE id = $1 RETURNING id")
++        .bind(request).bind(Uuid::new_v4()).fetch_one(&mut *db).await.expect("old request");
++    sqlx::query("INSERT INTO intake.consent_record (homeowner_id, conversation_id, channel, inbox_id, consent_version, consented_at) SELECT homeowner_id, id, 'sms', first_inbox_id, 'consent', opened_at FROM intake.conversation WHERE id = $1")
++        .bind(old).execute(&mut *db).await.expect("old consent");
++    assert!(may_text_request(&mut db, old).await.expect("old consent"));
++    assert!(
++        !may_text_request(&mut db, request)
++            .await
++            .expect("web consent")
++    );
++    let before = rows(&mut db).await;
++    let photos = job_photos(&mut db, job).await.expect("photos before");
++    assert_eq!(
++        picture(&pool, &mut db, contact).await,
++        0,
++        "web-only request cannot reach media source"
++    );
++    assert_eq!(
++        job_photos(&mut db, job).await.expect("photos after"),
++        photos
++    );
++    assert_eq!(rows(&mut db).await, before);
++}
++
++/// Eligible carrier media must still reach the source exactly once.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn carrier_picture_own_sms_reaches_source(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let contact = Uuid::new_v4();
++    let request = receive_text(&mut db, &secret(), &msg(contact), Settings::default())
++        .await
++        .expect("open")
++        .conversation
++        .expect("request");
++    job(&mut db, request).await;
++    assert!(may_text_request(&mut db, request).await.expect("consent"));
++    assert_eq!(picture(&pool, &mut db, contact).await, 1);
++}
++
++// BLOCKED: T858/T875 prepared page dispatcher and T859 opt-in guarded upload route
++// do not exist, and the draft gives no callable signatures or final field names.
++// Do NOT substitute a dummy handler or silently exercise the homeowner portal.
++// The following endpoint vectors must be bound to the real guarded fixture at claim:
++// step9_happy: walk the golden order to step 9; valid image >64 KiB -> exact job
++//   preview, photo row +1, no outbox row; confirm ID, next question in golden order.
++// limit: valid image at limit, limit+1 image, and over-envelope -> latter two no writes.
++// malformed_boundary, repeated_csrf, repeated_photo, repeated_job, missing_field,
++//   unknown_field, mixed_file_action: refuse, zero attachment/answer/outbox delta.
++// wrong_csrf, missing_csrf, cross_site_valid_csrf: HTTP 403, one csrf event, no writes.
++// same_contact_other_session, wrong_request, wrong_job, unverified_key: refuse
++//   before storage, no page data or rows from the other request.
++// stale_preview_confirm, stale_preview_remove: upload A then B; post A's ID; B
++//   unchanged; only exact live ID acts; repeated exact action does not duplicate.
++// after_card, after_close, after_step10, after_sms_handoff: stale form no mutation.
++// handoff_then_upload, upload_then_handoff: coordinate via observed homeowner lock
++//   or barrier; no sleeps. Verify serial outcome and no carrier fallback.
++// safe_hold_warning_first: page-warned hold, upload and actions refused, INT-004
++//   first; after SAFE and a fresh current form valid upload works.
++// malformed_image, heic, too_small, too_many_pixels: real cleaner, expected notices,
++//   no attachment or raw stored object; replay same message no second photo.
++// failed_commit: no success preview, retain existing orphan cleanup contract.
++// BLOCKED: exact carrier processing revalidation race needs a landed lock seam;
++//   the Spy above only establishes the early per-request gate, not attachment races.
+diff --git a/docs/architecture.md b/docs/architecture.md
+index f81730c..a625958 100644
+--- a/docs/architecture.md
++++ b/docs/architecture.md
+@@ -495,6 +495,7 @@ Every HTTP route the `web` process serves or a queued task's goal says it will s
+ | GET | /coverage | site | yes |
+ | GET | /request | site | yes |
+ | POST | /request | site | yes |
++| POST | /request/photos | site | T801 |
+ | GET | /business | site | yes |
+ | GET | /es/business | site | yes |
+ | GET | /business/help | site | yes |

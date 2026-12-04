@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT choice AS \"choice!\" FROM intake.intake_answer WHERE conversation_id=$1\n           AND question_id=$2 AND choice IS NOT NULL AND choice<>$3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "choice!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "intake.intake_answer",
+            "name": "choice"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "648d2468e1ccf10285e92bfa6d86908a7979d0db7402137a6bb14337380a75f7"
+}

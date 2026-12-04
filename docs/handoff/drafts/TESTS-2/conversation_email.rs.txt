@@ -1,0 +1,392 @@
+//! T862 (PICK-029, INT-012, PRIV-001, PRIV-002, PRIV-003, PRIV-007, SEC-046; D-5848, D-5972,
+//! D-5995, D-5996, D-5997, D-6091; TD-INT-02): her conversation address on PostgreSQL, fake data only.
+//!
+//! An address she types in her own message goes through `privacy::api::read_inbound_for`. It is
+//! stored once and sealed, a new one replaces it, and the scrubbed text keeps "[removed]". A
+//! quote-page or page-pick address is never returned by the new reads, and
+//! `privacy.contact.email` stays unreadable under the pick-code grant. The purge removes it. With
+//! rows for A and B, A's proof returns only A's address. The read takes no contact ID besides
+//! the proof's (SEC-046). Each read is audited and counted without the value. The proof comes from
+//! the composition root's `session_minter`, so `app/server/src/lib.rs` is compiled in place as
+//! `problem_complaint.rs` does (D-2853's exception, logged for this file in the worker’s decision entry). Every
+//! address is under the reserved `.invalid` domain and every phone is a 555-01xx number.
+
+use askhava_ops::api::export_audit;
+use askhava_privacy::api::{
+    // BLOCKED: new T862 public APIs are absent on the supplied main.
+    CONVERSATION_EMAIL_STORED, Field, InboundWords, NewContact, Purpose, Reader, UpdateAddress,
+    keep_conversation_address,
+    Vault, grant_for, purge_contact, read_conversation_for_pick_code, read_for_pick_code,
+    read_inbound_for, read_own_conversation_email, store_contact, store_shared_email,
+    store_update_address,
+};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use secrecy::{ExposeSecret, SecretString};
+use sqlx::types::Uuid;
+use sqlx::{PgConnection, PgPool};
+
+/// The composition root, `app/server/src/lib.rs`, with its modules, compiled into this test crate
+/// for its `session_minter` only.
+#[path = r"../../../app/server/src/lib.rs"]
+#[allow(dead_code, reason = "only the session minter is called here")]
+mod server;
+
+const WORDS: InboundWords<'static> = InboundWords {
+    emergency: &[],
+    opt_out: &["stop"],
+    help: &["help"],
+    start: &["start"],
+};
+const OWN: &str = "vault_read.portals_homeowner.own_record";
+const CODE: &str = "vault_read.picks.pick_code";
+
+/// Vault.
+fn vault() -> Vault {
+    let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
+    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    Vault::new(&key(0x62), &key(0x86), &url).expect("vault")
+}
+
+/// A fake homeowner contact with only a phone.
+async fn her(db: &mut PgConnection, phone: &str) -> Uuid {
+    let new = NewContact {
+        phone: Some(SecretString::from(phone.to_owned())),
+        ..NewContact::default()
+    };
+    store_contact(db, &vault(), &new).await.expect("contact")
+}
+
+/// Her message `raw` read as `inbound_text` and `chat_codes` read it; the scrubbed text.
+async fn says(db: &mut PgConnection, contact: Uuid, raw: &str) -> String {
+    let read = read_inbound_for(db, &vault(), contact, raw, &WORDS).await.expect("read");
+    read.text.as_str().to_owned()
+}
+
+/// For code.
+async fn for_code(db: &mut PgConnection, contact: Uuid) -> Option<String> {
+    let read = read_conversation_for_pick_code(db, &vault(), contact).await.expect("code read");
+    read.map(|a| a.into_secret().expose_secret().to_owned())
+}
+
+/// Own.
+async fn own(db: &mut PgConnection, contact: Uuid) -> Option<String> {
+    let proof = server::session_minter().homeowner(contact);
+    // SEC-046: the call takes the connection, the vault and the proof, and no contact ID.
+    let read = read_own_conversation_email(db, &vault(), &proof).await.expect("own read");
+    read.map(|a| a.into_secret().expose_secret().to_owned())
+}
+
+/// `(subject, actor, field)` of every `privacy.conversation_email` audit row with `action`.
+async fn rows(db: &mut PgConnection, action: &str) -> Vec<(Uuid, Option<Uuid>, Option<String>)> {
+    let all = export_audit(db, 0, 1000).await.expect("export");
+    all.into_iter()
+        .filter(|r| r.action == action && r.subject_kind == "privacy.conversation_email")
+        .map(|r| (r.subject_id, r.actor_id, r.field))
+        .collect()
+}
+
+/// The whole audit log as text, to show no value is in it.
+async fn audit_text(db: &mut PgConnection) -> String {
+    sqlx::query_scalar("SELECT coalesce(string_agg(row_to_json(a)::text, ' '), '') FROM ops.audit_log a")
+        .fetch_one(db)
+        .await
+        .expect("audit text")
+}
+
+/// Held.
+async fn held(db: &mut PgConnection, contact: Uuid) -> Vec<(Uuid, Vec<u8>)> {
+    // BLOCKED: needs migration 0218
+    sqlx::query_as("SELECT id, email FROM privacy.conversation_email WHERE contact_id = $1")
+        .bind(contact)
+        .fetch_all(db)
+        .await
+        .expect("rows")
+}
+
+/// Reads.
+async fn reads(db: &mut PgConnection, action: &str) -> i64 {
+    sqlx::query_scalar("SELECT coalesce(sum(reads), 0)::bigint FROM privacy.read_count WHERE action = $1")
+        .bind(action)
+        .fetch_one(db)
+        .await
+        .expect("count")
+}
+
+/// INT-012, PRIV-002, D-5848: a typed address is stored once and sealed, the scrub unchanged; a
+/// new one replaces it; an unclear message keeps it; the pick-code read is audited and counted.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_typed_address_is_stored_once_and_sealed(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let a = her(&mut db, "928-555-0141").await;
+    for _ in 0..2 {
+        let text = says(&mut db, a, "my email is Pat.Example@Example.invalid thanks").await;
+        assert!(text == "my email is [removed] thanks", "scrub unchanged");
+    }
+    let first = held(&mut db, a).await;
+    assert_eq!(first.len(), 1);
+    assert!(!first[0].1.windows(5).any(|w| w == b"@exam"), "sealed, not plain");
+    assert_eq!(rows(&mut db, CONVERSATION_EMAIL_STORED).await, [(first[0].0, Some(a), Some("email".into()))]);
+    says(&mut db, a, "or a@example.invalid or b@example.invalid").await;
+    assert!(for_code(&mut db, a).await.as_deref() == Some("pat.example@example.invalid"));
+    says(&mut db, a, "sorry, my email is pat.other@example.invalid").await;
+    let second = held(&mut db, a).await;
+    assert_ne!(second[0].0, first[0].0, "a new row ID");
+    assert!(for_code(&mut db, a).await.as_deref() == Some("pat.other@example.invalid"));
+    assert_eq!(rows(&mut db, CONVERSATION_EMAIL_STORED).await.len(), 2);
+    assert_eq!(rows(&mut db, CODE).await, [(first[0].0, None, Some("email".into())), (second[0].0, None, Some("email".into()))]);
+    assert_eq!(reads(&mut db, CODE).await, 2);
+    let log = audit_text(&mut db).await;
+    assert!(!log.contains("pat.example") && !log.contains("pat.other"), "no value audited");
+}
+
+/// PICK-029, D-050: a quote-page or page-pick address is never returned by either read, and the
+/// pick-code grant still opens no contact email.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_quote_page_or_page_pick_address_is_never_returned(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let a = her(&mut db, "928-555-0142").await;
+    let page = UpdateAddress::parse("sam@example.invalid").expect("shape");
+    store_update_address(&mut db, &vault(), a, &page, Timestamp::from_second(1_793_000_000).expect("t"))
+        .await
+        .expect("quote page");
+    store_shared_email(&mut db, &vault(), a, &SecretString::from("lee@example.invalid".to_owned()))
+        .await
+        .expect("page pick");
+    assert!(for_code(&mut db, a).await.is_none());
+    assert!(own(&mut db, a).await.is_none());
+    assert!(grant_for(Reader::Picks, Purpose::PickCode, &[Field::Email]).is_none());
+    let code = read_for_pick_code(&mut db, &vault(), a).await.expect("phone read");
+    assert!(code.email.is_none() && code.phone.is_some());
+    assert!(rows(&mut db, CODE).await.is_empty() && rows(&mut db, OWN).await.is_empty());
+}
+
+/// PRIV-007: the contact purge removes her conversation address.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn the_purge_removes_it(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let a = her(&mut db, "928-555-0143").await;
+    says(&mut db, a, "my email is pat@example.invalid").await;
+    assert_eq!(held(&mut db, a).await.len(), 1);
+    assert!(purge_contact(&mut db, a).await.expect("purge"));
+    assert!(held(&mut db, a).await.is_empty());
+    assert!(for_code(&mut db, a).await.is_none());
+}
+
+/// SEC-046, PRIV-031, D-5972: with rows for A and B, A's proof returns only A's address and B's
+/// only B's; one with none gets nothing; each read is audited as its homeowner without the value.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_homeowner_proof_reads_only_her_own_address(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (a, b, c) = (
+        her(&mut db, "928-555-0144").await,
+        her(&mut db, "928-555-0145").await,
+        her(&mut db, "928-555-0146").await,
+    );
+    says(&mut db, a, "my email is ada@example.invalid").await;
+    says(&mut db, b, "my email is bea@example.invalid").await;
+    assert!(own(&mut db, a).await.as_deref() == Some("ada@example.invalid"));
+    assert!(own(&mut db, b).await.as_deref() == Some("bea@example.invalid"));
+    assert!(own(&mut db, c).await.is_none());
+    let (ra, rb) = (held(&mut db, a).await[0].0, held(&mut db, b).await[0].0);
+    let e = Some("email".to_owned());
+    assert_eq!(rows(&mut db, OWN).await, [(ra, Some(a), e.clone()), (rb, Some(b), e)]);
+    assert_eq!(reads(&mut db, OWN).await, 2);
+    let log = audit_text(&mut db).await;
+    assert!(!log.contains("ada@") && !log.contains("bea@"), "no value audited");
+}
+
+/// PRIV-003, D-753: a read on a connection inside a transaction is refused and opens nothing.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_read_inside_a_transaction_is_refused(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let a = her(&mut db, "928-555-0147").await;
+    says(&mut db, a, "my email is pat@example.invalid").await;
+    let mut tx = sqlx::Acquire::begin(&mut *db).await.expect("tx");
+    let read = read_conversation_for_pick_code(&mut *tx, &vault(), a).await;
+    assert_eq!(read.err(), Some(askhava_privacy::api::VaultError::InTransaction));
+    let proof = server::session_minter().homeowner(a);
+    let read = read_own_conversation_email(&mut tx, &vault(), &proof).await;
+    assert_eq!(read.err(), Some(askhava_privacy::api::VaultError::InTransaction));
+    tx.rollback().await.expect("rollback");
+    assert!(rows(&mut db, CODE).await.is_empty());
+    assert!(rows(&mut db, OWN).await.is_empty());
+    assert_eq!(reads(&mut db, CODE).await, 0);
+    assert_eq!(reads(&mut db, OWN).await, 0);
+}
+
+/// Each allowed cue captures exactly one address and keeps the raw value out of the scrub.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn allowed_cues_capture_in_english_and_spanish(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let a = her(&mut db, "928-555-0148").await;
+    for (raw, expected) in [
+        ("MY EMAIL IS: zelda@example.invalid", "zelda@example.invalid"),
+        ("my email address is zelda2@example.invalid", "zelda2@example.invalid"),
+        ("Mi correo es: zelda3@example.invalid", "zelda3@example.invalid"),
+        ("MI CORREO ELECTRÓNICO ES zelda4@example.invalid", "zelda4@example.invalid"),
+    ] {
+        let text = says(&mut db, a, raw).await;
+        assert!(text.contains("[removed]") && !text.contains(expected), "scrub");
+        assert!(for_code(&mut db, a).await.as_deref() == Some(expected), "cue");
+        assert_eq!(held(&mut db, a).await.len(), 1);
+    }
+    assert_eq!(rows(&mut db, CONVERSATION_EMAIL_STORED).await.len(), 4);
+}
+
+/// An ordinary message must neither create nor replace the stored conversation address.
+async fn refused_cue(pool: PgPool, raw: &str) {
+    let mut db = pool.acquire().await.expect("db");
+    let a = her(&mut db, "928-555-0149").await;
+    says(&mut db, a, raw).await;
+    assert!(held(&mut db, a).await.is_empty(), "no first capture");
+    says(&mut db, a, "my email is zelda@example.invalid").await;
+    let before = held(&mut db, a).await;
+    let audit = rows(&mut db, CONVERSATION_EMAIL_STORED).await;
+    says(&mut db, a, raw).await;
+    assert!(held(&mut db, a).await == before, "no replacement");
+    assert_eq!(rows(&mut db, CONVERSATION_EMAIL_STORED).await, audit);
+    assert!(for_code(&mut db, a).await.as_deref() == Some("zelda@example.invalid"));
+}
+
+/// D-5996/D-6091: reject bare address.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn refuses_bare_address(pool: PgPool) {
+    refused_cue(pool, "other@example.invalid").await;
+}
+
+/// D-5996/D-6091: reject third party address.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn refuses_third_party_address(pool: PgPool) {
+    refused_cue(pool, "send it to my son at other@example.invalid").await;
+}
+
+/// D-5996/D-6091: reject business address.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn refuses_business_address(pool: PgPool) {
+    refused_cue(pool, "their email is shop@example.invalid").await;
+}
+
+/// D-5996/D-6091: reject quoted english.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn refuses_quoted_english(pool: PgPool) {
+    refused_cue(pool, "The shop said: \"my email is shop@example.invalid\"").await;
+}
+
+/// D-5996/D-6091: reject quoted spanish.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn refuses_quoted_spanish(pool: PgPool) {
+    refused_cue(pool, "El taller dijo: \"mi correo es taller@example.invalid\"").await;
+}
+
+/// D-5996/D-6091: reject forward marker.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn refuses_forward_marker(pool: PgPool) {
+    refused_cue(pool, "> my email is other@example.invalid").await;
+}
+
+/// D-5996/D-6091: reject forward header.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn refuses_forward_header(pool: PgPool) {
+    refused_cue(pool, "Fwd: mi correo es other@example.invalid").await;
+}
+
+/// D-5996/D-6091: reject whole word.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn refuses_whole_word(pool: PgPool) {
+    refused_cue(pool, "amy email is other@example.invalid").await;
+}
+
+/// D-5996/D-6091: reject second address after.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn refuses_second_address_after(pool: PgPool) {
+    refused_cue(pool, "my email is other@example.invalid and shop@example.invalid").await;
+}
+
+/// D-5996/D-6091: reject second address before.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn refuses_second_address_before(pool: PgPool) {
+    refused_cue(pool, "shop@example.invalid; my email is other@example.invalid").await;
+}
+
+/// D-5996/D-6091: reject malformed address.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn refuses_malformed_address(pool: PgPool) {
+    refused_cue(pool, "my email is bad@invalid").await;
+}
+
+/// D-5996/D-6091: reject no next token.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn refuses_no_next_token(pool: PgPool) {
+    refused_cue(pool, "my email is actually other@example.invalid").await;
+}
+
+/// D-5996/D-6091: reject spelled address.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn refuses_spelled_address(pool: PgPool) {
+    refused_cue(pool, "my email is other at example dot invalid").await;
+}
+
+/// The update-choice writer uses the caller transaction; duplicate input does not rewrite it.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn update_choice_keeps_bare_address_once_and_replaces(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let a = her(&mut db, "928-555-0150").await;
+    says(&mut db, a, "my email is old@example.invalid").await;
+    let before = held(&mut db, a).await;
+    for _ in 0..2 {
+        let mut tx = sqlx::Acquire::begin(&mut *db).await.expect("tx");
+        // BLOCKED: T862 must export this writer; the goal allows an equivalent signature.
+        keep_conversation_address(&mut tx, &vault(), a, "new@example.invalid")
+            .await
+            .expect("keep");
+        tx.commit().await.expect("commit");
+    }
+    let after = held(&mut db, a).await;
+    assert_eq!(after.len(), 1);
+    assert_ne!(after[0].0, before[0].0);
+    assert!(!after[0].1.windows(5).any(|w| w == b"@exam"), "sealed");
+    assert!(for_code(&mut db, a).await.as_deref() == Some("new@example.invalid"));
+    assert_eq!(rows(&mut db, CONVERSATION_EMAIL_STORED).await.len(), 2);
+    let mut tx = sqlx::Acquire::begin(&mut *db).await.expect("tx");
+    keep_conversation_address(&mut tx, &vault(), a, "rolledback@example.invalid")
+        .await
+        .expect("keep");
+    tx.rollback().await.expect("rollback");
+    assert!(held(&mut db, a).await == after, "caller rollback");
+    assert_eq!(rows(&mut db, CONVERSATION_EMAIL_STORED).await.len(), 2);
+}
+
+/// Ciphertext from another row is not readable under this row's identity (PRIV-002).
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn ciphertext_is_bound_to_its_row(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let a = her(&mut db, "928-555-0151").await;
+    let b = her(&mut db, "928-555-0152").await;
+    says(&mut db, a, "my email is zelda@example.invalid").await;
+    says(&mut db, b, "my email is link@example.invalid").await;
+    let sealed = held(&mut db, a).await.remove(0).1;
+    // BLOCKED: needs migration 0218. Deliberate ciphertext tamper, not a production writer.
+    sqlx::query("UPDATE privacy.conversation_email SET email = $1 WHERE contact_id = $2")
+        .bind(sealed)
+        .bind(b)
+        .execute(&mut *db)
+        .await
+        .expect("tamper");
+    let result = read_conversation_for_pick_code(&mut db, &vault(), b).await;
+    assert_eq!(result.err(), Some(askhava_privacy::api::VaultError::Sealed));
+    assert!(rows(&mut db, CODE).await.is_empty());
+    assert_eq!(reads(&mut db, CODE).await, 0);
+}
+
+/// One address repeated is not a second different address (D-5996).
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn same_address_repeated_is_unambiguous(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let a = her(&mut db, "928-555-0153").await;
+    says(&mut db, a, "my email is zelda@example.invalid zelda@example.invalid").await;
+    assert!(for_code(&mut db, a).await.as_deref() == Some("zelda@example.invalid"));
+    assert_eq!(held(&mut db, a).await.len(), 1);
+    assert_eq!(rows(&mut db, CONVERSATION_EMAIL_STORED).await.len(), 1);
+}

@@ -1,0 +1,56 @@
+# IMPL-W3 — T859 partial patch / not ready for merge
+
+PLAN GAP: app/privacy/src/photos.rs:412–441 (outside T859 ownership) and migrations/0125_privacy_photos.sql:19–25 (T090 schema) — D-6434/D-6091 requires a retry to re-show the same signed preview without new storage. Authorize a privacy-owned replayable photo-link issue/recovery operation before T859 completes, preserving hash-only token storage, original expiry, audit and purge behavior.
+
+PLAN GAP: tests/integration/tests/picture_text_delete.rs:282–299,348–358 (T993 owns setup-only adaptations per D-6471, but follows T859) — strict per-request consent necessarily rejects this fixture's request before the media source. Move the consent-fixture adaptation into T859's ownership or land it before T859; keep all assertions unchanged.
+
+## Evidence
+
+- `nl -ba app/privacy/src/photos.rs | sed -n '412,441p'`: line 418 generates a new random `LinkSalt`; 419 derives the token; 423–432 insert its hash and timestamps; 439 records the issuance. The salt is not retained. `nl -ba migrations/0125_privacy_photos.sql | sed -n '19,25p'`: the table has only `token_hash`, `photo_id`, `issued_at`, `expires_at`. `app/core/src/ids.rs:254–257` derives the token using that salt. Reinvoking the existing API generates a new link and issuance audit; the existing hash cannot recover the original token. An upload response lost before reaching the browser cannot rely on that browser retaining the preview token. Do not bypass the privacy API, persist plaintext tokens in intake state, or silently issue a fresh link on a retry. The design of an authorized replayable issuance API (including behavior after expiry and key rotation) needs an explicit ruling.
+- `nl -ba tests/integration/tests/picture_text_delete.rs | sed -n '281,299p;348,358p'`: the setup inserts homeowner, conversation and `photo_pending` only; the test expects `(1, 1)` for stored photo and queued delete. `app/intake/src/models.rs:371–384` defines `sms_consented` exclusively by an SMS consent row for that conversation. The new early gate must discard this fixture. The package contains no conversation trigger that inserts consent. This is a source-level conflict, not an executed regression result. Do not relax the gate to accommodate the fixture. Other dependent fixtures have not been exhaustively tested.
+- The previously identified carrier fetch/store boundary stays with T993. No edits to `media_fetch.rs`, protected paths, or unowned tests. No confirmed W1 defect was established; W1 was treated as landed.
+
+## Delivered changes
+
+| Path | Change | Added / deleted |
+|---|---|---:|
+| app/intake/src/photos.rs | Strict `may_text_request` before photo SMS; dedicated page-only bilingual template preserving the photo ask and privacy line | 26 / 10 |
+| app/intake/src/picture_text.rs | Reject no-consent carrier media before `take_all`; revalidate inbox-to-request and job and consent under homeowner then conversation lock before `picture_step`; preserve existing contact gate | 15 / 4 |
+| app/server/tests/web_chat_photos.rs | Byte-identical ahead-written TESTS-9 copy, all seven assertions/test cases preserved; original BLOCKED comment list retained | 442 / 0 (exempt) |
+| app/intake/CLAUDE.md | Guarding invariant | 1 / 0 |
+| app/intake/NOTES.md | Build notes | 3 / 0 |
+| docs/architecture.md | Planned POST `/request/photos` row, Wired T801; not a claim that the endpoint is implemented | 1 / 0 |
+
+Budget: 3 of 7 owned files; 55 changed owned lines plus 5 shared lines = **60 charged changed lines of 500**, counting additions + deletions conservatively and excluding 442 byte-identical draft lines (D-6433). No new SQL statements or SQLx metadata. `docs/decisions.md` is excluded from the package; decision text below for overseer append, no fabricated decision number.
+
+Reused helpers: `service::may_text_request`, `safe_hold`, `models::conversation_state`, `lock_homeowner`, `lock_conversation`, `picture_request`, `hold`, `photo_asks`, `brand`; retained existing carrier provider discard/delete retry handling, photo text queueing for eligible SMS, and request closure checks. No live operations.
+
+## Test mapping and predictions (not actual passes)
+
+| Existing copied test | Requirements / purpose | Prediction |
+|---|---|---|
+| web_photo_text_queues_no_sms | INT-044, TXT-034, CON-021; no outbox on web-only | Pass expected |
+| sms_photo_text_unchanged | INT-044, CON-021; positive carrier control | Pass expected |
+| ordinary_request_keeps_64k_cap | SEC-042, D-5989; ordinary form cap | Unchanged, pass expected |
+| ordinary_cross_site_still_refused | SEC-042; outer cross-site refusal | Unchanged, pass expected |
+| default_router_does_not_mount_upload | D-6036; T801 wiring | Pass expected |
+| carrier_picture_never_borrows_sms | INT-044, CON-021, TXT-034; no media call or outbox for exact web-only request | Pass expected |
+| carrier_picture_own_sms_reaches_source | INT-044, CON-021; eligible carrier media source | Pass expected |
+
+The package's historical TESTS-9 `run-results-on-main.txt` reports 5 pass / 2 expected fail, not a run of this patch. The T858 golden test at `tests/integration/tests/web_chat_order_steps.rs:94–101` should still pass its photo-copy assertion: no carrier sentence, portal instructions or absolute URL; privacy line remains. No new upload acceptance test has been implemented. The planned test vectors in the copied test file are **comments, not executable coverage**. In particular the actual guarded fixture, multipart limit/CSRF, exact verified session/job/step binding, SAFE warning-first, stale action IDs, serialization with handoff, storage/cleaner and replay acceptance remain open. The secret-carrying web dispatch entry for T875, upload handler and form remain unimplemented. No dummy handler or workaround has been added. Do not mark T859 done or claim readiness for T875.
+
+## Checks actually run
+
+- `git diff --check`: exit 0.
+- `git apply --check /tmp/w3out/T859.patch` on a second fresh extraction of the uploaded repo: exit 0.
+- `git apply /tmp/w3out/T859.patch` on that extraction: exit 0.
+- `cmp -s docs/handoff/drafts/TESTS-9/web_chat_photos.rs.txt app/server/tests/web_chat_photos.rs` after applying: exit 0 (byte-identical).
+- `git apply --reverse --check /tmp/w3out/T859.patch` after applying: exit 0.
+- `git diff --numstat`: 26/10 photos.rs, 15/4 picture_text.rs, 442/0 copied tests, 1/0 CLAUDE.md, 3/0 NOTES.md, 1/0 architecture.md.
+- Source inspection only for the two plan gaps and preservation of W1 copy assertion.
+
+Not run: Rust compilation, rustfmt, clippy, targeted Cargo tests, PostgreSQL integration suite, full smoke, prehandin, Ally, Playwright `tests/e2e/web_chat.spec.ts` main/late, coverage, scanners, copy panel, cold read or review rounds. Cargo/rustc/rustfmt/psql are absent in this environment, and the snapshot excludes some full-repository plan inputs. No runtime verification or success claim. The supplied brief explicitly permits a partial patch with plan-gap notes.
+
+## Proposed decision text to log (pending ruling)
+
+T859 uses the request's own SMS consent for both photo replies and carrier media admission, revalidating the exact marked request/job before driving intake under the homeowner then request locks. Dedicated page photo wording replaces the T858 derived carrier string. Keep `/request/photos` unmounted in the production router until T801. Before completing T859, authorize a privacy-owned replayable photo-link operation that retains original expiry and hash-only token persistence and preserves audits/purge; authorize the setup-only SMS consent fixture adaptation currently scheduled under T993 before T859's acceptance gate. Carrier post-fetch/pre-attachment revalidation remains T993. No weakening of existing assertions or legacy SMS security gates. T859 remains incomplete until full guarded endpoint, secret-carrying page entry and all acceptance cases pass.

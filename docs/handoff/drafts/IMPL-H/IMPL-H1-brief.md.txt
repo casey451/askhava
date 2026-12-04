@@ -1,0 +1,22 @@
+# IMPL-H part 1: T796 again, with the owner's ruling (Laftly)
+
+Read this whole file first. Your IMPL-G answer stopped T796 at a PLAN GAP (`raise_alert_once` dedupes per pick, not per charge). Fable ruled for the owner (D-6404): option A in its smallest form. T796's prompt `repo/kit/prompts/T796.md` now carries it: a durable per-charge marker table `payments.reconcile_partial_alert` in `migrations/0234_payments_reconcile_partial_alert.sql` (app role SELECT and INSERT only), written only for a charge with a pick and only when the alert condition holds, inserted with `ON CONFLICT DO NOTHING`, and plain `raise_alert` (High, subject the pick) only when a row was inserted, in the same transaction, as `reconcile.rs` already does for `OPEN_CHARGE_ALERT`. No change to `app/ops/`.
+
+## Your job
+
+Write T796: tests first in `tests/integration/tests/reconcile_partial_refund.rs` (every case the prompt lists, plus two partly refunded charges on one pick raising two alerts, and no re-alert after a resolve and re-run), then the migration and the code in `app/payments/src/reconcile.rs`. One `T796.patch` against `repo/` (do not include T797's draft). Budget 350 lines, 3 files plus the shared `.sqlx/` entries.
+## Background
+
+Laftly is a Rust home-services introduction service (Axum, Askama, SQLx **0.9**, PostgreSQL 16) built by AI workers from a locked plan. All data is fake; nothing is live; Stripe is reached only through the stand-in and the adapter. Each task's full instructions are its prompt `repo/kit/prompts/T###.md`. `repo/` is current main plus plan PR #1711 (D-6404), slimmed to fit: other task prompts, `docs/design/`, `docs/decisions.md`, `kit/tasks.json` and `sources/04_reviews/` are left out; the drafts this job needs are in `repo/docs/handoff/drafts/`. Put each decision entry as text in `NOTES.md`; if a cited line is in a left-out file, say "can't tell".
+
+Lessons so far: keep `sqlx::query!` (compile-checked) wherever the code uses it; SEC-029's `architecture_migrations.rs` fails runtime `sqlx::query(...)` SQL under `app/` (your T797 draft did this; don't repeat it), and every new `sqlx::query!` needs its `.sqlx/query-*.json` file; `PgAdvisoryLockGuard` does not deref to a connection (use `guard.as_mut()`); clippy rejects `Result<_, ()>` and nested `if let`; a crate is entered only through its `api.rs`; test strings must not look like email addresses on non-example domains; format carefully (rustfmt import order: `std` first).
+
+This is money code: never weaken a guard, an idempotency key, a ledger invariant or an audit; every amount is integer cents.
+
+## Output
+
+One zip with the `T###.patch` file(s) and `NOTES.md`: files changed, changed-line count against the budget, the requirement IDs each test proves, which checks you really ran ("not run" is fine; the overseer runs everything against PostgreSQL), predicted results, the decision text, and any PLAN GAP. Check each patch with `git apply --check` against `repo/` (with the named drafts applied first, if any). If a test can't pass without a file outside `owns`, or two cited lines contradict, stop and write `PLAN GAP: <file:line> <owner or contradiction> <smallest plan change>` instead of a workaround.
+
+## Rules
+
+Use only the package; say "can't tell" instead of guessing; never weaken a test or narrow a privacy, money or consent proof; never print or invent secrets; no real names, phones, addresses or emails (example.com, 555-01xx numbers); no real API calls. Functions under 50 lines, no `unsafe`, no `#[allow]` without a reason, no TODOs or commented-out code, clippy-clean, requirement IDs in `///` or `//!` comments on rule code.

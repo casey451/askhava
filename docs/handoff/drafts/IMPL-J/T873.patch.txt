@@ -1,0 +1,1128 @@
+diff --git a/.sqlx/query-18cefb4d92e41d67096fcc57473a86e3c62210af3c4e901b49d535b59669534f.json b/.sqlx/query-18cefb4d92e41d67096fcc57473a86e3c62210af3c4e901b49d535b59669534f.json
+new file mode 100644
+index 0000000..2dbc087
+--- /dev/null
++++ b/.sqlx/query-18cefb4d92e41d67096fcc57473a86e3c62210af3c4e901b49d535b59669534f.json
+@@ -0,0 +1,28 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "SELECT h.contact_id FROM intake.emergency_event e JOIN intake.conversation c ON c.id = e.conversation_id JOIN intake.homeowner h ON h.id = c.homeowner_id WHERE e.inbox_id = $1 AND e.warned_by = 'none'",
++  "describe": {
++    "columns": [
++      {
++        "ordinal": 0,
++        "name": "contact_id",
++        "type_info": "Uuid",
++        "origin": {
++          "Table": {
++            "table": "intake.homeowner",
++            "name": "contact_id"
++          }
++        }
++      }
++    ],
++    "parameters": {
++      "Left": [
++        "Uuid"
++      ]
++    },
++    "nullable": [
++      false
++    ]
++  },
++  "hash": "18cefb4d92e41d67096fcc57473a86e3c62210af3c4e901b49d535b59669534f"
++}
+diff --git a/.sqlx/query-3b042549fa3ef98d22c4a230790ef8ef4a8ecbbcd03a0a04eb850b792565a1b3.json b/.sqlx/query-3b042549fa3ef98d22c4a230790ef8ef4a8ecbbcd03a0a04eb850b792565a1b3.json
+new file mode 100644
+index 0000000..15ffc97
+--- /dev/null
++++ b/.sqlx/query-3b042549fa3ef98d22c4a230790ef8ef4a8ecbbcd03a0a04eb850b792565a1b3.json
+@@ -0,0 +1,28 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "SELECT warned_by FROM intake.emergency_event WHERE conversation_id=$1 AND text_queued_at IS NOT NULL",
++  "describe": {
++    "columns": [
++      {
++        "ordinal": 0,
++        "name": "warned_by",
++        "type_info": "Text",
++        "origin": {
++          "Table": {
++            "table": "intake.emergency_event",
++            "name": "warned_by"
++          }
++        }
++      }
++    ],
++    "parameters": {
++      "Left": [
++        "Uuid"
++      ]
++    },
++    "nullable": [
++      true
++    ]
++  },
++  "hash": "3b042549fa3ef98d22c4a230790ef8ef4a8ecbbcd03a0a04eb850b792565a1b3"
++}
+diff --git a/.sqlx/query-90430c54facdd1d212e950edcca6a8d2aa37b71f781f6c95ace87ff839b4d4bb.json b/.sqlx/query-90430c54facdd1d212e950edcca6a8d2aa37b71f781f6c95ace87ff839b4d4bb.json
+new file mode 100644
+index 0000000..fb8227e
+--- /dev/null
++++ b/.sqlx/query-90430c54facdd1d212e950edcca6a8d2aa37b71f781f6c95ace87ff839b4d4bb.json
+@@ -0,0 +1,23 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "SELECT EXISTS (SELECT 1 FROM intake.emergency_event WHERE conversation_id = $1 AND warned_by = 'page' AND safe_at IS NULL) AS \"ok!\"",
++  "describe": {
++    "columns": [
++      {
++        "ordinal": 0,
++        "name": "ok!",
++        "type_info": "Bool",
++        "origin": "Expression"
++      }
++    ],
++    "parameters": {
++      "Left": [
++        "Uuid"
++      ]
++    },
++    "nullable": [
++      null
++    ]
++  },
++  "hash": "90430c54facdd1d212e950edcca6a8d2aa37b71f781f6c95ace87ff839b4d4bb"
++}
+diff --git a/.sqlx/query-9dddfd592b71810a54165fea90ea3f50d368b4af27bf5bbb3aa89edf211757d2.json b/.sqlx/query-9dddfd592b71810a54165fea90ea3f50d368b4af27bf5bbb3aa89edf211757d2.json
+new file mode 100644
+index 0000000..e63349b
+--- /dev/null
++++ b/.sqlx/query-9dddfd592b71810a54165fea90ea3f50d368b4af27bf5bbb3aa89edf211757d2.json
+@@ -0,0 +1,19 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "INSERT INTO intake.emergency_event (conversation_id, inbox_id, matched, text_queued_at, created_at, warned_by) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (inbox_id) DO NOTHING",
++  "describe": {
++    "columns": [],
++    "parameters": {
++      "Left": [
++        "Uuid",
++        "Uuid",
++        "Text",
++        "Timestamptz",
++        "Timestamptz",
++        "Text"
++      ]
++    },
++    "nullable": []
++  },
++  "hash": "9dddfd592b71810a54165fea90ea3f50d368b4af27bf5bbb3aa89edf211757d2"
++}
+diff --git a/.sqlx/query-e0d3cb7169da951eea65356e2e1ddc0eeb8f575786ec8a27bd766d0bdf7d7023.json b/.sqlx/query-e0d3cb7169da951eea65356e2e1ddc0eeb8f575786ec8a27bd766d0bdf7d7023.json
+new file mode 100644
+index 0000000..864f392
+--- /dev/null
++++ b/.sqlx/query-e0d3cb7169da951eea65356e2e1ddc0eeb8f575786ec8a27bd766d0bdf7d7023.json
+@@ -0,0 +1,21 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "SELECT COALESCE(sum(n_tup_ins),0)::bigint AS \"n!\" FROM pg_stat_xact_user_tables WHERE schemaname='messaging' AND relname IN ('outbox','email_outbox')",
++  "describe": {
++    "columns": [
++      {
++        "ordinal": 0,
++        "name": "n!",
++        "type_info": "Int8",
++        "origin": "Expression"
++      }
++    ],
++    "parameters": {
++      "Left": []
++    },
++    "nullable": [
++      null
++    ]
++  },
++  "hash": "e0d3cb7169da951eea65356e2e1ddc0eeb8f575786ec8a27bd766d0bdf7d7023"
++}
+diff --git a/.sqlx/query-ec01fbf55bc5b49a87c64644b7bc5f151ee0f45aa0b5be29593abab430904118.json b/.sqlx/query-ec01fbf55bc5b49a87c64644b7bc5f151ee0f45aa0b5be29593abab430904118.json
+new file mode 100644
+index 0000000..ba5ca77
+--- /dev/null
++++ b/.sqlx/query-ec01fbf55bc5b49a87c64644b7bc5f151ee0f45aa0b5be29593abab430904118.json
+@@ -0,0 +1,12 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "SET LOCAL lock_timeout = '100ms'",
++  "describe": {
++    "columns": [],
++    "parameters": {
++      "Left": []
++    },
++    "nullable": []
++  },
++  "hash": "ec01fbf55bc5b49a87c64644b7bc5f151ee0f45aa0b5be29593abab430904118"
++}
+diff --git a/app/intake/CLAUDE.md b/app/intake/CLAUDE.md
+index f96e358..2a896b7 100644
+--- a/app/intake/CLAUDE.md
++++ b/app/intake/CLAUDE.md
+@@ -4,6 +4,7 @@
+ The layer-7 crate that turns a homeowner's inbound text into a request (`docs/architecture.md` section 3).
+ 
+ ## Never break
++- INT-004/005: page warnings and refused texts stamp the same SAFE hold; `tests::page_timing_safety` checks zero page deliveries and the callback retry.
+ - T864: fresh verified code replay must share the opening transaction, screen before persistence, and return page replies only for ZIP/trade steps; see `tests/integration/tests/web_dispatch_zip.rs`.
+ - The English consent text equals CON-031, GSM-7 in 2 segments: `tests::consent::td_con_18_english_consent_text_is_con_031_exactly`.
+ - Spanish consent only while the setting is on: `td_con_18_spanish_consent_text_only_while_spanish_is_on`, `td_txt_24_*`.
+diff --git a/app/intake/src/api.rs b/app/intake/src/api.rs
+index 035e2f4..dd85e30 100644
+--- a/app/intake/src/api.rs
++++ b/app/intake/src/api.rs
+@@ -289,3 +289,6 @@ mod tests {
+         assert_eq!(jobs, [mine]);
+     }
+ }
++
++pub use crate::models::page_warned;
++pub use crate::service::{SAFETY_CALLBACK_KIND, answer_day_for_page, answer_how_soon_for_page, ask_how_soon_for_page, bank_hold_for_page, offer_emergency_choice_for_page, run_safety_callback, screen_for_page};
+diff --git a/app/intake/src/models.rs b/app/intake/src/models.rs
+index 2f9a542..42bb46c 100644
+--- a/app/intake/src/models.rs
++++ b/app/intake/src/models.rs
+@@ -191,7 +191,7 @@ pub struct EmergencyEventRow {
+     pub inbox_id: Uuid,
+     /// The list entry code that matched.
+     pub matched: String,
+-    /// When the 911 text was queued.
++    /// When the warning was issued, or the SAFE hold started on refused delivery.
+     pub text_queued_at: Option<Timestamp>,
+     /// When the person replied SAFE (INT-005).
+     pub safe_at: Option<Timestamp>,
+@@ -473,31 +473,45 @@ pub(crate) async fn acceptances(
+         .collect())
+ }
+ 
+-/// Records one emergency-list event of inbound text `inbox` (INT-004, INT-037): `matched` is the
+-/// 911-list code or `beep_question`, `queued` when the 911 text was queued. Once per inbound text.
++/// INT-004, INT-037: record one event per inbox; a medium stamps the single SAFE hold.
+ pub(crate) async fn insert_event(
+     db: &mut PgConnection,
+     (conversation, inbox): (Uuid, Uuid),
+     matched: &str,
+-    queued: Option<Timestamp>,
++    medium: Option<&str>,
+     at: Timestamp,
+-) -> Result<(), IntakeError> {
++) -> Result<bool, IntakeError> {
+     sqlx::query!(
+         "INSERT INTO intake.emergency_event \
+-         (conversation_id, inbox_id, matched, text_queued_at, created_at) \
+-         VALUES ($1, $2, $3, $4, $5) ON CONFLICT (inbox_id) DO NOTHING",
++         (conversation_id, inbox_id, matched, text_queued_at, created_at, warned_by) \
++         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (inbox_id) DO NOTHING",
+         conversation,
+         inbox,
+         matched,
+-        queued.map(|t| t.to_sqlx()) as _,
+-        at.to_sqlx() as _
++        medium.map(|_| at.to_sqlx()) as _,
++        at.to_sqlx() as _,
++        medium
+     )
+     .execute(db)
+     .await
+-    .map(|_| ())
++    .map(|r| r.rows_affected() > 0)
+     .map_err(|_| IntakeError::Database)
+ }
+ 
++/// INT-004, INT-005: whether the active SAFE hold was warned on the page.
++/// # Errors
++/// Database error.
++pub async fn page_warned(db: &mut PgConnection, conversation: Uuid) -> Result<bool, IntakeError> {
++    sqlx::query_scalar!(r#"SELECT EXISTS (SELECT 1 FROM intake.emergency_event WHERE conversation_id = $1 AND warned_by = 'page' AND safe_at IS NULL) AS "ok!""#, conversation)
++        .fetch_one(db).await.map_err(|_| IntakeError::Database)
++}
++
++/// INT-004: resolve the contact of a refused warning for the retry handler.
++pub(crate) async fn callback_contact(db: &mut PgConnection, inbox: Uuid) -> Result<Option<Uuid>, IntakeError> {
++    sqlx::query_scalar!("SELECT h.contact_id FROM intake.emergency_event e JOIN intake.conversation c ON c.id = e.conversation_id JOIN intake.homeowner h ON h.id = c.homeowner_id WHERE e.inbox_id = $1 AND e.warned_by = 'none'", inbox)
++        .fetch_optional(db).await.map_err(|_| IntakeError::Database)
++}
++
+ /// The emergency events of request `conversation`, oldest first.
+ pub(crate) async fn events(
+     db: &mut PgConnection,
+diff --git a/app/intake/src/order_dispatch.rs b/app/intake/src/order_dispatch.rs
+index 1d292eb..27da449 100644
+--- a/app/intake/src/order_dispatch.rs
++++ b/app/intake/src/order_dispatch.rs
+@@ -126,10 +126,10 @@ use crate::routing::{
+     trade_is_open, apply_for_page, tell_coverage_for_page,
+ };
+ use crate::routing_confidence::after_fit;
+-use crate::rules::{SAFETY_TEMPLATE, Settings, Then, opens_job};
++use crate::rules::{Settings, Then, opens_job};
+ use crate::service::{
+     Handled, NEEDED_BY_TEMPLATE, Queued, Screened, TextIn, Trade, answer_how_soon, ask_how_soon,
+-    audit_action, offer_emergency_choice, release_emergency, request_language,
++    offer_emergency_choice, release_emergency, request_language,
+ };
+ use crate::summary_step::{AUTO_SEND_AFTER, CardStep, Shown, answer_card, card_reply};
+ use crate::zip_step::{
+@@ -1616,7 +1616,7 @@ async fn questions(
+             );
+             vec![queue_body(tx, secret, to, &subject, &prompt.render()).await?]
+         }
+-        BankTurn::Safety(kind) => vec![hold_911(tx, secret, request, kind).await?],
++        BankTurn::Safety(kind) => hold_911(tx, secret, request, kind).await?.into_iter().collect(),
+         BankTurn::Done => {
+             let about = PhotoJob {
+                 trade,
+@@ -1628,26 +1628,13 @@ async fn questions(
+     })
+ }
+ 
+-/// INT-039, INT-004, INT-005: a smell answer of gas (`kind` 1) or burning (2) holds the order as a
+-/// 911-list match does (`service::record_match` is private): the INT-004 text in the request's
+-/// language (its Spanish stays on), the SAFE hold keyed with this reply's inbox ID, and the
+-/// `intake.emergency_matched` audit row. SAFE then resumes at the next question.
++/// INT-039, INT-004, INT-005: a bank hazard uses the same guarded SAFE hold as a keyword.
+ async fn hold_911(
+     tx: &mut PgConnection,
+     secret: &SecretString,
+-    (msg, conversation): (&TextIn<'_>, Uuid),
++    request: (&TextIn<'_>, Uuid),
+     kind: u32,
+-) -> Result<Queued, IntakeError> {
+-    let template = (SAFETY_TEMPLATE, request_language(tx, conversation).await?);
+-    let subject = [conversation, msg.inbox_id];
+-    let queued = queue_text(tx, secret, msg.contact, template, &subject, true).await?;
+-    let hazard = if kind == 1 {
+-        Hazard::Gas
+-    } else {
+-        Hazard::SmokeFire
+-    };
+-    let (ids, at) = ((conversation, msg.inbox_id), msg.received_at);
+-    models::insert_event(tx, ids, hazard.code(), Some(at), at).await?;
+-    audit_action(tx, Actor::System, "intake.emergency_matched", conversation).await?;
+-    Ok(queued)
++) -> Result<Option<Queued>, IntakeError> {
++    let hazard = if kind == 1 { Hazard::Gas } else { Hazard::SmokeFire };
++    crate::service::bank_hold_text(tx, secret, request, hazard).await
+ }
+diff --git a/app/intake/src/service.rs b/app/intake/src/service.rs
+index 0992a70..b003144 100644
+--- a/app/intake/src/service.rs
++++ b/app/intake/src/service.rs
+@@ -18,13 +18,13 @@
+ //! (CON-012, JOB-020, D-005), marks the live jobs paused by the homeowner on a sole-word CANCEL or
+ //! CANCELAR (CON-029) and enqueues [`OPTED_OUT_LIVE_KIND`] for the CON-028 notice (D-129, D-372).
+ 
+-use askhava_core::api::{NewTask, enqueue as enqueue_task};
++use askhava_core::api::{Claimed, HandlerError, NewTask, enqueue as enqueue_task};
+ use askhava_jobs::api::{current, mark_emergency};
+ use askhava_messaging::api::{
+     Detected, Exemption, Language, NewText, Relation, detect_opt_out, enqueue, enqueue_exempt,
+     render,
+ };
+-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
++use askhava_ops::api::{Actor, AuditEntry, Change, Severity, audit, raise_alert_once};
+ use askhava_picks::api::{
+     PicksError, TextPickDone, TextPickIn, terms_line, text_pick, withdraw_paused,
+ };
+@@ -32,12 +32,13 @@ use jiff::Timestamp;
+ use secrecy::SecretString;
+ use sha2::{Digest, Sha256};
+ use sqlx::types::Uuid;
+-use sqlx::{Connection, PgConnection};
++use sqlx::{Connection, PgConnection, PgPool};
+ 
+-use crate::consent_guard::{TextKind, request_text};
++use crate::consent_guard::{TextKind, may_queue, request_text};
+ use crate::conversation::{BUSINESS_SIGNUP_TEMPLATE, shows_business_intent};
+ use crate::emergency::{self, Check, Choice, Hazard, Urgency, beep_is_alarm, is_safe_reply};
+ use crate::emergency_count;
++use crate::handlers::{PageReply, page_reply};
+ use crate::models::{
+     self, ConsentRecordRow, EmergencyEventRow, IntakeError, NewAcceptance, TermsAcceptanceRow,
+ };
+@@ -94,7 +95,7 @@ pub struct Handled {
+ pub enum Screened {
+     /// Nothing on the list.
+     Clear,
+-    /// A 911-list match: the INT-004 text is queued and cards wait for SAFE (INT-004, INT-005).
++    /// A 911-list match: a warning or refused delivery starts the SAFE hold (INT-004, INT-005).
+     Matched(Hazard),
+     /// A smoke or CO alarm said only to beep: the INT-037 question is queued.
+     BeepAsked,
+@@ -141,8 +142,11 @@ enum Via {
+ }
+ 
+ /// One message being handled, with what the 911-list screen found.
++#[derive(Clone, Copy)]
+ struct Step<'s, 'm> {
+-    secret: &'s SecretString,
++    secret: Option<&'s SecretString>,
++    session: Option<Uuid>,
++    kind: TextKind,
+     msg: &'s TextIn<'m>,
+     settings: Settings,
+     check: Check,
+@@ -176,7 +180,9 @@ async fn handle(
+         return Err(IntakeError::NoConsent);
+     }
+     let step = Step {
+-        secret,
++        secret: Some(secret),
++        session: None,
++        kind: TextKind::Request,
+         msg,
+         settings,
+         check,
+@@ -243,6 +249,8 @@ async fn first_text_in(
+     if models::sms_consented(tx, id).await? {
+         return screen_reply(tx, step, id, then).await;
+     }
++    let carrier = Step { kind: TextKind::CarrierSafety, ..*step };
++    let step = &carrier;
+     let consent = plan(false, inbound, step.settings);
+     let (template, language) = consent_of(&consent);
+     let matched = matches!(step.check, Check::Match(_));
+@@ -362,7 +370,9 @@ pub(crate) async fn consent_on_first_reply(
+     };
+     let (template, language) = consent_of(&plan(false, &inbound, settings));
+     let step = Step {
+-        secret,
++        secret: Some(secret),
++        session: None,
++        kind: TextKind::Request,
+         msg,
+         settings,
+         check: Check::Clear,
+@@ -453,8 +463,13 @@ async fn open_request(
+         texts.push(queue_as(tx, step, (template, language), (&subject, &[]), reply).await?);
+     }
+     let screened = match step.check {
+-        Check::Match(hazard) => record_match(tx, step, id, hazard).await?,
+-        Check::BeepQuestion => ask_beep(tx, step, id, language, &mut texts).await?,
++        Check::Match(hazard) => record_match(tx, step, id, hazard, "text").await?,
++        Check::BeepQuestion => {
++            let mut replies = Replies::default();
++            let screened = ask_beep(tx, step, id, language, &mut replies).await?;
++            texts.extend(replies.texts);
++            screened
++        }
+         Check::Clear => Screened::Clear,
+     };
+     audit_action(tx, Actor::Homeowner(homeowner), "intake.consent_sent", id).await?;
+@@ -499,9 +514,10 @@ async fn queue_as(
+         relation: Relation::OpenRequest,
+         body: &body,
+     };
++    let secret = step.secret.ok_or(IntakeError::Database)?;
+     let queued = match exemption {
+-        Some(exemption) => enqueue_exempt(tx, step.secret, &text, exemption).await,
+-        None => enqueue(tx, step.secret, &text).await,
++        Some(exemption) => enqueue_exempt(tx, secret, &text, exemption).await,
++        None => enqueue(tx, secret, &text).await,
+     };
+     let (outbox_id, _) = queued.map_err(|_| IntakeError::Outbox)?;
+     Ok(Queued {
+@@ -510,62 +526,132 @@ async fn queue_as(
+     })
+ }
+ 
+-/// Records a 911-list match whose INT-004 text was queued now: the event (the SAFE hold,
+-/// INT-005) and its audit row (JOB-005, IDs only).
++/// Output from the same state transitions, with exactly one delivery medium selected by Step.
++#[derive(Default)]
++struct Replies {
++    texts: Vec<Queued>,
++    pages: Vec<PageReply>,
++}
++
++/// INT-004, INT-030, INT-033, INT-037: render through the selected delivery sink.
++async fn emit(
++    tx: &mut PgConnection, step: &Step<'_, '_>, id: Uuid,
++    template: (&'static str, Language), values: &[(&str, &str)], out: &mut Replies,
++) -> Result<(), IntakeError> {
++    if let Some(session) = step.session {
++        let body = render(template.0, template.1, step.settings.spanish_conversations_on, values)
++            .map_err(|_| IntakeError::Template)?.body;
++        out.pages.push(page_reply(tx, (id, session), (template.0, body)).await?);
++    } else {
++        out.texts.push(queue(tx, step, template, &[id, step.msg.inbox_id], values).await?);
++    }
++    Ok(())
++}
++
++/// INT-004, INT-005: record the hold and audit once per inbox, regardless of delivery.
+ async fn record_match(
+     tx: &mut PgConnection,
+     step: &Step<'_, '_>,
+     conversation: Uuid,
+     hazard: Hazard,
++    medium: &str,
+ ) -> Result<Screened, IntakeError> {
+     let at = step.msg.received_at;
+     let ids = (conversation, step.msg.inbox_id);
+-    models::insert_event(tx, ids, hazard.code(), Some(at), at).await?;
+-    audit_action(tx, Actor::System, "intake.emergency_matched", conversation).await?;
++    if models::insert_event(tx, ids, hazard.code(), Some(medium), at).await? {
++        audit_action(tx, Actor::System, "intake.emergency_matched", conversation).await?;
++        if medium == "none" {
++            callback_or_retry(tx, step.msg).await?;
++        }
++    }
+     Ok(Screened::Matched(hazard))
+ }
+ 
+-/// Queues the INT-037 question in the request's language and records that it was asked.
++/// INT-004, D-6101: persist a retry when the alert alone fails.
++async fn callback_or_retry(tx: &mut PgConnection, msg: &TextIn<'_>) -> Result<(), IntakeError> {
++    let mut savepoint = tx.begin().await.map_err(|_| IntakeError::Database)?;
++    if callback(&mut savepoint, msg.contact).await.is_ok() {
++        return savepoint.commit().await.map_err(|_| IntakeError::Database);
++    }
++    savepoint.rollback().await.map_err(|_| IntakeError::Database)?;
++    tracing::warn!(event = %msg.inbox_id, "intake: safety callback alert failed");
++    let payload = serde_json::json!({"inbox_id": msg.inbox_id, "contact": msg.contact});
++    let mut task = NewTask::new(SAFETY_CALLBACK_KIND, payload, msg.received_at);
++    task.dedupe_key = Some(format!("{SAFETY_CALLBACK_KIND}.{}", msg.inbox_id));
++    enqueue_task(tx, &task).await.map_err(|_| IntakeError::Database)?;
++    Ok(())
++}
++
++/// INT-004: one open High callback alert for the contact.
++async fn callback(tx: &mut PgConnection, contact: Uuid) -> Result<(), IntakeError> {
++    raise_alert_once(tx, askhava_messaging::api::CALL_BACK_ALERT, Severity::High,
++        ("privacy.contact", contact)).await.map(|_| ()).map_err(|_| IntakeError::Database)
++}
++
++/// INT-004: durable callback retry after the hold has committed.
++pub const SAFETY_CALLBACK_KIND: &str = "intake.safety_callback_retry";
++
++/// INT-004: retry the High callback alert; the worker retries on failure.
++/// # Errors
++/// A fixed handler error on malformed payload or database failure.
++pub async fn run_safety_callback(pool: PgPool, task: Claimed) -> Result<(), HandlerError> {
++    let failed = HandlerError("intake safety callback failed");
++    let inbox: Uuid = serde_json::from_value(task.payload["inbox_id"].clone()).map_err(|_| failed)?;
++    let contact: Uuid = serde_json::from_value(task.payload["contact"].clone()).map_err(|_| failed)?;
++    let mut db = pool.acquire().await.map_err(|_| failed)?;
++    if models::callback_contact(&mut db, inbox).await.map_err(|_| failed)? != Some(contact) {
++        return Err(failed);
++    }
++    callback(&mut db, contact).await.map_err(|_| failed)
++}
++
++/// INT-037: ask and store the beep marker without a hold.
+ async fn ask_beep(
+     tx: &mut PgConnection,
+     step: &Step<'_, '_>,
+     conversation: Uuid,
+     language: Language,
+-    texts: &mut Vec<Queued>,
++    out: &mut Replies,
+ ) -> Result<Screened, IntakeError> {
+-    let subject = [conversation, step.msg.inbox_id];
+-    texts.push(queue(tx, step, (BEEP_TEMPLATE, language), &subject, &[]).await?);
++    emit(tx, step, conversation, (BEEP_TEMPLATE, language), &[], out).await?;
+     let at = step.msg.received_at;
+     let ids = (conversation, step.msg.inbox_id);
+     models::insert_event(tx, ids, BEEP_EVENT, None, at).await?;
+     Ok(Screened::BeepAsked)
+ }
+ 
+-/// Screens a reply in open request `id` (INT-002, INT-025, INT-037): a 911-list match queues the
+-/// INT-004 text (in the message's language; its Spanish stays on); a beeping alarm gets the
+-/// INT-037 question; the safe reply ends a waiting SAFE hold; the answer to an open INT-037
+-/// question is stored, and answer 2 sends the INT-004 text and holds the cards.
++/// INT-002, INT-025, INT-037: screen a reply on the existing text path.
+ async fn screen_reply(
+     tx: &mut PgConnection,
+     step: &Step<'_, '_>,
+     id: Uuid,
+     then: Then,
+ ) -> Result<Handled, IntakeError> {
++    let mut out = Replies::default();
++    let screened = screen(tx, step, id, &mut out).await?;
++    Ok(handled(Some(id), out.texts, then, screened))
++}
++
++/// INT-002, INT-025, INT-037: shared screening state transitions.
++async fn screen(
++    tx: &mut PgConnection,
++    step: &Step<'_, '_>,
++    id: Uuid,
++    out: &mut Replies,
++) -> Result<Screened, IntakeError> {
++    if !models::lock_conversation(tx, id).await? {
++        return Err(IntakeError::UnknownRequest);
++    }
+     let msg = step.msg;
+     let wanted = wanted_language(msg.inbound.words, msg.inbound.ai_spanish);
+-    let mut texts = Vec::new();
+-    let screened = match step.check {
+-        Check::Match(hazard) => match_reply(tx, step, (id, wanted), hazard, &mut texts).await?,
++    match step.check {
++        Check::Match(hazard) => match_reply(tx, step, (id, wanted), hazard, out).await,
+         Check::BeepQuestion => {
+-            let row = models::conversation(tx, id)
+-                .await?
+-                .ok_or(IntakeError::Database)?;
+-            let language = language_from_code(&row.language);
+-            ask_beep(tx, step, id, language, &mut texts).await?
++            let language = request_language(tx, id).await?;
++            ask_beep(tx, step, id, language, out).await
+         }
+-        Check::Clear => clear_reply(tx, step, id, &mut texts).await?,
+-    };
+-    Ok(handled(Some(id), texts, then, screened))
++        Check::Clear => clear_reply(tx, step, id, out).await,
++    }
+ }
+ 
+ /// A reply with no 911-list words: the safe reply while a 911 text waits for it (INT-025), or the
+@@ -574,7 +660,7 @@ async fn clear_reply(
+     tx: &mut PgConnection,
+     step: &Step<'_, '_>,
+     id: Uuid,
+-    texts: &mut Vec<Queued>,
++    out: &mut Replies,
+ ) -> Result<Screened, IntakeError> {
+     let msg = step.msg;
+     if is_safe_reply(msg.inbound.words) && models::mark_safe(tx, id, msg.received_at).await? {
+@@ -591,28 +677,87 @@ async fn clear_reply(
+         return Ok(Screened::Clear);
+     }
+     let wanted = wanted_language(msg.inbound.words, msg.inbound.ai_spanish);
+-    match_reply(tx, step, (id, wanted), Hazard::CoAlarm, texts).await
++    match_reply(tx, step, (id, wanted), Hazard::CoAlarm, out).await
+ }
+ 
+-/// A 911-list match in a reply (INT-004, INT-005, D-982): the INT-004 text goes once per hold, so
+-/// while an earlier 911 text still waits for SAFE the match is recorded with no text queued and
+-/// the hold stays ("we're safe outside but still smell gas" keeps the cards held and gets no
+-/// second text); otherwise the text is queued and the new hold recorded.
++/// INT-004, INT-005: one warning per hold; consent refusal is a durable hold, not an error.
+ async fn match_reply(
+     tx: &mut PgConnection,
+     step: &Step<'_, '_>,
+     (id, language): (Uuid, Language),
+     hazard: Hazard,
+-    texts: &mut Vec<Queued>,
++    out: &mut Replies,
+ ) -> Result<Screened, IntakeError> {
+-    if !models::release_state(tx, id).await?.waiting_safe {
+-        let subject = [id, step.msg.inbox_id];
+-        texts.push(queue(tx, step, (SAFETY_TEMPLATE, language), &subject, &[]).await?);
+-        return record_match(tx, step, id, hazard).await;
++    if !models::lock_conversation(tx, id).await? { return Err(IntakeError::UnknownRequest); }
++    let msg = step.msg;
++    let events = models::events(tx, id).await?;
++    if events.iter().any(|e| e.inbox_id == msg.inbox_id) { return Ok(Screened::Matched(hazard)); }
++    if events.iter().any(|e| e.text_queued_at.is_some() && e.safe_at.is_none()) {
++        models::insert_event(tx, (id, msg.inbox_id), hazard.code(), None, msg.received_at).await?;
++        return Ok(Screened::Matched(hazard));
+     }
+-    let at = step.msg.received_at;
+-    models::insert_event(tx, (id, step.msg.inbox_id), hazard.code(), None, at).await?;
+-    Ok(Screened::Matched(hazard))
++    let medium = if step.session.is_some() { "page" }
++        else if may_queue(tx, id, step.kind).await? { "text" } else { "none" };
++    if medium != "none" {
++        emit(tx, step, id, (SAFETY_TEMPLATE, language), &[], out).await?;
++    }
++    record_match(tx, step, id, hazard, medium).await
++}
++
++/// INT-004, INT-039: the bank's text hazard shares the guarded warning transition.
++pub(crate) async fn bank_hold_text(
++    tx: &mut PgConnection, secret: &SecretString, (msg, id): (&TextIn<'_>, Uuid), hazard: Hazard,
++) -> Result<Option<Queued>, IntakeError> {
++    let settings = Settings { spanish_conversations_on: true, ..Settings::default() };
++    let step = plain_step(secret, msg, settings);
++    let language = request_language(tx, id).await?;
++    let mut out = Replies::default();
++    match_reply(tx, &step, (id, language), hazard, &mut out).await?;
++    Ok(out.texts.pop())
++}
++
++/// INT-004, INT-025, INT-037: page screen, authorized and committed atomically with its reply.
++/// # Errors
++/// Unknown request/session, template or database error.
++pub async fn screen_for_page(
++    db: &mut PgConnection, session: Uuid, (msg, id): (&TextIn<'_>, Uuid),
++    settings: Settings, asked: Asked,
++) -> Result<(Screened, Vec<PageReply>), IntakeError> {
++    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
++    let mut step = page_step(&mut tx, session, (msg, id), settings).await?;
++    step.check = emergency::check(msg.inbound.words, asked == Asked::NameAndAddress);
++    let mut out = Replies::default();
++    let screened = screen(&mut tx, &step, id, &mut out).await?;
++    tx.commit().await.map_err(|_| IntakeError::Database)?;
++    Ok((screened, out.pages))
++}
++
++/// INT-004, INT-039: bank hazard on the page, using the same hold transition.
++/// # Errors
++/// Unknown request/session, template or database error.
++pub async fn bank_hold_for_page(
++    db: &mut PgConnection, session: Uuid, (msg, id): (&TextIn<'_>, Uuid),
++    settings: Settings, kind: u32,
++) -> Result<Vec<PageReply>, IntakeError> {
++    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
++    let step = page_step(&mut tx, session, (msg, id), settings).await?;
++    let language = request_language(&mut tx, id).await?;
++    let hazard = if kind == 1 { Hazard::Gas } else { Hazard::SmokeFire };
++    let mut out = Replies::default();
++    match_reply(&mut tx, &step, (id, language), hazard, &mut out).await?;
++    tx.commit().await.map_err(|_| IntakeError::Database)?;
++    Ok(out.pages)
++}
++
++/// CON-005, CON-021: authorize the session before any mutation, including no-reply turns.
++async fn page_step<'s, 'm>(
++    tx: &mut PgConnection, session: Uuid, (msg, id): (&'s TextIn<'m>, Uuid), settings: Settings,
++) -> Result<Step<'s, 'm>, IntakeError> {
++    if !models::lock_conversation(tx, id).await? || models::open_conversation(tx, msg.contact).await? != Some(id) {
++        return Err(IntakeError::UnknownRequest);
++    }
++    page_reply(tx, (id, session), (HOW_SOON_TEMPLATE, String::new())).await?;
++    Ok(Step { secret: None, session: Some(session), kind: TextKind::Request, msg, settings, check: Check::Clear })
+ }
+ 
+ /// Whether an INT-037 question was asked in `id` and not yet answered.
+@@ -745,36 +890,95 @@ pub async fn answer_how_soon(
+     trade: &Trade<'_>,
+     settings: Settings,
+ ) -> Result<Answered, IntakeError> {
++    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
++    let step = plain_step(secret, msg, settings);
++    let (mut done, out) = timing_answer(&mut tx, &step, conversation, trade).await?;
++    done.texts = out.texts;
++    tx.commit().await.map_err(|_| IntakeError::Database)?;
++    Ok(done)
++}
++
++/// INT-030, INT-006: shared urgency and deferred-choice state transitions.
++async fn timing_answer(
++    tx: &mut PgConnection, step: &Step<'_, '_>, id: Uuid, trade: &Trade<'_>,
++) -> Result<(Answered, Replies), IntakeError> {
++    if !models::lock_conversation(tx, id).await? { return Err(IntakeError::UnknownRequest); }
++    let msg = step.msg;
++    let mut out = Replies::default();
+     let Some(urgency) = emergency::urgency(msg.inbound.words) else {
+-        return Ok(answered(Vec::new(), None, false));
++        return Ok((answered(Vec::new(), None, false), out));
+     };
+-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+-    let ids = (conversation, msg.inbox_id);
+-    let answer = (HOW_SOON_QUESTION, urgency.code());
+-    models::insert_answer(&mut tx, ids, answer, msg.received_at).await?;
+-    let events = models::events(&mut tx, conversation).await?;
+-    let waiting = events
+-        .iter()
+-        .any(|e| e.text_queued_at.is_some() && e.safe_at.is_none());
++    models::insert_answer(tx, (id, msg.inbox_id), (HOW_SOON_QUESTION, urgency.code()), msg.received_at).await?;
++    let events = models::events(tx, id).await?;
++    let waiting = events.iter().any(|e| e.text_queued_at.is_some() && e.safe_at.is_none());
+     let had_911 = events.iter().any(|e| e.text_queued_at.is_some());
+-    let step = plain_step(secret, msg, settings);
+     let wants_choice = urgency != Urgency::ByDay && (urgency == Urgency::Today || had_911);
+-    let texts = if urgency == Urgency::ByDay {
+-        let language = request_language(&mut tx, conversation).await?;
+-        let subject = [conversation, msg.inbox_id];
+-        let template = (NEEDED_BY_TEMPLATE, language);
+-        vec![queue(&mut tx, &step, template, &subject, &[]).await?]
++    if urgency == Urgency::ByDay {
++        let language = request_language(tx, id).await?;
++        emit(tx, step, id, (NEEDED_BY_TEMPLATE, language), &[], &mut out).await?;
+     } else if wants_choice && !waiting {
+-        offer_choice(&mut tx, &step, conversation, trade).await?
+-    } else {
+-        Vec::new()
+-    };
+-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+-    let mut done = answered(texts, Some(urgency.code()), false);
++        out = offer_choice(tx, step, id, trade).await?;
++    }
++    let mut done = answered(Vec::new(), Some(urgency.code()), false);
+     done.choice_after_safe = wants_choice && waiting;
++    Ok((done, out))
++}
++
++/// INT-030: page's How soon question.
++/// # Errors
++/// Unknown request/session, template or database error.
++pub async fn ask_how_soon_for_page(
++    db: &mut PgConnection, session: Uuid, (msg, id): (&TextIn<'_>, Uuid), settings: Settings,
++) -> Result<PageReply, IntakeError> {
++    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
++    let step = page_step(&mut tx, session, (msg, id), settings).await?;
++    let language = request_language(&mut tx, id).await?;
++    let mut out = Replies::default();
++    emit(&mut tx, &step, id, (HOW_SOON_TEMPLATE, language), &[], &mut out).await?;
++    tx.commit().await.map_err(|_| IntakeError::Database)?;
++    out.pages.pop().ok_or(IntakeError::Database)
++}
++
++/// INT-030: page urgency answer, including the day question and night count.
++/// # Errors
++/// Unknown request/session, template or database error.
++pub async fn answer_how_soon_for_page(
++    db: &mut PgConnection, session: Uuid, (msg, id): (&TextIn<'_>, Uuid), trade: &Trade<'_>, settings: Settings,
++) -> Result<(Answered, Vec<PageReply>), IntakeError> {
++    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
++    let step = page_step(&mut tx, session, (msg, id), settings).await?;
++    let (done, out) = timing_answer(&mut tx, &step, id, trade).await?;
++    tx.commit().await.map_err(|_| IntakeError::Database)?;
++    Ok((done, out.pages))
++}
++
++/// INT-030: record the page's day answer using the same day parser.
++/// # Errors
++/// Unknown request/session or database error.
++pub async fn answer_day_for_page(
++    db: &mut PgConnection, session: Uuid, (msg, id): (&TextIn<'_>, Uuid), settings: Settings,
++) -> Result<bool, IntakeError> {
++    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
++    page_step(&mut tx, session, (msg, id), settings).await?;
++    let done = crate::order::answer_day(&mut tx, (msg, id)).await?;
++    tx.commit().await.map_err(|_| IntakeError::Database)?;
+     Ok(done)
+ }
+ 
++/// INT-006, INT-033: page's deferred choice, only after SAFE.
++/// # Errors
++/// Unknown request/session, template or database error.
++pub async fn offer_emergency_choice_for_page(
++    db: &mut PgConnection, session: Uuid, (msg, id): (&TextIn<'_>, Uuid), trade: &Trade<'_>, settings: Settings,
++) -> Result<Vec<PageReply>, IntakeError> {
++    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
++    let step = page_step(&mut tx, session, (msg, id), settings).await?;
++    if models::release_state(&mut tx, id).await?.waiting_safe { return Ok(Vec::new()); }
++    let out = offer_choice(&mut tx, &step, id, trade).await?;
++    tx.commit().await.map_err(|_| IntakeError::Database)?;
++    Ok(out.pages)
++}
++
+ /// Offers the emergency-or-regular choice (INT-006, INT-033) to a request whose "How soon?" answer
+ /// came while a 911 text waited for SAFE (`Answered::choice_after_safe`); the conversation calls
+ /// it once the safe reply is in. Nothing is sent while the hold is still on (INT-005, D-982).
+@@ -790,6 +994,7 @@ pub async fn offer_emergency_choice(
+     settings: Settings,
+ ) -> Result<Vec<Queued>, IntakeError> {
+     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
++    if !models::lock_conversation(&mut tx, conversation).await? { return Err(IntakeError::UnknownRequest); }
+     if models::release_state(&mut tx, conversation)
+         .await?
+         .waiting_safe
+@@ -797,7 +1002,7 @@ pub async fn offer_emergency_choice(
+         return Ok(Vec::new());
+     }
+     let step = plain_step(secret, msg, settings);
+-    let texts = offer_choice(&mut tx, &step, conversation, trade).await?;
++    let texts = offer_choice(&mut tx, &step, conversation, trade).await?.texts;
+     tx.commit().await.map_err(|_| IntakeError::Database)?;
+     Ok(texts)
+ }
+@@ -809,24 +1014,23 @@ async fn offer_choice(
+     step: &Step<'_, '_>,
+     conversation: Uuid,
+     trade: &Trade<'_>,
+-) -> Result<Vec<Queued>, IntakeError> {
++) -> Result<Replies, IntakeError> {
+     let at = step.msg.received_at;
+     let n = emergency_count::count(tx, (trade.category, trade.town), at).await?;
+     let offer = emergency_count::offer(at, n);
+     let language = request_language(tx, conversation).await?;
+     let n_text = n.to_string();
+     let values = [("count", n_text.as_str()), ("trade", trade.label)];
+-    let subject = [conversation, step.msg.inbox_id];
+-    let mut texts = Vec::with_capacity(offer.templates.len());
++    let mut out = Replies::default();
+     for template in offer.templates {
+-        texts.push(queue(tx, step, (template, language), &subject, &values).await?);
++        emit(tx, step, conversation, (template, language), &values, &mut out).await?;
+     }
+     if !offer.offered {
+         let ids = (conversation, step.msg.inbox_id);
+         let answer = (CHOICE_QUESTION, Choice::Regular.code());
+         models::insert_answer(tx, ids, answer, at).await?;
+     }
+-    Ok(texts)
++    Ok(out)
+ }
+ 
+ /// Stores the emergency-or-regular choice (INT-006); on emergency every job the request has
+@@ -846,6 +1050,7 @@ pub async fn answer_choice(
+         return Ok(answered(Vec::new(), None, false));
+     };
+     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
++    if !models::lock_conversation(&mut tx, conversation).await? { return Err(IntakeError::UnknownRequest); }
+     let ids = (conversation, msg.inbox_id);
+     let answer = (CHOICE_QUESTION, choice.code());
+     models::insert_answer(&mut tx, ids, answer, msg.received_at).await?;
+@@ -873,11 +1078,15 @@ pub async fn release_emergency(
+     conversation: Uuid,
+     at: Timestamp,
+ ) -> Result<bool, IntakeError> {
+-    let s = models::release_state(db, conversation).await?;
++    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
++    if !models::lock_conversation(&mut tx, conversation).await? {
++        models::release_state(&mut tx, conversation).await?;
++        return Ok(false);
++    }
++    let s = models::release_state(&mut tx, conversation).await?;
+     if !(s.consented && !s.waiting_safe && s.emergency && s.area_done) {
+         return Ok(false);
+     }
+-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+     let jobs = crate::cards_out::emergency_jobs(&mut tx, conversation).await?;
+     let mut released = jobs.is_empty() && enqueue_release(&mut tx, conversation, None, at).await?;
+     for job in jobs {
+@@ -988,7 +1197,9 @@ fn plain_step<'s, 'm>(
+     settings: Settings,
+ ) -> Step<'s, 'm> {
+     Step {
+-        secret,
++        secret: Some(secret),
++        session: None,
++        kind: TextKind::Request,
+         msg,
+         settings,
+         check: Check::Clear,
+diff --git a/app/intake/src/tests/emergency.rs b/app/intake/src/tests/emergency.rs
+index e183ecf..4791926 100644
+--- a/app/intake/src/tests/emergency.rs
++++ b/app/intake/src/tests/emergency.rs
+@@ -1,3 +1,4 @@
++//! T873, D-6145, fake data only: carrier-consent fixture correction and no-record refusal.
+ //! The 911-list screen, the SAFE hold, the INT-037 question, "How soon?" and the night count's
+ //! texts (TD-INT-01, TD-INT-10, TD-INT-13, TD-INT-15, TD-INT-16: INT-002 to INT-006, INT-024 to
+ //! INT-026, INT-030, INT-033, INT-037, D-436).
+@@ -13,7 +14,8 @@ use sqlx::types::Uuid;
+ 
+ use crate::api::{
+     Asked, CHOICE_TEMPLATE, Handled, NIGHT_MANY_TEMPLATE, NIGHT_NONE_TEMPLATE, NIGHT_ONE_TEMPLATE,
+-    Screened, TextIn, emergency_events, is_night, offer, on_text, receive_answer, safe_hold,
++    Screened, TextIn, emergency_events, is_night, offer, on_text, receive_answer, receive_text,
++    safe_hold,
+ };
+ use crate::emergency::{Check, Choice, Hazard, Urgency, check, choice, is_safe_reply, urgency};
+ use crate::rules::{CONSENT_TEMPLATE, Inbound, SAFETY_TEMPLATE, Settings};
+@@ -492,7 +494,7 @@ fn templates(handled: &Handled) -> Vec<&'static str> {
+ }
+ 
+ async fn send(db: &mut Db, contact: Uuid, minute: i64, said: &str) -> Handled {
+-    on_text(
++    receive_text(
+         db,
+         &secret(),
+         &text(contact, minute, words(said)),
+@@ -651,3 +653,37 @@ async fn td_int_01_one_911_text_while_the_hold_is_on(mut db: Db) {
+     let queued = events.iter().filter(|e| e.text_queued_at.is_some()).count();
+     assert_eq!((events.len(), queued), (3, 1));
+ }
++
++/// T873, D-6145: deliberately bare on_text has no SMS consent; refusal still holds and alerts.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn request_without_consent_still_holds_and_alerts(mut db: Db) {
++    let contact = Uuid::from_u128(0x3a1);
++    let opened = on_text(
++        &mut db,
++        &secret(),
++        &text(contact, 0, words("my sink leaks")),
++        Settings::default(),
++    )
++    .await
++    .expect("open");
++    let id = opened.conversation.expect("request");
++    let records = crate::models::consent_records(&mut db, id).await.expect("records").len();
++    assert_eq!(records, 0);
++    let got = on_text(
++        &mut db,
++        &secret(),
++        &text(contact, 1, words("smell gas")),
++        Settings::default(),
++    )
++    .await
++    .expect("screen");
++    assert!(got.texts.is_empty());
++    assert!(safe_hold(&mut db, id).await.expect("hold"));
++    let source = sqlx::query_scalar!("SELECT warned_by FROM intake.emergency_event WHERE conversation_id=$1 AND text_queued_at IS NOT NULL", id)
++        .fetch_one(&mut *db).await.expect("warning source").expect("stamped");
++    assert_eq!(source, "none");
++    let alerts = askhava_ops::api::waiting_alerts(&mut db).await.expect("alerts").iter().filter(|a| a.subject.subject_id == Some(contact) && a.subject.subject_kind.as_deref() == Some("privacy.contact") && a.subject.kind == askhava_messaging::api::CALL_BACK_ALERT && a.subject.severity == "high").count();
++    assert_eq!(alerts, 1);
++    let audit = askhava_ops::api::export_audit(&mut db, 0, 100).await.expect("audit").iter().filter(|a| a.action == "intake.emergency_matched" && a.subject_id == id).count();
++    assert_eq!(audit, 1);
++}
+diff --git a/app/intake/src/tests/mod.rs b/app/intake/src/tests/mod.rs
+index af69653..6075ebb 100644
+--- a/app/intake/src/tests/mod.rs
++++ b/app/intake/src/tests/mod.rs
+@@ -11,6 +11,7 @@ mod emergency;
+ mod emergency_streets;
+ mod intake_timeouts;
+ mod job_texts;
++mod page_timing_safety;
+ mod prop_consent_first;
+ mod prop_keyword_boundary;
+ mod prop_optout_no_close;
+diff --git a/app/intake/src/tests/page_timing_safety.rs b/app/intake/src/tests/page_timing_safety.rs
+new file mode 100644
+index 0000000..b0d2318
+--- /dev/null
++++ b/app/intake/src/tests/page_timing_safety.rs
+@@ -0,0 +1,106 @@
++//! T873: direct page seams, SAFE hold and callback retry (TD-INT-01/10/13/15/16).
++use std::sync::atomic::{AtomicI64, Ordering};
++
++use askhava_businesses::api as biz;
++use askhava_core::api::{WorkerId, claim};
++use askhava_ops::api::{Actor, export_audit, waiting_alerts};
++use jiff::{SignedDuration, Timestamp};
++use jiff_sqlx::ToSqlx;
++use secrecy::SecretString;
++use sqlx::{Connection, PgConnection, PgPool};
++use sqlx::types::Uuid;
++use crate::{models, service::*};
++use crate::rules::{CONSENT_TEMPLATE, Inbound, SAFETY_TEMPLATE, Settings};
++
++fn msg(contact: Uuid, words: &str) -> TextIn<'_> {
++    static NEXT: AtomicI64 = AtomicI64::new(0);
++    let at: Timestamp = "2026-11-03T05:00:00Z".parse().unwrap();
++    TextIn { contact, inbox_id: Uuid::new_v4(), received_at: at + SignedDuration::from_secs(NEXT.fetch_add(1, Ordering::Relaxed)), inbound: Inbound { words, opt_out: false, help: false, emergency: false, ai_spanish: None } }
++}
++async fn web(db: &mut PgConnection, m: &TextIn<'_>, session: Uuid) -> Uuid {
++    let h = models::homeowner_for(db, m.contact, m.received_at).await.unwrap();
++    let id = models::open(db, (h, m.inbox_id), ("en", CONSENT_TEMPLATE), m.received_at).await.unwrap().unwrap();
++    sqlx::query!("INSERT INTO intake.consent_record (homeowner_id, conversation_id, channel, web_chat_session, consent_version, consented_at) VALUES ($1, $2, 'web_chat', $3, $4, $5)", h, id, session, "consent:en", m.received_at.to_sqlx() as _).execute(db).await.unwrap();
++    id
++}
++/// Count inserts (even rolled-back inserts) on this backend inside one outer transaction.
++/// This proves zero new rows of either audience, without cross-schema SQL in intake.
++async fn deliveries(db: &mut PgConnection) -> i64 {
++    sqlx::query_scalar!(r#"SELECT COALESCE(sum(n_tup_ins),0)::bigint AS "n!" FROM pg_stat_xact_user_tables WHERE schemaname='messaging' AND relname IN ('outbox','email_outbox')"#).fetch_one(db).await.unwrap()
++}
++async fn cover(db: &mut PgConnection, t: Timestamp) {
++    let b = biz::create(db, false, t).await.unwrap();
++    let member = biz::add_owner(db, b, Uuid::new_v4(), t).await.unwrap();
++    let by = biz::Acting { business: b, member };
++    biz::apply(db, b, biz::Event::Checked(biz::Checks { code_done: true, match_passed: true, flagged: false }), Actor::System, t).await.unwrap();
++    biz::set_towns(db, b, &["lake_havasu_city"], Actor::Business(b)).await.unwrap();
++    let c = biz::JobTypeChoice::new("handyman", "door repair");
++    biz::set_job_types(db, b, &[c.clone()], &[c].into_iter().collect(), Actor::Business(b)).await.unwrap();
++    biz::set_emergency_emails(db, by, true, t).await.unwrap();
++    biz::send_emergency_test(db, by, t).await.unwrap();
++    biz::record_alert_answer(db, by, true, t).await.unwrap();
++    biz::set_after_hours(db, b, true, (t, biz::EMERGENCY_YES_LIFE)).await.unwrap();
++}
++/// INT-004/005/030/033/037: timing, night choice, beep, bank hazard, SAFE, no delivery.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn page_timing_safety(pool: PgPool) {
++    let mut db = pool.acquire().await.unwrap(); let mut tx = db.begin().await.unwrap();
++    let (c, session) = (Uuid::new_v4(), Uuid::new_v4()); let s = Settings::default();
++    let id = web(&mut tx, &msg(c, "sink"), session).await;
++    let trade = Trade { category: "handyman", town: "lake_havasu_city", label: "handyman" };
++    let before = deliveries(&mut tx).await;
++    assert!(ask_how_soon_for_page(&mut tx, Uuid::new_v4(), (&msg(c,""),id), s).await.is_err());
++    assert_eq!(ask_how_soon_for_page(&mut tx, session, (&msg(c,""),id), s).await.unwrap().template, HOW_SOON_TEMPLATE);
++    let (a, r) = answer_how_soon_for_page(&mut tx,session,(&msg(c,"4"),id),&trade,s).await.unwrap();
++    assert_eq!((a.read,r[0].template),(Some("by_day"),NEEDED_BY_TEMPLATE));
++    assert!(answer_day_for_page(&mut tx,session,(&msg(c,"Wednesday"),id),s).await.unwrap());
++    assert_eq!(models::latest_answer(&mut tx,id,"needed_by").await.unwrap().as_deref(),Some("wed"));
++    let (_,r)=answer_how_soon_for_page(&mut tx,session,(&msg(c,"1"),id),&trade,s).await.unwrap();
++    assert_eq!(r.iter().map(|p|p.template).collect::<Vec<_>>(),[crate::emergency_count::NIGHT_NONE_TEMPLATE]);
++    assert_eq!(models::latest_answer(&mut tx,id,"emergency_choice").await.unwrap().as_deref(),Some("regular"));
++    cover(&mut tx,msg(c,"").received_at).await;
++    let (_,r)=answer_how_soon_for_page(&mut tx,session,(&msg(c,"1"),id),&trade,s).await.unwrap();
++    assert_eq!(r.iter().map(|p|p.template).collect::<Vec<_>>(),[crate::emergency_count::NIGHT_ONE_TEMPLATE,crate::emergency_count::CHOICE_TEMPLATE]);
++    let (screen,r)=screen_for_page(&mut tx,session,(&msg(c,"smell gas"),id),s,Asked::Other).await.unwrap();
++    assert!(matches!(screen,Screened::Matched(_))); assert_eq!(r[0].template,SAFETY_TEMPLATE);
++    assert!(models::page_warned(&mut tx,id).await.unwrap());
++    assert!(screen_for_page(&mut tx,session,(&msg(c,"still smell gas"),id),s,Asked::Other).await.unwrap().1.is_empty());
++    let h=models::conversation(&mut tx,id).await.unwrap().unwrap().homeowner_id;
++    models::insert_property(&mut tx,(h,c),("lake_havasu_city","86403"),msg(c,"").received_at).await.unwrap();
++    assert!(!answer_choice(&mut tx,&msg(c,"1"),id).await.unwrap().released);
++    assert!(offer_emergency_choice_for_page(&mut tx,session,(&msg(c,""),id),&trade,s).await.unwrap().is_empty());
++    assert_eq!(screen_for_page(&mut tx,session,(&msg(c,"SAFE"),id),s,Asked::Other).await.unwrap().0,Screened::Safe);
++    assert!(!models::page_warned(&mut tx,id).await.unwrap());
++    assert!(release_emergency(&mut tx,id,msg(c,"").received_at).await.unwrap());
++    for kind in [1,2] { assert_eq!(bank_hold_for_page(&mut tx,session,(&msg(c,"yes"),id),s,kind).await.unwrap()[0].template,SAFETY_TEMPLATE); assert!(models::page_warned(&mut tx,id).await.unwrap()); screen_for_page(&mut tx,session,(&msg(c,"SAFE"),id),s,Asked::Other).await.unwrap(); }
++    for answer in ["1","2","not sure"] { let (c,session)=(Uuid::new_v4(),Uuid::new_v4()); let id=web(&mut tx,&msg(c,"sink"),session).await; assert_eq!(screen_for_page(&mut tx,session,(&msg(c,"smoke detector beeping"),id),s,Asked::Other).await.unwrap().1[0].template,BEEP_TEMPLATE); let (_,r)=screen_for_page(&mut tx,session,(&msg(c,answer),id),s,Asked::Other).await.unwrap(); assert_eq!(models::page_warned(&mut tx,id).await.unwrap(),answer=="2"); assert_eq!(r.len(),usize::from(answer=="2")); }
++    assert_eq!(deliveries(&mut tx).await,before);
++    let (c,session)=(Uuid::new_v4(),Uuid::new_v4()); let id=web(&mut tx,&msg(c,"sink"),session).await;
++    let secret=SecretString::from("test-only-id-secret-not-a-real-key".to_owned());
++    let first=receive_text(&mut tx,&secret,&msg(c,"smell gas"),s).await.unwrap();
++    assert_eq!(first.texts.iter().map(|q|q.template).collect::<Vec<_>>(),[SAFETY_TEMPLATE,CONSENT_TEMPLATE]);
++    assert!(models::sms_consented(&mut tx,id).await.unwrap()); tx.commit().await.unwrap();
++}
++/// INT-004/005, D-6101: actual advisory lock timeout, durable hold/audit, one retry.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn refused_callback_retry(pool: PgPool) {
++    let mut db=pool.acquire().await.unwrap(); let mut locker=pool.begin().await.unwrap();
++    let c=Uuid::new_v4(); let secret=SecretString::from("test-only-id-secret-not-a-real-key".to_owned()); let s=Settings::default();
++    let id=on_text(&mut db,&secret,&msg(c,"sink"),s).await.unwrap().conversation.unwrap();
++    let key=format!("ops.alert:{}:privacy.contact:{c}",askhava_messaging::api::CALL_BACK_ALERT);
++    sqlx::query_scalar!(r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock(hashtextextended($1::text, 21))) AS lock"#,key).fetch_one(&mut *locker).await.unwrap();
++    let mut tx=db.begin().await.unwrap(); sqlx::query!("SET LOCAL lock_timeout = '100ms'").execute(&mut *tx).await.unwrap();
++    let m=msg(c,"smell gas"); for _ in 0..2 { assert!(on_text(&mut tx,&secret,&m,s).await.unwrap().texts.is_empty()); }
++    tx.commit().await.unwrap(); locker.rollback().await.unwrap();
++    assert!(safe_hold(&mut db,id).await.unwrap()); assert!(waiting_alerts(&mut db).await.unwrap().is_empty());
++    assert_eq!(export_audit(&mut db,0,100).await.unwrap().iter().filter(|a|a.subject_id==id && a.action=="intake.emergency_matched").count(),1);
++    let owner=WorkerId::new(&pool).await.unwrap(); let tasks=claim(&pool,owner,Timestamp::now(),SignedDuration::from_mins(5),100).await.unwrap();
++    let mut retry=tasks.into_iter().filter(|t|t.kind==SAFETY_CALLBACK_KIND); let task=retry.next().unwrap(); assert!(retry.next().is_none()); assert_eq!(task.payload["inbox_id"],serde_json::json!(m.inbox_id));
++    let mut duplicate=askhava_core::api::NewTask::new(SAFETY_CALLBACK_KIND,task.payload.clone(),m.received_at); duplicate.dedupe_key=Some(format!("{SAFETY_CALLBACK_KIND}.{}",m.inbox_id));
++    assert!(askhava_core::api::enqueue(&mut db,&duplicate).await.unwrap().is_none());
++    run_safety_callback(pool.clone(),task.clone()).await.unwrap(); run_safety_callback(pool.clone(),task).await.unwrap();
++    assert_eq!(waiting_alerts(&mut db).await.unwrap().iter().filter(|a|a.subject.subject_id==Some(c) && a.subject.severity=="high" && a.subject.kind==askhava_messaging::api::CALL_BACK_ALERT).count(),1);
++    let c=Uuid::new_v4(); let id=on_text(&mut db,&secret,&msg(c,"sink"),s).await.unwrap().conversation.unwrap();
++    let mut tx=db.begin().await.unwrap(); assert!(bank_hold_text(&mut tx,&secret,(&msg(c,"yes"),id),crate::emergency::Hazard::Gas).await.unwrap().is_none()); tx.commit().await.unwrap();
++    assert_eq!(sqlx::query_scalar!("SELECT warned_by FROM intake.emergency_event WHERE conversation_id=$1 AND text_queued_at IS NOT NULL",id).fetch_one(&mut *db).await.unwrap().as_deref(),Some("none")); assert!(waiting_alerts(&mut db).await.unwrap().iter().any(|a|a.subject.subject_id==Some(c) && a.subject.severity=="high" && a.subject.kind==askhava_messaging::api::CALL_BACK_ALERT));
++}
+diff --git a/app/server/src/lib.rs b/app/server/src/lib.rs
+index 87d53b7..c2a2d2e 100644
+--- a/app/server/src/lib.rs
++++ b/app/server/src/lib.rs
+@@ -1201,6 +1201,7 @@ where
+     let clock = Arc::clone(&stream.clock);
+     let mut registry = Registry::new();
+     register_intake_asks(&mut registry, &stream.id_secret, &clock);
++    registry.register(askhava_intake::api::SAFETY_CALLBACK_KIND, askhava_intake::api::run_safety_callback);
+     let at = Arc::clone(&clock);
+     registry.register(askhava_intake::api::CARD_TIMER_KIND, move |pool, task| {
+         askhava_intake::api::run_card_timer_at(pool, task, at.now())
+diff --git a/docs/architecture.md b/docs/architecture.md
+index 5a4d2fa..de837c6 100644
+--- a/docs/architecture.md
++++ b/docs/architecture.md
+@@ -336,6 +336,8 @@ Moved verbatim to `docs/architecture/12-keeping-this-file-true.md` (the rules) `
+ - Worker effort (D-6060, D-6061, D-6101, D-6168 to D-6170, T904): `kit/runner.json` `effort_tasks` (default `[]`), read by `runner/__main__.py` `effort_tasks` like `smoke_ancestry_reuse` (`[]` unless a list of strings; not a `cycle.Config` field). `write_handoff` adds the task's `effort` only for a listed task on `attempts` 0 (a free requeue included) that is not a resync; an empty list adds no key. `backup-runner.yml` step 3 then sets the Agent tool's `effort` on that attempt's worker subagent (and its step 3d replacement) only; the session, reviewers and fix-round workers keep today's effort and `claude_args` is unchanged. `--after` reads the hand-off before `close_handoff`: when it carries `effort`, each `--after` row gains `effort_applied` from `--effort-applied` (a CLI level, else `unknown`); claim and `--renew` rows never do.
+ - Gate merge wait (D-500, D-6053, D-6061, T902, D-6298): the gate step `id: wait` of `.github/workflows/backup-runner.yml` keeps its cancelled (`run=false`) and non-success (run now) exits first in the shell, then each of at most 60 rounds (`sleep 15`, then "run anyway") reads the task's pull request number from the pulls list and `state`, `merged` and `mergeable_state` from `repos/{owner}/{repo}/pulls/{number}` (the list carries no `mergeable_state`), and asks `python3 -m runner.merge_wait` (`runner/merge_wait.py`, standard library, pure `decision`): merged or closed runs, an open pull request runs at once when `dirty` (a conflict) or `behind` main and waits on `unknown`, `blocked`, `clean`, `unstable` or anything else. A successful list with no pull request runs at once; a failed list or detail call, a non-numeric number, an empty field or a helper that fails or prints anything but `run` waits and retries (before D-6061 a failed call ran at once). Values reach the shell only through `env:` or `gh` output, double-quoted; the gate's `permissions` are unchanged. Tests: `tests/test_runner_merge_wait.py`.
+ 
++`intake.emergency_event.warned_by` distinguishes `text`, `page` and `none` warnings; `text_queued_at` is the single SAFE-hold stamp. A refused warning can queue `intake.safety_callback_retry` (INT-004, INT-005, D-5989, D-6101).
++
+ ## 13. Routes
+ 
+ Every HTTP route the `web` process serves or a queued task's goal says it will serve, one row per method and path (T284, D-1868, D-2269). `Wired` is `yes` for a route `server::build_router` serves on `main` today, and otherwise the ID of the queued task that wires it; that task marks its own row `yes` in the same pull request, and a task that serves a route not listed adds its row as `yes`. `app/server/tests/route_wiring.rs` (TD-SEC-41) compiles this table in and probes the router `build_router` builds with every optional part configured: a `yes` row must reach its route, a task row must not, and a malformed row, a duplicate row or a task ID not in `kit/tasks.json` fails with the row quoted, and a header other than `| Method | Path | Module | Wired |` or a missing separator fails with that line quoted. T285's runner check reads the same table at each task's close. `Module` is the crate that owns the handler or page. A path parameter is written `{name}`, as in the code. The test-control routes (`/__test/...`, compiled only with the `test-control` feature, SEC-035) are not app routes and are not listed. Routes whose path no constant or goal fixes yet (T133's signed inbound email, the owner pages of T304, T305 and T310, T309's help forms, and the public site pages no goal fixes a path for: home and how it works (T102), web chat (T103), services and "What we cover now" (T201), the Spanish pages including the Spanish data pages (T202, T221)) get their row from the task that wires them (D-2270). The site's legal pages (T221's goal: `/terms`, `/privacy`, `/sms-terms`, `/your-data`, `/business-data`) and T201's help page (`askhava.com/help`, D-289) and ROC page (`askhava.com/help/roc-complaint`, WEB-011) are listed, and so are T102's old directory paths (`/categories`, `/events`, WEB-012, D-3144). The T116 Stage 0.5 static set is not served by the `web` process and is not listed. The test checks only the rows listed: an axum router cannot list its routes, so a route served with no row passes, and the task that merges a route adds its row.
+diff --git a/migrations/0219_intake_emergency_warned_by.sql b/migrations/0219_intake_emergency_warned_by.sql
+new file mode 100644
+index 0000000..9728d49
+--- /dev/null
++++ b/migrations/0219_intake_emergency_warned_by.sql
+@@ -0,0 +1,7 @@
++-- intake (T873): INT-004, INT-005, D-5989: one SAFE hold, distinguish warning delivery from refusal.
++ALTER TABLE intake.emergency_event ADD COLUMN warned_by text;
++UPDATE intake.emergency_event SET warned_by = 'text' WHERE text_queued_at IS NOT NULL;
++ALTER TABLE intake.emergency_event ADD CONSTRAINT emergency_event_warned_by_check
++  CHECK ((warned_by IS NULL) = (text_queued_at IS NULL)
++    AND (warned_by IS NULL OR warned_by IN ('text', 'page', 'none')));
++COMMENT ON COLUMN intake.emergency_event.text_queued_at IS 'INT-004 warning issued, or 911 hold started at if delivery refused';

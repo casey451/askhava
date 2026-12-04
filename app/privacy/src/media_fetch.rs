@@ -140,20 +140,120 @@ pub async fn take_upload<S: StorageAdapter>(
     min_side: u32,
     at: Timestamp,
 ) -> Result<Taken, PhotoError> {
+    match prepare_photo(upload, min_side).await? {
+        Ok(photo) => store_photo(db, keys, job, &photo, at)
+            .await
+            .map(Taken::Stored),
+        Err(taken) => Ok(taken),
+    }
+}
+
+/// INT-044, PRIV-014, PRIV-025: one cleaning and classification path for both upload sources.
+async fn prepare_photo(
+    upload: Vec<u8>,
+    min_side: u32,
+) -> Result<Result<CleanPhoto, Taken>, PhotoError> {
     let photo = match clean(upload).await {
         Ok(photo) => photo,
-        Err(PhotoError::Undecodable | PhotoError::NotAPhoto) => return Ok(Taken::ReAsk),
-        Err(PhotoError::Heic) => return Ok(Taken::Heic),
-        Err(PhotoError::TooLarge) => return Ok(Taken::Refused),
-        Err(PhotoError::TooManyPixels) => return Ok(Taken::TooManyPixels),
+        Err(PhotoError::Undecodable | PhotoError::NotAPhoto) => return Ok(Err(Taken::ReAsk)),
+        Err(PhotoError::Heic) => return Ok(Err(Taken::Heic)),
+        Err(PhotoError::TooLarge) => return Ok(Err(Taken::Refused)),
+        Err(PhotoError::TooManyPixels) => return Ok(Err(Taken::TooManyPixels)),
         Err(other) => return Err(other),
     };
     if shorter_side(&photo).is_none_or(|side| side < min_side) {
-        return Ok(Taken::ReAsk);
+        return Ok(Err(Taken::ReAsk));
     }
-    store_photo(db, keys, job, &photo, at)
-        .await
-        .map(Taken::Stored)
+    Ok(Ok(photo))
+}
+
+/// INT-044, SEC-041, PRIV-014: a bounded, cleaned picture or its refusal, not yet stored.
+/// Only privacy can construct the cleaned-photo variant; no raw carrier bytes escape.
+pub struct PreparedPicture {
+    photo: Result<CleanPhoto, Taken>,
+    media: MediaState,
+    fetched: bool,
+}
+
+impl PreparedPicture {
+    /// SEC-041: a malformed carrier tail, with no network request or deletion.
+    #[must_use]
+    pub fn declined() -> Self {
+        Self {
+            photo: Err(Taken::Refused),
+            media: MediaState::NothingToDelete,
+            fetched: false,
+        }
+    }
+
+    /// Whether the carrier was reached or tried, so its copy needs cleanup.
+    #[must_use]
+    pub fn needs_delete(&self) -> bool {
+        self.media == MediaState::DeletePending
+    }
+
+    /// Whether a failed fetch is retryable, rather than a successfully fetched rejected image.
+    #[must_use]
+    pub fn retry_fetch(&self) -> bool {
+        !self.fetched && self.needs_delete()
+    }
+}
+
+/// INT-044, SEC-041, PRIV-014: fetch and clean without a database or storage handle.
+///
+/// # Errors
+/// The non-classifiable errors of the photo cleaner.
+pub async fn prepare_picture_text<M: PictureTextMedia>(
+    media: &M,
+    url: &str,
+    min_side: u32,
+) -> Result<PreparedPicture, PhotoError> {
+    match media.fetch_media(url).await {
+        Ok(bytes) => Ok(PreparedPicture {
+            photo: prepare_photo(bytes, min_side).await?,
+            media: MediaState::DeletePending,
+            fetched: true,
+        }),
+        Err(error) => Ok(PreparedPicture {
+            media: MediaState::after_failed_fetch(&error),
+            ..PreparedPicture::declined()
+        }),
+    }
+}
+
+/// INT-044, PRIV-014: attach only after the caller has revalidated the request under its lock.
+/// Does not delete carrier media; the caller commits its transaction before cleanup.
+///
+/// # Errors
+/// The storage and database errors of [`store_photo`].
+pub async fn store_prepared_picture<S: StorageAdapter>(
+    db: &mut PgConnection,
+    keys: PhotoKeys<'_, S>,
+    job: Uuid,
+    prepared: PreparedPicture,
+    at: Timestamp,
+) -> Result<Taken, PhotoError> {
+    match prepared.photo {
+        Ok(photo) => store_photo(db, keys, job, &photo, at)
+            .await
+            .map(Taken::Stored),
+        Err(taken) => Ok(taken),
+    }
+}
+
+/// INT-044, SEC-018, PRIV-014: the original idempotent deletion after a successful fetch and
+/// durable attachment (or image rejection); no database transaction is needed.
+pub async fn delete_picture_text<M: PictureTextMedia>(
+    media: &M,
+    secret: &SecretString,
+    (job, url): (Uuid, &str),
+) -> MediaState {
+    let job_id = job.simple().to_string();
+    let key = IdempotencyKey::derive(secret, "picture_text.media_delete", &[&job_id, url]);
+    match media.delete_media(&key, url).await {
+        Ok(()) => MediaState::Deleted,
+        Err(_) => MediaState::DeletePending,
+    }
 }
 
 /// INT-044, SEC-041, D-491: fetches a picture text's media at `url`, takes it as [`take_upload`]
@@ -181,12 +281,7 @@ pub async fn take_picture_text<S: StorageAdapter, M: PictureTextMedia>(
         }
     };
     let taken = take_upload(db, keys, (job, bytes), min_side, at).await?;
-    let job_id = job.simple().to_string();
-    let key = IdempotencyKey::derive(keys.2, "picture_text.media_delete", &[&job_id, url]);
-    let media = match media.delete_media(&key, url).await {
-        Ok(()) => MediaState::Deleted,
-        Err(_) => MediaState::DeletePending,
-    };
+    let media = delete_picture_text(media, keys.2, (job, url)).await;
     Ok(PictureText { taken, media })
 }
 

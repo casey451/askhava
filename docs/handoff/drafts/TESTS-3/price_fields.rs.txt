@@ -1,0 +1,75 @@
+//! T657, TD-A11Y-05, A11Y-030, D-4326/D-5670/D-5954; fake data only.
+//! Verification reference for retained branch; do not replace retained tests blindly.
+
+use crate::api::{Format, Price, PriceFields, parse_price};
+
+/// Assert both field and unchanged wording through the public parser.
+fn problem(format: Format, fields: &PriceFields, field: &str, message: &str) {
+    let error = parse_price(format, fields).expect_err("invalid price accepted");
+    assert_eq!(error.field(), field);
+    assert_eq!(error.message(), message);
+}
+
+const PACKAGE: &str = "Give each package a name and a price in dollars.";
+const RANGE: &str = "Enter a low and a high price in dollars.";
+
+/// Each of the three packages distinguishes a missing name from an invalid price.
+#[test]
+fn td_a11y_05_package_price_and_name_errors_identify_first_field() {
+    for index in 0..3 {
+        for (name, price, suffix) in [("Zelda", "", "price"), ("", "250", "name"), ("Zelda", "bad", "price")] {
+            let mut fields = PriceFields::default();
+            fields.tiers[index] = (name.into(), price.into());
+            problem(Format::Tiers, &fields, &format!("tier{}_{suffix}", index + 1), PACKAGE);
+        }
+    }
+}
+
+/// Blank packages are skipped, but an entirely empty form points to the first name.
+#[test]
+fn td_a11y_05_empty_and_blank_skipped_packages() {
+    let mut fields = PriceFields::default();
+    problem(Format::Tiers, &fields, "tier1_name", PACKAGE);
+    fields.tiers[0] = ("  ".into(), " ".into());
+    fields.tiers[2] = ("Zelda".into(), "$1,234.56".into());
+    assert_eq!(parse_price(Format::Tiers, &fields).expect("valid later package").0, Price::Tiers(vec![("Zelda".into(), 123_456)]));
+}
+
+/// The earliest incomplete package wins even when later fields also fail.
+#[test]
+fn td_a11y_05_multiple_package_faults_report_first() {
+    let mut fields = PriceFields::default();
+    fields.tiers[0] = ("Zelda".into(), "250".into());
+    fields.tiers[1] = ("".into(), "50".into());
+    fields.tiers[2] = ("Basic".into(), "oops".into());
+    problem(Format::Tiers, &fields, "tier2_name", PACKAGE);
+    fields.tiers[1] = ("Plus".into(), "50.00".into());
+    problem(Format::Tiers, &fields, "tier3_price", PACKAGE);
+}
+
+/// Bad low wins over bad high; a valid low exposes the high field instead.
+#[test]
+fn td_a11y_05_range_errors_identify_low_or_high() {
+    for (low, high, field) in [("", "100", "low"), ("bad", "bad", "low"), ("250", "", "high"), ("250", "300.1", "high"), ("250", "-1", "high")] {
+        let fields = PriceFields { low: low.into(), high: high.into(), ..PriceFields::default() };
+        problem(Format::Range, &fields, field, RANGE);
+    }
+}
+
+/// Valid cents and the on-site choice must not change.
+#[test]
+fn td_a11y_05_valid_range_preserves_cents_and_on_site() {
+    let fields = PriceFields { low: "$250.01".into(), high: "1,500.99".into(), on_site: true, ..PriceFields::default() };
+    assert_eq!(parse_price(Format::Range, &fields).expect("valid range").0, Price::Range { low: 25_001, high: 150_099, on_site: true });
+}
+
+/// All original malformed dollar forms stay rejected, not rounded or normalized into amounts.
+#[test]
+fn td_a11y_05_malformed_amounts_remain_rejected() {
+    for bad in ["-1", "+1", "1.2", "1.234", "1e2", "100000000", "NaN"] {
+        let mut fields = PriceFields { low: "250".into(), high: bad.into(), ..PriceFields::default() };
+        problem(Format::Range, &fields, "high", RANGE);
+        fields.tiers[2] = ("Zelda".into(), bad.into());
+        problem(Format::Tiers, &fields, "tier3_price", PACKAGE);
+    }
+}

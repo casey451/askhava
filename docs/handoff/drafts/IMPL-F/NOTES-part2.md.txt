@@ -1,0 +1,71 @@
+# IMPL-F part 2 — stage-6 handoff
+
+PLAN GAP: `app/ai/src/tests/adapter_calls.rs:184` (T236, existing test outside owns) and `kit/prompts/T236.md:9` require incompatible `IntakeCall` shapes; explicitly authorize updating all four existing literal constructors without weakening their assertions, or authorize a separately named context-bearing production request type with the existing legacy request shape preserved.
+
+PLAN GAP: `kit/prompts/T981.md:9` (T977 dependency) requires the shared businesses registry, which is absent from the supplied main snapshot; merge T977 and provide its registry migration, API and contract before claiming T981.
+
+## T236 — blocked before implementation
+
+**Evidence**
+
+- `kit/prompts/T236.md:9` requires `IntakeCall` to carry conversation, job, step and business context. It also explicitly requires existing held-connection tests to continue compiling and forbids changes to three of them. The production entry must be pool-based; a compatibility wrapper alone does not solve the struct-literal shape change.
+- `app/ai/src/service.rs:52–61` defines the public request with precisely `subject`, `origin`, `text`, `open`; `app/ai/src/api.rs:27–30` exports that type and the gated entry. The old fixtures supply exactly those four fields. Adding required fields (including fields typed `Option`) breaks these Rust struct expressions; making them private also prevents external literal construction.
+- Search command: `grep -RIn --include='*.rs' 'IntakeCall {' app tests` returned these four sites, all excluded from the owned paths at `kit/prompts/T236.md:35–44`:
+  - `app/ai/src/tests/adapter_calls.rs:184` (includes legacy cap, fault and call-record proofs; calls service entry at 191).
+  - `tests/integration/tests/ai_zero_retention.rs:60` (gated entry at 67).
+  - `tests/integration/tests/prop_prompt_injection.rs:271` (gated entry at 279).
+  - `tests/integration/tests/inbound_scrub_context.rs:164` (additional fixture not named in prompt; gated entry at 171).
+- `kit/prompts/T236.md:58` permits shared API re-exports and test module declarations, not rewriting these existing test bodies. Exact original task ownership of those tests: can't tell; the task graph is omitted. `IMPL-F-part2-brief.md:20` requires stopping rather than working around an unowned file conflict.
+- T977 is explicitly not merged (`IMPL-F-part2-brief.md:13`); the exact additional dependency contract for T236 is unavailable. Whether the final implementation also requires T977 or T296's timeout changes: can't tell. No substitute API or timeout was invented.
+
+**Smallest resolution:** Approve a revised contract that preserves the four-field `IntakeCall` only for the existing held-connection test wrapper and gives the production entry a distinct required-context request type, or add all four test paths to T236's ownership and reconcile the explicit prohibition. Either route must preserve every existing assertion, ensure no application caller can use the held-connection bypass, and keep all budget, consent and area admission fail-closed. Do not simply add optional production context with permissive defaults.
+
+**Acceptance tests still required (not written or run):**
+
+- TD-AI-18 / AI-028, AI-021, INT-021: zero transport before consent/area or for unverified chat; each step's limits and nearest denied boundary; verified phone-shared budget; Arizona-day and job limits; reserved card/EDIT capacity; business quote independence and limit; 1,600-character sent limit with full scrubbed AI-off text retained; refused rows excluded from daily cap.
+- TD-AI-20 / AI-021, D-1757: 20 contenders for one global slot yield exactly one transport call and one cap alert per day; a retry does not reserve again; abandoned reservations count and Arizona midnight resets admission.
+- TD-AI-21 / AI-029, AI-028: a deliberately held provider call and its retry leave a one-connection pool available for a separate committed write; 20 readings of one message yield exactly two transport calls and 18 budget refusals; a stale reading is recorded but not applied. Use synchronization, not sleep, for the pool proof.
+- Preserve all existing TD-AI-10/13/14, zero-retention, prompt-injection and scrub-context assertions.
+
+**Files changed:** none. **Budget:** 0/600 changed lines, 0/8 owned files. No `T236.patch`; no empty patch posing as implementation. Migration `0229_ai_call_budget.sql` remains reserved and untouched. No decision entry applied; the compatibility resolution above is a proposal, not an authorized decision.
+
+**Predicted result:** the literal-based fixtures would fail to compile if required fields were directly added without a contract or fixture change. This is static reasoning, not compiler output. Acceptance remains unproved on this snapshot.
+
+## T981 — blocked on missing T977 registry
+
+**Evidence**
+
+- `kit/prompts/T981.md:9–11`: use T977's shared registry, resolve registered active canonical codes within the signup transaction before insertion, treat unknown/revoked codes as absent, preserve malformed refusal, and register the existing fake fixtures explicitly. A parallel table is prohibited.
+- `app/businesses/src/signup.rs:177–188` validates only the existing syntax. `app/businesses/src/signup.rs:230–235` starts the transaction, inserts the business, and forwards the original `form.g_code` directly into the signup row. `:247–249` commits before Stripe customer creation; this ordering must remain intact.
+- `migrations/0119_businesses_signup_identity.sql:13–18` has a nullable syntax-checked signup `g_code`, not a registry. The supplied migration sequence ends at `0218_privacy_conversation_email.sql`. No T977 registry schema or exported contract is provided.
+- `test -f app/businesses/src/source_codes.rs` returned exit 1. `grep -RInE 'source_codes|source_code_registry|source_registry|registered_source' migrations app/businesses/src` returned no matches (exit 1). Inspection of `app/businesses/src/lib.rs` and `app/businesses/src/api.rs` found no registry module or export. T977's prompt and the authoritative task graph are omitted, so exact names/signatures and its migration filename: can't tell.
+- `kit/prompts/T981.md:35–47` grants ownership of source_codes.rs but not a registry migration. Creating a speculative table or guessing the T977 API would violate the explicit dependency and single-registry requirement.
+- Existing fake fixtures: `tests/integration/tests/identity_chain.rs:95` has `fb-havasu`; `tests/integration/tests/scorecard_inputs_requests.rs:290–300` directly inserts signup fixture rows, with `oo` at lines 328, 334, 347, 391 and 396. These must be seeded through the actual registry contract in disposable databases, not exempted from it.
+
+**Smallest resolution:** merge T977, then provide an updated snapshot containing its migration, registry API (validation/canonicalization, active lookup, mutation/revocation, audit transaction behavior), and any associated tests. Confirm T981's source_codes.rs edit ownership against the merged code. Keep the existing signup/Stripe and owner security guarantees unchanged. Do not create a second registry or seed production codes.
+
+**Acceptance tests still required (not written or run):**
+
+- BIZ-053: served owner page and fresh authorized create; invalid/reserved/contact-shaped values and duplicates; audit exactly the successful effects; no unintended writes.
+- BIZ-053 and security requirements in the task: authentication, realm, fresh step-up, CSRF, cross-site refusals; no-store and accessible errors; zero mutation for rejected cases; no source-code disclosure to non-owner views or use for routing.
+- BIZ-053, OPS-039: real signup persists registered canonical source, discards unknown/revoked syntactically valid source, preserves missing and malformed paths; scorecard counts unchanged after explicit disposable fixture registration.
+- BIZ-001/FEE-036: preserve existing Stripe no-card/no-charge assertions and fake adapter usage.
+
+**Files changed:** none. **Budget:** 0/700 changed lines, 0/11 owned files. No `T981.patch`; no speculative owner mutation or registry was written. No decision entry applied; dependency resolution above is a proposal.
+
+**Predicted result:** current signup logic can persist a syntactically valid code without registry admission. Required registry checks are unproved. A patch against an invented registry would not be a verified standalone implementation.
+
+## Verification actually performed
+
+| Check | Result |
+| --- | --- |
+| `unzip -t IMPL-F-part2.zip` | Passed, no archive errors |
+| Extract and inspect supplied brief, task prompts, source, existing fixtures, test design, migration list | Completed |
+| Constructor search and ownership comparison | Four existing direct constructors outside T236 scope |
+| Registry file/API/schema inspection | Required T977 registry not present |
+| `git rev-parse --is-inside-work-tree` | Snapshot has no `.git` metadata |
+| `command -v cargo`, `command -v rustfmt` | Both absent (exit 1) |
+| `git apply --check` | Not applicable: no patches emitted |
+| Rust tests, PostgreSQL, rustfmt, clippy, smoke, prehandin, Ally, Ci, Twin | Not run; both tasks stopped at plan gaps; no success claims |
+
+No repo files modified, no real API calls, no external data, no tests weakened, no decisions or task completion marked. This handoff is a blocker report, not a completed implementation. The original `docs/decisions.md`, task graph and T977 prompt are absent; their contents can't tell from the supplied package.

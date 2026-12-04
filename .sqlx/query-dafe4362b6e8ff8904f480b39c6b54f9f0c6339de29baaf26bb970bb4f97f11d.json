@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT jsonb_build_array(\n        (SELECT jsonb_agg(to_jsonb(c) ORDER BY id) FROM intake.conversation c),\n        (SELECT jsonb_agg(to_jsonb(a) ORDER BY id) FROM intake.intake_answer a),\n        (SELECT jsonb_agg(to_jsonb(j) ORDER BY id) FROM jobs.job j),\n        (SELECT jsonb_agg(to_jsonb(h) ORDER BY id) FROM jobs.status_history h),\n        (SELECT jsonb_agg(to_jsonb(a) ORDER BY id) FROM ops.audit_log a),\n        (SELECT jsonb_agg(to_jsonb(o) ORDER BY id) FROM messaging.outbox o)\n    )::text AS \"state!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "state!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "dafe4362b6e8ff8904f480b39c6b54f9f0c6339de29baaf26bb970bb4f97f11d"
+}

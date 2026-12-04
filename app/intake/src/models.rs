@@ -55,6 +55,10 @@ pub enum IntakeError {
     /// The card sender found no stored card to send, so its task fails and retries (T251, D-3189).
     #[error("intake found no stored card to send")]
     NoStoredCard,
+    /// The consent guard refused a request text: no consent record lets it go (CON-005, CON-021,
+    /// D-5848); nothing is queued.
+    #[error("intake request has no consent for this text")]
+    NoConsent,
 }
 
 /// `intake.homeowner`: one person by vault contact ID.
@@ -108,7 +112,8 @@ pub struct ConversationRow {
     pub closed_at: Option<Timestamp>,
 }
 
-/// `intake.consent_record`: one consent (CON-005, CON-022), append-only; `receive_text` writes it.
+/// `intake.consent_record`: one consent (CON-005, CON-022), append-only; `receive_text` writes its
+/// `sms` rows (carrier inbound only) and the web chat's code check its `web_chat` row.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConsentRecordRow {
     /// Row ID.
@@ -344,18 +349,53 @@ pub(crate) async fn consent_records(
         .collect())
 }
 
-/// Whether vault contact `contact` is a homeowner with a consent record (CON-021).
+/// Whether vault contact `contact` is a homeowner with an `sms` consent record, her own first
+/// inbound text; a `web_chat` record never counts (CON-021, CON-005, D-5848 R1-01).
 pub(crate) async fn contact_consented(
     db: &mut PgConnection,
     contact: Uuid,
 ) -> Result<bool, IntakeError> {
     sqlx::query_scalar!(
         "SELECT EXISTS (SELECT 1 FROM intake.consent_record r \
-         JOIN intake.homeowner h ON h.id = r.homeowner_id WHERE h.contact_id = $1) AS \"ok!\"",
+         JOIN intake.homeowner h ON h.id = r.homeowner_id \
+         WHERE h.contact_id = $1 AND r.channel = 'sms') AS \"ok!\"",
         contact
     )
     .fetch_one(db)
     .await
+    .map_err(|_| IntakeError::Database)
+}
+
+/// Whether request `conversation` has an `sms` consent record of its own, the one predicate that
+/// lets a request be texted (CON-005, CON-007, CON-021, D-5848); a `web_chat` record never counts.
+pub(crate) async fn sms_consented(
+    db: &mut PgConnection,
+    conversation: Uuid,
+) -> Result<bool, IntakeError> {
+    sqlx::query_scalar!(
+        "SELECT EXISTS (SELECT 1 FROM intake.consent_record \
+         WHERE conversation_id = $1 AND channel = 'sms') AS \"ok!\"",
+        conversation
+    )
+    .fetch_one(db)
+    .await
+    .map_err(|_| IntakeError::Database)
+}
+
+/// Locks request `conversation`'s row until the transaction ends (`SELECT ... FOR UPDATE`), so two
+/// racing first texts into a web-opened request append one `sms` record (D-5848); true while it
+/// is still open.
+pub(crate) async fn lock_conversation(
+    db: &mut PgConnection,
+    conversation: Uuid,
+) -> Result<bool, IntakeError> {
+    sqlx::query_scalar!(
+        "SELECT closed_at IS NULL AS \"open!\" FROM intake.conversation WHERE id = $1 FOR UPDATE",
+        conversation
+    )
+    .fetch_optional(db)
+    .await
+    .map(|open| open.unwrap_or(false))
     .map_err(|_| IntakeError::Database)
 }
 
@@ -433,23 +473,49 @@ pub(crate) async fn acceptances(
         .collect())
 }
 
+/// How the INT-004 warning of a SAFE hold was issued (`intake.emergency_event.warned_by`,
+/// migration 0219; INT-004, INT-005, D-5989, D-5997).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Warned {
+    /// The INT-004 text was queued in the outbox.
+    Text,
+    /// The INT-004 words were shown on the web chat page; no outbox or email row.
+    Page,
+    /// The consent guard refused the text: the hold is kept and a call-back alert raised.
+    None,
+}
+
+impl Warned {
+    /// The stored code.
+    pub(crate) fn code(self) -> &'static str {
+        match self {
+            Self::Text => "text",
+            Self::Page => "page",
+            Self::None => "none",
+        }
+    }
+}
+
 /// Records one emergency-list event of inbound text `inbox` (INT-004, INT-037): `matched` is the
-/// 911-list code or `beep_question`, `queued` when the 911 text was queued. Once per inbound text.
+/// 911-list code or `beep_question`; `hold` when this event starts a SAFE hold, with the time the
+/// INT-004 warning was issued (`text_queued_at`) and how (`warned_by`, D-5989). Once per inbound
+/// text.
 pub(crate) async fn insert_event(
     db: &mut PgConnection,
     (conversation, inbox): (Uuid, Uuid),
     matched: &str,
-    queued: Option<Timestamp>,
+    hold: Option<(Timestamp, Warned)>,
     at: Timestamp,
 ) -> Result<(), IntakeError> {
     sqlx::query!(
         "INSERT INTO intake.emergency_event \
-         (conversation_id, inbox_id, matched, text_queued_at, created_at) \
-         VALUES ($1, $2, $3, $4, $5) ON CONFLICT (inbox_id) DO NOTHING",
+         (conversation_id, inbox_id, matched, text_queued_at, warned_by, created_at) \
+         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (inbox_id) DO NOTHING",
         conversation,
         inbox,
         matched,
-        queued.map(|t| t.to_sqlx()) as _,
+        hold.map(|h| h.0.to_sqlx()) as _,
+        hold.map(|h| h.1.code()),
         at.to_sqlx() as _
     )
     .execute(db)
@@ -501,6 +567,40 @@ pub(crate) async fn mark_safe(
     .execute(db)
     .await
     .map(|r| r.rows_affected() > 0)
+    .map_err(|_| IntakeError::Database)
+}
+
+/// Whether `conversation` has a SAFE hold whose INT-004 warning was shown on the page
+/// (`warned_by = 'page'`, not yet answered SAFE): T858 leads every page reply with the INT-004
+/// words while it waits (D-5989, D-6036).
+pub(crate) async fn page_warned(
+    db: &mut PgConnection,
+    conversation: Uuid,
+) -> Result<bool, IntakeError> {
+    sqlx::query_scalar!(
+        "SELECT EXISTS (SELECT 1 FROM intake.emergency_event WHERE conversation_id = $1 \
+         AND text_queued_at IS NOT NULL AND safe_at IS NULL AND warned_by = 'page') AS \"w!\"",
+        conversation
+    )
+    .fetch_one(db)
+    .await
+    .map_err(|_| IntakeError::Database)
+}
+
+/// The vault contact of the request whose emergency event is inbound text `inbox` (TXT-023,
+/// D-5997): the subject of the call-back alert its retry task raises.
+pub(crate) async fn event_contact(
+    db: &mut PgConnection,
+    inbox: Uuid,
+) -> Result<Option<Uuid>, IntakeError> {
+    sqlx::query_scalar!(
+        "SELECT h.contact_id FROM intake.emergency_event e \
+         JOIN intake.conversation c ON c.id = e.conversation_id \
+         JOIN intake.homeowner h ON h.id = c.homeowner_id WHERE e.inbox_id = $1",
+        inbox
+    )
+    .fetch_optional(db)
+    .await
     .map_err(|_| IntakeError::Database)
 }
 

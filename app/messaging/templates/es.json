@@ -1,4 +1,10 @@
 {
+  "job_unsure": {
+    "audience": "homeowner",
+    "draft": true,
+    "segments": 3,
+    "text": "{brand_short}: No sabemos bien qué tipo de trabajo de {trade} es, así que todavía no se lo hemos mandado a ningún negocio. Cuéntenos un poco más del problema o mándenos una foto."
+  },
   "consent": {
     "audience": "homeowner",
     "draft": true,
@@ -288,6 +294,18 @@
     "draft": true,
     "segments": 2,
     "text": "{brand_short}: Tiene cotizaciones en más de una solicitud. Responda LISTA y el número de la solicitud, por ejemplo LISTA {job}."
+  },
+  "web_list_link": {
+    "audience": "homeowner",
+    "draft": true,
+    "segments": 2,
+    "text": "{brand_short}: Puede ver sus cotizaciones aquí: {link}"
+  },
+  "web_list_none": {
+    "audience": "homeowner",
+    "draft": true,
+    "segments": 1,
+    "text": "{brand_short}: Aún no hay cotizaciones."
   },
   "request_out_held": {
     "audience": "homeowner",

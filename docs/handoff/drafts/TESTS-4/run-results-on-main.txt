@@ -1,0 +1,5 @@
+TESTS-4 run on main 4f1ea11 with a local PostgreSQL 16 (throwaway worktree). Files unchanged.
+T734 app/server/tests/business_leave_route.rs: 0 passed, 6 failed (the leave route does not exist yet). app/server/tests/door_matrix.rs: 15 passed, 1 failed (the new leave rows). NOTE for T734's Opus reviewer: the draft changes door_matrix's admission rule (strict GET admits a 303 to /b with no-store for /b/pause-reason only, citing D-5876) and replaces judge with judge_route; this protected test change must be justified against D-5876 and must not widen any other door.
+T915 tests/contract/test_stand_in_server.py: 52 passed, 23 failed (existing tests unchanged; new MMS fixture tests fail, mostly 200 where 400 is expected).
+T902 tests/test_runner_merge_wait.py: 4 passed, 27 failed (14 import runner.merge_wait, the module T902 adds; others assert the skipped auto-merge wait).
+T734 tests/e2e/business_leave.spec.ts: not run here (needs the e2e stack).

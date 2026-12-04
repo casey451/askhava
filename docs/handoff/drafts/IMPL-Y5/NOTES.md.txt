@@ -1,0 +1,22 @@
+# IMPL-Y5 — T723 replacement
+
+## Deliverable
+`T723.patch.txt` is a full replacement for IMPL-Y4 against the same base (T874 + T858 + T859 W3c + T875 IMPL-X). Do not apply over Y4. The five owned paths are unchanged; `intake_order_photos.rs` is untouched.
+
+## Changes
+- Removed the blanket MMS early return in `reply_step`. The normal order dispatcher sees captions again.
+- Added `clarification_picture`, which checks the existing inbox-to-request picture marker only for the carrier seam and only when called from an active clarification branch. `trade_check` calls it immediately before primary job-type clarification, and `secondary_answer` calls it after the earlier job's address/card precedence checks and before secondary clarification. Both return without interpreting the caption or replacing candidates. The photo task remains independent. The existing safety guard is unchanged.
+- Converted the new `page_split_trade` SQLx scalar macro to typed runtime `query_scalar::<_, String>` with identical predicate, ordering and bind order. Also converted the new `demand_month_count` scalar macro to typed runtime `query_scalar::<_, i64>` to avoid adding any offline query-cache dependency. Existing SQLx macros outside the patch are untouched.
+- Named the test fixture tuple `BusinessFixture<'a>` and compared fetched URL slices with `std::slice::from_ref(&url)` in both tests, preserving the URL for the deletion assertion.
+
+## Regression reasoning (not execution)
+- TD-INT-49 ZIP MMS: after the initial door request, `86403` at the ZIP step is not an active job clarification. No blanket return intercepts the caption; the existing ZIP-answer route can advance the order. The picture worker stores the photo, and the unchanged step-9 flow should emit `photo_ask`, `photo_check`, then accept YES. The unowned regression test must verify the complete path unchanged.
+- `caption_cannot_clarify` and `uncaptioned_picture_cannot_clarify`: the existing HVAC clarification wait selects the primary `waits` branch, whose marker check returns before `clarify`, `replace_pairs`, and `tell`. A subsequent standalone SMS remains eligible to resolve the wait. Safety-hold behavior remains governed by the original safety path. The secondary clarification guard similarly runs only when that clarification is eligible, not while the earlier address/card questions have priority.
+
+## Verification and limitations
+- PASS: unified diff parsed by `git apply --numstat` and `git apply --stat`; old hunk counts retained; new hunk counts/offsets recalculated; only the five Y4 owned paths are included. No new SQLx query macros remain.
+- PASS: `git apply --check` and `git apply` on a synthetic preimage reconstructed from the supplied patch's old/context lines; new integration-test file matches its reconstructed postimage. This checks patch mechanics only, not the actual repository.
+- NOT RUN: actual base apply, Rust compilation, formatter, Clippy, PostgreSQL integration tests, copy checks. The archive has a patch and one regression-test excerpt, not the base checkout or Rust toolchain. In particular, the omitted surrounding body of `trade_check` cannot be checked for pre-clarification side effects or full function length. The newly introduced helper is under 50 lines. Do not treat the Overseer's Y4 test counts as Y5 results.
+
+## Overseer acceptance
+Apply this full patch to the clean stated base. Run the unchanged TD-INT-49 ZIP regression, the entire `intake_order_photos` and `intake_order_job_unsure` suites (including safety/uncaptioned cases), then the intake library tests, intake/quotes and integration-test Clippy with `-D warnings`, offline SQLx build, `check_copy`/`check_ai_smell`, formatter and function-length checks. Confirm exact before/after marker snapshots in the caption tests. If those fail due to work before the primary clarification branch, inspect the real `trade_check` preamble and move the marker guard before the first write on that specific wait path, rather than reintroducing a global MMS return.

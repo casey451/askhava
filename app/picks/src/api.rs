@@ -180,6 +180,7 @@ pub use crate::service::{
 pub use crate::service::{ChosenTier, TierPick};
 pub use crate::settle::{
     ACCEPTED_QUOTE_KIND, AcceptedPick, LINE_RETRY_KIND, Settled, accepted_pick, retry_line, settle,
+    settle_at,
 };
 pub use crate::settled_pick::{SettledPick, settled_pick};
 pub use crate::share_consent::{bind_share, share_ticked, tick_share};
@@ -211,3 +212,4 @@ pub mod rules {
     /// (TD-PICK-45, D-1516).
     pub use crate::status::stage;
 }
+pub use crate::press_end::end_intent_if_ended;

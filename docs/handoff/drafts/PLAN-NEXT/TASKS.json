@@ -1,0 +1,123 @@
+[
+  {
+    "id": "T9XX-A",
+    "slug": "delta-review-area-guard",
+    "title": "runner (harness): fail closed on sensitive or unknown review areas",
+    "goal": "Implement D-6175 item 1 without changing the global switch or the workflow review protocol. Keep delta_review(settings) as the existing exact-JSON-true reader. In write_handoff use the matching authoritative cfg.graph record (not state-only metadata); emit the existing delta_review: true key only when the switch is on AND review_areas is a nonempty list of strings all in the explicitly known non-excluded set {accessibility, docs, harness}. The validator's currently recognized area vocabulary is at scripts/validate_tasks.py:58; compliance is excluded as the consent/compliance alias. Safety, child safety, consent, money, privacy, security, licensing, recovery, compliance and every unknown spelling/value must fail closed; mixed allowed/excluded, missing graph record, missing/null/empty/malformed list, non-string item, whitespace/case variants and non-plan special work fail closed (never throw). Do not infer safety from crate name, worker model, state, prior attempt, or the presence of a reviewer. Do not relax the validator or add new area values. Existing task records are authoritative; if a new known area is needed, use a separate plan change. The explicit D-6175 list does not exclude harness alone (the effort trial does); keep full review for harness+security or any excluded area. No false key; absence selects whole review in workflow steps 4, 4b, 4c; initial review and all other existing full-review fallbacks remain unchanged. Keep global switch on, no lock rewrite, no additional log fields or changes to proof, effort, retries, or models. Take over T903's test file in this harness task: retain all switch-reader and workflow assertions; supply explicit allowed review_areas to the old positive handoff fixture instead of implicitly authorizing an unknown area, and retain/add a separate negative test for the original missing-area fixture. Update the architecture's unlocked harness section and decisions as shared edits. If a pre-existing exact-value test outside owned files conflicts, stop and report rather than weaken it.",
+    "type": "harness",
+    "phase": 1,
+    "stage": "5",
+    "module": null,
+    "deps": [
+      "T904"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "harness",
+      "security"
+    ],
+    "owns": [
+      "runner/__main__.py",
+      "tests/test_runner_delta_review.py"
+    ],
+    "reads": [
+      "docs/code-docs.md",
+      ".github/workflows/backup-runner.yml",
+      "scripts/validate_tasks.py",
+      "kit/runner.json"
+    ],
+    "requirements": [],
+    "tests": [],
+    "decisions": [],
+    "cites": [
+      "runner/__main__.py:501",
+      "runner/__main__.py:1012",
+      "runner/__main__.py:1051",
+      "scripts/validate_tasks.py:58",
+      ".github/workflows/backup-runner.yml:559",
+      ".github/workflows/backup-runner.yml:560",
+      ".github/workflows/backup-runner.yml:561",
+      "tests/test_runner_delta_review.py:63",
+      "docs/decisions.md:3125"
+    ],
+    "budget": {
+      "files": 2,
+      "lines": 180,
+      "context_pct": 0
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T9XX-A-delta-review-area-guard",
+    "prompt": "kit/prompts/T9XX-A.md",
+    "acceptance": "Add parameterized real write_handoff and main/stdout/on-disk handoff tests for allowed singleton/multiple areas, each excluded area and known aliases (including compliance), a mixed list, missing/empty/malformed/non-string/unknown areas, absent graph record and misleading state-only areas, with switch true; test off/missing/unreadable/invalid switch with allowed and denied tasks. For every denial the key is absent (not false), and unchanged other fields/log rows; for allowed tasks the key is true and initial review still full. New denial cases fail against main today; positive/off cases are regression controls; prove mutation sensitivity by forcing the guard open. Keep prior test assertions and update only the positive fixture's input classification; original unknown-area input now explicitly denied. Run python3 -m pytest tests/test_runner_delta_review.py tests/test_runner_effort.py tests/test_ci_workflow.py tests/test_workflow_shell.py, then all runner tests; actionlint if available; no new coverage floor; verify lock unchanged and workflow bytes unchanged. Report commands and actual results."
+  },
+  {
+    "id": "T9XX-B",
+    "slug": "trim-duplicate-session-context",
+    "title": "runner (harness): remove verified duplicate session context without changing rules",
+    "goal": "After A and T902 and T914. D-6175 item 4: narrow to unlocked runner output and workflow prompt; never edit root CLAUDE.md, kit/prompts/TEMPLATE.md, scripts/gen_prompts.py, any generated task prompt, or other locked file. First verify the current branch's actual source and compare the role/session inputs; do not assume that a repeated instruction in YAML is pasted twice into an Agent request. (1) For actual Actions handoff stdout only, avoid reprinting goal when a regular plan task's expected generated prompt exists and its Goal section contains that exact goal; keep the full persisted handoff and write_handoff return, and leave dry-run, non-Actions clients, missing/stale/unreadable prompts, FIX-MAIN and inline prompts unchanged. Only project the stdout copy after persistence/log handling, with a conservative exact match; do not remove goal from the underlying contract, any rule or any failure evidence. Verify consumer compatibility first; stop on an unresolvable consumer contract. (2) In workflow step 4b replace the redundant explicit git diff --stat instruction with a reference to Output discipline step 5 (which is already pasted verbatim for reviewers); retain diff file-by-file, surrounding code, full diff and delta exceptions. In step 4c remove the redundant Output discipline inclusion directive in favor of a short reference to step 4b; that step remains the single source directing the controller to paste the entire section exactly once into any Agent prompt lacking the whole task prompt. Keep all explicit reviewer/worker role semantics, every pinned sentence, proof/renew/smoke/suite/effort/branch/failure instructions, and all existing tests. Recheck after T902. No other trimming without evidence that the same text reaches the same role and remains present once; no truncated failure output. Measure before/after using scripts/gen_prompts.py context_bytes and exact UTF-8 bytes of the actual JSON/stdout and extracted YAML prompt (label these as controller proxies, not gen_prompts task-context or provider-token reductions); show actual worker/reviewer input bytes if accessible, otherwise say can't tell. If no measurable worker/reviewer duplication is established, explicitly report the narrower controller-only result and PLAN GAP for the requested broader trim; do not edit locked sources or claim a worker/reviewer saving. Update unlocked architecture and decisions as shared edits.",
+    "type": "harness",
+    "phase": 1,
+    "stage": "5",
+    "module": null,
+    "deps": [
+      "T9XX-A",
+      "T902",
+      "T914"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "harness",
+      "security"
+    ],
+    "owns": [
+      "runner/__main__.py",
+      ".github/workflows/backup-runner.yml",
+      "tests/test_runner_context_trim.py"
+    ],
+    "reads": [
+      "docs/code-docs.md",
+      "kit/prompts/TEMPLATE.md",
+      "scripts/gen_prompts.py",
+      "CLAUDE.md",
+      "kit/plan.lock",
+      "tests/test_runner_delta_review.py"
+    ],
+    "requirements": [],
+    "tests": [],
+    "decisions": [],
+    "cites": [
+      "runner/__main__.py:1022",
+      "runner/__main__.py:1403",
+      "runner/__main__.py:1416",
+      "kit/prompts/TEMPLATE.md:9",
+      "kit/prompts/TEMPLATE.md:27",
+      "scripts/gen_prompts.py:505",
+      "scripts/gen_prompts.py:536",
+      ".github/workflows/backup-runner.yml:560",
+      ".github/workflows/backup-runner.yml:561",
+      "kit/plan.lock:45",
+      "docs/decisions.md:3125"
+    ],
+    "budget": {
+      "files": 3,
+      "lines": 230,
+      "context_pct": 0
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T9XX-B-trim-duplicate-session-context",
+    "prompt": "kit/prompts/T9XX-B.md",
+    "acceptance": "New pure tests prove file-backed exact-goal Actions stdout omits only duplicate goal while the persisted handoff and write_handoff keep it; no change for stale/missing/unreadable/nonregular prompt, inline or FIX-MAIN, dry-run or non-Actions; preserve all other output including failures and runner-log records. Test workflow references preserve exactly-once Output discipline instructions, step 5's stat-first directive, reviewer full/delta scope, and all old pinned sentences. Test byte savings >0 for a representative normal handoff and zero for unchanged fallbacks; show gen_prompts actual task-context estimate unchanged and controller byte proxy separately. New trim cases fail against main today; compatibility cases are controls. Run python3 -m pytest tests/test_runner_context_trim.py tests/test_runner_delta_review.py tests/test_runner_effort.py tests/test_runner_review_proof.py tests/test_runner_review_missing.py tests/test_runner_handin_smoke.py tests/test_runner_attempt_budget.py tests/test_ci_workflow.py tests/test_workflow_shell.py, all runner tests, actionlint if available and check_plan_lock; no lock changes, no generated prompt changes, no weakened tests; document if no role-level saving can be demonstrated."
+  }
+]

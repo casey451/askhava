@@ -1,0 +1,15 @@
+IMPL-A / IMPL-B run by the overseer on main add6452 (Dec 2 2026, about 01:50Z to 02:15Z), local PostgreSQL 16, cargo -j 2, --test-threads=2.
+All 8 patches: git apply --check clean except the docs/decisions.md hunk (D-XXXX; append the real decision at the end of the file at claim).
+T963 + T896 + T749 applied together:
+  cargo fmt --all --check: diff in app/server/src/business_portal.rs (T896) and the copied test drafts; cargo fmt fixes it mechanically.
+  askhava-integration --test site_banner_status_role: 2 passed (T963).
+  askhava-integration --test money_review_edges: 13 passed (T896).
+  askhava-payments: 114 passed (T896 unit module).
+  askhava-messaging: 66 passed (T749). askhava-server --test action_links_route: 35 passed (T749 attempt 1 failed there on td_sec_44; not reproduced).
+  cargo clippy -p askhava-payments -p askhava-server -p askhava-messaging -p askhava-integration --all-targets -D warnings: clean.
+T956 + T897 applied together:
+  tests/contract: 208 passed, 11 skipped. tests/contract/test_verify_email_attempts.py: 17 passed.
+  tests/test_runner_quiet_commit.py: 34 passed. Python suite (tests/ minus contract/integration/e2e/a11y): 6277 passed; 7 failed: 6 test_prehandin ally-step cases and test_ci_proven train-tip fail identically on main (environment); test_gen_prompts real_prompts fails only with T897 applied: T897's docs/architecture.md line makes kit/prompts/T915.md stale, so the T897 worker regenerates prompts (python3 scripts/gen_prompts.py) and commits the changed prompt.
+T850 + T955 applied together: npx tsc --noEmit clean; npx eslint on the five changed e2e files clean. Playwright not run.
+T891: not run; T891 was already IN_PROGRESS with its own committed fix when the draft arrived (filed only, not wired).
+T956 and T897 are filed under IMPL-B as full post-patch files (pii_scan reads a diff's +@pytest lines as emails); T891 and T955 as patches.

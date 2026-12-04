@@ -17,7 +17,9 @@ and pushed `Ci`'s `main`-only entries (D-2782) out within hours: on November 12,
 - `bound`: before the smoke entry is saved, delete its profile-level `incremental` folders and answer `save=no`
   when `target/smoke` is still over `SMOKE_CAP` or cannot be measured (D-4071: a 46 GB smoke tree filled the
   runner's root disk). The drop step still deletes the old entry, so the next job builds the smoke cold and saves
-  a fresh, small one: the cap heals itself at the cost of one cold smoke build.
+  a fresh, small one: the cap heals itself at the cost of one cold smoke build. It also writes one line with the
+  tree's bytes and file count by class (executables, `.rlib`, `.rmeta`, other `deps`, `build`, `.fingerprint`,
+  other) and its largest file (D-6075); a failure there drops only that line.
 
 Standard library only. Only `key=value` lines go to standard output (the workflow appends them to
 `$GITHUB_OUTPUT`, which refuses any other line); messages go to standard error. Nothing here ever fails the
@@ -28,7 +30,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
+import stat
 import subprocess
 import sys
 from collections.abc import Callable
@@ -164,6 +168,52 @@ def incremental_folders(smoke: Path) -> list[Path]:
     return [p for p in found if p.is_dir() and not p.is_symlink()]
 
 
+CLASSES = ("executables", "rlib", "rmeta", "other deps", "build", "fingerprint", "other")
+
+
+def file_class(rel: Path, mode: int) -> str:
+    """The first class (in `CLASSES` order) a regular file at `rel` under the smoke tree matches (D-6075): an
+    executable is a file in a `deps` folder with no extension and an execute bit."""
+    in_deps = rel.parent.name == "deps"
+    if in_deps and not rel.suffix and mode & 0o111:
+        return "executables"
+    if rel.suffix in (".rlib", ".rmeta"):
+        return rel.suffix[1:]
+    if in_deps:
+        return "other deps"
+    if "build" in rel.parts[:-1]:
+        return "build"
+    return "fingerprint" if ".fingerprint" in rel.parts[:-1] else "other"
+
+
+def _raise(exc: OSError) -> None:
+    """`os.walk`'s error hook for the class line: a folder it cannot list raises instead of being skipped (D-6082)."""
+    raise exc
+
+
+def class_line(smoke: Path) -> str:
+    """One line with the bytes and file count of each class under `smoke` and its largest file (D-6075).
+    Each regular file by `lstat` counts once; links are skipped and never followed; a folder that cannot be
+    listed raises, so the caller drops the whole line rather than print short counts (D-6082)."""
+    sizes = dict.fromkeys(CLASSES, 0)
+    counts = dict.fromkeys(CLASSES, 0)
+    largest: tuple[int, str] | None = None
+    for top, _dirs, files in os.walk(smoke, onerror=_raise, followlinks=False):
+        for name in files:
+            path = Path(top) / name
+            info = path.lstat()
+            if not stat.S_ISREG(info.st_mode):
+                continue
+            kind = file_class(path.relative_to(smoke), info.st_mode)
+            sizes[kind] += info.st_size
+            counts[kind] += 1
+            if largest is None or info.st_size > largest[0]:
+                largest = (info.st_size, str(path.relative_to(smoke)))
+    parts = ", ".join(f"{k} {sizes[k]} bytes in {counts[k]} files" for k in CLASSES)
+    tail = f"; largest {largest[1]} ({largest[0]} bytes)" if largest else "; no largest file"
+    return f"smoke build by class: {parts}{tail}"
+
+
 def bound(smoke: Path, cap: int = SMOKE_CAP) -> str:
     """Keep the smoke entry under `cap` bytes (D-4071): delete `smoke`'s profile-level `incremental` folders,
     then `save=yes` when the tree's apparent size is at most `cap`, else `save=no` with a warning. A tree that
@@ -180,6 +230,10 @@ def bound(smoke: Path, cap: int = SMOKE_CAP) -> str:
         note(f"smoke build not measured: {str(exc)[:200]}; not saved")
         return "save=no"
     note(f"smoke build: {before} bytes before, {after} bytes after deleting its incremental folders")
+    try:
+        note(class_line(smoke))
+    except Exception as exc:  # noqa: BLE001 - the class line is a report only and never changes `save=` (D-6075)
+        note(f"smoke build classes not measured: {str(exc)[:200]}")
     if after <= cap:
         return "save=yes"
     note(f"::warning::smoke build entry not saved: {after / GIB:.1f} GiB ({after} bytes) is over the cap of "

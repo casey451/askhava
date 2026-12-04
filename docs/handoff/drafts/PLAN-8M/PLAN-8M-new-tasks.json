@@ -1,0 +1,170 @@
+[
+  {
+    "id": "T955",
+    "slug": "journey-proof-capture",
+    "title": "E2e harness: shared positive-first journey evidence and fake-only capture",
+    "goal": "Plan change D-6326 (M04, M03 observation if available): implement one shared `tests/e2e/journey_proof.ts` used by J1/J2/J4 and their variants, with exact expected outcomes (paid, waived, declined, expired, not reached), explicit capture ranges and stage/surface allowances. Capture unique fake sentinels (name, phone and formats, address, email as applicable) in non-vault DB, web/worker logs, Sentry stub envelopes, AI stub input, job cards and pre-release business messages; verify positive vault/fixture and expected activity before negative checks. Compare exact semantic notices and recipients, actual provider/ledger amounts, releases, and matching transition-specific audit rows; no-charge cases require exact zero and positive non-money evidence. Use test-only bounded scratch capture from `webserver.ts` with stdout/stderr preserved, no secrets printed, per-run isolation, fail on missing/truncated capture and clean in teardown. Use existing fake HTTP provider routes or narrow loopback-only fake capture in stand-in server; Sentry DSN only to local fake endpoint, inspect actual envelopes, no external network. AI input only where the prescribed journey reaches the stub; never force production AI before its phase. Planted controls for every capture path must fail the scanner, with harmless synthetic positive/control records; distinguish authorized release from pre-release leaks. Do not change production logging/redaction, route semantics, existing test assertions or CI floors. If an observation requires a path outside ownership, report PLAN GAP with exact path and needed seam; do not declare it covered. Update docs/decisions.md.",
+    "type": "harness",
+    "phase": 1,
+    "stage": "5",
+    "module": null,
+    "deps": [
+      "T920",
+      "T928",
+      "T861"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "harness",
+      "security",
+      "privacy",
+      "money",
+      "recovery"
+    ],
+    "owns": [
+      "tests/e2e/journey_proof.ts",
+      "tests/e2e/webserver.ts",
+      "stand_ins/server.py",
+      "tests/contract/test_journey_capture.py",
+      "tests/e2e/journey_proof.spec.ts"
+    ],
+    "reads": [
+      "docs/test-design.md",
+      "tests/security/tests/sentinel_db_logs.rs",
+      "tests/e2e/keyed.ts",
+      "tests/e2e/j2.ts",
+      "stand_ins/ai.py",
+      "app/core/src/logging.rs",
+      "docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md"
+    ],
+    "requirements": [],
+    "tests": [],
+    "decisions": [
+      "D-6326"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 5,
+      "lines": 550,
+      "context_pct": 35
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T955-journey-proof-capture",
+    "prompt": "kit/prompts/T955.md",
+    "acceptance": "Each required capture has a positive observation plus a planted-sentinel negative control; absent/truncated capture and missing expected audit/message/charge fail. Authorized post-release fixture is not a leak; pre-release equivalent is caught. Verify no real network, no secret output and scratch removal, deterministic range attribution, exact money and audit comparisons for paid and zero outcomes. New contract and proof tests, full e2e/a11y, Ci/Twin/Ally, gitleaks and PII scanner pass unchanged. No green claim for an inaccessible required surface."
+  },
+  {
+    "id": "T956",
+    "slug": "verify-email-stand-in",
+    "title": "Stand-ins (harness): fake Verify email and attempt evidence",
+    "goal": "Plan change D-6326 (M11; conditional on Q5 approval): extend fake Twilio Verify start to accept validated fake email destinations for email channel only while preserving E164 for SMS/call and existing code, retry and approval behavior. Add scoped read-only fake-provider attempt history recording channel, destination, attempt identity and start/check outcome (including failures) without exposing codes in the history; retain existing last-code control and reject wrong channel/destination combinations. Make records per process/run and accessible only via existing stand-in control conventions; no production logging, real destinations or provider calls. Contract tests cover email send/check, wrong code, retry/approval, repeated starts and distinguish email from phone/voice and carrier SMS; no existing assertion changed. Update docs/decisions.md.",
+    "type": "harness",
+    "phase": 1,
+    "stage": "5",
+    "module": null,
+    "deps": [
+      "T955",
+      "T915"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "harness",
+      "security"
+    ],
+    "owns": [
+      "stand_ins/twilio.py",
+      "stand_ins/server.py",
+      "tests/contract/test_verify_email_attempts.py"
+    ],
+    "reads": [
+      "tests/contract/test_twilio_contract.py",
+      "tests/contract/test_stand_in_server.py",
+      "docs/spec/messaging.md",
+      "kit/prompts/T863.md",
+      "docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md"
+    ],
+    "requirements": [],
+    "tests": [],
+    "decisions": [
+      "D-6326"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 3,
+      "lines": 250,
+      "context_pct": 20
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T956-verify-email-stand-in",
+    "prompt": "kit/prompts/T956.md",
+    "acceptance": "New email and attempt-history contract tests pass; existing phone/voice, fault and stand-in contract tests and full Ci/Twin/Ally pass unchanged. Positive real fake email start/check plus failed check recorded; a planted SMS start appears in scoped history even if no carrier SMS exists. No code in history, no real provider, no weakened retry limits."
+  },
+  {
+    "id": "T957",
+    "slug": "licence-full-subclass-storage",
+    "title": "Licensing: preserve full state-record subclass names",
+    "goal": "Plan change D-6326 (M01; conditional on Q1 widening approval): add forward migration `migrations/0234_licensing_full_class.sql` (provisional; Q1 must resolve V9 migration numbering before this entry is installed) replacing the existing length CHECK on licensing import class_code with the approved bounded limit consistently with importer validation; keep nonblank and uniqueness constraints. Never change 0050 or previously imported values. Preserve full recognized state-record subclass name (existing uppercase normalization allowed); do not reinterpret bare/unknown/unreadable subclasses. Audit remaining consumers and stop if a needed change is outside owned paths. Regression vectors import and read recognized cooling and heating subclass names, confirm mapping/eligibility stays narrow, and reject malformed/over-bound and fail closed on bare/unknown classes. Use fake fixture list, no real ROC request. Update docs/decisions.md.",
+    "type": "build",
+    "phase": 1,
+    "stage": "5",
+    "module": "licensing",
+    "deps": [
+      "T036",
+      "T057",
+      "T075",
+      "T517",
+      "T100"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "licensing",
+      "security"
+    ],
+    "owns": [
+      "migrations/0234_licensing_full_class.sql",
+      "app/licensing/src/imports.rs",
+      "tests/integration/tests/license_full_subclasses.rs"
+    ],
+    "reads": [
+      "docs/spec/licensing.md",
+      "app/licensing/src/tests/class_map.rs",
+      "migrations/0050_licensing_imports.sql",
+      "docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md"
+    ],
+    "requirements": [
+      "LIC-035"
+    ],
+    "tests": [],
+    "decisions": [
+      "D-6326"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 3,
+      "lines": 250,
+      "context_pct": 20
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T957-licence-full-subclass-storage",
+    "prompt": "kit/prompts/T957.md",
+    "acceptance": "Existing licensing tests stay intact; new importer and database regressions fail on old 16-character bound, pass for exact recognized full cooling and heating classes under approved limit, and prove nonblank/uniqueness/over-bound refusal and bare or unmapped class grants nothing. Forward migration passes fresh and upgrade DB checks, cargo test -p askhava-licensing, Ci/Twin/Ally. No cap or mapping weakening. Do not install this task or claim T222 until the migration sequence is valid and Q1 is ruled."
+  }
+]

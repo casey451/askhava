@@ -4,7 +4,8 @@
 //! `jobs` and `intake` may not call `calls` (`kit/layers.json`, D-491), so a cancel, a check-in
 //! PROBLEM or a check-in NO queues one [`LINE_CLOSE_KIND`] task on the mover's connection, right
 //! after the move applied, so it commits or rolls back with the move (R11). Its payload is
-//! `{"job", "number", "reason"}` (IDs, the job number and a reason code; never a phone), and
+//! `{"job", "number", "reason", "queued_at"}` (IDs, the job number, a reason code and the mover's
+//! `now` in RFC 3339, so `calls` closes only a line assigned by then, D-6295; never a phone), and
 //! `server` runs `calls::api::run_close_line` on it. The dedupe key names the job's version after
 //! the move: `core.task` keeps a key once its task is done, so a per-job key would drop a later
 //! move's close (a re-pick after a no-show); `close_line` is idempotent, so a repeat is harmless.
@@ -61,7 +62,9 @@ pub async fn queue_line_close(
 ) -> Result<bool, JobsError> {
     let number = job_number(db, job).await?;
     let version = models::load(db, job).await?.version;
-    let payload = json!({ "job": job, "number": number, "reason": reason.code() });
+    let payload = json!({
+        "job": job, "number": number, "reason": reason.code(), "queued_at": now.to_string(),
+    });
     let mut task = NewTask::new(LINE_CLOSE_KIND, payload, now);
     task.dedupe_key = Some(format!("{LINE_CLOSE_KIND}.{job}.{version}"));
     enqueue(db, &task)

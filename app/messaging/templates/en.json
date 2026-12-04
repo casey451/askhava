@@ -1,4 +1,9 @@
 {
+  "job_unsure": {
+    "audience": "homeowner",
+    "segments": 2,
+    "text": "{brand_short}: We couldn't tell which kind of {trade} job this is, so we can't send it yet. Reply with a little more about what's wrong, or send a photo."
+  },
   "consent": {
     "audience": "homeowner",
     "segments": 2,
@@ -233,6 +238,16 @@
     "audience": "homeowner",
     "segments": 1,
     "text": "{brand_short}: You have quotes on more than one request. Reply LIST and the request number, for example LIST {job}."
+  },
+  "web_list_link": {
+    "audience": "homeowner",
+    "segments": 2,
+    "text": "{brand_short}: You can see your quotes here: {link}"
+  },
+  "web_list_none": {
+    "audience": "homeowner",
+    "segments": 1,
+    "text": "{brand_short}: No quotes yet."
   },
   "request_out_held": {
     "audience": "homeowner",

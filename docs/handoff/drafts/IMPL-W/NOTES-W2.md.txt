@@ -1,0 +1,76 @@
+# IMPL-W2 — T906 age-stop races (D-6521)
+
+**Status: implementation draft, not verified by Rust or PostgreSQL.** Apply only to the supplied post-T899 base. Do not apply the old T906 patch as well. The supplied V3 patch actually passed `git apply --check` on this snapshot despite BRIEF.md saying it no longer applied; it was reused as the ahead-written starting point, not taken as proof of behavior. T899 is already present and is not modified here.
+
+## Changes and budget
+
+| Path | Added | Deleted | Scope |
+|---|---:|---:|---|
+| app/intake/src/conversation.rs | 59 | 18 | owned |
+| app/intake/src/replies.rs | 90 | 15 | owned |
+| app/ops/src/alerts.rs | 1 | 0 | owned |
+| tests/integration/tests/age_stop_races.rs | 868 | 0 | owned |
+| app/intake/CLAUDE.md | 1 | 0 | shared |
+| app/intake/NOTES.md | 2 | 0 | shared |
+| app/intake/src/api.rs | 2 | 2 | shared |
+| docs/architecture.md | 1 | 0 | shared |
+
+Four owned paths (cap four). Raw owned changes 1,051 lines; 659 test lines copied byte-identically from the supplied IMPL-V draft (independently checked). Conservative adjusted owned count **392 / 450**, even charging every other owned line including unchanged draft code. D-6239/D-6433 permit the copied lines exemption. Shared changes 8, total raw 1,059. Context-window percentage not measured; the original TESTS-1 and Grok draft, task graph, standalone decisions and spec/design source files are omitted, so can't tell their independent contents. No new production SQL or SQLx metadata; `models.rs`, T899's purge and all pre-existing tests are untouched. No new customer copy or live calls.
+
+## Implementation
+
+- `begin_job`: re-read with `models::lock_conversation` after the homeowner row lock; refuse a closed request before job creation or durable link writes.
+- Cancellation: deduplicate the stopped request's durable jobs from the sender-wide job set; read `jobs::current` on each of one initial attempt plus `JobStatus::ALL.len()` retries. Stop at final status or (on another request only) PaymentPending/Connected. An applied cancel calls `queue_line_close`. After exhaustion read once again, then use `ops::api::raise_alert_once` for a High `intake.age_stop_job_open`; failed raise is an error. The alert is in `PUSH_AT_ONCE` and API exports the constant.
+- `reply_in`: only non-HELP/non-opt-out `Entry::Carrier` with an observed open request takes the homeowner then request locks, before consent or dispatch. Both remain held through reply handling. `Entry::Chat` retains the existing row-lock path, without the new homeowner lock. Closed carrier requests: safety-only 911 match uses the first-text screen and first-text dispatch; explicit own-age takes the original request's stop after the non-clear screen; all remaining words try the existing check-in handler before dropping without consent/intake writes. Existing request/first-text processing otherwise stays in `dispatch_reply` and commits once.
+- Reused existing helpers: `models::conversation_state`, `lock_homeowner`, `lock_conversation`, `current`, `move_to`, `queue_line_close`, `raise_alert_once`, `screen`, `first_text`, `check_in_reply`, `stop_if_under_18`; no replacement consent/purge logic.
+
+## Tests and requirement mapping
+
+All 14 tests from the supplied IMPL-V draft are copied exactly (all previous assertions, fixtures and markers preserved). Six additional test functions cover the five D-6521 groups (DONE with and without a due check-in are separate).
+
+| Test (all names prefixed `td_int_65_`) | Requirements / ruling |
+|---|---|
+| a_close_then_the_stop_still_purges; the_stop_then_a_close_finds_it_closed | INT-038, PRIV-007/008, D-6047, D-6062; closer orders |
+| a_begin_job_waiting_on_the_stop_opens_no_job; a_split_request_waiting_on_the_stop_opens_no_job | INT-038, D-6062; no surviving job/link |
+| a_moved_on_cancel_is_read_again; a_quotes_ready_to_awaiting_confirm_cycle_is_cancelled_on_the_re_read | INT-038, CALL-009/010, D-6087/6090; real moved-on and cycle |
+| a_job_on_another_request_turned_paid_is_left | INT-038, D-6305 I06; observed transition wait and paid-stage exemption |
+| retries_run_out_the_stop_commits_with_one_alert; the_same_inbound_again_raises_no_second_alert | INT-038, D-6087/6090/6102; sequence-counted bounded attempts, purge and one alert |
+| a_job_final_at_the_last_retry_raises_none; a_job_payment_pending_on_another_request_at_the_last_retry_raises_none; a_job_payment_pending_on_the_stopped_request_at_the_last_retry_alerts | INT-038, D-6102; last read and exact exception |
+| the_alert_pushes_once | INT-038, D-6087; immediate push then record_push |
+| an_order_dispatch_reply_waiting_on_the_stop_queues_nothing | INT-038, D-6516/6521; original assertion unchanged |
+| first_carrier_text_waiting_on_stop_keeps_web_only_consent | INT-038, CON-005, D-6521; no SMS consent, no extra outbox or link; test-only conversion of initial consent fixture to web-only |
+| safety_text_waiting_on_stop_is_screened_as_first_text | INT-002/004/038, D-6521; 911 text survives, stopped request still purged |
+| safety_and_age_waiting_on_closer_purge_all_requests | INT-002/038, PRIV-007/008, D-6521; emergency first, age last, no open request, purge |
+| done_waiting_on_closer_is_recorded | JOB-015, D-6521; old connected job due, DONE transitions and audit |
+| done_without_due_check_in_is_dropped | JOB-015, INT-038, D-6521; snapshot of answers, outbox, consent and conversation count after closer; no check-in audit or job move |
+| chat_reply_does_not_wait_on_homeowner | D-6521, CON-005; verified-session and raw-name-question fixtures; real chat raw-reply entry completes while another session holds homeowner row lock. No sleeps, bounded timeout is the negative lock assertion (no wait expected). |
+
+All positive carrier race cases use two sessions plus `pg_locks` observer with the existing 10-second deadline. New check-in fixture uses a separate historical request so ordinary closer can close the current one without cancelling the connected check-in job. The test-only web consent/session setup writes directly to fixture tables; verify with the SQLx test database owner, not the app role. No test assertions were removed or relaxed.
+
+## Checks actually run
+
+- `git apply --check docs/handoff/drafts/IMPL-V/T906.patch.txt` on shipped base: PASS (contrary to the brief's claim about applicability).
+- `git diff --check`: PASS.
+- Fresh separate extraction of the original IMPL-W2 archive: `git apply --check T906.patch` and `git apply T906.patch`: PASS.
+- Count of TD-INT-65 test functions: 20; exact 659-line original test prefix comparison: PASS.
+- Rust compiler, Cargo, rustfmt and psql unavailable (`command -v` returned no paths). `cargo fmt --check`, clippy, SQLx prepare, compilation, PostgreSQL, smoke, prehandin, ally, coverage and both Opus review rounds **NOT RUN**. Formatting is manual and may need rustfmt. No claim of a green build.
+- No actual post-T899 red baseline available; historical S1 13/14 and N failures are package-reported, not newly reproduced. The new code targets the prior missing reply lock/recheck and deduplicates the durable links so the same job does not get two retry budgets. The stopped-request's legitimate existing durable links intentionally survive T899; no job/link should be created by the stale begin race. The older N results are not proof against this patch.
+
+## Predicted checks and overseer order
+
+Prediction only: 20/20 age_stop_races if the fixtures and implementation compile/run as intended; no claim of verified counts. In particular, exercise the web-only fixture with the test role and the raw chat fixture through the intended branch. The prior tests target one initial attempt + ALL.len() retries, not twice that count. Run `cargo fmt --all`, then `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test -p askhava-integration --test age_stop_races` (including baseline without T906 and repeated runs with 1 and 2 test threads). Check the original under_13_purge_sender (23 expected), under_13_purge (6), under_13_purge_complete (1), line_close_paths (10), intake lib and ops lib; applicable web_chat, check_in_replies, check_in_911, guarded_enqueue and routing suites, code-doc and architecture checks. Full smoke/prehandin/ally and privacy review remain mandatory. Do not mark done based on patch applicability.
+
+## Decision text to append to the real docs/decisions.md
+
+(Existing decision file omitted; do not create a replacement in the patch. Use runner-allocated number.)
+
+- **T906 implementation (D-6062, D-6087, D-6090, D-6102, D-6305, D-6521; INT-038, INT-002, CON-005, JOB-015):** A carrier reply that observed an open request serializes homeowner then request before any consent or dispatch work, excluding opt-out and HELP. A closed request routes a 911-only match as a first text, routes own-age to the stop on the original request after any required screen, and gives other words to check-in before dropping unmatched text. Chat already holds the request row and does not take this added reply lock. `begin_job` rechecks closed state under both locks. Cancel retries are one initial attempt plus `JobStatus::ALL.len()` retries; final status and paid-stage jobs on other requests are left, and a final read followed by a deduplicated High immediately pushed alert handles exhaustion. Reverse web lock order is the existing D-6062(H) Gate C issue; no global deadlock claim. TD-INT-65 retains its previous assertions and adds all D-6521 vectors. No change to T899, purge scope, consent policy, customer copy or SQL metadata.
+
+## Plan gaps / residual risk
+
+No new out-of-scope implementation path identified; the former replies.rs ownership PLAN GAP was resolved by D-6521. Can't tell the omitted source lines or original TESTS-1 results independently; no fabricated ownership, decision number or test result. The package omits docs/decisions.md so the decision text above must be appended by the overseer. D-6062(H) reverse web lock order remains explicitly logged, and the test and formatting limitations above are ordinary verification gaps, not a claimed plan gap. Privacy-sensitive code requires the planned two review rounds.
+
+---
+
+## T906.patch — complete unified diff
+

@@ -1,0 +1,48 @@
+# Checks and handoff
+
+**Status: patch prepared and statically checked; NOT a release approval.** Apply from the repository root after checking the current checkout against `59907eb` (the supplied package's stated screenshot baseline). The patch is a unified diff with `a/` and `b/` paths.
+
+## Change accounting
+
+| File | Added | Removed | Changed lines | Affected pages |
+|---|---:|---:|---:|---|
+| `app/site/static/site.css` | 68 | 11 | 79 | Shared base header/skip link on all normal template pages; public footer; English/Spanish home; request steps; quote page; three initial sign-in forms. |
+| `app/site/templates/request.html` | 2 | 0 | 2 | `/request`, all steps using the same template. |
+| `app/site/templates/es_home.html` | 13 | 5 | 18 | `/es`, both texting states, its footer. |
+| **Total** | **83** | **16** | **99** | Under the requested 400-line ceiling. |
+
+## Checks completed
+
+- Read both supplied V6 reference mockups and design/spec text, all screenshot first screens and full home/quote comparisons. Inspected actual templates and selectors; did not substitute mockup copy for production copy.
+- Generated diff directly against the input ZIP's original bytes. `git apply --reverse --check` succeeded against the patched files; `git apply --check` and forward apply also succeeded against a fresh extraction of the three original files, and the result matched all three patched files byte-for-byte.
+- Template source comparison: after stripping HTML tags and normalizing inter-tag whitespace, the text and Askama expressions are identical; ordered `href` values are identical. The request consent variables, language tags, 18+ line, form fields, CSRF, action, and branch expressions remain unchanged. This is a source-level guard, not a compiled rendered-byte proof.
+- Stylesheet: 48,339 bytes, 12,797 bytes gzip (Python gzip), below the V6 60KB / 25KB limits. No new image/font files, scripts, inline styles, JavaScript or network dependencies; Spanish reuses existing local photo paths. No tests modified. No Rust, catalog or messaging changes.
+- Reused design-token colors: ink, surface, existing focus and field-edge. No new colors. On the light surfaces the spec documents ink at 12.9:1 or better, soft ink 6.4:1 or better, evergreen 7:1 or better, white on evergreen 8.2:1. Existing focus rule stays intact; the skip link is a real href and stays in the tab order. These are token-level checks, not a computed per-element contrast scan.
+
+### Isolated Chromium fixture measurements (not live Rust/Askama render)
+
+Browser used actual patched stylesheet, supplied template snippets with fake values and existing fonts/photo bytes embedded **only in the test fixture**. File and HTTP navigation were blocked by the sandbox, so the fixture was loaded using `set_content`; no web requests or external dependencies were used. Not an axe scan. Header and home fixtures included an empty `.site-footer` to preserve the actual site/portal CSS distinction. Actual text branches, server banners, legal documents, and portal states are not all rendered by this fixture.
+
+| Home viewport | Closed header height | English non-texting button bottom | Spanish texting-state link/button bottom | Horizontal overflow |
+|---|---:|---:|---:|---|
+| 320×740 | 61 | 689 | 665 | No |
+| 390×844 | 61 | 729 | 669 | No |
+| 768×1024 | 77 | 1001 | 947 | No |
+| 1024×900 | 77 | 860 | 761 | No |
+| 1440×900 | 77 | 760 | 693 | No |
+
+All numbers are CSS px in that fixture. At these five sizes the skip link's initial top is -100px and pressing Tab focuses it and moves it to 8px. At 320, 390 and 768 the native menu opens without moving the three header controls, begins below its summary, and produces no horizontal overflow. English desktop photo top differs from the mockup's exact location (189px in the 1440 fixture vs the reference's 149px); both photo and action fit the 900px screen. No pixel-match claim.
+
+Request fixture used the package's actual English and Spanish consent strings (substituted fake brand/domain), AI notice and message field. At 900px height, measured the textarea and Send button for plain consent, safety-call consent, and plain consent with banner, **separately**. Both controls are entirely within or entirely below the first screen at the tested sizes, no horizontal overflow. At 1024/1280, the textarea bottom was 742px plain, 826px safety-call, 787px with banner. At 768, the Send bottom was 822/894/895px respectively. At 320/390, both controls fall wholly below the fold; consent remains visible in normal flow without clipping. Safety-call plus banner together, post-error and later chat steps remain unverified. Fixture dimensions and browser version may differ from the served test environment.
+
+## Blockers and release gates
+
+The package does not include a root Cargo workspace manifest, Playwright project dependencies, the `tests/e2e/webserver` module imported by the accessibility fixtures, a running app, or an authenticated fake-data business session. I therefore could not execute the actual Rust/Askama build, the supplied a11y suite or axe-core. No claim of full WCAG 2.2 AA, 44px coverage across every existing control, or zero axe violations is made. Some existing inline links and other uncaptured controls may require additional work. No post-patch live screenshots or visual regression verdict for every page. The shared footer remains an inset band, not full-bleed. The English texting branch still displays its existing text-only request box by design; no unauthorized behavior/copy change made. Business demo1/2 are 401 responses, not reviewable business pages.
+
+Before Thursday sandbox sign-off, apply the patch to the complete repo and:
+
+1. `git apply --check UI-PATCH.diff` then `git apply UI-PATCH.diff` from repo root (adjust path to where you saved the patch). Run the repo's usual Rust build, formatting and tests, including copy/AI-smell and link/data checks. Do not weaken or skip any failing test.
+2. Run the full existing accessibility suite with the repo's own seeded webserver and axe-core at all supported sizes. Include `header_nav`, `request_first_screen`, `axe_all_pages`, `page_structure`, `targets_contrast`, `reflow_spacing`, `forced_colors`, `design_tokens`, `statement`, `polish_screens`, and J1/J2/J3 keyboard journeys. Any axe violation fails the build; verify 44px phone touch targets, contrast, keyboard focus, skip activation, reduced motion, forced colors, 400% zoom and reflow. Check both language branches, all consent states, banner plus safety-call together, failed submissions and quote error/update states.
+3. Capture new fake-data screenshots at 320, 390, 768, 1024 and 1440. Include authenticated business pages rather than 401 substitutes, home with texting both on and off, Spanish home, full quote cards and fallback quotes. Compare against V6 and verify all copy, links, fee values and consent lines. Only then sign off or revise the patch within scope.
+
+Out-of-scope items are explicitly recorded in UI-REVIEW.md. Do not treat them as implementation instructions until the owner authorizes those changes.

@@ -1,0 +1,11 @@
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -718,6 +718,8 @@
+ 
+       - name: Branch coverage (cargo llvm-cov on the pinned nightly)
+         if: steps.changes.outputs.rust == 'true'
++        env:
++          RUST_TEST_THREADS: "8"  # Trial only: keep only if paired full-coverage runs prove faster.
+         run: |
+           # The two trybuild drivers are left out: their .stderr files are tied to the stable rustc (D-488).
+           time cargo "+$NIGHTLY" llvm-cov --workspace --locked --branch --json --summary-only \

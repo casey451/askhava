@@ -319,7 +319,9 @@ async fn shown(
     };
     let parts = PageParts {
         card: card.card,
-        answers: Vec::new(),
+        answers: crate::job_answers::pairs(db, job)
+            .await
+            .map_err(|_| "job answers")?,
         later: Vec::new(),
     };
     let page = job_page(db, (job, business), &parts).await;

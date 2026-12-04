@@ -1,0 +1,34 @@
+# IMPL-E part 1: implementation patches for four stage-6 owner-portal tasks (Laftly)
+
+Read this whole file first and follow it exactly. Same job and output format as your IMPL-A to IMPL-D packages (their notes are in `repo/docs/handoff/drafts/IMPL-A/` to `IMPL-D/`).
+
+## Background
+
+Laftly is a Rust home-services introduction service (Axum, Askama, SQLx **0.9**, PostgreSQL 16) built by AI workers from a locked plan. All data is fake. Each task's full instructions are its prompt `repo/kit/prompts/T###.md` (goal, owned files, acceptance, budget, cited spec lines); its acceptance names its ahead-written test drafts under `repo/docs/handoff/drafts/`.
+
+`repo/` is main `2518935` plus plan PR #1705 (D-6390, your PLAN-OWNER-2 package applied, with Fable's Q1-Q3 rulings). Write your patches against this `repo/`.
+
+Lessons so far: `PgAdvisoryLockGuard` does not deref to a connection (use `guard.as_mut()`); clippy rejects `Result<_, ()>` (`result_unit_err`) and nested `if let` (`collapsible_if`); write decision numbers as `D-XXXX`; a crate is entered only through its `api.rs`.
+
+## Tasks (this part)
+
+- **T982** owner CSV: fresh factor before export (O01), budget 600 lines.
+- **T983** owner refund: release the factor-gate connection (O03), 600. Money: keep every refund guard.
+- **T985** AI readiness: reject future commercial-terms evidence (O05, Q2 A), 600. Its dependency T236 (AI-call budgets) is not merged; keep your patch independent of it.
+- **T987** owner digest: acknowledge only on a real same-origin page open (O07, Q3 A), harness, 600.
+
+T984, T986, T988 and T989 wait for unmerged dependencies (T797, T740, T949, T981); they are a later part. Do not write them.
+
+## Your job
+
+For each task, one unified diff against `repo/` (`T###.patch`) that copies its ahead-written tests to the owned test paths (unchanged, or corrected only toward the spec, saying where and why) and writes the code so those tests and the acceptance pass. Touch only the task's `owns` plus the shared paths its prompt allows; append one `docs/decisions.md` entry per patch numbered `D-XXXX`. Functions under 50 lines, no `unsafe`, no `#[allow]` without a reason, no TODOs or commented-out code, clippy-clean (`-D warnings`), rustfmt formatting. Requirement IDs in `///` or `//!` comments on rule code (`repo/docs/code-docs.md`). Fake data only.
+
+If a test can't pass without a file outside `owns`, or two cited lines contradict, stop that task and write `PLAN GAP: <file:line> <owner or contradiction> <smallest plan change>` in the notes instead of a workaround.
+
+## Output
+
+One zip with the four `T###.patch` files and `NOTES.md`: per task the files changed, changed-line count against its budget (ahead-written test lines excluded, D-6239), which checks you really ran and their results ("not run" is fine; the overseer runs everything against PostgreSQL), predicted results, and any PLAN GAP. Check each patch with `git apply --check` against `repo/`. If a test file's added lines contain `@pytest` or similar, also include the full post-patch file.
+
+## Rules
+
+Use only the package; say "can't tell" instead of guessing; never weaken a test or narrow a privacy, money or consent proof; never print or invent secrets; no real names, phones, addresses or emails (example.com, 555-01xx numbers).

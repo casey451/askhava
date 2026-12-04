@@ -1,0 +1,68 @@
+# TESTS-QJCL — regression test handoff
+
+**Status: draft, not executed.** Source: the supplied TESTS-QJCL.zip and its CR-QJCL findings only. No independent main checkout or production source edits. Five new Rust test targets, 21 authored executable tests (20 SQLx database tests, one pure test); 10 predicted red and 11 predicted green, conditional on fixture setup and compilation. The missing production live-source seam prevents Q01's end-to-end vector from being an executable red test. Do not interpret the direct lookup pins as proof of production wiring.
+
+## Findings verdicts
+
+| Finding | Static verdict and supporting lines | Policy / remediation boundary |
+|---|---|---|
+| Q01 | **Confirmed statically.** `app/picks/src/confirm.rs:124–155` contains the lookup and Unknown fallback. Application-source search found its declaration and re-export but no production invocation. `app/picks/src/service.rs:144–165,554–620,826–850,985–1010` shows text/page/tier paths and commit without a live-source argument; backup selection is in `app/picks/src/confirm_reminders.rs` and the pick service. | PICK-020 (`docs/spec/quotes-pick.md:24`), LIC-007/008 (`docs/spec/licensing.md:11–13`), D-056 require a live lookup at pick, not at Confirm. Unknown with fresh Active allows; otherwise waits. The exact persisted waiting-state representation and how a backup waits need the remediation task's ruling. No external I/O under job locks. |
+| Q02 | **Confirmed statically.** `app/quotes/src/quote_rules.rs:34–81` uses catalog and historical card flag; `app/quotes/src/intake.rs:647–673` uses the card/window/edit gates. `app/portals/src/confirm_moves.rs:75–107` uses category ROC requirement and a stored number check. `app/licensing/src/rules.rs:120–151` and `app/licensing/src/pest_report.rs:55–85` show the missing current eligibility and pest pause. `app/licensing/src/service.rs:291–325` checks whether any class is Active, not actual job coverage. | LIC-012, LIC-043, LIC-047 and PICK-020. Revalidate the actual job and holder, not the old card. A genuine surviving class must still work. Do not equate missing ROC requirement with eligibility. |
+| Q03 | **Confirmed behavior statically; fix requires explicit policy reconciliation.** `app/licensing/src/rules.rs:96–108` grants HandymanCard for the matched eligible holder; `docs/catalog/categories.yaml:74–92` allows drain clearing; `app/portals/src/confirm_moves.rs:75–107` rejects absent ROC for a ROC-category job. | `docs/decisions.md:2582` is **D-4897**, not D-5017. D-4897 explicitly chose category-level ROC classification; **D-5017 is at line 2613** and sets unavailable license-end/bond fields to None. Neither explicitly resolves the lawful handyman exception. LIC-019/025/030/031 (`docs/spec/licensing.md:23,29,34–35`) require the under-$1,000 certified minor-work path. Record the policy amendment; do not bypass the ROC gate wholesale. |
+| Q04 | **Confirmed statically.** `app/quotes/src/models.rs:356–373,470–485` persists shown numbers, `app/portals/src/quote_page.rs:113–138` uses them, and `app/quotes/src/api.rs:195–205,544–570` computes a receipt number from raw arrival/UUID order. | PICK-008 and PICK-042, D-2632/D-3075. Preserve selected business, price and original; never renumber accepted quotes. |
+| Q05 | **Confirmed statically.** `app/quotes/src/quote_facts.rs:81–99` reads structured answers; `app/quotes/src/api.rs:544–570`, `app/portals/src/quote_page.rs:148–172`, `app/intake/src/accepted_quote.rs:79–97` omit them from receipt read models. | PICK-042 (`docs/spec/quotes-pick.md:46`) and PICK-040. Preserve selected facts, visit part and original in page and email; reuse existing localized card words unless the copy owner chooses otherwise. Do not expose another business's quote or homeowner contact. |
+
+## Test matrix
+
+Paths: I = `repo/tests/integration/tests/`, S = `repo/app/server/tests/`. RED/GREEN are predictions, not observations. Each SQLx test uses an isolated migrated database. For controls, a fixture assertion failing before the intended assertion is a setup failure, not evidence for the finding.
+
+| Finding | Test fn | Requirement or vector | Path driven | Expected | Notes |
+|---|---|---|---|---|---|
+| Q01 | `q01_live_inactive_overrides_daily_active` | Fresh daily Active does not override live Inactive | I `qjcl_q01_live_lookup.rs`; public `check_at_pick` with counting fake | GREEN | Direct pin, not production caller. |
+| Q01 | `q01_live_active_allows_pick` | Active control; exactly one lookup | Same | GREEN | Direct pin. |
+| Q01 | `q01_unknown_with_fresh_daily_active_allows_pick` | Unknown + fresh Active | Same | GREEN | Real stored daily result; exactly one lookup. |
+| Q01 | `q01_unknown_without_daily_active_waits` | Unknown + no fresh result | Same | GREEN | No stored check; one lookup, Waits. |
+| Q01 | `q01_page_pick_live_gate` (draft vector) | Inactive, Active, Unknown fresh/no fresh | Verified page `/q/{token}/pick`, `/code` | BLOCKED | `PickCodeKeys` and page pick service have no live source seam. See staged instructions in file. |
+| Q01 | `q01_page_tier_pick_live_gate` (draft vector) | Same matrix for chosen package | Tier page pick via verified code | BLOCKED | Same missing seam; use package harness in `tier_pick_pages.rs`. |
+| Q01 | `q01_text_pick_live_gate` (draft vector) | Terms first; repeat executes same live gate | `answer_text_pick` | BLOCKED | No fake source injected on real text path. |
+| Q01 | `q01_backup_promotion_live_gate` (draft vector) | Initial pick Active, backup result switched before promotion | `choose_backup`, `bind_backup`, `lapse` | BLOCKED | No injectable source in backup promotion. Assert per-business deltas, not whole-job counts. |
+| Q02 | `q02_paused_pest_cannot_submit` | Real pest report after card; quote/facts not saved | S `qjcl_q02_current_eligibility.rs`; `quote_rules`, `parse_quote`, `submit_quote_with_facts` | RED | Positive submit before report. This is the service path used by action link route, not an HTTP quote-post test. |
+| Q02 | `q02_paused_pest_cannot_confirm` | Pre-existing picked quote; report, no charge or acceptance | Signed-in served Confirm POST with counting Stripe | RED | Account stays Active; no acceptance row expected. |
+| Q02 | `q02_unpaused_pest_can_confirm` | Qualifying pest control | Same | GREEN | Uses one-time termites type (wood-destroying attestation); firm quote. |
+| Q02 | `q02_removed_roc_class_cannot_submit` | Remove R-39, retain R-37 Active; HVAC rejected, plumbing still eligible | Real ROC list and quote submission service | RED | Valid HVAC control before removal; remaining plumbing control. |
+| Q02 | `q02_removed_roc_class_cannot_confirm` | Active check for wrong class cannot Confirm | Signed-in served Confirm | RED | Verify actual retained class and Active account before press. |
+| Q02 | `q02_covered_roc_class_can_confirm` | Valid current ROC class | Same | GREEN | Paid control. |
+| Q03 | `q03_matched_handyman_can_confirm_small_drain_job` | Actual city-list match, no ROC number, certified $250 | S `qjcl_q03_handyman_confirm.rs`; served Confirm | RED | Launch-window $0 control: expect confirmed and Connected, not a Stripe charge. Requires D-4897 policy reconciliation. |
+| Q03 | `q03_handyman_limit_is_exclusive` | $1,000 refused, $999.99 allowed | Real quote service | GREEN | Quote rules from persisted card. |
+| Q03 | `q03_handyman_requires_certification` | Missing checkbox refused, certified quote accepted | Real quote service | GREEN | Pre-submission guard. |
+| Q03 | `q03_unmatched_city_and_prohibited_requests_are_not_handyman_cards` | Unmatched city, gas, permit denied; allowed small work accepted | Public `eligibility_for_request` | GREEN | Pure existing eligibility pin, not a served route. Gas/permit candidate names from catalog. |
+| Q03 | `q03_city_match_lost_before_confirm_refuses` | Lose city match after card/pick | Real later city list and served Confirm | GREEN | Main refuses absent ROC anyway; after fix must still refuse for actual city standing. |
+| Q03 | Missing certification at Confirm (forged/stale old quote) | Confirm must not treat absent lawful eligibility as valid | Served Confirm | BLOCKED | Existing form already refuses unchecked quote, and no explicit certification persistence reader is exposed. Do not forge the quote; task must define durable proof. |
+| Q04 | `q04_tied_quotes_keep_shown_order` | B submitted first, UUID A < B, timestamps equal; page #1 B | I `qjcl_q04_receipt_number.rs`; real quote writes, `shown_numbers`, GET `/q/{token}` | GREEN | Deliberately no DB update of numbers. |
+| Q04 | `q04_tied_receipt_page_uses_shown_number` | After B's selection, page receipt #1, B price/words | Page-pick service, real settlement, GET receipt | RED | Slice accepted section so unselected cards elsewhere do not cause false failures. |
+| Q04 | `q04_tied_receipt_email_uses_shown_number` | Same selected #1 in both MIME bodies | Real queued `run_accepted_quote`, twice | RED | Idempotency and binding checks. |
+| Q05 | `q05_page_retains_selected_structured_facts` | Selected trip fee, parts, permit, price change, visit part, Spanish | I `qjcl_q05_receipt_facts.rs`; quote/facts store, settlement, GET accepted section | RED | Contrasting unselected facts/price/words/visit; receipt scoped. |
+| Q05 | `q05_english_email_retains_selected_structured_facts` | Six facts in English HTML and plain | Actual accepted-quote worker | RED | Type, amount, date, words, privacy and idempotency pins. |
+| Q05 | `q05_spanish_email_retains_selected_structured_facts` | Same facts in Spanish HTML and plain | Actual accepted-quote worker | RED | Existing Spanish card copy is proposed, not a new copy requirement. |
+
+## Implementation and run notes
+
+- Existing fixtures used: `confirm_window.rs`, `confirm_press_moves.rs`, `pest_license_report.rs`, `holder_read.rs`, `accepted_quote_email.rs`, `quote_facts_store.rs`. The served Confirm tests independently carry the route fixture, consistent with the server-test module boundary; they use only module APIs, no raw cross-schema SQL. They use fake Stripe and existing signin/CSRF route setup. They do not run a real vendor call. Quote submission vectors exercise the exact service invoked in `app/server/src/action_links.rs:1431–1467` (`read_form` → rules → checked form → submit with facts) but not its action-link auth/admission layer. The fix worker must add a served action-link test if the eligibility gate lives solely at that boundary. Test helper functions are test-local only.
+- Q04/Q05 intentionally settle via the existing T388 no-fee clearing, not served Confirm, to isolate receipt defects. Fixture credentials are Active ROC; the fix worker must supply an Active fake source after Q01 wires the production lookup, and preserve these controls when merging. Q02/Q03 intentionally create valid picks before removing eligibility; a newly enforced live pick gate also needs a fake source in these fixtures. Do not alter the intended assertions to work around the gate.
+- Q05 exact fact line assertions reuse `app/quotes/src/quote_card.rs:418–438,480–577`; PICK-042 requires information, not exact labels. Copy or markup can be changed with documented approval; retain all chosen values, including visit part, in the accepted section and both email languages. Current page receipt remains English (`quote_page.rs:148`).
+- Q03: certification input currently affects parsing; it is not a durable accepted quote certification field in `models.rs:356–373`. Do not create a broad “no ROC number is OK” rule. Clarify durable lawful mode and how to recheck city standing and the quoted full-job amount. The test is red by design on unchanged category-based Confirm.
+- Q01: there is no fake source slot in current production entry points. No fake production API was invented, no `#[ignore]` was used, and direct helper green tests are explicitly separate from the blocked integration vectors. For the missing seam, wire the common production orchestrator and run each blocked matrix independently with fake live outcomes. Do not call `check_at_pick` in the test before the production pick. Add paused account and revalidation/race coverage once actual locking design exists; no new race timing test has been invented.
+- Validation performed: source inspection, comparison against existing fixtures and public signatures, file inventory, and literal SQL scan. All generated SQL uses literals or existing query helpers; no dynamically built SQL or `AssertSqlSafe`. No production files changed and no existing owned test files edited. Rust toolchain (`cargo`, `rustc`, `rustfmt`) and PostgreSQL runner were not available, so neither compilation, formatting verification nor test execution was performed. Files are drafts, not proven compile-ready. Some generated lines need rustfmt. No genuine red/green results are available.
+
+## Suggested execution (repository root, normal SQLx test DB configuration)
+
+```sh
+cargo fmt --all -- --check
+cargo test -p askhava-integration --test qjcl_q01_live_lookup
+cargo test -p askhava-server --test qjcl_q02_current_eligibility
+cargo test -p askhava-server --test qjcl_q03_handyman_confirm
+cargo test -p askhava-integration --test qjcl_q04_receipt_number
+cargo test -p askhava-integration --test qjcl_q05_receipt_facts
+```
+
+Run against unchanged main first and capture the failing assertion lines. Distinguish compile/fixture errors from true regression failures. After remediation, rerun each target and its related existing harness. Q01 blocked vectors are not included in the executable count; finish them only when the seam and waiting semantics have been agreed.

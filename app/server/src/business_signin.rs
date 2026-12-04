@@ -12,8 +12,9 @@
 //! `RouterParts::with_sign_in`.
 //!
 //! [`SignInMailer`] is the composition's `SignInMail`: an address is looked up only through the
-//! vault's blind index (`privacy::api::mailboxes_of`) and `businesses::api::businesses_of_mailbox`;
-//! the link's address is opened with `read_business_mailbox` under `BusinessPurpose::SignInLink`
+//! vault's blind index (`privacy::api::mailboxes_of`) and `businesses::api::businesses_of_mailbox`,
+//! which leaves out a business that left, so a mailbox shared with a staying business still finds
+//! that one only (BIZ-051, C06, T931); the link's address is opened with `read_business_mailbox` under `BusinessPurpose::SignInLink`
 //! on the bare connection (D-3262) and the link goes through `messaging`'s [`SignInLinkSender`],
 //! never logged and never stored (SEC-026). The sender is built from `crate::email_provider`'s
 //! one Resend client and shared daily limit (T469, SEC-025, OPS-038, D-3750); with no vault or no

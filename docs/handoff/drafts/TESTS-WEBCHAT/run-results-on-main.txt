@@ -1,0 +1,96 @@
+TESTS-WEBCHAT run on main 3cb8aef by the overseer, Dec 1 2026 about 22:47Z (local PostgreSQL 16; cargo test -p askhava-integration --test webchat_w0N_* --no-fail-fast -- --test-threads=2). All eight files compile unchanged.
+Result: 17 green controls, 19 red; exactly ChatGPT's predicted matrix. Every red fails on its safe-behaviour assertion (no setup panic):
+     Running tests/webchat_w01_identity_race.rs 
+test w01_check_paused_then_other_send ... FAILED
+test w01_independent_sessions ... ok
+test w01_send_paused_then_check ... FAILED
+test w01_same_number_resend ... ok
+test result: FAILED. 2 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.10s
+     Running tests/webchat_w02_try_reservation.rs 
+test w02_parallel_last_try ... FAILED
+test w02_correct_final_and_replay ... ok
+test w02_provider_error_consumes_try ... FAILED
+test w02_right_first_wrong_second ... FAILED
+test w02_wrong_first_right_second ... FAILED
+test w02_serial_cap ... ok
+test result: FAILED. 2 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.24s
+     Running tests/webchat_w03_challenge_lifecycle.rs 
+test w03_expired_check_never_reaches_provider ... FAILED
+test w03_failed_send_never_reaches_provider ... FAILED
+test w03_live_resend_does_not_extend_lifetime ... FAILED
+test w03_live_resend_keeps_budget ... ok
+test w03_new_generation_after_expiry ... FAILED
+test result: FAILED. 1 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.34s
+     Running tests/webchat_w04_bearer_binding.rs 
+test w04_other_browser_cannot_opt_out ... FAILED
+test w04_same_browser_control ... ok
+test w04_wrong_cookie_proof_control ... ok
+test w04_unknown_bearer_control ... ok
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.79s
+     Running tests/webchat_w05_admission.rs 
+test w05_get_does_not_create_session ... ok
+test w05_new_session_ip_allowance ... FAILED
+test w05_repeated_turn_allowance ... FAILED
+test w05_small_chat_control ... ok
+test result: FAILED. 2 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.19s
+     Running tests/webchat_w06_field_limits.rs 
+test w06_ascii_one_over ... FAILED
+test w06_ascii_boundary ... ok
+test w06_large_below_body_cap ... FAILED
+test w06_transcript_output_bounded ... ok
+test w06_unicode_one_over ... FAILED
+test w06_unicode_boundary ... ok
+test result: FAILED. 3 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.24s
+     Running tests/webchat_w07_source_code.rs 
+test w07_contact_shaped_g ... FAILED
+test w07_missing_code_control ... ok
+test w07_unknown_opaque_g ... FAILED
+test w07_reserved_text_control ... ok
+test result: FAILED. 2 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.99s
+     Running tests/webchat_w08_carrier_provenance.rs 
+test w08_existing_inbox_id_not_carrier_proof ... FAILED
+test w08_carrier_service_control ... ok
+test w08_fresh_browser_id_control ... ok
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.51s
+
+Red assertion sites:
+tests/integration/tests/webchat_w01_identity_race.rs:97:5:
+tests/integration/tests/webchat_w01_identity_race.rs:97:5:
+tests/integration/tests/webchat_w02_try_reservation.rs:126:5:
+assertion `left == right` failed
+  left: 6
+tests/integration/tests/webchat_w02_try_reservation.rs:138:5:
+assertion `left == right` failed
+  left: 4
+tests/integration/tests/webchat_w02_try_reservation.rs:160:5:
+assertion `left == right` failed
+  left: 6
+tests/integration/tests/webchat_w02_try_reservation.rs:160:5:
+assertion `left == right` failed
+  left: 6
+tests/integration/tests/webchat_w03_challenge_lifecycle.rs:68:9:
+assertion `left == right` failed: unexpected effect
+  left: 1
+tests/integration/tests/webchat_w03_challenge_lifecycle.rs:68:9:
+assertion `left == right` failed: unexpected effect
+  left: 1
+tests/integration/tests/webchat_w03_challenge_lifecycle.rs:68:9:
+assertion `left == right` failed: unexpected effect
+  left: 1
+tests/integration/tests/webchat_w03_challenge_lifecycle.rs:114:5:
+assertion failed: matches!(got, Ok(Checked::Verified(..)))
+tests/integration/tests/webchat_w04_bearer_binding.rs:147:5:
+tests/integration/tests/webchat_w05_admission.rs:144:5:
+assertion `left == right` failed
+  left: 11
+tests/integration/tests/webchat_w05_admission.rs:155:5:
+assertion `left == right` failed
+  left: 11
+tests/integration/tests/webchat_w06_field_limits.rs:134:5:
+tests/integration/tests/webchat_w06_field_limits.rs:134:5:
+tests/integration/tests/webchat_w06_field_limits.rs:134:5:
+tests/integration/tests/webchat_w07_source_code.rs:118:5:
+tests/integration/tests/webchat_w07_source_code.rs:118:5:
+tests/integration/tests/webchat_w08_carrier_provenance.rs:271:5:
+assertion `left == right` failed: browser acquired carrier-only effects
+  left: (1, 1, 1)

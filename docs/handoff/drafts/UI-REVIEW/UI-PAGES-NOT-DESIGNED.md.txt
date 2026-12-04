@@ -1,0 +1,19 @@
+# Pages without dedicated V6 mockups
+
+The only supplied V6 mockups cover English home at 1440/390 and a quote page at 390. DESIGN_SPEC §8 sets a surface policy for all other pages. The following are not pixel-matched to a reference.
+
+| Surface | Minimal consistent treatment | Status |
+|---|---|---|
+| How it works, coverage, services | Canvas, readable text, ruled steps/categories, shared nav/footer; no new decoration. | Shared styling applied; services not captured. |
+| Business and Spanish business | Canvas and existing fee/sample paper cards, one clear action, existing copy. | Shared styling applied; Spanish business not captured. |
+| Help, business help, accessibility, data pages, ROC complaint, not-found | Canvas; existing paper forms, fact rows, and red-bordered emergency note where present. | Shared styling applied for base-layout users; only Help captured. |
+| Terms, privacy, SMS terms | Reading column on canvas; draft/version and all legal text visible. | Shared styling applied; SMS terms not captured. |
+| Request and subsequent web-chat states | Existing paper form, grouped readable consent above it, existing chat colors and errors. | Group/style applied; later steps not captured. |
+| Spanish home and Spanish how-it-works | Existing copy, Spanish lang, shared V6 layout. Spanish home reuses current hero photo and CTA href. | Spanish home patched; Spanish how-it-works not captured. |
+| Business/homeowner/owner sign-in and other code screens | Simple paper card, visible labels, sensible field widths, focus rings; no photo. | Three initial sign-ins patched. Other code screens retain their existing styling. |
+| Authenticated business/owner/homeowner portal pages, payment, pick, feedback, action and settings screens | No photo or night band, existing cards/forms/tables, scrollable labelled table regions. | Shared header where base layout is used; no specific page changes. Cannot assess authenticated screens from 401 screenshots. |
+| Quote desktop / quote variations | V6 written two-column placement, current cards and disclosure, current controls; don't synthesize missing metadata. | Common quote spacing applied; no dedicated desktop mockup. |
+| Bare 401 responses | Propose a base-compatible error template or a shared stylesheet/header with the existing sign-in text and href. | Out of scope: raw HTML response in Rust, cannot style via current shared CSS when it is not loaded. |
+| Email/SMS | Existing email template and text-only messaging, per §8; no extra fonts/photos. | Not captured, not changed. |
+
+Do not infer that uncaptured or authentication-gated pages have passed review. Their actual state must be assessed in the fake-data sandbox before sign-off.

@@ -1,0 +1,137 @@
+# T874 / IMPL-V2 — branch-coverage test handoff
+
+**Status: candidate tests; not compiled or executed.** Input head as identified by BRIEF.md: `38811356` (main `90ceb774`). The brief reports approximately 74% branch coverage versus the 84.0% floor for `app/intake/src/conversation.rs`. I did not measure either number. Do not lower the floor or treat this package as a green gate.
+
+## Scope and coverage evidence
+
+Only `tests/integration/tests/web_last_question.rs` is changed. The original 545 lines are preserved byte-for-byte; 356 lines are appended (11 tests plus fixture helpers). No production code, migration, template, authorization rule, existing assertion, or coverage threshold is changed. All new SQL is runtime SQL, not `query!`; dynamically constructed DDL is explicitly `AssertSqlSafe` and uses fixed, test-owned identifiers, not user data.
+
+The following inventory uses branch-head `conversation.rs` line numbers. `Existing` denotes source-based reachability, not a measured coverage trace. `New` means intended coverage by the appended test; exact LLVM instrumentation and success are unverified. Some surrounding paths were moved unchanged into generic helpers; I include them for completeness. The reviewer mentions `authorize_page`, but this snapshot has the equivalent inline check at 361–371, with `page_reply` in `handlers.rs:483`. It has no `authorize_page` function in `conversation.rs`.
+
+### Existing test names (abbreviations used below)
+
+- **W-teen**: `web_last_question::teen_stop_closes_without_text_or_purge`
+- **W-child**: `web_last_question::child_stop_purges_on_verified_page`
+- **W-deny**: `web_last_question::child_stop_refuses_wrong_session_or_contact`
+- **W-wrong**: `web_last_question::wrong_session_leaves_question_due`
+- **W-once**: `web_last_question::last_question_waits_for_area_and_is_once`
+- **W-reask**: `web_last_question::name_address_reask_writes_each_marker`
+- **W-race**: `web_last_question::concurrent_final_question_has_one_winner`
+- **S-age**: `app/intake/src/tests/conversation.rs::td_int_20_an_under_18_sender_gets_one_reply_and_the_request_closes`
+- **S-job**: same file, `td_int_20_the_stop_cancels_the_job_and_frees_the_trade`
+- **S-ask**: same file, `td_int_11_the_name_and_address_question_and_its_vault_answer`
+- **S-reask**: same file, `td_int_11_a_re_ask_sends_again`
+- **G-sms**: `guarded_enqueue::an_sms_requests_texts_reach_the_outbox`
+- **G-deny**: `guarded_enqueue::a_request_with_no_record_is_refused_with_nothing_kept`
+- **G-web**: `guarded_enqueue::the_chat_exemption_keeps_the_old_chat_texts`
+- **P-fail**: `under_13_purge::td_int_20_a_failing_purge_keeps_nothing`; `under_13_purge_job_data::td_int_44_a_failing_purge_keeps_nothing`
+
+### Branch-by-branch table: age stop
+
+| Line | Decision / fallible boundary | Existing successful/true side | Existing other side | New coverage / remaining gap |
+|---|---|---|---|---|
+| 304–311, 326–333 | SMS / page wrapper and returned result | G-sms / W-teen | G-deny / W-deny | text_sink_failure_rolls_back_stop_and_reask; direct_reask_and_stop_early_returns |
+| 353–355 | `age_stop`: Some vs None | W-teen, W-child, S-age | W-teen, S-age (18, other person's age) | Already both |
+| 356 | `conversation_state` read `?` | W-child, S-age | Not identified | stop_read_faults_are_atomic: hidden closed_at |
+| 356–358 | found vs missing request | W-child, S-age | Not identified | direct_reask_and_stop_early_returns: missing UUID |
+| 359 | begin transaction `?` | W-child, S-age | Not identified | Not targeted: failure at this exact boundary between successful state read and BEGIN needs connection/protocol fault injection |
+| 360 | homeowner lock `?` | W-child, S-age | Not identified | stop_read_faults_are_atomic: hidden homeowner.id |
+| 361 | `page`: Some / None | W-child | G-sms, G-deny, G-web | Already both |
+| 363–368 | initial `page_reply` authorization `?` | W-child | W-deny (wrong session) | direct_reask_and_stop_early_returns (nonexistent session); stop_read_faults_are_atomic (SQL error) |
+| 369 | recipient query `?` | W-child | Not identified | stop_read_faults_are_atomic: hidden contact_id |
+| 369–371 | contact differs / matches | W-deny, W-wrong (differs) | W-child (matches) | Already both. No removal of the check. |
+| 373 | request_jobs read `?` | W-child, S-job | Not identified | stop_read_faults_are_atomic: hidden choice |
+| 374 | close_request write `?` | W-child, S-age | Not identified | stop_write_faults_are_atomic: failing conversation update |
+| 374–376 | close applied / already closed | W-child | S-age (repeat) | direct_reask_and_stop_early_returns adds page repeat |
+| 377 | loop job / no job / loop exit | W-child, S-job | S-age (no job) | direct_reask_and_stop_early_returns adds no-job page stop |
+| 378 | cancel_job `?` | W-child, S-job | Not identified | stop_read_faults_are_atomic, stop_write_faults_are_atomic |
+| 380 | `keep(age_reply(...))?`: kept or propagated error | W-child, G-sms, G-deny | No public failing-delivery test identified | text_sink_failure_rolls_back_stop_and_reask; age_page_delivery_failure_rolls_back |
+| 381–383 | under 13 / 13–17 | W-child, G-deny | W-teen, G-sms | Already both |
+| 382 | purge_child `?` | W-child, G-deny | P-fail | Existing coverage (SMS); no extra purge seam introduced |
+| 384 | audit_stop `?` | W-child | Not identified | stop_write_faults_are_atomic: conditional stop-audit trigger |
+| 385 | commit `?` | W-child, S-age | Not identified | stop_write_faults_are_atomic: deferred constraint trigger |
+| 399–400 | embedded age template render `?` | W-child, G-sms | Not identified | Not targeted; fixed template ID and no user replacements, registry error requires broken embedded resources |
+| 402–407 | sink deliver result | W-child, G-sms | G-deny (consent refusal) | text_sink_failure_rolls_back_stop_and_reask; age_page_delivery_failure_rolls_back |
+| 419–422 | audit success `.map` / audit failure `.map_err` | W-child | Not identified | stop_write_faults_are_atomic |
+| 427 | `page_kept`: map Some / propagate error | W-child | Not identified | age_page_delivery_failure_rolls_back uses transactional column rename after initial authorization |
+| 442–445 | SMS keep match: Ok / NoConsent / other Err | G-sms | G-deny; direct unit tests below | text_sink_failure_rolls_back_stop_and_reask exercises other Err through public API |
+
+Existing direct unit tests for 442–445: `d_5982_a_queued_age_stop_text_passes_through`, `d_5982_a_refused_age_stop_text_is_none`, `d_5982_a_database_error_still_rolls_the_stop_back`, `d_5982_an_outbox_error_is_not_a_refusal_and_still_rolls_the_stop_back` (all in `app/intake/src/tests/conversation.rs`). These helpers predate the generic refactor, but are included because their results are now passed through `Keep`.
+
+### Reviewer-requested cancel_job (unchanged body, new generic call sites)
+
+| Line | Decision | Existing normal side | Existing other side | New test |
+|---|---|---|---|---|
+| 505 | current read `?` | W-child, S-job | Not identified | stop_read_faults_are_atomic: hidden jobs.job.status |
+| 506 | nonfinal / final | W-child, S-job | Not identified | stop_keeps_final_job: public jobs API precondition; version and line task count unchanged |
+| 507–509 | move_to `?` | W-child, S-job | Not identified | stop_write_faults_are_atomic: failed status-history insert |
+| 511–513 | Guarded::MovedOn / applied | W-child, S-job (applied) | Not identified | stop_does_not_repeat_a_racing_cancel: exact backend blocking, competing public move, one version increment and one close task |
+| 514–516 | queue_line_close `?` | W-child, S-job | Not identified | stop_write_faults_are_atomic: only calls.close_line task insert fails |
+
+### Branch-by-branch table: name/address re-ask
+
+| Line | Decision / fallible boundary | Existing normal side | Existing other side | New coverage / remaining gap |
+|---|---|---|---|---|
+| 537–544, 559–566 | SMS / page wrapper | S-reask / W-reask | W-wrong (page error) | text_sink_failure_rolls_back_stop_and_reask; reask_without_consent_keeps_no_marker |
+| 577 | initial state read `?` | S-ask, W-reask | Not identified | reask_read_faults_are_atomic: hidden closed_at |
+| 577–579 | open / absent / closed | W-reask | Not identified for direct re-ask | direct_reask_and_stop_early_returns |
+| 580 | begin transaction `?` | W-reask, S-reask | Not identified | Not targeted (same reason as 359) |
+| 581 | homeowner lock `?` | W-reask | Not identified | reask_read_faults_are_atomic: hidden homeowner.id |
+| 582 | recipient lookup `?` | W-reask | Not identified | reask_read_faults_are_atomic: hidden contact_id |
+| 582–584 | contact mismatch / match | W-wrong (mismatch) | W-reask (match) | Already both |
+| 586 | recheck state read `?` | W-reask | Not identified | Error at second read alone not targeted; first read uses same query and would otherwise intercept fault |
+| 585–590 | recheck open / no longer open | W-reask | W-race checks once gate but does not establish this branch | reask_rechecks_closed_state_after_lock: close while direct re-ask waits on homeowner row |
+| 591 | latest_property read `?` | W-reask | Not identified | reask_read_faults_are_atomic: hidden created_at |
+| 591–593 | property missing / present | S-ask (early None), W-reask (present) | W-once's early gate is upstream, not direct helper | direct_reask_and_stop_early_returns: direct page before area |
+| 594 | request_language `?` | W-reask | Not identified | reask_read_faults_are_atomic: hidden first_inbox_id; query fails after earlier checks |
+| 596–597 | render `?` | W-reask, S-reask | Not identified | Not targeted (fixed embedded template; same reason as 400) |
+| 599–605 | deliver `?` | W-reask, S-reask | W-wrong (wrong page via last-question call) | reask_read_faults_are_atomic, direct_reask_and_stop_early_returns, text_sink_failure_rolls_back_stop_and_reask, reask_without_consent_keeps_no_marker |
+| 607 | insert marker `?` | W-reask, S-reask | Not identified | reask_write_faults_are_atomic: failing INSERT |
+| 608 | commit `?` | W-reask, S-reask | Not identified | reask_write_faults_are_atomic: deferred constraint trigger |
+
+The previous `models::conversation(...).await?.ok_or(UnknownRequest)?` is now delegated to `service::request_language` at 594 (service.rs:1370). Its read-error side is targeted by `reask_read_faults_are_atomic`. Its `None` side is not independently reached: the request is checked open before and after the homeowner lock, with a matching recipient, and then read without releasing that lock. I did not remove this fail-closed protection or assume it is impossible under arbitrary database faults or uncooperative writers. `name_address_open`, `purge_child`, and other non-diff functions are not new branch sites. The `purge_child` internal failures are not independently enumerated here because its implementation did not change in T874; existing purge tests above verify rollback at two such seams.
+
+## New tests / branch mapping
+
+| Test | Key assertion and intended targets |
+|---|---|
+| direct_reask_and_stop_early_returns | No area/missing/closed request returns no ask; missing request/session refused; one durable teen audit; no text or markers. |
+| stop_read_faults_are_atomic | Six isolated missing-column faults. Correct error category, request/job/data preserved, no stop audit or outbox growth. |
+| reask_read_faults_are_atomic | Six isolated read faults; no marker or outbox growth; recovered ask writes one marker. |
+| stop_write_faults_are_atomic | Five conditional or deferred trigger faults at close, move, line close, stop audit, commit; intact state after each; child stop succeeds and purges after restoration. |
+| reask_write_faults_are_atomic | Failed insert and deferred commit leave no marker; retry succeeds. |
+| text_sink_failure_rolls_back_stop_and_reask | Real outbox insert error propagated (not NoConsent); child state and existing marker retained; successful text re-ask adds one marker/row after fault removed. |
+| reask_rechecks_closed_state_after_lock | Hold homeowner row, wait for exact worker PID to block, close through public intake API, release; stale re-ask cannot mark/send. |
+| stop_keeps_final_job | Final job's version and line task count stay fixed on page stop. |
+| stop_does_not_repeat_a_racing_cancel | Hold job row, wait for stop's guarded move, competing jobs API cancel wins, one version increment and one line close. |
+| reask_without_consent_keeps_no_marker | Fake no-consent request (same fixture pattern as guarded_enqueue); direct SMS re-ask returns NoConsent and queues nothing. |
+| age_page_delivery_failure_rolls_back | Transactional DDL after initial page authorization makes later lookup fail; no durable close/purge; retry succeeds. Verify actual coverage reaches the second lookup, not merely an earlier SQL error. |
+
+## Fault-injection precedents and limitations
+
+- `tests/integration/tests/purge_sweeps.rs:126`, `text_retries.rs:596–615`, `check_in_replies.rs:283–288`: hide a database table temporarily to force a real read failure. Here the same pattern is narrowed to columns so earlier operations can still succeed. `fixture_sql` clears cached statements and restores the column before checking rows. The second-page fault applies DDL inside a transaction; PostgreSQL rollback should restore the schema. This specific adaptation is unrun and may need adjustment if PostgreSQL rejects the DDL before reaching the targeted lookup.
+- `under_13_purge.rs:209–236`, `under_13_purge_job_data.rs:176–`: use a failing PostgreSQL trigger and assert intact child data. `timer_backstop.rs:68` likewise faults status-history INSERT. Conditional triggers distinguish the target write from earlier writes. Deferred constraint triggers target COMMIT instead of the statement itself.
+- `quote_edit_lock_race.rs:144–162`, `vault_release_races.rs:356–365`: observe actual PostgreSQL lock waits with bounded polling. No timing-only assertion, no live service. Job preconditions are through public `askhava_jobs::api` (not private modules); actual operations under test enter `askhava_intake::api`.
+- There is no demonstrated behavior-preserving removal of a checked failure branch. Begin, render, and second-read errors remain unverified/uncovered rather than removing valid failure handling. A valid embedded registry makes render failures practically unavailable from the current public API; the defensive handling stays. No `conversation.rs` hunk is supplied.
+- Generic monomorphizations may be reported separately by LLVM. This inventory is source-based; it does not establish 84% coverage. Both transports have ordinary success/refusal tests, but not all database fault cases are repeated for both transports. Use the CI report to direct any further work.
+- The original prompt caps task changes at 450 lines, excluding unchanged copied draft tests per D-6433. The added 356 lines may exceed the *cumulative* branch budget when combined with T874's already-applied code and test corrections; the slim archive has no complete baseline diff or ahead-written test draft to compute that exactly. Overseer must verify the cumulative gate; no budget or floor change is included.
+
+## Checks actually performed
+
+- Python byte comparison: original test file is an exact prefix of replacement, no original assertions edited; 545 original + 356 appended = 901 lines. 11 added `#[sqlx::test]` functions; zero added `sqlx::query!`, `query_as!`, or `query_scalar!` macros.
+- `python3 scripts/check_code_docs.py`: `check_code_docs: 0 problem(s)` in supplied snapshot.
+- Static source cross-check: APIs, schemas, existing fault patterns, test names, and coverage floor. No external resources consulted.
+- `cargo`, `rustfmt`, and `psql` executables were not found in the available environment. **Not run:** compilation, rustfmt, clippy, any Rust/SQL integration test, smoke, prehandin, LLVM branch coverage. Formatting is manual; run rustfmt before the gate. This is not a verified passing implementation.
+
+Suggested overseer commands after replacing the file on T874's branch (not executed here):
+
+```sh
+cargo fmt --all
+cargo fmt --all --check
+cargo test -p askhava-integration --test web_last_question
+cargo test -p askhava-intake
+cargo clippy --workspace --all-targets -- -D warnings
+cargo +nightly llvm-cov --workspace --branch
+```
+
+Check the actual per-file coverage and cumulative task line budget before hand-in. Preserve all prior test assertions and the 84.0 branch floor.

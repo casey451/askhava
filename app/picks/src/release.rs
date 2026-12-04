@@ -53,8 +53,11 @@ use askhava_adapters::api::MaskedPool;
 use askhava_businesses::api::{NoticePurpose, notice_addresses};
 use askhava_calls::api::{Connected, WhosCalling, assign_number, queue_whos_calling};
 use askhava_core::api::{NewTask, enqueue};
-use askhava_jobs::api::{current, job_number, restart_timer, schedule_check_ins};
+use askhava_jobs::api::{
+    current, job_number, lock_for_quote_change, restart_timer, schedule_check_ins,
+};
 use askhava_ops::api::{NewAlert, Severity, raise_alert, raise_alert_once};
+use askhava_payments::api::charge_disputed;
 use askhava_privacy::api::{
     ContactDetails, Field, ReleaseBasis, ReleaseProof, Vault, read_for_release,
 };
@@ -67,7 +70,7 @@ use sqlx::{Acquire, PgConnection, PgPool};
 
 use crate::models::{self, PicksError, ReleaseTarget};
 use crate::money_notices::BUSINESS_NOTICE_KIND;
-use crate::settle::LINE_RETRY_KIND;
+use crate::settle::{LINE_RETRY_KIND, line_job_final};
 use crate::status::{PickStatus, release_status};
 use crate::unreachable_steps::schedule_steps;
 
@@ -332,7 +335,9 @@ async fn queue_released(
     Ok(())
 }
 
-/// Opens the released job's masked line, the homeowner side being the proof's contact (CALL-001).
+/// Opens the released job's masked line, the homeowner side being the proof's contact (CALL-001);
+/// a job already final opens none, checked under the line-assignment and job locks held through
+/// the assignment ([`line_job_final`], CALL-009, CALL-010, D-6194 V06).
 async fn open_line(
     pool: &PgPool,
     masked: &MaskedPool,
@@ -347,10 +352,14 @@ async fn open_line(
         homeowner: contact,
         business: target.business,
     };
-    assign_number(&mut conn, masked, job, at)
+    let mut tx = conn.begin().await.map_err(|_| PicksError::Database)?;
+    if line_job_final(&mut tx, target.job).await? {
+        return Ok(());
+    }
+    assign_number(&mut tx, masked, job, at)
         .await
         .map_err(|_| PicksError::Database)?;
-    Ok(())
+    tx.commit().await.map_err(|_| PicksError::Database)
 }
 
 /// Queues one [`LINE_RETRY_KIND`] task for the pick (deduped per pick, once ever) and, when
@@ -605,7 +614,9 @@ async fn record(
     };
     let (job, business) = (target.job, target.business);
     let mut tx = conn.begin().await.map_err(|_| PicksError::Database)?;
-    if !claim_still_open(&mut tx, pick, release_status(basis)).await? {
+    if !claim_still_open(&mut tx, pick, release_status(basis)).await?
+        || !claim_unchallenged(&mut tx, pick, job).await?
+    {
         return Ok(Claim::MovedOn);
     }
     let bound = (code, contact, email_chosen);
@@ -617,6 +628,28 @@ async fn record(
     notify_business(&mut tx, (pick, job, business), at).await?;
     tx.commit().await.map_err(|_| PicksError::Database)?;
     Ok(Claim::Claimed)
+}
+
+/// PICK-022, PRIV-005, CALL-009, D-6194 V04 (T925): under the claim's pick lock, in its
+/// transaction, whether no dispute is recorded on the pick's charge (`payments::api::charge_disputed`
+/// share-locks its `pick_intent` row) and job `job` is not final (its row lock through
+/// `jobs::api::lock_for_quote_change`). Lock order pick, payment, job: a dispute, cancel or close
+/// that committed first ends the claim, and one that waits on these locks commits after it.
+async fn claim_unchallenged(
+    tx: &mut PgConnection,
+    pick: Uuid,
+    job: Uuid,
+) -> Result<bool, PicksError> {
+    if charge_disputed(tx, pick)
+        .await
+        .map_err(|_| PicksError::Database)?
+    {
+        return Ok(false);
+    }
+    let status = lock_for_quote_change(tx, job)
+        .await
+        .map_err(|_| PicksError::Job)?;
+    Ok(!status.is_final())
 }
 
 /// Queues the release notice to `business`'s pick-and-release recipients, or raises one High

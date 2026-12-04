@@ -41,6 +41,7 @@ pub mod action_links;
 pub mod address_changes;
 pub mod business_contacts;
 pub mod business_guarded_changes;
+pub mod business_leave_routes;
 pub mod business_portal;
 pub mod business_settings_routes;
 pub mod business_signin;
@@ -62,6 +63,7 @@ pub mod homeowner_portal;
 pub mod inbound_retry;
 pub mod inbound_text;
 pub mod inbound_voice;
+pub mod job_answers;
 pub mod job_page_route;
 pub mod liveness;
 pub mod no_handler_alert;
@@ -142,13 +144,16 @@ pub struct RouterParts {
 }
 
 /// The site pages' parts: the home page's settings (T102), the environment the AI switch is read
-/// in (T221, T201, T489) and the web chat's code-step keys (T489).
+/// in (T221, T201, T489), the web chat's code-step keys (T489) and the pages' clock (D-5836).
 struct SiteParts {
     pages: askhava_site::api::SitePages,
     environment: Environment,
     chat: Option<chat_codes::ChatParts>,
     link_codes: Option<action_links::LinkCodes>,
     quote_keys: Option<(Vault, IdSecret)>,
+    /// The pick flow's, quote page's, feedback's, check-in's and action links' clock: the system
+    /// clock unless [`build_router_with_clock`] sets it (D-5836).
+    clock: Arc<dyn Clock>,
 }
 
 impl Default for SiteParts {
@@ -159,6 +164,7 @@ impl Default for SiteParts {
             chat: None,
             link_codes: None,
             quote_keys: None,
+            clock: Arc::new(SystemClock),
         }
     }
 }
@@ -183,6 +189,7 @@ struct BusinessParts {
     report: owner_tools::SecretReport,
     reports: owner_reports::ReportSettings,
     owner_flags: OwnerFlagLimits,
+    card_detach: business_leave_routes::ServedDetach,
 }
 
 impl RouterParts {
@@ -197,6 +204,15 @@ impl RouterParts {
     #[must_use]
     pub fn with_sign_up(mut self, signup: business_signup::ServedSignUp) -> Self {
         self.business.signup = Some(signup);
+        self
+    }
+
+    /// Adds the leave button's Stripe card detach (T734, D-5670;
+    /// `business_leave_routes::card_detach`); without it the leave is served and every detach is
+    /// counted as failed.
+    #[must_use]
+    pub fn with_card_detach(mut self, detach: business_leave_routes::ServedDetach) -> Self {
+        self.business.card_detach = detach;
         self
     }
 
@@ -462,6 +478,14 @@ impl ApprovalSecret for StripeApproval {
         Box::pin(self.0.fetch_card_facts(id))
     }
 
+    /// FEE-011, D-6225 (T929): the same read with Stripe's card fingerprint.
+    fn read_card_with_fingerprint<'a>(
+        &'a self,
+        id: &'a str,
+    ) -> Answer<'a, askhava_adapters::api::CardRead> {
+        Box::pin(self.0.fetch_card_read(id))
+    }
+
     /// FEE-048, T541: a $0 Confirm's off-session SetupIntent, created and confirmed.
     fn set_up_card<'a>(
         &'a self,
@@ -507,6 +531,13 @@ fn owner_pages(
             Some(session_minter()),
             webhooks.map(|hooks| hooks.id_secret.clone()),
         ))
+}
+
+/// The step-up-guarded changes (T565) and the leave and pause-question routes with their card
+/// detach (T734, BIZ-051).
+fn guarded_pages(pool: &PgPool, detach: business_leave_routes::ServedDetach) -> Router {
+    business_guarded_changes::routes(pool.clone())
+        .merge(business_leave_routes::routes(pool.clone(), detach))
 }
 
 /// The served business sign-in (T280) and sign-up (T302) routes, each only when its part is given,
@@ -564,7 +595,7 @@ fn business_pages(
         parts.photos,
     );
     let step_up = business_step_up::routes(pool.clone(), parts.step_up, parts.vault.clone())
-        .merge(business_guarded_changes::routes(pool.clone()))
+        .merge(guarded_pages(&pool, parts.card_detach))
         .merge(address_changes::routes(pool.clone(), parts.address))
         .merge(vault_pages(
             &pool,
@@ -614,7 +645,8 @@ fn vault_pages(
 /// the chat's code-step keys and the intake settings the SMS path uses (`webhooks`'), behind
 /// [`chat_codes::guard`]'s request checks (D-3882). Its fallback, `site::api::not_found`, answers
 /// every path no route serves with the styled 404 page (T615, D-4252). `GET /help` gets the help
-/// form's pre-session token from [`help_forms::guard`] (T309, D-3890).
+/// form's pre-session token from [`help_forms::guard`] (T309, D-3890). The feedback, check-in and
+/// action-link pages run on `clock` (D-5836).
 fn link_and_site_pages(
     pool: &PgPool,
     statics: &StaticRoot,
@@ -628,16 +660,16 @@ fn link_and_site_pages(
         chat,
         link_codes,
         quote_keys: _,
+        clock,
     } = site;
-    let clock: Arc<dyn Clock> = Arc::new(SystemClock);
     let not_found = askhava_site::api::not_found(pool.clone());
     let chat = askhava_site::api::chat_routes(
         pool.clone(),
         (environment, intake),
         (chat_codes::scrubbed, chat),
     );
-    feedback_routes(pool.clone(), Arc::new(SystemClock))
-        .merge(checkin::routes(pool.clone()))
+    feedback_routes(pool.clone(), Arc::clone(&clock))
+        .merge(checkin::routes(pool.clone(), Arc::clone(&clock)))
         .merge(action_links::routes_with(pool.clone(), clock, link_codes))
         .merge(static_files::router(statics))
         .merge(askhava_site::api::site_routes())
@@ -746,10 +778,11 @@ pub fn build_router(pool: PgPool, test_control: Router, parts: impl Into<RouterP
         mut site,
         main_number: main,
     } = parts.into();
+    let clock = Arc::clone(&site.clock);
     let (webhooks, voice, pick_keys, stripe) = hooks;
     let business = business_pages(business, pool.clone(), (&webhooks, &voice, &stripe));
     let quote_page = quote_routes(&pool, &mut site);
-    let pick_flow = pick_flow_routes(pool.clone(), Arc::new(SystemClock), pick_keys);
+    let pick_flow = pick_flow_routes(pool.clone(), clock, pick_keys);
     let pages = link_and_site_pages(&pool, &statics, site, webhooks.as_deref());
     let webhooks = webhook_routes(&pool, webhooks, voice, stripe, main);
     let health = healthz::routes(pool.clone());
@@ -775,6 +808,23 @@ pub fn build_router(pool: PgPool, test_control: Router, parts: impl Into<RouterP
         .layer(PropagateRequestIdLayer::x_request_id())
         .layer(SetRequestIdLayer::x_request_id(MakeRequestUuid))
         .layer(axum::middleware::from_fn(security_headers))
+}
+
+/// [`build_router`] on `clock` (D-5836): the web binary passes `TestControl::clock()`, the
+/// system clock in the release build (SEC-035). The pick flow, quote page, feedback, check-in and
+/// action-link pages read it; the webhooks and Stripe hooks carry their own (built with
+/// [`webhooks_with_clock`] and [`release_sink::stripe_webhook_with_clock`]). The business
+/// portal, owner pages, help, digest, job page, sign-in, sign-up and the refusal log stay on the
+/// system clock.
+pub fn build_router_with_clock(
+    pool: PgPool,
+    test_control: Router,
+    parts: impl Into<RouterParts>,
+    clock: Arc<dyn Clock>,
+) -> Router {
+    let mut parts = parts.into();
+    parts.site.clock = clock;
+    build_router(pool, test_control, parts)
 }
 
 /// The Confirm route's settings part from `settings` and `pairs` (T261, D-3813, D-3717): the
@@ -896,9 +946,11 @@ where
     Ok(Some(keys.with_client_ip(client_ip)))
 }
 
-/// The quote page's routes with the parts' update keys, taken out of `site` (T729, TXT-018).
+/// The quote page's routes on `clock` with the parts' update keys, taken out of `site` (T729,
+/// TXT-018, D-5836).
 fn quote_routes(pool: &PgPool, site: &mut SiteParts) -> Router {
-    quote_page_routes_with(pool.clone(), Arc::new(SystemClock), site.quote_keys.take())
+    let clock = Arc::clone(&site.clock);
+    quote_page_routes_with(pool.clone(), clock, site.quote_keys.take())
 }
 
 /// The quote page's update keys (T729, TXT-018, D-5340): the vault from [`vault_from`] and
@@ -998,6 +1050,25 @@ pub fn webhooks<I>(
 where
     I: IntoIterator<Item = (String, String)>,
 {
+    webhooks_with_clock(settings, pool, pairs, Arc::new(SystemClock))
+}
+
+/// [`webhooks`] on `clock` (D-5836): the web binary passes the test-control clock, which the
+/// inbound-text, voice, voice-status and call-status routes share through the one `Arc`; the
+/// release build's clock is the system clock (SEC-035).
+///
+/// # Errors
+///
+/// As [`webhooks`].
+pub fn webhooks_with_clock<I>(
+    settings: &Settings,
+    pool: PgPool,
+    pairs: I,
+    clock: Arc<dyn Clock>,
+) -> io::Result<Option<Arc<inbound_text::Webhooks>>>
+where
+    I: IntoIterator<Item = (String, String)>,
+{
     let Some(base) = settings.public_base_url() else {
         return match settings.environment() {
             Environment::Dev | Environment::Ci => Ok(None),
@@ -1023,7 +1094,7 @@ where
     let vault = Vault::new(&seal, &index, settings.database_url()).map_err(io::Error::other)?;
     Ok(Some(Arc::new(inbound_text::Webhooks {
         pool,
-        clock: Arc::new(SystemClock),
+        clock,
         public_base: base.to_owned(),
         auth_token: twilio.auth_token().clone(),
         id_secret,
@@ -1079,7 +1150,8 @@ where
 /// `intake`'s no-reply reminder and close (INT-019), a business's "Ask about a charge" help request
 /// (OPS-036, T151) and the emergency address asked again on `picks.address_needed` (INT-029,
 /// T255), the first and last with the `ID_SECRET` as outbox key, all three on the worker clock
-/// (D-4310).
+/// (D-4310); and the High call-back alert of a refused INT-004 text raised again (TXT-023, T873,
+/// D-6101).
 fn register_intake_asks(registry: &mut Registry, id_secret: &SecretString, clock: &Arc<dyn Clock>) {
     let (secret, at) = (id_secret.clone(), Arc::clone(clock));
     registry.register(askhava_intake::api::NO_REPLY_KIND, move |pool, task| {
@@ -1098,6 +1170,10 @@ fn register_intake_asks(registry: &mut Registry, id_secret: &SecretString, clock
         move |pool, task| {
             askhava_intake::api::run_address_needed_at(pool, asked.clone(), task, at.now())
         },
+    );
+    registry.register(
+        askhava_intake::api::SAFETY_CALL_BACK_KIND,
+        askhava_intake::api::run_safety_call_back,
     );
 }
 
@@ -1591,22 +1667,41 @@ impl ServerPictures {
 }
 
 impl askhava_intake::api::PictureSource for ServerPictures {
-    /// SEC-041: `privacy::api::take_picture_text` over the rebuilt URL; a tail of another shape is
-    /// refused with nothing fetched or deleted.
-    async fn take(
+    /// SEC-041, INT-044: prepare over the rebuilt URL, before the intake write lock.
+    async fn fetch(
+        &self,
+        url: &str,
+        min_side: u32,
+    ) -> Result<Option<askhava_privacy::api::PreparedPicture>, askhava_privacy::api::PhotoError>
+    {
+        use askhava_privacy::api::{PreparedPicture, prepare_picture_text};
+        let Some(url) = self.url(url) else {
+            return Ok(Some(PreparedPicture::declined()));
+        };
+        prepare_picture_text(&self.media, &url, min_side)
+            .await
+            .map(Some)
+    }
+
+    /// INT-044, PRIV-014: store only under intake's revalidated request lock.
+    async fn store(
         &self,
         db: &mut sqlx::PgConnection,
         job: Uuid,
-        url: &str,
-        (min_side, at): (u32, jiff::Timestamp),
-    ) -> Result<askhava_privacy::api::PictureText, askhava_privacy::api::PhotoError> {
-        use askhava_privacy::api::{MediaState, PhotoTaken, PictureText, take_picture_text};
-        let Some(url) = self.url(url) else {
-            let (taken, media) = (PhotoTaken::Refused, MediaState::NothingToDelete);
-            return Ok(PictureText { taken, media });
-        };
+        prepared: askhava_privacy::api::PreparedPicture,
+        at: jiff::Timestamp,
+    ) -> Result<askhava_privacy::api::PhotoTaken, askhava_privacy::api::PhotoError> {
         let keys = (&self.seal, &*self.storage, &self.id_secret);
-        take_picture_text(db, keys, &self.media, (job, &url), (min_side, at)).await
+        askhava_privacy::api::store_prepared_picture(db, keys, job, prepared, at).await
+    }
+
+    /// SEC-018, PRIV-014: normal provider cleanup after the outer commit.
+    async fn delete(&self, job: Uuid, url: &str) -> askhava_privacy::api::MediaState {
+        use askhava_privacy::api::{MediaState, delete_picture_text};
+        let Some(url) = self.url(url) else {
+            return MediaState::NothingToDelete;
+        };
+        delete_picture_text(&self.media, &self.id_secret, (job, &url)).await
     }
 
     /// INT-044, SEC-018: deletes the media at Twilio, keyed on its URL.
@@ -3014,7 +3109,8 @@ fn register_daily_purges(registry: &mut Registry, clock: &Arc<dyn Clock>) {
 
 /// SEC-004, SEC-014, SEC-040, D-2207, D-2306 (T436): `portals`' daily sweep of sessions expired
 /// more than a day earlier and `core`'s daily prune of rate-limit windows older than the longest
-/// window plus a day, both at `clock`'s now; each queues the next day's run first, and
+/// window plus a day, both scheduled at `clock`'s now with their cutoff at its `real_now()`
+/// (D-5836); each queues the next day's run first, and
 /// `schedule_start` in `worker.rs` seeds both. OPS-046, D-3883 (T531): `messaging`'s daily
 /// deferral check the same way; CON-024, D-3881 (T107): its weekly opt-out rate check.
 fn register_daily_sweeps(registry: &mut Registry, clock: &Arc<dyn Clock>) {
@@ -3031,12 +3127,16 @@ fn register_daily_sweeps(registry: &mut Registry, clock: &Arc<dyn Clock>) {
     let at = Arc::clone(clock);
     registry.register(
         askhava_portals::api::SESSION_SWEEP_KIND,
-        move |pool, task| askhava_portals::api::run_session_sweep_at(pool, task, at.now()),
+        move |pool, task| {
+            askhava_portals::api::run_session_sweep_on(pool, task, (at.now(), at.real_now()))
+        },
     );
     let at = Arc::clone(clock);
     registry.register(
         askhava_core::api::RATE_LIMIT_PRUNE_KIND,
-        move |pool, task| askhava_core::api::run_rate_limit_prune_at(pool, task, at.now()),
+        move |pool, task| {
+            askhava_core::api::run_rate_limit_prune_on(pool, task, (at.now(), at.real_now()))
+        },
     );
 }
 

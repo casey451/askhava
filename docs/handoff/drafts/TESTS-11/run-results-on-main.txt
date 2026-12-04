@@ -1,0 +1,4 @@
+TESTS-11 run on main eb48261d with local PostgreSQL 16 (database migrated with every migrations/*.sql; --test-threads=2; throwaway worktree). Files rustfmt'ed.
+T736 intake_follow_up_joins.rs: one mechanical fix by the overseer (line 243 `fetch_one(db)` moved the borrow; now `fetch_one(&mut *db)`; no assertion changed). 5 passed, 2 failed as expected: td_int_58_exact_boundary_below_half_opens and td_int_58_other_trade_outside_window_opens (only one durable job link where a later text must open a second job).
+T760 intake_also_coverage.rs: 2 passed, 1 failed as expected: linked_job_outside_tell_also_gets_coverage (one coverage line where both uncovered trades need their own).
+T892 web_update_store.rs: does not compile on main only because it imports askhava_privacy::api::read_conversation_for_pick_code (T862) and askhava_intake::api::stop_if_under_18_for_page (T874). Expected.

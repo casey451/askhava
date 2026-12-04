@@ -1,0 +1,107 @@
+# T875 — partial implementation; BLOCKED (do not merge or mark done)
+
+PLAN GAP: app/intake/src/web_dispatch.rs:34-39 and docs/handoff/drafts/PREREVIEW/T864.patch.txt (T864), IMPL-J/T873.patch.txt (T873), IMPL-K/T858.patch.txt (T858): the bundled repo already contains the landed/reworked T864, so the prescribed prerequisite chain cannot be applied. Supply T873 and T858 rebased to the bundled T864 version, and an authoritative post-T858 baseline; remove the redundant T864 application instruction if it is already landed.
+
+PLAN GAP: app/intake/src/web_dispatch.rs:34-39, app/intake/src/replies.rs:693-703, docs/handoff/drafts/IMPL-K/T858.patch.txt:457,481 and tests/integration/tests/web_dispatch_zip.rs:158: the actual T864 and supplied T858 public dispatch signatures do not carry the signing secret that `quote_link` requires. T875 owns only the LIST branch of web_dispatch.rs, not the existing callers or predecessor tests. Authorize the smallest composition/API change to pass the existing ID signing secret (or a correctly scoped quote-link issuer) through the verified dispatch path, and authorize updating the affected call sites and test setup without altering assertions. Do not invent a secret, reuse a session token as a signing key, or return a raw job identifier in place of a private quote link.
+
+## Exact baseline and verification
+
+Input: IMPL-M1.zip, extracted without altering the archive. A scratch Git repository was created because the export lacks `.git`. The delivered T875.patch is **partial**, against the supplied source with only the applicable T874 patch applied with the brief's exclusions. It is not verified against the four-draft baseline and is not a complete T875 implementation. No predecessor modifications are included. Do not apply it blindly to a different baseline.
+
+Prerequisite checks (decisive output):
+
+```text
+$ git apply --exclude=app/intake/CLAUDE.md docs/handoff/drafts/PREREVIEW/T864.patch.txt
+error: patch failed: app/intake/src/api.rs:169
+error: app/intake/src/api.rs: patch does not apply
+error: patch failed: app/intake/src/lib.rs:72
+error: patch failed: app/intake/src/matching.rs:54
+error: patch failed: app/intake/src/order_dispatch.rs:107
+error: patch failed: app/intake/src/web_chat.rs:62
+error: app/intake/src/web_dispatch.rs: already exists in working directory
+error: patch failed: app/server/src/chat_codes.rs:30
+error: patch failed: app/site/src/chat.rs:26
+error: tests/integration/tests/web_dispatch_zip.rs: already exists in working directory
+$ git apply --check --exclude=app/intake/CLAUDE.md --exclude=app/intake/NOTES.md docs/handoff/drafts/IMPL-I/T874.patch.txt
+exit=0
+$ git apply --exclude=app/intake/CLAUDE.md --exclude=app/intake/NOTES.md docs/handoff/drafts/IMPL-I/T874.patch.txt
+exit=0
+$ git apply --check --exclude=app/intake/CLAUDE.md --exclude=docs/architecture.md docs/handoff/drafts/IMPL-J/T873.patch.txt
+error: patch failed: app/intake/src/order_dispatch.rs:126
+error: app/intake/src/order_dispatch.rs: patch does not apply
+```
+
+The supplied `docs/architecture.md` T864 entry identifies D-6421 and describes the existing implementation. The existing `web_dispatch.rs` and `web_dispatch_zip.rs` are concrete evidence that the prerequisite is not an untouched T864 preimage. Reverse-checking the supplied T864 draft also failed, so simply reversing it is not a verified way to recover the intended base. T873's import hunk expects the older ordering of the T864 draft; the bundled file has different ordering. A diagnostic T858 check on the bundled tree (before T873) also failed in `app/intake/NOTES.md:472`, `order_dispatch.rs:305`, `web_dispatch.rs:1`, and `web_dispatch_zip.rs:120`. That is not a check after T873; do not infer that the overseer's 37 T858 tests failed. Their result is reported by the brief, not independently reproduced here.
+
+I did not use reject hunks, rewrite other tasks, or fabricate a substitute baseline. The actual T858 `finish` and `dispatch_steps` needed by T875 are absent in the bundled implementation. The proposed T858 `finish` and `dispatch_steps` are visible in the supplied patch at lines 470-506, but are not a landed, verified interface in this environment.
+
+## Delivered independent work
+
+| File | Added | Deleted | Ownership / purpose |
+|---|---:|---:|---|
+| app/intake/src/handlers.rs | 86 | 8 | Owned: shared LIST language selection and standalone page LIST reply builder, no SMS queue |
+| app/intake/src/order.rs | 17 | 0 | Owned: commit regular card revision independent of Shown::Texted |
+| app/quotes/src/update_texts.rs | 3 | 1 | Owned: two new keys in NOT_UPDATE_TEXTS, array length 49 |
+| app/intake/src/api.rs | 3 | 3 | Shared: helper/type exports |
+| app/messaging/templates/en.json | 10 | 0 | Shared: only the two authorized keys |
+| app/messaging/templates/es.json | 12 | 0 | Shared: only the two authorized keys, draft=true |
+| app/intake/NOTES.md | 2 | 0 | Shared: partial helper facts |
+| docs/architecture.md | 1 | 0 | Shared: helper seams and remaining guards |
+| Total | 134 | 12 | 146 changed lines, 8 paths, 3 owned files |
+
+Owned-file changed lines = 115 (94 + 17 + 4); 3/7 owned files. Even counting shared changes, 146/500 changed lines. No ahead-written test lines are claimed as free budget, and no test assertions, expected values, or cases have been changed. No new SQL or .sqlx metadata is needed by these helpers.
+
+The LIST helper authenticates the open request and recipient, then reuses `page_reply` to check the web consent record and session before minting a quote token. Existing `list_ask`, `quoted_jobs`, `which_job_text` and `quote_link` are reused. The SMS path retains the same early exits, language selection, queue calls and copy; the language reader is extracted without changing those semantics. A one-job result returns only its private link, several use the existing which-request wording, zero returns the no-quotes template and a re-show flag. The caller still must run the safety screen, age/opt-out gate, warning-first finish and open-question re-show. The helper is not wired to the browser.
+
+The card helper reuses `build_and_keep` / existing `keep_card` digest and conflict handling. It is the low-level regular-card persistence helper from the draft, not an authorized endpoint. It must only be called after the missing page card step checks request/session/contact, consent, emergency, SAFE, sent state and refusal. It does not mark shown, schedule a timer, or queue a text. Do not call it directly from an untrusted entry point. T860 still owns shown state, EDIT, SEND and timer. The existing SMS `show_built_card` remains unchanged.
+
+## Not delivered / outstanding
+
+- Full guarded `page_card_step` and `PageCard` API, raw-address entry and shared `Taken::Again` implementation, including SAFE re-ask and T874 age stop; these depend on the unresolved prerequisite seams. No unguarded replacement or alternative address-storage logic was added.
+- Actual web_dispatch LIST branch and no-quotes open-question re-show; needs rebased T858 and the quote-link signing dependency. Warning-first behavior during a hold is not implemented by this helper alone. The existing T801-owned served path is unchanged.
+- Complete ahead-written integration test file: not copied into the patch because the named predecessor and T875 public entry points are absent. It remains exactly as supplied at docs/handoff/drafts/TESTS-8/web_card_address_list.rs.txt. No setup corrections made and no cases omitted from that source. The full suite must be copied and aligned once the base is supplied; do not replace it with partial tests.
+- No new guarding bullet in CLAUDE.md because the integration guard does not yet exist. Add it when the full test is landed. `docs/decisions.md` is deliberately omitted from the supplied export: can't tell its last entry or assign a valid new decision ID; proposed decision text is below.
+
+## Checks actually run
+
+- `git diff --check`: exit 0.
+- `git apply --check /mnt/data/m1delivery/T875.patch`: exit 0 on the exact scratch baseline described above, then patch applied and `git diff --check` exit 0 again. Four-draft prerequisite check: BLOCKED as above.
+- `python3 scripts/check_ai_smell.py app/messaging/templates/en.json app/messaging/templates/es.json`: exit 0, 0 hits (targeted, not full tree).
+- `python3 scripts/check_copy.py`: exit 0, 0 problems.
+- `python3 -m pytest -q tests/docs/test_template_scan.py tests/docs/test_no_phone_numbers_in_templates.py tests/docs/test_brand_literals.py`: 640 passed, exit 0 (1.61 s).
+- Ad hoc Python static check: PASS: both registries have the same keys; the two new entries have exact requested copy, prefix, audience, segments and Spanish draft flag; NOT_UPDATE_TEXTS declared length is 49, entries unique; UPDATE_TEXTS and NOT_UPDATE_TEXTS disjoint and their union equals all homeowner template IDs. This is a static analogue of TD-TXT-25, not execution of the Rust TD-TXT-25 tests.
+- Rust toolchain (`cargo`, `rustfmt`) not on PATH or in searched toolchain paths. Rust compilation, PostgreSQL integration tests, clippy, fmt, Rust TD-TXT-25, full smoke, prehandin and Ally: NOT RUN. No external network or real vendor access. No independent Opus or native-speaker review was run. The full prompt's locked sources omitted by the export: can't tell beyond the prompt's excerpts.
+
+## Acceptance / proof mapping (supplied tests, all NOT RUN)
+
+| Test | Requirement / decision | Current expectation |
+|---|---|---|
+| page_address_stored_no_card | INT-027, D-5995 | Blocked; needs page address API |
+| page_address_smoketree_is_not_hazard | INT-002, INT-027 | Blocked; source test's title mentions Smoketree but actual input is `Zelda 12 Test Ave`; do not claim the title proves the hazardous-street boundary. Add a genuine Smoketree case without deleting or loosening the existing one. |
+| page_address_gas_and_safe | INT-002, INT-004, INT-005, D-6101 | Blocked; needs T873 screen + T874 re-ask |
+| page_address_first_miss | INT-027, D-6101 | Blocked; needs shared raw-address path |
+| page_address_age_stop | INT-038, PRIV-007 | Blocked; needs raw page entry to T874 age stop |
+| page_list_no_quotes | TXT-031, TXT-034, D-5989 | Helper prepares no-quotes reply; dispatch re-show blocked |
+| page_list_during_hold | INT-004, INT-005, D-5989 | Blocked; T858 warning-first integration required |
+| page_list_templates_not_updates | TD-TXT-25, D-6037, D-6146, TXT-003 | Predicted pass; static classification verified, Rust not run |
+| page_card_commits_revision_without_shown_state | INT-041, CARD-007, D-5997 | Persistence helper drafted; guarded step and test blocked |
+| page_card_skips_while_held | INT-004, INT-041 | Blocked; guard not yet implemented |
+| page_lista_one_job | TXT-031, TXT-034, CON-005 | Helper renders link using supplied signing secret; dispatch blocked |
+| page_list_several_jobs | TXT-031, TXT-034 | Helper uses which-request wording; dispatch blocked |
+
+Existing text-path tests and full acceptance: unverified, not claimed green. The helper code is uncompiled; predicted behavior is not a substitute for a test result.
+
+## Strict self-review (one local pass, not independent Opus review)
+
+Fixes incorporated during implementation:
+- Private quote-link creation must follow open-request, contact and session authorization, not precede it. Added transaction, row lock, recipient check and reuse of `page_reply` before minting. Reuse existing scoped signing helper rather than exposing a raw job ID or inventing a key.
+- Template prefix and Spanish draft marker are mandatory. Both exact bilingual keys include `{brand_short}:`, both are homeowner templates, and both are excluded from the update scanner exactly once.
+- Preserve SMS LIST handling and language settings by extracting only the existing language logic. Do not move the no-quote early return on SMS or change the existing quote or pick text.
+- Separate card revision persistence from showing/sending and timers; no calls to `show_card` in the new persistence helper.
+- `quote_link` ultimately calls `jobs::quote_token::issue` (app/jobs/src/quote_token.rs:41-51), which revokes prior live tokens. When wiring, keep the dispatch's applied-message/retry protection; do not create a fresh quote token for an already-applied turn merely to replay its UI. No retry behavior is claimed for the standalone helper.
+- Never bypass the page warning-first gate or the under-age purge to make the draft compile. These are explicitly outstanding rather than simulated. No money or consent copy changes, no quiet-hours changes, no real-world operations. The local read of the new copy found no unnecessary language; the prescribed independent cold read, copy panel and native Spanish review remain unrun.
+- The draft's Smoketree-named case does not use Smoketree; additional assertion/case needed once the full suite is copied (not a reason to weaken the original).
+
+## Proposed decision entry text (for owner, no ID invented)
+
+T875 partial handoff / D-5989, D-5997, D-6036, D-6037, D-6146: Use the existing quote-page signing helper and the same request language selection as SMS LIST, but never queue a homeowner outbox row for a page reply. Require the verified web session and recipient before issuing a private token. Store regular page card revisions independently of SMS Shown::Texted; the guarded page step and T860's shown state/timer must remain separate. Both new homeowner template keys carry the required `{brand_short}:` prefix and Spanish draft flag, and are in NOT_UPDATE_TEXTS only. Rebase T873/T858 to the bundled landed T864 and provide the existing signing secret or a scoped issuer through dispatch; authorize necessary call-site/setup-only edits, preserving all assertions. No dispatch, safety, age or card guard may be weakened to accommodate a stale draft. Run the full T875 acceptance suite and independent reviews before merge.

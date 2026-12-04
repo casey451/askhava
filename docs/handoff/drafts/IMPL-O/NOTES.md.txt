@@ -1,0 +1,54 @@
+# T897 — quiet worker commit proof
+
+Status: implementation patch supplied; task is not marked DONE. The full runner/CI gate remains unverified in this slim archive.
+
+## Changed files and budget
+
+- `runner/review_proof.py`: 135 added / 4 removed (139 changed).
+- `tests/test_runner_quiet_commit.py`: 237 added; first 208 lines copied byte-for-byte from TESTS-5. Counting the remaining 29 lines in full, even though the IMPL-B draft also contains some, gives 168 chargeable owned lines of 260 (D-6239/D-6433). Two owned files of two.
+- `docs/architecture.md`: one shared documentation line, outside owned-file budget.
+- `docs/decisions.md`: intentionally absent in the supplied archive; append the decision text below on the full checkout. The cited original lines cannot be checked here (can't tell). No decision number invented.
+- No changes to `runner/cycle.py`, `runner/__main__.py`, `.github/`, Rust code, SQL, or customer copy. No real API calls. No money, consent or privacy rule code changed; no applicable product helper to reuse.
+
+## Implementation and review
+
+- Existing Transcript fields, commit-line proof, rule (a), doc-only fixes, clean-merge exemptions and refusal text are preserved. Quiet proof accepts only a worker transcript not also named as a reviewer, including resolved symlink aliases.
+- Unique assistant Bash call IDs and exactly one later successful user tool result are required. Malformed timestamps or command values cannot supply evidence. Whole-second flooring is offset aware; the actual HEAD reflog is read oldest first, without sorting by SHA or subject. Initial/merge commit entries can intervene but cannot themselves provide the quiet fallback. A unique exact subject is required among all commits reachable from head since branch start; this includes main-side commits newly reachable since that start (conservative interpretation of the literal requirement).
+- Reviewed the supplied IMPL-B draft: it truncated tokens at any `|`, even a quoted literal, which could conceal a dry run. The patch only permits the known literal `| head -1` suffix (optionally with `2>&1`), then rejects remaining ambiguous shell metacharacters. Literal `git commit -m`, combined `-am`/`-qm`, `--message=`, and `--amend` forms work; unsupported shell syntax/flags fail closed and require existing printed evidence. This is deliberately not a general shell interpreter.
+- Reviewed subject lookup: the draft counted only commits excluded by both main and branch start and performed one Git call per subject. Replaced with a batch history query since branch start and frequency counters. Malformed/unavailable history or reflog gives no quiet proof; preserve reflog order, including reset-away commits and equal-second ties.
+- Reviewed D-6343: existing IMPL-B tie test only refused the second commit, without asserting fixture order. Added explicit actual reflog SHA order, equal-second timestamps, opposing ascending SHA/subject order and positive proof for the first commit with the second independently plain-proven. A fractional same-second call is already tested. Date comparison is offset-aware because Git may display another timezone. New quoted-pipe regression refuses the false proof. No original TESTS-5 assertions, cases or values changed; no setup corrections needed under D-6440. Strengthened the additional IMPL-B test, retaining its original refusal assertion.
+- Residual risk, not a new implementation blocker: matching successful tool result, time, reflog and subject is correlation rather than cryptographic authorship. A pipeline without pipefail can mask Git's exit code. The accepted motivating command itself has this property; the proof implements the specified evidence and rejects explicitly errored results. Rule (a)'s separate reviewer eligibility policy remains unchanged. A trusted subprocess receipt would require a separate plan task if stronger attribution is required.
+
+## Acceptance mapping
+
+No REQ or TD rows are listed for T897. The following are decision/acceptance proofs:
+
+| Tests | Proof |
+|---|---|
+| `test_quiet_worker_commit_proven`, `test_quiet_amend_proven` | D-6041, D-3728: exact quiet commit/amend evidence |
+| `test_quiet_commit_wrong_actor` | D-6117 F8: reviewer-only, overlap, alias overlap, session refusal |
+| `test_quiet_commit_window`, `test_subsecond_call_and_same_second_order` | D-6117 F11 / D-6343: 0, 300, 301, future, offset and fractional times |
+| `test_quiet_commit_result_binding`, `test_quiet_proof_malformed_data` | D-6041: missing, mismatched, duplicate, failed results and malformed data refused |
+| `test_quiet_commit_intervening_commit`, `test_same_second_intervening_commit` | D-6117 F11 / D-6343: earliest real reflog commit, including reset-away and equal-second entries; both positive and negative |
+| `test_quiet_commit_subject_mismatch`, `test_quiet_commit_duplicate_subject`, `test_quiet_commit_not_a_commit_command`, `test_quoted_pipe_does_not_hide_dry_run` | D-6041: actual command, exact/unique subject, no dry run or quoted-pipe bypass |
+| `test_quiet_commit_expired_reflog`, `test_quiet_commit_duplicate_reflog_entry` | D-6041: missing or nonunique reflog entry refused |
+| `test_quiet_merge_not_proven`, `test_plain_commit_still_proven`, existing review proof/doc fix tests | D-3728 / D-4908: previous proof and exemptions unchanged |
+
+## Actual validation
+
+- Baseline (unmodified runner, 34 cases including the supplied IMPL-B additions): 5 failed, 29 passed. The five failures are valid quiet worker proof, the two inclusive-window cases, amend and fractional same-second proof; the original proof still passes. This is an actual local baseline, not the historic 28/4 result quoted in the prompt.
+- `python3 -m pytest tests/test_runner_quiet_commit.py -q -p no:cacheprovider`: **35 passed in 2.43s**.
+- `python3 -m pytest tests/test_runner_quiet_commit.py tests/test_runner_review_proof.py tests/test_runner_doc_fix.py -q -p no:cacheprovider`: **91 passed in 14.79s**.
+- `git diff origin/main -- runner/cycle.py runner/__main__.py .github/`: 0 bytes, using a local reference made from the supplied archive, not a fetched remote. Those paths were tracked in the local baseline. `git diff --check`: exit 0.
+- `git apply --check T897.patch`: exit 0 against a clean export of the unchanged supplied versions of the affected files. The patch itself contains the copied ahead-written tests; no additional draft patch should be applied.
+- `python3 -m compileall -q runner/review_proof.py tests/test_runner_quiet_commit.py`: exit 0.
+- Full runner suite: **not green/incomplete**. Timed out after 75s (exit 124); 512 completed status marks of 1,762 collected (508 pass, 2 fail, 2 skip). Re-ran both identified failures: `tests/test_runner_claim_first.py::test_the_repository_list_names_only_plan_tasks` and `tests/test_runner_critical_path.py::test_on_the_real_plan_the_top_claim_heads_the_longest_open_chain` both raise `FileNotFoundError: kit/tasks.json` (2 failed in 0.19s), a file explicitly excluded by the package brief. The rest of the suite is unverified.
+- `ruff`, full smoke, prehandin, prehandin --ally, prompt regeneration and code-docs gate: not run; ruff/Cargo not installed and the supplied repo omits the task graph and decision ledger. Full repository gate results cannot be predicted reliably. Expected focused acceptance is green on the matching claim base; remaining checks must run there. The architecture insertion can shift T915's cited lines (as prior IMPL-B overseer noted); regenerate prompts on the full checkout, where the task graph and all prompts are present. Do not fabricate absent prompt or decision content.
+
+## Decision text for append to docs/decisions.md (owner assigns number)
+
+- **T897 — D-6041 / D-6117 / D-6343 implementation.** Rule (b) keeps the existing printed worker commit proof and also accepts a non-merge commit with a unique subject since branch start and exactly one matching HEAD reflog commit/amend entry, when a named worker-only assistant Bash git commit call names the subject, has a uniquely paired successful tool result, and is within the inclusive 300-second preceding window. Floor transcript timestamps to whole seconds and select the first commit entry in reflog order, including ties; exclude resolved reviewer path overlaps. Refuse missing or ambiguous evidence and unsupported command syntax. Plain commit instructions remain in force. No change to rule (a), merge or doc-fix policy. Evidence: `tests/test_runner_quiet_commit.py` and existing review-proof/doc-fix suites. Kind: implementation.
+
+## Progress note
+
+T897 quiet commit fallback implemented and locally tested; focused acceptance 91/91, patch applies. Overseer to append decision, regenerate affected prompts and run full gates. No demonstrated plan gap in owned code; missing full-checkout files are packaging limitations rather than evidence of a contradictory plan.

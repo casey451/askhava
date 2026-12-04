@@ -1,0 +1,12 @@
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -37,7 +37,8 @@
+   # tests (about 65 s). Both jobs run the same `cargo test --workspace --locked` (same feature unification);
+   # Checks passes `--skip` for each filter and the other job passes the filters, so every test runs in exactly
+   # one of them (tests/test_ci_workflow.py).
+-  SPLIT_TESTS: "_cannot_be_forged_outside_ td_ai_03_"
++  # Trial: redistribute security, privacy and fee tests to the existing parallel job.
++  SPLIT_TESTS: "_cannot_be_forged_outside_ td_ai_03_ td_sec_ td_priv_ td_fee_"
+ jobs:
+   checks:
+     name: "Checks"

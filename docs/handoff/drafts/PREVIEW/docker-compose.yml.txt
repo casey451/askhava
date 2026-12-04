@@ -1,0 +1,39 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: askhava_ci
+      POSTGRES_PASSWORD: preview-db-only
+      POSTGRES_DB: askhava_preview
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./roles.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U askhava_ci -d askhava_preview']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    networks: [sandbox]
+  preview:
+    build:
+      context: ..
+      dockerfile: preview/Dockerfile
+    environment:
+      DATABASE_URL: postgres://askhava_ci:preview-db-only@db:5432/askhava_preview
+      PREVIEW_PASSWORD: ${PREVIEW_PASSWORD:?Copy .env.example to .env first}
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - preview-data:/demo
+    ports:
+      - '127.0.0.1:8080:8080'
+      - '127.0.0.1:8090:8090'
+    networks: [sandbox]
+    init: true
+networks:
+  sandbox:
+    internal: false
+volumes:
+  db-data:
+  preview-data:

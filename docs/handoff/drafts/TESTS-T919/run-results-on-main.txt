@@ -1,0 +1,1 @@
+TESTS-T919 run on main 4f1ea11d (before T918 merged): 182 passed, 42 failed (intake lib, SQLX_OFFLINE). Rerun on T918's merged main; failures from T918's scope (panics, missed stops) move to passing there.

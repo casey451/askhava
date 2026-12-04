@@ -1,0 +1,377 @@
+diff --git a/app/privacy/src/update_email.rs b/app/privacy/src/update_email.rs
+--- a/app/privacy/src/update_email.rs
++++ b/app/privacy/src/update_email.rs
+@@ -1,15 +1,15 @@
+-//! The homeowner's quote-page update address (TXT-018, PICK-029, PRIV-001, PRIV-002, PRIV-007,
++//! The homeowner's quote-page or web-chat update address (TXT-018, PICK-029, PRIV-001, PRIV-002, PRIV-007,
+ //! CON-035; T729, D-4727, D-5340, D-5442).
+ //!
+-//! An address she types on her quote page for quote updates lives in `privacy.update_email`
+-//! (migration 0215), one row per contact, never in `privacy.contact.email`: the pick-code email
++//! An address she types on her quote page or in web chat for updates lives in `privacy.update_email`
++//! (migrations 0215 and 0220), one row per contact, never in `privacy.contact.email`: the pick-code email
+ //! (`picks::api::ConversationEmail`), the release and every other contact read open only
+ //! `privacy.contact`, so no code path can send a code to it (PICK-029, D-477). The address is
+ //! sealed under `VAULT_KEY` with associated data naming the row ID (the vault's `stated_name`
+ //! sealing, keyed by this table's own random row IDs, which are never a contact ID), so a
+ //! ciphertext moved to another row or table fails to open (PRIV-002).
+ //!
+-//! [`store_update_address`] replaces any earlier address with a new row ID and a fresh confirm
++//! Both [`store_update_address`] and [`store_web_chat_address`] replace any earlier address with a new row ID and a fresh confirm
+ //! salt and clears `confirmed_at` and `bounced_at`, so a confirm link (`core::api::link_token`,
+ //! `LinkKind::Action`, over the row ID and that salt, D-5340) or a late bounce
+ //! ([`mark_update_bounced`], keyed by row) for the earlier address never touches the new one.
+@@ -97,6 +97,32 @@
+     address: &UpdateAddress,
+     now: Timestamp,
+ ) -> Result<Uuid, VaultError> {
++    store(db, vault, (contact, "quote_page"), address, now).await
++}
++
++/// TXT-018, INT-050, PRIV-001, D-5995, D-5997: stores a sealed web-chat update address.
++/// A replacement takes the new source; the conversation address is stored separately.
++///
++/// # Errors
++/// As [`store_update_address`].
++pub async fn store_web_chat_address(
++    db: &mut PgConnection,
++    vault: &Vault,
++    contact: Uuid,
++    address: &UpdateAddress,
++    now: Timestamp,
++) -> Result<Uuid, VaultError> {
++    store(db, vault, (contact, "web_chat"), address, now).await
++}
++
++/// TXT-018, D-5997: both sources share the same seal, replace and audit transaction.
++async fn store(
++    db: &mut PgConnection,
++    vault: &Vault,
++    (contact, source): (Uuid, &str),
++    address: &UpdateAddress,
++    now: Timestamp,
++) -> Result<Uuid, VaultError> {
+     let salt = LinkSalt::generate().map_err(|_| VaultError::Sealed)?;
+     let mut tx = db.begin().await.map_err(db_err)?;
+     let row = sqlx::query_scalar!(r#"SELECT gen_random_uuid() AS "id!""#)
+@@ -106,15 +132,17 @@
+     let sealed = vault.seal_stated(row, address.0.expose_secret())?;
+     let stored = sqlx::query!(
+         "INSERT INTO privacy.update_email (id, contact_id, email, source, confirm_salt, stored_at) \
+-         SELECT $1, c.id, $3, 'quote_page', $4, $5 FROM privacy.contact c WHERE c.id = $2 \
++         SELECT $1, c.id, $3, $6, $4, $5 FROM privacy.contact c WHERE c.id = $2 \
+          ON CONFLICT (contact_id) DO UPDATE SET id = EXCLUDED.id, email = EXCLUDED.email, \
+-         confirm_salt = EXCLUDED.confirm_salt, stored_at = EXCLUDED.stored_at, \
++         source = EXCLUDED.source, confirm_salt = EXCLUDED.confirm_salt, \
++         stored_at = EXCLUDED.stored_at, \
+          confirmed_at = NULL, bounced_at = NULL",
+         row,
+         contact,
+         sealed,
+         &salt.as_bytes()[..],
+         now.to_sqlx() as _,
++        source,
+     )
+     .execute(&mut *tx)
+     .await
+diff --git a/app/privacy/src/api.rs b/app/privacy/src/api.rs
+--- a/app/privacy/src/api.rs
++++ b/app/privacy/src/api.rs
+@@ -78,7 +78,7 @@
+ pub use crate::update_email::{
+     UPDATE_EMAIL_BOUNCED, UPDATE_EMAIL_CONFIRMED, UPDATE_EMAIL_STORED, UpdateAddress, UpdateEmail,
+     UpdateStatus, confirm_update_address, mark_update_bounced, read_update_address,
+-    store_update_address, update_status,
++    store_update_address, store_web_chat_address, update_status,
+ };
+ pub use crate::vault::{
+     BASELINE_FLOOR, BASELINE_HOURS, IndexVersionsError, RATE_MULTIPLE, SHARED_AT_PICK, Vault,
+diff --git a/migrations/0220_privacy_update_email_web_chat.sql b/migrations/0220_privacy_update_email_web_chat.sql
+new file mode 100644
+--- /dev/null
++++ b/migrations/0220_privacy_update_email_web_chat.sql
+@@ -0,0 +1,5 @@
++-- privacy (T877): update email sources (TXT-018, INT-050, D-5995, D-5997).
++ALTER TABLE privacy.update_email DROP CONSTRAINT update_email_source_check;
++ALTER TABLE privacy.update_email ADD CONSTRAINT update_email_source_check
++    CHECK (source IN ('quote_page', 'web_chat')) NOT VALID;
++ALTER TABLE privacy.update_email VALIDATE CONSTRAINT update_email_source_check;
+diff --git a/.sqlx/query-f7d952ea919b9bff3a1f6b93a6b27c1c3ba3414c6f2a418c06d44cd5da1fe113.json b/.sqlx/query-f7d952ea919b9bff3a1f6b93a6b27c1c3ba3414c6f2a418c06d44cd5da1fe113.json
+new file mode 100644
+--- /dev/null
++++ b/.sqlx/query-f7d952ea919b9bff3a1f6b93a6b27c1c3ba3414c6f2a418c06d44cd5da1fe113.json
+@@ -0,0 +1,19 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "INSERT INTO privacy.update_email (id, contact_id, email, source, confirm_salt, stored_at) SELECT $1, c.id, $3, $6, $4, $5 FROM privacy.contact c WHERE c.id = $2 ON CONFLICT (contact_id) DO UPDATE SET id = EXCLUDED.id, email = EXCLUDED.email, source = EXCLUDED.source, confirm_salt = EXCLUDED.confirm_salt, stored_at = EXCLUDED.stored_at, confirmed_at = NULL, bounced_at = NULL",
++  "describe": {
++    "columns": [],
++    "parameters": {
++      "Left": [
++        "Uuid",
++        "Uuid",
++        "Bytea",
++        "Bytea",
++        "Timestamptz",
++        "Text"
++      ]
++    },
++    "nullable": []
++  },
++  "hash": "f7d952ea919b9bff3a1f6b93a6b27c1c3ba3414c6f2a418c06d44cd5da1fe113"
++}
+diff --git a/tests/integration/tests/update_email_web_chat.rs b/tests/integration/tests/update_email_web_chat.rs
+new file mode 100644
+--- /dev/null
++++ b/tests/integration/tests/update_email_web_chat.rs
+@@ -0,0 +1,220 @@
++//! T877; TD-PRIV-33, TXT-018, PRIV-001; D-5995, D-5997, D-6037. Fake data only.
++//! Real vault stores, replacement, audit and database source constraint.
++use askhava_privacy::api::{
++    UpdateAddress, Vault, VaultError, confirm_update_address, mark_update_bounced,
++    read_update_address, store_update_address, store_web_chat_address,
++};
++use base64::Engine as _;
++use base64::engine::general_purpose::STANDARD;
++use jiff::Timestamp;
++use secrecy::{ExposeSecret, SecretString};
++use sqlx::types::Uuid;
++use sqlx::{Connection, PgConnection, PgPool};
++
++/// Fake vault; no external connections.
++fn vault() -> Vault {
++    let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
++    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
++    Vault::new(&key(0x29), &key(0x72), &url).expect("vault")
++}
++
++/// Stable test clock.
++fn at() -> Timestamp {
++    Timestamp::from_second(1_793_000_000).expect("time")
++}
++
++/// Insert one contact using the existing update-email test fixture pattern.
++async fn contact(db: &mut PgConnection, n: u128) -> Uuid {
++    let id = Uuid::from_u128(n);
++    sqlx::query("INSERT INTO privacy.contact (id) VALUES ($1)")
++        .bind(id)
++        .execute(db)
++        .await
++        .expect("contact");
++    id
++}
++
++/// Invoke the public store for the chosen source.
++async fn put(db: &mut PgConnection, id: Uuid, typed: &str, web: bool) -> Result<Uuid, VaultError> {
++    let address = UpdateAddress::parse(typed).expect("valid fake address");
++    // BLOCKED: T877 must export this new store; signature follows its implementation draft.
++    if web {
++        store_web_chat_address(db, &vault(), id, &address, at()).await
++    } else {
++        store_update_address(db, &vault(), id, &address, at()).await
++    }
++}
++
++/// Count update rows for a contact.
++async fn count(db: &mut PgConnection, id: Uuid) -> i64 {
++    sqlx::query_scalar("SELECT count(*) FROM privacy.update_email WHERE contact_id = $1")
++        .bind(id)
++        .fetch_one(db)
++        .await
++        .expect("count")
++}
++
++/// Read stored source and sealed bytes without exposing plaintext.
++async fn stored(db: &mut PgConnection, id: Uuid) -> (String, Vec<u8>) {
++    sqlx::query_as("SELECT source, email FROM privacy.update_email WHERE contact_id = $1")
++        .bind(id)
++        .fetch_one(db)
++        .await
++        .expect("stored")
++}
++
++/// TD-PRIV-33: sealed web source, readable by the update sender, audited once.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn web_chat_address_is_sealed_and_audited(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let id = contact(&mut db, 0x8770).await;
++    let row = put(&mut db, id, "Zelda@Example.Invalid", true)
++        .await
++        .expect("store");
++    let (source, sealed) = stored(&mut db, id).await;
++    assert_eq!(source, "web_chat");
++    assert_eq!(count(&mut db, id).await, 1);
++    let plain = b"zelda@example.invalid";
++    assert!(!sealed.windows(plain.len()).any(|w| w == plain), "sealed");
++    let read = read_update_address(&mut db, &vault(), id)
++        .await
++        .expect("read")
++        .expect("address");
++    assert!(
++        read.address.expose_secret() == "zelda@example.invalid",
++        "round trip"
++    );
++    assert_eq!(read.status.row, row);
++    assert!(!read.status.confirmed && !read.status.bounced);
++    let audited: i64 = sqlx::query_scalar(
++        "SELECT count(*) FROM ops.audit_log WHERE subject_kind = 'privacy.update_email' \
++         AND action = 'update_email_stored' AND subject_id = $1 AND actor_id = $2 AND field = 'email'",
++    ).bind(row).bind(id).fetch_one(&mut *db).await.expect("audit");
++    assert_eq!(audited, 1);
++    let separate: bool =
++        sqlx::query_scalar("SELECT email IS NULL FROM privacy.contact WHERE id = $1")
++            .bind(id)
++            .fetch_one(&mut *db)
++            .await
++            .expect("contact email");
++    assert!(separate);
++}
++
++/// TD-PRIV-33: replacing even the same address takes the new source in both directions.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn replacement_takes_new_source_both_ways(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    for (n, first_web, expected) in [(0x8771, false, "web_chat"), (0x8772, true, "quote_page")] {
++        let id = contact(&mut db, n).await;
++        let first = put(&mut db, id, "zelda@example.invalid", first_web)
++            .await
++            .expect("first");
++        let second = put(&mut db, id, "zelda@example.invalid", !first_web)
++            .await
++            .expect("second");
++        assert_ne!(first, second);
++        assert_eq!(count(&mut db, id).await, 1);
++        assert_eq!(stored(&mut db, id).await.0, expected);
++    }
++}
++
++/// TD-PRIV-33: a replacement resets confirmation and bounce; stale links cannot confirm it.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn replacement_resets_state_and_old_row(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let id = contact(&mut db, 0x8773).await;
++    let first = put(&mut db, id, "zelda@example.invalid", true)
++        .await
++        .expect("first");
++    assert!(
++        confirm_update_address(&mut db, first, at())
++            .await
++            .expect("confirm")
++    );
++    assert!(
++        mark_update_bounced(&mut db, first, at())
++            .await
++            .expect("bounce")
++    );
++    let second = put(&mut db, id, "sam@example.invalid", true)
++        .await
++        .expect("replace");
++    assert_ne!(first, second);
++    assert_eq!(count(&mut db, id).await, 1);
++    assert!(
++        !confirm_update_address(&mut db, first, at())
++            .await
++            .expect("stale confirm")
++    );
++    let read = read_update_address(&mut db, &vault(), id)
++        .await
++        .expect("read")
++        .expect("address");
++    assert_eq!(read.status.row, second);
++    assert!(!read.status.confirmed && !read.status.bounced);
++    assert!(
++        read.address.expose_secret() == "sam@example.invalid",
++        "replacement"
++    );
++}
++
++/// TD-PRIV-33: exact SQL check, including case, whitespace and punctuation near misses.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn source_check_accepts_only_two_values(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let id = contact(&mut db, 0x8774).await;
++    for source in [
++        "sms",
++        "WEB_CHAT",
++        "web_chat ",
++        "quote-page",
++        "",
++        "web_chat",
++        "quote_page",
++    ] {
++        let result = sqlx::query(
++            "INSERT INTO privacy.update_email (id, contact_id, email, source, confirm_salt, stored_at) \
++             VALUES (gen_random_uuid(), $1, $2, $3, $4, now()) \
++             ON CONFLICT (contact_id) DO UPDATE SET source = EXCLUDED.source",
++        ).bind(id).bind(&[1_u8; 32][..]).bind(source).bind(&[2_u8; 16][..])
++            .execute(&mut *db).await;
++        if matches!(source, "web_chat" | "quote_page") {
++            assert!(result.is_ok(), "allowed source");
++            assert_eq!(stored(&mut db, id).await.0, source);
++        } else {
++            let err = result.expect_err("invalid source refused");
++            assert_eq!(
++                err.as_database_error().and_then(|e| e.constraint()),
++                Some("update_email_source_check")
++            );
++            assert_eq!(count(&mut db, id).await, 0);
++        }
++    }
++}
++
++/// TD-PRIV-33: unknown contact and caller rollback leave neither a row nor a store audit.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn unknown_contact_and_rollback_leave_nothing(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let unknown = Uuid::from_u128(0x8775);
++    assert!(matches!(
++        put(&mut db, unknown, "zelda@example.invalid", true).await,
++        Err(VaultError::NotFound)
++    ));
++    assert_eq!(count(&mut db, unknown).await, 0);
++    let id = contact(&mut db, 0x8776).await;
++    let mut tx = db.begin().await.expect("tx");
++    put(&mut tx, id, "zelda@example.invalid", true)
++        .await
++        .expect("store");
++    assert_eq!(count(&mut tx, id).await, 1);
++    tx.rollback().await.expect("rollback");
++    assert_eq!(count(&mut db, id).await, 0);
++    let audited: i64 = sqlx::query_scalar(
++        "SELECT count(*) FROM ops.audit_log WHERE action = 'update_email_stored'",
++    )
++    .fetch_one(&mut *db)
++    .await
++    .expect("audit");
++    assert_eq!(audited, 0);
++}
+diff --git a/docs/architecture.md b/docs/architecture.md
+--- a/docs/architecture.md
++++ b/docs/architecture.md
+@@ -300,6 +300,8 @@
+ ## 8. Contact vault data flow
+ 
+ Moved verbatim to `docs/architecture/08-contact-vault.md` (D-6022). New notes for this section go here, below this line, until T885.
++
++T877 (TXT-018, INT-050): migration 0220 permits only `quote_page` or `web_chat` in `privacy.update_email`; either store replaces the source and the sealed address atomically. This supersedes the quote-page-only source description in section 8.
+ 
+ - D-6216 (T922): besides `privacy`'s reader, the inbound route runs `messaging::api::detect_opt_out` on the raw `Body` before the scrub and passes on only its verdict (`messaging::api::on_received_read`), never the raw words, so a hidden character the scrub drops or an address answer cannot hide a revocation; this narrows D-868 and section 3's "only code to see raw homeowner text" (wording left for a plan change).
+ 
+diff --git a/app/privacy/CLAUDE.md b/app/privacy/CLAUDE.md
+--- a/app/privacy/CLAUDE.md
++++ b/app/privacy/CLAUDE.md
+@@ -35,3 +35,5 @@
+ 
+ ## Detail
+ Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/privacy/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/privacy/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
++
++- T877 (TXT-018, INT-050): both update-address stores seal and audit identically, and replacement takes the new source. TD-PRIV-33 pins both directions and the source constraint.
+diff --git a/docs/decisions.md b/docs/decisions.md
+--- a/docs/decisions.md
++++ b/docs/decisions.md
+@@ -3251,3 +3251,5 @@
+ - **D-5958** Superseded (T862 attempt 4, December 1, 2026): this number's earlier fix-round rule (quote, forward or speech-verb guard) was deleted by D-6292's whole-message allowlist; see D-5957. Kind: build. Source: T862.
+ - **D-5959** Superseded (T862 attempt 4, December 1, 2026): this number's earlier fix-round rule (quote, forward or speech-verb guard) was deleted by D-6292's whole-message allowlist; see D-5957. Kind: build. Source: T862.
+ - **D-5960** Superseded (T862 attempt 4, December 1, 2026): this number's earlier fix-round rule (quote, forward or speech-verb guard) was deleted by D-6292's whole-message allowlist; see D-5957. Kind: build. Source: T862.
++
++- **D-XXXX** Choice (T877): Share the existing audited store for both allowed sources and replace source on conflict. Migration 0220 widens only the source check; conversation email remains separate. Kind: implementation. Source: IMPL-D static patch; runtime verification pending.

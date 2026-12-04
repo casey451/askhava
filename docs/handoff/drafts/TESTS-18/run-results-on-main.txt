@@ -1,0 +1,3 @@
+TESTS-18 run on main 47db8740 with local PostgreSQL 16 (database migrated with every migrations/*.sql; --test-threads=2; throwaway worktree). Files rustfmt'ed only.
+T927 quote_edit_lock_race.rs: 3 pass, 5 fail as expected (pick-first, confirm-first and close-first orders: the waiting edit or new quote still returns Saved; "writer must wait at job lock": the writer doesn't wait on main).
+T929 card_fingerprint_free_win.rs: 1 pass, 6 fail as expected (no fingerprint key is recorded; same card gets two free wins). Needs T928's stand-in fingerprint; re-run on the claim base.

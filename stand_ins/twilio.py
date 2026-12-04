@@ -37,6 +37,8 @@ import hmac
 import json
 import math
 import re
+import struct
+import zlib
 from collections.abc import Callable
 from datetime import UTC, date, datetime
 from email.utils import format_datetime, parsedate_to_datetime
@@ -72,6 +74,27 @@ GSM_EXTENDED = "^{}\\[~]|€"
 MAX_BODY = 1600
 MAX_CHECK_ATTEMPTS = 5
 FINAL_CALL_STATUSES = ("no-answer", "busy", "failed", "canceled")
+CANONICAL_ROOT = "https://api.twilio.com"
+
+
+def _png_chunk(kind: bytes, payload: bytes) -> bytes:
+    """One PNG chunk: big-endian length, type, payload and the CRC-32 of type and payload."""
+    crc = zlib.crc32(kind + payload) & 0xFFFFFFFF
+    return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", crc)
+
+
+def fixture_png() -> bytes:
+    """The deterministic synthetic 640x480 RGB PNG of `picture_fixture` inbound texts (INT-044,
+    T915): a plain colour gradient built with the standard library, never a real photo."""
+    row = bytes(range(0, 256, 8)) * 60
+    rows = b"".join(b"\x00" + row for _ in range(480))
+    header = struct.pack(">IIBBBBB", 640, 480, 8, 2, 0, 0, 0)
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + _png_chunk(b"IHDR", header)
+        + _png_chunk(b"IDAT", zlib.compress(rows, 9))
+        + _png_chunk(b"IEND", b"")
+    )
 
 
 def error(code: int, message: str, status: int = 400) -> Reply:
@@ -217,9 +240,13 @@ class FakeTwilio:
         self.callbacks.append(params)
         return url, params
 
-    def receive(self, frm: str, to: str, body: str, media: list[str] | None = None) -> dict[str, str]:
+    def receive(
+        self, frm: str, to: str, body: str, media: list[str] | None = None, *, fixture: bool = False
+    ) -> dict[str, str]:
         """A homeowner texts us (media: content types of attached pictures); returns the webhook
-        params Twilio posts, with OptOutType when an Advanced Opt-Out keyword matched."""
+        params Twilio posts, with OptOutType when an Advanced Opt-Out keyword matched. With
+        `fixture` each picture is `fixture_png()` (the caller has checked every type is PNG)."""
+        stored = fixture_png() if fixture else b"fake-image-bytes"
         word = body.strip().upper()
         if word in OPT_OUT:
             self.opted_out.add((to, frm))
@@ -232,7 +259,7 @@ class FakeTwilio:
             self.media_count += 1
             media_sid = fake_id("ME", self.media_count, 32)
             path = f"/2010-04-01/Accounts/{self.account_sid}/Messages/{sid}/Media/{media_sid}"
-            self.media[path], self.media_types[path] = b"fake-image-bytes", content_type
+            self.media[path], self.media_types[path] = stored, content_type
             params[f"MediaUrl{n}"], params[f"MediaContentType{n}"] = path, content_type
         self.received[sid] = {
             **self._resource(to, frm, body),
@@ -364,27 +391,88 @@ class FakeTwilio:
     def signed(self, url: str, params: dict[str, str]) -> tuple[dict[str, str], str]:
         return params, compute_signature(self.auth_token, url, params)
 
+    @property
+    def verify_log(self) -> VerifyLog:
+        """This fake's own run-local Verify attempt log, made on first use and never shared (D-6341)."""
+        log: VerifyLog = self.__dict__.setdefault("_verify_log", VerifyLog())
+        return log
+
     def start_verification(self, to: str, channel: str = "sms") -> Reply:
-        if not E164.match(to):
+        """Channel `email` only for a fake email, `sms`/`call` only for E.164, else 60200; every
+        start, refused or not, gets a new run-local attempt sid, never the map length (D-6333, D-6341)."""
+        email = bool(VerifyLog.FAKE_EMAIL.fullmatch(to))
+        if not (E164.match(to) or email):
             return error(60200, "Invalid parameter: To", 400)
+        sid = self.verify_log.next_sid()
         if channel not in ("sms", "call", "email"):
+            self.verify_log.record(to, None, sid, "start", "invalid_channel")
             return error(60200, "Invalid parameter: Channel", 400)
+        if (channel == "email") != email:
+            self.verify_log.record(to, channel, sid, "start", "invalid_destination")
+            return error(60200, "Invalid parameter: To", 400)
         code = f"{sum(map(ord, to)) % 1000000:06d}"
-        sid = fake_id("VE", len(self.verifications) + 1, 32)
-        self.verifications[to] = {"sid": sid, "code": code, "attempts": 0, "status": "pending"}
+        self.verifications[to] = {"sid": sid, "code": code, "attempts": 0, "status": "pending", "channel": channel}
+        self.verify_log.record(to, channel, sid, "start", "pending")
         return 201, {"sid": sid, "to": to, "channel": channel, "status": "pending", "valid": False}
 
     def check_verification(self, to: str, code: str) -> Reply:
+        """Compare, retry ceiling and approval as Twilio; every check is logged without its code, and a
+        missing, already-approved or exhausted one with no bound attempt (D-6341)."""
         record = self.verifications.get(to)
+        channel = record["channel"] if record else None
         if record is None or record["status"] == "approved":
+            self.verify_log.record(to, channel, None, "check", "not_found")
             return error(20404, "The requested resource was not found", 404)
         if record["attempts"] >= MAX_CHECK_ATTEMPTS:
+            self.verify_log.record(to, channel, None, "check", "max_attempts")
             return error(60202, "Max check attempts reached", 429)
         record["attempts"] += 1
         ok = hmac.compare_digest(record["code"], code)
         record["status"] = "approved" if ok else "pending"
+        self.verify_log.record(to, channel, record["sid"], "check", record["status"])
         return 200, {"sid": record["sid"], "to": to, "status": record["status"], "valid": ok}
 
     def last_code(self, to: str) -> str:
         """Test hook standing in for the phone that would receive the code."""
         return str(self.verifications[to]["code"])
+
+
+class VerifyLog:
+    """Code-free evidence of every Verify start and check for fake destinations only (D-6333, D-6341).
+
+    Fake means PRIV-019's set, as `scripts/pii_scan.py` allows: phones 555-0100 to 555-0199 and
+    Twilio's 500-555-00xx, emails at example.com, example.org or the .test, .example and .invalid
+    TLDs. Rows are `{destination, channel, attempt_id, operation, outcome}`; read through
+    `/_stand_in/twilio/verify/attempts` only.
+    """
+
+    FAKE_PHONE = re.compile(r"\+1[2-9]\d{2}55501\d{2}|\+150055500\d{2}")
+    FAKE_EMAIL = re.compile(
+        r"[a-z0-9_+-]+(?:\.[a-z0-9_+-]+)*@(?:[a-z0-9-]+\.)*"
+        r"(?:example\.com|example\.org|[a-z0-9-]+\.(?:test|example|invalid))",
+        re.IGNORECASE,
+    )
+
+    def __init__(self) -> None:
+        self.rows: list[dict[str, Any]] = []
+        self.sequence = 0
+
+    @classmethod
+    def is_fake(cls, to: str) -> bool:
+        """True for a PRIV-019 fake phone or email; only those are ever logged or read back."""
+        return bool(cls.FAKE_PHONE.fullmatch(to) or cls.FAKE_EMAIL.fullmatch(to))
+
+    def next_sid(self) -> str:
+        """The next run-local monotonic attempt sid, distinct for every start."""
+        self.sequence += 1
+        return fake_id("VE", self.sequence, 32)
+
+    def record(self, to: str, channel: str | None, sid: str | None, operation: str, outcome: str) -> None:
+        """Append one row for a fake destination; `sid` None means no bound attempt. Never the code."""
+        if self.is_fake(to):
+            row = {"destination": to, "channel": channel, "attempt_id": sid, "operation": operation, "outcome": outcome}
+            self.rows.append(row)
+
+    def history(self, to: str) -> list[dict[str, Any]]:
+        """Copies of one destination's rows, oldest first; reading changes nothing."""
+        return [dict(row) for row in self.rows if row["destination"] == to]

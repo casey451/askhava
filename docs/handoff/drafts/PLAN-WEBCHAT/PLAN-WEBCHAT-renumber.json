@@ -1,0 +1,83 @@
+[
+  {
+    "id": "T236",
+    "old": "migrations/0226_ai_call_budget.sql",
+    "new": "migrations/0229_ai_call_budget.sql",
+    "acceptance_append": "D-XXXX: authoritative migration filename is `migrations/0229_ai_call_budget.sql` (serial reservation; supersedes earlier filename references); never rename an applied migration.",
+    "decisions_add": [
+      "D-XXXX"
+    ]
+  },
+  {
+    "id": "T685",
+    "old": "migrations/0227_businesses_missed_cards_switch.sql",
+    "new": "migrations/0230_businesses_missed_cards_switch.sql",
+    "acceptance_append": "D-XXXX: authoritative migration filename is `migrations/0230_businesses_missed_cards_switch.sql` (serial reservation; supersedes earlier filename references); never rename an applied migration.",
+    "decisions_add": [
+      "D-XXXX"
+    ]
+  },
+  {
+    "id": "T742",
+    "old": "migrations/0228_ops_help_email_sender.sql",
+    "new": "migrations/0231_ops_help_email_sender.sql",
+    "acceptance_append": "D-XXXX: authoritative migration filename is `migrations/0231_ops_help_email_sender.sql` (serial reservation; supersedes earlier filename references); never rename an applied migration.",
+    "decisions_add": [
+      "D-XXXX"
+    ]
+  },
+  {
+    "id": "T785",
+    "old": "migrations/0229_payments_dispute_due_optional.sql",
+    "new": "migrations/0232_payments_dispute_due_optional.sql",
+    "acceptance_append": "D-XXXX: authoritative migration filename is `migrations/0232_payments_dispute_due_optional.sql` (serial reservation; supersedes earlier filename references); never rename an applied migration.",
+    "decisions_add": [
+      "D-XXXX"
+    ]
+  },
+  {
+    "id": "T793",
+    "old": "migrations/0230_messaging_email_quiet.sql",
+    "new": "migrations/0233_messaging_email_quiet.sql",
+    "acceptance_append": "D-XXXX: authoritative migration filename is `migrations/0233_messaging_email_quiet.sql` (serial reservation; supersedes earlier filename references); never rename an applied migration.",
+    "decisions_add": [
+      "D-XXXX"
+    ]
+  },
+  {
+    "id": "T821",
+    "old": "migrations/0231_consent_purge_start_help.sql",
+    "new": "migrations/0234_consent_purge_start_help.sql",
+    "acceptance_append": "D-XXXX: authoritative migration filename is `migrations/0234_consent_purge_start_help.sql` (serial reservation; supersedes earlier filename references); never rename an applied migration.",
+    "decisions_add": [
+      "D-XXXX"
+    ]
+  },
+  {
+    "id": "T939",
+    "old": "migrations/0232_portals_challenge_verify_sid.sql",
+    "new": "migrations/0235_portals_challenge_verify_sid.sql",
+    "acceptance_append": "D-XXXX: authoritative migration filename is `migrations/0235_portals_challenge_verify_sid.sql` (serial reservation; supersedes earlier filename references); never rename an applied migration.",
+    "decisions_add": [
+      "D-XXXX"
+    ]
+  },
+  {
+    "id": "T947",
+    "old": "migrations/0233_privacy_deletion_generation.sql",
+    "new": "migrations/0236_privacy_deletion_generation.sql",
+    "acceptance_append": "D-XXXX: authoritative migration filename is `migrations/0236_privacy_deletion_generation.sql` (serial reservation; supersedes earlier filename references); never rename an applied migration.",
+    "decisions_add": [
+      "D-XXXX"
+    ]
+  },
+  {
+    "id": "T949",
+    "old": "migrations/0234_messaging_replay_hold.sql",
+    "new": "migrations/0237_messaging_replay_hold.sql",
+    "acceptance_append": "D-XXXX: authoritative migration filename is `migrations/0237_messaging_replay_hold.sql` (serial reservation; supersedes earlier filename references); never rename an applied migration.",
+    "decisions_add": [
+      "D-XXXX"
+    ]
+  }
+]

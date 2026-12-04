@@ -1,0 +1,303 @@
+//! CR-BSAC B02, SEC-014, SEC-040; D-4880, D-1837.
+//! Real /request router and fake Verify attempt count. Fake data only.
+//! BLOCKED: policy confirmation: no web-chat-specific numeric limits or clock injection exist.
+//! Existing portal code-send caps are provisional named acceptance values, not invented numbers.
+//! If separate limits are chosen, the fix must export WEB_CHAT_CODE_SENDS_PER_NUMBER and
+//! WEB_CHAT_CODE_SENDS_PER_IP; replace the two aliases below with those approved constants.
+//! The real route uses Timestamp::now(); deterministic boundary testing needs a clock seam.
+
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::sync::{Arc, atomic::{AtomicUsize, Ordering}};
+use askhava_portals::api::{
+    CODE_SENDS_PER_IP as WEB_CHAT_CODE_SENDS_PER_IP,
+    CODE_SENDS_PER_NUMBER as WEB_CHAT_CODE_SENDS_PER_NUMBER,
+};
+use askhava_messaging::api::{RevokeChannel, suppress};
+use askhava_privacy::api::Vault;
+use jiff::Timestamp;
+
+use askhava_core::api::{DEFAULT_CLIENT_IP_HEADER, MIGRATOR, Settings};
+use askhava_server::chat_codes::chat_keys;
+use askhava_server::{RouterParts, build_router};
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::extract::ConnectInfo;
+use axum::http::{Request, header};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use sqlx::PgPool;
+use tower::ServiceExt;
+
+const HOST: &str = "askhava.test";
+const PATH: &str = "/request";
+const PRE: &str = "__Host-askhava-pre";
+/// The one socket peer every request comes from: the host's edge (documentation range).
+const EDGE: IpAddr = IpAddr::V4(Ipv4Addr::new(192, 0, 2, 1));
+/// Fake job words with no name, number or address.
+const WORDS: &str = "the+kitchen+sink+drips+under+the+cabinet";
+/// The fake Verify's answer to both a send and a check: every code is right.
+const APPROVED: &str = r#"{"sid":"VE00000000000000000000000000000074","valid":true}"#;
+
+
+/// The assembled router and attempt counter.
+struct World {
+    app: Router,
+    attempts: Arc<AtomicUsize>,
+}
+
+/// A fake Verify on loopback: each request is counted, no checks are issued in these tests.
+async fn fake_verify(attempts: Arc<AtomicUsize>) -> String {
+    let verify = Router::new().fallback(move || {
+        let attempts = attempts.clone();
+        async move {
+            attempts.fetch_add(1, Ordering::SeqCst);
+            ([(header::CONTENT_TYPE, "application/json")], APPROVED)
+        }
+    });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind");
+    let at = listener.local_addr().expect("addr");
+    tokio::spawn(async move { axum::serve(listener, verify).await });
+    format!("http://{at}")
+}
+
+/// A fake vault key, `1:` and 32 bytes of `b` in base64.
+fn vault_key(b: u8) -> String {
+    format!("1:{}", STANDARD.encode([b; 32]))
+}
+
+/// Dev settings with the vault, `ID_SECRET` and Twilio Verify at `verify`. Fake values.
+fn pairs(verify: &str) -> Vec<(String, String)> {
+    let fixed = [
+        ("ASKHAVA_APP_ENV", "dev"),
+        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        (
+            "ASKHAVA_ID_SECRET",
+            "test-only-id-secret-not-a-real-key-0074",
+        ),
+        (
+            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "AC00000000000000000000000000000000",
+        ),
+        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
+        (
+            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "VA00000000000000000000000000000001",
+        ),
+        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", verify),
+        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
+        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+    ];
+    let keys = [
+        ("VAULT_KEY", vault_key(0x51)),
+        ("VAULT_INDEX_KEY", vault_key(0x52)),
+    ];
+    fixed
+        .iter()
+        .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+        .chain(keys.into_iter().map(|(k, v)| (k.to_owned(), v)))
+        .collect()
+}
+
+/// Construct the actual composed router with a recording Verify endpoint.
+async fn world(pool: &PgPool) -> World {
+    let attempts = Arc::new(AtomicUsize::new(0));
+    let pairs = pairs(&fake_verify(attempts.clone()).await);
+    let settings = Settings::from_pairs(pairs.clone()).expect("fake settings");
+    let keys = chat_keys(&settings, pairs).expect("chat keys");
+    let parts = RouterParts::from((None, None, None, None)).with_chat_codes(keys);
+    let app = build_router(pool.clone(), Router::new(), parts);
+    World { app, attempts }
+}
+
+/// Sends `method` to `/request` from the one edge peer with `cookie`, `form` and, when given,
+/// `client` in the edge's client-IP header: the page and the pre-session cookie it set.
+async fn send(
+    app: &Router,
+    method: &str,
+    cookie: &str,
+    form: &str,
+    client: Option<IpAddr>,
+) -> (String, Option<String>) {
+    let mut request = Request::builder()
+        .method(method)
+        .uri(PATH)
+        .header(header::HOST, HOST)
+        .header("sec-fetch-site", "same-origin")
+        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .header(header::COOKIE, cookie);
+    if let Some(client) = client {
+        request = request.header(DEFAULT_CLIENT_IP_HEADER, client.to_string());
+    }
+    let mut request = request.body(Body::from(form.to_owned())).expect("request");
+    request
+        .extensions_mut()
+        .insert(ConnectInfo(SocketAddr::new(EDGE, 40_000)));
+    let response = app.clone().oneshot(request).await.expect("response");
+    assert!(response.status().is_success() || response.status().as_u16() == 429, "unexpected response status {}", response.status());
+    let pre = response
+        .headers()
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .filter_map(|c| c.to_str().ok()?.split(';').next().map(str::to_owned))
+        .find(|pair| pair.starts_with(&format!("{PRE}=")));
+    let body = to_bytes(response.into_body(), 1 << 20).await.expect("body");
+    (String::from_utf8_lossy(&body).into_owned(), pre)
+}
+
+/// A fresh pre-session cookie and token, and a fresh chat; send no code yet.
+async fn prepare(w: &World, n: u32, ip: IpAddr) -> (String, String, String) {
+    let (page, cookie) = send(&w.app, "GET", "", "", Some(ip)).await;
+    let cookie = cookie.expect("pre-session cookie");
+    let token = page.split("name=\"csrf\" value=\"").nth(1).and_then(|r| r.split('"').next()).expect("csrf").to_owned();
+    let key = format!("{n:032x}");
+    let message = format!("00000000-0000-4000-8000-{n:012x}");
+    let form = format!("csrf={token}&chat={key}&message={message}&g=&said=&step=message&words={WORDS}");
+    send(&w.app, "POST", &cookie, &form, Some(ip)).await;
+    (cookie, token, key)
+}
+
+/// Submit the number step on an already prepared independent browser session.
+async fn submit(w: &World, n: u32, ip: IpAddr, number: &str, session: (String, String, String)) {
+    let (cookie, token, key) = session;
+    let message = format!("00000000-0000-4001-8000-{n:012x}");
+    let form = format!("csrf={token}&chat={key}&message={message}&g=&said=&step=number&number={number}");
+    send(&w.app, "POST", &cookie, &form, Some(ip)).await;
+}
+
+/// One complete number-step request, never a code check.
+async fn request(w: &World, n: u32, ip: IpAddr, number: &str) {
+    let session = prepare(w, n, ip).await;
+    submit(w, n, ip, number, session).await;
+}
+
+/// Distinct documentation IPs.
+fn client(n: u32) -> IpAddr {
+    IpAddr::V4(Ipv4Addr::new(198, 51, 100, u8::try_from(n).expect("test IP")))
+}
+
+/// A distinct fake destination, within the reserved 555-01xx range.
+fn number(n: u32) -> String {
+    assert!(n < 100, "fixture range");
+    format!("928555{:04}", 100 + n)
+}
+
+/// All provider attempts, not successful/deduplicated sends.
+fn attempts(w: &World) -> usize {
+    w.attempts.load(Ordering::SeqCst)
+}
+
+/// B02 control: one admitted send reaches Verify.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn normal_send_reaches_verify(pool: PgPool) {
+    let w = world(&pool).await;
+    request(&w, 1, client(1), &number(1)).await;
+    assert_eq!(attempts(&w), 1);
+    request(&w, 2, client(2), "928-555-0101").await;
+    assert_eq!(attempts(&w), 2, "alternate canonical spelling is valid");
+}
+
+/// B02 control: existing opt-out suppresses the number step.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn opted_out_number_never_reaches_verify(pool: PgPool) {
+    let w = world(&pool).await;
+    let v = Vault::new(&vault_key(0x51).into(), &vault_key(0x52).into(), &"postgres://fake@127.0.0.1:1/none".to_owned().into()).expect("vault");
+    let mut db = pool.acquire().await.expect("connection");
+    suppress(&mut db, &v, "+19285550101", (RevokeChannel::Portal, "portal"), Timestamp::now()).await.expect("opt out");
+    drop(db);
+    request(&w, 1, client(1), &number(1)).await;
+    assert_eq!(attempts(&w), 0);
+}
+
+/// B02: equivalent canonical destination from independent sessions and IPs.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn canonical_phone_cap_precedes_provider_call(pool: PgPool) {
+    let w = world(&pool).await;
+    let cap = u32::try_from(WEB_CHAT_CODE_SENDS_PER_NUMBER.max).expect("positive cap");
+    for n in 1..=cap {
+        request(&w, n, client(n), &number(1)).await;
+        assert_eq!(attempts(&w), n as usize, "below phone cap");
+    }
+    request(&w, cap + 1, client(cap + 1), "928-555-0101").await;
+    assert_eq!(attempts(&w), cap as usize, "canonical phone over cap");
+    request(&w, cap + 2, client(cap + 2), &number(2)).await;
+    assert_eq!(attempts(&w), cap as usize + 1, "other number independent");
+}
+
+/// B02: one trusted client IP with distinct canonical destinations.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn ip_cap_precedes_provider_call(pool: PgPool) {
+    let w = world(&pool).await;
+    let cap = u32::try_from(WEB_CHAT_CODE_SENDS_PER_IP.max).expect("positive cap");
+    for n in 1..=cap {
+        request(&w, n, client(200), &number(n)).await;
+        assert_eq!(attempts(&w), n as usize, "below IP cap");
+    }
+    request(&w, cap + 1, client(200), &number(cap + 1)).await;
+    assert_eq!(attempts(&w), cap as usize, "IP over cap");
+    request(&w, cap + 2, client(201), &number(cap + 2)).await;
+    assert_eq!(attempts(&w), cap as usize + 1, "other IP independent");
+}
+
+/// Race two prepared sessions against one remaining phone permit; swap client assignment.
+async fn race_phone(pool: &PgPool, reverse: bool) {
+    let w = world(pool).await;
+    let cap = u32::try_from(WEB_CHAT_CODE_SENDS_PER_NUMBER.max).expect("positive cap");
+    let dest = number(if reverse { 3 } else { 1 });
+    let base = if reverse { 100 } else { 0 };
+    for n in 1..cap {
+        request(&w, base + n, client(n), &dest).await;
+    }
+    assert_eq!(attempts(&w), cap as usize - 1, "exactly one phone permit left");
+    let (a, b) = if reverse { (client(202), client(201)) } else { (client(201), client(202)) };
+    let x = prepare(&w, base + cap, a).await;
+    let y = prepare(&w, base + cap + 1, b).await;
+    let gate = tokio::sync::Barrier::new(2);
+    let left = async { gate.wait().await; submit(&w, base + cap, a, &dest, x).await; };
+    let right = async { gate.wait().await; submit(&w, base + cap + 1, b, &dest, y).await; };
+    if reverse { tokio::join!(biased; right, left); } else { tokio::join!(biased; left, right); }
+    assert_eq!(attempts(&w), cap as usize, "one final phone permit");
+}
+
+/// B02: final phone permit is atomic under concurrent sessions.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn final_phone_permit_left_first(pool: PgPool) {
+    race_phone(&pool, false).await;
+}
+
+/// B02: final phone permit with the right future polled first.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn final_phone_permit_right_first(pool: PgPool) {
+    race_phone(&pool, true).await;
+}
+
+/// Race the final IP permit with two fresh sessions.
+async fn race_ip(pool: &PgPool, reverse: bool) {
+    let w = world(pool).await;
+    let cap = u32::try_from(WEB_CHAT_CODE_SENDS_PER_IP.max).expect("positive cap");
+    let ip = client(200);
+    for n in 1..cap { request(&w, n, ip, &number(n)).await; }
+    assert_eq!(attempts(&w), cap as usize - 1, "exactly one IP permit left");
+    let x = prepare(&w, cap, ip).await;
+    let y = prepare(&w, cap + 1, ip).await;
+    let a = number(cap);
+    let b = number(cap + 1);
+    let gate = tokio::sync::Barrier::new(2);
+    let left = async { gate.wait().await; submit(&w, cap, ip, &a, x).await; };
+    let right = async { gate.wait().await; submit(&w, cap + 1, ip, &b, y).await; };
+    if reverse { tokio::join!(biased; right, left); } else { tokio::join!(biased; left, right); }
+    assert_eq!(attempts(&w), cap as usize, "one final IP permit");
+}
+
+/// B02: final IP permit, left future polled first.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn final_ip_permit_left_first(pool: PgPool) {
+    race_ip(&pool, false).await;
+}
+
+/// B02: final IP permit, right future polled first.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn final_ip_permit_right_first(pool: PgPool) {
+    race_ip(&pool, true).await;
+}

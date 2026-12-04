@@ -1,0 +1,98 @@
+# IMPL-I-B — Laftly implementation handoff
+
+**Status: implementation drafts; apply checks pass; compilation and PostgreSQL execution are NOT verified.** Apply T935 first, then T870. Both patches target the supplied IMPL-I-B snapshot. No live data or vendor requests. No production deployment or upstream commits. The temporary Git history was created only to produce and validate the diffs.
+
+## T935 — bind a photo answer to its preview (D-6246)
+
+**Files changed (6/7 owned):** `app/portals/templates/photo_upload.html`, `app/portals/src/photo_upload.rs`, `app/server/src/homeowner_portal.rs`, `app/intake/src/photos.rs`, `app/server/tests/photo_upload_route.rs`, `app/server/tests/photo_answer_binding.rs`. The existing `app/intake/src/api.rs` re-export already exports `press_photo`; no edit needed. Shared: `app/{intake,portals,server}/{CLAUDE,NOTES}.md`, three new `.sqlx` records.
+
+**Budget:** 667 additions + deletions including shared docs and metadata; 371 lines match the ahead-written test verbatim (line alignment); 296 counted changed lines / 500. Six owned files / seven. Context-window percentage not measured.
+
+### Implementation and self-review
+
+- The stored UUID travels with `UploadScreen::Preview` into hidden `photo_id`; upload multipart parts remain `csrf` and `photo` only. The form's UUID is parsed only after existing CSRF and owner checks. Missing or malformed ID yields the existing 400 form; duplicates are rejected by deserialization. No fallback to an unspecified photo.
+- `press_photo` now receives authenticated contact, job and preview UUID. It resolves the conversation for that contact and rechecks association and homeowner after taking the existing homeowner lock. The card check, current unconfirmed-photo comparison and write remain in the transaction. No alternate photo is selected. Existing `delete_photo` retains cascade/audit/queued object delete, and its false result becomes `Nothing`.
+- Stale previews that do not name the current unconfirmed photo and already-used previews are non-mutating refusals. Keep the existing 200 upload-form response for `Nothing` to preserve the explicit repeated-press assertions in TD-INT-48; malformed IDs get 400, and an already-shown card keeps 409. This is a mutation refusal, not a new error screen. If an older still-unconfirmed photo becomes current again, its exact viewed UUID may be acted on; a different photo never is (acceptance permits exact viewed photo or refusal).
+- Kept existing owner/CSRF/cross-site/card/no-store checks, photo sanitizer, link generation and SMS logic. The upload itself and external purge synchronization are unchanged; the patch binds the answer, not a new upload/card concurrency protocol. Existing timestamp tie-breaking is unchanged. Concurrent upload or removal can cause a safe no-op; the PostgreSQL race vectors are still needed.
+- The supplied P01 test assertions are retained. Three runtime SQL fixture/inspection calls were converted to checked macros with the same SQL behavior; count aliases explicitly assert non-null aggregate results. Fixed unused binding and lint-allow reason; minor formatting changes. Added malformed/missing/duplicate ID and replay-after-success tests. Existing route tests read the actual hidden ID from returned HTML; changed form strings to owned strings to carry it, with all original assertions intact.
+
+### Test traceability
+
+| Test | Requirements / invariant |
+|---|---|
+| `p01_stale_yes`, `p01_stale_remove` | INT-044, CARD-013: B is neither approved nor removed by A's retained form |
+| `p01_double_yes`, `p01_double_remove` | INT-044, CARD-013: repeated stale form cannot affect B, no duplicate removal audit |
+| `p01_current_preview` | INT-044, CARD-013: current preview confirms once |
+| `p01_wrong_job` | SEC-019, INT-044: different homeowner/job denied; approval remains zero |
+| `p01_card_already_shown` | INT-044, CARD-013: both actions return 409 and keep the photo unconfirmed |
+| `p01_invalid_preview_fields` | INT-044, CARD-013, SEC-010: missing, malformed and duplicate ID rejected without mutation |
+| `p01_yes_replayed_after_success`, `p01_remove_replayed_after_success` | INT-044, CARD-013: successful first action cannot be replayed against a later upload |
+| Existing `photo_upload_route.rs` TD-INT-48 | INT-044, PRIV-014/015/025/028, CARD-013, SEC-019/034/042, A11Y-027; lock waiting, repeat no-op, deletion/audit/queue, split job and CSRF checks retained |
+
+**Decision entry (text for overseer, not a decisions.md hunk):** D-6246 implementation: preview form posts its stored photo ID. The existing homeowner lock guards association, card state, pending preview and exact-ID action. Missing or malformed IDs are refused; used/non-current IDs are non-mutating and cannot select a replacement. Keep the existing harmless repeated-press response and 409 after card shown. No schema changes.
+
+### SQLx metadata to verify with the real database
+
+All added metadata is schema-derived, not generated by PostgreSQL here. Run the workspace's `cargo sqlx prepare --workspace` invocation including test targets. Verify:
+- `UPDATE privacy.photo SET stored_at = stored_at - interval '1 minute' WHERE id = $1` (Uuid)
+- `SELECT count(*) AS "count!" FROM intake.intake_answer WHERE conversation_id = $1 AND question_id = 'photo_ok' AND choice = $2` (Uuid, Text; Int8 aggregate)
+- `SELECT count(*) AS "count!" FROM ops.audit_log WHERE action = 'privacy.photo_removed'` (Int8 aggregate)
+
+## T870 — conversation email in her data export (D-5972, D-6311 K03)
+
+**Files changed (3/3 owned):** `app/portals/src/data_download.rs`, `app/server/src/homeowner_portal.rs`, `tests/integration/tests/conversation_email_download.rs`. Shared: `app/portals/src/api.rs`, `app/{portals,server}/{CLAUDE,NOTES}.md`, `docs/architecture.md`, two new `.sqlx` records.
+
+**Budget:** 566 additions + deletions including shared docs and metadata; 376 unchanged ahead-test lines; 190 counted changed lines / 250. Three owned files / three. Context-window percentage not measured.
+
+### Implementation and self-review
+
+- Confirmed T862 exists in this snapshot: migration 0218 contains `privacy.conversation_email(contact_id, id, email, stored_at)` and the public reader takes a `HomeownerSessionProof` and vault. It returns an optional secret address, not a capture timestamp.
+- The portals-owned `DownloadOwner` binds the already-authenticated proof and its own `OnFile` record in private fields. This avoids a helper that could receive proof A and contact B independently; no proof minting from user-controlled/raw IDs and no extra phone read. Non-export handlers retain the existing phone-only `her` wrapper. Both direct GET and verified `Acted::Copy` call `file_answer` with the same authenticated owner. Wrong/used codes, delete, and signed-out behavior remain separate.
+- `own_conversation_item` in portals calls only T862's audited own-record reader on the acquired bare connection. Exactly one call per export, one Requests item if present; neither update address nor shared/pick address can substitute. An error gives fixed label `conversation address`, not partial JSON; no plaintext logging, `HeldItem` Debug stays redacted. No new JSON key or global masking change. Timestamp uses `state.clock.now()` as export observation time, not a purported storage time (reader does not return that time). Existing unrelated items and masks are unchanged.
+- Kept every ahead-test assertion. Converted both test runtime SQL calls to checked macros; removed obsolete prerequisite comments; changed fake email domains from example.invalid to example.com as the task explicitly requires. No production SQL added.
+- Second static pass checked the actual privacy API, separate quote/pick sources, bare-connection requirement, wrong proof risk, code path, and seven-key layout. The private proof/record binding addresses the principal mismatch risk; no independently executed Opus review rounds were available here.
+
+### Test traceability
+
+| Test | Requirements / invariant |
+|---|---|
+| `own_conversation_address_once_in_requests` | PRIV-031, SEC-046: two requests, reciprocal owner isolation, one audit for the address read, seven keys |
+| `no_conversation_address_or_fallback_item` | PRIV-031, SEC-046: no placeholder, no update/shared address fallback |
+| `copy_code_uses_same_own_address` | PRIV-031, SEC-046: correct code delivers own address, wrong/reused code reveals none |
+| `signed_out_and_business_realm_reveal_nothing` | SEC-046, PRIV-031: no file for wrong realm or absent session |
+| `replacement_and_debug_safe` | PRIV-031, PRIV-016: latest address only and Debug redaction |
+| `own_read_error_is_not_partial_export` | PRIV-031, PRIV-016: corrupt ciphertext returns fixed failure, no partial file |
+
+**Decision entry (text for overseer, not a decisions.md hunk):** D-5972 / D-6311 K03 implementation: retain the existing session proof with the phone record in portals; both export paths call a single proof-bound T862 own-record read in portals. A present address contributes one unmasked Requests item at export-observation time; absence adds none, error refuses the export. Existing seven-key shape and masking are unchanged; no alternate email source is consulted.
+
+### SQLx metadata to verify with the real database
+
+Schema-derived metadata is supplied for both fixture-only queries; regenerate with the real workspace SQLx prepare invocation including tests:
+- `SELECT count(*) AS "count!" FROM ops.audit_log a JOIN privacy.conversation_email e ON e.id = a.subject_id WHERE e.contact_id = $1 AND a.actor_id = $1 AND a.subject_kind = 'privacy.conversation_email' AND a.action = 'vault_read.portals_homeowner.own_record' AND a.field = 'email'` (Uuid; Int8 aggregate; exact whitespace in patch)
+- `UPDATE privacy.conversation_email SET email = $2 WHERE contact_id = $1` (Uuid, Bytea)
+
+## Verification actually run
+
+- `git apply --check T935.patch` on a clean baseline: PASS; applied T935; `git apply --check T870.patch` on that result: PASS; applied T870.
+- `git diff --check` and staged whitespace checks: PASS.
+- `python3 scripts/check_code_docs.py` on the combined working snapshot: exit 0, `check_code_docs: 0 problem(s)`.
+- Python static audit of all five added SQLx metadata files: SHA-256 matches exact metadata query string and filename; static parameter/aggregate types checked against migration and existing metadata patterns. No dynamic `sqlx::query(...)` or `sqlx::query_scalar(...)` remains in either new test. This is not an actual SQLx prepare/compile result.
+- File ownership and line budgets checked against both prompt scopes. No confirmed PLAN GAP. The archive excludes docs/decisions.md and kit/tasks.json and some cited review files; can't tell their exact omitted lines or full locked task graph. Prompt rulings were used instead. No attempt to regenerate or edit a locked plan.
+- NOT RUN: Rust compilation, `cargo fmt --check`, clippy, PostgreSQL tests, SQLx prepare, full smoke, prehandin, CI, Twin, Ally, E2E, coverage, independent Opus review. `cargo`, `rustfmt` and `psql` are absent from this container. The ahead-written tests were previously run on main per supplied run-results files; those are not tests of these patches. Formatting and compile compatibility remain open, especially copied Rust formatting and SQLx 0.9 metadata. Overseer must run the real gates before merging.
+
+### Required next gates
+
+```sh
+# on the actual repository, T935 first then T870
+cargo test -p askhava-server --test photo_upload_route --test photo_answer_binding
+cargo test -p askhava-integration --test conversation_email_download
+cargo test -p askhava-server --test data_download_contents --test homeowner_portal_route
+cargo fmt --check
+cargo clippy --workspace --all-targets -- -D warnings
+python3 scripts/check_code_docs.py
+bash scripts/smoke.sh
+bash scripts/prehandin.sh
+bash scripts/prehandin.sh --ally
+```
+
+Run the repository's SQLx prepare with test targets, full CI/Twin, required independent review rounds, and any additional gates from the task prompts. Do not mark either task done from this static handoff.

@@ -1,0 +1,37 @@
+# TESTS-QJCL run on main d808b92 (overseer, Dec 1 2026 16:00Z)
+
+Local PostgreSQL 16, --test-threads=2; files copied unchanged (Q01, Q04, Q05 to tests/integration/tests/, Q02, Q03 to app/server/tests/). All five compile. Every prediction matches except three Q02 ROC tests (q02_removed_roc_class_cannot_submit, q02_removed_roc_class_cannot_confirm and the q02_covered_roc_class_can_confirm control), which fail in fixture setup ('valid quote' at :540, the control save at :660): the removed-ROC half is not yet shown red by run. The pest half is: a paused pest licence still submits a quote and a Confirm press still charges (1 charge, want 0).
+
+```
+== qjcl_q01_live_lookup-55ce322d7892f6bd
+test q01_live_inactive_overrides_daily_active ... ok
+test q01_live_active_allows_pick ... ok
+test q01_unknown_with_fresh_daily_active_allows_pick ... ok
+test q01_unknown_without_daily_active_waits ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.67s
+== qjcl_q02_current_eligibility-c12f163b9614294a
+test q02_covered_roc_class_can_confirm ... FAILED
+test q02_paused_pest_cannot_confirm ... FAILED
+test q02_removed_roc_class_cannot_confirm ... FAILED
+test q02_paused_pest_cannot_submit ... FAILED
+test q02_removed_roc_class_cannot_submit ... FAILED
+test q02_unpaused_pest_can_confirm ... ok
+test result: FAILED. 1 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.50s
+== qjcl_q03_handyman_confirm-8fc02ea165c9e2e1
+test q03_handyman_limit_is_exclusive ... ok
+test q03_city_match_lost_before_confirm_refuses ... ok
+test q03_matched_handyman_can_confirm_small_drain_job ... FAILED
+test q03_unmatched_city_and_prohibited_requests_are_not_handyman_cards ... ok
+test q03_handyman_requires_certification ... ok
+test result: FAILED. 4 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.02s
+== qjcl_q04_receipt_number-dec8a89234fc930d
+test q04_tied_receipt_email_uses_shown_number ... FAILED
+test q04_tied_quotes_keep_shown_order ... ok
+test q04_tied_receipt_page_uses_shown_number ... FAILED
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.40s
+== qjcl_q05_receipt_facts-0f15e88b81f6ffb2
+test q05_page_retains_selected_structured_facts ... FAILED
+test q05_english_email_retains_selected_structured_facts ... FAILED
+test q05_spanish_email_retains_selected_structured_facts ... FAILED
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.21s
+```

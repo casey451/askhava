@@ -1,0 +1,622 @@
+diff --git a/.sqlx/query-5cd74f4bb93335fd3810bbd9f45e8c2320b5772168888fe6987090ab7a02aa9a.json b/.sqlx/query-37f67f399ed2b012fb60ef9943a95add0e7c90861ef00e38d7fe728758894011.json
+similarity index 50%
+rename from .sqlx/query-5cd74f4bb93335fd3810bbd9f45e8c2320b5772168888fe6987090ab7a02aa9a.json
+rename to .sqlx/query-37f67f399ed2b012fb60ef9943a95add0e7c90861ef00e38d7fe728758894011.json
+index 7b90944..1366fd9 100644
+--- a/.sqlx/query-5cd74f4bb93335fd3810bbd9f45e8c2320b5772168888fe6987090ab7a02aa9a.json
++++ b/.sqlx/query-37f67f399ed2b012fb60ef9943a95add0e7c90861ef00e38d7fe728758894011.json
+@@ -1,6 +1,6 @@
+ {
+   "db_name": "PostgreSQL",
+-  "query": "SELECT bool_or(kind = 'charge' AND stripe_id = $1) AS has_charge,\n                count(*) FILTER (WHERE kind = 'refund' AND stripe_id = $2)\n                  > count(*) FILTER (WHERE kind = 'refund-reversal' AND stripe_id = $2)\n                  AS has_refund\n           FROM payments.ledger_entry WHERE stripe_id IN ($1, $2)",
++  "query": "SELECT bool_or(kind = 'charge' AND stripe_id = $1) AS has_charge,\n                COALESCE(sum(CASE WHEN kind = 'refund' AND stripe_id = $2 THEN amount_cents\n                    WHEN kind = 'refund-reversal' AND stripe_id = $2 THEN -amount_cents\n                    ELSE 0 END), 0)::bigint AS net_refund\n           FROM payments.ledger_entry WHERE stripe_id IN ($1, $2)",
+   "describe": {
+     "columns": [
+       {
+@@ -11,8 +11,8 @@
+       },
+       {
+         "ordinal": 1,
+-        "name": "has_refund",
+-        "type_info": "Bool",
++        "name": "net_refund",
++        "type_info": "Int8",
+         "origin": "Expression"
+       }
+     ],
+@@ -27,5 +27,5 @@
+       null
+     ]
+   },
+-  "hash": "5cd74f4bb93335fd3810bbd9f45e8c2320b5772168888fe6987090ab7a02aa9a"
++  "hash": "37f67f399ed2b012fb60ef9943a95add0e7c90861ef00e38d7fe728758894011"
+ }
+diff --git a/.sqlx/query-46c0af42c6631a95c9b90294362ea5020aa3d21c8ed342f1d3f1c9dc90b889a2.json b/.sqlx/query-46c0af42c6631a95c9b90294362ea5020aa3d21c8ed342f1d3f1c9dc90b889a2.json
+new file mode 100644
+index 0000000..8a5efb1
+--- /dev/null
++++ b/.sqlx/query-46c0af42c6631a95c9b90294362ea5020aa3d21c8ed342f1d3f1c9dc90b889a2.json
+@@ -0,0 +1,17 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "INSERT INTO payments.reconcile_partial_alert (stripe_charge_id, pick_id, alerted_at)\n         SELECT $1::text, $2::uuid, $3::timestamptz WHERE NOT ($4::bool AND EXISTS (\n             SELECT 1 FROM payments.refund WHERE pick_id = $2))\n           AND NOT EXISTS (SELECT 1 FROM payments.reconcile_charge\n                            WHERE stripe_charge_id = $1 AND refund_reason IS NOT NULL)\n         ON CONFLICT (stripe_charge_id) DO NOTHING",
++  "describe": {
++    "columns": [],
++    "parameters": {
++      "Left": [
++        "Text",
++        "Uuid",
++        "Timestamptz",
++        "Bool"
++      ]
++    },
++    "nullable": []
++  },
++  "hash": "46c0af42c6631a95c9b90294362ea5020aa3d21c8ed342f1d3f1c9dc90b889a2"
++}
+diff --git a/app/payments/src/reconcile.rs b/app/payments/src/reconcile.rs
+index 87db7e6..249b2ef 100644
+--- a/app/payments/src/reconcile.rs
++++ b/app/payments/src/reconcile.rs
+@@ -78,7 +78,7 @@ use crate::refund_state::{PickRefundState, refund_state};
+ use crate::refund_stripe::{Refund, RefundAmount, RefundState, RefundStripe};
+ use crate::refunds::{
+     REFUND_FAILED_ALERT, REFUND_MISMATCH_ALERT, REFUND_UNCONFIRMED_ALERT, last_refund,
+-    request_refund,
++    refund_canceled, refund_failed, request_refund,
+ };
+ 
+ /// The nightly task kind `server` registers with [`run_reconcile`].
+@@ -110,6 +110,8 @@ pub const GAP_ALERT_AFTER: SignedDuration = SignedDuration::from_hours(2 * 24);
+ pub const CATCH_UP_MARGIN: SignedDuration = SignedDuration::from_hours(24);
+ /// The most charges one page holds: Stripe's list limit (D-2304).
+ pub const PAGE_SIZE: usize = 100;
++/// D-6404: a dashboard partial refund on a charge that is owed a full refund.
++const PARTIAL_REFUND_ALERT: &str = "payments.reconcile_partial_refund";
+ /// The subject kind of an alert about one pick.
+ const PICK_SUBJECT: &str = "payments.pick_intent";
+ 
+@@ -454,24 +456,26 @@ async fn one_charge(
+ ) -> Result<(Option<StripeCharge>, Option<OpenWhy>), MoneyEventError> {
+     let mut tx = db(pool.begin().await)?;
+     let pick = pick_facts(&mut tx, charge).await?;
+-    let plan = plan_charge(charge, pick, ledger_facts(&mut tx, charge).await?);
++    let (has_charge, net) = ledger_facts(&mut tx, charge).await?;
++    let plan = plan_charge(charge, pick, (has_charge, net > 0));
+     if let Some(facts) = pick {
+-        for (kind, cents) in &plan.lines {
+-            append(&mut tx, charge, facts, (*kind, *cents)).await?;
+-        }
++        book_lines(&mut tx, charge, facts, (&plan.lines, net)).await?;
++        partial_alert(&mut tx, charge, facts, now).await?;
+         report.auto_matched += usize::from(plan.unknown);
+     }
+     if plan.unknown && first_seen(&mut tx, charge, pick, plan.refund, now).await? {
+         alert(&mut tx, UNKNOWN_CHARGE_ALERT, pick.map(|p| p.pick)).await?;
+     }
++    let refund_id = succeeded_to_check(&mut tx, charge, pick, net).await?;
+     db(tx.commit().await)?;
+     let mut held = charge.clone();
+-    let sent = match plan.refund {
+-        Some(why) => {
++    let sent = match (refund_id, plan.refund) {
++        (Some(id), _) => check_stored_refund(pool, stripe, charge, &id, now).await?,
++        (None, Some(why)) => {
+             let attempt = (charge, now, retry);
+             refund(pool, stripe, id_secret, attempt, (pick, why), report).await?
+         }
+-        None => Sent::Nothing,
++        (None, None) => Sent::Nothing,
+     };
+     let open = match sent {
+         Sent::Open(why) => Some(why),
+@@ -522,27 +526,128 @@ async fn pick_facts(
+     }))
+ }
+ 
+-/// Whether the ledger already holds this charge's `charge` entry and a `refund` of its intent
+-/// not reversed since (D-1753).
++/// FEE-028, FEE-030, D-5254: charge presence and net refund cents, including reversals.
+ async fn ledger_facts(
+     conn: &mut PgConnection,
+     charge: &StripeCharge,
+-) -> Result<(bool, bool), MoneyEventError> {
++) -> Result<(bool, i64), MoneyEventError> {
+     let row = db(sqlx::query!(
+         "SELECT bool_or(kind = 'charge' AND stripe_id = $1) AS has_charge,
+-                count(*) FILTER (WHERE kind = 'refund' AND stripe_id = $2)
+-                  > count(*) FILTER (WHERE kind = 'refund-reversal' AND stripe_id = $2)
+-                  AS has_refund
++                COALESCE(sum(CASE WHEN kind = 'refund' AND stripe_id = $2 THEN amount_cents
++                    WHEN kind = 'refund-reversal' AND stripe_id = $2 THEN -amount_cents
++                    ELSE 0 END), 0)::bigint AS net_refund
+            FROM payments.ledger_entry WHERE stripe_id IN ($1, $2)",
+         charge.id,
+         charge.payment_intent,
+     )
+     .fetch_one(&mut *conn)
+     .await)?;
+-    Ok((
+-        row.has_charge.unwrap_or(false),
+-        row.has_refund.unwrap_or(false),
+-    ))
++    Ok((row.has_charge.unwrap_or(false), row.net_refund.unwrap_or(0)))
++}
++
++/// FEE-028, FEE-030, D-5254: keep the first refund key; book only positive later deltas.
++async fn book_lines(
++    conn: &mut PgConnection,
++    charge: &StripeCharge,
++    facts: PickFacts,
++    (lines, net): (&[(EntryKind, i64)], i64),
++) -> Result<(), MoneyEventError> {
++    for &(kind, cents) in lines {
++        append(conn, charge, facts, (kind, cents), None).await?;
++    }
++    if net > 0 && charge.refunded_cents > net {
++        let key = format!("reconcile.refund.{}.{}", charge.id, charge.refunded_cents);
++        append(
++            conn,
++            charge,
++            facts,
++            (EntryKind::Refund, charge.refunded_cents - net),
++            Some(key),
++        )
++        .await?;
++    }
++    Ok(())
++}
++
++/// FEE-029, FEE-037, D-5888, D-6404: one durable alert per dashboard-partial charge.
++async fn partial_alert(
++    conn: &mut PgConnection,
++    charge: &StripeCharge,
++    facts: PickFacts,
++    now: Timestamp,
++) -> Result<(), MoneyEventError> {
++    if charge.refunded_cents == 0
++        || charge.refunded_cents >= charge.amount_cents
++        || charge.dispute.is_some()
++        || (!facts.ended && facts.own_intent)
++    {
++        return Ok(());
++    }
++    let inserted = db(sqlx::query!(
++        "INSERT INTO payments.reconcile_partial_alert (stripe_charge_id, pick_id, alerted_at)
++         SELECT $1::text, $2::uuid, $3::timestamptz WHERE NOT ($4::bool AND EXISTS (
++             SELECT 1 FROM payments.refund WHERE pick_id = $2))
++           AND NOT EXISTS (SELECT 1 FROM payments.reconcile_charge
++                            WHERE stripe_charge_id = $1 AND refund_reason IS NOT NULL)
++         ON CONFLICT (stripe_charge_id) DO NOTHING",
++        charge.id,
++        facts.pick,
++        now.to_sqlx() as _,
++        facts.own_intent,
++    )
++    .execute(&mut *conn)
++    .await)?;
++    if inserted.rows_affected() == 1 {
++        alert(conn, PARTIAL_REFUND_ALERT, Some(facts.pick)).await?;
++    }
++    Ok(())
++}
++
++/// FEE-026, FEE-030, D-5254: only the own intent's succeeded refund can explain its excess.
++async fn succeeded_to_check(
++    conn: &mut PgConnection,
++    charge: &StripeCharge,
++    pick: Option<PickFacts>,
++    net: i64,
++) -> Result<Option<String>, MoneyEventError> {
++    let Some(facts) = pick.filter(|p| p.own_intent && net > charge.refunded_cents) else {
++        return Ok(None);
++    };
++    let row = db(sqlx::query!(
++        "SELECT status, tries, stripe_refund_id FROM payments.refund WHERE pick_id = $1",
++        facts.pick,
++    )
++    .fetch_optional(conn)
++    .await)?;
++    Ok(row
++        .filter(|r| r.status == "succeeded")
++        .and_then(|r| r.stripe_refund_id))
++}
++
++/// FEE-026, FEE-030: no new refund while checking an excess; reuse the failure transitions.
++async fn check_stored_refund(
++    pool: &PgPool,
++    stripe: &impl ReconcileStripe,
++    charge: &StripeCharge,
++    id: &str,
++    now: Timestamp,
++) -> Result<Sent, MoneyEventError> {
++    let Ok(read) = stripe.fetch_refund(id).await else {
++        return Ok(Sent::Open(OpenWhy::Mismatch));
++    };
++    if read.payment_intent != charge.payment_intent || read.id != id {
++        return Ok(Sent::Open(OpenWhy::Mismatch));
++    }
++    match read.state {
++        RefundState::Failed => {
++            refund_failed(pool, id, now).await?;
++        }
++        RefundState::Canceled => {
++            refund_canceled(pool, id, now).await?;
++        }
++        _ => {}
++    }
++    Ok(Sent::Nothing)
+ }
+ 
+ /// The ledger key and Stripe ID of a planned line. A charge or refund on the pick's own intent
+@@ -575,8 +680,10 @@ async fn append(
+     charge: &StripeCharge,
+     facts: PickFacts,
+     (kind, cents): (EntryKind, i64),
++    top_up_key: Option<String>,
+ ) -> Result<(), MoneyEventError> {
+     let (key, stripe_id) = key_and_id(charge, facts, kind);
++    let key = top_up_key.unwrap_or(key);
+     let entry = LedgerEntry::new(NewEntry {
+         kind,
+         business: Some(facts.business),
+@@ -702,7 +809,7 @@ async fn own_refund(
+     let (cents, flagged) = own_booked(&refund, charge.amount_cents);
+     let mut tx = db(pool.begin().await)?;
+     if let Some(facts) = pick {
+-        append(&mut tx, charge, facts, (EntryKind::Refund, cents)).await?;
++        append(&mut tx, charge, facts, (EntryKind::Refund, cents), None).await?;
+     }
+     if let Some(kind) = flagged {
+         flag_refund(&mut tx, kind, pick).await?;
+diff --git a/migrations/0234_payments_reconcile_partial_alert.sql b/migrations/0234_payments_reconcile_partial_alert.sql
+new file mode 100644
+index 0000000..efad7dd
+--- /dev/null
++++ b/migrations/0234_payments_reconcile_partial_alert.sql
+@@ -0,0 +1,10 @@
++-- payments (T796): durable per-charge dashboard partial refund alert (FEE-029, FEE-037; D-6404).
++-- Written with the High alert in one transaction; never cleared by alert resolution.
++CREATE TABLE payments.reconcile_partial_alert (
++  stripe_charge_id text PRIMARY KEY CHECK (stripe_charge_id ~ '^ch_[A-Za-z0-9]{1,200}$'),
++  pick_id uuid NOT NULL,
++  alerted_at timestamptz NOT NULL
++);
++
++GRANT SELECT, INSERT ON payments.reconcile_partial_alert TO askhava_app;
++REVOKE UPDATE, DELETE, TRUNCATE ON payments.reconcile_partial_alert FROM askhava_app;
+diff --git a/tests/integration/tests/reconcile_partial_refund.rs b/tests/integration/tests/reconcile_partial_refund.rs
+new file mode 100644
+index 0000000..4eb5a01
+--- /dev/null
++++ b/tests/integration/tests/reconcile_partial_refund.rs
+@@ -0,0 +1,329 @@
++//! FEE-026, FEE-029, FEE-030, FEE-037; D-5254, D-5888, D-6404: dashboard refunds,
++//! per-charge alerts, and recovery of a stored succeeded refund. Fake Stripe only.
++
++use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
++use askhava_payments::api::{
++    REFUND_FAILED_ALERT, ReconcileReport, ReconcileStripe, RefundOutcome, RefundReason,
++    RefundTrigger, StripeCharge, StripeRefund, reconcile, request_refund,
++};
++use jiff::Timestamp;
++use secrecy::SecretString;
++use sqlx::{PgPool, types::Uuid};
++
++const PICK: Uuid = Uuid::from_u128(0x79601);
++const INTENT: &str = "pi_FakeT796own";
++const ALERT: &str = "payments.reconcile_partial_refund";
++
++struct FakeStripe {
++    charges: Vec<StripeCharge>,
++    status: Option<&'static str>,
++}
++
++impl PaymentsAdapter for FakeStripe {
++    async fn create_customer(&self, _: &IdempotencyKey, _: &str) -> Result<String, AdapterError> {
++        panic!("unexpected customer")
++    }
++    async fn create_payment_intent(
++        &self,
++        _: &IdempotencyKey,
++        _: Charge<'_>,
++    ) -> Result<PaymentIntent, AdapterError> {
++        panic!("unexpected charge")
++    }
++    async fn fetch_payment_intent(&self, _: &str) -> Result<PaymentIntent, AdapterError> {
++        panic!("unexpected intent read")
++    }
++    async fn create_refund(&self, _: &IdempotencyKey, _: &str) -> Result<String, AdapterError> {
++        panic!("unexpected refund")
++    }
++    async fn send_refund(
++        &self,
++        _: &IdempotencyKey,
++        intent: &str,
++    ) -> Result<StripeRefund, AdapterError> {
++        assert!(
++            self.charges.is_empty(),
++            "only the fixture may send a refund"
++        );
++        assert_eq!(intent, INTENT);
++        Ok(answer("succeeded"))
++    }
++    async fn read_refund(&self, id: &str) -> Result<StripeRefund, AdapterError> {
++        assert_eq!(id, "re_FakeT796");
++        self.status.map(answer).ok_or(AdapterError::NotSent)
++    }
++}
++
++impl ReconcileStripe for FakeStripe {
++    async fn list_charges(&self, _: Timestamp) -> Result<Vec<StripeCharge>, AdapterError> {
++        Ok(self.charges.clone())
++    }
++}
++
++fn answer(status: &str) -> StripeRefund {
++    StripeRefund {
++        id: "re_FakeT796".to_owned(),
++        status: status.to_owned(),
++        amount: Some(7500),
++        currency: Some("usd".to_owned()),
++        payment_intent: Some(INTENT.to_owned()),
++    }
++}
++
++fn charge(suffix: &str, cents: i64) -> StripeCharge {
++    StripeCharge {
++        id: format!("ch_FakeT796{suffix}"),
++        payment_intent: format!("pi_FakeT796{suffix}"),
++        pick: Some(PICK),
++        amount_cents: 7500,
++        refunded_cents: cents,
++        dispute: None,
++        balance_transaction: format!("txn_FakeT796{suffix}"),
++        fee_cents: 248,
++    }
++}
++
++fn night(n: i64) -> Timestamp {
++    Timestamp::from_second(1_795_000_000 + n * 86_400).expect("time")
++}
++
++fn secret() -> SecretString {
++    SecretString::from("fake-id-secret-t796".to_owned())
++}
++
++async fn seed(pool: &PgPool, ended: bool) {
++    sqlx::query(
++        "INSERT INTO payments.pick_intent (pick_id,business_id,job_id,amount_cents,
++        stripe_intent_id,emergency,created_at,ended_at) VALUES ($1,md5('b796')::uuid,
++        md5('j796')::uuid,7500,$2,false,now(),CASE WHEN $3 THEN now() END)",
++    )
++    .bind(PICK)
++    .bind(INTENT)
++    .bind(ended)
++    .execute(pool)
++    .await
++    .expect("pick");
++}
++
++async fn run(
++    pool: &PgPool,
++    charges: Vec<StripeCharge>,
++    status: Option<&'static str>,
++    n: i64,
++) -> ReconcileReport {
++    reconcile(pool, &FakeStripe { charges, status }, &secret(), night(n))
++        .await
++        .expect("run")
++}
++
++async fn count(pool: &PgPool, sql: &'static str) -> i64 {
++    sqlx::query_scalar(sql)
++        .fetch_one(pool)
++        .await
++        .expect("count")
++}
++
++async fn alerts(pool: &PgPool, kind: &str) -> i64 {
++    sqlx::query_scalar(
++        "SELECT count(*) FROM ops.alert WHERE kind=$1 AND severity='high'
++        AND subject_kind='payments.pick_intent' AND subject_id=$2",
++    )
++    .bind(kind)
++    .bind(PICK)
++    .fetch_one(pool)
++    .await
++    .expect("alerts")
++}
++
++async fn refunds(pool: &PgPool) -> Vec<(String, i64)> {
++    sqlx::query_as(
++        "SELECT idempotency_key,amount_cents FROM payments.ledger_entry
++        WHERE kind='refund' ORDER BY seq",
++    )
++    .fetch_all(pool)
++    .await
++    .expect("refunds")
++}
++
++/// FEE-029, FEE-030: first key retained, delta only, no repeat or Stripe POST.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn dashboard_partial_and_top_up(pool: PgPool) {
++    seed(&pool, true).await;
++    for (n, cents) in [(0, 2500), (1, 2500), (2, 4000), (3, 4000)] {
++        let report = run(&pool, vec![charge("own", cents)], None, n).await;
++        assert!(report.matched(), "{report:?}");
++        assert_eq!(
++            (report.refunded, report.open, report.ledger.refunded),
++            (0, 0, cents)
++        );
++        assert_eq!(alerts(&pool, ALERT).await, 1);
++    }
++    assert_eq!(
++        refunds(&pool).await,
++        vec![
++            (format!("refund.{PICK}"), 2500),
++            ("reconcile.refund.ch_FakeT796own.4000".to_owned(), 1500)
++        ]
++    );
++}
++
++/// FEE-029, FEE-037, D-5888, D-6404: two second charges on a live pick, each once even resolved.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn two_charges_on_live_pick_and_resolved_alerts(pool: PgPool) {
++    seed(&pool, false).await;
++    let charges = vec![
++        charge("extra1", 1000),
++        charge("extra2", 2000),
++        charge("own", 500),
++    ];
++    let report = run(&pool, charges.clone(), None, 0).await;
++    assert!(report.matched(), "{report:?}");
++    assert_eq!(alerts(&pool, ALERT).await, 2);
++    assert_eq!(
++        count(
++            &pool,
++            "SELECT count(*) FROM payments.reconcile_partial_alert WHERE
++        stripe_charge_id IN ('ch_FakeT796extra1','ch_FakeT796extra2')"
++        )
++        .await,
++        2
++    );
++    sqlx::query("UPDATE ops.alert SET resolved_at=now() WHERE kind=$1")
++        .bind(ALERT)
++        .execute(&pool)
++        .await
++        .expect("resolve fixture");
++    let report = run(&pool, charges, None, 1).await;
++    assert!(report.matched(), "{report:?}");
++    assert_eq!(alerts(&pool, ALERT).await, 2);
++    assert_eq!(count(&pool, "SELECT count(*) FROM ops.alert WHERE kind='payments.reconcile_partial_refund' AND resolved_at IS NULL").await, 0);
++    assert_eq!(refunds(&pool).await.len(), 3);
++}
++
++/// FEE-029, D-6404: unknown partial stays outside ledger and marker table.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn no_pick_partial(pool: PgPool) {
++    let mut c = charge("unknown", 1000);
++    c.pick = None;
++    let report = run(&pool, vec![c], None, 0).await;
++    assert_eq!(report.refunded, 0);
++    assert!(refunds(&pool).await.is_empty());
++    assert_eq!(
++        count(
++            &pool,
++            "SELECT count(*) FROM payments.reconcile_partial_alert"
++        )
++        .await,
++        0
++    );
++    assert_eq!(
++        count(
++            &pool,
++            "SELECT count(*) FROM ops.alert WHERE kind='payments.reconcile_partial_refund'"
++        )
++        .await,
++        0
++    );
++    assert_eq!(
++        count(
++            &pool,
++            "SELECT count(*) FROM ops.alert WHERE kind='payments.unknown_charge'"
++        )
++        .await,
++        1
++    );
++}
++
++async fn stored_refund(pool: &PgPool) {
++    seed(pool, false).await;
++    for sql in [
++        "INSERT INTO payments.charge_attempt (pick_id,try_no,press_id,status,started_at,decided_at)
++            VALUES ($1,1,md5('b796')::uuid,'succeeded',now(),now())",
++        "INSERT INTO payments.charge_evidence (pick_id,business_id,job_id,press_id,try_no,
++            idempotency_label,stripe_customer_id,stripe_intent_id,authorization_version,amount_cents,pressed_at,charged_at)
++            VALUES ($1,md5('b796')::uuid,md5('j796')::uuid,md5('b796')::uuid,1,
++            'pick-' || $1::text || '-try1','cus_FakeT796','pi_FakeT796own',1,7500,now(),now())",
++    ] {
++        sqlx::query(sql).bind(PICK).execute(pool).await.expect("evidence");
++    }
++    let fake = FakeStripe {
++        charges: vec![],
++        status: None,
++    };
++    assert!(matches!(
++        request_refund(
++            pool,
++            &fake,
++            &secret(),
++            (PICK, RefundTrigger::Rule(RefundReason::Unreachable)),
++            night(0)
++        )
++        .await,
++        Ok(RefundOutcome::Refunded(_))
++    ));
++    sqlx::query("UPDATE payments.pick_intent SET ended_at=now() WHERE pick_id=$1")
++        .bind(PICK)
++        .execute(pool)
++        .await
++        .expect("end");
++}
++
++/// FEE-026, FEE-029, FEE-030: reuse both existing terminal refund transitions.
++async fn stored_success_ended(pool: PgPool, state: &'static str) {
++    stored_refund(&pool).await;
++    let report = run(&pool, vec![charge("own", 0)], Some(state), 1).await;
++    assert!(report.matched(), "{report:?}");
++    assert_eq!((report.open, report.refunded, report.failed), (0, 0, 0));
++    assert_eq!(
++        sqlx::query_scalar::<_, String>("SELECT status FROM payments.refund")
++            .fetch_one(&pool)
++            .await
++            .expect("status"),
++        state
++    );
++    assert_eq!(
++        count(
++            &pool,
++            "SELECT amount_cents FROM payments.ledger_entry WHERE kind='refund-reversal'"
++        )
++        .await,
++        7500
++    );
++    assert_eq!(alerts(&pool, REFUND_FAILED_ALERT).await, 1);
++}
++
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn stored_success_failed(pool: PgPool) {
++    stored_success_ended(pool, "failed").await;
++}
++
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn stored_success_canceled(pool: PgPool) {
++    stored_success_ended(pool, "canceled").await;
++}
++
++/// FEE-026, FEE-029: NotSent is not evidence of failure, and cannot clear the discrepancy.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn stored_success_unreadable(pool: PgPool) {
++    stored_refund(&pool).await;
++    let report = run(&pool, vec![charge("own", 0)], None, 1).await;
++    assert_eq!((report.open, report.refunded, report.failed), (1, 0, 0));
++    assert!(!report.matched());
++    assert_eq!(
++        count(
++            &pool,
++            "SELECT count(*) FROM payments.refund WHERE status='succeeded'"
++        )
++        .await,
++        1
++    );
++    assert_eq!(
++        count(
++            &pool,
++            "SELECT count(*) FROM payments.ledger_entry WHERE kind='refund-reversal'"
++        )
++        .await,
++        0
++    );
++    assert_eq!(alerts(&pool, REFUND_FAILED_ALERT).await, 0);
++}

@@ -1,0 +1,49 @@
+# IMPL-J-A — T873 implementation candidate
+
+**Disposition: patch applies; build/test/review certification outstanding. Do not merge on this report alone.** No ownership plan gap established under D-6414. The supplied T864 dependency was applied first (excluding its decision and NOTES hunks); T873.patch is relative to that resulting tree, not to the original main. T864 is not included again.
+
+## Scope and budget
+
+Owned paths (added + deleted lines, `git diff --numstat`):
+
+| Path | Added | Deleted | Total |
+|---|---:|---:|---:|
+| app/intake/src/service.rs | 290 | 79 | 369 |
+| app/intake/src/models.rs | 24 | 10 | 34 |
+| app/intake/src/order_dispatch.rs | 8 | 21 | 29 |
+| app/intake/src/tests/page_timing_safety.rs | 106 | 0 | 106 |
+| app/intake/src/tests/emergency.rs | 38 | 2 | 40 |
+| migrations/0219_intake_emergency_warned_by.sql | 7 | 0 | 7 |
+| Total | 473 | 112 | 585 |
+
+Six owned files / six allowed. Excluding the 40-line ahead-fixture delta and charging the five newly written replacement lines relative to the ahead draft gives 550 / 550. The twelve lines removed from the ahead draft were not in the baseline. Shared changes excluded: intake CLAUDE.md, api.rs and tests/mod.rs, server lib.rs, architecture.md and six .sqlx JSON entries. No dispatcher page wiring; only the permitted bank arm/function and associated imports in order_dispatch.rs. No docs/decisions.md hunk. **This is the raw candidate line count, not a rustfmt-certified budget; formatting will likely expand the compressed lines and require another budget pass.**
+
+## Implementation / decisions for the overseer
+
+- D-5989/D-6414: common timing, safety and choice transitions emit either the existing SMS sink or the session-authorized page sink. Page seam validates request/contact/session before mutation, and serializes against the request lock. T858 owns page dispatch and repeated warning display. No synthetic SMS consent for a page action.
+- D-5997: page beep question and answer use the same screen; a page warning emits no SMS/email. `warned_by` records text/page/none and preserves the single hold timestamp, with migration backfill and paired-null check. A refused text holds rather than treating refusal as an error. The bank text path uses the same refusal logic.
+- D-6101: failed High callback alert is isolated by a savepoint; hold/audit survive and a task is keyed by the inbox ID. Handler checks the persisted event/contact and uses idempotent alert creation. The error log contains a fixed message and event ID only. Registered handler in server composition.
+- D-6145: copied the ahead emergency fixture's carrier entry corrections and new refusal case. Every assertion remains unchanged. Replaced runtime SQL reads in that draft with the owning APIs or an intake query macro, preserving count predicates; this avoids TD-SEC-10 runtime and cross-schema SQL violations. Audit API reads at most 100 rows in the isolated test database; verify this assumption in the actual harness.
+
+## Test mapping (written, not executed)
+
+- `tests::page_timing_safety::page_timing_safety`: INT-030 urgency/date, INT-006/033 night zero/one and choice, INT-002/004/005 holds and SAFE, INT-037 beep outcomes, CON-021 and TXT-034 no page delivery and first-carrier exception. Direct session rejection is exercised. Counts inserts into both messaging tables via transaction-local PostgreSQL statistics rather than querying another crate's rows. Confirm counters are valid for the test database and savepoint behavior. Includes bank page hazards and repeated keyword warning suppression.
+- `tests::page_timing_safety::refused_callback_retry`: INT-004/005, CON-021, TXT-023, D-6101; no-consent refusal, real advisory lock timeout on callback creation, persisted hold and audit, one task keyed by inbox, dedupe and two handler attempts, High alert, bank refusal.
+- `tests::emergency`: original TD-INT-01/10/13/15/16 coverage and D-6145 refusal fixture, including no consent, no SMS, persisted none, High alert and audit. Assertions copied from ahead draft; existing text-path regression execution remains outstanding.
+
+## Static self-review
+
+Inspected authorization before mutation, consent-kind selection on initial carrier vs ordinary request, hold source nullability/backfill, duplicate inbox/task, alert failure transaction boundary, request serialization and bank refusal. Corrected runtime SQL in ahead draft to owned macro/API calls, introduced request locks on shared transition/release paths, and separated page output from text enqueue. Repeated page-warning display and authenticated dispatcher integration explicitly remain T858 work. No real APIs, secrets or production data used.
+
+Open: Rust compilation, borrow/type checking, clippy, rustfmt, SQLx database metadata validation, actual migrations, concurrency/replay regression and timezone behavior have not been established by execution. Some functions/tests have compressed formatting and may violate the function-length/style limits after rustfmt. New direct page cases are not substitutes for T858's integration suite. The two required independent Opus review rounds were not performed; this is a single static self-review, not an approval. Slim repository omits the full decision/design sources; only supplied excerpts were available. No claim that all acceptance items pass.
+
+## Actual checks
+
+- Applied T864 dependency on the supplied main snapshot; committed locally as a clean dependency base.
+- `git diff --check`: passed.
+- On a separate clean worktree at the dependency commit: `git apply --check T873.patch`, then actual `git apply T873.patch` and `git diff --check`: passed.
+- `python scripts/check_code_docs.py`: 0 problems.
+- Six new SQLx JSON files: SHA-256 query text matches each stored hash and filename. This verifies identity only, not PostgreSQL parameter/result types or origin metadata. Metadata is manually constructed; run `cargo sqlx prepare --workspace -- --all-targets` on the migrated database before relying on it. New SQL includes event insert/source, page warning lookup, callback contact lookup, warning-source fixture read, transaction delivery statistics, and lock-timeout setup. The existing advisory-lock and consent fixture query metadata were reused.
+- Not run: `cargo test -p askhava-intake tests::page_timing_safety`, `cargo test -p askhava-intake tests::emergency`, cargo check/clippy/fmt, full smoke/prehandin/Ally, PostgreSQL migrations, SQLx prepare, independent reviews. Rust/Cargo/rustfmt/psql executables are absent in this environment.
+
+Next gate: overseer runs SQLx prepare, compilation and both named test suites, format/lint and budget checks, then review. Treat any resulting failure as an ordinary implementation defect until a genuine plan conflict is demonstrated.

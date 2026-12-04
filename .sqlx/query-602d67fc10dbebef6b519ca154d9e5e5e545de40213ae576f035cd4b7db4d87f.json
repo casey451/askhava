@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"count!\" FROM ops.audit_log a JOIN privacy.conversation_email e ON e.id = a.subject_id\n         WHERE e.contact_id = $1 AND a.actor_id = $1 AND a.subject_kind = 'privacy.conversation_email'\n         AND a.action = 'vault_read.portals_homeowner.own_record' AND a.field = 'email'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "602d67fc10dbebef6b519ca154d9e5e5e545de40213ae576f035cd4b7db4d87f"
+}

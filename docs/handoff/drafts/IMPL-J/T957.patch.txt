@@ -1,0 +1,235 @@
+diff --git a/.sqlx/query-a8505580c930083ed1a1121e564fecd168095e9147cdda63790d25de96a26d05.json b/.sqlx/query-a8505580c930083ed1a1121e564fecd168095e9147cdda63790d25de96a26d05.json
+new file mode 100644
+index 0000000..1784597
+--- /dev/null
++++ b/.sqlx/query-a8505580c930083ed1a1121e564fecd168095e9147cdda63790d25de96a26d05.json
+@@ -0,0 +1,14 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "INSERT INTO licensing.agency_record (import_id,source,list_date,license_number,class_code,status) SELECT id,source,list_date,'ROC900130',$1,'active' FROM licensing.list_import",
++  "describe": {
++    "columns": [],
++    "parameters": {
++      "Left": [
++        "Text"
++      ]
++    },
++    "nullable": []
++  },
++  "hash": "a8505580c930083ed1a1121e564fecd168095e9147cdda63790d25de96a26d05"
++}
+diff --git a/app/licensing/src/imports.rs b/app/licensing/src/imports.rs
+index a6a8b10..6037b07 100644
+--- a/app/licensing/src/imports.rs
++++ b/app/licensing/src/imports.rs
+@@ -128,7 +128,7 @@ pub fn parse_roc_list(text: &str) -> Result<ParsedList<RocRow>, ImportError> {
+         };
+         Some(RocRow {
+             license_number: field(&normalise_license_number(number), 64)?,
+-            class_code: field(class, 16)?.to_ascii_uppercase(),
++            class_code: field(class, 128)?.to_ascii_uppercase(),
+             status: RocStatus::parse(status)?,
+             issued_on: date(issued)?,
+         })
+@@ -174,7 +174,7 @@ fn parse<T>(
+         skipped: 0,
+     };
+     for line in lines {
+-        match split(line).as_deref().and_then(&row) {
++        match split_fields(line, header == ROC_HEADER).as_deref().and_then(&row) {
+             Some(r) => parsed.rows.push(r),
+             None => parsed.skipped += 1,
+         }
+@@ -195,6 +195,15 @@ pub(crate) fn shrank_too_far(recorded: u32, previous: Option<u32>) -> bool {
+ /// Splits one line on commas, honouring double-quoted fields; `None` on an unclosed quote
+ /// (`own_record` reads its records with it too).
+ pub(crate) fn split(line: &str) -> Option<Vec<String>> {
++    split_fields(line, false)
++}
++
++/// LIC-035: ROC subclass names must not be reconstructed from malformed CSV quotes.
++fn split_fields(line: &str, strict: bool) -> Option<Vec<String>> {
++    if strict && line.contains('\0') {
++        return None;
++    }
++    let mut closed = false;
+     let (mut fields, mut current, mut quoted) = (Vec::new(), String::new(), false);
+     let mut chars = line.trim_end_matches('\r').chars().peekable();
+     while let Some(c) = chars.next() {
+@@ -203,8 +212,21 @@ pub(crate) fn split(line: &str) -> Option<Vec<String>> {
+                 current.push('"');
+                 chars.next();
+             }
+-            ('"', _) => quoted = !quoted,
+-            (',', false) => fields.push(std::mem::take(&mut current)),
++            ('"', true) => {
++                quoted = false;
++                closed = true;
++            }
++            ('"', false) => {
++                if strict && (closed || !current.trim().is_empty()) {
++                    return None;
++                }
++                quoted = true;
++            }
++            (',', false) => {
++                fields.push(std::mem::take(&mut current));
++                closed = false;
++            }
++            (_, false) if strict && closed && !c.is_whitespace() => return None,
+             _ => current.push(c),
+         }
+     }
+diff --git a/app/licensing/src/tests/imports.rs b/app/licensing/src/tests/imports.rs
+index fd14ceb..ed93a54 100644
+--- a/app/licensing/src/tests/imports.rs
++++ b/app/licensing/src/tests/imports.rs
+@@ -64,7 +64,7 @@ fn malformed_roc_rows_are_skipped_and_counted() {
+ #[test]
+ fn over_long_fields_are_malformed() {
+     let long_number = "9".repeat(65);
+-    let long_class = "C".repeat(17);
++    let long_class = "C".repeat(129);
+     let r1 = format!("{long_number},CR-37,active,");
+     let r2 = format!("ROC000002,{long_class},active,");
+     let text = roc(&[
+diff --git a/migrations/0225_licensing_full_class.sql b/migrations/0225_licensing_full_class.sql
+new file mode 100644
+index 0000000..f06921d
+--- /dev/null
++++ b/migrations/0225_licensing_full_class.sql
+@@ -0,0 +1,6 @@
++-- T957 (D-6333, LIC-035): preserve the full state-record class, including subclasses.
++-- Existing records, the nonblank check, and the unique key remain unchanged.
++ALTER TABLE licensing.agency_record
++    DROP CONSTRAINT agency_record_class_code_check,
++    ADD CONSTRAINT agency_record_class_code_check
++        CHECK (btrim(class_code) <> '' AND length(class_code) <= 128);
+diff --git a/tests/integration/tests/license_full_subclasses.rs b/tests/integration/tests/license_full_subclasses.rs
+new file mode 100644
+index 0000000..6467f3e
+--- /dev/null
++++ b/tests/integration/tests/license_full_subclasses.rs
+@@ -0,0 +1,122 @@
++//! T957, D-6333: TD-LIC-04, TD-LIC-19 and TD-LIC-28. Full subclass storage and narrow mapping.
++//! Fake data only; the 128-character unknown class is a storage boundary, not a licence grant.
++
++use askhava_integration::set_app_role;
++use askhava_licensing::api::{ClassMap, import_roc_list, read_back};
++use jiff::civil::date;
++use sqlx::PgPool;
++use sqlx::pool::PoolConnection;
++
++const COOL: &str = "R-39R Air Conditioning and Refrigeration";
++const HEAT: &str = "R-39R Warm Air Heating, Evaporative Cooling and Ventilating";
++
++/// Connect with the same privileges as the importer.
++async fn app(pool: &PgPool) -> PoolConnection<sqlx::Postgres> {
++    let mut db = pool.acquire().await.expect("connection");
++    set_app_role(&mut db).await.expect("app role");
++    db
++}
++
++/// CSV fixture quotes the class, including embedded commas.
++fn row(number: &str, class: &str) -> String {
++    format!("{number},\"{class}\",Active,2009-04-01\n")
++}
++
++/// Real import and read-back retain each recognised class and its distinct scope.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_lic_19_recognised_full_classes_round_trip_and_stay_narrow(pool: PgPool) {
++    let mut db = app(&pool).await;
++    let text = format!(
++        "license_number,class,status,issued_on\n{}{}",
++        row("ROC900101", COOL), row("ROC900102", HEAT)
++    );
++    let done = import_roc_list(&mut db, date(2026, 11, 30), &text).await.expect("import");
++    assert_eq!((done.recorded, done.skipped), (2, 0));
++    let map = ClassMap::shipped().expect("map");
++    for (number, class, allowed, denied) in [
++        ("ROC900101", COOL, "AC not cooling", "furnace repair"),
++        ("ROC900102", HEAT, "furnace repair", "AC not cooling"),
++    ] {
++        let back = read_back(&mut db, number).await.expect("read").expect("listed");
++        assert_eq!(back.classes, [class.to_ascii_uppercase()]);
++        assert_eq!(back.since_year, Some(2009));
++        let actual = &back.classes[0];
++        assert!(map.class_covers(actual, "hvac_repair", allowed));
++        assert!(!map.class_covers(actual, "hvac_repair", denied));
++        assert!(!map.class_covers(actual, "plumbing_repair", "leak repair"));
++    }
++}
++
++/// Exact length 128 survives; 129 and blank are skipped, not shortened to valid rows.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_lic_04_boundary_128_129_and_blank(pool: PgPool) {
++    let mut db = app(&pool).await;
++    let full = format!("R-39R {}", "X".repeat(122));
++    let too_long = format!("{full}Y");
++    assert_eq!(full.chars().count(), 128);
++    let text = format!("license_number,class,status,issued_on\n{}{}{}{}{}",
++        row("ROC900110", &full), row("ROC900111", &too_long),
++        row("ROC900112", " "), row("ROC900113", "R-11"), row("ROC900114", "R-39R"));
++    let result = import_roc_list(&mut db, date(2026, 11, 30), &text).await.expect("import");
++    assert_eq!((result.recorded, result.skipped), (3, 2));
++    let back = read_back(&mut db, "ROC900110").await.expect("read").expect("listed");
++    assert_eq!(back.classes, [full]);
++    for number in ["ROC900111", "ROC900112"] {
++        assert_eq!(read_back(&mut db, number).await.expect("read"), None);
++    }
++    assert!(ClassMap::shipped().expect("map").job_types(&[back.classes[0].as_str()]).is_empty());
++}
++
++/// Bare and unknown subclass rows can be read but grant no mapped work.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_lic_19_bare_and_unmapped_classes_fail_closed(pool: PgPool) {
++    let mut db = app(&pool).await;
++    let text = format!("license_number,class,status,issued_on\n{}{}{}",
++        row("ROC900120", "R-39R"), row("ROC900121", "R-39R UNKNOWN"), row("ROC900122", "R-11"));
++    let result = import_roc_list(&mut db, date(2026, 11, 30), &text).await.expect("import");
++    assert_eq!((result.recorded, result.skipped), (3, 0));
++    let map = ClassMap::shipped().expect("map");
++    for number in ["ROC900120", "ROC900121"] {
++        let back = read_back(&mut db, number).await.expect("read").expect("listed");
++        assert_eq!(back.classes.len(), 1);
++        assert!(map.job_types(&[back.classes[0].as_str()]).is_empty());
++    }
++    assert!(map.class_covers("R-11", "electrical", "outlet repair"));
++}
++
++/// Database constraints survive migration independently of parser validation.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_lic_04_database_preserves_checks_and_uniqueness(pool: PgPool) {
++    let mut db = app(&pool).await;
++    let text = format!("license_number,class,status,issued_on\n{}", row("ROC900130", "R-11"));
++    import_roc_list(&mut db, date(2026, 11, 30), &text).await.expect("import");
++    let full = "X".repeat(128);
++    assert_eq!(sqlx::query!(r#"INSERT INTO licensing.agency_record (import_id,source,list_date,license_number,class_code,status) SELECT id,source,list_date,'ROC900130',$1,'active' FROM licensing.list_import"#, &full).execute(&mut *db).await.expect("128").rows_affected(), 1);
++    for (class, code) in [(" ".to_owned(), "23514"), ("X".repeat(129), "23514"), (full, "23505"), ("R-11".to_owned(), "23505")] {
++        let err = sqlx::query!(r#"INSERT INTO licensing.agency_record (import_id,source,list_date,license_number,class_code,status) SELECT id,source,list_date,'ROC900130',$1,'active' FROM licensing.list_import"#, class).execute(&mut *db).await.expect_err("constraint");
++        assert_eq!(err.as_database_error().and_then(|e| e.code()).as_deref(), Some(code));
++    }
++}
++
++/// LIC-035: Unicode counts as characters, and malformed quoting cannot invent a known class.
++#[test]
++fn malformed_subclasses_and_unicode_boundary() {
++    use askhava_licensing::api::parse_roc_list;
++
++    let unicode = "é".repeat(128);
++    let text = format!(
++        "license_number,class,status,issued_on\n{}{}{}{}{}{}",
++        row("ROC900140", &unicode),
++        row("ROC900141", &format!("{unicode}é")),
++        row("ROC900142", COOL),
++        row("ROC900143", HEAT),
++        "ROC900144,R-39R Air Condit\"ioning and Refrigeration\",Active,2009-04-01\n",
++        row("ROC900145", "R-39R\0UNKNOWN"),
++    );
++    let parsed = parse_roc_list(&text).expect("three good and three bad");
++    assert_eq!((parsed.rows.len(), parsed.skipped), (3, 3));
++    assert_eq!(parsed.rows[0].class_code, unicode);
++    assert_eq!(parsed.rows[1].class_code, COOL.to_ascii_uppercase());
++    assert_eq!(parsed.rows[2].class_code, HEAT.to_ascii_uppercase());
++    assert!(ClassMap::shipped().expect("map").job_types(&[&unicode]).is_empty());
++}

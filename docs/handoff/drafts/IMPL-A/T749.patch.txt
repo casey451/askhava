@@ -1,0 +1,42 @@
+diff --git a/app/messaging/templates/en.json b/app/messaging/templates/en.json
+index b5c5e3d..f4c72d5 100644
+--- a/app/messaging/templates/en.json
++++ b/app/messaging/templates/en.json
+@@ -129,11 +129,6 @@
+     "segments": 2,
+     "text": "{brand_short}: Job {job}: no call yet. Call within 72 hours of the release, or the fee can't be refunded. Call between 8 a.m. and 8 p.m. Arizona time (any hour on an emergency job). Your 2 attempts must be at least 3 hours apart and can be on different days."
+   },
+-  "business_pick_waiting": {
+-    "audience": "business",
+-    "segments": 1,
+-    "text": "{brand_short}: A homeowner picked your quote for job {job}. Accept by {time}."
+-  },
+   "beep_question": {
+     "audience": "homeowner",
+     "segments": 1,
+diff --git a/app/messaging/templates/es.json b/app/messaging/templates/es.json
+index b174ff0..d8f586f 100644
+--- a/app/messaging/templates/es.json
++++ b/app/messaging/templates/es.json
+@@ -162,12 +162,6 @@
+     "segments": 5,
+     "text": "{brand_short}: Trabajo {job}: aún no hay llamada. Llame dentro de 72 horas de recibir los datos del propietario, o la tarifa no se puede reembolsar. Llame entre las 8 a.m. y las 8 p.m., hora de Arizona (a cualquier hora en un trabajo de emergencia). Sus 2 intentos deben tener al menos 3 horas de diferencia y pueden ser en días distintos."
+   },
+-  "business_pick_waiting": {
+-    "audience": "business",
+-    "draft": true,
+-    "segments": 2,
+-    "text": "{brand_short}: Un propietario eligió su cotización del trabajo {job}. Acepte antes de {time}."
+-  },
+   "beep_question": {
+     "audience": "homeowner",
+     "draft": true,
+diff --git a/docs/decisions.md b/docs/decisions.md
+index 6c54da5..08507c9 100644
+--- a/docs/decisions.md
++++ b/docs/decisions.md
+@@ -3238,3 +3238,4 @@ Casey: "make Ask Hava's existing development blueprint as complete, internally c
+ - **D-6337** Question (T925; D-6194 V06; CALL-009, CALL-010, TD-CALL-05): a masked line was opened after a bare finality read. On main the four `v06_*_before_*_assignment` tests failed ("line opened after finality"). Choice: fixed. `calls::api::hold_line_assignments` (new, `app/calls/src/service.rs`) exposes `assign_number`'s pool advisory lock; `picks::settle::line_job_final` takes it, then the job row lock (`jobs::api::lock_for_quote_change`), and answers `is_final`; `open_line` (`release.rs`) and `retry_line` (`settle.rs`) run it and `assign_number` in one transaction, so a cancel or close committed first opens no line and one waiting on the job lock commits after the line and closes it. Line opens take the pool lock, then the job; `calls` still never calls `jobs` (`kit/layers.json`). `routing.rs` unchanged: with no open line `lines_on` gives no read-back or bridge (`no_routing` in each V06 test). The draft's advisory-lock checkpoint stays valid (the worker waits on it before the job lock), so no V06 test changed. Kind: build. Source: T925 run.
+ - **D-6338** Question (T925; D-6194, D-6206): what is pinned, not fixed? Choice: (1) a dispute after a legitimate release leaves the business's re-view open (`v04_claim_before_dispute_policy_pin`); whether a refund or dispute after release ends the view is a product ruling for Casey, not T925's; no refund-after-release pin was added. (2) The release-first orders (`v04_claim_before_*`, `v05_open_before_*`, `v06_retry_assignment_before_*`) passed on main and stay as pins. (3) An emergency job still reads the vault before its claim (D-1564), so a dispute, cancel or close committed before an emergency claim can leave a `vault_read.picks.release` audit row with nothing shown or released. (4) A claim refused for a cancel, close or dispute sends no late-success refund from the claim itself; whether the cancel paths refund that paid, unreleased pick was not checked by T925. (5) The draft's BLOCKED notes stay: the refused status is seeded by SQL (no common public transition), and business-side two-wrong-PIN read-back needs a linked business phone fixture. Kind: build. Source: T925 run.
+ - **D-6339** Question (T925): `scripts/gen_prompts.py --check` failed in pre-hand-in with "T925: stale": T925 cites `app/picks/src/release.rs:608`, `app/picks/src/released_view.rs:91` and `app/calls/src/service.rs:118` by line in `kit/tasks.json`, and the fixes moved those lines. Choice: as D-6299 and D-6318 did, regenerate only the three quoted source lines in `kit/prompts/T925.md` (a shared path); `kit/tasks.json` and every other prompt stay as on main (a full `gen_prompts.py` run would also rewrite about 380 other prompts' stored budgets, which is not this task's). Changed: `kit/prompts/T925.md`, `docs/decisions.md`. Kind: build. Source: T925 worker pre-hand-in.
++- **D-XXXX** Question (T749, D-4748 (8), PICK-019, TXT-003): retire the unsent `business_pick_waiting` SMS? Choice: remove only its English and Spanish entries; the business pick notice remains email, and every other template stays unchanged. Kind: cleanup. Source: T749 implementation.

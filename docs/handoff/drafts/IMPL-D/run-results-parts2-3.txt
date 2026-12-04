@@ -1,0 +1,12 @@
+IMPL-D parts 2 and 3 run by the overseer (Dec 2 2026, about 04:05Z to 04:40Z), local PostgreSQL 16, cargo -j 2, --test-threads=2.
+Base, as ChatGPT was given it: main 59907eb + T862's reviewed branch + the IMPL drafts of T746 (with `pub mod job_answers;`), T932 (with T932-overseer-fixes), T956, T850, T955. At claim, rebase onto the real dependency code.
+All six patches apply cleanly to that base (each alone), except the docs/decisions.md and NOTES.md append hunks; T877, T924 and T926 all append to app/privacy/CLAUDE.md, so re-anchor those lines too.
+T877: askhava-integration --test update_email_web_chat 5 passed (migration 0220). Its patch also touches app/privacy/src/api.rs (shared path) and adds one .sqlx entry.
+T880: askhava-security --test vault_readers 8 passed.
+T924: askhava-integration --test vault_phone_grant_review DID NOT COMPILE as drafted: the 26 lines ChatGPT appended after the VAULT-TESTS draft lost two escapes at line 589 (`format!("request_id="{id}"")`; it must be `format!("request_id=\"{id}\"")`). With that fix: 49 passed. The VAULT-TESTS part of the file is byte-identical to the draft.
+T926: askhava-integration --test vault_scrub_photo_review 47 passed. Adds one .sqlx entry.
+T924 + T926 together: askhava-intake lib unit tests 883 passed, 3 FAILED: tests::age_stop_forms::td_int_61_age_stop_vault_grammar_words, tests::age_stop_school::td_int_66_vault_m, tests::age_stop_school::td_int_66_vault_o_alone (for example age_stop_school.rs:302 `got.split_whitespace().any(|token| token == "m")`). With T926's app/privacy/src/scrub.rs change reverted they pass and td_int_11_the_name_and_address_question_and_its_vault_answer fails instead. A run on the bare base was not clean either (database-dependent intake tests failed there), so treat these as leads: whoever lands second of T924 and T926 runs `cargo test -p askhava-intake --lib` and fixes the code, not those tests.
+T864: test-first only (ChatGPT marked it INCOMPLETE). tests/integration/tests/web_dispatch_zip.rs does not compile until the code exists (missing askhava_intake::api::WebTurn, check_code_replay, web_dispatch, WEB_DESCRIBE_AGAIN_TEMPLATE, Checked::Stopped), as expected.
+T851: test-first only (INCOMPLETE): tests/e2e/j2_full.ts and j2_full.spec.ts drafted; Playwright not run.
+clippy -D warnings: clean on askhava-privacy, askhava-intake, askhava-core (all targets).
+Not run: workspace test, coverage, e2e, a11y.

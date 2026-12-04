@@ -1,0 +1,547 @@
+diff --git a/app/messaging/CLAUDE.md b/app/messaging/CLAUDE.md
+index 274aa92..d5e38a6 100644
+--- a/app/messaging/CLAUDE.md
++++ b/app/messaging/CLAUDE.md
+@@ -4,6 +4,8 @@
+ The layer-3 crate that sends and receives messages (`docs/architecture.md` section 3).
+ 
+ ## Never break
++
++- PICK-037, PICK-050: `pick_email_confirm` guards recipient-specific Confirm email links, the stored introduction fee, and no email when minting is refused; the text templates stay unchanged.
+ - Every text begins `<short_name>:` from the brand file in both languages: `tests::template_registry::every_kind_has_both_languages_and_begins_ask_hava`. More: `(never 1)` in NOTES.md.
+ - Spanish never reaches a person while the setting is off, except `spanish_stays_on` texts: `tests::template_registry::spanish_only_*`. More: `(never 2)` in NOTES.md.
+ - Both consent texts stay GSM-7 and 2 segments: `tests::template_registry::recorded_segments_hold_and_the_consent_texts_are_gsm7`.
+diff --git a/app/messaging/NOTES.md b/app/messaging/NOTES.md
+index 359739d..887161e 100644
+--- a/app/messaging/NOTES.md
++++ b/app/messaging/NOTES.md
+@@ -330,3 +330,5 @@
+ - [QH-006 TXT-014] (task 923) `models::claim` leaves a row `queued` while its `not_before` is ahead of the claim time (`at`, else the database's now) on every path, public `send` included; `send` does no suppression read (tests only; production goes through `optout::send_checked`) (D-6192 TR-11, D-6240).
+ - [QH-001 QH-003 QH-004] (task 923) `outbox_sender` re-reads a batch row's exemption at its own send instant (`models::still_exempt`); a `QuietHoursError::Zone` holds the row `RETRY_LAST` (an exempt row goes), other errors expire; `OutboxSender::with_window(WindowCheck)` is the fault seam, `rules::retry` by default (D-6241).
+ - [CON-009 CON-018 TXT-035] (task 923) a business phone's STOP confirmation and HELP reply go to the line it wrote from: `optout::reply_recipient` finds it by number (`sender_line`) and records it in `inbox_contact`, which `keywords::help_recipient` reads back; business ID when none (D-6242). Tests `tests/integration/tests/text_send_path_review.rs`.
++
++- [PICK-037 PICK-050] (task 994) Pick email rendering uses the SendChecks composition hook for Confirm links and fee facts, never a portal call from messaging; the text templates stay unchanged.
+diff --git a/app/messaging/src/api.rs b/app/messaging/src/api.rs
+index 9166d5e..f2a88c3 100644
+--- a/app/messaging/src/api.rs
++++ b/app/messaging/src/api.rs
+@@ -40,7 +40,7 @@ pub use crate::business_eligibility::{
+ };
+ pub use crate::business_notices::{
+     BUSINESS_NOTICE_KIND, JOB_CARD_TEMPLATE, LINK_LIFE, NoticeOutcome, NoticeSender, NoticeWorker,
+-    SIGN_IN_URL, SendChecks, business_notice, card_notice_accepted, held_until,
++    PickEmail, SIGN_IN_URL, SendChecks, business_notice, card_notice_accepted, held_until,
+     run_business_notice, sign_in_link,
+ };
+ pub use crate::checkin_email::{
+diff --git a/app/messaging/src/business_notices.rs b/app/messaging/src/business_notices.rs
+index 4c79949..1c2487f 100644
+--- a/app/messaging/src/business_notices.rs
++++ b/app/messaging/src/business_notices.rs
+@@ -1,6 +1,6 @@
+ //! Business notices by the business's chosen channels (BIZ-019, BIZ-036, BIZ-037, CARD-020,
+ //! TXT-014, TXT-035 to TXT-037, QH-005, PRIV-027, PICK-024; D-303, D-306 to D-308, D-491 to D-493,
+-//! D-1715, D-1760, D-1761).
++//! D-1715, D-1760, D-1761; PICK-037, PICK-050, T994).
+ //!
+ //! `messaging` never calls `businesses`. The enqueuing module (`quotes` for cards, `picks` for
+ //! pick, release and money notices, `businesses` for account notices) resolves the people through
+@@ -42,7 +42,7 @@ use askhava_core::api::{
+     Claimed, Clock, HandlerError, IdSecret, LinkKind, LinkSalt, NewTask, link_token,
+ };
+ use jiff::{SignedDuration, Timestamp};
+-use secrecy::SecretString;
++use secrecy::{ExposeSecret, SecretString};
+ use serde_json::Value;
+ use sqlx::types::Uuid;
+ use sqlx::{PgConnection, PgPool};
+@@ -74,6 +74,20 @@ const PICK_TEMPLATES: [&str; 2] = ["pick_notice", "pick_notice_emergency"];
+ /// window stopped by the charging pause (FEE-020, FEE-038, D-1828).
+ const UNTIMED: &str = "_untimed";
+ 
++/// PICK-037, PICK-050: the recipient-scoped email link and authoritative pick copy facts.
++pub struct PickEmail {
++    /// Secret Confirm link, never logged or carried in a task payload.
++    pub link: SecretString,
++    /// Job type as shown to the business.
++    pub job_type: String,
++    /// Town on the card.
++    pub town: String,
++    /// The introduction fee fixed at the pick, in cents; zero means no fee.
++    pub cents: u64,
++    /// The recipient's notice language.
++    pub language: Language,
++}
++
+ /// The send-time checks the composition supplies, since `messaging` cannot call `businesses` or
+ /// `picks` (D-1715, D-1760, D-1828).
+ pub trait SendChecks: Send + Sync {
+@@ -94,6 +108,18 @@ pub trait SendChecks: Send + Sync {
+         pick: Uuid,
+         now: Timestamp,
+     ) -> impl Future<Output = Option<Timestamp>> + Send;
++
++    /// PICK-037, PICK-024: mint the exact pick/business/member link, with authoritative copy facts.
++    /// No facts or link means no email. The default fails closed for compositions without portals.
++    fn pick_email(
++        &self,
++        _db: &mut PgConnection,
++        _ids: (Uuid, Uuid, Uuid),
++        _span: (Timestamp, Timestamp),
++    ) -> impl Future<Output = Option<PickEmail>> + Send {
++        async { None }
++    }
++
+ }
+ 
+ /// The keys and the footer's postal line a business notice needs (SEC-028, SEC-018, SEC-037).
+@@ -197,6 +223,7 @@ struct Parsed {
+     text_template: String,
+     business: Uuid,
+     pick: Option<Uuid>,
++    deadline: Option<Timestamp>,
+     subject: Vec<Uuid>,
+     job: Option<i64>,
+     quote_hours: Option<i64>,
+@@ -279,6 +306,7 @@ fn parse(p: &Value) -> Option<Parsed> {
+             .collect(),
+         business,
+         pick: uuid(&p["pick"]),
++        deadline: p["values"]["time"].as_i64().and_then(|t| Timestamp::from_second(t).ok()),
+         job: p["values"]["job"].as_i64(),
+         quote_hours: p["values"]["quote_hours"].as_i64(),
+         to: ids(&p["to"])?,
+@@ -294,7 +322,7 @@ fn parse(p: &Value) -> Option<Parsed> {
+     ext = "html",
+     source = r#"{% extends "email_layout.html" %}{% block content %}
+ {% for line in lines %}<p>{{ line }}</p>
+-{% endfor %}{% if let Some(url) = link %}<p><a href="{{ url }}" style="color:#245849;text-decoration:underline;">{{ url }}</a></p>{% endif %}
++{% endfor %}{% if let Some(url) = link %}<p><a href="{{ url }}" style="color:#245849;text-decoration:underline;">{% if let Some(label) = link_label %}{{ label }}{% else %}{{ url }}{% endif %}</a></p>{% endif %}
+ {% endblock %}"#
+ )]
+ struct NoticeView<'a> {
+@@ -302,6 +330,7 @@ struct NoticeView<'a> {
+     subject: &'a str,
+     lines: &'a [String],
+     link: Option<&'a str>,
++    link_label: Option<&'a str>,
+     why: &'a str,
+     manage_url: &'a str,
+     manage_label: &'a str,
+@@ -369,13 +398,22 @@ fn render(sender: &NoticeSender, n: &Parsed, link: Option<&str>) -> Result<Rende
+         lines.extend([card.clone(), statement.clone()]);
+         page = Some(url.as_str());
+     }
+-    let (why, manage_label) = footer_lines(Audience::Business, Language::En);
+-    let (portal, legal) = (PORTAL.to_string(), legal_name(Language::En));
++    render_lines(sender, (&subject, &lines), (page, None), Language::En)
++}
++
++/// Business notice layout; the Confirm link is one anchor, and has a readable action label.
++fn render_lines(
++    sender: &NoticeSender, (subject, lines): (&str, &[String]),
++    (page, link_label): (Option<&str>, Option<&str>), language: Language,
++) -> Result<Rendered, EmailError> {
++    let (why, manage_label) = footer_lines(Audience::Business, language);
++    let (portal, legal) = (PORTAL.to_string(), legal_name(language));
+     let view = NoticeView {
+-        lang: "en",
+-        subject: &subject,
+-        lines: &lines,
++        lang: if language == Language::Es { "es" } else { "en" },
++        subject,
++        lines,
+         link: page,
++        link_label,
+         why: &why,
+         manage_url: &portal,
+         manage_label,
+@@ -383,17 +421,43 @@ fn render(sender: &NoticeSender, n: &Parsed, link: Option<&str>) -> Result<Rende
+         postal: &sender.postal,
+     };
+     let html = view.render().map_err(|_| EmailError::Template)?;
+-    let page = page.map(|u| format!("{u}\n")).unwrap_or_default();
+-    let plain = format!(
+-        "{}\n{page}\n--\n{why}\n{manage_label}: {portal}\n{legal}, {}\n",
+-        lines.join("\n"),
+-        sender.postal
+-    );
+-    Ok(Rendered {
+-        subject,
+-        html,
+-        plain,
+-    })
++    let page = page.map(|u| match link_label {
++        Some(label) => format!("{label}: {u}\n"),
++        None => format!("{u}\n"),
++    }).unwrap_or_default();
++    let plain = format!("{}\n{page}\n--\n{why}\n{manage_label}: {portal}\n{legal}, {}\n",
++        lines.join("\n"), sender.postal);
++    Ok(Rendered { subject: subject.to_owned(), html, plain })
++}
++
++/// PICK-037: format the stored fee, not a second fee schedule.
++fn dollars(cents: u64) -> String {
++    if cents.is_multiple_of(100) { (cents / 100).to_string() }
++    else { format!("{}.{:02}", cents / 100, cents % 100) }
++}
++
++/// PICK-037, PICK-050: email-only body, with the existing subject and Can't take it line.
++fn render_pick(sender: &NoticeSender, n: &Parsed, facts: &PickEmail) -> Result<Rendered, EmailError> {
++    let registry = Registry::embedded().map_err(|_| EmailError::Template)?;
++    let language = facts.language;
++    let fee = dollars(facts.cents);
++    let mut pairs: Vec<(&str, &str)> = n.values.iter().map(|(k,v)| (k.as_str(),v.as_str())).collect();
++    pairs.extend([("job_type", facts.job_type.as_str()), ("town", facts.town.as_str()), ("fee", fee.as_str())]);
++    let id = if facts.cents == 0 { "pick_notice_email_free" } else { "pick_notice_email" };
++    let words = registry.render(id, language, true, &pairs).map_err(|_| EmailError::Template)?.body;
++    let prefix = format!("{}: ", short_name(language));
++    let body = words.strip_prefix(&prefix).ok_or(EmailError::Template)?;
++    let old = registry.render(&n.template, language, true, &pairs).map_err(|_| EmailError::Template)?.body;
++    let (cant_take, label) = if language == Language::Es { (" ¿No puede aceptarlo?", "Confirmar") }
++        else { (" Can't take it:", "Confirm") };
++    let mut lines = vec![body.replace("Arizona time", if language == Language::Es { "hora de Arizona" } else { "Arizona time" })];
++    let subject = if let Some([subject, first]) = &n.emergency {
++        lines.push(first.clone());
++        subject.as_str()
++    } else {
++        old.split_once(cant_take).ok_or(EmailError::Template)?.0
++    };
++    render_lines(sender, (subject, &lines), (Some(facts.link.expose_secret()), Some(label)), language)
+ }
+ 
+ /// D-1761: `person`'s signed link, or none without a job number; a template with `{link}` then
+@@ -405,11 +469,20 @@ fn link_for(sender: &NoticeSender, n: &Parsed, person: Uuid, now: Timestamp) ->
+ 
+ async fn store_email(
+     db: &mut PgConnection,
+-    sender: &NoticeSender,
++    (sender, checks): (&NoticeSender, &impl SendChecks),
+     n: &Parsed,
+     (person, now): (Uuid, Timestamp),
+-) -> Result<(), EmailError> {
+-    let rendered = render(sender, n, link_for(sender, n, person, now).as_deref())?;
++) -> Result<bool, EmailError> {
++    let rendered = if PICK_TEMPLATES.contains(&n.template.as_str()) {
++        let pick = n.pick.ok_or(EmailError::Template)?;
++        let Some(ends) = n.deadline.filter(|ends| *ends > now) else { return Ok(false); };
++        let Some(facts) = checks.pick_email(db, (pick, n.business, person), (now, ends)).await else {
++            return Ok(false);
++        };
++        render_pick(sender, n, &facts)?
++    } else {
++        render(sender, n, link_for(sender, n, person, now).as_deref())?
++    };
+     let mut parts = vec![n.template.clone(), person.to_string()];
+     parts.extend(n.subject.iter().map(Uuid::to_string));
+     let parts: Vec<&str> = parts.iter().map(String::as_str).collect();
+@@ -417,7 +490,7 @@ async fn store_email(
+     let ids = (n.template.as_str(), person, n.subject.as_slice());
+     let kind = audience_kind(Audience::Business);
+     models::insert_email(db, (key.as_str(), ids, kind, false), &rendered, now).await?;
+-    Ok(())
++    Ok(true)
+ }
+ 
+ /// Stores the texts the gate and the line allow and returns the people who get email instead.
+@@ -475,6 +548,7 @@ async fn set_time(
+     } else {
+         None
+     };
++    n.deadline = due;
+     match due.and_then(|t| clock(t.as_second())) {
+         Some(time) => n.values.push(("time".to_owned(), time)),
+         None => untimed(n)?,
+@@ -524,11 +598,12 @@ pub async fn business_notice(
+     let (texts, fallback) = store_texts(db, (sender, gate, lines), &n, now).await?;
+     let mut people = n.to.clone();
+     people.extend(fallback.into_iter().filter(|p| !n.to.contains(p)));
++    let mut emails = 0;
+     for &person in &people {
+-        store_email(db, sender, &n, (person, now)).await?;
++        emails += usize::from(store_email(db, (sender, gate), &n, (person, now)).await?);
+     }
+     Ok(NoticeOutcome::Sent {
+-        emails: people.len(),
++        emails,
+         texts,
+     })
+ }
+@@ -603,7 +678,7 @@ mod token_tests {
+     //! section 2's colours and no text under 16 px. Fake keys, IDs and link only.
+ 
+     use askhava_core::api::IdSecret;
+-    use secrecy::SecretString;
++    use secrecy::{ExposeSecret, SecretString};
+     use sqlx::types::Uuid;
+ 
+     use super::{MailboxKind, NoticeSender, Parsed, render};
+@@ -622,6 +697,7 @@ mod token_tests {
+             text_template: "release_text".to_owned(),
+             business: Uuid::from_u128(0xb1),
+             pick: None,
++            deadline: None,
+             subject: Vec::new(),
+             job: Some(1042),
+             quote_hours: None,
+diff --git a/app/messaging/src/outbox_sender.rs b/app/messaging/src/outbox_sender.rs
+index 5fce68c..5c8e135 100644
+--- a/app/messaging/src/outbox_sender.rs
++++ b/app/messaging/src/outbox_sender.rs
+@@ -128,6 +128,7 @@ pub trait UrgencySource: Send + Sync {
+ /// refuses every phone and reads none; no business row reaches it, since the line has no number.
+ pub struct NoBusiness;
+ 
++// PICK-037 (T994): NoBusiness uses the fail-closed default pick_email hook.
+ impl SendChecks for NoBusiness {
+     async fn may_text(&self, _: &mut PgConnection, _: Uuid, _: Uuid) -> bool {
+         false
+diff --git a/app/messaging/templates/en.json b/app/messaging/templates/en.json
+index b5c5e3d..f510f38 100644
+--- a/app/messaging/templates/en.json
++++ b/app/messaging/templates/en.json
+@@ -359,6 +359,16 @@
+     "segments": 1,
+     "text": "{brand_short}: EMERGENCY: a homeowner picked your quote for job {job}. Accept by {time}. Can't take it: {cant_take}"
+   },
++  "pick_notice_email": {
++    "audience": "business",
++    "segments": 6,
++    "text": "{brand_short}: A homeowner picked your quote for job {job} ({job_type}, {town}). To accept the introduction, tap Confirm and pay ${fee} by {time}. Then we share their first name and job address, as they asked. Can't take it: {cant_take}"
++  },
++  "pick_notice_email_free": {
++    "audience": "business",
++    "segments": 6,
++    "text": "{brand_short}: A homeowner picked your quote for job {job} ({job_type}, {town}). To accept the introduction, tap Confirm by {time}. Then we share their first name and job address, as they asked. Can't take it: {cant_take}"
++  },
+   "pick_fee_reply": {
+     "audience": "business",
+     "segments": 1,
+diff --git a/app/messaging/templates/es.json b/app/messaging/templates/es.json
+index b174ff0..91f4e81 100644
+--- a/app/messaging/templates/es.json
++++ b/app/messaging/templates/es.json
+@@ -439,6 +439,18 @@
+     "segments": 3,
+     "text": "{brand_short}: EMERGENCIA: un propietario eligió su cotización para el trabajo {job}. Acepte antes de {time}. ¿No puede aceptarlo? {cant_take}"
+   },
++  "pick_notice_email": {
++    "audience": "business",
++    "draft": true,
++    "segments": 6,
++    "text": "{brand_short}: Un propietario eligió su cotización para el trabajo {job} ({job_type}, {town}). Para aceptar la presentación, pulse Confirmar y pague ${fee} antes de {time}. Luego compartiremos su nombre y la dirección del trabajo, tal como pidió. ¿No puede aceptarlo? {cant_take}"
++  },
++  "pick_notice_email_free": {
++    "audience": "business",
++    "draft": true,
++    "segments": 6,
++    "text": "{brand_short}: Un propietario eligió su cotización para el trabajo {job} ({job_type}, {town}). Para aceptar la presentación, pulse Confirmar antes de {time}. Luego compartiremos su nombre y la dirección del trabajo, tal como pidió. ¿No puede aceptarlo? {cant_take}"
++  },
+   "pick_fee_reply": {
+     "audience": "business",
+     "draft": true,
+diff --git a/app/server/CLAUDE.md b/app/server/CLAUDE.md
+index c77c91b..8b2aa42 100644
+--- a/app/server/CLAUDE.md
++++ b/app/server/CLAUDE.md
+@@ -4,6 +4,8 @@
+ Builds the two processes from one crate: `server` (the `web` process, Axum) and `worker` (the task runner).
+ 
+ ## Never break
++
++- PICK-037, PICK-050: `pick_email_confirm` guards recipient-specific Confirm email links, the stored introduction fee, and no email when minting is refused; the text templates stay unchanged.
+ - PICK-022, PRIV-005, D-1739: only `release_sink` mints a release proof, Guarded by `tests/release_recovery.rs`. More: `(never 1)` in NOTES.md.
+ - `rules_bridge` answers only through each crate's public `api`, reads nothing but stdin and the compiled-in files, Guarded by `tests/rules_bridge_contract.rs`. More: `(never 2)` in NOTES.md.
+ - SEC-016: the voice route answers nothing before `verify_webhook` passed, Guarded by `tests/inbound_voice.rs`. More: `(never 3)` in NOTES.md.
+diff --git a/app/server/NOTES.md b/app/server/NOTES.md
+index a692c4f..f74a1d9 100644
+--- a/app/server/NOTES.md
++++ b/app/server/NOTES.md
+@@ -428,3 +428,5 @@
+ - [INT-038 TXT-034] (task 864) D-6421: `ChatParts::check_replay` passes the code POST's replayed `said` to `intake::api::check_code_replay` with the same secret, vault and code step as `check`.
+ - [PRIV-031 SEC-046] (task 870) D-5972, D-6311: `her_with_proof` returns `DownloadOwner`; `held_file` (GET `/h/my-data` and the verified copy code) passes it and the vault to `portals::api::own_conversation_item`, so a read failure answers 500 with no partial file; guarded by `tests/integration/tests/conversation_email_download.rs`.
+ - [PRIV-016 PRIV-028] (task 966) D-6506, TD-PRIV-02, TD-PRIV-13: `tests/sentinel.rs` panics a test-only route behind `build_router` (500, no-store, empty body; JSON log and stub Sentry event hold no fake contact) and sends a `read_inbound_for` scrub through `ai::api::read_intake` to a recording transport; each capture has planted leak controls.
++
++- [PICK-037 PICK-050] (task 994) Pick email rendering uses the SendChecks composition hook for Confirm links and fee facts, never a portal call from messaging; the text templates stay unchanged.
+diff --git a/app/server/src/lib.rs b/app/server/src/lib.rs
+index 28ce500..292ec5f 100644
+--- a/app/server/src/lib.rs
++++ b/app/server/src/lib.rs
+@@ -2623,11 +2623,52 @@ impl askhava_messaging::api::SendChecks for NoticeChecks {
+         pick: Uuid,
+         now: jiff::Timestamp,
+     ) -> Option<jiff::Timestamp> {
+-        askhava_picks::api::notice_sent(conn, pick, now, self.confirm)
+-            .await
+-            .ok()
+-            .flatten()
++        match askhava_picks::api::notice_sent(conn, pick, now, self.confirm).await.ok()? {
++            Some(due) => Some(due),
++            None => pick_notice_deadline(conn, pick).await,
++        }
++    }
++
++    /// PICK-037: read the stored fee and card; mint the recipient's Confirm link only for a live pick.
++    async fn pick_email(
++        &self, db: &mut sqlx::PgConnection, (pick, business, mailbox): (Uuid, Uuid, Uuid),
++        (now, ends): (jiff::Timestamp, jiff::Timestamp),
++    ) -> Option<askhava_messaging::api::PickEmail> {
++        use askhava_portals::api::{ActionKind, ActionTarget, mint_action_link};
++        let fee = askhava_payments::api::pick_fee(db, pick).await.ok()??;
++        if fee.business.0 != business || ends <= now || pick_notice_deadline(db, pick).await? != ends {
++            return None;
++        }
++        let people = askhava_businesses::api::members(db, business).await.ok()?;
++        let member = people.iter().find(|m| m.mailbox == mailbox && (m.owner || m.roles.confirm_and_billing()))?;
++        let card = askhava_quotes::api::sent_card(db, fee.job).await.ok()??;
++        let facts = askhava_jobs::api::job_facts(db, fee.job).await.ok()??;
++        if facts.job_types.is_empty() { return None; }
++        let target = ActionTarget { kind: ActionKind::Confirm, object: pick, business, member: member.id };
++        let link = mint_action_link(db, target, None, (now, ends)).await.ok()?;
++        Some(askhava_messaging::api::PickEmail {
++            link,
++            job_type: facts.job_types.join(" / "),
++            town: card.card.town().to_owned(),
++            cents: fee.cents,
++            language: askhava_messaging::api::Language::En,
++        })
++    }
++
++}
++
++/// PICK-019, PICK-037, PICK-044: the existing normal deadline or the emergency job timer.
++async fn pick_notice_deadline(db: &mut sqlx::PgConnection, pick: Uuid) -> Option<jiff::Timestamp> {
++    let fee = askhava_payments::api::pick_fee(db, pick).await.ok()??;
++    let job = askhava_jobs::api::current(db, fee.job).await.ok()?;
++    use askhava_jobs::api::{JobStatus, rules::timeout};
++    if job.status != JobStatus::AwaitingConfirm { return None; }
++    if job.emergency {
++        let waiting = askhava_picks::api::waiting_picks_of(db, fee.business.0).await.ok()?;
++        if !waiting.contains(&(pick, fee.job)) { return None; }
++        return Some(timeout(job.status, job.timer_from, true)?.at);
+     }
++    askhava_picks::api::confirm_deadline(db, pick).await.ok().flatten()
+ }
+ 
+ /// The business-notice and receipt senders over the footer's postal line (SEC-028, D-1826 (1)).
+diff --git a/docs/architecture.md b/docs/architecture.md
+index a79f962..cf57f1b 100644
+--- a/docs/architecture.md
++++ b/docs/architecture.md
+@@ -298,6 +298,8 @@ Moved verbatim to `docs/architecture/07-adapters.md` (the runner's logic paragra
+ - Stand-in picture texts (D-6232, T915; INT-044, SEC-041): `/_stand_in/twilio/inbound` with `picture_fixture: true` and `media` a nonempty list of `image/png` stores a deterministic synthetic 640x480 RGB PNG (`stand_ins.twilio.fixture_png`, standard library only) per picture, sends `https://api.twilio.com` plus the media path as `MediaUrl{n}` and signs those final fields over the request's `url`; any other flag or media value is a 400 that changes nothing, and an absent or false flag is the legacy local URL and placeholder bytes. `TwilioPictureMedia::fetch_media` first asks `TwilioSms::fetch_stand_in_media`: `None` outside stand-in mode (sandbox and live keep `privacy`'s `fetch_twilio_media`); in stand-in mode the read runs only with `core::test_control` compiled, a Dev or Ci environment (`TwilioConfig::environment`) and the API base exactly `http://127.0.0.1[:port]/twilio`, and only for this account's exact canonical media URL with hex `MM`/`SM` and `ME` SIDs; it GETs the configured root (never the URL's host) with Basic auth through the no-redirect, no-proxy vendor client, read by `read_capped` under `FetchPolicy::twilio_media` (10 MiB, 20 s); anything else is a typed `FetchError` with nothing sent.
+ - Outbox sender quiet-hours seam (D-6241, D-6245, T923; QH-001, QH-003): `messaging::api::WindowCheck` is the function type `fn(&AreaCodes, &Outgoing, Timestamp) -> Result<Decision, QuietHoursError>` the outbox sender judges each row's number with at its send instant; `OutboxSender` holds `rules::retry` by default and `OutboxSender::with_window` swaps it for a test's fault-injecting function (the composition in `server` never calls it). A `QuietHoursError::Zone` holds the row `RETRY_LAST` and is retried; only an unknown area code or a non-North-American number expires it.
+ 
++- Pick email draft (PICK-037, PICK-050; T994): messaging obtains a Confirm link and the fixed pick fee through the server SendChecks hook; the email-only copy and link slot leave the carrier text template untouched. A missing link refuses that email.
++
+ ## 8. Contact vault data flow
+ 
+ Moved verbatim to `docs/architecture/08-contact-vault.md` (D-6022). New notes for this section go here, below this line, until T885.
+diff --git a/tests/integration/tests/pick_email_confirm.rs b/tests/integration/tests/pick_email_confirm.rs
+new file mode 100644
+index 0000000..8692c89
+--- /dev/null
++++ b/tests/integration/tests/pick_email_confirm.rs
+@@ -0,0 +1,102 @@
++//! T994, PICK-037, PICK-050: pick email link scope, fee copy and fail-closed rendering.
++use askhava_businesses::api::{Acting, Roles, add_member, add_owner, create};
++use askhava_core::api::IdSecret;
++use askhava_messaging::api::{Language, Line, Lines, MailboxKind, NoticeOutcome, NoticeSender, NumberState, PickEmail, SendChecks, business_notice};
++use askhava_portals::api::{ActionKind, ActionTarget, mint_action_link, open_action_link, use_action_link};
++use jiff::{SignedDuration, Timestamp};
++use secrecy::SecretString;
++use serde_json::json;
++use sqlx::{PgConnection, PgPool, types::Uuid};
++
++struct Gate { people: Vec<(Uuid, Uuid)>, cents: u64, language: Language, refuse: bool }
++impl SendChecks for Gate {
++    async fn may_text(&self, _: &mut PgConnection, _: Uuid, _: Uuid) -> bool { false }
++    async fn accept_by(&self, _: &mut PgConnection, _: Uuid, now: Timestamp) -> Option<Timestamp> {
++        Some(now + SignedDuration::from_hours(1))
++    }
++    async fn pick_email(&self, db: &mut PgConnection, (pick,business,mailbox): (Uuid,Uuid,Uuid), span: (Timestamp,Timestamp)) -> Option<PickEmail> {
++        if self.refuse { return None; }
++        let (_,member) = self.people.iter().find(|(id,_)| *id == mailbox)?;
++        let target = ActionTarget { kind: ActionKind::Confirm, object: pick, business, member: *member };
++        let link = mint_action_link(db,target,None,span).await.ok()?;
++        Some(PickEmail { link, job_type: "door repair".to_owned(), town: "Test Town".to_owned(), cents:self.cents, language:self.language })
++    }
++}
++fn sender() -> NoticeSender {
++    let secret = SecretString::from("fake-email-secret-for-pick-confirm-0123456789");
++    let links = IdSecret::new(1,secret.clone()).expect("links");
++    NoticeSender::new((secret,links),"PO Box 0000, Test Town, AZ 00000",MailboxKind::PoBox).expect("sender")
++}
++fn lines() -> Lines {
++    let line = || Line { texting_on: false, number: None, state: NumberState::Working };
++    Lines { homeowner: line(), business: line() }
++}
++async fn people(db: &mut PgConnection, now: Timestamp) -> (Uuid, Vec<(Uuid,Uuid)>) {
++    let business = create(db,false,now).await.expect("business");
++    let a = Uuid::new_v4(); let b = Uuid::new_v4();
++    let owner = add_owner(db,business,a,now).await.expect("owner");
++    let member = add_member(db,Acting {business,member:owner},b,Roles::new(false,true).expect("roles"),now).await.expect("member");
++    (business,vec![(a,owner),(b,member)])
++}
++async fn send(db: &mut PgConnection, gate: &Gate, business: Uuid, pick: Uuid, template: &str, now: Timestamp) -> NoticeOutcome {
++    let to: Vec<_> = gate.people.iter().map(|(id,_)| *id).collect();
++    let payload = json!({"template":template,"business":business,"pick":pick,"to":to,"values":{"job":1042,"cant_take":"https://example.test/cant-take"}});
++    business_notice(db,(&sender(),gate,&lines()),(1,&payload),now).await.expect("notice")
++}
++async fn emails(db: &mut PgConnection, pick: Uuid) -> Vec<(Uuid,String,String)> {
++    sqlx::query_as("SELECT recipient_id,html,plain FROM messaging.email_outbox WHERE $1=ANY(subject_ids)")
++        .bind(pick).fetch_all(db).await.expect("emails")
++}
++fn token<'a>(plain: &'a str, pick: Uuid) -> &'a str {
++    let path = format!("/b/a/confirm/{pick}/");
++    plain.lines().find_map(|line| line.split_once(&path).map(|(_,token)| token)).expect("link")
++}
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn each_person_has_their_own_confirm(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let now: Timestamp = "2026-11-10T19:00:00Z".parse().expect("time");
++    let (business,people) = people(&mut db,now).await;
++    let gate = Gate {people,cents:7500,language:Language::En,refuse:false};
++    let pick = Uuid::new_v4();
++    let _ = send(&mut db,&gate,business,pick,"pick_notice",now).await;
++    let rows = emails(&mut db,pick).await;
++    assert_eq!(rows.len(),2);
++    assert_ne!(token(&rows[0].2,pick), token(&rows[1].2,pick));
++    for (mailbox,html,plain) in rows {
++        assert_eq!(html.matches("/b/a/confirm/").count(),1);
++        assert!(plain.contains("tap Confirm and pay $75 by"));
++        assert!(plain.contains("Can't take it:"));
++        let token = token(&plain,pick);
++        assert!(open_action_link(&mut db,(ActionKind::Confirm,Uuid::new_v4()),token,now).await.is_err());
++        assert!(open_action_link(&mut db,(ActionKind::Confirm,pick),token,now+SignedDuration::from_hours(1)).await.is_err());
++        let grant = use_action_link(&mut db,(ActionKind::Confirm,pick),token,None,now).await.expect("grant");
++        let expected = gate.people.iter().find(|(id,_)| *id==mailbox).expect("person").1;
++        assert_eq!(grant.member(),expected);
++        assert_eq!(grant.business(),business);
++    }
++}
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn fee_copy_emergency_and_no_link(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let now: Timestamp = "2026-11-10T19:00:00Z".parse().expect("time");
++    let (business,people) = people(&mut db,now).await;
++    for language in [Language::En,Language::Es] {
++        for cents in [0,2500,7500,19900] {
++            let gate = Gate {people:people.clone(),cents,language,refuse:false};
++            let pick=Uuid::new_v4();
++            let _ = send(&mut db,&gate,business,pick,"pick_notice_emergency",now).await;
++            let rows=emails(&mut db,pick).await;
++            assert_eq!(rows.len(),2);
++            for (_,html,plain) in rows {
++                assert_eq!(html.matches("/b/a/confirm/").count(),1);
++                if cents==0 { assert!(!plain.contains('$')); }
++                else { assert!(plain.contains(&format!("${}",cents/100))); }
++            }
++        }
++    }
++    let gate=Gate {people,cents:2500,language:Language::En,refuse:true};
++    let pick=Uuid::new_v4();
++    let result=send(&mut db,&gate,business,pick,"pick_notice",now).await;
++    assert_eq!(result,NoticeOutcome::Sent {emails:0,texts:0});
++    assert!(emails(&mut db,pick).await.is_empty());
++}

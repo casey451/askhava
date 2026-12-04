@@ -555,10 +555,17 @@ fn some_reading_contains(text: &[char], wanted: &[char]) -> bool {
 /// stays (D-870).
 #[must_use]
 pub fn classify(text: &str, provider: ProviderKeyword) -> Classified {
+    classify_detected(detect_opt_out(text), provider)
+}
+
+/// [`classify`] from a verdict `detected` the caller already took, for the inbound route that
+/// runs [`detect_opt_out`] on the raw text before the scrub and passes only the verdict on, never
+/// the raw words (CON-008, CON-010, CON-030, CON-035, D-6192 TR-01).
+#[must_use]
+pub fn classify_detected(detected: Option<Detected>, provider: ProviderKeyword) -> Classified {
     if provider == ProviderKeyword::Start {
         return Classified::Resubscribe;
     }
-    let detected = detect_opt_out(text);
     let by_provider = provider == ProviderKeyword::OptOut;
     if detected.is_some() || by_provider {
         return Classified::OptOut {

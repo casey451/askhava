@@ -208,18 +208,44 @@ def twilio_verify(s: StandIns, req: Request, m: re.Match[str]) -> Out:
     return (*s.twilio.check_verification(f.get("To", ""), f.get("Code", "")), {})
 
 
+def picture_fixture(b: dict[str, Any]) -> bool:
+    """The opt-in `picture_fixture` flag (INT-044, T915): absent or false is the legacy picture
+    text; true needs `media` as a nonempty list of `image/png` only. Anything else raises
+    ValueError (answered 400) before any state changes."""
+    flag = b.get("picture_fixture", False)
+    if type(flag) is not bool:
+        raise ValueError("picture_fixture must be a boolean")
+    media = b.get("media")
+    if flag and not (isinstance(media, list) and media and all(t == "image/png" for t in media)):
+        raise ValueError("picture_fixture needs media: a nonempty list of image/png")
+    return flag
+
+
 def control_inbound(s: StandIns, req: Request, m: re.Match[str]) -> Out:
-    """The homeowner's phone texts us: returns the webhook form and its X-Twilio-Signature for `url`."""
+    """The homeowner's phone texts us: returns the webhook form and its X-Twilio-Signature for `url`.
+    With `picture_fixture: true` each MediaUrl is the canonical `https://api.twilio.com` URL of a
+    synthetic PNG (fetched back through the authenticated local `/twilio` API), else a local URL."""
     b = req.json()
-    params = s.twilio.receive(b["from"], b["to"], b.get("body", ""), b.get("media"))
+    fixture = picture_fixture(b)
+    params = s.twilio.receive(b["from"], b["to"], b.get("body", ""), b.get("media"), fixture=fixture)
+    root = twilio.CANONICAL_ROOT if fixture else req.base + "/twilio"
     for n in range(int(params["NumMedia"])):
-        params[f"MediaUrl{n}"] = req.base + "/twilio" + params[f"MediaUrl{n}"]
+        params[f"MediaUrl{n}"] = root + params[f"MediaUrl{n}"]
     signature = twilio.compute_signature(s.twilio.auth_token, b.get("url", ""), params)
     return 200, {"params": params, "signature": signature}, {}
 
 
 def control_code(s: StandIns, req: Request, m: re.Match[str]) -> Out:
     return 200, {"code": s.twilio.last_code(req.query.get("to", ""))}, {}
+
+
+def control_verify_history(s: StandIns, req: Request, m: re.Match[str]) -> Out:
+    """GET `/_stand_in/twilio/verify/attempts?to=`: read-only, code-free Verify attempts for one fake
+    destination, else 400; loopback and credential-free like every `/_stand_in/` control (D-6341)."""
+    to = req.query.get("to", "")
+    if not s.twilio.verify_log.is_fake(to):
+        return 400, {"error": "fake destination required"}, {}
+    return 200, {"attempts": s.twilio.verify_log.history(to)}, {}
 
 
 def control_status(s: StandIns, req: Request, m: re.Match[str]) -> Out:
@@ -323,6 +349,30 @@ def control_faults(s: StandIns, req: Request, m: re.Match[str]) -> Out:
     return 200, {"faults": dict(s.faults)}, {}
 
 
+def control_confirm_fault(s: StandIns, req: Request, m: re.Match[str]) -> Out:
+    """D-6333, D-6479: loopback-only 503 for Confirm of one already-persisted intent; POST arms it
+    (`fault` `unavailable`), DELETE `?payment_intent=` clears it; the global fault is untouched."""
+    body = req.json() if req.method == "POST" else req.query
+    intent = body.get("payment_intent")
+    if not isinstance(intent, str) or not s.stripe.is_payment_intent(intent):
+        return 404, {"error": "unknown payment intent"}, {}
+    if req.method == "POST":
+        if body.get("fault") != "unavailable":
+            return 400, {"error": "unsupported confirm fault"}, {}
+        s.stripe.confirm_faults.add(intent)
+    else:
+        s.stripe.confirm_faults.discard(intent)
+    return 200, {"payment_intent": intent, "armed": intent in s.stripe.confirm_faults}, {}
+
+
+def control_confirm_attempts(s: StandIns, req: Request, m: re.Match[str]) -> Out:
+    """D-6341: digest-only evidence for the requested fake intent."""
+    intent = req.query.get("payment_intent", "")
+    if not s.stripe.is_payment_intent(intent):
+        return 404, {"error": "unknown payment intent"}, {}
+    return 200, {"attempts": list(s.stripe.confirm_attempts.get(intent, []))}, {}
+
+
 def stripe_fault(s: StandIns, req: Request) -> Out | None:
     """A sticky `stripe` fault for any `/stripe/v1/` request: a 503 or a dropped connection (D-3940)."""
     fault = s.faults.get("stripe") if req.path.startswith("/stripe/v1/") else None
@@ -380,6 +430,11 @@ def stripe_detach(s: StandIns, req: Request, m: re.Match[str]) -> Out:
         return (*stripe.error("api_error", "api_error", "An unexpected error occurred on Stripe's end.", 500), {})
     params = stripe_params(req.form())
     return (*s.stripe.detach_payment_method(m.group("id"), params, req.headers.get("idempotency-key")), {})
+
+
+def stripe_payment_method(s: StandIns, req: Request, m: re.Match[str]) -> Out:
+    """FEE-011, D-6240: one payment method with its card fingerprint and attached customer."""
+    return (*s.stripe.fetch_payment_method(m.group("id")), {})
 
 
 def stripe_events(s: StandIns, req: Request, m: re.Match[str]) -> Out:
@@ -444,6 +499,7 @@ ROUTES: list[tuple[str, re.Pattern[str], Handler]] = [
         ("POST", r"/twilio/v2/Services/VA\w{32}/(?P<step>Verifications|VerificationCheck)", twilio_verify),
         ("POST", r"/_stand_in/twilio/inbound", control_inbound),
         ("GET", r"/_stand_in/twilio/code", control_code),
+        ("GET", r"/_stand_in/twilio/verify/attempts", control_verify_history),
         ("POST", r"/_stand_in/twilio/status", control_status),
         ("POST", r"/_stand_in/twilio/call-progress", control_call_progress),
         ("POST", r"/_stand_in/stripe/disputes", control_dispute),
@@ -453,9 +509,12 @@ ROUTES: list[tuple[str, re.Pattern[str], Handler]] = [
         ("POST", r"/_stand_in/lob/advance", control_lob_advance),
         ("POST", r"/_stand_in/lob/webhooks", control_lob_webhooks),
         ("GET|POST|DELETE", r"/_stand_in/faults", control_faults),
+        ("POST|DELETE", r"/_stand_in/stripe/confirm_fault", control_confirm_fault),
+        ("GET", r"/_stand_in/stripe/confirm_attempts", control_confirm_attempts),
         ("POST", r"/stripe/v1/(?P<kind>customers|setup_intents|payment_intents|refunds)", stripe_create),
         ("POST", PI + r"/(?P<step>confirm|stand_in_authenticate)", stripe_intent_step),
         ("GET", r"/stripe/v1/(payment_intents|setup_intents|customers|refunds)/(?P<id>\w+)", stripe_fetch),
+        ("GET", r"/stripe/v1/payment_methods/(?P<id>pm_\w+)", stripe_payment_method),
         ("POST", r"/stripe/v1/payment_methods/(?P<id>pm_\w+)/detach", stripe_detach),
         ("GET", r"/stripe/v1/events", stripe_events),
         ("GET", r"/stripe/v1/charges", stripe_charges),

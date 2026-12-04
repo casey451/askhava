@@ -478,7 +478,7 @@ pub const RECHECK_AFTER: SignedDuration = SignedDuration::from_mins(5);
 /// The [`TIMER_KIND`] handler (FEE-018, FEE-019, FEE-020, FEE-038): a timer that ended, was
 /// paused or re-timed does nothing; while charges are paused it is stopped; otherwise Stripe is
 /// asked once more and [`verdict`] decides: the pick stays, the timer asks again in
-/// [`RECHECK_AFTER`], or the pick ends.
+/// [`RECHECK_AFTER`], or the pick ends after revalidating under its intent lock (D-6040).
 ///
 /// # Errors
 /// A fixed sentence when the task is malformed, early or the database fails.
@@ -519,14 +519,50 @@ pub async fn run_pay_timer(
     if verdict == Verdict::Stay {
         return Ok(());
     }
-    let mut tx = pool.begin().await.map_err(|_| DB_FAILED)?;
     if verdict == Verdict::Retime {
+        let mut tx = pool.begin().await.map_err(|_| DB_FAILED)?;
         retime(&mut tx, pick, kind, now).await?;
-    } else {
-        end_pick(&mut tx, pick, reason, now)
-            .await
-            .map_err(|_| DB_FAILED)?;
+        return tx.commit().await.map_err(|_| DB_FAILED);
     }
+    end_due_timer(pool, pick, kind, due, reason, now).await
+}
+
+/// Rechecks the timer after Stripe returns (FEE-019, FEE-020, FEE-038, D-6040).
+/// Lock the intent first, then use fresh statements; never lock an attempt here (D-2958).
+async fn end_due_timer(
+    pool: &PgPool,
+    pick: Uuid,
+    kind: Option<&str>,
+    due: i64,
+    reason: EndReason,
+    now: Timestamp,
+) -> Result<(), HandlerError> {
+    let mut tx = pool.begin().await.map_err(|_| DB_FAILED)?;
+    // A running timer references this intent; if it disappeared, running_due returns None.
+    let _ = sqlx::query_scalar!(
+        "SELECT pick_id FROM payments.pick_intent WHERE pick_id = $1 FOR UPDATE",
+        pick
+    )
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|_| DB_FAILED)?;
+    if running_due(&mut tx, pick, kind).await? != Some(due) {
+        return tx.commit().await.map_err(|_| DB_FAILED);
+    }
+    if charges_paused(&mut tx).await.map_err(|_| DB_FAILED)? {
+        tx.commit().await.map_err(|_| DB_FAILED)?;
+        return sync_pause(pool, now).await.map_err(|_| DB_FAILED);
+    }
+    if latest(&mut tx, pick)
+        .await
+        .map_err(|_| DB_FAILED)?
+        .is_some_and(|attempt| attempt.status.paid())
+    {
+        return tx.commit().await.map_err(|_| DB_FAILED);
+    }
+    end_pick(&mut tx, pick, reason, now)
+        .await
+        .map_err(|_| DB_FAILED)?;
     tx.commit().await.map_err(|_| DB_FAILED)
 }
 

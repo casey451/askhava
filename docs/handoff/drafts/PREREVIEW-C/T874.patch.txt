@@ -1,0 +1,1158 @@
+diff --git a/.sqlx/query-09fbbdd4cf29041925913c7d19cb05bd2607c958ba6b5e876dfde3bf2f345019.json b/.sqlx/query-09fbbdd4cf29041925913c7d19cb05bd2607c958ba6b5e876dfde3bf2f345019.json
+new file mode 100644
+index 0000000..9cb62a7
+--- /dev/null
++++ b/.sqlx/query-09fbbdd4cf29041925913c7d19cb05bd2607c958ba6b5e876dfde3bf2f345019.json
+@@ -0,0 +1,23 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "SELECT count(*) AS \"count!\" FROM intake.property WHERE contact_id = $1",
++  "describe": {
++    "columns": [
++      {
++        "ordinal": 0,
++        "name": "count!",
++        "type_info": "Int8",
++        "origin": "Expression"
++      }
++    ],
++    "parameters": {
++      "Left": [
++        "Uuid"
++      ]
++    },
++    "nullable": [
++      null
++    ]
++  },
++  "hash": "09fbbdd4cf29041925913c7d19cb05bd2607c958ba6b5e876dfde3bf2f345019"
++}
+diff --git a/.sqlx/query-1decba22a0e8d6cb6c55c84c2b723858a6056a0b3c0ae26c1b13e09ac7163cde.json b/.sqlx/query-1decba22a0e8d6cb6c55c84c2b723858a6056a0b3c0ae26c1b13e09ac7163cde.json
+new file mode 100644
+index 0000000..820a6fa
+--- /dev/null
++++ b/.sqlx/query-1decba22a0e8d6cb6c55c84c2b723858a6056a0b3c0ae26c1b13e09ac7163cde.json
+@@ -0,0 +1,15 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "INSERT INTO intake.property (homeowner_id, contact_id, town, created_at) SELECT homeowner_id, $2, 'lake_havasu_city', opened_at + interval '1 minute' FROM intake.conversation WHERE id = $1",
++  "describe": {
++    "columns": [],
++    "parameters": {
++      "Left": [
++        "Uuid",
++        "Uuid"
++      ]
++    },
++    "nullable": []
++  },
++  "hash": "1decba22a0e8d6cb6c55c84c2b723858a6056a0b3c0ae26c1b13e09ac7163cde"
++}
+diff --git a/.sqlx/query-2f61a4070ab48972680b7c5233a31dcefd94aaef1cff665856de1dce914da337.json b/.sqlx/query-2f61a4070ab48972680b7c5233a31dcefd94aaef1cff665856de1dce914da337.json
+new file mode 100644
+index 0000000..ff66717
+--- /dev/null
++++ b/.sqlx/query-2f61a4070ab48972680b7c5233a31dcefd94aaef1cff665856de1dce914da337.json
+@@ -0,0 +1,23 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "SELECT count(*) AS \"count!\" FROM intake.conversation WHERE id = $1 AND closed_at IS NOT NULL",
++  "describe": {
++    "columns": [
++      {
++        "ordinal": 0,
++        "name": "count!",
++        "type_info": "Int8",
++        "origin": "Expression"
++      }
++    ],
++    "parameters": {
++      "Left": [
++        "Uuid"
++      ]
++    },
++    "nullable": [
++      null
++    ]
++  },
++  "hash": "2f61a4070ab48972680b7c5233a31dcefd94aaef1cff665856de1dce914da337"
++}
+diff --git a/.sqlx/query-39dad61c095d98d6249dac605c9ca802e7a6c3f21a5f021d70ddcaa8608aa269.json b/.sqlx/query-39dad61c095d98d6249dac605c9ca802e7a6c3f21a5f021d70ddcaa8608aa269.json
+new file mode 100644
+index 0000000..85d2b58
+--- /dev/null
++++ b/.sqlx/query-39dad61c095d98d6249dac605c9ca802e7a6c3f21a5f021d70ddcaa8608aa269.json
+@@ -0,0 +1,23 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "SELECT count(*) AS \"count!\" FROM intake.intake_answer WHERE conversation_id = $1 AND question_id = 'name_address_asked'",
++  "describe": {
++    "columns": [
++      {
++        "ordinal": 0,
++        "name": "count!",
++        "type_info": "Int8",
++        "origin": "Expression"
++      }
++    ],
++    "parameters": {
++      "Left": [
++        "Uuid"
++      ]
++    },
++    "nullable": [
++      null
++    ]
++  },
++  "hash": "39dad61c095d98d6249dac605c9ca802e7a6c3f21a5f021d70ddcaa8608aa269"
++}
+diff --git a/.sqlx/query-3c0fb6c1b9f24beddadfc45df159d1957b59ad2974631f59c5065f3967325bfb.json b/.sqlx/query-3c0fb6c1b9f24beddadfc45df159d1957b59ad2974631f59c5065f3967325bfb.json
+new file mode 100644
+index 0000000..87d93bd
+--- /dev/null
++++ b/.sqlx/query-3c0fb6c1b9f24beddadfc45df159d1957b59ad2974631f59c5065f3967325bfb.json
+@@ -0,0 +1,23 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "SELECT count(*) AS \"count!\" FROM intake.consent_record WHERE conversation_id = $1",
++  "describe": {
++    "columns": [
++      {
++        "ordinal": 0,
++        "name": "count!",
++        "type_info": "Int8",
++        "origin": "Expression"
++      }
++    ],
++    "parameters": {
++      "Left": [
++        "Uuid"
++      ]
++    },
++    "nullable": [
++      null
++    ]
++  },
++  "hash": "3c0fb6c1b9f24beddadfc45df159d1957b59ad2974631f59c5065f3967325bfb"
++}
+diff --git a/.sqlx/query-67f5390288f429c12456cd815e207ec127acdb52d3f39051c8518797ef6dc89e.json b/.sqlx/query-67f5390288f429c12456cd815e207ec127acdb52d3f39051c8518797ef6dc89e.json
+new file mode 100644
+index 0000000..37d8ead
+--- /dev/null
++++ b/.sqlx/query-67f5390288f429c12456cd815e207ec127acdb52d3f39051c8518797ef6dc89e.json
+@@ -0,0 +1,23 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "SELECT count(*) AS \"count!\" FROM ops.audit_log WHERE subject_id = $1 AND action = 'intake.under_18_closed'",
++  "describe": {
++    "columns": [
++      {
++        "ordinal": 0,
++        "name": "count!",
++        "type_info": "Int8",
++        "origin": "Expression"
++      }
++    ],
++    "parameters": {
++      "Left": [
++        "Uuid"
++      ]
++    },
++    "nullable": [
++      null
++    ]
++  },
++  "hash": "67f5390288f429c12456cd815e207ec127acdb52d3f39051c8518797ef6dc89e"
++}
+diff --git a/.sqlx/query-7adc8538bf70a596f6669637bc8bcfc842ddebf6f64386415fdeefae0c7b87c0.json b/.sqlx/query-7adc8538bf70a596f6669637bc8bcfc842ddebf6f64386415fdeefae0c7b87c0.json
+new file mode 100644
+index 0000000..2fa4f17
+--- /dev/null
++++ b/.sqlx/query-7adc8538bf70a596f6669637bc8bcfc842ddebf6f64386415fdeefae0c7b87c0.json
+@@ -0,0 +1,28 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "SELECT address AS \"address!\" FROM privacy.contact WHERE id = $1",
++  "describe": {
++    "columns": [
++      {
++        "ordinal": 0,
++        "name": "address!",
++        "type_info": "Bytea",
++        "origin": {
++          "Table": {
++            "table": "privacy.contact",
++            "name": "address"
++          }
++        }
++      }
++    ],
++    "parameters": {
++      "Left": [
++        "Uuid"
++      ]
++    },
++    "nullable": [
++      true
++    ]
++  },
++  "hash": "7adc8538bf70a596f6669637bc8bcfc842ddebf6f64386415fdeefae0c7b87c0"
++}
+diff --git a/.sqlx/query-7b199e2196e753b7ea7176a30cc8c833d1e63f099d48879730d7f2d115e68fca.json b/.sqlx/query-7b199e2196e753b7ea7176a30cc8c833d1e63f099d48879730d7f2d115e68fca.json
+new file mode 100644
+index 0000000..d0c5a2b
+--- /dev/null
++++ b/.sqlx/query-7b199e2196e753b7ea7176a30cc8c833d1e63f099d48879730d7f2d115e68fca.json
+@@ -0,0 +1,23 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "SELECT count(*) AS \"count!\" FROM intake.intake_answer WHERE conversation_id = $1",
++  "describe": {
++    "columns": [
++      {
++        "ordinal": 0,
++        "name": "count!",
++        "type_info": "Int8",
++        "origin": "Expression"
++      }
++    ],
++    "parameters": {
++      "Left": [
++        "Uuid"
++      ]
++    },
++    "nullable": [
++      null
++    ]
++  },
++  "hash": "7b199e2196e753b7ea7176a30cc8c833d1e63f099d48879730d7f2d115e68fca"
++}
+diff --git a/.sqlx/query-7dd954986db41131fac2bff737a754db2c3b48b5497b25700734643311743bf3.json b/.sqlx/query-7dd954986db41131fac2bff737a754db2c3b48b5497b25700734643311743bf3.json
+new file mode 100644
+index 0000000..db1aedd
+--- /dev/null
++++ b/.sqlx/query-7dd954986db41131fac2bff737a754db2c3b48b5497b25700734643311743bf3.json
+@@ -0,0 +1,28 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "SELECT choice AS \"choice!\" FROM intake.intake_answer WHERE conversation_id = $1 AND question_id = 'address_contact'",
++  "describe": {
++    "columns": [
++      {
++        "ordinal": 0,
++        "name": "choice!",
++        "type_info": "Text",
++        "origin": {
++          "Table": {
++            "table": "intake.intake_answer",
++            "name": "choice"
++          }
++        }
++      }
++    ],
++    "parameters": {
++      "Left": [
++        "Uuid"
++      ]
++    },
++    "nullable": [
++      true
++    ]
++  },
++  "hash": "7dd954986db41131fac2bff737a754db2c3b48b5497b25700734643311743bf3"
++}
+diff --git a/.sqlx/query-a09b1575421cad7c7eda6e9c710caf7cb907ec686c71e7087b24738ee32dc580.json b/.sqlx/query-a09b1575421cad7c7eda6e9c710caf7cb907ec686c71e7087b24738ee32dc580.json
+new file mode 100644
+index 0000000..1525def
+--- /dev/null
++++ b/.sqlx/query-a09b1575421cad7c7eda6e9c710caf7cb907ec686c71e7087b24738ee32dc580.json
+@@ -0,0 +1,23 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "SELECT count(*) AS \"count!\" FROM intake.intake_answer WHERE conversation_id = $1 AND (choice ILIKE '%zelda%' OR choice ILIKE '%test%street%')",
++  "describe": {
++    "columns": [
++      {
++        "ordinal": 0,
++        "name": "count!",
++        "type_info": "Int8",
++        "origin": "Expression"
++      }
++    ],
++    "parameters": {
++      "Left": [
++        "Uuid"
++      ]
++    },
++    "nullable": [
++      null
++    ]
++  },
++  "hash": "a09b1575421cad7c7eda6e9c710caf7cb907ec686c71e7087b24738ee32dc580"
++}
+diff --git a/.sqlx/query-acf4cf6991cb6a009dd2a3f1871fe7ff6ab633be4fa2444f68b8e3585b524694.json b/.sqlx/query-acf4cf6991cb6a009dd2a3f1871fe7ff6ab633be4fa2444f68b8e3585b524694.json
+new file mode 100644
+index 0000000..cd34ef3
+--- /dev/null
++++ b/.sqlx/query-acf4cf6991cb6a009dd2a3f1871fe7ff6ab633be4fa2444f68b8e3585b524694.json
+@@ -0,0 +1,23 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "SELECT count(*) AS \"count!\" FROM jobs.job WHERE id = $1 AND status = 'cancelled'",
++  "describe": {
++    "columns": [
++      {
++        "ordinal": 0,
++        "name": "count!",
++        "type_info": "Int8",
++        "origin": "Expression"
++      }
++    ],
++    "parameters": {
++      "Left": [
++        "Uuid"
++      ]
++    },
++    "nullable": [
++      null
++    ]
++  },
++  "hash": "acf4cf6991cb6a009dd2a3f1871fe7ff6ab633be4fa2444f68b8e3585b524694"
++}
+diff --git a/app/intake/src/api.rs b/app/intake/src/api.rs
+index c071e61..2cc8b0b 100644
+--- a/app/intake/src/api.rs
++++ b/app/intake/src/api.rs
+@@ -45,7 +45,9 @@ pub use crate::consent_purge::{
+     CONSENT_PURGED, CONSENT_SWEEP_KIND, DueNumber, SweepStep, due_number, run_consent_sweep_at,
+     schedule_consent_sweep, sweep_consent, sweep_number,
+ };
+-pub use crate::conversation::name_address_open;
++pub use crate::conversation::{
++    ask_name_address_for_page, name_address_open, stop_if_under_18_for_page,
++};
+ pub use crate::conversation::{AfterQuestions, after_questions};
+ pub use crate::conversation::{
+     Answer, JobStart, Opened, Recorded, Taken, ask_name_address, begin_job, hear, joining_job,
+@@ -100,7 +102,7 @@ pub use crate::models::{
+ pub use crate::not_covered_counts::{NotCoveredCount, not_covered_by_trade};
+ pub use crate::opted_out_live::{STILL_OPEN_EMAIL, StillOpenSender, run_opted_out_live};
+ pub use crate::order::TRADE_QUESTION_TEMPLATE;
+-pub use crate::order::ask_last_question;
++pub use crate::order::{ask_last_question, ask_last_question_for_page};
+ pub use crate::order::{
+     CardIn, Path, SPANISH_NOT_YET_TEMPLATE, Step, answer_narrowing, choose_with_card, keep_words,
+     order, show_built_card, spanish_line,
+diff --git a/app/intake/src/conversation.rs b/app/intake/src/conversation.rs
+index 750a2aa..5c49139 100644
+--- a/app/intake/src/conversation.rs
++++ b/app/intake/src/conversation.rs
+@@ -29,9 +29,10 @@ use sqlx::types::Uuid;
+ use sqlx::{Connection, PgConnection};
+ 
+ use crate::address_wait::address_arrived;
+-use crate::handlers::{queue_body, restart_no_reply, schedule_no_reply};
++use crate::handlers::{PageReply, queue_body, restart_no_reply, schedule_no_reply};
+ use crate::models::{self, IntakeError};
+ use crate::order::{Path, Step, order};
++use crate::routing::{Sink, ToOutbox, ToPage};
+ use crate::rules::{
+     AgeStop, NAME_ADDRESS_TEMPLATE, UNDER_18_TEMPLATE, accepts_word_answer, age_stop,
+     joins_open_job, opens_job, pick_option, split_name_address, wanted_language,
+@@ -301,6 +302,50 @@ pub async fn stop_if_under_18(
+     conversation: Uuid,
+     spanish_on: bool,
+ ) -> Result<Option<(AgeStop, Option<Queued>)>, IntakeError> {
++    stop_with(
++        db,
++        &ToOutbox(secret),
++        (msg, conversation),
++        spanish_on,
++        text_unless_refused,
++    )
++    .await
++}
++
++/// INT-038: close or purge the verified request, returning a page reply, never an SMS.
++/// The dispatch caller authenticates the session and contact before calling; a refused
++/// reply does not undo an otherwise authorized child-safety stop (D-5982, D-5997).
++///
++/// # Errors
++/// As [`stop_if_under_18`], or a mismatched contact.
++pub async fn stop_if_under_18_for_page(
++    db: &mut PgConnection,
++    session: Uuid,
++    msg: &TextIn<'_>,
++    conversation: Uuid,
++    spanish_on: bool,
++) -> Result<Option<(AgeStop, Option<PageReply>)>, IntakeError> {
++    stop_with(
++        db,
++        &ToPage(session),
++        (msg, conversation),
++        spanish_on,
++        page_unless_refused,
++    )
++    .await
++}
++
++type Kept<T> = Result<Option<T>, IntakeError>;
++
++/// INT-038, PRIV-007: one close/cancel/purge transaction for both sinks.
++async fn stop_with<S: Sink>(
++    db: &mut PgConnection,
++    sink: &S,
++    request: (&TextIn<'_>, Uuid),
++    spanish_on: bool,
++    keep: fn(Result<S::Out, IntakeError>) -> Kept<S::Out>,
++) -> Result<Option<(AgeStop, Option<S::Out>)>, IntakeError> {
++    let (msg, conversation) = request;
+     let Some(stop) = age_stop(msg.inbound.words) else {
+         return Ok(None);
+     };
+@@ -309,6 +354,9 @@ pub async fn stop_if_under_18(
+     };
+     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+     models::lock_homeowner(&mut tx, homeowner).await?;
++    if models::recipient(&mut tx, conversation).await?.map(|r| r.0) != Some(msg.contact) {
++        return Err(IntakeError::UnknownRequest);
++    }
+     let jobs = models::request_jobs(&mut tx, conversation).await?;
+     if !models::close_request(&mut tx, conversation, msg.received_at).await? {
+         return Ok(None);
+@@ -316,21 +364,38 @@ pub async fn stop_if_under_18(
+     for &job in &jobs {
+         cancel_job(&mut tx, job, msg.received_at).await?;
+     }
+-    let language = wanted_language(msg.inbound.words, msg.inbound.ai_spanish);
+-    let subject = [conversation, msg.inbox_id];
+-    let queued = queue_text(
+-        &mut tx,
+-        secret,
+-        msg.contact,
+-        (UNDER_18_TEMPLATE, language),
+-        &subject,
+-        spanish_on,
+-    )
+-    .await;
+-    let queued = text_unless_refused(queued)?;
++    let queued = keep(age_reply(&mut tx, sink, msg, conversation, spanish_on).await)?;
+     if stop == AgeStop::Under13 {
+         purge_child(&mut tx, (conversation, homeowner), msg, &jobs).await?;
+     }
++    audit_stop(&mut tx, conversation).await?;
++    tx.commit().await.map_err(|_| IntakeError::Database)?;
++    Ok(Some((stop, queued)))
++}
++
++/// INT-038: render the existing age-stop template through the selected sink.
++async fn age_reply<S: Sink>(
++    db: &mut PgConnection,
++    sink: &S,
++    msg: &TextIn<'_>,
++    conversation: Uuid,
++    spanish_on: bool,
++) -> Result<S::Out, IntakeError> {
++    let language = wanted_language(msg.inbound.words, msg.inbound.ai_spanish);
++    let subject = [conversation, msg.inbox_id];
++    let body = render(UNDER_18_TEMPLATE, language, spanish_on, &[])
++        .map_err(|_| IntakeError::Template)?
++        .body;
++    sink.deliver(
++        db,
++        (conversation, msg.contact),
++        (UNDER_18_TEMPLATE, &subject, body),
++    )
++    .await
++}
++
++/// INT-038: audit a durable close, without the child's words.
++async fn audit_stop(tx: &mut PgConnection, conversation: Uuid) -> Result<(), IntakeError> {
+     let entry = AuditEntry {
+         actor: Actor::System,
+         action: "intake.under_18_closed",
+@@ -338,11 +403,19 @@ pub async fn stop_if_under_18(
+         subject_id: conversation,
+         change: Change::Action,
+     };
+-    audit(&mut tx, &entry)
++    audit(tx, &entry)
+         .await
+-        .map_err(|_| IntakeError::Audit)?;
+-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+-    Ok(Some((stop, queued)))
++        .map(|_| ())
++        .map_err(|_| IntakeError::Audit)
++}
++
++/// INT-038: refused page delivery does not undo the safety stop.
++fn page_unless_refused(sent: Result<PageReply, IntakeError>) -> Kept<PageReply> {
++    match sent {
++        Ok(page) => Ok(Some(page)),
++        Err(IntakeError::UnknownRequest) => Ok(None),
++        Err(other) => Err(other),
++    }
+ }
+ 
+ /// INT-038, PRIV-008, D-5982: the age stop's text as [`stop_if_under_18`] keeps it. A queued
+@@ -452,27 +525,61 @@ pub async fn ask_name_address(
+     conversation: Uuid,
+     spanish_on: bool,
+ ) -> Result<Option<Queued>, IntakeError> {
++    ask_name_address_with(db, &ToOutbox(secret), msg, conversation, spanish_on).await
++}
++
++/// INT-027: return a name/address re-ask to the verified page; mark each successful ask.
++/// Dispatch authenticates the session and contact before calling.
++///
++/// # Errors
++/// As [`ask_name_address`], or [`IntakeError::UnknownRequest`].
++pub async fn ask_name_address_for_page(
++    db: &mut PgConnection,
++    session: Uuid,
++    msg: &TextIn<'_>,
++    conversation: Uuid,
++    spanish_on: bool,
++) -> Result<Option<PageReply>, IntakeError> {
++    ask_name_address_with(db, &ToPage(session), msg, conversation, spanish_on).await
++}
++
++/// INT-027, INT-043: shared marker and transport selection, in one transaction.
++pub(crate) async fn ask_name_address_with<S: Sink>(
++    db: &mut PgConnection,
++    sink: &S,
++    msg: &TextIn<'_>,
++    conversation: Uuid,
++    spanish_on: bool,
++) -> Kept<S::Out> {
+     let Some((homeowner, true)) = models::conversation_state(db, conversation).await? else {
+         return Ok(None);
+     };
+-    if models::latest_property(db, homeowner).await?.is_none() {
++    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
++    models::lock_homeowner(&mut tx, homeowner).await?;
++    if models::recipient(&mut tx, conversation).await?.map(|r| r.0) != Some(msg.contact) {
++        return Err(IntakeError::UnknownRequest);
++    }
++    if !matches!(
++        models::conversation_state(&mut tx, conversation).await?,
++        Some((_, true))
++    ) {
+         return Ok(None);
+     }
+-    let row = models::conversation(db, conversation)
+-        .await?
+-        .ok_or(IntakeError::UnknownRequest)?;
+-    let language = crate::rules::language_from_code(&row.language);
++    if models::latest_property(&mut tx, homeowner).await?.is_none() {
++        return Ok(None);
++    }
++    let language = crate::service::request_language(&mut tx, conversation).await?;
+     let subject = [conversation, msg.inbox_id];
+-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+-    let ask = queue_text(
+-        &mut tx,
+-        secret,
+-        msg.contact,
+-        (NAME_ADDRESS_TEMPLATE, language),
+-        &subject,
+-        spanish_on,
+-    )
+-    .await?;
++    let body = render(NAME_ADDRESS_TEMPLATE, language, spanish_on, &[])
++        .map_err(|_| IntakeError::Template)?
++        .body;
++    let ask = sink
++        .deliver(
++            &mut tx,
++            (conversation, msg.contact),
++            (NAME_ADDRESS_TEMPLATE, &subject, body),
++        )
++        .await?;
+     let asked = (NAME_ADDRESS_ASKED, "asked");
+     models::insert_plain(&mut tx, conversation, asked, msg.received_at).await?;
+     tx.commit().await.map_err(|_| IntakeError::Database)?;
+diff --git a/app/intake/src/order.rs b/app/intake/src/order.rs
+index 16c6981..9bef5b5 100644
+--- a/app/intake/src/order.rs
++++ b/app/intake/src/order.rs
+@@ -36,12 +36,14 @@ use sqlx::types::Uuid;
+ use sqlx::{Connection, PgConnection};
+ 
+ use crate::conversation::{
+-    ADDRESS_CONTACT, Answer, NAME_ADDRESS_ASKED, Recorded, ask_name_address, queue_text,
++    ADDRESS_CONTACT, Answer, NAME_ADDRESS_ASKED, Recorded, ask_name_address_with, queue_text,
+     record_answer,
+ };
+ use crate::emergency::{Choice, choice};
++use crate::handlers::PageReply;
+ use crate::models::{self, IntakeError};
+ use crate::question_bank::{AiTurn, BankRun, BankSettings, Given, Heard, NOT_SURE, Next, Prompt};
++use crate::routing::{Sink, ToOutbox, ToPage};
+ use crate::rules::{Settings, wanted_language};
+ use crate::service::{Answered, Queued, TextIn, answer_choice};
+ use crate::summary_step::{Preview, Shown, card_digest, show_card};
+@@ -282,9 +284,32 @@ async fn build_and_keep(
+ pub async fn ask_last_question(
+     db: &mut PgConnection,
+     secret: &SecretString,
+-    (msg, conversation): (&TextIn<'_>, Uuid),
++    request: (&TextIn<'_>, Uuid),
+     spanish_on: bool,
+ ) -> Result<Option<Queued>, IntakeError> {
++    ask_last_with(db, &ToOutbox(secret), request, spanish_on).await
++}
++
++/// INT-027: return the once-per-request last question to an authenticated page.
++///
++/// # Errors
++/// As [`ask_last_question`], or a refused page session.
++pub async fn ask_last_question_for_page(
++    db: &mut PgConnection,
++    session: Uuid,
++    request: (&TextIn<'_>, Uuid),
++    spanish_on: bool,
++) -> Result<Option<PageReply>, IntakeError> {
++    ask_last_with(db, &ToPage(session), request, spanish_on).await
++}
++
++/// INT-027, INT-043, INT-049: same due check and homeowner lock for both transports.
++async fn ask_last_with<S: Sink>(
++    db: &mut PgConnection,
++    sink: &S,
++    (msg, conversation): (&TextIn<'_>, Uuid),
++    spanish_on: bool,
++) -> Result<Option<S::Out>, IntakeError> {
+     let Some((homeowner, true)) = models::conversation_state(db, conversation).await? else {
+         return Ok(None);
+     };
+@@ -294,7 +319,7 @@ pub async fn ask_last_question(
+     if !state.consented || state.waiting_safe || !due_to_ask(&mut tx, conversation).await? {
+         return Ok(None);
+     }
+-    let asked = ask_name_address(&mut tx, secret, msg, conversation, spanish_on).await?;
++    let asked = ask_name_address_with(&mut tx, sink, msg, conversation, spanish_on).await?;
+     tx.commit().await.map_err(|_| IntakeError::Database)?;
+     Ok(asked)
+ }
+diff --git a/docs/architecture.md b/docs/architecture.md
+index 6960e0d..d44ad2f 100644
+--- a/docs/architecture.md
++++ b/docs/architecture.md
+@@ -212,6 +212,8 @@ Each module owns its files and its tables, and no module reaches into another's
+ | `portals` | Homeowner page and portal, business portal, owner portal; their sign-in, sessions and second factors; the business action pages and signed single-purpose links in business emails that replace text keywords (BIZ-038, SEC-025, D-309), which act only from the page's button, never on opening (SEC-026), with Quote links that need no session, Confirm by link plus a Verify code, and the shared-inbox switch (SEC-004, SEC-027, D-333); the per-job notice log (BIZ-045, D-332); no service worker until the later app phase (BIZ-041) | `portals.session`, `portals.login_link`, `portals.code_try` (numbered code-check reservations, T272, D-1837), `portals.known_device`, `portals.owner_credential`, `portals.passkey`, `portals.totp_secret` (encrypted), `portals.recovery_code` (hashed), `portals.action_link` (hashed) | the `api` of every module in layers 0–7 |
+ | `site` | Public website in the daylight-and-evergreen look of `docs/design/DESIGN_SPEC.md` (D-3331); the web-chat page | none (web-chat text goes to `intake`) | `intake`, `catalog`, `ops`, `payments`, `businesses` (D-491) |
+ 
++The intake name-and-address step uses the shared `routing::Sink`: `order::ask_last_question_for_page` returns the once-per-request question, and `conversation::ask_name_address_for_page` marks each re-ask. The `conversation::stop_if_under_18_for_page` age stop uses the same close/cancel/purge/audit transaction with a page reply instead of a text (INT-027, INT-038, TXT-034, D-5989, D-5997). The dispatch caller authenticates session and contact before entering the age stop.
++
+ `core` owns `core.task` (the task queue and timers) and `core.rate_limit` (D-090).
+ 
+ Twelve v9.3 record types map onto these tables (`sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:79`–`sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:96`): Contact → `privacy.contact`; Homeowner, Property → `intake`; Request → `jobs.job`; Photo → `privacy.photo`; Contractor → `businesses.business` plus `licensing.business_license` and `payments.customer`; Job card, Quote → `quotes`; Pick → `picks.pick`; Ledger entry → `payments.ledger_entry`; Message → `messaging.outbox`/`messaging.inbox`, with homeowner message text in `privacy.message_body`; Alert/audit → `ops`.
+diff --git a/tests/integration/tests/web_last_question.rs b/tests/integration/tests/web_last_question.rs
+new file mode 100644
+index 0000000..fa9fd5e
+--- /dev/null
++++ b/tests/integration/tests/web_last_question.rs
+@@ -0,0 +1,502 @@
++//! T874; INT-027, INT-043, INT-038, PRIV-001; D-5989, D-5997, D-6101, D-6146.
++//! No TD row assigned by the task prompt. Fake data only; real verified web sessions and database.
++use askhava_intake::api::rules::{
++    AgeStop, Inbound, NAME_ADDRESS_TEMPLATE, Settings, UNDER_18_TEMPLATE,
++};
++use askhava_intake::api::{
++    ChatError, ChatIn, ChatSettings, Checked, CodeStep, IntakeError, JobStart, Opened, Taken,
++    TextIn, ask_last_question_for_page, ask_name_address_for_page, begin_job, chat_message,
++    chat_contact, check_code, name_address_open, send_code, start_chat, stop_if_under_18_for_page,
++    take_name_address,
++};
++use askhava_messaging::api::Language;
++use askhava_privacy::api::Vault;
++use base64::Engine as _;
++use base64::engine::general_purpose::STANDARD;
++use jiff::Timestamp;
++use secrecy::SecretString;
++use sqlx::types::Uuid;
++use sqlx::{PgConnection, PgPool};
++
++const RIGHT: &str = "246810";
++
++/// The fake code step: [`RIGHT`] is the right code; nothing leaves the test.
++struct FakeVerify;
++
++impl CodeStep for FakeVerify {
++    /// Accept a fake send.
++    async fn send(&self, _number: &SecretString, _key: &str) -> Result<(), ChatError> {
++        Ok(())
++    }
++    /// Accept only the fake code.
++    async fn check(&self, _number: &SecretString, code: &str) -> Result<bool, ChatError> {
++        Ok(code == RIGHT)
++    }
++}
++
++/// Fake ID secret.
++fn secret() -> SecretString {
++    SecretString::from("test-only-id-secret-not-a-real-key".to_owned())
++}
++
++/// Fake vault.
++fn vault() -> Vault {
++    let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
++    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
++    Vault::new(&key(0x31), &key(0x32), &url).expect("vault")
++}
++
++/// Fixed test instant.
++fn at(minute: i64) -> Timestamp {
++    let start: Timestamp = "2026-11-02T17:00:00Z".parse().expect("instant");
++    start + jiff::SignedDuration::from_mins(minute)
++}
++
++/// Fake session key.
++fn key(n: u8) -> SecretString {
++    SecretString::from(format!("fake-session-key-{n:02}"))
++}
++
++/// Session `k`'s fake number, 928 555 01xx.
++fn phone(k: u8) -> String {
++    format!("928-555-01{k:02}")
++}
++
++/// Fake inbound message, after the verified session.
++fn text_in(contact: Uuid, words: &str) -> TextIn<'_> {
++    TextIn {
++        inbox_id: Uuid::from_u128(contact.as_u128() + 1),
++        contact,
++        inbound: Inbound {
++            words,
++            opt_out: false,
++            help: false,
++            emergency: false,
++            ai_spanish: None,
++        },
++        received_at: at(5),
++    }
++}
++
++/// A verified web-chat request on fake number `phone(k)`: (request, session, contact).
++async fn web(db: &mut PgConnection, k: u8) -> (Uuid, Uuid, Uuid) {
++    let (secret, vault) = (secret(), vault());
++    let session = start_chat(db, &key(k), None, at(0)).await.expect("start");
++    let first = ChatIn {
++        message_id: Uuid::from_u128(0x8570_0000 + u128::from(k)),
++        words: "my sink leaks",
++        received_at: at(1),
++    };
++    let s = ChatSettings {
++        language: Language::En,
++        settings: Settings::default(),
++        ip: None,
++    };
++    chat_message(db, &secret, &key(k), &first, s.settings)
++        .await
++        .expect("message");
++    let number = SecretString::from(phone(k));
++    send_code(db, (&vault, &FakeVerify), &key(k), &number, at(2))
++        .await
++        .expect("send");
++    let checked = check_code(
++        db,
++        (&secret, &vault, &FakeVerify),
++        &key(k),
++        (&number, RIGHT),
++        (s, at(3)),
++    )
++    .await
++    .expect("check");
++    let Checked::Verified(request, _) = checked else {
++        panic!("not verified")
++    };
++    let contact = chat_contact(db, &key(k))
++        .await
++        .expect("contact query")
++        .expect("contact");
++    (request, session, contact)
++}
++
++/// Area completion fixture, created after the request opened.
++async fn area_done(db: &mut PgConnection, request: Uuid, contact: Uuid) {
++    sqlx::query!(
++        r#"INSERT INTO intake.property (homeowner_id, contact_id, town, created_at) SELECT homeowner_id, $2, 'lake_havasu_city', opened_at + interval '1 minute' FROM intake.conversation WHERE id = $1"#,
++        request,
++        contact
++    )
++        .execute(db)
++        .await
++        .expect("property");
++}
++
++/// Count all outbox records in the isolated database.
++async fn outbox(db: &mut PgConnection) -> i64 {
++    sqlx::query_scalar!(r#"SELECT count(*) AS "count!" FROM messaging.outbox"#)
++        .fetch_one(db)
++        .await
++        .expect("outbox")
++}
++
++/// Count the real once/re-ask marker.
++async fn markers(db: &mut PgConnection, request: Uuid) -> i64 {
++    sqlx::query_scalar!(
++        r#"SELECT count(*) AS "count!" FROM intake.intake_answer WHERE conversation_id = $1 AND question_id = 'name_address_asked'"#,
++        request
++    )
++    .fetch_one(&mut *db)
++    .await
++    .expect("count")
++}
++
++/// Open a job through intake; keeps the retention fixture current even on a later claim date.
++async fn job_of(db: &mut PgConnection, request: Uuid) -> Uuid {
++    let start = JobStart {
++        conversation: request,
++        words: "my kitchen sink is leaking",
++        emergency: false,
++        trade: "plumbing",
++        at: at(4),
++    };
++    match begin_job(db, &start).await.expect("job") {
++        Opened::Created(job) | Opened::Existing(job) => job,
++        Opened::Refused => panic!("job refused"),
++    }
++}
++
++/// INT-027: before area check nothing; after it exactly one page question and marker.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn last_question_waits_for_area_and_is_once(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let (request, session, contact) = web(&mut db, 11).await;
++    let before = outbox(&mut db).await;
++    let msg = text_in(contact, "next");
++    assert!(
++        ask_last_question_for_page(&mut db, session, (&msg, request), true)
++            .await
++            .expect("before area")
++            .is_none()
++    );
++    assert_eq!(markers(&mut db, request).await, 0);
++    area_done(&mut db, request, contact).await;
++    let page = ask_last_question_for_page(&mut db, session, (&msg, request), true)
++        .await
++        .expect("ask")
++        .expect("page");
++    assert_eq!(page.template, NAME_ADDRESS_TEMPLATE);
++    assert_eq!(page.conversation, request);
++    assert!(
++        page.body
++            .contains("Only the business you pick gets this, after you pick it.")
++    );
++    assert!(
++        page.body
++            .contains("We never ask about immigration status or ID.")
++    );
++    assert_eq!(markers(&mut db, request).await, 1);
++    assert!(name_address_open(&mut db, contact).await.expect("open"));
++    assert!(
++        ask_last_question_for_page(&mut db, session, (&msg, request), true)
++            .await
++            .expect("retry")
++            .is_none()
++    );
++    assert_eq!(markers(&mut db, request).await, 1);
++    assert_eq!(outbox(&mut db).await, before);
++}
++
++/// D-5997(b): a re-ask writes another marker, unlike the last-question gate.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn name_address_reask_writes_each_marker(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let (request, session, contact) = web(&mut db, 12).await;
++    area_done(&mut db, request, contact).await;
++    let before = outbox(&mut db).await;
++    let mut msg = text_in(contact, "SAFE");
++    for n in 1..=2 {
++        msg.inbox_id = Uuid::new_v4();
++        msg.received_at = at(4 + n);
++        let page = ask_name_address_for_page(&mut db, session, &msg, request, true)
++            .await
++            .expect("ask")
++            .expect("page");
++        assert_eq!(page.template, NAME_ADDRESS_TEMPLATE);
++        assert_eq!(markers(&mut db, request).await, n);
++    }
++    assert_eq!(outbox(&mut db).await, before);
++}
++
++/// Refused session delivery must not consume the once marker.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn wrong_session_leaves_question_due(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let (request, session, contact) = web(&mut db, 13).await;
++    let (_, other, other_contact) = web(&mut db, 14).await;
++    area_done(&mut db, request, contact).await;
++    let before = outbox(&mut db).await;
++    let msg = text_in(contact, "next");
++    assert!(matches!(
++        ask_last_question_for_page(&mut db, other, (&msg, request), true).await,
++        Err(IntakeError::UnknownRequest)
++    ));
++    assert_eq!(markers(&mut db, request).await, 0);
++    let forged = text_in(other_contact, "I'm 12");
++    assert!(matches!(
++        stop_if_under_18_for_page(&mut db, session, &forged, request, true).await,
++        Err(IntakeError::UnknownRequest)
++    ));
++    assert!(matches!(
++        ask_name_address_for_page(&mut db, session, &forged, request, true).await,
++        Err(IntakeError::UnknownRequest)
++    ));
++    assert_eq!(markers(&mut db, request).await, 0);
++    assert!(
++        ask_last_question_for_page(&mut db, session, (&msg, request), true)
++            .await
++            .expect("own")
++            .is_some()
++    );
++    assert_eq!(markers(&mut db, request).await, 1);
++    assert_eq!(outbox(&mut db).await, before);
++}
++
++/// PRIV-001: the real answer path stores contact ID, never plaintext in the intake answer.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn answer_is_vault_only(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let (request, session, contact) = web(&mut db, 15).await;
++    area_done(&mut db, request, contact).await;
++    job_of(&mut db, request).await;
++    let before = outbox(&mut db).await;
++    let msg = text_in(contact, "next");
++    assert!(
++        ask_last_question_for_page(&mut db, session, (&msg, request), true)
++            .await
++            .expect("ask")
++            .is_some()
++    );
++    let invalid = SecretString::from("Zelda no street number".to_owned());
++    assert_eq!(
++        take_name_address(
++            &mut db,
++            &vault(),
++            (request, Uuid::new_v4()),
++            &invalid,
++            at(6)
++        )
++        .await
++        .expect("invalid"),
++        Taken::Again
++    );
++    assert!(
++        ask_name_address_for_page(&mut db, session, &msg, request, true)
++            .await
++            .expect("bad address re-ask")
++            .is_some()
++    );
++    assert_eq!(markers(&mut db, request).await, 2);
++    let raw = SecretString::from("Zelda 12 Test Street".to_owned());
++    let saved = take_name_address(&mut db, &vault(), (request, Uuid::new_v4()), &raw, at(7))
++        .await
++        .expect("answer");
++    assert_eq!(saved, Taken::Stored(contact));
++    assert_vault_only(&mut db, request, contact).await;
++    assert_eq!(outbox(&mut db).await, before);
++}
++
++/// PRIV-001: the stored answer is a contact reference, never plaintext.
++async fn assert_vault_only(db: &mut PgConnection, request: Uuid, contact: Uuid) {
++    let choice: String = sqlx::query_scalar!(
++        r#"SELECT choice AS "choice!" FROM intake.intake_answer WHERE conversation_id = $1 AND question_id = 'address_contact'"#,
++        request
++    )
++    .fetch_one(&mut *db)
++    .await
++    .expect("reference");
++    assert!(
++        choice == contact.simple().to_string(),
++        "contact reference only"
++    );
++    let leaked = sqlx::query_scalar!(
++        r#"SELECT count(*) AS "count!" FROM intake.intake_answer WHERE conversation_id = $1 AND (choice ILIKE '%zelda%' OR choice ILIKE '%test%street%')"#,
++        request
++    )
++    .fetch_one(&mut *db)
++    .await
++    .expect("count");
++    assert_eq!(leaked, 0);
++    let sealed: Vec<u8> = sqlx::query_scalar!(
++        r#"SELECT address AS "address!" FROM privacy.contact WHERE id = $1"#,
++        contact
++    )
++    .fetch_one(&mut *db)
++    .await
++    .expect("sealed address");
++    assert!(!sealed.is_empty());
++    assert!(
++        !sealed
++            .windows(b"12 Test Street".len())
++            .any(|w| w.eq_ignore_ascii_case(b"12 Test Street")),
++        "sealed"
++    );
++    assert!(!name_address_open(db, contact).await.expect("answered"));
++}
++
++/// Assert the durable close, cancellation and audit, not only the returned page.
++async fn stopped(db: &mut PgConnection, request: Uuid, job: Uuid) {
++    let closed = sqlx::query_scalar!(
++        r#"SELECT count(*) AS "count!" FROM intake.conversation WHERE id = $1 AND closed_at IS NOT NULL"#,
++        request
++    )
++    .fetch_one(&mut *db)
++    .await
++    .expect("count");
++    assert_eq!(closed, 1);
++    let cancelled = sqlx::query_scalar!(
++        r#"SELECT count(*) AS "count!" FROM jobs.job WHERE id = $1 AND status = 'cancelled'"#,
++        job
++    )
++    .fetch_one(&mut *db)
++    .await
++    .expect("count");
++    assert_eq!(cancelled, 1);
++    let audited = sqlx::query_scalar!(
++        r#"SELECT count(*) AS "count!" FROM ops.audit_log WHERE subject_id = $1 AND action = 'intake.under_18_closed'"#,
++        request
++    )
++    .fetch_one(&mut *db)
++    .await
++    .expect("count");
++    assert_eq!(audited, 1);
++}
++
++/// INT-038: age 18 and another person's age do not stop; 13 stops without purging.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn teen_stop_closes_without_text_or_purge(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let (request, session, contact) = web(&mut db, 16).await;
++    area_done(&mut db, request, contact).await;
++    let job = job_of(&mut db, request).await;
++    let before = outbox(&mut db).await;
++    for words in ["I'm 18", "my 15-year-old broke the door"] {
++        let msg = text_in(contact, words);
++        assert!(
++            stop_if_under_18_for_page(&mut db, session, &msg, request, true)
++                .await
++                .expect("control")
++                .is_none()
++        );
++    }
++    let msg = text_in(contact, "I'm 13");
++    let (stop, page) = stop_if_under_18_for_page(&mut db, session, &msg, request, true)
++        .await
++        .expect("stop")
++        .expect("age");
++    assert_eq!(stop, AgeStop::Under18);
++    assert_eq!(page.expect("page").template, UNDER_18_TEMPLATE);
++    stopped(&mut db, request, job).await;
++    assert_eq!(
++        sqlx::query_scalar!(
++            r#"SELECT count(*) AS "count!" FROM intake.property WHERE contact_id = $1"#,
++            contact
++        )
++        .fetch_one(&mut *db)
++        .await
++        .expect("count"),
++        1
++    );
++    assert_eq!(outbox(&mut db).await, before);
++}
++
++/// Under-13 purge survives both valid delivery and refused delivery (D-5997).
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn child_stop_purges_even_if_page_refused(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    for (n, wrong) in [(17, false), (18, true)] {
++        let (request, session, contact) = web(&mut db, n).await;
++        let target = if wrong {
++            web(&mut db, 19).await.1
++        } else {
++            session
++        };
++        area_done(&mut db, request, contact).await;
++        let job = job_of(&mut db, request).await;
++        let msg = text_in(contact, "next");
++        assert!(
++            ask_last_question_for_page(&mut db, session, (&msg, request), true)
++                .await
++                .expect("ask")
++                .is_some()
++        );
++        let before = outbox(&mut db).await;
++        let mut msg = text_in(contact, "I'm 12");
++        msg.received_at = at(6);
++        msg.inbox_id = Uuid::new_v4();
++        let (stop, page) = stop_if_under_18_for_page(&mut db, target, &msg, request, true)
++            .await
++            .expect("stop")
++            .expect("age");
++        assert_eq!(stop, AgeStop::Under13);
++        assert_eq!(
++            page.map(|p| p.template),
++            if wrong { None } else { Some(UNDER_18_TEMPLATE) }
++        );
++        stopped(&mut db, request, job).await;
++        assert_purged(&mut db, request, contact).await;
++        assert_eq!(outbox(&mut db).await, before);
++    }
++}
++
++/// INT-038: request data removed, consent retained.
++async fn assert_purged(db: &mut PgConnection, request: Uuid, contact: Uuid) {
++    assert_eq!(
++        sqlx::query_scalar!(
++            r#"SELECT count(*) AS "count!" FROM intake.intake_answer WHERE conversation_id = $1"#,
++            request
++        )
++        .fetch_one(&mut *db)
++        .await
++        .expect("count"),
++        0
++    );
++    assert_eq!(
++        sqlx::query_scalar!(
++            r#"SELECT count(*) AS "count!" FROM intake.property WHERE contact_id = $1"#,
++            contact
++        )
++        .fetch_one(&mut *db)
++        .await
++        .expect("count"),
++        0
++    );
++    assert_eq!(
++        sqlx::query_scalar!(
++            r#"SELECT count(*) AS "count!" FROM intake.consent_record WHERE conversation_id = $1"#,
++            request
++        )
++        .fetch_one(&mut *db)
++        .await
++        .expect("count"),
++        1
++    );
++}
++
++/// INT-027, INT-043: two concurrent calls must consume only one final-question marker.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn concurrent_final_question_has_one_winner(pool: PgPool) {
++    let mut a = pool.acquire().await.expect("db");
++    let (request, session, contact) = web(&mut a, 20).await;
++    area_done(&mut a, request, contact).await;
++    let before = outbox(&mut a).await;
++    let mut b = pool.acquire().await.expect("db");
++    let first = text_in(contact, "next");
++    let mut second = text_in(contact, "next");
++    second.inbox_id = Uuid::new_v4();
++    let (x, y) = tokio::join!(
++        ask_last_question_for_page(&mut a, session, (&first, request), true),
++        ask_last_question_for_page(&mut b, session, (&second, request), true)
++    );
++    assert_ne!(x.expect("first").is_some(), y.expect("second").is_some());
++    assert_eq!(markers(&mut a, request).await, 1);
++    assert_eq!(outbox(&mut a).await, before);
++}

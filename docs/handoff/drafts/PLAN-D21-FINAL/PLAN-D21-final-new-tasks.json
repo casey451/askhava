@@ -1,0 +1,412 @@
+[
+  {
+    "id": "T966",
+    "slug": "sentinel-router-ai",
+    "title": "Sentinel Rust router panic, log/Sentry and AI transport proof",
+    "goal": "Move the Rust portion of T120 (D-3891, D-3892, D-6223) here. Copy TESTS-15 sentinel.rs to app/server/tests/sentinel.rs and keep every assertion; only correct toward goal/TD. Add precisely tracing-subscriber and sentry workspace dev-dependencies to app/server/Cargo.toml; no integration-to-server edge, no production panic switch. Use actual build_router layers with test handler and nonempty JSON/Sentry panic event, 500/no-store/empty response; scan positive and negative controls, actual gated privacy read_inbound_for to ai::api::read_intake recording transport exactly one request, useful job words retained and no fake contact. Stage 6 AI served client not yet wired: this is the authorized separate transport proof, not a claim of live AI. Evidence app/server/Cargo.toml; docs/test-design.md:559,570; docs/handoff/drafts/TESTS-15/TESTS-15-HANDOFF.md:20–22,31,38.",
+    "type": "harness",
+    "phase": 1,
+    "stage": "5",
+    "module": null,
+    "deps": [
+      "T217",
+      "T849"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "money",
+      "privacy",
+      "security",
+      "recovery",
+      "harness"
+    ],
+    "owns": [
+      "app/server/tests/sentinel.rs",
+      "app/server/Cargo.toml",
+      "Cargo.lock"
+    ],
+    "reads": [
+      "docs/architecture.md",
+      "docs/code-docs.md",
+      "docs/spec/privacy.md",
+      "docs/spec/security.md",
+      "docs/test-design.md",
+      "docs/handoff/drafts/TESTS-15/TESTS-15-HANDOFF.md"
+    ],
+    "requirements": [],
+    "tests": [
+      "TD-PRIV-02",
+      "TD-PRIV-13"
+    ],
+    "decisions": [
+      "D-6334"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 3,
+      "lines": 400,
+      "context_pct": 25
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T966-sentinel-router-ai",
+    "prompt": "kit/prompts/T966.md",
+    "acceptance": "All three ahead-written Rust tests pass unchanged or strengthened on claim base, positive leak controls per surface, no vacuity. Cargo.lock only if required by those two workspace lines, regenerate and check locked build, no unrelated changes. Record actual results; earlier 3 passes are historical."
+  },
+  {
+    "id": "T967",
+    "slug": "sentinel-shared-fixtures",
+    "title": "Sentinel shared real journey fixture, log capture and closing checks",
+    "goal": "Provide minimal test-only optional fixture overrides in keyed.ts and real J1/J2/J3/J4 shared helpers after T850/T941/T119; preserve existing defaults and old assertions. Expose isolated same-environment server/worker log capture (bounded and process-identified, no production switch), positive scan helper and teardown; use actual authorized vault path or existing sealed fixture for preconditions only, assert authorized readback and do not fabricate journey transitions. Use exact per-job/message/recipient inventories and expected deliveries, pre-release and closing capture windows, shared app clock and stable IDs, bounded polls, no shared rate limit mutation. Add sentinel*.spec.ts once to LATE before any sentinel spec exists. Evidence tests/e2e/keyed.ts; tests/e2e/webserver.ts; tests/e2e/playwright.config.ts; docs/test-design.md:559. Capture the actual isolated self-spawned web and worker processes exercised by the journey (same scratch env, storage, DB, stand-ins and clock), not an unrelated process. For optional seeded preconditions use distinct synthetic fields and stable fixture IDs; assert authorized readback. Ensure exact positive expected carrier destinations and content classes; never permit a broad recipient/table exclusion.",
+    "type": "harness",
+    "phase": 1,
+    "stage": "5",
+    "module": null,
+    "deps": [
+      "T118",
+      "T119",
+      "T222",
+      "T850",
+      "T851",
+      "T941"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "money",
+      "privacy",
+      "security",
+      "recovery",
+      "harness"
+    ],
+    "owns": [
+      "tests/e2e/keyed.ts",
+      "tests/e2e/webserver.ts",
+      "tests/e2e/playwright.config.ts",
+      "tests/e2e/j1_full.ts",
+      "tests/e2e/j2_full.ts",
+      "tests/e2e/j3.ts",
+      "tests/e2e/j4.ts",
+      "tests/e2e/sentinel_helpers.ts"
+    ],
+    "reads": [
+      "docs/architecture.md",
+      "docs/code-docs.md",
+      "docs/spec/privacy.md",
+      "docs/spec/security.md",
+      "docs/test-design.md",
+      "docs/handoff/drafts/TESTS-15/TESTS-15-HANDOFF.md"
+    ],
+    "requirements": [],
+    "tests": [],
+    "decisions": [
+      "D-6334"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 8,
+      "lines": 600,
+      "context_pct": 25
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T967-sentinel-shared-fixtures",
+    "prompt": "kit/prompts/T967.md",
+    "acceptance": "Optional overrides and captures proven non-vacuous with planted clear/encoded/split contact leaks per field and surface, harmless contrast, bounded buffer failures and actual process identity; old fixture defaults and full main/late E2E unchanged. No secret or raw canary in test output. Use approved helper only for owner sign-in. If a required existing helper/path differs on claim base, stop for exact ownership amendment."
+  },
+  {
+    "id": "T968",
+    "slug": "sentinel-j2",
+    "title": "Privacy sentinel: full J2 journey",
+    "goal": "Run the actual served journey using T967 shared sentinel fixture and scan, not direct database edits to manufacture a transition. Follow docs/test-design.md:559 and closing rule :75. Assert sentinel values inserted and authorized readback, then all non-vault tables, relevant logs/Sentry, rendered pre-release cards and all relevant pre-release business text/email records clean, with positive expected deliveries and exact recipient/state inventories, known leak controls and harmless contrast. Check pre-release and after actual journey end; allow only exact authorized homeowner/owner/released business disclosure, never homeowner phone to business, no broad table/recipient exclusion. AI proof is T966 separate authorized transport. No unbounded polls, clock drift, shared rate-limit mutation, fake provider calls or sensitive logging. Use owner_session helper only. All original journey assertions remain; preserve existing tests, restore clock/vendor/mode/fixture state, run full E2E on shared change. If scope cannot fit stop for bounded split, never claim full TD-PRIV-02 from a partial pass. Real business sign-up, owner/member steps, quote, Confirm, payment/Connected and statement; use actual delivered links, verify pre/post release; unchanged helper proves ledger and no duplicate charge/release. Each sentinel spec calls the journey's shared helper unchanged, so its closing checks run; adds only leak scans and positive controls. A missing expected record or failed/truncated capture fails. PRIV-005/006/016/028 (docs/spec/privacy.md:9,10,20,32): logs, cards, dashboards and AI never contain contact; only exact spec-authorized surface, actor, fields and state may disclose, with confirmed paid or recorded $0 decision; business never receives real homeowner phone. No generic owner or post-release bypass.",
+    "type": "harness",
+    "phase": 1,
+    "stage": "5",
+    "module": null,
+    "deps": [
+      "T853",
+      "T967"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "money",
+      "privacy",
+      "security",
+      "recovery",
+      "harness"
+    ],
+    "owns": [
+      "tests/e2e/sentinel_j2.spec.ts"
+    ],
+    "reads": [
+      "docs/architecture.md",
+      "docs/code-docs.md",
+      "docs/spec/privacy.md",
+      "docs/spec/security.md",
+      "docs/test-design.md",
+      "docs/handoff/drafts/TESTS-15/TESTS-15-HANDOFF.md"
+    ],
+    "requirements": [],
+    "tests": [
+      "TD-PRIV-02"
+    ],
+    "decisions": [
+      "D-6334"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 1,
+      "lines": 600,
+      "context_pct": 25
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T968-sentinel-j2",
+    "prompt": "kit/prompts/T968.md",
+    "acceptance": "Complete J2 on actual claim-base code, record positive and negative per-surface evidence and unchanged journey outcome; this is only J2 coverage, aggregate closure is T120. Real business sign-up, owner/member steps, quote, Confirm, payment/Connected and statement; use actual delivered links, verify pre/post release; unchanged helper proves ledger and no duplicate charge/release. Each sentinel spec calls the journey's shared helper unchanged, so its closing checks run; adds only leak scans and positive controls. A missing expected record or failed/truncated capture fails. PRIV-005/006/016/028 (docs/spec/privacy.md:9,10,20,32): logs, cards, dashboards and AI never contain contact; only exact spec-authorized surface, actor, fields and state may disclose, with confirmed paid or recorded $0 decision; business never receives real homeowner phone. No generic owner or post-release bypass."
+  },
+  {
+    "id": "T969",
+    "slug": "sentinel-j3-j4",
+    "title": "Privacy sentinel: full J3 and J4 journeys",
+    "goal": "Run the actual served journey using T967 shared sentinel fixture and scan, not direct database edits to manufacture a transition. Follow docs/test-design.md:559 and closing rule :75. Assert sentinel values inserted and authorized readback, then all non-vault tables, relevant logs/Sentry, rendered pre-release cards and all relevant pre-release business text/email records clean, with positive expected deliveries and exact recipient/state inventories, known leak controls and harmless contrast. Check pre-release and after actual journey end; allow only exact authorized homeowner/owner/released business disclosure, never homeowner phone to business, no broad table/recipient exclusion. AI proof is T966 separate authorized transport. No unbounded polls, clock drift, shared rate-limit mutation, fake provider calls or sensitive logging. Use owner_session helper only. All original journey assertions remain; preserve existing tests, restore clock/vendor/mode/fixture state, run full E2E on shared change. If scope cannot fit stop for bounded split, never claim full TD-PRIV-02 from a partial pass. Actual operator portal session, safe mode/STOP, recovery and authorized owner views, with T941 event deltas; run full J3 including required masking and closing checks. Each sentinel spec calls the journey's shared helper unchanged, so its closing checks run; adds only leak scans and positive controls. A missing expected record or failed/truncated capture fails. PRIV-005/006/016/028 (docs/spec/privacy.md:9,10,20,32): logs, cards, dashboards and AI never contain contact; only exact spec-authorized surface, actor, fields and state may disclose, with confirmed paid or recorded $0 decision; business never receives real homeowner phone. No generic owner or post-release bypass. Actual served J4 outage/fallback, vendor faults and retry/late refund as the landed J4 requires; use the unchanged helper, preserve recovery and ledger assertions, scan exact recipient boundaries, no manufactured state.",
+    "type": "harness",
+    "phase": 1,
+    "stage": "5",
+    "module": null,
+    "deps": [
+      "T118",
+      "T119",
+      "T967"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "money",
+      "privacy",
+      "security",
+      "recovery",
+      "harness"
+    ],
+    "owns": [
+      "tests/e2e/sentinel_j3.spec.ts",
+      "tests/e2e/sentinel_j4.spec.ts"
+    ],
+    "reads": [
+      "docs/architecture.md",
+      "docs/code-docs.md",
+      "docs/spec/privacy.md",
+      "docs/spec/security.md",
+      "docs/test-design.md",
+      "docs/handoff/drafts/TESTS-15/TESTS-15-HANDOFF.md"
+    ],
+    "requirements": [],
+    "tests": [
+      "TD-PRIV-02"
+    ],
+    "decisions": [
+      "D-6334"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 2,
+      "lines": 600,
+      "context_pct": 25
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T969-sentinel-j3-j4",
+    "prompt": "kit/prompts/T969.md",
+    "acceptance": "Complete J3 and J4 on actual claim-base code, record positive and negative per-surface evidence and unchanged journey outcome; this is only J3/J4 coverage, aggregate closure is T120. Actual operator portal session, safe mode/STOP, recovery and authorized owner views, with T941 event deltas; run full J3 including required masking and closing checks. Each sentinel spec calls the journey's shared helper unchanged, so its closing checks run; adds only leak scans and positive controls. A missing expected record or failed/truncated capture fails. PRIV-005/006/016/028 (docs/spec/privacy.md:9,10,20,32): logs, cards, dashboards and AI never contain contact; only exact spec-authorized surface, actor, fields and state may disclose, with confirmed paid or recorded $0 decision; business never receives real homeowner phone. No generic owner or post-release bypass. Actual served J4 outage/fallback, vendor faults and retry/late refund as the landed J4 requires; use the unchanged helper, preserve recovery and ledger assertions, scan exact recipient boundaries, no manufactured state."
+  },
+  {
+    "id": "T971",
+    "slug": "cleanup-non-server",
+    "title": "Stage 5 scan-driven cleanup: all app crates except server",
+    "goal": "Run strict duplicate, Rust-rule, code-doc, crate and commented-out-code scans on the actual head. Work only on reported findings in app/ excluding app/server/ (including its tests and manifest); defer all duplicate groups with a server member to T972; compare every referenced binding, type, constant and import, and obey kit/layers.json. Merge only identical binding and behavior; otherwise KEEP with specific semantic/security reason, not budget or convenience. For security groups identify unchanged existing tests covering every caller; do not edit tests (report test findings). Preserve all existing tests and public behavior; no rule or scanner exemption weakening. KEEP changes require decision and same-commit kit/plan.lock refresh. Check cargo tree plus check_crates.py and actual source/feature/config references, not tree alone, before declaring a dependency unused. Report exact changed paths and diff count before claim; if remaining work cannot fit 14 files/800 lines, stop and request another bounded predecessor, never mark residual clean. Run full E2E on first shared core change, Ci/Twin/Ally and unchanged tests. Evidence: docs/build-readiness.md:42; kit/prompts/T126.md:9; scripts/check_duplicates.py:28. For businesses::night_count retain the existing tested wrapper pending explicit replacement-test authorization; app/businesses/src/tests/account_status.rs:283–305 proves the 2→1 case. Do not delete or change its test. Within owned scope bring app crate NOTES.md and guides up to date with landed merges by requirement/section grep, never loading NOTES whole; no unrelated prose edits. The shard owns kit/plan.lock only for its authorized KEEP changes. Retain messaging::rules::plan_release and its TD-QH-02 tests with the truthful no-production-caller doc comment (D-5385); correct help_requests.rs reader claim after T757. D-6334: this is the single final-code frontier holder; add any later phase 1 pre-audit task here. Never SKIP this task; unresolved in-scope findings block completion. Migrations are append-only and outside scope.",
+    "type": "harness",
+    "phase": 1,
+    "stage": "5",
+    "module": null,
+    "deps": [
+      "T122",
+      "T123",
+      "T217",
+      "T309",
+      "T496",
+      "T518",
+      "T522",
+      "T532",
+      "T533",
+      "T548",
+      "T558",
+      "T563",
+      "T590",
+      "T602",
+      "T612",
+      "T616",
+      "T618",
+      "T623",
+      "T660",
+      "T661",
+      "T682",
+      "T686",
+      "T688",
+      "T690",
+      "T705",
+      "T739",
+      "T743",
+      "T749",
+      "T777",
+      "T778",
+      "T780",
+      "T781",
+      "T788",
+      "T790",
+      "T805",
+      "T822",
+      "T823",
+      "T826",
+      "T852",
+      "T853",
+      "T867",
+      "T868",
+      "T870",
+      "T876",
+      "T885",
+      "T891",
+      "T895",
+      "T896",
+      "T897",
+      "T901",
+      "T906",
+      "T907",
+      "T908",
+      "T909",
+      "T919",
+      "T921",
+      "T927",
+      "T930",
+      "T931",
+      "T933",
+      "T936",
+      "T937",
+      "T938",
+      "T954"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "money",
+      "privacy",
+      "security",
+      "recovery",
+      "harness"
+    ],
+    "owns": [
+      "app/",
+      "scripts/check_duplicates.py",
+      "kit/plan.lock"
+    ],
+    "reads": [
+      "docs/architecture.md",
+      "docs/code-docs.md",
+      "docs/build-readiness.md",
+      "kit/layers.json",
+      "scripts/check_duplicates.py"
+    ],
+    "requirements": [],
+    "tests": [],
+    "decisions": [
+      "D-6334"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 14,
+      "lines": 800,
+      "context_pct": 30
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T971-cleanup-non-server",
+    "prompt": "kit/prompts/T971.md",
+    "acceptance": "Task report records scoped scan outputs, every changed or retained group and reason, exact tests/results, unresolved findings and file/line budget; no test changes. No stage-proof claim.  For businesses::night_count retain the existing tested wrapper pending explicit replacement-test authorization; app/businesses/src/tests/account_status.rs:283–305 proves the 2→1 case. Do not delete or change its test. Retain plan_release and its tests with D-5385 comment; correct help_requests.rs reader claim, update non-server NOTES, and identify server-member groups for T972. Never SKIP."
+  },
+  {
+    "id": "T972",
+    "slug": "cleanup-server",
+    "title": "Stage 5 scan-driven cleanup: server",
+    "goal": "Run strict duplicate, Rust-rule, code-doc, crate and commented-out-code scans on the actual head. Work only on reported findings in owned scope; compare every referenced binding, type, constant and import, and obey kit/layers.json. Merge only identical binding and behavior; otherwise KEEP with specific semantic/security reason, not budget or convenience. For security groups identify unchanged existing tests covering every caller; do not edit tests (report test findings). Preserve all existing tests and public behavior; no rule or scanner exemption weakening. KEEP changes require decision and same-commit kit/plan.lock refresh. Check cargo tree plus check_crates.py and actual source/feature/config references, not tree alone, before declaring a dependency unused. Report exact changed paths and diff count before claim; if remaining work cannot fit 14 files/800 lines, stop and request another bounded predecessor, never mark residual clean. Run full E2E on first shared core change, Ci/Twin/Ally and unchanged tests. Evidence: docs/build-readiness.md:42; kit/prompts/T126.md:9; scripts/check_duplicates.py:28. For security route duplicates (sign-in/session/link-token/CSRF) preserve each actor, binding and response; document exact guarding tests. Do not coalesce merely identical-looking methods. Close or explicitly block all outstanding cross-shard groups; a remaining finding is not a pass. Within owned scope bring app crate NOTES.md and guides up to date with landed merges by requirement/section grep, never loading NOTES whole; no unrelated prose edits. The shard owns kit/plan.lock only for its authorized KEEP changes. If cross-shard merge needs unowned files, hold for exact follow-up predecessor; do not treat the group as kept merely for ownership. Resolve server-member cross-crate groups deferred by T971, changing only owned files; if any non-server edit is necessary request an exact follow-up predecessor before audit. Never SKIP; unresolved findings block completion. Migrations are append-only and outside scope.",
+    "type": "harness",
+    "phase": 1,
+    "stage": "5",
+    "module": null,
+    "deps": [
+      "T971",
+      "T966"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "money",
+      "privacy",
+      "security",
+      "recovery",
+      "harness"
+    ],
+    "owns": [
+      "app/server/",
+      "scripts/check_duplicates.py",
+      "kit/plan.lock"
+    ],
+    "reads": [
+      "docs/architecture.md",
+      "docs/code-docs.md",
+      "docs/build-readiness.md",
+      "kit/layers.json",
+      "scripts/check_duplicates.py"
+    ],
+    "requirements": [],
+    "tests": [],
+    "decisions": [
+      "D-6334"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 14,
+      "lines": 800,
+      "context_pct": 30
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T972-cleanup-server",
+    "prompt": "kit/prompts/T972.md",
+    "acceptance": "Task report records scoped scan outputs, every changed or retained group and reason, exact tests/results, unresolved findings and file/line budget; no test changes. No stage-proof claim.  For security route duplicates (sign-in/session/link-token/CSRF) preserve each actor, binding and response; document exact guarding tests. Do not coalesce merely identical-looking methods. Close or explicitly block all outstanding cross-shard groups; a remaining finding is not a pass. Never SKIP; server-member groups must close or block for an exact predecessor."
+  }
+]

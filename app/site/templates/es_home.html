@@ -12,12 +12,18 @@
 {% block title %}Cotizaciones locales para casas en {{ market.short_name }}{% endblock %}
 {% block content %}
 {%- let brand = askhava_core::api::brand().es().display_name() %}
-<section class="hero-text">
+<section class="hero es-hero">
+<picture class="hero-photo">
+<source media="(max-width: 767px)" type="image/webp" srcset="/static/site/photos/hero-kitchen-phone.webp" width="557" height="343">
+<img src="/static/site/photos/hero-kitchen.webp" width="557" height="941" alt="" fetchpriority="high" decoding="async">
+</picture>
+<div class="hero-text">
 <p class="kicker">Para casas en {{ market.name }}</p>
 <h1 class="display">Reciba cotizaciones de negocios de {{ market.short_name }} sin dar su número.</h1>
-<p>Díganos qué necesita y nosotros preguntamos por usted. Los negocios de {{ market.short_name }} que hacen ese trabajo envían sus cotizaciones, y usted las ve en una sola página. Elija una, o ninguna.</p>
-<p><a href="/request">Pida cotizaciones</a></p>
-<p><a href="/es/how-it-works">Vea cómo funciona</a></p>
+<p class="lede">Díganos qué necesita y nosotros preguntamos por usted. Los negocios de {{ market.short_name }} que hacen ese trabajo envían sus cotizaciones, y usted las ve en una sola página. Elija una, o ninguna.</p>
+<p><a class="button" href="/request">Pida cotizaciones</a></p>
+<p class="more"><a href="/es/how-it-works">Vea cómo funciona</a></p>
+<div class="request-box">
 {%- if let Some(number) = texting %}
 <p>Mande un mensaje de texto a {{ brand }} al <strong>{{ number }}</strong> para pedir cotizaciones. Este número solo recibe textos, no llamadas.</p>
 <p>Enviar un texto a {{ brand }} es su permiso para recibir textos automáticos sobre su solicitud. Pueden aplicar cargos por mensajes y datos. Responda PARAR para dejar de recibir textos. <a href="/sms-terms">Términos</a> y <a href="/privacy">Privacidad</a>.</p>
@@ -25,6 +31,8 @@
 <p>Empiece en el chat de este sitio. No necesita enviar textos ni llamar.</p>
 {%- endif %}
 <p>Es gratis para usted. El negocio que usted elija le paga a {{ brand }} una tarifa de presentación fija según el tamaño del trabajo: ${{ fees.small }}, ${{ fees.medium }} o ${{ fees.large }}.</p>
+</div>
+</div>
 </section>
 
 <section class="night home-band fair">
@@ -64,7 +72,7 @@
 {% endblock %}
 {% block footer %}
 <h2>Para propietarios</h2>
-<ul>
+<ul class="footer-links">
 <li><a href="/es/how-it-works">Cómo funciona</a></li>
 <li><a href="/services" hreflang="en">Servicios</a> (en inglés)</li>
 <li><a href="/request">Pida cotizaciones</a></li>

@@ -1,0 +1,41 @@
+# IMPL-V1 — TD-PRIV-21 / PRIV-031 exact masking check
+
+**Disposition: implementation supplied; Rust/PostgreSQL verification pending.** Based solely on the supplied main `4ceee7fa` package, including the earlier IMPL-U1 diagnosis. No production or other test changes. No new crates. `D-XXXX` remains for the overseer.
+
+## Changed lines
+
+Full replacement: `app/server/tests/homeowner_portal_route.rs` (archive contains the basename, as requested).
+
+- New lines 688–721: recursive helper `assert_download_masked` (33 lines including braces, excluding its doc line).
+- New line 725: required `D-XXXX` doc line; preceding doc already names TD-PRIV-21 and PRIV-031.
+- Original line 717 replaced by new lines 753–764: whole-file phone variants, preserved domain check, serialization guard, and exact suffix accounting. The revised test body occupies lines 727–766 (40 physical lines); both new/changed functions are under 50 lines.
+
+## Existing assertions preserved verbatim
+
+- Content-Disposition is `attachment; filename="my-data.json"`.
+- Status 200, JSON parsing, requests=1, quotes=0, consent=1, messages >= 2.
+- Both `Fake note for her` and `You agreed to our texts` present.
+- `the other one` absent.
+- Verify sends exactly zero.
+- The original `!text.contains("example.test")` predicate remains on the entire raw file, split into its own assertion.
+
+All fixtures, setup, route calls and other tests are unchanged.
+
+## New checks and rationale
+
+- The five requested fake phone variants are forbidden anywhere in the raw JSON.
+- The recursive helper visits all object values and array elements; every string outside a key exactly equal to `at` must contain none of `0199`, `example.test`, `https://`. An `at` value must be a string and parse via the already imported `jiff::Timestamp` (no chrono/regex/new dependency). Requiring its canonical `to_string()` round trip also rejects ignored annotations and noncanonical representations. The supplied exporter creates its timestamps with exactly that method (`data_download.rs:840`).
+- The raw `0199` count must equal the sum of occurrences in validated timestamp values, rather than merely dropping the whole-file suffix check. This also catches occurrences in object keys and numeric values. To make the raw count exact and prevent duplicate-key or alternate-encoding concealment, the original text must equal `json.to_string()`. The supplied exporter already uses `Value::Object(file).to_string()` (`data_download.rs:844`), passed unchanged into the response (`homeowner_portal.rs:647–653`). This deliberately assumes the current canonical compact serialization; a future change to pretty printing or another representation would require revisiting this guard, not weakening masking.
+- The existing timestamp false-positive example `2026-12-03T13:39:00.120199Z` is allowed only as a validated `at` value. The same string under a different key remains forbidden. Invalid or non-string `at` fails, rather than hiding an arbitrary value. No claims about masking other inputs beyond the requested checks.
+
+## Verification actually performed
+
+- Compared original and revised source: unchanged byte-equivalent prefix and suffix outside the authorized region; verified the target's unchanged assertion/setup blocks; inspected the unified diff. PASS.
+- Ran 22 synthetic predicate cases in Python: valid timestamps (including repeated suffix occurrences), nested forbidden strings and all five phone variants, invalid/non-string timestamps, suffixes in keys and numbers, non-`at` timestamp strings, and duplicate keys. PASS. Python emulates the predicate and timestamp shape; it does not run Jiff or establish Rust compilation.
+- Rust compilation, `cargo fmt --check`, Clippy, SQLx/PostgreSQL integration test, runner smoke: **not run**. Rust toolchain and full Cargo workspace are not present in this environment. Formatting inspected manually; Clippy/rustfmt compliance is unverified.
+
+Suggested overseer command from the full checkout:
+
+```sh
+cargo test -p askhava-server --locked --test homeowner_portal_route td_priv_21_download_my_data_holds_only_her_own_items -- --exact --nocapture
+```

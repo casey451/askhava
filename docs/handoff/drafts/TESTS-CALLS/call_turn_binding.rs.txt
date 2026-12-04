@@ -1,0 +1,427 @@
+//! T932 — TD-CALL-02, TD-CALL-13, TD-CALL-14; C02/C03 and C04 pin; D-6225, D-6104, D-1755, D-1836, D-2201, D-3527. Fake data only.
+use std::sync::Arc;
+
+use askhava_adapters::api::{MaskedPool, TwilioConfig};
+use askhava_calls::api::{
+    CloseReason, Connected, assign_number, call_start, close_line, stored_pin,
+};
+use askhava_core::api::{Environment, MIGRATOR, ManualClock, Settings};
+use askhava_intake::api::rules::Settings as IntakeSettings;
+use askhava_messaging::api::sender_add;
+use askhava_privacy::api::{NewContact, Vault, store_contact};
+/// Real signed webhook composition, following link_reply.rs.
+#[path = r"../../../app/server/src/inbound_text.rs"]
+#[allow(dead_code, reason = "only the inbound route and Webhooks are used")]
+mod inbound_text;
+/// Real voice route.
+#[path = r"../../../app/server/src/inbound_voice.rs"]
+mod inbound_voice;
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, StatusCode};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use hmac::{Hmac, KeyInit, Mac};
+use inbound_text::Webhooks;
+use inbound_voice::{VOICE_PATH, VoiceHooks, routes};
+use jiff::Timestamp;
+use secrecy::SecretString;
+use sha1::Sha1;
+use sqlx::types::Uuid;
+use sqlx::{PgConnection, PgPool};
+use tower::ServiceExt as _;
+
+const BASE: &str = "https://hooks.example.test";
+const TOKEN: &str = "fake_twilio_auth_token";
+const NUMBER: &str = "+15005550100";
+const HER: &str = "+19285550171";
+const SHOP: &str = "+19285550172";
+const OTHER: &str = "+19285550173";
+const PASSED_A: &str = "TN-Validation-Passed-A";
+
+/// Fixed webhook clock.
+fn at() -> Timestamp {
+    "2026-11-02T17:00:00Z".parse().expect("instant")
+}
+
+/// Fake masked number pool.
+fn pool() -> MaskedPool {
+    let pairs: Vec<(String, String)> = [
+        ("ASKHAVA_APP_ENV", "dev"),
+        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        (
+            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "AC00000000000000000000000000000000",
+        ),
+        ("ASKHAVA_TWILIO_AUTH_TOKEN", TOKEN),
+        (
+            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "VA00000000000000000000000000000001",
+        ),
+        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
+        ("ASKHAVA_MASKED_NUMBERS", NUMBER),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_owned(), v.to_owned()))
+    .collect();
+    let settings = Settings::from_pairs(pairs.clone()).expect("settings");
+    TwilioConfig::from_settings(&settings, pairs)
+        .expect("pool")
+        .pool()
+        .clone()
+}
+
+/// Test vault.
+fn vault() -> Vault {
+    let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
+    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    Vault::new(&key(0x73), &key(0x74), &url).expect("vault")
+}
+
+/// Builds the real route state.
+fn hooks(db: &PgPool) -> Arc<VoiceHooks> {
+    let text = Webhooks {
+        pool: db.clone(),
+        clock: Arc::new(ManualClock::new(at())),
+        public_base: BASE.to_owned(),
+        auth_token: SecretString::from(TOKEN),
+        id_secret: SecretString::from("test-only-id-secret-not-a-real-key".to_owned()),
+        vault: vault(),
+        environment: Environment::Test,
+        intake: IntakeSettings::default(),
+    };
+    Arc::new(VoiceHooks {
+        hooks: Arc::new(text),
+        pool: pool(),
+        wait: askhava_calls::api::PinWait::default(),
+    })
+}
+
+/// One linked business, using the real sender directory.
+async fn business(db: &mut PgConnection) -> Uuid {
+    let business = Uuid::new_v4();
+    sender_add(db, &vault(), (business, Uuid::new_v4()), SHOP)
+        .await
+        .expect("link");
+    business
+}
+
+/// Creates a separate job and vault contact for each open line.
+async fn line(db: &mut PgConnection, business: Uuid, phone: &str) -> (Uuid, Uuid, Uuid) {
+    let s = |v: &str| Some(SecretString::from(v.to_owned()));
+    let new = NewContact {
+        name: s("Zelda Example"),
+        phone: s(phone),
+        email: None,
+        address: s("12 Test St, Lake Havasu City, AZ 86403"),
+        onsite_contact: None,
+    };
+    let her = store_contact(db, &vault(), &new).await.expect("contact");
+    let job = Uuid::new_v4();
+    let connected = Connected {
+        job,
+        homeowner: her,
+        business,
+    };
+    let id = assign_number(db, &pool(), connected, at())
+        .await
+        .expect("line")
+        .id();
+    (job, id, her)
+}
+
+/// Closes the given job's line through the production close helper.
+async fn close(db: &mut PgConnection, job: Uuid) {
+    assert!(
+        close_line(db, (job, 1042), CloseReason::Expired, at())
+            .await
+            .expect("close")
+            .is_some()
+    );
+}
+
+/// Counts audited contact reads for the bridge/read-back, without opening the vault.
+async fn reads(db: &mut PgConnection, contact: Uuid) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM ops.audit_log WHERE subject_id = $1 AND action IN ('vault_read.calls.bridge_call', 'vault_read.calls.call_readback')")
+        .bind(contact).fetch_one(db).await.expect("reads")
+}
+
+/// Form URL encoding for the signed stand-in fixture.
+fn encode(text: &str) -> String {
+    text.bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' => (b as char).to_string(),
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
+}
+
+/// POSTs `fields` to the voice path with `query`, signed with `token`; status and body.
+async fn post(
+    v: &Arc<VoiceHooks>,
+    query: &str,
+    fields: &[(&str, &str)],
+    token: &str,
+) -> (StatusCode, String) {
+    let path = format!("{VOICE_PATH}{query}");
+    let body: Vec<String> = fields
+        .iter()
+        .map(|(n, v)| format!("{n}={}", encode(v)))
+        .collect();
+    let mut sorted = fields.to_vec();
+    sorted.sort_unstable();
+    let mut mac = <Hmac<Sha1> as KeyInit>::new_from_slice(token.as_bytes()).expect("key");
+    mac.update(format!("{BASE}{path}").as_bytes());
+    for (name, value) in sorted {
+        mac.update(name.as_bytes());
+        mac.update(value.as_bytes());
+    }
+    let request = Request::post(path)
+        .header(
+            "X-Twilio-Signature",
+            STANDARD.encode(mac.finalize().into_bytes()),
+        )
+        .header("Content-Type", "application/x-www-form-urlencoded")
+        .body(Body::from(body.join("&")))
+        .expect("request");
+    let answer = routes(Arc::clone(v))
+        .oneshot(request)
+        .await
+        .expect("answer");
+    let status = answer.status();
+    let bytes = to_bytes(answer.into_body(), 1 << 20).await.expect("body");
+    (status, String::from_utf8(bytes.to_vec()).expect("utf-8"))
+}
+
+/// One turn of call `sid` from `from`: `query` names the turn, `digits` what was keyed.
+async fn turn(
+    v: &Arc<VoiceHooks>,
+    (sid, from, verstat): (&str, &str, &str),
+    query: &str,
+    digits: Option<&str>,
+) -> String {
+    let mut fields = vec![
+        ("CallSid", sid),
+        ("From", from),
+        ("To", NUMBER),
+        ("StirVerstat", verstat),
+    ];
+    fields.extend(digits.map(|d| ("Digits", d)));
+    let (status, body) = post(v, query, &fields, TOKEN).await;
+    assert_eq!(status, StatusCode::OK);
+    body
+}
+
+/// Fake parent CallSid.
+fn sid(n: u32) -> String {
+    format!("CA{n:032}")
+}
+
+/// A PIN that is none of `pins`.
+fn wrong_for(pins: &[String]) -> String {
+    (0..10_000_u16)
+        .map(|n| format!("{n:04}"))
+        .find(|p| !pins.contains(p))
+        .expect("a free PIN")
+}
+
+/// C02: a replay while A remains open must bridge only A, even after B opens.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn c02_open_binding_survives_new_line(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let business = business(&mut db).await;
+    let (_, a, _) = line(&mut db, business, HER).await;
+    let v = hooks(&pool);
+    let id = sid(1);
+    let call = (id.as_str(), SHOP, PASSED_A);
+    let first = turn(&v, call, "", None).await;
+    assert!(first.contains("<Dial") && first.contains(HER));
+    let (_, _, b_contact) = line(&mut db, business, OTHER).await;
+    let replay = turn(&v, call, "", None).await;
+    assert!(replay.contains("<Dial") && replay.contains(HER) && !replay.contains(OTHER));
+    assert_eq!(reads(&mut db, b_contact).await, 0);
+    assert_eq!(
+        call_start(&mut db, &id).await.expect("start"),
+        Some((a, at()))
+    );
+}
+
+/// C02: closing A then opening B on the same number cannot rebind an old parent CallSid.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn c02_closed_binding_never_reads_or_dials_b(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let business = business(&mut db).await;
+    let (job, a, _) = line(&mut db, business, HER).await;
+    let v = hooks(&pool);
+    let id = sid(2);
+    let call = (id.as_str(), SHOP, PASSED_A);
+    let first = turn(&v, call, "", None).await;
+    assert!(first.contains("<Dial") && first.contains(HER));
+    close(&mut db, job).await;
+    let (_, b, contact) = line(&mut db, business, OTHER).await;
+    let replay = turn(&v, call, "", None).await;
+    let observed = reads(&mut db, contact).await;
+    assert_eq!(
+        call_start(&mut db, &id).await.expect("start"),
+        Some((a, at()))
+    );
+    assert!(replay.contains("<Hangup") && !replay.contains("<Dial") && !replay.contains(OTHER));
+    assert_eq!(observed, 0, "no B read");
+    let fresh = sid(3);
+    let dial = turn(&v, (fresh.as_str(), SHOP, PASSED_A), "", None).await;
+    assert!(dial.contains("<Dial") && dial.contains(OTHER));
+    assert_eq!(
+        call_start(&mut db, &fresh).await.expect("start"),
+        Some((b, at()))
+    );
+}
+
+/// Drives C03 with a prior PIN prompt and either wrong, missing or correct digits.
+async fn after_prompt(pool: PgPool, which: &str) {
+    let mut db = pool.acquire().await.expect("db");
+    let business = business(&mut db).await;
+    let (job, a, _) = line(&mut db, business, HER).await;
+    let (_, b, contact) = line(&mut db, business, OTHER).await;
+    let pa = stored_pin(&mut db, a)
+        .await
+        .expect("read")
+        .expect("pin")
+        .digits();
+    let pb = stored_pin(&mut db, b)
+        .await
+        .expect("read")
+        .expect("pin")
+        .digits();
+    let wrong = wrong_for(&[pa, pb.clone()]);
+    let v = hooks(&pool);
+    let id = sid(4);
+    let call = (id.as_str(), SHOP, PASSED_A);
+    let prompt = turn(&v, call, "", None).await;
+    assert!(prompt.contains("<Gather") && prompt.contains("?try=1") && !prompt.contains("<Dial"));
+    close(&mut db, job).await;
+    let digits = match which {
+        "wrong" => Some(wrong.as_str()),
+        "correct" => Some(pb.as_str()),
+        _ => None,
+    };
+    let response = turn(&v, call, "?try=1", digits).await;
+    if which == "correct" {
+        assert!(response.contains("<Dial") && response.contains(OTHER));
+        assert_eq!(
+            call_start(&mut db, &id).await.expect("start"),
+            Some((b, at()))
+        );
+    } else {
+        assert!(!response.contains("<Dial") && !response.contains(OTHER));
+        assert!(response.contains("<Gather") && response.contains("?try=2"));
+        assert_eq!(reads(&mut db, contact).await, 0);
+        assert_eq!(call_start(&mut db, &id).await.expect("start"), None);
+    }
+}
+
+/// C03: a wrong PIN cannot become a single-line shortcut after the prompt.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn c03_wrong_digits_after_close(pool: PgPool) {
+    after_prompt(pool, "wrong").await;
+}
+/// C03: missing digits cannot become a single-line shortcut after the prompt.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn c03_missing_digits_after_close(pool: PgPool) {
+    after_prompt(pool, "missing").await;
+}
+/// C03: the surviving line's own PIN still works.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn c03_correct_surviving_pin(pool: PgPool) {
+    after_prompt(pool, "correct").await;
+}
+
+/// C04 accepted residual: a committed close before routing cannot expose the contact.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn c04_close_before_route_reads_nothing(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let business = business(&mut db).await;
+    let (job, _, contact) = line(&mut db, business, HER).await;
+    close(&mut db, job).await;
+    let v = hooks(&pool);
+    let id = sid(5);
+    let call = (id.as_str(), SHOP, PASSED_A);
+    let response = turn(&v, call, "", None).await;
+    assert!(
+        !response.contains("<Dial")
+            && !response.contains(HER)
+            && !response.contains("Zelda")
+            && !response.contains("Test St")
+    );
+    assert_eq!(reads(&mut db, contact).await, 0);
+    assert_eq!(call_start(&mut db, &id).await.expect("start"), None);
+}
+
+/// C01 pin/control: a linked phone with one open line connects even without A attestation.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn c01_linked_single_line_non_a_still_connects(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let business = business(&mut db).await;
+    let (_, line, _) = line(&mut db, business, HER).await;
+    let v = hooks(&pool);
+    let id = sid(6);
+    let response = turn(&v, (id.as_str(), SHOP, "TN-Validation-Passed-B"), "", None).await;
+    assert!(response.contains("<Dial") && response.contains(HER));
+    assert!(response.contains(&format!("callerId=\"{NUMBER}\"")));
+    assert_eq!(
+        call_start(&mut db, &id).await.expect("start"),
+        Some((line, at()))
+    );
+}
+
+
+/// D-6295 / I03 pin (TD-CALL-02/13/14): replayed signed try-0 is a new first turn,
+/// but a later signed try-1 still requires the PIN, even after the CallSid binds.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn d6295_replayed_first_turn_still_requires_pin_on_try_one(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let business = business(&mut db).await;
+    let (job, a, a_contact) = line(&mut db, business, HER).await;
+    let (_, b, b_contact) = line(&mut db, business, OTHER).await;
+    let pa = stored_pin(&mut db, a).await.expect("read").expect("pin").digits();
+    let pb = stored_pin(&mut db, b).await.expect("read").expect("pin").digits();
+    let wrong = wrong_for(&[pa, pb]);
+    let v = hooks(&pool);
+    let id = sid(7);
+    let call = (id.as_str(), SHOP, PASSED_A);
+    let prompt = turn(&v, call, "", None).await;
+    assert!(prompt.contains("<Gather") && prompt.contains("?try=1") && !prompt.contains("<Dial"));
+    assert_eq!(call_start(&mut db, &id).await.expect("start"), None);
+    assert_eq!(reads(&mut db, a_contact).await, 0);
+    assert_eq!(reads(&mut db, b_contact).await, 0);
+    close(&mut db, job).await;
+    let replay = turn(&v, call, "", None).await;
+    assert!(replay.contains("<Dial") && replay.contains(OTHER) && !replay.contains(HER));
+    assert_eq!(reads(&mut db, a_contact).await, 0);
+    assert_eq!(
+        call_start(&mut db, &id).await.expect("start"),
+        Some((b, at()))
+    );
+    let before = reads(&mut db, b_contact).await;
+    let response = turn(&v, call, "?try=1", Some(&wrong)).await;
+    assert!(
+        response.contains("<Gather") && response.contains("?try=2") && !response.contains("<Dial")
+    );
+    assert!(!response.contains(HER) && !response.contains(OTHER));
+    assert_eq!(reads(&mut db, a_contact).await, 0);
+    assert_eq!(reads(&mut db, b_contact).await, before);
+    assert_eq!(
+        call_start(&mut db, &id).await.expect("start"),
+        Some((b, at()))
+    );
+    let starts: i64 = sqlx::query_scalar("SELECT count(*) FROM calls.call_start WHERE parent_sid = $1")
+        .bind(&id)
+        .fetch_one(&mut *db)
+        .await
+        .expect("starts");
+    assert_eq!(starts, 1);
+    let tries: i64 = sqlx::query_scalar("SELECT count(*) FROM calls.pin_call WHERE call_sid = $1 AND try_no = 1")
+        .bind(&id)
+        .fetch_one(&mut *db)
+        .await
+        .expect("wrong try");
+    assert_eq!(tries, 1);
+}

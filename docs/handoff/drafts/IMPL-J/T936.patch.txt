@@ -1,0 +1,1827 @@
+diff --git a/.sqlx/query-06acabeea103752a46dcb66fdab03fcc4cd7b9baca9ea9cfc7975b68a32b6030.json b/.sqlx/query-06acabeea103752a46dcb66fdab03fcc4cd7b9baca9ea9cfc7975b68a32b6030.json
+new file mode 100644
+index 0000000..6934b69
+--- /dev/null
++++ b/.sqlx/query-06acabeea103752a46dcb66fdab03fcc4cd7b9baca9ea9cfc7975b68a32b6030.json
+@@ -0,0 +1,24 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "SELECT count(*) AS \"count!\" FROM portals.code_challenge WHERE purpose = 'confirm_press' AND subject_id = $1 AND actor_id = $2 AND used_at IS NOT NULL",
++  "describe": {
++    "columns": [
++      {
++        "ordinal": 0,
++        "name": "count!",
++        "type_info": "Int8",
++        "origin": "Expression"
++      }
++    ],
++    "parameters": {
++      "Left": [
++        "Uuid",
++        "Uuid"
++      ]
++    },
++    "nullable": [
++      null
++    ]
++  },
++  "hash": "06acabeea103752a46dcb66fdab03fcc4cd7b9baca9ea9cfc7975b68a32b6030"
++}
+diff --git a/.sqlx/query-1a67645db85d986e3fb4814608534be738f30c68d6aab6d765e2ad4f31dbbff8.json b/.sqlx/query-1a67645db85d986e3fb4814608534be738f30c68d6aab6d765e2ad4f31dbbff8.json
+new file mode 100644
+index 0000000..1b0e9a8
+--- /dev/null
++++ b/.sqlx/query-1a67645db85d986e3fb4814608534be738f30c68d6aab6d765e2ad4f31dbbff8.json
+@@ -0,0 +1,32 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "UPDATE portals.code_challenge SET tries = tries + 1 WHERE id = (SELECT max(id) FROM portals.code_challenge WHERE purpose = $1 AND subject_id = $2 AND actor_id = $3) AND used_at IS NULL AND sent_at > $4 AND tries < $5 RETURNING id",
++  "describe": {
++    "columns": [
++      {
++        "ordinal": 0,
++        "name": "id",
++        "type_info": "Int8",
++        "origin": {
++          "Table": {
++            "table": "portals.code_challenge",
++            "name": "id"
++          }
++        }
++      }
++    ],
++    "parameters": {
++      "Left": [
++        "Text",
++        "Uuid",
++        "Uuid",
++        "Timestamptz",
++        "Int4"
++      ]
++    },
++    "nullable": [
++      false
++    ]
++  },
++  "hash": "1a67645db85d986e3fb4814608534be738f30c68d6aab6d765e2ad4f31dbbff8"
++}
+diff --git a/.sqlx/query-214b4c39d579f9a6feafc979903b476dcbb332bffdc13cf3f0fdbbf89278b1ab.json b/.sqlx/query-214b4c39d579f9a6feafc979903b476dcbb332bffdc13cf3f0fdbbf89278b1ab.json
+new file mode 100644
+index 0000000..481196f
+--- /dev/null
++++ b/.sqlx/query-214b4c39d579f9a6feafc979903b476dcbb332bffdc13cf3f0fdbbf89278b1ab.json
+@@ -0,0 +1,15 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "UPDATE portals.code_challenge SET sent_at = sent_at - INTERVAL '11 minutes' WHERE purpose = 'confirm_link' AND subject_id = $1 AND actor_id = $2",
++  "describe": {
++    "columns": [],
++    "parameters": {
++      "Left": [
++        "Uuid",
++        "Uuid"
++      ]
++    },
++    "nullable": []
++  },
++  "hash": "214b4c39d579f9a6feafc979903b476dcbb332bffdc13cf3f0fdbbf89278b1ab"
++}
+diff --git a/.sqlx/query-94da1e731a560886ea8091484c9d18afe59d89758144a7cfa00cffe2b76b456b.json b/.sqlx/query-94da1e731a560886ea8091484c9d18afe59d89758144a7cfa00cffe2b76b456b.json
+new file mode 100644
+index 0000000..60a473f
+--- /dev/null
++++ b/.sqlx/query-94da1e731a560886ea8091484c9d18afe59d89758144a7cfa00cffe2b76b456b.json
+@@ -0,0 +1,17 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "INSERT INTO portals.code_challenge (purpose, subject_id, actor_id, sent_at) VALUES ($1, $2, $3, $4)",
++  "describe": {
++    "columns": [],
++    "parameters": {
++      "Left": [
++        "Text",
++        "Uuid",
++        "Uuid",
++        "Timestamptz"
++      ]
++    },
++    "nullable": []
++  },
++  "hash": "94da1e731a560886ea8091484c9d18afe59d89758144a7cfa00cffe2b76b456b"
++}
+diff --git a/.sqlx/query-a20bcbc5188ff8716260008fce13dcca6571ce584bf0ddeec7a27098a9c60741.json b/.sqlx/query-a20bcbc5188ff8716260008fce13dcca6571ce584bf0ddeec7a27098a9c60741.json
+new file mode 100644
+index 0000000..8866bc6
+--- /dev/null
++++ b/.sqlx/query-a20bcbc5188ff8716260008fce13dcca6571ce584bf0ddeec7a27098a9c60741.json
+@@ -0,0 +1,19 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "UPDATE portals.code_challenge SET used_at = $5 WHERE id = $1 AND id = (SELECT max(id) FROM portals.code_challenge WHERE purpose = $2 AND subject_id = $3 AND actor_id = $4) AND used_at IS NULL AND sent_at > $6 AND tries > 0",
++  "describe": {
++    "columns": [],
++    "parameters": {
++      "Left": [
++        "Int8",
++        "Text",
++        "Uuid",
++        "Uuid",
++        "Timestamptz",
++        "Timestamptz"
++      ]
++    },
++    "nullable": []
++  },
++  "hash": "a20bcbc5188ff8716260008fce13dcca6571ce584bf0ddeec7a27098a9c60741"
++}
+diff --git a/.sqlx/query-e220a2dd70e688329fa4b7b40a37e577bfa844ad44d34f15f472b676400325b2.json b/.sqlx/query-e220a2dd70e688329fa4b7b40a37e577bfa844ad44d34f15f472b676400325b2.json
+new file mode 100644
+index 0000000..8de2c93
+--- /dev/null
++++ b/.sqlx/query-e220a2dd70e688329fa4b7b40a37e577bfa844ad44d34f15f472b676400325b2.json
+@@ -0,0 +1,31 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "SELECT id FROM portals.code_challenge WHERE id = (SELECT max(id) FROM portals.code_challenge WHERE purpose = $1 AND subject_id = $2 AND actor_id = $3) AND used_at IS NULL AND sent_at > $4",
++  "describe": {
++    "columns": [
++      {
++        "ordinal": 0,
++        "name": "id",
++        "type_info": "Int8",
++        "origin": {
++          "Table": {
++            "table": "portals.code_challenge",
++            "name": "id"
++          }
++        }
++      }
++    ],
++    "parameters": {
++      "Left": [
++        "Text",
++        "Uuid",
++        "Uuid",
++        "Timestamptz"
++      ]
++    },
++    "nullable": [
++      false
++    ]
++  },
++  "hash": "e220a2dd70e688329fa4b7b40a37e577bfa844ad44d34f15f472b676400325b2"
++}
+diff --git a/.sqlx/query-ef6f6c2e312d950c9eaafcb8d81682cf23341e7070bac60e6c73061f99f69185.json b/.sqlx/query-ef6f6c2e312d950c9eaafcb8d81682cf23341e7070bac60e6c73061f99f69185.json
+new file mode 100644
+index 0000000..850bc38
+--- /dev/null
++++ b/.sqlx/query-ef6f6c2e312d950c9eaafcb8d81682cf23341e7070bac60e6c73061f99f69185.json
+@@ -0,0 +1,25 @@
++{
++  "db_name": "PostgreSQL",
++  "query": "SELECT 1 AS \"locked!\" FROM (SELECT pg_advisory_xact_lock(hashtextextended('portals.code_challenge:' || $1::text || ':' || $2::uuid::text || ':' || $3::uuid::text, 0))) AS lock",
++  "describe": {
++    "columns": [
++      {
++        "ordinal": 0,
++        "name": "locked!",
++        "type_info": "Int4",
++        "origin": "Expression"
++      }
++    ],
++    "parameters": {
++      "Left": [
++        "Text",
++        "Uuid",
++        "Uuid"
++      ]
++    },
++    "nullable": [
++      null
++    ]
++  },
++  "hash": "ef6f6c2e312d950c9eaafcb8d81682cf23341e7070bac60e6c73061f99f69185"
++}
+diff --git a/app/portals/CLAUDE.md b/app/portals/CLAUDE.md
+index 79809fc..39e61a2 100644
+--- a/app/portals/CLAUDE.md
++++ b/app/portals/CLAUDE.md
+@@ -38,5 +38,7 @@ The layer-8 crate for the homeowner, business and owner portals (`docs/architect
+ - SEC-040, SEC-043, D-6248: owner sign-in (bad passkey) and step-up admit their counters while holding no connection, so a pool of one gives the normal answer: `app/server/tests/owner_auth_pool_one.rs`.
+ - BIZ-051, SEC-004, D-6358: a business that left gets no sign-in link, link exchange, notice link or principal, and a mailbox shared with a staying business signs in to that one only: `tests/integration/tests/left_business_sign_in.rs` (TD-BIZ-32).
+ 
++- SEC-055: Confirm press/link challenges bind purpose, pick and actor, preserve five tries on resend and are consumed once with the action: `app/server/tests/confirm_code_pick_binding.rs`.
++
+ ## Detail
+ Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/portals/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/portals/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
+diff --git a/app/portals/NOTES.md b/app/portals/NOTES.md
+index ec17e19..a2c0dc4 100644
+--- a/app/portals/NOTES.md
++++ b/app/portals/NOTES.md
+@@ -475,3 +475,4 @@
+ - [FEE-011 FEE-014] (task 929) D-6265: `confirm_pay::store_reported` reads the card through `ApprovalSecret::read_card_with_fingerprint` and, for a new or changed card, records its fingerprint (`card_key`, `payments::record_card_fingerprint`) before storing; a key not recorded means the card is not stored. The default trait body gives no fingerprint. Tests: `tests/integration/tests/card_fingerprint_free_win.rs`.
+ - [SEC-004] (task 849) D-5903: `run_session_sweep_on(pool, task, (schedule_now, cutoff_now))` schedules the next sweep from `schedule_now` and deletes sessions expired a day before `cutoff_now`; `run_session_sweep_at` passes one instant to both; the worker passes `(now(), real_now())`.
+ - [BIZ-051 SEC-004] (task 931) D-6358, C06: `business_principal` and `open_link` refuse a business whose status is `removed` (`businesses::api::business_not_left`); `start` takes `use_link_of_staying` (business `FOR SHARE` via `lock_business_not_left`, then `use_link`) and `mail_link` takes `admit_staying` (same lock, then `admit_link`), leaving's lock order; guarded by `tests/integration/tests/left_business_sign_in.rs`.
++- [SEC-055 SEC-027 SEC-004] (task 936) Migration 0224 adds Confirm purposes and actor_id. Both sends open the bound row; shape and global admission precede atomic local try reservation. Proof is used in the action transaction; no provider calls hold a DB connection.
+diff --git a/app/portals/src/api.rs b/app/portals/src/api.rs
+index d02cc9d..55367c1 100644
+--- a/app/portals/src/api.rs
++++ b/app/portals/src/api.rs
+@@ -104,11 +104,13 @@ pub use crate::business_signup::{
+     submit_signup,
+ };
+ pub use crate::checkin::{CHECK_IN_ROUTE, checkin_routes};
++pub use crate::code_challenge::ConfirmCodeProof;
+ pub use crate::confirm_pay::CONFIRM_SEND_ROUTE;
+ pub use crate::confirm_pay::PressCodes;
+ pub use crate::confirm_pay::check_link_code;
+ pub use crate::confirm_pay::confirm_page_with_tier;
+ pub use crate::confirm_pay::confirm_routes_with;
++pub use crate::confirm_pay::consume_confirm_link_code;
+ pub use crate::confirm_pay::send_link_code;
+ pub use crate::confirm_pay::{Answer, SAVE_CODE_LABEL};
+ pub use crate::confirm_pay::{
+diff --git a/app/portals/src/code_challenge.rs b/app/portals/src/code_challenge.rs
+index fcd1630..63f6192 100644
+--- a/app/portals/src/code_challenge.rs
++++ b/app/portals/src/code_challenge.rs
+@@ -28,6 +28,10 @@ pub(crate) enum Purpose {
+     DataCopy,
+     /// A delete request; the subject is the request (PRIV-031).
+     DataDelete,
++    /// A shared-inbox Confirm press (SEC-027, SEC-055).
++    ConfirmPress,
++    /// A Confirm action link (SEC-004, SEC-055).
++    ConfirmLink,
+ }
+ 
+ impl Purpose {
+@@ -36,6 +40,8 @@ impl Purpose {
+             Self::HomeownerSignin => "homeowner_signin",
+             Self::DataCopy => "data_copy",
+             Self::DataDelete => "data_delete",
++            Self::ConfirmPress => "confirm_press",
++            Self::ConfirmLink => "confirm_link",
+         }
+     }
+ }
+@@ -141,3 +147,119 @@ pub(crate) async fn use_challenge(
+     .await?;
+     Ok(done.rows_affected() == 1)
+ }
++
++/// A successful SEC-055 Confirm check: private fields bind the proof to its challenge,
++/// purpose, pick and actor. Copies cannot consume the challenge more than once.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub struct ConfirmCodeProof {
++    id: i64,
++    purpose: Purpose,
++    pick: Uuid,
++    actor: Uuid,
++}
++
++/// SEC-055: serialize sends for exactly this purpose, pick and actor; reuse the newest
++/// live challenge with its original time and tries, otherwise insert a fresh challenge.
++///
++/// # Errors
++/// [`sqlx::Error`] if the challenge store fails.
++pub(crate) async fn open_confirm_challenge(
++    pool: &PgPool,
++    purpose: Purpose,
++    (pick, actor): (Uuid, Uuid),
++    now: Timestamp,
++) -> Result<(), sqlx::Error> {
++    let mut tx = pool.begin().await?;
++    sqlx::query!(
++        r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock(hashtextextended('portals.code_challenge:' || $1::text || ':' || $2::uuid::text || ':' || $3::uuid::text, 0))) AS lock"#,
++        purpose.as_str(),
++        pick,
++        actor,
++    )
++    .fetch_one(&mut *tx)
++    .await?;
++    let live = sqlx::query_scalar!(
++        r#"SELECT id FROM portals.code_challenge WHERE id = (SELECT max(id) FROM portals.code_challenge WHERE purpose = $1 AND subject_id = $2 AND actor_id = $3) AND used_at IS NULL AND sent_at > $4"#,
++        purpose.as_str(),
++        pick,
++        actor,
++        expired_at_or_before(now).to_sqlx(),
++    )
++    .fetch_optional(&mut *tx)
++    .await?;
++    if live.is_none() {
++        sqlx::query!(
++            r#"INSERT INTO portals.code_challenge (purpose, subject_id, actor_id, sent_at) VALUES ($1, $2, $3, $4)"#,
++            purpose.as_str(),
++            pick,
++            actor,
++            now.to_sqlx(),
++        )
++        .execute(&mut *tx)
++        .await?;
++    }
++    tx.commit().await
++}
++
++/// SEC-055: one atomic, committed reservation, before Verify; no live row means no check.
++///
++/// # Errors
++/// [`sqlx::Error`] if the challenge store fails.
++pub(crate) async fn reserve_confirm_try(
++    pool: &PgPool,
++    purpose: Purpose,
++    (pick, actor): (Uuid, Uuid),
++    now: Timestamp,
++) -> Result<Option<i64>, sqlx::Error> {
++    sqlx::query_scalar!(
++        r#"UPDATE portals.code_challenge SET tries = tries + 1 WHERE id = (SELECT max(id) FROM portals.code_challenge WHERE purpose = $1 AND subject_id = $2 AND actor_id = $3) AND used_at IS NULL AND sent_at > $4 AND tries < $5 RETURNING id"#,
++        purpose.as_str(),
++        pick,
++        actor,
++        expired_at_or_before(now).to_sqlx(),
++        i32::try_from(CODE_TRIES).unwrap_or(i32::MAX),
++    )
++    .fetch_optional(pool)
++    .await
++}
++
++impl ConfirmCodeProof {
++    /// SEC-055: construct only after a reserved check was accepted by Verify.
++    pub(crate) const fn verified(id: i64, purpose: Purpose, (pick, actor): (Uuid, Uuid)) -> Self {
++        Self {
++            id,
++            purpose,
++            pick,
++            actor,
++        }
++    }
++
++    /// SEC-055: consume only the matching, newest, unused and still-live challenge in the
++    /// transaction of the action. A mismatch or race loser changes nothing.
++    ///
++    /// # Errors
++    /// [`sqlx::Error`] if the challenge store fails.
++    pub(crate) async fn consume(
++        self,
++        tx: &mut PgConnection,
++        purpose: Purpose,
++        (pick, actor): (Uuid, Uuid),
++        now: Timestamp,
++    ) -> Result<bool, sqlx::Error> {
++        if (self.purpose, self.pick, self.actor) != (purpose, pick, actor) {
++            return Ok(false);
++        }
++        let done = sqlx::query!(
++            r#"UPDATE portals.code_challenge SET used_at = $5 WHERE id = $1 AND id = (SELECT max(id) FROM portals.code_challenge WHERE purpose = $2 AND subject_id = $3 AND actor_id = $4) AND used_at IS NULL AND sent_at > $6 AND tries > 0"#,
++            self.id,
++            purpose.as_str(),
++            pick,
++            actor,
++            now.to_sqlx(),
++            expired_at_or_before(now).to_sqlx(),
++        )
++        .execute(tx)
++        .await?;
++        Ok(done.rows_affected() == 1)
++    }
++}
+diff --git a/app/portals/src/confirm_pay.rs b/app/portals/src/confirm_pay.rs
+index faaa577..ff68889 100644
+--- a/app/portals/src/confirm_pay.rs
++++ b/app/portals/src/confirm_pay.rs
+@@ -102,6 +102,9 @@ use crate::business_auth::{
+ use crate::business_portal::{
+     SensitiveChange, StepUpError, change_saved_card, inbox_shared, require_step_up,
+ };
++use crate::code_challenge::{
++    ConfirmCodeProof, Purpose, open_confirm_challenge, reserve_confirm_try,
++};
+ use crate::confirm_moves::{Pressed, Stop, press_move, recheck};
+ use crate::confirm_waiver::{
+     ConfirmFee, ConfirmWaiverError, ConfirmedPick, decide_at_confirm, release_no_fee,
+@@ -533,6 +536,9 @@ pub async fn send_confirm_code<V: VerifyAdapter + Send + Sync>(
+     ) {
+         return Ok(CodeSent::Limited);
+     }
++    open_confirm_challenge(pool, Purpose::ConfirmPress, (pick, person), now)
++        .await
++        .map_err(|_| PortalsError::Database)?;
+     let parts = [pick.to_string(), person.to_string(), now.to_string()];
+     let key = IdempotencyKey::derive(
+         &codes.key,
+@@ -550,8 +556,8 @@ pub async fn send_confirm_code<V: VerifyAdapter + Send + Sync>(
+ /// What one Confirm code try answered (SEC-014, SEC-020, SEC-027).
+ #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+ pub enum CodeCheck {
+-    /// Verify accepted it: the press may go on.
+-    Right,
++    /// Verify accepted a reserved challenge: consume the bound proof with the action.
++    Right(ConfirmCodeProof),
+     /// Not 6 digits: no try was spent.
+     Missing,
+     /// Verify said no.
+@@ -569,7 +575,7 @@ impl CodeCheck {
+     #[must_use]
+     pub const fn error(self) -> Option<&'static str> {
+         match self {
+-            Self::Right => None,
++            Self::Right(_) => None,
+             Self::Missing => Some("Type the 6-digit code from our text."),
+             Self::Wrong => Some("That code isn't right. Check the text and type it again."),
+             Self::Ended => Some("That code has run out. Press \"Text me a code\" for a new one."),
+@@ -581,18 +587,18 @@ impl CodeCheck {
+     }
+ }
+ 
+-/// SEC-027, SEC-020: checks `code` against Verify for `person`'s own phone, after
++/// SEC-027, SEC-020, SEC-055: checks `code` for the explicit pick and actor, after
+ /// `admit_code_try` (per IP and per `business`, 20 an hour each) admits the try. No
+ /// `portals.code_try` row is written (a Confirm code has no sign-in link) and no connection is
+-/// held across Verify. Verify refusing the code (a 4xx answer: its 5-check cap 60202, an expired
+-/// or unknown code) ends it; no answer, a 5xx or an unreadable answer is [`CodeCheck::Unchecked`].
++/// held across Verify. A missing local challenge returns Wrong before Verify. A Verify 4xx
++/// (its 5-check cap 60202, an expired or unknown code) ends it; no answer, a 5xx or an unreadable answer is [`CodeCheck::Unchecked`].
+ ///
+ /// # Errors
+ /// [`PortalsError::Database`] when a limit or the phone lookup fails.
+ pub async fn check_confirm_code<V: VerifyAdapter + Send + Sync>(
+     codes: &ConfirmCodes<V>,
+     pool: &PgPool,
+-    (ip, person, business): (IpAddr, Uuid, Uuid),
++    (ip, person, business, pick): (IpAddr, Uuid, Uuid, Uuid),
+     code: &str,
+     now: Timestamp,
+ ) -> Result<CodeCheck, PortalsError> {
+@@ -607,15 +613,19 @@ pub async fn check_confirm_code<V: VerifyAdapter + Send + Sync>(
+     ) {
+         return Ok(CodeCheck::Limited);
+     }
++    let Some(id) = reserve_confirm_try(pool, Purpose::ConfirmPress, (pick, person), now)
++        .await
++        .map_err(|_| PortalsError::Database)?
++    else {
++        return Ok(CodeCheck::Wrong);
++    };
+     let Some(phone) = codes.phone(pool, person).await? else {
+         return Ok(CodeCheck::Ended);
+     };
+-    Ok(match codes.verify.check_code(&phone, code).await {
+-        Ok(true) => CodeCheck::Right,
+-        Ok(false) => CodeCheck::Wrong,
+-        Err(AdapterError::Vendor { status, .. }) if status < 500 => CodeCheck::Ended,
+-        Err(_) => CodeCheck::Unchecked,
+-    })
++    Ok(verdict(
++        codes.verify.check_code(&phone, code).await,
++        (id, Purpose::ConfirmPress, pick, person),
++    ))
+ }
+ 
+ /// TXT-038: the number or address Verify is given for `to` (`CodeTo::address` is private to
+@@ -652,6 +662,9 @@ pub async fn send_link_code<V: VerifyAdapter + Send + Sync>(
+     ) {
+         return Ok(CodeSent::Limited);
+     }
++    open_confirm_challenge(pool, Purpose::ConfirmLink, (pick, person), now)
++        .await
++        .map_err(|_| PortalsError::Database)?;
+     let parts = [pick.to_string(), person.to_string(), now.to_string()];
+     let key = IdempotencyKey::derive(
+         &codes.key,
+@@ -673,27 +686,30 @@ pub async fn send_link_code<V: VerifyAdapter + Send + Sync>(
+ 
+ /// SEC-020: Verify's answer to one code check, as [`check_confirm_code`] reads it: a 4xx ends
+ /// the code; no answer, a 5xx or an unreadable answer is [`CodeCheck::Unchecked`].
+-fn verdict(answer: Result<bool, AdapterError>) -> CodeCheck {
++fn verdict(
++    answer: Result<bool, AdapterError>,
++    (id, purpose, pick, person): (i64, Purpose, Uuid, Uuid),
++) -> CodeCheck {
+     match answer {
+-        Ok(true) => CodeCheck::Right,
++        Ok(true) => CodeCheck::Right(ConfirmCodeProof::verified(id, purpose, (pick, person))),
+         Ok(false) => CodeCheck::Wrong,
+         Err(AdapterError::Vendor { status, .. }) if status < 500 => CodeCheck::Ended,
+         Err(_) => CodeCheck::Unchecked,
+     }
+ }
+ 
+-/// SEC-004, SEC-027, SEC-020, TXT-038, D-5315: the Confirm link's code check, against the same
+-/// phone or sign-in address [`send_link_code`] used, after `admit_code_try` (per IP and per
++/// SEC-004, SEC-027, SEC-020, SEC-055, TXT-038, D-5315: the bound Confirm link code check,
++/// against the same phone or sign-in address [`send_link_code`] used, after `admit_code_try` (per IP and per
+ /// `business`, 20 an hour each) admits the try. An empty address or a shared inbox is
+-/// [`CodeCheck::Ended`] and Verify is not asked. No `portals.code_try` row is written and no
+-/// connection is held across Verify.
++/// [`CodeCheck::Ended`] if a challenge exists; an absent live challenge returns Wrong. No
++/// `portals.code_try` row is written and no connection is held across Verify.
+ ///
+ /// # Errors
+ /// [`PortalsError::Database`] when a limit, the address or the shared-inbox lookup fails.
+ pub async fn check_link_code<V: VerifyAdapter + Send + Sync>(
+     codes: &ConfirmCodes<V>,
+     pool: &PgPool,
+-    (ip, person, business): (IpAddr, Uuid, Uuid),
++    (ip, person, business, pick): (IpAddr, Uuid, Uuid, Uuid),
+     code: &str,
+     now: Timestamp,
+ ) -> Result<CodeCheck, PortalsError> {
+@@ -708,14 +724,38 @@ pub async fn check_link_code<V: VerifyAdapter + Send + Sync>(
+     ) {
+         return Ok(CodeCheck::Limited);
+     }
++    let Some(id) = reserve_confirm_try(pool, Purpose::ConfirmLink, (pick, person), now)
++        .await
++        .map_err(|_| PortalsError::Database)?
++    else {
++        return Ok(CodeCheck::Wrong);
++    };
+     let Some(to) = codes.link_to(pool, person).await? else {
+         return Ok(CodeCheck::Ended);
+     };
+     Ok(verdict(
+         codes.verify.check_code(link_address(&to), code).await,
++        (id, Purpose::ConfirmLink, pick, person),
+     ))
+ }
+ 
++/// SEC-055: consume a successful Confirm-link check with the same pick and actor in the
++/// caller's transaction. A false result requires rollback, including any link consumption.
++///
++/// # Errors
++/// [`PortalsError::Database`] when the challenge store fails.
++pub async fn consume_confirm_link_code(
++    tx: &mut PgConnection,
++    proof: ConfirmCodeProof,
++    who: (Uuid, Uuid),
++    now: Timestamp,
++) -> Result<bool, PortalsError> {
++    proof
++        .consume(tx, Purpose::ConfirmLink, who, now)
++        .await
++        .map_err(|_| PortalsError::Database)
++}
++
+ /// The send and check of one [`ConfirmCodes`], whatever its Verify (SEC-027): `VerifyAdapter`
+ /// answers with `impl Future`, so the served route holds its codes behind this.
+ trait CodeDoor: Send + Sync {
+@@ -731,7 +771,7 @@ trait CodeDoor: Send + Sync {
+     fn check<'a>(
+         &'a self,
+         pool: &'a PgPool,
+-        who: (IpAddr, Uuid, Uuid),
++        who: (IpAddr, Uuid, Uuid, Uuid),
+         code: &'a str,
+         now: Timestamp,
+     ) -> CodeFuture<'a, Result<CodeCheck, PortalsError>>;
+@@ -750,7 +790,7 @@ impl<V: VerifyAdapter + Send + Sync + 'static> CodeDoor for ConfirmCodes<V> {
+     fn check<'a>(
+         &'a self,
+         pool: &'a PgPool,
+-        who: (IpAddr, Uuid, Uuid),
++        who: (IpAddr, Uuid, Uuid, Uuid),
+         code: &'a str,
+         now: Timestamp,
+     ) -> CodeFuture<'a, Result<CodeCheck, PortalsError>> {
+@@ -1580,7 +1620,7 @@ struct Attempt<'a> {
+     /// The business has a Stripe customer (asked before the press's transaction, D-4349).
+     customer: bool,
+     /// This press's own shared-inbox code was checked right (SEC-027, D-5313).
+-    code_passed: bool,
++    code_passed: Option<ConfirmCodeProof>,
+ }
+ 
+ impl CsrfField for PressForm {
+@@ -1641,7 +1681,7 @@ where
+ }
+ 
+ /// SEC-027, SEC-020, D-5313, PT-04: before the press's transaction opens and before any Stripe
+-/// call, the press's own code when one is owed: `Ok(false)` when none is owed, `Ok(true)` when
++/// call, the press's own code when one is owed: `Ok(None)` when none is owed, a bound proof when
+ /// Verify answered [`CodeCheck::Right`]; else the reply that charges nothing: that answer's
+ /// error, or with no codes configured the shared-inbox line. No connection is held across Verify.
+ /// The try admission counts at the route clock's `real_now()` (D-5836).
+@@ -1649,25 +1689,25 @@ async fn code_gate<S, R>(
+     served: &Served<S, R>,
+     mine: &Mine,
+     (site, code): (Site, &str),
+-) -> Result<Result<bool, PressReply>, ()> {
++) -> Result<Result<Option<ConfirmCodeProof>, PressReply>, ()> {
+     let pool = &served.route.hooks.pool;
+     let mut db = pool.acquire().await.map_err(|_| ())?;
+     let owed = confirm_code_needed(&mut db, mine.who.member(), true).await;
+     drop(db);
+     if !owed.map_err(|_| ())? {
+-        return Ok(Ok(false));
++        return Ok(Ok(None));
+     }
+     let Some(PressCodes(codes)) = &served.codes else {
+         return Ok(Err(said("ended", CODE_LINE, None)));
+     };
+-    let who = (site.client, mine.who.member(), mine.fee.business.0);
++    let who = (site.client, mine.who.member(), mine.fee.business.0, mine.pick);
+     let checked = codes
+         .check(pool, who, code, served.route.hooks.clock.real_now())
+         .await
+         .map_err(|_| ())?;
+-    Ok(match checked.error() {
+-        None => Ok(true),
+-        Some(error) => Err(said("declined", error, None)),
++    Ok(match checked {
++        CodeCheck::Right(proof) => Ok(Some(proof)),
++        wrong => Err(said("declined", wrong.error().unwrap_or(CODE_LINE), None)),
+     })
+ }
+ 
+@@ -1692,7 +1732,8 @@ where
+         Ok(mine) => mine,
+         Err(answer) => return *answer,
+     };
+-    let Ok(sent) = code_sent(&served, &mine, site.client, now).await else {
++    let Ok(sent) = code_sent(&served, &mine, site.client, route.hooks.clock.real_now()).await
++    else {
+         return failed();
+     };
+     let visit = Visit {
+@@ -1753,10 +1794,14 @@ where
+         tx.rollback().await.map_err(|_| ())?;
+         return Ok(reply);
+     };
+-    if !attempt.code_passed
+-        && confirm_code_needed(&mut tx, mine.who.member(), true)
+-            .await
+-            .map_err(|_| ())?
++    if !consume_press_code(
++        &mut tx,
++        mine,
++        attempt.code_passed,
++        route.hooks.clock.real_now(),
++    )
++    .await
++    .map_err(|_| ())?
+     {
+         return Ok(said("ended", CODE_LINE, None));
+     }
+@@ -1785,6 +1830,22 @@ where
+     decide_and_pay(route, settings, mine, tx, attempt).await
+ }
+ 
++/// SEC-027, SEC-055: the shared-inbox gate and the one-use proof share the press transaction.
++async fn consume_press_code(
++    tx: &mut PgConnection,
++    mine: &Mine,
++    proof: Option<ConfirmCodeProof>,
++    real: Timestamp,
++) -> Result<bool, PortalsError> {
++    match proof {
++        Some(proof) => proof
++            .consume(tx, Purpose::ConfirmPress, (mine.pick, mine.who.member()), real)
++            .await
++            .map_err(|_| PortalsError::Database),
++        None => Ok(!confirm_code_needed(tx, mine.who.member(), true).await?),
++    }
++}
++
+ /// The press of `mine`'s pick on `job` at `now`, for `confirm_moves`.
+ const fn pressed_of(mine: &Mine, job: Uuid, now: Timestamp) -> Pressed {
+     Pressed {
+diff --git a/app/server/src/action_links.rs b/app/server/src/action_links.rs
+index 4eec45d..7f60170 100644
+--- a/app/server/src/action_links.rs
++++ b/app/server/src/action_links.rs
+@@ -102,9 +102,9 @@ use askhava_portals::api::{
+     security_event_client, session_may, use_action_link,
+ };
+ use askhava_portals::api::{
+-    CodeAddress, CodeCheck, CodeFuture, CodeSent, CodeStep, CodeTo, ConfirmCodes, PortalsError,
++    CodeAddress, CodeCheck, CodeFuture, CodeSent, CodeStep, CodeTo, ConfirmCodeProof, ConfirmCodes, PortalsError,
+     VERIFY_DAILY_THRESHOLD, check_link_code, confirm_code_needed, confirm_link_code_page,
+-    confirm_link_session, send_link_code,
++    confirm_link_session, consume_confirm_link_code, send_link_code,
+ };
+ use askhava_portals::api::{JobPageLinks, no_store};
+ use askhava_portals::api::{SensitiveChange, StepUpError};
+@@ -800,18 +800,18 @@ async fn confirm_post(
+         return Ok(Redirect::to(&confirm_path(pick)).into_response());
+     }
+     tx.rollback().await.map_err(failed)?;
+-    let who = (ip, grant.member(), grant.business());
++    let who = (ip, grant.member(), grant.business(), pick);
+     let step = match (links.codes.as_deref(), code) {
+         (None, _) => CodeStep {
+             line: Some(CodeSent::Failed.line()),
+             error: None,
+         },
+-        (Some(codes), None) => code_sent(links, codes, (ip, grant.member(), pick), now).await?,
++        (Some(codes), None) => code_sent(links, codes, (ip, grant.member(), pick), real).await?,
+         (Some(codes), Some(code)) => {
+             let checked = check_link_code(codes, &links.pool, who, code, real).await;
+             match checked.map_err(failed)? {
+-                CodeCheck::Right => {
+-                    return code_passed(links, (pick, token), jar, (now, real)).await;
++                CodeCheck::Right(proof) => {
++                    return code_passed(links, (pick, token), jar, proof).await;
+                 }
+                 wrong => CodeStep {
+                     line: None,
+@@ -859,11 +859,18 @@ async fn code_passed(
+     links: &Links,
+     (pick, token): (Uuid, &str),
+     jar: CookieJar,
+-    (now, real): (Timestamp, Timestamp),
++    proof: ConfirmCodeProof,
+ ) -> Result<Response, Stop> {
+     let mut tx = links.pool.begin().await.map_err(failed)?;
++    let (now, real) = (links.clock.now(), links.clock.real_now());
+     let grant = use_action_link(&mut tx, (ActionKind::Confirm, pick), token, None, now).await;
+     let grant = grant.map_err(link_stop)?;
++    if !consume_confirm_link_code(&mut tx, proof, (pick, grant.member()), links.clock.real_now())
++        .await
++        .map_err(failed)?
++    {
++        return Err(Stop::NotFound);
++    }
+     let jar = confirm_link_session(&mut tx, jar, &grant, real).await;
+     let jar = jar.map_err(failed)?;
+     tx.commit().await.map_err(failed)?;
+diff --git a/app/server/tests/confirm_code_pick_binding.rs b/app/server/tests/confirm_code_pick_binding.rs
+new file mode 100644
+index 0000000..8b71f4c
+--- /dev/null
++++ b/app/server/tests/confirm_code_pick_binding.rs
+@@ -0,0 +1,920 @@
++//! CR-PORTALS P02 — SEC-055, SEC-027, SEC-004, SEC-026; fake data only.
++#![allow(dead_code, unused_imports, reason = "Preserve the ahead-written shared route fixture")]
++
++use std::collections::BTreeSet;
++use std::net::{IpAddr, Ipv4Addr, SocketAddr};
++use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
++use std::sync::{Arc, Mutex, PoisonError};
++
++use askhava_adapters::api::{
++    AdapterError, AdapterMode, Charge, IdempotencyKey, IntentMetadata, MaskedPool, PaymentIntent,
++    PaymentsAdapter, StripePayments, TwilioConfig,
++};
++use askhava_businesses::api::{
++    AccountStatus, Acting, Checks, ConfirmTerms, Event, Roles, SignUpForm, add_member, add_owner,
++    apply, confirm_assent_line, record_confirm_terms, record_session_step_up, sign_up,
++};
++use askhava_core::api::{
++    Claimed, ClientIpPolicy, Guarded, MIGRATOR, ManualClock, Settings, SystemClock, WorkerId, claim,
++};
++use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
++use askhava_intake::api::{Answer, TextIn, on_opt_out, receive_text, record_answer};
++use askhava_jobs::api::{JobStatus, TEXT_KIND, create, move_to, record_job_facts};
++use askhava_licensing::api::{
++    ClassMap, DailyCheck, Holder, Job, LicenseKind, arizona_day, check_license, import_roc_list,
++};
++use askhava_ops::api::Actor;
++use askhava_payments::api::{
++    AUTHORIZATION_TEXT, BusinessId, FeeJob, FeeMode, FeeQuote, IntentStripe, PeriodJob,
++    RecurringCap, Service, StripeAccount, StripeWebhook, VisitTier, accept_authorization,
++    ensure_customer, fee_at_pick, fee_terms_in_force, set_fee_limit, switch_fee_mode,
++};
++use askhava_picks::api::{BUSINESS_NOTICE_KIND, PagePick, page_pick};
++use askhava_portals::api::{
++    ApprovalSecret, CARD_OFF_LINE, CONFIRM_CONTENT_SECURITY_POLICY, CONTENT_SECURITY_POLICY,
++    CodeTo, ConfirmFee, ConfirmRoute, ConfirmSettings, ConfirmedPick, CookieJar, FEE_TERMS_LINE,
++    PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SecretAnswer, SignIn, SignInAddress, SignInMail,
++    business_principal, confirm_routes, csrf_token, decide_at_confirm, ensure_pre_session,
++    security_headers, set_inbox_shared, signin_post, signin_request,
++};
++use askhava_privacy::api::{NewContact, Vault, store_contact};
++use askhava_quotes::api::{
++    CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, Submitted, parse_quote,
++    send_cards, submit_quote,
++};
++use askhava_server::release_sink::PickReleaser;
++use askhava_server::{RouterParts, build_router, confirm_settings};
++use axum::Router;
++use axum::body::{Body, to_bytes};
++use axum::extract::ConnectInfo;
++use axum::http::{HeaderMap, HeaderValue, Method, Request, header};
++use axum::middleware::from_fn;
++use axum::routing::post;
++use base64::Engine;
++use base64::engine::general_purpose::STANDARD;
++use jiff::{SignedDuration, Timestamp};
++use secrecy::{ExposeSecret, SecretString};
++use sqlx::types::Uuid;
++use sqlx::{PgConnection, PgPool};
++use tower::ServiceExt;
++
++const HOST: &str = "askhava.test";
++const ID_SECRET: &str = "test-only-id-secret-not-a-real-key-t261";
++
++
++/// Test harness helper.
++fn now() -> Timestamp {
++    Timestamp::now()
++}
++
++/// Test harness helper.
++fn vault() -> Vault {
++    let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
++    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
++    Vault::new(&key(0x61), &key(0x62), &url).expect("vault")
++}
++
++/// Test harness helper.
++fn masked() -> MaskedPool {
++    let pairs: Vec<(String, String)> = [
++        ("ASKHAVA_APP_ENV", "dev"),
++        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
++        (
++            "ASKHAVA_TWILIO_ACCOUNT_SID",
++            "AC00000000000000000000000000000000",
++        ),
++        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
++        (
++            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
++            "VA00000000000000000000000000000001",
++        ),
++        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
++        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
++    ]
++    .into_iter()
++    .map(|(k, v)| (k.to_owned(), v.to_owned()))
++    .collect();
++    let settings = Settings::from_pairs(pairs.clone()).expect("settings");
++    let config = TwilioConfig::from_settings(&settings, pairs).expect("pool");
++    config.pool().clone()
++}
++
++/// A Stripe that counts PaymentIntent creates and confirms; `approve` answers `requires_action`.
++#[derive(Default)]
++struct FakeStripe {
++    creates: AtomicUsize,
++    confirms: AtomicUsize,
++    approve: AtomicBool,
++}
++
++/// Test harness helper.
++fn intent(id: &str, state: &str) -> PaymentIntent {
++    PaymentIntent {
++        id: id.to_owned(),
++        status: state.to_owned(),
++        amount: 2500,
++        currency: "usd".to_owned(),
++        customer: "cus_fake261".to_owned(),
++        metadata: IntentMetadata {
++            pick_id: String::new(),
++        },
++        livemode: Some(false),
++        latest_charge: (state == "succeeded").then(|| "ch_fake261".to_owned()),
++    }
++}
++
++impl PaymentsAdapter for FakeStripe {
++    /// Test stand-in implementation.
++    async fn create_customer(&self, _: &IdempotencyKey, _: &str) -> Result<String, AdapterError> {
++        Ok(format!("cus_fake{}", Uuid::new_v4().simple()))
++    }
++
++    /// Test stand-in implementation.
++    async fn create_payment_intent(
++        &self,
++        _: &IdempotencyKey,
++        _: Charge<'_>,
++    ) -> Result<PaymentIntent, AdapterError> {
++        Err(AdapterError::NotSent)
++    }
++
++    /// Test stand-in implementation.
++    async fn fetch_payment_intent(&self, id: &str) -> Result<PaymentIntent, AdapterError> {
++        Ok(intent(id, "succeeded"))
++    }
++
++    /// Test stand-in implementation.
++    async fn create_refund(&self, _: &IdempotencyKey, _: &str) -> Result<String, AdapterError> {
++        Err(AdapterError::NotSent)
++    }
++}
++
++impl IntentStripe for FakeStripe {
++    /// Test stand-in implementation.
++    async fn create_intent(
++        &self,
++        _: &IdempotencyKey,
++        _: &str,
++        _: u32,
++        pick: &str,
++    ) -> Result<String, AdapterError> {
++        self.creates.fetch_add(1, Ordering::SeqCst);
++        Ok(format!("pi_fake{}", pick.replace('-', "")))
++    }
++
++    /// Test stand-in implementation.
++    async fn confirm_intent(
++        &self,
++        _: &IdempotencyKey,
++        id: &str,
++        _: &str,
++    ) -> Result<PaymentIntent, AdapterError> {
++        self.confirms.fetch_add(1, Ordering::SeqCst);
++        let approve = self.approve.load(Ordering::SeqCst);
++        Ok(intent(
++            id,
++            if approve {
++                "requires_action"
++            } else {
++                "succeeded"
++            },
++        ))
++    }
++}
++
++/// FEE-014, D-3719: the fake confirm through the counting Stripe, a bank approval's client secret
++/// taken from that confirm's own answer.
++struct FakeApproval(Arc<StripeWebhook<FakeStripe, PickReleaser>>);
++
++impl ApprovalSecret for FakeApproval {
++    /// Test stand-in implementation.
++    fn confirm_keeping_secret<'a>(
++        &'a self,
++        key: &'a IdempotencyKey,
++        intent: &'a str,
++        card: &'a str,
++    ) -> SecretAnswer<'a> {
++        Box::pin(async move {
++            let made = self.0.stripe.confirm_intent(key, intent, card).await?;
++            let approve = made.status == "requires_action";
++            Ok((made, approve.then(|| SecretString::from(format!("pi_{}_secret_{}", "fake261", "fake")))))
++        })
++    }
++}
++
++/// Test harness helper.
++fn hooks<S>(pool: &PgPool, stripe: S) -> Arc<StripeWebhook<S, PickReleaser>> {
++    let none: [(String, String); 0] = [];
++    let clock = Arc::new(ManualClock::new(now()));
++    Arc::new(StripeWebhook {
++        pool: pool.clone(),
++        stripe,
++        secret: SecretString::from(format!("whsec_{}", "fake_t261")),
++        account: StripeAccount {
++            live: false,
++            account: "acct_fake261".to_owned(),
++        },
++        mode: AdapterMode::StandIn,
++        stand_in_host: IpAddr::V4(Ipv4Addr::LOCALHOST),
++        client_ip: ClientIpPolicy::from_pairs(none).expect("policy"),
++        clock: clock.clone(),
++        sink: PickReleaser::new(pool.clone(), vault(), masked(), clock),
++    })
++}
++
++/// A Stripe whose calls the test reads after the router took its own.
++struct Counted {
++    app: Router,
++    hooks: Arc<StripeWebhook<FakeStripe, PickReleaser>>,
++}
++
++/// Test harness helper.
++fn counted(pool: &PgPool, launch: Option<Timestamp>) -> Counted {
++    let hooks = hooks(pool, FakeStripe::default());
++    let settings = launch.map(|launch| ConfirmSettings {
++        publishable_key: format!("pk_test_{}", "fake261"),
++        launch,
++        secret: SecretString::from(ID_SECRET),
++    });
++    let route = ConfirmRoute {
++        hooks: Arc::clone(&hooks),
++        settings,
++        approval: Arc::new(FakeApproval(Arc::clone(&hooks))),
++    };
++    let app = confirm_routes(route).layer(from_fn(security_headers));
++    Counted { app, hooks }
++}
++
++impl Counted {
++    /// Test stand-in implementation.
++    fn creates(&self) -> usize {
++        self.hooks.stripe.creates.load(Ordering::SeqCst)
++    }
++
++    /// Test stand-in implementation.
++    fn confirms(&self) -> usize {
++        self.hooks.stripe.confirms.load(Ordering::SeqCst)
++    }
++}
++
++struct Reply {
++    status: u16,
++    csp: String,
++    no_store: bool,
++    vary: bool,
++    text: String,
++}
++
++/// A same-site request by `jar`'s person; `body` "json" is the JSON state `GET`, else the form
++/// fields after the CSRF token.
++fn request((method, path): (&Method, &str), jar: &CookieJar, body: &str) -> Request<Body> {
++    let cookies: Vec<String> = jar
++        .iter()
++        .map(|c| format!("{}={}", c.name(), c.value()))
++        .collect();
++    let json = body == "json";
++    let accept = if json {
++        "application/json"
++    } else {
++        "text/html"
++    };
++    let csrf = csrf_token(jar).unwrap_or_default();
++    let form = if json {
++        String::new()
++    } else {
++        format!("csrf={csrf}{body}")
++    };
++    let mut request = Request::builder()
++        .method(method.clone())
++        .uri(path)
++        .header(header::HOST, HOST)
++        .header(header::COOKIE, cookies.join("; "))
++        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
++        .header("sec-fetch-site", "same-origin")
++        .header(header::ORIGIN, format!("https://{HOST}"))
++        .header(header::ACCEPT, accept)
++        .body(Body::from(form))
++        .expect("request");
++    let peer = SocketAddr::from(([203, 0, 113, 9], 40_000));
++    request.extensions_mut().insert(ConnectInfo(peer));
++    request
++}
++
++/// Test harness helper.
++async fn send(app: &Router, (method, path): (&Method, &str), jar: &CookieJar, body: &str) -> Reply {
++    let request = request((method, path), jar, body);
++    let response = app.clone().oneshot(request).await.expect("answer");
++    let (parts, body) = response.into_parts();
++    let get = |name| {
++        parts
++            .headers
++            .get(name)
++            .and_then(|v: &HeaderValue| v.to_str().ok())
++    };
++    let csp = get(header::CONTENT_SECURITY_POLICY)
++        .unwrap_or_default()
++        .to_owned();
++    let no_store = get(header::CACHE_CONTROL).is_some_and(|v| v.contains("no-store"));
++    let vary = get(header::VARY).is_some_and(|v| v.contains("accept"));
++    let bytes = to_bytes(body, 1 << 22).await.expect("body");
++    let text = String::from_utf8_lossy(&bytes).into_owned();
++    Reply {
++        status: parts.status.as_u16(),
++        csp,
++        no_store,
++        vary,
++        text,
++    }
++}
++
++/// The owner's one sign-in address; the link it "emails" is kept.
++struct OneMail {
++    to: SignInAddress,
++    sent: Mutex<Option<String>>,
++}
++
++impl SignInMail for OneMail {
++    /// Test stand-in implementation.
++    async fn addresses(
++        &self,
++        _: &mut PgConnection,
++        _: &str,
++    ) -> Result<Vec<SignInAddress>, PortalsError> {
++        Ok(vec![self.to])
++    }
++
++    /// Test stand-in implementation.
++    async fn send_link(
++        &self,
++        _: &mut PgConnection,
++        _: SignInAddress,
++        link: &SecretString,
++    ) -> Result<(), PortalsError> {
++        let token = link.expose_secret().rsplit('/').next().map(str::to_owned);
++        *self.sent.lock().unwrap_or_else(PoisonError::into_inner) = token;
++        Ok(())
++    }
++}
++
++/// `to`'s person signed in through `portals`' emailed link (D-1724).
++async fn signed_in(pool: &PgPool, to: SignInAddress) -> CookieJar {
++    let mail = Arc::new(OneMail {
++        to,
++        sent: Mutex::default(),
++    });
++    let routes = Router::new()
++        .route(SIGNIN_ROUTE, post(signin_request::<OneMail>))
++        .route(SIGNIN_LINK_ROUTE, post(signin_post::<OneMail>));
++    let app =
++        SignIn::new(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail)).into_router(routes);
++    let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
++    let asked = request(
++        (&Method::POST, SIGNIN_ROUTE),
++        &jar,
++        "&email=person%40x.example",
++    );
++    app.clone().oneshot(asked).await.expect("asked");
++    let token = mail
++        .sent
++        .lock()
++        .unwrap_or_else(PoisonError::into_inner)
++        .clone();
++    let path = format!("/b/sign-in/{}", token.expect("a link emailed"));
++    let pressed = request((&Method::POST, &path), &jar, "");
++    let response = app.oneshot(pressed).await.expect("signed in");
++    let cookies: Vec<&str> = (response.headers().get_all(header::SET_COOKIE).iter())
++        .filter_map(|v| v.to_str().ok()?.split(';').next())
++        .filter(|pair| !pair.ends_with('='))
++        .collect();
++    let mut headers = HeaderMap::new();
++    let joined = cookies.join("; ").parse().expect("cookies");
++    headers.insert(header::COOKIE, joined);
++    CookieJar::from_headers(&headers)
++}
++
++/// Her contact and request naming `job` (fake data); returns her contact.
++async fn her_request(pool: &PgPool, job: Uuid, suffix: u8) -> Uuid {
++    let mut db = pool.acquire().await.expect("db");
++    let new = NewContact {
++        name: Some(SecretString::from("Zelda")),
++        phone: Some(SecretString::from(format!(
++            "+192855501{:02}",
++            suffix
++        ))),
++        email: None,
++        address: Some(SecretString::from("12 Test St")),
++        onsite_contact: None,
++    };
++    let contact = store_contact(&mut db, &vault(), &new)
++        .await
++        .expect("contact");
++    let inbound = Inbound {
++        words: "my ac is out",
++        opt_out: false,
++        help: false,
++        emergency: false,
++        ai_spanish: None,
++    };
++    let text = TextIn {
++        inbox_id: Uuid::new_v4(),
++        contact,
++        inbound,
++        received_at: now(),
++    };
++    let secret = SecretString::from(ID_SECRET);
++    let handled = receive_text(&mut db, &secret, &text, IntakeSettings::default()).await;
++    let conversation = handled.expect("request").conversation.expect("open");
++    let code = job.simple().to_string();
++    let answer = Answer {
++        conversation,
++        question: "job.hvac.p0",
++        options: Some(&[(code.as_str(), "fakejob")]),
++        words: "fakejob",
++        reply: (Uuid::new_v4(), now()),
++    };
++    record_answer(&mut db, &answer).await.expect("job named");
++    contact
++}
++
++/// Test harness helper.
++fn card(business: Uuid) -> (CardJob, CardBusiness) {
++    let job = Job {
++        category: "hvac_repair".to_owned(),
++        job_type: "AC not cooling".to_owned(),
++        license: LicenseKind::Roc,
++        handyman_allowed: false,
++        listed: true,
++    };
++    let town = OfferTown {
++        code: "lake_havasu_city".to_owned(),
++        state: "AZ".to_owned(),
++    };
++    let job = CardJob {
++        towns: vec![town],
++        candidates: vec![job],
++        text: String::new(),
++    };
++    let to = CardBusiness {
++        id: business,
++        status: AccountStatus::Active,
++        verified: true,
++        towns: BTreeSet::from(["lake_havasu_city".to_owned()]),
++        ticked: BTreeSet::from([("hvac_repair".to_owned(), "AC not cooling".to_owned())]),
++        classes: vec!["R-39".to_owned()],
++        licenses: Holder::default(),
++    };
++    (job, to)
++}
++
++/// A $325 firm quote, so the fee fixed at the pick is $25 (FEE-005).
++async fn quoted(pool: &PgPool, business: Uuid) -> Uuid {
++    let mut db = pool.acquire().await.expect("db");
++    let job = create(&mut db, now(), false, Actor::System)
++        .await
++        .expect("job");
++    askhava_catalog::api::load_embedded(&mut db)
++        .await
++        .expect("catalog");
++    let types = ["AC not cooling".to_owned()];
++    record_job_facts(&mut db, job, "hvac_repair", &types)
++        .await
++        .expect("facts");
++    let moved = move_to(
++        &mut db,
++        job,
++        (JobStatus::Intake, JobStatus::Open),
++        now(),
++        Actor::System,
++    );
++    assert_eq!(moved.await.expect("open"), Guarded::Applied(()));
++    let (to_job, to) = card(business);
++    let map = ClassMap::shipped().expect("map");
++    send_cards(&mut db, map, job, &to_job, &[to], now())
++        .await
++        .expect("cards");
++    let form = QuoteForm {
++        price: Price::Firm(32_500),
++        notes: "Parts and labor included.".to_owned(),
++        original: "325 parts and labor".to_owned(),
++        ai_read: false,
++        earliest_visit: None,
++    };
++    let rules = QuoteRules {
++        format: Format::Firm,
++        construction_type: true,
++        license: LicenseKind::Roc,
++        handyman: false,
++        certified: false,
++    };
++    let quote = parse_quote(form, &rules).expect("quote");
++    let saved = submit_quote(&mut db, (job, business), &quote, now()).await;
++    assert_eq!(saved.expect("saved"), Submitted::Saved);
++    job
++}
++
++/// A business, its owner signed in, a quoted job and her page pick, with the card authorization
++/// accepted: `(business, owner, job, pick, jar)`.
++struct Picked {
++    business: Uuid,
++    owner: Uuid,
++    job: Uuid,
++    pick: Uuid,
++    contact: Uuid,
++    jar: CookieJar,
++}
++
++impl Picked {
++    /// Test stand-in implementation.
++    fn path(&self) -> String {
++        format!("/b/picks/{}/confirm", self.pick)
++    }
++}
++
++/// A business; with `signup`, signed up for hvac repair by `mailbox` (its join date, FEE-010).
++async fn new_business(
++    pool: &PgPool,
++    signup: bool,
++    (secret, mailbox): (&SecretString, Uuid),
++) -> Uuid {
++    if signup {
++        let form = SignUpForm {
++            categories: vec!["hvac_repair".to_owned()],
++            mailbox_id: Some(mailbox),
++            heard_from: None,
++            g_code: None,
++        };
++        let map = ClassMap::shipped().expect("map");
++        let stripe = (&FakeStripe::default(), secret);
++        let up = sign_up(pool, stripe, map, &form, now()).await;
++        up.expect("signed up").business
++    } else {
++        let mut db = pool.acquire().await.expect("db");
++        let made = askhava_businesses::api::create(&mut db, false, now()).await;
++        made.expect("business")
++    }
++}
++
++/// A fake ROC license number, and today's fake ROC list with it Active in class R-39.
++const ROC_NUMBER: &str = "ROC900039";
++const ROC_LIST: &str = "license_number,class,status,issued_on\nROC900039,R-39,Active,2016-01-01\n";
++
++/// PICK-020 (D-056, D-4897): makes `business` one that may Confirm: its account Active through
++/// its sign-up checks, and one fresh Active ROC check row of a fake license number, from a list
++/// dated today in Arizona (stored once, however many businesses call this).
++async fn eligible(db: &mut PgConnection, business: Uuid, now: Timestamp) {
++    let ok = Checks {
++        code_done: true,
++        match_passed: true,
++        flagged: false,
++    };
++    let to = apply(db, business, Event::Checked(ok), Actor::System, now).await;
++    to.expect("active");
++    let listed = import_roc_list(db, arizona_day(now), ROC_LIST).await;
++    listed.expect("ROC list");
++    let check = check_license(db, business, ROC_NUMBER).await;
++    assert_eq!(check.expect("license check"), DailyCheck::Active);
++}
++
++/// [`Picked`]; with `signup`, the business signed up for hvac repair first (its join date).
++async fn picked(pool: &PgPool, signup: bool) -> Picked {
++    let (secret, mailbox) = (SecretString::from(ID_SECRET), Uuid::new_v4());
++    let business = new_business(pool, signup, (&secret, mailbox)).await;
++    let mut db = pool.acquire().await.expect("db");
++    let owner = add_owner(&mut db, business, mailbox, now()).await;
++    let owner = owner.expect("owner");
++    eligible(&mut db, business, now()).await;
++    drop(db);
++    let job = quoted(pool, business).await;
++    let contact = her_request(pool, job, 51).await;
++    let mut tx = pool.begin().await.expect("tx");
++    let made = page_pick(&mut tx, (job, false), 1, Actor::System, now()).await;
++    tx.commit().await.expect("commit");
++    let PagePick::Picked(pick) = made.expect("pick") else {
++        panic!("no pick")
++    };
++    ensure_customer(pool, &FakeStripe::default(), &secret, BusinessId(business))
++        .await
++        .expect("customer");
++    let mut db = pool.acquire().await.expect("db");
++    let terms = fee_terms_in_force(&mut db).await.expect("terms");
++    let accepted = accept_authorization(
++        &mut db,
++        BusinessId(business),
++        terms,
++        AUTHORIZATION_TEXT,
++        now(),
++    );
++    accepted.await.expect("authorization");
++    let jar = signed_in(pool, SignInAddress { business, mailbox }).await;
++    Picked {
++        business,
++        owner,
++        job,
++        pick,
++        contact,
++        jar,
++    }
++}
++
++/// Whether `p`'s pick has its business-terms row: a second store in a rolled-back transaction
++/// stores nothing exactly then (TERMS-033).
++async fn has_terms(pool: &PgPool, p: &Picked) -> bool {
++    let mut tx = pool.begin().await.expect("tx");
++    let line = confirm_assent_line(1);
++    let terms = ConfirmTerms {
++        version: 1,
++        published_text: &line,
++        language: "en",
++    };
++    let people = (p.business, p.owner);
++    let stored = record_confirm_terms(&mut tx, people, p.pick, terms, now()).await;
++    tx.rollback().await.expect("rollback");
++    !stored.expect("terms")
++}
++
++/// Test harness helper.
++fn html(line: &str) -> String {
++    line.replace('\'', "&#39;")
++}
++
++/// Test harness helper.
++fn press(card: &str) -> String {
++    format!("&press={}&payment_method={card}", Uuid::new_v4())
++}
++
++
++use askhava_adapters::api::{CodeChannel, VerifyAdapter};
++use askhava_portals::api::{ActionKind, ActionTarget, CodeAddress, CodeFuture, ConfirmCodes, PressCodes, SESSION_COOKIE, confirm_routes_with, mint_action_link, open_action_link};
++use askhava_server::business_signup::IdentityCodes;
++
++const RIGHT: &str = "424242";
++/// A provider with one pending proof per fake destination, not a universal accepting oracle.
++#[derive(Clone, Default)]
++struct Verify {
++    pending: Arc<Mutex<bool>>,
++    sends: Arc<AtomicUsize>,
++    checks: Arc<AtomicUsize>,
++}
++impl VerifyAdapter for Verify {
++    /// Record a send to the test destination.
++    async fn send_code(&self, _: &IdempotencyKey, to: &str, _: CodeChannel) -> Result<String, AdapterError> {
++        assert!(to == "+19285550142", "fake destination only");
++        *self.pending.lock().expect("pending") = true;
++        self.sends.fetch_add(1, Ordering::SeqCst);
++        Ok("VEfake".to_owned())
++    }
++    /// Record every check, and consume a valid pending proof only once.
++    async fn check_code(&self, to: &str, code: &str) -> Result<bool, AdapterError> {
++        self.checks.fetch_add(1, Ordering::SeqCst);
++        let mut pending = self.pending.lock().expect("pending");
++        let right = *pending && to == "+19285550142" && code == RIGHT;
++        if right { *pending = false; }
++        Ok(right)
++    }
++}
++/// Fake address seam used by action_links_route.
++struct Address;
++impl CodeAddress for Address {
++    /// Return one synthetic member's destination.
++    fn code_to<'a>(&'a self, _: &'a mut PgConnection, _: Uuid) -> CodeFuture<'a, Result<CodeTo, PortalsError>> {
++        Box::pin(async { Ok(CodeTo::Phone(SecretString::from("+19285550142"))) })
++    }
++}
++/// Another real picked job for the same eligible business and member.
++async fn second(pool: &PgPool, first: &Picked) -> Picked {
++    let job = quoted(pool, first.business).await;
++    let contact = her_request(pool, job, 52).await;
++    let mut tx = pool.begin().await.expect("tx");
++    let made = page_pick(&mut tx, (job, false), 1, Actor::System, now()).await;
++    tx.commit().await.expect("commit");
++    let PagePick::Picked(pick) = made.expect("pick") else { panic!("no pick") };
++    Picked { business: first.business, owner: first.owner, job, pick, contact, jar: first.jar.clone() }
++}
++/// Set shared-inbox policy via its existing authorized API.
++async fn shared(pool: &PgPool, p: &Picked) {
++    let mut db = pool.acquire().await.expect("db");
++    let by = Acting { business: p.business, member: p.owner };
++    let who = business_principal(&mut db, &p.jar, now()).await.expect("read").expect("member");
++    record_session_step_up(&mut db, by, who.session(), now()).await.expect("step-up");
++    let phone = CodeTo::Phone(SecretString::from("+19285550142"));
++    set_inbox_shared(&mut db, &who, (true, &phone), now()).await.expect("shared");
++}
++/// The served Confirm route with counted Stripe and the real code gate.
++fn coded_confirm(pool: &PgPool, verify: Verify) -> Counted {
++    let hooks = hooks(pool, FakeStripe::default());
++    let route = ConfirmRoute { hooks: Arc::clone(&hooks), settings: Some(ConfirmSettings { publishable_key: format!("pk_test_{}", "fake261"), launch: now() - SignedDuration::from_hours(24 * 60), secret: SecretString::from(ID_SECRET) }), approval: Arc::new(FakeApproval(Arc::clone(&hooks))) };
++    let codes = ConfirmCodes::new(verify, Address, SecretString::from(ID_SECRET));
++    let app = confirm_routes_with(route, Some(PressCodes::new(codes))).layer(from_fn(security_headers));
++    Counted { app, hooks }
++}
++/// SEC-055/027: a shared inbox cannot use a code sent for a different pick.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn p02_shared_inbox_wrong_pick(pool: PgPool) {
++    let a = picked(&pool, false).await;
++    let b = second(&pool, &a).await;
++    shared(&pool, &a).await;
++    let verify = Verify::default();
++    let c = coded_confirm(&pool, verify.clone());
++    let path = format!("{}/code", a.path());
++    assert_eq!(send(&c.app, (&Method::POST, &path), &a.jar, "").await.status, 200);
++    assert_eq!(verify.sends.load(Ordering::SeqCst), 1);
++    let body = format!("{}&code={RIGHT}", press("pm_card_visa"));
++    send(&c.app, (&Method::POST, &b.path()), &b.jar, &body).await;
++    let checks = verify.checks.load(Ordering::SeqCst);
++    let terms = has_terms(&pool, &b).await;
++    assert_eq!((checks, c.confirms(), terms), (0, 0, false));
++}
++/// SEC-055: correct-pick proof reaches Verify, with no need for another pick.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn p02_shared_inbox_correct_pick(pool: PgPool) {
++    let a = picked(&pool, false).await;
++    shared(&pool, &a).await;
++    let verify = Verify::default();
++    let c = coded_confirm(&pool, verify.clone());
++    let path = format!("{}/code", a.path());
++    assert_eq!(send(&c.app, (&Method::POST, &path), &a.jar, "").await.status, 200);
++    assert_eq!(verify.sends.load(Ordering::SeqCst), 1);
++    let body = format!("{}&code={RIGHT}", press("pm_card_visa"));
++    send(&c.app, (&Method::POST, &a.path()), &a.jar, &body).await;
++    assert_eq!(verify.checks.load(Ordering::SeqCst), 1);
++    assert!(has_terms(&pool, &a).await);
++}
++/// Action-link router from action_links_route, with the same destination-scoped fake.
++fn link_app(pool: &PgPool, verify: Verify) -> Router {
++    let codes = ConfirmCodes::new(IdentityCodes::new(verify), Address, SecretString::from(ID_SECRET));
++    let parts = RouterParts::from((None, None, None, None)).with_confirm_link_codes(codes);
++    build_router(pool.clone(), Router::new(), parts)
++}
++/// Mint a link to one actual pick for its member.
++async fn link(pool: &PgPool, p: &Picked, expired: bool) -> String {
++    let at = now();
++    let span = if expired { (at - SignedDuration::from_hours(2), at - SignedDuration::from_hours(1)) } else { (at, at + SignedDuration::from_hours(2)) };
++    let target = ActionTarget { kind: ActionKind::Confirm, object: p.pick, member: p.owner, business: p.business };
++    let mut db = pool.acquire().await.expect("db");
++    let minted = mint_action_link(&mut db, target, None, span).await.expect("link");
++    let raw = minted.expose_secret();
++    raw[raw.find("/b/a/").expect("path")..].to_owned()
++}
++/// Check whether the action link was consumed, without exposing its token.
++async fn live_link(pool: &PgPool, p: &Picked, path: &str) -> bool {
++    let token = path.rsplit('/').next().expect("token");
++    let mut db = pool.acquire().await.expect("db");
++    open_action_link(&mut db, (ActionKind::Confirm, p.pick), token, now()).await.is_ok()
++}
++/// Drive a link POST and inspect only status and whether a new session cookie was returned.
++async fn link_post(app: &Router, path: &str, jar: &CookieJar, form: &str) -> (u16, bool) {
++    let req = request((&Method::POST, path), jar, form);
++    let response = app.clone().oneshot(req).await.expect("response");
++    let session = response.headers().get_all(header::SET_COOKIE).iter().any(|h| h.to_str().is_ok_and(|s| s.starts_with(&format!("{SESSION_COOKIE}=")) && !s.starts_with(&format!("{SESSION_COOKIE}=;"))));
++    (response.status().as_u16(), session)
++}
++/// SEC-055: other-pick code never reaches Verify nor consumes B's link, in either session mode.
++async fn wrong_link(pool: PgPool, signed: bool) {
++    let a = picked(&pool, false).await;
++    let b = second(&pool, &a).await;
++    if signed { shared(&pool, &a).await; }
++    let jar = if signed { a.jar.clone() } else { ensure_pre_session(CookieJar::new()).expect("pre") };
++    let verify = Verify::default();
++    let app = link_app(&pool, verify.clone());
++    let first = link(&pool, &a, false).await;
++    let other = link(&pool, &b, false).await;
++    assert_eq!(link_post(&app, &first, &jar, "").await.0, 200);
++    assert_eq!(verify.sends.load(Ordering::SeqCst), 1);
++    let (status, new_session) = link_post(&app, &other, &jar, &format!("&code={RIGHT}")).await;
++    let checks = verify.checks.load(Ordering::SeqCst);
++    assert_eq!((checks, status == 303, new_session, live_link(&pool, &b, &other).await), (0, false, false, true));
++}
++/// SEC-055: signed-out other-pick proof.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn p02_signed_out_wrong_pick(pool: PgPool) { wrong_link(pool, false).await; }
++/// SEC-027/055: shared-inbox other-pick link proof.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn p02_shared_link_wrong_pick(pool: PgPool) { wrong_link(pool, true).await; }
++/// SEC-026: the correct pick signs in once, a replay signs nobody in and never checks again.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn p02_correct_link_and_replay(pool: PgPool) {
++    let a = picked(&pool, false).await;
++    let verify = Verify::default();
++    let app = link_app(&pool, verify.clone());
++    let path = link(&pool, &a, false).await;
++    let jar = ensure_pre_session(CookieJar::new()).expect("pre");
++    assert_eq!(link_post(&app, &path, &jar, "").await.0, 200);
++    let body = format!("&code={RIGHT}");
++    assert_eq!(link_post(&app, &path, &jar, &body).await, (303, true));
++    assert!(!live_link(&pool, &a, &path).await);
++    let new = ensure_pre_session(CookieJar::new()).expect("pre");
++    assert!(!link_post(&app, &path, &new, &body).await.1);
++    assert_eq!(verify.checks.load(Ordering::SeqCst), 1);
++}
++/// SEC-055: a sixth try (including after resend) never reaches the provider.
++async fn exhausted(pool: PgPool, resend: bool) {
++    let a = picked(&pool, false).await;
++    let verify = Verify::default();
++    let app = link_app(&pool, verify.clone());
++    let path = link(&pool, &a, false).await;
++    let jar = ensure_pre_session(CookieJar::new()).expect("pre");
++    assert_eq!(link_post(&app, &path, &jar, "").await.0, 200);
++    for n in 0..5 {
++        if n == 3 && resend { link_post(&app, &path, &jar, "").await; }
++        assert_ne!(link_post(&app, &path, &jar, "&code=000000").await.0, 303);
++    }
++    let (status, session) = link_post(&app, &path, &jar, &format!("&code={RIGHT}")).await;
++    assert_eq!((verify.checks.load(Ordering::SeqCst), status == 303, session), (5, false, false));
++    assert!(live_link(&pool, &a, &path).await);
++}
++/// SEC-055: local five-try limit even with permissive provider.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn p02_link_five_tries(pool: PgPool) { exhausted(pool, false).await; }
++/// SEC-055: resending must not reset the live challenge's tries.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn p02_link_resend_five_tries(pool: PgPool) { exhausted(pool, true).await; }
++/// SEC-026: an expired link cannot check a code or start a session.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn p02_expired_link(pool: PgPool) {
++    let a = picked(&pool, false).await;
++    let verify = Verify::default();
++    let app = link_app(&pool, verify.clone());
++    let path = link(&pool, &a, true).await;
++    let jar = ensure_pre_session(CookieJar::new()).expect("pre");
++    let (status, session) = link_post(&app, &path, &jar, &format!("&code={RIGHT}")).await;
++    assert_ne!(status, 303);
++    assert!(!session);
++    assert_eq!(verify.checks.load(Ordering::SeqCst), 0);
++}
++/// SEC-055: a local challenge can expire even when its link remains live.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn p02_expired_challenge(pool: PgPool) {
++    let a = picked(&pool, false).await;
++    let verify = Verify::default();
++    let app = link_app(&pool, verify.clone());
++    let path = link(&pool, &a, false).await;
++    let jar = ensure_pre_session(CookieJar::new()).expect("pre");
++    assert_eq!(link_post(&app, &path, &jar, "").await.0, 200);
++    let changed = sqlx::query!(
++        r#"UPDATE portals.code_challenge SET sent_at = sent_at - INTERVAL '11 minutes' WHERE purpose = 'confirm_link' AND subject_id = $1 AND actor_id = $2"#,
++        a.pick,
++        a.owner,
++    )
++    .execute(&pool)
++    .await
++    .expect("age challenge");
++    assert_eq!(changed.rows_affected(), 1);
++    let (status, session) = link_post(&app, &path, &jar, &format!("&code={RIGHT}")).await;
++    assert_ne!(status, 303);
++    assert!(!session);
++    assert_eq!(verify.checks.load(Ordering::SeqCst), 0);
++    assert!(live_link(&pool, &a, &path).await);
++}
++
++/// SEC-055: local press cap survives a resend even if Verify would accept the next try.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn p02_press_five_tries_and_resend(pool: PgPool) {
++    let a = picked(&pool, false).await;
++    shared(&pool, &a).await;
++    let verify = Verify::default();
++    let c = coded_confirm(&pool, verify.clone());
++    let path = format!("{}/code", a.path());
++    assert_eq!(send(&c.app, (&Method::POST, &path), &a.jar, "").await.status, 200);
++    for n in 0..5 {
++        if n == 3 {
++            assert_eq!(send(&c.app, (&Method::POST, &path), &a.jar, "").await.status, 200);
++        }
++        let body = format!("{}&code=000000", press("pm_card_visa"));
++        send(&c.app, (&Method::POST, &a.path()), &a.jar, &body).await;
++    }
++    let body = format!("{}&code={RIGHT}", press("pm_card_visa"));
++    send(&c.app, (&Method::POST, &a.path()), &a.jar, &body).await;
++    assert_eq!(verify.sends.load(Ordering::SeqCst), 2);
++    assert_eq!(verify.checks.load(Ordering::SeqCst), 5);
++    assert_eq!(c.confirms(), 0);
++    assert!(!has_terms(&pool, &a).await);
++}
++
++/// SEC-055: a used local press challenge cannot reach Verify a second time.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn p02_press_replay(pool: PgPool) {
++    let a = picked(&pool, false).await;
++    shared(&pool, &a).await;
++    let verify = Verify::default();
++    let c = coded_confirm(&pool, verify.clone());
++    let path = format!("{}/code", a.path());
++    assert_eq!(send(&c.app, (&Method::POST, &path), &a.jar, "").await.status, 200);
++    let body = format!("{}&code={RIGHT}", press("pm_card_visa"));
++    send(&c.app, (&Method::POST, &a.path()), &a.jar, &body).await;
++    assert!(has_terms(&pool, &a).await);
++    assert_eq!(verify.checks.load(Ordering::SeqCst), 1);
++    let charged = c.confirms();
++    let replay = format!("{}&code={RIGHT}", press("pm_card_visa"));
++    send(&c.app, (&Method::POST, &a.path()), &a.jar, &replay).await;
++    assert_eq!(verify.checks.load(Ordering::SeqCst), 1);
++    assert_eq!(c.confirms(), charged);
++    let used: i64 = sqlx::query_scalar!(
++        r#"SELECT count(*) AS "count!" FROM portals.code_challenge WHERE purpose = 'confirm_press' AND subject_id = $1 AND actor_id = $2 AND used_at IS NOT NULL"#,
++        a.pick,
++        a.owner,
++    )
++    .fetch_one(&pool)
++    .await
++    .expect("consumed proof");
++    assert_eq!(used, 1);
++}
+diff --git a/docs/architecture.md b/docs/architecture.md
+index ea7aa9d..7178ecd 100644
+--- a/docs/architecture.md
++++ b/docs/architecture.md
+@@ -336,6 +336,8 @@ Moved verbatim to `docs/architecture/12-keeping-this-file-true.md` (the rules) `
+ - Worker effort (D-6060, D-6061, D-6101, D-6168 to D-6170, T904): `kit/runner.json` `effort_tasks` (default `[]`), read by `runner/__main__.py` `effort_tasks` like `smoke_ancestry_reuse` (`[]` unless a list of strings; not a `cycle.Config` field). `write_handoff` adds the task's `effort` only for a listed task on `attempts` 0 (a free requeue included) that is not a resync; an empty list adds no key. `backup-runner.yml` step 3 then sets the Agent tool's `effort` on that attempt's worker subagent (and its step 3d replacement) only; the session, reviewers and fix-round workers keep today's effort and `claude_args` is unchanged. `--after` reads the hand-off before `close_handoff`: when it carries `effort`, each `--after` row gains `effort_applied` from `--effort-applied` (a CLI level, else `unknown`); claim and `--renew` rows never do.
+ - Gate merge wait (D-500, D-6053, D-6061, T902, D-6298): the gate step `id: wait` of `.github/workflows/backup-runner.yml` keeps its cancelled (`run=false`) and non-success (run now) exits first in the shell, then each of at most 60 rounds (`sleep 15`, then "run anyway") reads the task's pull request number from the pulls list and `state`, `merged` and `mergeable_state` from `repos/{owner}/{repo}/pulls/{number}` (the list carries no `mergeable_state`), and asks `python3 -m runner.merge_wait` (`runner/merge_wait.py`, standard library, pure `decision`): merged or closed runs, an open pull request runs at once when `dirty` (a conflict) or `behind` main and waits on `unknown`, `blocked`, `clean`, `unstable` or anything else. A successful list with no pull request runs at once; a failed list or detail call, a non-numeric number, an empty field or a helper that fails or prints anything but `run` waits and retries (before D-6061 a failed call ran at once). Values reach the shell only through `env:` or `gh` output, double-quoted; the gate's `permissions` are unchanged. Tests: `tests/test_runner_merge_wait.py`.
+ 
++- Confirm code challenges (SEC-055, T936): migration 0224 adds actor-bound `confirm_press` and `confirm_link` purposes to `portals.code_challenge`; `server::action_links` consumes the latter through the narrow portals proof API in the same transaction as link use and session creation. Legacy purposes and role grants remain unchanged.
++
+ ## 13. Routes
+ 
+ Every HTTP route the `web` process serves or a queued task's goal says it will serve, one row per method and path (T284, D-1868, D-2269). `Wired` is `yes` for a route `server::build_router` serves on `main` today, and otherwise the ID of the queued task that wires it; that task marks its own row `yes` in the same pull request, and a task that serves a route not listed adds its row as `yes`. `app/server/tests/route_wiring.rs` (TD-SEC-41) compiles this table in and probes the router `build_router` builds with every optional part configured: a `yes` row must reach its route, a task row must not, and a malformed row, a duplicate row or a task ID not in `kit/tasks.json` fails with the row quoted, and a header other than `| Method | Path | Module | Wired |` or a missing separator fails with that line quoted. T285's runner check reads the same table at each task's close. `Module` is the crate that owns the handler or page. A path parameter is written `{name}`, as in the code. The test-control routes (`/__test/...`, compiled only with the `test-control` feature, SEC-035) are not app routes and are not listed. Routes whose path no constant or goal fixes yet (T133's signed inbound email, the owner pages of T304, T305 and T310, T309's help forms, and the public site pages no goal fixes a path for: home and how it works (T102), web chat (T103), services and "What we cover now" (T201), the Spanish pages including the Spanish data pages (T202, T221)) get their row from the task that wires them (D-2270). The site's legal pages (T221's goal: `/terms`, `/privacy`, `/sms-terms`, `/your-data`, `/business-data`) and T201's help page (`askhava.com/help`, D-289) and ROC page (`askhava.com/help/roc-complaint`, WEB-011) are listed, and so are T102's old directory paths (`/categories`, `/events`, WEB-012, D-3144). The T116 Stage 0.5 static set is not served by the `web` process and is not listed. The test checks only the rows listed: an axum router cannot list its routes, so a route served with no row passes, and the task that merges a route adds its row.
+diff --git a/migrations/0224_portals_confirm_challenge.sql b/migrations/0224_portals_confirm_challenge.sql
+new file mode 100644
+index 0000000..c3087c8
+--- /dev/null
++++ b/migrations/0224_portals_confirm_challenge.sql
+@@ -0,0 +1,10 @@
++-- SEC-055 (T936): bind Confirm challenges to the pick, person and purpose.
++-- Preserve legacy rows, indexes and column-level UPDATE grants.
++ALTER TABLE portals.code_challenge DROP CONSTRAINT code_challenge_purpose_check;
++ALTER TABLE portals.code_challenge ADD COLUMN actor_id uuid;
++ALTER TABLE portals.code_challenge ADD CONSTRAINT code_challenge_purpose_check CHECK (
++    (purpose IN ('homeowner_signin', 'data_copy', 'data_delete') AND actor_id IS NULL)
++    OR (purpose IN ('confirm_press', 'confirm_link') AND actor_id IS NOT NULL)
++);
++CREATE INDEX code_challenge_actor ON portals.code_challenge (purpose, subject_id, actor_id, id DESC)
++    WHERE actor_id IS NOT NULL;
+diff --git a/tests/integration/tests/confirm_terms.rs b/tests/integration/tests/confirm_terms.rs
+index 1f20290..d0abbf6 100644
+--- a/tests/integration/tests/confirm_terms.rs
++++ b/tests/integration/tests/confirm_terms.rs
+@@ -256,10 +256,10 @@ async fn td_sec_32_a_shared_inbox_needs_a_fresh_code_to_the_own_phone(pool: PgPo
+     assert_eq!(sent.expect("sent"), CodeSent::Sent);
+     let other = send_confirm_code(&codes, &pool, (IP, Uuid::new_v4(), pick), (at(1), 1000)).await;
+     assert_eq!(other.expect("no phone"), CodeSent::NoPhone);
+-    let check = |code| check_confirm_code(&codes, &pool, (IP, owner, biz), code, at(2));
++    let check = |code| check_confirm_code(&codes, &pool, (IP, owner, biz, pick), code, at(2));
+     assert_eq!(check("12").await.expect("form"), CodeCheck::Missing);
+     assert_eq!(check("000000").await.expect("wrong"), CodeCheck::Wrong);
+-    assert_eq!(check(CODE).await.expect("right"), CodeCheck::Right);
++    assert!(matches!(check(CODE).await.expect("right"), CodeCheck::Right(_)));
+     let tries: i64 = sqlx::query_scalar("SELECT count(*) FROM portals.code_try")
+         .fetch_one(&mut *db)
+         .await
+@@ -282,12 +282,12 @@ async fn td_sec_32_code_brute_force_hits_the_limits(pool: PgPool) {
+     let (biz, owner, _) = business(&mut db).await;
+     let calls = Calls::default();
+     let codes = codes(&calls, owner);
+-    let pick = Uuid::new_v4();
+-    for n in 0..5 {
++    let picks: [Uuid; 5] = std::array::from_fn(|_| Uuid::new_v4());
++    for (n, pick) in (0..5).zip(picks) {
+         let sent = send_confirm_code(&codes, &pool, (IP, owner, pick), (at(n), 1000)).await;
+         assert_eq!(sent.expect("send"), CodeSent::Sent);
+     }
+-    let sixth = send_confirm_code(&codes, &pool, (IP, owner, pick), (at(6), 1000)).await;
++    let sixth = send_confirm_code(&codes, &pool, (IP, owner, picks[0]), (at(6), 1000)).await;
+     assert_eq!(sixth.expect("send"), CodeSent::Limited);
+     assert_eq!(
+         calls.lock().expect("lock").0.len(),
+@@ -295,8 +295,9 @@ async fn td_sec_32_code_brute_force_hits_the_limits(pool: PgPool) {
+         "a refused send reaches no Verify"
+     );
+     let mut answers = Vec::new();
+-    for _ in 0..21 {
+-        let tried = check_confirm_code(&codes, &pool, (IP, owner, biz), "000000", at(7)).await;
++    for n in 0..21 {
++        let pick = picks[n / 5];
++        let tried = check_confirm_code(&codes, &pool, (IP, owner, biz, pick), "000000", at(7)).await;
+         answers.push(tried.expect("try"));
+     }
+     assert_eq!(answers[..5], [CodeCheck::Wrong; 5]);
+@@ -417,7 +418,7 @@ impl VerifyAdapter for DownVerify {
+         _: &str,
+         _: CodeChannel,
+     ) -> Result<String, AdapterError> {
+-        Err(AdapterError::NotSent)
++        Ok("VEfake".to_owned())
+     }
+     async fn check_code(&self, _: &str, _: &str) -> Result<bool, AdapterError> {
+         let mut n = self.0.lock().expect("lock");
+@@ -441,8 +442,11 @@ async fn sec_027_a_network_failure_is_not_an_ended_code(pool: PgPool) {
+     let (biz, owner, _) = business(&mut db).await;
+     let key = SecretString::from("fake-key".to_owned());
+     let codes = ConfirmCodes::new(DownVerify(Mutex::new(0)), FakeCodeTo(owner), key);
++    let pick = Uuid::new_v4();
++    let sent = send_confirm_code(&codes, &pool, (IP, owner, pick), (at(0), 1000)).await;
++    assert_eq!(sent.expect("send"), CodeSent::Sent);
+     for _ in 0..2 {
+-        let tried = check_confirm_code(&codes, &pool, (IP, owner, biz), CODE, at(1)).await;
++        let tried = check_confirm_code(&codes, &pool, (IP, owner, biz, pick), CODE, at(1)).await;
+         assert_eq!(tried.expect("try"), CodeCheck::Unchecked);
+     }
+     assert_ne!(CodeCheck::Unchecked.error(), CodeCheck::Ended.error());
+diff --git a/tests/integration/tests/link_code_email.rs b/tests/integration/tests/link_code_email.rs
+index a98ffa0..9469a50 100644
+--- a/tests/integration/tests/link_code_email.rs
++++ b/tests/integration/tests/link_code_email.rs
+@@ -167,10 +167,10 @@ async fn td_biz_25_the_emailed_code_checks_and_a_wrong_one_does_not(pool: PgPool
+     let to = (IP, w.email, Uuid::new_v4());
+     let sent = send_link_code(&w.codes, &pool, to, (at(1), THRESHOLD)).await;
+     assert_eq!(sent.expect("send"), CodeSent::Emailed);
+-    let check = |code| check_link_code(&w.codes, &pool, (IP, w.email, w.business), code, at(2));
++    let check = |code| check_link_code(&w.codes, &pool, (IP, w.email, w.business, to.2), code, at(2));
+     assert_eq!(check("12").await.expect("form"), CodeCheck::Missing);
+     assert_eq!(check("000000").await.expect("wrong"), CodeCheck::Wrong);
+-    assert_eq!(check(CODE).await.expect("right"), CodeCheck::Right);
++    assert!(matches!(check(CODE).await.expect("right"), CodeCheck::Right(_)));
+     assert_eq!(w.checked(), [EMAIL.to_owned(), EMAIL.to_owned()]);
+ }
+ 
+@@ -186,9 +186,9 @@ async fn sec_027_a_shared_inbox_gets_no_email_code(pool: PgPool) {
+     let got = send_link_code(&w.codes, &pool, (IP, w.email, pick), (at(1), THRESHOLD)).await;
+     assert_eq!(got.expect("send"), CodeSent::NoPhone);
+     assert!(w.sent().is_empty(), "nothing sent to a shared inbox");
+-    let who = (IP, w.email, w.business);
++    let who = (IP, w.email, w.business, pick);
+     let check = check_link_code(&w.codes, &pool, who, CODE, at(2)).await;
+-    assert_eq!(check.expect("check"), CodeCheck::Ended);
++    assert_eq!(check.expect("check"), CodeCheck::Wrong);
+     assert!(w.checked().is_empty(), "Verify not asked");
+     let text = send_link_code(&w.codes, &pool, (IP, w.phone, pick), (at(3), THRESHOLD)).await;
+     assert_eq!(text.expect("text"), CodeSent::Sent);
+@@ -222,9 +222,9 @@ async fn td_biz_25_a_phone_gets_the_text_as_the_press_path_does(pool: PgPool) {
+     assert_eq!(press.expect("press"), CodeSent::Sent);
+     let text = (PHONE.to_owned(), CodeChannel::Sms);
+     assert_eq!(w.sent(), [text.clone(), text]);
+-    let who = (IP, w.phone, w.business);
++    let who = (IP, w.phone, w.business, pick);
+     let check = check_link_code(&w.codes, &pool, who, CODE, at(3)).await;
+-    assert_eq!(check.expect("check"), CodeCheck::Right);
++    assert!(matches!(check.expect("check"), CodeCheck::Right(_)));
+     assert_eq!(w.checked(), [PHONE.to_owned()]);
+ }
+ 
+@@ -249,9 +249,14 @@ async fn sec_014_the_send_limit_refuses_an_email_as_a_text(pool: PgPool) {
+ #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+ async fn sec_020_the_try_limit_refuses_an_email_code_as_a_text(pool: PgPool) {
+     let w = world();
+-    let who = (IP, w.email, w.business);
++    let picks: [Uuid; 5] = std::array::from_fn(|_| Uuid::new_v4());
++    for pick in picks {
++        let sent = send_link_code(&w.codes, &pool, (IP, w.email, pick), (at(1), THRESHOLD)).await;
++        assert_eq!(sent.expect("send"), CodeSent::Emailed);
++    }
+     let mut answers = Vec::new();
+-    for _ in 0..21 {
++    for n in 0..21 {
++        let who = (IP, w.email, w.business, picks[n / 5]);
+         let tried = check_link_code(&w.codes, &pool, who, "000000", at(7)).await;
+         answers.push(tried.expect("try"));
+     }

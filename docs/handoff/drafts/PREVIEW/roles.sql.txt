@@ -1,0 +1,3 @@
+CREATE ROLE askhava_app NOLOGIN;
+CREATE ROLE askhava_migrator NOLOGIN;
+GRANT askhava_app, askhava_migrator TO askhava_ci;

@@ -1,0 +1,3 @@
+TESTS-13 checked on main 1e35ea50: `npx tsc --noEmit` passes with all six files in place. Not run here (the e2e journeys need the keyed binary and run in CI).
+T850 keyed.ts and j2.ts: the task's own seed-option change (clock-aware seed options, old defaults kept).
+T222 j1_full.spec.ts, j1_full.ts and T851 j2_full.spec.ts, j2_full.ts: the new journeys. eslint reports 30 errors in j1_full.ts and j2_full.ts (11 no-unused-vars, 19 restrict-template-expressions on `string | undefined` in template literals). They are mechanical; the worker fixes them without changing what a step checks.

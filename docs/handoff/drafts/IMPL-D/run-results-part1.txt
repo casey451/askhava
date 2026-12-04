@@ -1,0 +1,14 @@
+IMPL-D part 1 run by the overseer (Dec 2 2026, about 03:30Z to 03:50Z), local PostgreSQL 16, cargo -j 2, --test-threads=2.
+Base, as ChatGPT was given it: main 59907eb + T862's reviewed branch (claude/task/T862-conversation-email) + the IMPL drafts of T746, T932 (with T932-overseer-fixes), T956, T850, T955. At claim, rebase onto the real dependency code.
+All three patches apply cleanly to that base except the docs/decisions.md and NOTES.md append hunks (re-anchor at the end; use your own reserved decision number).
+Python: tests/contract 212 passed, 11 skipped (T964's test_stripe_post_intent_fault.py included).
+T936: askhava-server --test confirm_code_pick_binding 11 passed; --test action_links_route 35 passed; askhava-integration --test confirm_terms 9 passed; --test link_code_email 7 passed. Migration 0224 applied by sqlx::test.
+T933: askhava-integration --test line_close_generation 12 passed.
+Unit (lib): askhava-calls 22, askhava-jobs 18, askhava-portals 160 passed.
+clippy -D warnings: clean on askhava-calls, -jobs, -portals, -server (lib, bins, the two server tests) and the three integration tests.
+cargo fmt --all --check: diffs in confirm_code_pick_binding.rs, confirm_terms.rs, line_close_generation.rs, link_code_email.rs and action_links.rs; run cargo fmt.
+
+Found in the base while verifying (T746's IMPL-C draft, not part 1):
+1. app/server/src/lib.rs declares `mod job_answers;` (private), but action_links.rs and job_page_route.rs call `crate::job_answers::pairs`. The 28 integration tests that compile lib.rs by #[path] with `use server::*` (for example pick_moved_text) then fail to compile ("cannot find job_answers in the crate root"). Fix: `pub mod job_answers;`, as business_signin is. With that change every integration test passes clippy -D warnings.
+2. clippy too_many_lines on app/server/tests/job_answers_shown.rs `carded` (59 of 50 lines, from the TESTS-6 draft): split the helper without changing an assertion.
+3. clippy result_unit_err on portals confirm_pay.rs `bank_answer_pairs` (already noted in IMPL-C).

@@ -16,7 +16,9 @@ use serde::de::DeserializeOwned;
 use sha2::Sha256;
 use thiserror::Error;
 
-use crate::config::TwilioConfig;
+use askhava_core::api::{Environment, TEST_CONTROL_COMPILED};
+
+use crate::config::{AdapterMode, TwilioConfig};
 use crate::sms::TwilioSms;
 use crate::verify::TwilioVerify;
 use crate::voice::TwilioVoice;
@@ -150,6 +152,8 @@ struct TwilioErrorBody {
 #[derive(Debug, Clone)]
 pub(crate) struct TwilioHttp {
     client: reqwest::Client,
+    pub(crate) mode: AdapterMode,
+    environment: Environment,
     pub(crate) api_base: Arc<str>,
     pub(crate) verify_base: Arc<str>,
     pub(crate) account_sid: Arc<str>,
@@ -161,6 +165,8 @@ impl TwilioHttp {
     pub(crate) fn new(config: &TwilioConfig) -> Result<Self, AdapterError> {
         Ok(Self {
             client: vendor_client()?,
+            mode: config.mode(),
+            environment: config.environment(),
             api_base: config.api_base().into(),
             verify_base: config.verify_base().into(),
             account_sid: config.account_sid().into(),
@@ -234,6 +240,35 @@ impl TwilioHttp {
         twilio_answer(exchange(request).await?)
     }
 
+    /// INT-044, SEC-041 (T915): whether the stand-in media read may run: a build with
+    /// `core::test_control`, a Dev or Ci environment and the stand-in at a literal loopback base.
+    pub(crate) fn stand_in_fetch_allowed(&self) -> bool {
+        stand_in_fetch_gate(TEST_CONTROL_COMPILED, self.environment, &self.api_base)
+    }
+
+    /// SEC-041 (T915): GETs one picture's bytes from this account's root with Basic auth through
+    /// the no-redirect, no-proxy client, read up to `policy`'s cap within its timeout. The caller
+    /// checked both SIDs; the host of the media URL Twilio sent is never contacted.
+    pub(crate) async fn get_media(
+        &self,
+        message: &str,
+        media: &str,
+        policy: &FetchPolicy,
+    ) -> Result<Vec<u8>, FetchError> {
+        let url = format!("{}/Messages/{message}/Media/{media}", self.account_url());
+        let request = self
+            .client
+            .get(url)
+            .basic_auth(&*self.account_sid, Some(self.auth_token.expose_secret()));
+        let read = async {
+            let response = request.send().await.map_err(|error| fetch_error(&error))?;
+            read_capped(policy, response).await
+        };
+        tokio::time::timeout(policy.timeout, read)
+            .await
+            .map_err(|_| FetchError::TimedOut)?
+    }
+
     /// A list's `next_page_uri` as a URL on the same host: it must be a path under this
     /// account's root with no `..`, `\`, `#`, `@` or whitespace, else `Decode` (SEC-032).
     pub(crate) fn page_url(&self, uri: &str) -> Result<String, AdapterError> {
@@ -244,6 +279,25 @@ impl TwilioHttp {
         }
         Ok(format!("{}{uri}", self.api_base))
     }
+}
+
+/// SEC-041 (T915): the stand-in media gate, all of: `compiled` (`core::test_control` built in),
+/// Dev or Ci, and `base` exactly `http://127.0.0.1[:port]/twilio` in canonical form, with no
+/// credentials, query or fragment, so no other host, encoding or path can pass.
+fn stand_in_fetch_gate(compiled: bool, environment: Environment, base: &str) -> bool {
+    let local_env = matches!(environment, Environment::Dev | Environment::Ci);
+    let Ok(url) = reqwest::Url::parse(base) else {
+        return false;
+    };
+    let loopback = url.scheme() == "http"
+        && url.host_str() == Some("127.0.0.1")
+        && url.path() == "/twilio"
+        && url.username().is_empty()
+        && url.password().is_none()
+        && url.query().is_none()
+        && url.fragment().is_none()
+        && url.as_str() == base;
+    compiled && local_env && loopback
 }
 
 /// A Twilio answer: the parsed body on success, else `Vendor` with Twilio's error code.
@@ -636,4 +690,44 @@ fn is_public_v6(ip: Ipv6Addr) -> bool {
     first & 0xe000 == 0x2000
         && first != 0x2002
         && !(first == 0x2001 && (second == 0 || second == 0x0db8))
+}
+
+/// SEC-041 (T915): the stand-in media gate needs every part; Test and Live, a missing build
+/// feature and any base but the literal loopback `/twilio` root shut it.
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stand_in_fetch_gate_needs_every_part() {
+        let good = "http://127.0.0.1:4010/twilio";
+        assert!(stand_in_fetch_gate(true, Environment::Ci, good));
+        assert!(stand_in_fetch_gate(
+            true,
+            Environment::Dev,
+            "http://127.0.0.1/twilio"
+        ));
+        assert!(!stand_in_fetch_gate(false, Environment::Ci, good));
+        assert!(!stand_in_fetch_gate(true, Environment::Test, good));
+        assert!(!stand_in_fetch_gate(true, Environment::Live, good));
+        let bad = [
+            "https://127.0.0.1:4010/twilio",
+            "http://localhost:4010/twilio",
+            "http://127.0.0.2:4010/twilio",
+            "http://0x7f.0.0.1:4010/twilio",
+            "http://[::1]:4010/twilio",
+            "http://u:p@127.0.0.1:4010/twilio",
+            "http://127.0.0.1:4010/twilio?x=1",
+            "http://127.0.0.1:4010/twilio#f",
+            "http://127.0.0.1:4010/twilio/",
+            "http://127.0.0.1:4010/stripe",
+            "http://127.0.0.1:4010/a/../twilio",
+            "http://127.0.0.1:80/twilio",
+            "https://api.twilio.com",
+            "not a url",
+        ];
+        for base in bad {
+            assert!(!stand_in_fetch_gate(true, Environment::Ci, base), "{base}");
+        }
+    }
 }

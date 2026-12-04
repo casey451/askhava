@@ -15,7 +15,9 @@
 //! line's first name and street, but only on an A-attested call, and is connected only when it
 //! confirms (CALL-005, D-026); lines open only at the release of a paid or $0 pick, so that
 //! business is the paid one (D-1686). [`answer_call`] reads the caller, the lines and, for a
-//! read-back, the vault.
+//! read-back, the vault. T932 (D-6295, D-6343): `route_rule` is the same rule with a
+//! PIN-required flag for a call already asked for a PIN (no single-own-line shortcut; missing
+//! digits are a counted wrong try with no read-back); [`route_with`] is it with the flag off.
 //!
 //! T080 (CALL-013, CALL-023, D-485, D-1704): every PIN prompt is spoken words in a `Gather` that
 //! waits [`PinWait`] (the `ASKHAVA_PIN_WAIT_SECONDS` setting, at least and by default 10 seconds)
@@ -167,18 +169,34 @@ pub fn route_with(
     turn: CallTurn,
     pin_of: impl Fn(&RoutedLine) -> Option<JobPin>,
 ) -> Step {
+    route_rule(party, lines, (turn, false), pin_of)
+}
+
+/// [`route_with`] for a turn that may already have been asked for a PIN (CALL-003, CALL-004,
+/// CALL-005, CALL-025; D-6295, D-6343). `required` is true for a signed Try callback (`try_no >=
+/// 1`): the call was asked for a PIN, so the single-own-line shortcut never applies, only the line
+/// whose PIN matches connects, and missing digits are a counted wrong try that never reads back.
+pub(crate) fn route_rule(
+    party: Party,
+    lines: &[RoutedLine],
+    (turn, required): (CallTurn, bool),
+    pin_of: impl Fn(&RoutedLine) -> Option<JobPin>,
+) -> Step {
     let mine = own_lines(party, lines);
-    if let [only] = mine.as_slice() {
+    if let ([only], false) = (mine.as_slice(), required) {
         return Step::Connect(only.line);
     }
     if turn.tries_today >= TRIES_PER_DAY {
         return Step::Refuse;
     }
-    let Some(pin) = turn.entered else {
+    if turn.entered.is_none() && !required {
         return Step::AskPin;
-    };
+    }
     let reach = if mine.is_empty() { lines } else { &mine };
-    let hits: Vec<_> = reach.iter().filter(|l| pin_of(l) == Some(pin)).collect();
+    let hits: Vec<_> = reach
+        .iter()
+        .filter(|l| turn.entered.is_some() && pin_of(l) == turn.entered)
+        .collect();
     if let [hit] = hits.as_slice() {
         return Step::Connect(hit.line);
     }
@@ -189,7 +207,7 @@ pub fn route_with(
     if call >= TRIES_PER_CALL || day >= TRIES_PER_DAY {
         return Step::HangUp;
     }
-    let paid = matches!(party, Party::Business(_))
+    let paid = (matches!(party, Party::Business(_)) && turn.entered.is_some())
         .then(|| mine.last())
         .flatten();
     match paid {
@@ -387,13 +405,7 @@ pub(crate) async fn answer_for(
     match route_with(party, &lines, turn, pin_of) {
         Step::HangUp => {
             if alert {
-                let subject = lines.first().map(|l| ("calls.number_pool", l.line));
-                let alert = NewAlert {
-                    kind: PIN_ALERT,
-                    severity: Severity::High,
-                    subject,
-                };
-                raise_alert(db, &alert).await.map_err(|_| CallsError::Ops)?;
+                pin_alert(db, lines.first().map(|l| l.line)).await?;
             }
             Ok(Answer::Step(Step::HangUp))
         }
@@ -407,6 +419,21 @@ pub(crate) async fn answer_for(
         }
         step => Ok(Answer::Step(step)),
     }
+}
+
+/// Raises the High [`PIN_ALERT`] for a call hung up for too many tries, on the number's first open
+/// line `first` when there is one (CALL-025).
+pub(crate) async fn pin_alert(
+    db: &mut PgConnection,
+    first: Option<Uuid>,
+) -> Result<(), CallsError> {
+    let alert = NewAlert {
+        kind: PIN_ALERT,
+        severity: Severity::High,
+        subject: first.map(|line| ("calls.number_pool", line)),
+    };
+    raise_alert(db, &alert).await.map_err(|_| CallsError::Ops)?;
+    Ok(())
 }
 
 /// The caller's party: a linked business phone first, then a vault homeowner, else unlinked.

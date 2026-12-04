@@ -468,3 +468,182 @@ def test_invalid_content_length_is_400(base: str, length: str) -> None:
     resp = conn.getresponse()
     assert resp.status == 400 and "ValueError" in json.loads(resp.read())["error"]
     conn.close()
+
+
+# T915 (INT-044, SEC-041): synthetic MMS contract; fake data only.
+@pytest.fixture()
+def picture_server() -> Iterator[tuple[str, server.StandIns]]:
+    """Expose the real HTTP fixture and its state for atomicity assertions."""
+    state = server.StandIns()
+    srv = server.serve(state=state)
+    try:
+        yield f"http://127.0.0.1:{srv.server_address[1]}", state
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def picture_payload(**changes: Any) -> dict[str, Any]:
+    """Return a signed-webhook request containing only synthetic data."""
+    return {"from": HOMEOWNER, "to": OURS, "body": "fixture", "media": ["image/png"],
+            "url": "https://example.com/sms", "picture_fixture": True, **changes}
+
+
+def picture_in(base: str, **changes: Any) -> dict[str, Any]:
+    """Request the new explicit fixture mode through the HTTP control."""
+    status, reply, _ = call(base, "POST", "/_stand_in/twilio/inbound", body=picture_payload(**changes),
+                            host="attacker.example")
+    assert status == 200
+    return reply
+
+
+def png_rows(raw: bytes) -> bytes:
+    """Validate every chunk CRC and the complete non-interlaced RGB scanline stream."""
+    import struct
+    import zlib
+
+    assert raw[:8] == b"\x89PNG\r\n\x1a\n"
+    pos, kinds, data = 8, [], bytearray()
+    while pos < len(raw):
+        assert pos + 12 <= len(raw)
+        size = struct.unpack_from(">I", raw, pos)[0]
+        end = pos + 12 + size
+        assert end <= len(raw)
+        kind, chunk = raw[pos + 4:pos + 8], raw[pos + 8:end - 4]
+        assert zlib.crc32(kind + chunk) & 0xffffffff == struct.unpack_from(">I", raw, end - 4)[0]
+        kinds.append(kind)
+        if kind == b"IHDR":
+            assert struct.unpack(">IIBBBBB", chunk) == (640, 480, 8, 2, 0, 0, 0)
+        elif kind == b"IDAT":
+            data.extend(chunk)
+        elif kind == b"IEND":
+            assert not chunk and end == len(raw)
+        pos = end
+    assert kinds[0] == b"IHDR" and kinds[-1] == b"IEND"
+    assert kinds.count(b"IHDR") == kinds.count(b"IEND") == 1 and b"IDAT" in kinds
+    decoder = zlib.decompressobj()
+    rows = decoder.decompress(data) + decoder.flush()
+    assert decoder.eof and not decoder.unused_data
+    assert len(rows) == 480 * (1 + 640 * 3)
+    assert all(rows[n] <= 4 for n in range(0, len(rows), 1921))
+    return rows
+
+
+def picture_path(params: dict[str, str], n: int) -> str:
+    """Validate exact canonical IDs before mapping to the local authenticated API."""
+    import re
+
+    sid = params["MessageSid"]
+    assert re.fullmatch(r"MM[0-9a-fA-F]{32}", sid)
+    assert params["AccountSid"] == AC
+    prefix = f"https://api.twilio.com/2010-04-01/Accounts/{AC}/Messages/{sid}/Media/"
+    url = params[f"MediaUrl{n}"]
+    assert url.startswith(prefix) and re.fullmatch(r"ME[0-9a-fA-F]{32}", url[len(prefix):])
+    assert params[f"MediaContentType{n}"] == "image/png"
+    return "/twilio" + url.removeprefix("https://api.twilio.com")
+
+
+def test_t915_opt_in_png_signed(base: str) -> None:
+    """The final canonical params are signed; actual PNG bytes are deterministic."""
+    reply = picture_in(base)
+    params = reply["params"]
+    assert params["NumMedia"] == "1"
+    path = picture_path(params, 0)
+    assert twilio.validate_signature("fake-auth-token", picture_payload()["url"], params, reply["signature"])
+    for field in ("MediaUrl0", "MediaContentType0", "NumMedia", "Body"):
+        changed = {**params, field: params[field] + "x"}
+        assert not twilio.validate_signature("fake-auth-token", picture_payload()["url"], changed, reply["signature"])
+    status, raw, headers = tw(base, "GET", path)
+    assert status == 200 and headers["content-type"] == "image/png"
+    png_rows(raw)
+    again = picture_path(picture_in(base, body="different")["params"], 0)
+    assert again != path and tw(base, "GET", again)[:2] == (200, raw)
+
+
+def test_t915_opt_in_multi_and_auth(base: str) -> None:
+    """Unique media, local metadata and auth; deletion affects only the selected image."""
+    params = picture_in(base, media=["image/png", "image/png"])["params"]
+    assert params["NumMedia"] == "2"
+    paths = [picture_path(params, n) for n in range(2)]
+    assert paths[0] != paths[1]
+    for path in paths:
+        png_rows(tw(base, "GET", path)[1])
+        status, meta, _ = tw(base, "GET", path + ".json")
+        assert status == 200 and meta["content_type"] == "image/png"
+        assert meta["parent_sid"] == params["MessageSid"] and path.endswith(meta["sid"])
+        assert meta["uri"] == path.removeprefix("/twilio") + ".json"
+        for suffix in ("", ".json"):
+            assert call(base, "GET", path + suffix)[0] == 401
+            assert call(base, "GET", path + suffix, authorization=LOB_AUTH)[0] == 401
+        assert call(base, "DELETE", path + ".json")[0] == 401
+    assert tw(base, "DELETE", paths[0] + ".json")[0] == 204
+    assert tw(base, "GET", paths[0])[0] == tw(base, "GET", paths[0] + ".json")[0] == 404
+    assert tw(base, "GET", paths[1])[0] == 200
+
+
+def picture_state(state: server.StandIns) -> Any:
+    """Snapshot all mutable inbound, media and provider opt-out state."""
+    from copy import deepcopy
+
+    t = state.twilio
+    with state.lock:
+        return deepcopy((t.received, t.inbound, t.media, t.media_types, t.media_count,
+                         t.messages, t.replies, t.opted_out))
+
+
+@pytest.mark.parametrize("changes", [
+    {"picture_fixture": "true"}, {"picture_fixture": 1}, {"picture_fixture": None},
+    {"media": None}, {"media": []}, {"media": "image/png"}, {"media": {}},
+    {"media": ["image/jpeg"]}, {"media": ["image/png", "image/jpeg"]}, {"media": [None]},
+])
+@pytest.mark.parametrize("word", ["STOP", "START"])
+def test_t915_malformed_no_mutation(picture_server: tuple[str, server.StandIns], changes: dict[str, Any], word: str) -> None:
+    """Malformed opt-in is atomic even for opt-out/opt-in keywords."""
+    base, state = picture_server
+    if word == "START":
+        text_in(base, "STOP")
+    before = picture_state(state)
+    status, _, _ = call(base, "POST", "/_stand_in/twilio/inbound", body=picture_payload(body=word, **changes))
+    assert status == 400
+    assert picture_state(state) == before
+
+
+def test_t915_missing_media_no_mutation(picture_server: tuple[str, server.StandIns]) -> None:
+    """An explicit opt-in without a media field cannot create an inbound message."""
+    base, state = picture_server
+    payload = picture_payload(body="STOP")
+    del payload["media"]
+    before = picture_state(state)
+    assert call(base, "POST", "/_stand_in/twilio/inbound", body=payload)[0] == 400
+    assert picture_state(state) == before
+
+
+@pytest.mark.parametrize("media", [None, ["image/jpeg"], ["image/png"]])
+def test_t915_explicit_false_keeps_legacy(media: list[str] | None) -> None:
+    """On fresh servers, omitted and false have identical legacy fields and bytes."""
+    results = []
+    for explicit in (False, True):
+        srv = server.serve()
+        base = f"http://127.0.0.1:{srv.server_address[1]}"
+        try:
+            payload = picture_payload(media=media, body="STOP")
+            if explicit:
+                payload["picture_fixture"] = False
+            else:
+                del payload["picture_fixture"]
+            status, reply, _ = call(base, "POST", "/_stand_in/twilio/inbound", body=payload)
+            assert status == 200
+            params = reply["params"]
+            assert twilio.validate_signature("fake-auth-token", payload["url"], params, reply["signature"])
+            assert params["OptOutType"] == "STOP"
+            if media:
+                assert params["MediaUrl0"].startswith(base + "/twilio/")
+                path = params["MediaUrl0"].removeprefix(base)
+                assert tw(base, "GET", path)[:2] == (200, b"fake-image-bytes")
+                params = {**params, "MediaUrl0": path}
+            results.append(params)
+            assert text_in(base, "START")["params"]["OptOutType"] == "START"
+        finally:
+            srv.shutdown()
+            srv.server_close()
+    assert results[0] == results[1]

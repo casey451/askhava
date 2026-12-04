@@ -1,0 +1,46 @@
+# IMPL-U2 — T858 rebase and T875 partial implementation
+
+**Disposition: uncompiled candidate patches; T875 is blocked on T859's secret-bearing dispatch entry and missing ahead-written material. Do not claim either task complete or merge on this evidence.**
+
+## Apply order
+
+Against the exact `repo/` in IMPL-U2 (in-progress T874):
+
+```sh
+git apply --check T858.patch
+git apply T858.patch
+git apply --check T875.patch
+git apply T875.patch
+```
+
+Recheck against the final landed T874/T858 revisions. These are sequential patches, not two independent patches against main.
+
+## T858
+
+- Rebased PREREVIEW-C's T858 patch; two rejected hunks resolved against current `order_dispatch.rs` and `NOTES.md`. The shared question walker now calls its sink for BankTurn::Ask, Safety and Done; kept T873's actual `hold_911` and `hold_911_for_page` implementations. Reused `hold_911_for_page(tx, (session, conversation), msg, kind)`, not nonexistent `service::bank_hold_for_page`.
+- Adapted T873 page timing calls to `(session, conversation), msg` and `(trade, settings)` and actual `PageAnswered { replies, read, ... }`; adapted both dispatcher and replay to `screen_for_page`'s `PageScreened` result and four-argument signature. T874's real `ask_last_question_for_page(db, session, request, spanish_on)` and `stop_if_under_18_for_page(db, session, msg, conversation, spanish_on)` already match; no changes to their public signatures.
+- Authenticated page dispatch locks homeowner before conversation, matching T874's age and last-question lock order. Extracted crate-internal `lock_page_turn` and kept warning prefix in `finish` for downstream use. The page address question check is tied to exact request marker timestamps rather than any request of the contact. Existing consent and recipient checks remain. Recheck session-lock interactions under concurrent code verification / purge / retry.
+- Retains prior draft's ZIP one-reask preservation, blank photo/design handling, durable per-message marker, transactional retry, age stop/forget, late rollback fixture, and all test assertions from the supplied PREREVIEW-C patch. No additional test changes in this rebase. T864's ZIP test changes are precisely D-6434's import and three expected vectors.
+- D-6440 setup corrections inherited from the supplied draft: the timing fixture uses `check_code_replay` for coverage-dependent cases (29–31) and verifies initial ZIP; remaining cases retain legacy check_code where appropriate. Night fixtures open at their scenario's clock. Existing assertion semantics, including failure/retry controls, retained. The original TESTS-5/TESTS-8 and historical run results are not present, so cannot independently compare the earlier setup edits to those original files or certify the historical test count. No setup substitutions made in this rebase.
+- Expected test binaries: `web_chat_order_steps`, `web_timing_safety`, `web_dispatch_zip` (golden regular/urgent/emergency/night, hold lead, age and exact retry, late rollback, photo/ZIP markers, consent rejection). PREREVIEW-C added further adversarial coverage; no pass claims.
+- Prior draft's open scope: T859 owns photo upload/show/confirmation; concept-on generation and revision path not established by T858. Served HTTP conversion remains downstream: the supplied site does not call `web_dispatch` directly. In-process proof is not served E2E proof.
+
+## T875 — partial, tests first
+
+The supplied archive does not contain `docs/handoff/drafts/IMPL-M/T875.partial.patch.txt`, `NOTES-T875.md.txt`, `docs/handoff/drafts/T875.md`, or `TESTS-8/web_card_address_list.rs.txt`. Wrote a replacement test draft first, using the actual T874 integration fixture shape and prompt acceptance; then implemented code. This is not a substitute for comparing and preserving every original ahead-written assertion when the missing test arrives.
+
+- `show_built_card_for_page` builds and commits the regular card revision without `Shown::Texted`; checks exact session/contact, job membership, consent and hold. `show_card_step_for_page` uses T865's existing page refusal sink and shared card inputs, skips emergency cards, and returns built/replies/skipped. Requires stored address at step boundary; T860 owns render, timer and EDIT/SEND. Low-level build API expects trusted prepared CardIn, not browser input. No new SQL or migrations.
+- `answer_name_address_for_page`: authenticates and locks the exact request, verifies its open address question, uses T873's screen and T874's age stop/forget. SAFE re-asks with T874's existing marker; first miss shares `take_and_reask` with the SMS path; Stored returns outcome without card display. Text still calls `show_card_step` immediately on Stored. Held replies use T858 warning prefix. T860 must route raw address after command checks; not wired to actual served browser here.
+- LIST/LISTA branch runs after safety and age, before question parsing. None: existing language choice, `web_list_none`, read-only re-show of open question (or warning + no next question while held). Several: existing `quote_list_which`. Both template keys added with required `{brand_short}:` prefix and Spanish `draft: true`; `NOT_UPDATE_TEXTS` grows from 47 to 49, no other changes there.
+- **PLAN GAP: `app/intake/src/web_dispatch.rs:34` and `app/intake/src/replies.rs:775` — T859's secret-bearing page dispatch entry absent; existing `quote_link` needs actual ID secret. D-6458 forbids changing callers/signature to bypass the prerequisite, using session token/raw job ID, or minting a substitute key. The single quoted job currently returns `IntakeError::Quotes`, intentionally fails closed. `list_one_private_link` asserts the desired real link and is expected not to pass until the gap is resolved. The link template exists but is not issued yet. The one-job hold/error case needs warning-first delivery through T859; do not claim complete LIST coverage.**
+- Expected tests: `web_card_address_list` six tests (raw safety/SAFE/first miss/stored, under-13 purge, card revision, no-quotes/hold, one quote, several quotes), plus `td_txt_25` and existing text/web tests. Reconstructed fixtures and assertions are unrun. One-job test is an explicit unresolved acceptance test, not weakened to expect error.
+- T875 owned paths 7/7, raw 559 changed lines (including 317 new test lines) before formatting; over 500 by 59 without the original ahead-written draft's D-6239 exemption. PLAN GAP: `tests/integration/tests/web_card_address_list.rs:1` — recover original ahead-written test and apply D-6239/D-6433 comparison or obtain ruling on replacement test budget; do not remove acceptance vectors for budget. T858 inherited exemption cannot be calculated precisely without omitted originals. Both tasks' physical function lengths and formatted line budgets remain unverified.
+- PLAN GAP: `docs/decisions.md` omitted; do not create a truncated replacement or invent decision IDs. Owner should append actual allocated decisions to full main: T858 reuses landed page contracts and exact-request/lock ordering; T875 shares raw vault take/re-ask, commits card before render, excludes both templates from updates, and waits for T859 secret-bearing route before issuing one-job links. Spanish copy still needs native-speaker review and copy panel/cold read. Omitted `kit/tasks.json` prevents authoritative runner plan validation.
+
+## Actual verification
+
+- Applied both patches sequentially on a fresh worktree of the exact extracted IMPL-U2 snapshot: `git apply --check`, `git apply`, `git apply --reverse --check` each PASS. `git diff --check` PASS. `python3 scripts/check_code_docs.py` returned 0 problems after each patch. These are mechanical/static checks only.
+- Parsed both changed template JSONs; exact two keys present in both, Spanish draft flags true, 49 actual NOT_UPDATE_TEXTS entries match the declared length. TD-TXT-25 itself NOT RUN.
+- No new application SQL query macros or runtime SQL. New test fixture SQL is limited to integration tests, including existing metadata-backed fixture queries copied from T874.
+- Cargo, rustc, rustfmt and psql not available in this environment. **NOT RUN:** Rust compilation, tests, `cargo fmt --check`, clippy `-D warnings`, PostgreSQL 16, smoke, prehandin, Ally, review rounds and all runtime/privacy/concurrency verification. No claim the patches build. Several inherited long/unformatted functions and lines need rustfmt and actual function-length gate checks; repair before hand-in.
+- Next: rebase on actual T874 landed SHA; run T858 test binaries and full gates, resolve any compile/runtime issues without weakening assertions. Retrieve T875 original draft/tests; compare assertions and use actual T859 secret-bearing entry under D-6458, then run T875 + TD-TXT-25, unchanged text suites, format/lint, full gates, copy review and required independent reviews. Keep T860/T878 follow-on wiring separate.

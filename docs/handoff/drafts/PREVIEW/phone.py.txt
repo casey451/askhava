@@ -1,0 +1,102 @@
+"""Local fake phone, email and demo credentials; no third-party libraries."""
+import base64, hashlib, hmac, html, json, re, time, urllib.parse, urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from stand_ins.server import StandIns, serve
+import os, threading
+
+STATE = StandIns()
+STATE.twilio.auth_token = os.environ['ASKHAVA_TWILIO_AUTH_TOKEN']
+STATE.stripe.webhook_secret = os.environ['ASKHAVA_STRIPE_WEBHOOK_SECRET']
+BASE='http://127.0.0.1:4010'
+APP='http://127.0.0.1:3019'
+PUBLIC=os.environ['ASKHAVA_PUBLIC_BASE_URL']
+E=html.escape
+# Timestamp accepted emails at the preview boundary; the existing API has no timestamps.
+EMAIL_TIME={}
+original=STATE.resend.send
+def stamped(*a,**kw):
+    result=original(*a,**kw)
+    for item in STATE.resend.sent: EMAIL_TIME.setdefault(item['id'],time.time())
+    return result
+STATE.resend.send=stamped
+
+def call(url,data=None,headers=None):
+    request=urllib.request.Request(url,data=data,headers=headers or {})
+    with urllib.request.urlopen(request,timeout=10) as r: return r.status,r.read()
+
+def totp(secret):
+    key=base64.b32decode(secret+'='*((-len(secret))%8)); step=int(time.time())//30
+    mac=hmac.new(key,step.to_bytes(8,'big'),hashlib.sha1).digest(); p=mac[-1]&15
+    return f'{(int.from_bytes(mac[p:p+4],"big")&0x7fffffff)%1000000:06d}'
+
+def accounts(): return json.loads(Path('/demo/accounts.json').read_text())
+def code(phone):
+    with STATE.lock:
+        return STATE.twilio.verifications.get(phone,{}).get('code','No code requested')
+
+def links(text):
+    # Render plain text, never email HTML or external URLs. Allow only same-preview links.
+    parts=re.split(r'(http://localhost:8080/[^\s<>"\']+)',str(text))
+    return ''.join(f'<a href="{E(p,quote=True)}">{E(p)}</a>' if p.startswith(PUBLIC+'/') else E(p) for p in parts)
+
+class Phone(BaseHTTPRequestHandler):
+    def log_message(self,*a): pass
+    def send_page(self,body,status=200):
+        data=body.encode(); self.send_response(status); self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Cache-Control','no-store'); self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data)
+    def do_GET(self):
+        if self.path!='/': self.send_page('Not found',404);return
+        try: a=accounts()
+        except FileNotFoundError: self.send_page('Preview is starting.',503);return
+        people=a['homeowners']+a['businesses']; options=''.join(f'<option value="{E(p["phone"])}">{E(p["name"])} ({E(p["phone"])})</option>' for p in people)
+        entries=[]
+        with STATE.lock:
+            for item in STATE.twilio.sent_log():
+                import email.utils
+                timestamp=email.utils.parsedate_to_datetime(item['date_sent']).timestamp()
+                entries.append((timestamp,'SMS',item.get('to',''),item.get('body','')))
+            for item in STATE.twilio.sent_log(replies=True):
+                import email.utils
+                entries.append((email.utils.parsedate_to_datetime(item['date_sent']).timestamp(),'SMS reply',item.get('to',''),item.get('body','')))
+            for item in STATE.resend.sent:
+                entries.append((EMAIL_TIME.get(item['id'],0),'Email',', '.join(item['to']),item.get('subject','')+'\n'+(item.get('text') or item.get('html') or '')))
+        cards=''.join(f'<article><small>{E(kind)} · {E(to)} · {time.strftime("%H:%M:%S",time.localtime(ts))}</small><pre>{links(body)}</pre></article>' for ts,kind,to,body in sorted(entries,key=lambda r:r[0],reverse=True)) or '<p>No outgoing messages yet.</p>'
+        codes=''.join(f'<li>{E(p["name"])} — {E(p["phone"])} — Verify: <strong>{E(code(p["phone"]))}</strong>{(" — "+E(p["email"])) if "email" in p else ""}</li>' for p in people)
+        business_buttons=''.join(f'<form action="/business-link" method="post"><input type="hidden" name="business" value="{E(b["id"])}"><button>Get sign-in link: {E(b["name"])}</button></form>' for b in a['businesses'])
+        with STATE.lock:
+            events=list(STATE.stripe.events)
+        event_buttons=''.join(f'<form action="/stripe" method="post"><input type="hidden" name="event" value="{E(ev["id"])}"><button>Deliver fake {E(ev["type"])}</button></form>' for ev in reversed(events)) or '<p>No fake payment events yet.</p>'
+        jobs=''.join(f'<li>{E(j["status"])} — {E(j["homeowner"])}'+(f' — <a href="{PUBLIC}{E(j["link"])}">Open demo page</a>' if 'link' in j else '')+'</li>' for j in a['jobs'])
+        self.send_page(f'''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Laftly fake phone</title><style>body{{font:16px system-ui;max-width:860px;margin:32px auto;padding:0 16px;background:#f5f5f4;color:#202020}}article,section{{background:white;padding:16px;margin:12px 0;border:1px solid #ddd;border-radius:10px}}pre{{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}}input,select,textarea,button{{font:inherit;padding:9px;max-width:100%;box-sizing:border-box}}textarea{{width:100%}}small{{color:#666}}</style><h1>Laftly · Fake phone</h1><p>Fictional data only. <a href="{PUBLIC}/">Website</a> · <a href="/">Refresh inbox and codes</a></p><section><h2>Demo logins</h2><p><a href="{PUBLIC}/owner/sign-in">Owner sign-in</a> · Password: <code>{E(a['owner']['password'])}</code> · Authenticator code: <strong>{totp(a['owner']['secret'])}</strong> (refresh every 30 seconds)</p><p><a href="{PUBLIC}/h/sign-in">Homeowner sign-in</a> · <a href="{PUBLIC}/b/sign-in">Business sign-in</a></p><ul>{codes}</ul>{business_buttons}</section><section><h2>Fake payment events</h2>{event_buttons}</section><section><h2>Seeded jobs</h2><ul>{jobs}</ul></section><section><h2>Send a pretend text</h2><form method="post" action="/reply"><label>From <select name="from">{options}</select></label><label> To <select name="to"><option value="+19285550198">Homeowner line</option><option value="+19285550199">Business line</option><option value="+15005550100">Masked line</option></select></label><p><textarea name="body" required maxlength="1600" placeholder="Type your message"></textarea></p><button>Send fake SMS</button></form></section><h2>Sent messages and email</h2>{cards}</html>''')
+    def do_POST(self):
+        if self.path not in ('/reply','/stripe','/business-link'): self.send_page('Not found',404);return
+        # Browser form must originate from the password-protected phone page.
+        if self.headers.get('Origin')!='http://localhost:8090':self.send_page('Open http://localhost:8090 directly.',403);return
+        try:
+            n=int(self.headers.get('Content-Length','0')); assert 0<n<=10000
+            f={k:v[0] for k,v in urllib.parse.parse_qs(self.rfile.read(n).decode()).items()}
+            a=accounts()
+            if self.path=='/business-link':
+                import subprocess, secrets
+                b=next(b for b in a['businesses'] if b['id']==f['business'])
+                token=secrets.token_hex(32); digest=hashlib.sha256(token.encode()).hexdigest()
+                sql=f"INSERT INTO portals.login_link(token_sha256,member_id,business_id,created_at,expires_at) VALUES(decode('{digest}','hex'),'{b['member']}','{b['id']}',now(),now()+interval '15 minutes')"
+                subprocess.run(['psql',os.environ['DATABASE_URL'],'-v','ON_ERROR_STOP=1','-qc',sql],check=True)
+                self.send_page(f'<p>One-use demo sign-in link: <a href="{PUBLIC}/b/sign-in/{token}">Open business sign-in</a></p><p><a href="/">Back to fake phone</a></p>');return
+            if self.path=='/stripe':
+                _,raw=call(BASE+'/_stand_in/stripe/webhook',json.dumps({'id':f['event'],'timestamp':int(time.time())}).encode(),{'Content-Type':'application/json'})
+                signed=json.loads(raw)
+                call(APP+'/webhooks/stripe',signed['payload'].encode(),{'Content-Type':'application/json',**signed['headers']})
+                self.send_page('<p>Fake Stripe event delivered. <a href="/">Back to inbox</a></p>');return
+            assert f['from'] in {p['phone'] for p in a['homeowners']+a['businesses']}
+            assert f['to'] in ('+19285550198','+19285550199','+15005550100') and 0<len(f['body'])<=1600
+            path='/webhooks/twilio/sms'; f['url']=PUBLIC+path
+            _,raw=call(BASE+'/_stand_in/twilio/inbound',json.dumps(f).encode(),{'Content-Type':'application/json'})
+            signed=json.loads(raw)
+            call(APP+path,urllib.parse.urlencode(signed['params']).encode(),{'Content-Type':'application/x-www-form-urlencoded','X-Twilio-Signature':signed['signature']})
+        except Exception as exc: self.send_page('Fake SMS was not delivered: '+E(str(exc)),400);return
+        self.send_response(303);self.send_header('Location','/');self.end_headers()
+
+if __name__=='__main__':
+    serve(4010,STATE)
+    ThreadingHTTPServer(('127.0.0.1',8091),Phone).serve_forever()

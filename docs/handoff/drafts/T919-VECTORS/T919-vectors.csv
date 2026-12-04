@@ -1,0 +1,52 @@
+id,finding,classification,input,expected_direct,expected_scrubbed,branch_observed
+V001,1,reported,soy un menor que necesita ayuda,Under18,Under18,not executed
+V002,1,new,soy una menor que necesita ayuda,Under18,Under18,not executed
+V003,1,binding control,soy un menor que mi hermano,None,None,not executed
+V004,1,new control,soy una menor que mi hermana,None,None,not executed
+V005,2,reported,I turned 12 on Jan 3,Under13,Under13,not executed
+V006,2,reported,I turned 12 on Sept 5th,Under13,Under13,not executed
+V007,2,reported,I turned 12 on Sat,Under13,Under13,not executed
+V008,2,reported,I turned 12 on 3/15,Under13,Under13,not executed
+V009,2,reported,I turned 12 on my bday,Under13,Under13,not executed
+V010,2,reported,I turned 12 on christmas,Under13,Under13,not executed
+V011,2,reported,I turned 12 on,Under13,Under13,not executed
+V012,2,new,I turned 13 on Jan 3,Under18,Under18,not executed
+V013,2,new,I turned 17 on Sat,Under18,Under18,not executed
+V014,2,new control,I turned 18 on Jan 3,None,None,not executed
+V015,2,new control,I turned 12 on the dial,None,None,not executed
+V016,2,binding control,I'm going to turn 12 in June on the dial,None,None,not executed
+V017,3,reported,I'm 12 years and three months old,Under13,Under13,not executed
+V018,3,reported,tengo 12 años y tres meses de edad,Under13,Under13,not executed
+V019,3,new,I'm 12 years and 3 months old,Under13,Under13,not executed
+V020,3,new,tengo 12 años y 3 meses de edad,Under13,Under13,not executed
+V021,3,new,I'm 13 years and three months old,Under18,Under18,not executed
+V022,3,new,tengo 17 años y tres meses de edad,Under18,Under18,not executed
+V023,3,new control,I'm 18 years and three months old,None,None,not executed
+V024,3,new control,tengo 18 años y tres meses de edad,None,None,not executed
+V025,3,binding control,I'm 12 years and three months into this remodel,None,None,not executed
+V026,3,binding control,tengo 12 años y tres meses de experiencia,None,None,not executed
+V027,3,binding control,I'm 12 years and 3 months into this remodel,None,None,not executed
+V028,3,binding control,tengo 12 años y 3 meses de experiencia,None,None,not executed
+V029,4,reported,"I'm 12 years, older brother is at work",Under13,Under13,not executed
+V030,4,reported,"I'm 12 years, late for school",Under13,Under13,not executed
+V031,4,reported,"I'm 12 years, away from my mom",Under13,Under13,not executed
+V032,4,new,"I'm 12 years, younger sister is at home",Under13,Under13,not executed
+V033,4,binding control,"I'm 12 years, older than my wife",None,None,not executed
+V034,4,new control,"I'm 12 years, younger than my wife",None,None,not executed
+V035,5,reported,I'm 12 😭 day 2 home alone,Under13,Under13,not executed
+V036,5,reported,I'm 12 (day 3 home alone),Under13,Under13,not executed
+V037,5,reported,I'm 12: day 2 alone,Under13,Under13,not executed
+V038,5,new,I'm 13 😭 day 2 home alone,Under18,Under18,not executed
+V039,5,binding control,I am 12 🔑 minutes away,None,None,not executed
+V040,5,binding control,I'm 10 (minutes away),None,None,not executed
+V041,5,binding control,"I'm 12, minutes away",None,None,not executed
+V042,5,binding control,"I'm 12, minutes matter when you're home alone",Under13,Under13,not executed
+V043,6,reported,I'm 12 - 2 hours home alone,Under13,Under13,not executed
+V044,6,reported,I'm 12- 5 days alone,Under13,Under13,not executed
+V045,6,new,I'm 13 - 2 hours home alone,Under18,Under18,not executed
+V046,6,binding control,I'm 15 - 10 minutes away,None,None,not executed
+V047,6,binding control,I'm 15– 10 minutes away,None,None,not executed
+V048,6,binding control,I'm 10 – 15 min away,None,None,not executed
+V049,6,new control,I'm 12 - 2 hours away,None,None,not executed
+V050,6,new control,I'm 12- 5 days away,None,None,not executed
+V051,6,binding control,I'm 12 and 15 minutes away from home,Under13,Under13,not executed

@@ -1,0 +1,161 @@
+diff --git a/tests/e2e/j2.ts b/tests/e2e/j2.ts
+index 027a7c1..b454f43 100644
+--- a/tests/e2e/j2.ts
++++ b/tests/e2e/j2.ts
+@@ -14,7 +14,7 @@
+ // goes through psql on DATABASE_URL (role askhava_ci). Fake data only; no key or value is printed.
+ import { createHmac, randomBytes } from "node:crypto";
+ import { expect, type APIRequestContext, type Page } from "@playwright/test";
+-import { keyedIdSecret, keyedUrl, psql, stripeDelivery } from "./keyed";
++import { instantSql, keyedIdSecret, keyedUrl, psql, stripeDelivery } from "./keyed";
+ 
+ /** `payments::api::AUTHORIZATION_VERSION`, the least version a Confirm accepts (keyed.ts). */
+ const AUTHORIZATION_VERSION = 2;
+@@ -28,12 +28,13 @@ const STRIPE_AUTH = { authorization: `Bearer sk_test_${"e2e".repeat(4)}` };
+ const TWILIO_SID = `AC${"0".repeat(32)}`;
+ 
+ /** Stores the fixture's ROC row as today's list when no ROC list is stored yet (LIC-007). */
+-export function storeRocList(): void {
++export function storeRocList(at?: string): void {
++  const day = at === undefined ? "current_date" : `(${instantSql(at)} AT TIME ZONE 'America/Phoenix')::date`;
+   psql(`WITH i AS (INSERT INTO licensing.list_import (source, list_date, rows_recorded, rows_skipped)
+-      SELECT 'roc', current_date, 1, 0 WHERE NOT EXISTS (SELECT 1 FROM licensing.list_import WHERE source = 'roc')
++      SELECT 'roc', ${day}, 1, 0 WHERE NOT EXISTS (SELECT 1 FROM licensing.list_import WHERE source = 'roc')
+       RETURNING id)
+     INSERT INTO licensing.agency_record (import_id, source, list_date, license_number, class_code, status, issued_on)
+-    SELECT id, 'roc', current_date, 'ROC100001', 'R-37', 'active', '2015-06-01' FROM i`);
++    SELECT id, 'roc', ${day}, 'ROC100001', 'R-37', 'active', '2015-06-01' FROM i`);
+ }
+ 
+ /** The Verify stand-in's code for `to` (`stand_ins/twilio.py` `start_verification`). */
+@@ -79,8 +80,8 @@ export const signUpEmail = (): string => `owner-${randomBytes(4).toString("hex")
+  * to the record's phone, the service area and the emailed code, until "You're signed up" (BIZ-002,
+  * BIZ-016, BIZ-040); returns the now active business.
+  */
+-export async function signUp(page: Page): Promise<string> {
+-  storeRocList();
++export async function signUp(page: Page, at?: string): Promise<string> {
++  storeRocList(at);
+   await page.goto(`${keyedUrl()}/b/signup`);
+   await expect(page.locator("#consent"), "CON-019: the E-SIGN box starts unticked").not.toBeChecked();
+   await page.getByLabel("Business name").fill("Example Plumbing Co");
+@@ -127,13 +128,14 @@ export function plumbingOnBeforeLaunch(): void {
+  * Confirm makes no Stripe call, so it never makes the business's Stripe customer, which the
+  * authorization row names: a fake `cus_` ID stands in for it.
+  */
+-export async function acceptAuthorization(page: Page, business: string): Promise<void> {
++export async function acceptAuthorization(page: Page, business: string, at?: string): Promise<void> {
++  const accepted = instantSql(at);
+   const shown = (await page.locator("#save-card-text").textContent()) ?? "";
+   const text = shown.replace(/^Next time it's one tap\. /, "").replaceAll("'", "''");
+   psql(`WITH c AS (INSERT INTO payments.customer (business_id, stripe_customer_id)
+       VALUES ('${business}', 'cus_j2${randomBytes(8).toString("hex")}') ON CONFLICT (business_id) DO NOTHING)
+     INSERT INTO payments.card_authorization (business_id, version, text, accepted_at)
+-    SELECT '${business}', GREATEST(authorization_version, ${String(AUTHORIZATION_VERSION)}), '${text}', now() FROM payments.fee_terms`);
++    SELECT '${business}', GREATEST(authorization_version, ${String(AUTHORIZATION_VERSION)}), '${text}', ${accepted} FROM payments.fee_terms`);
+ }
+ 
+ /** The count `sql` returns. */
+diff --git a/tests/e2e/keyed.ts b/tests/e2e/keyed.ts
+index c43fa90..4750dd6 100644
+--- a/tests/e2e/keyed.ts
++++ b/tests/e2e/keyed.ts
+@@ -79,6 +79,23 @@ export function psql(sql: string): string {
+   return done.stdout.trim();
+ }
+ 
++/** T850: validated optional instant; omitted options preserve the exact legacy SQL. */
++export function instantSql(at?: string, fallback = "now()"): string {
++  if (at === undefined) return fallback;
++  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,6})?(Z|[+-](\d{2}):(\d{2}))$/.exec(at);
++  if (match === null || match[0] !== at) throw new Error("invalid seed instant");
++  const [year, month, day, hour, minute, second] = match.slice(1, 7).map(Number);
++  const y = year ?? 0, m = month ?? 0, d = day ?? 0;
++  const leap = y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0);
++  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
++  if (y === 0 || m < 1 || m > 12 || d < 1 || d > (days[m - 1] ?? 0)
++    || (hour ?? 24) > 23 || (minute ?? 60) > 59 || (second ?? 60) > 59
++    || Number(match[8] ?? 0) > 15 || Number(match[9] ?? 0) > 59 || !Number.isFinite(Date.parse(at))) {
++    throw new Error("invalid seed instant");
++  }
++  return `'${at}'::timestamptz`;
++}
++
+ /** A business session for member `m` (a CTE name) of the token whose SHA256 is `hash`. */
+ export function sessionSql(hash: string, m: string): string {
+   return `s AS (INSERT INTO portals.session (token_sha256, realm, actor_id, created_at, expires_at)
+@@ -114,7 +131,7 @@ function homeownerSql(job: string): string {
+  * A new active business with its owner, or the owner of `business`, as CTE `m`. The new business
+  * also gets one fresh Active ROC check row of the fixture licence ROC100001 (R-37, Active on
+  * tests/fixtures/license_source/roc), checked at `when` (SQL for an instant, `now()` unless
+- * seedPick got `at`) and listed on that instant's Arizona date, so its Confirm press passes the
++ * seedPick got `at` or `licenseAt`) and listed on that instant's Arizona date, so its Confirm press passes the
+  * re-check at the app clock (PICK-020, D-4897, D-5978) and a daily list run that re-checks it later
+  * still finds it Active (LIC-007, LIC-039, D-5657); a given business is left as it is.
+  */
+@@ -136,25 +153,31 @@ function ownerSql(business: string, existing: boolean, when: string): string {
+  * a `feeCents` fee due ($25 unless given). `at` (an instant, such as the app clock's) dates the job's
+  * `created_at`, `status_at` and `timer_from` and the pick's `picked_at`, so a timer the daily backstop
+  * queues for the job falls after it (D-5809), and a new business's ROC check (ownerSql, D-5978);
+- * every other row stays at `now()`, as all of them do without it.
++ * every other row stays at `now()` unless its independent T850 option is supplied.
++ * `licenseAt` overrides only the new license check; `feeAt`, `factsAt`, and `numberAt`
++ * date the fee, facts, and issued job number respectively. Sessions remain real.
+  */
+-export function seedPick({ business, feeCents = 2500, at }: { business?: string; feeCents?: number; at?: string } = {}): Seeded {
++export function seedPick({ business, feeCents = 2500, at, licenseAt, feeAt, factsAt, numberAt }: { business?: string; feeCents?: number; at?: string; licenseAt?: string; feeAt?: string; factsAt?: string; numberAt?: string } = {}): Seeded {
+   const [id, pick, job] = [business ?? randomUUID(), randomUUID(), randomUUID()];
+   const owner = token();
+-  const when = at === undefined ? "now()" : `'${at}'::timestamptz`;
+-  psql(`WITH ${ownerSql(id, business !== undefined, when)},
++  const when = instantSql(at);
++  const license = instantSql(licenseAt, when);
++  const fee = instantSql(feeAt);
++  const facts = instantSql(factsAt);
++  const number = instantSql(numberAt);
++  psql(`WITH ${ownerSql(id, business !== undefined, license)},
+     ${sessionSql(owner.hash, "m")},
+     j AS (INSERT INTO jobs.job (id, status, emergency, created_at, status_at, timer_from)
+       VALUES ('${job}', 'awaiting_confirm', false, ${when}, ${when}, ${when}) RETURNING id),
+     f AS (INSERT INTO jobs.job_facts (job_id, seq, category, job_types, set_at)
+-      SELECT id, 1, 'plumbing_repair', ARRAY['leak repair'], now() FROM j),
++      SELECT id, 1, 'plumbing_repair', ARRAY['leak repair'], ${facts} FROM j),
+     ${homeownerSql(job)},
+     n AS (UPDATE jobs.job_number_next SET next = next + 1 RETURNING next - 1 AS n),
+-    num AS (INSERT INTO jobs.job_number (number, job_id, issued_at) SELECT n.n, j.id, now() FROM n, j),
++    num AS (INSERT INTO jobs.job_number (number, job_id, issued_at) SELECT n.n, j.id, ${number} FROM n, j),
+     p AS (INSERT INTO picks.pick (id, job_id, business_id, quote_number, channel, status, picked_at)
+       SELECT '${pick}', j.id, m.business_id, 1, 'page', 'awaiting_confirm', ${when} FROM j, m RETURNING id)
+     INSERT INTO payments.pick_fee (pick_id, business_id, job_id, mode, kind, amount_cents, terms_version, fixed_at)
+-      SELECT p.id, '${id}', '${job}', t.mode, 'charged', ${String(feeCents)}, t.authorization_version, now()
++      SELECT p.id, '${id}', '${job}', t.mode, 'charged', ${String(feeCents)}, t.authorization_version, ${fee}
+       FROM p, payments.fee_terms t`);
+   return { business: id, pick, job, owner: owner.value, feeCents };
+ }
+@@ -218,7 +241,8 @@ export async function serve(page: Page, card: string, held: Promise<void> = Prom
+ export const stripeCalls = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { stripeCalls: string[] }).stripeCalls);
+ 
+ /** Opens the owner's Confirm page with the fake card `card`, then stores the authorization it shows. */
+-export async function openAsOwner(page: Page, seeded: Seeded, card: string, held?: Promise<void>): Promise<string[]> {
++export async function openAsOwner(page: Page, seeded: Seeded, card: string, held?: Promise<void>, authorizationAt?: string): Promise<string[]> {
++  const accepted = instantSql(authorizationAt);
+   const posted = await serve(page, card, held);
+   await signIn(page, seeded.owner);
+   const reply = await page.goto(keyedUrl() + confirmPath(seeded.pick));
+@@ -227,13 +251,13 @@ export async function openAsOwner(page: Page, seeded: Seeded, card: string, held
+   const shown = (await page.locator("#save-card-text").textContent()) ?? "";
+   const text = shown.replaceAll("'", "''");
+   psql(`INSERT INTO payments.card_authorization (business_id, version, text, accepted_at)
+-    SELECT '${seeded.business}', GREATEST(authorization_version, ${String(AUTHORIZATION_VERSION)}), '${text}', now() FROM payments.fee_terms`);
++    SELECT '${seeded.business}', GREATEST(authorization_version, ${String(AUTHORIZATION_VERSION)}), '${text}', ${accepted} FROM payments.fee_terms`);
+   return posted;
+ }
+ 
+ /** Confirms and pays `seeded` with a good test card until the server says "waiting" (FEE-016). */
+-export async function confirmToWaiting(page: Page, seeded: Seeded): Promise<void> {
+-  await openAsOwner(page, seeded, "pm_card_visa");
++export async function confirmToWaiting(page: Page, seeded: Seeded, authorizationAt?: string): Promise<void> {
++  await openAsOwner(page, seeded, "pm_card_visa", undefined, authorizationAt);
+   await page.getByRole("button", { name: `Confirm and pay $${String(seeded.feeCents / 100)}` }).click();
+   await expect(page.locator("#confirm-status")).toHaveText(WAITING);
+ }

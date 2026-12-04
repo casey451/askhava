@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT contact_id AS \"contact_id!\" FROM intake.web_chat_session WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "contact_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "intake.web_chat_session",
+            "name": "contact_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "2110552ae8ffa631dbd8cbabaaf49e51a242b7d9e2ff1c9cc81f9e7b3f05d8d4"
+}

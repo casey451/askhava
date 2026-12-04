@@ -237,7 +237,7 @@ body > header {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 24px;
+  gap: 8px 12px;
   min-height: 60px;
   padding: 0 20px;
   border-bottom: 1px solid var(--line);
@@ -253,6 +253,12 @@ body > header a {
   align-items: center;
   min-height: 44px;
   text-decoration: none;
+}
+
+body > header a:not(.wordmark a) {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
 }
 
 body > header a:hover {
@@ -275,7 +281,7 @@ body > header a:hover {
 }
 
 .site-footer > .mark {
-  margin: 32px 0 8px;
+  margin: 0 0 12px;
 }
 
 .wordmark a {
@@ -467,6 +473,17 @@ button:active {
 .hero-text .more {
   margin: 8px 0 0;
 }
+.hero-text .more a { display: inline-flex; align-items: center; min-height: 44px; }
+.request-box > p:first-child { margin-top: 0; }
+.request-box > p:last-child { margin-bottom: 0; }
+.request-box .hint, .request-box .cost { font-size: 16px; line-height: 24px; }
+.es-hero .lede { margin-bottom: 14px; }
+.es-hero .request-box { margin-top: 8px; }
+.es-hero .request-box > p { margin-block: 8px; }
+.es-hero .request-box > p:first-child { margin-top: 0; }
+.es-hero .request-box > p:last-child { margin-bottom: 0; }
+.es-hero .button { width: 100%; }
+.es-hero .more { margin-top: 0; }
 
 .steps h3 {
   margin: 0 0 4px;
@@ -491,7 +508,7 @@ button:active {
    height, and the list is a row of its own in the page flow under the header row (WCAG 2.4.11). */
 .menu { display: contents; }
 .menu::details-content { display: contents; }
-.menu > summary { margin: calc((var(--header-h) - 44px) / 2) 0 calc((var(--header-h) - 44px) / 2) -12px; }
+.menu > summary { margin: calc((var(--header-h) - 44px) / 2) 0; }
 .menu:not([open]) .menu-list { display: none; }
 /* Below 1024 px "Español" and the pill sit together at the right. On a business page, where the
    "Get help" link follows the nav, the row wraps on a phone, so the pill keeps to the gutter. */
@@ -502,7 +519,7 @@ button:active {
 .menu summary::-webkit-details-marker { display: none; }
 .menu-list { position: static; flex: 0 0 100%; margin: 0 0 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 8px 0; list-style: none; box-shadow: 0 12px 28px rgba(30, 41, 38, 0.12); box-sizing: border-box; }
 .menu-list li { max-width: none; }
-.menu-list a { display: block; padding: 10px 20px; color: var(--ink); font-size: 18px; text-decoration: none; }
+.menu-list a { display: flex; box-sizing: border-box; align-items: center; min-height: 44px; padding: 10px 20px; color: var(--ink); font-size: 18px; text-decoration: none; }
 .menu-list a:hover { text-decoration: underline; }
 
 /* Buttons: the primary one keeps its real 1 px evergreen-deep border, which forced colours keeps
@@ -658,7 +675,7 @@ a.card { display: block; color: var(--ink); text-decoration: none; }
 .after-list { padding-block: 24px 48px; }
 
 /* Footer: band with a line top edge; every link a 44 px row */
-.site-footer { background: var(--band); border-top: 1px solid var(--line); padding-block: 44px 28px; }
+.site-footer { background: var(--band); border-top: 1px solid var(--line); padding: 32px 20px 28px; }
 .footer-grid { display: grid; gap: 28px; }
 .footer-brand { display: flex; align-items: center; gap: 9px; font: 700 24px/28px var(--sans); letter-spacing: -0.035em; }
 .footer-brand img, .footer-brand .mark { width: 30px; height: 27px; }
@@ -712,6 +729,17 @@ ol:has(> .said-ours, > .said-hers) { list-style: none; padding: 0; display: grid
    box cut by the fold into view when Tab reaches it. Scoped to request.html's own classes. */
 .chat-intro { margin-bottom: 12px; }
 .chat-intro ~ h2 { margin: 12px 0 8px; }
+.chat-consent { max-width: calc(70ch + 16px); border-inline-start: 1px solid var(--field-edge); padding-inline-start: 12px; overflow-wrap: anywhere; }
+.chat-consent h2 { margin: 12px 0 8px; }
+.chat-consent p { margin-block: 8px; }
+@media (min-width: 768px) {
+  .chat-consent { max-width: 880px; }
+  .chat-consent p { max-width: none; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .chat-consent p { font-size: 16px; line-height: 24px; }
+}
+.chat-consent > p:last-child { margin-bottom: 0; }
 .chat-intro ~ p, .chat-intro ~ div > p { margin-block: 8px; }
 .form-card.chat-form { margin-top: 8px; padding-top: 16px; }
 .chat-form textarea { display: block; }
@@ -792,6 +820,9 @@ ol:has(> .said-ours, > .said-hers) { list-style: none; padding: 0; display: grid
 .who > div:first-child > p:nth-of-type(2) { margin-top: 16px; }
 .note-911 p { margin: 0; }
 .page-head h1, .page-head p, .page-head ul { margin: 0; }
+.quote-page .page-head { padding-top: 0; }
+.quote-page .page-head > p[data-fixed="WORD-002"] { font-size: 16px; line-height: 24px; }
+.quote-page .page-head > .notes { color: var(--ink); }
 .quote h2.quote-top { font: 700 16px/24px var(--sans); letter-spacing: 0; color: var(--ink); margin: 0; }
 .card-lines { list-style: none; padding: 0; margin: 0; font-size: 16px; line-height: 24px; }
 .card-lines li { padding-block: 10px; border-top: 1px solid var(--line); }
@@ -902,9 +933,11 @@ ol:has(> .said-ours, > .said-hers) { list-style: none; padding: 0; display: grid
     box-shadow: var(--paper-shadow);
   }
 
-  .site-nav { display: flex; gap: 8px; margin-right: 12px; }
+  body > header { padding-inline: max(40px, calc((100% - 1160px) / 2)); }
+  .site-nav { display: flex; gap: 4px; margin-right: 0; }
+  .site-nav a, body > header a[href="/es"] { padding-inline: 10px; }
   .menu { display: none; }
-  .hero { padding-block: 56px 72px; }
+  .hero { padding-block: 16px 72px; }
   .hero .kicker { margin-bottom: 16px; }
   .display { font-size: 64px; line-height: 68px; letter-spacing: -0.025em; }
   .hero .display { margin-bottom: 20px; }
@@ -926,8 +959,8 @@ ol:has(> .said-ours, > .said-hers) { list-style: none; padding: 0; display: grid
   .how-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 56px; }
   .how-step, .how-step:last-child { border-top-color: var(--ink); border-bottom: 0; }
   .quote-page { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); column-gap: 88px; align-items: start; }
-  .quote-page .page-head { padding-block: 48px; }
-  .quote-page .quote-list { padding-top: 48px; }
+  .quote-page .page-head { padding-block: 0 48px; }
+  .quote-page .quote-list { padding-top: 0; }
   .quote-page .after-list { grid-column: 2; }
 }
 
@@ -962,6 +995,15 @@ ol:has(> .said-ours, > .said-hers) { list-style: none; padding: 0; display: grid
 :where(main:not(:has(.site-footer)) dt) { font-weight: 600; letter-spacing: 0.05em; }
 :where(main:not(:has(.site-footer)) dd) { margin: 0 0 12px; }
 :where(main:not(:has(.site-footer)) dd + dt) { padding-top: 12px; border-top: 1px solid var(--line); }
+
+/* The three sign-in forms share the same readable, single-column controls. */
+:where(form[action="/h/sign-in"], form[action="/b/sign-in"], form#owner-signin) input:not([type="hidden"]) { display: block; width: 100%; max-width: 100%; }
+form[action="/h/sign-in"] > button { margin-top: 12px; }
+@media (max-width: 767px) {
+  :where(form[action="/h/sign-in"], form[action="/b/sign-in"], form#owner-signin) button { width: 100%; min-height: 44px; }
+  .quote-page .after-list .button { width: 100%; }
+  .es-hero .display { text-wrap: wrap; }
+}
 
 /* A card whose whole area is one link takes paper-lift on hover; a reading card never does (D-4246). */
 @media (hover: hover) {

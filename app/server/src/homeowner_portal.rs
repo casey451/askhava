@@ -46,9 +46,10 @@
 //! bare 404) and changes nothing. Its `POST` reads the CSRF token from either body first
 //! ([`csrf_checked`]): a multipart body is an upload, taken by `privacy::api::take_upload` (format
 //! and size checks, metadata stripped, re-encoded here, no outside AI) and shown through a
-//! short-lived link by `upload_screen`; a form-encoded body is her answer about the newest
-//! unconfirmed photo (`intake::api::press_photo`: `answer=yes` records the `photo_ok` row,
-//! `answer=remove` deletes the photo). The body limit is `MAX_PHOTO_BYTES` plus [`FORM_SLACK`],
+//! short-lived link by `upload_screen`; a form-encoded body is her answer about the photo her
+//! preview showed, named by its `photo_id` (D-6246), while it still waits unconfirmed
+//! (`intake::api::press_photo`: `answer=yes` records the `photo_ok` row, `answer=remove` deletes
+//! the photo); a stale or repeated press changes nothing and one without `photo_id` is a 400. The body limit is `MAX_PHOTO_BYTES` plus [`FORM_SLACK`],
 //! so a file just over the limit still gets the page's own error. A post with neither is the
 //! page again as a 400; any post after her card was shown is [`card_out`], a 409. `GET`
 //! [`PHOTO_LINK_ROUTE`] answers the opened JPEG of a live token and a bare 404 for any other,
@@ -75,15 +76,15 @@ use askhava_jobs::api::job_by_number;
 use askhava_messaging::api::{Language, PostalAddress, held_words};
 use askhava_portals::api::{
     Acted, ButtonForm, CARD_FALLBACK_NAME, CookieJar, CsrfField, CsrfForm, DATA_CODE_ROUTE,
-    DATA_LINK_ROUTE, DATA_REQUEST_ROUTE, DOWNLOAD_ROUTE, DataRequestKind, HOMEOWNER_CODE_ROUTE,
-    HOMEOWNER_HOME_ROUTE, HOMEOWNER_SIGNIN_ROUTE, HeldItem, HomeFacts, HomeownerError, LinkPage,
-    LinkScreen, LinkSent, OnFile, PHOTO_UPLOAD_ROUTE, PortalScreen, RequestError, Section,
-    TEXTS_OFF_ROUTE, TOO_BIG_ERROR, UploadScreen, VERIFY_DAILY_THRESHOLD, WebSecurity,
-    admit_code_send, admit_code_try, confirm_data_link, confirm_request, csrf_matches, csrf_token,
-    current_session, data_link_page, download_file, ensure_pre_session, finish_sign_in,
+    DATA_LINK_ROUTE, DATA_REQUEST_ROUTE, DOWNLOAD_ROUTE, DataRequestKind, DownloadOwner,
+    HOMEOWNER_CODE_ROUTE, HOMEOWNER_HOME_ROUTE, HOMEOWNER_SIGNIN_ROUTE, HeldItem, HomeFacts,
+    HomeownerError, LinkPage, LinkScreen, LinkSent, OnFile, PHOTO_UPLOAD_ROUTE, PortalScreen,
+    RequestError, Section, TEXTS_OFF_ROUTE, TOO_BIG_ERROR, UploadScreen, VERIFY_DAILY_THRESHOLD,
+    WebSecurity, admit_code_send, admit_code_try, confirm_data_link, confirm_request, csrf_matches,
+    csrf_token, current_session, data_link_page, download_file, ensure_pre_session, finish_sign_in,
     homeowner_page, more_held_items, no_store, number_listed, open_data_link, open_request,
-    photo_upload_page, refuse_cross_site, resend_request_code, security_event_client,
-    send_request_link, send_sign_in_code, turn_texts_off, upload_screen,
+    own_conversation_item, photo_upload_page, refuse_cross_site, resend_request_code,
+    security_event_client, send_request_link, send_sign_in_code, turn_texts_off, upload_screen,
 };
 use askhava_privacy::api::{
     DEFAULT_MIN_SHORT_SIDE, HomeownerSessionProof, MAX_PHOTO_BYTES, PhotoError, PhotoSeal,
@@ -513,8 +514,8 @@ async fn texts_off(
     home_page(&state, &jar, &proof).await
 }
 
-/// SEC-046: the number on file read through her session's proof, else the signed-out answer.
-async fn her(state: &Portal, jar: &CookieJar) -> Result<OnFile, Box<Response>> {
+/// SEC-046, PRIV-031: preserve the session proof with the number it authorized.
+async fn her_with_proof(state: &Portal, jar: &CookieJar) -> Result<DownloadOwner, Box<Response>> {
     let proof = signed_in(state, jar).await?;
     let Some(hooks) = state.hooks.as_deref() else {
         return Err(Box::new(failed("vault")));
@@ -522,11 +523,18 @@ async fn her(state: &Portal, jar: &CookieJar) -> Result<OnFile, Box<Response>> {
     let Ok(mut db) = state.pool.acquire().await else {
         return Err(Box::new(failed("connection")));
     };
-    match OnFile::read(&mut db, &hooks.vault, &proof).await {
+    match DownloadOwner::read(&mut db, &hooks.vault, proof).await {
         Ok(Some(her)) => Ok(her),
         Ok(None) => Err(Box::new(signed_out())),
         Err(_) => Err(Box::new(failed("her record"))),
     }
+}
+
+/// SEC-046: the number on file read through her session's proof, else the signed-out answer.
+async fn her(state: &Portal, jar: &CookieJar) -> Result<OnFile, Box<Response>> {
+    her_with_proof(state, jar)
+        .await
+        .map(DownloadOwner::into_on_file)
 }
 
 /// The Arizona day of `at` (UTC-7 all year, no daylight saving), as "November 1, 2026".
@@ -618,10 +626,13 @@ async fn quote_items(db: &mut PgConnection, contact: Uuid) -> Result<Vec<HeldIte
 }
 
 /// PRIV-031: her "Download my data" file: only her own items, on one connection held for the reads.
-async fn held_file(state: &Portal, her: &OnFile) -> Result<String, &'static str> {
+async fn held_file(state: &Portal, owner: &DownloadOwner) -> Result<String, &'static str> {
+    let hooks = state.hooks.as_deref().ok_or("vault")?;
+    let her = owner.on_file();
     let mut db = state.pool.acquire().await.map_err(|_| "connection")?;
     let contact = her.contact();
     let mut items = request_items(&mut db, contact).await?;
+    items.extend(own_conversation_item(&mut db, &hooks.vault, owner, state.clock.now()).await?);
     items.extend(quote_items(&mut db, contact).await?);
     items.extend(more_held_items(&mut db, contact).await?);
     let held = held_words(&mut db, contact).await.map_err(|_| "messages")?;
@@ -633,8 +644,8 @@ async fn held_file(state: &Portal, her: &OnFile) -> Result<String, &'static str>
 }
 
 /// Her file as a JSON download, or the failed answer.
-async fn file_answer(state: &Portal, her: &OnFile) -> Response {
-    match held_file(state, her).await {
+async fn file_answer(state: &Portal, owner: &DownloadOwner) -> Response {
+    match held_file(state, owner).await {
         Ok(file) => {
             let kind = (CONTENT_TYPE, "application/json; charset=utf-8");
             let saved = (CONTENT_DISPOSITION, "attachment; filename=\"my-data.json\"");
@@ -646,8 +657,8 @@ async fn file_answer(state: &Portal, her: &OnFile) -> Response {
 
 /// `GET` [`DOWNLOAD_ROUTE`] (PRIV-031, SEC-034, SEC-046): her own file. Changes nothing.
 async fn download(State(state): State<Portal>, jar: CookieJar) -> Response {
-    match her(&state, &jar).await {
-        Ok(her) => file_answer(&state, &her).await,
+    match her_with_proof(&state, &jar).await {
+        Ok(owner) => file_answer(&state, &owner).await,
         Err(answer) => *answer,
     }
 }
@@ -829,8 +840,8 @@ async fn data_code(
     jar: CookieJar,
     CsrfForm(form): CsrfForm<DataForm>,
 ) -> Response {
-    let her = match her(&state, &jar).await {
-        Ok(her) => her,
+    let owner = match her_with_proof(&state, &jar).await {
+        Ok(owner) => owner,
         Err(answer) => return *answer,
     };
     let (Some(kind), Some(id)) = (form.kind(), form.request()) else {
@@ -841,8 +852,8 @@ async fn data_code(
     let Some(verify) = state.verify.as_deref().filter(|_| admitted) else {
         return request_screen(&jar, (kind, id), true);
     };
-    match confirm_request(&state.pool, verify, &her, (id, &form.code, now)).await {
-        Ok(Acted::Copy) => file_answer(&state, &her).await,
+    match confirm_request(&state.pool, verify, owner.on_file(), (id, &form.code, now)).await {
+        Ok(Acted::Copy) => file_answer(&state, &owner).await,
         Ok(Acted::Deleted(sentence)) => note(
             StatusCode::OK,
             ("Data deleted", "Your data is deleted"),
@@ -1137,8 +1148,9 @@ async fn photos_page(
     }
 }
 
-/// One photo post, from either body: the CSRF token, her answer (`yes` or `remove`) and the
-/// uploaded file; `over` when the file ran past the body limit.
+/// One photo post, from either body: the CSRF token, her answer (`yes` or `remove`), the ID of
+/// the photo her preview showed (`photo_id`, D-6246) and the uploaded file; `over` when the file
+/// ran past the body limit.
 #[derive(Default, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PhotoPost {
@@ -1146,6 +1158,8 @@ struct PhotoPost {
     csrf: String,
     #[serde(default)]
     answer: String,
+    #[serde(default)]
+    photo_id: String,
     #[serde(skip)]
     photo: Option<Vec<u8>>,
     #[serde(skip)]
@@ -1243,7 +1257,10 @@ async fn taken(
 }
 
 /// What `post` asks of `job`, before her card was shown: an upload's screen, the form again
-/// after an answer, or `None` for a post with neither a file nor an answer.
+/// after an answer, or `None` for a post with neither a file nor an answer. INT-044, CARD-013,
+/// D-6246: an answer acts only on the photo its `photo_id` names (`press_photo` checks it is
+/// still one of `job`'s waiting photos under her lock); an answer without a well-formed
+/// `photo_id` is refused as `None`, so it never reaches another photo.
 async fn acted(
     state: &Portal,
     db: &mut PgConnection,
@@ -1258,8 +1275,11 @@ async fn acted(
     if post.answer.is_empty() {
         return Ok(None);
     }
+    let Ok(photo) = Uuid::parse_str(&post.photo_id) else {
+        return Ok(None);
+    };
     let answer = photo_answer(&post.answer);
-    match press_photo(db, job, answer, state.clock.now()).await {
+    match press_photo(db, (job, photo), answer, state.clock.now()).await {
         Ok(PhotoPress::CardOut) => Err(Box::new(card_out())),
         Ok(_) => Ok(Some(UploadScreen::Ask(None))),
         Err(_) => Err(Box::new(failed("photo answer"))),
@@ -1299,7 +1319,7 @@ async fn photos_post(
     };
     let bad = !matches!(
         screen,
-        Some(UploadScreen::Preview(_) | UploadScreen::Ask(None))
+        Some(UploadScreen::Preview(..) | UploadScreen::Ask(None))
     );
     let status = if bad {
         StatusCode::BAD_REQUEST
@@ -1367,11 +1387,11 @@ mod tests {
         upload_fields(parts).await
     }
 
-    /// SEC-010: the form-encoded answer form takes `csrf` and `answer` and refuses an unknown
-    /// name, the multipart-only `photo` included.
+    /// SEC-010: the form-encoded answer form takes `csrf`, `answer` and `photo_id` (D-6246) and
+    /// refuses an unknown name, the multipart-only `photo` included.
     #[test]
     fn the_answer_form_refuses_an_unknown_field() {
-        check(&[(parses::<PhotoPost>, &["csrf", "answer"])]);
+        check(&[(parses::<PhotoPost>, &["csrf", "answer", "photo_id"])]);
         assert!(!parses::<PhotoPost>(&["csrf", "photo"]));
     }
 

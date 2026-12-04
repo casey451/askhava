@@ -14,7 +14,7 @@
 // goes through psql on DATABASE_URL (role askhava_ci). Fake data only; no key or value is printed.
 import { createHmac, randomBytes } from "node:crypto";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
-import { keyedIdSecret, keyedUrl, psql, stripeDelivery } from "./keyed";
+import { instantSql, keyedIdSecret, keyedUrl, psql, stripeDelivery } from "./keyed";
 
 /** `payments::api::AUTHORIZATION_VERSION`, the least version a Confirm accepts (keyed.ts). */
 const AUTHORIZATION_VERSION = 2;
@@ -28,12 +28,13 @@ const STRIPE_AUTH = { authorization: `Bearer sk_test_${"e2e".repeat(4)}` };
 const TWILIO_SID = `AC${"0".repeat(32)}`;
 
 /** Stores the fixture's ROC row as today's list when no ROC list is stored yet (LIC-007). */
-export function storeRocList(): void {
+export function storeRocList(at?: string): void {
+  const day = at === undefined ? "current_date" : `(${instantSql(at)} AT TIME ZONE 'America/Phoenix')::date`;
   psql(`WITH i AS (INSERT INTO licensing.list_import (source, list_date, rows_recorded, rows_skipped)
-      SELECT 'roc', current_date, 1, 0 WHERE NOT EXISTS (SELECT 1 FROM licensing.list_import WHERE source = 'roc')
+      SELECT 'roc', ${day}, 1, 0 WHERE NOT EXISTS (SELECT 1 FROM licensing.list_import WHERE source = 'roc')
       RETURNING id)
     INSERT INTO licensing.agency_record (import_id, source, list_date, license_number, class_code, status, issued_on)
-    SELECT id, 'roc', current_date, 'ROC100001', 'R-37', 'active', '2015-06-01' FROM i`);
+    SELECT id, 'roc', ${day}, 'ROC100001', 'R-37', 'active', '2015-06-01' FROM i`);
 }
 
 /** The Verify stand-in's code for `to` (`stand_ins/twilio.py` `start_verification`). */
@@ -79,8 +80,8 @@ export const signUpEmail = (): string => `owner-${randomBytes(4).toString("hex")
  * to the record's phone, the service area and the emailed code, until "You're signed up" (BIZ-002,
  * BIZ-016, BIZ-040); returns the now active business.
  */
-export async function signUp(page: Page): Promise<string> {
-  storeRocList();
+export async function signUp(page: Page, at?: string): Promise<string> {
+  storeRocList(at);
   await page.goto(`${keyedUrl()}/b/signup`);
   await expect(page.locator("#consent"), "CON-019: the E-SIGN box starts unticked").not.toBeChecked();
   await page.getByLabel("Business name").fill("Example Plumbing Co");
@@ -127,13 +128,14 @@ export function plumbingOnBeforeLaunch(): void {
  * Confirm makes no Stripe call, so it never makes the business's Stripe customer, which the
  * authorization row names: a fake `cus_` ID stands in for it.
  */
-export async function acceptAuthorization(page: Page, business: string): Promise<void> {
+export async function acceptAuthorization(page: Page, business: string, at?: string): Promise<void> {
+  const accepted = instantSql(at);
   const shown = (await page.locator("#save-card-text").textContent()) ?? "";
   const text = shown.replace(/^Next time it's one tap\. /, "").replaceAll("'", "''");
   psql(`WITH c AS (INSERT INTO payments.customer (business_id, stripe_customer_id)
       VALUES ('${business}', 'cus_j2${randomBytes(8).toString("hex")}') ON CONFLICT (business_id) DO NOTHING)
     INSERT INTO payments.card_authorization (business_id, version, text, accepted_at)
-    SELECT '${business}', GREATEST(authorization_version, ${String(AUTHORIZATION_VERSION)}), '${text}', now() FROM payments.fee_terms`);
+    SELECT '${business}', GREATEST(authorization_version, ${String(AUTHORIZATION_VERSION)}), '${text}', ${accepted} FROM payments.fee_terms`);
 }
 
 /** The count `sql` returns. */

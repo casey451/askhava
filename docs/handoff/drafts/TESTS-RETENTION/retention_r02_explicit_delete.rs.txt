@@ -1,0 +1,443 @@
+//! R02 — PRIV-011, PRIV-031; D-3189, D-4765.
+//! Fake data only. Draft for unchanged main ec3a284; see handoff.
+
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+use askhava_core::api::{Settings, TestControl};
+use askhava_intake::api::{JobStart, Opened, begin_job, close_from_page, Answer, record_answer};
+use askhava_portals::api::{CookieJar, Realm, csrf_token, start_session};
+use askhava_privacy::api::{DELETE_CONFIRMATION, NewContact, Vault, store_contact};
+use askhava_server::homeowner_portal::HomeownerVerify;
+use askhava_server::{RouterParts, build_router, webhooks};
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::http::{HeaderMap, HeaderValue, Request, header};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use secrecy::SecretString;
+use sqlx::{PgConnection, PgPool};
+use sqlx::types::Uuid;
+use tower::ServiceExt;
+const HER: (&str, &str) = ("+19285550142", "12 Test St");
+const OTHER: (&str, &str) = ("+19285550143", "34 Sample Rd");
+const CODE: &str = "123456";
+const WORDS: &str = "the kitchen sink is leaking under the cabinet and the air is not cooling";
+
+/// Fake Verify with an observed send, rather than timing the spawned route.
+#[derive(Clone, Default)]
+struct FakeVerify { sends: Arc<AtomicUsize> }
+impl FakeVerify {
+    /// Wait for the adapter's send to have been called.
+    async fn sent(&self, n: usize) {
+        tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            while self.sends.load(Ordering::SeqCst) < n { tokio::task::yield_now().await; }
+        }).await.expect("Verify send");
+    }
+}
+impl VerifyAdapter for FakeVerify {
+    /// Send a fake challenge.
+    async fn send_code(&self, _: &IdempotencyKey, _: &str, _: CodeChannel) -> Result<String, AdapterError> {
+        self.sends.fetch_add(1, Ordering::SeqCst);
+        Ok("VEfake".to_owned())
+    }
+    /// Verify only the synthetic test code.
+    async fn check_code(&self, _: &str, code: &str) -> Result<bool, AdapterError> { Ok(code == CODE) }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Site {
+    Own,
+}
+
+/// One answer: status, body plus `Location`, and the jar after its cookies.
+struct Reply {
+    status: u16,
+    text: String,
+    jar: CookieJar,
+}
+
+/// Fixture or driver adapted from `homeowner_portal_route.rs`.
+fn vault_key(byte: u8) -> String {
+    format!("1:{}", STANDARD.encode([byte; 32]))
+}
+
+/// Fixture or driver adapted from `homeowner_portal_route.rs`.
+fn pairs() -> Vec<(String, String)> {
+    let fixed = [
+        ("ASKHAVA_APP_ENV", "dev"),
+        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("ASKHAVA_PUBLIC_BASE_URL", "https://askhava.example"),
+        (
+            "ASKHAVA_ID_SECRET",
+            "test-only-id-secret-not-a-real-key-0001",
+        ),
+        (
+            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "AC00000000000000000000000000000000",
+        ),
+        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
+        (
+            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "VA00000000000000000000000000000001",
+        ),
+        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
+        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+        ("ASKHAVA_TWILIO_BASE_URL", "http://127.0.0.1:1"),
+        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:1"),
+    ];
+    let mut pairs: Vec<(String, String)> = fixed
+        .iter()
+        .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+        .collect();
+    pairs.push(("VAULT_KEY".to_owned(), vault_key(0x51)));
+    pairs.push(("VAULT_INDEX_KEY".to_owned(), vault_key(0x52)));
+    pairs
+}
+
+/// Fixture or driver adapted from `homeowner_portal_route.rs`.
+fn vault() -> Vault {
+    let key = |b: u8| SecretString::from(vault_key(b));
+    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    Vault::new(&key(0x51), &key(0x52), &url).expect("vault")
+}
+
+/// Fixture or driver adapted from `homeowner_portal_route.rs`.
+fn app(pool: &PgPool, verify: &FakeVerify) -> Router {
+    let pairs = pairs();
+    let settings = Settings::from_pairs(pairs.clone()).expect("fake settings");
+    let control = TestControl::from_settings(&settings, pairs.clone()).expect("test control");
+    let hooks = webhooks(&settings, pool.clone(), pairs).expect("hooks");
+    assert!(hooks.is_some(), "the webhooks are configured");
+    let parts = RouterParts::from((hooks, None, None, None))
+        .with_homeowner_verify(Some(HomeownerVerify::new(verify.clone())));
+    build_router(pool.clone(), control.router(), parts)
+}
+
+/// Fixture or driver adapted from `homeowner_portal_route.rs`.
+async fn contact(pool: &PgPool, (phone, address): (&str, &str)) -> Uuid {
+    let mut db = pool.acquire().await.expect("db");
+    let new = NewContact {
+        phone: Some(SecretString::from(phone.to_owned())),
+        address: Some(SecretString::from(address.to_owned())),
+        ..NewContact::default()
+    };
+    store_contact(&mut db, &vault(), &new)
+        .await
+        .expect("contact")
+}
+
+/// Fixture or driver adapted from `homeowner_portal_route.rs`.
+async fn session(pool: &PgPool, (realm, actor): (Realm, Uuid), life: SignedDuration) -> CookieJar {
+    let mut db = pool.acquire().await.expect("db");
+    let now = Timestamp::now() - SignedDuration::from_hours(1);
+    start_session(&mut db, CookieJar::new(), (realm, actor), life, now)
+        .await
+        .expect("session")
+}
+
+/// Fixture or driver adapted from `homeowner_portal_route.rs`.
+fn cookies(jar: &CookieJar, set: &HeaderMap) -> CookieJar {
+    let mut pairs: Vec<(String, String)> = jar
+        .iter()
+        .map(|c| (c.name().to_owned(), c.value().to_owned()))
+        .collect();
+    for value in set.get_all(header::SET_COOKIE) {
+        let first = value
+            .to_str()
+            .expect("cookie")
+            .split(';')
+            .next()
+            .expect("pair");
+        let (name, value) = first.split_once('=').expect("name=value");
+        pairs.retain(|(n, _)| n != name);
+        if !value.is_empty() {
+            pairs.push((name.to_owned(), value.to_owned()));
+        }
+    }
+    let line: Vec<String> = pairs.iter().map(|(n, v)| format!("{n}={v}")).collect();
+    let mut headers = HeaderMap::new();
+    if !line.is_empty() {
+        headers.insert(
+            header::COOKIE,
+            HeaderValue::from_str(&line.join("; ")).expect("h"),
+        );
+    }
+    CookieJar::from_headers(&headers)
+}
+
+/// Fixture or driver adapted from `homeowner_portal_route.rs`.
+fn request(path: &str, jar: &CookieJar, (form, site): (Option<&str>, Site)) -> Request<Body> {
+    let cookie: Vec<String> = jar
+        .iter()
+        .map(|c| format!("{}={}", c.name(), c.value()))
+        .collect();
+    let mut builder = Request::builder()
+        .uri(path)
+        .header(header::HOST, "askhava.example")
+        .header(header::COOKIE, cookie.join("; "));
+    builder = match site {
+        Site::Own => builder.header("sec-fetch-site", "same-origin"),
+    };
+    let request = match form {
+        None => builder.method("GET").body(Body::empty()),
+        Some(form) => {
+            let token = csrf_token(jar).unwrap_or_default();
+            builder
+                .method("POST")
+                .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                .body(Body::from(format!("csrf={token}{form}")))
+        }
+    };
+    request.expect("request")
+}
+
+/// Fixture or driver adapted from `homeowner_portal_route.rs`.
+async fn call(app: &Router, path: &str, jar: &CookieJar, how: (Option<&str>, Site)) -> Reply {
+    let sent = request(path, jar, how);
+    let response = app.clone().oneshot(sent).await.expect("answer");
+    let (parts, body) = response.into_parts();
+    let cache = parts
+        .headers
+        .get(header::CACHE_CONTROL)
+        .and_then(|v| v.to_str().ok());
+    assert_eq!(cache, Some("no-store"), "{path} is no-store (SEC-034)");
+    let location = parts
+        .headers
+        .get(header::LOCATION)
+        .and_then(|v| v.to_str().ok());
+    let bytes = to_bytes(body, 1 << 20).await.expect("body");
+    Reply {
+        status: parts.status.as_u16(),
+        text: format!(
+            "{}{}",
+            String::from_utf8_lossy(&bytes),
+            location.unwrap_or_default()
+        ),
+        jar: cookies(jar, &parts.headers),
+    }
+}
+
+/// Fixture or driver adapted from `homeowner_portal_route.rs`.
+async fn her_jar(pool: &PgPool, contact: Uuid) -> CookieJar {
+    let day = SignedDuration::from_hours(24);
+    session(pool, (Realm::Homeowner, contact), day).await
+}
+
+/// Fixture or driver adapted from `homeowner_portal_route.rs`.
+fn request_id(page: &str) -> String {
+    let (_, rest) = page
+        .split_once("name=\"request\" value=\"")
+        .expect("a request ID");
+    rest.split('"').next().expect("ID").to_owned()
+}
+
+/// Fixture or driver adapted from `homeowner_portal_route.rs`.
+async fn open(app: &Router, jar: &CookieJar, kind: &str) -> String {
+    let form = format!("&kind={kind}");
+    let page = call(app, "/h/my-data/request", jar, (Some(&form), Site::Own)).await;
+    assert_eq!(page.status, 200, "the code step");
+    assert!(page.text.contains("action=\"/h/my-data/code\""));
+    assert!(page.text.contains("action=\"/h/my-data/resend\""));
+    request_id(&page.text)
+}
+
+/// Fixture or driver adapted from `job_answers_reader.rs`.
+fn at(minute: i64) -> Timestamp {
+    Timestamp::from_second(1_790_000_000 + minute * 60).expect("time")
+}
+
+/// Fixture or driver adapted from `job_answers_reader.rs`.
+async fn intake_request(db: &mut PgConnection, contact: Uuid, minute: i64) -> Uuid {
+    let known: Option<Uuid> =
+        sqlx::query_scalar("SELECT id FROM intake.homeowner WHERE contact_id = $1 LIMIT 1")
+            .bind(contact)
+            .fetch_optional(&mut *db)
+            .await
+            .expect("her homeowner row");
+    let homeowner: Uuid = match known {
+        Some(id) => id,
+        None => sqlx::query_scalar(
+            "INSERT INTO intake.homeowner (contact_id, created_at) VALUES ($1, now()) RETURNING id",
+        )
+        .bind(contact)
+        .fetch_one(&mut *db)
+        .await
+        .expect("homeowner"),
+    };
+    sqlx::query_scalar(
+        "INSERT INTO intake.conversation (homeowner_id, language, first_inbox_id, \
+         consent_template, consent_sent_at, opened_at) VALUES ($1, 'en', gen_random_uuid(), \
+         'consent_first', to_timestamp($2), to_timestamp($2)) RETURNING id",
+    )
+    .bind(homeowner)
+    .bind(at(minute).as_second() as f64)
+    .fetch_one(&mut *db)
+    .await
+    .expect("conversation")
+}
+
+/// Fixture or driver adapted from `job_answers_reader.rs`.
+async fn job(db: &mut PgConnection, conversation: Uuid, trade: &str, minute: i64) -> Uuid {
+    let start = JobStart {
+        conversation,
+        words: WORDS,
+        emergency: false,
+        trade,
+        at: at(minute),
+    };
+    let Ok(Opened::Created(job)) = begin_job(db, &start).await else {
+        panic!("a new job");
+    };
+    job
+}
+
+/// A pool whose routes run as the migrated app role.
+async fn app_pool(pool: &PgPool) -> PgPool {
+    sqlx::postgres::PgPoolOptions::new()
+        .max_connections(5)
+        .after_connect(|db, _| Box::pin(async move {
+            sqlx::query("SET ROLE askhava_app").execute(db).await?;
+            Ok(())
+        }))
+        .connect_with((*pool.connect_options()).clone()).await.expect("app pool")
+}
+
+/// Populate real job linkage, an approved answer, property and consent evidence.
+async fn seed(pool: &PgPool, contact: Uuid) -> (Uuid, Uuid) {
+    let mut db = pool.acquire().await.expect("db");
+    let req = intake_request(&mut db, contact, 0).await;
+    let a = job(&mut db, req, "plumbing_repair", 1).await;
+    let options = [("1", "sink")];
+    let given = Answer { conversation: req, question: "bank.fixture", options: Some(&options),
+        words: "sink", reply: (Uuid::new_v4(), at(2)) };
+    record_answer(&mut db, &given).await.expect("record answer");
+    sqlx::query("INSERT INTO intake.property (homeowner_id, contact_id, town, zip, created_at)
+        SELECT id, contact_id, 'test_town', '86400', now() FROM intake.homeowner WHERE contact_id = $1")
+        .bind(contact).execute(&mut *db).await.expect("property");
+    sqlx::query("INSERT INTO intake.consent_record (homeowner_id, conversation_id, channel, inbox_id,
+        consent_version, consented_at) SELECT homeowner_id, id, 'sms', first_inbox_id, 'v1', opened_at
+        FROM intake.conversation WHERE id = $1")
+        .bind(req).execute(&mut *db).await.expect("consent");
+    close_from_page(&mut db, a, at(3)).await.expect("close");
+    (req, a)
+}
+
+/// Counts scoped to the subject; no contact or answer data is printed.
+async fn counts(pool: &PgPool, contact: Uuid) -> (i64, i64, i64) {
+    sqlx::query_as("SELECT (SELECT count(*) FROM intake.intake_answer a JOIN intake.conversation c
+        ON c.id = a.conversation_id JOIN intake.homeowner h ON h.id = c.homeowner_id WHERE h.contact_id = $1),
+        (SELECT count(*) FROM intake.property WHERE contact_id = $1),
+        (SELECT count(*) FROM intake.consent_record c JOIN intake.homeowner h ON h.id = c.homeowner_id
+         WHERE h.contact_id = $1)")
+        .bind(contact).fetch_one(pool).await.expect("counts")
+}
+
+/// Submit the real Verify-checked deletion route.
+async fn confirm(app: &Router, jar: &CookieJar, id: &str, code: &str) -> Reply {
+    let form = format!("&kind=delete&request={id}&code={code}");
+    call(app, "/h/my-data/code", jar, (Some(&form), Site::Own)).await
+}
+
+/// Check that the confirmed audit is append-only and not duplicated.
+async fn confirmed(pool: &PgPool, contact: Uuid) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM ops.audit_log WHERE actor_id = $1
+        AND action = 'portals.data_delete_confirmed'")
+        .bind(contact).fetch_one(pool).await.expect("audit count")
+}
+
+/// Valid deletion removes both old request inventories, not another homeowner's or consent.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn r02_delete_removes_answers_and_properties(pool: PgPool) {
+    let pool = app_pool(&pool).await;
+    let verify = FakeVerify::default();
+    let app = app(&pool, &verify);
+    let her = contact(&pool, HER).await;
+    let other = contact(&pool, OTHER).await;
+    seed(&pool, her).await;
+    // Second closed request needs a distinct opening time only; first is already closed.
+    seed(&pool, her).await;
+    seed(&pool, other).await;
+    let before = counts(&pool, her).await;
+    let control = counts(&pool, other).await;
+    assert!(before.0 > 0 && before.1 == 2 && before.2 == 2);
+    let jar = her_jar(&pool, her).await;
+    let id = open(&app, &jar, "delete").await;
+    verify.sent(1).await;
+    let wrong = confirm(&app, &jar, &id, "654321").await;
+    assert_eq!(wrong.status, 400);
+    assert_eq!(counts(&pool, her).await, before);
+    let done = confirm(&app, &jar, &id, CODE).await;
+    assert_eq!(done.status, 200);
+    assert!(done.text.contains(DELETE_CONFIRMATION));
+    let _repeat = confirm(&app, &jar, &id, CODE).await;
+    assert_eq!(confirmed(&pool, her).await, 1);
+    assert_eq!(counts(&pool, other).await, control);
+    assert_eq!(counts(&pool, her).await, (0, 0, before.2));
+}
+/// Read the answer count from a fresh authenticated download, without logging its contents.
+async fn downloaded_answers(app: &Router, pool: &PgPool, contact: Uuid) -> usize {
+    let jar = her_jar(pool, contact).await;
+    let reply = call(app, "/h/my-data", &jar, (None, Site::Own)).await;
+    assert_eq!(reply.status, 200);
+    let data: serde_json::Value = serde_json::from_str(&reply.text).expect("download JSON");
+    data["answers"].as_array().expect("answers").len()
+}
+
+/// Old answers should not be reconstructed by a new authorized download after deletion.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn r02_download_excludes_deleted_answers(pool: PgPool) {
+    let pool = app_pool(&pool).await;
+    let verify = FakeVerify::default();
+    let app = app(&pool, &verify);
+    let her = contact(&pool, HER).await;
+    seed(&pool, her).await;
+    assert!(downloaded_answers(&app, &pool, her).await > 0);
+    let jar = her_jar(&pool, her).await;
+    let id = open(&app, &jar, "delete").await;
+    verify.sent(1).await;
+    assert_eq!(confirm(&app, &jar, &id, CODE).await.status, 200);
+    assert_eq!(downloaded_answers(&app, &pool, her).await, 0);
+}
+
+/// A trigger on a late deletion step fails only for the selected synthetic contact.
+async fn fault(pool: &PgPool, contact: Uuid) {
+    for statement in [
+        "CREATE TABLE public.retention_r02_fault (contact uuid PRIMARY KEY)",
+        "CREATE FUNCTION public.retention_r02_fail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+           IF EXISTS (SELECT 1 FROM public.retention_r02_fault WHERE contact = NEW.id) THEN
+             RAISE EXCEPTION 'synthetic deletion fault'; END IF; RETURN NEW; END; $$",
+        "CREATE TRIGGER retention_r02_fail BEFORE UPDATE ON privacy.contact FOR EACH ROW
+         EXECUTE FUNCTION public.retention_r02_fail()",
+        "GRANT SELECT ON public.retention_r02_fault TO askhava_app",
+    ] {
+        sqlx::query(statement).execute(pool).await.expect("install fault");
+    }
+    sqlx::query("INSERT INTO public.retention_r02_fault (contact) VALUES ($1)")
+        .bind(contact).execute(pool).await.expect("arm fault");
+}
+
+/// Failed deletion must roll back its confirmation audit and prior changes.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn r02_fault_rolls_back_confirmation(pool: PgPool) {
+    let workers = app_pool(&pool).await;
+    let verify = FakeVerify::default();
+    let app = app(&workers, &verify);
+    let her = contact(&workers, HER).await;
+    seed(&workers, her).await;
+    let before = counts(&workers, her).await;
+    let jar = her_jar(&workers, her).await;
+    let id = open(&app, &jar, "delete").await;
+    verify.sent(1).await;
+    fault(&pool, her).await;
+    let done = confirm(&app, &jar, &id, CODE).await;
+    assert_ne!(done.status, 200);
+    assert_eq!(confirmed(&workers, her).await, 0);
+    assert_eq!(counts(&workers, her).await, before);
+    let home = call(&app, "/h", &jar, (None, Site::Own)).await;
+    assert!(home.text.contains(HER.1));
+}
+// BLOCKED: suppression and financial evidence fixture not implemented; rollback checks audit,
+// contact and intake inventory, not the earlier quote/feedback rows.
+

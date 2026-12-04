@@ -1543,3 +1543,22 @@ async fn job_types_post(
     let csrf = csrf_token(&jar).unwrap_or_default();
     job_types_html((&offer, shown), Some(outcome), &csrf)
 }
+
+#[cfg(test)]
+mod money_review_edges {
+    //! T896, D-6040; BIZ-015/025; fake data only.
+    use super::{Timestamp, this_month};
+
+    /// Arizona's month changes at 07:00 UTC, and the end is the supplied instant.
+    #[test]
+    fn this_month_changes_at_arizona_midnight() {
+        for (now, start) in [
+            ("2026-11-01T06:59:59Z", "2026-10-01T07:00:00Z"),
+            ("2026-11-01T07:00:00Z", "2026-11-01T07:00:00Z"),
+        ] {
+            let now: Timestamp = now.parse().expect("now");
+            let start: Timestamp = start.parse().expect("start");
+            assert_eq!(this_month(now), (start, now));
+        }
+    }
+}

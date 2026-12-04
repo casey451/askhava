@@ -14,7 +14,7 @@ use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
 use crate::api::read_contact;
-use crate::models::{Field, Purpose, Reader, VaultError};
+use crate::models::{Field, Purpose, Reader, VaultError, phone_shaped};
 use crate::vault::Vault;
 
 /// What the masked line reads back: first name and street, each `SecretString` so `Debug` prints
@@ -80,7 +80,7 @@ fn street_of(address: &SecretString) -> Option<SecretString> {
         Some((head, _)) => head.trim().to_owned(),
         None => uncommaed_street(text),
     };
-    (!street.is_empty()).then(|| SecretString::from(street))
+    (!street.is_empty() && !phone_shaped(&street)).then(|| SecretString::from(street))
 }
 
 /// The street of a one-line address with no comma (CALL-005, D-4052 B35): its words up to the last

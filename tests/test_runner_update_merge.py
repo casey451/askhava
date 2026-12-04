@@ -497,6 +497,26 @@ def test_an_architecture_insertion_into_a_locked_section_stays_a_real_conflict(r
     assert git(repo["origin"], "rev-parse", BRANCH) == in_three
 
 
+def test_insertions_into_one_architecture_part_merge_mains_first_and_an_edit_stays_a_conflict(repo: dict[str, Path], tmp_path: Path) -> None:
+    """D-6022: a docs/architecture/ part merges as the index does; only part files there, not other names."""
+    from runner.update_merge import insert_only  # noqa: PLC0415  # reason: beside its sibling helpers
+    part = "docs/architecture/02-core.md"
+    assert insert_only(part) and not insert_only("docs/architecture/02-core.txt") and not insert_only("docs/architecture/a/b.md")
+    assert not insert_only("docs/other/02-core.md")
+    push_main(repo, part, "# Core\n\n- one\n")
+    reviewed = push_branch(repo, part, "# Core\n\n- one\n- branch\n")
+    main2 = push_main(repo, part, "# Core\n\n- one\n- main\n")
+    env = env_on(repo, tmp_path)
+    done = env.update_branch(BRANCH, reviewed)
+    assert done["status"] == "pushed" and parents(repo["b"], done["sha"]) == [reviewed, main2]
+    assert git(repo["b"], "show", f"{done['sha']}:{part}") == "# Core\n\n- one\n- main\n- branch"
+    edited = push_branch(repo, part, "# Core\n\n- one, edited\n- main\n- branch\n", start=f"origin/{BRANCH}")
+    push_main(repo, part, "# Core\n\n- one, main's\n- main\n")
+    env = env_on(repo, tmp_path)
+    assert env.update_branch(BRANCH, edited)["paths"] == [part]
+    assert git(repo["origin"], "rev-parse", BRANCH) == edited
+
+
 def _with_lock_tool(env: ge.GitHubEnv, root: Path) -> ge.GitHubEnv:
     """The runner's checkout with the real scripts/check_plan_lock.py, whose LOCKED_SECTIONS the resolution reads."""
     (root / "scripts").mkdir(exist_ok=True)

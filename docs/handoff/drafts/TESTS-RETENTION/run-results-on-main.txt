@@ -1,0 +1,42 @@
+# TESTS-RETENTION run on main d808b92 (overseer, Dec 1 2026 16:10Z)
+
+Local PostgreSQL 16, --test-threads=2; R01, R03, R05, R06 in tests/integration/tests/, R02 in app/server/tests/. R04 does not compile (its #[path] include of app/server/src/lib.rs; to go back to ChatGPT). Every other prediction matches the run exactly.
+
+```
+== retention_r01_hold_handoff-b6a349cd084b6fd7
+test r01_complaint_after_scan_blocks_clear ... FAILED
+test r01_complaint_before_scan_defers_handoff ... ok
+test r01_dispute_after_scan_blocks_clear ... FAILED
+test r01_dispute_before_scan_keeps_contact ... ok
+test r01_materialized_hold_leaves_successor ... FAILED
+test r01_no_source_clears ... ok
+thread 'r01_complaint_after_scan_blocks_clear' (18020) panicked at tests/integration/tests/retention_r01_hold_handoff.rs:252:5:
+thread 'r01_dispute_after_scan_blocks_clear' (18036) panicked at tests/integration/tests/retention_r01_hold_handoff.rs:193:5:
+thread 'r01_materialized_hold_leaves_successor' (18047) panicked at tests/integration/tests/retention_r01_hold_handoff.rs:233:5:
+test result: FAILED. 3 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.82s
+== retention_r03_photo_write-82d66f5baeca47d3
+test r03_delete_before_photo_commit ... FAILED
+test r03_photo_commit_before_delete ... ok
+thread 'r03_delete_before_photo_commit' (18072) panicked at tests/integration/tests/retention_r03_photo_write.rs:225:5:
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.01s
+== retention_r05_sibling_contact-6b16c4d35db0b7f2
+test r05_both_final_clear ... ok
+test r05_different_live_request_blocks ... ok
+test r05_live_sibling_keeps_shared_contact ... FAILED
+test r05_pending_sibling_stage_blocks ... ok
+test r05_sibling_hold_blocks ... ok
+thread 'r05_live_sibling_keeps_shared_contact' (18109) panicked at tests/integration/tests/retention_r05_sibling_contact.rs:136:5:
+test result: FAILED. 4 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.92s
+== retention_r06_answer_deadlines-8dfdf92e30778b6b
+test r06_d5553_current_first_job_policy ... ok
+test r06_later_answers_survive_first_deadline ... FAILED
+test r06_later_first_preserves_first_bank ... ok
+thread 'r06_later_answers_survive_first_deadline' (18135) panicked at tests/integration/tests/retention_r06_answer_deadlines.rs:174:5:
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.32s
+test r02_delete_removes_answers_and_properties ... FAILED
+test r02_download_excludes_deleted_answers ... FAILED
+test r02_fault_rolls_back_confirmation ... ok
+thread 'r02_delete_removes_answers_and_properties' (18162) panicked at app/server/tests/retention_r02_explicit_delete.rs:377:5:
+thread 'r02_download_excludes_deleted_answers' (18163) panicked at app/server/tests/retention_r02_explicit_delete.rs:401:5:
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.16s
+```

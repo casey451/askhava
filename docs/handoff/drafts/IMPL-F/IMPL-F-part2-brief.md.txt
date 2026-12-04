@@ -1,0 +1,28 @@
+# IMPL-F part 2 of 2 (T236, T981): tests and implementation patches for two stage-6 tasks (Laftly)
+
+Read this whole file first and follow it exactly. Same job and output format as your IMPL-A to IMPL-E packages, except that these tasks have **no ahead-written tests**: write the tests first, from the task's acceptance and cited spec lines, then the code.
+
+## Background
+
+Laftly is a Rust home-services introduction service (Axum, Askama, SQLx **0.9**, PostgreSQL 16) built by AI workers from a locked plan. All data is fake; nothing is live. Each task's full instructions are its prompt `repo/kit/prompts/T###.md` (goal, owned files, acceptance, budget, cited spec lines). `repo/` is current main, slimmed to fit: task prompts other than this part's, `docs/handoff/`, `docs/design/`, `docs/decisions.md`, `kit/tasks.json` and `sources/04_reviews/` are left out. Put each decision entry as text in `NOTES.md` instead of patching `docs/decisions.md`; if a cited line is in a left-out file, say "can't tell".
+
+Lessons so far: `PgAdvisoryLockGuard` does not deref to a connection (use `guard.as_mut()`); clippy rejects `Result<_, ()>` and nested `if let`; write decision numbers as `D-XXXX`; a crate is entered only through its `api.rs`; the shared keyword matcher is whole-word only. Your IMPL-E patches all passed on PostgreSQL; only `cargo fmt` was needed, so format carefully.
+
+## Tasks in this part (T296 and T298 were part 1; do not write them. If T236 needs T296's 3-second budget code, write `PLAN GAP:` naming what it needs rather than rewriting it)
+
+3. **T236** AI-call budgets per conversation and per job, and no AI call before the area check (600 lines). It owns migration `0229_ai_call_budget.sql`. Its dependency T977 is not merged; if T236 needs T977's code, write `PLAN GAP:` rather than guessing it.
+4. **T981** owner source-code settings and signup registry check, BIZ-053 (harness, 700 lines).
+
+## Your job
+
+For each task, one unified diff against `repo/` (`T###.patch`, standalone against `repo/`; if T236 needs T296's code, say so and make T236's patch apply on top of T296's) with the tests first in the owned test paths, then the code so those tests and the acceptance pass. Touch only the task's `owns` plus shared paths its prompt allows; one `docs/decisions.md` entry per patch numbered `D-XXXX`. Functions under 50 lines, no `unsafe`, no `#[allow]` without a reason, no TODOs or commented-out code, clippy-clean (`-D warnings`), rustfmt formatting. Requirement IDs in `///` or `//!` comments on rule code (`repo/docs/code-docs.md`). New `sqlx::query!` macros need their `.sqlx/query-*.json` files; prefer runtime `sqlx::query` where the existing code does. Fake data only.
+
+If a test can't pass without a file outside `owns`, or two cited lines contradict, stop that task and write `PLAN GAP: <file:line> <owner or contradiction> <smallest plan change>` in the notes instead of a workaround.
+
+## Output
+
+Zips as you like (split if large) with the `T###.patch` files and one `NOTES.md`: per task the files changed, changed-line count against its budget, the requirement IDs each test proves, which checks you really ran ("not run" is fine; the overseer runs everything against PostgreSQL), predicted results, and any PLAN GAP. Check each patch with `git apply --check` against `repo/`.
+
+## Rules
+
+Use only the package; say "can't tell" instead of guessing; never weaken a test or narrow a privacy, money or consent proof; never print or invent secrets; no real names, phones, addresses or emails (example.com, 555-01xx numbers); no real API calls.

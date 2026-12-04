@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO intake.property (homeowner_id, contact_id, town, created_at) SELECT homeowner_id, $2, $3, now() FROM intake.conversation WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1a59072e477dc2728fb277cf588a1ba7a875f7eb53bc9e26de626cd46501fbbf"
+}

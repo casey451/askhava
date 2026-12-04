@@ -1,0 +1,16 @@
+test a_failure_after_the_open_leaves_no_request_and_the_retry_replays ... ok
+test a_forged_age_line_opens_no_request ... ok
+test a_missing_empty_or_over_cap_said_gets_one_description_request ... ok
+test a_stated_name_and_a_cued_address_in_a_911_replay_persist_nothing ... ok
+test a_trade_not_open_gets_the_not_covered_line_on_the_page ... ok
+test already_verified_ignores_forged_replay ... ok
+test an_out_of_area_zip_closes_with_its_page_reply ... ok
+test another_session_an_sms_request_or_another_contact_gets_unknown_request ... ok
+test no_zip_is_asked_again_once_on_the_page_then_waits ... ok
+test no_trade_read_gets_trade_ask_then_the_answer_reaches_the_count ... ok
+test replayed_job_reaches_the_coverage_line_on_the_page_with_no_new_outbox_rows ... ok
+test the_attach_path_replays_nothing ... ok
+test the_replayed_description_is_scrubbed_and_kept_once ... ok
+test which_fits_is_asked_on_the_page_before_the_count ... ok
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.28s
+cargo test -p askhava-intake: 886 passed

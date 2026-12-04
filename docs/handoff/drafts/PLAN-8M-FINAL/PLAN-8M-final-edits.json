@@ -1,0 +1,93 @@
+[
+  {
+    "id": "T222",
+    "acceptance_append": "D-6327 (PF-NEXT8M, `docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md`): M01: T957 widens the class to 128; use the real importer and prove the full state-record subclass is storable and readable. Seed the exact eligible R-39 and full R-39R cooling subclass, prove the exact two recipients and excluded bare/unmapped or ineligible classes; no truncation or replacement by R-39. M02: before claim, trace the landed original pick and first reminder through the worker, template and recipient-specific link composition; record real delivered links for the correct pick and member. Drive the actual delivered Confirm through its signed-out code flow and one-use rules, never a journey-minted token or synthesized URL. Independently trace HOLD/Away/BUSY and use the actual served control only where the spec permits it. Q2: if the original pick email’s real Confirm link is absent, hard PLAN GAP before claim: trace exact producer/template/route and add one narrow stage-5 predecessor by plan change, with dependency on it for T222/T851/T853/T533 as applicable. No minted token; a green T457 route alone is not proof. Missing reminder link or HOLD/Away/BUSY control: narrow only that vector, log residual in docs/decisions.md and name T960; keep all reachable controls and original Confirm/charge proof. M03: observe the real first-turn deterministic enqueue/send sequence, including equal-timestamp cases; prove consent first then the exact required next question without any extra consent-confirmation demand. Preserve duplicate inbound SID replay; distinguish enqueue from delivery evidence, never sort UUIDs/IDs to infer chronology or sleep. If ordering is unobservable, narrow only the ordering vector, log residual in docs/decisions.md and name T961; retain consent content/no-extra-confirmation and SID replay proof. Missing consent itself is a hard PLAN GAP. M07: export locale-neutral shared steps with explicit answer/expected-rendered-message vectors (English default, Driver independent) and no English literals embedded in locale-neutral mechanics; preserve the English full run. For T532/T533, own and export one shared keyboard implementation in its already owned `tests/e2e/j1_full.ts` (Q4 permits real text/native editing keys only to enter/correct values); focus and final value are asserted, never fill, direct focus, JS assignment or mouse fallback. Fix HVAC cleanup by exact fixture IDs in finally (the draft deletes Sample E2E Cooling but inserts Example Cooling); prove repeat isolation. M04: use T955’s positive-first proof per exact journey and outcome: non-vault DB, web/worker logs, cards, pre-release business messages, ledger and matching audits; require positive fixture/activity and planted controls. Missing in-scope privacy, consent or money evidence is a hard PLAN GAP; other missing evidence narrows only the affected vector, with residual logged in docs/decisions.md and T958 named. Sentry envelopes and AI-stub input are expressly not proved in stage 5: log both residuals for T958 (stage 6); no claim of full TD-PRIV-02 coverage. Keep all original assertions.",
+    "deps_add": [
+      "T955",
+      "T957"
+    ],
+    "decisions_add": [
+      "D-6327"
+    ]
+  },
+  {
+    "id": "T850",
+    "acceptance_append": "D-6327 (PF-NEXT8M, `docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md`): M05: include a direct SQL verification matrix in the run log: omitted options bracketed by DB real time, explicit +10-day at on every existing intended job/pick column, independent overrides affecting only their intended columns (licence, facts, number, fee, authorization, ROC list date and accepted_at), Arizona-date rollover, new vs existing business licence semantics, ROC list insertion on an isolated empty fixture, and fee/authorization dates. Preserve T847/D-5978 at semantics, sessions and Stripe signing on real time; run unchanged old callers T098/T099/J3. No new committed test file, no altered old assertion; a populated-list no-op is not a date proof. M04: fixture/date harness only, not a full journey; retain M05 positive SQL controls. Downstream journey runs use T955 for DB/logs/cards/messages/ledger/audit; Sentry envelopes and AI-stub input are not stage-5 evidence and go to T958. No new capture ownership or proof claim here.",
+    "decisions_add": [
+      "D-6327"
+    ]
+  },
+  {
+    "id": "T851",
+    "acceptance_append": "D-6327 (PF-NEXT8M, `docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md`): M02: before claim, trace the landed original pick and first reminder through the worker, template and recipient-specific link composition; record real delivered links for the correct pick and member. Drive the actual delivered Confirm through its signed-out code flow and one-use rules, never a journey-minted token or synthesized URL. Independently trace HOLD/Away/BUSY and use the actual served control only where the spec permits it. Q2: if the original pick email’s real Confirm link is absent, hard PLAN GAP before claim: trace exact producer/template/route and add one narrow stage-5 predecessor by plan change, with dependency on it for T222/T851/T853/T533 as applicable. No minted token; a green T457 route alone is not proof. Missing reminder link or HOLD/Away/BUSY control: narrow only that vector, log residual in docs/decisions.md and name T960; keep all reachable controls and original Confirm/charge proof. M06: export a separate no-charge or outcome-typed closer alongside the unchanged paid closer; drive and close the distinct decline/HOLD job/pick independently, exact terminal state, zero charge/charge-ledger/release, positive expected notice/audit and privacy proof. Use it in the mouse and keyboard runs. M08: before merge extend the owned shared helper to take exact candidate sets, separate real quote submissions, expected pick histories and outcome-specific closing; keep one-business defaults and the first firm pick intact. No manufactured backup rows. Check real-time sign-up caps and exact fixture isolation; app-clock advance does not reset them. M04: use T955’s positive-first proof per exact journey and outcome: non-vault DB, web/worker logs, cards, pre-release business messages, ledger and matching audits; require positive fixture/activity and planted controls. Missing in-scope privacy, consent or money evidence is a hard PLAN GAP; other missing evidence narrows only the affected vector, with residual logged in docs/decisions.md and T958 named. Sentry envelopes and AI-stub input are expressly not proved in stage 5: log both residuals for T958 (stage 6); no claim of full TD-PRIV-02 coverage. Keep all original assertions.",
+    "deps_add": [
+      "T955"
+    ],
+    "decisions_add": [
+      "D-6327"
+    ]
+  },
+  {
+    "id": "T852",
+    "acceptance_append": "D-6327 (PF-NEXT8M, `docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md`): M07: use T222’s locale-neutral steps with actual Spanish answers, assert exact rendered Spanish registry/template and intake-local strings for every reached turn (null language metadata is not proof), run the full Spanish journey including signed media through T915 where reached, restore original served switch state in finally. Never fake launch approval; if the switch cannot accept honest synthetic review facts, report PLAN GAP. The two urgent variants retain their exact original stopping points and close independently. M04: use T955’s positive-first proof per exact journey and outcome: non-vault DB, web/worker logs, cards, pre-release business messages, ledger and matching audits; require positive fixture/activity and planted controls. Missing in-scope privacy, consent or money evidence is a hard PLAN GAP; other missing evidence narrows only the affected vector, with residual logged in docs/decisions.md and T958 named. Sentry envelopes and AI-stub input are expressly not proved in stage 5: log both residuals for T958 (stage 6); no claim of full TD-PRIV-02 coverage. Keep all original assertions.",
+    "decisions_add": [
+      "D-6327"
+    ]
+  },
+  {
+    "id": "T853",
+    "acceptance_append": "D-6327 (PF-NEXT8M, `docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md`): M02: before claim, trace the landed original pick and first reminder through the worker, template and recipient-specific link composition; record real delivered links for the correct pick and member. Drive the actual delivered Confirm through its signed-out code flow and one-use rules, never a journey-minted token or synthesized URL. Independently trace HOLD/Away/BUSY and use the actual served control only where the spec permits it. Q2: if the original pick email’s real Confirm link is absent, hard PLAN GAP before claim: trace exact producer/template/route and add one narrow stage-5 predecessor by plan change, with dependency on it for T222/T851/T853/T533 as applicable. No minted token; a green T457 route alone is not proof. Missing reminder link or HOLD/Away/BUSY control: narrow only that vector, log residual in docs/decisions.md and name T960; keep all reachable controls and original Confirm/charge proof. M08: two legitimate eligible businesses submit actual distinct quotes; drive first pick and lapse worker, observe remaining quote notice/number, send signed inbound 1 YES, assert actual new pick’s business/status and first pick expired/unreleased, close both outcomes. M09: verify landed T301/T164 form exposes legitimate handyman certification; if present, exercise it on every quote and prove unchecked refusal. If absent, narrow only LIC-036 certification, log residual in docs/decisions.md and name T959. Through the served form prove $1,000.00 refusal specifically for the cap, zero quote, and $999.99 acceptance; never direct POST of invisible field or seeded certification. The cap pair remains required in stage 5; if the served form cannot prove it without certification, report the conflict for a ruling, never claim either result or bypass the rules. M10: pin actual notice start on app clock with at least one business hour left, assert exact due and no reminder one tick before, then real single reminder to expected recipient and Confirm; cover business-hours rollover when needed. Read actual launch/category activation and join dates, assert eligible waived ledger and one release, late $75 charge and release; retain FEE-036 no-card Confirm and respect landed T929 fingerprint rules without forcing a card or claiming shared-card regression. M04: use T955’s positive-first proof per exact journey and outcome: non-vault DB, web/worker logs, cards, pre-release business messages, ledger and matching audits; require positive fixture/activity and planted controls. Missing in-scope privacy, consent or money evidence is a hard PLAN GAP; other missing evidence narrows only the affected vector, with residual logged in docs/decisions.md and T958 named. Sentry envelopes and AI-stub input are expressly not proved in stage 5: log both residuals for T958 (stage 6); no claim of full TD-PRIV-02 coverage. Keep all original assertions.",
+    "decisions_add": [
+      "D-6327"
+    ]
+  },
+  {
+    "id": "T533",
+    "acceptance_append": "D-6327 (PF-NEXT8M, `docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md`): M02: before claim, trace the landed original pick and first reminder through the worker, template and recipient-specific link composition; record real delivered links for the correct pick and member. Drive the actual delivered Confirm through its signed-out code flow and one-use rules, never a journey-minted token or synthesized URL. Independently trace HOLD/Away/BUSY and use the actual served control only where the spec permits it. Q2: if the original pick email’s real Confirm link is absent, hard PLAN GAP before claim: trace exact producer/template/route and add one narrow stage-5 predecessor by plan change, with dependency on it for T222/T851/T853/T533 as applicable. No minted token; a green T457 route alone is not proof. Missing reminder link or HOLD/Away/BUSY control: narrow only that vector, log residual in docs/decisions.md and name T960; keep all reachable controls and original Confirm/charge proof. M11: require T956 email-capable stand-in; read the actual email code for the stored conversation address, prove positive email Verify start and successful check and wrong-code refusal, zero new homeowner Verify SMS for this pick, scoped separately from earlier phone ownership and J2 record-phone checks, zero carrier texts. Keep T863’s no extra email ask and channel/digest binding. M12: no additional keyboard-only full run in T533; T532 owns keyboard parity. Rendered main after every navigation/form answer and transcript after each homeowner turn, exact D-4258 copied list and source equality check, all planted fail/pass controls; fetched HTML alone is insufficient. Drain earlier due sends deterministically before baseline; capture queued and delivered global and journey-scoped deltas, prove worker active by actual expected fake emails/quotes, assert no new relevant queued or delivered carrier texts and preserve global no-text delta. Axe at all three widths; no duplicate core or driver. M04: use T955’s positive-first proof per exact journey and outcome: non-vault DB, web/worker logs, cards, pre-release business messages, ledger and matching audits; require positive fixture/activity and planted controls. Missing in-scope privacy, consent or money evidence is a hard PLAN GAP; other missing evidence narrows only the affected vector, with residual logged in docs/decisions.md and T958 named. Sentry envelopes and AI-stub input are expressly not proved in stage 5: log both residuals for T958 (stage 6); no claim of full TD-PRIV-02 coverage. Keep all original assertions.",
+    "deps_add": [
+      "T956"
+    ],
+    "decisions_add": [
+      "D-6327"
+    ]
+  },
+  {
+    "id": "T532",
+    "acceptance_append": "D-6327 (PF-NEXT8M, `docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md`): M13: use T222’s exported keyboard Driver; Q4 permits real editing/native-control keys solely to enter or correct values. Enumerate retained, prefilled and native fields on landed forms, navigate by keyboard, assert focus and exact final replacement values, wrong then correct code and rejected then corrected quote. No locator.fill, direct focus, JS assignment, mouse fallback or dropped parity case. M06: close the separate decline/HOLD job with T851’s no-charge closer, preserving paid close; no cross-job reconciliation. M04: use T955’s positive-first proof per exact journey and outcome: non-vault DB, web/worker logs, cards, pre-release business messages, ledger and matching audits; require positive fixture/activity and planted controls. Missing in-scope privacy, consent or money evidence is a hard PLAN GAP; other missing evidence narrows only the affected vector, with residual logged in docs/decisions.md and T958 named. Sentry envelopes and AI-stub input are expressly not proved in stage 5: log both residuals for T958 (stage 6); no claim of full TD-PRIV-02 coverage. Keep all original assertions.",
+    "goal_replace": [
+      {
+        "old": "every step reached and used with Tab, Shift+Tab, Enter and Space alone (A11Y-005)",
+        "new": "every step reached and used by keyboard only: Tab, Shift+Tab, Enter and Space for navigation and activation, with real text-editing keys and native-control editing keys solely to enter or correct values (A11Y-005)"
+      }
+    ],
+    "decisions_add": [
+      "D-6327"
+    ]
+  },
+  {
+    "id": "T119",
+    "acceptance_append": "D-6327 (PF-NEXT8M, `docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md`): M14: before claim verify landed T307/T801 actual worker fallback on authorized homeowner’s served portal and actual banner role=status; T963 fixes banner semantics before T119; T119 must never edit site_layout.html. Drive actual visible usable quote link if landed, never synthesized URL or bare DB row; check wrong homeowner isolation; use real update-email storage/reader contract and actual worker with/without email. If served fallback link is missing, narrow only that vector, log residual in docs/decisions.md and name T962; retain worker/email/callback and privacy proof. M15: establish actual provider intent through served flow before injecting existing Stripe fault at intended Confirm boundary; if the existing fault cannot express it, use T964’s narrowly scoped fake-only fault seam; hard PLAN GAP if the money boundary is still unproved. Seed legitimate alternative quote input only, label setup; read persisted payment-pending start/due, assert four hours, no expiry one tick early and real expiry plus next quote offer at due. Assert each attempt’s exact idempotency key, replay identical late success webhook, one matching provider refund, exact ledger charge/refund amounts, no late release, one owner alert, clean subsequent reconcile. No fabricated expiry/release/refund or net-zero-only assertion. Keep mode snapshot/restoration, no-new-outbox rule after switch, and unchanged main/late/Ally suites after homeowner sender enablement. M04: use T955’s positive-first proof per exact journey and outcome: non-vault DB, web/worker logs, cards, pre-release business messages, ledger and matching audits; require positive fixture/activity and planted controls. Missing in-scope privacy, consent or money evidence is a hard PLAN GAP; other missing evidence narrows only the affected vector, with residual logged in docs/decisions.md and T958 named. Sentry envelopes and AI-stub input are expressly not proved in stage 5: log both residuals for T958 (stage 6); no claim of full TD-PRIV-02 coverage. Keep all original assertions.",
+    "deps_add": [
+      "T955",
+      "T963",
+      "T964"
+    ],
+    "decisions_add": [
+      "D-6327"
+    ]
+  },
+  {
+    "id": "T237",
+    "deps_add": [
+      "T958",
+      "T959",
+      "T960",
+      "T961",
+      "T962"
+    ],
+    "decisions_add": [
+      "D-6327"
+    ],
+    "acceptance_append": "D-6327: before war games, close and verify every recorded stage-6 residual (T958/T959/T960/T961/T962); no waived or silently green vector, and no Gate C while required evidence is missing."
+  }
+]

@@ -111,7 +111,7 @@ pub use crate::charge_rebuild::{Rebuilt, rebuild_charge};
 pub use crate::disputes::DISPUTE_OPENED_KIND;
 pub use crate::disputes::{
     DISPUTE_ACTION, DISPUTE_FEE_CENTS, DisputeStripe, EVIDENCE_ACTION, SUBMIT_BEFORE, SUBMIT_KIND,
-    disputes_of, evidence_pack, list_disputes, mark_auto_submit, record_dispute,
+    charge_disputed, disputes_of, evidence_pack, list_disputes, mark_auto_submit, record_dispute,
     record_owner_submission, record_pick_owner_submission, run_dispute_submit,
 };
 pub use crate::fee_facts::{FeeFactsError, JobCodes, JobFeeFacts, resolve_fee_facts};
@@ -119,8 +119,8 @@ pub use crate::flags::{
     FlagError, LAST_BASES, TIER_EDGES, TierEdgeFlag, TierEdgeRule, tier_edge_flag,
 };
 pub use crate::free_wins::{
-    FREE_WIN_ACTION, FREE_WIN_WINDOW_DAYS, REPEAT_ACTION, Waiver, WinCheck, in_free_win_window,
-    record_entity_keys, waive_at_confirm,
+    FREE_WIN_ACTION, FREE_WIN_WINDOW_DAYS, REPEAT_ACTION, SHARED_CARD_ALERT, Waiver, WinCheck,
+    in_free_win_window, record_card_fingerprint, record_entity_keys, waive_at_confirm,
 };
 pub use crate::handlers::{
     CARD_FIX_KIND, CARD_FIX_SECONDS, CHECK_AFTER, CHECK_KIND, CardFixWindow, EndReason,

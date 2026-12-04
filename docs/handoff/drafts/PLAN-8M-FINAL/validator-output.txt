@@ -1,0 +1,8 @@
+Tasks: 904
+By type: audit 7, build 563, cleanup 9, docs 35, gate 8, harness 282
+By stage: 0.5 1, 1 11, 2 80, 3 29, 4 237, 5 449, 6 94, 7 2, checkpoint 1
+By model: None 8, claude-opus-5-5 800, claude-sonnet-5-5 96
+Opus reviewer: 891
+Requirements in docs/spec: 736
+Test-design entries: 717
+Errors: 0

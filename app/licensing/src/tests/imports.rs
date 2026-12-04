@@ -64,7 +64,7 @@ fn malformed_roc_rows_are_skipped_and_counted() {
 #[test]
 fn over_long_fields_are_malformed() {
     let long_number = "9".repeat(65);
-    let long_class = "C".repeat(17);
+    let long_class = "C".repeat(129);
     let r1 = format!("{long_number},CR-37,active,");
     let r2 = format!("ROC000002,{long_class},active,");
     let text = roc(&[
@@ -75,6 +75,28 @@ fn over_long_fields_are_malformed() {
     ]);
     let list = parse_roc_list(&text).expect("two good, two bad");
     assert_eq!((list.rows.len(), list.skipped), (2, 2));
+}
+
+/// LIC-035, D-6333: the ROC reader keeps a whole quoted subclass name but skips a row whose
+/// quotes are malformed or that carries a NUL byte; the city reader stays as lenient as before.
+#[test]
+fn roc_quotes_must_wrap_the_whole_field() {
+    let text = roc(&[
+        "ROC000001, \"R-39R Fake, Sub\" ,active,",
+        "ROC000002,\"R-39R \"\"Q\"\"\",active,",
+        "ROC000003,C-39,active,",
+        "ROC000004,R-37R,active,",
+        "ROC000005,R-39R \"X\",active,",
+        "ROC000006,\"R-39R\" X,active,",
+        "ROC000007,\"R-39R\" \"X\",active,",
+        "ROC000008,R-39R\0X,active,",
+    ]);
+    let list = parse_roc_list(&text).expect("four good, four bad");
+    assert_eq!((list.rows.len(), list.skipped), (4, 4));
+    assert_eq!(list.rows[0].class_code, "R-39R FAKE, SUB");
+    assert_eq!(list.rows[1].class_code, "R-39R \"Q\"");
+    let lenient = parse_city_list(&city(&["CL-2,Fake \"Odd\" Name,,,"])).expect("city row");
+    assert_eq!(lenient.rows[0].record.business_name, "Fake Odd Name");
 }
 
 #[test]

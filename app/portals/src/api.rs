@@ -43,6 +43,7 @@ pub use crate::address_changes::{
     confirm_address_change, remove_backup_address, request_address_change,
 };
 pub use crate::business_actions::job_details_page_choice;
+pub use crate::business_actions::quote_form_page_with_answers;
 pub use crate::business_actions::{
     AUTO_CONFIRM_ROUTE, AutoConfirmBox, AutoConfirmBoxError, JobPageLinks, auto_confirm_box,
     job_details_page, quote_form_page_full, set_auto_confirm,
@@ -104,10 +105,15 @@ pub use crate::business_signup::{
     submit_signup,
 };
 pub use crate::checkin::{CHECK_IN_ROUTE, checkin_routes};
+pub use crate::code_challenge::ConfirmCodeProof;
 pub use crate::confirm_pay::CONFIRM_SEND_ROUTE;
 pub use crate::confirm_pay::PressCodes;
+pub use crate::confirm_pay::bank_answer_pairs;
+pub use crate::confirm_pay::check_link_code;
 pub use crate::confirm_pay::confirm_page_with_tier;
 pub use crate::confirm_pay::confirm_routes_with;
+pub use crate::confirm_pay::consume_confirm_link_code;
+pub use crate::confirm_pay::send_link_code;
 pub use crate::confirm_pay::{Answer, SAVE_CODE_LABEL};
 pub use crate::confirm_pay::{
     ApprovalSecret, CARD_OFF_LINE, CONFIRM_ROUTE, ConfirmRoute, ConfirmSettings, FEE_TERMS_LINE,
@@ -125,8 +131,8 @@ pub use crate::confirm_waiver::{
 pub use crate::data_download::more_held_items;
 pub use crate::data_download::{
     ANSWER_WITHIN, Acted, DATA_CODE_ROUTE, DATA_REQUEST_ROUTE, DOWNLOAD_ROUTE, DataRequest,
-    DataRequestKind, DeleteError, HeldItem, RequestError, Section, confirm_request,
-    delete_her_data, download_file, open_request, resend_request_code,
+    DataRequestKind, DeleteError, DownloadOwner, HeldItem, RequestError, Section, confirm_request,
+    delete_her_data, download_file, open_request, own_conversation_item, resend_request_code,
 };
 pub use crate::data_request_link::{
     DATA_LINK_LIFE, DATA_LINK_ROUTE, LinkPage, LinkScreen, LinkSent, confirm_data_link,
@@ -293,8 +299,8 @@ pub use crate::security::{
 pub use crate::session::{
     PRE_SESSION_COOKIE, PortalsError, Realm, SESSION_COOKIE, SWEEP_BATCH as SESSION_SWEEP_BATCH,
     SWEEP_KIND as SESSION_SWEEP_KIND, Session, csrf_matches, csrf_token, current_session,
-    ensure_pre_session, run_session_sweep_at, schedule_session_sweep, start_session,
-    sweep_batch as session_sweep_batch,
+    ensure_pre_session, run_session_sweep_at, run_session_sweep_on, schedule_session_sweep,
+    start_session, sweep_batch as session_sweep_batch,
 };
 pub use crate::step_up_page::{
     BUSINESS_STEP_UP_CHECK_ROUTE, BUSINESS_STEP_UP_ROUTE, BUSINESS_STEP_UP_SEND_ROUTE,

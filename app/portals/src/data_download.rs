@@ -37,7 +37,9 @@ use askhava_ops::api::{
     Actor, AuditEntry, Change, audit, audit_once, export_audit, help_keyword_of,
 };
 use askhava_picks::api::rules::parse_code;
-use askhava_privacy::api::delete_my_data;
+use askhava_privacy::api::{
+    HomeownerSessionProof, Vault, VaultError, delete_my_data, read_own_conversation_email,
+};
 use askhava_quotes::api::{description, forget_requests};
 use jiff::{SignedDuration, Timestamp};
 use secrecy::{ExposeSecret, SecretString};
@@ -512,6 +514,66 @@ impl fmt::Debug for HeldItem {
             .field("words", &"[redacted]")
             .finish()
     }
+}
+
+/// SEC-046, PRIV-031: a phone on file and the same authenticated proof that read it.
+/// Keeping both private prevents an export from labelling another proof's address as her own.
+pub struct DownloadOwner {
+    on_file: OnFile,
+    proof: HomeownerSessionProof,
+}
+
+impl DownloadOwner {
+    /// SEC-046: bind the own-record phone read to the proof that authorized it.
+    ///
+    /// # Errors
+    /// As [`OnFile::read`]; `None` if no phone is on file.
+    pub async fn read(
+        db: &mut PgConnection,
+        vault: &Vault,
+        proof: HomeownerSessionProof,
+    ) -> Result<Option<Self>, VaultError> {
+        let on_file = OnFile::read(db, vault, &proof).await?;
+        Ok(on_file.map(|on_file| Self { on_file, proof }))
+    }
+
+    /// The contact and phone already read through this proof.
+    #[must_use]
+    pub fn on_file(&self) -> &OnFile {
+        &self.on_file
+    }
+
+    /// The existing phone-only view for routes that do not export data.
+    #[must_use]
+    pub fn into_on_file(self) -> OnFile {
+        self.on_file
+    }
+}
+
+/// PRIV-031, SEC-046 (D-5972, D-6311): one audited own-record conversation-address read on
+/// a bare connection, with no fallback. The item represents the current value at export time,
+/// not its capture time (the vault reader does not return that timestamp).
+///
+/// # Errors
+/// A fixed label when the audited vault read fails; no address in errors or Debug output.
+pub async fn own_conversation_item(
+    db: &mut PgConnection,
+    vault: &Vault,
+    owner: &DownloadOwner,
+    at: Timestamp,
+) -> Result<Option<HeldItem>, &'static str> {
+    let address = read_own_conversation_email(db, vault, &owner.proof)
+        .await
+        .map_err(|_| "conversation address")?;
+    Ok(address.map(|address| {
+        let secret = address.into_secret();
+        HeldItem {
+            contact: owner.on_file.contact(),
+            section: Section::Requests,
+            at,
+            words: format!("Conversation email: {}", secret.expose_secret()),
+        }
+    }))
 }
 
 /// What stands in for a masked contact detail.

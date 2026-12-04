@@ -1,0 +1,54 @@
+# IMPL-Y / T723 — partial implementation, UNRUN
+
+**Status: NOT READY TO MERGE.** This is a replacement draft against the supplied stack (T874 + T858 + T859 + T875), not a verified implementation. No changes were made to the live GitHub repository. No proven new ownership PLAN GAP is claimed; the incomplete items below remain ordinary implementation/verification work.
+
+## Included
+
+- `T723.patch.txt`: one non-incremental patch for the supplied Rust bases, the owned integration test, both `job_unsure` template entries and a crate-guide entry. No edits to routing.rs, conversation.rs, service.rs, matching.rs, card_pool.rs or the license map.
+- Expansion of synthetic candidates, catalog label read-back, storage of all plain catalog candidates, and separate historical uncertainty and live wait markers.
+- Candidate clarification and same-job coverage recalculation for the first job; partial-coverage singleton probes, after the ordinary route check and only after a NotCovered outcome (not Split).
+- Shared SMS/page delivery for `job_unsure`; request/trade demand marker and deduped OPS-041 task with the six expected fields, existing Arizona month count copied into the requested crate-visible helper.
+- D-6434 test correction: same full-license scope but different ticks must both count; HVAC R-39R Air Conditioning and Refrigeration fixture covers a subset of the actual offered options; the pool fixtures use R-6 and B-6 for the two eligible IDs and R-11 for the ineligible control. Added a real bank/photo decline/address/SEND/registered handler sequence and exact recipient assertions for the pool case. Plumbing fixture attempts a drain-only subclass plus a full R-37 business ticking only the named licensed-only type, so the initial offered set does not receive a full-license match with a relevant tick. These fixture assumptions still need execution.
+- Web fixture switched to the actual check_code_replay API, per D-6440. Spanish template is marked draft. WORD-028 noted; no independent copy review performed.
+
+## Evidence and checks actually performed
+
+- Supplied base files: `files/order_dispatch.rs.txt`, `files/update_texts.rs.txt`, `files/intake_order_job_unsure.rs.txt`, with `matching`, `routing`, `card_pool`, `web_dispatch` and catalog read for contracts.
+- Read-only supplemental sources from `casey451/askhava` at the pinned T874 head `38811356`: `docs/catalog/license_map.yaml` (R-39R cooling subclass only covers AC not cooling, thermostat and duct repair; R-6/B-6 cover the four pool catalog types; R-11 does not), `docs/catalog/question_bank.yaml` (six pool questions), both messaging template beginnings, `app/catalog/src/api.rs` (`category` signature), existing `intake_order_flow.rs` (real handler and recipient table), `web_dispatch_zip.rs` (code replay), `intake_order_trade_questions.rs` (global-max compatibility), `intake_order_two_jobs_rules.rs`, `intake_order_photos.rs` and selected API/implementation excerpts. No private contact data used.
+- `git apply --check` succeeded in a reconstructed base using exact supplied Rust bytes and minimal template/guide context fixtures from the pinned head. Applied patch round-tripped exactly to the generated Rust and test files. Both reconstructed JSON files parsed successfully. This is a patch-format check, not full-repository application or compilation.
+- No Cargo workspace, database/migrations, SQLx metadata, cargo, rustfmt or clippy were available in the local execution environment. No Rust build, PostgreSQL integration test, copy/AI-smell check, smoke or prehandin was run. Do not infer that any acceptance test passes.
+
+## Remaining work / blockers for acceptance
+
+1. **Set scoping:** the draft still uses the global newest snapshot for the primary job/boundary pairs, while querying per-question newest rows for the other declared job. It rewrites other declared pairs on replacement to preserve TD-INT-53's older global-max assertion. It is not a complete proof of independent per-job replacement when an unrelated job changes, or when multiple turns have equal timestamps. Implement and test an explicit job-set membership/timestamp strategy that cannot resurrect stale boundary rows or discard independent sets. Reconcile with the exact T716 assertions without weakening them. Do not merge until this is resolved.
+2. **Two jobs:** the draft adds a secondary coverage marker and a late secondary clarification path after the earlier address/card stage; the split opening branch has not been fully converted to the per-job coverage path. Earlier open question priority for every SMS/web state, immediate coverage after ALSO/TAMBIEN/SPLIT, and avoiding duplicate prompts or counts still require end-to-end work. The D-6325 two-job precedence/split-first and real picture-no-advance tests remain incomplete. Do not treat the partial implementation as covering these cases. Check the existing TD-INT-54 synthetic split-marker fixtures before extending the split branch; do not change those tests without authority.
+3. **Photo path:** verify real picture ingress and its storage handler does not advance pending job-type state (including captions and SAFE holds). The picture test is not supplied as a completed test here. If the necessary clean fix demonstrably needs an unowned path, report the exact line and owner as a plan gap. This draft has not established that.
+4. Verify singleton probes preserve all eligibility checks and that an explicit routing refusal cannot be bypassed. Verify `fit_unsure` timestamp and canonical selection, ordinary no-coverage path, demand dedupe (including transition to ordinary INT-017), and owner task number selection. The code uses the affected job's number for the partial path; verify whether OPS-041 requires the minimum across all request jobs in the two-job case.
+5. Resolve and test all fixture details against live PostgreSQL: ROC subclass normalization, active category/count eligibility, fresh check clock when releasing real cards, whether the licensed-only tick is accepted by fixture APIs, pool timing/bank sequence and message count/segment limits. The existing draft's web fixture was changed to the actual replay entry; verify exact consent/session fields. Test actual recipients, not just counts.
+6. Formatting and function-length constraints remain unverified; refactor long functions as needed. The actual production and changed test lines must fit the 600-line budget under D-6433 (unchanged ahead-written test lines excluded). Full diff is 849 insertions / 37 deletions including the entire 588-line new test and shared edits; this is not the plan-budget number. Do not omit required tests to fit budget.
+7. Final shared notes/decision/architecture updates and SQLx offline cache are not included; update after the implementation is settled, rather than document unverified behavior as done. Spanish requires native review and WORD-028 cold read; validate declared segments with the actual script. The JSON/guide hunks use pinned-head context, not a full copy of the post-stack shared files; verify against the exact checkout.
+
+## Worker verification sequence
+
+```
+git apply --check T723.patch.txt
+# Apply only on the specified stack after reviewing unresolved issues.
+git apply T723.patch.txt
+cargo fmt --all
+cargo test -p askhava-integration --test intake_order_job_unsure
+cargo test -p askhava-integration --test intake_order_trade_questions --test intake_order_two_jobs --test intake_order_two_jobs_rules
+cargo test -p askhava-integration --test intake_order_flow --test intake_order_photos --test web_dispatch_zip
+cargo test -p askhava-quotes update_texts
+python3 scripts/check_copy.py
+python3 scripts/check_ai_smell.py
+cargo sqlx prepare --workspace
+# Inventory and run all real ingress test targets per prompt.
+grep -RnlE '/webhooks/twilio/sms|receive_raw_reply|receive_reply' app tests --include='*.rs'
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+bash scripts/smoke.sh
+bash scripts/prehandin.sh
+bash scripts/prehandin.sh --ally
+```
+
+A green patch-format check is the only verified code-delivery check here. This artifact is a starting point for the worker, not acceptance or a claim-ready final patch.

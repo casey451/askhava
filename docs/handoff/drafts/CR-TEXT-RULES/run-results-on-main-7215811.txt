@@ -1,0 +1,39 @@
+QH mismatches 0 of 499
+OPT|TR-03|want=No opt-out; normal service request (CON-010/011)|raw=Some(Phrase("en.stop_sending"))|scrubbed=Some(Phrase("en.stop_sending"))|"Can you stop sending water into my yard?"
+OPT|OPT-01|want=Word(stop)|raw=Some(Word("stop"))|scrubbed=Some(Word("stop"))|"STOP."
+OPT|OPT-02|want=None|raw=None|scrubbed=None|"Stop please"
+OPT|OPT-03|want=Word(cancelar)|raw=Some(Word("cancelar"))|scrubbed=Some(Word("cancelar"))|"cancelar"
+OPT|OPT-04|want=Word(parar)|raw=Some(Word("parar"))|scrubbed=Some(Word("parar"))|"PARAR"
+OPT|OPT-05|want=Word(stopall)|raw=Some(Word("stopall"))|scrubbed=Some(Word("stopall"))|"StOp ALL!"
+OPT|OPT-06|want=Word(optout)|raw=Some(Word("opt out"))|scrubbed=Some(Word("opt out"))|"opt-out"
+OPT|OPT-07|want=Word(cancelar)|raw=Some(Word("cancelar"))|scrubbed=Some(Word("cancelar"))|"CÁNCELÁR"
+OPT|OPT-08|want=Word(stop)|raw=Some(Word("stop"))|scrubbed=Some(Word("stop"))|"STOP 🛑"
+OPT|OPT-09|want=None|raw=None|scrubbed=None|"🛑"
+OPT|OPT-10|want=None|raw=None|scrubbed=None|""
+OPT|OPT-11|want=None|raw=None|scrubbed=None|"please cancel my request"
+OPT|OPT-12|want=None|raw=None|scrubbed=None|"can stop by at 3"
+OPT|OPT-13|want=Phrase(es.no_me_escriban)|raw=Some(Phrase("es.no_me_escriban"))|scrubbed=Some(Phrase("es.no_me_escriban"))|"no me escriban"
+OPT|OPT-14|want=Phrase(es.quitenme_de_la_lista)|raw=Some(Phrase("es.quitenme_de_la_lista"))|scrubbed=Some(Phrase("es.quitenme_de_la_lista"))|"quitenme de la lista"
+OPT|OPT-15|want=Phrase(en.stop_texting)|raw=Some(Phrase("en.stop_texting"))|scrubbed=None|"stoptexting me"
+OPT|OPT-16|want=Word(stop)|raw=Some(Word("stop"))|scrubbed=Some(Word("stop"))|"stop"
+OPT|OPT-17|want=None|raw=None|scrubbed=None|"STOP please"
+OPT|OPT-18|want=Word(stopall)|raw=Some(Word("stopall"))|scrubbed=Some(Word("stopall"))|"STOP ALL"
+OPT|OPT-19|want=Word(unsubscribe)|raw=Some(Word("unsubscribe"))|scrubbed=Some(Word("unsubscribe"))|"unsubscribe"
+OPT|OPT-20|want=Word(revoke)|raw=Some(Word("revoke"))|scrubbed=Some(Word("revoke"))|"revoke"
+OPT|OPT-21|want=Word(quit)|raw=Some(Word("quit"))|scrubbed=Some(Word("quit"))|"quit"
+OPT|OPT-22|want=Word(end)|raw=Some(Word("end"))|scrubbed=Some(Word("end"))|"end"
+OPT|OPT-23|want=Word(alto)|raw=Some(Word("alto"))|scrubbed=Some(Word("alto"))|"alto"
+OPT|OPT-24|want=Word(baja)|raw=Some(Word("baja"))|scrubbed=Some(Word("baja"))|"baja"
+OPT|OPT-25|want=Word(cancel)|raw=Some(Word("cancel"))|scrubbed=Some(Word("cancel"))|"cancel"
+OPT|TR-01|want=?|raw=Some(Phrase("en.stop_texting"))|scrubbed=None|"stoptexting me"
+OPT|TR-03|want=?|raw=Some(Phrase("en.stop_sending"))|scrubbed=Some(Phrase("en.stop_sending"))|"Can you stop sending water into my yard?"
+OPT|TR-04|want=?|raw=None|scrubbed=Some(Word("stop"))|"STOP"
+OPT|TR-13|want=?|raw=Some(Word("cancel"))|scrubbed=Some(Word("cancel"))|"C A N C E L"
+OPT|TR-04b|want=?|raw=None|scrubbed=Some(Word("cancel"))|"CANCEL"
+OPT|X-1|want=?|raw=Some(Phrase("en.stop_texting"))|scrubbed=Some(Phrase("en.stop_texting"))|"Stop texting me [removed]"
+CLOSE|"CANCEL."|Mention|scrubbed Mention
+CLOSE|"CANCELAR!"|Mention|scrubbed Mention
+CLOSE|"please cancel my request"|Intent|scrubbed Intent
+CLOSE|"C A N C E L"|Other|scrubbed Other
+CLOSE|"cancel"|Mention|scrubbed Mention
+CLOSE|"Cancel"|Mention|scrubbed Mention

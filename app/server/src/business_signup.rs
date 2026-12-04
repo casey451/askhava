@@ -58,6 +58,14 @@
 //! code sender and the sign-in mailer over `crate::email_provider`'s one client and shared daily
 //! limit ([`provider_mail`]); with no provider (dev and CI without the Resend key) nothing is
 //! emailed, as before. [`send_signup_code`] is the one admitted code send both code routes use.
+//!
+//! T916 (BIZ-052, SEC-041, D-6165, D-6167): after `checked_form` and before the mailbox is minted,
+//! `Form::links` passes the typed Google and Yelp links through `businesses::api::check_links`; a
+//! refusal is the form again on `google_link` or `yelp_link` with every entry kept, nothing stored.
+//! `Form::stored` saves a non-blank checked pair with `save_review_links` (field-only audit) before
+//! the email check; a save error is the bare failure with no cookie. Earlier sign-up stores stay
+//! committed then (no rollback; a retry signs up again). `SignupOpener` is `GuardedOpener` except
+//! in a test-control build in dev or CI, where only the two fixture links open.
 
 use std::future::Future;
 use std::io;
@@ -85,10 +93,14 @@ use askhava_businesses::api::{
     signup_progress, signup_record, stored_category_list, stored_enabled, waiting_on_record,
     waitlisted,
 };
+use askhava_businesses::api::{
+    GuardedOpener, LinkOpener, LinkRefusal, ReviewLinks, ReviewSite, check_links, save_review_links,
+};
 use askhava_catalog::api::category as catalog_category;
 use askhava_catalog::api::{Catalog, parse as parse_catalog, service_area_towns};
 use askhava_core::api::{
-    Clock, Environment, IdSecret, LinkKind, LinkSalt, Settings, SystemClock, link_token,
+    Clock, Environment, IdSecret, LinkKind, LinkSalt, Settings, SystemClock, TEST_CONTROL_COMPILED,
+    brand, link_token,
 };
 use askhava_intake::api::{Admission, Key, Limit, admit};
 use askhava_licensing::api::{
@@ -246,6 +258,83 @@ struct Form {
     confirm: ConfirmSettings,
     start: StartAdapters,
     business_number: Option<SendingNumber>,
+    opener: SignupOpener,
+}
+
+/// BIZ-052, SEC-041, D-6165 (T916): what opens a review link typed at sign-up. Always
+/// [`SignupOpener::Guarded`] (`businesses::api::GuardedOpener`), except in a build carrying the
+/// test-control feature whose validated environment is dev or CI; no request or setting selects it
+/// otherwise, and [`ServedSignUp::new`] is always guarded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SignupOpener {
+    /// The guarded fetch under the site's policy (SEC-041).
+    Guarded,
+    /// Opens only the two synthetic fixture links, never the network (T851's journey).
+    Fixture,
+}
+
+impl SignupOpener {
+    /// The fixture only when the feature is `compiled` and `environment` is dev or CI.
+    const fn chosen(compiled: bool, environment: Environment) -> Self {
+        match environment {
+            Environment::Dev | Environment::Ci if compiled => Self::Fixture,
+            _ => Self::Guarded,
+        }
+    }
+}
+
+impl LinkOpener for SignupOpener {
+    async fn opens(&self, site: ReviewSite, url: &str) -> bool {
+        match self {
+            Self::Guarded => GuardedOpener.opens(site, url).await,
+            Self::Fixture => TEST_CONTROL_COMPILED && fixture_opens(site, url),
+        }
+    }
+}
+
+/// T916, D-6165: the fixture opener's only open links, `https://g.page/<brand>-fixture-open` for
+/// Google and `https://www.yelp.com/biz/<brand>-fixture-open` for Yelp, the brand's short name in
+/// lower case (D-1932); every other link, the other site's included, does not open.
+fn fixture_opens(site: ReviewSite, url: &str) -> bool {
+    let at = match site {
+        ReviewSite::Google => "https://g.page/",
+        ReviewSite::Yelp => "https://www.yelp.com/biz/",
+    };
+    let slug = format!("{}-fixture-open", brand().short_name().to_ascii_lowercase());
+    url.strip_prefix(at) == Some(slug.as_str())
+}
+
+/// Draft Spanish for the native-speaker review (WEB-019, D-180, D-6167): the wrong Google link.
+const ES_GOOGLE_WRONG: &str = "Pegue el enlace de su perfil de negocio de Google, el que le da su botón Compartir. Debe empezar con https:// e ir a g.page, maps.app.goo.gl, share.google, g.co/kgs o google.com/maps, sin ningún número de teléfono.";
+
+/// Draft Spanish for the native-speaker review (WEB-019, D-180, D-6167): the wrong Yelp link.
+const ES_YELP_WRONG: &str = "Pegue el enlace de la página de su negocio en Yelp. Debe empezar con https://www.yelp.com/biz/ y no tener ningún número de teléfono.";
+
+/// Draft Spanish for the native-speaker review (WEB-019, D-180, D-6167): a link that did not open.
+const ES_LINK_CLOSED: &str = "No pudimos abrir esa página. Revise el enlace o déjelo en blanco.";
+
+/// BIZ-052, A11Y-030, D-6167: the refused link's form field and its reason in `language`; the
+/// English reason is `LinkRefusal::reason` unchanged.
+fn link_problem(refused: LinkRefusal, language: PageLanguage) -> (&'static str, &'static str) {
+    let (LinkRefusal::WrongSite(site) | LinkRefusal::DoesNotOpen(site)) = refused;
+    let field = match site {
+        ReviewSite::Google => "google_link",
+        ReviewSite::Yelp => "yelp_link",
+    };
+    let reason = match (language, refused) {
+        (PageLanguage::En, _) => refused.reason(),
+        (PageLanguage::Es, LinkRefusal::WrongSite(ReviewSite::Google)) => ES_GOOGLE_WRONG,
+        (PageLanguage::Es, LinkRefusal::WrongSite(ReviewSite::Yelp)) => ES_YELP_WRONG,
+        (PageLanguage::Es, LinkRefusal::DoesNotOpen(_)) => ES_LINK_CLOSED,
+    };
+    (field, reason)
+}
+
+/// BIZ-052, D-439 (T916): saves `links` for `business` through `save_review_links` (one row, one
+/// field-only audit); both blank saves nothing. False on a save error, never ignored.
+async fn links_saved(db: &mut PgConnection, business: Uuid, links: &ReviewLinks) -> bool {
+    let none = links.google().is_none() && links.yelp().is_none();
+    none || save_review_links(db, business, links).await.is_ok()
 }
 
 /// The served sign-up routes (T302: the form page; T459: the form `POST`; T460: the identity
@@ -264,6 +353,18 @@ impl ServedSignUp {
         (confirm, business_number): (ConfirmSettings, Option<SendingNumber>),
         start: StartAdapters,
     ) -> Self {
+        let opener = SignupOpener::Guarded;
+        Self::opening(pool, secret, (confirm, business_number), start, opener)
+    }
+
+    /// As [`ServedSignUp::new`], review links opened by `opener` (T916).
+    fn opening(
+        pool: PgPool,
+        secret: IdSecret,
+        (confirm, business_number): (ConfirmSettings, Option<SendingNumber>),
+        start: StartAdapters,
+        opener: SignupOpener,
+    ) -> Self {
         let inbox_pool = pool.clone();
         let state = Arc::new(Form {
             pool,
@@ -271,6 +372,7 @@ impl ServedSignUp {
             confirm,
             start,
             business_number,
+            opener,
         });
         let routes = Router::new()
             .route(SIGNUP_ROUTE, get(form_page))
@@ -351,8 +453,16 @@ impl ServedSignUp {
         };
         let number = pairs.iter().rev().find(|(k, _)| k == BUSINESS_NUMBER);
         let number = super::business_number(number.map(|(_, v)| v.as_str()))?;
+        let settings = Settings::from_pairs(pairs.clone()).map_err(io::Error::other)?;
+        let opener = SignupOpener::chosen(TEST_CONTROL_COMPILED, settings.environment());
         let start = start_adapters(raw, &pairs, (verify, mail))?;
-        Ok(Self::new(pool, secret, (confirm, number), start))
+        Ok(Self::opening(
+            pool,
+            secret,
+            (confirm, number),
+            start,
+            opener,
+        ))
     }
 
     /// The routes, state applied, ready to merge.
@@ -688,6 +798,10 @@ impl Form {
             Ok(form) => form,
             Err(refusal) => return self.refused(&refusal, entered, csrf).await,
         };
+        let links = match self.links(posted, &entered, csrf).await {
+            Ok(links) => links,
+            Err(again) => return *again,
+        };
         let Some(mailbox_id) = self.mailbox(vault, posted.get("email")).await else {
             return failure("mailbox");
         };
@@ -703,8 +817,31 @@ impl Form {
             map,
         );
         match submit_signup(&self.pool, keys, &form, consent, now).await {
-            Ok(up) => self.stored(up.business, posted, csrf, now).await,
+            Ok(up) => self.stored((up.business, &links), posted, csrf, now).await,
             Err(refusal) => self.refused(&refusal, entered, csrf).await,
+        }
+    }
+
+    /// BIZ-052, SEC-041, D-439 (T916): the typed Google and Yelp links through `check_links`
+    /// (blank is none, shape before any fetch, Google before Yelp); a refusal is the field and
+    /// reason on the form again with all of `entered`, so nothing is minted or stored.
+    async fn links(
+        &self,
+        posted: &Posted<'_>,
+        entered: &Entered<'_>,
+        csrf: Asked<'_>,
+    ) -> Result<ReviewLinks, Box<Response>> {
+        let (google, yelp) = (posted.given("google_link"), posted.given("yelp_link"));
+        match check_links(&self.opener, google, yelp).await {
+            Ok(links) => Ok(links),
+            Err(refused) => {
+                let problem = Some(link_problem(refused, csrf.language));
+                let again = Entered {
+                    problem,
+                    ..*entered
+                };
+                Err(Box::new(self.again(&again, csrf).await))
+            }
         }
     }
 
@@ -764,13 +901,14 @@ impl Form {
         sealed_signup_page(screen, &parts, &self.secret).ok()
     }
 
-    /// SEC-019, D-3641: after the sign-up is stored: the binding cookie, the sign-up email's
+    /// SEC-019, D-3641: after the sign-up is stored: the checked review links saved (BIZ-052,
+    /// T916; a save error is the bare failure with no cookie), the binding cookie, the sign-up email's
     /// check opened unsent so activation waits for it (BIZ-040, D-1846; its code is dropped and
     /// the email step opens a new one), the names and licenses, then the contact screen, all
     /// `no-store` (SEC-034).
     async fn stored(
         &self,
-        business: Uuid,
+        (business, links): (Uuid, &ReviewLinks),
         posted: &Posted<'_>,
         csrf: Asked<'_>,
         now: Timestamp,
@@ -781,6 +919,9 @@ impl Form {
         let Ok(mut db) = self.pool.acquire().await else {
             return failure("database");
         };
+        if !links_saved(&mut db, business, links).await {
+            return failure("review links");
+        }
         let held = start_signup_check(&mut db, &self.start.id_secret, business, now).await;
         if held.is_err() {
             return failure("email check");
@@ -2046,6 +2187,139 @@ mod tests {
         assert!(!strict_names(&planted, START_NAMES));
         let twice = pairs(&["csrf", "csrf", "code"]);
         assert!(!strict_names(&twice, IDENTITY_CHECK_NAMES));
+    }
+
+    /// Opens every link, so a test holds a well-shaped saved pair with no network.
+    struct Opens;
+
+    impl LinkOpener for Opens {
+        async fn opens(&self, _: ReviewSite, _: &str) -> bool {
+            true
+        }
+    }
+
+    const GOOGLE: &str = "https://g.page/example-fixture-open";
+
+    /// The fixture's exact link for `site`, built from the brand file as the fixture is.
+    fn fixture(site: ReviewSite) -> String {
+        let at = if site == ReviewSite::Google {
+            "https://g.page/"
+        } else {
+            "https://www.yelp.com/biz/"
+        };
+        format!(
+            "{at}{}-fixture-open",
+            brand().short_name().to_ascii_lowercase()
+        )
+    }
+
+    /// TD-BIZ-32, SEC-041, D-6165: the fixture only with the feature compiled and dev or CI.
+    #[test]
+    fn td_biz_32_fixture_opener_only_when_compiled_in_dev_or_ci() {
+        for env in [
+            Environment::Dev,
+            Environment::Ci,
+            Environment::Test,
+            Environment::Live,
+        ] {
+            assert_eq!(SignupOpener::chosen(false, env), SignupOpener::Guarded);
+        }
+        assert_eq!(
+            SignupOpener::chosen(true, Environment::Dev),
+            SignupOpener::Fixture
+        );
+        assert_eq!(
+            SignupOpener::chosen(true, Environment::Ci),
+            SignupOpener::Fixture
+        );
+        assert_eq!(
+            SignupOpener::chosen(true, Environment::Test),
+            SignupOpener::Guarded
+        );
+        assert_eq!(
+            SignupOpener::chosen(true, Environment::Live),
+            SignupOpener::Guarded
+        );
+        let built = SignupOpener::chosen(TEST_CONTROL_COMPILED, Environment::Dev);
+        assert_eq!(built == SignupOpener::Fixture, TEST_CONTROL_COMPILED);
+    }
+
+    /// TD-BIZ-32, D-6165: the fixture opens only its exact pair, each on its own site.
+    #[test]
+    fn td_biz_32_fixture_opens_only_the_exact_pair() {
+        let (google, yelp) = (fixture(ReviewSite::Google), fixture(ReviewSite::Yelp));
+        assert!(fixture_opens(ReviewSite::Google, &google));
+        assert!(fixture_opens(ReviewSite::Yelp, &yelp));
+        assert!(!fixture_opens(ReviewSite::Google, &yelp));
+        assert!(!fixture_opens(ReviewSite::Yelp, &google));
+        assert!(!fixture_opens(
+            ReviewSite::Google,
+            &format!("{google}-extra")
+        ));
+        assert!(!fixture_opens(
+            ReviewSite::Yelp,
+            &yelp.replace("-open", "-closed")
+        ));
+        assert!(!fixture_opens(ReviewSite::Google, GOOGLE));
+    }
+
+    /// TD-BIZ-32, SEC-041: a wrong-site link is refused on its field before any fetch, under
+    /// either opener, and the fixture opens nothing in a build without the feature.
+    #[tokio::test]
+    async fn td_biz_32_wrong_site_refused_before_any_fetch() {
+        let yelp = fixture(ReviewSite::Yelp);
+        for opener in [SignupOpener::Guarded, SignupOpener::Fixture] {
+            let refused = check_links(&opener, Some(yelp.as_str()), None).await;
+            assert_eq!(refused, Err(LinkRefusal::WrongSite(ReviewSite::Google)));
+            let refused = check_links(&opener, None, Some(GOOGLE)).await;
+            assert_eq!(refused, Err(LinkRefusal::WrongSite(ReviewSite::Yelp)));
+        }
+        let google = fixture(ReviewSite::Google);
+        let opened = SignupOpener::Fixture
+            .opens(ReviewSite::Google, &google)
+            .await;
+        assert_eq!(opened, TEST_CONTROL_COMPILED);
+    }
+
+    /// BIZ-052, A11Y-030, D-6167: each refusal names its own field; English keeps the link
+    /// check's reason, Spanish shows its own.
+    #[test]
+    fn td_biz_32_link_problem_names_the_field_in_each_language() {
+        let closed = LinkRefusal::DoesNotOpen(ReviewSite::Yelp);
+        assert_eq!(
+            link_problem(closed, PageLanguage::En),
+            ("yelp_link", closed.reason())
+        );
+        assert_eq!(
+            link_problem(closed, PageLanguage::Es),
+            ("yelp_link", ES_LINK_CLOSED)
+        );
+        let google = LinkRefusal::WrongSite(ReviewSite::Google);
+        assert_eq!(
+            link_problem(google, PageLanguage::Es),
+            ("google_link", ES_GOOGLE_WRONG)
+        );
+        let yelp = LinkRefusal::WrongSite(ReviewSite::Yelp);
+        assert_eq!(
+            link_problem(yelp, PageLanguage::Es),
+            ("yelp_link", ES_YELP_WRONG)
+        );
+        let shut = LinkRefusal::DoesNotOpen(ReviewSite::Google);
+        assert_eq!(link_problem(shut, PageLanguage::En).0, "google_link");
+    }
+
+    /// TD-BIZ-32, D-6167: a save error is reported, never ignored (the sign-up then answers the
+    /// bare failure with no cookie); both blank saves nothing and passes.
+    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    async fn td_biz_32_a_link_save_error_is_never_ignored(pool: PgPool) {
+        let mut db = pool.acquire().await.expect("connection");
+        let unknown = Uuid::from_u128(0x916);
+        let links = check_links(&Opens, Some(GOOGLE), None)
+            .await
+            .expect("links");
+        assert!(!links_saved(&mut db, unknown, &links).await);
+        let blank = check_links(&Opens, None, None).await.expect("blank");
+        assert!(links_saved(&mut db, unknown, &blank).await);
     }
 
     #[test]

@@ -1,0 +1,55 @@
+# PREREVIEW-C1 — T858 hostile pre-review
+
+**Disposition: corrected draft, not approved for claim/merge until Rust/PostgreSQL verification and Opus review.** Static findings below are source-based; none of the Rust regression tests was executed here. The supplied IMPL-K report describes a previous successful run on a different T864 base, not this patch.
+
+## Findings (severity, evidence, input, disposition)
+
+1. **High — prerequisite and implementation patch application fails on landed T864 (fixed by rebase).** `app/intake/src/order_dispatch.rs:126` on the supplied main: T873's import hunk expects the draft's routing import order. T858 likewise expects draft-formatted `PageSink`, `page_steps`, `open_question_again`, `web_dispatch`, and `web_dispatch_zip` contexts, and an old NOTES tail. Input: exact supplied prerequisite `git apply` commands. T874 applied; T873 initially failed at `order_dispatch.rs:126`; T858 had rejected hunks in `order_dispatch.rs`, `web_dispatch.rs`, `NOTES.md`, `web_dispatch_zip.rs`. Rebased the rejected portions semantically against the landed source; kept T864's authorization, replay scrub and existing test assertions. No wholesale replacement of main's T864 files. Application was verified against the reconstructed prerequisite snapshot (see below).
+2. **High — SAFE renews the one-time ZIP re-ask; duplicate POST renders the wrong ZIP question (fixed).** Original draft `order_dispatch.rs` `page_steps` (hunk around line 341, corrected file at :488–535) called `sink.zip_question` on every `again` while no town was stored. The shared `zip_step.rs:322–357` stores `asked` for that call, which re-arms the one permitted invalid-ZIP re-ask. Input: initial ZIP prompt → `not sure` → gas warning → SAFE → `not sure`. Also retrying the first invalid-ZIP POST should render ZIP_AGAIN rather than ZIP_QUESTION. `page_zip_again` now reads the durable ZIP marker and renders the appropriate existing template without writing another marker; only a genuinely unasked ZIP writes the first marker. Added `web_chat_order_steps.rs:516` covering exact retry, SAFE, exhausted invalid attempt, eventual valid ZIP and an old message replay after progress. Counts and outbox baseline pinned.
+3. **Medium — blank input silently consumes page photo/design stages (fixed).** Original draft `photos.rs:883` `page_photo_steps` marked PHOTO_DONE / LOOK_DONE / DESCRIBED for any heard input, including empty or Unicode whitespace. A blank design description could therefore be persisted as if answered. Input: `""` or `" \u{2003}\t"` while the photo question is open. Require nonblank input before consuming the stage; existing nonblank skip semantics retained. Added `web_chat_order_steps.rs:537`, checking exact reply and durable markers after both blanks, then a real `no` skip. No upload, link or PHOTO_SHOWN logic introduced.
+4. **Medium — under-13 retry evidence was incomplete (improved at the intake API level).** Original `web_chat_order_steps.rs` age test started a new session but did not replay the exact message. At corrected :405–421, additionally exercise the site's `start_chat` + `chat_message` sequence with the old message ID, check the fresh pre-code age screen, no attached request/contact, no resurrected answer and unchanged homeowner outbox. This does not claim a served HTTP test.
+5. **Open — strict formatting / function length.** The ahead-written drafts contain long unformatted lines; `web_dispatch.rs:121–175` replay is over 50 physical lines including its signature (the landed T864 version was already long). Rustfmt is unavailable here. After formatting, recheck the changed functions against the actual function-length gate, extract helpers as needed inside owns, and rerun the budget gate. No formatting or clippy pass claimed.
+6. **Open — golden and adversarial completeness.** `web_chat_order_steps.rs:382` verifies the leading safety words and no advancement at the timing/photo stages, but intentionally does not show a new photo/trade question while held (INT-044 forbids asking for photos during a 911 situation). The actual replies are not independently executed. The design test at :351 uses the current no-concept path, matching `photos.rs:628–630` (D-5251). INT-046's switched-on generation/three revisions path is not proven by this draft; cannot tell from omitted decisions whether a separate task owns that path. The draft does not add a stored-unshown-photo fixture; it has no new PHOTO_SHOWN, PHOTO_OK or upload link write. Full T859 handoff/fixture needs independent verification. The late failure trigger at :491 was retained and must be run on PostgreSQL, not counted as executed evidence.
+
+## Plan boundary / open proof
+
+PLAN GAP: `app/site/src/chat.rs:439–496`, `app/server/src/chat_codes.rs:169`, `tests/integration/tests/web_chat.rs:552` — if T858 must prove the actual served post-code HTTP dispatcher rather than the explicitly requested in-process API, the site/server still route through the legacy text/raw path and an unowned existing test expects `ChatAnswer::Texted`. Smallest change: keep served-path conversion and HTTP retry/last-question proof with T801/T533, or grant explicit coordinated ownership/ruling for those files and the existing assertion. Do not change that assertion to make T858 pass. The in-process exact-session forget/retry test is strengthened here. The plan gap is conditional on requiring served proof now, not a claim that the in-process tests fail.
+
+`docs/decisions.md`, `kit/tasks.json`, `docs/design/` and cited review sources are omitted by the upload; can't tell their current content. Decision entry is not invented. Suggested decision text for owner: preserve T864's landed authorization and scrub; share page/text timing decisions; use durable ZIP markers for read-only re-shows without renewing the invalid-ZIP attempt; ignore empty/whitespace photo/design answers; prove exact fresh-chat age retry at intake API boundary. Keep the page upload and served route changes with their planned owners. No new money rule, API call, migration, secret or customer-copy template was added. Reused existing page_reply, zip_body, request_language, screen_for_page, page_warned, stop_if_under_18_for_page, forget_session, bank_turn and photo state helpers.
+
+## Exact prerequisite rebase instructions
+
+From the supplied `repo/` (landed T864, not the old draft), run the BRIEF commands. T874 succeeds exactly:
+
+```sh
+git apply --exclude=app/intake/CLAUDE.md --exclude=app/intake/NOTES.md docs/handoff/drafts/IMPL-I/T874.patch.txt
+```
+
+T873 needs a minimal import-only rebase. Do not run both the normal apply and reject apply after a successful normal apply. On this supplied base the normal apply failed atomically, then:
+
+```sh
+git apply --exclude=app/intake/CLAUDE.md --exclude=docs/architecture.md --reject docs/handoff/drafts/IMPL-J/T873.patch.txt
+```
+
+This command returns nonzero for **one** rejected hunk; all its other hunks apply. Resolve only `app/intake/src/order_dispatch.rs.rej`: in `app/intake/src/order_dispatch.rs` remove `SAFETY_TEMPLATE, ` from `use crate::rules::{SAFETY_TEMPLATE, Settings, Then, opens_job};`, and remove `audit_action, ` from the service import starting `audit_action, offer_emergency_choice, release_emergency, request_language,`. Leave main's routing import order intact. Delete the resolved `.rej`. No other reject is expected. This is the base for `T858.patch`; if another prerequisite revision is used, recheck rather than blindly applying. T858's patch includes no T873 prerequisite changes.
+
+```sh
+git apply --check /path/to/T858.patch
+git apply /path/to/T858.patch
+```
+
+## Budget and ownership
+
+Seven of eight owned files changed; `conversation.rs` unchanged, plus three shared docs. Raw patch: 1,199 additions / 82 deletions (includes both complete new test files; see numstat). D-6239/D-6433 ahead-draft exemption calculated using a line diff versus TESTS-5 and TESTS-8: 108 and 11 counted changed lines respectively. Other owned counts: order_dispatch 183, photos 61, web_chat 2, web_dispatch 68, web_dispatch_zip 8. **441 / 500 owned changed lines**, 6 shared doc lines (447 if counted together). This is a conservative line-count calculation, not an executed runner budget check; formatting and further fixes may change it. The `web_dispatch_zip.rs` changes are limited to the import and three exact vectors permitted by D-6434. No existing assertions removed or weakened by this pre-review.
+
+## Actual checks
+
+- `git diff --check`: pass.
+- `git apply --check`, `git apply`, and `git apply --reverse --check` on an exported clean snapshot of the reconstructed prerequisite base: exit 0. This verifies patch mechanics, not compilation.
+- `python3 scripts/check_code_docs.py`: exit 0, `check_code_docs: 0 problem(s)`.
+- `cargo test -p askhava-integration --test web_chat_order_steps`, `--test web_timing_safety`, `--test web_dispatch_zip`: attempted, each exit 127 (`cargo: command not found`). Rustc, rustfmt and psql not found. No runtime red/green observed here.
+- Cargo fmt, clippy, full integration/workspace tests, smoke, prehandin, Ally, two independent Opus review rounds: **not run**. The supplied earlier run-results is historical evidence only.
+
+## Overseer acceptance checklist
+
+Run the three named test binaries against PostgreSQL 16, including the newly added stale ZIP/SAFE, Unicode blank and exact retry tests; confirm the late trigger fails after earlier writes and retry commits once. Run relevant existing intake/architecture suites unchanged, fmt, clippy, code docs and all task gates. Inspect safety and name-address route boundary, no homeowner outbox delta after code, marker uniqueness, night counts and emergency release order. Confirm the actual line budget after formatting and the planned scope of enabled concept images and served-route proof. Do not mark T858 done based on this static review.

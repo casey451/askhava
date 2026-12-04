@@ -54,7 +54,14 @@ const RULES: &[Rule] = &[
     rule(
         PLUMBING,
         Some("leak repair"),
-        &["leak", "leaking", "pipe", "pipe burst", "tuberia rota"],
+        &[
+            "leak",
+            "leaks",
+            "leaking",
+            "pipe",
+            "pipe burst",
+            "tuberia rota",
+        ],
         true,
     ),
     rule(

@@ -1,0 +1,18 @@
+TESTS-22 run on main 3cb8aef by the overseer, Dec 1 2026 about 22:35Z (local PostgreSQL 16, askhava_mig migrated by psql).
+
+T956 + T964 Python contract tests (python3 -m pytest -q tests/contract/test_verify_email_attempts.py tests/contract/test_stripe_post_intent_fault.py):
+10 failed, 8 passed. Exactly ChatGPT's predicted matrix: T956 reds = email start/approval, phone-for-email refusal, email retry, and the four history tests; T964 reds = the three scoped-fault/attempt-history tests; T964's existing sticky-fault test is green.
+
+T957 (cargo test -p askhava-integration --test license_full_subclasses): 1 passed, 3 failed.
+  red: td_lic_19_recognised_full_classes_round_trip_and_stay_narrow (import refuses the full class, line 33)
+  red: td_lic_04_boundary_128_129_and_blank (import refuses 128, line 60)
+  red: td_lic_04_database_preserves_checks_and_uniqueness (DB CHECK refuses 128, line 96)
+  green: td_lic_19_bare_and_unmapped_classes_fail_closed
+  Matches the prediction (old 16-character cap in imports.rs and migration 0050).
+
+T963 (cargo test -p askhava-integration --test site_banner_status_role): 1 passed, 1 failed.
+  red: a11y_018_served_banner_has_status_role_and_unchanged_copy (assertion, line 34: no role="status")
+  green: a11y_018_banner_absent_before_show_and_after_clear
+  Matches the prediction.
+
+T955 (TypeScript): npx tsc --noEmit clean. eslint reported 28 errors, all @typescript-eslint/no-confusing-void-expression on arrow shorthands; fixed mechanically with eslint --fix (no assertion changed); eslint then clean. The .txt copies here are the fixed files. Not run under Playwright (pure helper spec; the webserver/collector parts are T955's to build).

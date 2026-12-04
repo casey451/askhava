@@ -1,0 +1,819 @@
+--- a/app/calls/src/routing.rs
++++ b/app/calls/src/routing.rs
+@@ -167,18 +167,29 @@
+     turn: CallTurn,
+     pin_of: impl Fn(&RoutedLine) -> Option<JobPin>,
+ ) -> Step {
++    route_required(party, lines, turn, pin_of, false)
++}
++
++/// CALL-003, CALL-004: signed Try callbacks must prove a PIN, even with one own line.
++pub(crate) fn route_required(
++    party: Party,
++    lines: &[RoutedLine],
++    turn: CallTurn,
++    pin_of: impl Fn(&RoutedLine) -> Option<JobPin>,
++    required: bool,
++) -> Step {
+     let mine = own_lines(party, lines);
+-    if let [only] = mine.as_slice() {
++    if !required && let [only] = mine.as_slice() {
+         return Step::Connect(only.line);
+     }
+     if turn.tries_today >= TRIES_PER_DAY {
+         return Step::Refuse;
+     }
+-    let Some(pin) = turn.entered else {
++    if turn.entered.is_none() && !required {
+         return Step::AskPin;
+-    };
++    }
+     let reach = if mine.is_empty() { lines } else { &mine };
+-    let hits: Vec<_> = reach.iter().filter(|l| pin_of(l) == Some(pin)).collect();
++    let hits: Vec<_> = reach.iter().filter(|l| turn.entered.is_some_and(|pin| pin_of(l) == Some(pin))).collect();
+     if let [hit] = hits.as_slice() {
+         return Step::Connect(hit.line);
+     }
+@@ -193,7 +204,7 @@
+         .then(|| mine.last())
+         .flatten();
+     match paid {
+-        Some(line) if call == READBACK_AFTER && turn.attestation == Attestation::A => {
++        Some(line) if call == READBACK_AFTER && turn.attestation == Attestation::A && turn.entered.is_some() => {
+             Step::ReadBack(line.line)
+         }
+         _ => Step::WrongPin,
+@@ -387,13 +398,7 @@
+     match route_with(party, &lines, turn, pin_of) {
+         Step::HangUp => {
+             if alert {
+-                let subject = lines.first().map(|l| ("calls.number_pool", l.line));
+-                let alert = NewAlert {
+-                    kind: PIN_ALERT,
+-                    severity: Severity::High,
+-                    subject,
+-                };
+-                raise_alert(db, &alert).await.map_err(|_| CallsError::Ops)?;
++                pin_alert(db, lines.first().map(|l| l.line)).await?;
+             }
+             Ok(Answer::Step(Step::HangUp))
+         }
+@@ -407,6 +412,16 @@
+         }
+         step => Ok(Answer::Step(step)),
+     }
++}
++
++/// CALL-025: emit the existing PIN exhaustion alert for a fresh counted turn only.
++pub(crate) async fn pin_alert(db: &mut PgConnection, line: Option<Uuid>) -> Result<(), CallsError> {
++    let alert = NewAlert {
++        kind: PIN_ALERT,
++        severity: Severity::High,
++        subject: line.map(|id| ("calls.number_pool", id)),
++    };
++    raise_alert(db, &alert).await.map_err(|_| CallsError::Ops)
+ }
+ 
+ /// The caller's party: a linked business phone first, then a vault homeowner, else unlinked.
+--- a/app/calls/src/pins.rs
++++ b/app/calls/src/pins.rs
+@@ -36,13 +36,13 @@
+ use secrecy::{ExposeSecret, SecretString};
+ use sha2::Sha256;
+ use sqlx::types::Uuid;
+-use sqlx::{Connection, PgConnection};
++use sqlx::{Connection, PgConnection, postgres::PgAdvisoryLock};
+ 
+ use crate::handlers::{DIALED_STATUS_PATH, dial_twiml};
+ use crate::models::{self, CallsError, TryKey};
+ use crate::routing::{
+-    Answer, Attestation, CallTurn, IncomingCall, JobPin, Party, READBACK_AFTER, RoutedLine, Step,
+-    TRIES_PER_DAY, answer_for, lines_on, party_of, route_with,
++    Attestation, CallTurn, IncomingCall, JobPin, Party, READBACK_AFTER, RoutedLine, Step,
++    TRIES_PER_CALL, TRIES_PER_DAY, lines_on, party_of, pin_alert, route_required,
+ };
+ 
+ /// How many PINs one assignment draws before it gives up (CALL-003, D-1755).
+@@ -267,86 +267,88 @@
+     v: &VoiceCall<'_>,
+     now: Timestamp,
+ ) -> Result<VoiceReply, CallsError> {
++    let lock = PgAdvisoryLock::new(format!("calls.parent:{}", v.call_sid));
++    let mut guard = lock.acquire(&mut *db).await.map_err(|_| CallsError::Database)?;
++    let result = turn_locked(&mut guard, vault, (keys, status_url), v, now).await;
++    guard.release_now().await.map_err(|_| CallsError::Database)?;
++    result
++}
++
++/// SEC-017, CALL-002: serialize authorization, contact reads and real Dial start per parent SID.
++async fn turn_locked(
++    db: &mut PgConnection,
++    vault: &Vault,
++    keys: (&VoiceKeys<'_>, &str),
++    v: &VoiceCall<'_>,
++    now: Timestamp,
++) -> Result<VoiceReply, CallsError> {
+     let party = party_of(db, vault, v.call.caller).await?;
+-    let judged = judged_count(db, keys, (party, v), now).await?;
+-    if let Some(line) = judged.bound {
+-        return read_back_bound(db, vault, (party, v.call.pool_number), line).await;
+-    }
+-    let turn = CallTurn {
+-        attestation: v.attestation,
+-        tries_call: v.try_no.saturating_sub(1),
+-        tries_today: judged.before,
+-        entered: v.entered,
+-    };
+-    let answer = answer_for(db, vault, (party, v.call.pool_number), turn, judged.fresh).await?;
+-    reply(db, vault, (keys, status_url), (party, v), answer, now).await
+-}
+-
+-/// How one turn was judged (SEC-017, CALL-025, CALL-005, D-2201).
+-struct Judged {
+-    /// The day's wrong-try count the turn is judged on.
+-    before: u8,
+-    /// Whether this is a new turn (alerts only then), not a repeated callback.
+-    fresh: bool,
+-    /// The line this try read back, as stored with the try (`calls.pin_call.readback_line`).
+-    bound: Option<Uuid>,
+-}
+-
+-/// The day's count this turn is judged on, whether it is a new turn, and the line its read-back
+-/// named: the recorded count and line for a repeated (CallSid, try); else today's count, and for a
+-/// wrong PIN the count before this try after counting it once, with the read-back line chosen
+-/// before the row is written stored in that same row (SEC-017, CALL-025, CALL-005, D-2201).
+-async fn judged_count(
+-    db: &mut PgConnection,
+-    keys: &VoiceKeys<'_>,
+-    (party, v): (Party, &VoiceCall<'_>),
+-    now: Timestamp,
+-) -> Result<Judged, CallsError> {
+-    let digest = caller_digest(keys.id_secret, keys.version, v.call.caller);
++    let stored = lines_on(db, v.call.pool_number).await?;
++    let binding = models::call_start(db, v.call_sid).await?.map(|(line, _)| line);
++    if binding.is_some_and(|id| !stored.iter().any(|(l, _)| l.line == id)) {
++        return Ok(VoiceReply::HangUp);
++    }
++    let digest = caller_digest(keys.0.id_secret, keys.0.version, v.call.caller);
+     let key = TryKey {
+         digest: &digest,
+-        version: i16::try_from(keys.version).unwrap_or(i16::MAX),
++        version: i16::try_from(keys.0.version).unwrap_or(i16::MAX),
+         number: v.call.pool_number,
+         day: arizona_day(now),
+     };
++    let today = count(models::tries_today(db, &key).await?);
+     let id = (v.call_sid, i16::from(v.try_no));
+-    if v.entered.is_some()
+-        && let Some(before) = models::call_try(db, id).await?
++    if v.try_no > 0 && let Some(before) = models::call_try(db, id).await? {
++        let bound = readback_line(db, id).await?;
++        return counted_reply(db, vault, (party, v), judged(before, false, bound), binding).await;
++    }
++    let step = step_for(&stored, (party, v), today, binding);
++    match step {
++        Step::Connect(line) => connect(db, vault, keys, (party, v), line, now).await,
++        Step::AskPin => Ok(VoiceReply::AskPin),
++        Step::Refuse => Ok(VoiceReply::HangUp),
++        Step::WrongPin | Step::HangUp | Step::ReadBack(_) => {
++            let line = if let Step::ReadBack(line) = step { Some(line) } else { None };
++            let counted = count_once(db, &key, id, line).await?;
++            counted_reply(db, vault, (party, v), counted, binding).await
++        }
++    }
++}
++
++/// A counted turn's stored decision; replay never becomes a new successful PIN.
++struct Judged {
++    before: u8,
++    fresh: bool,
++    bound: Option<Uuid>,
++}
++
++fn judged(before: i16, fresh: bool, bound: Option<Uuid>) -> Judged {
++    Judged { before: count(before), fresh, bound }
++}
++
++/// CALL-025, CALL-005: cap and deduplicate signed wrong/missing tries before any disclosure.
++async fn counted_reply(
++    db: &mut PgConnection,
++    vault: &Vault,
++    (party, v): (Party, &VoiceCall<'_>),
++    counted: Judged,
++    binding: Option<Uuid>,
++) -> Result<VoiceReply, CallsError> {
++    if v.try_no >= TRIES_PER_CALL || counted.before.saturating_add(1) >= TRIES_PER_DAY {
++        if counted.fresh && counted.before < TRIES_PER_DAY {
++            let lines = lines_on(db, v.call.pool_number).await?;
++            pin_alert(db, lines.first().map(|(l, _)| l.line)).await?;
++        }
++        return Ok(VoiceReply::HangUp);
++    }
++    if v.entered.is_some() && v.attestation == Attestation::A && v.try_no == READBACK_AFTER
++        && let Some(line) = counted.bound.filter(|line| binding.is_none_or(|b| b == *line))
+     {
+-        let bound = readback_line(db, id).await?;
+-        return Ok(judged(before, false, bound));
+-    }
+-    let today = count(models::tries_today(db, &key).await?);
+-    let fresh = Judged {
+-        before: today,
+-        fresh: true,
+-        bound: None,
+-    };
+-    let Some(_) = v.entered else {
+-        return Ok(fresh);
+-    };
+-    let turn = CallTurn {
+-        attestation: v.attestation,
+-        tries_call: v.try_no.saturating_sub(1),
+-        tries_today: today,
+-        entered: v.entered,
+-    };
+-    let step = step_for(db, (party, v.call.pool_number), turn).await?;
+-    let line = match step {
+-        Step::Connect(_) | Step::Refuse | Step::AskPin => return Ok(fresh),
+-        Step::ReadBack(line) => Some(line),
+-        Step::WrongPin | Step::HangUp => None,
+-    };
+-    count_once(db, &key, id, line).await
+-}
+-
+-/// A [`Judged`] from a stored count.
+-fn judged(before: i16, fresh: bool, bound: Option<Uuid>) -> Judged {
+-    Judged {
+-        before: count(before),
+-        fresh,
+-        bound,
+-    }
++        return read_back_bound(db, vault, (party, v.call.pool_number), line).await;
++    }
++    if v.entered.is_none() && v.try_no >= READBACK_AFTER {
++        return Ok(VoiceReply::HangUp);
++    }
++    Ok(VoiceReply::AskPin)
+ }
+ 
+ /// Counts one wrong try and records it for (CallSid, try) in one transaction, with `line` when the
+@@ -458,37 +460,33 @@
+     u8::try_from(n.clamp(0, i16::from(TRIES_PER_DAY))).unwrap_or(TRIES_PER_DAY)
+ }
+ 
+-/// The routing step for `turn` on the stored PINs, reading nothing from the vault.
+-async fn step_for(
+-    db: &mut PgConnection,
+-    (party, number): (Party, &str),
+-    turn: CallTurn,
+-) -> Result<Step, CallsError> {
+-    let stored = lines_on(db, number).await?;
++/// CALL-003, CALL-004, SEC-017: one routing read, with no other-line fallback on a bound parent.
++fn step_for(
++    stored: &[(RoutedLine, Option<JobPin>)],
++    (party, v): (Party, &VoiceCall<'_>),
++    today: u8,
++    binding: Option<Uuid>,
++) -> Step {
+     let lines: Vec<_> = stored.iter().map(|(l, _)| *l).collect();
+-    let pin_of = |l: &crate::routing::RoutedLine| stored.iter().find(|(s, _)| s.line == l.line)?.1;
+-    Ok(route_with(party, &lines, turn, pin_of))
+-}
+-
+-/// The webhook's reply for `answer`; a connect dials (CALL-002, D-1836). A read-back reaches here
+-/// only when no line was bound to the try (the pool changed between the step and the answer), so
+-/// nothing is read back and the caller is asked for the PIN (CALL-005, D-2201).
+-async fn reply(
+-    db: &mut PgConnection,
+-    vault: &Vault,
+-    keys: (&VoiceKeys<'_>, &str),
+-    (party, v): (Party, &VoiceCall<'_>),
+-    answer: Answer,
+-    now: Timestamp,
+-) -> Result<VoiceReply, CallsError> {
+-    Ok(match answer {
+-        Answer::ReadBack(..) => VoiceReply::AskPin,
+-        Answer::Step(Step::Connect(line)) => {
+-            connect(db, vault, keys, (party, v), line, now).await?
++    let pin_of = |l: &RoutedLine| stored.iter().find(|(s, _)| s.line == l.line)?.1;
++    if v.try_no == 0 && let Some(bound) = binding {
++        if lines.iter().any(|l| l.line == bound && matches!(party, Party::Business(b) if l.business == b)) {
++            return Step::Connect(bound);
+         }
+-        Answer::Step(Step::AskPin | Step::WrongPin) => VoiceReply::AskPin,
+-        Answer::Step(Step::HangUp | Step::Refuse | Step::ReadBack(_)) => VoiceReply::HangUp,
+-    })
++    }
++    let turn = CallTurn {
++        attestation: v.attestation,
++        tries_call: v.try_no.saturating_sub(1),
++        tries_today: today,
++        entered: v.entered,
++    };
++    let step = route_required(party, &lines, turn, pin_of, v.try_no > 0);
++    match step {
++        Step::Connect(line) | Step::ReadBack(line) if binding.is_some_and(|b| b != line) => {
++            if v.try_no == 0 { Step::Refuse } else { Step::WrongPin }
++        }
++        other => other,
++    }
+ }
+ 
+ /// [`voice_confirm_reporting`] with the dial's status callback at the bare [`DIALED_STATUS_PATH`],
+@@ -525,6 +523,21 @@
+     v: &VoiceCall<'_>,
+     (pressed, now): (bool, Timestamp),
+ ) -> Result<VoiceReply, CallsError> {
++    let lock = PgAdvisoryLock::new(format!("calls.parent:{}", v.call_sid));
++    let mut guard = lock.acquire(&mut *db).await.map_err(|_| CallsError::Database)?;
++    let result = confirm_locked(&mut guard, vault, keys, v, (pressed, now)).await;
++    guard.release_now().await.map_err(|_| CallsError::Database)?;
++    result
++}
++
++/// SEC-017, CALL-005: confirm under the same parent lock as the original turn.
++async fn confirm_locked(
++    db: &mut PgConnection,
++    vault: &Vault,
++    keys: (&VoiceKeys<'_>, &str),
++    v: &VoiceCall<'_>,
++    (pressed, now): (bool, Timestamp),
++) -> Result<VoiceReply, CallsError> {
+     let id = (v.call_sid, i16::from(v.try_no));
+     let Some(before) = models::call_try(db, id).await? else {
+         return Ok(VoiceReply::HangUp);
+@@ -539,6 +552,9 @@
+     let Some(line) = readback_line(db, id).await?.filter(|_| given) else {
+         return Ok(VoiceReply::HangUp);
+     };
++    if models::call_start(db, v.call_sid).await?.is_some_and(|(bound, _)| bound != line) {
++        return Ok(VoiceReply::HangUp);
++    }
+     match still_bound(db, (business, v.call.pool_number), line).await? {
+         Some(l) if pressed => connect(db, vault, keys, (party, v), l.line, now).await,
+         _ => Ok(VoiceReply::AskPin),
+@@ -557,6 +573,9 @@
+     now: Timestamp,
+ ) -> Result<VoiceReply, CallsError> {
+     if matches!(party, Party::Homeowner(_)) {
++        return Ok(VoiceReply::HangUp);
++    }
++    if models::call_start(db, v.call_sid).await?.is_some_and(|(bound, _)| bound != line) {
+         return Ok(VoiceReply::HangUp);
+     }
+     let lines = lines_on(db, v.call.pool_number).await?;
+@@ -578,7 +597,11 @@
+     else {
+         return Ok(VoiceReply::HangUp);
+     };
+-    models::insert_call_start(db, v.call_sid, line, now).await?;
++    if !models::insert_call_start(db, v.call_sid, line, now).await?
++        && models::call_start(db, v.call_sid).await?.is_none_or(|(bound, _)| bound != line)
++    {
++        return Err(CallsError::Database);
++    }
+     Ok(VoiceReply::Dial(twiml))
+ }
+ 
+--- /dev/null
++++ b/tests/integration/tests/call_turn_binding.rs
+@@ -0,0 +1,427 @@
++//! T932 — TD-CALL-02, TD-CALL-13, TD-CALL-14; C02/C03 and C04 pin; D-6225, D-6104, D-1755, D-1836, D-2201, D-3527. Fake data only.
++use std::sync::Arc;
++
++use askhava_adapters::api::{MaskedPool, TwilioConfig};
++use askhava_calls::api::{
++    CloseReason, Connected, assign_number, call_start, close_line, stored_pin,
++};
++use askhava_core::api::{Environment, MIGRATOR, ManualClock, Settings};
++use askhava_intake::api::rules::Settings as IntakeSettings;
++use askhava_messaging::api::sender_add;
++use askhava_privacy::api::{NewContact, Vault, store_contact};
++/// Real signed webhook composition, following link_reply.rs.
++#[path = r"../../../app/server/src/inbound_text.rs"]
++#[allow(dead_code, reason = "only the inbound route and Webhooks are used")]
++mod inbound_text;
++/// Real voice route.
++#[path = r"../../../app/server/src/inbound_voice.rs"]
++mod inbound_voice;
++use axum::body::{Body, to_bytes};
++use axum::http::{Request, StatusCode};
++use base64::Engine as _;
++use base64::engine::general_purpose::STANDARD;
++use hmac::{Hmac, KeyInit, Mac};
++use inbound_text::Webhooks;
++use inbound_voice::{VOICE_PATH, VoiceHooks, routes};
++use jiff::Timestamp;
++use secrecy::SecretString;
++use sha1::Sha1;
++use sqlx::types::Uuid;
++use sqlx::{PgConnection, PgPool};
++use tower::ServiceExt as _;
++
++const BASE: &str = "https://hooks.example.test";
++const TOKEN: &str = "fake_twilio_auth_token";
++const NUMBER: &str = "+15005550100";
++const HER: &str = "+19285550171";
++const SHOP: &str = "+19285550172";
++const OTHER: &str = "+19285550173";
++const PASSED_A: &str = "TN-Validation-Passed-A";
++
++/// Fixed webhook clock.
++fn at() -> Timestamp {
++    "2026-11-02T17:00:00Z".parse().expect("instant")
++}
++
++/// Fake masked number pool.
++fn pool() -> MaskedPool {
++    let pairs: Vec<(String, String)> = [
++        ("ASKHAVA_APP_ENV", "dev"),
++        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
++        (
++            "ASKHAVA_TWILIO_ACCOUNT_SID",
++            "AC00000000000000000000000000000000",
++        ),
++        ("ASKHAVA_TWILIO_AUTH_TOKEN", TOKEN),
++        (
++            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
++            "VA00000000000000000000000000000001",
++        ),
++        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
++        ("ASKHAVA_MASKED_NUMBERS", NUMBER),
++    ]
++    .into_iter()
++    .map(|(k, v)| (k.to_owned(), v.to_owned()))
++    .collect();
++    let settings = Settings::from_pairs(pairs.clone()).expect("settings");
++    TwilioConfig::from_settings(&settings, pairs)
++        .expect("pool")
++        .pool()
++        .clone()
++}
++
++/// Test vault.
++fn vault() -> Vault {
++    let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
++    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
++    Vault::new(&key(0x73), &key(0x74), &url).expect("vault")
++}
++
++/// Builds the real route state.
++fn hooks(db: &PgPool) -> Arc<VoiceHooks> {
++    let text = Webhooks {
++        pool: db.clone(),
++        clock: Arc::new(ManualClock::new(at())),
++        public_base: BASE.to_owned(),
++        auth_token: SecretString::from(TOKEN),
++        id_secret: SecretString::from("test-only-id-secret-not-a-real-key".to_owned()),
++        vault: vault(),
++        environment: Environment::Test,
++        intake: IntakeSettings::default(),
++    };
++    Arc::new(VoiceHooks {
++        hooks: Arc::new(text),
++        pool: pool(),
++        wait: askhava_calls::api::PinWait::default(),
++    })
++}
++
++/// One linked business, using the real sender directory.
++async fn business(db: &mut PgConnection) -> Uuid {
++    let business = Uuid::new_v4();
++    sender_add(db, &vault(), (business, Uuid::new_v4()), SHOP)
++        .await
++        .expect("link");
++    business
++}
++
++/// Creates a separate job and vault contact for each open line.
++async fn line(db: &mut PgConnection, business: Uuid, phone: &str) -> (Uuid, Uuid, Uuid) {
++    let s = |v: &str| Some(SecretString::from(v.to_owned()));
++    let new = NewContact {
++        name: s("Zelda Example"),
++        phone: s(phone),
++        email: None,
++        address: s("12 Test St, Lake Havasu City, AZ 86403"),
++        onsite_contact: None,
++    };
++    let her = store_contact(db, &vault(), &new).await.expect("contact");
++    let job = Uuid::new_v4();
++    let connected = Connected {
++        job,
++        homeowner: her,
++        business,
++    };
++    let id = assign_number(db, &pool(), connected, at())
++        .await
++        .expect("line")
++        .id();
++    (job, id, her)
++}
++
++/// Closes the given job's line through the production close helper.
++async fn close(db: &mut PgConnection, job: Uuid) {
++    assert!(
++        close_line(db, (job, 1042), CloseReason::Expired, at())
++            .await
++            .expect("close")
++            .is_some()
++    );
++}
++
++/// Counts audited contact reads for the bridge/read-back, without opening the vault.
++async fn reads(db: &mut PgConnection, contact: Uuid) -> i64 {
++    sqlx::query_scalar("SELECT count(*) FROM ops.audit_log WHERE subject_id = $1 AND action IN ('vault_read.calls.bridge_call', 'vault_read.calls.call_readback')")
++        .bind(contact).fetch_one(db).await.expect("reads")
++}
++
++/// Form URL encoding for the signed stand-in fixture.
++fn encode(text: &str) -> String {
++    text.bytes()
++        .map(|b| match b {
++            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' => (b as char).to_string(),
++            _ => format!("%{b:02X}"),
++        })
++        .collect()
++}
++
++/// POSTs `fields` to the voice path with `query`, signed with `token`; status and body.
++async fn post(
++    v: &Arc<VoiceHooks>,
++    query: &str,
++    fields: &[(&str, &str)],
++    token: &str,
++) -> (StatusCode, String) {
++    let path = format!("{VOICE_PATH}{query}");
++    let body: Vec<String> = fields
++        .iter()
++        .map(|(n, v)| format!("{n}={}", encode(v)))
++        .collect();
++    let mut sorted = fields.to_vec();
++    sorted.sort_unstable();
++    let mut mac = <Hmac<Sha1> as KeyInit>::new_from_slice(token.as_bytes()).expect("key");
++    mac.update(format!("{BASE}{path}").as_bytes());
++    for (name, value) in sorted {
++        mac.update(name.as_bytes());
++        mac.update(value.as_bytes());
++    }
++    let request = Request::post(path)
++        .header(
++            "X-Twilio-Signature",
++            STANDARD.encode(mac.finalize().into_bytes()),
++        )
++        .header("Content-Type", "application/x-www-form-urlencoded")
++        .body(Body::from(body.join("&")))
++        .expect("request");
++    let answer = routes(Arc::clone(v))
++        .oneshot(request)
++        .await
++        .expect("answer");
++    let status = answer.status();
++    let bytes = to_bytes(answer.into_body(), 1 << 20).await.expect("body");
++    (status, String::from_utf8(bytes.to_vec()).expect("utf-8"))
++}
++
++/// One turn of call `sid` from `from`: `query` names the turn, `digits` what was keyed.
++async fn turn(
++    v: &Arc<VoiceHooks>,
++    (sid, from, verstat): (&str, &str, &str),
++    query: &str,
++    digits: Option<&str>,
++) -> String {
++    let mut fields = vec![
++        ("CallSid", sid),
++        ("From", from),
++        ("To", NUMBER),
++        ("StirVerstat", verstat),
++    ];
++    fields.extend(digits.map(|d| ("Digits", d)));
++    let (status, body) = post(v, query, &fields, TOKEN).await;
++    assert_eq!(status, StatusCode::OK);
++    body
++}
++
++/// Fake parent CallSid.
++fn sid(n: u32) -> String {
++    format!("CA{n:032}")
++}
++
++/// A PIN that is none of `pins`.
++fn wrong_for(pins: &[String]) -> String {
++    (0..10_000_u16)
++        .map(|n| format!("{n:04}"))
++        .find(|p| !pins.contains(p))
++        .expect("a free PIN")
++}
++
++/// C02: a replay while A remains open must bridge only A, even after B opens.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn c02_open_binding_survives_new_line(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let business = business(&mut db).await;
++    let (_, a, _) = line(&mut db, business, HER).await;
++    let v = hooks(&pool);
++    let id = sid(1);
++    let call = (id.as_str(), SHOP, PASSED_A);
++    let first = turn(&v, call, "", None).await;
++    assert!(first.contains("<Dial") && first.contains(HER));
++    let (_, _, b_contact) = line(&mut db, business, OTHER).await;
++    let replay = turn(&v, call, "", None).await;
++    assert!(replay.contains("<Dial") && replay.contains(HER) && !replay.contains(OTHER));
++    assert_eq!(reads(&mut db, b_contact).await, 0);
++    assert_eq!(
++        call_start(&mut db, &id).await.expect("start"),
++        Some((a, at()))
++    );
++}
++
++/// C02: closing A then opening B on the same number cannot rebind an old parent CallSid.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn c02_closed_binding_never_reads_or_dials_b(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let business = business(&mut db).await;
++    let (job, a, _) = line(&mut db, business, HER).await;
++    let v = hooks(&pool);
++    let id = sid(2);
++    let call = (id.as_str(), SHOP, PASSED_A);
++    let first = turn(&v, call, "", None).await;
++    assert!(first.contains("<Dial") && first.contains(HER));
++    close(&mut db, job).await;
++    let (_, b, contact) = line(&mut db, business, OTHER).await;
++    let replay = turn(&v, call, "", None).await;
++    let observed = reads(&mut db, contact).await;
++    assert_eq!(
++        call_start(&mut db, &id).await.expect("start"),
++        Some((a, at()))
++    );
++    assert!(replay.contains("<Hangup") && !replay.contains("<Dial") && !replay.contains(OTHER));
++    assert_eq!(observed, 0, "no B read");
++    let fresh = sid(3);
++    let dial = turn(&v, (fresh.as_str(), SHOP, PASSED_A), "", None).await;
++    assert!(dial.contains("<Dial") && dial.contains(OTHER));
++    assert_eq!(
++        call_start(&mut db, &fresh).await.expect("start"),
++        Some((b, at()))
++    );
++}
++
++/// Drives C03 with a prior PIN prompt and either wrong, missing or correct digits.
++async fn after_prompt(pool: PgPool, which: &str) {
++    let mut db = pool.acquire().await.expect("db");
++    let business = business(&mut db).await;
++    let (job, a, _) = line(&mut db, business, HER).await;
++    let (_, b, contact) = line(&mut db, business, OTHER).await;
++    let pa = stored_pin(&mut db, a)
++        .await
++        .expect("read")
++        .expect("pin")
++        .digits();
++    let pb = stored_pin(&mut db, b)
++        .await
++        .expect("read")
++        .expect("pin")
++        .digits();
++    let wrong = wrong_for(&[pa, pb.clone()]);
++    let v = hooks(&pool);
++    let id = sid(4);
++    let call = (id.as_str(), SHOP, PASSED_A);
++    let prompt = turn(&v, call, "", None).await;
++    assert!(prompt.contains("<Gather") && prompt.contains("?try=1") && !prompt.contains("<Dial"));
++    close(&mut db, job).await;
++    let digits = match which {
++        "wrong" => Some(wrong.as_str()),
++        "correct" => Some(pb.as_str()),
++        _ => None,
++    };
++    let response = turn(&v, call, "?try=1", digits).await;
++    if which == "correct" {
++        assert!(response.contains("<Dial") && response.contains(OTHER));
++        assert_eq!(
++            call_start(&mut db, &id).await.expect("start"),
++            Some((b, at()))
++        );
++    } else {
++        assert!(!response.contains("<Dial") && !response.contains(OTHER));
++        assert!(response.contains("<Gather") && response.contains("?try=2"));
++        assert_eq!(reads(&mut db, contact).await, 0);
++        assert_eq!(call_start(&mut db, &id).await.expect("start"), None);
++    }
++}
++
++/// C03: a wrong PIN cannot become a single-line shortcut after the prompt.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn c03_wrong_digits_after_close(pool: PgPool) {
++    after_prompt(pool, "wrong").await;
++}
++/// C03: missing digits cannot become a single-line shortcut after the prompt.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn c03_missing_digits_after_close(pool: PgPool) {
++    after_prompt(pool, "missing").await;
++}
++/// C03: the surviving line's own PIN still works.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn c03_correct_surviving_pin(pool: PgPool) {
++    after_prompt(pool, "correct").await;
++}
++
++/// C04 accepted residual: a committed close before routing cannot expose the contact.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn c04_close_before_route_reads_nothing(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let business = business(&mut db).await;
++    let (job, _, contact) = line(&mut db, business, HER).await;
++    close(&mut db, job).await;
++    let v = hooks(&pool);
++    let id = sid(5);
++    let call = (id.as_str(), SHOP, PASSED_A);
++    let response = turn(&v, call, "", None).await;
++    assert!(
++        !response.contains("<Dial")
++            && !response.contains(HER)
++            && !response.contains("Zelda")
++            && !response.contains("Test St")
++    );
++    assert_eq!(reads(&mut db, contact).await, 0);
++    assert_eq!(call_start(&mut db, &id).await.expect("start"), None);
++}
++
++/// C01 pin/control: a linked phone with one open line connects even without A attestation.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn c01_linked_single_line_non_a_still_connects(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let business = business(&mut db).await;
++    let (_, line, _) = line(&mut db, business, HER).await;
++    let v = hooks(&pool);
++    let id = sid(6);
++    let response = turn(&v, (id.as_str(), SHOP, "TN-Validation-Passed-B"), "", None).await;
++    assert!(response.contains("<Dial") && response.contains(HER));
++    assert!(response.contains(&format!("callerId=\"{NUMBER}\"")));
++    assert_eq!(
++        call_start(&mut db, &id).await.expect("start"),
++        Some((line, at()))
++    );
++}
++
++
++/// D-6295 / I03 pin (TD-CALL-02/13/14): replayed signed try-0 is a new first turn,
++/// but a later signed try-1 still requires the PIN, even after the CallSid binds.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn d6295_replayed_first_turn_still_requires_pin_on_try_one(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let business = business(&mut db).await;
++    let (job, a, a_contact) = line(&mut db, business, HER).await;
++    let (_, b, b_contact) = line(&mut db, business, OTHER).await;
++    let pa = stored_pin(&mut db, a).await.expect("read").expect("pin").digits();
++    let pb = stored_pin(&mut db, b).await.expect("read").expect("pin").digits();
++    let wrong = wrong_for(&[pa, pb]);
++    let v = hooks(&pool);
++    let id = sid(7);
++    let call = (id.as_str(), SHOP, PASSED_A);
++    let prompt = turn(&v, call, "", None).await;
++    assert!(prompt.contains("<Gather") && prompt.contains("?try=1") && !prompt.contains("<Dial"));
++    assert_eq!(call_start(&mut db, &id).await.expect("start"), None);
++    assert_eq!(reads(&mut db, a_contact).await, 0);
++    assert_eq!(reads(&mut db, b_contact).await, 0);
++    close(&mut db, job).await;
++    let replay = turn(&v, call, "", None).await;
++    assert!(replay.contains("<Dial") && replay.contains(OTHER) && !replay.contains(HER));
++    assert_eq!(reads(&mut db, a_contact).await, 0);
++    assert_eq!(
++        call_start(&mut db, &id).await.expect("start"),
++        Some((b, at()))
++    );
++    let before = reads(&mut db, b_contact).await;
++    let response = turn(&v, call, "?try=1", Some(&wrong)).await;
++    assert!(
++        response.contains("<Gather") && response.contains("?try=2") && !response.contains("<Dial")
++    );
++    assert!(!response.contains(HER) && !response.contains(OTHER));
++    assert_eq!(reads(&mut db, a_contact).await, 0);
++    assert_eq!(reads(&mut db, b_contact).await, before);
++    assert_eq!(
++        call_start(&mut db, &id).await.expect("start"),
++        Some((b, at()))
++    );
++    let starts: i64 = sqlx::query_scalar("SELECT count(*) FROM calls.call_start WHERE parent_sid = $1")
++        .bind(&id)
++        .fetch_one(&mut *db)
++        .await
++        .expect("starts");
++    assert_eq!(starts, 1);
++    let tries: i64 = sqlx::query_scalar("SELECT count(*) FROM calls.pin_call WHERE call_sid = $1 AND try_no = 1")
++        .bind(&id)
++        .fetch_one(&mut *db)
++        .await
++        .expect("wrong try");
++    assert_eq!(tries, 1);
++}
+--- a/app/calls/NOTES.md
++++ b/app/calls/NOTES.md
+@@ -156,3 +156,4 @@
+ - [TXT-027 TXT-039] (task 590) `whos_calling.rs`: `JobLanguage` (a fn pointer `(db, job) -> Option<Language>`) and `her_language` (English with no source or a failed read); `run_whos_calling_in` renders the text and `generic_name` in her request's language; `run_whos_calling` and `send_whos_calling` stay English. `server` passes `intake::api::job_language` (D-5540).
+ - [SEC-010] (task 838) `SafetyCall::from_query` answers `None` for an unknown, bare (no `=`) or repeated key; planted in `voice.rs` tests (D-5596).
+ - [CALL-009 CALL-010] (task 925) D-6194 V06: `service::hold_line_assignments(tx)` takes `assign_number`'s pool advisory lock for the caller's transaction; `picks` takes it, then the job row, checks finality, then calls `assign_number` in the same transaction.
++- [CALL-002 CALL-003 CALL-005 CALL-025 SEC-017] (task 932) Draft: parent-SID lock and signed Try routing; test and cancellation gates pending.
+--- a/docs/decisions.md
++++ b/docs/decisions.md
+@@ -3242,3 +3242,4 @@
+ - **D-6342** Question (plan change, December 1, 2026; number reserved by the runner CLI; Fable's ruling on PLAN-WEBCHAT; D-6304, D-6333, D-6334, D-6341): how are CR-WEBCHAT W01–W08 closed? Choice: the 19 reds on main 3cb8aef are fixed in stage 6 as Gate C blockers ahead of T950, T299 and T943 by T975 (W01–W03, 0226), T976 (W04–W05, 0227; Q1 A: non-portable chat bound on first admitted POST to the ChatCsrf digest, expiry 1h unverified/24h verified, cookie loss or portal-session token change starts a new chat; Q2 A: 10 new sessions per trusted IP per clock hour and 10 pre-code turns per session lifetime, missing IP refused only in live, one shared non-live bucket), T980 (W06, refuse over 1,000 characters, accept the 1,000 boundary), T977 (W07, owner-set codes in a businesses registry, 0228, unknown becomes web), T981 (owner settings page and signup registry check), T978 (W08, carrier entry only) and T979 (served proof, no unregistered source remains); no legacy repair task because nothing is deployed before Gate C. Stage-6 migrations move to 0229–0237; stage 5 work and checkpoint order are unchanged, T550/T125 report W01–W08 open and uncertified. Kind: plan. Source: docs/handoff/drafts/PLAN-WEBCHAT/RULINGS.md; docs/handoff/drafts/CR-WEBCHAT/CR-WEBCHAT-findings.md; docs/handoff/drafts/TESTS-WEBCHAT/run-results-on-main.txt.
+ - **D-6343** Question (plan change, December 2, 2026; number reserved by the runner CLI; D-6040, D-6117, D-6225, D-6239, D-6295): ChatGPT's PF-NEXT8N pre-flight (`docs/handoff/drafts/PF-NEXT8N/PF-NEXT8N-review.md`) of T749, T876, T896, T897, T930, T931, T932 and T933 found N01 to N10 (T749 OK); its PLAN-8N turned them into acceptance amendments (`docs/handoff/drafts/PLAN-8N/`). What changes? Choice (Fable, on Casey's delegation, `docs/handoff/drafts/PLAN-8N/RULINGS.md`): the seven tasks get proof-only acceptance additions and keep all existing assertions; T896 keeps D-6040's fresh-read checkpoint, and the post-read pause/re-time residual (it can end a pick, never charge one) goes to stage-6 Gate C review; T930 maps templates by actual producer, with Account owner-only and targeted kinds kept on their existing paths; T932 counts missing digits but gives read-back only on a second counted Try with entered wrong digits, and binds the parent before any contact read without an early or false `call_start` (advisory lock on the parent SID, or a claim removed on any pre-Dial failure); N10's five-second residual stays as D-6295 accepted it. Opus review (money, privacy) fixes on T932: the parent claim is never a `call_start` or fee-bearing row and a crash leaves none (rollback or bounded lease), the advisory lock is released before the connection returns to the pool, and missing-then-wrong on the second counted Try qualifies for read-back by intent (D-6295). No new task, owns or dependency. Kind: plan. Source: the review, PLAN-8N and the rulings named above.
+ - **D-6355** Question (plan change, December 2, 2026; number reserved by the runner CLI; D-6209, D-6334): ChatGPT's TESTS-23 wrote the privacy-sentinel tests ahead for T966 to T969 (D-6334's sentinel split). How are they used? Choice: filed under `docs/handoff/drafts/TESTS-23/` as `.txt` copies and wired as acceptance pointers (D-6209). The overseer ran them on main with D-6334: `tsc` fails only on the predicted missing T967 exports (`j2_full`, `j3.runSentinelJourney`, `j4`); eslint's 13 errors are mostly unsafe-argument errors on those unresolved imports, to recheck at claim; the Rust file is unrun because it needs T966's dev-dependencies. The drafts' T967 integration notes are proposals; the goal, acceptance and TD rows win. Reason: every failure is on the predicted missing seam, so the drafts are fit as pointers. Changed: `kit/tasks.json`, the four prompts, `docs/decisions.md`. Kind: plan. Source: `docs/handoff/drafts/TESTS-23/TESTS-23-HANDOFF.md`; `docs/handoff/drafts/TESTS-23/t23-overseer-check.txt`.
++- **D-6362** Question (T932, provisional number for overseer): Choice: draft signed Try routing with stored count replay and parent-SID advisory guard; leave call_start after successful vault read and Dial construction. SQLx guard API/cancellation behavior and N07–N09 additional vectors are unverified; not accepted.

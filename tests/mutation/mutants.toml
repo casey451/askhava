@@ -236,7 +236,7 @@ file = "app/intake/src/service.rs"
 package = "askhava-intake"
 tests = ["tests::prop_optout_no_close", "tests::prop_optout_no_close::td_con_06_an_opt_out_changes_no_job_status"]
 mutants = [
-  { name = "a sole-word CANCEL with a live job not pausing the job", find = "matches!(fold(words).as_str(), \"cancel\" | \"cancelar\")", replace = "matches!(fold(words).as_str(), \"cancel-x\" | \"cancelar-x\")" },
+  { name = "a sole-word CANCEL with a live job not pausing the job", find = "Some(Detected::Word(\"cancel\" | \"cancelar\"))", replace = "Some(Detected::Word(\"cancel-x\" | \"cancelar-x\"))" },
   { name = "a job card sent before consent", find = "Ok(!models::consent_records(db, conversation).await?.is_empty())", replace = "Ok(models::consent_records(db, conversation).await.is_ok())", package = "askhava-integration", target = "--test consent_records", tests = ["td_con_03"] },
 ]
 

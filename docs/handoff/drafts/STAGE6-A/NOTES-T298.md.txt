@@ -1,0 +1,24 @@
+# NOTES T298 (ai-endpoint-client), draft B
+
+## What
+T298's acceptance already points at an ahead-written draft (`docs/handoff/drafts/IMPL-F/T298.patch.txt`, D-6398; not an IMPL-P pointer, so it was not skipped). This draft is that patch re-applied on current `origin/main` (90ceb774d), plus `cargo fmt` (the one open item in `docs/handoff/drafts/IMPL-F/run-results.txt`). There are no logic changes. `T298.patch` is `git diff origin/main` and includes the new `app/adapters/src/tests/ai_endpoint.rs`.
+
+Files: `app/adapters/src/ai.rs`, `app/adapters/src/tests/ai_endpoint.rs` (new), `app/adapters/src/api.rs`, `app/adapters/src/tests/mod.rs`, `app/adapters/Cargo.toml` (tracing-subscriber dev-dep), `Cargo.lock`, `app/core/src/settings.rs` (3 keys), `app/adapters/CLAUDE.md`, `app/adapters/NOTES.md`, `docs/architecture.md`.
+
+## Tests run (CARGO_TARGET_DIR=/tmp/claude-0/target-B, -j 2)
+- `git apply --check` on main 90ceb774d: clean.
+- New tests fail on main: with main's `ai.rs` restored, `cargo test -p askhava-adapters tests::ai_endpoint` does not compile (3 errors). With the patch applied, all 3 tests pass.
+- `cargo test -p askhava-adapters`: 80 passed, 0 failed.
+- `cargo test -p askhava-core`: 56 passed.
+- `cargo test -p askhava-ai`: 33 passed. 3 failed, all in `tests::adapter_calls` with `#[sqlx::test]`, because there was no database (PostgreSQL 16 cluster down). DB tests were not run.
+- `cargo clippy -p askhava-adapters -p askhava-core -p askhava-ai --all-targets -- -D warnings`: clean. The workspace-wide clippy run was not done.
+- `cargo fmt --check` (adapters, core): clean.
+- `scripts/check_code_docs.py`: 0 problems. `scripts/pii_scan.py`: 0 findings.
+- Not run: smoke, prehandin, Ally.
+
+## Still for the worker
+- The patch has no `docs/decisions.md` entry. Add one if the reviewer wants a design fact logged (D-2065 already covers the choice).
+- Run the DB-backed `askhava-ai` tests, workspace clippy and smoke.
+
+## PLAN GAPs
+None.

@@ -9,22 +9,26 @@
 //! `templates/business_step_up.html`.
 //!
 //! The step-up record is a `portals.login_link` row whose stored hash is the plain SHA256 of
-//! `step_up:<member>:<floor(unix seconds / 300)>` (no random part), so reuse is decided on the
-//! server per member and 5-minute bucket, never from the request: a member has at most one record
-//! per bucket, it lives [`CODE_LIFE`] and its `created_at` is backdated by `LINK_LIFE`, as action
-//! links are, so it never counts toward the sign-in link limits. A send reuses a live unused record
-//! of this bucket or the two before it (its tries continue); a live record used up by
-//! [`CODE_TRIES`] wrong tries (no `right` try row) refuses until it expires (Verify still holds
-//! that code, D-2348); this bucket's record used by a right code means the step-up is still fresh;
-//! otherwise it mints this bucket's record with `ON CONFLICT DO NOTHING` and reads again, so of two
-//! racing sends the loser reuses the winner's record and its one send (`portals.code_send`).
-//! A check reaches Verify only for a live unused record whose code was sent, reserves one of
+//! `step_up:<member>:<session>:<floor(unix seconds / 300)>` (no random part), so reuse is decided
+//! on the server per member, portal session and 5-minute bucket, never from the request (D-6246):
+//! a session has at most one record per bucket, it lives [`CODE_LIFE`] and its `created_at` is
+//! backdated by `LINK_LIFE`, as action links are, so it never counts toward the sign-in link
+//! limits. A send shows Fresh only when `has_fresh_step_up` holds for this session; a record minted
+//! before another session's later pass is stale (that pass took the member's one fresh slot and
+//! Verify's pending code, D-5665: newest wins); a send reuses a live unused fresh record of this
+//! bucket or the two before it (its tries continue); a live record used up by [`CODE_TRIES`] wrong
+//! tries (no `right` try row) refuses until it expires (Verify still holds that code, D-2348); a
+//! session that already has this bucket's record but nothing usable (stale, or displaced after its
+//! own pass) gets the Wait screen until the next bucket; otherwise it mints this bucket's record
+//! with `ON CONFLICT DO NOTHING` and reads again, so of two racing sends the loser reuses the
+//! winner's record and its one send (`portals.code_send`).
+//! A check reaches Verify only for a live unused fresh record whose code was sent, reserves one of
 //! [`CODE_TRIES`] tries first, uses the record up at the fifth wrong one, and uses it for a right
 //! code in the same transaction as `record_session_step_up`, so a code confirms one step-up once.
 
 use askama::Template;
 use askhava_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_businesses::api::{Acting, record_session_step_up};
+use askhava_businesses::api::{Acting, has_fresh_step_up, record_session_step_up, step_up_record};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use secrecy::{ExposeSecret, SecretString};
@@ -69,6 +73,9 @@ pub enum BusinessStepUpScreen {
     Refused,
     /// Codes can't be sent right now (no Verify, or it failed).
     Unavailable,
+    /// Another session of the member passed a code in this bucket after this one's record was
+    /// made: nothing is sent or checked until the next bucket (D-6246).
+    Wait,
 }
 
 /// A same-site path to go back to after the step-up (R1: parsed once at the edge).
@@ -179,12 +186,14 @@ impl StepUpCodes {
     }
 }
 
-/// One live step-up record of the member.
+/// One live step-up record of the session.
 struct Record {
     id: Uuid,
     bucket: i64,
     used: bool,
     right: bool,
+    /// Made before another session's later pass (D-6246): never reused or checked.
+    stale: bool,
 }
 
 fn db<T>(result: Result<T, sqlx::Error>) -> Result<T, PortalsError> {
@@ -195,31 +204,58 @@ fn bucket(now: Timestamp) -> i64 {
     now.as_second().div_euclid(BUCKET_SECONDS)
 }
 
-fn token(member: Uuid, bucket: i64) -> String {
-    format!("step_up:{member}:{bucket}")
+fn token(who: &BusinessPrincipal, bucket: i64) -> String {
+    format!("step_up:{}:{}:{bucket}", who.member, who.session)
 }
 
 fn digest(token: &str) -> Vec<u8> {
     Sha256::digest(token.as_bytes()).to_vec()
 }
 
-/// D-3744 (a): `member`'s live records of this bucket and the two before it, newest first.
-async fn records(pool: &PgPool, member: Uuid, now: Timestamp) -> Result<Vec<Record>, PortalsError> {
+/// SEC-038, D-5314, D-6246: whether `who`'s own session is fresh (`has_fresh_step_up`), and when
+/// another session (or none) of the member last passed a code.
+async fn standing(
+    pool: &PgPool,
+    who: &BusinessPrincipal,
+    now: Timestamp,
+) -> Result<(bool, Option<Timestamp>), PortalsError> {
+    let mut conn = db(pool.acquire().await)?;
+    let by = Acting {
+        business: who.business,
+        member: who.member,
+    };
+    let fresh = has_fresh_step_up(&mut conn, by, who.session, now).await;
+    let fresh = fresh.map_err(|_| PortalsError::Database)?;
+    let (at, session) = step_up_record(&mut conn, by)
+        .await
+        .map_err(|_| PortalsError::Database)?;
+    Ok((fresh, at.filter(|_| session != Some(who.session))))
+}
+
+/// D-3744 (a), D-6246: `who`'s session's live records of this bucket and the two before it,
+/// newest first, each marked stale when made before `other` (another session's last pass).
+async fn records(
+    pool: &PgPool,
+    who: &BusinessPrincipal,
+    other: Option<Timestamp>,
+    now: Timestamp,
+) -> Result<Vec<Record>, PortalsError> {
     let current = bucket(now);
     let buckets = [current, current - 1, current - 2];
-    let hashes: Vec<Vec<u8>> = buckets.iter().map(|b| digest(&token(member, *b))).collect();
+    let hashes: Vec<Vec<u8>> = buckets.iter().map(|b| digest(&token(who, *b))).collect();
     let rows = db(sqlx::query!(
-        r#"SELECT l.id, l.token_sha256, l.used_at IS NOT NULL AS "used!",
+        r#"SELECT l.id, l.token_sha256, l.expires_at, l.used_at IS NOT NULL AS "used!",
            EXISTS (SELECT 1 FROM portals.code_try t
                    WHERE t.link_id = l.id AND t.outcome = 'right') AS "right!"
            FROM portals.login_link l
            WHERE l.token_sha256 = ANY($1) AND l.member_id = $2 AND l.expires_at > $3"#,
         &hashes,
-        member,
+        who.member,
         now.to_sqlx(),
     )
     .fetch_all(pool)
     .await)?;
+    let made = |ends: Timestamp| ends.checked_sub(CODE_LIFE).unwrap_or(ends);
     let mut found: Vec<Record> = rows
         .into_iter()
         .filter_map(|r| {
@@ -229,6 +265,7 @@ async fn records(pool: &PgPool, member: Uuid, now: Timestamp) -> Result<Vec<Reco
                 bucket: buckets[at],
                 used: r.used,
                 right: r.right,
+                stale: other.is_some_and(|p| made(r.expires_at.to_jiff()) < p),
             })
         })
         .collect();
@@ -236,25 +273,43 @@ async fn records(pool: &PgPool, member: Uuid, now: Timestamp) -> Result<Vec<Reco
     Ok(found)
 }
 
-/// What a send finds.
+/// What a send or check finds.
 enum Found {
     Fresh,
-    Reuse(Uuid),
+    /// A live unused record: its ID and bucket.
+    Reuse(Uuid, i64),
     Locked,
+    Wait,
     Nothing,
 }
 
-fn decide(found: &[Record], now: Timestamp) -> Found {
-    if found.iter().any(|r| r.bucket == bucket(now) && r.right) {
+/// SEC-038, D-6246: Fresh only for a fresh session; stale records are skipped; a bucket whose
+/// record exists but is unusable waits (a mint there would change nothing).
+fn decide(found: &[Record], fresh: bool, now: Timestamp) -> Found {
+    if fresh {
         return Found::Fresh;
     }
-    if let Some(r) = found.iter().find(|r| !r.used) {
-        return Found::Reuse(r.id);
+    let mut live = found.iter().filter(|r| !r.stale);
+    if let Some(r) = live.clone().find(|r| !r.used) {
+        return Found::Reuse(r.id, r.bucket);
     }
-    if found.iter().any(|r| r.used && !r.right) {
+    if live.any(|r| r.used && !r.right) {
         return Found::Locked;
     }
+    if found.iter().any(|r| r.bucket == bucket(now)) {
+        return Found::Wait;
+    }
     Found::Nothing
+}
+
+/// D-6246: what `who`'s session finds now.
+async fn find(
+    pool: &PgPool,
+    who: &BusinessPrincipal,
+    now: Timestamp,
+) -> Result<Found, PortalsError> {
+    let (fresh, other) = standing(pool, who, now).await?;
+    Ok(decide(&records(pool, who, other, now).await?, fresh, now))
 }
 
 /// D-3744 (a): mints this bucket's record for `who`, a racing mint changing nothing.
@@ -269,7 +324,7 @@ async fn mint(pool: &PgPool, who: &BusinessPrincipal, now: Timestamp) -> Result<
         "INSERT INTO portals.login_link \
          (token_sha256, member_id, business_id, created_at, expires_at) \
          VALUES ($1, $2, $3, $4, $5) ON CONFLICT (token_sha256) DO NOTHING",
-        digest(&token(who.member, bucket(now))),
+        digest(&token(who, bucket(now))),
         who.member,
         who.business,
         made.to_sqlx(),
@@ -280,9 +335,10 @@ async fn mint(pool: &PgPool, who: &BusinessPrincipal, now: Timestamp) -> Result<
     .map(|_| ())
 }
 
-/// SEC-004, SEC-038, D-3744 (a): sends `who` one step-up code, reusing a live record (and its one
-/// send and its tries) or minting this bucket's. The caller has passed the SEC-014 limits. Without
-/// `codes` nothing is minted or sent.
+/// SEC-004, SEC-038, D-3744 (a), D-6246: sends `who`'s session one step-up code, reusing a live
+/// record (and its one send and its tries) or minting this bucket's; Fresh only when this session
+/// is fresh, Wait when this bucket's record is stale or displaced. The caller has passed the
+/// SEC-014 limits. Without `codes` nothing is minted or sent.
 ///
 /// # Errors
 ///
@@ -296,16 +352,17 @@ pub async fn send_step_up_code(
     let Some(codes) = codes else {
         return Ok(BusinessStepUpScreen::Unavailable);
     };
-    let mut found = decide(&records(pool, who.member, now).await?, now);
+    let mut found = find(pool, who, now).await?;
     if matches!(found, Found::Nothing) {
         mint(pool, who, now).await?;
-        found = decide(&records(pool, who.member, now).await?, now);
+        found = find(pool, who, now).await?;
     }
     match found {
         Found::Fresh => Ok(BusinessStepUpScreen::Fresh),
         Found::Locked => Ok(BusinessStepUpScreen::Refused),
+        Found::Wait => Ok(BusinessStepUpScreen::Wait),
         Found::Nothing => Err(PortalsError::Database),
-        Found::Reuse(link) => send_once(pool, codes, (link, who.member), now).await,
+        Found::Reuse(link, _) => send_once(pool, codes, (link, who.member), now).await,
     }
 }
 
@@ -343,8 +400,8 @@ async fn send_once(
     })
 }
 
-/// SEC-020, SEC-038, D-3744 (b) to (d): checks `code` for `who`'s live unused record whose code
-/// was sent (else no Verify call), after reserving one of [`CODE_TRIES`] tries; the fifth wrong try
+/// SEC-020, SEC-038, D-3744 (b) to (d), D-6246: checks `code` for `who`'s session's live unused
+/// fresh record whose code was sent (else no Verify call; a stale or displaced bucket waits), after reserving one of [`CODE_TRIES`] tries; the fifth wrong try
 /// uses the record up; a right code uses it in the same transaction as `record_session_step_up`,
 /// bound to `who`'s session (D-5314). The caller has passed the SEC-014 try limit.
 ///
@@ -358,23 +415,20 @@ pub async fn check_step_up_code(
     code: &str,
     now: Timestamp,
 ) -> Result<BusinessStepUpScreen, PortalsError> {
-    let found = records(pool, who.member, now).await?;
-    let Some(record) = found.iter().find(|r| !r.used) else {
-        let locked = found.iter().any(|r| r.used && !r.right);
-        return Ok(if locked {
-            BusinessStepUpScreen::Refused
-        } else {
-            BusinessStepUpScreen::Ask
-        });
+    let (id, record_bucket) = match find(pool, who, now).await? {
+        Found::Reuse(id, record_bucket) => (id, record_bucket),
+        Found::Locked => return Ok(BusinessStepUpScreen::Refused),
+        Found::Wait => return Ok(BusinessStepUpScreen::Wait),
+        Found::Fresh | Found::Nothing => return Ok(BusinessStepUpScreen::Ask),
     };
     let Some(codes) = codes else {
         return Ok(BusinessStepUpScreen::Unavailable);
     };
-    if !models::code_sent(pool, record.id).await? {
+    if !models::code_sent(pool, id).await? {
         return Ok(BusinessStepUpScreen::Ask);
     }
-    let Some(try_no) = models::reserve_try(pool, record.id, now, CODE_TRIES).await? else {
-        models::use_up_link(pool, record.id, now).await?;
+    let Some(try_no) = models::reserve_try(pool, id, now, CODE_TRIES).await? else {
+        models::use_up_link(pool, id, now).await?;
         return Ok(BusinessStepUpScreen::Refused);
     };
     let checked = verify_try(pool, codes, who.member, code.trim()).await?;
@@ -383,12 +437,12 @@ pub async fn check_step_up_code(
         Some(false) => "wrong",
         None => "abandoned",
     };
-    models::finish_try(pool, (record.id, try_no), outcome).await?;
+    models::finish_try(pool, (id, try_no), outcome).await?;
     if checked == Some(true) {
-        return confirm(pool, who, record.bucket, now).await;
+        return confirm(pool, who, record_bucket, now).await;
     }
     if i64::from(try_no) >= CODE_TRIES {
-        models::use_up_link(pool, record.id, now).await?;
+        models::use_up_link(pool, id, now).await?;
         return Ok(BusinessStepUpScreen::Refused);
     }
     Ok(BusinessStepUpScreen::Wrong)
@@ -423,7 +477,7 @@ async fn confirm(
     now: Timestamp,
 ) -> Result<BusinessStepUpScreen, PortalsError> {
     let mut tx = db(pool.begin().await)?;
-    let used = models::use_link(&mut tx, &token(who.member, record_bucket), now).await?;
+    let used = models::use_link(&mut tx, &token(who, record_bucket), now).await?;
     if used != Some((who.member, who.business)) {
         return Ok(BusinessStepUpScreen::Refused);
     }
@@ -475,6 +529,7 @@ mod tests {
             S::Done,
             S::Refused,
             S::Unavailable,
+            S::Wait,
         ] {
             let page = business_step_up_page("tok123", screen, &back).expect("page");
             assert!(page.contains("/b/team"), "{screen:?}");

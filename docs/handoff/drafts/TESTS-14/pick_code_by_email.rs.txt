@@ -1,0 +1,400 @@
+//! T863; TD-PICK-13 and TD-PICK-76; D-5848, D-5997, D-050. Served pick routes,
+//! fake Verify, fixed clock, fake data only. T862 capture via existing read_inbound_for.
+
+use std::sync::{Arc, Mutex};
+
+use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+use askhava_core::api::{IdSecret, ManualClock};
+use askhava_intake::api::rules::{Inbound, Settings};
+use askhava_intake::api::{
+    JobStart, Opened, TextIn, answer_opted_out_pick, begin_job, receive_text,
+};
+use askhava_jobs::api::quote_token::issue;
+use askhava_jobs::api::{JobStatus, move_to, record_job_facts};
+use askhava_messaging::api::{RevokeChannel, suppress};
+use askhava_ops::api::Actor;
+use askhava_picks::api::{OptedOutYes, record_terms_line};
+use askhava_portals::api::{PRE_SESSION_COOKIE, PickCodeKeys, pick_flow_routes, quote_page_routes};
+use askhava_privacy::api::{
+    InboundWords, NewContact, UpdateAddress, Vault, read_inbound_for, store_contact,
+    store_update_address,
+};
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, StatusCode, header};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
+use secrecy::SecretString;
+use sha2::{Digest, Sha256};
+use sqlx::types::Uuid;
+use sqlx::{PgConnection, PgPool};
+use tower::ServiceExt;
+
+const PHONE: &str = "+19285550151";
+const CODE: &str = "123456";
+const COOKIE: &str = "fake-pre-session-cookie-value-0001";
+const DAY: &str = "2026-11-02T17:00:00Z";
+const TERMS_TEXT: &str = "Sample homeowner terms for tests only.";
+const DONE: &str = "Done. The business has your pick.";
+
+/// Ts.
+fn ts(s: &str) -> Timestamp {
+    s.parse().expect("instant")
+}
+
+/// Vault.
+fn vault() -> Vault {
+    let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
+    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    Vault::new(&key(0x46), &key(0x56), &url).expect("vault")
+}
+
+/// Secret.
+fn secret() -> SecretString {
+    SecretString::from("test-only-id-secret-not-a-real-key-246".to_owned())
+}
+
+/// A Verify stand-in: counts sends and passes only [`CODE`].
+#[derive(Clone, Default)]
+struct FakeVerify {
+    sent: Arc<Mutex<Vec<(String, CodeChannel)>>>,
+    checked: Arc<Mutex<Vec<String>>>,
+}
+
+impl VerifyAdapter for FakeVerify {
+    /// Send code.
+    async fn send_code(
+        &self,
+        _key: &IdempotencyKey,
+        to: &str,
+        channel: CodeChannel,
+    ) -> Result<String, AdapterError> {
+        self.sent
+            .lock()
+            .expect("lock")
+            .push((to.to_owned(), channel));
+        Ok("VEfake".to_owned())
+    }
+
+    /// Check code.
+    async fn check_code(&self, to: &str, code: &str) -> Result<bool, AdapterError> {
+        self.checked.lock().expect("lock").push(to.to_owned());
+        Ok(code == CODE
+            && self
+                .sent
+                .lock()
+                .expect("lock")
+                .last()
+                .is_some_and(|(dest, _)| dest == to))
+    }
+}
+
+/// The page under test: the pick routes with keys over `verify`, and the quote page.
+struct Page {
+    app: Router,
+    verify: FakeVerify,
+    clock: Arc<ManualClock>,
+    token: String,
+}
+
+impl Page {
+    /// New.
+    fn new(pool: &PgPool, token: String) -> Self {
+        let verify = FakeVerify::default();
+        let terms = ("2026-11-01".to_owned(), TERMS_TEXT);
+        let keys = PickCodeKeys::new(verify.clone(), vault(), secret(), terms);
+        let clock = Arc::new(ManualClock::new(ts(DAY)));
+        let app = pick_flow_routes(pool.clone(), clock.clone(), Some(keys))
+            .merge(quote_page_routes(pool.clone(), clock.clone()));
+        Self {
+            app,
+            verify,
+            clock,
+            token,
+        }
+    }
+
+    /// Sends.
+    fn sends(&self) -> usize {
+        self.verify.sent.lock().expect("lock").len()
+    }
+
+    /// Posts `pairs` to `/q/<token><tail>` as the browser would; returns status and body.
+    async fn post(&self, tail: &str, pairs: &[(&str, &str)]) -> (StatusCode, String) {
+        let csrf: String = Sha256::digest(format!("askhava.csrf.pre\0{COOKIE}").as_bytes())
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        let mut body = format!("csrf={csrf}");
+        for (k, v) in pairs {
+            body.push_str(&format!("&{k}={v}"));
+        }
+        let request = Request::post(format!("/q/{}{tail}", self.token))
+            .header(header::HOST, "askhava.test")
+            .header(header::ORIGIN, "https://askhava.test")
+            .header("sec-fetch-site", "same-origin")
+            .header(header::COOKIE, format!("{PRE_SESSION_COOKIE}={COOKIE}"))
+            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+            .body(Body::from(body))
+            .expect("request");
+        read(self.app.clone().oneshot(request).await.expect("response")).await
+    }
+
+    /// The final Pick of quote `n` (the code step).
+    async fn pick(&self, n: &str) -> String {
+        self.clock.advance(jiff::SignedDuration::from_secs(1));
+        let (status, body) = self.post("/pick", &[("quote", n), ("share", "yes")]).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        body
+    }
+
+    /// "Finish my pick" on quote `n` with `code` and a call as the contact choice.
+    async fn finish(&self, n: &str, code: &str) -> (StatusCode, String) {
+        let form = [
+            ("quote", n),
+            ("code", code),
+            ("reach", "call"),
+            ("send", "pick"),
+        ];
+        self.post("/code", &form).await
+    }
+}
+
+/// Read.
+async fn read(response: axum::response::Response) -> (StatusCode, String) {
+    let status = response.status();
+    let bytes = to_bytes(response.into_body(), 1 << 20).await.expect("body");
+    (status, String::from_utf8(bytes.to_vec()).expect("utf8"))
+}
+
+/// A homeowner texts in, gets a plumbing job in Quotes ready with `quotes` confirmed quotes and a
+/// quote-page token; returns the request, the job and the token.
+async fn ready(db: &mut PgConnection, quotes: u128) -> (Uuid, Uuid, String) {
+    let new = NewContact {
+        name: None,
+        phone: Some(SecretString::from(PHONE.to_owned())),
+        email: None,
+        address: None,
+        onsite_contact: None,
+    };
+    let her = store_contact(db, &vault(), &new).await.expect("contact");
+    let words = "my kitchen sink is leaking under the cabinet";
+    let inbound = Inbound {
+        words,
+        opt_out: false,
+        help: false,
+        emergency: false,
+        ai_spanish: None,
+    };
+    let msg = TextIn {
+        inbox_id: Uuid::new_v4(),
+        contact: her,
+        inbound,
+        received_at: ts(DAY),
+    };
+    let handled = receive_text(db, &secret(), &msg, Settings::default()).await;
+    let conversation = handled.expect("open").conversation.expect("request");
+    let start = JobStart {
+        conversation,
+        words,
+        emergency: false,
+        trade: "plumbing",
+        at: ts(DAY),
+    };
+    let Ok(Opened::Created(job)) = begin_job(db, &start).await else {
+        panic!("a new job");
+    };
+    facts(db, job).await;
+    for step in [
+        (JobStatus::Intake, JobStatus::Open),
+        (JobStatus::Open, JobStatus::QuotesReady),
+    ] {
+        let moved = move_to(db, job, step, ts(DAY), Actor::System).await;
+        assert!(moved.expect("move").applied().is_some());
+    }
+    for n in 1..=quotes {
+        quote(db, job, n).await;
+    }
+    let link = IdSecret::new(1, secret()).expect("id");
+    let token = issue(db, &link, job, ts(DAY)).await.expect("token");
+    (her, job, token.as_str().to_owned())
+}
+
+/// Stores the catalog and records `job`'s facts, plumbing repair and leak repair: not fee-free,
+/// the default visit tier, one-time (FEE-005, D-2331).
+async fn facts(db: &mut PgConnection, job: Uuid) {
+    askhava_catalog::api::load_embedded(db)
+        .await
+        .expect("catalog");
+    let types = ["leak repair".to_owned()];
+    record_job_facts(db, job, "plumbing_repair", &types)
+        .await
+        .expect("job facts");
+}
+
+/// Business `n` quotes on `job`, confirmed, arriving `n` minutes in (fake wording).
+async fn quote(db: &mut PgConnection, job: Uuid, n: u128) {
+    sqlx::query(
+        "INSERT INTO quotes.quote (job_id, business_id, format, amount_cents, confirm_on_site, \
+         notes, original, ai_read, confirmed, received_at) \
+         VALUES ($1, $2, 'firm', 19000, false, '', 'Sample wording', false, true, $3)",
+    )
+    .bind(job)
+    .bind(business(n))
+    .bind((ts(DAY) + jiff::SignedDuration::from_mins(i64::try_from(n).expect("small"))).to_sqlx())
+    .execute(db)
+    .await
+    .expect("quote");
+}
+
+/// Business.
+fn business(n: u128) -> Uuid {
+    Uuid::from_u128(0xb246 + n)
+}
+
+const EMAIL: &str = "zelda@example.invalid";
+const REPLACEMENT: &str = "zelda2@example.invalid";
+
+/// Capture an address by the actual conversation reader, not the quote page or vault contact.
+async fn capture(db: &mut PgConnection, her: Uuid, address: &str) {
+    let words = InboundWords {
+        emergency: &[],
+        opt_out: &["stop"],
+        help: &["help"],
+        start: &["start"],
+    };
+    let raw = format!("my email is {address}");
+    read_inbound_for(db, &vault(), her, &raw, &words)
+        .await
+        .expect("capture");
+}
+
+/// Place the fake verified number on the actual opt-out list.
+async fn opted_out(db: &mut PgConnection) {
+    suppress(
+        db,
+        &vault(),
+        PHONE,
+        (RevokeChannel::Portal, "portal"),
+        ts(DAY),
+    )
+    .await
+    .expect("suppress");
+}
+
+/// Count all outbound rows for the homeowner, excluding preexisting setup traffic by comparison.
+async fn traffic(db: &mut PgConnection, her: Uuid) -> (i64, i64) {
+    sqlx::query_as("SELECT (SELECT count(*) FROM messaging.outbox WHERE recipient_id = $1), (SELECT count(*) FROM messaging.email_outbox WHERE recipient_id = $1)").bind(her).fetch_one(db).await.expect("traffic")
+}
+
+/// Assert the Verify recipient and channel without exposing contact values in diagnostics.
+fn sent_to(page: &Page, address: &str, channel: CodeChannel) {
+    let sent = page.verify.sent.lock().expect("lock");
+    assert_eq!(sent.len(), 1);
+    assert!(sent[0].0 == address, "wrong Verify destination");
+    assert_eq!(sent[0].1, channel);
+}
+
+/// An opted-out homeowner receives the code only at the captured conversation address.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_pick_13_opted_out_conversation_email(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (her, _, token) = ready(&mut db, 2).await;
+    capture(&mut db, her, EMAIL).await;
+    opted_out(&mut db).await;
+    let before = traffic(&mut db, her).await;
+    let page = Page::new(&pool, token);
+    let body = page.pick("2").await;
+    sent_to(&page, EMAIL, CodeChannel::Email);
+    assert!(!body.contains("Call me with the code instead"));
+    assert!(!body.contains("We texted a 6-digit code"));
+    assert!(body.to_lowercase().contains("email"));
+    let (status, body) = page.finish("2", CODE).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains(DONE));
+    assert_eq!(traffic(&mut db, her).await, before);
+}
+
+/// The channel/address used at send is pinned even when the conversation address is replaced.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_pick_13_replaced_address_does_not_retarget_check(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (her, _, token) = ready(&mut db, 2).await;
+    capture(&mut db, her, EMAIL).await;
+    opted_out(&mut db).await;
+    let page = Page::new(&pool, token);
+    page.pick("2").await;
+    sent_to(&page, EMAIL, CodeChannel::Email);
+    capture(&mut db, her, REPLACEMENT).await;
+    let (status, body) = page.finish("2", CODE).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains(DONE));
+    let checked = page.verify.checked.lock().expect("lock");
+    assert_eq!(checked.len(), 1);
+    assert!(checked[0] == EMAIL, "check changed destination");
+}
+
+/// An update address typed on the quote page never receives a pick code; no call is offered.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_pick_13_quote_page_address_is_not_a_conversation_address(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (her, _, token) = ready(&mut db, 2).await;
+    let addr = UpdateAddress::parse(EMAIL).expect("fake address");
+    store_update_address(&mut db, &vault(), her, &addr, ts(DAY))
+        .await
+        .expect("store update address");
+    opted_out(&mut db).await;
+    let before = traffic(&mut db, her).await;
+    let page = Page::new(&pool, token);
+    let body = page.pick("2").await;
+    assert_eq!(page.sends(), 0);
+    assert!(!body.contains("Call me with the code instead"));
+    assert!(!body.contains("type=\"email\""));
+    assert_eq!(traffic(&mut db, her).await, before);
+}
+
+/// Opt-out with no address: page refuses a code but the real text-pick entry still works.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_pick_76_opted_out_no_address_still_accepts_yes(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (her, job, token) = ready(&mut db, 2).await;
+    opted_out(&mut db).await;
+    let before = traffic(&mut db, her).await;
+    let page = Page::new(&pool, token);
+    let body = page.pick("2").await;
+    assert_eq!(page.sends(), 0);
+    assert!(!body.contains("Call me with the code instead"));
+    assert!(!body.contains("type=\"email\""));
+    record_terms_line(
+        &mut db,
+        (job, Uuid::from_u128(0x863_11)),
+        "fake:en:000000000000",
+        ts(DAY),
+    )
+    .await
+    .expect("terms line");
+    let picked = answer_opted_out_pick(&mut db, her, "2 YES", ts(DAY))
+        .await
+        .expect("yes");
+    assert!(matches!(picked, Some(OptedOutYes::Picked(_))));
+    assert_eq!(traffic(&mut db, her).await, before);
+}
+
+/// Before Gate C, the existing unconfigured page fixture still uses Verify SMS.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_pick_76_before_gate_c_sms_pin(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (_, _, token) = ready(&mut db, 2).await;
+    let page = Page::new(&pool, token);
+    let body = page.pick("2").await;
+    sent_to(&page, PHONE, CodeChannel::Sms);
+    assert!(body.contains("We texted a 6-digit code to your phone."));
+    let (status, body) = page.finish("2", CODE).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains(DONE));
+}
+// BLOCKED: TD-PICK-76 post-Gate C configured-number/date injection is not on PickCodeKeys in this snapshot; no T863 draft defines it. Use switch_off, record_suspension, set_launch_channel after that seam is available.
+// BLOCKED: TD-PICK-76 tap-call form action/field, cap and quiet-hour responses are not defined by existing routes or a draft. Test via browser form, not direct send_page_code, once defined.
+// BLOCKED: TD-PICK-13 mode flip and resend/empty-code copy depend on configured launch seam and final email copy; replacement vector above drives the actual check.

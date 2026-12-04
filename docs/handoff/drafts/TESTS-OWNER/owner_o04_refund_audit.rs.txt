@@ -1,0 +1,237 @@
+//! CR-OWNER O04; tests-first, no task ID assigned; TD-FEE-14, TD-SEC-47, SEC-006, FEE-026; D-3883, D-4481. Fake data only.
+
+use std::sync::Mutex;
+use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
+use askhava_payments::api::{RefundOutcome, StripeRefund};
+use askhava_portals::api::{CookieJar, OWNER_REFUND_ACTION, OwnerAuth, OwnerPrincipal, SecondFactor, bootstrap_owner, owner_principal, owner_refund, owner_sign_in};
+use hmac::{Hmac, KeyInit, Mac};
+use jiff::{SignedDuration, Timestamp};
+use secrecy::SecretString;
+use sha1::Sha1;
+use sqlx::types::Uuid;
+use sqlx::{PgConnection, PgPool};
+const PASSWORD: &str = "fake owner pass phrase 2026";
+const TOKEN: &str = "fake-bootstrap-token-0123456789abcdef";
+
+/// Test fixture or observation.
+fn at(secs: i64) -> Timestamp {
+    Timestamp::from_second(1_790_000_010).expect("time") + SignedDuration::from_secs(secs)
+}
+
+/// Test fixture or observation.
+fn secret() -> SecretString {
+    SecretString::from("fake-id-secret-t205".to_owned())
+}
+
+/// Test fixture or observation.
+fn totp_code(secret: &[u8], now: Timestamp) -> String {
+    let step = u64::try_from(now.as_second() / 30).expect("step");
+    let mut mac = <Hmac<Sha1> as KeyInit>::new_from_slice(secret).expect("key");
+    mac.update(&step.to_be_bytes());
+    let hash = mac.finalize().into_bytes();
+    let offset = usize::from(hash[19] & 0x0f);
+    let word = u32::from_be_bytes(hash[offset..offset + 4].try_into().expect("four bytes"));
+    format!("{:06}", (word & 0x7fff_ffff) % 1_000_000)
+}
+
+/// Test fixture or observation.
+async fn signed_in(db: &mut PgConnection) -> CookieJar {
+    bootstrap_owner(db, Some(TOKEN), PASSWORD, at(0))
+        .await
+        .expect("bootstrap");
+    let secret: Vec<u8> = sqlx::query_scalar("SELECT totp_secret FROM portals.owner_factor")
+        .fetch_one(&mut *db)
+        .await
+        .expect("secret");
+    let code = totp_code(&secret, at(0));
+    let auth = OwnerAuth::new("askhava.test", "https://askhava.test").expect("relying party");
+    let factor = (PASSWORD, SecondFactor::Totp(&code));
+    owner_sign_in(db, CookieJar::new(), factor, &auth, at(0))
+        .await
+        .expect("signed in")
+}
+
+/// Test fixture or observation.
+async fn owner(db: &mut PgConnection, jar: &CookieJar, t: i64) -> OwnerPrincipal {
+    owner_principal(db, jar, at(t))
+        .await
+        .expect("read")
+        .expect("live")
+}
+
+/// Test fixture or observation.
+async fn charged(pool: &PgPool, tag: &str) -> (Uuid, String) {
+    let (pick, business, job) = (Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
+    let intent = format!("pi_FakeT205{tag}");
+    for sql in [
+        "INSERT INTO payments.pick_intent (pick_id, business_id, job_id, amount_cents,
+           stripe_intent_id, emergency, created_at) VALUES ($1, $2, $3, 7500, $4, false, to_timestamp($5))",
+        "INSERT INTO payments.charge_attempt (pick_id, try_no, press_id, status, started_at,
+           decided_at) VALUES ($1, 1, $2, 'succeeded', to_timestamp($5), to_timestamp($5))",
+        "INSERT INTO payments.charge_evidence (pick_id, business_id, job_id, press_id, try_no,
+           idempotency_label, stripe_customer_id, stripe_intent_id, authorization_version,
+           amount_cents, pressed_at, charged_at) VALUES ($1, $2, $3, $2, 1,
+           'pick-' || $1::text || '-try1', 'cus_FakeT205', $4, 1, 7500, to_timestamp($5),
+           to_timestamp($5))",
+    ] {
+        sqlx::query(sql)
+            .bind(pick)
+            .bind(business)
+            .bind(job)
+            .bind(&intent)
+            .bind(at(-86_400).as_second())
+            .execute(pool)
+            .await
+            .expect("seed");
+    }
+    (pick, intent)
+}
+
+/// Test fixture or observation.
+async fn ledger_rows(pool: &PgPool, kind: &str) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM payments.ledger_entry WHERE kind = $1")
+        .bind(kind)
+        .fetch_one(pool)
+        .await
+        .expect("count")
+}
+
+/// Test fixture or observation.
+async fn owner_rows(pool: &PgPool, action: &str, pick: Uuid) -> i64 {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM ops.audit_log WHERE action = $1 AND actor_kind = 'owner'
+            AND subject_kind = 'picks.pick' AND subject_id = $2
+            AND actor_id IN (SELECT id FROM portals.owner)",
+    )
+    .bind(action)
+    .bind(pick)
+    .fetch_one(pool)
+    .await
+    .expect("audit")
+}
+
+/// Obtain a principal, then release the fixture's connection before invoking the service.
+async fn principal(pool: &PgPool) -> OwnerPrincipal {
+    let mut db = pool.acquire().await.expect("db");
+    let jar = signed_in(&mut db).await;
+    owner(&mut db, &jar, 60).await
+}
+
+/// Takes every refund with `succeeded` for the asked intent and counts the calls.
+#[derive(Default)]
+struct FakeStripe {
+    sent: Mutex<Vec<String>>,
+    observation: Option<(PgPool, Uuid)>,
+    audit_at_send: Mutex<Vec<i64>>,
+    gate: Option<(tokio::sync::Barrier, tokio::sync::Barrier)>,
+}
+
+impl PaymentsAdapter for FakeStripe {
+    /// Fake provider method.
+    async fn create_customer(&self, _: &IdempotencyKey, _: &str) -> Result<String, AdapterError> {
+        panic!("no customer is made here")
+    }
+    /// Fake provider method.
+    async fn create_payment_intent(
+        &self,
+        _: &IdempotencyKey,
+        _: Charge<'_>,
+    ) -> Result<PaymentIntent, AdapterError> {
+        panic!("nothing is charged here")
+    }
+    /// Fake provider method.
+    async fn fetch_payment_intent(&self, _: &str) -> Result<PaymentIntent, AdapterError> {
+        panic!("no intent is read here")
+    }
+    /// Fake provider method.
+    async fn create_refund(&self, _: &IdempotencyKey, _: &str) -> Result<String, AdapterError> {
+        panic!("the typed refund is used")
+    }
+    /// Fake provider method.
+    async fn send_refund(
+        &self,
+        _: &IdempotencyKey,
+        intent: &str,
+    ) -> Result<StripeRefund, AdapterError> {
+        self.sent.lock().expect("lock").push(intent.to_owned());
+        if let Some((pool, pick)) = &self.observation {
+            let count = owner_rows(pool, OWNER_REFUND_ACTION, *pick).await;
+            self.audit_at_send.lock().expect("lock").push(count);
+        }
+        if let Some((arrived, release)) = &self.gate {
+            arrived.wait().await;
+            release.wait().await;
+        }
+        Ok(StripeRefund {
+            id: "re_FakeT205".to_owned(),
+            status: "succeeded".to_owned(),
+            amount: Some(7500),
+            currency: Some("usd".to_owned()),
+            payment_intent: Some(intent.to_owned()),
+        })
+    }
+    /// Fake provider method.
+    async fn read_refund(&self, _: &str) -> Result<StripeRefund, AdapterError> {
+        Err(AdapterError::NotSent)
+    }
+}
+
+/// Positive control: a normal refund and replay produce one actor row.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn o04_completed_refund_audit_once(pool: PgPool) {
+    let (pick, _) = charged(&pool, "O04A").await;
+    let owner = principal(&pool).await;
+    let stripe = FakeStripe::default();
+    for t in [60, 61] {
+        assert!(owner_refund(&pool, (&stripe, &secret()), &owner, pick, at(t)).await.is_ok());
+    }
+    assert_eq!(owner_rows(&pool, OWNER_REFUND_ACTION, pick).await, 1);
+    assert_eq!(ledger_rows(&pool, "refund").await, 1);
+    assert_eq!(stripe.sent.lock().expect("lock").len(), 1);
+}
+
+/// An independent connection sees committed authorization at the first provider call.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn o04_owner_audit_is_durable_before_provider(pool: PgPool) {
+    let (pick, _) = charged(&pool, "O04B").await;
+    let owner = principal(&pool).await;
+    let stripe = FakeStripe { observation: Some((pool.clone(), pick)), ..FakeStripe::default() };
+    assert!(matches!(owner_refund(&pool, (&stripe, &secret()), &owner, pick, at(60)).await, Ok(RefundOutcome::Refunded(_))));
+    assert_eq!(*stripe.audit_at_send.lock().expect("lock"), vec![1]);
+}
+
+/// Refuse the owner-audit INSERT: a claim must not survive without authorization.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn o04_audit_failure_prevents_unauthorized_refund_claim(pool: PgPool) {
+    let (pick, _) = charged(&pool, "O04C").await;
+    let owner = principal(&pool).await;
+    sqlx::query("CREATE FUNCTION ops.o04_fail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.actor_kind = 'owner' AND NEW.action = 'portals.owner_refund' THEN RAISE EXCEPTION 'synthetic failure'; END IF; RETURN NEW; END $$").execute(&pool).await.expect("function");
+    sqlx::query("CREATE TRIGGER o04_fail BEFORE INSERT ON ops.audit_log FOR EACH ROW EXECUTE FUNCTION ops.o04_fail()").execute(&pool).await.expect("trigger");
+    let stripe = FakeStripe::default();
+    let result = owner_refund(&pool, (&stripe, &secret()), &owner, pick, at(60)).await;
+    let claims: i64 = sqlx::query_scalar("SELECT count(*) FROM payments.refund WHERE pick_id = $1").bind(pick).fetch_one(&pool).await.expect("claim count");
+    assert!(result.is_err());
+    assert_eq!(claims, 0, "claim must roll back with audit failure");
+    assert!(stripe.sent.lock().expect("lock").is_empty());
+    assert_eq!(ledger_rows(&pool, "refund").await, 0);
+}
+
+/// Cancel the owner future only after the provider confirms the committed claim is visible.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn o04_cancel_after_claim_then_worker_recovery_keeps_actor(pool: PgPool) {
+    let (pick, _) = charged(&pool, "O04D").await;
+    let owner = principal(&pool).await;
+    let stripe = FakeStripe { gate: Some((tokio::sync::Barrier::new(2), tokio::sync::Barrier::new(2))), ..FakeStripe::default() };
+    let (arrived, _) = stripe.gate.as_ref().expect("gate");
+    let key = secret();
+    let mut future = Box::pin(owner_refund(&pool, (&stripe, &key), &owner, pick, at(60)));
+    tokio::select! { _ = arrived.wait() => {}, result = &mut future => panic!("provider boundary not reached: {result:?}") }
+    drop(future);
+    let before = owner_rows(&pool, OWNER_REFUND_ACTION, pick).await;
+    let worker = FakeStripe::default();
+    let payload = serde_json::json!({"pick": pick.to_string(), "try": 1});
+    askhava_payments::api::run_refund_retry(&pool, &worker, &key, &payload, at(3660)).await.expect("worker retry");
+    assert_eq!(before, 1, "actor was durable at cancellation");
+    assert_eq!(owner_rows(&pool, OWNER_REFUND_ACTION, pick).await, 1);
+    assert_eq!(ledger_rows(&pool, "refund").await, 1);
+}

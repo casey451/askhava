@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT bucket FROM core.rate_limit WHERE bucket LIKE 't891-%' ORDER BY bucket",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "bucket",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "core.rate_limit",
+            "name": "bucket"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "6f2bd5bd3bce77b63ecad6d7a5e1ad3a9d7c41d4ae0b6edcf8d37e35d61fc90c"
+}

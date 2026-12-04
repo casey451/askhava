@@ -49,6 +49,13 @@
 //! before its transaction opens, and only [`CodeCheck::Right`] lets it go on. The codes come from
 //! [`confirm_routes_with`]'s [`PressCodes`]; with none nothing is sent and a press that owes a
 //! code gets the shared-inbox line, as before.
+//!
+//! T871 (SEC-004, SEC-027, TXT-038, D-5315, D-5971): the Confirm link's own code, beside the press
+//! path's. [`send_link_code`] and [`check_link_code`] send and check by text to the person's own
+//! phone as the press functions do, or, for a person with no phone that gets texts, by email to
+//! their sign-in address ([`CodeSent::Emailed`]); never while their inbox is marked shared
+//! (that answer is [`CodeSent::NoPhone`]), never to an empty address and never by a call. The
+//! address is never logged or shown and is dropped after the send.
 
 use std::net::IpAddr;
 use std::pin::Pin;
@@ -56,8 +63,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use askama::Template;
 use askhava_adapters::api::{
-    AdapterError, CardFacts, Charge, CodeChannel, ConfirmedIntent, IdempotencyKey, PaymentIntent,
-    PaymentsAdapter, SetUpIntent, VerifyAdapter,
+    AdapterError, CardFacts, CardRead, Charge, CodeChannel, ConfirmedIntent, IdempotencyKey,
+    PaymentIntent, PaymentsAdapter, SetUpIntent, VerifyAdapter,
 };
 use askhava_businesses::api::{ConfirmTerms, confirm_assent_line, members, record_confirm_terms};
 use askhava_core::api::Clock;
@@ -70,8 +77,8 @@ use askhava_payments::api::{
     FreeWinError, IntentStripe, PeriodJob, PickNow, PickedFee, Press, RecurringCap, ReleaseSink,
     SavedCard, Service, SetupIntentRequest, StoredPickFee, StripeRefund, StripeWebhook, Tier,
     VisitTier, Waiver, confirm_and_pay, end_intent_unless_charging, ensure_customer, fee_at_pick,
-    fee_terms_in_force, may_confirm as fee_terms_accepted, open_intent, pick_fee, save_card,
-    saved_cards,
+    fee_terms_in_force, may_confirm as fee_terms_accepted, open_intent, pick_fee,
+    record_card_fingerprint, save_card, saved_cards,
 };
 use askhava_picks::api::{Backup, ChosenTier, cant_take_job, end_for_fee_terms};
 use axum::Extension;
@@ -94,6 +101,9 @@ use crate::business_auth::{
 };
 use crate::business_portal::{
     SensitiveChange, StepUpError, change_saved_card, inbox_shared, require_step_up,
+};
+use crate::code_challenge::{
+    ConfirmCodeProof, Purpose, open_confirm_challenge, reserve_confirm_try,
 };
 use crate::confirm_moves::{Pressed, Stop, press_move, recheck};
 use crate::confirm_waiver::{
@@ -168,6 +178,7 @@ struct ConfirmView<'a> {
     code: Option<CodeStep>,
     package: Option<String>,
     card_off: Option<&'static str>,
+    answers: &'a [(String, String)],
 }
 
 /// The page's name for the tier (FEE-001).
@@ -232,7 +243,7 @@ pub fn confirm_page_with_tier(
     code: Option<CodeStep>,
     package: Option<&ChosenTier>,
 ) -> Result<String, askama::Error> {
-    render_page(facts, (code, package), None)
+    render_page(facts, (code, package), None, &[])
 }
 
 /// The page, with `card_off` (the served route's [`CARD_OFF_LINE`] or [`FEE_TERMS_LINE`], D-3813)
@@ -241,6 +252,7 @@ fn render_page(
     facts: &ConfirmFacts,
     (code, package): (Option<CodeStep>, Option<&ChosenTier>),
     card_off: Option<&'static str>,
+    answers: &[(String, String)],
 ) -> Result<String, askama::Error> {
     let (tier, no_fee_line) = match (facts.fee, facts.waived) {
         (Fee::FeeFree { .. }, _) => ("", FEE_FREE_LINE),
@@ -272,6 +284,7 @@ fn render_page(
         code,
         package: package.map(|p| format!("The homeowner chose: {}, {}.", p.name, money(p.cents))),
         card_off,
+        answers,
     }
     .render()
 }
@@ -442,6 +455,24 @@ impl<V: VerifyAdapter + Send + Sync> ConfirmCodes<V> {
         }
     }
 
+    /// SEC-004, SEC-027, D-5315: where the Confirm link's code goes: the person's own texting
+    /// phone, else their sign-in address while their inbox is not marked shared; `None` for an
+    /// empty address or a shared inbox, so nothing is sent. The connection is dropped before
+    /// Verify is asked (PT-04).
+    async fn link_to(&self, pool: &PgPool, person: Uuid) -> Result<Option<CodeTo>, PortalsError> {
+        let mut conn = pool.acquire().await.map_err(|_| PortalsError::Database)?;
+        let to = self.to.code_to(&mut conn, person).await?;
+        if matches!(&to, CodeTo::Email(address) if address.expose_secret().is_empty()) {
+            return Ok(None);
+        }
+        if matches!(to, CodeTo::Phone(_)) {
+            return Ok(Some(to));
+        }
+        let shared = inbox_shared(&mut conn, person).await;
+        let shared = shared.map_err(|_| PortalsError::Database)?;
+        Ok((!shared).then_some(to))
+    }
+
     /// The person's own linked phone that takes texts; none for an email-only person.
     async fn phone(&self, pool: &PgPool, person: Uuid) -> Result<Option<String>, PortalsError> {
         let mut conn = pool.acquire().await.map_err(|_| PortalsError::Database)?;
@@ -452,11 +483,13 @@ impl<V: VerifyAdapter + Send + Sync> ConfirmCodes<V> {
     }
 }
 
-/// What one "Text me a code" did (SEC-014, SEC-027).
+/// What one "Text me a code" or link code send did (SEC-014, SEC-027, SEC-004).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CodeSent {
     /// Verify texted a code to the person's own phone.
     Sent,
+    /// Verify emailed a code to the person's own sign-in address (SEC-004, D-5315; link only).
+    Emailed,
     /// The person has no phone that takes texts, so nothing was sent.
     NoPhone,
     /// A SEC-014 send limit refused it; nothing was sent.
@@ -471,6 +504,7 @@ impl CodeSent {
     pub const fn line(self) -> &'static str {
         match self {
             Self::Sent => "We texted a code to your phone. Type it below.",
+            Self::Emailed => "We emailed a code to your sign-in address. Type it below.",
             Self::NoPhone => {
                 "We can't text you a code, so you can't confirm yet. In your portal, link a phone that gets texts."
             }
@@ -505,6 +539,9 @@ pub async fn send_confirm_code<V: VerifyAdapter + Send + Sync>(
     ) {
         return Ok(CodeSent::Limited);
     }
+    open_confirm_challenge(pool, Purpose::ConfirmPress, (pick, person), now)
+        .await
+        .map_err(|_| PortalsError::Database)?;
     let parts = [pick.to_string(), person.to_string(), now.to_string()];
     let key = IdempotencyKey::derive(
         &codes.key,
@@ -522,8 +559,8 @@ pub async fn send_confirm_code<V: VerifyAdapter + Send + Sync>(
 /// What one Confirm code try answered (SEC-014, SEC-020, SEC-027).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CodeCheck {
-    /// Verify accepted it: the press may go on.
-    Right,
+    /// Verify accepted a reserved challenge: consume the bound proof with the action.
+    Right(ConfirmCodeProof),
     /// Not 6 digits: no try was spent.
     Missing,
     /// Verify said no.
@@ -541,7 +578,7 @@ impl CodeCheck {
     #[must_use]
     pub const fn error(self) -> Option<&'static str> {
         match self {
-            Self::Right => None,
+            Self::Right(_) => None,
             Self::Missing => Some("Type the 6-digit code from our text."),
             Self::Wrong => Some("That code isn't right. Check the text and type it again."),
             Self::Ended => Some("That code has run out. Press \"Text me a code\" for a new one."),
@@ -553,18 +590,18 @@ impl CodeCheck {
     }
 }
 
-/// SEC-027, SEC-020: checks `code` against Verify for `person`'s own phone, after
+/// SEC-027, SEC-020, SEC-055: checks `code` for the explicit pick and actor, after
 /// `admit_code_try` (per IP and per `business`, 20 an hour each) admits the try. No
 /// `portals.code_try` row is written (a Confirm code has no sign-in link) and no connection is
-/// held across Verify. Verify refusing the code (a 4xx answer: its 5-check cap 60202, an expired
-/// or unknown code) ends it; no answer, a 5xx or an unreadable answer is [`CodeCheck::Unchecked`].
+/// held across Verify. A missing local challenge returns Wrong before Verify. A Verify 4xx
+/// (its 5-check cap 60202, an expired or unknown code) ends it; no answer, a 5xx or an unreadable answer is [`CodeCheck::Unchecked`].
 ///
 /// # Errors
 /// [`PortalsError::Database`] when a limit or the phone lookup fails.
 pub async fn check_confirm_code<V: VerifyAdapter + Send + Sync>(
     codes: &ConfirmCodes<V>,
     pool: &PgPool,
-    (ip, person, business): (IpAddr, Uuid, Uuid),
+    (ip, person, business, pick): (IpAddr, Uuid, Uuid, Uuid),
     code: &str,
     now: Timestamp,
 ) -> Result<CodeCheck, PortalsError> {
@@ -579,15 +616,147 @@ pub async fn check_confirm_code<V: VerifyAdapter + Send + Sync>(
     ) {
         return Ok(CodeCheck::Limited);
     }
+    let Some(id) = reserve_confirm_try(pool, Purpose::ConfirmPress, (pick, person), now)
+        .await
+        .map_err(|_| PortalsError::Database)?
+    else {
+        return Ok(CodeCheck::Wrong);
+    };
     let Some(phone) = codes.phone(pool, person).await? else {
         return Ok(CodeCheck::Ended);
     };
-    Ok(match codes.verify.check_code(&phone, code).await {
-        Ok(true) => CodeCheck::Right,
+    Ok(verdict(
+        codes.verify.check_code(&phone, code).await,
+        (id, Purpose::ConfirmPress, pick, person),
+    ))
+}
+
+/// TXT-038: the number or address Verify is given for `to` (`CodeTo::address` is private to
+/// `business_auth`). Never logged or shown.
+fn link_address(to: &CodeTo) -> &str {
+    match to {
+        CodeTo::Phone(to) | CodeTo::Email(to) => to.expose_secret(),
+    }
+}
+
+/// SEC-004, SEC-027, SEC-014, TXT-038, BIZ-046, D-5315: the Confirm link's code send. It texts
+/// `person`'s own phone as [`send_confirm_code`] does, or, for a person with no phone that gets
+/// texts, emails their sign-in address ([`CodeSent::Emailed`]); never by a call. An empty
+/// address or an inbox marked "This inbox is shared" answers [`CodeSent::NoPhone`] and spends no
+/// send. Otherwise `admit_code_send` (per IP, 5 a day per person, the global `threshold`) must
+/// admit it, as for a text. The address is dropped after the send; no connection is held
+/// across Verify (PT-04).
+///
+/// # Errors
+/// [`PortalsError::Database`] when a limit, the address or the shared-inbox lookup fails.
+pub async fn send_link_code<V: VerifyAdapter + Send + Sync>(
+    codes: &ConfirmCodes<V>,
+    pool: &PgPool,
+    (ip, person, pick): (IpAddr, Uuid, Uuid),
+    (now, threshold): (Timestamp, i32),
+) -> Result<CodeSent, PortalsError> {
+    let Some(to) = codes.link_to(pool, person).await? else {
+        return Ok(CodeSent::NoPhone);
+    };
+    let admitted = admit_code_send(pool, (ip, Some(person)), (now, threshold)).await;
+    if matches!(
+        admitted.map_err(|_| PortalsError::Database)?,
+        Admission::Refused(_)
+    ) {
+        return Ok(CodeSent::Limited);
+    }
+    open_confirm_challenge(pool, Purpose::ConfirmLink, (pick, person), now)
+        .await
+        .map_err(|_| PortalsError::Database)?;
+    let parts = [pick.to_string(), person.to_string(), now.to_string()];
+    let key = IdempotencyKey::derive(
+        &codes.key,
+        "verify.link_code",
+        &parts.each_ref().map(String::as_str),
+    );
+    let emailed = matches!(to, CodeTo::Email(_));
+    let sent = codes
+        .verify
+        .send_code(&key, link_address(&to), to.channel())
+        .await;
+    drop(to);
+    Ok(match (sent.is_ok(), emailed) {
+        (false, _) => CodeSent::Failed,
+        (true, true) => CodeSent::Emailed,
+        (true, false) => CodeSent::Sent,
+    })
+}
+
+/// SEC-020: Verify's answer to one code check, as [`check_confirm_code`] reads it: a 4xx ends
+/// the code; no answer, a 5xx or an unreadable answer is [`CodeCheck::Unchecked`].
+fn verdict(
+    answer: Result<bool, AdapterError>,
+    (id, purpose, pick, person): (i64, Purpose, Uuid, Uuid),
+) -> CodeCheck {
+    match answer {
+        Ok(true) => CodeCheck::Right(ConfirmCodeProof::verified(id, purpose, (pick, person))),
         Ok(false) => CodeCheck::Wrong,
         Err(AdapterError::Vendor { status, .. }) if status < 500 => CodeCheck::Ended,
         Err(_) => CodeCheck::Unchecked,
-    })
+    }
+}
+
+/// SEC-004, SEC-027, SEC-020, SEC-055, TXT-038, D-5315: the bound Confirm link code check,
+/// against the same phone or sign-in address [`send_link_code`] used, after `admit_code_try` (per IP and per
+/// `business`, 20 an hour each) admits the try. An empty address or a shared inbox is
+/// [`CodeCheck::Ended`] if a challenge exists; an absent live challenge returns Wrong. No
+/// `portals.code_try` row is written and no connection is held across Verify.
+///
+/// # Errors
+/// [`PortalsError::Database`] when a limit, the address or the shared-inbox lookup fails.
+pub async fn check_link_code<V: VerifyAdapter + Send + Sync>(
+    codes: &ConfirmCodes<V>,
+    pool: &PgPool,
+    (ip, person, business, pick): (IpAddr, Uuid, Uuid, Uuid),
+    code: &str,
+    now: Timestamp,
+) -> Result<CodeCheck, PortalsError> {
+    let code = code.trim();
+    if code.len() != 6 || !code.bytes().all(|b| b.is_ascii_digit()) {
+        return Ok(CodeCheck::Missing);
+    }
+    let admitted = admit_code_try(pool, (ip, Some(business)), now).await;
+    if matches!(
+        admitted.map_err(|_| PortalsError::Database)?,
+        Admission::Refused(_)
+    ) {
+        return Ok(CodeCheck::Limited);
+    }
+    let Some(id) = reserve_confirm_try(pool, Purpose::ConfirmLink, (pick, person), now)
+        .await
+        .map_err(|_| PortalsError::Database)?
+    else {
+        return Ok(CodeCheck::Wrong);
+    };
+    let Some(to) = codes.link_to(pool, person).await? else {
+        return Ok(CodeCheck::Ended);
+    };
+    Ok(verdict(
+        codes.verify.check_code(link_address(&to), code).await,
+        (id, Purpose::ConfirmLink, pick, person),
+    ))
+}
+
+/// SEC-055: consume a successful Confirm-link check with the same pick and actor in the
+/// caller's transaction. A false result requires rollback, including any link consumption.
+///
+/// # Errors
+/// [`PortalsError::Database`] when the challenge store fails.
+pub async fn consume_confirm_link_code(
+    tx: &mut PgConnection,
+    proof: ConfirmCodeProof,
+    who: (Uuid, Uuid),
+    now: Timestamp,
+) -> Result<bool, PortalsError> {
+    proof
+        .consume(tx, Purpose::ConfirmLink, who, now)
+        .await
+        .map_err(|_| PortalsError::Database)
 }
 
 /// The send and check of one [`ConfirmCodes`], whatever its Verify (SEC-027): `VerifyAdapter`
@@ -605,7 +774,7 @@ trait CodeDoor: Send + Sync {
     fn check<'a>(
         &'a self,
         pool: &'a PgPool,
-        who: (IpAddr, Uuid, Uuid),
+        who: (IpAddr, Uuid, Uuid, Uuid),
         code: &'a str,
         now: Timestamp,
     ) -> CodeFuture<'a, Result<CodeCheck, PortalsError>>;
@@ -624,7 +793,7 @@ impl<V: VerifyAdapter + Send + Sync + 'static> CodeDoor for ConfirmCodes<V> {
     fn check<'a>(
         &'a self,
         pool: &'a PgPool,
-        who: (IpAddr, Uuid, Uuid),
+        who: (IpAddr, Uuid, Uuid, Uuid),
         code: &'a str,
         now: Timestamp,
     ) -> CodeFuture<'a, Result<CodeCheck, PortalsError>> {
@@ -787,6 +956,18 @@ pub trait ApprovalSecret: Send + Sync {
     /// `pm_…`; by default unavailable.
     fn read_card<'a>(&'a self, _id: &'a str) -> Answer<'a, CardFacts> {
         Box::pin(async { Err(AdapterError::NotSent) })
+    }
+
+    /// FEE-011, D-6225 (T929): [`Self::read_card`] with Stripe's card fingerprint; by default
+    /// that read with no fingerprint (no key recorded). `server`'s Stripe client overrides it.
+    fn read_card_with_fingerprint<'a>(&'a self, id: &'a str) -> Answer<'a, CardRead> {
+        Box::pin(async move {
+            let facts = self.read_card(id).await?;
+            Ok(CardRead {
+                facts,
+                fingerprint: None,
+            })
+        })
     }
 
     /// FEE-048: creates and confirms a $0 Confirm's SetupIntent from `form` with
@@ -1241,7 +1422,10 @@ where
     let key = route.settings.as_ref().map(|s| s.publishable_key.clone());
     let csrf = csrf_token(jar).ok_or(())?;
     let csrf_key = (csrf, key.unwrap_or_default());
-    served_page(mine, (number, paused, code), shown, csrf_key)
+    let answers = bank_answer_pairs(&mut db, mine.fee.job)
+        .await
+        .map_err(|_| ())?;
+    served_page(mine, (number, paused, code), shown, csrf_key, &answers)
 }
 
 /// The tier a stored fee of `cents` is (FEE-001).
@@ -1285,6 +1469,7 @@ fn served_page(
     (job_number, paused, code): (i64, bool, Option<CodeStep>),
     (card_off, waived): Shown,
     (csrf, stripe_key): (String, String),
+    answers: &[(String, String)],
 ) -> Result<Response, ()> {
     let facts = ConfirmFacts {
         pick: mine.pick,
@@ -1297,7 +1482,7 @@ fn served_page(
         csrf,
         stripe_key,
     };
-    let html = render_page(&facts, (code, None), card_off).map_err(|_| ())?;
+    let html = render_page(&facts, (code, None), card_off, answers).map_err(|_| ())?;
     Ok((StripeConfirmCsp, Html(html)).into_response())
 }
 
@@ -1318,6 +1503,10 @@ where
     let pool = &route.hooks.pool;
     let mut db = pool.acquire().await.map_err(|_| ())?;
     let terms = fee_terms_in_force(&mut db).await.map_err(|_| ())?;
+    let emergency = askhava_jobs::api::current(&mut db, mine.fee.job)
+        .await
+        .map_err(|_| ())?
+        .emergency;
     drop(db);
     if terms.mode() != mine.fee.mode {
         return Ok((Some(FEE_TERMS_LINE), None));
@@ -1329,7 +1518,7 @@ where
     if waived.is_some() || !mine.fee.charged || !opening {
         return Ok((None, waived));
     }
-    let press = press_of(mine, "", Uuid::nil()).ok_or(())?;
+    let press = press_of(mine, "", Uuid::nil(), emergency).ok_or(())?;
     let (stripe, secret) = (&route.hooks.stripe, &settings.secret);
     let opened = match ensure_customer(pool, stripe, secret, mine.fee.business).await {
         Ok(_) => open_intent(pool, stripe, secret, &press, now).await.is_ok(),
@@ -1365,9 +1554,8 @@ async fn waiver_now(
 
 /// FEE-013, D-3719: the jobs of the homeowner who made the pick (her vault contact's, read
 /// through `intake::api::job_homeowner` and `jobs_of_contact`), so `confirm_waiver` finds a
-/// repeat customer; none when no open request opened the job. Known limit (D-3719): `intake`
-/// lists only each request's first job, so a job opened by an ALSO reply (INT-032) is missed and
-/// a repeat customer on it is charged the full fee.
+/// repeat customer; none when no open request opened the job. Intake includes ALSO-reply jobs
+/// (INT-032, D-5319).
 async fn her_jobs(conn: &mut PgConnection, job: Uuid) -> Result<Vec<Uuid>, ()> {
     let Some(her) = job_homeowner(conn, job).await.map_err(|_| ())? else {
         return Ok(Vec::new());
@@ -1388,7 +1576,7 @@ const fn confirmed<'a>(mine: &Mine, picked: &'a PickedFee, jobs: &'a [Uuid]) -> 
 }
 
 /// FEE-005, FEE-016, D-1871: the press of exactly the stored fee, with `card` and press `id`.
-fn press_of<'a>(mine: &Mine, card: &'a str, id: Uuid) -> Option<Press<'a>> {
+fn press_of<'a>(mine: &Mine, card: &'a str, id: Uuid, emergency: bool) -> Option<Press<'a>> {
     Some(Press {
         pick: mine.pick,
         business: mine.fee.business,
@@ -1396,7 +1584,7 @@ fn press_of<'a>(mine: &Mine, card: &'a str, id: Uuid) -> Option<Press<'a>> {
         amount_cents: u32::try_from(mine.fee.cents).ok()?,
         payment_method: card,
         press: id,
-        emergency: false,
+        emergency,
         now: PickNow::Payable,
     })
 }
@@ -1442,7 +1630,7 @@ struct Attempt<'a> {
     /// The business has a Stripe customer (asked before the press's transaction, D-4349).
     customer: bool,
     /// This press's own shared-inbox code was checked right (SEC-027, D-5313).
-    code_passed: bool,
+    code_passed: Option<ConfirmCodeProof>,
 }
 
 impl CsrfField for PressForm {
@@ -1503,7 +1691,7 @@ where
 }
 
 /// SEC-027, SEC-020, D-5313, PT-04: before the press's transaction opens and before any Stripe
-/// call, the press's own code when one is owed: `Ok(false)` when none is owed, `Ok(true)` when
+/// call, the press's own code when one is owed: `Ok(None)` when none is owed, a bound proof when
 /// Verify answered [`CodeCheck::Right`]; else the reply that charges nothing: that answer's
 /// error, or with no codes configured the shared-inbox line. No connection is held across Verify.
 /// The try admission counts at the route clock's `real_now()` (D-5836).
@@ -1511,25 +1699,30 @@ async fn code_gate<S, R>(
     served: &Served<S, R>,
     mine: &Mine,
     (site, code): (Site, &str),
-) -> Result<Result<bool, PressReply>, ()> {
+) -> Result<Result<Option<ConfirmCodeProof>, PressReply>, ()> {
     let pool = &served.route.hooks.pool;
     let mut db = pool.acquire().await.map_err(|_| ())?;
     let owed = confirm_code_needed(&mut db, mine.who.member(), true).await;
     drop(db);
     if !owed.map_err(|_| ())? {
-        return Ok(Ok(false));
+        return Ok(Ok(None));
     }
     let Some(PressCodes(codes)) = &served.codes else {
         return Ok(Err(said("ended", CODE_LINE, None)));
     };
-    let who = (site.client, mine.who.member(), mine.fee.business.0);
+    let who = (
+        site.client,
+        mine.who.member(),
+        mine.fee.business.0,
+        mine.pick,
+    );
     let checked = codes
         .check(pool, who, code, served.route.hooks.clock.real_now())
         .await
         .map_err(|_| ())?;
-    Ok(match checked.error() {
-        None => Ok(true),
-        Some(error) => Err(said("declined", error, None)),
+    Ok(match checked {
+        CodeCheck::Right(proof) => Ok(Some(proof)),
+        wrong => Err(said("declined", wrong.error().unwrap_or(CODE_LINE), None)),
     })
 }
 
@@ -1554,7 +1747,8 @@ where
         Ok(mine) => mine,
         Err(answer) => return *answer,
     };
-    let Ok(sent) = code_sent(&served, &mine, site.client, now).await else {
+    let Ok(sent) = code_sent(&served, &mine, site.client, route.hooks.clock.real_now()).await
+    else {
         return failed();
     };
     let visit = Visit {
@@ -1615,10 +1809,14 @@ where
         tx.rollback().await.map_err(|_| ())?;
         return Ok(reply);
     };
-    if !attempt.code_passed
-        && confirm_code_needed(&mut tx, mine.who.member(), true)
-            .await
-            .map_err(|_| ())?
+    if !consume_press_code(
+        &mut tx,
+        mine,
+        attempt.code_passed,
+        route.hooks.clock.real_now(),
+    )
+    .await
+    .map_err(|_| ())?
     {
         return Ok(said("ended", CODE_LINE, None));
     }
@@ -1645,6 +1843,27 @@ where
     let stored = record_confirm_terms(&mut tx, people, mine.pick, terms, now).await;
     stored.map_err(|_| ())?;
     decide_and_pay(route, settings, mine, tx, attempt).await
+}
+
+/// SEC-027, SEC-055: the shared-inbox gate and the one-use proof share the press transaction.
+async fn consume_press_code(
+    tx: &mut PgConnection,
+    mine: &Mine,
+    proof: Option<ConfirmCodeProof>,
+    real: Timestamp,
+) -> Result<bool, PortalsError> {
+    match proof {
+        Some(proof) => proof
+            .consume(
+                tx,
+                Purpose::ConfirmPress,
+                (mine.pick, mine.who.member()),
+                real,
+            )
+            .await
+            .map_err(|_| PortalsError::Database),
+        None => Ok(!confirm_code_needed(tx, mine.who.member(), true).await?),
+    }
 }
 
 /// The press of `mine`'s pick on `job` at `now`, for `confirm_moves`.
@@ -1769,7 +1988,14 @@ where
     let (outcome, client, kept) = confirm_once(route, settings, mine, (plan, attempt)).await?;
     let saved = match (&outcome, kept) {
         (ChargeOutcome::Succeeded(_), Some((method, charge))) => {
-            store_reported(route, mine, plan, (&method, &charge), attempt.now).await
+            store_reported(
+                route,
+                mine,
+                plan,
+                (&method, &charge),
+                (attempt.now, &settings.secret),
+            )
+            .await
         }
         _ => false,
     };
@@ -1792,7 +2018,14 @@ where
     S: IntentStripe + Send + Sync,
     R: ReleaseSink,
 {
-    let press = press_of(mine, attempt.card, attempt.id).ok_or(())?;
+    let emergency = {
+        let mut db = route.hooks.pool.acquire().await.map_err(|_| ())?;
+        askhava_jobs::api::current(&mut db, mine.fee.job)
+            .await
+            .map_err(|_| ())?
+            .emergency
+    };
+    let press = press_of(mine, attempt.card, attempt.id, emergency).ok_or(())?;
     let catching = Catching {
         stripe: &route.hooks.stripe,
         approval: route.approval.as_ref(),
@@ -1807,7 +2040,9 @@ where
         &press,
         attempt.now,
     );
-    let outcome = match paid.await {
+    let paid = paid.await;
+    reconcile_ended_press(&route.hooks.pool, mine.pick, attempt.now).await?;
+    let outcome = match paid {
         Ok(outcome) => outcome,
         Err(ChargeError::Stripe) => ChargeOutcome::StripeDown,
         Err(_) => return Err(()),
@@ -1822,6 +2057,15 @@ where
         .into_inner()
         .unwrap_or_else(PoisonError::into_inner);
     Ok((outcome, client, card))
+}
+
+/// FEE-021, FEE-020, PICK-044: reconcile a pick ended during the Confirm press.
+async fn reconcile_ended_press(pool: &PgPool, pick: Uuid, at: Timestamp) -> Result<(), ()> {
+    let mut tx = pool.begin().await.map_err(|_| ())?;
+    askhava_picks::api::end_intent_if_ended(&mut tx, pick, at)
+        .await
+        .map_err(|_| ())?;
+    tx.commit().await.map_err(|_| ())
 }
 
 /// What a ticked save box does on this press (FEE-014, FEE-015, SEC-038, T541).
@@ -1918,42 +2162,68 @@ where
     else {
         return false;
     };
-    store_reported(route, mine, plan, (&method, &method), attempt.now).await
+    store_reported(route, mine, plan, (&method, &method), (attempt.now, secret)).await
 }
 
 /// FEE-014, FEE-015, SEC-038, D-073: stores `method` from Stripe's own report read for `read`
 /// (the charge, or the method itself), with the FEE-015 authorization accepted `now`; a non-card
 /// method, a bad field or a failed read stores nothing. The `pm_…` is never logged.
+///
+/// FEE-011, D-6225 (T929): a new or changed card's Stripe fingerprint is recorded first as the
+/// business's `card-fingerprint` entity key ([`card_key`]); a card whose key cannot be recorded
+/// is not stored, so no saved card is ever missing its key.
 async fn store_reported<S, R>(
     route: &ConfirmRoute<S, R>,
     mine: &Mine,
     plan: SavePlan,
     (method, read): (&str, &str),
-    now: Timestamp,
+    (now, secret): (Timestamp, &SecretString),
 ) -> bool {
-    let Ok(facts) = route.approval.read_card(read).await else {
+    let Ok(read) = route.approval.read_card_with_fingerprint(read).await else {
         tracing::warn!("saved card: Stripe's card read failed");
         return false;
     };
+    let facts = &read.facts;
     let Ok(card) = SavedCard::new(method, &facts.method_type, &facts.brand, &facts.last4) else {
         return false;
     };
     let Ok(mut db) = route.hooks.pool.acquire().await else {
         return false;
     };
-    let stored = match plan {
-        SavePlan::New => save_card(&mut db, mine.fee.business, &card, now)
-            .await
-            .is_ok(),
-        SavePlan::Change => change_saved_card(&mut db, &mine.who, &card, now)
-            .await
-            .is_ok(),
-        SavePlan::Not | SavePlan::NeedsCode => false,
-    };
+    let keyed = !plan.stores() || card_key(&mut db, secret, mine, read.fingerprint.as_ref()).await;
+    let stored = keyed
+        && match plan {
+            SavePlan::New => save_card(&mut db, mine.fee.business, &card, now)
+                .await
+                .is_ok(),
+            SavePlan::Change => change_saved_card(&mut db, &mine.who, &card, now)
+                .await
+                .is_ok(),
+            SavePlan::Not | SavePlan::NeedsCode => false,
+        };
     if !stored {
         tracing::warn!("saved card: not stored");
     }
     stored
+}
+
+/// FEE-011, D-151, D-6225 (T929): records `fingerprint` as the pick's business's entity key
+/// through `payments::api::record_card_fingerprint` (digest only, a shared card after a free win
+/// flagged for owner review there); `true` when recorded or when Stripe gave none.
+async fn card_key(
+    db: &mut PgConnection,
+    secret: &SecretString,
+    mine: &Mine,
+    fingerprint: Option<&SecretString>,
+) -> bool {
+    let Some(fingerprint) = fingerprint else {
+        return true;
+    };
+    let recorded = record_card_fingerprint(db, secret, mine.fee.business, fingerprint).await;
+    if recorded.is_err() {
+        tracing::warn!("saved card: card key not recorded");
+    }
+    recorded.is_ok()
 }
 
 /// T541 (FEE-014, SEC-038): `reply` with what became of a ticked save box: saved, not saved, or
@@ -1983,6 +2253,49 @@ fn with_save(reply: PressReply, plan: SavePlan, saved: bool) -> PressReply {
         link_label: to_code.then_some(SAVE_CODE_LABEL),
         ..reply
     }
+}
+
+/// CARD-023, PICK-022, PRIV-001: render only catalog wording for the job's own category.
+/// Raw input and contact questions are never rendered.
+///
+/// # Errors
+/// Returns an error when the job, bank or intake answers cannot be read.
+pub async fn bank_answer_pairs(
+    db: &mut sqlx::PgConnection,
+    job: sqlx::types::Uuid,
+) -> Result<Vec<(String, String)>, PortalsError> {
+    let Some(facts) = askhava_jobs::api::job_facts(db, job)
+        .await
+        .map_err(|_| PortalsError::Database)?
+    else {
+        return Ok(Vec::new());
+    };
+    let bank = askhava_catalog::api::question_bank().map_err(|_| PortalsError::Database)?;
+    let Some(set) = bank.sets.get(&facts.category) else {
+        return Ok(Vec::new());
+    };
+    let answers = askhava_intake::api::job_answers(db, job)
+        .await
+        .map_err(|_| PortalsError::Database)?;
+    Ok(set
+        .questions
+        .iter()
+        .filter_map(|q| {
+            let stored = answers.iter().find(|a| a.question == q.id)?;
+            let wording = match stored.value.as_str() {
+                "not_sure" => "Not sure",
+                "text" if q.options_en.is_none() => "Typed an answer. The words aren't kept.",
+                code => {
+                    let index = code.parse::<usize>().ok()?.checked_sub(1)?;
+                    q.options_en.as_ref()?.get(index)?.as_str()
+                }
+            };
+            Some((
+                askhava_quotes::api::final_gate(&q.en),
+                askhava_quotes::api::final_gate(wording),
+            ))
+        })
+        .collect())
 }
 
 #[cfg(test)]

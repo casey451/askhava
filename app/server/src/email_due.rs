@@ -11,18 +11,34 @@
 //! SEC-024); the one exception is SEC-024's `business_address_changed` email to the old address,
 //! which no member has any more: it goes while a named business has not left (D-4671). A row
 //! naming no such business is `Gone`, and the drain drops it unsent, since it holds
-//! that person's sign-in link. The address is then read with `privacy::api::read_business_mailbox`
+//! that person's sign-in link. A row whose template [`purpose_of`] maps (C05, D-6225) goes only
+//! while its mailbox fits that purpose now, through `businesses::api::notice_addresses`: the
+//! owner, a member whose roles fit it, or that member's verified backup (BIZ-037, BIZ-043), so a
+//! pick or money email queued before a member lost "Confirm and billing" is dropped, and an
+//! account notice goes to the owner's main address only; an unmapped template keeps the
+//! membership check above. The address is then read with `privacy::api::read_business_mailbox`
 //! under `BusinessPurpose::Notice` on the handler's bare connection (one audited read). No address
 //! is stored or logged here.
 
 use std::sync::Arc;
 
 use askhava_businesses::api::{
-    Business, BusinessesError, NoticePurpose, business, members, notice_addresses,
+    Business, BusinessesError, NoticePurpose, PHONE_STOPPED_EMAIL, WELCOME_EMAIL, business,
+    members, notice_addresses,
 };
+use askhava_calls::api::{CANCELLED_TEMPLATE, LINK_TEMPLATE};
 use askhava_core::api::HandlerError;
-use askhava_messaging::api::{BusinessAddresses, DueAddress, DueBusiness, OWNER_INBOX};
-use askhava_picks::api::pick_business;
+use askhava_messaging::api::{
+    BusinessAddresses, DueAddress, DueBusiness, JOB_CARD_TEMPLATE, OWNER_INBOX, RECEIPT_TEMPLATE,
+};
+use askhava_picks::api::{
+    CARD_APPROVAL_TEMPLATE, CARD_FIX_TEMPLATE, HOLD_END_TEMPLATE, INACTIVE_TEMPLATE,
+    LIVE_PICK_TEMPLATE, LOST_HIGHER_TEMPLATE, LOST_LOWER_TEMPLATE, LOST_OTHER_TYPE_TEMPLATE,
+    LOST_SAME_TEMPLATE, LOST_SEVERAL_HIGHER_TEMPLATE, LOST_SEVERAL_LOWER_TEMPLATE,
+    LOST_SEVERAL_SAME_TEMPLATE, LOST_TEMPLATE, PICK_NOTICE_EMERGENCY_TEMPLATE,
+    PICK_NOTICE_TEMPLATE, RELEASE_TEMPLATE, REMINDER_EMAIL_TEMPLATE, REMINDER_TEMPLATE,
+    WITHDRAWN_TEMPLATE, pick_business,
+};
 use askhava_privacy::api::{BusinessContactError, BusinessPurpose, Vault, read_business_mailbox};
 use secrecy::SecretString;
 use sqlx::PgConnection;
@@ -39,6 +55,52 @@ const BACKUP_PURPOSES: [NoticePurpose; 3] = [
     NoticePurpose::PicksAndRelease,
     NoticePurpose::Money,
 ];
+/// The suffix of a notice's no-time variant (`messaging`'s business notices, FEE-038): such a row
+/// has its timed template's purpose.
+const UNTIMED: &str = "_untimed";
+
+/// C05, D-6225, BIZ-037: the purpose a queued business email's `template` was addressed for, as
+/// its producer chose its recipients with `notice_addresses` or `notice_recipients`; `None` for a
+/// template not listed here, which keeps the membership check (never silently dropped).
+fn purpose_of(template: &str) -> Option<NoticePurpose> {
+    let base = template.strip_suffix(UNTIMED).unwrap_or(template);
+    match base {
+        JOB_CARD_TEMPLATE
+        | LOST_TEMPLATE
+        | LOST_LOWER_TEMPLATE
+        | LOST_SAME_TEMPLATE
+        | LOST_HIGHER_TEMPLATE
+        | LOST_SEVERAL_LOWER_TEMPLATE
+        | LOST_SEVERAL_SAME_TEMPLATE
+        | LOST_SEVERAL_HIGHER_TEMPLATE
+        | LOST_OTHER_TYPE_TEMPLATE
+        | INACTIVE_TEMPLATE
+        | LIVE_PICK_TEMPLATE => Some(NoticePurpose::Cards),
+        PICK_NOTICE_TEMPLATE
+        | PICK_NOTICE_EMERGENCY_TEMPLATE
+        | RELEASE_TEMPLATE
+        | HOLD_END_TEMPLATE
+        | WITHDRAWN_TEMPLATE
+        | CANCELLED_TEMPLATE
+        | LINK_TEMPLATE => Some(NoticePurpose::PicksAndRelease),
+        CARD_FIX_TEMPLATE
+        | CARD_APPROVAL_TEMPLATE
+        | RECEIPT_TEMPLATE
+        | REMINDER_TEMPLATE
+        | REMINDER_EMAIL_TEMPLATE => Some(NoticePurpose::Money),
+        // `picks::api::decision_template`'s 96-hour refund decisions, queued under `Money`.
+        "unreachable_refunded"
+        | "unreachable_no_talked"
+        | "unreachable_no_attempts"
+        | "unreachable_no_one_attempt"
+        | "unreachable_no_too_close"
+        | "unreachable_no_notice"
+        | "unreachable_no_reply"
+        | "unreachable_no_emailed" => Some(NoticePurpose::Money),
+        WELCOME_EMAIL | PHONE_STOPPED_EMAIL => Some(NoticePurpose::Account),
+        _ => None,
+    }
+}
 
 /// The drain's business address reads over the one vault and the owner inbox. No `Debug`.
 pub struct NoticeAddresses {
@@ -73,7 +135,7 @@ impl BusinessAddresses for NoticeAddresses {
         let kept = if row.template == ADDRESS_CHANGED_EMAIL {
             !open_businesses(db, row.subjects).await?.is_empty()
         } else {
-            current(db, row.recipient, row.subjects).await?
+            current(db, (row.recipient, row.template), row.subjects).await?
         };
         if !kept {
             return Ok(DueAddress::Gone);
@@ -87,25 +149,55 @@ impl BusinessAddresses for NoticeAddresses {
     }
 }
 
-/// BIZ-051, SEC-024, BIZ-043: whether `mailbox` is a current member's main address, or the
-/// verified backup of a current member, of a business the row names that has not left.
+/// BIZ-051, SEC-024, BIZ-043, BIZ-037, C05: whether `mailbox` may still get a `template` row
+/// for a business the row names that has not left: for a mapped template ([`purpose_of`]), one
+/// of that purpose's addresses now (an account notice: the owner's main address only); else a
+/// current member's main address or the verified backup of a current member.
 async fn current(
     db: &mut PgConnection,
-    mailbox: Uuid,
+    (mailbox, template): (Uuid, &str),
     subjects: &[Uuid],
 ) -> Result<bool, HandlerError> {
+    let purpose = purpose_of(template);
     for named in open_businesses(db, subjects).await? {
-        let team = members(db, named.id).await.map_err(|_| FAILED)?;
-        if team.iter().any(|m| m.mailbox == mailbox) {
+        let kept = match purpose {
+            Some(purpose) => fits(db, named.id, purpose, mailbox).await?,
+            None => member_or_backup(db, named.id, mailbox).await?,
+        };
+        if kept {
             return Ok(true);
         }
-        for purpose in BACKUP_PURPOSES {
-            let to = notice_addresses(db, named.id, purpose)
-                .await
-                .map_err(|_| FAILED)?;
-            if to.contains(&mailbox) {
-                return Ok(true);
-            }
+    }
+    Ok(false)
+}
+
+/// BIZ-037, BIZ-043: whether `mailbox` is one of `business`'s addresses for `purpose` now.
+async fn fits(
+    db: &mut PgConnection,
+    business: Uuid,
+    purpose: NoticePurpose,
+    mailbox: Uuid,
+) -> Result<bool, HandlerError> {
+    let to = notice_addresses(db, business, purpose)
+        .await
+        .map_err(|_| FAILED)?;
+    Ok(to.contains(&mailbox))
+}
+
+/// SEC-024, BIZ-043, D-4673: whether `mailbox` is a current member's main address or a current
+/// member's verified backup for any purpose a backup gets (an unmapped template's check).
+async fn member_or_backup(
+    db: &mut PgConnection,
+    business: Uuid,
+    mailbox: Uuid,
+) -> Result<bool, HandlerError> {
+    let team = members(db, business).await.map_err(|_| FAILED)?;
+    if team.iter().any(|m| m.mailbox == mailbox) {
+        return Ok(true);
+    }
+    for purpose in BACKUP_PURPOSES {
+        if fits(db, business, purpose, mailbox).await? {
+            return Ok(true);
         }
     }
     Ok(false)

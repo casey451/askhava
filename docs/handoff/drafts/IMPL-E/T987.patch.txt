@@ -1,0 +1,382 @@
+diff --git a/app/portals/NOTES.md b/app/portals/NOTES.md
+index ec17e19..e595f9c 100644
+--- a/app/portals/NOTES.md
++++ b/app/portals/NOTES.md
+@@ -458,7 +458,7 @@
+ - [OPS-039 OPS-040 FEE-046] (task 305) The scorecard (with its minutes `POST`), intake report, money view (with its expense `POST`) and money CSV are served by `server::owner_reports` (T305); TD-SEC-48 is `app/server/tests/owner_reports_route.rs` and `tests/e2e/owner_reports_served.spec.ts` (D-5772).
+ - [A11Y-008 A11Y-009 A11Y-028] (task 305) `scorecard.html`, `intake_report.html`, `money_view.html`: each data table sits directly in a labelled `role="region" tabindex="0"` div; each label, hint, error line, input and button is its own `<p>`; the month boxes and the expense date are `type="text"` (a picker button hides the focus ring) and the server still parses them as text (D-5792)
+ - [PRIV-031 CON-022] (task 820) `data_download::Section` has seven parts (`jobs`, `answers`, `feedback` added; all but `requests` and `consent` masked); `more_held_items` reads her job descriptions, bank answers worded from the question bank, feedback with its tick, opt-out/START records by channel and HELP (D-5399, D-5805, D-5806)
+-- [OPS-030 OPS-033 PRIV-006 SEC-005] (task 815) `owner_digest_page::owner_digest_routes` serves `GET /owner/digest` behind `owner_principal` and `no-store`, renders `owner_digest_view` in `owner_digest.html` (linked from `owner_home.html`) and then marks the newest digest row opened with `ops::api::digest_opened`; a refused request marks nothing. Tests: `app/server/tests/owner_digest_route.rs` (D-5799)
++- [OPS-030 OPS-033 PRIV-006 SEC-005] (task 815) `owner_digest_page::owner_digest_routes` serves `GET /owner/digest` behind `owner_principal` and `no-store`, renders `owner_digest_view` in `owner_digest.html` (linked from `owner_home.html`) and marks only the pre-render newest digest row opened on a successful same-origin GET without speculative intent (T987); other requests mark nothing. Tests: `app/server/tests/owner_digest_route.rs` (D-5799)
+ - [A11Y-005] (task 846) The quote card `<li id="quote-N" tabindex="-1">` (the `tabindex` right after the `id`; integration tests find a card by the prefix `<li id="quote-{n}"`) takes focus on a `#quote-N` address such as pick_review.html's "Go back"; no Tab stop added; `j1_keyboard.spec.ts` asserts the focus and the card's 3 px ring (D-5826)
+ - [A11Y-030] (task 657) A failed `owner_signin.html`, `owner_step_up.html`, `business_signin.html`, `business_actions.html` (all three summaries, ahead of the stylesheet link) and `capability_setup.html` render `#error-summary` as main's first element, before the h1; owner sign-in marks the password and the code together with `aria-describedby="... signin-error"`, never one alone (D-4326, D-5670, D-5871).
+ - [A11Y-030] (task 657) `business_actions.html` puts a package fault's error line and `aria-invalid` on the one package name or price `PriceProblem::field` names (the price via the `money` macro); `visit_date`, `minutes` and capability `largest_amount` get `aria-invalid` with their error; guarded by `tests/e2e/portal_form_errors.spec.ts` (TD-A11Y-05).
+@@ -475,3 +475,4 @@
+ - [FEE-011 FEE-014] (task 929) D-6265: `confirm_pay::store_reported` reads the card through `ApprovalSecret::read_card_with_fingerprint` and, for a new or changed card, records its fingerprint (`card_key`, `payments::record_card_fingerprint`) before storing; a key not recorded means the card is not stored. The default trait body gives no fingerprint. Tests: `tests/integration/tests/card_fingerprint_free_win.rs`.
+ - [SEC-004] (task 849) D-5903: `run_session_sweep_on(pool, task, (schedule_now, cutoff_now))` schedules the next sweep from `schedule_now` and deletes sessions expired a day before `cutoff_now`; `run_session_sweep_at` passes one instant to both; the worker passes `(now(), real_now())`.
+ - [BIZ-051 SEC-004] (task 931) D-6358, C06: `business_principal` and `open_link` refuse a business whose status is `removed` (`businesses::api::business_not_left`); `start` takes `use_link_of_staying` (business `FOR SHARE` via `lock_business_not_left`, then `use_link`) and `mail_link` takes `admit_staying` (same lock, then `admit_link`), leaving's lock order; guarded by `tests/integration/tests/left_business_sign_in.rs`.
++- [OPS-030 OPS-033 SEC-005 PRIV-006] (task 987) `owner_digest_page` captures the newest ID before building the rolling view; `finish_render` acknowledges only after rendering and only on qualifying metadata. `owner_o07_digest_ack` and render-failure/race test guard the rule.
+diff --git a/app/portals/src/owner_digest_page.rs b/app/portals/src/owner_digest_page.rs
+index aeac5cb..87b15b6 100644
+--- a/app/portals/src/owner_digest_page.rs
++++ b/app/portals/src/owner_digest_page.rs
+@@ -2,8 +2,8 @@
+ //! [`OWNER_DIGEST_ROUTE`] shows T524's [`owner_digest_view`]: the last week's digest as counts and
+ //! job or business numbers, the monthly-review flags, the help requests due in the next 4 days
+ //! and the week's PROBLEM reply words, read under the owner session's proof only. The owner's
+-//! view marks the newest digest row opened (`ops::api::digest_opened`), so OPS-033's reminder
+-//! stops; a refused request marks nothing. Signed out, or any other realm, gets the owner door's
++//! view marks the newest pre-render digest row opened only after a successful same-origin GET
++//! render (`ops::api::digest_opened`), so OPS-033's reminder stops; other requests mark nothing. Signed out, or any other realm, gets the owner door's
+ //! 401 with the `/owner/sign-in` link and nothing else. Every answer is `no-store`. No line holds
+ //! a homeowner contact detail or vault ID (PRIV-028).
+ 
+@@ -15,12 +15,13 @@ use askhava_ops::api::{digest_opened, latest_digest};
+ use askhava_privacy::api::{OwnerSessionProof, SessionMint};
+ use axum::Router;
+ use axum::extract::State;
+-use axum::http::StatusCode;
++use axum::http::{HeaderMap, Method, StatusCode};
+ use axum::middleware::from_fn;
+ use axum::response::{Html, IntoResponse, Response};
+ use axum::routing::get;
+ use axum_extra::extract::CookieJar;
+ use jiff::Timestamp;
++use sqlx::types::Uuid;
+ use sqlx::{PgConnection, PgPool};
+ 
+ use crate::digest_flags::{
+@@ -108,9 +109,24 @@ async fn owner_proof(
+     }
+ }
+ 
+-/// `GET` [`OWNER_DIGEST_ROUTE`] (OPS-030, OPS-033, D-5319): the owner's view, after which the
+-/// newest digest row is marked opened.
+-async fn show(State(route): State<DigestRoute>, jar: CookieJar) -> Response {
++/// OPS-033, D-5319: only positive same-origin GET metadata with no speculative intent.
++fn may_acknowledge(method: &Method, headers: &HeaderMap) -> bool {
++    let mut sites = headers.get_all("sec-fetch-site").iter();
++    *method == Method::GET
++        && sites.next().is_some_and(|site| site == "same-origin")
++        && sites.next().is_none()
++        && !["sec-purpose", "purpose", "x-purpose", "x-moz"]
++            .iter()
++            .any(|name| headers.contains_key(*name))
++}
++
++/// `GET` [`OWNER_DIGEST_ROUTE`] (OPS-030, OPS-033, D-5319): the rolling owner view.
++async fn show(
++    State(route): State<DigestRoute>,
++    jar: CookieJar,
++    method: Method,
++    headers: HeaderMap,
++) -> Response {
+     let now = route.clock.now();
+     let Ok(mut db) = route.pool.acquire().await else {
+         return failed();
+@@ -119,21 +135,36 @@ async fn show(State(route): State<DigestRoute>, jar: CookieJar) -> Response {
+         Ok(proof) => proof,
+         Err(refused) => return *refused,
+     };
+-    let view = owner_digest_view(&mut db, proof.as_ref(), now, &route.inputs).await;
+-    let Ok(view) = view else {
++    let captured = if may_acknowledge(&method, &headers) {
++        let Ok(latest) = latest_digest(&mut db).await else {
++            return failed();
++        };
++        latest.map(|row| row.id)
++    } else {
++        None
++    };
++    let Ok(view) = owner_digest_view(&mut db, proof.as_ref(), now, &route.inputs).await else {
+         return failed();
+     };
+-    let Ok(latest) = latest_digest(&mut db).await else {
++    finish_render(&mut db, captured, now, page(view).render()).await
++}
++
++/// OPS-030, OPS-033: acknowledge only the captured ID, and only after rendering succeeds.
++async fn finish_render(
++    db: &mut PgConnection,
++    captured: Option<Uuid>,
++    now: Timestamp,
++    rendered: Result<String, askama::Error>,
++) -> Response {
++    let Ok(html) = rendered else {
+         return failed();
+     };
+-    if let Some(row) = latest
+-        && digest_opened(&mut db, row.id, now).await.is_err()
++    if let Some(id) = captured
++        && digest_opened(db, id, now).await.is_err()
+     {
+         return failed();
+     }
+-    page(view)
+-        .render()
+-        .map_or_else(|_| failed(), |html| Html(html).into_response())
++    Html(html).into_response()
+ }
+ 
+ /// OPS-030: the view as the page's lines; counts, job numbers and code names only.
+@@ -195,9 +226,44 @@ fn flag_lines(flags: OwnerFlags) -> Vec<String> {
+ 
+ #[cfg(test)]
+ mod tests {
+-    use super::{flag_lines, tenths};
++    use super::{finish_render, flag_lines, tenths};
++    use askhava_ops::api::{digest_sent, latest_digest};
++    use axum::http::StatusCode;
++    use jiff::{SignedDuration, Timestamp};
++    use sqlx::PgPool;
+     use crate::digest_flags::{CrowdedTrade, OwnerFlags};
+ 
++    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++    async fn render_failure_and_new_digest_during_render(pool: PgPool) {
++        let mut db = pool.acquire().await.expect("db");
++        let now = Timestamp::now();
++        let first = digest_sent(&mut db, now - SignedDuration::from_hours(1))
++            .await
++            .expect("first");
++        let captured = latest_digest(&mut db).await.expect("read").map(|row| row.id);
++        assert_eq!(captured, Some(first));
++        let failure = askama::Error::Custom(Box::new(std::io::Error::other("fake render failure")));
++        assert_eq!(
++            finish_render(&mut db, captured, now, Err(failure)).await.status(),
++            StatusCode::INTERNAL_SERVER_ERROR
++        );
++        assert_eq!(
++            latest_digest(&mut db).await.expect("read").expect("row").opened_at,
++            None
++        );
++        let newer = digest_sent(&mut db, now).await.expect("newer");
++        assert_eq!(
++            finish_render(&mut db, captured, now, Ok("fake rendered page".to_owned()))
++                .await.status(),
++            StatusCode::OK
++        );
++        let row = latest_digest(&mut db).await.expect("read").expect("row");
++        assert_eq!((row.id, row.opened_at), (newer, None));
++        assert!(!askhava_ops::api::digest_opened(&mut db, first, now)
++            .await
++            .expect("first already opened"));
++    }
++
+     #[test]
+     fn flags_read_as_plain_lines() {
+         let flags = OwnerFlags {
+diff --git a/app/server/tests/owner_o07_digest_ack.rs b/app/server/tests/owner_o07_digest_ack.rs
+new file mode 100644
+index 0000000..47f4269
+--- /dev/null
++++ b/app/server/tests/owner_o07_digest_ack.rs
+@@ -0,0 +1,199 @@
++//! CR-OWNER O07; tests-first, no task ID assigned; OPS-030, OPS-033, SEC-005, PRIV-006; TD-OPS-09; D-5318, D-5319 (policy ruling required). Fake data only.
++
++use std::collections::BTreeMap;
++use std::net::{IpAddr, Ipv4Addr, SocketAddr};
++use askhava_core::api::MIGRATOR;
++use askhava_portals::api::{CookieJar, OwnerAuth, Realm, SecondFactor, bootstrap_owner, owner_sign_in, start_session};
++use askhava_server::{RouterParts, build_router};
++use axum::Router;
++use axum::body::{Body, to_bytes};
++use axum::extract::ConnectInfo;
++use axum::http::{HeaderValue, Request, header};
++use hmac::{Hmac, KeyInit, Mac};
++use jiff::{SignedDuration, Timestamp};
++use secrecy::ExposeSecret;
++use sha1::Sha1;
++use sqlx::PgPool;
++use sqlx::types::Uuid;
++use totp_rs::Secret;
++use tower::ServiceExt;
++
++const HOST: &str = "askhava.test";
++const TOKEN: &str = "fake-owner-regression-token-0123456789";
++const PASSWORD: &str = "fake owner regression pass phrase";
++type Jar = BTreeMap<String, String>;
++struct World { app: Router, pool: PgPool, jar: Jar }
++struct Reply { status: u16, text: String }
++
++/// Sign in using the real owner bootstrap and TOTP path.
++async fn world(pool: &PgPool) -> World {
++    let mut db = pool.acquire().await.expect("db");
++    let now = Timestamp::now();
++    let enrollment = bootstrap_owner(&mut db, Some(TOKEN), PASSWORD, now).await.expect("bootstrap");
++    let secret = Secret::try_from_base32(enrollment.totp_secret.expose_secret()).expect("secret");
++    let code = totp_code(secret.as_bytes(), now);
++    let auth = OwnerAuth::new(HOST, "https://askhava.test").expect("auth");
++    let jar = owner_sign_in(&mut db, CookieJar::new(), (PASSWORD, SecondFactor::Totp(&code)), &auth, now).await.expect("sign in");
++    drop(db);
++    World { app: build_router(pool.clone(), Router::new(), RouterParts::from((None, None, None, None))), pool: pool.clone(), jar: own_jar(&jar) }
++}
++
++/// Test fixture or observation.
++fn totp_code(secret: &[u8], at: Timestamp) -> String {
++    let step = u64::try_from(at.as_second() / 30).expect("step");
++    let mut mac = <Hmac<Sha1> as KeyInit>::new_from_slice(secret).expect("key");
++    mac.update(&step.to_be_bytes());
++    let hash = mac.finalize().into_bytes();
++    let offset = usize::from(hash[19] & 0x0f);
++    let word = u32::from_be_bytes(hash[offset..offset + 4].try_into().expect("four bytes"));
++    format!("{:06}", (word & 0x7fff_ffff) % 1_000_000)
++}
++
++/// Test fixture or observation.
++fn own_jar(jar: &CookieJar) -> Jar {
++    jar.iter()
++        .map(|c| (c.name().to_owned(), c.value().to_owned()))
++        .collect()
++}
++
++/// Test fixture or observation.
++async fn realm_session(pool: &PgPool, realm: Realm) -> Jar {
++    let mut db = pool.acquire().await.expect("db");
++    let life = SignedDuration::from_hours(1);
++    let who = (realm, Uuid::new_v4());
++    let jar = start_session(&mut db, CookieJar::new(), who, life, Timestamp::now()).await;
++    own_jar(&jar.expect("session"))
++}
++
++/// Test fixture or observation.
++fn request(method: &str, path: &str, jar: &Jar, body: String) -> Request<Body> {
++    let cookies: Vec<String> = jar.iter().map(|(k, v)| format!("{k}={v}")).collect();
++    let mut request = Request::builder()
++        .method(method)
++        .uri(path)
++        .header(header::HOST, HOST)
++        .header(header::ORIGIN, format!("https://{HOST}"))
++        .header("sec-fetch-site", "same-origin")
++        .header(header::COOKIE, cookies.join("; "))
++        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
++        .body(Body::from(body))
++        .expect("request");
++    let peer = SocketAddr::new(IpAddr::V4(Ipv4Addr::new(203, 0, 113, 48)), 40_000);
++    request.extensions_mut().insert(ConnectInfo(peer));
++    request
++}
++
++/// Dispatch a real HTTP request through the test router.
++async fn answer(w: &World, req: Request<Body>) -> Reply {
++    let response = w.app.clone().oneshot(req).await.expect("response");
++    let (parts, body) = response.into_parts();
++    assert!(parts.headers.get(header::CACHE_CONTROL).is_some_and(|v| v.to_str().is_ok_and(|s| s.contains("no-store"))));
++    let bytes = to_bytes(body, 1 << 20).await.expect("body");
++    Reply { status: parts.status.as_u16(), text: String::from_utf8_lossy(&bytes).into_owned() }
++}
++
++/// Read the owner's report without a body.
++async fn get(w: &World, path: &str, jar: &Jar) -> Reply {
++    answer(w, request("GET", path, jar, String::new())).await
++}
++
++use askhava_ops::api::{digest_reminded, digest_sent, latest_digest};
++const DIGEST: &str = "/owner/digest";
++
++/// Seed an unopened digest old enough for reminder evaluation.
++async fn seeded(pool: &PgPool) -> World {
++    let w = world(pool).await;
++    let mut db = pool.acquire().await.expect("db");
++    askhava_catalog::api::load_embedded(&mut db).await.expect("catalog");
++    digest_sent(&mut db, Timestamp::now() - SignedDuration::from_hours(96)).await.expect("digest");
++    drop(db);
++    w
++}
++
++/// Read the persisted acknowledgment, not the page's wording.
++async fn opened(w: &World) -> Option<Timestamp> {
++    let mut db = w.pool.acquire().await.expect("db");
++    latest_digest(&mut db).await.expect("digest").expect("row").opened_at
++}
++
++/// Existing documented owner same-origin GET policy remains a working positive control.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn o07_same_origin_owner_can_read_digest(pool: PgPool) {
++    let w = seeded(&pool).await;
++    let response = get(&w, DIGEST, &w.jar).await;
++    assert_eq!(response.status, 200);
++    assert!(response.text.contains("Weekly digest"));
++    // Existing D-5319 policy; revise this pin only if an explicit POST is approved.
++    let first = opened(&w).await;
++    assert!(first.is_some());
++    assert_eq!(get(&w, DIGEST, &w.jar).await.status, 200);
++    assert_eq!(opened(&w).await, first);
++}
++
++/// Non-owner requests cannot acknowledge the digest.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn o07_signed_out_and_other_realms_do_not_ack(pool: PgPool) {
++    let w = seeded(&pool).await;
++    for jar in [Jar::new(), realm_session(&pool, Realm::Business).await, realm_session(&pool, Realm::Homeowner).await] {
++        assert_eq!(get(&w, DIGEST, &jar).await.status, 401);
++        assert_eq!(opened(&w).await, None);
++    }
++}
++
++/// Simulate headers of a top-level cross-site GET carrying the Lax cookie.
++/// Proposed minimum policy; D-5319 must be adjudicated before enforcing.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn o07_cross_site_navigation_does_not_ack(pool: PgPool) {
++    let w = seeded(&pool).await;
++    let mut req = request("GET", DIGEST, &w.jar, String::new());
++    req.headers_mut().remove(header::ORIGIN);
++    req.headers_mut().insert("sec-fetch-site", HeaderValue::from_static("cross-site"));
++    req.headers_mut().insert("sec-fetch-mode", HeaderValue::from_static("navigate"));
++    req.headers_mut().insert("sec-fetch-dest", HeaderValue::from_static("document"));
++    let response = answer(&w, req).await;
++    assert!(response.status < 500);
++    let mut db = pool.acquire().await.expect("db");
++    let row = latest_digest(&mut db).await.expect("digest").expect("row");
++    let eligible = digest_reminded(&mut db, row.id, Timestamp::now()).await.expect("reminder claim");
++    assert_eq!((row.opened_at, eligible), (None, true), "unintended navigation cannot suppress the reminder");
++}
++
++// BLOCKED: no explicit acknowledgment POST or injectable template-render failure exists on main.
++// Once the owner rules on D-5319, exercise the chosen acknowledgment endpoint with valid/invalid
++// CSRF, replay, and a forced render failure; verify opened_at and reminder eligibility.
++
++
++/// Unknown, same-site and speculative navigation can read but never acknowledge (OPS-033).
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn o07_nonqualifying_headers_never_ack(pool: PgPool) {
++    let w = seeded(&pool).await;
++    for site in [None, Some("none"), Some("null"), Some("same-site"), Some("unknown")] {
++        let mut req = request("GET", DIGEST, &w.jar, String::new());
++        req.headers_mut().remove("sec-fetch-site");
++        if let Some(site) = site {
++            req.headers_mut().insert("sec-fetch-site", HeaderValue::from_static(site));
++        }
++        assert_eq!(answer(&w, req).await.status, 200);
++        assert_eq!(opened(&w).await, None);
++    }
++    for (name, value) in [
++        ("purpose", "prefetch"),
++        ("sec-purpose", "prefetch;prerender"),
++        ("x-moz", "prefetch"),
++        ("x-purpose", "prerender"),
++    ] {
++        let mut req = request("GET", DIGEST, &w.jar, String::new());
++        req.headers_mut().insert(name, HeaderValue::from_static(value));
++        assert_eq!(answer(&w, req).await.status, 200);
++        assert_eq!(opened(&w).await, None);
++    }
++    let mut ambiguous = request("GET", DIGEST, &w.jar, String::new());
++    ambiguous.headers_mut().append("sec-fetch-site", HeaderValue::from_static("cross-site"));
++    assert_eq!(answer(&w, ambiguous).await.status, 200);
++    assert_eq!(opened(&w).await, None);
++    let req = request("HEAD", DIGEST, &w.jar, String::new());
++    assert_eq!(answer(&w, req).await.status, 200);
++    assert_eq!(opened(&w).await, None);
++    assert_eq!(get(&w, DIGEST, &w.jar).await.status, 200);
++    assert!(opened(&w).await.is_some());
++}
+diff --git a/docs/decisions.md b/docs/decisions.md
+index 83b1d9f..e2bdb5a 100644
+--- a/docs/decisions.md
++++ b/docs/decisions.md
+@@ -3273,3 +3273,5 @@ Casey: "make Ask Hava's existing development blueprint as complete, internally c
+ - **D-5960** Superseded (T862 attempt 4, December 1, 2026): this number's earlier fix-round rule (quote, forward or speech-verb guard) was deleted by D-6292's whole-message allowlist; see D-5957. Kind: build. Source: T862.
+ - **D-6384** Question (plan change, December 2, 2026; number reserved by the runner CLI; D-6378, D-6344, D-6159): Casey, live about 5 am MST: "Can we add another lane? I dont want tokens left over before the reset". The weekly utilization read 0.78 at 11:59Z against the glide line (about 0.762); at one lane it rose about 0.2 points an hour (0.77 at 07:09Z), which would leave about 16% of the week unused at the Dec 3 17:00Z reset; two lanes moved it about 0.58 points an hour on Dec 2 (00:13Z-07:09Z), about 0.95 by the reset. Choice: `lanes` 2 in `kit/runner.json` (pinned in `tests/test_runner_model_window.py`), merged while no lease is live (D-6159). On Casey's word the overseer's 0.90 stop does not apply this week; the runner's own no-claim line at 0.96 stays, and the overseer drops to one lane if a reading reaches 0.93 more than 12 hours before the reset. Reason: Casey's goal of as much stage 5 as possible by the reset with no budget left unused. Changed: `kit/runner.json`, `tests/test_runner_model_window.py`, `docs/decisions.md`, `kit/plan.lock`. Kind: plan. Source: Casey, live; `kit-state` session reading 2026-12-02T11:59:26Z.
+ - **D-6390** Ruling / plan (December 2, 2026; number reserved by the runner CLI; D-6209, D-6221, D-6356): PLAN-OWNER-2 applied (owner-portal review fixes and two UI tasks, all stage 6). Fable, for the owner (Casey: "Have fable make any decisions"), ruled 11:30Z: (1) the home "What needs doing?" form keeps its swap while texting is on (consent design, D-5279), no task; (2) the "What we cover" nav stays on `/coverage` (`docs/copy/site-copy.md`), no task; (3) richer quote cards are stage 6 and presentation only (no fabricated values; arrival order and disclosures kept): T992; (4) the bare 401 page is a stage-6 Gate C blocker (shared layout, axe page state, existing words): T991; Q1 A (T988: a server-generated UUID per rendered expense form, mandatory on POST, durable unique (owner, UUID), an exact replay returns the original result, a changed payload is refused, no amount or vendor dedupe); Q2 A (T985: `checked_on` no later than Arizona today inclusive, future writes rejected, the newest invalid ordinary terms row fails without fallback, no maximum age (AI-008's "current" terms means the newest valid row, not a freshness window), the signed zero-retention exception independent even with a legacy future `checked_on`); Q3 A (T987: OPS-033 same-origin GET acknowledgment only with positive same-origin Fetch Metadata, no prefetch, prerender or HEAD, render first and acknowledge only the newest pre-render row; unknown metadata leaves the reminder eligible). Choice: add T982-T989, T991 and T992 before T242 (ChatGPT's full post-patch package, `docs/handoff/drafts/PLAN-OWNER-2/`, superseding `docs/handoff/drafts/PLAN-OWNER/` except its 0238 migration reservation); T242, T237-T239, T142 and T145 wait for both UI tasks and the owner proof; T550 and T125 report open items without changing stage-5 timing. The overseer narrowed T991's provisional `tests/e2e/` reservation to `tests/a11y/page_states.ts`, added `app/site/src/api.rs` (crates enter through `api`) and the latest open owners of its files (T976, T936, T939, T953) as dependencies, added T944 (latest open owner of `quote_page.html`) to T992 and the spec files its requirement IDs live in to its reads, dropped PICK-011 (token expiry, not a presentation rule) from T992 and four large pattern reads from T991 to keep it under the context limit, added T981 to T986's dependencies and T981, T984 and T986 to T988's (shared `api.rs` owners), added the money review area to T991 (it owns `confirm_pay.rs`), and wired the UI-DRAFTS implementation drafts (`docs/handoff/drafts/UI-DRAFTS/`) as acceptance pointers. No assertion is weakened and nothing is live. Reason: the owner-portal review found seven fixes (two touch refunds, so an Opus review) and two Gate C presentation gaps; stage 5 scope stays frozen. Changed: `kit/tasks.json`, `kit/prompts/` for the touched tasks, `docs/decisions.md`, `docs/for-casey-review.md`, `kit/plan.lock`. Kind: plan. Source: Fable ruling 11:30Z; `docs/handoff/drafts/PLAN-OWNER-2/`, `docs/handoff/drafts/UI-DRAFTS/`.
++
++- **D-6394** Choice (T987, December 2, 2026): OPS-033 acknowledgment requires a same-origin authenticated GET without speculative-purpose headers, successful render and the pre-view newest row ID. The rolling view is not an email snapshot. Preserve the first open via digest_opened; HEAD and unknown origins never acknowledge. Kind: build. Source: T987, D-6390.

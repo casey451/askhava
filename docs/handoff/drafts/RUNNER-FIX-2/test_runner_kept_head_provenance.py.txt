@@ -1,0 +1,212 @@
+"""D-3728 on a renamed, kept task head; real local Git, synthetic state/transcripts only."""
+from __future__ import annotations
+
+import subprocess
+from typing import Any
+
+import pytest
+
+from runner import cycle, review_proof as rp, state as st
+from test_runner_live import NOW, SESSION, make_env, repo, live_config, claimed_env  # noqa: F401
+from test_runner_update_merge import push_main, push_branch
+from test_runner_review_proof import BRANCH, MODELS, TASK, approve, commit, git, gitter, tx, work  # noqa: F401
+
+NEW = BRANCH + "-a4"
+UPDATE = f"Merge main into {BRANCH} (runner update merge, D-620)"
+MOVE = f"Move {BRANCH}'s new decision entries after main's last entry (runner, D-1029)"
+
+
+def reviewed(sha: str, original: str | None = None) -> dict[str, Any]:
+    return {**TASK, "reviewed_sha": sha,
+            "review_lease": {"task": TASK["id"], "session": "previous", "expires": "2026-12-02T00:00:00Z"},
+            "history": [{"attempt": 3, "head_sha": original or sha, "reviewer_model": MODELS["opus"],
+                         "path_check_ok": True, "result": "BLOCKED"}]}
+
+
+def update(before: str, after: str, how: str = "hand-in") -> dict[str, str]:
+    return {"from": before, "to": after, "how": how, "at": "2026-12-02T00:00:00Z"}
+
+
+def retry(w: dict[str, Any]) -> tuple[str, list[str]]:
+    git(w["root"], "checkout", "-q", "-b", NEW)
+    head, output = commit(w["root"], "docs/k10/retry.md", "retry\n", "retry work")
+    return head, [tx(w["home"], "w4", MODELS["sonnet"], results=(output,))]
+
+
+def proof(w: dict[str, Any], task: dict[str, Any], head: str, workers: list[str], verdict: str | None = None) -> str:
+    reviewer = tx(w["home"], "r4", MODELS["opus"], (verdict or approve(head),), (head,))
+    return rp.check(task, NEW, head, w["main"], rp.Proof(workers, [reviewer], w["main"], MODELS),
+                    gitter(w["root"]), [], lambda oid: subprocess.check_output(["git", "cat-file", "blob", oid], cwd=w["root"]))
+
+
+def test_t924_kept_reviewed_update_merge(work: dict[str, Any]) -> None:
+    root, start = work["root"], work["main"]
+    git(root, "checkout", "-q", "main")
+    commit(root, "other.md", "main update\n", "main moves")
+    work["main"] = git(root, "rev-parse", "HEAD")
+    git(root, "checkout", "-q", BRANCH)
+    git(root, "merge", "--no-ff", "--no-commit", "main")
+    # D-620's decision-aware merge need not have the vanilla merge-tree tree.
+    merged, _ = commit(root, "docs/k10/a.md", "decision-aware tree\n", UPDATE)
+    assert not rp.clean_merge(merged, [work["c1"], work["main"]], work["main"], gitter(root))
+    task = reviewed(merged, work["c1"])
+    task["update_merges"] = [update(work["c1"], merged)]
+    head, workers = retry(work)
+    assert start != work["main"] and proof(work, task, head, workers) == ""
+
+
+def test_t877_decision_move_in_approved_head(work: dict[str, Any]) -> None:
+    moved, _ = commit(work["root"], "docs/decisions.md", "reordered\n", MOVE)
+    head, workers = retry(work)
+    assert proof(work, reviewed(moved), head, workers) == ""
+
+
+def test_exact_runner_record_independent_of_review_ancestry(work: dict[str, Any]) -> None:
+    moved, _ = commit(work["root"], "docs/k10/a.md", "runner work\n", UPDATE)
+    task = reviewed(work["c1"])
+    task["update_merges"] = [update(work["c1"], moved, "runner")]
+    head, workers = retry(work)
+    assert proof(work, task, head, workers) == ""
+
+
+@pytest.mark.parametrize("how", [None, "adopted", "short"])
+def test_forged_message_not_an_exact_runner_record(work: dict[str, Any], how: str | None) -> None:
+    forged, _ = commit(work["root"], "docs/k10/a.md", "unproven\n", UPDATE)
+    task = reviewed(work["c1"])
+    if how:
+        task["update_merges"] = [update(work["c1"], forged[:12] if how == "short" else forged,
+                                         "runner" if how == "short" else how)]
+    head, workers = retry(work)
+    log = proof(work, task, head, workers)
+    assert rp.rules_in(log) == {"b"} and f"(b) {forged[:12]}" in log
+
+
+def test_new_worker_commit_after_review_still_needs_line(work: dict[str, Any]) -> None:
+    head, _ = retry(work)
+    log = proof(work, reviewed(work["c1"]), head, [])
+    assert rp.rules_in(log) == {"b"} and f"(b) {head[:12]}" in log
+
+
+def test_findings_attempt_is_not_approval(work: dict[str, Any]) -> None:
+    task = reviewed(work["c1"])
+    # A failed findings hand-in never writes the review record; simulate an orphan SHA
+    # even with an old lease and a failed history row, which cannot prove approval.
+    task["history"][0].update(path_check_ok=None, result="QUEUED")
+    head, workers = retry(work)
+    log = proof(work, task, head, workers)
+    assert rp.rules_in(log) == {"b"} and f"(b) {work['c1'][:12]}" in log
+
+
+def test_current_exact_approval_still_required(work: dict[str, Any]) -> None:
+    head, workers = retry(work)
+    log = proof(work, reviewed(work["c1"]), head, workers, "REVIEW-VERDICT: FINDINGS")
+    assert rp.rules_in(log) == {"a"}
+
+
+BASE_LOG = '# Decisions\n- **D-001** first\n- **D-023** main\n'
+ENTRY = '- **D-018** reviewed entry\n'
+
+
+def move_fixture(w: dict[str, Any], variant: str = 'valid') -> tuple[dict[str, Any], str, str]:
+    root = w['root']
+    git(root, 'checkout', '-q', 'main')
+    base, _ = commit(root, 'docs/decisions.md', BASE_LOG, 'main decisions')
+    w['main'] = base
+    git(root, 'checkout', '-q', BRANCH)
+    git(root, 'merge', '--no-edit', 'main')
+    parent, _ = commit(root, 'docs/decisions.md', BASE_LOG.replace('- **D-023**', ENTRY + '- **D-023**'), 'reviewed')
+    if variant in ('extra', 'lock'):
+        path = root / ('extra.txt' if variant == 'extra' else 'kit/plan.lock')
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('unreviewed\n')
+    text = BASE_LOG + (ENTRY.replace('reviewed', 'changed') if variant == 'changed' else ENTRY)
+    sha, _ = commit(root, 'docs/decisions.md', text.replace('\n', '\r\n') if variant == 'line_endings' else text, MOVE)
+    task = reviewed(parent)
+    task['decision_moves'] = [{'task': TASK['id'], 'attempt': 3, 'session': 'previous', 'branch': BRANCH,
+                               'from': parent, 'to': sha, 'base': base, 'reviewed': parent,
+                               'paths': [{'path': 'docs/decisions.md',
+                                          'before': git(root, 'rev-parse', parent + ':docs/decisions.md'),
+                                          'after': git(root, 'rev-parse', sha + ':docs/decisions.md')}]}]
+    return task, sha, parent
+
+
+@pytest.mark.parametrize('variant', ['valid', 'forged', 'extra', 'changed', 'wrong_task', 'short', 'lock', 'line_endings', 'wrong_anchor', 'wrong_blob'])
+def test_t877_move_outside_approved_ancestry(work: dict[str, Any], variant: str) -> None:
+    task, sha, _ = move_fixture(work, variant)
+    if variant == 'forged':
+        task.pop('decision_moves')
+    elif variant == 'wrong_task':
+        task['decision_moves'][0]['task'] = 'other'
+    elif variant == 'short':
+        task['decision_moves'][0]['to'] = sha[:12]
+    elif variant == 'wrong_anchor':
+        task['decision_moves'][0]['reviewed'] = work['main']
+    elif variant == 'wrong_blob':
+        task['decision_moves'][0]['paths'][0]['after'] = 'f' * 40
+    head, workers = retry(work)
+    log = proof(work, task, head, workers)
+    if variant == 'valid':
+        assert log == ''
+    else:
+        assert rp.rules_in(log) == {'b'} and f'(b) {sha[:12]}' in log
+
+
+def test_hand_in_move_record_survives_gate_hold_and_new_process(repo, tmp_path):
+    base = push_main(repo, 'docs/decisions.md', BASE_LOG)
+    root = repo['a']
+    git(root, 'fetch', 'origin', 'main')
+    git(root, 'checkout', '-B', BRANCH, 'origin/main')
+    parent, output = commit(root, 'docs/decisions.md', BASE_LOG.replace('- **D-023**', ENTRY + '- **D-023**'), 'worker')
+    env = make_env(root, tmp_path)
+    env.update_state(lambda s: st.claim(s, TASK['id'], SESSION, NOW))
+    worker = tx(tmp_path, 'w', MODELS['sonnet'], results=(output,))
+    reviewer = tx(tmp_path, 'r', MODELS['opus'], (approve(parent),), (parent,))
+    cfg = live_config(SESSION, tmp_path, env)
+    observed = []
+
+    def gate(branch, head, main):
+        note = st.entry(make_env(repo['b'], tmp_path, 'b').read_state(), TASK['id'])['decision_moves'][0]
+        assert note['to'] == head and note['from'] == parent and note['reviewed'] == parent
+        assert note['task'] == TASK['id'] and note['attempt'] == 1 and note['session'] == SESSION
+        observed.append(head)
+        return 'synthetic gate hold'
+
+    env.prehandin = gate
+    def collect(task):
+        return env.collect_result(task, 'submitted', [worker], [reviewer],
+                                  proof=rp.Proof([worker], [reviewer], base, MODELS), session=SESSION)
+    assert cycle.after_handoff(cfg, env, collect, lambda res: 'held' if res.log == 'synthetic gate hold' else '') == 'held'
+    moved = observed[0]
+    fresh = make_env(root, tmp_path)
+    state = fresh.read_state()
+    task = {**TASK, **st.entry(state, TASK['id'])}
+    assert task['status'] == st.IN_PROGRESS and not task.get('reviewed_sha')
+    reviewer2 = tx(tmp_path, 'r2', MODELS['opus'], (approve(moved),), (moved,))
+    assert rp.check(task, BRANCH, moved, base, rp.Proof([worker], [reviewer2], base, MODELS),
+                    fresh._git_out, [], fresh._decision_blob) == ''
+    assert len(task['decision_moves']) == 1
+
+
+def test_prepare_records_move_under_lease(repo, tmp_path):
+    push_main(repo, 'docs/decisions.md', BASE_LOG)
+    parent = push_branch(repo, 'docs/decisions.md', BASE_LOG.replace('- **D-023**', ENTRY + '- **D-023**'))
+    env, _ = claimed_env(repo, tmp_path, [{'number': 94, 'state': 'open', 'merged_at': None, 'auto_merge': None}],
+                         **{k: v for k, v in reviewed(parent).items() if k in ('reviewed_sha', 'review_lease', 'history')})
+    prep = env.prepare_branch(TASK, 2, SESSION)
+    notes = st.entry(env.read_state(), TASK['id'])['decision_moves']
+    assert prep['decision_move_recorded'] and len(notes) == 1
+    assert notes[0]['to'] == prep['base_sha'] and notes[0]['from'] == parent and notes[0]['attempt'] == 2
+    assert rp.recorded_decision_moves({**TASK, 'decision_moves': notes}, env._git_out, env._decision_blob) == {prep['base_sha']}
+
+
+def test_failed_record_does_not_advance_ref(repo, tmp_path):
+    base = push_main(repo, 'docs/decisions.md', BASE_LOG)
+    root = repo['a']
+    git(root, 'fetch', 'origin', 'main')
+    git(root, 'checkout', '-B', BRANCH, 'origin/main')
+    parent, _ = commit(root, 'docs/decisions.md', BASE_LOG.replace('- **D-023**', ENTRY + '- **D-023**'), 'worker')
+    env = make_env(root, tmp_path)
+    env.read_state()
+    assert env._hand_in_in_order(BRANCH, parent, base, TASK, 'not-holder', parent) == parent
+    assert git(root, 'rev-parse', BRANCH) == parent
+    assert not st.entry(env.read_state(), TASK['id']).get('decision_moves')

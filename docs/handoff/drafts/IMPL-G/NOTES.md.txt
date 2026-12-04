@@ -1,0 +1,45 @@
+# IMPL-G — partial handoff, not merge-ready
+
+## T796 — PLAN GAP (no implementation patch)
+
+PLAN GAP: `app/ops/src/api.rs:353–367,379–404` (ops-owned alert helper) conflicts with `kit/prompts/T796.md:9` (D-5254/D-5888: one High alert **per charge**, using `raise_alert_once`, with the pick as subject). Authorize charge-keyed durable deduplication while retaining the pick as subject, and assign the needed ops/schema path(s), or explicitly change the requirement to one open alert per pick.
+
+Evidence from the supplied snapshot: `alert_open` tests only `kind`, `subject_kind`, `subject_id` and `resolved_at IS NULL`; `raise_alert_once` locks exactly that tuple and returns `None` when the first matching alert remains open. It accepts no charge ID. For a pick P with two distinct partially refunded second charges A and B, both on an active pick and with no Laftly refund marker, T796 requires an alert for A and one for B. Both calls necessarily have identical kind and pick subject. B is suppressed. A repeat after the first alert is resolved can also raise another alert for the same charge unless there is durable charge deduplication. The append-only `payments.reconcile_charge` schema (`migrations/0104_payments_reconcile.sql:9–18`) has no alert marker; existing `refund_reason` specifically records an intended Laftly refund and must not be repurposed. Using the pick as a charge identifier, resolving existing alerts artificially, or weakening the per-charge proof is not acceptable.
+
+Proving static command: `sed -n '350,405p' app/ops/src/api.rs` shows the exact predicate and early return. No PostgreSQL reproduction was run. No owned files changed (0/350 lines). The brief instructs stopping the task rather than working around contradictory rules. Therefore the partial-booking and failed-refund recovery code/tests were not delivered. Do not mark T796 complete.
+
+Decision text for owner review (not an assertion that the decision was made): D-5254 remains the rule that dashboard partial refunds book net positive increments, preserve the initial refund key, and do not automatically refund the remainder; existing own-refund behavior and failed/canceled transitions remain. D-5888 requires the same alert predicate for an ended pick or a second charge on an active pick. Resolve alert identity separately from the pick subject before implementation. Full decision entries in `docs/decisions.md` are omitted from this package: can't tell beyond the supplied task prompt. Required prospective regression cases: two nights on one partial charge, additional positive increments, multiple partial charges for one pick, no-pick/no-own-refund distinction, provider failed/canceled refund and provider read errors; unchanged TD-FEE-42, TD-FEE-60, TD-FEE-16 and coverage proofs.
+
+## T797 — independent draft patch against supplied main
+
+`T797.patch` has the new test file first, followed by production changes and shared build notes. It does not require T380's key-expiry implementation for the guards themselves and deliberately does not change retry keys or expiration behavior. T796 is blocked and T380 is not supplied, so applying after both actual prerequisite commits remains unverified; do not merge ahead of them.
+
+| Owned file | Added | Removed |
+|---|---:|---:|
+| `tests/integration/tests/refund_status_guard.rs` | 134 | 0 |
+| `app/payments/src/refunds.rs` | 35 | 20 |
+| `app/payments/src/reconcile.rs` | 8 | 3 |
+| Total | 177 | 23 |
+
+Owned change budget: 200/200 lines (adds + deletes); 3/3 owned files. Shared `app/payments/NOTES.md`: 2 added, 1 removed, excluded from budget. Full context-window percentage can't tell. Formatting is manual, not rustfmt-verified; rerun budget after formatting.
+
+Implementation: `succeeded`'s UPDATE is conditional on the sending state and current try (or pending state from the webhook), with zero affected rows returning before ledger and amount-alert effects. The webhook already verifies the refund ID, intent, and pending state under the pick lock. The pending UPDATE requires sending and the matching try; no updated row means no queued check. Reuses existing `RefundStatus`, `reversed`, `held`, `booked`, `append`, `failed`, `queue_check`, `raise_alert_once` and pick-lock transaction; no change to idempotency keys, retry scheduling for accepted answers, ledger append semantics or reversal rules. The runtime SQL queries avoid requiring new SQLx offline metadata. `matched()` additionally excludes failed charges; `cents_matched()` is used solely for raising/clearing the existing ledger mismatch alert.
+
+Tests (predictions, not executed):
+
+- `stale_pending` — FEE-026, D-5255, M03: a Notify barrier delays the first reply until the real retry finishes. The persisted succeeded row/try/refund ID/timestamp and ledger count must remain unchanged, and no refund check can be queued. Main should fail because the old pending reply overwrites state and schedules a check.
+- `stale_success` — FEE-026, D-5255: delayed success for the same refund cannot rewrite the newer decision timestamp. Main should fail because its UPDATE rewrites `decided_at` to the earlier request's time. Both cases expect one ledger refund entry; no duplicate successful provider refund is simulated.
+- `failed_charge_is_not_matched` — FEE-030, D-5255: equal zero totals, no malformed charges, and one failed charge must make `matched()` false; empty clean report must match. Main should fail on the negative assertion. This is a direct report test, not a DB-generated failed charge. The existing reconcile suites must verify alert behavior unchanged. The delayed-reply tests cover the newer succeeded state; an isolated stale reply while the newer try is still sending is not separately exercised. Reviewers should exercise that predicate and DB-generated failed-charge alert behavior before merging.
+
+Decision text for `docs/decisions.md` (not included in supplied repo; overseer to integrate): Implement D-5255 and D-6225/M03 by fencing successful and pending refund responses by their current status and try under the existing pick lock. A stale response changes no persisted refund, ledger entry, amount alert or check task. A report matches only known picks with equal cents, no malformed charges and no failed charge. Raise/clear the mismatch alert using the previous cent/malformed predicate so a write failure alone does not trigger safe mode. No key-expiry behavior is introduced or guessed. Full original entries: can't tell, because `docs/decisions.md` and the cited CR-COMMS RULINGS file were left out.
+
+### Actual checks
+
+- `git apply --check T797.patch` against the supplied main snapshot: PASS.
+- `git apply T797.patch`: PASS; `git apply --reverse --check T797.patch`: PASS.
+- `git diff --check`: PASS (after application, including the new test).
+- Changed-file count and owned line budget checked using `git diff --numstat`.
+- `cargo test -p askhava-integration --test refund_status_guard`, full refund/reconcile suite, `cargo fmt --check`, clippy, 95% branch floor, smoke, prehandin, ally, code-docs checker: NOT RUN. Cargo, rustfmt and psql are unavailable; PostgreSQL and actual prerequisite patches are not available. No claim of test pass, compilation, lint, or coverage. Test failing-before behavior and passing-after behavior are predictions from source inspection only.
+- No real API calls, pushes, or live data.
+
+Next: resolve T796 alert identity and integrate T380; recheck/rebase T797 against their merged code, rustfmt, run both original and patched test vectors and all required gates. Independently review before hand-in.

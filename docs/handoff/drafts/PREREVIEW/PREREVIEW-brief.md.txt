@@ -1,0 +1,23 @@
+# PREREVIEW-A: review four drafts the way Laftly's reviewer will, and fix them before claim (T746, T896, T864, T963)
+
+Read this whole file first and follow it exactly.
+
+## Why
+
+Each Laftly task is built by a Claude worker from its prompt (`repo/kit/prompts/T###.md`) and then judged by a strict Opus reviewer. A task that fails review loses about an hour and one to two million tokens per retry, and gets only three attempts. Your earlier drafts for these tasks (paths in each prompt's acceptance, under `repo/docs/handoff/drafts/`) already pass their own tests on current main against PostgreSQL (`run-*-on-main.txt` in this zip; T864's are in `repo/docs/handoff/drafts/T864-COMPLETE/run-results.txt`, 14 of 14 after its fix pass). What still costs attempts is the reviewer finding what the tests don't cover. Example: `T924-review-findings.txt` is what the reviewer found in T924 across three rounds (phone numbers split by spaces, 7-digit runs, slashes and underscores, then Arabic-Indic and fullwidth digits and zero-width spaces).
+
+## Your job, per task
+
+1. Read the prompt (goal, acceptance, cited spec lines, owned files) and the draft as a hostile reviewer would: every requirement ID in the goal really proven by a test; edge and adversarial inputs (Unicode, empty, boundary values, races, replays, wrong session or owner, time zones in Arizona); money (integer cents, idempotency, ledger and audit), privacy (no homeowner contact detail outside the vault, nothing in logs), consent and wording rules; files touched outside `owns`; functions over 50 lines; runtime `sqlx::query(...)` under `app/` (forbidden by SEC-029; use `sqlx::query!`); `#[allow]` without a reason; missing requirement IDs in `///` comments; unformatted code.
+2. Write the findings a strict reviewer would raise (ranked, each with file:line and the failing input), then fix each finding you can **inside the task's owned files**: a corrected full patch `T###.patch` that replaces the draft (against `repo/`; T864's draft is `T864-COMPLETE/T864.patch.txt`), adding test cases for each fixed edge. Never weaken or delete an existing assertion.
+3. A finding that needs a file outside `owns` or a spec decision: `PLAN GAP: <file:line> <what> <smallest plan change>`, not a workaround.
+
+If a draft is already clean, say so and return no patch for it; don't churn it.
+
+## Output
+
+One zip with the corrected `T###.patch` files and `NOTES.md`: per task the findings (fixed or open), the new changed-line count against its budget, and which checks you really ran ("not run" is fine; the overseer re-runs everything against PostgreSQL).
+
+## Rules
+
+`repo/` is current main, slimmed (other prompts, `docs/design/`, `docs/decisions.md`, `kit/tasks.json`, `sources/04_reviews/` left out; say "can't tell" if a cited line is in one). Fake data only (example.com, 555-01xx); no secrets; no real API calls; no test strings shaped like an email on a non-example domain.

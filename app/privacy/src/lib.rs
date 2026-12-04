@@ -12,6 +12,7 @@ pub mod api;
 mod business_contacts;
 mod consent_phone;
 mod contact_fields;
+mod conversation_email;
 mod handlers;
 mod media_fetch;
 mod message_body;

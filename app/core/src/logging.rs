@@ -190,8 +190,8 @@ pub fn sentry_options(dsn: sentry::types::Dsn, environment: Environment) -> sent
 
 /// The span for one HTTP request, for tower-http's `TraceLayer::make_span_with`
 /// (PRIV-016, PRIV-028): the method, the matched route template and the
-/// request ID, never the URI or query string. A request ID that is not short
-/// letters, digits and dashes is logged as `invalid`.
+/// request ID, never the URI or query string. A canonical UUID is kept; an ID not short letters,
+/// digits and dashes, or phone-shaped (no letter or 7+ digits, D-6194 V10) logs as `invalid`.
 pub fn request_span<B>(request: &Request<B>) -> tracing::Span {
     let route = request
         .extensions()
@@ -207,8 +207,14 @@ pub fn request_span<B>(request: &Request<B>) -> tracing::Span {
 }
 
 fn is_safe_request_id(id: &str) -> bool {
+    // PRIV-016: a canonical UUID is an application correlation ID, not a phone.
+    if let Ok(uuid) = sqlx::types::Uuid::parse_str(id) {
+        return uuid.hyphenated().to_string() == id.to_ascii_lowercase();
+    }
     !id.is_empty()
         && id.len() <= MAX_REQUEST_ID
+        && id.bytes().any(|byte| byte.is_ascii_alphabetic())
+        && id.bytes().filter(u8::is_ascii_digit).count() < MIN_PHONE_DIGITS
         && id
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')

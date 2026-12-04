@@ -173,6 +173,13 @@ enum Post {
     File(Vec<u8>),
     Form(&'static str),
     CrossSite(&'static str),
+    /// A form-encoded answer naming the previewed photo's `photo_id` (D-6246).
+    Answer(String),
+}
+
+/// Her answer `form` naming the previewed `photo`, as the preview's form posts it (D-6246).
+fn answer(form: &str, photo: Uuid) -> Option<Post> {
+    Some(Post::Answer(format!("{form}&photo_id={photo}")))
 }
 
 /// `GET path`, or `POST path` with `post` and the jar's CSRF token in place of `{csrf}`.
@@ -194,6 +201,10 @@ fn request(path: &str, jar: &CookieJar, post: Option<Post>) -> Request<Body> {
     let request = match post {
         None => builder.method("GET").body(Body::empty()),
         Some(Post::Form(form) | Post::CrossSite(form)) => builder
+            .method("POST")
+            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+            .body(Body::from(form.replace("{csrf}", &token))),
+        Some(Post::Answer(form)) => builder
             .method("POST")
             .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
             .body(Body::from(form.replace("{csrf}", &token))),
@@ -303,8 +314,9 @@ async fn td_int_48_her_upload_is_stored_and_confirmed_once(pool: PgPool) {
         0,
         "not confirmed yet (CARD-013)"
     );
+    let photo = photos(&pool, job).await.0[0];
     for _ in 0..2 {
-        let yes = Some(Post::Form("csrf={csrf}&answer=yes"));
+        let yes = answer("csrf={csrf}&answer=yes", photo);
         assert_eq!(call(&app, &path, &jar, yes).await.0, 200);
         let (stored, confirmed) = photos(&pool, job).await;
         assert_eq!((stored.len(), confirmed), (1, 1));
@@ -321,8 +333,8 @@ async fn td_int_48_take_it_off_removes_only_her_photo_before_the_card(pool: PgPo
     upload(&app, &other_jar, other_number).await;
     let link = upload(&app, &jar, number).await;
     let path = format!("/h/requests/{number}/photos");
-    let remove = || Some(Post::Form("csrf={csrf}&answer=remove"));
     let photo = photos(&pool, job).await.0[0];
+    let remove = || answer("csrf={csrf}&answer=remove", photo);
     assert_eq!(call(&app, &path, &jar, remove()).await.0, 200);
     assert_eq!(held(&pool, job).await, 0);
     assert_eq!(held(&pool, other_job).await, 1);
@@ -346,6 +358,7 @@ async fn td_int_48_take_it_off_removes_only_her_photo_before_the_card(pool: PgPo
     assert_eq!(held(&pool, other_job).await, 1);
 
     upload(&app, &jar, number).await;
+    let fresh = photos(&pool, job).await.0[0];
     let card = format!("card.{}", job.simple());
     let shown = Answer {
         conversation,
@@ -358,8 +371,8 @@ async fn td_int_48_take_it_off_removes_only_her_photo_before_the_card(pool: PgPo
         .await
         .expect("her card was shown");
     let posts = [
-        remove(),
-        Some(Post::Form("csrf={csrf}&answer=yes")),
+        answer("csrf={csrf}&answer=remove", fresh),
+        answer("csrf={csrf}&answer=yes", fresh),
         Some(Post::File(png(400, 320))),
     ];
     for post in posts {
@@ -406,9 +419,9 @@ async fn td_int_48_a_photo_stays_with_its_own_job_of_a_split_request(pool: PgPoo
     let (second, second_number) = second_job(&pool, conversation).await;
     upload(&app, &jar, second_number).await;
     let path = format!("/h/requests/{second_number}/photos");
-    let yes = Some(Post::Form("csrf={csrf}&answer=yes"));
-    assert_eq!(call(&app, &path, &jar, yes).await.0, 200);
     let photo = photos(&pool, second).await.0[0];
+    let yes = answer("csrf={csrf}&answer=yes", photo);
+    assert_eq!(call(&app, &path, &jar, yes).await.0, 200);
     let mut db = pool.acquire().await.expect("db");
     let on_second = confirmed_photos(&mut db, second).await;
     assert_eq!(on_second.expect("confirmed"), vec![photo]);
@@ -436,7 +449,8 @@ async fn td_int_48_a_double_press_records_one_confirmation(pool: PgPool) {
     let (jar, job, number, conversation) = homeowner(&pool, "+19285550149").await;
     upload(&app, &jar, number).await;
     let path = format!("/h/requests/{number}/photos");
-    let yes = || Some(Post::Form("csrf={csrf}&answer=yes"));
+    let photo = photos(&pool, job).await.0[0];
+    let yes = move || answer("csrf={csrf}&answer=yes", photo);
     let mut held_lock = pool.begin().await.expect("transaction");
     let paused = paused_under_lock(&mut held_lock, conversation, job).await;
     assert_eq!(paused.ok(), Some(false), "her row is locked");

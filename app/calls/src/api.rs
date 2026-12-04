@@ -76,7 +76,7 @@ pub use crate::safety_switch::{
 pub use crate::scorecard_inputs::{CallsAnswered, calls_answered};
 pub use crate::service::{
     ASSIGNED_ACTION, AutomatedCall, CallGate, Connected, Line, POOL_ALERT,
-    SAFETY_NOT_DIALABLE_ALERT, assign_number, automated_call_gate,
+    SAFETY_NOT_DIALABLE_ALERT, assign_number, automated_call_gate, hold_line_assignments,
 };
 pub use crate::voice::{
     Approval, Conditions, SAFETY_CALL_ACTION, SAFETY_CALL_KIND, SAFETY_CLAIM_ACTION,

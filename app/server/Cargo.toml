@@ -51,6 +51,8 @@ totp-rs = { workspace = true }
 # The paused clock for the request time-limit tests (T286, D-1870).
 tokio = { workspace = true, features = ["test-util"] }
 tower = { workspace = true }
+sentry = { workspace = true }
+tracing-subscriber = { workspace = true }
 
 [lints]
 workspace = true

@@ -1,0 +1,51 @@
+# TESTS-FENCE run on T862's branch head 4131c45 (overseer, Dec 1 2026 17:55Z)
+
+Local PostgreSQL 16, --test-threads=2; E01 in app/server/tests/, E02 and E03 in tests/integration/tests/. All three compile unchanged and all 19 tests match ChatGPT's predictions: E01 6 red (after a committed Delete my data or retention purge, the paused capture recreates the email row and both readers still return it), 2 fresh-message controls green; E02 6 red, the literal control green; E03 2 red (two audits, first row id replaced), 2 controls green.
+
+```
+== e01
+test e01_manual_fresh_message ... ok
+test e01_manual_existing_email ... FAILED
+test e01_manual_phone_only ... FAILED
+test e01_manual_no_conversation_email ... FAILED
+test e01_retention_existing_email ... FAILED
+test e01_retention_fresh_message ... ok
+test e01_retention_no_conversation_email ... FAILED
+test e01_retention_phone_only ... FAILED
+
+thread 'e01_manual_existing_email' (22455) panicked at app/server/tests/fence_e01_lifecycle.rs:206:5:
+post-delete rows/audits=(1, 2), code empty=false, own empty=false, contact cleared=true
+thread 'e01_manual_phone_only' (22471) panicked at app/server/tests/fence_e01_lifecycle.rs:206:5:
+post-delete rows/audits=(1, 1), code empty=false, own empty=false, contact cleared=true
+thread 'e01_manual_no_conversation_email' (22469) panicked at app/server/tests/fence_e01_lifecycle.rs:206:5:
+post-delete rows/audits=(1, 1), code empty=false, own empty=false, contact cleared=true
+thread 'e01_retention_existing_email' (22485) panicked at app/server/tests/fence_e01_lifecycle.rs:206:5:
+post-delete rows/audits=(1, 2), code empty=false, own empty=false, contact cleared=true
+thread 'e01_retention_no_conversation_email' (22500) panicked at app/server/tests/fence_e01_lifecycle.rs:206:5:
+post-delete rows/audits=(1, 1), code empty=false, own empty=false, contact cleared=true
+thread 'e01_retention_phone_only' (22503) panicked at app/server/tests/fence_e01_lifecycle.rs:206:5:
+post-delete rows/audits=(1, 1), code empty=false, own empty=false, contact cleared=true
+test result: FAILED. 2 passed; 6 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.85s
+
+== e02
+test e02_display_name_existing ... FAILED
+test e02_display_name_fresh ... FAILED
+test e02_prose_existing ... FAILED
+test e02_prose_fresh ... FAILED
+test e02_two_addresses_existing ... FAILED
+test e02_trim_and_lowercase_literal ... ok
+test e02_two_addresses_fresh ... FAILED
+test result: FAILED. 1 passed; 6 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.47s
+== e03
+test e03_concurrent_same_replacement ... FAILED
+test e03_concurrent_first_store ... FAILED
+test e03_sequential_same_address ... ok
+test e03_different_address_replaces ... ok
+
+thread 'e03_concurrent_same_replacement' (22553) panicked at tests/integration/tests/fence_e03_idempotence.rs:140:5:
+identical concurrent write: first row survives=false, audit count=3
+thread 'e03_concurrent_first_store' (22552) panicked at tests/integration/tests/fence_e03_idempotence.rs:140:5:
+identical concurrent write: first row survives=false, audit count=2
+test result: FAILED. 2 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.35s
+
+```

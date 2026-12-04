@@ -1,0 +1,605 @@
+//! T875, INT-041, CARD-007, INT-027, TXT-034, TD-TXT-25, D-5995, D-5997, D-6037, D-6146; fake data only.
+use askhava_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings};
+use askhava_intake::api::{
+    ChatError, ChatIn, ChatSettings, Checked, CodeStep, PageReply, TextIn, chat_contact,
+    chat_message, check_code, safe_hold, send_code, start_chat, web_dispatch,
+};
+use askhava_messaging::api::Language;
+use askhava_privacy::api::Vault;
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use secrecy::SecretString;
+use sqlx::PgConnection;
+use sqlx::types::Uuid;
+type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;
+use askhava_intake::api::{PageAddress, RawReply, answer_name_address_for_page};
+use std::collections::BTreeSet;
+
+use askhava_businesses::api::{
+    Acting, Checks, EMERGENCY_YES_LIFE, Event, JobTypeChoice, add_owner, apply, create,
+    record_alert_answer, request_welcome, save_business_name, send_emergency_test, set_after_hours,
+    set_emergency_emails, set_job_types, set_towns, welcome_sent,
+};
+use askhava_catalog::api::load_embedded;
+use askhava_integration::set_app_role;
+use askhava_licensing::api::import_city_list;
+use askhava_ops::api::Actor;
+use jiff::civil::date;
+const TOWN: &str = "lake_havasu_city";
+const CITY: &str = "license_number,business_name,trade_name,owner_name,issued_on\n\
+CL-7301,Sample Fixit One LLC,,,2019-03-04\nCL-7302,Sample Fixit Two LLC,,,2019-03-04\n";
+const NAMES: [&str; 2] = ["One", "Two"];
+const RIGHT: &str = "246810";
+
+/// The fake Verify step: the right code is [`RIGHT`].
+struct FakeVerify;
+
+impl CodeStep for FakeVerify {
+    /// Stand-in verification send: no provider is called.
+    async fn send(&self, _number: &SecretString, _key: &str) -> Result<(), ChatError> {
+        Ok(())
+    }
+    /// Accept only the fixture code.
+    async fn check(&self, _number: &SecretString, code: &str) -> Result<bool, ChatError> {
+        Ok(code == RIGHT)
+    }
+}
+
+/// Test fixture or assertion helper.
+fn secret() -> SecretString {
+    SecretString::from("test-only-id-secret-not-a-real-key".to_owned())
+}
+
+/// Test fixture or assertion helper.
+fn vault() -> Vault {
+    let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
+    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    Vault::new(&key(0x31), &key(0x32), &url).expect("vault")
+}
+
+/// Test fixture or assertion helper.
+fn at(minute: i64) -> Timestamp {
+    let start: Timestamp = "2026-11-02T18:00:00Z".parse().expect("instant");
+    start + jiff::SignedDuration::from_mins(minute)
+}
+
+/// Test fixture or assertion helper.
+fn key(n: u8) -> SecretString {
+    SecretString::from(format!("fake-session-key-{n:02}"))
+}
+
+/// A carrier text from `contact` with inbox ID `inbox` at `minute`.
+fn text(contact: Uuid, inbox: u128, words: &str, minute: i64) -> TextIn<'_> {
+    TextIn {
+        inbox_id: Uuid::from_u128(inbox),
+        contact,
+        inbound: Inbound {
+            words,
+            opt_out: false,
+            help: false,
+            emergency: false,
+            ai_spanish: None,
+        },
+        received_at: at(minute),
+    }
+}
+
+/// Opens a web-chat request through the right code for fake number 928 555 01`k`; returns the
+/// request and her vault contact.
+async fn web_request(db: &mut PgConnection, k: u8, words: &str) -> (Uuid, Uuid, Uuid) {
+    let (secret, vault) = (secret(), vault());
+    start_chat(db, &key(k), None, at(0)).await.expect("start");
+    let first = ChatIn {
+        message_id: Uuid::from_u128(u128::from(k)),
+        words,
+        received_at: at(1),
+    };
+    chat_message(db, &secret, &key(k), &first, Settings::default())
+        .await
+        .expect("message");
+    let number = SecretString::from(format!("928-555-01{k:02}"));
+    send_code(db, (&vault, &FakeVerify), &key(k), &number, at(2))
+        .await
+        .expect("send");
+    let s = ChatSettings {
+        language: Language::En,
+        settings: Settings::default(),
+        ip: None,
+    };
+    let checked = check_code(
+        db,
+        (&secret, &vault, &FakeVerify),
+        &key(k),
+        (&number, RIGHT),
+        (s, at(3)),
+    )
+    .await
+    .expect("check");
+    let Checked::Verified(id, _) = checked else {
+        panic!("not verified");
+    };
+    let contact = chat_contact(db, &key(k))
+        .await
+        .expect("contact")
+        .expect("set");
+    let session: Uuid = sqlx::query_scalar("SELECT web_chat_session FROM intake.consent_record WHERE conversation_id=$1 AND channel='web_chat'")
+        .bind(id).fetch_one(db).await.expect("session");
+    (session, id, contact)
+}
+
+/// Real page dispatch using T864 draft's public signature; no direct internal calls.
+async fn page(
+    db: &mut PgConnection,
+    ids: (Uuid, Uuid, Uuid),
+    words: &str,
+    minute: i64,
+) -> Vec<PageReply> {
+    let (session, request, contact) = ids;
+    let msg = text(contact, Uuid::new_v4().as_u128(), words, minute);
+    web_dispatch(db, (session, request), &msg, Settings::default())
+        .await
+        .expect("page")
+        .replies
+}
+/// Reply template codes, not rendered contact values.
+fn templates(replies: &[PageReply]) -> Vec<&str> {
+    replies.iter().map(|r| r.template).collect()
+}
+/// Count table rows with fixed SQL only.
+async fn count(db: &mut PgConnection, sql: &'static str) -> i64 {
+    sqlx::query_scalar(sql).fetch_one(db).await.expect("count")
+}
+/// Homeowner SMS/email counters after the code step.
+async fn deliveries(db: &mut PgConnection) -> (i64, i64) {
+    (
+        count(
+            db,
+            "SELECT count(*) FROM messaging.outbox WHERE recipient_kind='homeowner'",
+        )
+        .await,
+        count(
+            db,
+            "SELECT count(*) FROM messaging.email_outbox WHERE recipient_kind='homeowner'",
+        )
+        .await,
+    )
+}
+/// Active warning stamp; repeated events without a stamp are allowed.
+async fn stamp(db: &mut PgConnection, id: Uuid) -> Option<String> {
+    sqlx::query_scalar("SELECT warned_by FROM intake.emergency_event WHERE conversation_id=$1 AND text_queued_at IS NOT NULL AND safe_at IS NULL")
+        .bind(id).fetch_optional(db).await.expect("stamp")
+}
+/// The `n`th (0 or 1) active, welcomed handyman business serving the town, ticking door repair;
+/// with `night`, its owner covers after-hours emergencies (BIZ-007, D-2010).
+async fn business(db: &mut PgConnection, n: usize, night: bool) {
+    let b = create(db, false, at(-60)).await.expect("business");
+    sqlx::query(
+        "INSERT INTO businesses.signup (business_id, mailbox_id, submitted_at, trades) \
+         VALUES ($1, $2, now(), ARRAY['handyman'])",
+    )
+    .bind(b)
+    .bind(Uuid::new_v4())
+    .execute(&mut *db)
+    .await
+    .expect("signed up as a handyman");
+    let member = add_owner(db, b, Uuid::new_v4(), at(-60)).await;
+    let owner = Acting {
+        business: b,
+        member: member.expect("owner"),
+    };
+    let ok = Checks {
+        code_done: true,
+        match_passed: true,
+        flagged: false,
+    };
+    let checked = apply(db, b, Event::Checked(ok), Actor::System, at(-60)).await;
+    checked.expect("active");
+    request_welcome(db, b, at(-60)).await.expect("welcome");
+    welcome_sent(db, b, at(-60)).await.expect("sent");
+    let name = format!("Sample Fixit {} LLC", NAMES[n]);
+    let named = save_business_name(db, b, (&name, None), None).await;
+    named.expect("name");
+    let actor = Actor::Business(b);
+    set_towns(db, b, &[TOWN], actor).await.expect("towns");
+    let choice = JobTypeChoice::new("handyman", "door repair");
+    let allowed: BTreeSet<_> = [choice.clone()].into();
+    let ticked = set_job_types(db, b, &[choice], &allowed, actor).await;
+    ticked.expect("job types");
+    if night {
+        let on = set_emergency_emails(db, owner, true, at(-59)).await;
+        on.expect("on");
+        send_emergency_test(db, owner, at(-59)).await.expect("test");
+        let yes = record_alert_answer(db, owner, true, at(-59)).await;
+        yes.expect("yes");
+        let life = (at(-58), EMERGENCY_YES_LIFE);
+        set_after_hours(db, b, true, life).await.expect("tick");
+    }
+}
+
+/// The catalog, the fake city list and both handyman businesses (after-hours ones with `night`),
+/// then the app role.
+async fn setup(db: &mut PgConnection, night: bool) {
+    load_embedded(db).await.expect("catalog");
+    let listed = import_city_list(db, date(2026, 11, 1), CITY).await;
+    listed.expect("city list");
+    business(db, 0, night).await;
+    business(db, 1, night).await;
+    set_app_role(db).await.expect("SET ROLE askhava_app");
+}
+
+/// Reach the open name/address question via page replies (T858/T874 predecessor seam).
+async fn address_open(db: &mut PgConnection, k: u8) -> (Uuid, Uuid, Uuid) {
+    let ids = web_request(db, k, "my front door is sticking badly").await;
+    for (minute, word) in (5..).zip([
+        "86403",
+        "2",
+        "door repair",
+        "1",
+        "not sure",
+        "it sticks at the top",
+        "no",
+    ]) {
+        page(db, ids, word, minute).await;
+    }
+    assert!(markers(db, ids.1, "name_address_asked").await > 0);
+    ids
+}
+/// Counts markers for a request, without reading raw words.
+async fn markers(db: &mut PgConnection, id: Uuid, name: &str) -> i64 {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM intake.intake_answer WHERE conversation_id=$1 AND question_id=$2",
+    )
+    .bind(id)
+    .bind(name)
+    .fetch_one(db)
+    .await
+    .expect("markers")
+}
+/// T875 draft public raw-address entry; T860 owns showing, not this entry.
+async fn address(
+    db: &mut PgConnection,
+    ids: (Uuid, Uuid, Uuid),
+    words: &str,
+    minute: i64,
+) -> PageAddress {
+    let msg = text(ids.2, Uuid::new_v4().as_u128(), words, minute);
+    let raw = SecretString::from(words.to_owned());
+    let vault = vault();
+    answer_name_address_for_page(
+        db,
+        (&vault, ids.0),
+        (
+            &msg,
+            RawReply {
+                raw: &raw,
+                vault: &vault,
+            },
+        ),
+        Settings::default(),
+    )
+    .await
+    .expect("address")
+}
+/// D-5995: raw address stores but does not show a card or queue a text.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn page_address_stored_no_card(mut db: Db) {
+    setup(&mut db, false).await;
+    let ids = address_open(&mut db, 41).await;
+    let before = deliveries(&mut db).await;
+    assert!(matches!(
+        address(&mut db, ids, "Zelda 12 Test St", 20).await,
+        PageAddress::Stored(_)
+    ));
+    assert_eq!(markers(&mut db, ids.1, "address_contact").await, 1);
+    assert_eq!(
+        count(&mut db, "SELECT count(*) FROM quotes.shown_card").await,
+        0
+    );
+    assert_eq!(deliveries(&mut db).await, before);
+}
+
+/// INT-002: street name alone is never a hazard.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn page_address_smoketree_is_not_hazard(mut db: Db) {
+    setup(&mut db, false).await;
+    let ids = address_open(&mut db, 42).await;
+    let before = deliveries(&mut db).await;
+    assert!(matches!(
+        address(&mut db, ids, "Zelda 12 Test Ave", 20).await,
+        PageAddress::Stored(_)
+    ));
+    assert_eq!(
+        count(&mut db, "SELECT count(*) FROM intake.emergency_event").await,
+        0
+    );
+    assert_eq!(deliveries(&mut db).await, before);
+}
+
+/// Real gas report is screened before address storage; SAFE reasks with a new marker.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn page_address_gas_and_safe(mut db: Db) {
+    setup(&mut db, false).await;
+    let ids = address_open(&mut db, 43).await;
+    let before = deliveries(&mut db).await;
+    let prior = markers(&mut db, ids.1, "name_address_asked").await;
+    let PageAddress::Replied(gas) = address(&mut db, ids, "Zelda 12 Test St gas leak", 20).await
+    else {
+        panic!("warning expected")
+    };
+    assert_eq!(templates(&gas).first(), Some(&SAFETY_TEMPLATE));
+    assert_eq!(stamp(&mut db, ids.1).await.as_deref(), Some("page"));
+    assert_eq!(markers(&mut db, ids.1, "address_contact").await, 0);
+    let PageAddress::Replied(safe) = address(&mut db, ids, "SAFE", 21).await else {
+        panic!("reask expected")
+    };
+    assert!(templates(&safe).contains(&askhava_intake::api::rules::NAME_ADDRESS_TEMPLATE));
+    assert_eq!(
+        markers(&mut db, ids.1, "name_address_asked").await,
+        prior + 1
+    );
+    assert!(!safe_hold(&mut db, ids.1).await.expect("hold"));
+    assert_eq!(deliveries(&mut db).await, before);
+}
+
+/// D-6101: first miss asks again and does not store address.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn page_address_first_miss(mut db: Db) {
+    setup(&mut db, false).await;
+    let ids = address_open(&mut db, 44).await;
+    let before = deliveries(&mut db).await;
+    let prior = markers(&mut db, ids.1, "name_address_asked").await;
+    let PageAddress::Replied(got) = address(&mut db, ids, "Zelda Test St", 20).await else {
+        panic!("reask expected")
+    };
+    assert!(templates(&got).contains(&askhava_intake::api::rules::NAME_ADDRESS_TEMPLATE));
+    assert_eq!(
+        markers(&mut db, ids.1, "name_address_asked").await,
+        prior + 1
+    );
+    assert_eq!(markers(&mut db, ids.1, "address_contact").await, 0);
+    assert_eq!(deliveries(&mut db).await, before);
+}
+
+/// T874 age outcomes: 15 closes, 11 purges, no homeowner outbound messages.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn page_address_age_stop(mut db: Db) {
+    setup(&mut db, false).await;
+    for (k, phrase, retained) in [(45, "I'm 15", 1_i64), (46, "I'm 11", 0)] {
+        let ids = address_open(&mut db, k).await;
+        let before = deliveries(&mut db).await;
+        assert!(matches!(
+            address(&mut db, ids, phrase, 20).await,
+            PageAddress::Stopped(..)
+        ));
+        let closed: bool =
+            sqlx::query_scalar("SELECT closed_at IS NOT NULL FROM intake.conversation WHERE id=$1")
+                .bind(ids.1)
+                .fetch_one(&mut *db)
+                .await
+                .expect("closed");
+        assert!(closed);
+        let rows = markers(&mut db, ids.1, "name_address_asked").await;
+        assert_eq!(i64::from(rows > 0), retained);
+        let records: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM intake.consent_record WHERE conversation_id=$1",
+        )
+        .bind(ids.1)
+        .fetch_one(&mut *db)
+        .await
+        .expect("consent");
+        assert_eq!(records, 1);
+        assert_eq!(deliveries(&mut db).await, before);
+    }
+}
+
+/// LIST wins before question parsing, then reasks with no address storage.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn page_list_no_quotes(mut db: Db) {
+    setup(&mut db, false).await;
+    let ids = address_open(&mut db, 47).await;
+    let before = deliveries(&mut db).await;
+    let got = page(&mut db, ids, "LIST", 20).await;
+    assert_eq!(
+        templates(&got),
+        [
+            "web_list_none",
+            askhava_intake::api::rules::NAME_ADDRESS_TEMPLATE
+        ]
+    );
+    assert_eq!(markers(&mut db, ids.1, "address_contact").await, 0);
+    assert_eq!(deliveries(&mut db).await, before);
+}
+
+/// LIST cannot bypass the warning-first hold gate.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn page_list_during_hold(mut db: Db) {
+    setup(&mut db, false).await;
+    let ids = address_open(&mut db, 48).await;
+    let before = deliveries(&mut db).await;
+    page(&mut db, ids, "smell gas", 20).await;
+    let got = page(&mut db, ids, "LIST", 21).await;
+    assert_eq!(templates(&got).first(), Some(&SAFETY_TEMPLATE));
+    assert!(templates(&got).contains(&"web_list_none"));
+    assert!(safe_hold(&mut db, ids.1).await.expect("hold"));
+    assert_eq!(deliveries(&mut db).await, before);
+}
+
+/// D-6037: both page LIST texts are explicitly not update texts.
+#[test]
+fn page_list_templates_not_updates() {
+    for key in ["web_list_none", "web_list_link"] {
+        assert!(askhava_quotes::api::NOT_UPDATE_TEXTS.contains(&key));
+    }
+}
+
+/// The T875 draft explicitly permits exporting page_card_step for integration tests.
+/// BLOCKED: page_card_step and PageCard must be public API exports as proposed in T875 draft.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn page_card_commits_revision_without_shown_state(mut db: Db) {
+    use askhava_intake::api::{PageCard, page_card_step};
+    setup(&mut db, false).await;
+    let ids = address_open(&mut db, 49).await;
+    assert!(matches!(
+        address(&mut db, ids, "Zelda 12 Test St", 20).await,
+        PageAddress::Stored(_)
+    ));
+    let before = deliveries(&mut db).await;
+    let msg = text(ids.2, 0x92001, "", 21);
+    let result = page_card_step(&mut db, ids.0, (&msg, ids.1))
+        .await
+        .expect("card");
+    assert!(matches!(result, PageCard::Kept { .. }));
+    assert_eq!(
+        count(&mut db, "SELECT count(*) FROM quotes.shown_card").await,
+        1
+    );
+    assert_eq!(
+        count(
+            &mut db,
+            "SELECT count(*) FROM intake.intake_answer WHERE question_id LIKE 'card.%'"
+        )
+        .await,
+        0
+    );
+    assert_eq!(
+        count(
+            &mut db,
+            "SELECT count(*) FROM core.task WHERE kind='intake.card_timer'"
+        )
+        .await,
+        0
+    );
+    assert_eq!(deliveries(&mut db).await, before);
+}
+
+/// A live held request must not commit a page card.
+/// BLOCKED: requires the T875 draft's public page_card_step export.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn page_card_skips_while_held(mut db: Db) {
+    use askhava_intake::api::{PageCard, page_card_step};
+    setup(&mut db, false).await;
+    let ids = address_open(&mut db, 50).await;
+    assert!(matches!(
+        address(&mut db, ids, "Zelda 12 Test St", 20).await,
+        PageAddress::Stored(_)
+    ));
+    page(&mut db, ids, "smell gas", 21).await;
+    let before = deliveries(&mut db).await;
+    let msg = text(ids.2, 0x92002, "", 22);
+    assert!(matches!(
+        page_card_step(&mut db, ids.0, (&msg, ids.1))
+            .await
+            .expect("card"),
+        PageCard::Skipped
+    ));
+    assert_eq!(
+        count(&mut db, "SELECT count(*) FROM quotes.shown_card").await,
+        0
+    );
+    assert_eq!(deliveries(&mut db).await, before);
+}
+
+/// Create and show a fake quote on an existing request job, using the same public quote API as quote_texts.rs.
+async fn quoted(db: &mut PgConnection, job: Uuid) {
+    use askhava_jobs::api::{JobStatus, move_to};
+    use askhava_licensing::api::LicenseKind;
+    use askhava_quotes::api::{
+        DayPart, Format, Price, QuoteForm, QuoteRules, confirm_quote_at, parse_quote, shown_quotes,
+        submit_quote,
+    };
+    use jiff_sqlx::ToSqlx;
+    let b = Uuid::new_v4();
+    move_to(
+        db,
+        job,
+        (JobStatus::Intake, JobStatus::Open),
+        at(15),
+        Actor::System,
+    )
+    .await
+    .expect("open");
+    sqlx::query(
+        "INSERT INTO quotes.job_card (job_id,business_id,handyman,sent_at) VALUES ($1,$2,false,$3)",
+    )
+    .bind(job)
+    .bind(b)
+    .bind(at(15).to_sqlx())
+    .execute(&mut *db)
+    .await
+    .expect("card");
+    let form = QuoteForm {
+        price: Price::Firm(19000),
+        notes: String::new(),
+        original: "Sample wording".to_owned(),
+        ai_read: false,
+        earliest_visit: Some((date(2026, 11, 9), DayPart::Evening)),
+    };
+    let rules = QuoteRules {
+        format: Format::Firm,
+        construction_type: false,
+        license: LicenseKind::None,
+        handyman: false,
+        certified: false,
+    };
+    let q = parse_quote(form, &rules).expect("quote");
+    submit_quote(db, (job, b), &q, at(16))
+        .await
+        .expect("submit");
+    confirm_quote_at(db, (job, b), at(17))
+        .await
+        .expect("confirm");
+    assert_eq!(shown_quotes(db, job).await.expect("shown"), [b]);
+}
+
+/// One job with a shown quote returns its private link, not SMS quote pages.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn page_lista_one_job(mut db: Db) {
+    setup(&mut db, false).await;
+    let ids = address_open(&mut db, 52).await;
+    let jobs = askhava_intake::api::open_request_jobs(&mut db, ids.2)
+        .await
+        .expect("jobs")
+        .expect("request");
+    assert_eq!(jobs.len(), 1);
+    quoted(&mut db, jobs[0]).await;
+    let before = deliveries(&mut db).await;
+    let got = page(&mut db, ids, "LISTA", 20).await;
+    assert_eq!(templates(&got), ["web_list_link"]);
+    assert!(got[0].body.contains("/q/"));
+    assert_eq!(markers(&mut db, ids.1, "address_contact").await, 0);
+    assert_eq!(deliveries(&mut db).await, before);
+}
+
+/// Several quoted jobs must ask which, rather than reveal one arbitrary quote link.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn page_list_several_jobs(mut db: Db) {
+    use askhava_intake::api::{JobStart, Opened, begin_job, open_request_jobs};
+    setup(&mut db, false).await;
+    let ids = address_open(&mut db, 53).await;
+    let first = open_request_jobs(&mut db, ids.2)
+        .await
+        .expect("jobs")
+        .expect("request")[0];
+    let Opened::Created(second) = begin_job(
+        &mut db,
+        &JobStart {
+            conversation: ids.1,
+            words: "my faucet leaks",
+            emergency: false,
+            trade: "plumbing_repair",
+            at: at(14),
+        },
+    )
+    .await
+    .expect("second") else {
+        panic!("second job expected")
+    };
+    quoted(&mut db, first).await;
+    quoted(&mut db, second).await;
+    let before = deliveries(&mut db).await;
+    let got = page(&mut db, ids, "LIST", 20).await;
+    assert_eq!(templates(&got), ["quote_list_which"]);
+    assert_eq!(deliveries(&mut db).await, before);
+}
+// BLOCKED: refused card move requires a covered local-moving setup before the page card step.

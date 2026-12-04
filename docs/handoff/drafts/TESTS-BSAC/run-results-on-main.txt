@@ -1,0 +1,23 @@
+# TESTS-BSAC run on main d808b92 (overseer, Dec 1 2026 16:30Z)
+
+Local PostgreSQL 16 (B03 with /usr/lib/postgresql/16/bin on PATH), --test-threads=2 (B03 1). B01, B02, B03 compile unchanged and every prediction matches: B01 2 red, 1 control green; B02 6 red (provisional on reusing the portal caps), 2 controls green; B03 3 red, clean control green. B04 is BLOCKED (needs a non-spawning command seam), not run.
+
+```
+== b03
+test audit_log_truncate_fails_restore_and_monthly_record ... 
+thread 'audit_log_truncate_fails_restore_and_monthly_record' (29792) panicked at tests/recovery/tests/bsac_b03_restore_grants.rs:67:33:
+thread 'audit_log_truncate_fails_restore_and_monthly_record' (29792) panicked at tests/recovery/tests/bsac_b03_restore_grants.rs:67:33:
+test audit_log_truncate_fails_restore_and_monthly_record ... FAILED
+test clean_migrated_source_passes_restore_and_monthly_record ... ok
+test job_facts_update_fails_restore_and_monthly_record ... FAILED
+test status_history_delete_fails_restore_and_monthly_record ... FAILED
+
+thread 'audit_log_truncate_fails_restore_and_monthly_record' (29817) panicked at tests/recovery/tests/bsac_b03_restore_grants.rs:195:5:
+assertion `left == right` failed
+thread 'job_facts_update_fails_restore_and_monthly_record' (29989) panicked at tests/recovery/tests/bsac_b03_restore_grants.rs:195:5:
+assertion `left == right` failed
+thread 'status_history_delete_fails_restore_and_monthly_record' (30085) panicked at tests/recovery/tests/bsac_b03_restore_grants.rs:195:5:
+assertion `left == right` failed
+test result: FAILED. 1 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 25.11s
+
+```

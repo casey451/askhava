@@ -1,0 +1,51 @@
+# IMPL-Y2 / T723 — replacement draft, not ready to merge
+
+**Disposition: PARTIAL / UNRUN.** The supplied overseer run (8 passed, 1 failed) is evidence for Y1, not this replacement. The exact post-stack checkout, Cargo/rustfmt and PostgreSQL are not mounted here. I used the as-run patch and read-only source excerpts at T874 head `38811356` to make a replacement for the specified T874 + T858 + T859 (W3c) + T875-IMPL-X base. No changes were made to the repository. The original T875 patch is not re-applied in this delivery.
+
+## Pool release failure — concrete diagnosis and proposed correction
+
+The pool coverage count passed but the live release had zero recipients. The fixture imports an ROC list dated **2026-11-01**, records `checked_at = now()`, has intake timestamps starting October 28, and invokes `run_cards_approved` with the wall clock on December 4. These clocks are inconsistent.
+
+Source evidence:
+- `app/intake/src/cards_out.rs`, `run_cards_approved`: forwards `Timestamp::now()` to `run_cards_approved_at`. `send_stored` calls `pair_pool_at` or `card_pool_at` with that clock. The worker can finish successfully even when no cards were assigned.
+- `app/quotes/src/card_pool.rs`, `pair_coverage`: uses epoch freshness for coverage counts. `fresh_at` and `pair_pool_at`: use the actual caller clock, `FailureLimits::default().pause_after`, the checked-since instant and the Arizona day of that instant for list freshness. `one_business` drops ROC classes when the daily check is not fresh. Thus a fresh checked_at alone cannot make a November 1 list valid on December 4. This is sufficient to explain why both eligible ROC businesses can count yet be excluded at release. It is not proof that no additional failure exists.
+- `app/intake/src/api.rs` exports `run_cards_approved_at`; this is the same registered handler implementation, with an injected clock.
+
+Read-only source anchors:
+https://github.com/casey451/askhava/blob/38811356/app/intake/src/cards_out.rs
+https://github.com/casey451/askhava/blob/38811356/app/quotes/src/card_pool.rs
+https://github.com/casey451/askhava/blob/38811356/app/intake/src/api.rs
+
+The replacement uses November 1, 18:00 UTC (11:00 Arizona) as the fixture's base time, sets ROC checked_at to that instant, and runs the actual handler with `at(19)`, one minute after SEND. It preserves the exact R-6 and B-6 recipient IDs, the R-11 exclusion, four folded job types, single-job and single-task assertions. No production freshness gate was weakened. If this still fails, inspect the actual `CardsSent` result, stored category/pairs and capability/band answer before considering any production fix. Do not replace the expected recipients with a count or empty set.
+
+## Changes beyond the fixture
+
+1. **Candidate replacement scoping (draft):** adds generation-numbered, per-trade snapshots, with one request-wide numeric generation sequence and `job_set.<trade>` marker. `job_set_pair.<generation>.<candidate trade>` stores only folded labels. Other declared scopes are captured before the compatibility projection changes. Readers use the latest generation, not a timestamp tie or the newest row for each candidate trade. The existing `job_type.*` turn-time projection remains for T716 compatibility; a finalized scope is returned exactly by `final_pairs`. Initial legacy candidates use the old global snapshot partition. A SQLx unit test covers replacing one scope, replacing the other, then replacing the first at identical timestamps, including removal of a boundary pair. New read queries use runtime SQLx bindings; no new offline cache entry is assumed for them.
+2. **Two-job behavior (partial):** restore the first `trade_check` gate on `tell_also`, while retaining per-trade done/wait dedupe. Real SPLIT and ALSO share `tell_opened_second` when the town is known and the first step has told coverage; SPLIT requires the offered trade to be in the original declared trade readings. This preserves the synthetic TD-INT-54 marker-only branch (no invented candidates). Existing secondary wait handling remains. This is not a proof of all earlier-question precedence or SMS/web parity.
+3. **Singleton probing:** retain `Coverage::NotCovered` and historical uncertainty requirements, explicitly require full routing `Continue`, and require routing `Continue` on each own-trade singleton before calling the same `count` / `pair_coverage` path. The source shows `pair_coverage` checks category opening, active eligibility, town/radius, consent, standing, ticks, license and pauses. Do not substitute raw count SQL or route around an explicit refusal. This is a defensive change, not a passed regression suite.
+4. Preserves the overseer's moved-transaction fix where relevant (the changed query now uses runtime `query_as`) and wrapping test inbox arithmetic. Removes the stray unused duplicate `serde_json::json` import in the test module. The dropped guide hunk is not silently restored against an unknown shared-file base.
+
+## Remaining blockers — do not accept or merge
+
+- Run the pool case against PostgreSQL first. The diagnosed clock discrepancy is real in the supplied source; the proposed fix has not been executed.
+- Scope generation strategy is a draft decision, not a prior plan ruling. Confirm question/choice constraints, request-lock serialization for every writer, privacy purge coverage, initial boundary-pair ownership for two declared trades, and raw T716 compatibility. The unit test is not a substitute for actual two-job ingress and card sends. Initial legacy cross-trade attribution and equal-clock transitions of wait/done markers have not been proven. If policy requires that the raw `job_type.*` rows alone remain canonical, obtain a ruling before retaining the shadow markers.
+- Finish D-6325's real two-job precedence tests: both ordering directions; ALSO/TAMBIEN before/after ZIP; actual split-first with no premature `job_unsure`; clarify later job only when no earlier question is open; SMS and web transport. The current split branch change and secondary handler need end-to-end verification, including SAFE and repeated prompts. Do not edit the unowned TD-INT-54 tests to force a pass.
+- **Real picture-no-advance test is not delivered.** Use the signed Twilio inbound + fake media storage + `run_picture_text_at` pattern in `tests/integration/tests/intake_order_photos.rs` (read-only). Put the regression in the owned test file: set up the actual partial HVAC wait, snapshot job links and candidate/fit/wait state, send a real MMS with a job-type caption and a separate SAFE-hold case, run the storage task, assert expected photo storage or hold and unchanged clarification state/links/notice count; then a usable text clarification must advance exactly once. Do not treat a direct call to `clarify` as a picture-ingress test. No demonstrated ownership plan gap is claimed.
+- Verify dedupe on wait -> ordinary INT-017, OPS-041 number selection across two jobs, chronological confidence marker semantics, explicit refusal and negative singleton eligibility controls, and recipient consistency after each replacement. The source review is not proof that all these cases pass.
+- Run rustfmt; verify all touched functions under 50 lines (especially `tell` and the prior `fit_turn` path); size budget based on corrected ahead-written test lines, not raw new-file diff. Function-length/budget constraints are **not certified**. No copy or native Spanish review, SQLx prepare, shared architecture/decisions/guide update, smoke or prehandin performed. Do not document the feature as complete.
+
+## Actual verification here
+
+- `git apply --stat` and `git apply --numstat`: patch is syntactically parseable.
+- Compared every overlapping old hunk line against the supplied as-run patch: zero mismatches. Additional context came from read-only pinned T874 excerpts; the exact post-stack intervening lines are not locally available.
+- Constructed sparse stand-in source files using the patch's old hunk lines (unavailable gaps filled with placeholders). `git apply --check` and application succeeded there. This checks format/hunk placement only; it is **not** proof of application against the real checkout or compilation.
+- No Rust build, integration test, database query, formatter, clippy or full-stack apply executed here. The new same-time test is unrun.
+
+## Worker verification order
+
+1. On the exact base stack, run `git apply --check T723.patch.txt`, apply, then `cargo fmt --all`. Check actual hunk application and inspect generation/storage design before merging. Use `cargo test -p askhava-integration --test intake_order_job_unsure pool_catalog -- --nocapture` first; expected exact two recipients unchanged.
+2. `cargo test -p askhava-intake scoped_replacements_at_same_time -- --nocapture` (confirm package name against the workspace), then full intake crate and `cargo test -p askhava-integration --test intake_order_job_unsure`.
+3. Run unchanged `intake_order_trade_questions`, `intake_order_two_jobs`, `intake_order_two_jobs_rules`, `intake_order_flow`, `intake_order_photos`, `web_dispatch_zip`, all actual ingress tests, and `askhava-quotes` update-text tests. Add the outstanding regressions above first.
+4. `python3 scripts/check_copy.py`, `python3 scripts/check_ai_smell.py`, native review, WORD-028, `cargo sqlx prepare --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `bash scripts/smoke.sh`, `bash scripts/prehandin.sh`, `bash scripts/prehandin.sh --ally`.
+
+**Do not infer 9/9, TD-INT-57 acceptance, or readiness to hand in from this draft.**

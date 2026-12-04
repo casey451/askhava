@@ -33,14 +33,17 @@
 //! or Payment pending ends the pick through `connect::end_pending` and answers [`Settled::Left`].
 
 use askhava_adapters::api::MaskedPool;
-use askhava_calls::api::{Connected, assign_number, job_line, pick_has_line};
+use askhava_calls::api::{
+    Connected, assign_number, hold_line_assignments, job_line, pick_has_line,
+};
 use askhava_core::api::{Claimed, HandlerError, NewTask, enqueue};
+use askhava_jobs::api::lock_for_quote_change;
 use askhava_ops::api::{Actor, AuditEntry, Change, audit};
 use askhava_payments::api::Releasable;
 use jiff::Timestamp;
 use serde_json::json;
 use sqlx::types::Uuid;
-use sqlx::{PgConnection, PgPool};
+use sqlx::{Connection, PgConnection, PgPool};
 
 use crate::aftermath::{LossSettings, lost_notices};
 use crate::connect::{PendingEnd, connect_on_settle, end_pending};
@@ -91,6 +94,20 @@ pub enum Settled {
 /// [`PicksError::Database`], [`PicksError::Audit`], [`PicksError::Job`] or
 /// [`PicksError::MovedOn`]; nothing is moved then.
 pub async fn settle(tx: &mut PgConnection, cleared: &Releasable) -> Result<Settled, PicksError> {
+    settle_at(tx, cleared, Timestamp::now()).await
+}
+
+/// [`settle`] at `at` (PICK-022, D-5836): the job's Connected instant, a `payment_failed` end and
+/// the accepted-quote task's `run_at` all read `at`, the release instant the caller's clock gave,
+/// so a test-control advance reaches day 3's check-in through Connected's `status_at`.
+///
+/// # Errors
+/// As [`settle`].
+pub async fn settle_at(
+    tx: &mut PgConnection,
+    cleared: &Releasable,
+    at: Timestamp,
+) -> Result<Settled, PicksError> {
     let (pick, want) = (cleared.pick(), release_status(cleared.basis()));
     let row = sqlx::query!(
         r#"SELECT job_id, business_id, status, ended_at IS NOT NULL AS "ended!", tier_index
@@ -111,8 +128,8 @@ pub async fn settle(tx: &mut PgConnection, cleared: &Releasable) -> Result<Settl
         SettleStep::Was => return Ok(Settled::Was(row.job_id)),
         SettleStep::Leave => return Ok(Settled::Left),
     }
-    if !connect_on_settle(tx, row.job_id, Timestamp::now()).await? {
-        let by = (Actor::System, Timestamp::now());
+    if !connect_on_settle(tx, row.job_id, at).await? {
+        let by = (Actor::System, at);
         end_pending(tx, (pick, row.job_id), PendingEnd::PaymentFailed, by).await?;
         return Ok(Settled::Left);
     }
@@ -133,7 +150,7 @@ pub async fn settle(tx: &mut PgConnection, cleared: &Releasable) -> Result<Settl
     };
     audit(tx, &entry).await.map_err(|_| PicksError::Audit)?;
     let parties = (row.job_id, row.business_id);
-    after_move(tx, pick, parties, row.tier_index).await?;
+    after_move(tx, pick, (parties, at), row.tier_index).await?;
     Ok(Settled::Moved(row.job_id))
 }
 
@@ -143,10 +160,10 @@ pub async fn settle(tx: &mut PgConnection, cleared: &Releasable) -> Result<Settl
 async fn after_move(
     tx: &mut PgConnection,
     pick: Uuid,
-    (job, business): (Uuid, Uuid),
+    ((job, business), at): ((Uuid, Uuid), Timestamp),
     tier: Option<i16>,
 ) -> Result<(), PicksError> {
-    queue_accepted_quote(tx, pick, (job, business)).await?;
+    queue_accepted_quote(tx, pick, (job, business), at).await?;
     let tier = tier.map(usize::try_from).and_then(Result::ok);
     lost_notices(tx, pick, tier, LossSettings::default())
         .await
@@ -154,14 +171,15 @@ async fn after_move(
 }
 
 /// PICK-042, D-3074: queues the accepted-quote email's task for `pick` of `job` and `business` in
-/// the settle's transaction, IDs only (PRIV-002), once per pick.
+/// the settle's transaction, IDs only (PRIV-002), once per pick, due at `at`.
 async fn queue_accepted_quote(
     tx: &mut PgConnection,
     pick: Uuid,
     (job, business): (Uuid, Uuid),
+    at: Timestamp,
 ) -> Result<(), PicksError> {
     let payload = json!({"pick": pick, "job": job, "business": business});
-    let mut task = NewTask::new(ACCEPTED_QUOTE_KIND, payload, Timestamp::now());
+    let mut task = NewTask::new(ACCEPTED_QUOTE_KIND, payload, at);
     task.dedupe_key = Some(format!("{ACCEPTED_QUOTE_KIND}.{pick}"));
     enqueue(tx, &task)
         .await
@@ -239,14 +257,17 @@ pub async fn retry_line(
         return Ok(());
     };
     let own = (bound.job_id, bound.business_id, bound.contact_id);
-    if job_ended(&mut conn, bound.job_id).await?
-        || pick_has_line(&mut conn, own, bound.released_at.to_jiff())
+    let mut tx = conn.begin().await.map_err(|_| RETRY_FAILED)?;
+    let ended = line_job_final(&mut tx, bound.job_id).await;
+    if ended.map_err(|_| RETRY_FAILED)?
+        || pick_has_line(&mut tx, own, bound.released_at.to_jiff())
             .await
             .map_err(|_| RETRY_FAILED)?
     {
         return Ok(());
     }
-    open_own_line(&mut conn, &masked, own, at).await
+    open_own_line(&mut tx, &masked, own, at).await?;
+    tx.commit().await.map_err(|_| RETRY_FAILED)
 }
 
 /// CALL-001, CALL-009, D-4349: opens the line of a pick that has none of its own, for the
@@ -278,13 +299,24 @@ async fn open_own_line(
     Ok(())
 }
 
-/// CALL-009, CALL-010, D-4338: whether job `job` reached a final status (cancelled, closed, done,
-/// closed early or not covered), so a late line retry opens nothing after the close ran.
-async fn job_ended(conn: &mut PgConnection, job: Uuid) -> Result<bool, HandlerError> {
-    askhava_jobs::api::current(conn, job)
+/// CALL-009, CALL-010, D-4338, D-6194 V06 (T925): in the caller's transaction, takes `calls`'
+/// line-assignment lock, then job `job`'s row lock (`jobs::api::lock_for_quote_change`), and
+/// answers whether the job is final (cancelled, closed, done, closed early or not covered). Both
+/// locks hold to the transaction's end, so a line the caller then opens in it with
+/// `assign_number` never follows a cancel or close that committed first, and a cancel or close
+/// waiting on the job's lock runs after the line is stored and closes it. Lock order: the
+/// line-assignment lock, then the job; the release claim takes pick, payment, job and never it.
+///
+/// # Errors
+/// [`PicksError::Database`] or [`PicksError::Job`].
+pub(crate) async fn line_job_final(tx: &mut PgConnection, job: Uuid) -> Result<bool, PicksError> {
+    hold_line_assignments(tx)
         .await
-        .map(|row| row.status.is_final())
-        .map_err(|_| RETRY_FAILED)
+        .map_err(|_| PicksError::Database)?;
+    lock_for_quote_change(tx, job)
+        .await
+        .map(|status| status.is_final())
+        .map_err(|_| PicksError::Job)
 }
 
 #[cfg(test)]

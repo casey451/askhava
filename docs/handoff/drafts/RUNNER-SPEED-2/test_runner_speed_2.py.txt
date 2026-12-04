@@ -1,0 +1,98 @@
+"""RUNNER-SPEED: no external Git, Cargo, database or API calls."""
+from __future__ import annotations
+
+import time
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+import yaml
+
+from runner import github_env as ge
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.mark.parametrize("present", [True, False])
+def test_warm_path_matches_smoke_pg16_prepend(monkeypatch, present):
+    monkeypatch.setenv("PATH", "/fake/gitleaks:/usr/lib/postgresql/16/bin:/usr/bin")
+    monkeypatch.setenv("SQLX_OFFLINE", "false")
+    monkeypatch.setenv("RUNNER_PUSH_TOKEN", "never-forward")
+    monkeypatch.setenv(ge.SPEED_PLAN_HALF_WARM, "1")
+    monkeypatch.setattr(Path, "is_dir", lambda self: present)
+    warm = ge._warm_env()
+    smoke = ge._smoke_env()
+    assert warm["PATH"] == ("/usr/lib/postgresql/16/bin:" if present else "") + smoke["PATH"]
+    assert warm["SQLX_OFFLINE"] == "true"
+    assert warm["CARGO_TARGET_DIR"] == smoke["CARGO_TARGET_DIR"]
+    assert warm["CARGO_INCREMENTAL"] == smoke["CARGO_INCREMENTAL"] == "0"
+    assert "RUNNER_PUSH_TOKEN" not in warm
+    assert ge.SPEED_PLAN_HALF_WARM not in warm and ge.SPEED_PLAN_HALF_WARM not in smoke
+
+
+def test_fingerprint_trace_only_opt_in(monkeypatch):
+    monkeypatch.setenv("CARGO_LOG", "warn")
+    monkeypatch.delenv(ge.SPEED_FINGERPRINTS, raising=False)
+    assert ge._smoke_env()["CARGO_LOG"] == "warn"
+    monkeypatch.setenv(ge.SPEED_FINGERPRINTS, "1")
+    assert ge._smoke_env()["CARGO_LOG"] == ge._warm_env()["CARGO_LOG"] == "cargo::core::compiler::fingerprint=info"
+
+
+@pytest.mark.parametrize("enabled,proof,expected", [(False, True, False), (True, True, True), (True, False, False), (True, "error", False)])
+def test_warm_half_requires_opt_in_and_existing_proof(monkeypatch, enabled, proof, expected):
+    monkeypatch.setenv(ge.SPEED_PLAN_HALF_WARM, "1" if enabled else "0")
+    calls = []
+    def probe(head):
+        calls.append(head)
+        if proof == "error":
+            raise RuntimeError("unreadable proof")
+        return ("b" * 40, "stamp", ["kit/tasks.json"]) if proof else None
+    env = SimpleNamespace(_step_plan_half=probe, log=[])
+    assert ge.GitHubEnv._speed_warm_plan_half(env, "a" * 40) is expected
+    assert calls == (["a" * 40] if enabled else [])
+
+
+def test_plan_half_warms_exact_test_targets(tmp_path):
+    assert ge.warm_commands(tmp_path, plan_half=True) == []
+    (tmp_path / "Cargo.toml").touch()
+    (tmp_path / "rust-toolchain.toml").write_text('[toolchain]\nchannel = "1.99.0"\n')
+    full = ge.warm_commands(tmp_path)
+    half = ge.warm_commands(tmp_path, plan_half=True)
+    assert full[1:] == [list(cmd) for cmd in ge.WARM_COMMANDS]
+    assert half[0] == full[0]
+    assert half[1:] == [["cargo", "test", "--workspace", "--locked", "--test", "route_wiring", "--test", "architecture_migrations", "--no-run"]]
+    smoke = (ROOT / "scripts/smoke.sh").read_text()
+    assert " ".join(half[1][:-1]) in smoke
+    assert 'cargo clippy --workspace --all-targets --locked' in smoke
+
+
+def test_warm_build_uses_selected_commands_and_keeps_save_threshold(tmp_path, monkeypatch):
+    (tmp_path / "Cargo.toml").touch()
+    calls = []
+    env = SimpleNamespace(warm_run=lambda cmd, tree, left: calls.append(cmd) or 0, log=[])
+    monkeypatch.setattr(ge, "WARM_SAVE_SECONDS", 0)
+    done, built = ge.GitHubEnv._warm_build(env, tmp_path, time.monotonic() + 30, plan_half=True)
+    assert calls == [list(ge.PLAN_HALF_WARM_COMMAND)]
+    assert done == "test exit 0" and built
+    assert any("RUNNER-SPEED: warm cargo test:" in row for row in env.log)
+
+
+def test_workflow_cache_labels_and_existing_gates():
+    steps = yaml.safe_load((ROOT / '.github/workflows/backup-runner.yml').read_text())['jobs']['backup']['steps']
+    by_id = {s['id']: s for s in steps if 'id' in s}
+    by_name = {s.get('name'): s for s in steps}
+    checkout = next(s for s in steps if s.get('uses', '').startswith('actions/checkout@'))
+    assert checkout['with'] == {'ref': 'main', 'fetch-depth': 0, 'persist-credentials': False}
+    for name in ('rust-cache', 'smoke-cache'):
+        assert '${{ steps.cache-input.outputs.sha }}' in by_id[name]['with']['key']
+    assert by_id['smoke-cache']['with']['key'].endswith('${{ github.run_id }}-${{ github.run_attempt }}')
+    assert len(by_id['smoke-cache']['with']['restore-keys'].splitlines()) == 3
+    assert steps.index(by_name['Free the runner disk (D-4071)']) < steps.index(by_id['cache-input']) < steps.index(by_id['rust-cache'])
+    save = by_name['Smoke build cache, save (D-1911)']
+    for gate in ("github.ref == 'refs/heads/main'", "hashFiles('target/smoke-ran') != ''", "steps.smoke-bound.outputs.save == 'yes'", "steps.bg-smoke.outputs.stopped != 'stopped'", "steps.smoke-drop.outputs.save != 'no'"):
+        assert gate in save['if']
+    warm = by_name['Warm the smoke build before the session (D-2007)']
+    pre = by_name['Run the start-routine smoke before the session (D-2028)']
+    assert warm['run'] == 'python3 -m runner --warm-smoke'
+    assert pre['run'] == 'python3 -m runner --pre-smoke'
+    assert ge.SPEED_PLAN_HALF_WARM in warm['env'] and ge.SPEED_PLAN_HALF_WARM not in pre['env']

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\" FROM intake.intake_answer WHERE conversation_id = $1\n           AND question_id = 'emergency_choice' AND choice = 'regular'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "64703e56d0eddd12dbca577f0a771ed0dd86850d51b314254f3496a7ad1d0548"
+}

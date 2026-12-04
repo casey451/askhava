@@ -1,0 +1,5 @@
+TESTS-1 run on main 9adeeef6 with local PostgreSQL 16 (--test-threads=2; throwaway worktree). The overseer fixed 5 sqlx-0.9 compile errors in the two integration files (static SQL only: &'static str count helpers; config tables read by static trigger functions instead of format!-built SQL); no assertion changed.
+T912 age_stop_school.rs: 151 passed, 128 failed (the new school and grade forms T912 builds).
+T899 conversation.rs: 17 passed, 1 failed (td_int_20_an_under_18_sender_gets_one_reply_and_the_request_closes: second call None, T899 makes it Some(Under18)).
+T899 under_13_purge_sender.rs: 10 passed, 11 failed (assertion failures: closed-request stops, sender-wide purge, repeat after close, help-with-age, one outbox row).
+T906 age_stop_races.rs: 2 passed, 12 failed (assertion failures on retries, alerts, re-read; td_int_65_a_job_on_another_request_turned_paid_is_left reports "no observed wait": the harness saw no lock, check whether that is the defect or the checkpoint).

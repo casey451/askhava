@@ -1,0 +1,541 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index ca51044a2..062731d9f 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -406,6 +406,7 @@ dependencies = [
+  "thiserror 2.0.21",
+  "tokio",
+  "tracing",
++ "tracing-subscriber",
+ ]
+ 
+ [[package]]
+diff --git a/app/adapters/CLAUDE.md b/app/adapters/CLAUDE.md
+index 38cead505..6bc476df1 100644
+--- a/app/adapters/CLAUDE.md
++++ b/app/adapters/CLAUDE.md
+@@ -4,6 +4,7 @@
+ The layer-1 crate that talks to outside vendors. Each vendor has one trait and one HTTP client whose base URL comes from settings, so the stand-in server (`stand_ins/server.py`), the vendor's sandbox and the live API differ only by configuration (`docs/architecture.md` section 7, D-453, D-703). T016 built Twilio texting, voice and Verify;
+ 
+ ## Never break
++- AI endpoint settings fence API mode to test/live and the exact Claude host; live without its key is explicitly off, not a startup error (`tests/ai_endpoint.rs`, TD-AI-23).
+ - No adapter has a separate fake code path; the stand-in is reached over HTTP like the vendor (D-453): `tests/adapter_config.rs::texting_client_talks_to_the_stand_in_over_http`.
+ - The voice adapter never buys, provisions or releases a number: `tests/adapter_config.rs::voice_adapter_has_no_buy_number_method`.
+ - Every outside action takes a derived key with no personal data: `every_outside_action_takes_an_idempotency_key`, `idempotency_key_is_derived_from_what_it_identifies`.
+@@ -17,7 +18,7 @@ The layer-1 crate that talks to outside vendors. Each vendor has one trait and o
+ - No module sees a webhook body before `verify_webhook` passed; `VerifiedWebhook` has private fields and a `Debug` without the body: `tests/security/tests/webhook_forgery.rs`, `replay.rs` (D-820).
+ - Every HTTP client is built with `no_proxy()`: `tests/ssrf_guard.rs::fetch_and_vendor_clients_ignore_proxy_settings` (D-727).
+ - `adapters` depends only on `core` and the HTTP and crypto crates (`kit/layers.json`). Because it may not depend on any domain crate, its traits take and return `serde_json::Value` (or plain IDs and amounts) where a domain type would fit; the calling crate owns the typed shape.
+-- Only the `ai` crate names `AiAdapter` or `StandInAi`; every other crate goes through `ai`, which scrubs input and validates output (AI-009). The layer rules cannot express this yet, so it is a review rule here.
++- Only the `ai` crate names `AiAdapter`, `ClaudeAi` or `StandInAi`; server composition selects the endpoint in T299; every other crate goes through `ai`, which scrubs input and validates output (AI-009). The layer rules cannot express this yet, so it is a review rule here.
+ 
+ ## Detail
+ Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/adapters/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/adapters/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
+diff --git a/app/adapters/Cargo.toml b/app/adapters/Cargo.toml
+index cbe6a16f1..b277303b0 100644
+--- a/app/adapters/Cargo.toml
++++ b/app/adapters/Cargo.toml
+@@ -22,5 +22,8 @@ thiserror = { workspace = true }
+ tokio = { workspace = true }
+ tracing = { workspace = true }
+ 
++[dev-dependencies]
++tracing-subscriber = { workspace = true }
++
+ [lints]
+ workspace = true
+diff --git a/app/adapters/NOTES.md b/app/adapters/NOTES.md
+index 5c52a22de..bf55756eb 100644
+--- a/app/adapters/NOTES.md
++++ b/app/adapters/NOTES.md
+@@ -94,3 +94,4 @@
+ - [INT-044 SEC-041] (task 915) D-6232: `TwilioSms::fetch_stand_in_media` is `None` outside stand-in mode; in stand-in mode `Some`: `AddressRefused` unless `base::stand_in_fetch_gate` (`TEST_CONTROL_COMPILED`, Dev/Ci from `TwilioConfig::environment`, base exactly `http://127.0.0.1[:port]/twilio`), `BadUrl` unless `sms::canonical_media_sids` (exact canonical URL, hex SIDs), else `TwilioHttp::get_media` (configured root, Basic auth, `read_capped`, 10 MiB, 20 s).
+ - [INT-044 SEC-041] (tests) (task 915) `base::tests` gate matrix; `sms::tests` exact parser, selector refusals with zero requests, configured-root read with auth, and status/redirect/cap/timeout refusals; run both default and `--features askhava-core/test-control`.
+ - [FEE-011 FEE-014] (task 929) D-6265: `StripePayments::fetch_card_read` answers `CardRead` (`CardFacts` plus Stripe's `card.fingerprint` as a `SecretString`, blank or missing is `None`); `fetch_card_facts` is that read's facts. Test: `payments::tests::td_fee_08_the_card_read_keeps_the_fingerprint_secret`.
++- [AI-001 AI-009 SEC-001 SEC-002 SEC-032] (task 298) `AiEndpointConfig` checks environment, endpoint and key; `AiEndpoint` is a checked client or live AI-off with missing-key name. `ClaudeAi` sends a sensitive header through VendorHttp only to the Messages API; TD-AI-23 inspects offline.
+diff --git a/app/adapters/src/ai.rs b/app/adapters/src/ai.rs
+index ac8662e3c..3d1595b5f 100644
+--- a/app/adapters/src/ai.rs
++++ b/app/adapters/src/ai.rs
+@@ -1,17 +1,17 @@
+ //! The AI adapter: the Claude Messages API shape behind one trait, reachable
+ //! during the build only at the deterministic stand-in (AI-009, SEC-018).
+ //!
+-//! [`StandInAi`] is the only client: it accepts only an `http` base URL on a
+-//! loopback IP literal and sends the fixed non-key `stand-in`, so no real AI
+-//! key can be used before the Phase 2 Railway test project (AI-009); that
+-//! phase's task adds the real client. The request body is built by `ai` from `ScrubbedText` (AI-004) and
+-//! passed through unchanged; this crate never sees homeowner text otherwise.
++//! Stand-in and real clients share the Messages API shape; endpoint settings fence the host,
++//! environment and credential (AI-001, AI-009, SEC-001, SEC-002, SEC-032). The request body
++//! is built by `ai` from `ScrubbedText` (AI-004) and passed through unchanged.
+ 
+ use std::future::Future;
++use std::net::{IpAddr, SocketAddr};
+ use std::sync::Arc;
+ 
+-use reqwest::Method;
+-use secrecy::SecretString;
++use askhava_core::api::{Environment, Settings, SettingsError};
++use reqwest::{Method, header::HeaderValue};
++use secrecy::{ExposeSecret, SecretString};
+ 
+ use crate::base::{AdapterError, Auth, IdempotencyKey, VendorHttp};
+ 
+@@ -74,3 +74,212 @@ impl AiAdapter for StandInAi {
+         self.http.json(call).await
+     }
+ }
++
++pub(crate) const MODE: &str = "ASKHAVA_ADAPTER_MODE_AI";
++pub(crate) const BASE: &str = "ASKHAVA_AI_BASE_URL";
++pub(crate) const API_KEY: &str = "ASKHAVA_AI_API_KEY";
++const STAND_IN_BASE: &str = "http://127.0.0.1:4010/anthropic";
++const API_BASE: &str = "https://api.anthropic.com";
++
++/// The selected destination class (AI-009, SEC-002, SEC-032).
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum AiMode {
++    /// The local deterministic stand-in.
++    StandIn,
++    /// The real Messages API, only in test or live.
++    Api,
++}
++
++/// Validated AI endpoint settings; the credential is never formatted (SEC-001).
++#[derive(Debug)]
++pub struct AiEndpointConfig {
++    mode: AiMode,
++    base: String,
++    key: Option<SecretString>,
++}
++
++impl AiEndpointConfig {
++    /// Reads the same pairs as `Settings::from_pairs` (AI-001, AI-009, SEC-002, SEC-032).
++    ///
++    /// # Errors
++    ///
++    /// Refused mode, base or key; names the setting only. Missing live key allows AI-off (D-2065).
++    pub fn from_settings<I>(settings: &Settings, pairs: I) -> Result<Self, SettingsError>
++    where
++        I: IntoIterator<Item = (String, String)>,
++    {
++        let (mut mode, mut base, mut key) = (None, None, None);
++        for (name, value) in pairs {
++            if value.trim().is_empty() {
++                continue;
++            }
++            match name.as_str() {
++                MODE => mode = Some(value),
++                BASE => base = Some(value),
++                API_KEY => key = Some(SecretString::from(value)),
++                _ => {}
++            }
++        }
++        let environment = settings.environment();
++        let mode = ai_mode(environment, mode.as_deref().map(str::trim))?;
++        let base = checked_base(mode, base.as_deref().map(str::trim))?;
++        check_key(environment, mode, key.as_ref())?;
++        Ok(Self { mode, base, key })
++    }
++
++    /// The validated mode (AI-009).
++    #[must_use]
++    pub fn mode(&self) -> AiMode {
++        self.mode
++    }
++
++    /// The validated base URL (AI-001, SEC-032).
++    #[must_use]
++    pub fn base_url(&self) -> &str {
++        &self.base
++    }
++
++    /// Builds a client or explicitly reports the missing live key (D-2065).
++    ///
++    /// # Errors
++    /// If the HTTP client cannot be built, names the base setting only.
++    pub fn endpoint(&self) -> Result<AiEndpoint, SettingsError> {
++        let client = match (self.mode, self.key.as_ref()) {
++            (AiMode::StandIn, _) => StandInAi::new(&self.base).map(AiEndpoint::StandIn),
++            (AiMode::Api, Some(key)) => ClaudeAi::new(key.clone()).map(AiEndpoint::Api),
++            (AiMode::Api, None) => return Ok(AiEndpoint::Off(API_KEY)),
++        };
++        client.map_err(|_| SettingsError::Invalid(BASE))
++    }
++}
++
++/// AI-009, SEC-002, SEC-032: API only in test/live, stand-in never in live.
++fn ai_mode(environment: Environment, raw: Option<&str>) -> Result<AiMode, SettingsError> {
++    let mode = match raw {
++        None if environment == Environment::Live => AiMode::Api,
++        None | Some("stand_in") => AiMode::StandIn,
++        Some("api") => AiMode::Api,
++        _ => return Err(SettingsError::Invalid(MODE)),
++    };
++    match (environment, mode) {
++        (Environment::Live, AiMode::StandIn) => Err(SettingsError::StandInInLive(MODE)),
++        (Environment::Dev | Environment::Ci, AiMode::Api) => Err(SettingsError::Invalid(MODE)),
++        _ => Ok(mode),
++    }
++}
++
++/// AI-001, SEC-032: do not permit URL normalization to hide extra path, userinfo or query.
++fn checked_base(mode: AiMode, raw: Option<&str>) -> Result<String, SettingsError> {
++    match mode {
++        AiMode::Api => match raw.unwrap_or(API_BASE) {
++            API_BASE
++            | "https://api.anthropic.com/"
++            | "https://api.anthropic.com:443"
++            | "https://api.anthropic.com:443/" => Ok(API_BASE.to_owned()),
++            _ => Err(SettingsError::Invalid(BASE)),
++        },
++        AiMode::StandIn => {
++            let base = raw.unwrap_or(STAND_IN_BASE);
++            if loopback_base(base) {
++                Ok(base.trim_end_matches('/').to_owned())
++            } else {
++                Err(SettingsError::Invalid(BASE))
++            }
++        }
++    }
++}
++
++/// AI-009: an HTTP loopback IP literal, not a DNS name or a shortened numeric spelling.
++fn loopback_base(base: &str) -> bool {
++    let Some(rest) = base.strip_prefix("http://") else {
++        return false;
++    };
++    let authority = rest.split('/').next().unwrap_or_default();
++    let ip = authority
++        .parse::<SocketAddr>()
++        .map(|addr| addr.ip())
++        .or_else(|_| authority.trim_matches(['[', ']']).parse::<IpAddr>());
++    ip.is_ok_and(|ip| ip.is_loopback())
++        && reqwest::Url::parse(base).is_ok_and(|url| {
++            url.query().is_none() && url.fragment().is_none() && url.host_str().is_some()
++        })
++}
++
++/// SEC-001, SEC-002: never send a real credential to a stand-in; only live may omit it.
++fn check_key(
++    environment: Environment,
++    mode: AiMode,
++    key: Option<&SecretString>,
++) -> Result<(), SettingsError> {
++    match (mode, key) {
++        (AiMode::StandIn, Some(_)) => Err(SettingsError::Invalid(API_KEY)),
++        (AiMode::Api, None) if environment != Environment::Live => {
++            Err(SettingsError::Missing(API_KEY))
++        }
++        (AiMode::Api, Some(key)) => sensitive_header(key)
++            .map(|_| ())
++            .map_err(|_| SettingsError::Invalid(API_KEY)),
++        _ => Ok(()),
++    }
++}
++
++/// Either checked HTTP client or a missing live key (AI-001, AI-009, D-2065).
++#[derive(Debug)]
++pub enum AiEndpoint {
++    /// The deterministic stand-in over HTTP.
++    StandIn(StandInAi),
++    /// The real Messages API over HTTPS.
++    Api(ClaudeAi),
++    /// The live key is missing; no HTTP client exists.
++    Off(&'static str),
++}
++
++/// The real Claude client; constructed only through validated endpoint settings (AI-001, SEC-001).
++#[derive(Debug, Clone)]
++pub struct ClaudeAi {
++    http: VendorHttp,
++    key: SecretString,
++}
++
++impl ClaudeAi {
++    /// AI-001: construction fixes the destination, regardless of the caller.
++    pub(crate) fn new(key: SecretString) -> Result<Self, AdapterError> {
++        let http = VendorHttp::new(API_BASE, Auth::None)?;
++        Ok(Self { http, key })
++    }
++
++    /// AI-001, SEC-001, SEC-018: the sole request path, with a sensitive header for redaction.
++    pub(crate) fn message_request(
++        &self,
++        idempotency: &IdempotencyKey,
++        request: &serde_json::Value,
++    ) -> Result<reqwest::RequestBuilder, AdapterError> {
++        let call = self
++            .http
++            .request(Method::POST, &["v1", "messages"], Some(idempotency));
++        Ok(call
++            .header("x-api-key", sensitive_header(&self.key)?)
++            .header("anthropic-version", API_VERSION)
++            .json(request))
++    }
++}
++
++/// SEC-001: never include the credential in a header's Debug or an error.
++fn sensitive_header(key: &SecretString) -> Result<HeaderValue, AdapterError> {
++    let mut header =
++        HeaderValue::from_str(key.expose_secret()).map_err(|_| AdapterError::BadConfig)?;
++    header.set_sensitive(true);
++    Ok(header)
++}
++
++impl AiAdapter for ClaudeAi {
++    async fn create_message(
++        &self,
++        idempotency: &IdempotencyKey,
++        request: &serde_json::Value,
++    ) -> Result<serde_json::Value, AdapterError> {
++        self.http
++            .json(self.message_request(idempotency, request)?)
++            .await
++    }
++}
+diff --git a/app/adapters/src/api.rs b/app/adapters/src/api.rs
+index 73696a0ac..07220fa9b 100644
+--- a/app/adapters/src/api.rs
++++ b/app/adapters/src/api.rs
+@@ -8,7 +8,7 @@
+ //! signature and Stripe source-address checks (SEC-016, SEC-039, SEC-049); the Stripe card
+ //! detach a leaving business's saved cards go through (BIZ-051, T734).
+ 
+-pub use crate::ai::{AiAdapter, StandInAi};
++pub use crate::ai::{AiAdapter, AiEndpoint, AiEndpointConfig, AiMode, ClaudeAi, StandInAi};
+ pub use crate::base::{
+     AdapterError, FetchError, FetchPolicy, IdempotencyKey, MAX_REDIRECTS, TWILIO_MEDIA_HOSTS,
+     fetch_untrusted, is_public_address, twilio_clients,
+diff --git a/app/adapters/src/tests/ai_endpoint.rs b/app/adapters/src/tests/ai_endpoint.rs
+new file mode 100644
+index 000000000..bc51278bf
+--- /dev/null
++++ b/app/adapters/src/tests/ai_endpoint.rs
+@@ -0,0 +1,186 @@
++//! TD-AI-23: AI endpoint selection, destination and credential redaction.
++
++use std::io::{self, Write};
++use std::sync::{Arc, Mutex};
++
++use askhava_core::api::{Settings, SettingsError};
++use secrecy::SecretString;
++use serde_json::json;
++
++use crate::ai::{API_KEY, BASE, MODE};
++use crate::api::{
++    AdapterError, AiAdapter, AiEndpoint, AiEndpointConfig, AiMode, ClaudeAi, IdempotencyKey,
++};
++
++const SENTINEL: &str = "fixture-ai-credential-sentinel";
++
++fn config(env: &str, extra: &[(&str, &str)]) -> Result<AiEndpointConfig, SettingsError> {
++    let mut pairs = vec![
++        ("ASKHAVA_APP_ENV", env),
++        (
++            "ASKHAVA_DATABASE_URL",
++            "postgres://fake@db.example.com/fake",
++        ),
++        (
++            "ASKHAVA_ALLOW_LIST_TEST",
++            "twilio:ACtestfake,stripe:acct_testfake,resend:testfake.example.com,bucket:testfake",
++        ),
++        (
++            "ASKHAVA_ALLOW_LIST_LIVE",
++            "twilio:AClivefake,stripe:acct_livefake,resend:livefake.example.com,bucket:livefake",
++        ),
++    ];
++    if env == "live" {
++        pairs.extend([
++            ("ASKHAVA_TWILIO_ACCOUNT_SID", "AClivefake"),
++            ("ASKHAVA_STRIPE_ACCOUNT_ID", "acct_livefake"),
++            ("ASKHAVA_RESEND_DOMAIN", "livefake.example.com"),
++            ("ASKHAVA_STORAGE_BUCKET", "livefake"),
++        ]);
++    }
++    pairs.extend_from_slice(extra);
++    let pairs: Vec<_> = pairs
++        .into_iter()
++        .map(|(k, v)| (k.to_owned(), v.to_owned()))
++        .collect();
++    let settings = Settings::from_pairs(pairs.clone())?;
++    AiEndpointConfig::from_settings(&settings, pairs)
++}
++
++fn refused(env: &str, extra: &[(&str, &str)], key: &str) {
++    let error = config(env, extra).unwrap_err();
++    assert!(error.to_string().contains(key));
++    assert!(!error.to_string().contains(SENTINEL));
++}
++
++/// TD-AI-23 (AI-009, SEC-002, SEC-032): defaults, missing-key launch and mode fences.
++#[test]
++fn defaults_and_mode_fences() {
++    for env in ["dev", "ci", "test"] {
++        let cfg = config(env, &[]).unwrap();
++        assert_eq!(cfg.mode(), AiMode::StandIn);
++        assert_eq!(cfg.base_url(), "http://127.0.0.1:4010/anthropic");
++        assert!(matches!(cfg.endpoint().unwrap(), AiEndpoint::StandIn(_)));
++        refused(env, &[(API_KEY, SENTINEL)], API_KEY);
++    }
++    let cfg = config("live", &[]).unwrap();
++    assert_eq!(cfg.mode(), AiMode::Api);
++    assert_eq!(cfg.base_url(), "https://api.anthropic.com");
++    assert!(matches!(cfg.endpoint().unwrap(), AiEndpoint::Off(API_KEY)));
++    refused("test", &[(MODE, "api")], API_KEY);
++    refused("live", &[(MODE, "stand_in")], MODE);
++    for env in ["dev", "ci"] {
++        refused(env, &[(MODE, "api"), (API_KEY, SENTINEL)], MODE);
++    }
++    refused("test", &[(MODE, "other")], MODE);
++}
++
++/// TD-AI-23 (AI-001, AI-009, SEC-032): only the configured destination class passes.
++#[test]
++fn destinations_are_fenced() {
++    for base in [
++        "http://127.0.0.1:4099/anthropic",
++        "http://[::1]:4010/anthropic",
++    ] {
++        assert!(config("dev", &[(BASE, base)]).unwrap().endpoint().is_ok());
++    }
++    for base in [
++        "http://localhost:4010/anthropic",
++        "https://127.0.0.1:4010/anthropic",
++        "http://10.0.0.5/anthropic",
++        "http://127.1/anthropic",
++    ] {
++        refused("dev", &[(BASE, base)], BASE);
++    }
++    for base in [
++        "https://api.anthropic.com",
++        "https://api.anthropic.com/",
++        "https://api.anthropic.com:443",
++    ] {
++        let cfg = config("test", &[(MODE, "api"), (API_KEY, SENTINEL), (BASE, base)]).unwrap();
++        assert!(matches!(cfg.endpoint().unwrap(), AiEndpoint::Api(_)));
++    }
++    for base in [
++        "http://api.anthropic.com",
++        "https://api.anthropic.com.example.net",
++        "https://example.net",
++        "https://api.anthropic.com@example.com",
++        "https://@api.anthropic.com",
++        "https://api.anthropic.com:8443",
++        "https://api.anthropic.com/v2",
++        "https://api.anthropic.com/?q=1",
++        "https://api.anthropic.com/#f",
++        "https://api.anthropic.com/a/..",
++    ] {
++        refused(
++            "test",
++            &[(MODE, "api"), (API_KEY, SENTINEL), (BASE, base)],
++            BASE,
++        );
++    }
++}
++
++#[derive(Clone, Default)]
++struct Capture(Arc<Mutex<Vec<u8>>>);
++
++impl Write for Capture {
++    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
++        self.0.lock().unwrap().write(bytes)
++    }
++
++    fn flush(&mut self) -> io::Result<()> {
++        Ok(())
++    }
++}
++
++/// TD-AI-23 (AI-001, SEC-001, SEC-002, SEC-018): inspect a request offline and refuse an invalid
++/// header before any send. Capture debug logs without exposing even the fake credential.
++#[tokio::test]
++async fn offline_request_and_redaction() {
++    let capture = Capture::default();
++    let writer = capture.clone();
++    let subscriber = tracing_subscriber::fmt()
++        .with_max_level(tracing::Level::TRACE)
++        .with_writer(move || writer.clone())
++        .finish();
++    let _guard = tracing::subscriber::set_default(subscriber);
++    let cfg = config("test", &[(MODE, "api"), (API_KEY, SENTINEL)]).unwrap();
++    let AiEndpoint::Api(client) = cfg.endpoint().unwrap() else {
++        panic!("expected API client");
++    };
++    let id = IdempotencyKey::derive(&SecretString::from("fixture-id"), "ai.read", &["01"]);
++    let body = json!({"model": "claude-fixture", "messages": []});
++    let request = client.message_request(&id, &body).unwrap().build().unwrap();
++    assert_eq!(request.method(), reqwest::Method::POST);
++    assert_eq!(
++        request.url().as_str(),
++        "https://api.anthropic.com/v1/messages"
++    );
++    assert!(request.headers()["x-api-key"] == SENTINEL);
++    assert_eq!(request.headers().get_all("x-api-key").iter().count(), 1);
++    assert!(request.headers()["x-api-key"].is_sensitive());
++    assert_eq!(request.headers()["anthropic-version"], "2023-06-01");
++    assert_eq!(request.headers()["idempotency-key"], id.as_str());
++    assert!(request.headers().iter().all(|(name, value)| {
++        name.as_str() == "x-api-key" || value.as_bytes() != SENTINEL.as_bytes()
++    }));
++    let bytes = request.body().and_then(reqwest::Body::as_bytes).unwrap();
++    assert_eq!(
++        serde_json::from_slice::<serde_json::Value>(bytes).unwrap(),
++        body
++    );
++    assert!(!String::from_utf8_lossy(bytes).contains(SENTINEL));
++    assert!(!format!("{cfg:?} {client:?} {request:?}").contains(SENTINEL));
++    tracing::debug!(?cfg, ?client, ?request, "offline request inspection");
++    let invalid = format!("{SENTINEL}\ninvalid");
++    refused("test", &[(MODE, "api"), (API_KEY, &invalid)], API_KEY);
++    let bad = ClaudeAi::new(SecretString::from(invalid)).unwrap();
++    let error = bad.create_message(&id, &body).await.unwrap_err();
++    assert_eq!(error, AdapterError::BadConfig);
++    assert!(!error.to_string().contains(SENTINEL));
++    tracing::debug!(?error, "refused call");
++    let logs = capture.0.lock().unwrap();
++    let logs = String::from_utf8_lossy(&logs);
++    assert!(logs.contains("offline request inspection") && logs.contains("refused call"));
++    assert!(!logs.contains(SENTINEL));
++}
+diff --git a/app/adapters/src/tests/mod.rs b/app/adapters/src/tests/mod.rs
+index 63b8979da..992b7fc33 100644
+--- a/app/adapters/src/tests/mod.rs
++++ b/app/adapters/src/tests/mod.rs
+@@ -1,6 +1,7 @@
+ //! The crate's unit tests, one file per task (D-481).
+ 
+ mod adapter_config;
++mod ai_endpoint;
+ mod media_delete;
+ mod ssrf_guard;
+ mod storage;
+diff --git a/app/core/src/settings.rs b/app/core/src/settings.rs
+index 496b26bb4..d10c34e8e 100644
+--- a/app/core/src/settings.rs
++++ b/app/core/src/settings.rs
+@@ -156,6 +156,9 @@ const KEYS: &[&str] = &[
+     "ASKHAVA_ADAPTER_MODE_STRIPE",
+     "ASKHAVA_STRIPE_BASE_URL",
+     // Parsed by `askhava_ai::api::AiConfig::from_pairs` (T024, AI-021, AI-023, AI-024).
++    "ASKHAVA_ADAPTER_MODE_AI",
++    "ASKHAVA_AI_BASE_URL",
++    "ASKHAVA_AI_API_KEY",
+     "ASKHAVA_AI_MODEL",
+     "ASKHAVA_AI_TIMEOUT_SECONDS",
+     "ASKHAVA_AI_DAILY_CAP",
+diff --git a/docs/architecture.md b/docs/architecture.md
+index a79f9621f..4ff254625 100644
+--- a/docs/architecture.md
++++ b/docs/architecture.md
+@@ -295,6 +295,8 @@ Timers that are not job statuses but still bound every wait: each job card's 24-
+ 
+ Moved verbatim to `docs/architecture/07-adapters.md` (the runner's logic paragraph: `docs/architecture/harness-runner.md`) (D-6022). New notes for this section go here, below this line, until T885.
+ 
++- AI-001, AI-009, SEC-001, SEC-002, SEC-032 (T298, D-2065): `ai` (Claude API) adapter defaults to loopback stand-in in dev/ci/test, exact Claude HTTPS API in live; API mode is allowed in test/live only, with a missing live key producing an explicit AI-off endpoint. Both use `AiAdapter`; T299 wires the selection.
++
+ - Stand-in picture texts (D-6232, T915; INT-044, SEC-041): `/_stand_in/twilio/inbound` with `picture_fixture: true` and `media` a nonempty list of `image/png` stores a deterministic synthetic 640x480 RGB PNG (`stand_ins.twilio.fixture_png`, standard library only) per picture, sends `https://api.twilio.com` plus the media path as `MediaUrl{n}` and signs those final fields over the request's `url`; any other flag or media value is a 400 that changes nothing, and an absent or false flag is the legacy local URL and placeholder bytes. `TwilioPictureMedia::fetch_media` first asks `TwilioSms::fetch_stand_in_media`: `None` outside stand-in mode (sandbox and live keep `privacy`'s `fetch_twilio_media`); in stand-in mode the read runs only with `core::test_control` compiled, a Dev or Ci environment (`TwilioConfig::environment`) and the API base exactly `http://127.0.0.1[:port]/twilio`, and only for this account's exact canonical media URL with hex `MM`/`SM` and `ME` SIDs; it GETs the configured root (never the URL's host) with Basic auth through the no-redirect, no-proxy vendor client, read by `read_capped` under `FetchPolicy::twilio_media` (10 MiB, 20 s); anything else is a typed `FetchError` with nothing sent.
+ - Outbox sender quiet-hours seam (D-6241, D-6245, T923; QH-001, QH-003): `messaging::api::WindowCheck` is the function type `fn(&AreaCodes, &Outgoing, Timestamp) -> Result<Decision, QuietHoursError>` the outbox sender judges each row's number with at its send instant; `OutboxSender` holds `rules::retry` by default and `OutboxSender::with_window` swaps it for a test's fault-injecting function (the composition in `server` never calls it). A `QuietHoursError::Zone` holds the row `RETRY_LAST` and is retried; only an unknown area code or a non-North-American number expires it.
+ 

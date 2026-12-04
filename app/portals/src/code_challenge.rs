@@ -8,6 +8,10 @@
 //! subject ([`reserve_try`]), or reaches no Verify at all; a right code then uses the challenge,
 //! once, in the transaction of the action it confirms ([`use_challenge`]). Each step is one short
 //! committed statement on the pool, so nothing is held across a Verify call (PT-04).
+//!
+//! The two Confirm purposes (`confirm_press`, `confirm_link`; T936, D-6435) also bind the person
+//! (`actor_id`, migration 0224): [`open_confirm_challenge`], [`reserve_confirm_try`] and the
+//! one-use [`ConfirmCodeProof`] a right check returns.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
@@ -28,6 +32,10 @@ pub(crate) enum Purpose {
     DataCopy,
     /// A delete request; the subject is the request (PRIV-031).
     DataDelete,
+    /// A shared-inbox Confirm press (SEC-027, SEC-055).
+    ConfirmPress,
+    /// A Confirm action link (SEC-004, SEC-055).
+    ConfirmLink,
 }
 
 impl Purpose {
@@ -36,6 +44,8 @@ impl Purpose {
             Self::HomeownerSignin => "homeowner_signin",
             Self::DataCopy => "data_copy",
             Self::DataDelete => "data_delete",
+            Self::ConfirmPress => "confirm_press",
+            Self::ConfirmLink => "confirm_link",
         }
     }
 }
@@ -140,4 +150,133 @@ pub(crate) async fn use_challenge(
     .execute(&mut *tx)
     .await?;
     Ok(done.rows_affected() == 1)
+}
+
+/// A successful SEC-055 Confirm check: private fields bind the proof to its challenge,
+/// purpose, pick and actor. Copies cannot consume the challenge more than once.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConfirmCodeProof {
+    id: i64,
+    purpose: Purpose,
+    pick: Uuid,
+    actor: Uuid,
+}
+
+/// SEC-055: serialize sends for exactly this purpose, pick and actor; reuse the newest
+/// live challenge with its original time and tries, otherwise insert a fresh challenge.
+///
+/// # Errors
+/// [`sqlx::Error`] if the challenge store fails.
+pub(crate) async fn open_confirm_challenge(
+    pool: &PgPool,
+    purpose: Purpose,
+    (pick, actor): (Uuid, Uuid),
+    now: Timestamp,
+) -> Result<(), sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    sqlx::query!(
+        r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock(hashtextextended('portals.code_challenge:' || $1::text || ':' || $2::uuid::text || ':' || $3::uuid::text, 0))) AS lock"#,
+        purpose.as_str(),
+        pick,
+        actor,
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    let live = sqlx::query_scalar!(
+        r#"SELECT id FROM portals.code_challenge
+           WHERE id = (SELECT max(id) FROM portals.code_challenge
+                       WHERE purpose = $1 AND subject_id = $2 AND actor_id = $3)
+             AND used_at IS NULL AND sent_at > $4"#,
+        purpose.as_str(),
+        pick,
+        actor,
+        expired_at_or_before(now).to_sqlx(),
+    )
+    .fetch_optional(&mut *tx)
+    .await?;
+    if live.is_none() {
+        sqlx::query!(
+            r#"INSERT INTO portals.code_challenge (purpose, subject_id, actor_id, sent_at)
+               VALUES ($1, $2, $3, $4)"#,
+            purpose.as_str(),
+            pick,
+            actor,
+            now.to_sqlx(),
+        )
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await
+}
+
+/// SEC-055: one atomic, committed reservation, before Verify; no live row means no check.
+///
+/// # Errors
+/// [`sqlx::Error`] if the challenge store fails.
+pub(crate) async fn reserve_confirm_try(
+    pool: &PgPool,
+    purpose: Purpose,
+    (pick, actor): (Uuid, Uuid),
+    now: Timestamp,
+) -> Result<Option<i64>, sqlx::Error> {
+    let cap = i32::try_from(CODE_TRIES).unwrap_or(i32::MAX);
+    sqlx::query_scalar!(
+        r#"UPDATE portals.code_challenge SET tries = tries + 1
+           WHERE id = (SELECT max(id) FROM portals.code_challenge
+                       WHERE purpose = $1 AND subject_id = $2 AND actor_id = $3)
+             AND used_at IS NULL AND sent_at > $4 AND tries < $5
+           RETURNING id"#,
+        purpose.as_str(),
+        pick,
+        actor,
+        expired_at_or_before(now).to_sqlx(),
+        cap,
+    )
+    .fetch_optional(pool)
+    .await
+}
+
+impl ConfirmCodeProof {
+    /// SEC-055: construct only after a reserved check was accepted by Verify.
+    pub(crate) const fn verified(id: i64, purpose: Purpose, (pick, actor): (Uuid, Uuid)) -> Self {
+        Self {
+            id,
+            purpose,
+            pick,
+            actor,
+        }
+    }
+
+    /// SEC-055: consume only the matching, newest, unused and still-live challenge in the
+    /// transaction of the action. A mismatch or race loser changes nothing.
+    ///
+    /// # Errors
+    /// [`sqlx::Error`] if the challenge store fails.
+    pub(crate) async fn consume(
+        self,
+        tx: &mut PgConnection,
+        purpose: Purpose,
+        (pick, actor): (Uuid, Uuid),
+        now: Timestamp,
+    ) -> Result<bool, sqlx::Error> {
+        if (self.purpose, self.pick, self.actor) != (purpose, pick, actor) {
+            return Ok(false);
+        }
+        let done = sqlx::query!(
+            r#"UPDATE portals.code_challenge SET used_at = $5
+               WHERE id = $1
+                 AND id = (SELECT max(id) FROM portals.code_challenge
+                           WHERE purpose = $2 AND subject_id = $3 AND actor_id = $4)
+                 AND used_at IS NULL AND sent_at > $6 AND tries > 0"#,
+            self.id,
+            purpose.as_str(),
+            pick,
+            actor,
+            now.to_sqlx(),
+            expired_at_or_before(now).to_sqlx(),
+        )
+        .execute(tx)
+        .await?;
+        Ok(done.rows_affected() == 1)
+    }
 }

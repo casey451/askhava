@@ -704,6 +704,7 @@ dependencies = [
  "sha2 0.11.1",
  "sqlx",
  "thiserror 2.0.21",
+ "tokio",
 ]
 
 [[package]]
@@ -901,6 +902,7 @@ dependencies = [
  "jiff",
  "rustls",
  "secrecy",
+ "sentry",
  "serde",
  "serde_json",
  "sha1",
@@ -911,6 +913,7 @@ dependencies = [
  "tower",
  "tower-http 0.7.1",
  "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
@@ -3439,9 +3442,9 @@ dependencies = [
 
 [[package]]
 name = "pin-project-lite"
-version = "0.2.17"
+version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd"
+checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "pkg-config"

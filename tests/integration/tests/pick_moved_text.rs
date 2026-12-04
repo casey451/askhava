@@ -21,7 +21,9 @@ use askhava_core::api::{
 use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
 use askhava_intake::api::{JobStart, JobTextKeys, Opened, TextIn, begin_job, receive_text};
 use askhava_jobs::api::{JobStatus, TEXT_KIND, move_to, record_job_facts};
-use askhava_messaging::api::{RevokeChannel, suppress};
+use askhava_messaging::api::{
+    RevokeChannel, SpanishRecords, spanish_template_versions, suppress, turn_spanish_on,
+};
 use askhava_ops::api::Actor;
 use askhava_payments::api::PICK_ENDED_KIND;
 use askhava_picks::api::{
@@ -433,10 +435,25 @@ async fn pick_046_a_payments_end_with_no_backup_queues_pick_lapsed_once(pool: Pg
     lapses_once(pool, End::Payments).await;
 }
 
+/// Turns the stored Spanish switch on with a fake review of every Spanish template (TXT-039).
+async fn spanish_on(db: &mut PgConnection) {
+    let records = SpanishRecords {
+        reviewed_on: Some("2026-11-02".parse().expect("date")),
+        reviewer: "FAKE-T940-REVIEWER".to_owned(),
+        reviewed: spanish_template_versions().expect("versions"),
+        note_on: Some("2026-11-03".parse().expect("date")),
+        note_reference: "FAKE-T940-CAMPAIGN".to_owned(),
+        sample: "FAKE-T940-SAMPLE Hola, recibimos su solicitud.".to_owned(),
+    };
+    let on = turn_spanish_on(db, Uuid::from_u128(0x940), &records, ts(DAY)).await;
+    assert!(on.is_ok(), "switch on");
+}
+
 /// PICK-047 (TXT-039): a Spanish request gets the Spanish text naming both businesses.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn pick_047_a_spanish_request_gets_the_spanish_text(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
+    spanish_on(&mut db).await;
     let job = quotes_ready(&mut db, false, ts(DAY)).await;
     sqlx::query("UPDATE intake.conversation SET language = 'es'")
         .execute(&mut *db)

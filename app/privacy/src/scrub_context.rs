@@ -31,7 +31,7 @@ fn db_err(_: sqlx::Error) -> VaultError {
 /// the flags from the raw text, and the text scrubbed with her vault name and her stated names;
 /// a name this text newly states is sealed into `privacy.stated_name`. The vault read is audited
 /// as `vault_read.messaging.inbound` and counted once for SEC-047; on a connection inside a
-/// transaction those rows and the new names commit or roll back with it.
+/// transaction those rows, new names and her cued address (PICK-029, D-5848) commit or roll back.
 ///
 /// # Errors
 ///
@@ -64,6 +64,7 @@ pub async fn read_inbound_for(
             store(db, vault, contact, &word).await?;
         }
     }
+    crate::conversation_email::capture(db, vault, contact, raw).await?;
     Ok(read)
 }
 

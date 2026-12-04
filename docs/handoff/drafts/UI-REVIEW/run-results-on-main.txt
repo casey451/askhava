@@ -1,0 +1,6 @@
+UI-PATCH.diff run by the overseer on main 59907eb (Dec 2 2026, about 03:20Z): git apply clean (3 files, +82 -15); server rebuilt with askhava-core/test-control and the preview sandbox (docs/handoff/drafts/PREVIEW) started with fake data.
+All 12 public pages (/, /how-it-works, /coverage, /business, /help, /request, /terms, /privacy, /h/sign-in, /b/sign-in, /owner/sign-in, /es) return 200 at 1440x900 and 390x844.
+axe-core (@axe-core/playwright, tags wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa) on all 12 pages at both widths: 0 violations.
+Keyboard: the first Tab on / focuses "Skip to main content" at top 8 px, 48 px tall (hidden off-screen until focused).
+Visual: skip link no longer takes a row; header aligned; Spanish home gains the shipped photo and a button-styled "Pida cotizaciones"; /request consent texts grouped in one ruled block, wording unchanged.
+Not run here: the repo's Ally suite (tests/a11y), e2e, Rust tests.

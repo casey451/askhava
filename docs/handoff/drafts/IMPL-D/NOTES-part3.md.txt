@@ -1,0 +1,45 @@
+# IMPL-D part 3 — static handoff
+
+**Not a merge approval.** All patches independently target the supplied `repo/`; apply in separate task branches. No Cargo/rustfmt/PostgreSQL/installed Playwright dependencies available. No test results claimed from this run. Shared decisions use provisional D-XXXX. Incomplete tasks are explicitly flagged.
+
+## T864
+
+**INCOMPLETE — test-first patch only, not acceptance-ready.** Budget 500. The required `check_code_replay` and `web_dispatch` APIs are not implemented in this patch, so the copied draft is predicted not to compile. The shared transport extraction, cap tests, fresh/attached/already-verified replay tests and outbox/consent/privacy persistence proofs still require implementation. No workaround or assertion weakening. Rust tests not run.
+
+Files:
+  - `tests/integration/tests/web_dispatch_zip.rs`: 394 changed lines (test file; copied baseline excluded, adaptations noted separately)
+  - `docs/decisions.md`: 2 changed lines
+
+Changed lines outside listed test files (new/adapted test lines additionally count against budget): **2** (includes shared docs/cache; copied test exemption only, adaptations separately described). `git apply --check`: PASS
+
+## T924
+
+**Partial implementation candidate.** Budget 500. Ahead-written V03/V10/V11 tests copied unchanged; appended 26 lines of splitter mixed-punctuation, two-callback, ZIP+4/unit/house controls and canonical UUID logging pin. New detector is conservative and covers ASCII digit/punctuation patterns only. The current supplied picks release field list is Name/Address (plus optional Email), so removing OnsiteContact does not change that caller. Existing hazard classification retained via a separate splitter. Predicted supplied vectors pass, but actual page/SMS/release/readback path, legacy cases, false positives and compilation are unverified. Rust tests not run.
+
+Files:
+  - `app/intake/src/rules.rs`: 22 changed lines
+  - `app/intake/src/replies.rs`: 4 changed lines
+  - `app/privacy/src/models.rs`: 2 changed lines
+  - `app/privacy/src/readback_reader.rs`: 16 changed lines
+  - `app/core/src/logging.rs`: 6 changed lines
+  - `tests/integration/tests/vault_phone_grant_review.rs`: 590 changed lines (test file; copied baseline excluded, adaptations noted separately)
+  - `app/intake/CLAUDE.md`: 2 changed lines
+  - `app/privacy/CLAUDE.md`: 2 changed lines
+  - `app/core/CLAUDE.md`: 2 changed lines
+  - `docs/decisions.md`: 2 changed lines
+
+Changed lines outside listed test files (new/adapted test lines additionally count against budget): **58** (includes shared docs/cache; copied test exemption only, adaptations separately described). `git apply --check`: PASS
+
+## T926
+
+Implementation candidate. Budget 500. Corrected the wrong anonymous refusal assertion only toward D-6222/D-6311; added exact body/content type/open audit plus served purge/delete negatives and protected word pins (approximately 60 new/adapted test lines). Existing direct pins kept. Offline metadata for locking query is mechanically derived from existing query, not regenerated against PostgreSQL; verify type and permissions with cargo sqlx prepare. Lock only the photo row: migration 0110 gives links no UPDATE privilege, while 0180 grants UPDATE on photo key_version/storage_key. Purge/delete remove links by cascade (0125). Predicted redaction and photo tests pass, including live bearer and removal; race behavior, compilation, database tests and formatting unverified.
+
+Files:
+  - `app/privacy/src/scrub.rs`: 11 changed lines
+  - `app/privacy/src/photos.rs`: 25 changed lines
+  - `.sqlx/query-f3382cdb751c5c1044b8fec5644bdb8221896014bb0c36fb6852b1faced74fe2.json`: 65 changed lines
+  - `tests/integration/tests/vault_scrub_photo_review.rs`: 305 changed lines (test file; copied baseline excluded, adaptations noted separately)
+  - `app/privacy/CLAUDE.md`: 2 changed lines
+  - `docs/decisions.md`: 2 changed lines
+
+Changed lines outside listed test files (new/adapted test lines additionally count against budget): **105** (includes shared docs/cache; copied test exemption only, adaptations separately described). `git apply --check`: PASS

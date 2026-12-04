@@ -26,7 +26,7 @@ use thiserror::Error;
 use crate::models::OutboxError;
 use crate::optout::InboundText;
 use crate::rules::{AreaCodes, HELP_TEMPLATE};
-use crate::service::{self, NewText};
+use crate::service::{self, NewText, Relation};
 use crate::templates::{Language, Registry};
 use secrecy::SecretString;
 
@@ -227,6 +227,25 @@ pub fn still_away(stored: Option<Date>, now: Timestamp) -> Option<Date> {
     stored.filter(|d| *d >= today)
 }
 
+/// CON-018, TXT-035, D-6192 TR-16: who the HELP reply to `msg` goes to: her vault contact, or for
+/// a business phone the line it wrote from, as `optout::on_received_read` recorded it for this
+/// inbox row from the number (`messaging.inbox_contact`), so the reply reaches the phone that
+/// asked and not the business ID the outbox sender would expire; `msg.contact` when no row is
+/// recorded (a caller that skipped the opt-out step).
+async fn help_recipient(db: &mut PgConnection, msg: &InboundText<'_>) -> Result<Uuid, OutboxError> {
+    if msg.relation != Relation::Business {
+        return Ok(msg.contact);
+    }
+    let line = sqlx::query_scalar!(
+        "SELECT contact_id FROM messaging.inbox_contact WHERE inbox_id = $1",
+        msg.inbox_id
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(|_| OutboxError::Database)?;
+    Ok(line.unwrap_or(msg.contact))
+}
+
 /// Queues the HELP reply for `msg` if its text is only HELP, INFO or AYUDA, whether or not the
 /// number is on the suppression list (CON-013, CON-018, D-131); returns its outbox row, or `None`
 /// for any other text. One reply per inbound message: a repeat of the same message queues no
@@ -265,7 +284,7 @@ pub async fn reply_to_help(
     let text = NewText {
         template_id: HELP_TEMPLATE,
         subject: &[msg.inbox_id],
-        recipient: msg.contact,
+        recipient: help_recipient(db, msg).await?,
         relation: msg.relation,
         body: &body,
     };

@@ -1,0 +1,82 @@
+PLAN GAP: app/privacy/src/media_fetch.rs:168–190 (T675/T783 carrier-photo boundary), app/intake/src/picture_text.rs:70–81 and tests/integration/tests/{intake_order_photos.rs:172–195,picture_text_delete.rs:197–220}: T859 cannot perform the mandatory D-6325/L10 post-fetch, pre-attachment revalidation without a split/guarded media boundary and compatible real-source fixture setup. Authorize a prerequisite seam extraction (or explicitly extend T859 ownership) preserving all existing behavior, assertions and provider deletion semantics.
+
+# IMPL-R1 / T859 — blocked handoff
+
+Status: NOT IMPLEMENTED, NOT ACCEPTED. This is a static, evidenced ownership blocker, not a reproduced concurrency failure or a measured budget overrun. No T859.patch is supplied: an empty or incomplete patch would be misleading and the brief requires stopping at a needed out-of-scope change. No production/test paths were edited for T859; changed lines 0/500; owned files 0/7. No existing test or assertion changed. No tests copied, so no setup corrections to list. No secret values or live providers used.
+
+## Reconstructing the specified base
+
+1. T874 applied exactly as the brief directed, excluding intake CLAUDE.md and NOTES.md. Reverse check passed.
+2. T873 failed exactly as supplied after T874:
+
+```
+$ git apply --check --exclude=app/intake/CLAUDE.md --exclude=docs/architecture.md docs/handoff/drafts/IMPL-J/T873.patch.txt
+error: patch failed: app/intake/src/order_dispatch.rs:126
+error: app/intake/src/order_dispatch.rs: patch does not apply
+```
+
+The failure is context only. T873 expects the final line of the routing import to be `trade_is_open, apply_for_page, tell_coverage_for_page,`; T874's actual import is sorted differently and wraps across two lines. The T873 hunk removes SAFETY_TEMPLATE and audit_action from subsequent imports, not the routing imports. The included **T873-context-only.patch** is the original T873 draft with only that unchanged context updated and its hunk ranges adjusted. No added or removed product lines differ. It is a prerequisite patch, NOT a T859 deliverable. It is optional if the overseer already rebased T873 equivalently.
+
+3. `git apply --check --exclude=app/intake/CLAUDE.md --exclude=docs/architecture.md /tmp/r1-T873-context.patch` passed. The corresponding apply passed. `git apply --check ../extra/T858.patch` then passed, and the apply passed. I used this reconstructed base for the static inspection. No T859 edits followed.
+
+Reproduction from the original extracted repo (substitute actual path to the included T873-context-only.patch):
+
+```sh
+git apply --exclude=app/intake/CLAUDE.md --exclude=app/intake/NOTES.md docs/handoff/drafts/IMPL-I/T874.patch.txt
+git apply --check --exclude=app/intake/CLAUDE.md --exclude=docs/architecture.md /path/to/T873-context-only.patch
+git apply --exclude=app/intake/CLAUDE.md --exclude=docs/architecture.md /path/to/T873-context-only.patch
+git apply --check ../extra/T858.patch
+git apply ../extra/T858.patch
+```
+
+## Exact missing seam — carrier attachment
+
+- `kit/prompts/T859.md:9,11`: revalidate the exact original request, not the contact's historical consent; L10 requires a deterministic pause at the fetch/processing boundary and no attachment if the request is closed or becomes ineligible before processing resumes. `docs/handoff/drafts/PF-NEXT8L/PF-NEXT8L-review.md:94–100` explicitly prohibits holding a DB lock across external media fetching merely to make that test pass and asks for the exact missing seam.
+- `app/intake/src/picture_text.rs:164–176` reads the original inbox binding and current job without a final write lock. `:210–216` calls `take_all` before `drive`. `:222–255` calls `take_one`, and `:285–300` invokes `PictureSource::take` once. The first lock in `drive` at `:411–415` is after storage. Its contact-level `may_text` at `:421` is not the per-request predicate (`models.rs:369–383`).
+- `app/intake/src/picture_text.rs:70–81`: PictureSource exposes only a combined `take(db, job, url, at)` and `discard(url)`. No callback or split boundary is available to revalidate after network fetch but before attachment.
+- `app/server/src/lib.rs:1665–1681` (shared composition) implements `take` by invoking `privacy::api::take_picture_text`. The public privacy helper at `app/privacy/src/media_fetch.rs:168–190` fetches at :175, calls the cleaner/store (`take_upload`) at :183, then deletes at the provider at :185–189. No authorization hook between fetch and store. Fetch failure/delete classification is encapsulated in private `MediaState::after_failed_fetch` (:82–97). `take_upload` (:136–157) is the existing cleaner/store, not a carrier fetch or provider-delete seam.
+- Unowned real-path test implementations: `tests/integration/tests/intake_order_photos.rs:172–195` and `tests/integration/tests/picture_text_delete.rs:197–220` both implement the same combined trait through the same privacy helper. Merely adding a required trait method breaks their compilation. A default that calls combined take would preserve a race or hold a lock during provider I/O; a test-only fallback would not prove real behavior. The brief forbids changing these tests or creating a test-only back door. Existing public APIs could be composed into a split production implementation, but replicating private carrier fetch classification/deletion behavior and using a different legacy source path would not meet the unchanged-path/real-worker proof. The clean seam must be shared.
+
+Counterexample (logical interleaving, not executed): A's inbox is bound to A/job J; the worker begins media fetch; A closes while fetch is outstanding; the existing source resumes and stores into J; the later drive sees closure and does not advance, but the unauthorized photo has already been stored. An early consent gate plus final drive gate does not close this window. Checking only after fetch without holding the request lock through attachment leaves another race. Holding a request lock from before fetch through attachment defeats L10's boundary requirement. Do not substitute any of these.
+
+## Smallest proposed owner ruling (not a decision already made)
+
+Authorize a privacy-owned extraction that exposes a bounded fetch/preparation result with the existing media-state classification and a separate attach/cleanup stage (or equivalent guarded callback). Preserve the original take_picture_text wrapper for unaffected callers. Permit the shared server composition to use it and authorize **setup-only** adaptations of the two existing integration source fixtures, if needed; every assertion, case and expected value must remain unchanged. Alternatively assign a narrowly scoped prerequisite task to land this seam and fixture migration. Require actual lock ordering to be consistent with channel handoff/closure, re-read the original inbox/request/job and strict `sms_consented` under the final write lock, and preserve provider deletion/idempotency semantics without deleting before durable storage. Keep remote fetch outside the final lock. A deterministic real-source test should pause after fetch, close/change A, resume, then assert no row/object, no step or success notice on either A or B. Also retain own-SMS successful storage and existing provider-delete retry tests. No requested widening of production upload routing or loosening of proof. No budget increase requested until the changed lines are measured.
+
+## Acceptance inventory (all T859 work remains open)
+
+| Proof | Requirements / ruling | Current status |
+|---|---|---|
+| web_photo_text_queues_no_sms and sms_photo_text_unchanged | INT-044, TXT-034, CON-021, D-5848 | Ahead-written; not run here |
+| ordinary_request_keeps_64k_cap, ordinary_cross_site_still_refused, default_router_does_not_mount_upload | SEC-042, D-5989, D-6036 | Ahead-written; not run here |
+| carrier_picture_never_borrows_sms, carrier_picture_own_sms_reaches_source | INT-044, CON-021, D-5989 | Ahead-written; not run here; spies cannot prove final attachment |
+| post-fetch exact binding and both handoff serial orders | INT-044, CON-021, D-6325 L10 | Blocked at seam above |
+| guarded upload golden order, real storage, limits, malformed/repeated fields, CSRF, session/job/stage/SAFE/channel, no outbox, stale press and retry | INT-044, TXT-034, SEC-042, CON-021, PRIV-014, D-6325 L09, D-6246, D-6434, D-6091 | Not implemented; no acceptance credit |
+| page preview signed route, PHOTO_SHOWN once and secret-carrying dispatch; four-argument entry unchanged/fail closed | PRIV-014, D-6434, D-6458, D-6091 | Not implemented; no acceptance credit |
+
+## Checks and review
+
+Actually run: prerequisite git apply/check commands described above; static source inspection on the reconstructed base; clean working tree after local prerequisite commit; comparison of prerequisite added/removed lines (unchanged; see attached patch). No cargo/rustc/rustfmt or psql executable on PATH. Cargo tests, formatting, clippy, PostgreSQL, smoke, prehandin, ally, Playwright main/late, code-doc/copy checks, coverage, and independent Opus reviews **not run**. Historical TESTS-9 results (5 pass, 2 expected fail) are not new results. Predicted: the current code still does not enforce T859's real upload or post-fetch authorization; no green prediction for the reconstructed base. Strict static review identified the prerequisite context issue and corrected it locally, and rejected the three unsafe substitutes described above. No implementation defect fixed because no implementation was made. No false pass, no test suppression and no hidden ownership extension.
+
+## Decision text available in this package
+
+The following are the brief/prompt excerpts, not new owner decisions. Full docs/decisions.md and kit/tasks.json are omitted; can't tell the omitted text or current runner ownership/merge state. D-6458 is supplied by BRIEF.md, not the generated prompt.
+
+- D-5989: route-specific bounded multipart CSRF, exact verified session/request/job under the attachment/confirm lock, step 9 and SAFE/channel guards, strict request SMS consent, warning-first page replies and prepared fixture acceptance (prompt goal).
+- D-6434: PHOTO_SHOWN written once only on successful display through the short-lived signed route; retry re-shows without another store; existing callers unchanged (prompt acceptance).
+- D-6458: T859 adds one secret-carrying page-dispatch entry in web_dispatch.rs (ID secret from owned server/site code), moves production chat route to it; old four-argument entry stays and a secret-requiring step refuses there, writing nothing. T875 reuses it for LIST.
+- D-6239/D-6440: unchanged copied ahead-written test lines exempt; minimal fixture/setup/import/entry corrections permitted with all cases/assertions/expected values preserved; list each reason; never shape product around fixture; only assertion/expected change, deleted case or test-only back door is a setup-related plan gap (brief).
+
+### Exact decision excerpts reproduced from prompt
+- **D-5848** Choice: (T2) SMS eligibility is per request: one predicate, "an `sms` consent record for this request's conversation" (`intake.consent_record.conversation_id`, migration 0053; no migration), decides every request text, the enqueue guard and `rules::plan`'s input (in place of `open.is_some()`); `card_allowed` stays per request and keeps counting any record, so CON-007's web-chat card still goes, but every use of it as text permission (`tell`, `app …
+- **D-5997** Choice, by Fable's rulings: (1) step 11a never holds the card: on the regular path the card renders first (its timer starts at that render) and the update question follows in the same reply; her next reply settles it after the hold lead, opt-out words, 911 check, age checks and LIST; `1`, `2`, `3`, `SKIP` or a reply that is only one well-formed address (counted as 1) are the answers, any other reply closes it silently with nothing set and acts on …
+- **D-6036** **(partly superseded by D-6091; where they differ, build D-6091)** Choice: (1) **T864** (Fable 1a) also owns `app/intake/src/order_dispatch.rs` (`budget.files` 5 to 6, for T864 only, within the build limit of 10) and lifts steps 4 and 5 (`trade_check` `:649`, `fit_turn` `:938`, `tell` `:1213`, `ask_first_zip` `:289`) into a transport-neutral seam as a pure extraction, `TextIn` behaviour unchanged and existing tests untouched; T858, T875 and T723 each gain one sentence to use it, T723 showing `job_unsure` through …
+- **D-6157** Choice: each task reads its draft, takes D-6157 and the acceptance pointer that the goal, acceptance and TD rows win over the draft; no line budget change until a measured build shows the need; context_pct refreshed for the added draft read (T895 10 to 14). Changed: `kit/tasks.json` (T723, T859, T895), their prompts, `kit/plan.lock`, `docs/handoff/drafts/T723.md`, `T859.md`, `T895.md`, `DRAFTS-13-findings.md`, `docs/decisions.md`. Kind: plan. …
+- **D-6221** Choice: wire them as D-6209 did, as acceptance pointers (not `reads`) into T746, T870, T874, T877 and T920 (TESTS-6, TESTS-7) T873, T875, T723, T859, T894 and T895 (TESTS-8, TESTS-9), T718, T719 and T860 (TESTS-10), T736, T760 and T892 (TESTS-11), T801, T878 and T880 (TESTS-12), and T850, T222 and T851 (TESTS-13; the e2e drafts typecheck and run in CI), with the drafts and the overseer's run results under `docs/handoff/drafts/TESTS-6/` to `TESTS- …
+- **D-6246** Question (plan change, December 1, 2026; number reserved by the overseer; D-6225, D-6226, D-6239, D-2348, D-5082, D-5084, D-5665; INT-044, SEC-055, SEC-027, SEC-038, SEC-010, SEC-040, SEC-043, PRIV-031): ChatGPT's CR-PORTALS review found six candidates (P01–P06); ChatGPT then wrote TESTS-PORTALS, and the overseer ran all six files unchanged on main against PostgreSQL (`docs/handoff/drafts/TESTS-PORTALS/run-results-on-main.txt`): every predicted r …
+- **D-6325** Choice: (1) each finding's smallest change goes into the acceptance of T723, T718, T719, T736, T823 and T859 (L04: every request wait text uses `may_text_request`; where the no-reply contract would send a wait text that consent refuses, the request closes on the clock without a text, and a contract that requires the text is a `PLAN GAP:`; L07: T823's page case runs through T858's shared call before T801, per D-6101); T760 and T866 are OK. …
+- **D-6434** Plan (December 2, 2026; number reserved by the runner CLI; Fable's rulings for the owner): ChatGPT's IMPL-K pre-drafts found three plan gaps before claim. (1) T858 adds INT-030's "How soon?" to the web coverage turn, but T864's `web_dispatch_zip.rs` asserts that turn replies exactly `[COUNT_MANY_TEMPLATE]`: T858 also owns that file solely to extend those exact vectors to `[COUNT_MANY_TEMPLATE, HOW_SOON_TEMPLATE]` and import the template (stricter …
+- **D-6239** Question (plan change, December 1, 2026; number reserved by the overseer; D-6209, D-6221): D-6221 exempted T746's copied ahead-written tests from `budget.lines`; PF-NEXT8G/H found the same overrun on T893, T734, T824, T896 and T916. Fable: a general rule. …
+- **D-6433** Choice: every QUEUED task whose acceptance points at `docs/handoff/drafts/` and did not list D-6239 now lists D-6239 and D-6433, and its prompt is regenerated. Restated for workers: lines copied unchanged from an ahead-written draft in `docs/handoff/drafts/` (byte-identical apart from rustfmt) don't count toward changed lines and are never a budget plan gap (D-6239); your corrections or additions to that file, and every other line, do count. …
+- **D-6440** Plan (December 2, 2026; number reserved by the runner CLI; Fable's ruling for the owner; follows D-6209, D-6239, D-6325): ChatGPT pre-drafts kept stopping on setup-level mismatches between ahead-written tests and the code they land on (the latest: T858's moved `web_timing_safety.rs` opens its request through legacy `check_code`, which never replays the description, so the page never reaches the ZIP question); each such stop would cost a real work …
+- **D-6091** Choice: (1) **T886**, Fable's contingent ruling 1 of D-6089, now triggered, word for word: "A doc-only reviewer fix is one whose every changed path ends in `.md`; any other path, including a Rust `///` or `//!` line, takes the normal fix round. …

@@ -105,20 +105,33 @@ PLAN_GAP_REPORTED = "plan gap reported"
 # the task's `plan_gap` record as `paths`.
 OUTSIDE_OWNERSHIP = re.compile(r"PLAN GAP:\s*outside ownership:\s*([^\n]+)", re.IGNORECASE)
 # A session whose reviewer still ends with `REVIEW-VERDICT: FINDINGS` after step 4's findings round (D-4720): it counts
-# exactly as `tests_failed` (record_failure); only its head may be kept on a WIP ref (_keep_wip).
+# exactly as `tests_failed` (record_failure); its head may be kept on a WIP ref (_keep_wip).
 REVIEW_FAILED = "review_failed"
+# A session stopped at its worker attempt budget (D-6028): the attempt counts and the task is BLOCKED at once with a
+# reason opening with OVER_BUDGET_REASON (record_over_budget) and an outbox item `T###-over-budget-a<n>` (D-6101);
+# only a `--plan-fix` requeue lifts it (plan_fix_precheck), never a plain `--requeue` (D-6035). FIX-MAIN's counts
+# as an ordinary failure (D-6101).
+OVER_BUDGET = "over_budget"
+OVER_BUDGET_REASON = "over budget"
+# A second red hand-in suite (T888, D-6028): counted exactly as `tests_failed`; its head is kept as kind `review`.
+SUITES_FAILED = "suites_failed"
 # A failure log naming test weakening or protected-path tampering: such a head is never kept on a WIP ref (D-4720).
 WIP_TAMPER = re.compile(r"weaken|assertions? removed|tests? removed|removed (?:an? |the )?(?:assertion|test)|protected[ -]path"
                         r"|tamper", re.IGNORECASE)
-WIP_KINDS = {REVIEW_FAILED: "review", PLAN_GAP: "plan_gap"}  # the outcomes whose head may be kept, and the record's kind
+WIP_KINDS = ("review", "plan_gap", "stopped", "blocked")  # a `wip` record's kinds (D-4720, D-6020)
+WIP_PLAN_FIXED = ("plan_gap", "blocked")  # kinds a claim offers only after a later `--plan-fix` requeue (D-677)
+# The log of the safety hand-in a session that stopped without handing in gets (backup-runner.yml, D-503); `after`
+# may append "; the last pre-hand-in gate before it: ..." (D-6035). Its head is kept as kind `stopped` (D-6020).
+SAFETY_HAND_IN = "session ended without handing in"
 PLAN_GAP_KEPT = 600  # characters of the worker's report kept in the BLOCKED reason (the whole text goes to last_failure)
 
 
 @dataclass
 class WorkerResult:
     """What a worker session reports. 'outcome' is one of: submitted, tests_failed, review_failed (counted
-    as tests_failed; the reviewer still found problems after the findings round, D-4720), plan_gap (only a
-    plan change can unblock the task, D-2859), usage_limit, permission_blocked, vendor_outage, api_error
+    as tests_failed; the reviewer still found problems after the findings round, D-4720), suites_failed (a
+    second red hand-in suite, counted as tests_failed, D-6028), over_budget (stopped at the worker attempt
+    budget, D-6028), plan_gap (only a plan change can unblock the task, D-2859), usage_limit, permission_blocked, vendor_outage, api_error
     (the session died of an Anthropic API error before handing in, with nothing pushed, D-3443), or
     handed_off (the starting session does the work itself and calls `python3 -m runner --after`; the
     lease stays held). A crash is an exception, not a result. changed_paths, model_evidence,
@@ -519,6 +532,59 @@ def record_plan_gap(state: State, task_id: str, report: str) -> State:
     return st.with_task(state, task_id, status=st.BLOCKED, attempts=attempts, reason=reason, last_failure=text)
 
 
+def record_over_budget(state: State, task_id: str, report: str) -> State:
+    """An attempt stopped at its worker budget (D-6028): it counts, and the task is BLOCKED at once, below or at
+    MAX_ATTEMPTS, with a reason opening with OVER_BUDGET_REASON and the report (the session's `--log`, its
+    findings) kept whole as `last_failure` for the attempt after a `--plan-fix` requeue (D-6101). A `resync`
+    mark goes, as in record_failure."""
+    state = _without(state, task_id, "resync") if st.entry(state, task_id).get("resync") else state
+    attempts = int(st.entry(state, task_id).get("attempts", 0)) + 1
+    text = report.strip() or OVER_BUDGET
+    reason = (f"{OVER_BUDGET_REASON}: {text[:PLAN_GAP_KEPT]}; split the task or fix the plan, then run "
+              f'`python3 -m runner --requeue {task_id} --plan-fix D-### --reason "..."` (D-6028)')
+    return st.with_task(state, task_id, status=st.BLOCKED, attempts=attempts, reason=reason, last_failure=text)
+
+
+def _over_budget_blocked(entry: dict[str, Any]) -> bool:
+    """Whether a task is BLOCKED by record_over_budget (D-6028): only a plan fix lifts it."""
+    return entry.get("status") == st.BLOCKED and str(entry.get("reason") or "").startswith(OVER_BUDGET_REASON)
+
+
+def _earlier_over_budget(before: dict[str, Any]) -> bool:
+    """Whether an attempt before this one stopped over budget (D-6028, D-6089): a `requeues` entry whose `was`
+    (kept by requeue_plan_fix) opens with OVER_BUDGET_REASON, or a history row marked `over_budget` (_free_marks)."""
+    was = any(str(r.get("was") or "").startswith(OVER_BUDGET_REASON) for r in before.get("requeues") or [])
+    return was or any(row.get("over_budget") is True for row in before.get("history") or [])
+
+
+def _ending_outbox(cfg: Config, tid: str, res: WorkerResult, pair: tuple[dict[str, Any], dict[str, Any]], attempt: int) -> None:
+    """finish's outbox step after `_keep_wip`: the plan-gap (D-6020) or over-budget (D-6028) item, naming only a
+    WIP kept by this attempt. `pair` is the task's entry before and after this attempt. FIX-MAIN gets neither."""
+    kept = pair[1].get("wip") or {}
+    saved = kept if kept.get("attempt") == attempt else None
+    if res.outcome == PLAN_GAP and tid != st.FIX_MAIN:
+        _plan_gap_outbox(cfg, tid, res.log, saved)
+    elif res.outcome == OVER_BUDGET and tid != st.FIX_MAIN:
+        _over_budget_outbox(cfg, tid, attempt, pair[0], saved)
+
+
+def _over_budget_outbox(cfg: Config, tid: str, attempt: int, before: dict[str, Any], kept: dict[str, Any] | None) -> None:
+    """The outbox item `T###-over-budget-a<attempt>` (D-6028, D-6101: one per attempt, so a second stop is a new
+    item): the attempt, its last progress note (already cleaned at `--renew`) and the kept WIP ref. A second stop
+    (_earlier_over_budget) says a split or plan fix is due; that is advice only, MAX_ATTEMPTS still caps it."""
+    notes = [p for p in before.get("progress") or [] if p.get("attempt") == attempt]
+    note = str(notes[-1].get("note") or "") if notes else ""
+    saved = (f"This attempt's work is kept on `{kept['ref']}` at `{kept['sha']}`; a `--plan-fix` requeue offers it to "
+             "the next attempt." if kept else "No work of this attempt was kept.")
+    advice = ("This is a second over-budget stop: a split or a plan fix is due, never a third requeue on the same plan."
+              if _earlier_over_budget(before) else
+              f'Split the task or fix its plan, then run `python3 -m runner --requeue {tid} --plan-fix D-### --reason "..."`.')
+    body = (f"{tid} attempt {attempt} stopped at its worker budget; the task is BLOCKED (D-6028).\n\nLast progress "
+            f"note: {note or '(none recorded)'}\n\n{saved}\n\n{advice}")
+    outbox.write_outbox(cfg.outbox_dir, f"{tid}-over-budget-a{attempt}", f"{tid}: over budget, blocked for a split or plan fix",
+                        "blocked", body)
+
+
 def _gap_paths(state: State, tid: str, report: str, now: datetime) -> State:
     """The task's `plan_gap` record with `paths` when the worker's report is `PLAN GAP: outside ownership: <path>,
     <path>` (its ownership check before any edit, D-4720); the state unchanged for any other report. A
@@ -536,11 +602,14 @@ def _without_reported_gap(state: State, tid: str) -> State:
     return _without(state, tid, "plan_gap") if (st.entry(state, tid).get("plan_gap") or {}).get("paths") else state
 
 
-def _plan_gap_outbox(cfg: Config, tid: str, report: str) -> None:
+def _plan_gap_outbox(cfg: Config, tid: str, report: str, kept: dict[str, Any] | None = None) -> None:
     """The outbox item `T###-plan-gap` for a task BLOCKED by record_plan_gap, so the overseer hears of it in
-    the same cycle, as an owned gap is told (D-1869, D-2859)."""
+    the same cycle, as an owned gap is told (D-1869, D-2859); written by finish after `_keep_wip`, so it names
+    the WIP ref and sha this attempt's work was kept on, when it was (D-6020)."""
+    saved = (f"\n\nThis attempt's work is kept on `{kept['ref']}` at `{kept['sha']}`; a `--plan-fix` requeue offers "
+             "it to the next attempt (D-6020)." if kept else "")
     body = (f"{tid}'s worker reported that only a plan change can unblock it; the task is BLOCKED and is not "
-            f"retried on its unchanged prompt.\n\n{report.strip()[:PLAN_GAP_KEPT * 3] or PLAN_GAP}\n\nCheck the "
+            f"retried on its unchanged prompt.\n\n{report.strip()[:PLAN_GAP_KEPT * 3] or PLAN_GAP}{saved}\n\nCheck the "
             f"cited file, owner or contradiction. If the plan is wrong, change it (the task's kit/tasks.json entry or "
             f"prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue {tid} --plan-fix "
             f'D-### --reason "..."`. If the report is mistaken, `python3 -m runner --requeue {tid} --reason "..."` '
@@ -615,9 +684,10 @@ def _after_worker(
         return _outage(state, tid, now)
     if res.outcome == "permission_blocked":
         return st.with_task(state, tid, status=st.BLOCKED, reason=f"permission blocked: {res.log}")
-    if res.outcome == PLAN_GAP and tid != st.FIX_MAIN:
-        _plan_gap_outbox(cfg, tid, res.log)
+    if res.outcome == PLAN_GAP and tid != st.FIX_MAIN:  # finish writes its outbox item after the WIP step
         return _gap_paths(record_plan_gap(state, tid, res.log), tid, res.log, now)
+    if res.outcome == OVER_BUDGET and tid != st.FIX_MAIN:  # finish writes its outbox item after the WIP step
+        return record_over_budget(state, tid, res.log)
     if res.outcome != "submitted":
         return record_failure(state, tid, res.log or res.outcome)
     problems = verify.check_paths(res.changed_paths, task, cfg.protected, cfg.shared)
@@ -2645,15 +2715,16 @@ def _wip_on(env: Env) -> bool:
 
 
 def _wip_offer(env: Env, entry: dict[str, Any]) -> dict[str, str] | None:
-    """The `wip_continue` {ref, sha} a claim gives the task (D-4720): only when its entry has a `wip` record,
-    no `wip_used` and the flag is on; a `plan_gap` WIP only once a requeue after `--plan-fix` (the latest
-    `requeues` item has `plan_fix`) came after the record (D-677), never after a plain `--requeue`."""
+    """The `wip_continue` {ref, sha} a claim gives the task (D-4720): only when its entry has a `wip` record (the
+    newest kept attempt's: each keep replaces it, and `wip_used` no longer stops one, D-6020) and the flag is on;
+    a `plan_gap` or `blocked` WIP only once a requeue after `--plan-fix` (the latest `requeues` item has
+    `plan_fix`) came after the record (D-677), never after a plain `--requeue`."""
     rec = entry.get("wip")
-    if not isinstance(rec, dict) or entry.get("wip_used") or rec.get("kind") not in WIP_KINDS.values():
+    if not isinstance(rec, dict) or rec.get("kind") not in WIP_KINDS:
         return None
     if not rec.get("ref") or not rec.get("sha") or not _wip_on(env):
         return None
-    if rec["kind"] == "plan_gap" and not _plan_fixed_after(entry, str(rec.get("at") or "")):
+    if rec["kind"] in WIP_PLAN_FIXED and not _plan_fixed_after(entry, str(rec.get("at") or "")):
         return None
     return {"ref": str(rec["ref"]), "sha": str(rec["sha"])}
 
@@ -2670,11 +2741,15 @@ def _plan_fixed_after(entry: dict[str, Any], at: str) -> bool:
 def _wip_claim(env: Env, entry: dict[str, Any], task: dict[str, Any], prep: dict[str, Any]) -> dict[str, Any] | None:
     """What the claim records as `wip_claim` for finish (D-4720), None when nothing: the attempt, origin's task
     branch tip at the claim (`remote_sha`, '' when origin had none) and `continued_from` or `wip_dropped` from
-    `prepared`. Written whenever the branch was prepared and the flag is on, a WIP was offered or the entry
-    still has one (the write drops it: a prepared attempt never leaves an earlier WIP behind)."""
+    `prepared`, with `continued_sha`, the offered WIP's recorded sha, beside `continued_from` (the ancestry base
+    of this attempt's own kept head, never a live ref tip, D-6035). Written whenever the branch was prepared and
+    the flag is on, a WIP was offered or the entry still has one (the write drops it: a prepared attempt never
+    leaves an earlier WIP behind)."""
     if not prep or not (_wip_on(env) or "wip" in entry or task.get("wip_continue")):
         return None
     claim = {"attempt": int(entry.get("attempts", 0)) + 1, "remote_sha": str(prep.get("remote_sha") or "")}
+    if prep.get("continued_from") and (task.get("wip_continue") or {}).get("sha"):
+        claim["continued_sha"] = str(task["wip_continue"]["sha"])
     return {**claim, **{k: str(prep[k]) for k in ("continued_from", "wip_dropped") if prep.get(k)}}
 
 
@@ -2686,19 +2761,56 @@ def _wip_row(record: dict[str, Any], before: dict[str, Any]) -> dict[str, Any]:
     return {**record, **{k: claim[k] for k in ("continued_from", "wip_dropped") if claim.get(k)}}
 
 
-def _wip_kind(env: Env, entry: dict[str, Any], res: WorkerResult, attempt: int) -> str:
-    """The record's kind when this failed attempt's head may be kept (D-4720), else '': a `review_failed` with
-    reviewer evidence or a `plan_gap`, commits ahead of main, origin had no task branch at this attempt's claim,
-    the attempt continued no WIP and the task never had one continued (`wip_used`), the flag on, an Env with the
-    methods."""
-    claim = entry.get("wip_claim") or {}
-    kind = WIP_KINDS.get(res.outcome, "") if res.reviewer_evidence or res.outcome == PLAN_GAP else ""
-    if not kind or claim.get("attempt") != attempt or claim.get("remote_sha") or claim.get("continued_from"):
-        return ""
-    if entry.get("wip_used") or not res.head_sha or not (res.commits_ahead or 0) > 0:
+def _wip_kind(env: Env, pair: tuple[dict[str, Any], dict[str, Any]], res: WorkerResult, attempt: int) -> str:
+    """The record's kind when this failed attempt's head may be kept (D-4720, D-6020), else '': `_ending_kind`
+    names one, the claim recorded this attempt, commits ahead of main, the flag on, an Env with the methods.
+    `pair` is the task's entry before and after this attempt. Neither a task branch on origin nor an earlier
+    continued WIP (`wip_used`) stops it: `_wip_descent` then checks the head's ancestry."""
+    before, after = pair
+    if (before.get("wip_claim") or {}).get("attempt") != attempt or not res.head_sha or not (res.commits_ahead or 0) > 0:
         return ""
     methods = all(callable(getattr(env, name, None)) for name in ("wip_check", "push_wip"))
-    return kind if methods and _wip_on(env) else ""
+    return _ending_kind(res, before, after) if methods and _wip_on(env) else ""
+
+
+def _ending_kind(res: WorkerResult, before: dict[str, Any], after: dict[str, Any]) -> str:
+    """The kind an attempt's ending gives its kept head (D-4720, D-6020), narrowest first, '' for none: `review` for
+    a `review_failed` with reviewer evidence or any `suites_failed` (T888's pre-review red has no reviewer yet,
+    D-6028), `plan_gap`, `stopped` for the safety hand-in (`_safety_hand_in`), and
+    `blocked` for any other ending that left the task BLOCKED and used an attempt. A permission block uses none
+    (`_after_worker`), so its `-a<n>` ref would repeat, and keeps nothing (D-6035)."""
+    if res.outcome == SUITES_FAILED or (res.outcome == REVIEW_FAILED and res.reviewer_evidence):
+        return "review"
+    if res.outcome == PLAN_GAP:
+        return "plan_gap"
+    if _safety_hand_in(res):
+        return "stopped"
+    used = int(after.get("attempts", 0)) > int(before.get("attempts", 0))
+    return "blocked" if after.get("status") == st.BLOCKED and used else ""
+
+
+def _safety_hand_in(res: WorkerResult) -> bool:
+    """Whether this is the safety hand-in of a session that stopped without handing in (D-503): a `tests_failed`
+    whose log is SAFETY_HAND_IN or starts with it and `; ` (D-6035); never any other log of a worker's own."""
+    return res.outcome == "tests_failed" and (res.log == SAFETY_HAND_IN or res.log.startswith(f"{SAFETY_HAND_IN}; "))
+
+
+def _wip_descent(env: Env, claim: dict[str, Any], head: str) -> str:
+    """Why the head may not be kept for its ancestry, '' when it may (D-6020, D-6035): when origin had the task
+    branch at the claim (`remote_sha`) or the attempt continued a WIP (`continued_sha`, the recorded offer, never a
+    live ref tip), the head must be ahead of that sha (`wip.descends` in the Env's clone, `env.root`); with
+    neither, the branch started at main and nothing is checked."""
+    if claim.get("remote_sha"):
+        base, what = str(claim["remote_sha"]), "origin's task branch tip at the claim"
+    elif claim.get("continued_from"):
+        base, what = str(claim.get("continued_sha") or ""), "the continued WIP's sha"
+    else:
+        return ""
+    root = getattr(env, "root", None)
+    if not base or not isinstance(root, Path):
+        return f"the head's descent from {what} could not be checked"
+    why = wip.descends(root, base, head)
+    return f"{why} ({what})" if why else ""
 
 
 def _wip_refusal(env: Env, res: WorkerResult) -> str:
@@ -2721,20 +2833,22 @@ def _last_row(state: State, tid: str, **marks: Any) -> State:
 
 
 def _keep_wip(cfg: Config, env: Env, pair: tuple[State, State], task: dict[str, Any], res: WorkerResult) -> tuple[State, State]:
-    """finish's WIP step (D-4720) on (base, final): `wip_claim` goes; for a failed attempt `_wip_kind` accepts and
-    `_wip_refusal` passes, `wip` {ref, sha, attempt, kind, at} is written through update_state FIRST, under this
-    session's live lease, and only then is the head pushed to `claude/wip/<id>-a<attempt>` (record before push,
-    as D-515 orders the review record before the branch push). A refusal, a lost record write or a failed push
-    adds `wip_skipped` to the attempt's history row and changes nothing else (a failed push drops the record, so
-    the sweep removes any ref it left). Returns the new (base, final) for the lease release."""
+    """finish's WIP step (D-4720, D-6020) on (base, final): `wip_claim` goes; for a failed attempt `_wip_kind`
+    accepts, `_wip_descent` and `_wip_refusal` pass, `wip` {ref, sha, attempt, kind, at} is written through
+    update_state FIRST, under this session's live lease, and only then is the head pushed to
+    `claude/wip/<id>-a<attempt>` (record before push, as D-515 orders the review record before the branch push).
+    A head that does not descend, a refusal, a lost record write or a failed push adds `wip_skipped` to the
+    attempt's history row and changes nothing else (a failed push drops the record, so the sweep removes any ref
+    it left). Returns the new (base, final) for the lease release."""
     state, final = pair
-    tid = task["id"]
-    final = _without(final, tid, "wip_claim") if "wip_claim" in st.entry(final, tid) else final
-    attempt = int(st.entry(state, tid).get("attempts", 0)) + 1
-    kind, ref = _wip_kind(env, st.entry(state, tid), res, attempt), f"claude/wip/{tid}-a{attempt}"
+    tid, before = task["id"], st.entry(state, task["id"])
+    after = st.entry(final, tid)
+    final = _without(final, tid, "wip_claim") if "wip_claim" in after else final
+    attempt = int(before.get("attempts", 0)) + 1
+    kind, ref = _wip_kind(env, (before, after), res, attempt), f"claude/wip/{tid}-a{attempt}"
     if not kind or not wip.WIP_REF.fullmatch(ref) or st.status(final, tid) not in (st.QUEUED, st.BLOCKED):
         return state, final  # FIX-MAIN and any id a WIP ref cannot name keep nothing
-    why = _wip_refusal(env, res)
+    why = _wip_descent(env, before.get("wip_claim") or {}, res.head_sha) or _wip_refusal(env, res)
     if why:
         return state, _last_row(final, tid, wip_skipped=why)
     rec = {"ref": ref, "sha": res.head_sha, "attempt": attempt, "kind": kind, "at": st.iso(cfg.clock())}
@@ -2806,13 +2920,16 @@ def _history_entry(state: State, task: dict[str, Any], res: WorkerResult, model:
 def _free_marks(record: dict[str, Any], res: WorkerResult, before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
     """The history row with `plan_gap` when this attempt was a first plan-gap failure (D-1058), and with
     `api_error` (the death's safe label) for an API-error death, plus `api_error_free` when it was requeued
-    free (D-3443): an attempt that cost nothing, so the next one repeats its number."""
+    free (D-3443): an attempt that cost nothing, so the next one repeats its number; and with `over_budget` when
+    record_over_budget blocked it (D-6028; finish overwrites `result` with the status)."""
     if len(after.get("plan_gap_strikes") or []) > len(before.get("plan_gap_strikes") or []):
         record = {**record, "plan_gap": True}
     if res.outcome == api_death.API_ERROR:
         record = {**record, "api_error": api_death.label(res.log) or api_death.API_ERROR}
         if int(after.get(api_death.RUN, 0)) > int(before.get(api_death.RUN, 0)):
             record["api_error_free"] = True
+    if res.outcome == OVER_BUDGET and after.get("id") != st.FIX_MAIN and _over_budget_blocked(after):
+        record = {**record, "over_budget": True}
     record = _wip_row(record, before)
     return record
 
@@ -2853,10 +2970,12 @@ def finish(
     lane = st.lane_of(state, tid) or st.LANE_ONE
     record = _history_entry(state, task, res, model, cfg)
     final = _after_worker(state, task, res, cfg, model, now)
-    record = _free_marks(record, res, st.entry(state, tid), st.entry(final, tid))
+    before = st.entry(state, tid)
+    record = _free_marks(record, res, before, st.entry(final, tid))
     history = [*st.entry(state, tid).get("history", []), dict(record, result=st.status(final, tid))]
     final = _record_usage(st.with_task(final, tid, history=history), tid, model, res, now, cfg)
     state, final = _keep_wip(cfg, env, (state, final), task, res)  # D-4720: the record before the push
+    _ending_outbox(cfg, tid, res, (before, st.entry(final, tid)), record["attempt"])  # D-6020, D-6028
     if st.status(final, tid) == st.MERGE_PENDING and res.commits_ahead == 0:
         # An empty cleanup hand-in: nothing to push or merge (GitHub opens no pull request), so no
         # branch push and no auto-merge; it is resolved now, or by _without_pr in a later cycle (D-551).
@@ -3194,7 +3313,8 @@ def _plan_gap_blocked(entry: dict[str, Any]) -> bool:
 
 def plan_fix_precheck(state: State, tid: str, decision: str, now: datetime, cfg: Config | None = None) -> str:
     """The state-only half of plan_fix_refusal (D-677): '' when main is worth reading. A task with attempts
-    left passes only when it is BLOCKED on a plan gap its worker reported (_plan_gap_blocked, D-2859)."""
+    left passes only when it is BLOCKED on a plan gap its worker reported (_plan_gap_blocked, D-2859) or over
+    budget (_over_budget_blocked, D-6028)."""
     if tid == st.FIX_MAIN:
         return "FIX-MAIN takes no --plan-fix; while main is red use --requeue FIX-MAIN --reason (D-1099)"
     if not any(t["id"] == tid for t in state.get("tasks", [])):
@@ -3205,7 +3325,7 @@ def plan_fix_precheck(state: State, tid: str, decision: str, now: datetime, cfg:
         return f"--plan-fix needs a decision number like D-677, not {decision[:40]!r}"
     entry = st.entry(state, tid)
     used = int(entry.get("attempts", 0))
-    if used < MAX_ATTEMPTS and not _plan_gap_blocked(entry):
+    if used < MAX_ATTEMPTS and not (_plan_gap_blocked(entry) or _over_budget_blocked(entry)):
         return f"{tid} has attempts left ({used} of {MAX_ATTEMPTS} used); --plan-fix is only for a task that used them all"
     if any(r.get("plan_fix") == decision for r in entry.get("requeues") or []):
         return f"{tid} was already re-queued once for {decision}; a plan fix gives exactly one more attempt"

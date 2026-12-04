@@ -28,7 +28,7 @@ from test_runner_live import (  # noqa: F401  # reason: `repo` is the shared fix
     transcript,
     worker_commit,
 )
-from test_runner_pre_smoke import HEAD, _env, job  # noqa: F401  # reason: `job` is a fixture used by name
+from test_runner_pre_smoke import HEAD, _env, _pre, job  # noqa: F401  # reason: `job` is a fixture used by name
 from test_runner_smoke_reuse import OLD, _background, _bg_result
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -54,12 +54,11 @@ def _no_start(head: str, root: Path) -> int:
 # ---- which hand-ins get the runner's smoke
 
 
-def test_a_first_round_hand_in_runs_no_smoke() -> None:
+def test_every_hand_in_with_a_hand_off_file_gets_the_runner_smoke() -> None:
     hand = {"session": "session-a"}
-    assert not entry.fix_round(["a1"], hand), "one worker, no hold: its worker ran the one full smoke"
-    assert entry.fix_round(["a1", "b2"], hand) and entry.fix_round(["a1,b2"], hand)
-    assert entry.fix_round(["a1"], {**hand, "prehandin_holds": 1}) and entry.fix_round(["a1"], {**hand, "after_smoke_holds": 1})
-    assert not entry.fix_round(["a1", "b2"], {}), "no hand-off file: nothing to key the run to"
+    assert entry.after_smoke_record(hand) == {}, "a first-round hand-in gets the runner's smoke too (D-6021)"
+    assert entry.after_smoke_record({**hand, "after_smoke": {"sha": HEAD}}) == {"sha": HEAD}
+    assert entry.after_smoke_record({}) is None, "no hand-off file: nothing to key the run to"
 
 
 def _after_args(*workers: str) -> argparse.Namespace:
@@ -69,7 +68,7 @@ def _after_args(*workers: str) -> argparse.Namespace:
     return entry.parse_args(argv)
 
 
-@pytest.mark.parametrize(("workers", "smoked"), [(("a1",), False), (("a1", "b2"), True)])
+@pytest.mark.parametrize(("workers", "smoked"), [(("a1",), True), (("a1", "b2"), True)])
 def test_after_passes_the_hand_off_record_only_for_a_fix_round(
     workers: tuple[str, ...], smoked: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -177,7 +176,8 @@ def test_a_held_red_is_counted_in_the_hand_off_and_no_file_means_no_hold(tmp_pat
 
 @pytest.mark.parametrize(("result", "line"), [
     ({**_bg_result(HEAD, 124), "timed_out": True}, "exit 124"),
-    (_bg_result(HEAD, 3), "exit 3"),
+    (_bg_result(HEAD, 124), "exit 124"),
+    ({**_bg_result(HEAD, 101), "timed_out": True}, "exit 101"),
     (None, "exit 124; the background smoke ended without a result"),
 ])
 def test_a_timeout_another_exit_or_a_run_without_a_result_lets_the_hand_in_through(
@@ -187,6 +187,31 @@ def test_a_timeout_another_exit_or_a_run_without_a_result_lets_the_hand_in_throu
     _background(env, job, [result], [False])
     assert env.after_smoke(HEAD, {}) == ""
     assert line in env.log[-1] and env.log[-1].endswith("(not a verdict: let through)")
+
+
+
+# ---- every other finished exit is red (D-6089, amending D-3774 (3))
+
+
+@pytest.mark.parametrize("code", [2, 3, 101, 123, 125, -15, 137])
+def test_any_other_finished_exit_is_red_held_once_then_tests_failed(
+    code: int, repo: dict[str, Path], tmp_path: Path, job: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _handoff(tmp_path, monkeypatch, prehandin_holds=1)
+    env, cfg, paths = _claimed(repo, tmp_path)
+    head = worker_commit(repo["a"], TASK["branch"], "docs/k10/note.md")
+    _background(env, job, [_bg_result(head, code)], [False])
+    job.mkdir(parents=True, exist_ok=True)
+    (job / ge.SMOKE_PRE_LOG).write_text(RED_LOG)
+    attempts = int(st.entry(env.read_state(), "K10").get("attempts", 0))
+    assert _hand_in(cfg, env, paths) == entry.SMOKE_HELD
+    assert git(repo["origin"], "branch", "--list", TASK["branch"]) == "", "nothing pushed while held"
+    assert any(row.startswith(f"runner smoke on {head[:12]}: red") for row in env.log)
+    env.bg_start = _no_start  # type: ignore[assignment]  # reason: the same head takes its kept result
+    assert _hand_in(cfg, env, paths) != entry.SMOKE_HELD
+    task = st.entry(env.read_state(), "K10")
+    assert ge.AFTER_SMOKE_RED in str(task["last_failure"]) and "FAILED: cargo test" in str(task["last_failure"])
+    assert int(task.get("attempts", 0)) == attempts + 1 and git(repo["origin"], "branch", "--list", TASK["branch"]) == ""
 
 
 def test_a_head_git_cannot_check_out_a_dry_run_or_no_actions_job_runs_nothing(tmp_path: Path, job: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -253,7 +278,7 @@ def test_fix_rounds_run_the_scoped_checks_and_steps_5_and_5a_name_both_results()
         assert "once at the end" not in step and "run both scripts again" not in step and "scoped fix-round checks" in step
     four_c = _step(text, "4c.")
     for check in ("`cargo fmt --check`", "`cargo clippy --workspace --all-targets -- -D warnings`", "`cargo test -p <crate>`",
-                  "`bash scripts/prehandin.sh` last", "only when its fixes touched more than one crate"):
+                  "`bash scripts/prehandin.sh` last", "`--after` smokes the head itself"):
         assert check in four_c
     assert "runner: smoke_pending" in _step(text, "5.") and "run step 5 again, the same way" in _step(text, "5.")
     assert "runner: smoke_red" in _step(text, "5a.") and "NEW foreground fix-round worker" in _step(text, "5a.")
@@ -262,3 +287,241 @@ def test_fix_rounds_run_the_scoped_checks_and_steps_5_and_5a_name_both_results()
 
 def test_the_workflow_holds_the_exact_marker_line() -> None:
     assert subprocess.run(["grep", "-qxF", "# T443: after-smoke live", str(WORKFLOW)], check=False).returncode == 0
+
+
+# ---- an unread main holds the hand-in (D-6089)
+
+
+def _main_reads(env: ge.GitHubEnv, empty: int) -> tuple[list[str], list[float]]:
+    """main_head answers '' for collect_result's first `empty` reads, then main's real head (every read, in and
+    out of collect_result, stays '' when `empty` is 99); returns collect_result's reads and the sleeps."""
+    real, collect, reads, sleeps, inside = env.main_head, env.collect_result, [], [], []
+
+    def read() -> str:
+        if inside:
+            reads.append("read")
+        return "" if empty == 99 or (inside and len(reads) <= empty) else real()
+
+    def counted(*args: Any, **kw: Any) -> cycle.WorkerResult:
+        inside.append(True)
+        try:
+            return collect(*args, **kw)
+        finally:
+            inside.clear()
+
+    env.main_head = read  # type: ignore[method-assign]  # reason: a failed fetch of main
+    env.collect_result = counted  # type: ignore[method-assign]  # reason: count only the hand-in's reads
+    env.sleep = sleeps.append  # type: ignore[assignment]  # reason: record the waits
+    return reads, sleeps
+
+
+def _no_gate(*args: Any) -> str:
+    raise AssertionError("no gate or smoke may run on an unread main")
+
+
+@pytest.mark.parametrize("hand_off", [True, False])
+def test_an_unread_main_is_read_again_then_ends_vendor_outage(
+    hand_off: bool, repo: dict[str, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    if hand_off:
+        _handoff(tmp_path, monkeypatch)
+    else:
+        monkeypatch.setattr(entry, "ROOT", tmp_path)
+    env, cfg, paths = _claimed(repo, tmp_path)
+    worker_commit(repo["a"], TASK["branch"], "docs/k10/note.md")
+    attempts = int(st.entry(env.read_state(), "K10").get("attempts", 0))
+    reads, sleeps = _main_reads(env, 99)
+    env.prehandin = env.after_smoke = _no_gate  # type: ignore[assignment]  # reason: spies that must stay idle
+    smoke = entry.after_smoke_record(entry.read_handoff())
+    assert (smoke is None) is not hand_off
+    cycle.after_handoff(cfg, env, lambda t: env.collect_result(t, "submitted", [paths[0]], [paths[1]], smoke=smoke),
+                        entry.hold_hand_in)
+    assert len(reads) == 1 + ge.MAIN_REREADS == 4 and sleeps == list(ge.MAIN_REREAD_WAITS)
+    task = st.entry(env.read_state(), "K10")
+    assert task["status"] == st.RETRY_LATER and int(task.get("attempts", 0)) == attempts and task["outages"] == 1
+    assert git(repo["origin"], "branch", "--list", TASK["branch"]) == "", "nothing pushed"
+    assert ge.MAIN_UNREAD in env.log
+    assert env.read_state()["usage"]["by_task"]["K10"]["input_tokens"] == 20, "the outage keeps the attempt's usage"
+
+
+@pytest.mark.parametrize("empty", [1, 3])
+def test_main_read_on_a_retry_reaches_the_gates(
+    empty: int, repo: dict[str, Path], tmp_path: Path, job: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _handoff(tmp_path, monkeypatch, prehandin_holds=1)
+    env, cfg, paths = _claimed(repo, tmp_path)
+    head = worker_commit(repo["a"], TASK["branch"], "docs/k10/note.md")
+    main = git(repo["origin"], "rev-parse", "main")
+    _background(env, job, [_bg_result(head, 0)], [False])
+    reads, sleeps = _main_reads(env, empty)
+    gate, seen = env.prehandin, []
+    env.prehandin = lambda b, h, m: seen.append(m) or gate(b, h, m)  # type: ignore[assignment]  # reason: a spy
+    assert _hand_in(cfg, env, paths) == st.MERGE_PENDING
+    assert len(reads) == empty + 1 and sleeps == list(ge.MAIN_REREAD_WAITS[:empty]), "no wait after the read that worked"
+    assert seen == [main] and any(row.startswith(f"runner smoke on {head[:12]}: exit 0") for row in env.log)
+
+
+def test_a_missing_branch_stays_tests_failed_when_main_is_unread(repo: dict[str, Path], tmp_path: Path) -> None:
+    env, _, paths = _claimed(repo, tmp_path)
+    reads, sleeps = _main_reads(env, 99)
+    res = env.collect_result(TASK, "submitted", [paths[0]], [paths[1]])
+    assert res.outcome == "tests_failed" and res.log.startswith("no task branch") and sleeps == [] and len(reads) == 1
+
+
+def test_a_non_submitted_outcome_reads_main_once(repo: dict[str, Path], tmp_path: Path) -> None:
+    env, _, paths = _claimed(repo, tmp_path)
+    worker_commit(repo["a"], TASK["branch"], "docs/k10/note.md")
+    reads, sleeps = _main_reads(env, 99)
+    res = env.collect_result(TASK, "tests_failed", [paths[0]], [paths[1]], log="worker said so")
+    assert res.outcome == "tests_failed" and res.log == "worker said so" and sleeps == [] and len(reads) == 1
+
+
+# ---- the gate's child and the smoke run without the job's tokens (D-6089)
+
+TOKEN_NAMES = ("RUNNER_CHECKS_TOKEN", "RUNNER_PUSH_TOKEN", "GH_TOKEN", "GITHUB_TOKEN",
+               "ACTIONS_ID_TOKEN_REQUEST_URL", "ACTIONS_ID_TOKEN_REQUEST_TOKEN")
+
+
+def test_the_gate_child_and_the_smoke_drop_every_token_name(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in TOKEN_NAMES:
+        monkeypatch.setenv(name, "fake-value")
+    monkeypatch.setenv("SOME_OTHER", "kept")
+    gate = tmp_path / "prehandin.sh"
+    checks = "".join(f"[[ -v {name} ]] && exit 1\n" for name in TOKEN_NAMES)
+    gate.write_text(checks + '[[ "${SOME_OTHER:-}" == kept && "$PREHANDIN_ROOT" == "$1" ]] || exit 2\nexit 0\n')
+    code, _, _ = ge.run_command(["env", f"PREHANDIN_ROOT={tmp_path}", "bash", str(gate), str(tmp_path)], None, tmp_path)
+    assert code == 0, "the gate's child sees none of the token names and keeps the rest"
+    assert set(TOKEN_NAMES) <= set(ge.SMOKE_DROPPED_ENV)
+    assert not set(TOKEN_NAMES) & set(ge._smoke_env()) and ge._smoke_env()["SOME_OTHER"] == "kept"
+    assert ge._env_for(["git", "status"]) is None, "other commands keep the session's env"
+
+
+def test_the_gate_keeps_its_timeout_and_other_commands_theirs() -> None:
+    gate = ["env", "PREHANDIN_ROOT=/tmp/x", "bash", "/tmp/y/prehandin.sh", "--quick"]
+    assert ge._timeout_for(gate) == ge.PREHANDIN_TIMEOUT and ge._gate_call(gate)
+    assert ge._timeout_for(["git", "status"]) == 600 and not ge._gate_call(["git", "status"])
+
+
+# ---- T913: main re-read at 10, 20 and 40 s with a short fetch, the children without Claude credentials (D-6103)
+
+ALL_NAMES = (*TOKEN_NAMES, "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY")
+
+
+def _token_gate(extra: str = "") -> str:
+    """A script that exits 1 when any job or Claude token name is set, then runs `extra`, then exits 0."""
+    return "".join(f"[[ -v {name} ]] && exit 1\n" for name in ALL_NAMES) + extra + "exit 0\n"
+
+
+def test_prehandin_runs_mains_gate_through_run_command_without_any_token(
+    repo: dict[str, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in ALL_NAMES:
+        monkeypatch.setenv(name, "fake-value")
+    monkeypatch.delenv("GITHUB_REPOSITORY", raising=False)
+    head = worker_commit(repo["a"], TASK["branch"], ge.PREHANDIN)
+    (repo["a"] / ge.PREHANDIN).write_text(_token_gate())
+    git(repo["a"], "commit", "-qam", "main's gate")
+    main = git(repo["a"], "rev-parse", "HEAD")
+    env = make_env(repo["a"], tmp_path)
+    assert env.prehandin(TASK["branch"], head, main) == "", "a token in the gate's child would make it red"
+    assert any(row.startswith(f"pre-hand-in gate on {head[:12]}: exit 0") for row in env.log)
+
+
+def test_neither_child_sees_a_claude_credential_and_the_gate_keeps_its_cargo_settings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in ALL_NAMES:
+        monkeypatch.setenv(name, "fake-value")
+    target = tmp_path / "own-target"
+    monkeypatch.setenv("CARGO_TARGET_DIR", str(target))
+    monkeypatch.setenv("CARGO_INCREMENTAL", "1")
+    gate = tmp_path / "prehandin.sh"
+    gate.write_text(_token_gate(f'[[ "$CARGO_TARGET_DIR" == "{target}" && "$CARGO_INCREMENTAL" == 1 ]] || exit 2\n'))
+    assert ge.run_command(["bash", str(gate)], None, tmp_path)[0] == 0, "the gate keeps the session's cargo settings"
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "smoke.sh").write_text(_token_gate('[[ "$CARGO_INCREMENTAL" == 0 ]] || exit 2\n'))
+    assert ge.run_command(["bash", "scripts/smoke.sh"], None, tmp_path)[0] == 0
+
+
+def test_an_unread_main_outage_has_no_changed_paths_or_ahead_count(repo: dict[str, Path], tmp_path: Path) -> None:
+    env, _, paths = _claimed(repo, tmp_path)
+    worker_commit(repo["a"], TASK["branch"], "docs/k10/note.md")
+    _main_reads(env, 99)
+    res = env.collect_result(TASK, "submitted", [paths[0]], [paths[1]])
+    assert res.outcome == "vendor_outage" and res.log == ge.MAIN_UNREAD
+    assert res.changed_paths == [] and res.commits_ahead is None
+
+
+def test_a_killed_pre_smoke_ends_with_a_red_after_smoke_verdict(tmp_path: Path, job: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(ge.PRE_SMOKE_HEAD, HEAD)
+    monkeypatch.delenv(ge.PRE_SMOKE_BASE, raising=False)
+    env, _ = _env(tmp_path)
+    _pre(env, code=-9, lines="compiling\nKilled\n")
+    env.pre_smoke()
+    env.bg_alive, env.bg_start = (lambda pid: True), _no_start  # type: ignore[assignment]  # reason: the recorded run
+    run: dict[str, Any] = {"sha": HEAD, "job": ge.job_id(), "pid": 4242}
+    assert env.after_smoke(HEAD, run).startswith(ge.AFTER_SMOKE_RED)
+    assert run["exit"] == -9 and run["timed_out"] is False
+
+
+@pytest.mark.parametrize("error", [subprocess.TimeoutExpired(["git", "fetch"], 30), RuntimeError("git rev-parse failed")])
+@pytest.mark.parametrize("fails", [1, 4])
+def test_a_main_read_that_raises_is_an_unread_main(
+    error: Exception, fails: int, repo: dict[str, Path], tmp_path: Path,
+) -> None:
+    env, _, paths = _claimed(repo, tmp_path)
+    worker_commit(repo["a"], TASK["branch"], "docs/k10/note.md")
+    real, reads, sleeps = env.main_head, [], []
+
+    def read() -> str:
+        reads.append("read")
+        if len(reads) <= fails:
+            raise error
+        return real()
+
+    env.main_head, env.sleep = read, sleeps.append  # type: ignore[assignment,method-assign]  # reason: a failing fetch
+    res = env.collect_result(TASK, "submitted", [paths[0]], [paths[1]])
+    assert res.outcome == ("vendor_outage" if fails == 4 else "submitted")
+    assert sleeps == list(ge.MAIN_REREAD_WAITS[:fails]) and len(reads) == min(fails + 1, 4)
+
+
+def test_a_hand_in_main_fetch_shares_one_short_budget_and_other_fetches_keep_600(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("RUNNER_PUSH_TOKEN", "fake-push-token")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "fake-owner/fake-repo")
+    clock, took, seen = [1000.0], [12.0], []
+
+    def launch(args: list[str], stdin: str | None, cwd: Path, env: dict[str, str] | None, timeout: float = 600) -> Any:
+        seen.append(timeout)
+        clock[0] += took[0]
+        return subprocess.CompletedProcess(args, 1, "", "denied")
+
+    monkeypatch.setattr(ge, "_run", launch)
+    monkeypatch.setattr(ge.time, "monotonic", lambda: clock[0])
+    env = ge.GitHubEnv(tmp_path, [], tmp_path, repo="fake-owner/fake-repo", starter="actions", runner_sha="x")
+    assert env._read_main() == "" and seen == [ge.MAIN_FETCH_TIMEOUT, 18], "the session-token try gets what is left"
+    took[0], seen[:] = 31.0, []
+    assert env._read_main() == "" and seen == [ge.MAIN_FETCH_TIMEOUT], "a spent budget starts no second try"
+    seen.clear()
+    assert env.main_head() == "" and seen == [600, 600] and ge.HANDIN_FETCH.get() is None
+
+
+@pytest.mark.parametrize(("args", "gate"), [
+    (["bash", "/tmp/y/prehandin.sh"], True),
+    (["bash", ge.PREHANDIN, "--quick"], True),
+    (["env", "A=1", "B_2=x", "bash", "/tmp/y/prehandin.sh", "--quick"], True),
+    (["git", "show", "abc123:scripts/prehandin.sh"], False),
+    (["echo", "/tmp/y/prehandin.sh"], False),
+    (["bash", "scripts/other.sh", "/tmp/y/prehandin.sh"], False),
+    (["env", "not-a-name=1", "bash", "/tmp/y/prehandin.sh"], False),
+])
+def test_only_bash_running_prehandin_sh_is_a_gate_call(args: list[str], gate: bool) -> None:
+    assert ge._gate_call(args) is gate
+    assert ge._timeout_for(args) == (ge.PREHANDIN_TIMEOUT if gate else 600)
+
+
+def test_the_main_rereads_and_the_gate_fit_one_runner_call() -> None:
+    assert ge.MAIN_REREAD_WAITS == (10, 20, 40) and ge.MAIN_REREADS == 3 and ge.MAIN_FETCH_TIMEOUT == 30
+    reads = sum(ge.MAIN_REREAD_WAITS) + (len(ge.MAIN_REREAD_WAITS) + 1) * ge.MAIN_FETCH_TIMEOUT
+    assert max(reads + ge.PREHANDIN_TIMEOUT, ge.SMOKE_WAIT) < 600 and ge.SMOKE_POLL == 5

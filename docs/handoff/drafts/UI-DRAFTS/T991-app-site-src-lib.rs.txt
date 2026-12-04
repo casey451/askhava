@@ -1,0 +1,83 @@
+//! The public website (`askhava-site`, layer 8; docs/architecture.md section 3).
+//!
+//! It holds the shared page layout, `templates/base.html`, which every portal page extends through
+//! `app/portals/askama.toml` (T051, D-491, D-492), the site layout `templates/site_layout.html`
+//! every site page extends (it fills the WEB-007 banner block, D-3144), and the stylesheet in the
+//! daylight-and-evergreen look of `docs/design/DESIGN_SPEC.md` (WEB-001, D-3331), compiled into
+//! the binary and served at `/static/site/<name>` ([`assets`], [`routes`], T101). Other crates
+//! reach it only through [`api`]. The home and how-it-works pages, in English and the latter
+//! in Spanish, and the old directory paths are [`pages`] (T102), as are the services, coverage,
+//! help and ROC complaint pages (T201). The legal and data pages are
+//! `legal_pages` (T221). The request page and its web chat at `/request` are [`chat`] (T489). The
+//! router's fallback, the styled 404 page for an unknown path, is `not_found` (T615). Autoescaping stays on in every template; only `legal.html` prints a
+//! draft's rendered Markdown, whose raw HTML is shown as text (SEC-011).
+
+pub mod api;
+mod assets;
+mod chat;
+mod legal_pages;
+mod not_found;
+mod pages;
+mod routes;
+#[cfg(test)]
+mod tests;
+
+// The shared business sign-in-needed answer; exposed through `api` once wired.
+mod sign_in_needed {
+    use askama::Template;
+    use axum::http::StatusCode;
+    use axum::response::{Html, IntoResponse, Response};
+
+    #[derive(Template)]
+    #[template(path = "sign_in_needed.html")]
+    struct SignInNeededPage {
+        banner_shown: bool,
+        sign_in_route: &'static str,
+    }
+
+    /// SEC-005: the existing business sign-in refusal in the shared site layout.
+    /// Callers retain their own cache and other response headers.
+    pub fn business_sign_in_needed(sign_in_route: &'static str) -> Response {
+        let page = SignInNeededPage {
+            banner_shown: false,
+            sign_in_route,
+        };
+        match page.render() {
+            Ok(html) => (StatusCode::UNAUTHORIZED, Html(html)).into_response(),
+            Err(_) => {
+                tracing::error!("sign-in-needed page failed to render");
+                StatusCode::UNAUTHORIZED.into_response()
+            }
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[tokio::test]
+        async fn business_refusal_is_a_401_in_the_shared_layout() {
+            let response = business_sign_in_needed("/b/sign-in");
+            assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+            assert!(response.headers()[axum::http::header::CONTENT_TYPE]
+                .to_str().expect("content type").starts_with("text/html"));
+            let bytes = axum::body::to_bytes(response.into_body(), 1 << 20)
+                .await.expect("body");
+            let html = String::from_utf8(bytes.to_vec()).expect("utf-8");
+            assert_eq!(html.matches("<h1").count(), 1);
+            for expected in [
+                "<html lang=\"en\">",
+                "<h1>Sign in to your business account</h1>",
+                "<a href=\"/b/sign-in\">Sign in</a> to see this page.",
+                "<header>",
+                "<main id=\"main\" tabindex=\"-1\">",
+                "<footer class=\"site-footer\">",
+                "class=\"skip-link\" href=\"#main\"",
+                "href=\"/static/site/site.css\"",
+            ] {
+                assert!(html.contains(expected), "missing {expected}");
+            }
+            assert!(!html.contains("<script"));
+        }
+    }
+}

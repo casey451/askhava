@@ -27,15 +27,19 @@ pub use crate::business_contacts::{
 };
 pub use crate::consent_phone::{CONSENT_PHONE_CLEARED, PhoneClear, clear_consent_phone};
 pub use crate::contact_fields::{CONTACT_FIELDS_SET, set_name_address};
+pub use crate::conversation_email::{
+    CONVERSATION_EMAIL_STORED, ConversationAddress, keep_conversation_address,
+    read_conversation_for_pick_code, read_own_conversation_email,
+};
 pub use crate::handlers::{
     PURGE_KIND, RECHECK_KIND, purge_target, run_complaint_hold, run_complaint_hold_at,
     run_purge_due, run_purge_due_after, run_purge_due_after_at, run_purge_due_at,
 };
 pub use crate::media_fetch::{
     CONCEPT_CHANGES, CONCEPT_LABEL, Concept, ConceptImageAdapter, DEFAULT_MIN_SHORT_SIDE,
-    MAX_PROJECT_FILE, MediaState, PhotoKeys, PictureText, PictureTextMedia, ProjectFile,
-    Taken as PhotoTaken, fetch_twilio_media, make_concept, shorter_side, take_picture_text,
-    take_upload,
+    MAX_PROJECT_FILE, MediaState, PhotoKeys, PictureText, PictureTextMedia, PreparedPicture,
+    ProjectFile, Taken as PhotoTaken, delete_picture_text, fetch_twilio_media, make_concept,
+    prepare_picture_text, shorter_side, store_prepared_picture, take_picture_text, take_upload,
 };
 pub use crate::message_body::delete_job_words;
 pub use crate::message_body::{
@@ -44,7 +48,7 @@ pub use crate::message_body::{
 };
 pub use crate::models::{
     ContactDetails, Field, GRANTS, Grant, HoldSource, IndexPurpose, NewContact, OwnerPurpose,
-    PhotoError, PurgeStage, Purpose, Reader, VaultError, grant_for, normalize_phone,
+    PhotoError, PurgeStage, Purpose, Reader, VaultError, grant_for, normalize_phone, phone_shaped,
 };
 pub use crate::photos::{
     CleanPhoto, DECODE_PERMITS, DECODE_TIMEOUT, LINK_TTL_SECS, MAX_ALLOC, MAX_PHOTO_BYTES,
@@ -74,7 +78,7 @@ pub use crate::suppression_phone::phone_for_index;
 pub use crate::update_email::{
     UPDATE_EMAIL_BOUNCED, UPDATE_EMAIL_CONFIRMED, UPDATE_EMAIL_STORED, UpdateAddress, UpdateEmail,
     UpdateStatus, confirm_update_address, mark_update_bounced, read_update_address,
-    store_update_address, update_status,
+    store_update_address, store_web_chat_address, update_status,
 };
 pub use crate::vault::{
     BASELINE_FLOOR, BASELINE_HOURS, IndexVersionsError, RATE_MULTIPLE, SHARED_AT_PICK, Vault,
@@ -164,6 +168,14 @@ pub fn release_mint() -> ReleaseMint {
 #[derive(Debug)]
 pub struct HomeownerSessionProof {
     contact_id: Uuid,
+}
+
+impl HomeownerSessionProof {
+    /// The signed-in homeowner's own contact, for `privacy`'s own-record reads outside this
+    /// module (SEC-046, D-5972); crate-only, so no other crate learns it from a proof.
+    pub(crate) const fn contact(&self) -> Uuid {
+        self.contact_id
+    }
 }
 
 /// Casey's signed-in owner session; only [`SessionMint::owner`] makes one, in `portals`' owner

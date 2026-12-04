@@ -1,0 +1,606 @@
+[
+  {
+    "id": "T982",
+    "slug": "owner-csv-step-up",
+    "title": "Owner CSV: fresh factor before export (O01)",
+    "goal": "Plan change D-XXXX (CR-OWNER; 17 red assertions and 14 green controls reported on main f56e94b by overseer). Retain the authenticated owner principal in money_csv, require OwnerAction::DataExport using the same now and standard require_owner_step_up before any money query or serialization; release the gate connection before the pool-based export. Return standard 401 step-up page/link for NeedsFreshFactor, no attachment or CSV bytes; record one authz_denied with actor/session reference, use generic fail-closed 500 for storage error, no contact/financial plaintext in logs. Ordinary money view remains readable in a live stale-factor session, recovery-code sign-in is stale, fresh factor permits existing CSV, other realms/expired sessions denied. Keep no-store and current export contents, do not invent an accounting exemption to SEC-043.",
+    "type": "build",
+    "phase": 2,
+    "stage": "6",
+    "module": null,
+    "deps": [
+      "T126",
+      "T127"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "security",
+      "money",
+      "privacy",
+      "recovery"
+    ],
+    "owns": [
+      "app/server/src/owner_reports.rs",
+      "app/server/tests/owner_o01_csv_export.rs"
+    ],
+    "reads": [
+      "docs/spec/security.md",
+      "docs/spec/fees.md",
+      "app/portals/src/owner_auth.rs",
+      "app/server/src/owner_ai_routes.rs",
+      "app/server/src/owner_signin.rs"
+    ],
+    "requirements": [
+      "SEC-043",
+      "SEC-005",
+      "FEE-046"
+    ],
+    "tests": [],
+    "decisions": [
+      "D-XXXX"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 2,
+      "lines": 600,
+      "context_pct": 35
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T982-owner-csv-step-up",
+    "prompt": "kit/prompts/T982.md",
+    "acceptance": "Copy `docs/handoff/drafts/TESTS-OWNER/owner_o01_csv_export.rs.txt` verbatim to `app/server/tests/owner_o01_csv_export.rs`; run the copied tests unchanged before the fix and record the reds (or report actual changed baseline/compile failure, never claim a false red). Keep every assertion and green control; run after fix and record each result. Run owner_reports_route; pin fresh vs six-minute and recovery factor denial, no attachment, and logged denial. All affected original tests, Ci, Twin and Ally pass; include exact commands/results and owner/realm, privacy, consent and money invariants. SQL changes include reproducible SQLx offline metadata where required. Any unowned file, failed proof or budget overrun is PLAN GAP; do not claim complete."
+  },
+  {
+    "id": "T983",
+    "slug": "owner-refund-pool",
+    "title": "Owner refund: release factor-gate connection (O03)",
+    "goal": "Plan change D-XXXX (CR-OWNER; 17 red assertions and 14 green controls reported on main f56e94b by overseer). In owner_refund scope/drop the gate connection immediately after successful refund_gate, before request_refund opens its transaction; no connection or lock retained during Stripe I/O. For this interim predecessor only, reacquire for the existing owner audit after request_refund returns; T984 will move that audit into the claim transaction. No weakening of freshness, authorization, dispute predicate, charge amount, payment idempotency or failure handling. No async provider call before successful authorization. One-slot pool and held fake-provider tests must pass; both available slots must be independently obtainable during provider wait. Interim state is not release-ready.",
+    "type": "build",
+    "phase": 2,
+    "stage": "6",
+    "module": null,
+    "deps": [
+      "T126",
+      "T127",
+      "T981"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "security",
+      "money",
+      "privacy",
+      "recovery"
+    ],
+    "owns": [
+      "app/portals/src/owner_portal.rs",
+      "app/server/tests/owner_o03_refund_pool.rs"
+    ],
+    "reads": [
+      "docs/spec/fees.md",
+      "docs/spec/security.md",
+      "app/payments/src/refunds.rs",
+      "app/server/src/owner_tools.rs"
+    ],
+    "requirements": [
+      "FEE-026",
+      "SEC-043"
+    ],
+    "tests": [],
+    "decisions": [
+      "D-XXXX"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 2,
+      "lines": 600,
+      "context_pct": 35
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T983-owner-refund-pool",
+    "prompt": "kit/prompts/T983.md",
+    "acceptance": "Copy `docs/handoff/drafts/TESTS-OWNER/owner_o03_refund_pool.rs.txt` verbatim to `app/server/tests/owner_o03_refund_pool.rs`; run the copied tests unchanged before the fix and record the reds (or report actual changed baseline/compile failure, never claim a false red). Keep every assertion and green control; run after fix and record each result. Run owner_auth_pool_one and owner_tools_route; O04 remains explicitly open until T984. All affected original tests, Ci, Twin and Ally pass; include exact commands/results and owner/realm, privacy, consent and money invariants. SQL changes include reproducible SQLx offline metadata where required. Any unowned file, failed proof or budget overrun is PLAN GAP; do not claim complete."
+  },
+  {
+    "id": "T984",
+    "slug": "owner-refund-atomic-audit",
+    "title": "Owner refund: durable authorization in payment claim (O04)",
+    "goal": "Plan change D-XXXX (CR-OWNER; 17 red assertions and 14 green controls reported on main f56e94b by overseer). Add a dedicated payments API for owner-authorized refund accepting authenticated owner UUID from the already gated portal (not client input); retain current non-owner API and automatic/worker callers without fabricated actor. Move the existing portals.owner_refund / picks.pick IDs-only audit into the same transaction as the initial owner claim/status/retry enqueue, after stored charge/dispute checks and before commit/provider call. Preserve existing once-per-pick action identity and audit semantics for authorized replay/blocked cases; never make a retry invent a new actor or retroactively claim that an automatic refund was owner-initiated. Distinguish authorization from actual provider outcome. Use ops audit API on the existing transaction (nested savepoint only, no second pool acquisition). A failing audit must roll back the claim, retry and related state, with zero provider or ledger effects. A cancellation at first fake-provider call must leave authorization durable and worker recovery idempotent; no external I/O under lock. Preserve stored amount, dispute block, Stripe try keys, pending and reversal/ledger semantics including T797. Remove the late portal audit and retain T983 pool proof.",
+    "type": "build",
+    "phase": 2,
+    "stage": "6",
+    "module": null,
+    "deps": [
+      "T126",
+      "T127",
+      "T797",
+      "T983"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "security",
+      "money",
+      "privacy",
+      "recovery"
+    ],
+    "owns": [
+      "app/portals/src/owner_portal.rs",
+      "app/payments/src/refunds.rs",
+      "app/payments/src/api.rs",
+      "tests/integration/tests/owner_o04_refund_audit.rs"
+    ],
+    "reads": [
+      "docs/spec/security.md",
+      "docs/spec/fees.md",
+      "app/ops/src/api.rs",
+      "app/ops/src/models.rs",
+      "app/server/src/owner_tools.rs"
+    ],
+    "requirements": [
+      "SEC-006",
+      "SEC-043",
+      "FEE-026"
+    ],
+    "tests": [],
+    "decisions": [
+      "D-XXXX"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 4,
+      "lines": 600,
+      "context_pct": 35
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T984-owner-refund-atomic-audit",
+    "prompt": "kit/prompts/T984.md",
+    "acceptance": "Copy `docs/handoff/drafts/TESTS-OWNER/owner_o04_refund_audit.rs.txt` verbatim to `tests/integration/tests/owner_o04_refund_audit.rs`; run the copied tests unchanged before the fix and record the reds (or report actual changed baseline/compile failure, never claim a false red). Keep every assertion and green control; run after fix and record each result. Rerun O03 and O04, owner_refund and owner_tools_route; audit-trigger rollback, provider callback cancellation and retry proof are mandatory. All affected original tests, Ci, Twin and Ally pass; include exact commands/results and owner/realm, privacy, consent and money invariants. SQL changes include reproducible SQLx offline metadata where required. Any unowned file, failed proof or budget overrun is PLAN GAP; do not claim complete."
+  },
+  {
+    "id": "T985",
+    "slug": "owner-ai-terms-date",
+    "title": "AI readiness: reject future commercial-terms evidence (O05)",
+    "goal": "Plan change D-XXXX (CR-OWNER; 17 red assertions and 14 green controls reported on main f56e94b by overseer). Use Arizona today consistently for provider terms checked_on, not UTC date. Reject future checked_on on served owner terms POST as a field error 400 with no new terms/audit row; enforce at the actual record_provider_terms boundary too, using the same Arizona date rule and typed error, not a database 500 for bad input; handle all ChecklistError match arms including policy without changing its semantics. In readiness use the newest row only; a future checked_on cannot qualify as current terms or revive an older valid row; fail to keyword-only in live when normal terms checklist invalid. Final Q2 A: checked_on <= Arizona today, inclusive; no maximum age (AI-008). Keep the signed zero-retention exception independent: a legacy future checked_on does not invalidate an otherwise qualifying signed exception; retain its own effective-date gate. Keep existing policy-effective-date, training exclusion, spend and flagged retention checks, switch history/audit and T236 budget controls. Do not add a DB constraint that prevents the supplied legacy-row fixture; enforce writes and read gate. Test today, tomorrow, newest invalid with older valid, and Arizona midnight boundary using supported clock seam or documented deterministic date helper.",
+    "type": "build",
+    "phase": 2,
+    "stage": "6",
+    "module": null,
+    "deps": [
+      "T126",
+      "T127",
+      "T236"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "security",
+      "money",
+      "privacy",
+      "recovery"
+    ],
+    "owns": [
+      "app/portals/src/owner_ai_switch.rs",
+      "app/ai/src/switch.rs",
+      "app/ai/src/checklist.rs",
+      "app/server/tests/owner_o05_future_terms.rs"
+    ],
+    "reads": [
+      "docs/spec/ai.md",
+      "docs/spec/security.md",
+      "app/server/src/owner_ai_routes.rs",
+      "migrations/0041_ai_provider_terms.sql"
+    ],
+    "requirements": [
+      "AI-008",
+      "AI-018",
+      "SEC-006",
+      "SEC-043"
+    ],
+    "tests": [],
+    "decisions": [
+      "D-XXXX"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 4,
+      "lines": 600,
+      "context_pct": 35
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T985-owner-ai-terms-date",
+    "prompt": "kit/prompts/T985.md",
+    "acceptance": "Copy `docs/handoff/drafts/TESTS-OWNER/owner_o05_future_terms.rs.txt` verbatim to `app/server/tests/owner_o05_future_terms.rs`; run the copied tests unchanged before the fix and record the reds (or report actual changed baseline/compile failure, never claim a false red). Keep every assertion and green control; run after fix and record each result. Run owner_ai_switch_route and existing AI readiness/budget/zero-retention suites; no real AI calls. All affected original tests, Ci, Twin and Ally pass; include exact commands/results and owner/realm, privacy, consent and money invariants. SQL changes include reproducible SQLx offline metadata where required. Any unowned file, failed proof or budget overrun is PLAN GAP; do not claim complete. Final Q2 A: today and historical dates qualify subject to existing criteria; tomorrow fails writes with no terms/audit row, newest future legacy row fails ordinary readiness without fallback, and an independently qualifying signed zero-retention exception still qualifies despite legacy future checked_on. Exercise Arizona midnight and preserve existing assertions."
+  },
+  {
+    "id": "T986",
+    "slug": "owner-help-atomic-audit",
+    "title": "Owner help: transactional actor attribution (O06)",
+    "goal": "Plan change D-XXXX (CR-OWNER; 17 red assertions and 14 green controls reported on main f56e94b by overseer). Retain owner principal from the route door for reply/close/reopen (including supported no-mint fixture); never derive actor from form or expose contact data. Thread authenticated owner UUID into served reply and state-change seams. In reply transaction write exactly one IDs-only owner audit about the request together with the kept-word press, message and queued text/email; keep existing dedupe, consent, final screen, quiet hours, opt-out and T740 email-only behavior. In close/reopen use one transaction for conditional request state change, push update and owner audit; failed push/audit rolls back all, successful retry repairs by redoing the transaction. Use ordinary audit for each actual transition (not audit_once permanently per request/action, which would erase later close/reopen cycles), no audit for unchanged replay. Preserve existing public callers with no weakening: update owned direct consent test fixture to pass explicit synthetic owner actor if signature changes, and existing help_requests fixture if necessary; all original assertions unchanged. Never introduce a production unaudited owner mutation path.",
+    "type": "harness",
+    "phase": 2,
+    "stage": "6",
+    "module": null,
+    "deps": [
+      "T126",
+      "T127",
+      "T740"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "security",
+      "money",
+      "privacy",
+      "recovery"
+    ],
+    "owns": [
+      "app/portals/src/owner_help.rs",
+      "app/ops/src/help_requests.rs",
+      "app/portals/src/api.rs",
+      "app/ops/src/api.rs",
+      "tests/integration/tests/consent_per_request.rs",
+      "tests/integration/tests/help_requests.rs",
+      "app/server/tests/owner_o06_help_audit.rs"
+    ],
+    "reads": [
+      "docs/spec/security.md",
+      "docs/spec/ops-recovery.md",
+      "docs/spec/privacy.md",
+      "app/ops/src/models.rs",
+      "kit/layers.json"
+    ],
+    "requirements": [
+      "OPS-036",
+      "SEC-006",
+      "PRIV-028"
+    ],
+    "tests": [],
+    "decisions": [
+      "D-XXXX"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 7,
+      "lines": 800,
+      "context_pct": 35
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T986-owner-help-atomic-audit",
+    "prompt": "kit/prompts/T986.md",
+    "acceptance": "Copy `docs/handoff/drafts/TESTS-OWNER/owner_o06_help_audit.rs.txt` verbatim to `app/server/tests/owner_o06_help_audit.rs`; run the copied tests unchanged before the fix and record the reds (or report actual changed baseline/compile failure, never claim a false red). Keep every assertion and green control; run after fix and record each result. Rerun help_requests, help_answers, consent_per_request and owner report/help routes. Add repeat close/reopen cycle, failure of reply audit and reopen push tests without changing original assertions. All affected original tests, Ci, Twin and Ally pass; include exact commands/results and owner/realm, privacy, consent and money invariants. SQL changes include reproducible SQLx offline metadata where required. Any unowned file, failed proof or budget overrun is PLAN GAP; do not claim complete."
+  },
+  {
+    "id": "T987",
+    "slug": "owner-digest-safe-open",
+    "title": "Owner digest: prevent unintended acknowledgment (O07)",
+    "goal": "Plan change D-XXXX (CR-OWNER; 17 red assertions and 14 green controls reported on main f56e94b by overseer). Final Q3 A (OPS-033, D-5319): retain authenticated GET viewing, acknowledge only after successful rendering and positive same-origin evidence (Sec-Fetch-Site exactly same-origin; absent, null, same-site, cross-site or none never qualifies; do not reuse mutation fallback that depends on CSRF). Cross-site/unknown/typed/bookmark/prefetch navigation may read as owner but must not mark opened or suppress reminder; do not trust arbitrary Host as proof; do not acknowledge HEAD or prefetch/prerender metadata. Capture newest digest row ID before building the rolling weekly view; after successful render acknowledge only that captured row, never a row sent during rendering. The page is a rolling view, not an email snapshot; do not assert exact email content correspondence. Preserve first opened_at. If needed proof cannot fit scope, PLAN GAP. No change to cookie scope, owner proof, vault protection or no-store. Add deterministic render-failure and browser/header coverage; existing same-origin GET positive control remains unchanged. ",
+    "type": "harness",
+    "phase": 2,
+    "stage": "6",
+    "module": null,
+    "deps": [
+      "T126",
+      "T127"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "security",
+      "money",
+      "privacy",
+      "recovery"
+    ],
+    "owns": [
+      "app/portals/src/owner_digest_page.rs",
+      "app/server/tests/owner_o07_digest_ack.rs"
+    ],
+    "reads": [
+      "docs/spec/ops-recovery.md",
+      "docs/spec/security.md",
+      "docs/spec/privacy.md",
+      "app/ops/src/digest_rows.rs",
+      "app/portals/src/security.rs",
+      "app/portals/src/session.rs"
+    ],
+    "requirements": [
+      "OPS-030",
+      "OPS-033",
+      "SEC-005",
+      "PRIV-006"
+    ],
+    "tests": [],
+    "decisions": [
+      "D-XXXX"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 2,
+      "lines": 600,
+      "context_pct": 35
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T987-owner-digest-safe-open",
+    "prompt": "kit/prompts/T987.md",
+    "acceptance": "Copy `docs/handoff/drafts/TESTS-OWNER/owner_o07_digest_ack.rs.txt` verbatim to `app/server/tests/owner_o07_digest_ack.rs`; run the copied tests unchanged before the fix and record the reds (or report actual changed baseline/compile failure, never claim a false red). Keep every assertion and green control; run after fix and record each result. Rerun owner_digest_route and digest_rows. Existing owner_digest_route already sends same-origin metadata; keep it unchanged. Test cross-site, absent/none, same-site, HEAD/prefetch, render failure and first timestamp; actual browser behavior remains a distinct proof. All affected original tests, Ci, Twin and Ally pass; include exact commands/results and owner/realm, privacy, consent and money invariants. SQL changes include reproducible SQLx offline metadata where required. Any unowned file, failed proof or budget overrun is PLAN GAP; do not claim complete. Final Q3 A: only authenticated same-origin GET with positive Fetch Metadata and no prefetch/prerender indication acknowledges after successful render; HEAD, missing/unknown metadata, same-site/cross-site and failed render leave reminder eligible. Race a newly sent row during render: only the newest pre-render row may be acknowledged; repeat preserves first opened_at. No assertion changes."
+  },
+  {
+    "id": "T988",
+    "slug": "owner-expense-idempotency",
+    "title": "Owner expense: durable press dedupe and audit (O02)",
+    "goal": "Plan change D-XXXX (CR-OWNER; 17 red assertions and 14 green controls reported on main f56e94b by overseer). Final Q1 A: generate random UUID submission_id on each new owner expense form render; hidden field name=\"submission_id\" value=\"...\" matches unchanged test parser, retain on invalid-entry redisplay, require well-formed ID after owner and CSRF gates; never generate a replacement server-side for a missing ID on POST. Add migration 0238 with nullable owner ID/submission UUID for pre-existing immutable rows, pair consistency and unique (owner, submission_id); no update/delete grant. New served rows must carry both. Retain principal, parse/validate date and fields, use payments API accepting authenticated owner UUID and submission ID. One transaction inserts expense with ON CONFLICT DO NOTHING, reads existing row on replay after concurrent winner commits (no updates), rejects changed normalized payload under same ID, returns original result/month for identical replay, writes exactly one IDs-only audit with subject_kind payments.expense and subject UUID from bigint ID (same from_u64_pair convention as ai checklist). Audit failure rolls back insert. Keep the durable owner/UUID key while its expense exists. Independent renders permit identical purchases; no dedupe by amount/vendor, no ledger writes, no plaintext audit. Keep low-level non-portal callers explicit/test-only as appropriate, no unaudited served path. Update owned older fixtures only for actual form ID and authenticated actor plumbing, not assertions. Keep existing validation/error value retention and 303 behavior.",
+    "type": "harness",
+    "phase": 2,
+    "stage": "6",
+    "module": null,
+    "deps": [
+      "T126",
+      "T127",
+      "T949",
+      "T982"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "security",
+      "money",
+      "privacy",
+      "recovery"
+    ],
+    "owns": [
+      "app/server/src/owner_reports.rs",
+      "app/portals/src/money_view.rs",
+      "app/portals/templates/money_view.html",
+      "app/payments/src/money_view.rs",
+      "app/payments/src/api.rs",
+      "app/portals/src/api.rs",
+      "migrations/0238_payments_expense_submission.sql",
+      "app/server/tests/owner_reports_route.rs",
+      "tests/integration/tests/intake_report.rs",
+      "app/server/tests/owner_o02_expense_replay.rs"
+    ],
+    "reads": [
+      "docs/spec/security.md",
+      "docs/spec/fees.md",
+      "migrations/0201_payments_expenses.sql",
+      "app/ai/src/checklist.rs",
+      "app/ops/src/api.rs"
+    ],
+    "requirements": [
+      "SEC-006",
+      "SEC-042",
+      "FEE-046",
+      "FEE-028"
+    ],
+    "tests": [],
+    "decisions": [
+      "D-XXXX"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 10,
+      "lines": 800,
+      "context_pct": 35
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T988-owner-expense-idempotency",
+    "prompt": "kit/prompts/T988.md",
+    "acceptance": "Copy `docs/handoff/drafts/TESTS-OWNER/owner_o02_expense_replay.rs.txt` verbatim to `app/server/tests/owner_o02_expense_replay.rs`; run the copied tests unchanged before the fix and record the reds (or report actual changed baseline/compile failure, never claim a false red). Keep every assertion and green control; run after fix and record each result. Run owner_reports_route, intake_report, payments money_view tests, plus audit fault, missing/malformed ID, same ID different payload, two separate same-value purchases, exact retry and concurrent double submit; all ledger totals invariant. Check INSERT/SELECT only as app role. Copy baseline tests before adding required field; retain all assertions. All affected original tests, Ci, Twin and Ally pass; include exact commands/results and owner/realm, privacy, consent and money invariants. SQL changes include reproducible SQLx offline metadata where required. Any unowned file, failed proof or budget overrun is PLAN GAP; do not claim complete. D-XXXX: authoritative migration filename is `migrations/0238_payments_expense_submission.sql`; reservation only, never rename applied migration. Final Q1 A: server-generated UUID per new form, mandatory on POST; durable unique (authenticated owner, UUID), exact replay returns original result, changed payload refused, missing/malformed key denied; separate forms with identical amount/vendor succeed independently. Older positive fixture submits a real rendered key with its assertion unchanged. Exercise concurrent replay and audit rollback."
+  },
+  {
+    "id": "T989",
+    "slug": "owner-regression-proof",
+    "title": "Owner portal combined served proof (O01–O07)",
+    "goal": "Plan change D-XXXX (CR-OWNER; 17 red assertions and 14 green controls reported on main f56e94b by overseer). After all seven fixes and web-chat served proof, run the seven copied test targets against assembled routes and disposable DB, compare recorded unchanged-baseline reds/controls with final results and map every assertion to a finding. Re-run original report/expense, refund/pool, AI checklist/budget, help/consent, digest and security route regressions, plus the added negative/fault/browser vectors. Record actual execution, exact head, command, exit status, test name, expected and actual; require no fake provider/DB interaction with live resources. Include no-store and cross-realm denial, unchanged privacy/consent/money proofs, migration serial/order and SQLx checks, and audit/idempotency transaction recovery. Verify final Q1 A durable expense UUID/replay and unchanged older fixture, Q2 A inclusive Arizona date/no fallback/no expiry/independent signed exception, and Q3 A positive same-origin rendered GET only, newest pre-render row, no prefetch/prerender/HEAD. Any failed, skipped or unproved required vector remains Gate C blocker; no assertion weakening or test edits in this task. Evidence file only; no implementation scope.",
+    "type": "harness",
+    "phase": 2,
+    "stage": "6",
+    "module": null,
+    "deps": [
+      "T126",
+      "T127",
+      "T979",
+      "T984",
+      "T985",
+      "T986",
+      "T987",
+      "T988"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "security",
+      "money",
+      "privacy",
+      "recovery"
+    ],
+    "owns": [
+      "docs/reviews/owner-portal-regression-proof.md"
+    ],
+    "reads": [
+      "docs/spec/security.md",
+      "docs/spec/fees.md",
+      "docs/spec/ai.md",
+      "docs/spec/ops-recovery.md"
+    ],
+    "requirements": [],
+    "tests": [],
+    "decisions": [
+      "D-XXXX"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 1,
+      "lines": 600,
+      "context_pct": 35
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T989-owner-regression-proof",
+    "prompt": "kit/prompts/T989.md",
+    "acceptance": "Evidence: all 31 original vectors green on fixed head, with exact baseline red/green counts or explained changes; additional deterministic cases and browser proof executed, not merely proposed. All affected original tests, Ci, Twin and Ally pass; include exact commands/results and owner/realm, privacy, consent and money invariants. SQL changes include reproducible SQLx offline metadata where required. Any unowned file, failed proof or budget overrun is PLAN GAP; do not claim complete. Map each final ruling to executed cases in T988, T985 and T987, respectively; include legacy signed-exception and digest render-race controls."
+  },
+  {
+    "id": "T991",
+    "slug": "shared-signin-needed-layout",
+    "title": "Shared accessible sign-in-needed 401 page",
+    "goal": "D-XXXX Gate C blocker (UI-REVIEW, business demos 1/2). Before claim, grep UNAUTHORIZED in app/server/src/ and app/portals/src/; map both demo responses to handlers and inspect owner_portal.rs, homeowner_portal.rs, business_signup.rs, action_links.rs, owner_tools.rs, owner_ai_routes.rs, owner_signin.rs, confirm_pay.rs, owner_step_up_page.rs. Use one shared site-layout helper for browser HTML sign-in-needed responses, preserving existing per-responder wording/link targets, 401 status, auth gates, realm, cache/security headers and API response contracts. Do not replace fresh-factor challenges, JSON responses or other 401 semantics. Render one h1, lang, landmarks, keyboard skip link and shared stylesheet. Add actual unauthenticated 401 page states to existing axe harness; never bypass auth. Initial candidate ownership: shared helper in app/site/src/lib.rs and a shared template, two evidenced raw HTML call sites, existing axe state file. Before claim narrow axe directory reservation to exact file, confirm actual demo handlers and latest prior owners, amend plan if necessary; no edits outside confirmed ownership or 6 files/400 lines.",
+    "type": "build",
+    "phase": 2,
+    "stage": "6",
+    "module": null,
+    "deps": [
+      "T126",
+      "T127",
+      "T989"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "security",
+      "privacy"
+    ],
+    "owns": [
+      "app/site/src/lib.rs",
+      "app/site/templates/sign_in_needed.html",
+      "app/server/src/business_signup.rs",
+      "app/portals/src/confirm_pay.rs",
+      "tests/e2e/"
+    ],
+    "reads": [
+      "app/site/templates/base.html",
+      "app/site/static/site.css",
+      "app/portals/src/owner_portal.rs",
+      "app/portals/src/owner_auth.rs",
+      "app/server/src/owner_ai_routes.rs",
+      "app/server/src/owner_signin.rs",
+      "docs/spec/security.md"
+    ],
+    "requirements": [
+      "SEC-005"
+    ],
+    "tests": [],
+    "decisions": [
+      "D-XXXX"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 6,
+      "lines": 400,
+      "context_pct": 35
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T991-shared-signin-needed-layout",
+    "prompt": "kit/prompts/T991.md",
+    "acceptance": "Run grep and record route-to-handler mapping and complete raw 401 inventory with disposition; verify both demos on actual served fake-data routes, no bypass, 401 unchanged, existing sign-in words/link destination unchanged, one h1, lang, header/main/footer landmarks, functioning skip link, shared stylesheet loaded, 390/1440 screenshots and existing axe state runner clean for new 401 states. Verify anonymous/cross-realm denial, legitimate authenticated fake-data access, step-up, JSON/non-HTML and existing security/no-store behavior unchanged. Preserve original assertions; run affected route tests, Ci, Twin, Ally. Any additional handler, module export, dependency, state file or test edit beyond confirmed owns/budget is PLAN GAP before claim; no blanket auth bypass, no live data, no Gate C closure without served proof."
+  },
+  {
+    "id": "T992",
+    "slug": "quote-card-presentation",
+    "title": "Quote cards: presentation-only V6 polish",
+    "goal": "D-XXXX Gate C blocker (UI-REVIEW quote demo0). Polish existing available quote cards at 390/1440 using quote_page.html and scoped site.css only: clearer existing quote number, ruled facts, readable business wording, existing package controls and pick action, consistent spacing and wrapping. Use only existing fields and branches; structured self.card(q.number) and original fallback, withdrawn/unavailable, picked, empty and updated states remain semantically unchanged. Keep arrival order, shared header, all required disclosures and original wording byte-identical, including dynamic line.text/original business words beside any summary. No fabricated names, prices, times, ratings, rankings, badges, additional claims or change to data, routes, scripts, forms or behavior. Before claim confirm latest owners of both paths and order after them; known historical ownership T612/T774 is not a current-registry proof.",
+    "type": "build",
+    "phase": 2,
+    "stage": "6",
+    "module": null,
+    "deps": [
+      "T126",
+      "T127",
+      "T989",
+      "T991",
+      "T612",
+      "T774"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "security",
+      "privacy"
+    ],
+    "owns": [
+      "app/portals/templates/quote_page.html",
+      "app/site/static/site.css"
+    ],
+    "reads": [
+      "app/site/templates/base.html"
+    ],
+    "requirements": [
+      "PICK-008",
+      "PICK-009",
+      "PICK-010",
+      "PICK-011",
+      "PICK-012",
+      "PICK-015",
+      "PICK-040",
+      "PICK-041",
+      "PICK-053",
+      "WORD-002",
+      "WORD-005",
+      "A11Y-033"
+    ],
+    "tests": [],
+    "decisions": [
+      "D-XXXX"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 2,
+      "lines": 400,
+      "context_pct": 35
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T992-quote-card-presentation",
+    "prompt": "kit/prompts/T992.md",
+    "acceptance": "Use served fake-data structured and fallback fixtures at 390/1440, long and Spanish/mixed-language business text, package pick/error, update/withdraw/unavailable, accepted and empty states. Compare pre/post visible string bytes per same fixture (allow layout whitespace only outside text nodes); verify DOM quote IDs and order, unchanged disclosures/header, original wording adjacent to any summary, unchanged links/actions/CSRF/hidden values/radio labels/status regions/data attributes and quote_page.js live import behavior. No horizontal overflow at 320/390, keyboard/focus and axe clean; existing quote/pick and shared header regressions unchanged, Ci/Twin/Ally pass. Save screenshots and actual command/results in task report; no backend or new fixture files owned, no new data, no live. Missing fixture or required out-of-scope edit is PLAN GAP, not permission to fabricate fields or weaken assertions."
+  }
+]

@@ -530,7 +530,9 @@ async fn start_owner_session(
 /// D-492, D-4294): the assertion is checked first, with no argon2; an unverified one is counted
 /// in `OWNER_TRIES_ALL` (`admit_owner_account`, its answer unused) and refused with no password
 /// check, and only a verified one goes on to the password, never through the account limit, so
-/// junk passwords never lock this path. Either failure is one `auth_failed` event.
+/// junk passwords never lock this path. Either failure is one `auth_failed` event. The request's
+/// connection is released before that count and taken again after it, so a pool of one never
+/// waits on itself (D-6248); the refusal that follows needs no state read before the release.
 ///
 /// # Errors
 ///
@@ -550,7 +552,9 @@ pub async fn owner_passkey_sign_in(
         verified = passkey_ok(&mut conn, *owner, answer, now).await?;
     }
     if !verified {
+        drop(conn);
         db(crate::limits::admit_owner_account(pool, now).await)?;
+        conn = db(pool.acquire().await)?;
     }
     let owner = account
         .filter(|(_, hash)| verified && password_matches(password, hash))

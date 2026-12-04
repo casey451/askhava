@@ -1,0 +1,402 @@
+/// <reference types="node" />
+// T851 J2, TD-BIZ-22/25, TD-PRIV-02; D-5836, D-5979, D-6165. Fake data only.
+import { randomBytes } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import { expect, type Page } from "@playwright/test";
+import type { Control, SentEmail } from "./fixtures";
+import { MOUSE, type Driver } from "./j3";
+import { keyedUrl, psql, serve, stripeCalls, stripeDelivery, WAITING } from "./keyed";
+import { callsTo, closing, standInCharges, STAND_IN, standInCode, storeRocList, boundBusiness, emailedCode, RECORD_PHONE, plumbingOnBeforeLaunch } from "./j2";
+import { TWILIO_SMS_PATH, twilioSignature } from "./twilio_signature";
+
+const BASE = keyedUrl();
+const ACCOUNT = `AC${"0".repeat(32)}`;
+const TO = "+15005550006";
+export interface Candidate { id: string; email: string; phone: string }
+export interface Journey {
+  page: Page; control: Control; from: string; name: string; address: string;
+  conversation: string; contact: string; job: string; path: string; pick: string;
+  businesses: Candidate[]; selected: Candidate | undefined; fee: number; seen: Set<string>;
+}
+interface Message { id: string; template: string; body: string | null; key: string }
+/** New journey state, without manufacturing any lifecycle rows. */
+export function journey(page: Page, control: Control, from: string, name: string, address: string): Journey {
+  return { page, control, from, name, address, conversation: "", contact: "", job: "", path: "", pick: "", businesses: [], selected: undefined, fee: 0, seen: new Set() };
+}
+/** Signed Twilio form delivery, optionally using a pre-signed stand-in response unchanged. */
+export async function postForm(path: string, form: Record<string, string>, signature = twilioSignature(path, form)): Promise<Response> {
+  return fetch(BASE + path, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", "x-twilio-signature": signature }, body: new URLSearchParams(form) });
+}
+/** Sends a fake homeowner text with a unique inbound SID, returning that SID. */
+export async function text(j: Journey, body: string, sid = `SM${randomBytes(16).toString("hex")}`): Promise<string> {
+  const reply = await postForm(TWILIO_SMS_PATH, { AccountSid: ACCOUNT, Body: body, From: j.from, MessageSid: sid, NumMedia: "0", To: TO });
+  expect(reply.status).toBe(200);
+  return sid;
+}
+/** Outbox bodies survive sender scrubbing via the exact provider message key (T861). */
+export async function messages(j: Journey): Promise<Message[]> {
+  const records = JSON.parse(psql(`SELECT coalesce(json_agg(json_build_object('id',id,'template',template_id,'body',body,'key',idempotency_key) ORDER BY created_at), '[]') FROM messaging.outbox WHERE recipient_id='${j.contact}'`)) as Message[];
+  return Promise.all(records.map(async (m) => {
+    if (m.body !== null) return m;
+    const sent = await j.control.sentTexts({ key: m.key });
+    expect(sent.length, "exact carrier MessageKey").toBe(1);
+    return { ...m, body: sent[0]?.body ?? "" };
+  }));
+}
+/** Checks exactly the fresh queued templates for a synchronous intake reply. */
+export async function say(j: Journey, body: string, expected: string[]): Promise<Message[]> {
+  await text(j, body);
+  const fresh = (await messages(j)).filter((m) => !j.seen.has(m.id));
+  fresh.forEach((m) => j.seen.add(m.id));
+  expect(fresh.map((m) => m.template).sort()).toEqual([...expected].sort());
+  return fresh;
+}
+/** Move only forward to a daytime send window, before any new journey starts. */
+export async function daytime(control: Control): Promise<void> {
+  const date = new Date(await control.now());
+  const minute = ((date.getUTCHours() + 17) % 24) * 60 + date.getUTCMinutes();
+  if (minute < 480 || minute >= 1200) await control.advanceClock(((510 - minute + 1440) % 1440) * 60);
+}
+/** Polls a specific queued template, with a positive existence assertion. */
+export async function notice(j: Journey, template: string): Promise<Message> {
+  await expect.poll(async () => (await messages(j)).filter((m) => m.template === template).length, { timeout: 30_000 }).toBeGreaterThan(0);
+  const result = (await messages(j)).filter((m) => m.template === template).at(-1);
+  if (!result) throw new Error("expected notice absent");
+  j.seen.add(result.id);
+  return result;
+}
+/** Extracts a served path from delivered content; never follows a vendor origin. */
+export function pathFrom(body: string, pattern: RegExp): string {
+  const path = pattern.exec(body)?.[0];
+  if (!path) throw new Error("PLAN GAP: expected served link missing from delivered notice");
+  return path.replaceAll("&amp;", "&");
+}
+/** Resolve the actual conversation by the first signed inbound SID. */
+export async function start(j: Journey, body: string, _drive: Driver = MOUSE): Promise<void> {
+  await daytime(j.control);
+  const sid = await text(j, body);
+  await text(j, body, sid);
+  const row = psql(`SELECT c.id || '|' || h.contact_id FROM intake.conversation c JOIN intake.homeowner h ON h.id=c.homeowner_id JOIN messaging.inbox i ON i.id=c.first_inbox_id WHERE i.message_sid='${sid}'`);
+  [j.conversation, j.contact] = row.split("|") as [string, string];
+  expect(Boolean(j.conversation && j.contact)).toBe(true);
+  const got = await messages(j);
+  expect(got.map((m) => m.template).sort()).toEqual(["consent", "zip_question"]);
+  expect(got.find((m) => m.template === "consent")?.body).not.toMatch(/Reply (OK|YES)/i);
+  expect(psql(`SELECT channel FROM intake.consent_record WHERE conversation_id='${j.conversation}'`)).toBe("sms");
+  expect(psql(`SELECT count(*) FROM intake.emergency_event WHERE conversation_id='${j.conversation}'`)).toBe("0");
+  got.forEach((m) => j.seen.add(m.id));
+  // BLOCKED: consent/ZIP chronological ordering cannot be inferred from equal transaction timestamps (existing J1 D-2032); inspect carrier ordering if enabled.
+}
+/** Reads the request's actual job, after ZIP/area selection. */
+export function jobOf(j: Journey): string {
+  const id = psql(`SELECT job_id FROM intake.conversation WHERE id='${j.conversation}'`);
+  expect(id).toMatch(/^[0-9a-f-]{36}$/);
+  return id;
+}
+/** Find a delivered email, not a manufactured action token. */
+export async function mail(j: Journey, email: string, matches: (m: SentEmail) => boolean): Promise<SentEmail> {
+  await expect.poll(async () => (await j.control.sentEmails({ to: email })).filter(matches).length, { timeout: 30_000 }).toBeGreaterThan(0);
+  const result = (await j.control.sentEmails({ to: email })).filter(matches).at(-1);
+  if (!result) throw new Error("expected email absent");
+  return result;
+}
+/** Sign in via a delivered card's notice link and the subsequent delivered sign-in email. */
+export async function openBusiness(j: Journey, b: Candidate, m: SentEmail, drive: Driver = MOUSE): Promise<void> {
+  await j.page.context().clearCookies();
+  const link = pathFrom(m.text + " " + m.html, /\/b\/(?:jobs\/\d+|sign-in\?[^\s"<>]+|a\/[a-z_-]+\/[a-z0-9/-]+)/);
+  await j.page.goto(BASE + link);
+  const p = j.page;
+  if (await p.getByRole("button", { name: "Sign in", exact: true }).isVisible()) {
+    await drive.press(p.getByRole("button", { name: "Sign in", exact: true }));
+  } else if (!(await p.getByRole("heading", { name: "Job card" }).isVisible())) {
+    await p.goto(BASE + "/b/sign-in");
+    await drive.type(p.locator("#email"), b.email);
+    await drive.press(p.getByRole("button", { name: "Email me a sign-in link" }));
+  } else { return; }
+  const sign = await mail(j, b.email, (e) => /\/b\/sign-in\/[a-zA-Z0-9_-]+/.test(e.text + e.html));
+  await p.goto(BASE + pathFrom(sign.text + sign.html, /\/b\/sign-in\/[a-zA-Z0-9_-]+(?:\?job=\d+)?/));
+  await drive.press(p.getByRole("button", { name: "Sign in", exact: true }));
+  const codeField = p.getByLabel("Sign-in code");
+  if (await codeField.isVisible()) {
+    const phoneCode = await fetch(`${STAND_IN}/_stand_in/twilio/code?to=${encodeURIComponent(b.phone)}`);
+    const sentCode = (await phoneCode.json() as { code?: string }).code;
+    let code = sentCode;
+    if (!code) {
+      const codeMail = await mail(j, b.email, (e) => /sign.in code/i.test(e.subject));
+      code = /\b\d{6}\b/.exec(codeMail.text)?.[0];
+    }
+    if (!code) throw new Error("PLAN GAP: delivered sign-in code missing (business_signin.rs:314)");
+    await drive.type(codeField, code);
+    await drive.press(p.getByRole("button", { name: "Sign in", exact: true }));
+  }
+  if (/\/b\/jobs\/\d+/.test(link)) await p.goto(BASE + link);
+  await expect(p.getByRole("heading", { name: "Job card" })).toBeVisible();
+}
+/** Real quote form fields; the caller chooses the diagnostic or firm format. */
+export async function fillQuote(j: Journey, diagnostic: boolean, note: string, drive: Driver = MOUSE): Promise<void> {
+  const p = j.page;
+  await drive.type(p.getByLabel(diagnostic ? "Visit fee ($)" : "Price ($)", { exact: true }), diagnostic ? "89" : "650.00");
+  await drive.type(p.getByLabel(/^Note for the homeowner/), note);
+  for (const [name, value] of [["trip_fee", "none"], ["parts", diagnostic ? "on_site" : "included"], ["permit", "not_needed"], ["may_change", "no"], ["visit_part", "morning"], ["spanish", "no"]]) {
+    await drive.choose(p.locator(`input[name="${name}"][value="${value}"]`));
+  }
+  await drive.type(p.getByLabel("Date", { exact: true }), new Date(Date.parse(await j.control.now()) + 86_400_000).toISOString().slice(0, 10));
+  await drive.press(p.getByRole("button", { name: /^Send quote for job \d+$/ }));
+}
+/** Required share, Go back, bad and good Verify code, one real pick. */
+export async function pickQuote(j: Journey, n: number, drive: Driver = MOUSE): Promise<void> {
+  const p = j.page;
+  await p.context().clearCookies();
+  await p.goto(BASE + j.path);
+  const button = p.getByRole("button", { name: `Pick #${n}` });
+  await drive.press(button);
+  await expect(p.locator("#share")).not.toBeChecked();
+  await drive.press(p.locator("#final-pick"));
+  expect(psql(`SELECT count(*) FROM picks.pick WHERE job_id='${j.job}'`)).toBe("0");
+  await expect(p.locator("#final-pick + #terms-line")).toHaveText(/^By picking, you agree to the Terms/);
+  await drive.press(p.getByRole("link", { name: "Go back" }));
+  await drive.press(button);
+  await drive.choose(p.locator("#share"));
+  await drive.press(p.locator("#final-pick"));
+  await expect(p.getByRole("heading", { level: 1 })).toHaveText(/^Finish your pick for request \d+$/);
+  await expect(p.getByText(/who lets|call window/i)).toHaveCount(0);
+  await drive.choose(p.getByLabel(/^A phone call/));
+  const codeReply = await fetch(`${STAND_IN}/_stand_in/twilio/code?to=${encodeURIComponent(j.from)}`);
+  const code = (await codeReply.json() as { code: string }).code;
+  expect(code).toMatch(/^\d{6}$/);
+  await drive.type(p.getByLabel("6-digit code"), code === "000000" ? "111111" : "000000");
+  await drive.press(p.getByRole("button", { name: "Finish my pick" }));
+  await expect(p.locator("#code-error")).toBeVisible();
+  expect(psql(`SELECT count(*) FROM picks.pick WHERE job_id='${j.job}'`)).toBe("0");
+  await drive.choose(p.getByLabel(/^A phone call/));
+  await drive.type(p.getByLabel("6-digit code"), code);
+  await drive.press(p.getByRole("button", { name: "Finish my pick" }));
+  await expect(p.locator("#pick-result")).toBeFocused();
+  await expect(p.locator("#pick-result")).toContainText(/Done\./);
+  expect(psql(`SELECT channel FROM intake.terms_acceptance WHERE conversation_id='${j.conversation}'`)).toBe("quote_page");
+  j.pick = psql(`SELECT id FROM picks.pick WHERE job_id='${j.job}'`);
+  expect(j.pick).toMatch(/^[0-9a-f-]{36}$/);
+  j.selected = j.businesses[n - 1];
+  expect(psql(`SELECT business_id FROM picks.pick WHERE id='${j.pick}'`)).toBe(j.selected?.id);
+}
+/** Paid confirm from actual notice, no authorization fixture. */
+export async function pay(j: Journey, drive: Driver = MOUSE): Promise<void> {
+  const b = j.selected;
+  if (!b) throw new Error("no chosen business");
+  const p = j.page;
+  const m = await mail(j, b.email, (e) => /Accept by/i.test(e.text + e.subject));
+  expect(m.text + m.html).toContain("Can't take it");
+  await p.context().clearCookies();
+  await serve(p, "pm_card_visa");
+  // BLOCKED if the emitted pick notice lacks the action link; never mint an authorization link in SQL.
+  // PLAN GAP: app/picks/src/handlers.rs:109 supplies only cant_take; no Confirm action URL.
+  const link = pathFrom(m.text + " " + m.html, /\/b\/a\/confirm\/[a-z0-9/-]+/);
+  await p.goto(BASE + link);
+  await drive.press(p.getByRole("button", { name: /^Confirm/ }));
+  await expect(p.getByRole("heading", { level: 1 })).toHaveText("Type your code to see the job");
+  const code = standInCode(b.phone);
+  await drive.type(p.getByLabel("6-digit code"), code);
+  await drive.press(p.getByRole("button", { name: "Continue" }));
+  await expect(p.getByRole("heading", { level: 2, name: "Before you confirm" })).toBeVisible();
+  j.fee = Number(psql(`SELECT amount_cents FROM payments.pick_fee WHERE pick_id='${j.pick}'`));
+  expect(j.fee).toBeGreaterThan(0);
+  await expect(p.locator("#fee-line")).toContainText(`$${j.fee / 100}`);
+  await expect(p.getByRole("link", { name: "Go back" })).toBeVisible();
+  await expect.poll(() => stripeCalls(p)).toEqual(["init test key", "mount #card-element"]);
+  await drive.choose(p.locator("#save-card"));
+  await drive.press(p.getByRole("button", { name: `Confirm and pay $${j.fee / 100}` }));
+  await expect(p.locator("#confirm-status")).toHaveText(WAITING);
+  expect(closing(b.id, j.pick, j.job).releases).toBe(0);
+  await replayPayment(j);
+  await expect.poll(() => closing(b.id, j.pick, j.job).releases, { timeout: 30_000 }).toBe(1);
+  expect(closing(b.id, j.pick, j.job).basis).toBe("paid");
+  expect(psql(`SELECT count(*) FROM payments.card_authorization WHERE business_id='${b.id}'`)).toBe("1");
+  await p.goto(`${BASE}/b/picks/${j.pick}`);
+  await expect(p.locator("main")).toContainText(j.name);
+  await expect(p.locator("main")).toContainText(j.address);
+  expect((await p.locator("main").innerText()).includes(j.from)).toBe(false);
+}
+/** Identical Stripe event bytes and signature replay (SEC-017). */
+async function replayPayment(j: Journey): Promise<void> {
+  const r = await j.page.request.get(`${STAND_IN}/stripe/v1/events?type=payment_intent.succeeded`, { headers: { authorization: `Bearer sk_test_${"e2e".repeat(4)}` } });
+  expect(r.status()).toBe(200);
+  const events = (await r.json() as { data: { data: { object: { metadata?: { pick_id?: string } } } }[] }).data;
+  const event = events.find((e) => e.data.object.metadata?.pick_id === j.pick);
+  expect(event !== undefined).toBe(true);
+  const payload = JSON.stringify(event);
+  const headers = stripeDelivery(payload, Math.floor(Date.now() / 1000));
+  for (let i = 0; i < 2; i += 1) expect((await j.page.request.post(BASE + "/webhooks/stripe", { headers, data: payload })).status()).toBe(200);
+}
+/** Four positive-first closing invariants; contact values never printed in assertion labels. */
+export async function closingChecks(j: Journey, _drive: Driver = MOUSE): Promise<void> {
+  if (!j.selected) throw new Error("no selected business");
+  const m = await messages(j);
+  expect(m.length).toBeGreaterThan(0);
+  expect(new Set(m.map((x) => x.key)).size).toBe(m.length);
+  expect(psql(`SELECT count(*) FROM (SELECT template_id,recipient_id,subject_ids FROM messaging.outbox WHERE recipient_id='${j.contact}' GROUP BY 1,2,3 HAVING count(*)>1) d`)).toBe("0");
+  expect(await standInCharges(j.page.request, j.pick)).toEqual([j.fee]);
+  const close = closing(j.selected.id, j.pick, j.job);
+  expect(close.charges).toBe(1);
+  expect(close.ledger).toBe(`charge:${j.fee}`);
+  const moves = psql(`SELECT from_status || '|' || to_status FROM jobs.status_history WHERE job_id='${j.job}' ORDER BY id`);
+  expect(moves).toContain("intake|open");
+  expect(moves).toContain("awaiting_confirm|connected");
+  expect(psql(`SELECT from_status || '|' || to_status FROM ops.audit_log WHERE subject_kind='jobs.job' AND subject_id='${j.job}' AND action='status_changed' ORDER BY id`)).toBe(moves);
+  expect(psql(`SELECT count(*) FROM privacy.contact WHERE id='${j.contact}' AND name IS NOT NULL AND address IS NOT NULL`)).toBe("1");
+  const dump = spawnSync("pg_dump", [process.env.DATABASE_URL ?? "", "--data-only"], { encoding: "utf8", maxBuffer: 1 << 28 });
+  expect(dump.status).toBe(0);
+  for (const sentinel of [j.from, j.from.slice(2), j.address]) expect(dump.stdout.includes(sentinel), "sentinel outside vault").toBe(false);
+  expect(await callsTo(j.page.request, j.businesses.map((b) => b.phone))).toEqual([]);
+  // BLOCKED: web/worker log access not exposed in existing harness (J1 header); DB dump alone does not prove log absence.
+}
+
+const GOOGLE = "https://g.page/laftly-fixture-open";
+const YELP = "https://www.yelp.com/biz/laftly-fixture-open";
+/** CON-019, LIC-006/027: real signup form and R-37 fixture, no preaccepted E-SIGN. */
+export async function signup(j: Journey, drive: Driver = MOUSE): Promise<void> {
+  await daytime(j.control);
+  storeRocList(await j.control.now());
+  plumbingOnBeforeLaunch();
+  const p = j.page;
+  const email = `plumber-${randomBytes(4).toString("hex")}@example.invalid`;
+  await p.goto(BASE + "/b/signup");
+  await expect(p.locator("#consent")).not.toBeChecked();
+  await drive.type(p.getByLabel("Business name"), "Example Plumbing Co");
+  await drive.type(p.getByLabel("ROC license number, if you have one"), "ROC100001");
+  await drive.type(p.getByLabel("Email for job requests and picks"), email);
+  await drive.type(p.locator("#google-link"), GOOGLE);
+  await drive.type(p.locator("#yelp-link"), YELP);
+  await drive.choose(p.locator("#cat-plumbing_repair"));
+  await drive.choose(p.locator("#consent"));
+  await drive.press(p.getByRole("button", { name: "Next: get your code" }));
+  await expect(p.getByRole("heading", { level: 1 })).toHaveText("Where your code goes");
+  const id = await boundBusiness(p);
+  expect(id).toMatch(/^[0-9a-f-]{36}$/);
+  j.businesses = [{ id, email, phone: RECORD_PHONE }];
+  await drive.press(p.getByRole("button", { name: "Send the code" }));
+  const response = await fetch(`${STAND_IN}/_stand_in/twilio/code?to=${encodeURIComponent(RECORD_PHONE)}`);
+  expect(response.status).toBe(200);
+  const got = (await response.json() as { code: string }).code;
+  expect(got).toBe(standInCode(RECORD_PHONE));
+  await drive.type(p.getByLabel("6-digit code"), got);
+  await drive.press(p.getByRole("button", { name: "Next" }));
+  await expect(p.getByRole("heading", { level: 1 })).toHaveText("How far do you travel for jobs?");
+}
+/** BIZ-016/040/052/036: activate and verify actual mailbox and link persistence. */
+export async function activate(j: Journey, drive: Driver = MOUSE): Promise<void> {
+  const b = j.businesses[0];
+  if (!b) throw new Error("signup did not bind a business");
+  const p = j.page;
+  await drive.type(p.getByLabel("Base ZIP code"), "86403");
+  await drive.type(p.locator("#radius"), "25");
+  await drive.press(p.getByRole("button", { name: "Next" }));
+  await expect(p.getByRole("heading", { level: 1 })).toHaveText("Check your email for a code");
+  await mail(j, b.email, (e) => /code/i.test(e.subject + e.text));
+  await drive.type(p.getByLabel("6-digit code"), emailedCode(b.id));
+  await drive.press(p.getByRole("button", { name: "Next" }));
+  await expect(p.getByRole("heading", { level: 1 })).toHaveText("You're signed up");
+  expect(psql(`SELECT status FROM businesses.business WHERE id='${b.id}'`)).toBe("active");
+  expect(psql(`SELECT count(*) FROM businesses.signup WHERE business_id='${b.id}' AND code_done AND match_passed`)).toBe("1");
+  expect(psql(`SELECT count(*) FROM businesses.mailbox_check WHERE business_id='${b.id}' AND verified_at IS NOT NULL`)).toBe("1");
+  // BLOCKED before T916: current signup ignores the posted review links.
+  expect(psql(`SELECT google_url || '|' || yelp_url FROM businesses.review_link WHERE business_id='${b.id}'`)).toBe(`${GOOGLE}|${YELP}`);
+  expect(psql(`SELECT count(*) FROM licensing.license_check c JOIN licensing.agency_record a ON a.source=c.source AND a.list_date=c.list_date AND a.license_number=c.license_number WHERE c.business_id='${b.id}' AND a.class_code='R-37' AND c.license_number='ROC100001' AND c.status='active'`)).toBe("1");
+  expect(psql(`SELECT coalesce((SELECT channel FROM businesses.notice_channel WHERE business_id='${b.id}'),'email')`)).toBe("email");
+  await mail(j, b.email, (e) => /welcome/i.test(e.subject + e.text));
+  // BLOCKED if capability setup is not served for the signup; never seed its resulting ticks.
+  expect(psql(`SELECT count(*) FROM businesses.job_type_choice WHERE business_id='${b.id}' AND category='plumbing_repair' AND job_type='faucet replacement'`)).toBe("1");
+}
+/** Real SMS faucet job and card, no SQL-seeded job or quote. */
+export async function faucet(j: Journey, drive: Driver = MOUSE): Promise<void> {
+  await start(j, "I bought a new kitchen faucet and need someone to put it in", drive);
+  const b = j.businesses[0];
+  if (!b) throw new Error("missing signed-up business");
+  const got = await say(j, "86403", ["coverage_count_one", "how_soon"]);
+  expect(got.some((m) => m.template === "how_soon")).toBe(true);
+  j.job = jobOf(j);
+  const answers = ["2", "1", "5", "1", "1"];
+  const questions = [/What is it about/, /Where is the water/, /water shut off/, /What kind of floor/, /Anything else/];
+  for (const [i, answer] of answers.entries()) {
+    const next = await say(j, answer, ["trade_question"]);
+    expect(next[0]?.body).toMatch(questions[i] ?? /^$/);
+  }
+  await say(j, "Nothing else", ["photo_ask"]);
+  await say(j, "No photo", ["name_address"]);
+  await text(j, `${j.name}, ${j.address}`);
+  await notice(j, "card_link");
+  await text(j, "SEND");
+  await expect.poll(() => psql(`SELECT count(*) FROM quotes.job_card WHERE job_id='${j.job}' AND business_id='${b.id}'`), { timeout: 30_000 }).toBe("1");
+  await notice(j, "request_out");
+}
+/** CARD-020, PICK-007/053/052: delivered card, rejected phone note, accepted firm quote. */
+export async function firmQuote(j: Journey, drive: Driver = MOUSE): Promise<void> {
+  const b = j.businesses[0];
+  if (!b) throw new Error("no business");
+  const card = await mail(j, b.email, (e) => /Quote by/i.test(e.subject + e.text));
+  const emails = await j.control.sentEmails({ to: b.email });
+  const welcome = emails.findIndex((e) => /welcome/i.test(e.subject + e.text));
+  expect(welcome).toBeGreaterThanOrEqual(0);
+  expect(emails.findIndex((e) => e.id === card.id)).toBeGreaterThan(welcome);
+  await openBusiness(j, b, card, drive);
+  await drive.press(j.page.getByRole("link", { name: "Send a quote" }));
+  await fillQuote(j, false, "Call 928-555-0199", drive);
+  await expect(j.page.locator("#notes-error")).toBeVisible();
+  expect(psql(`SELECT count(*) FROM quotes.quote WHERE job_id='${j.job}' AND business_id='${b.id}'`)).toBe("0");
+  await fillQuote(j, false, "Install the supplied fixture", drive);
+  expect(psql(`SELECT format || '|' || amount_cents || '|' || notes FROM quotes.quote WHERE job_id='${j.job}' AND business_id='${b.id}'`)).toBe("firm|65000|Install the supplied fixture");
+  const first = await notice(j, "first_quote");
+  j.path = pathFrom(first.body ?? "", /\/q\/[0-9a-f]+/);
+  // Single recipient may queue all_quotes_in with a fresh token; read the latest actual link.
+  const latest = (await messages(j)).filter((m) => /\/q\/[0-9a-f]+/.test(m.body ?? "")).at(-1);
+  if (latest) j.path = pathFrom(latest.body ?? "", /\/q\/[0-9a-f]+/);
+  expect((await j.control.sentTexts({ to: b.phone })).length).toBe(0);
+}
+/** PICK-045/050: real homeowner pick and actual pick email. */
+export async function pickFirm(j: Journey, drive: Driver = MOUSE): Promise<void> {
+  await pickQuote(j, 1, drive);
+  await expect(j.page.locator("#pick-result")).toContainText("Example Plumbing Co has your pick");
+  const b = j.selected;
+  if (!b) throw new Error("no chosen business");
+  const m = await mail(j, b.email, (e) => /Accept by/i.test(e.subject + e.text));
+  expect(m.text + m.html).toContain("Can't take it");
+  expect(await callsTo(j.page.request, [b.phone])).toEqual([]);
+  expect(psql(`SELECT amount_cents FROM payments.pick_fee WHERE pick_id='${j.pick}'`)).toBe("7500");
+}
+/** BIZ-015/FEE-030: exact CSV row in real database month, not advanced app month. */
+export async function statement(j: Journey, _drive: Driver = MOUSE): Promise<void> {
+  const b = j.selected;
+  if (!b) throw new Error("missing selected business");
+  expect(j.fee).toBe(7500);
+  const expected = psql(`SELECT (recorded_at AT TIME ZONE 'America/Phoenix')::date || ',Introduction fee by job size,' || job_id || ',' || to_char(amount_cents::numeric/100,'FM999999990.00') FROM payments.ledger_entry WHERE business_id='${b.id}' AND job_id='${j.job}' AND kind='charge'`);
+  expect(expected.length).toBeGreaterThan(0);
+  const csv = await j.page.request.get(BASE + "/b/billing/statement.csv");
+  expect(csv.status()).toBe(200);
+  expect((await csv.text()).trimEnd()).toBe(`date,entry,job,amount\n${expected}`);
+}
+/** A second real pick, not a decline of the paid pick. */
+export async function decline(j: Journey, prior: Journey, drive: Driver = MOUSE): Promise<void> {
+  j.businesses = prior.businesses;
+  await faucet(j, drive);
+  await firmQuote(j, drive);
+  await pickFirm(j, drive);
+  expect(j.pick === prior.pick).toBe(false);
+  const b = j.selected;
+  if (!b) throw new Error("no chosen business");
+  const m = await mail(j, b.email, (e) => (e.text + e.html).includes(j.pick));
+  // BLOCKED if delivered hold link is missing; existing pick sender emits only cant-take (handlers.rs:109).
+  const hold = pathFrom(m.text + " " + m.html, /\/b\/a\/hold\/[a-z0-9/-]+/);
+  await j.page.goto(BASE + hold);
+  await drive.press(j.page.getByRole("button", { name: /^Hold job/ }));
+  const cant = pathFrom(m.text + " " + m.html, /\/b\/picks\/[0-9a-f-]+\/cant-take/);
+  await j.page.goto(BASE + cant);
+  await drive.press(j.page.getByRole("button", { name: /Can't take it/ }));
+  expect(psql(`SELECT count(*) FROM picks.release WHERE pick_id='${j.pick}'`)).toBe("0");
+  expect(await standInCharges(j.page.request, j.pick)).toEqual([]);
+  // BLOCKED: away/busy delivered action links are not established by the existing pick sender.
+  for (const [kind, amount] of [["away", "2"], ["busy", "1"]]) {
+    const path = pathFrom(m.text + " " + m.html, new RegExp(`/b/a/${kind}/[a-z0-9/-]+`));
+    await j.page.goto(BASE + path);
+    await drive.type(j.page.getByRole("textbox"), amount ?? "");
+    await drive.press(j.page.getByRole("button", { name: new RegExp(kind ?? "", "i") }));
+  }
+}

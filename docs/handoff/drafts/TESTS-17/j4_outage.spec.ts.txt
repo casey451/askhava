@@ -1,0 +1,18 @@
+// T119 J4; TD-TXT-15, TD-PRIV-02, A11Y-021; D-3844/3889/5657/5716. Fake data only.
+import { test } from "./fixtures";
+import { before, begin, restore, step1Retries, step2Suspension, step3Stripe, step4Ai, step5Recover, closingChecks, type Before } from "./j4";
+
+test.setTimeout(900_000);
+let was: Before | undefined;
+test.afterAll(async ({ browser }) => { if (was !== undefined) await restore(browser, was); });
+
+test("J4 vendor outage, retry, suspension, Stripe, AI, recovery and closing checks", async ({ page, control }) => {
+  was = before();
+  const j = begin(page, control);
+  await test.step("TXT-014/015: initial refusal, three timed retries and fallbacks", () => step1Retries(j));
+  await test.step("TXT-022/023/024: owner records suspension, web and email", () => step2Suspension(j));
+  await test.step("FEE-016/018/021: four-hour release and late success", () => step3Stripe(j));
+  await test.step("INT-021/003: fixed bank and safety", () => step4Ai(j));
+  await test.step("FEE-029: restore and nightly reconcile", () => step5Recover(j));
+  await test.step("TD-TXT-15/PRIV-02: closing evidence", () => closingChecks(j));
+});

@@ -1,0 +1,55 @@
+PLAN GAP: app/intake/src/matching.rs:52–72, 345–399, 556–599 (owned by T042/T183/T776/T716/T825, not T864): authorize the shared matcher correction for “leaks”; obtain a ruling on trade-only coverage vs INT-014/INT-040/CARD-001 before changing the shared clarification rule. No web-only bypass or sentinel change.
+
+# T864-FIX — blocked handoff, not a passing implementation
+
+Base inspected: GitHub `casey451/askhava` at `2518935`; uploaded `T864-FIX-package.zip`. The task's actual ownership and acceptance were retrieved from `kit/tasks.json` at that commit, and stop instructions from `kit/prompts/T864.md:112–113`. T864 owns the web dispatch, web chat, site chat, server chat codes, shared order dispatch and sentinel test file. D-6036 requires the seam to be a pure extraction with TextIn behavior unchanged. D-6091 requires replay in the opening transaction, with scrubbed words passed through first_text's reading and job-or-held-words keep. The fix pass uncovered two pre-existing matching semantics, rather than five independent defects.
+
+## Evidence for each failing test
+
+| Sentinel and reported result | Source-level cause | Required fix / disposition |
+|---|---|---|
+| `a_failure_after_the_open_leaves_no_request_and_the_retry_replays`, line 367, expected error | Its CHECK(false) is on `quotes.job_description` (line 365). `SINK` (line 196) has `leaks`, not `leak` or `leaking`. The baseline matcher has no `sink` or `leaks` rule. In `order_dispatch.rs:332–346`, no trade means no description insert, so the constraint is never exercised. | Correct the shared matcher to recognize the inflected leak term. Then the existing `keep_words(...).await?` should propagate the constraint error, causing the outer opening transaction to roll back. Verify retry against PostgreSQL; do not force an unrelated failure. |
+| `already_verified_ignores_forged_replay`, line 434, 0 vs 1 | The first fresh verification never inserted a description for `SINK`. `web_chat.rs:731–734` correctly returns the verified request without reading the forged replay; it must not backfill anything on retry. | Same shared matcher correction; leave the early return intact. |
+| `no_trade_read_gets_trade_ask_then_the_answer_reaches_the_count`, line 258, `which_fits` vs `coverage_count_many` | Baseline `matching.rs:53` treats “plumbing” as a trade with no job type. `trade_answer` stores the trade and its pairs, then `trade_check` calls `fit_turn` (`order_dispatch.rs:734–743, 1014–1022, 1247–1267`). Baseline `matching.rs:556–599` deliberately adds an `_other` fallback and offers multiple job types when no specific one was named. The fixture only ticks `leak repair` (test lines 129, 194); the answer does not say it is a leak. | Separate plan ruling required. Do not infer `leak repair` from “plumbing”, suppress a required license clarification, count all trade businesses regardless of eligibility, or retain the earlier vague text to make the assertion pass. Define a license-safe trade-only coverage rule if the sentinel must remain exactly as written, including how the later card can match the count. If the plan owner concludes the sentinel conflicts with spec, only a separately authorized spec-aligned correction is allowed; none made here. |
+| `replayed_job_reaches_the_coverage_line_on_the_page_with_no_new_outbox_rows`, line 209, `trade_ask` vs `coverage_count_many` | Same missing plural keyword. ZIP `86403` names no trade either, so `trade_check` reaches `ask_trade`, as written. | Shared matcher correction; the existing first-job and coverage path should then be reached. Verify the actual count and no new outbox rows. |
+| `the_replayed_description_is_scrubbed_and_kept_once`, line 305, RowNotFound | Same missing keyword even with the prefixed vault name. Scrubbing the name does not supply a known leak rule. No job or held description is created when the trade set is empty. | Shared matcher correction; preserve the vault scrub and first-message identity, then assert the kept row is scrubbed and idempotent. |
+
+### Why this is not a key mismatch or a missing retry write
+
+The actual baseline `app/intake/src/order.rs:176–190` forwards `(request, job)` to `keep_description`. `app/quotes/src/job_text.rs:86–104` inserts `request_id`, `job_id`, `message_id` and the scrubbed text, deduplicating on `(message_id, job_id)`. The sentinel reads by `request_id`, while the subsequent step reads by `job_id` (`job_text.rs:111–121` and uploaded `order_dispatch.rs:873–877`). Both keys are correct when a row exists. Uploaded `web_dispatch.rs:51–70` uses `read_inbound_for` within a savepoint and passes the original first ID into `first_for_page`; uploaded `web_chat.rs:739–752` propagates the replay error before commit. The failing CHECK is evidence the write path was never reached, not evidence that an executed insert was swallowed.
+
+### Plan conflict / minimal next decision
+
+The shared matcher uses whole words (`matching.rs:345–375, 377–399`), specifically `leak`, `leaking`, `pipe`, `pipe burst`, `tuberia rota` (`:54–59`). Extend that existing rule for the plural `leaks` in its own file and add positive/negative matcher regression coverage under an authorized scope. Do not introduce a duplicate matcher or mutate customer words in `web_dispatch.rs` to dodge ownership. Four tests are expected to benefit, but this is a static prediction, not a test result.
+
+The fifth test requires its own decision. `docs/spec/intake.md:18–21, 44` defines clarification and count rules; INT-017 counts as CARD-001 would send, and INT-040 forbids guessing license class or sending to a business that covers only part. `app/quotes/src/card_pool.rs:160–181` counts the actual pair pool, and `app/quotes/src/rules.rs:155–166` derives that count from the first-send match. A count of two leak-only businesses cannot be asserted solely from the generic trade name without an approved safe rule. Preserve the existing `which_fits_is_asked_on_the_page_before_the_count` and SMS behavior. Baseline `tests/integration/tests/intake_order_trade_questions.rs:251–272` supplies a specific door description, not just a generic trade name, when asserting immediate coverage after a missing trade. The plan owner must reconcile these requirements, not a transport-specific shortcut.
+
+## Formatting and budget
+
+The only supplied changed file is `app/intake/src/api.rs`, with the specifically requested manual wrap of the long re-export line. This is a formatting-only change to the uploaded draft, not a behavior patch or a repository commit. No sentinel assertion, test file, matcher, SMS behavior or privacy rule was changed. The plan's stop rule prevents further implementation outside its owned files.
+
+The prior handoff reports 532 changed lines against a 500-line budget (32 over). The manual rewrap has zero net physical lines in the supplied API file, so no reduction is claimed. The actual baseline-to-final git diff budget cannot be certified without a checkout and the final authorized patch. Budget remains unresolved. Do not claim 500-line compliance; measure with the repository gate after the plan ruling. The ahead-written sentinel suite remains unchanged.
+
+## Checks actually performed
+
+- Read the archive and test failure output; compared the relevant uploaded Rust source to baseline files fetched from GitHub at `2518935` (matching, order, order_dispatch, rules, scrub_context, quotes/job_text, quotes/card_pool, quotes/rules, intake spec, task ownership, and prompt). Source-level diagnosis only.
+- Manually rewrapped the API export and verified its replacement with a Python assertion; checked that the resulting file differs only in those two lines and that the ZIP opens and CRC checks pass.
+- No full checkout, Cargo, rustfmt or configured PostgreSQL 16 was available in this execution environment. No Rust compile, cargo fmt, Clippy, integration tests or Playwright `main`/`late` were run in this pass. No claim of passing or of a complete fix.
+- Supplied overseer run (historical, not rerun here): 9 passed / 5 failed sentinel tests, 886 intake and 62 site tests passed, fmt failed. The two matching changes require authorization and validation before another handoff.
+
+## Commands for the overseer after authorized fix
+
+Run from the actual checkout after overlaying the full post-patch files and authorized matcher correction. Commands below are recommendations, not executed results:
+
+```sh
+cargo fmt --check
+cargo test -p askhava-integration --test web_dispatch_zip
+cargo test -p askhava-intake -p askhava-site
+cargo test -p askhava-integration --test intake_order_trade_questions
+cargo test -p askhava-integration --test intake_boundary_count
+cargo clippy --workspace --all-targets -- -D warnings
+# Run the prescribed Playwright web_chat.spec.ts projects main and late.
+git diff --numstat 2518935
+```
+
+No real data, credentials, external messages, or production changes. Handoff status: PLAN GAP, not ready to merge.

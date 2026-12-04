@@ -1,0 +1,43 @@
+# NOTES T934 (age-stop-false-stop-relaxations), draft B
+
+Base: origin/main 90ceb774d. Patch: `/tmp/claude-0/drafts-B/T934.patch`. It changes 6 files: +219 lines, -9 lines.
+
+## What
+- `app/intake/src/age.rs`: a new `closed_tail(t, k)` check, run right after the number in `claim` (so it covers every lead and correction target), in `under_claim` (`under`, `not even`, `menor de` N), and through `menor_tail` in `menor_forms` (so `un|una menor` loses its generic Under18 too). It can only drop a candidate. The forms, each end-anchored (end of text after trailing . ? !):
+  - `unit_tail`: an optional `,` or `(`, then up to 3 colon or emoji separators, a NON_AGE unit (never `mi`), then `away`, the `)` if a bracket opened, and the end. Without `away`, only a plain comma followed directly by the unit at the end counts (RULINGS section 5, AGE2-017). The `away` forms may end before `. ? !` with more text after.
+  - `range_tail`: `- – — ~ /` with any spacing, then a number (larger or smaller), a NON_AGE unit, then `away` (AGE2-019, AGE2-032, v049, v050).
+  - `year_tail`:
+    - possessive: only `year old` or `yo`, then a joined `'s`/`’s`, then a role from the goal's closed list, then the end;
+    - comparison: a bare year unit (`years`, `yrs`, `años`), an optional comma, then `older|younger than` or `mayor|menor que`, an optional determiner, a person from a closed list, then the end;
+    - `de experiencia`: after a Spanish year unit, with optional `y|and` M `meses|months` (M may be a number word), an optional comma and separators, then the end.
+  - `menor_tail`: `menor que` + person at the end, or `menor de` N + a closed tail.
+- Tests in `age_stop_review_false_stops.rs` (`td_int_61_t934_*`, each run directly, after scrub, and on every prefix):
+  - the fix rows 015-019, 021, 022, 025, 026, 028, 032 → None, and 042 → U18;
+  - the RULINGS section 4 None extras and T919 None controls (v004, v034, v049, v050);
+  - kept stops 023, 024, 027, 029, 030, 031 and v015 (U13, as on main);
+  - 22 adversarial child phrasings, one or more per form, that must still stop.
+- `age_stop_review_missed.rs`: the `KEPT_UNTIL_T919` row for AGE2-017 goes to `NO`; the other three stay U13.
+- `app/intake/NOTES.md`: the (never 72) line edited in place (it said no stop of main is lost); a new build note and a new (never 75) line appended. `app/intake/CLAUDE.md` gains one Never-break bullet. `docs/decisions.md` gains D-6508. That number was picked by this draft; the runner must confirm or renumber it.
+
+## Accepted false stops for the hand-in (tail matches no listed form)
+- AGE2-020, 023, 024, 027, 029, 030, 031, v015 and v025 (the same text as 027).
+- Also: any possessive, comparison or `de experiencia` row with more words after it ("I'm a 12-year-old's mom and I need help").
+- v027 ("...3 months into this remodel") is None on main and stays None.
+
+## Tests run
+- `cargo test -p askhava-intake --lib tests::age_stop`: 846 passed, 0 failed. This covers both required commands (`tests::age_stop_review_false_stops`, `tests::age_stop_review_missed`) plus `age_stop_forms` and `age_stop_school`. Every existing T919 stop pin passes unchanged.
+- `cargo clippy -p askhava-intake --all-targets -- -D warnings`: clean. `cargo fmt --check -p askhava-intake`: clean. `scripts/check_code_docs.py`: 0 problems. `scripts/check_decision_digest.py`: ok.
+- Differential run (a throwaway test, not in the patch):
+  - Inputs: 1,122 inputs (every literal in `tests/age_stop*.rs`, the T919-VECTORS rs files, both CSVs and RULINGS backticks) × every char-boundary prefix = 22k rows, each run directly and after scrub, on main and on head.
+  - Result: 85 rows changed. 84 go from a stop to None and 1 (AGE2-042) goes from U13 to U18. Every one matches a listed form. No None became a stop.
+  - Files: `/tmp/claude-0/drafts-B/T934-differential.diff` and `T934-differential-changed.txt`.
+- Not run: `cargo test -p askhava-privacy` (privacy unchanged), the DB-backed intake tests (PostgreSQL down: DB tests not run), smoke and prehandin.
+- Environment: the disk filled to 0 MB during the run, so my target dir moved to `/dev/shm/target-B` with debuginfo off. Each test claim above comes from a run there.
+
+## For the reviewer / worker
+- The goal allows the `away` forms to end before `.`, `?` or `!`, so "I'm 12, minutes away. I'm home alone" now gives None. The spec allows this, but round-2 reviewers may want the `away` tail to end only at the end of text. To do that, drop the `away` early return in `tail_end`.
+- The PEOPLE and DETERMINERS lists are this draft's closed choice. The goal only says "a person".
+- In the first draft, an emoji or colon bridge into a non-age unit with no `away` gave None on prefixes like "I'm 12 😭 day". It was tightened so a bare unit counts only after a plain comma, and pinned (`td_int_61_t934_child_emoji_unit`, `_colon_unit`, `_paren_no_away`, `_comma_emoji_unit`).
+
+## PLAN GAPs
+None. All edits are in owned files plus shared files (`CLAUDE.md`, `NOTES.md`, `docs/decisions.md`).

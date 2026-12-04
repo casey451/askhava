@@ -1,0 +1,10 @@
+IMPL-C run by the overseer on main 59907eb (Dec 2 2026, about 02:35Z to 03:00Z), local PostgreSQL 16, cargo -j 2, --test-threads=2. All four patches applied together; docs/decisions.md and app/*/NOTES.md hunks excluded (they need re-anchoring at the end of the file at claim).
+Decision numbers: the patches use provisional D-6361, D-6362, D-6366, D-6367, which collide with numbers the runner reserves; the worker uses its own reserved number instead.
+T932 did not compile as drafted (sqlx 0.9): PgAdvisoryLockGuard<&mut PgConnection> has no Deref here, so pass guard.as_mut(); pin_alert must map raise_alert's Result<Uuid> to (); clippy collapsible_if in pins.rs. The overseer's fix is T932-overseer-fixes.diff.txt (apply after T932.patch.txt); all results below include it.
+cargo fmt --all --check: diffs in app/calls/src/pins.rs (T932) and app/businesses/src/api.rs (T931); cargo fmt fixes them mechanically.
+T746: askhava-server --test job_answers_shown 4 passed; --test confirm_press_ended 7 passed. clippy RED: clippy::result_unit_err on app/portals/src/confirm_pay.rs `pub async fn bank_answer_pairs` (returns Result<_, ()>); give it a real error type. Notes list open items: the D-6305 assembled-router wiring proof, 95% branch coverage of press_end.rs, architecture doc.
+T931: askhava-integration --test left_business_sign_in 8 passed, 1 RED: c06_stale_unused_link_after_cleanup_cannot_exchange (ahead-written TESTS-19 test) gets 403 on the stale link's first GET where it expects 200 (a normal refusal, not a route error), left_business_sign_in.rs:468. Fix the code, not the test.
+T932: askhava-integration --test call_turn_binding 10 passed (with the overseer fix); clippy clean on askhava-calls and askhava-businesses.
+T966: askhava-server --test sentinel 3 passed (Cargo.lock hand-edited by the draft; --locked build accepted it).
+Crate unit tests (calls, picks, portals, businesses lib): 37, 22, 51, 160 passed.
+Not run: workspace test, coverage, e2e, a11y, prehandin.

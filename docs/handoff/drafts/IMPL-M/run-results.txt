@@ -1,0 +1,1 @@
+IMPL-M2 T719 overseer run, main 226e19a, PostgreSQL 16: applies cleanly; request_no_reply 51/52 (td_int_56_list_does_not_restart_wait fails at :401, the gap ChatGPT predicted); architecture_migrations 7/7. Not run: fmt, clippy, coverage, review. IMPL-M1 T875: partial, untested (package wrongly asked to re-apply the already-landed T864 draft).

@@ -1,0 +1,44 @@
+# T859 — D-6526 replacement candidate
+
+**Status: implementation candidate, not ready to merge. PLAN GAP: measured re-budget required. Runtime verification and formatter outstanding.**
+
+Apply `T859.patch` to the original IMPL-W3-T859 source snapshot, replacing the earlier partial T859 patch (do not stack it). No T899/T906 changes or plan PR changes are included.
+
+## D-6526 rulings implemented
+
+- The upload action uses a durable nonsecret action-message marker and the current pending photo ID. A retry checks the same secret-derived verified session, consent, request, job and open step under the homeowner/request locks, then calls `privacy::api::issue_link` for that same photo. The retry branch does not call the storage adapter or insert intake markers. A signed path is kept in the response-only `PagePhoto`, not the hidden `said` field; its Debug implementation omits the path. No privacy token schema, hash, expiry, audit or purge change.
+- `tests/integration/tests/picture_text_delete.rs::request()` adds the permitted one SMS consent record via its existing fixture CTE. No test assertions changed. The previous two plan gaps are superseded by the supplied rulings.
+
+## Implementation paths
+
+- `app/intake/src/web_dispatch.rs`: secret-carrying `web_dispatch_with_secret` entry for T875; `web_photo_turn` for exact verified session/request/job, step 9, live preview, SAFE and per-request channel revalidation. Existing four-argument dispatch remains callable; refuses when a pending preview needs the secret. Photo operations and link issuance use one outer transaction. The replay branch reissues exactly one link for the current photo. Explicit presses use the existing photo-confirm/remove helpers.
+- `app/server/src/chat_codes.rs`: fixture constructor using actual cleaner, seal and local storage; photo-only bounded multipart guard; ordinary 64 KiB and outer cross-site guard preserved. The legacy production route is not switched to the new fixture constructor; T801 still owns the production mount/wiring. The fixture has no Verify vendor.
+- `app/site/src/chat.rs`, `app/site/templates/request.html`: real fixture upload/press route, CSRF, chat, request, job, action ID, and photo ID; signed relative preview path separate from carried history.
+- `app/intake/src/photos.rs`, `app/intake/src/picture_text.rs`: strict own-request SMS eligibility, processing revalidation and a dedicated page photo prompt. T993's post-fetch/pre-attachment boundary work remains outside this task.
+- API exports, intake crate notes, architecture row with T801 as wiring owner. No `docs/decisions.md` in supplied archive; D-6526 is restated here, not fabricated into the absent file.
+
+## Test additions (written, not executed)
+
+All 442 lines of the ahead-written draft are preserved byte-for-byte at the beginning of the new test file, including its old BLOCKED comments; those comments describe the pre-implementation snapshot, not current test availability. The appended SQLx tests are executable test bodies, not placeholders. They cover the golden sequence through step 9 and valid >64 KiB upload, exact association, replay counts, stale A/B confirm/remove, malformed and repeated fields, token/cross-site refusals, wrong request/job/key, other verified session, stale step/closed/card, limit and oversized envelope, invalid image bytes, SAFE hold, SMS handoff, both observed PostgreSQL lock orders, and a deferred commit failure. Existing seven draft tests and all original assertions in the carrier delete fixture are unchanged.
+
+Verification still needed: run the test file and inspect actual rendered page transitions, actual audit deltas, link opening, image-limit and HEIC notices, SAFE ordering, exact same-contact second-session fixture, observed races, and deferred rollback. The test for golden continuation checks absence of photo form and confirmation, rather than explicitly pinning the rendered name/address wording. The signed link is checked for a relative path and distinct value on retry; it is not opened through a separate HTTP photo-serving router in this draft. CSRF failure cases check no intake/storage/outbox mutation, not the exact security-event row count. The upload-first race checks no carrier photo fallback, but has not established the exact expected handoff-only outbox delta. These are remaining assertion-strengthening items, not passes. The existing `BLOCKED` comments should be updated once the cases have been proven. No fabricated verification.
+
+## Measured plan gap
+
+Prompt limit: 500 changed lines, now 8 owned files under D-6526. `git diff --numstat`: 1,430 added/deleted lines total, minus 442 copied draft lines = 988 charged lines including shared exports/docs. Eight owned paths plus five shared API/docs paths. Request re-budget **at least 988 charged lines before formatting**, then remeasure following rustfmt and any test fixes; suggested allowance 1,500 to cover expansion and assertion strengthening. This is an actual measured overrun, not a reason to drop the required cases. The worker should not claim completion until the plan permits it. No unowned test changed.
+
+## Verification performed here
+
+- `git diff --check`: passed.
+- `git apply --check` against a fresh independent archive of the original source: passed.
+- Applied replacement to that fresh archive; `git apply --reverse --check`: passed.
+- Copied original ahead-written test prefix byte-identical: passed.
+- Cargo, rustc, rustfmt and psql are absent from this runtime. Compile, SQLx offline validation, formatter, Clippy, PostgreSQL tests, smoke/prehandin/ally and both Playwright projects **not run**. Review for compile/lint issues, including formatter expansion, long functions and argument counts. No claim that the patch compiles or passes the suite.
+- Two Opus review rounds not performed.
+
+## Suggested overseer verification
+
+1. Obtain a measured budget ruling and apply this replacement on the correct T859 base with its prerequisites; do not apply atop the old partial T859 patch.
+2. Run `cargo fmt --all` and inspect ownership; run the repository's normal SQLx offline checks and Clippy.
+3. Run the server integration target `cargo test -p askhava-server --test web_chat_photos` with local PostgreSQL and the original carrier fixture `cargo test -p askhava-integration --test picture_text_delete`, then existing web order / timing / carrier photo suites. Inspect real failures, preserve assertions, and strengthen the noted remaining vectors. Re-run all required gates and `tests/e2e/web_chat.spec.ts` in Playwright `main` and `late`.
+4. Review the secret-carrying entry with T875, the T801 production wiring boundary, and complete both required Opus review rounds. Keep T859 open until the gates and budget pass.

@@ -1,0 +1,47 @@
+--- a/app/calls/src/pins.rs
++++ b/app/calls/src/pins.rs
+@@ -269,7 +269,7 @@
+ ) -> Result<VoiceReply, CallsError> {
+     let lock = PgAdvisoryLock::new(format!("calls.parent:{}", v.call_sid));
+     let mut guard = lock.acquire(&mut *db).await.map_err(|_| CallsError::Database)?;
+-    let result = turn_locked(&mut guard, vault, (keys, status_url), v, now).await;
++    let result = turn_locked(guard.as_mut(), vault, (keys, status_url), v, now).await;
+     guard.release_now().await.map_err(|_| CallsError::Database)?;
+     result
+ }
+@@ -469,10 +469,11 @@
+ ) -> Step {
+     let lines: Vec<_> = stored.iter().map(|(l, _)| *l).collect();
+     let pin_of = |l: &RoutedLine| stored.iter().find(|(s, _)| s.line == l.line)?.1;
+-    if v.try_no == 0 && let Some(bound) = binding {
+-        if lines.iter().any(|l| l.line == bound && matches!(party, Party::Business(b) if l.business == b)) {
+-            return Step::Connect(bound);
+-        }
++    if v.try_no == 0
++        && let Some(bound) = binding
++        && lines.iter().any(|l| l.line == bound && matches!(party, Party::Business(b) if l.business == b))
++    {
++        return Step::Connect(bound);
+     }
+     let turn = CallTurn {
+         attestation: v.attestation,
+@@ -525,7 +526,7 @@
+ ) -> Result<VoiceReply, CallsError> {
+     let lock = PgAdvisoryLock::new(format!("calls.parent:{}", v.call_sid));
+     let mut guard = lock.acquire(&mut *db).await.map_err(|_| CallsError::Database)?;
+-    let result = confirm_locked(&mut guard, vault, keys, v, (pressed, now)).await;
++    let result = confirm_locked(guard.as_mut(), vault, keys, v, (pressed, now)).await;
+     guard.release_now().await.map_err(|_| CallsError::Database)?;
+     result
+ }
+--- a/app/calls/src/routing.rs
++++ b/app/calls/src/routing.rs
+@@ -421,7 +421,7 @@
+         severity: Severity::High,
+         subject: line.map(|id| ("calls.number_pool", id)),
+     };
+-    raise_alert(db, &alert).await.map_err(|_| CallsError::Ops)
++    raise_alert(db, &alert).await.map(|_| ()).map_err(|_| CallsError::Ops)
+ }
+ 
+ /// The caller's party: a linked business phone first, then a vault homeowner, else unlinked.

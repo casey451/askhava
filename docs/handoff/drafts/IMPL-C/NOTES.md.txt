@@ -1,0 +1,96 @@
+# IMPL-C — implementation patch handoff (PARTIAL / NOT MERGE-READY)
+
+Base: the supplied `repo/` snapshot identified by the brief as main `993f04c`. No `.git` history was supplied, so the commit identity and dependency merge state could not be independently verified. Source: package only. Each patch is a standalone unified diff against the unchanged snapshot, not against another patch. The shared decision/NOTES/API append hunks may need rebasing when tasks land serially; do not blindly apply all four together. Decision numbers D-6361/D-6362/D-6366/D-6367 are distinct provisional numbers and must be reserved/confirmed by the overseer.
+
+**Actual verification:** `git apply --check` and `git apply --numstat` succeeded independently for each of the four patches. Cargo, rustfmt and PostgreSQL were not available; no compilation, locked build, Clippy, branch coverage, Ci, Twin, Ally, smoke or PostgreSQL test execution was performed. Historical draft results in the package are not results of these patches. No test is reported green. New static SQL uses literal strings with bound parameters; changed macro/offline metadata not generated. Formatting and static query policy must be checked on the actual toolchain. Do not use on production or mark tasks done until all gates pass.
+
+## Per-task disposition
+
+### T746 — partial implementation, money and privacy review required
+- Added own-category catalog wording (shared mapper in portals, server wrapper), final gate, Quote form and retry answers, job page answers, Confirm description list, and updated ALSO comment. No change to ConfirmFacts. Mapper only emits recognized bank question/option wording, with fixed non-contact descriptions for `not_sure` and valid free-text `text` codes; no raw input. Shared mapper is a deliberate choice to prevent drift across server and portals; verify the implementation-location requirement with overseer. Existing intake best-set heuristic can omit valid IDs if storage is inconsistent, so this is not a claim that malformed historic records are complete.
+- Added picks-owned post-press lock and payment reconciliation, using existing `payments::api::end_pick_intent`; calls on both successful and failed press results. GET and POST obtain real emergency flag. GET-only ended intent behavior intentionally unchanged per D-6305. No new refund logic. Two draft tests copied; added direct stored emergency assertion after GET and POST and ordinary control using literal read-only SQL, replacing the now-resolved draft blocker comment. No existing assertions removed.
+- Missing: D-6305 separate assembled-router concrete HTTP Stripe wiring proof (generic handler race proof retained), actual 95% branch coverage for press_end.rs, full regressions and a11y. Also check function length/clippy and whether Confirm page should suppress answers for any nonwaiting state. Architecture documentation updates remain incomplete. Do not claim race/refund correctness before the gates.
+- Not run: `cargo test --locked -p askhava-server --test job_answers_shown --test confirm_press_ended`; existing action_links_route, job_page_route, confirm_route, confirm_press_moves, portals/picks, integration confirm_terms/tier_pick_pages; coverage and Ally. Predicted: supplied assertions may pass for valid fixtures, but compile and all actual race outcomes unknown.
+
+### T931 — partial implementation, security review required
+- Filters removed businesses in mailbox discovery, checks business status in principal, GET/open link and device flow, and locks business row before final consume/session insertion. Mail-link admission holds business lock in an outer transaction through existing capped admission savepoint and releases it before provider mail; mailer rechecks before opening mailbox. Reuses `members`, `admit_link`, `use_link`, `start_session`, and current session principal; shared mailbox behavior preserved by filtered discovery. Generic response behavior retained; no new in-flight provider-mail guarantee.
+- Copied TESTS-19 test unchanged. Missing D-6343 N06 final-admission deterministic observed row lock race for both orderings, explicit row counts and independent signed-notice POST after leave, plus full Ci/Twin/Ally and architecture documentation. Existing ahead-test races are not substitutes. Need confirm role/member lock interplay and SQLx nested transaction behavior on migrated DB. Do not mark C06 or D-3045(3) closed.
+- Not run: `cargo test --locked -p askhava-integration --test left_business_sign_in`; businesses/portals/server suites and existing sign-in and leave vectors. Predicted: status-only cases likely improve; final admission proof remains absent and results unknown.
+
+### T932 — partial implementation, high-risk review required
+- New private routing rule keeps public CallTurn and route_with shape; signed Try requires a PIN, missing digits count, second missing ends without readback, counted replay does not become a fresh connect, and first-turn replay of an open own binding stays on that line. Parent-specific session advisory guard surrounds signed Try and Confirm, rather than prematurely storing a fee-bearing start. Existing call_start stays after successful vault read/Dial construction. Reuses count_once, call_try, stored readback_line, still_bound, line reads and contact purpose. Copies TESTS-CALLS (later draft superseding TESTS-19) unchanged.
+- **Critical blocker:** exact SQLx 0.9 `PgAdvisoryLock` guard API, release-on-cancellation semantics, and bounded waiting have not been confirmed from the supplied package. Must prove lock cleanup on every error/cancel path before a pooled connection is reused; verify whether an additional owner/ruling is needed if this cannot be accomplished in owned paths. Do not substitute a premature `call_start` or transaction-held vault read. No claim of N08 compliance. Verify day-cap/replayed-readback interaction, confirm refusal on closed bound line, cap alerts, malformed and out-of-order signed callbacks, and no contact read on mismatched binding. D-6343 N07–N09 added proof vectors (simultaneous first-connect, failure-before-Dial retry, readback/Confirm replay and missing/entered counted caps and alerts) are NOT added in this draft. Existing tests are retained but insufficient. Architecture documentation remains incomplete.
+- Not run: `cargo test --locked -p askhava-integration --test call_turn_binding`; calls tests, pin_routing/line_lifecycle/line_close_paths, Ci/Twin/Ally. Predicted: basic C02/C03 behavior targeted, not established. Compile and concurrency outcomes unknown.
+
+### T966 — full requested file edits, verification pending
+- Copied the 280-line TESTS-23 Rust sentinel test unchanged; added exactly sentry and tracing-subscriber as workspace dev-dependencies and corresponding existing package names to server's Cargo.lock dependency list. No new package versions or production panic switch. Locked build must confirm the manually updated lockfile matches Cargo's resolution.
+- Not run: `cargo test --locked -p askhava-server --test sentinel` (all three tests), `cargo fmt --all -- --check`, Clippy/locked build. Predicted three tests pass per prior draft's prediction only; historical TESTS-15 passes are not evidence here. This is a separate scrub/gated recording-transport proof, not live served AI or aggregate TD-PRIV-02.
+
+## Plan-gap status
+
+No definitive out-of-owns requirement or contradictory cited specification was established from this snapshot; incomplete implementation, missing proof and unavailable runtime are ordinary blockers, not invented PLAN GAPs. T932 lock cleanup/bounded wait is a potential plan-gap tripwire per D-6343 Q4; stop and obtain the smallest reviewed ownership/design change if the owned solution cannot satisfy it. Do not treat any patch as a task hand-in that has passed acceptance. The package is intentionally a draft handoff for the overseer.
+
+## Actual patch applicability and line counts
+
+### T746 — git apply --check: PASS
+
+Total additions + deletions: 1572; counted against budget (excluding unchanged copied test lines under D-6239): 168/600. For T746 this is a conservative new-file count; two removed draft comment lines are also charged as edits, yielding 170/600.
+
+```text
+60	11	app/portals/src/confirm_pay.rs
+2	0	app/portals/src/api.rs
+8	0	app/server/src/job_answers.rs
+1	0	app/server/src/lib.rs
+4	4	app/server/src/action_links.rs
+1	1	app/server/src/job_page_route.rs
+23	2	app/portals/src/business_actions.rs
+3	0	app/portals/templates/business_actions.html
+3	0	app/portals/templates/confirm_pay.html
+28	0	app/picks/src/press_end.rs
+1	0	app/picks/src/lib.rs
+1	0	app/picks/src/api.rs
+610	0	app/server/tests/job_answers_shown.rs
+805	0	app/server/tests/confirm_press_ended.rs
+1	0	app/server/NOTES.md
+1	0	app/portals/NOTES.md
+1	0	app/picks/NOTES.md
+1	0	docs/decisions.md
+```
+
+### T931 — git apply --check: PASS
+
+Total additions + deletions: 662; counted against budget (excluding unchanged copied test lines under D-6239): 112/400. For T746 this is a conservative new-file count; two removed draft comment lines are also charged as edits, yielding 114/400.
+
+```text
+45	4	app/businesses/src/api.rs
+37	16	app/portals/src/business_auth.rs
+6	0	app/server/src/business_signin.rs
+550	0	tests/integration/tests/left_business_sign_in.rs
+1	0	app/businesses/NOTES.md
+1	0	app/portals/NOTES.md
+1	0	app/server/NOTES.md
+1	0	docs/decisions.md
+```
+
+### T932 — git apply --check: PASS
+
+Total additions + deletions: 701; counted against budget (excluding unchanged copied test lines under D-6239): 274/450. For T746 this is a conservative new-file count; two removed draft comment lines are also charged as edits, yielding 276/450.
+
+```text
+27	12	app/calls/src/routing.rs
+128	105	app/calls/src/pins.rs
+427	0	tests/integration/tests/call_turn_binding.rs
+1	0	app/calls/NOTES.md
+1	0	docs/decisions.md
+```
+
+### T966 — git apply --check: PASS
+
+Total additions + deletions: 285; counted against budget (excluding unchanged copied test lines under D-6239): 5/400. For T746 this is a conservative new-file count; two removed draft comment lines are also charged as edits, yielding 7/400.
+
+```text
+280	0	app/server/tests/sentinel.rs
+2	0	app/server/Cargo.toml
+2	0	Cargo.lock
+1	0	docs/decisions.md
+```

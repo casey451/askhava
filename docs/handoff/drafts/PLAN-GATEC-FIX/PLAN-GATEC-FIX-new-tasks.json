@@ -1,0 +1,55 @@
+[
+  {
+    "id": "T965",
+    "slug": "stripe-ended-get-cancel-stand-in",
+    "title": "Stripe (harness): HTTP cancellation contract for ended Confirm GET intents",
+    "goal": "Plan change D-6328 (PF-GATEC G13, D-6305, D-6323). After T381, add a narrow fake Stripe PaymentIntent cancellation contract in stand_ins/stripe.py and stand_ins/server.py, before T953. Add authenticated POST /stripe/v1/payment_intents/{id}/cancel using the existing form and Idempotency-Key conventions; model cancellation of an unconfirmed intent, one effective transition, stable replay for the same key and intent, no charge, retrievable terminal state, and rejection of missing/unknown intent or succeeded intent. Keep confirm/3DS/off-session/fetch contracts unchanged; the fake is not the application decision about whether a pick is live or charging. In tests/contract/test_stripe_ended_get_cancel.py write in-process and real loopback HTTP red-first vectors for unconfirmed cancellation, same-key replay, retrieval after lost response, wrong ID/key conflict, no auth, and succeeded control. Use only fake data and existing test infrastructure. Pin the reviewed request/response/error shape against the supplied Stripe material if available; otherwise record the exact unresolved vendor-contract question for Fable, not an invented sandbox result. T953 owns the actual adapter call and durable application retry proof; this harness does not authorize production cancellation policy or modify existing tests.",
+    "type": "harness",
+    "phase": 2,
+    "stage": "6",
+    "module": "payments",
+    "deps": [
+      "T381"
+    ],
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "reviewer_model": "claude-opus-5-5",
+    "review_areas": [
+      "money",
+      "harness",
+      "security"
+    ],
+    "owns": [
+      "stand_ins/stripe.py",
+      "stand_ins/server.py",
+      "tests/contract/test_stripe_ended_get_cancel.py"
+    ],
+    "reads": [
+      "docs/architecture/07-adapters.md",
+      "docs/architecture/harness-checks.md",
+      "docs/brains/payments-stripe.md",
+      "docs/code-docs.md"
+    ],
+    "requirements": [],
+    "tests": [],
+    "decisions": [
+      "D-6305",
+      "D-6323",
+      "D-6328"
+    ],
+    "cites": [],
+    "budget": {
+      "files": 3,
+      "lines": 300,
+      "context_pct": 25
+    },
+    "checks": [
+      "Ci",
+      "Twin",
+      "Ally"
+    ],
+    "branch": "claude/task/T965-stripe-ended-get-cancel-stand-in",
+    "prompt": "kit/prompts/T965.md",
+    "acceptance": "New cancellation contract tests fail at the missing endpoint/behavior before implementation; then `python3 -m pytest tests/contract/test_stripe_ended_get_cancel.py tests/contract/test_stripe_confirm.py tests/contract/test_stripe_contract.py tests/contract/test_stand_in_server.py` passes. Authenticated real HTTP cancel and fetch show same ID and terminal cancelled state, same-key repeats do not create another effective transition, key conflict/unknown ID/auth errors and succeeded refusal preserve prior state; no charge or confirm side effect. Simulate lost response by discarding the first answer and retrieving/retrying; never report a real vendor run from this fake. No existing assertion changed; Ci, Twin, Ally green. D-6328: T953 depends on this harness and proves the real adapter and worker against it; any further protected/earlier unfinished-test edit is a separate PLAN GAP."
+  }
+]

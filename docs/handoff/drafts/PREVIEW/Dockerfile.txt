@@ -1,0 +1,27 @@
+FROM node:22.23.4-trixie-slim@sha256:2117f713a417f3aff682ac8f5bc2ebbdf1beed51f36e67ab1e0fd3866b6d2d8f AS browser
+WORKDIR /app
+COPY package.json package-lock.json tsconfig.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY app ./app
+RUN npm run build && for js in app/*/static/*.js; do crate="${js#app/}"; crate="${crate%%/*}"; mkdir -p "/out/static/${crate}" && cp "$js" "/out/static/${crate}/"; done
+
+FROM rust:1.99.0-slim-trixie@sha256:2752b332db73fdbb7dc576f06c82ed1f312005784ef913d7e04a28f5f55dc581 AS builder
+ENV RUSTUP_TOOLCHAIN=1.99.0 SQLX_OFFLINE=true
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential cmake pkg-config ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY . .
+RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/usr/local/cargo/git --mount=type=cache,target=/app/target cargo build --locked -p askhava-server --bins --features askhava-core/test-control && mkdir -p /out && cp target/debug/server target/debug/worker /out/
+
+FROM node:22.23.4-trixie-slim@sha256:2117f713a417f3aff682ac8f5bc2ebbdf1beed51f36e67ab1e0fd3866b6d2d8f
+RUN apt-get update && apt-get install -y --no-install-recommends python3 postgresql-client ca-certificates libssl3t64 && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY --from=builder /out/ /usr/local/bin/
+COPY --from=browser /out/static /srv/askhava/static
+COPY stand_ins ./stand_ins
+COPY schemas ./schemas
+COPY scripts/brand.py ./scripts/brand.py
+COPY app/core/data/brand.json ./app/core/data/brand.json
+COPY tests/fixtures/license_source ./tests/fixtures/license_source
+COPY preview ./preview
+ENV PYTHONUNBUFFERED=1
+CMD ["python3", "preview/start.py"]

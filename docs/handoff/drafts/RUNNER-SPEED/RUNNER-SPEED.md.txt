@@ -1,0 +1,62 @@
+# RUNNER-SPEED — review and implementation handoff
+
+## Diagnosis (under 300 words)
+
+The 25-cycle measurements show **392–551 seconds (6:32–9:11)** across checkout, smoke cache restore and disk cleanup alone. These are the sums of the supplied range endpoints, not measured joint minima/maxima. The reported 13 minutes of cold compilation is the largest potential opportunity; the exact warm-up/pre-smoke split is not measured.
+
+- **Checkout (200–270 s):** retain full history for now. The update merge, ancestry reuse and reviewer/task history consumers are real, but their implementations are absent. Partial clone or shallow fetch could change decisions or require an authenticated lazy fetch. Current patch savings: **0 s**; absolute theoretical ceiling is 200–270 s, not a forecast.
+- **Smoke restore (100–176 s):** fresh run IDs ensure prefix rather than exact restores in ordinary cycles. Event SHA is not necessarily the checked-out main SHA. Correct the restore preference and log the matched key. A genuinely warm match could avoid some of the reported ~780 s compilation, but no improvement is guaranteed; transfer savings are unproven. Do not remove the unique suffix or broad fallback.
+- **Disk cleanup (92–105 s):** retain all six parallel deletions before restore. An exact cache hit says nothing about expanded size or subsequent worker space. D-4071 documents a 46 GB failure; the current cap is 24 GiB, and older caches may remain. Current patch savings: **0 s**.
+- **Smoke prerequisites:** skip only redundant rustup installation probes for an already complete exact numbered release in CI; missing components, floating channels and local use follow the old path. Expected saving is small and conditional (seconds, unmeasured; local probes may offset it). No Cargo checks or tests are removed.
+
+**Do not book a multi-minute speedup from this patch.** The files needed to prove the highest-impact changes were not supplied.
+
+## Implemented changes and retained decisions
+
+| Change | Existing behavior preserved | Expected benefit / test |
+|---|---|---|
+| Capture `git rev-parse --verify HEAD` just before restores and use it instead of event SHA | D-1178 per-commit registry snapshots; D-1890/D-1911 separate smoke tree and unique run/attempt keys; D-3143 same families, fallback hierarchy, main-only saves and old-entry pruning | Correct preference on runs whose event differs from checkout. Assert key inputs, order, and save conditions. Label represents restore-time checkout, not proof of eventual smoke content. |
+| Log matched keys and exact-hit values plus root disk free space after restore | D-4071 pre-restore cleanup and cap unchanged; no additional action; logging failure is nonfatal | Distinguish no match from prefix and exact matches using matched key as well as `cache-hit`; measure headroom. No direct time saving. |
+| Opt-in Cargo fingerprint tracing during warm-up (`RUNNER_SPEED_FINGERPRINTS=1` repository variable) | D-2007 existing warm-up, D-4281 reusable-smoke rule, D-2028 pre-smoke unchanged, D-5919 one env block | Identify actual dirty causes; default off. Assert same warm/pre-smoke invocation, no compiler flags changed. Verify the Python runner passes the env through and captures Cargo logs. Disable after canary. |
+| Check exact Rust toolchain and required host components already present in CI | D-4708 PG path, D-481 SQLX offline mode and locked Rust checks, D-5682 plan half, D-6129 test timeout unchanged | Avoid repeated rustup install probe where possible. Mock complete, missing, wrong-host, failed, floating and non-CI cases. |
+
+All original D-number comments are preserved. Existing SHA-pinned actions, gitleaks verification and Go fallback, PII scan, database prerequisites, coverage behavior, smoke reuse/timeout checks, cache caps, and background-process guards remain. `cache.py` is unchanged. Its `seed` copies smoke dependencies to the worker, not the other way around. The missing `runner/github_env.py` defines the imported seed functions and is the likely location to inspect for smoke preparation. No claim is made that the toolchain optimization speeds up the separate Python warm-up.
+
+## Missing evidence: exact repository search commands
+
+Run from the Laftly root. Inspect all hits and callers, not just matching lines. Include tests, prompts, helper command wrappers, and dynamically built Git arguments.
+
+```bash
+# History and authentication users, including runner wrappers and worker prompts
+rg -n -i 'merge-base|is-ancestor|rev-list|rev-parse|first-parent|git log|git show|git diff|git fetch|git merge|git switch|git checkout|--unshallow|--deepen|--depth|--filter|shallow|promisor|RUNNER_PUSH_TOKEN|GIT_ASKPASS|extraheader|remote\.origin' runner scripts kit tests .github
+rg -n -i 'smoke_ancestry_reuse|ancestry_smoke|reusable_smoke|green_twin_tree|PLAN_HALF_PATHS|resolve.merges|update.merge|branch_ready|merge.pending' runner tests kit
+rg -n -i 'subprocess\.(run|Popen|check_output)|def .*git|\[.git.|\.git\(' runner scripts
+# Target preparation and exact mtime/manifest locations
+rg -n -i '_seed_smoke_target|seed_files|copy_seed|mtime|utime|fingerprint|smoke.manifest|pin.*time|CARGO_TARGET_DIR|CARGO_INCREMENTAL|RUSTFLAGS|CARGO_ENCODED_RUSTFLAGS|CARGO_LOG|warm.smoke|pre.smoke' runner scripts tests .github .cargo
+rg -n -i 'target/smoke|smoke-ran|cache-hit|cache-matched-key|SMOKE_CAP|SEED_MARGIN|disk_usage|disk free' runner tests .github scripts
+# Cargo configuration and source generation (including build.rs and generated SQLx data)
+rg -n 'rerun-if-changed|rerun-if-env-changed|include!|OUT_DIR|\[profile\.|incremental|codegen-units|debug\s*=' --glob '*.rs' --glob '*.toml' --glob '*.py' --glob '*.sh' --glob '*.yml' .
+```
+
+Supply `runner/github_env.py`, all callers of the smoke and history helpers, `runner/state.py`, `runner` CLI entry and merge/branch helpers, `.cargo/config.toml` if present, `rust-toolchain.toml`, workspace `Cargo.toml`, and existing `tests/test_runner_*.py` that match these searches. Include a matched-key line and warm-up Cargo logs for one genuinely warm run and one unexpectedly cold run; redact sensitive material. Obtain checkout fetch vs worktree timings, actual compressed and expanded cache sizes and disk free before cleanup, after restore, and at peak worker build.
+
+## Next-stage candidates — NOT implemented
+
+1. **Checkout:** benchmark full history + blobless filter only after proving every historical blob consumer has read-only authenticated access without persisting credentials. A shallow design needs a shared history helper that deepens at the relevant refs, not just main. Never treat a missing merge base in a shallow repository as divergence; retry against complete needed history or use existing conservative fallback. Ensure old task branches, squash ancestors, nightly doubt, equal-tree proofs, update merges, and late worker/reviewer Git calls behave identically. A full-clone control should compare results, not merely green exit status. Do not use a new action or store credentials to make lazy fetch work. If all history is needed before claiming, a shallow clone plus immediate unshallow may actually be slower.
+2. **Disk:** use measured expanded cache sizes (not compressed download bytes or exact-hit flag), maximum worker/smoke sizes, `/mnt` versus root, and measured headroom. A measured safe threshold might avoid some cleanup on well-provisioned hosts, but a post-restore check alone is too late to prevent extraction filling root. Retain unconditional cleanup until this budget is validated, including legacy oversized entries and a cold build. Assert cleanup precedes either restore, and low-space/unknown-space fixtures always clean up. Existing cap is an end-of-cycle save cap, not a runtime disk bound.
+3. **Warm smoke:** confirm whether the mtime manifest is in `target/smoke` and whether extraction restores mtimes; compare stable worktree paths, actual toolchain and build flags, target triple, SQLx environment, build-script env inputs, Cargo registry source mtimes, and `CARGO_TARGET_DIR` between warm-up and smoke. Check `seed_files` includes dependency artifacts with required fingerprints and build-script outputs; do not just copy binaries. Verify `bound` deliberately deletes incremental state: it can increase rebuild cost on changed members without making unchanged Cargo units dirty by itself. Never touch Cargo fingerprints to manufacture freshness. Test same unchanged tree twice (no dirty workspace members), changed member plus dependent rebuild, source deletion, toolchain/lock changes, and changed build-script input. Ensure an actual failing test still marks smoke red and a stale pre-smoke result is rejected. If profiling identifies the cause, fix it inside runner preparation rather than changing all Cargo flags blindly.
+4. **Avoid redundant transfer only after validation:** the existing recorded-smoke read is after cache restore; moving it earlier does not safely imply the cache is unneeded. Even a reusable smoke may need dependency seeding for the worker (D-3143) or a late full smoke (D-2560/D-3530). A future conditional restore must account for both, and preserve save eligibility and lane behavior. No change now.
+
+## Test and rollout
+
+- New focused `tests/test_runner_speed.py`: 9 passing in the supplied-file environment; Bash syntax check passes. It tests actual script functions with mocked rustup, not an installed Rust toolchain. YAML parsed using PyYAML BaseLoader. Existing repo tests, Action expression evaluation, actual remote history, live cache behavior, and the full smoke were not executable from this archive.
+- Before merge run `python3 -m pytest tests/test_runner_speed.py tests/test_runner_warm_skip.py -q`, then all `tests/test_runner_*.py`, Bash syntax and workflow/actionlint validation using the repo's existing tooling, then normal CI. Existing tests may pin an exact `run:` string or old cache key; update only those expectations proven obsolete, not their behavioral checks. Review `cache-matched-key` against the pinned action's restore metadata and verify logging in the first canary.
+- On one lane, collect at least five comparable cycles before and after, separated by exact-head, prefix-hit, miss, plan-half, and full smoke where applicable. Track checkout, cache download, disk cleanup, warm-up, pre-smoke, worker dependency seed, and total time to claim; record dirty reasons and disk headroom. Do not combine skip/reuse cycles with actual full runs when comparing.
+- Roll back if smoke eligibility, merge decisions, security checks, disk headroom, or timeout/red handling change unexpectedly, or if the toolchain probes are slower. Disable fingerprint tracing after collecting evidence. No speedup is reported as measured until a live canary exists.
+
+## Files
+
+- `backup-runner.yml` → `.github/workflows/backup-runner.yml`
+- `smoke.sh` → `scripts/smoke.sh`
+- `tests/test_runner_speed.py` → `tests/test_runner_speed.py`
+- `RUNNER-SPEED.patch`: unified diff for the two existing files; new test provided separately. Full post-patch files are included because diff exceeds 80 lines. Do not apply the patch and then copy the same replacements again.

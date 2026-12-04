@@ -1,0 +1,318 @@
+diff --git a/app/ai/CLAUDE.md b/app/ai/CLAUDE.md
+index 15b3c5bf7..c38758b1e 100644
+--- a/app/ai/CLAUDE.md
++++ b/app/ai/CLAUDE.md
+@@ -4,6 +4,7 @@
+ The layer-3 crate every AI call goes through (`docs/architecture.md` section 3).
+ 
+ ## Never break
++- AI-023: `ASKHAVA_AI_TIMEOUT_SECONDS` defaults to 3, accepts 1 to 5; attempts and backoff share the budget (`tests/reply_budget.rs`).
+ - No request ever carries tools: `tests/no_tools.rs::requests_carry_no_tools_and_tool_use_is_discarded`.
+ - The schema file (minus `$schema` and `$id`), `FIELDS` and `output_config` stay equal: `tests/schemas.rs::rust_types_output_config_and_schema_file_are_equal`, `rust_reading_type_takes_exactly_the_schema_fields`.
+ - The schema file holds no keyword the Claude API refuses (`minimum`, `maximum`, length and array limits; `docs/brains/ai-intake.md` section 2): ranges and caps live in `parse_reading`; the stand-in answers such a schema with the API's 400 (`tests/contract/test_stand_in_ai_contract.py`, `tests/schemas.rs::confidence_out_of_zero_to_one_is_discarded`, TD-AI-28, D-2760).
+diff --git a/app/ai/NOTES.md b/app/ai/NOTES.md
+index dc9456600..95acf2166 100644
+--- a/app/ai/NOTES.md
++++ b/app/ai/NOTES.md
+@@ -58,3 +58,4 @@
+ - [OPS-008] (task 475) `health_figures.rs` (D-3753, D-3950): `ai_figures` counts `ai.call_stat` calls in the window (not `daily_cap`) and errors (not `ok`, not `daily_cap`), as `weekly_counts` does; the crate now depends on `jiff` and `jiff-sqlx` for the window.
+ - [AI-008 AI-018 SEC-006] (task 737) `checklist.rs`: `record_provider_terms` and `record_policy_version` insert one row each with one IDs-only `Actor::Owner` audit row in one transaction (`ai.provider_terms_recorded`, subject `from_u64_pair(0, id)`; `ai.privacy_policy_recorded`, subject `Uuid::nil()`, no version text); a repeated version is `ChecklistError::Duplicate`. `switch.rs` adds read-only `missing_records` (all gaps in gate order, plus switch on).
+ - [AI-008] (task 737) `switch.rs`: `zero_retention_in_force(db)` is a read-only sibling of `missing_records` from the same `readiness` read: true while the newest terms row's zero-retention date is on or before today in Arizona, so live AI runs whatever the switch says (D-841, D-5690); `owner_ai_page` uses it.
++- [AI-023] (task 296) The homeowner reply budget defaults to 3 seconds, accepts 1 to 5, and expires to the recorded AI-off path; TD-AI-14 and TD-AI-22 guard it.
+diff --git a/app/ai/src/models.rs b/app/ai/src/models.rs
+index 10b3a2814..dff8b4b8b 100644
+--- a/app/ai/src/models.rs
++++ b/app/ai/src/models.rs
+@@ -26,7 +26,7 @@ pub const TIMEOUT_KEY: &str = "ASKHAVA_AI_TIMEOUT_SECONDS";
+ pub const DAILY_CAP_KEY: &str = "ASKHAVA_AI_DAILY_CAP";
+ /// The model at launch (AI-024): Haiku 5.5.
+ pub const DEFAULT_MODEL: &str = "claude-haiku-5-5";
+-const DEFAULT_TIMEOUT_SECONDS: u64 = 20;
++const DEFAULT_TIMEOUT_SECONDS: u64 = 3;
+ const DEFAULT_DAILY_CAP: i64 = 2000;
+ 
+ /// One AI job's instruction, versioned in code (AI-015); the version is stored with every call (AI-024).
+@@ -103,7 +103,7 @@ pub struct AiConfig {
+ }
+ 
+ impl AiConfig {
+-    /// Reads [`MODEL_KEY`] (default [`DEFAULT_MODEL`]), [`TIMEOUT_KEY`] (1 to 120, default 20)
++    /// Reads [`MODEL_KEY`] (default [`DEFAULT_MODEL`]), [`TIMEOUT_KEY`] (1 to 5, default 3)
+     /// and [`DAILY_CAP_KEY`] (1 to 1,000,000, default 2,000) (AI-021, AI-023, AI-024, D-811).
+     ///
+     /// # Errors
+@@ -124,9 +124,7 @@ impl AiConfig {
+             match name.as_str() {
+                 _ if value.is_empty() => {}
+                 MODEL_KEY if is_model_id(value) => value.clone_into(&mut config.model),
+-                TIMEOUT_KEY => {
+-                    config.timeout = Duration::from_secs(number(TIMEOUT_KEY, value, 120)?)
+-                }
++                TIMEOUT_KEY => config.timeout = Duration::from_secs(number(TIMEOUT_KEY, value, 5)?),
+                 DAILY_CAP_KEY => config.daily_cap = number(DAILY_CAP_KEY, value, 1_000_000)?,
+                 MODEL_KEY => return Err(SettingsError::Invalid(MODEL_KEY)),
+                 _ => {}
+diff --git a/app/ai/src/tests/adapter_calls.rs b/app/ai/src/tests/adapter_calls.rs
+index 936d60911..f8b36073b 100644
+--- a/app/ai/src/tests/adapter_calls.rs
++++ b/app/ai/src/tests/adapter_calls.rs
+@@ -20,7 +20,9 @@ use sqlx::types::Uuid;
+ use tokio::time::Instant;
+ 
+ use super::schemas::{open, reply_fields, scrubbed};
+-use crate::models::{AdapterTransport, AiConfig, DAILY_CAP_KEY, Endpoint, Fault, Reply, Transport};
++use crate::models::{
++    AdapterTransport, AiConfig, DAILY_CAP_KEY, Endpoint, Fault, Reply, TIMEOUT_KEY, Transport,
++};
+ use crate::schemas::OpenTrades;
+ use crate::service::{AiOff, CallEnd, Intake, IntakeCall, Origin, read_intake, send};
+ 
+@@ -87,12 +89,15 @@ fn good_reply(stop: &str) -> Step {
+     )
+ }
+ 
+-async fn run(steps: Vec<Step>) -> (Result<Reply, CallEnd>, u32, Duration, Scripted) {
++async fn run(
++    steps: Vec<Step>,
++    config: &AiConfig,
++) -> (Result<Reply, CallEnd>, u32, Duration, Scripted) {
+     let transport = Scripted::new(steps);
+     let started = Instant::now();
+     let (result, attempts) = send(
+         &transport,
+-        &AiConfig::from_pairs([]).unwrap(),
++        config,
+         "intake_reading",
+         Uuid::nil(),
+         &json!({}),
+@@ -105,6 +110,7 @@ async fn run(steps: Vec<Step>) -> (Result<Reply, CallEnd>, u32, Duration, Script
+ /// (1 s, then 2 s), and every request goes to `/v1/messages`.
+ #[tokio::test(start_paused = true)]
+ async fn retryable_faults_are_retried_twice_with_backoff() {
++    let config = AiConfig::from_pairs([(TIMEOUT_KEY.to_owned(), "5".to_owned())]).unwrap();
+     for fault in [
+         status(500, None),
+         status(504, None),
+@@ -112,7 +118,7 @@ async fn retryable_faults_are_retried_twice_with_backoff() {
+         Step::Fail(Fault::Connection),
+     ] {
+         let (result, attempts, waited, transport) =
+-            run(vec![fault.clone(), fault.clone(), fault]).await;
++            run(vec![fault.clone(), fault.clone(), fault], &config).await;
+         assert!(matches!(
+             result,
+             Err(CallEnd::Http { alert: None, .. } | CallEnd::Connection)
+@@ -127,19 +133,21 @@ async fn retryable_faults_are_retried_twice_with_backoff() {
+                 .all(|p| *p == "/v1/messages")
+         );
+     }
+-    let (result, attempts, _, _) = run(vec![status(529, None), good_reply("end_turn")]).await;
++    let (result, attempts, _, _) =
++        run(vec![status(529, None), good_reply("end_turn")], &config).await;
+     assert!(result.is_ok());
+     assert_eq!(attempts, 2);
+ }
+ 
+-/// TD-AI-14 (AI-023): a 429 with `retry-after: 3` waits 3 seconds; a 429 without it, a 400, a
++/// TD-AI-14 (AI-023): a 429 with `retry-after: 1` waits 1 second; a 429 without it, a 400, a
+ /// 401 or a 403 is not retried, and all but a plain 400 raise the owner alert.
+ #[tokio::test(start_paused = true)]
+ async fn rate_limit_waits_and_key_or_spend_errors_alert_without_retry() {
++    let config = AiConfig::from_pairs([]).unwrap();
+     let (result, attempts, waited, _) =
+-        run(vec![status(429, Some(3)), good_reply("end_turn")]).await;
++        run(vec![status(429, Some(1)), good_reply("end_turn")], &config).await;
+     assert!(result.is_ok());
+-    assert_eq!((attempts, waited), (2, Duration::from_secs(3)));
++    assert_eq!((attempts, waited), (2, Duration::from_secs(1)));
+     let cases = [
+         (status(429, None), Some("ai.spend_limit")),
+         (status(400, None), Some("ai.spend_limit")),
+@@ -155,22 +163,26 @@ async fn rate_limit_waits_and_key_or_spend_errors_alert_without_retry() {
+         (status(403, None), Some("ai.key_rejected")),
+     ];
+     for (fault, expected) in cases {
+-        let (result, attempts, _, _) = run(vec![fault]).await;
++        let (result, attempts, _, _) = run(vec![fault], &config).await;
+         assert_eq!(attempts, 1);
+         assert!(matches!(result, Err(CallEnd::Http { alert, .. }) if alert == expected));
+     }
+ }
+ 
+-/// TD-AI-14 (AI-023): a call past 20 seconds ends, retries included.
++/// TD-AI-14 (AI-023): a call past 3 seconds ends, retries included.
+ #[tokio::test(start_paused = true)]
+-async fn a_call_past_twenty_seconds_ends() {
+-    let (result, _, waited, _) = run(vec![Step::Hang]).await;
++async fn a_call_past_three_seconds_ends() {
++    let config = AiConfig::from_pairs([]).unwrap();
++    let (result, _, waited, _) = run(vec![Step::Hang], &config).await;
+     assert_eq!(
+         (result, waited),
+-        (Err(CallEnd::TimedOut), Duration::from_secs(20))
++        (Err(CallEnd::TimedOut), Duration::from_secs(3))
++    );
++    let (result, attempts, waited, _) = run(vec![status(429, Some(30))], &config).await;
++    assert_eq!(
++        (result, attempts, waited),
++        (Err(CallEnd::TimedOut), 1, Duration::from_secs(3))
+     );
+-    let (result, attempts, _, _) = run(vec![status(429, Some(30))]).await;
+-    assert_eq!((result, attempts), (Err(CallEnd::TimedOut), 1));
+ }
+ 
+ async fn intake(
+diff --git a/app/ai/src/tests/mod.rs b/app/ai/src/tests/mod.rs
+index bc81f5356..600e4a052 100644
+--- a/app/ai/src/tests/mod.rs
++++ b/app/ai/src/tests/mod.rs
+@@ -4,4 +4,5 @@ mod adapter_calls;
+ mod adds_fact_openers;
+ mod no_tools;
+ mod prop_ai_output_limits;
++mod reply_budget;
+ mod schemas;
+diff --git a/app/ai/src/tests/reply_budget.rs b/app/ai/src/tests/reply_budget.rs
+new file mode 100644
+index 000000000..2c0194c33
+--- /dev/null
++++ b/app/ai/src/tests/reply_budget.rs
+@@ -0,0 +1,117 @@
++//! TD-AI-22: the homeowner reply budget includes attempts and backoff (AI-023).
++
++use std::sync::atomic::{AtomicUsize, Ordering};
++use std::time::Duration;
++
++use serde_json::{Value, json};
++use sqlx::{PgPool, types::Uuid};
++use tokio::time::Instant;
++
++use super::schemas::{open, scrubbed};
++use crate::models::{AiConfig, Endpoint, Fault, Reply, TIMEOUT_KEY, Transport};
++use crate::service::{AiOff, CallEnd, Intake, IntakeCall, Origin, read_intake, send};
++
++struct Delayed {
++    delay: Duration,
++    fail: bool,
++    calls: AtomicUsize,
++}
++
++impl Transport for Delayed {
++    async fn post(&self, _: Endpoint, _: &str, _: Uuid, _: &Value) -> Result<Reply, Fault> {
++        self.calls.fetch_add(1, Ordering::Relaxed);
++        tokio::time::sleep(self.delay).await;
++        if self.fail {
++            Err(Fault::Status {
++                status: 529,
++                retry_after: None,
++                spend_limit: false,
++            })
++        } else {
++            Ok(Reply {
++                body: json!({}),
++                request_id: None,
++            })
++        }
++    }
++}
++
++struct Never;
++
++impl Transport for Never {
++    async fn post(&self, _: Endpoint, _: &str, _: Uuid, _: &Value) -> Result<Reply, Fault> {
++        std::future::pending().await
++    }
++}
++
++/// TD-AI-22 (AI-023): the default and both accepted and refused boundaries.
++#[test]
++fn configuration_bounds() {
++    assert_eq!(
++        AiConfig::from_pairs([]).unwrap().timeout(),
++        Duration::from_secs(3)
++    );
++    for seconds in [1, 5] {
++        let config = AiConfig::from_pairs([(TIMEOUT_KEY.to_owned(), seconds.to_string())]);
++        assert_eq!(config.unwrap().timeout(), Duration::from_secs(seconds));
++    }
++    for seconds in [0, 6] {
++        let error =
++            AiConfig::from_pairs([(TIMEOUT_KEY.to_owned(), seconds.to_string())]).unwrap_err();
++        assert!(error.to_string().contains(TIMEOUT_KEY));
++    }
++}
++
++/// TD-AI-22 (AI-023): a late success and a late 529 both end at the same deadline.
++#[tokio::test(start_paused = true)]
++async fn late_answer_and_retry_are_cut_off() {
++    let config = AiConfig::from_pairs([]).unwrap();
++    for (milliseconds, fail) in [(3500, false), (2500, true)] {
++        let transport = Delayed {
++            delay: Duration::from_millis(milliseconds),
++            fail,
++            calls: AtomicUsize::new(0),
++        };
++        let started = Instant::now();
++        let (result, attempts) = send(
++            &transport,
++            &config,
++            "intake_reading",
++            Uuid::nil(),
++            &json!({}),
++        )
++        .await;
++        assert_eq!(result, Err(CallEnd::TimedOut));
++        assert_eq!(started.elapsed(), Duration::from_secs(3));
++        assert_eq!(attempts, 1);
++        assert_eq!(transport.calls.load(Ordering::Relaxed), 1);
++    }
++}
++
++/// TD-AI-22 (AI-023): real time, fallback and exactly one durable timeout record.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn timeout_returns_ai_off_and_records_once(pool: PgPool) {
++    let config = AiConfig::from_pairs([(TIMEOUT_KEY.to_owned(), "1".to_owned())]).unwrap();
++    let mut db = pool.acquire().await.unwrap();
++    let text = scrubbed("water leak under the sink");
++    let trades = open();
++    let call = IntakeCall {
++        subject: Uuid::nil(),
++        origin: Origin::Text,
++        text: &text,
++        open: &trades,
++    };
++    let outcome = tokio::time::timeout(
++        Duration::from_secs(2),
++        read_intake(&mut db, &Never, &config, &call),
++    )
++    .await
++    .expect("AI-off must return within two seconds")
++    .unwrap();
++    assert_eq!(outcome, Intake::AiOff(AiOff::CallEnded));
++    let outcomes = sqlx::query_scalar!("SELECT outcome FROM ai.call_stat ORDER BY at, outcome")
++        .fetch_all(&mut *db)
++        .await
++        .unwrap();
++    assert_eq!(outcomes, ["timed_out"]);
++}
+diff --git a/docs/architecture.md b/docs/architecture.md
+index a79f9621f..53916bfc2 100644
+--- a/docs/architecture.md
++++ b/docs/architecture.md
+@@ -181,6 +181,7 @@ wargames/            the Phase 2 war games (Python, standard library): personas,
+ 
+ Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/architecture/02-ai.md`, `docs/architecture/02-businesses.md`, `docs/architecture/02-calls.md`, `docs/architecture/02-core.md`, `docs/architecture/02-intake.md`, `docs/architecture/02-jobs.md`, `docs/architecture/02-messaging.md`, `docs/architecture/02-ops.md`, `docs/architecture/02-payments.md`, `docs/architecture/02-picks.md`, `docs/architecture/02-portals.md`, `docs/architecture/02-quotes.md`, `docs/architecture/02-server.md`, `docs/architecture/02-site.md` (D-6022). New notes go here, below this line, until T885.
+ 
++- AI-023 reply budget (T296, D-2038): `ai::AiConfig` gives the homeowner reply call one 1 to 5 second budget (default 3) that covers every attempt and backoff in `service::send`; on expiry the call is recorded `timed_out` and intake takes the AI-off path.
+ - Direct callers and background gates (T865, D-6029): `intake`'s `routing::apply`/`tell_coverage`, `closing::answer_close`, `zip_step::ask_zip`/`answer_zip` and the help auto-answer hand every reply to a private `Sink` (guarded `queue_body`, or `page_reply` for the `..._for_page` variants, which return `PageReply` and queue nothing); the job and quote-update text gates ask `service::may_text_request` for the job's own request.
+ - Page ZIP step check (T893, D-6038, D-6039, D-6287): `zip_step::ask_zip_for_page` and `answer_zip_for_page` open one transaction and first run the private `page_request_check`: `models::lock_conversation` (request before homeowner, as the takeover; closed or missing refuses), then `handlers::page_reply`'s web-request check (called, not copied), then `models::recipient` must name `msg.contact`; any refusal is `UnknownRequest` with no property, `zip` marker, close or audit row kept. The SMS variants are unchanged.
+ - Web dispatch after the code (T864, D-5848, D-6036, D-6091, D-6421): `intake`'s `order_dispatch` walks steps 4 and 5 (`ask_first_zip`, `zip_answer`, `trade_check`, `fit_turn`, `tell`) through a private `Seam` with two sinks: `TextSink` (the unchanged SMS path, `Queued`) and `PageSink` (`PageReply`, nothing queued). `web_chat::check_code_replay` (called by the server's `ChatKeys::check_replay` on the code POST) locks the session row, then the homeowner row by contact before its attach precheck, checks a stated age or opt-out in the capped raw `said` before `open_verified`, and on a fresh open only runs `web_dispatch::replay` in the same transaction: the 911 list, `read_inbound_for` in a savepoint, INT-038 again, then `first_for_page`; any failure rolls the open back. `web_dispatch::web_dispatch` is the later page turn (ZIP to the coverage line); T801 switches the served chat to it.
+diff --git a/docs/decisions.md b/docs/decisions.md
+index cdabdb613..aab1cee2b 100644
+--- a/docs/decisions.md
++++ b/docs/decisions.md
+@@ -3334,3 +3334,4 @@ Casey: "make Ask Hava's existing development blueprint as complete, internally c
+ - **D-6503** Question (T897 fix round; runner full smoke red on f469958256): `_quiet_proven` called the injected `git` with `rev-parse --show-toplevel` for every check, so `tests/test_runner_review_missing.py::test_an_omitted_worker_id_holds_and_a_rerun_naming_it_passes` (not owned, protected), whose fake git does not expect that call, raised `IndexError`. Choice: the top level is looked up lazily, once, and only when a command actually has a leading `cd <absolute path> && ` to check; `_cd_prefix`/`_commit_subject` take a callable instead of a string; plain-commit paths make no new Git call. `cd`-prefix behaviour unchanged. The not-owned test is untouched. Test: `test_quiet_commit_toplevel_only_for_cd_prefix` (plain commit: no toplevel call; checkout `cd`: one call, accepted; `/tmp/fake-repo` `cd`: one call, refused). Changed: `runner/review_proof.py`, `tests/test_runner_quiet_commit.py`, `docs/architecture.md`, `docs/decisions.md`. Kind: implementation. Source: runner smoke failure on f469958256.
+ - **D-6506** Choice (T966, December 3, 2026; D-3891, D-3892, D-6223, D-6334, D-6355, D-6406, D-6239; TD-PRIV-02, TD-PRIV-13; PRIV-005, PRIV-016, PRIV-028): the Rust sentinel tests land as `app/server/tests/sentinel.rs` from the PREREVIEW draft (`docs/handoff/drafts/PREREVIEW/T966.patch.txt`), which keeps every TESTS-23 assertion and adds Arabic-Indic, Devanagari and fullwidth digit folding plus checks for a real Sentry event item and the logged `[redacted]` field; taken unchanged apart from rustfmt. `app/server/Cargo.toml` gains exactly two workspace dev-dependencies, `sentry` and `tracing-subscriber` (both already workspace libraries, so no new library entry; `Cargo.lock` changes only those two lines). The panic test drives the real `build_router` layers with a test-only route (no production panic switch); the AI test drives `read_inbound_for` into `ai::api::read_intake` over a recording transport: a separate transport proof, not a claim that the Stage 6 served AI client is wired. Run on the claim base: 3 of 3 pass; proven red by planting the phone in the panic log line and the name in the recorded AI request (both fail on the leak assertion). Reason: TD-PRIV-02 and TD-PRIV-13 need a real capture with positive leak controls on each surface. Changed: `app/server/tests/sentinel.rs`, `app/server/Cargo.toml`, `Cargo.lock`, `app/server/NOTES.md`, `docs/decisions.md`. Kind: build. Source: T966 worker run, December 3, 2026.
+ - **D-6507** Choice (T966, December 3, 2026; D-6506; TD-PRIV-13; PRIV-005, PRIV-016): the TD-PRIV-13 panic test builds its Sentry client from `sentry::apply_defaults(sentry_options(..))`, as production's `sentry::init` does (`app/core/src/logging.rs`), so the default integrations and the panic hook run, and it asserts a sent exception whose mechanism is `panic`; its panic payload carries the clear fake phone. Reason: the reviewer found that `Client::with_options` alone skipped the panic integration, so deleting the exception-value scrub left the test green. Proven: without that scrub line the test fails on `sentinel leaked`; without `apply_defaults` it fails on `missing Sentry panic exception`; restored, 3 of 3 pass. Changed: `app/server/tests/sentinel.rs`, `docs/decisions.md`. Kind: build. Source: T966 worker run, December 3, 2026.
++- **D-NNN2** Choice (T296, December 3, 2026; D-2038, D-6398; AI-023, TD-AI-14, TD-AI-22): `ASKHAVA_AI_TIMEOUT_SECONDS` defaults to 3 and accepts 1 to 5 (an out-of-range value is `SettingsError` naming the key); `service::send` already wraps attempts and backoff in that one budget, so it is unchanged. TD-AI-14's cases in `app/ai/src/tests/adapter_calls.rs` move to the new values (5-second budget for the 1 s and 2 s backoff case, `retry-after: 1`, 3-second end), and TD-AI-22 is `app/ai/src/tests/reply_budget.rs`, whose `ai.call_stat` read uses the existing `query_scalar!` (SEC-029). Reason: Casey's 3-to-5-second reply limit. Kind: build. Source: T296; `docs/handoff/drafts/IMPL-F/T296.patch.txt`.

@@ -1,0 +1,30 @@
+# IMPL-G: tests and implementation patches for two stage-6 money tasks (Laftly)
+
+Read this whole file first and follow it exactly. Same job and output format as your IMPL-F packages: these tasks have **no ahead-written tests**, so write the tests first, from the task's acceptance and cited spec lines, then the code.
+
+## Background
+
+Laftly is a Rust home-services introduction service (Axum, Askama, SQLx **0.9**, PostgreSQL 16) built by AI workers from a locked plan. All data is fake; nothing is live; Stripe is reached only through the stand-in and the adapter. Each task's full instructions are its prompt `repo/kit/prompts/T###.md`. `repo/` is current main, slimmed to fit: other task prompts, most of `docs/handoff/`, `docs/design/`, `docs/decisions.md`, `kit/tasks.json` and `sources/04_reviews/` are left out; the review findings these tasks came from are in `repo/docs/handoff/drafts/CR-MONEY/`. Put each decision entry as text in `NOTES.md`; if a cited line is in a left-out file, say "can't tell".
+
+Lessons so far: `PgAdvisoryLockGuard` does not deref to a connection (use `guard.as_mut()`); clippy rejects `Result<_, ()>` and nested `if let`; a crate is entered only through its `api.rs`; new `sqlx::query!` macros need `.sqlx/query-*.json` files, so prefer runtime `sqlx::query` where the existing code does; keep test strings free of email-shaped text on non-example domains (the PII scanner fails them); your IMPL-E and IMPL-F patches passed on PostgreSQL, so keep the same care, and format carefully.
+
+## Tasks (in this order; T797 builds on T796)
+
+1. **T796** payments: the nightly reconcile books a dashboard partial refund once and alerts (350 lines).
+2. **T797** payments: a stale refund answer never overwrites a newer state, and the reconcile report is right (200 lines). It also depends on T380 (refund key expiry, not merged); if T797 needs T380's code, write `PLAN GAP:` naming exactly what, rather than guessing it.
+
+This is money code: never weaken a guard, an idempotency key, a ledger invariant or an audit; every amount is integer cents.
+
+## Your job
+
+For each task, one unified diff (`T###.patch`; T797's applies on top of T796's) with the tests first in the owned test paths, then the code. Touch only the task's `owns` plus shared paths its prompt allows. Functions under 50 lines, no `unsafe`, no `#[allow]` without a reason, no TODOs or commented-out code, clippy-clean (`-D warnings`), rustfmt formatting. Requirement IDs in `///` or `//!` comments on rule code. Fake data only.
+
+If a test can't pass without a file outside `owns`, or two cited lines contradict, stop that task and write `PLAN GAP: <file:line> <owner or contradiction> <smallest plan change>` in the notes instead of a workaround.
+
+## Output
+
+One zip with the `T###.patch` files and `NOTES.md`: per task the files changed, changed-line count against its budget, the requirement IDs each test proves, which checks you really ran ("not run" is fine; the overseer runs everything against PostgreSQL), predicted results, the decision text, and any PLAN GAP. Check each patch with `git apply --check` against `repo/`.
+
+## Rules
+
+Use only the package; say "can't tell" instead of guessing; never weaken a test or narrow a privacy, money or consent proof; never print or invent secrets; no real names, phones, addresses or emails (example.com, 555-01xx numbers); no real API calls.

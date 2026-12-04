@@ -1,0 +1,68 @@
+# IMPL-AA3 / T718 — full replacement, HOLD
+
+## Result
+
+This is a full replacement for `T718-IMPL-AA2.patch.txt`, against the same pre-T718 base. It is not an incremental patch. The overseer's AA2 run reported PostgreSQL 16, 21 suites 244/245, T718 48/49, and T723's `intake_order_job_unsure` green. Those are AA2 results, not a new AA3 run.
+
+AA3 corrects the supplied Clippy finding in `emergency_after_address` using struct-update syntax. It preserves the AA2 timer test, every other test, all photo changes, the T723 coverage-only clarification behavior, and the existing three-file ownership boundary. No timer fix is claimed. The timer remains a release blocker.
+
+## Change made
+
+`app/intake/src/order_dispatch.rs:995–1002` in the AA3 result:
+
+```rust
+let settings = Settings {
+    spanish_conversations_on: askhava_messaging::api::spanish_switch(tx)
+        .await
+        .map_err(|_| IntakeError::Database)?
+        .is_on(),
+    ..Settings::default()
+};
+questions(tx, &TextSink(secret), request, original, (settings, false)).await
+```
+
+This preserves the existing switch lookup, its database-error mapping, all other default fields and the no-hear continuation. The function spans lines 980–1003 (24 physical lines). It removes the assignment pattern identified by `clippy::field_reassign_with_default`; actual Clippy and rustfmt execution remain outstanding.
+
+## PLAN GAP — timer continuation cannot be wired from the supplied owned files
+
+The unchanged `tests/integration/tests/intake_order_second_job.rs:541–575` test runs the real registered handler. Lines 553–557 take the count before the due timer and require one additional trade-question outbox row. The supplied failure is 4 instead of 5. The test also requires a new nonexempt row (559–561), the night hold window (562–569) and no new row on replay (573–574). The test is not inconsistent with the supplied task contract and is not changed.
+
+Direct evidence from the supplied post-AA2 snapshot (line numbers below refer to that snapshot):
+
+- `order_dispatch.rs:1119–1161`: the explicit approval branch calls `answer_card` and then `ask_step`; this is the inbound route that starts job two. The timer does not supply that inbound `TextIn`.
+- `order_dispatch.rs:862–913`: the existing active-job selector can find the linked live job after the first job's digest-bearing approval.
+- `order_dispatch.rs:2416–2447`: the question walker takes an inbound `TextIn` and uses `msg.received_at` for the secondary-start marker; `2463–2490` renders the bank prompt and calls the sink.
+- `order_dispatch.rs:376–390`: the SMS sink uses `queue_body` with the inbound reply subject `[conversation, msg.inbox_id]`. Its background nonexempt delivery contract is not established by the supplied source. A fabricated inbox ID is not an acceptable substitute for a worker continuation.
+
+Prior AA2 notes (not independently re-opened in this archive) identify `app/server/src/lib.rs:1211–1213` as registering `api::run_card_timer_at`, and `app/intake/src/summary_step.rs:340–350` as calling `card_timer_step`, whose transaction/savepoint is at `284–306`. The notes report no callback into the order walker. None of those files, nor the implementation of the non-direct messaging sender, is supplied for AA3. A change solely to the existing inbound path or the photo path cannot establish a call from the already registered timer. The `send_pairs` helper at `order_dispatch.rs:1822–1832` is a candidate-data read, not an authorized background sending seam.
+
+**Required scope decision:** authorize and supply `app/intake/src/summary_step.rs` and the actual non-direct/nonexempt sender API implementation (plus relevant order/models/consent helpers and schema). Inspect the existing registered handler first; an internal callback from that handler may avoid changing its public API or server registration. Change API/server only if the actual handler contract requires it and authorization is expanded accordingly.
+
+### Proposed timer implementation contract (not implemented)
+
+1. Use the existing homeowner/request lock order. Within one outer transaction, validate the due task and approved revision/digest using the existing card-timer logic; a watch task, stale revision or premature timer must not advance the order.
+2. Re-read the durable approval state and resolve the exact live secondary job. Recheck open request, consent, coverage/eligibility, SAFE state and completed first-job path. Do not dispatch a second-job question simply because an unrelated timer ran.
+3. Ask the next secondary question without hearing any inbound answer. Use the real background messaging seam with no quiet-hours exemption, a stable job/question-specific idempotency subject, and a durable null-inbox asked/continuation marker consistent with the approved marker contract. Enqueue and record the marker atomically. Do not insert a synthetic inbox, bypass consent, directly send a text, or manipulate the test counts.
+4. Explicit SEND and the timer must serialize through the same lock and marker contract. A replay must not enqueue again, including when an explicit approval already advanced the second job. Verify rollback/retry after enqueue or marker failure and ensure the marker means a question was actually queued.
+5. Confirm the behavior when the bank has no remaining question and when consent is revoked or SAFE is held. Use existing approved photo/next-step semantics, not a made-up template or silent bypass.
+
+### Acceptance on the overseer's real workspace
+
+- Keep the current test oracle: exactly one new Q row at the timer, exactly one new nonexempt Q row, no duplicate on replay.
+- Add integration coverage of explicit approval racing the timer, stale/watch tasks, rollback/retry, STOP/SAFE and closed request, and the actual sender's persisted hold and one subsequent fake-provider send (the existing `send_window` assertion alone is not a real hold test).
+- Verify the asked marker has a null inbox and is job/question-scoped; the next genuine inbound answer advances the intended job, not the first job.
+- Run T718 (49/49), unchanged T723 and all 21 relevant suites (245/245 expected), rustfmt, Clippy `-D warnings` and the existing smoke/prehandin checks. Do not mark the task complete on patch application alone.
+
+## Other AA2 limitations carried forward
+
+The supplied AA2 notes report unresolved immutable media-to-job routing (`picture_text.rs`), job-scoped one-reask and same-trade candidate isolation, genuine coverage-generated SPLIT fixture, sender claim/hold persistence, emergency release lifecycle and documentation updates outside the owned paths. AA3 does not change or independently verify any of those areas. The new overseer result establishes the supplied 48 passing T718 tests, not full acceptance of the broader requirements.
+
+## Mechanical verification in this environment
+
+- Both supplied AA2 post-patch snapshots match the AA2 diff's abbreviated postimage Git blob IDs (`156ded9`, `80ce244`). Reverse application reconstructs the order-dispatch base blob `3d3dfb075336f32a6b187010103847849359e0f4`; reapplication reproduces the supplied snapshots exactly.
+- AA3 `git apply --check` and actual application pass for `order_dispatch.rs` and `intake_order_second_job.rs` against that reconstructed base. The resulting source matches the intended edit byte-for-byte; the resulting test matches the supplied AA2 test byte-for-byte.
+- `photos.rs` hunk block is preserved byte-for-byte from AA2; the photos base/postimage itself is not supplied, so independent full three-file application is not claimed. The complete replacement parses with `git apply --stat`.
+- Exactly the three authorized file paths are in the patch; no T723 test changes. Diff stat: 999 additions / 64 deletions (including the original 604-line test addition). Relative to AA2 the only semantic change is the struct initializer.
+- `git diff --check` is clean for reconstructed/edited source. No Cargo, rustfmt, PostgreSQL workspace or complete source tree is present. Compilation, full patch application, Clippy, tests, authoritative line-budget and all-function post-rustfmt line limits are unverified. No test pass claim for AA3.
+
+**Verdict: HOLD / PARTIAL.** The known Clippy pattern is corrected. The timer test is deliberately unchanged and remains unresolved; authorize the timer integration seam before another release attempt.

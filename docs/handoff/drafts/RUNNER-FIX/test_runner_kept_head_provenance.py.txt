@@ -1,0 +1,100 @@
+"""D-3728 on a renamed, kept task head; real local Git, synthetic state/transcripts only."""
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+
+from runner import review_proof as rp
+from test_runner_review_proof import BRANCH, MODELS, TASK, approve, commit, git, gitter, tx, work  # noqa: F401
+
+NEW = BRANCH + "-a4"
+UPDATE = f"Merge main into {BRANCH} (runner update merge, D-620)"
+MOVE = f"Move {BRANCH}'s new decision entries after main's last entry (runner, D-1029)"
+
+
+def reviewed(sha: str, original: str | None = None) -> dict[str, Any]:
+    return {**TASK, "reviewed_sha": sha,
+            "review_lease": {"task": TASK["id"], "session": "previous", "expires": "2026-12-02T00:00:00Z"},
+            "history": [{"attempt": 3, "head_sha": original or sha, "reviewer_model": MODELS["opus"],
+                         "path_check_ok": True, "result": "BLOCKED"}]}
+
+
+def update(before: str, after: str, how: str = "hand-in") -> dict[str, str]:
+    return {"from": before, "to": after, "how": how, "at": "2026-12-02T00:00:00Z"}
+
+
+def retry(w: dict[str, Any]) -> tuple[str, list[str]]:
+    git(w["root"], "checkout", "-q", "-b", NEW)
+    head, output = commit(w["root"], "docs/k10/retry.md", "retry\n", "retry work")
+    return head, [tx(w["home"], "w4", MODELS["sonnet"], results=(output,))]
+
+
+def proof(w: dict[str, Any], task: dict[str, Any], head: str, workers: list[str], verdict: str | None = None) -> str:
+    reviewer = tx(w["home"], "r4", MODELS["opus"], (verdict or approve(head),), (head,))
+    return rp.check(task, NEW, head, w["main"], rp.Proof(workers, [reviewer], w["main"], MODELS),
+                    gitter(w["root"]), [])
+
+
+def test_t924_kept_reviewed_update_merge(work: dict[str, Any]) -> None:
+    root, start = work["root"], work["main"]
+    git(root, "checkout", "-q", "main")
+    commit(root, "other.md", "main update\n", "main moves")
+    work["main"] = git(root, "rev-parse", "HEAD")
+    git(root, "checkout", "-q", BRANCH)
+    git(root, "merge", "--no-ff", "--no-commit", "main")
+    # D-620's decision-aware merge need not have the vanilla merge-tree tree.
+    merged, _ = commit(root, "docs/k10/a.md", "decision-aware tree\n", UPDATE)
+    assert not rp.clean_merge(merged, [work["c1"], work["main"]], work["main"], gitter(root))
+    task = reviewed(merged, work["c1"])
+    task["update_merges"] = [update(work["c1"], merged)]
+    head, workers = retry(work)
+    assert start != work["main"] and proof(work, task, head, workers) == ""
+
+
+def test_t877_decision_move_in_approved_head(work: dict[str, Any]) -> None:
+    moved, _ = commit(work["root"], "docs/decisions.md", "reordered\n", MOVE)
+    head, workers = retry(work)
+    assert proof(work, reviewed(moved), head, workers) == ""
+
+
+def test_exact_runner_record_independent_of_review_ancestry(work: dict[str, Any]) -> None:
+    moved, _ = commit(work["root"], "docs/k10/a.md", "runner work\n", UPDATE)
+    task = reviewed(work["c1"])
+    task["update_merges"] = [update(work["c1"], moved, "runner")]
+    head, workers = retry(work)
+    assert proof(work, task, head, workers) == ""
+
+
+@pytest.mark.parametrize("how", [None, "adopted", "short"])
+def test_forged_message_not_an_exact_runner_record(work: dict[str, Any], how: str | None) -> None:
+    forged, _ = commit(work["root"], "docs/k10/a.md", "unproven\n", UPDATE)
+    task = reviewed(work["c1"])
+    if how:
+        task["update_merges"] = [update(work["c1"], forged[:12] if how == "short" else forged,
+                                         "runner" if how == "short" else how)]
+    head, workers = retry(work)
+    log = proof(work, task, head, workers)
+    assert rp.rules_in(log) == {"b"} and f"(b) {forged[:12]}" in log
+
+
+def test_new_worker_commit_after_review_still_needs_line(work: dict[str, Any]) -> None:
+    head, _ = retry(work)
+    log = proof(work, reviewed(work["c1"]), head, [])
+    assert rp.rules_in(log) == {"b"} and f"(b) {head[:12]}" in log
+
+
+def test_findings_attempt_is_not_approval(work: dict[str, Any]) -> None:
+    task = reviewed(work["c1"])
+    # A failed findings hand-in never writes the review record; simulate an orphan SHA
+    # even with an old lease and a failed history row, which cannot prove approval.
+    task["history"][0].update(path_check_ok=None, result="QUEUED")
+    head, workers = retry(work)
+    log = proof(work, task, head, workers)
+    assert rp.rules_in(log) == {"b"} and f"(b) {work['c1'][:12]}" in log
+
+
+def test_current_exact_approval_still_required(work: dict[str, Any]) -> None:
+    head, workers = retry(work)
+    log = proof(work, reviewed(work["c1"]), head, workers, "REVIEW-VERDICT: FINDINGS")
+    assert rp.rules_in(log) == {"a"}

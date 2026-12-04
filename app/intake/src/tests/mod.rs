@@ -1,5 +1,9 @@
 //! In-crate tests for `askhava-intake`.
 
+mod age_stop_forms;
+mod age_stop_review_false_stops;
+mod age_stop_review_missed;
+mod age_stop_school;
 mod close_cancel;
 mod consent;
 mod conversation;
@@ -7,6 +11,7 @@ mod emergency;
 mod emergency_streets;
 mod intake_timeouts;
 mod job_texts;
+mod page_timing_safety;
 mod prop_consent_first;
 mod prop_keyword_boundary;
 mod prop_optout_no_close;

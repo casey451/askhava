@@ -26,8 +26,8 @@ use askama::Template;
 use askhava_core::api::Environment;
 use askhava_intake::api::rules::{Settings as IntakeSettings, language_from_code};
 use askhava_intake::api::{
-    ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, chat_message, chat_opt_out, start_chat,
-    web_chat_consent_text,
+    ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, PageReply, chat_message, chat_opt_out,
+    start_chat, web_chat_consent_text,
 };
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
@@ -99,6 +99,20 @@ pub trait ChatKeys: Send + Sync + 'static {
         typed: (&SecretString, &str),
         at: (ChatSettings, Timestamp),
     ) -> impl Future<Output = Result<Checked, ChatError>> + Send;
+    /// Verify and replay the raw-bounded page description (production implements this).
+    fn check_replay(
+        &self,
+        db: &mut PgConnection,
+        key: &SecretString,
+        (number, typed, _said): (&SecretString, &str, &SecretString),
+        at: (ChatSettings, Timestamp),
+    ) -> impl Future<Output = Result<(Checked, Vec<PageReply>), ChatError>> + Send {
+        async move {
+            self.check(db, key, (number, typed), at)
+                .await
+                .map(|done| (done, Vec::new()))
+        }
+    }
     /// AI-003, AI-020, D-2088, D-4294: `raw` scrubbed for the session of `key`: after the code
     /// with her vault name and stated names (`privacy::api::read_inbound_for`), before it with
     /// none. A vault database or audit error is an error (nothing kept); any other vault error
@@ -288,6 +302,23 @@ pub fn chat_routes<C: ChatKeys>(
         .with_state(chat)
 }
 
+/// Count raw lines before history truncation. Never replay a truncated prefix or suffix.
+fn replay_said(said: &str) -> SecretString {
+    let lines: Vec<_> = said.lines().collect();
+    if lines.len() > MAX_SAID
+        || lines
+            .iter()
+            .any(|line| line.chars().count() > 2 * WORDS_MAX_CHARS)
+    {
+        return SecretString::from(String::new());
+    }
+    let hers: Vec<_> = lines
+        .iter()
+        .filter_map(|line| line.strip_prefix("you "))
+        .collect();
+    SecretString::from(hers.join("\n"))
+}
+
 /// One `said` line: `us <text>` or `you <text>`; anything else is dropped.
 fn said_line(line: &str) -> Option<Said> {
     let (ours, text) = match line.split_once(' ')? {
@@ -395,7 +426,7 @@ impl<C: ChatKeys> Chat<C> {
     ) -> (Ask, Option<Notice>) {
         let step = match form.step.as_str() {
             "number" => self.number(db, turn).await,
-            "code" => self.code(db, turn, &form.code, ip).await,
+            "code" => self.code(db, turn, (&form.code, &form.said), ip).await,
             _ => self.message(db, turn, id, &form.words).await,
         };
         step.unwrap_or_else(|error| {
@@ -491,8 +522,8 @@ impl<C: ChatKeys> Chat<C> {
     async fn code(
         &self,
         db: &mut PgConnection,
-        turn: &Turn,
-        typed: &str,
+        turn: &mut Turn,
+        (typed, said): (&str, &str),
         ip: Option<IpAddr>,
     ) -> Step {
         let Some(keys) = &self.keys else {
@@ -504,12 +535,21 @@ impl<C: ChatKeys> Chat<C> {
             settings: self.intake,
             ip,
         };
-        let both = (&number, typed.trim());
+        let said = replay_said(said);
+        let both = (&number, typed.trim(), &said);
         match keys
-            .check(db, &turn.key(), both, (settings, Timestamp::now()))
+            .check_replay(db, &turn.key(), both, (settings, Timestamp::now()))
             .await
         {
-            Ok(checked) => Ok(after_check(&checked)),
+            Ok((checked, replies)) => {
+                if let Checked::Stopped(_, body) = &checked {
+                    turn.add(true, body);
+                }
+                for reply in replies {
+                    turn.add(true, &reply.body);
+                }
+                Ok(after_check(&checked))
+            }
             Err(ChatError::CodeStep) => Ok((Ask::Code, Some(NO_CODES))),
             Err(error) => Err(error),
         }
@@ -593,6 +633,7 @@ fn after_check(checked: &Checked) -> (Ask, Option<Notice>) {
         Checked::Wrong => (Ask::Code, Some(WRONG_CODE)),
         Checked::TooManyTries => (Ask::Number, Some(TOO_MANY)),
         Checked::Refused => (Ask::Message, Some(TRY_LATER)),
+        Checked::Stopped(..) => (Ask::Message, None),
     }
 }
 
@@ -879,5 +920,40 @@ mod tests {
         assert!(refill(&form("message"), Ask::Message, Some(TEXTED)).is_empty());
         assert!(refill(&form("message"), Ask::Number, None).is_empty());
         assert!(refill(&form("code"), Ask::Message, Some(TRY_LATER)).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod replay_boundary {
+    use super::{MAX_SAID, WORDS_MAX_CHARS, replay_said};
+    use secrecy::ExposeSecret;
+
+    #[test]
+    fn raw_replay_cap_before_truncation() {
+        for raw in ["", "us hello", "malformed", "you "] {
+            assert!(replay_said(raw).expose_secret().trim().is_empty());
+        }
+        let exactly = vec!["you my sink leaks"; MAX_SAID].join("\n");
+        assert_eq!(
+            replay_said(&exactly).expose_secret().lines().count(),
+            MAX_SAID
+        );
+        for first in ["you I smell gas", "you I am 12 years old", "malformed"] {
+            let within = format!(
+                "{first}\n{}",
+                vec!["you my sink leaks"; MAX_SAID - 1].join("\n")
+            );
+            if let Some(words) = first.strip_prefix("you ") {
+                assert!(replay_said(&within).expose_secret().starts_with(words));
+            }
+            let capped = format!("{first}\n{exactly}");
+            assert!(replay_said(&capped).expose_secret().is_empty());
+        }
+        let long = format!("you {}", "a".repeat(2 * WORDS_MAX_CHARS + 1));
+        assert!(replay_said(&long).expose_secret().is_empty());
+        assert_eq!(
+            replay_said("us hello\nyou sink\ninvalid\nyou leaks").expose_secret(),
+            "sink\nleaks"
+        );
     }
 }

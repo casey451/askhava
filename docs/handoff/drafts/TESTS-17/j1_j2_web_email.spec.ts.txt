@@ -1,0 +1,283 @@
+// T533, J1/J2, TD-TXT-15; CON-025, PICK-029, TXT-021/034, WEB-009.
+// D-3889/3892/4258/5551/5664/5836/5848/5918/5997. Fake data only.
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import type { Browser, Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
+import { blindIndex, keyedUrl, psql } from "./keyed";
+import { ownerCode, signInOwner } from "./owner_session";
+import { journey, seedHvac, jobOf, mail, openBusiness, fillQuote, pathFrom, pay, type Journey } from "./j1_full";
+import { signup, activate, statement } from "./j2_full";
+import { callsTo, closing, standInCharges, RECORD_PHONE, STAND_IN } from "./j2";
+
+const BASE = keyedUrl();
+const FORBIDDEN = ["What time", "call window", "Who will let", "lockbox"];
+const mode = (): string => psql("SELECT texting_on || '|' || launch_channel FROM messaging.mode_state WHERE audience='homeowner' ORDER BY seq DESC LIMIT 1");
+
+/** Scan the exact D-4258 list, case-insensitively, against main and the transcript it contains. */
+function violations(words: string): string[] {
+  return FORBIDDEN.filter((phrase) => words.toLowerCase().includes(phrase.toLowerCase()));
+}
+
+/** Capture every served main, including intermediate form responses and helper navigations. */
+function scanDocuments(page: Page): () => Promise<void> {
+  const documents: Promise<string>[] = [];
+  page.on("response", (response) => {
+    if (response.url().startsWith(BASE) && response.request().isNavigationRequest() && response.status() === 200 && (response.headers()["content-type"] ?? "").includes("text/html")) {
+      documents.push(response.text());
+    }
+  });
+  return async () => {
+    expect(documents.length).toBeGreaterThan(0);
+    for (const html of await Promise.all(documents)) {
+      const main = await page.evaluate((source) => new DOMParser().parseFromString(source, "text/html").querySelector("main")?.textContent ?? "", html);
+      expect(violations(main), "D-4258 served main wording").toEqual([]);
+    }
+  };
+}
+
+/** Owner controls only, with the shared owner authentication helper. */
+async function channel(browser: Browser, web: boolean): Promise<void> {
+  const context = await browser.newContext();
+  try {
+    const p = await context.newPage();
+    await signInOwner(p, BASE);
+    await p.getByLabel("Code", { exact: true }).fill(await ownerCode());
+    await p.getByRole("button", { name: "Check code" }).click();
+    await expect(p.locator("#step-up-done")).toBeVisible();
+    await p.goto(BASE + "/owner/home");
+    await p.getByLabel(web ? "Web and email only" : "By text").check();
+    await p.getByRole("button", { name: "Save launch channel" }).click();
+    await expect(p.locator("#homeowner-texting")).toContainText("Texting to homeowners is off.");
+    expect(mode()).toBe(web ? "false|web_and_email" : "false|sms");
+    if (!web) {
+      await p.getByRole("button", { name: "Turn homeowner texting on" }).click();
+      await expect(p.locator("#homeowner-texting")).toContainText("Texting to homeowners is on.");
+      expect(mode()).toBe("true|sms");
+    }
+  } finally { await context.close(); }
+}
+
+/** Read the actual Verify stand-in code, not a manufactured one. */
+async function verifyCode(to: string): Promise<string> {
+  const r = await fetch(`${STAND_IN}/_stand_in/twilio/code?to=${encodeURIComponent(to)}`);
+  expect(r.status, "PLAN GAP: Verify stand-in must retain codes for the requested destination").toBe(200);
+  const code = (await r.json() as { code: string }).code;
+  expect(code).toMatch(/^\d{6}$/);
+  return code;
+}
+
+/** A homeowner turn via the served form; assert the transcript, not just an HTTP status. */
+async function turn(j: Journey, words: string, shown?: RegExp): Promise<void> {
+  await j.page.locator("main textarea[name=words]").fill(words);
+  await j.page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(j.page.locator("main ol")).toContainText(words);
+  if (shown !== undefined) await expect(j.page.locator("main ol")).toContainText(shown);
+  expect(violations(await j.page.locator("main").innerText())).toEqual([]);
+}
+
+/** CON-025: Verify phone ownership is not SMS consent; bind the real request by blind index. */
+async function webStart(j: Journey, words: string): Promise<void> {
+  await j.page.context().clearCookies();
+  await j.page.goto(BASE + "/request");
+  await turn(j, words);
+  await j.page.getByLabel("Your mobile number").fill(j.from);
+  await j.page.getByRole("button", { name: "Text me a code" }).click();
+  await j.page.getByLabel("The code we texted you").fill(await verifyCode(j.from));
+  await j.page.getByRole("button", { name: "Check the code" }).click();
+  j.contact = psql(`SELECT contact_id FROM privacy.contact_index WHERE purpose='homeowner-phone' AND digest=decode('${blindIndex("homeowner-phone", j.from).toString("hex")}', 'hex')`);
+  j.conversation = psql(`SELECT r.conversation_id FROM intake.consent_record r JOIN intake.homeowner h ON h.id=r.homeowner_id WHERE h.contact_id='${j.contact}' ORDER BY r.consented_at DESC LIMIT 1`);
+  expect(j.conversation).toMatch(/^[a-f0-9-]{36}$/);
+  expect(psql(`SELECT channel FROM intake.consent_record WHERE conversation_id='${j.conversation}'`)).toBe("web_chat");
+  await expect(j.page.locator("main ol")).toContainText(/ZIP/i);
+}
+
+/** Web-only bank and card, using the J1/J2 question vectors rather than the SMS transport helpers. */
+async function webIntake(j: Journey, hvac: boolean, email: string): Promise<void> {
+  await webStart(j, hvac ? "AC blowing warm air" : "I bought a new kitchen faucet and need someone to put it in");
+  await turn(j, "86403", /How soon/i);
+  j.job = jobOf(j);
+  const answers = hvac ? ["2", "1", "1", "1", "2"] : ["2", "1", "5", "1", "1"];
+  for (const a of answers) await turn(j, a);
+  await turn(j, "Nothing else", /photo/i);
+  await turn(j, "No photo", /name|address/i);
+  // BLOCKED: T875/T860/T801 must serve the card and web dispatch; no SMS substitute.
+  await turn(j, `${j.name}, ${j.address}`, /SEND/i);
+  await turn(j, email, /email/i);
+  expect(psql(`SELECT channel FROM messaging.update_channel WHERE recipient_id='${j.contact}'`)).toBe("email");
+  expect(psql(`SELECT count(*) FROM quotes.job_card WHERE job_id='${j.job}'`)).toBe("0");
+  await turn(j, "SEND");
+  await expect.poll(() => psql(`SELECT count(*) FROM quotes.job_card WHERE job_id='${j.job}'`), { timeout: 30_000 }).toBe(hvac ? "2" : "1");
+  expect(psql(`SELECT count(*) FROM messaging.outbox WHERE recipient_id='${j.contact}'`)).toBe("0");
+}
+
+/** Delivered card and real portal quote; first-quote email provides the homeowner's link. */
+async function quoteByPortal(j: Journey, email: string, hvac: boolean): Promise<void> {
+  const eligible = hvac ? j.businesses.slice(0, 2) : j.businesses.slice(0, 1);
+  for (const b of eligible) {
+    await openBusiness(j, b, await mail(j, b.email, (m) => /Quote by/i.test(m.subject + m.text)));
+    await j.page.getByRole("link", { name: "Send a quote" }).click();
+    await fillQuote(j, hvac, "Call 928-555-0199");
+    await expect(j.page.locator("#notes-error")).toBeVisible();
+    expect(psql(`SELECT count(*) FROM quotes.quote WHERE job_id='${j.job}' AND business_id='${b.id}'`)).toBe("0");
+    await fillQuote(j, hvac, "Install the supplied fixture");
+  }
+  expect(psql(`SELECT count(*) FROM quotes.quote WHERE job_id='${j.job}'`)).toBe(String(eligible.length));
+  const update = await mail(j, email, (m) => /\/q\/[0-9a-f]+/.test(m.text + m.html));
+  j.path = pathFrom(update.text + " " + update.html, /\/q\/[0-9a-f]+/);
+}
+
+/** PICK-029: wrong email code fails; correct email code creates exactly one pick, with no new phone Verify. */
+async function emailPick(j: Journey, email: string, n: number): Promise<void> {
+  const p = j.page;
+  await p.context().clearCookies();
+  await p.goto(BASE + j.path);
+  await p.getByRole("button", { name: `Pick #${String(n)}` }).click();
+  await expect(p.locator("#share")).not.toBeChecked();
+  await p.locator("#final-pick").click();
+  expect(psql(`SELECT count(*) FROM picks.pick WHERE job_id='${j.job}'`)).toBe("0");
+  await p.locator("#share").check();
+  await p.locator("#final-pick").click();
+  await expect(p.locator("main")).toContainText(/email/i);
+  // BLOCKED / PLAN GAP: stand_ins/twilio.py:367 rejects email To and :375 stores no channel/history.
+  // No-SMS Verify assertion needs the provider's attempt log; a deterministic phone code is not proof.
+  const code = await verifyCode(email);
+  await p.getByLabel(/^A phone call/).check();
+  await p.getByLabel("6-digit code").fill(code === "000000" ? "111111" : "000000");
+  await p.getByRole("button", { name: "Finish my pick" }).click();
+  await expect(p.locator("#code-error")).toBeVisible();
+  expect(psql(`SELECT count(*) FROM picks.pick WHERE job_id='${j.job}'`)).toBe("0");
+  await p.getByLabel(/^A phone call/).check();
+  await p.getByLabel("6-digit code").fill(code);
+  await p.getByRole("button", { name: "Finish my pick" }).click();
+  await expect(p.locator("#pick-result")).toBeFocused();
+  j.pick = psql(`SELECT id FROM picks.pick WHERE job_id='${j.job}'`);
+  expect(j.pick).toMatch(/^[a-f0-9-]{36}$/);
+  j.selected = j.businesses[n - 1];
+}
+
+/** TD-PRIV-02 web counterpart: reuse J2's real ledger/provider helpers, never the SMS-only closing check. */
+async function closingChecks(j: Journey): Promise<void> {
+  const b = j.selected;
+  if (!b) throw new Error("missing chosen business");
+  expect(psql(`SELECT count(*) FROM messaging.outbox WHERE recipient_id='${j.contact}'`)).toBe("0");
+  expect(psql(`SELECT count(*) FROM (SELECT idempotency_key FROM messaging.email_outbox WHERE '${j.job}'=ANY(subject_ids) GROUP BY 1 HAVING count(*)>1) d`)).toBe("0");
+  expect(await standInCharges(j.page.request, j.pick)).toEqual([j.fee]);
+  const paid = closing(b.id, j.pick, j.job);
+  expect(paid.charges).toBe(1);
+  expect(paid.releases).toBe(1);
+  expect(paid.ledger).toBe(`charge:${String(j.fee)}`);
+  const moves = psql(`SELECT from_status || '|' || to_status FROM jobs.status_history WHERE job_id='${j.job}' ORDER BY id`);
+  expect(moves).toContain("awaiting_confirm|connected");
+  expect(psql(`SELECT from_status || '|' || to_status FROM ops.audit_log WHERE subject_kind='jobs.job' AND subject_id='${j.job}' AND action='status_changed' ORDER BY id`)).toBe(moves);
+  const dump = spawnSync("pg_dump", [process.env.DATABASE_URL ?? "", "--data-only", "--exclude-schema=privacy"], { encoding: "utf8", maxBuffer: 1 << 28 });
+  expect(dump.status).toBe(0);
+  for (const sentinel of [j.from, j.address]) expect(dump.stdout.includes(sentinel), "sentinel outside vault").toBe(false);
+  // BLOCKED: no process log reader exposed by the suite.
+}
+
+/** BIZ-038: use emitted action links, never fabricate an authorization token. */
+async function action(j: Journey, kind: string, amount?: string): Promise<void> {
+  const b = j.selected;
+  if (!b) throw new Error("missing business");
+  const pattern = new RegExp(`/b/a/${kind}/[a-z0-9/-]+`);
+  // BLOCKED where the actual business notice does not emit this secure link (T533 cannot change its sender).
+  const m = await mail(j, b.email, (e) => pattern.test(e.text + e.html));
+  await j.page.goto(BASE + pathFrom(m.text + " " + m.html, pattern));
+  await expect(j.page.locator("#action-does")).toBeVisible();
+  if (amount !== undefined) await j.page.locator("main input[type=text]").fill(amount);
+  await j.page.locator("main form button[type=submit]").click();
+}
+
+/** HOLD extends a real live pick; Away, Busy and Pause persist account state. */
+async function hold(j: Journey): Promise<void> {
+  const due = psql(`SELECT confirm_due FROM picks.pick WHERE id='${j.pick}'`);
+  expect(due).not.toBe("");
+  await action(j, "hold");
+  expect(psql(`SELECT count(*) FROM picks.pick WHERE id='${j.pick}' AND confirm_due>'${due}'`)).toBe("1");
+}
+
+/** Business controls run after payment so they cannot invalidate the paid pick. */
+async function availability(j: Journey): Promise<void> {
+  const b = j.selected;
+  if (!b) throw new Error("missing business");
+  await action(j, "away", "2");
+  expect(psql(`SELECT count(*) FROM businesses.business WHERE id='${b.id}' AND away_until IS NOT NULL`)).toBe("1");
+  await action(j, "busy", "1");
+  expect(psql(`SELECT count(*) FROM businesses.business WHERE id='${b.id}' AND busy_until IS NOT NULL`)).toBe("1");
+  await action(j, "pause");
+  expect(psql(`SELECT status FROM businesses.business WHERE id='${b.id}'`)).toBe("paused");
+}
+
+/** Carrier count includes only new records; scoped checks cover all participants. */
+async function zeroTexts(j: Journey, before: number, callsBefore: string[]): Promise<void> {
+  const all = await j.control.sentTexts();
+  const phones = [j.from, ...j.businesses.map((b) => b.phone)];
+  expect(all.slice(before).length).toBe(0);
+  expect(all.slice(before).filter((m) => phones.includes(m.to)).length).toBe(0);
+  expect(await callsTo(j.page.request, j.businesses.map((b) => b.phone))).toEqual(callsBefore);
+}
+
+/** Start count only after prior in-flight sends settle. */
+async function startCount(j: Journey): Promise<number> {
+  await expect.poll(() => psql("SELECT count(*) FROM messaging.outbox WHERE status='sending'"), { timeout: 30_000 }).toBe("0");
+  return (await j.control.sentTexts()).length;
+}
+
+test.setTimeout(900_000);
+let changedMode = false;
+test.afterAll(async ({ browser }) => { if (changedMode && mode() !== "true|sms") await channel(browser, false); });
+
+test("D-4258 exact closed scan list", () => {
+  const source = readFileSync("tests/a11y/pick_forms.spec.ts", "utf8");
+  const list = /for \(const asked of (\[[^\n]+?\])\)/.exec(source)?.[1];
+  expect(list).toBeDefined();
+  expect(JSON.parse(list ?? "[]")).toEqual(FORBIDDEN);
+});
+for (const words of ["What time works for a call?", "Your call window", "Who will let the business in?", "Is there a lockbox?", "Call window: 9 a.m. to noon", "They never see your number."]) {
+  test(`D-4258 planted wording: ${words}`, async ({ page }) => {
+    await page.setContent(`<main>${words}</main>`);
+    expect(violations(await page.locator("main").innerText()).length > 0).toBe(words !== "They never see your number.");
+  });
+}
+
+test("TD-TXT-15 J1 web chat safety, consent, intake, portal quote, email pick and Confirm", async ({ page, browser, control }) => {
+  changedMode = true;
+  await channel(browser, true);
+  const scan = scanDocuments(page);
+  const j = journey(page, control, "+19285550194", "Zelda", "12 Test St");
+  const before = await startCount(j);
+  await page.goto(BASE + "/request");
+  await turn(j, "I smell gas in the kitchen", /911/);
+  await page.context().clearCookies();
+  await seedHvac(j);
+  const callsBefore = await callsTo(page.request, j.businesses.map((b) => b.phone));
+  await webIntake(j, true, "j1-web@example.invalid");
+  await quoteByPortal(j, "j1-web@example.invalid", true);
+  await emailPick(j, "j1-web@example.invalid", 2);
+  await pay(j);
+  await closingChecks(j);
+  await zeroTexts(j, before, callsBefore);
+  await scan();
+});
+
+test("TD-TXT-15 J2 Verify identity, email signup and portal quote, email pick and Confirm", async ({ page, browser, control }) => {
+  changedMode = true;
+  await channel(browser, true);
+  const scan = scanDocuments(page);
+  const j = journey(page, control, "+19285550195", "Zelda", "14 Test St");
+  const before = await startCount(j);
+  const callsBefore = await callsTo(page.request, [RECORD_PHONE]);
+  await signup(j);
+  await activate(j);
+  await webIntake(j, false, "j2-web@example.invalid");
+  await quoteByPortal(j, "j2-web@example.invalid", false);
+  await emailPick(j, "j2-web@example.invalid", 1);
+  await hold(j);
+  await pay(j);
+  await statement(j);
+  await availability(j);
+  await closingChecks(j);
+  await zeroTexts(j, before, callsBefore);
+  await scan();
+});

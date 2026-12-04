@@ -1,0 +1,227 @@
+//! CR-BSAC B03 (OPS-051, OPS-013, JOB-024; TD-OPS-26, D-492, D-4835).
+//! Real PG16 restore and monthly worker record; disposable SQLx source and isolated cluster.
+//! Fake data only. The cluster harness follows export_restores.rs; no dynamic Rust SQL.
+
+use std::path::PathBuf;
+use std::process::Command;
+
+use askhava_core::api::{Lease, ManualClock, Outcome, Registry, Settings, WorkerId, claim};
+use askhava_recovery::api::{RESTORE_KIND, RestoreError, RestoreSettings, pg_tool, register_restore, schedule_restore, test_restore};
+use jiff::{SignedDuration, Timestamp};
+use sqlx::{Connection, PgConnection, PgPool};
+
+/// The unprivileged user a root test run creates for `initdb` and `pg_ctl`.
+const PG_USER: &str = "askhava_pgtest";
+
+/// A throwaway PostgreSQL 16 cluster, stopped and removed when dropped.
+struct Cluster {
+    dir: PathBuf,
+    port: u16,
+    root: bool,
+}
+
+impl Cluster {
+    /// Runs `initdb` and starts the server on a free port of 127.0.0.1 (no socket, trust logins).
+    fn start(tag: &str) -> Self {
+        let dir =
+            std::env::temp_dir().join(format!("askhava_restore_{}_{tag}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("temporary cluster folder");
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .and_then(|l| l.local_addr())
+            .expect("a free local port")
+            .port();
+        let uid = Command::new("id").arg("-u").output().expect("id -u");
+        let root = String::from_utf8_lossy(&uid.stdout).trim() == "0";
+        let cluster = Self { dir, port, root };
+        let data = cluster.dir.to_string_lossy().into_owned();
+        if root {
+            static USER: std::sync::Once = std::sync::Once::new();
+            USER.call_once(|| {
+                let made = Command::new("useradd").args(["--system", PG_USER]).output();
+                made.expect("useradd");
+            });
+            let owned = Command::new("chown").args(["-R", PG_USER, &data]).status();
+            assert!(
+                owned.expect("chown").success(),
+                "chown of the cluster folder"
+            );
+        }
+        cluster.run(
+            "initdb",
+            &["-D", &data, "-U", "postgres", "-A", "trust", "--no-sync"],
+        );
+        let options =
+            format!("-p {port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=''");
+        let log = format!("{data}/server.log");
+        cluster.run(
+            "pg_ctl",
+            &["-D", &data, "-w", "-l", &log, "-o", &options, "start"],
+        );
+        cluster
+    }
+
+    /// Runs a PostgreSQL 16 `tool` as the unprivileged user and returns whether it succeeded.
+    fn try_run(&self, tool: &'static str, args: &[&str]) -> bool {
+        let found = pg_tool(tool);
+        let path = found
+            .unwrap_or_else(|e| panic!("TD-OPS-26 needs PostgreSQL 16 {tool}: {e}"))
+            .path;
+        let mut cmd = if self.root {
+            let mut cmd = Command::new("runuser");
+            cmd.args(["-u", PG_USER, "--"]).arg(path);
+            cmd
+        } else {
+            Command::new(path)
+        };
+        cmd.args(args)
+            .output()
+            .is_ok_and(|out| out.status.success())
+    }
+
+    /// Run a cluster tool, refusing setup errors.
+    fn run(&self, tool: &'static str, args: &[&str]) {
+        assert!(self.try_run(tool, args), "{tool} {args:?} failed");
+    }
+
+    /// The trust-login admin URL of `database` on this cluster (no password: fake, local).
+    fn url(&self, database: &str) -> String {
+        format!("postgres://postgres@127.0.0.1:{}/{database}", self.port)
+    }
+
+    /// Connect to this throwaway cluster only.
+    async fn connect(&self, database: &str) -> PgConnection {
+        PgConnection::connect(&self.url(database))
+            .await
+            .expect("cluster connection")
+    }
+
+    /// The databases the restore made and has not dropped.
+    async fn leftovers(&self) -> i64 {
+        let sql = "SELECT count(*) FROM pg_database WHERE datname LIKE 'askhava_restore_%'";
+        let mut conn = self.connect("postgres").await;
+        sqlx::query_scalar(sql)
+            .fetch_one(&mut conn)
+            .await
+            .expect("databases")
+    }
+}
+
+impl Drop for Cluster {
+    /// Stop the throwaway server and remove its files.
+    fn drop(&mut self) {
+        let data = self.dir.to_string_lossy().into_owned();
+        self.try_run("pg_ctl", &["-D", &data, "-m", "immediate", "-w", "stop"]);
+        std::fs::remove_dir_all(&self.dir).ok();
+    }
+}
+
+/// Static SQL only; the source is a fresh, unmigrated SQLx test database.
+async fn exec(pool: &PgPool, sql: &'static str) {
+    sqlx::raw_sql(sql).execute(pool).await.expect("statement");
+}
+
+/// Migrate with correct ownership, then return source/admin URLs. The server quotes its own
+/// current database identifier; no user input or dynamic Rust SQL is used.
+async fn source(pool: &PgPool, cluster: &Cluster) -> (String, String) {
+    let db: String = sqlx::query_scalar("SELECT current_database()").fetch_one(pool).await.expect("database name");
+    exec(pool, "DO $$ BEGIN EXECUTE format('GRANT CREATE ON DATABASE %I TO askhava_migrator', current_database()); END $$").await;
+    exec(pool, "GRANT USAGE, CREATE ON SCHEMA public TO askhava_migrator").await;
+    let mut conn = pool.acquire().await.expect("connection");
+    sqlx::raw_sql("SET ROLE askhava_migrator").execute(&mut *conn).await.expect("set role");
+    askhava_core::api::MIGRATOR.run(&mut *conn).await.expect("migrations");
+    sqlx::raw_sql("RESET ROLE").execute(&mut *conn).await.expect("reset role");
+    let base = std::env::var("DATABASE_URL").expect("SQLx test URL");
+    let (server, _) = base.rsplit_once('/').expect("database URL");
+    (format!("{server}/{db}"), cluster.url("postgres"))
+}
+
+/// Add only the requested grant, acting as the actual migration owner.
+async fn plant(pool: &PgPool, grant: &'static str) {
+    let mut conn = pool.acquire().await.expect("connection");
+    sqlx::raw_sql("SET ROLE askhava_migrator").execute(&mut *conn).await.expect("set role");
+    sqlx::raw_sql(grant).execute(&mut *conn).await.expect("fixture grant");
+    sqlx::raw_sql("RESET ROLE").execute(&mut *conn).await.expect("reset role");
+}
+
+/// Supply a fresh successful export record, so a failed worker run cannot be blamed on D-4835.
+async fn export_record(pool: &PgPool) {
+    sqlx::query("INSERT INTO recovery.backup_check (kind,ok,object_name,object_bytes,object_sha256,started_at,finished_at) VALUES ('export',true,'exports/fake.age',7,$1,now(),now())")
+        .bind(vec![7_u8; 32]).execute(pool).await.expect("export record");
+}
+
+/// Run the registered monthly handler through its real claimed worker task.
+async fn monthly(pool: &PgPool, urls: &(String, String)) {
+    let settings = Settings::from_pairs([
+        ("ASKHAVA_APP_ENV", "dev"),
+        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("ASKHAVA_BACKUP_DATABASE_URL", urls.0.as_str()),
+        ("ASKHAVA_RESTORE_ADMIN_URL", urls.1.as_str()),
+    ].into_iter().map(|(key, value)| (key.to_owned(), value.to_owned()))).expect("settings");
+    let now = Timestamp::now();
+    let clock = std::sync::Arc::new(ManualClock::new(now));
+    let mut registry = Registry::new();
+    register_restore(&mut registry, &settings, clock.clone()).expect("registry");
+    let mut conn = pool.acquire().await.expect("connection");
+    schedule_restore(&mut conn, now - SignedDuration::from_hours(48)).await.expect("schedule");
+    drop(conn);
+    let owner = WorkerId::new(pool).await.expect("worker");
+    let tasks = claim(pool, owner, now, Lease::WORKER.length, 50).await.expect("claim");
+    let task = tasks.into_iter().find(|t| t.kind == RESTORE_KIND).expect("monthly task");
+    let outcome = registry.run(pool, clock.as_ref(), owner, task, Lease::WORKER).await.expect("recorded run");
+    assert!(matches!(outcome, Outcome::Done), "worker finished recording");
+}
+
+/// The one monthly restore result, using the fixed error code rather than a tool's output.
+async fn recorded(pool: &PgPool) -> (bool, Option<String>) {
+    let rows: Vec<(bool, Option<String>)> = sqlx::query_as("SELECT ok,failure FROM recovery.backup_check WHERE kind='restore'").fetch_all(pool).await.expect("restore record");
+    assert_eq!(rows.len(), 1, "exactly one monthly record");
+    rows.into_iter().next().expect("row")
+}
+
+/// Real dump, bootstrap, restore and check, then real monthly record, even on a red main.
+async fn bad_grant(pool: PgPool, tag: &str, grant: &'static str, privilege_check: &'static str) {
+    let cluster = Cluster::start(tag);
+    let urls = source(&pool, &cluster).await;
+    let restore = RestoreSettings::new(urls.0.clone().into(), urls.1.clone().into());
+    assert_eq!(test_restore(&restore).await, Ok(()), "clean source before grant");
+    plant(&pool, grant).await;
+    let planted: bool = sqlx::query_scalar(privilege_check).fetch_one(&pool).await.expect("effective privilege");
+    assert!(planted, "fixture actually grants forbidden privilege");
+    let result = test_restore(&restore).await;
+    export_record(&pool).await;
+    monthly(&pool, &urls).await;
+    let row = recorded(&pool).await;
+    assert_eq!(cluster.leftovers().await, 0, "restore databases dropped");
+    assert_eq!((result, row), (Err(RestoreError::Grant), (false, Some("append_only_grant".to_owned()))));
+}
+
+/// B03: app role must not delete job history in a restored database.
+#[sqlx::test]
+async fn status_history_delete_fails_restore_and_monthly_record(pool: PgPool) {
+    bad_grant(pool, "bsac_history", "GRANT DELETE ON jobs.status_history TO askhava_app", "SELECT has_table_privilege('askhava_app','jobs.status_history','DELETE')").await;
+}
+
+/// B03: app role must not update append-only job facts.
+#[sqlx::test]
+async fn job_facts_update_fails_restore_and_monthly_record(pool: PgPool) {
+    bad_grant(pool, "bsac_facts", "GRANT UPDATE ON jobs.job_facts TO askhava_app", "SELECT has_table_privilege('askhava_app','jobs.job_facts','UPDATE')").await;
+}
+
+/// B03: TRUNCATE is forbidden even on a table already in APPEND_ONLY.
+#[sqlx::test]
+async fn audit_log_truncate_fails_restore_and_monthly_record(pool: PgPool) {
+    bad_grant(pool, "bsac_truncate", "GRANT TRUNCATE ON ops.audit_log TO askhava_app", "SELECT has_table_privilege('askhava_app','ops.audit_log','TRUNCATE')").await;
+}
+
+/// B03 control: an unmodified migrator-owned source passes and leaves a success record.
+#[sqlx::test]
+async fn clean_migrated_source_passes_restore_and_monthly_record(pool: PgPool) {
+    let cluster = Cluster::start("bsac_clean");
+    let urls = source(&pool, &cluster).await;
+    let restore = RestoreSettings::new(urls.0.clone().into(), urls.1.clone().into());
+    assert_eq!(test_restore(&restore).await, Ok(()));
+    export_record(&pool).await;
+    monthly(&pool, &urls).await;
+    assert_eq!(recorded(&pool).await, (true, None));
+    assert_eq!(cluster.leftovers().await, 0);
+}

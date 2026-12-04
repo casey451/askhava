@@ -1,0 +1,5 @@
+TESTS-6 run on main 409cc10d with local PostgreSQL 16 (database migrated with every migrations/*.sql so the query! macros compile; --test-threads=2; throwaway worktree). Files only rustfmt'ed (edition 2024), otherwise unchanged.
+T746 job_answers_shown.rs: compiles; 1 passed (uncarded_business_cannot_read_answers), 3 failed with the expected assertion "own bank wording missing" (the answers are not shown yet).
+T746 confirm_press_ended.rs: compiles; 4 passed (ended_after_intent_store..., ended_during_failed_create..., open_pick_success..., ordinary_get_then_post_decline_uses_business_clock), 3 failed as expected: ended_during_create_refunds_late_success_exactly_once ("intent left open on ended pick"); emergency_post_decline_uses_wall_clock and emergency_get_then_post_decline_uses_wall_clock (card-fix due 16:00Z, next business morning, instead of 06:00Z, 23:00 Arizona).
+T920 webserver.ts: the draft is the task's one-line change (ASKHAVA_BUSINESS_NUMBER "+12025550199" in keyedEnv; no other occurrence in the repo). Not run here; the e2e and a11y suites run in CI.
+T749: no owned test file; ChatGPT gives the pre and post checks in TESTS-6-HANDOFF.md.

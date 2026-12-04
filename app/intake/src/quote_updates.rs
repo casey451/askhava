@@ -7,7 +7,7 @@
 //! vault contact and language (`job_texts::job_homeowner`), asks `job_texts::way` how the update
 //! goes (T840, D-5639, D-5640: her update channel `Email`, or `Both` with a failed text gate, is
 //! her update email alone through `messaging::api::queue_update_email`, now and with no text
-//! row; else it skips a contact with no consent record (CON-021) and a number
+//! row; else it skips a job whose request has no `sms` consent record of its own (CON-021, D-5848) and a number
 //! `messaging::api::send_window` calls opted out (CON-028) or not textable), then, in one transaction, takes the job's row lock (`jobs::api::lock_for_quote_change`), so two
 //! events for one job never run side by side, and skips a job no longer Quotes ready: closed,
 //! cancelled or picked (QH-007; no update follows a pick, TXT-042).
@@ -120,7 +120,8 @@ pub async fn quote_update_step(
     let Some(her) = job_homeowner(db, job).await? else {
         return Ok(QuoteUpdateStep::Skipped(JobTextSkip::NoRequest));
     };
-    let way = match way(db, keys, (her.contact, UPDATE_TEMPLATE), now).await? {
+    let to = ((her.conversation, her.contact), UPDATE_TEMPLATE);
+    let way = match way(db, keys, to, now).await? {
         Ok(way) => way,
         Err(skip) => return Ok(QuoteUpdateStep::Skipped(skip)),
     };

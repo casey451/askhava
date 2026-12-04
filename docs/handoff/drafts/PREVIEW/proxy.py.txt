@@ -1,0 +1,50 @@
+"""Password gate and local-only browser boundary for the demo."""
+import base64,hmac,http.client,os,threading
+from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+from urllib.parse import urlsplit
+
+AUTH='Basic '+base64.b64encode(('preview:'+os.environ['PREVIEW_PASSWORD']).encode()).decode()
+STRIPE=b'''window.Stripe = () => ({elements:()=>({create:()=>({mount:(at)=>{const e=document.querySelector(at);if(e)e.textContent="Fake card: 4242 (no card details needed)";}})}),createPaymentMethod:async()=>({paymentMethod:{id:"pm_card_visa"}}),handleNextAction:async()=>({})});'''
+# Additional CSP blocks external scripts, fonts, images, connections and forms even if the app allows them.
+CSP="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'none'; form-action 'self'; base-uri 'self'; object-src 'none'"
+HOP={'connection','keep-alive','proxy-authenticate','proxy-authorization','te','trailer','transfer-encoding','upgrade','content-length'}
+class Gateway(BaseHTTPRequestHandler):
+    def log_message(self,*a): pass
+    def reply(self,status,body=b'',headers=()):
+        self.send_response(status)
+        for k,v in headers:self.send_header(k,v)
+        self.send_header('Content-Security-Policy',CSP);self.send_header('Referrer-Policy','same-origin');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(body)));self.end_headers()
+        if self.command!='HEAD':self.wfile.write(body)
+    def serve(self):
+        expected=f'localhost:{self.server.server_port}'
+        if self.headers.get('Host')!=expected:self.reply(400,b'Use the localhost URL in the README.');return
+        if not hmac.compare_digest(self.headers.get('Authorization',''),AUTH):
+            self.reply(401,b'Enter preview credentials.',[('WWW-Authenticate','Basic realm="Laftly local preview"')]);return
+        path=urlsplit(self.path)
+        if path.scheme or path.netloc or not path.path.startswith('/') or path.path.startswith('//'):self.reply(400);return
+        if self.server.server_port==8080 and path.path=='/_preview/stripe.js':self.reply(200,STRIPE,[('Content-Type','application/javascript')]);return
+        if self.server.server_port==8080 and (path.path.startswith(('/__test','/_test','/_test_control','/test-control','/webhooks/'))):self.reply(404);return
+        if self.command not in ('GET','HEAD','POST','PUT','PATCH','DELETE','OPTIONS'):self.reply(405);return
+        if self.command not in ('GET','HEAD','OPTIONS') and self.headers.get('Origin')!=f'http://{expected}' and not (self.headers.get('Origin')=='null' and self.headers.get('Sec-Fetch-Site')=='same-origin'):self.reply(403,b'Use the local browser page.');return
+        try:
+            n=int(self.headers.get('Content-Length','0'))
+            if n<0 or n>30*1024*1024 or self.headers.get('Transfer-Encoding'):self.reply(413);return
+            data=self.rfile.read(n) if n else None
+            headers={k:v for k,v in self.headers.items() if k.lower() not in HOP|{'authorization','accept-encoding','host','forwarded','x-forwarded-for','x-forwarded-host','x-forwarded-proto'}}
+            headers.update({'Host':expected,'Accept-Encoding':'identity'})
+            c=http.client.HTTPConnection('127.0.0.1',3019 if self.server.server_port==8080 else 8091,timeout=60)
+            try:
+                c.request(self.command,self.path,body=data,headers=headers); r=c.getresponse(); body=r.read(); hs=r.getheaders()
+                if 'text/html' in (r.getheader('Content-Type') or '') and not r.getheader('Content-Encoding'):
+                    body=body.replace(b'https://js.stripe.com/v3/',b'/_preview/stripe.js')
+                # Do not send the browser to an external site by HTTP redirect.
+                loc=r.getheader('Location')
+                if loc and (loc.startswith('//') or (urlsplit(loc).scheme and not loc.startswith(f'http://{expected}/'))):self.reply(403,b'External navigation is disabled in this preview.');return
+                self.reply(r.status,body,[(k,v) for k,v in hs if k.lower() not in HOP|{'server','date','cache-control','referrer-policy'}])
+            finally:c.close()
+        except (OSError,http.client.HTTPException,ValueError):self.reply(502,b'Preview service is not ready. Check Docker logs.')
+    do_GET=do_HEAD=do_POST=do_PUT=do_PATCH=do_DELETE=do_OPTIONS=serve
+
+if __name__=='__main__':
+    a=ThreadingHTTPServer(('0.0.0.0',8080),Gateway);b=ThreadingHTTPServer(('0.0.0.0',8090),Gateway)
+    threading.Thread(target=a.serve_forever,daemon=True).start();b.serve_forever()

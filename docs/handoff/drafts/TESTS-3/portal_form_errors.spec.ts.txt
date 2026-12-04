@@ -1,0 +1,160 @@
+/// <reference types="node" />
+// T657, TD-A11Y-05, A11Y-030, D-4326/D-5670/D-5954; fake data only.
+// Retained-branch verification reference; real browser POST answers, never SQL-seeded results.
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import type { Page } from "@playwright/test";
+import { test, expect } from "./fixtures";
+import { keyedUrl } from "./keyed";
+import { ownerCode, signInOwner } from "./owner_session";
+import { axeScan } from "../a11y/fixtures";
+
+/** Runs `sql` through psql on DATABASE_URL and returns its rows, tab-split. */
+function rows(sql: string): string[][] {
+  const done = spawnSync("psql", [process.env.DATABASE_URL ?? "", "-v", "ON_ERROR_STOP=1", "-AtqF", "\t", "-c", sql], { encoding: "utf8" });
+  if (done.status !== 0) throw new Error(`psql failed with status ${String(done.status)}`);
+  return done.stdout.split("\n").filter((line) => line !== "").map((line) => line.split("\t"));
+}
+
+/** A link for `kind` on `object`: its token and the SQL hex of its stored hash (D-1955). */
+function link(kind: string, object: string): { path: string; hash: string } {
+  const token = randomBytes(32).toString("hex");
+  const hash = createHash("sha256").update(`action:${kind}:${object}:${token}`).digest("hex");
+  return { path: `/b/a/${kind}/${object}/${token}`, hash };
+}
+
+/** An open AC repair job carded to a new fake active business, its card sent, and a live Quote link for the owner. */
+function seedQuoteLink(category: string, jobType: string): { path: string; business: string; job: string } {
+  const [business, job] = [randomUUID(), randomUUID()];
+  const quote = link("quote", job);
+  rows(`WITH b AS (INSERT INTO businesses.business (id, status, created_at, status_changed_at)
+      VALUES ('${business}', 'active', now(), now()) RETURNING id),
+    m AS (INSERT INTO businesses.team_member (business_id, mailbox_id, is_owner, cards_and_quotes,
+      confirm_and_billing, added_at) SELECT id, gen_random_uuid(), true, true, true, now() FROM b
+      RETURNING id, business_id),
+    j AS (INSERT INTO jobs.job (id, status, emergency, created_at, status_at, timer_from)
+      VALUES ('${job}', 'open', false, now(), now(), now()) RETURNING id),
+    n AS (UPDATE jobs.job_number_next SET next = next + 1 RETURNING next - 1 AS n),
+    num AS (INSERT INTO jobs.job_number (number, job_id, issued_at) SELECT n.n, j.id, now() FROM n, j),
+    f AS (INSERT INTO jobs.job_facts (job_id, seq, category, job_types, set_at)
+      SELECT id, 1, '${category}', ARRAY['${jobType}'], now() FROM j),
+    c AS (INSERT INTO quotes.job_card (job_id, business_id, handyman, sent_at)
+      SELECT j.id, b.id, false, now() FROM j, b),
+    s AS (INSERT INTO quotes.shown_card (request_id, job_id, digest, card_text, town, place,
+      photo_ids, category, candidates, emergency, recorded_at, sent_at)
+      SELECT gen_random_uuid(), j.id, left(encode(sha256(convert_to(t.body, 'UTF8')), 'hex'), 32),
+        t.body, 'Lake Havasu City', 'house', '{}', '${category}', ARRAY['${jobType}'], false,
+        now(), now()
+      FROM j, (VALUES ('Fake job in Lake Havasu City. Please quote this work.')) AS t(body))
+    INSERT INTO portals.login_link (token_sha256, member_id, business_id, created_at, expires_at)
+      SELECT decode('${quote.hash}', 'hex'), m.id, m.business_id, now() - interval '1 day', now() + interval '2 hours' FROM m`);
+  return { path: quote.path, business, job };
+}
+
+
+/** Click the actual submit and verify the response belongs to the form POST. */
+async function submit(page: Page, button: string, path: RegExp): Promise<void> {
+  const response = page.waitForResponse((r) => r.request().method() === "POST" && path.test(new URL(r.url()).pathname));
+  await page.locator(button).click();
+  const reply = await response;
+  expect([200, 400, 401, 422]).toContain(reply.status());
+  await page.waitForLoadState("domcontentloaded");
+}
+
+/** Check the POST response, its exact faulty fields, focus, accessible references and axe. */
+async function errorPage(page: Page, ids: string[]): Promise<void> {
+  await expect(page).toHaveTitle(/^Error: /);
+  const summary = page.locator("main > :first-child");
+  await expect(summary).toHaveAttribute("id", "error-summary");
+  await expect(summary).toHaveAttribute("role", "alert");
+  await expect(summary).toHaveAttribute("tabindex", "-1");
+  await expect(summary).toHaveAttribute("autofocus", "");
+  await expect(summary).toBeFocused();
+  const marked = await page.locator('[aria-invalid="true"]').evaluateAll((nodes) => nodes.map((n) => n.id).sort());
+  expect(marked).toEqual([...ids].sort());
+  for (const id of ids) {
+    const field = page.locator(`#${id}`);
+    const described = await field.getAttribute("aria-describedby");
+    expect(described).toBeTruthy();
+    const targets = described?.split(/\s+/) ?? [];
+    for (const target of targets) await expect(page.locator(`#${target}`)).toHaveCount(1);
+    expect(await field.evaluate((el) => (el.getAttribute("aria-describedby") ?? "").split(/\s+/).some((target) => {
+      const ref = document.getElementById(target);
+      return ref !== null && (ref.closest("#error-summary") !== null || /error/i.test(ref.id));
+    }))).toBe(true);
+  }
+  const scan = await axeScan(page);
+  expect(scan.violations).toEqual([]);
+  if (scan.incomplete.length > 0) test.info().annotations.push({ type: "axe-incomplete", description: scan.incomplete.join("; ") });
+}
+
+/** Supply all valid quote facts so that only the intended price field is rejected. */
+async function quoteFacts(page: Page, now: string): Promise<void> {
+  for (const [name, value] of [["trip_fee", "none"], ["parts", "included"], ["permit", "not_needed"], ["may_change", "no"], ["visit_part", "morning"], ["spanish", "no"]]) {
+    await page.locator(`input[name="${name}"][value="${value}"]`).check();
+  }
+  const tomorrow = new Date(Date.parse(now) + 86_400_000);
+  await page.locator("#visit_date").fill(tomorrow.toISOString().slice(0, 10));
+  await page.locator("#minutes").fill("15");
+}
+
+// Five POST cases at each required width. Owner password attempts are deliberately limited to
+// one per width; D-5954 requires checking the full suite's shared rate-limit budget on claim.
+test.setTimeout(150_000);
+for (const width of [320, 1280]) {
+  test.describe(`TD-A11Y-05 ${width}px`, () => {
+    test.use({ viewport: { width, height: 900 } });
+    test("quote package 3 unpriced", async ({ page, control }) => {
+      const fixture = seedQuoteLink("car_detailing", "interior detail");
+      await page.goto(`${keyedUrl()}${fixture.path}`);
+      await expect(page.locator('input[name="format"]')).toHaveValue("tiers");
+      await quoteFacts(page, await control.now());
+      await page.locator("#tier1_name").fill("Basic");
+      await page.locator("#tier1_price").fill("250");
+      await page.locator("#tier3_name").fill("Zelda");
+      await submit(page, 'button:has-text("Send quote for job")', /\/b\/a\/quote\//);
+      await errorPage(page, ["tier3_price"]);
+      await expect(page.locator('#error-summary a[href="#tier3_price"]')).toHaveCount(1);
+      await expect(page.locator("#tier3_name")).toHaveValue("Zelda");
+      await expect(page.locator("#tier1_price")).toHaveValue("250");
+    });
+    test("quote high price invalid", async ({ page, control }) => {
+      const fixture = seedQuoteLink("hvac_replacement", "full system replacement");
+      await page.goto(`${keyedUrl()}${fixture.path}`);
+      await expect(page.locator('input[name="format"]')).toHaveValue("range");
+      await quoteFacts(page, await control.now());
+      await page.locator("#low").fill("250");
+      await page.locator("#high").fill("bad");
+      await submit(page, 'button:has-text("Send quote for job")', /\/b\/a\/quote\//);
+      await errorPage(page, ["high"]);
+      await expect(page.locator('#error-summary a[href="#high"]')).toHaveCount(1);
+      await expect(page.locator("#low")).toHaveValue("250");
+      await expect(page.locator("#high")).toHaveValue("bad");
+    });
+    test("owner wrong password", async ({ page }) => {
+      await page.goto("/owner/sign-in");
+      await page.locator("#password").fill("fake-wrong-password-T657");
+      await page.locator("#code").fill(await ownerCode());
+      await submit(page, "#signin-button", /^\/owner\/sign-in$/);
+      await errorPage(page, ["password", "code"]);
+      await expect(page.locator("#error-summary h2")).toHaveText("That didn't work");
+      await expect(page.locator("#password")).toHaveValue("");
+      await expect(page.locator("#code")).toHaveValue("");
+    });
+    test("owner step-up wrong code", async ({ page }) => {
+      await signInOwner(page);
+      await page.locator("#code").fill("not-a-code");
+      await submit(page, "#step-up-button", /^\/owner\/step-up$/);
+      await errorPage(page, ["code"]);
+      await expect(page.locator('#error-summary a[href="#code"]')).toHaveCount(1);
+      await expect(page.locator("#code")).toHaveValue("");
+    });
+    test("business empty email", async ({ page }) => {
+      await page.goto("/b/sign-in");
+      await page.locator("#email").fill("");
+      await submit(page, "#send-link", /^\/b\/sign-in$/);
+      await errorPage(page, ["email"]);
+      await expect(page.locator('#error-summary a[href="#email"]')).toHaveCount(1);
+    });
+  });
+}

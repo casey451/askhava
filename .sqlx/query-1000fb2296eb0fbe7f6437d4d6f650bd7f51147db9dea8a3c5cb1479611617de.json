@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id FROM portals.code_challenge\n           WHERE id = (SELECT max(id) FROM portals.code_challenge\n                       WHERE purpose = $1 AND subject_id = $2 AND actor_id = $3)\n             AND used_at IS NULL AND sent_at > $4",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "portals.code_challenge",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "1000fb2296eb0fbe7f6437d4d6f650bd7f51147db9dea8a3c5cb1479611617de"
+}

@@ -1,0 +1,83 @@
+diff --git a/tests/security/tests/vault_readers.rs b/tests/security/tests/vault_readers.rs
+--- a/tests/security/tests/vault_readers.rs
++++ b/tests/security/tests/vault_readers.rs
+@@ -1,3 +1,5 @@
++//! T880; TD-PRIV-01, TD-SEC-25; D-5996: additional regression vectors; fake data only.
++//!
+ //! Only the readers of `docs/architecture.md` section 8 name the vault's plaintext reads (TD-PRIV-01, TD-SEC-25; PRIV-004, SEC-046).
+ //!
+ //! Scans every Rust file under `app/` (comments and string literals removed) for the `privacy::api`
+@@ -15,13 +17,15 @@
+ use std::path::{Path, PathBuf};
+ 
+ /// Each read function and the crates that may name it besides `privacy` (D-093, D-491).
+-const READERS: [(&str, &[&str]); 6] = [
++const READERS: [(&str, &[&str]); 8] = [
+     ("read_contact", &["messaging", "calls"]),
+     ("read_for_release", &["picks"]),
+     ("read_for_pick_code", &["picks"]),
+     ("read_released", &["picks"]),
+     ("read_own_contact", &["portals"]),
+     ("read_for_owner", &["portals"]),
++    ("read_conversation_for_pick_code", &["picks"]),
++    ("read_own_conversation_email", &["portals"]),
+ ];
+ 
+ /// `src` with comments (`//` and nested `/* */`) dropped and the bodies of string literals (plain,
+@@ -314,3 +318,47 @@
+         assert_eq!(check_file(krate, rel, src).len(), want, "{rel}: {src}");
+     }
+ }
++
++/// T880, TD-PRIV-01 and TD-SEC-25: only picks may name the conversation-address code reader.
++#[test]
++fn conversation_pick_reader_is_restricted_to_picks() {
++    let call = "use askhava_privacy::api::read_conversation_for_pick_code;";
++    for (krate, rel, want) in [
++        ("picks", "app/picks/src/code.rs", 0),
++        ("portals", "app/portals/src/owner.rs", 1),
++        ("messaging", "app/messaging/src/code.rs", 1),
++        ("jobs", "app/jobs/src/code.rs", 1),
++        ("privacy", "app/privacy/src/api.rs", 0),
++    ] {
++        assert_eq!(check_file(krate, rel, call).len(), want, "{rel}");
++    }
++}
++
++/// T880, TD-PRIV-01 and TD-SEC-25: only homeowner portals may name the own-address reader.
++#[test]
++fn own_conversation_reader_is_restricted_to_homeowner_portals() {
++    let call = "use askhava_privacy::api::read_own_conversation_email;";
++    for (krate, rel, want) in [
++        ("portals", "app/portals/src/owner.rs", 0),
++        ("portals", "app/portals/src/business_routes.rs", 1),
++        ("picks", "app/picks/src/code.rs", 1),
++        ("intake", "app/intake/src/code.rs", 1),
++        ("privacy", "app/privacy/src/api.rs", 0),
++    ] {
++        assert_eq!(check_file(krate, rel, call).len(), want, "{rel}");
++    }
++    let business = "fn f(s: BusinessSession) { read_own_conversation_email(); }";
++    assert_eq!(
++        check_file("portals", "app/portals/src/other.rs", business).len(),
++        1
++    );
++}
++
++/// T880: comments, strings and longer identifiers do not trigger the new reader rules.
++#[test]
++fn conversation_reader_scan_ignores_hidden_mentions() {
++    let src = r#"// read_conversation_for_pick_code
++        let s = "read_own_conversation_email";
++        my_read_conversation_for_pick_code(); read_own_conversation_email_extra();"#;
++    assert!(check_file("jobs", "app/jobs/src/other.rs", src).is_empty());
++}
+diff --git a/docs/decisions.md b/docs/decisions.md
+--- a/docs/decisions.md
++++ b/docs/decisions.md
+@@ -3251,3 +3251,5 @@
+ - **D-5958** Superseded (T862 attempt 4, December 1, 2026): this number's earlier fix-round rule (quote, forward or speech-verb guard) was deleted by D-6292's whole-message allowlist; see D-5957. Kind: build. Source: T862.
+ - **D-5959** Superseded (T862 attempt 4, December 1, 2026): this number's earlier fix-round rule (quote, forward or speech-verb guard) was deleted by D-6292's whole-message allowlist; see D-5957. Kind: build. Source: T862.
+ - **D-5960** Superseded (T862 attempt 4, December 1, 2026): this number's earlier fix-round rule (quote, forward or speech-verb guard) was deleted by D-6292's whole-message allowlist; see D-5957. Kind: build. Source: T862.
++
++- **D-XXXX** Choice (T880): Extend the existing reader scan to both real T862 exports; planted outside-reader and business-realm cases retain the previous scan restrictions. Kind: implementation. Source: IMPL-D static patch; runtime verification pending.

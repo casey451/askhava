@@ -1,0 +1,15 @@
+Removed stale pid file.
+test result: ok. 80 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.36s
+     Running unittests src/lib.rs (/tmp/claude-0/tgt-impl/debug/deps/askhava_ai-69d26d3e072cc5d4)
+test result: ok. 39 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.99s
+     Running unittests src/lib.rs (/tmp/claude-0/tgt-impl/debug/deps/askhava_core-7fdfce469e82a35c)
+test result: ok. 56 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+   Doc-tests askhava_adapters
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+   Doc-tests askhava_ai
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+   Doc-tests askhava_core
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+6
+DONE
+Filtered: reply_budget/ai_endpoint/adapter_calls: 3 + 10 passed; clippy -D warnings clean; cargo fmt --check: 6 diffs (run cargo fmt).

@@ -1,0 +1,165 @@
+/// <reference types="node" />
+// T532 J1/J2, TD-A11Y-01, TD-PRIV-02, TD-BIZ-22/25; A11Y-005/021;
+// D-3889, D-3892, D-5836, D-5918, D-5979. Fake data only.
+import type { Locator, Page } from "@playwright/test";
+import { REVIEWED_INCOMPLETE, TARGETS, WIDTHS, axeScan } from "./fixtures";
+import { expect, test } from "../e2e/fixtures";
+import type { Driver } from "../e2e/j3";
+import * as j1 from "../e2e/j1_full";
+import * as j2 from "../e2e/j2_full";
+import { controlSecret } from "../e2e/webserver";
+
+test.use({ controlSecret: controlSecret() });
+test.setTimeout(1_500_000);
+
+interface Focus { index: number; next: number; name: string; problems: string[] }
+
+/** Where focus is: its place among the tabbable controls, where Tab must move it, and any A11Y-005 problem. Runs in the page. */
+function focusReport(targets: string): Focus {
+  // A radio group is one Tab stop: its checked button, so an unchecked one beside it is skipped.
+  const groupStop = (t: HTMLElement): boolean =>
+    !(t instanceof HTMLInputElement && t.type === "radio" && !t.checked && (t.form ?? document).querySelector(`input[type=radio][name="${t.name}"]:checked`) !== null);
+  const tabbable = [...document.querySelectorAll<HTMLElement>(targets)].filter(
+    (t) => t.tabIndex >= 0 && !t.hasAttribute("disabled") && t.getClientRects().length > 0 && groupStop(t),
+  );
+  const el = document.activeElement as HTMLElement | null;
+  if (el === null || el === document.body) return { index: -1, next: tabbable.length > 0 ? 0 : -1, name: "", problems: [] };
+  const index = tabbable.indexOf(el);
+  const next = tabbable.findIndex((t) => (el.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 && !el.contains(t));
+  const name = (el.getAttribute("aria-label") ?? el.textContent).trim() || el.id;
+  const problems: string[] = [];
+  const style = getComputedStyle(el);
+  if (style.outlineStyle === "none" && style.boxShadow === "none") problems.push(`${name}: no focus indicator`);
+  const box = el.getBoundingClientRect();
+  // A box counts as outside only past half a pixel (Chrome scrolls on fractional pixels).
+  const out = box.top < -0.5 || box.left < -0.5 || box.bottom > innerHeight + 0.5 || box.right > innerWidth + 0.5;
+  if (out) problems.push(`${name}: outside the viewport`);
+  const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+  const ownLabel = el instanceof HTMLInputElement && [...(el.labels ?? [])].some((label) => hit !== null && label.contains(hit));
+  if (hit !== null && hit !== el && !el.contains(hit) && !ownLabel) problems.push(`${name}: covered by <${hit.tagName}>`);
+  return { index, next, name, problems };
+}
+
+const where = (page: Page): Promise<Focus> => page.evaluate(focusReport, TARGETS);
+
+/** One Tab: focus moves to the next control in source order, visible and uncovered (A11Y-005). */
+async function tab(page: Page): Promise<Focus> {
+  const was = await where(page);
+  await page.keyboard.press("Tab");
+  const at = await where(page);
+  expect(at.index, `Tab from "${was.name}" reaches the next control in source order`).toBe(was.next);
+  expect(at.problems).toEqual([]);
+  return at;
+}
+
+/** Whether `target` (or, with `group`, any radio button of its name in its form) has focus. */
+const focused = (target: Locator, group: boolean): Promise<boolean> =>
+  target.evaluate((el, radios) => {
+    const at = document.activeElement;
+    return at === el || (radios && at instanceof HTMLInputElement && at.type === "radio" && at.name === (el as HTMLInputElement).name && at.form === (el as HTMLInputElement).form);
+  }, group);
+
+/** Tabs from where focus is until `target` (or its radio group) has focus, checking every stop. */
+async function tabTo(target: Locator, group = false): Promise<void> {
+  const page = target.page();
+  for (let stop = 0; stop < 80; stop += 1) {
+    if (await focused(target, group)) return;
+    await tab(page);
+  }
+  throw new Error(`no focus on ${target.toString()} within 80 Tab presses`);
+}
+
+/** Tabs through every control and off the page; Shift+Tab then comes back to the last one (no trap). */
+async function noTrap(page: Page): Promise<void> {
+  let last = -1;
+  for (let stop = 0; stop < 120; stop += 1) {
+    const at = await tab(page);
+    if (at.index === -1) break;
+    last = at.index;
+  }
+  expect((await where(page)).index, "focus left the page after the last control").toBe(-1);
+  await page.keyboard.press("Shift+Tab");
+  expect((await where(page)).index, "Shift+Tab comes back to the last control").toBe(last);
+}
+
+/** The pages already checked with axe and for a trap, by route. */
+const scanned = new WeakMap<Page, Set<string>>();
+
+/** axe at three widths on the page's route once, then back to 1280 px; no violation, nothing unreviewed (TD-A11Y-01). */
+async function axeOnce(page: Page): Promise<void> {
+  const route = new URL(page.url()).pathname.replace(/[0-9a-f-]{36}/, "{pick}");
+  const state = `${route}:${await page.locator("h1").first().textContent() ?? ""}`;
+  const seen = scanned.get(page) ?? new Set<string>();
+  if (seen.has(state)) return;
+  seen.add(state);
+  scanned.set(page, seen);
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 900 });
+    const { violations, incomplete } = await axeScan(page);
+    expect(violations, `axe on ${route} at ${String(width)} px`).toEqual([]);
+    const ruleOf = (result: string): string => result.split(":")[0] ?? result;
+    const unreviewed = incomplete.filter((result) => !REVIEWED_INCOMPLETE.includes(`${ruleOf(result)} on ${route}`));
+    expect(unreviewed, `TD-A11Y-01: unreviewed axe incomplete results on ${route} at ${String(width)} px`).toEqual([]);
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  // Start from the existing focus; no programmatic focus or blur.
+  await noTrap(page);
+  await page.keyboard.press("Tab");
+}
+
+/** The keyboard driver: Tab to the control, then Enter, Space or typed text (A11Y-005). */
+const KEYBOARD: Driver = {
+  async press(target) {
+    await axeOnce(target.page());
+    await tabTo(target);
+    await target.page().keyboard.press("Enter");
+  },
+  async choose(target) {
+    await axeOnce(target.page());
+    await tabTo(target);
+    if (!(await target.isChecked())) await target.page().keyboard.press("Space");
+    await expect(target).toBeChecked();
+    await expect(target).toBeFocused();
+  },
+  async type(target, text) {
+    await axeOnce(target.page());
+    await tabTo(target);
+    // A populated field must be replaced, never appended. Shift+Home is not in the task key set.
+    // BLOCKED: native date entry and replacing prefilled fields need an explicit allowed-key ruling.
+    await expect(target).toHaveValue("");
+    await target.page().keyboard.type(text);
+  },
+};
+
+test("A11Y-005 A11Y-021 J1 full keyboard-only, axe and closing checks", async ({ page, control }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const j = j1.journey(page, control, "+19285550160", "Zelda", "16 Test St");
+  await j1.start(j, "AC blowing warm air", KEYBOARD);
+  await j1.seedHvac(j, KEYBOARD);
+  await j1.step2Zip(j, KEYBOARD);
+  await j1.step3Questions(j, KEYBOARD);
+  await j1.step4Card(j, KEYBOARD);
+  await j1.step5Quotes(j, KEYBOARD);
+  await j1.step6Pick(j, KEYBOARD);
+  await j1.pay(j, KEYBOARD);
+  await j1.maskedCall(j, KEYBOARD);
+  await j1.dayThree(j, KEYBOARD);
+  await j1.closingChecks(j, KEYBOARD);
+});
+
+test("A11Y-005 A11Y-021 J2 full keyboard-only, axe and closing checks", async ({ page, control }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const j = j2.journey(page, control, "+19285550161", "Zelda", "17 Test St");
+  await j2.signup(j, KEYBOARD);
+  await j2.activate(j, KEYBOARD);
+  await j2.faucet(j, KEYBOARD);
+  await j2.firmQuote(j, KEYBOARD);
+  await j2.pickFirm(j, KEYBOARD);
+  await j2.pay(j, KEYBOARD);
+  await j2.statement(j, KEYBOARD);
+  const other = j2.journey(page, control, "+19285550162", "Zelda", "18 Test St");
+  await j2.decline(other, j, KEYBOARD);
+  await j2.closingChecks(j, KEYBOARD);
+  // BLOCKED: j2_full.closingChecks requires a paid pick; decline is no-charge (D-5848).
+  expect(other.pick).not.toBe(j.pick);
+});

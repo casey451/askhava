@@ -1,16 +1,19 @@
-//! The homeowner's quote-page update address (TXT-018, PICK-029, PRIV-001, PRIV-002, PRIV-007,
-//! CON-035; T729, D-4727, D-5340, D-5442).
+//! The homeowner's update address, from her quote page or the web chat (TXT-018, INT-050,
+//! PICK-029, PRIV-001, PRIV-002, PRIV-007, CON-035; T729, T877, D-4727, D-5340, D-5442, D-5995,
+//! D-5997).
 //!
-//! An address she types on her quote page for quote updates lives in `privacy.update_email`
-//! (migration 0215), one row per contact, never in `privacy.contact.email`: the pick-code email
+//! An address she types on her quote page or at the web chat's update choice (INT-050) lives in
+//! `privacy.update_email` (migrations 0215, 0220), one row per contact, its `source` naming where
+//! it came from (`quote_page` or `web_chat`), never in `privacy.contact.email`: the pick-code email
 //! (`picks::api::ConversationEmail`), the release and every other contact read open only
 //! `privacy.contact`, so no code path can send a code to it (PICK-029, D-477). The address is
 //! sealed under `VAULT_KEY` with associated data naming the row ID (the vault's `stated_name`
 //! sealing, keyed by this table's own random row IDs, which are never a contact ID), so a
 //! ciphertext moved to another row or table fails to open (PRIV-002).
 //!
-//! [`store_update_address`] replaces any earlier address with a new row ID and a fresh confirm
-//! salt and clears `confirmed_at` and `bounced_at`, so a confirm link (`core::api::link_token`,
+//! [`store_update_address`] and [`store_web_chat_address`] share one store: each replaces any
+//! earlier address, whatever its source, taking its own source, a new row ID and a fresh confirm
+//! salt, and clears `confirmed_at` and `bounced_at`, so a confirm link (`core::api::link_token`,
 //! `LinkKind::Action`, over the row ID and that salt, D-5340) or a late bounce
 //! ([`mark_update_bounced`], keyed by row) for the earlier address never touches the new one.
 //! [`update_status`] reads no plaintext; [`read_update_address`] opens it for `messaging`'s update
@@ -97,6 +100,54 @@ pub async fn store_update_address(
     address: &UpdateAddress,
     now: Timestamp,
 ) -> Result<Uuid, VaultError> {
+    store(db, vault, (contact, Source::QuotePage), address, now).await
+}
+
+/// TXT-018, INT-050, PRIV-001, D-5995, D-5997: seals `address`, typed at the web chat's update
+/// choice, as contact `contact`'s update address with the source `web_chat` at `now`, exactly as
+/// [`store_update_address`] does (one row per contact replacing any earlier one, whatever its
+/// source; one audit row; a savepoint in the caller's transaction); returns the row ID.
+///
+/// # Errors
+/// As [`store_update_address`].
+pub async fn store_web_chat_address(
+    db: &mut PgConnection,
+    vault: &Vault,
+    contact: Uuid,
+    address: &UpdateAddress,
+    now: Timestamp,
+) -> Result<Uuid, VaultError> {
+    store(db, vault, (contact, Source::WebChat), address, now).await
+}
+
+/// Where an update address was typed: the value of `privacy.update_email.source` (migration 0220).
+#[derive(Clone, Copy)]
+enum Source {
+    /// Her quote page (T729).
+    QuotePage,
+    /// The web chat's update choice (INT-050, T877).
+    WebChat,
+}
+
+impl Source {
+    /// The column value the source check accepts.
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::QuotePage => "quote_page",
+            Self::WebChat => "web_chat",
+        }
+    }
+}
+
+/// TXT-018, PRIV-001, D-5997: the shared seal, replace and audit of both stores; a replacement
+/// sets `source = EXCLUDED.source`, so it takes the new source in either direction.
+async fn store(
+    db: &mut PgConnection,
+    vault: &Vault,
+    (contact, source): (Uuid, Source),
+    address: &UpdateAddress,
+    now: Timestamp,
+) -> Result<Uuid, VaultError> {
     let salt = LinkSalt::generate().map_err(|_| VaultError::Sealed)?;
     let mut tx = db.begin().await.map_err(db_err)?;
     let row = sqlx::query_scalar!(r#"SELECT gen_random_uuid() AS "id!""#)
@@ -106,15 +157,16 @@ pub async fn store_update_address(
     let sealed = vault.seal_stated(row, address.0.expose_secret())?;
     let stored = sqlx::query!(
         "INSERT INTO privacy.update_email (id, contact_id, email, source, confirm_salt, stored_at) \
-         SELECT $1, c.id, $3, 'quote_page', $4, $5 FROM privacy.contact c WHERE c.id = $2 \
+         SELECT $1, c.id, $3, $6, $4, $5 FROM privacy.contact c WHERE c.id = $2 \
          ON CONFLICT (contact_id) DO UPDATE SET id = EXCLUDED.id, email = EXCLUDED.email, \
-         confirm_salt = EXCLUDED.confirm_salt, stored_at = EXCLUDED.stored_at, \
+         source = EXCLUDED.source, confirm_salt = EXCLUDED.confirm_salt, stored_at = EXCLUDED.stored_at, \
          confirmed_at = NULL, bounced_at = NULL",
         row,
         contact,
         sealed,
         &salt.as_bytes()[..],
         now.to_sqlx() as _,
+        source.as_str(),
     )
     .execute(&mut *tx)
     .await

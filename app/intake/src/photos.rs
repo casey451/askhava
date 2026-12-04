@@ -34,7 +34,7 @@ use sqlx::{Connection, PgConnection};
 use crate::design::{CONCEPT_OFFER_TEMPLATE, LOOK_ASK_TEMPLATE, LOOK_DESCRIBE_TEMPLATE};
 use crate::handlers::queue_body;
 use crate::models::{self, IntakeError};
-use crate::service::{Queued, TextIn, safe_hold};
+use crate::service::{Queued, TextIn, may_text_request, safe_hold};
 
 /// The photo ask (INT-044, PRIV-015): the job type's asks and the upload page link.
 pub const PHOTO_ASK_TEMPLATE: &str = "photo_ask";
@@ -208,8 +208,8 @@ pub fn photo_body(
 }
 
 /// INT-044 to INT-046, PRIV-015, PRIV-025: queues one photo or design text to the request's
-/// homeowner in its language; `None`, sending nothing, while a 911 text waits for SAFE or once the
-/// request is closed.
+/// homeowner in its language; `None`, sending nothing, without its own SMS consent (CON-021,
+/// TXT-034), while a 911 text waits for SAFE or once the request is closed.
 ///
 /// # Errors
 ///
@@ -221,7 +221,7 @@ pub async fn photo_text(
     text: PhotoText<'_>,
     spanish_on: bool,
 ) -> Result<Option<Queued>, IntakeError> {
-    if safe_hold(db, conversation).await? {
+    if !may_text_request(db, conversation).await? || safe_hold(db, conversation).await? {
         return Ok(None);
     }
     let Some(row) = models::conversation(db, conversation).await? else {
@@ -249,7 +249,8 @@ pub enum PhotoPress {
     Confirmed,
     /// "Take it off": the photo was deleted.
     Removed,
-    /// No photo waits for her answer (a second press), or the answer was neither: nothing changed.
+    /// The photo she answered no longer waits (a stale or second press, D-6246), or the answer
+    /// was neither: nothing changed.
     Nothing,
     /// Her card was shown already: nothing changed.
     CardOut,
@@ -344,10 +345,12 @@ pub async fn confirmed_photos(db: &mut PgConnection, job: Uuid) -> Result<Vec<Uu
     Ok(photos.into_iter().filter(|id| done.contains(id)).collect())
 }
 
-/// INT-044, CARD-013, PRIV-009 (T674, D-4360, D-5084): her `answer` about `job`'s newest photo
-/// that has no [`PHOTO_OK`] row, only before her card was shown. Confirmed records one `photo_ok`
-/// row (a second press finds no waiting photo and records nothing); Removed deletes the photo
-/// through `privacy::api::delete_photo`, which never removes another job's photo. The card check,
+/// INT-044, CARD-013, PRIV-009 (T674, D-4360, D-5084, D-6246): her `answer` about `photo`, the
+/// photo her preview showed, only before her card was shown and only while `photo` is still one
+/// of `job`'s photos with no [`PHOTO_OK`] row; otherwise (a stale or repeated press, a removed
+/// photo, another job's photo) nothing, and never another photo in its place. Confirmed records
+/// one `photo_ok` row; Removed deletes the photo through `privacy::api::delete_photo`, which
+/// never removes another job's photo. The card check,
 /// the read of her confirmations and the write are one transaction under
 /// `models::lock_homeowner`, so two presses at once record one row and none lands after the card
 /// step marked her card shown.
@@ -357,7 +360,7 @@ pub async fn confirmed_photos(db: &mut PgConnection, job: Uuid) -> Result<Vec<Uu
 /// [`IntakeError::Database`].
 pub async fn press_photo(
     db: &mut PgConnection,
-    job: Uuid,
+    (job, photo): (Uuid, Uuid),
     answer: HomeownerAnswer,
     at: Timestamp,
 ) -> Result<PhotoPress, IntakeError> {
@@ -369,7 +372,7 @@ pub async fn press_photo(
         return Ok(PhotoPress::Nothing);
     };
     models::lock_homeowner(&mut tx, homeowner).await?;
-    let pressed = pressed(&mut tx, (conversation, job), answer, at).await?;
+    let pressed = pressed(&mut tx, (conversation, job, photo), answer, at).await?;
     tx.commit().await.map_err(|_| IntakeError::Database)?;
     Ok(pressed)
 }
@@ -377,7 +380,7 @@ pub async fn press_photo(
 /// [`press_photo`]'s check and write, inside its transaction and under its homeowner lock.
 async fn pressed(
     db: &mut PgConnection,
-    (conversation, job): (Uuid, Uuid),
+    (conversation, job, photo): (Uuid, Uuid, Uuid),
     answer: HomeownerAnswer,
     at: Timestamp,
 ) -> Result<PhotoPress, IntakeError> {
@@ -391,9 +394,9 @@ async fn pressed(
     let done = confirmed(db, conversation).await?;
     let photos = job_photos(db, job).await;
     let photos = photos.map_err(|_| IntakeError::Database)?;
-    let Some(photo) = photos.into_iter().find(|id| !done.contains(id)) else {
+    if !photos.contains(&photo) || done.contains(&photo) {
         return Ok(PhotoPress::Nothing);
-    };
+    }
     match answer {
         HomeownerAnswer::Confirmed => {
             let code = photo.simple().to_string();
@@ -414,9 +417,9 @@ async fn pressed(
 /// steps 9 and 10 such a text never moves the order on; the picture task's photo step does.
 pub const PHOTO_PENDING: &str = "photo_pending";
 /// Step 9's marker: the photo ask was sent (INT-044).
-const PHOTO_ASKED: &str = "photo_ask";
+pub(crate) const PHOTO_ASKED: &str = "photo_ask";
 /// Step 9 is over: "no", any other text, or the photo step of a picture task that ended.
-const PHOTO_DONE: &str = "photo_done";
+pub(crate) const PHOTO_DONE: &str = "photo_done";
 /// Step 10's look-pictures question was sent (INT-045).
 const LOOK_ASKED: &str = "look_ask";
 /// Step 10's look pictures are over.
@@ -426,11 +429,11 @@ const DESCRIBE_ASKED: &str = "look_describe";
 /// Step 10's describe-the-look question was answered or skipped.
 const DESCRIBED: &str = "look_described";
 /// A photo was shown for her YES or REMOVE; the choice is the photo's 32-digit ID.
-const PHOTO_SHOWN: &str = "photo_shown";
+pub(crate) const PHOTO_SHOWN: &str = "photo_shown";
 /// Her answer to a shown photo came (YES, REMOVE or anything else); the choice is the photo's ID.
-const PHOTO_ANSWERED: &str = "photo_answered";
+pub(crate) const PHOTO_ANSWERED: &str = "photo_answered";
 /// The one re-ask was sent (INT-044).
-const PHOTO_REASKED: &str = "photo_reask";
+pub(crate) const PHOTO_REASKED: &str = "photo_reask";
 /// The choice of a step-9 or step-10 marker row (a choice is lowercase letters and digits).
 const MARKED: &str = "yes";
 /// Every step-9 and step-10 marker [`stage`] reads.
@@ -521,7 +524,7 @@ async fn choices(
 
 /// The job's photos, oldest first, split into the one shown and waiting for her answer and those
 /// never shown; a confirmed photo (a [`PHOTO_OK`] row, also from her upload page) is neither.
-async fn photo_queue(
+pub(crate) async fn photo_queue(
     db: &mut PgConnection,
     conversation: Uuid,
     job: Uuid,
@@ -723,7 +726,7 @@ pub(crate) async fn photo_steps(
 
 /// INT-044, CARD-013: her reply `msg` to shown `photo`: YES records [`PHOTO_OK`], REMOVE deletes
 /// it (`privacy::api::delete_photo`, of this job only), anything else leaves it off the card.
-async fn answer_shown(
+pub(crate) async fn answer_shown(
     db: &mut PgConnection,
     (conversation, job): (Uuid, Uuid),
     photo: Uuid,
@@ -846,4 +849,135 @@ pub(crate) async fn picture_request(
     .await
     .map_err(|_| IntakeError::Database)?;
     Ok(row.map(|r| (r.conversation_id, r.answered_at.to_jiff())))
+}
+
+/// INT-044, TXT-034 (D-6520): the page-only photo ask, with no carrier or portal link.
+pub(crate) fn page_photo_body(about: &PhotoJob<'_>, language: Language) -> (&'static str, String) {
+    let spanish = about.spanish_on && language == Language::Es;
+    let (opening, template, asks) = if spanish {
+        (
+            brand().es().short_name(),
+            "Una o dos fotos ayudan a los negocios a cotizar. Si no tiene foto, está bien. {asks}Por favor no incluya personas, números de casa ni placas en las fotos.",
+            String::new(),
+        )
+    } else {
+        (
+            brand().short_name(),
+            "A photo or two helps businesses quote. No photo is fine too. {asks}Please leave people, house numbers and license plates out of photos.",
+            photo_asks(about.trade)
+                .into_iter()
+                .take(MAX_PHOTO_ASKS)
+                .collect::<Vec<_>>()
+                .join(" "),
+        )
+    };
+    let asks = if asks.is_empty() {
+        asks
+    } else {
+        format!("{asks} ")
+    };
+    let body = template.replace("{asks}", &asks);
+    (PHOTO_ASK_TEMPLATE, format!("{opening}: {body}"))
+}
+
+/// INT-044, INT-045, INT-027: the page re-shows a question without changing its markers.
+pub(crate) async fn reshow(
+    db: &mut PgConnection,
+    session: Uuid,
+    request: (&TextIn<'_>, Uuid),
+    about: &PhotoJob<'_>,
+) -> Result<Vec<crate::handlers::PageReply>, IntakeError> {
+    let (_, id) = request;
+    let language = crate::service::request_language(db, id).await?;
+    let now = stage(db, id, about.trade).await?;
+    let (template, body) = match now {
+        Stage::Ask | Stage::Photos => page_photo_body(about, language),
+        Stage::AskLook | Stage::Look => photo_body(PhotoText::LookAsk, language, about.spanish_on),
+        Stage::AskDescribe | Stage::Describe => {
+            photo_body(PhotoText::DescribeLook, language, about.spanish_on)
+        }
+        Stage::Done => {
+            if !crate::conversation::name_address_open_for_request(db, id).await? {
+                return Ok(Vec::new());
+            }
+            let template = crate::rules::NAME_ADDRESS_TEMPLATE;
+            let body = askhava_messaging::api::render(template, language, about.spanish_on, &[])
+                .map_err(|_| IntakeError::Template)?
+                .body;
+            (template, body)
+        }
+    };
+    Ok(vec![
+        crate::handlers::page_reply(db, (id, session), (template, body)).await?,
+    ])
+}
+
+/// INT-044, INT-045: advance an open page question only for a nonblank answer.
+async fn page_photo_answer(
+    db: &mut PgConnection,
+    (msg, id): (&TextIn<'_>, Uuid),
+    about: &PhotoJob<'_>,
+    now: Stage,
+) -> Result<Stage, IntakeError> {
+    let marker = match now {
+        Stage::Photos if photo_queue(db, id, about.job).await?.0.is_none() => Some(PHOTO_DONE),
+        Stage::Photos => None,
+        Stage::Look => Some(LOOK_DONE),
+        Stage::Describe => {
+            let word = crate::rules::fold(msg.inbound.words.trim());
+            if !SKIP_WORDS.contains(&word.as_str()) {
+                crate::order::keep_words(
+                    db,
+                    (id, about.job),
+                    msg.inbox_id,
+                    (msg.inbound.words, msg.received_at),
+                )
+                .await?;
+            }
+            Some(DESCRIBED)
+        }
+        _ => None,
+    };
+    if let Some(marker) = marker {
+        models::insert_plain(db, id, (marker, MARKED), msg.received_at).await?;
+        return stage(db, id, about.trade).await;
+    }
+    Ok(now)
+}
+
+/// INT-044, INT-045: page asks and skips; a waiting preview requires its explicit photo-bound press.
+pub(crate) async fn page_photo_steps(
+    db: &mut PgConnection,
+    session: Uuid,
+    request: (&TextIn<'_>, Uuid),
+    about: PhotoJob<'_>,
+    hear: bool,
+) -> Result<Vec<crate::handlers::PageReply>, IntakeError> {
+    let (msg, id) = request;
+    let mut now = stage(db, id, about.trade).await?;
+    if hear && !msg.inbound.words.trim().is_empty() {
+        now = page_photo_answer(db, request, &about, now).await?;
+    }
+    if now == Stage::Done && !crate::conversation::name_address_open_for_request(db, id).await? {
+        return Ok(crate::order::ask_last_question_for_page(
+            db,
+            session,
+            request,
+            about.spanish_on,
+        )
+        .await?
+        .into_iter()
+        .collect());
+    }
+    let replies = reshow(db, session, request, &about).await?;
+    let marker = match now {
+        Stage::Ask => Some(PHOTO_ASKED),
+        Stage::AskLook => Some(LOOK_ASKED),
+        Stage::AskDescribe => Some(DESCRIBE_ASKED),
+        _ => None,
+    };
+    if let Some(marker) = marker.filter(|_| !replies.is_empty()) {
+        models::insert_plain(db, id, (marker, MARKED), msg.received_at).await?;
+    }
+    Ok(replies)
 }

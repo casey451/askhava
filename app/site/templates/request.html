@@ -24,6 +24,7 @@
 </div>
 {%- endif %}
 <h1 class="chat-intro">Tell us the job. We'll answer by text.</h1>
+<section class="chat-consent">
 <h2>How we'll text you</h2>
 <div lang="es">
 <p><strong>Borrador en español, pendiente de revisión por un hablante nativo.</strong></p>
@@ -31,6 +32,7 @@
 </div>
 <p data-fixed="WEB-014">{{ consent_en }}</p>
 <p>You must be 18 or older to use {{ brand }}.</p>
+</section>
 {%- if !turn.said.is_empty() %}
 <h2>Your chat with {{ brand }}</h2>
 <ol>

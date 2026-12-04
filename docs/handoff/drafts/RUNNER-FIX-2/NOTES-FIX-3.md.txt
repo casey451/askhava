@@ -1,0 +1,58 @@
+# RUNNER-FIX-3
+
+**Status:** targeted regression fixed; full acceptance not verified because the supplied snapshot is incomplete.
+
+## Cause
+
+After applying `RUNNER-FIX.patch` and `RUNNER-FIX-2.patch` in order, `runner/__main__.py:after()` unconditionally evaluates `cfg.session` when building the `collect_result` keyword arguments for a real `GitHubEnv`. The existing smoke-wiring tests deliberately use `SimpleNamespace(models={})`, so the new access raises `AttributeError` before collection.
+
+## Change
+
+The incremental patch changes only that keyword argument to `getattr(cfg, "session", "")`, with a clarifying comment. The real `cycle.Config.session` continues to be passed unchanged. Missing session information is not inferred from a local handoff or fabricated. The existing `_decisions_in_order()` only records D-1029 provenance when the session is nonempty; `_record_decision_move()` still requires a matching live lease; `recorded_decision_moves()` still requires a nonempty session, exact record, and verified contents. An unrecorded move cannot receive the durable D-1029 provenance exemption (independent existing review rules remain unchanged). No test, schema, or other production code was edited. No function was added; `after()` remains under 50 lines.
+
+## Verification (actual local results)
+
+Both earlier patches applied successfully. The new patch passed `git apply --check` on a separate copy of the twice-patched source; applying it produced byte-identical output to the tested file. Reverse apply check passed too.
+
+### Exact requested command
+
+```sh
+python3 -m pytest tests -q -k "runner or state"
+```
+
+Exit 2: collection interrupted, **1 error, 4283 deselected**. `tests/test_gen_prompts.py` reads `kit/prompts/TEMPLATE.md` at import time; that file is missing from the supplied ZIP. No test result can be inferred from this aborted collection.
+
+### Focused regressions and provenance suite
+
+```sh
+python3 -m pytest -q tests/test_runner_after_smoke.py::test_after_passes_the_hand_off_record_only_for_a_fix_round tests/test_runner_handin_smoke.py::test_after_with_no_hand_off_file_passes_no_record tests/test_runner_kept_head_provenance.py
+```
+
+Exit 0: **25 passed in 5.39s**. Includes all three previously failing cases (two parameterizations plus the no-handoff case) and 22 existing provenance cases.
+
+### Supplemental broader run (not equivalent to exact acceptance)
+
+```sh
+python3 -m pytest tests -q -k "runner or state" --ignore=tests/test_gen_prompts.py
+```
+
+Manually interrupted after 174.62 seconds once missing package/environment prerequisites made the all-pass condition unattainable. Exit 2: **1116 passed, 6 failed, 2 skipped, 4283 deselected**; the rest of the 2167 selected tests did not finish. Failures observed:
+
+- `test_runner_claim_first.py::test_the_repository_list_names_only_plan_tasks` — missing `kit/tasks.json`.
+- `test_runner_critical_path.py::test_on_the_real_plan_the_top_claim_heads_the_longest_open_chain` — missing `kit/tasks.json`.
+- `test_runner_keeper.py::test_the_keeper_runs_from_a_worktree_of_the_repository` — no `.git` checkout metadata.
+- `test_runner_keeper.py::test_the_cli_reads_the_log_and_jobs_and_the_config_from_the_checkout` — `refill_config()` returns `None`; its required `kit/tasks.json` is absent.
+- `test_runner_live.py::test_fix_main_handoff_carries_its_goal_as_the_prompt` — actual `x` vs expected `kit/prompts/T002.md`; the expected prompt file is absent.
+- `test_runner_live.py::test_a_live_claim_reserves_decision_numbers_above_mains_file` — `gh` executable not found.
+
+No missing assets were fabricated and no tests were disabled in the patch. Can't tell whether the entire suite passes on the overseer's complete checkout. Run the exact requested command there with all three patches applied; do not treat the supplemental run as acceptance.
+
+## Apply
+
+From `repo/`, after RUNNER-FIX and RUNNER-FIX-2:
+
+```sh
+git apply --check /path/to/RUNNER-FIX-3.patch
+git apply /path/to/RUNNER-FIX-3.patch
+python3 -m pytest tests -q -k "runner or state"
+```

@@ -1,0 +1,100 @@
+//! CR-QJCL Q01; TD-PICK-09, TD-PICK-45, TD-PICK-40, TD-PICK-32; PICK-020, LIC-007,
+//! LIC-008, D-056. Fake data only. The live lookup seam is absent from production callers.
+
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use askhava_adapters::api::{AdapterError, LicenseSource};
+use askhava_licensing::api::{DailyCheck, arizona_day, check_license, import_roc_list};
+use askhava_picks::api::{LicenseAtPick, check_at_pick};
+use askhava_ops::api::Actor;
+use jiff::Timestamp;
+use sqlx::{PgConnection, PgPool};
+use sqlx::types::Uuid;
+
+const NUMBER: &str = "ROC900163";
+const ACTIVE: &str = "license_number,class,status,issued_on\nROC900163,R-37,Active,2015-06-30\n";
+const INACTIVE: &str = "license_number,class,status,issued_on\nROC900163,R-37,Suspended,2015-06-30\n";
+
+/// Counts every lookup and supplies only fake CSV or a transport failure.
+struct Fake {
+    answer: Option<&'static str>,
+    calls: AtomicUsize,
+}
+
+impl LicenseSource for Fake {
+    /// No daily download is necessary for this test.
+    async fn fetch_daily_list(&self, _: &str) -> Result<Vec<u8>, AdapterError> {
+        Err(AdapterError::NotSent)
+    }
+
+    /// One fake live result.
+    async fn lookup_license(&self, _: &str) -> Result<Vec<u8>, AdapterError> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        self.answer.map(|a| a.as_bytes().to_vec()).ok_or(AdapterError::NotSent)
+    }
+}
+
+/// An Active business, optionally with the real fresh daily Active check for the same ROC number.
+async fn eligible(db: &mut PgConnection, now: Timestamp, daily: bool) -> Uuid {
+    use askhava_businesses::api::{Checks, Event, apply, create};
+    let id = create(db, false, now).await.expect("business");
+    let checks = Checks { code_done: true, match_passed: true, flagged: false };
+    apply(db, id, Event::Checked(checks), Actor::System, now).await.expect("active");
+    if daily {
+        import_roc_list(db, arizona_day(now), ACTIVE).await.expect("list");
+        assert_eq!(check_license(db, id, NUMBER).await.expect("check"), DailyCheck::Active);
+    }
+    id
+}
+
+/// Exercises the real public lookup function, not a pretend pick route.
+async fn verdict(pool: &PgPool, answer: Option<&'static str>, daily: bool, want: LicenseAtPick) {
+    let now = Timestamp::now();
+    let mut db = pool.acquire().await.expect("db");
+    let business = eligible(&mut db, now, daily).await;
+    let source = Fake { answer, calls: AtomicUsize::new(0) };
+    assert_eq!(check_at_pick(&mut db, &source, (business, NUMBER), now).await, Ok(want));
+    assert_eq!(source.calls.load(Ordering::SeqCst), 1);
+}
+
+/// Live Inactive overrides a fresh daily Active result.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn q01_live_inactive_overrides_daily_active(pool: PgPool) {
+    verdict(&pool, Some(INACTIVE), true, LicenseAtPick::Ineligible).await;
+}
+
+/// Active live result permits selection.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn q01_live_active_allows_pick(pool: PgPool) {
+    verdict(&pool, Some(ACTIVE), true, LicenseAtPick::Eligible).await;
+}
+
+/// Unknown falls back to a fresh daily Active check.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn q01_unknown_with_fresh_daily_active_allows_pick(pool: PgPool) {
+    verdict(&pool, None, true, LicenseAtPick::Eligible).await;
+}
+
+/// Unknown without a fresh daily check must wait, never silently permit.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn q01_unknown_without_daily_active_waits(pool: PgPool) {
+    verdict(&pool, None, false, LicenseAtPick::Waits).await;
+}
+
+// BLOCKED: no production constructor or argument accepts a LicenseSource on the final pick
+// route or its service. The direct helper above cannot prove a production caller invokes it.
+// q01_page_pick_live_gate: reuse page_pick.rs::ready/Page::new/pick/finish (verified code),
+// replacing its raw quote fixtures with real Active businesses and ROC checks as in eligible.
+// q01_page_tier_pick_live_gate: same verified page path, valid chosen package as in tier_pick_pages.rs.
+// q01_text_pick_live_gate: reuse text_pick.rs::jobs_ready/yes, send first YES for Terms then repeat;
+// use eligible businesses and a real quoted job. Check only the second YES invokes the lookup.
+// q01_backup_promotion_live_gate: reuse backup_choice.rs::picked_job/chosen/lapse; source Active
+// for initial selection; then switch fake source to backup's result before expiry; check the delta
+// in lookups and pick/fee/notice rows, not the initial pick's rows.
+// For each blocked case use all four verdicts from above, independently, once a source seam exists.
+// Inactive: no candidate waiting pick, pick fee, or pick-made notice. Active and Unknown+fresh:
+// exactly one candidate waiting pick, one fixed fee and one pick-made task; retries must not
+// duplicate those effects. Unknown without fresh: wait per PICK-020, no committed eligible pick
+// or fee/notice before a qualifying result; exact persisted waiting state is a fix-task decision.
+// Also pin a locally paused account with an Active result, and ensure backup promotion cannot bypass
+// the common gate. Never call check_at_pick manually before the production path: that hides Q01.

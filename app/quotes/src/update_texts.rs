@@ -110,10 +110,10 @@ pub const UPDATE_TEXTS: [(&str, Shape); 25] = [
 /// The homeowner templates outside TXT-040's scan, each for a reason (D-1293): the consent,
 /// opt-out, HELP and safety texts (fixed carrier or safety wording),
 /// the intake questions and replies before her request goes out (TXT-040 covers texts after
-/// intake), the card review texts (INT-041), and the command replies that are not updates
-/// (CLOSE, LIST-which, the other `text_pick_*` replies, the missed-call note). A template is
-/// in this list or in [`UPDATE_TEXTS`], never both (`src/tests/update_texts.rs`).
-pub const NOT_UPDATE_TEXTS: [&str; 47] = [
+/// intake; `job_unsure` is INT-040's, cold-read under WORD-028), the card review texts
+/// (INT-041), and the command replies that are not updates (CLOSE, LIST-which, the other
+/// `text_pick_*` replies, the missed-call note). A template is in this list or in [`UPDATE_TEXTS`], never both (`src/tests/update_texts.rs`).
+pub const NOT_UPDATE_TEXTS: [&str; 50] = [
     "consent",
     "consent_safety_call",
     "who_is_this",
@@ -145,8 +145,12 @@ pub const NOT_UPDATE_TEXTS: [&str; 47] = [
     "split_offer",
     "two_jobs",
     "which_fits",
+    // WORD-028, INT-040: pre-send clarification, not an update.
+    "job_unsure",
     "trade_ask",
     "quote_list_which",
+    "web_list_link",
+    "web_list_none",
     "intake_reminder",
     "intake_closed_no_reply",
     "close_which",
