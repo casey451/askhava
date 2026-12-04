@@ -1,26 +1,26 @@
 # Ask Hava build status
 
-Updated 2026-12-04T21:28:42Z by runner 5114a5a3b530 (manual).
+Updated 2026-12-04T21:43:39Z by runner d810dfa403ed (actions).
 
-**Building: T718 in progress since 21:04Z; 784 of 930 done; week 10% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T718 in progress since 21:04Z; 785 of 930 done; week 10% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 784 of 930 build tasks (owner gates not counted)
+- **Tasks done:** 785 of 930 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T718 claimed 21:04Z, lease until 00:13Z
 - **Week:** 10% used, 172.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:23Z, 5 min before this update
+- **Last run:** 21:29Z, 14 min before this update
 - **Keeper:** last ran 21:22Z, next wake 00:16Z
 
 ## Needs attention
 - BLOCKED T749: stage proof missing (the proof waits for: stage 5's proof is recorded by hand (`python3 -m runner --record-proof 5 --evidence TEXT`) (its twin chaos run runs inside T126, not in nightly-main, and T125's no-Critical-or-High audit is a report))
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T538 (since 2026-12-04T21:04:38Z, no attempt used; a plan change fixes it): T538: kit/runner_log.jsonl is named by D-1126, but no task owns it and it does not exist
-- Strict plan check red: 19 problem(s) on tasks still to run (+401 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 20 problem(s) on tasks still to run (+403 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T996 | server and site: the guarded step-9 photo upload route on th | MERGE_PENDING | 4 | 2 h 33 min | 21:08Z | PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs / tests/security/tests/auth_matrix.rs:~649 (td_sec_01)  |
+| T996 | server and site: the guarded step-9 photo upload route on th | done | 4 | 2 h 33 min | 21:08Z | PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs / tests/security/tests/auth_matrix.rs:~649 (td_sec_01)  |
 | T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | QUEUED | 2 | 101 min | 20:51Z | runner smoke red on b551af35769d (bash scripts/smoke.sh, D-3530): / test result: ok. 3 passed; 0 failed; 0 ignored; 0 me |
 | T895 | intake: the guarded text sink queues only to the request's o | done | 1 | 61 min | 20:20Z |  |
 | T894 | intake: job texts and quote updates find a job's request onl | done | 2 | 2 h 1 min | 18:09Z | PLAN GAP: outside ownership: tests/integration/tests/accepted_quote_email.rs, tests/integration/tests/connect_moves.rs,  |
@@ -46,15 +46,14 @@ Updated 2026-12-04T21:28:42Z by runner 5114a5a3b530 (manual).
 | T899 | intake: an age stop holds even when the request already clos | BLOCKED | 1 | 7 min | 03:05Z |  |
 | T858 | intake: the web request answers the remaining question steps | done | 1 | 91 min | 02:12Z |  |
 | T874 | intake: a page variant of the last question (first name and  | done | 3 | 2 h 32 min | 23:12Z | Budget stop. Reviewer finding: app/intake/src/conversation.rs coverage below 84.0 floor (generic stop_with and ask_name_ |
-| T995 | server tests: TD-PRIV-21's masking check counts `0199` only  | done | 1 | 39 min | 21:30Z |  |
 
 ### Plan and harness merges on main
 - none
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 442 of 736 (60.1%) · partial 285 · unstarted 9
-**Tasks merged (throughput only):** 784 of 930
+**Requirements verified:** 443 of 736 (60.2%) · partial 284 · unstarted 9
+**Tasks merged (throughput only):** 785 of 930
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -70,7 +69,7 @@ Updated 2026-12-04T21:28:42Z by runner 5114a5a3b530 (manual).
 | lifecycle | 26 | 2 | 0 | 28 |
 | messaging | 26 | 19 | 0 | 45 |
 | ops-recovery | 30 | 23 | 1 | 54 |
-| privacy | 8 | 23 | 0 | 31 |
+| privacy | 9 | 22 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
 | quotes-pick | 30 | 26 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
@@ -90,7 +89,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 427 of 465 done
+- stage 5: 428 of 465 done
 - stage 6: 0 of 113 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
