@@ -488,3 +488,7 @@
 - [INT-004 INT-005 INT-038 INT-044 INT-045 INT-027] (task 858) Page holds prefix the warning; the age stop and session forget are atomic. Page photo/design asks mark only successful replies and do not consume stored photos. `page_turn.<message-id>` markers re-show the open question without storing a reply.
 - [INT-038 PRIV-007 PRIV-008] (task 899) The stop core verifies the recipient under the homeowner lock, closes both the stopped and any newer open request, cancels via durable links and purges all sender content under 13. Other-request paid-stage jobs are exempt from cancellation, not content purge.
 - [INT-038 SEC-029] (task 899) The text stop now refuses (`UnknownRequest`) a sender who is not the request's homeowner, like the page stop; a stop on a closed request writes one audit row per stop that holds but no second outbox row for the same inbound (D-6539, D-6540). Tests: `under_13_purge_sender.rs`, `web_last_question.rs`.
+
+- [INT-044 CON-021 TXT-034] (task 859) Photo replies and carrier media admission require SMS consent for the exact request; carrier drive rechecks its request and job under the homeowner and request locks.
+- [INT-044 TXT-034] (task 859) Page photo asks use separate English and Spanish copy with no carrier or portal link.
+- [INT-044] (task 859) A page upload left off after the one re-ask (or refused, too many pixels) re-shows the branded page photo ask, keyed `photo_ask`; no new copy (D-6545).

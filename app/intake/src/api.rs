@@ -181,7 +181,10 @@ pub use crate::web_chat::{
     web_chat_consent_text, web_chat_order,
 };
 pub use crate::web_chat::{ChatRaw, chat_contact, chat_opt_out, chat_raw_message};
-pub use crate::web_dispatch::{WEB_DESCRIBE_AGAIN_TEMPLATE, WebTurn, web_dispatch};
+pub use crate::web_dispatch::{
+    PagePhoto, PagePhotoAction, PagePhotoPost, PageUpload, WEB_DESCRIBE_AGAIN_TEMPLATE, WebTurn,
+    web_dispatch, web_dispatch_with_secret, web_photo_turn,
+};
 pub use crate::zip_step::{
     ZIP_AGAIN_TEMPLATE, ZIP_QUESTION_TEMPLATE, ZipPlace, ZipStep, answer_zip, answer_zip_for_page,
     ask_zip, ask_zip_for_page, place_zip, read_zip, zip_body,
