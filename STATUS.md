@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-04T07:56:23Z by runner 27624f5eccd6 (actions).
+Updated 2026-12-04T08:07:40Z by runner 0460bed91375 (actions).
 
 **Building: T996 in progress since 07:04Z; 776 of 926 done; week 4% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,10 +8,28 @@ Updated 2026-12-04T07:56:23Z by runner 27624f5eccd6 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T996 claimed 07:04Z, lease until 10:47Z
 - **Week:** 4% used, 183.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 07:56Z, 0 min before this update
+- **Last run:** 07:56Z, 10 min before this update
 - **Keeper:** last ran 07:56Z, next wake 08:16Z
 
 ## Needs attention
+- BLOCKED T899: Ci: failure; Lint and slow tests: failure
+Lint and slow tests failed at step: Migrations and offline query data (stale .sqlx fails, D-488)
+    Checking askhava-ai v0.1.0 (/home/runner/work/askhava/askhava/app/ai)
+    Checking askhava-businesses v0.1.0 (/home/runner/work/askhava/askhava/app/businesses)
+    Checking askhava-recovery v0.1.0 (/home/runner/work/askhava/askhava/app/recovery)
+    Checking askhava-calls v0.1.0 (/home/runner/work/askhava/askhava/app/calls)
+    Checking askhava-quotes v0.1.0 (/home/runner/work/askhava/askhava/app/quotes)
+    Checking askhava-picks v0.1.0 (/home/runner/work/askhava/askhava/app/picks)
+    Checking askhava-intake v0.1.0 (/home/runner/work/askhava/askhava/app/intake)
+    Checking askhava-site v0.1.0 (/home/runner/work/askhava/askhava/app/site)
+    Checking askhava-portals v0.1.0 (/home/runner/work/askhava/askhava/app/portals)
+    Checking askhava-server v0.1.0 (/home/runner/work/askhava/askhava/app/server)
+    Finished `dev` profile [unoptimized] target(s) in 2m 06s
+warning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+error: prepare check failed: one or more query files differ (query-e32ad02936b1380203948e68f1608c0319d15af9f4e02844bf2c8fc620a0445b.json); you should re-run sqlx prepare
+##[error]Process completed with exit code 1.
+Ci failed at
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - Strict plan check red: 25 problem(s) on tasks still to run (+395 on DONE tasks); first: T704: stored context_pct 33% but it measures 38%; regenerate
@@ -20,7 +38,7 @@ Updated 2026-12-04T07:56:23Z by runner 27624f5eccd6 (actions).
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T875 | intake: the card, the raw-address path and LIST on the page | QUEUED | 1 | 57 min | 07:52Z | Reviewer 2 on head c7cdade960a1d6c263bef6ba6d00da1ae404d3a8: FINDINGS. Test-coverage (compliance/licensing), app/intake/ |
-| T899 | intake: an age stop holds even when the request already clos | MERGE_PENDING | 4 | 59 min | 07:21Z | review_missing on 4905a37c120b (D-3728): not proven reviewed or worker-made / (b) 7f6c989b27a1 T899: D-6540 describes TD |
+| T899 | intake: an age stop holds even when the request already clos | check_failed | 4 | 59 min | 07:21Z | review_missing on 4905a37c120b (D-3728): not proven reviewed or worker-made / (b) 7f6c989b27a1 T899: D-6540 describes TD |
 | T859 | intake and site: photo upload on the chat page for a web req | done | 2 | 52 min | 06:18Z | Budget stop during the smoke-red fix round. Head 56da7ffe83 on claude/task/T859-web-photo-upload. Reviewer approved 320f |
 | T899 | intake: an age stop holds even when the request already clos | BLOCKED | 3 | 76 min | 06:02Z |  |
 | T899 | intake: an age stop holds even when the request already clos | QUEUED | 2 | 65 min | 04:33Z |  |
