@@ -107022,7 +107022,7 @@
     "T998",
     "T993"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 3,
    "slug": "intake-order-second-job-steps",
    "type": "build",
@@ -107063,8 +107063,8 @@
      "note": "reviewing T718 diff; running second-job and photo suites"
     }
    ],
-   "reason": "over budget: Budget stop latched; runner smoke red on 867f7b898050: askhava-site lib test failed to compile: \"error: queries overflow the depth limit! consider increasing the recursion limit by adding #![recursion_limit = \"256\"] to askhava_site\" (layout of async block in chat::carry<chat::tests::NoCalls> as axum Handler). Python tests 6535 passed. Reviewer approved head 867f7b898050.; the last pre-hand-in gate before it: runner smoke red on 867f7b898050 (bash scripts/smoke.sh, D-3530):\n..                                                                       [100%]\n6535 passed, 19 skipped in 407.92s (0:06:4; split the task or fix the plan, then run `python3 -m runner --requeue T718 --plan-fix D-### --reason \"...\"` (D-6028)",
-   "last_failure": "Budget stop latched; runner smoke red on 867f7b898050: askhava-site lib test failed to compile: \"error: queries overflow the depth limit! consider increasing the recursion limit by adding #![recursion_limit = \"256\"] to askhava_site\" (layout of async block in chat::carry<chat::tests::NoCalls> as axum Handler). Python tests 6535 passed. Reviewer approved head 867f7b898050.; the last pre-hand-in gate before it: runner smoke red on 867f7b898050 (bash scripts/smoke.sh, D-3530):\n..                                                                       [100%]\n6535 passed, 19 skipped in 407.92s (0:06:47)\n\n== Rust format, lint and tests\n    Checking askhava-intake v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/intake)\n    Checking askhava-portals v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/portals)\n    Checking askhava-site v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/site)\n    Checking askhava-server v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/server)\n    Checking askhava-integration v0.1.0 (/home/runner/work/_temp/askhava-smoke/tests/integration)\n    Checking askhava-security v0.1.0 (/home/runner/work/_temp/askhava-smoke/tests/security)\n    Finished `dev` profile [unoptimized] target(s) in 2m 49s\nwarning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1\nnote: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`\n   Compiling askhava-intake v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/intake)\n   Compiling askhava-portals v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/portals)\n   Compiling askhava-site v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/site)\n   Compiling askhava-server v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/server)\n    Finished `dev` profile [unoptimized] target(s) in 46.33s\nwarning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1\nnote: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`\n   Compiling askhava-intake v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/intake)\n   Compiling askhava-portals v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/portals)\n   Compiling askhava-site v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/site)\nerror: queries overflow the depth limit!\n  |\n  = help: consider increasing the recursion limit by adding a `#![recursion_limit = \"256\"]` attribute to your crate (`askhava_site`)\n  = note: query depth increased by 130 when computing layout of `{async block@<chat::carry<chat::tests::NoCalls> as axum::handler::Handler<(axum_core::extract::private::ViaRequest, axum::extract::stat\n\nerror: could not compile `askhava-site` (lib test) due to 1 previous error\nwarning: build failed, waiting for other jobs to finish...",
+   "reason": null,
+   "last_failure": "Budget stop latched; runner smoke red on 867f7b898050: askhava-site lib test failed to compile: \"error: queries overflow the depth limit! consider increasing the recursion limit by adding #![recursion_limit = \"256\"] to askhava_site\" (layout of async block in chat::carry<chat::tests::NoCalls> as axum Handler). Python tests 6535 passed. Reviewer approved head 867f7b898050.; the last pre-hand-in gate before it: runner smoke red on 867f7b898050 (bash scripts/smoke.sh, D-3530):\n..                                                                       [100%]\n6535 passed, 19 skipped in 407.92s (0:06:47)\n\n== Rust format, lint and tests\n    Checking askhava-intake v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/intake)\n    Checking askhava-portals v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/portals)\n    Checking askhava-site v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/site)\n    Checking askhava-server v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/server)\n    Checking askhava-integration v0.1.0 (/home/runner/work/_temp/askhava-smoke/tests/integration)\n    Checking askhava-security v0.1.0 (/home/runner/work/_temp/askhava-smoke/tests/security)\n    Finished `dev` profile [unoptimized] target(s) in 2m 49s\nwarning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1\nnote: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`\n   Compiling askhava-intake v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/intake)\n   Compiling askhava-portals v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/portals)\n   Compiling askhava-site v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/site)\n   Compiling askhava-server v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/server)\n    Finished `dev` profile [unoptimized] target(s) in 46.33s\nwarning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1\nnote: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`\n   Compiling askhava-intake v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/intake)\n   Compiling askhava-portals v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/portals)\n   Compiling askhava-site v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/site)\nerror: queries overflow the depth limit!\n  |\n  = help: consider increasing the recursion limit by adding a `#![recursion_limit = \"256\"]` attribute to your crate (`askhava_site`)\n  = note: query depth increased by 130 when computing layout of `{async block@<chat::carry<chat::tests::NoCalls> as axum::handler::Handler<(axum_core::extract::private::ViaRequest, axum::extract::stat\n\nerror: could not compile `askhava-site` (lib test) due to 1 previous error\nwarning: build failed, waiting for other jobs to finish...\nre-queued after plan fix D-6630: D-6630 merged (#1822): askhava-site recursion_limit fix; continue from claude/wip/T718-a3",
    "history": [
     {
      "attempt": 1,
@@ -107151,6 +107151,19 @@
      "plan_head": "c689622aa5174f7c5047997243ecd85ce1d98c15",
      "plan_then": "bb6262f47cc0d3377cf0c4f02bf1782f9fd5c89365bdac84a68611e5f0535786",
      "plan_now": "27bf9ff5f21d20a5b812e99e0e7918e9db5d37c516bee8b5c7566d4e24d38284"
+    },
+    {
+     "at": "2026-12-04T23:19:52Z",
+     "reason": "D-6630 merged (#1822): askhava-site recursion_limit fix; continue from claude/wip/T718-a3",
+     "by": "manual-beb55f91d008",
+     "was": "over budget: Budget stop latched; runner smoke red on 867f7b898050: askhava-site lib test failed to compile: \"error: queries overflow the depth limit! consider increasing the recursion limit by adding #![recursion_limit = \"256\"] to askhava_site\" (layout of async block in chat::carry<chat::tests::NoCalls> as axum Handler). Python tests 6535 passed. Reviewer approved head 867f7b898050.; the last pre-hand-in gate before it: runner smoke red on 867f7b898050 (bash scripts/smoke.sh, D-3530):\n..                                                                       [100%]\n6535 passed, 19 skipped in 407.92s (0:06:4; split the task or fix the plan, then run `python3 -m runner --requeue T718 --plan-fix D-### --reason \"...\"` (D-6028)",
+     "attempts": 3,
+     "plan_fix": "D-6630",
+     "plan_since": "2026-12-04T21:04:38Z",
+     "plan_base": "80c14c5cbb5965a735da4a9d41b07516f33ec5d7",
+     "plan_head": "9c92ef8795cf31dca4c976653b44bbd71e7cd821",
+     "plan_then": "27bf9ff5f21d20a5b812e99e0e7918e9db5d37c516bee8b5c7566d4e24d38284",
+     "plan_now": "f8294ec1b4f5a8a8ddc0b9162f26f426ba5a8d3418ec416b7daa94358fda60c0"
     }
    ],
    "wip_used": true,
@@ -155374,7 +155387,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T23:11:19Z",
+ "updated_at": "2026-12-04T23:19:53Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -155472,7 +155485,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "9005a186fbbeb547678909a364855b510465273f",
+ "runner_sha": "9c92ef8795cf31dca4c976653b44bbd71e7cd821",
  "starter": "manual",
  "smoke_runs": [
   {

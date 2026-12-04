@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-04T23:11:19Z by runner 9005a186fbbe (manual).
+Updated 2026-12-04T23:19:53Z by runner 9c92ef8795cf (manual).
 
 **Building: T538 in progress since 22:33Z; 785 of 930 done; week 10% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,10 @@ Updated 2026-12-04T23:11:19Z by runner 9005a186fbbe (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T538 claimed 22:33Z, lease until 01:53Z; lane 3: T997 claimed 22:24Z, lease until 01:46Z
 - **Week:** 10% used, 171.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:09Z, 1 min before this update
+- **Last run:** 23:11Z, 8 min before this update
 - **Keeper:** last ran 22:56Z, next wake 01:49Z
 
 ## Needs attention
-- BLOCKED T718: over budget: Budget stop latched; runner smoke red on 867f7b898050: askhava-site lib test failed to compile: "error: queries overflow the depth limit! consider increasing the recursion limit by adding #![recursion_limit = "256"] to askhava_site" (layout of async block in chat::carry<chat::tests::NoCalls> as axum Handler). Python tests 6535 passed. Reviewer approved head 867f7b898050.; the last pre-hand-in gate before it: runner smoke red on 867f7b898050 (bash scripts/smoke.sh, D-3530):
-..                                                                       [100%]
-6535 passed, 19 skipped in 407.92s (0:06:4; split the task or fix the plan, then run `python3 -m runner --requeue T718 --plan-fix D-### --reason "..."` (D-6028)
 - BLOCKED T749: stage proof missing (the proof waits for: stage 5's proof is recorded by hand (`python3 -m runner --record-proof 5 --evidence TEXT`) (its twin chaos run runs inside T126, not in nightly-main, and T125's no-Critical-or-High audit is a report))
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 18 problem(s) on tasks still to run (+403 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
@@ -48,7 +45,6 @@ Updated 2026-12-04T23:11:19Z by runner 9005a186fbbe (manual).
 | T859 | intake and site: photo upload on the chat page for a web req | BLOCKED | 1 | 88 min | 04:26Z |  |
 | T899 | intake: an age stop holds even when the request already clos | BLOCKED | 1 | 7 min | 03:05Z |  |
 | T858 | intake: the web request answers the remaining question steps | done | 1 | 91 min | 02:12Z |  |
-| T874 | intake: a page variant of the last question (first name and  | done | 3 | 2 h 32 min | 23:12Z | Budget stop. Reviewer finding: app/intake/src/conversation.rs coverage below 84.0 floor (generic stop_with and ask_name_ |
 
 ### Plan and harness merges on main
 - none
