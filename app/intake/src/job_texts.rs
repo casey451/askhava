@@ -8,8 +8,8 @@
 //! the template needs (D-871). [`job_text_step`] sends it: it skips a job whose version moved on
 //! since the event (`jobs::api::text_due`, so a held text of a job that closed meanwhile is
 //! dropped while a close text, whose version is a final status's, still goes: QH-007, D-461),
-//! finds the request and homeowner from the job ID (the `job.<trade>.<property>` intake answer
-//! whose choice is the job ID, or the request's first job, D-993), skips a contact with no consent
+//! finds the unique request and homeowner from the job ID through `handlers::request_of_subject`
+//! (durable `intake.request_job` or first job; D-6038), skips a request with no SMS consent
 //! record (CON-021) and asks `messaging::api::send_window` when it may go: an opted-out number
 //! gets nothing (her job carries on by email and the quote page, CON-028), a number outside the
 //! area-code table nothing (QH-003), and outside 8 a.m. to 8 p.m. in Arizona or her area-code
@@ -83,6 +83,7 @@ use serde_json::{Value, json};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 
+use crate::handlers::request_of_subject;
 use crate::models::{self, IntakeError};
 use crate::rules::language_from_code;
 use crate::service::{Queued, may_text_request};
@@ -597,25 +598,18 @@ async fn shown_language(
     })
 }
 
-/// The newest request that opened job `job` (D-993), open or closed: its ID, the homeowner's vault
-/// contact ID and its language code.
+/// CON-021, D-6038: the unique request of `job`, open or closed, its homeowner's vault
+/// contact ID and its language. Missing or ambiguous links fail closed.
 async fn homeowner_of(
     db: &mut PgConnection,
     job: Uuid,
 ) -> Result<Option<(Uuid, Uuid, String)>, IntakeError> {
-    sqlx::query!(
-        "SELECT c.id, h.contact_id, c.language FROM intake.conversation c \
-         JOIN intake.homeowner h ON h.id = c.homeowner_id \
-         WHERE c.job_id = $1 OR EXISTS (SELECT 1 FROM intake.intake_answer a \
-         WHERE a.conversation_id = c.id AND a.question_id LIKE 'job.%' AND a.choice = $2) \
-         ORDER BY c.opened_at DESC LIMIT 1",
-        job,
-        job.simple().to_string()
-    )
-    .fetch_optional(db)
-    .await
-    .map(|r| r.map(|r| (r.id, r.contact_id, r.language)))
-    .map_err(|_| IntakeError::Database)
+    let Some(conversation) = request_of_subject(db, &[job]).await? else {
+        return Ok(None);
+    };
+    Ok(models::recipient(db, conversation)
+        .await?
+        .map(|(contact, language)| (conversation, contact, language)))
 }
 
 /// The homeowner of a job as the page pick needs her: the request, her vault contact ID (never
@@ -630,11 +624,10 @@ pub struct JobHomeowner {
     pub language: Language,
 }
 
-/// The homeowner of live job `job`: the open request that opened it (her newest, since a
-/// homeowner has one open request), her vault contact ID and the request's language, found as
-/// [`homeowner_of`] finds a job's request; `None` when no open request opened it (PICK-013,
-/// PICK-016, TERMS-016, D-1516). The page pick sends its code to this contact and stores the
-/// terms acceptance on this request.
+/// CON-021, D-6038: the homeowner of live job `job`: its unique open request, her vault
+/// contact ID and the request's language, found as [`homeowner_of`] finds a job's request.
+/// `None` for missing, ambiguous or closed requests (PICK-013, PICK-016, TERMS-016, D-1516).
+/// The page pick sends its code to this contact and stores terms acceptance on this request.
 ///
 /// # Errors
 ///
@@ -643,16 +636,20 @@ pub async fn job_homeowner(
     db: &mut PgConnection,
     job: Uuid,
 ) -> Result<Option<JobHomeowner>, IntakeError> {
-    let Some((conversation, _)) = models::request_of_job(db, job).await? else {
+    let Some((conversation, contact, code)) = homeowner_of(db, job).await? else {
         return Ok(None);
     };
-    Ok(models::recipient(db, conversation)
-        .await?
-        .map(|(contact, code)| JobHomeowner {
-            conversation,
-            contact,
-            language: language_from_code(&code),
-        }))
+    if !matches!(
+        models::conversation_state(db, conversation).await?,
+        Some((_, true))
+    ) {
+        return Ok(None);
+    }
+    Ok(Some(JobHomeowner {
+        conversation,
+        contact,
+        language: language_from_code(&code),
+    }))
 }
 
 /// Takes the homeowner lock of request `conversation` in the caller's transaction (the lock
