@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-04T15:26:50Z by runner 70e30f0ed52a (actions).
+Updated 2026-12-04T15:27:39Z by runner 1383d62ec03f (actions).
 
 **Idle since 15:22Z; 781 of 929 done; week 7% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -13,7 +13,7 @@ Updated 2026-12-04T15:26:50Z by runner 70e30f0ed52a (actions).
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 27 problem(s) on tasks still to run (+402 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 21 problem(s) on tasks still to run (+402 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -46,7 +46,7 @@ Updated 2026-12-04T15:26:50Z by runner 70e30f0ed52a (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 437 of 736 (59.4%) · partial 290 · unstarted 9
-**Tasks merged (throughput only):** 781 of 926
+**Tasks merged (throughput only):** 781 of 929
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
