@@ -143709,6 +143709,11 @@
      "at": "2026-12-04T12:14:31Z",
      "attempt": 2,
      "note": "fix round; done: TD-SEC-53 refused( rename, per-case kit numbers in boundary test; next: commit, prehandin; tests: boundary 20/20 x3, delete 6/6, order_photos 13/13, security_event_cap 7/7, privacy 87"
+    },
+    {
+     "at": "2026-12-04T12:31:07Z",
+     "attempt": 2,
+     "note": "worker returned; done: fix committed d59c1d49eb; next: suites then review; tests: task suites pass; turns: 3"
     }
    ],
    "history": [
@@ -153943,7 +153948,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T12:28:23Z",
+ "updated_at": "2026-12-04T12:31:07Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -154041,7 +154046,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "67750d386fb22c85a51804e86a17ef532dac25e1",
+ "runner_sha": "d59c1d49eb9f4b547fe8ad5326904ce6ae76b367",
  "starter": "actions",
  "smoke_runs": [
   {
