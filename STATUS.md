@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-04T14:51:19Z by runner e8c75569a76b (manual).
+Updated 2026-12-04T14:58:14Z by runner e8c75569a76b (actions).
 
 **Building: T996 in progress since 14:00Z; 780 of 929 done; week 7% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-04T14:51:19Z by runner e8c75569a76b (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T996 claimed 14:00Z, lease until 17:43Z; lane 3: T999 claimed 14:24Z, lease until 17:44Z
 - **Week:** 7% used, 179.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 14:49Z, 2 min before this update
+- **Last run:** 14:51Z, 6 min before this update
 - **Keeper:** last ran 14:48Z, next wake 17:46Z
 
 ## Needs attention
@@ -37,7 +37,6 @@ Updated 2026-12-04T14:51:19Z by runner e8c75569a76b (manual).
 | T858 | intake: the web request answers the remaining question steps | done | 1 | 91 min | 02:12Z |  |
 | T874 | intake: a page variant of the last question (first name and  | done | 3 | 2 h 32 min | 23:12Z | Budget stop. Reviewer finding: app/intake/src/conversation.rs coverage below 84.0 floor (generic stop_with and ask_name_ |
 | T995 | server tests: TD-PRIV-21's masking check counts `0199` only  | done | 1 | 39 min | 21:30Z |  |
-| T874 | intake: a page variant of the last question (first name and  | BLOCKED | 2 | 4 h 14 min | 14:54Z |  |
 
 ### Plan and harness merges on main
 - 18:32Z Harness: re-point the stale sole-word CANCEL mutant after T873 (D-6523) (#1758)
@@ -81,8 +80,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 423 of 463 done
-- stage 6: 0 of 112 done
+- stage 5: 423 of 464 done
+- stage 6: 0 of 113 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
 - stage kit: 14 of 15 done
