@@ -133188,7 +133188,13 @@
     6579,
     6580
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-04T16:09:29Z",
+     "attempt": 2,
+     "note": "apply fixtures; done: IMPL-AD fixtures applied; next: run tests; tests: not run; turns: 8"
+    }
+   ],
    "reason": null,
    "last_failure": "PLAN GAP: outside ownership: tests/integration/tests/accepted_quote_email.rs, tests/integration/tests/connect_moves.rs, tests/integration/tests/vault_phone_grant_review.rs, tests/integration/tests/vault_release_races.rs (and probably app/server/tests/*). These fixtures link a job to its request only through a job.% answer (accepted_quote_email.rs:104-112 record_answer job.hvac.p0; connect_moves.rs:163; vault_phone_grant_review.rs:577; vault_release_races.rs:301) and never write intake.request_job. D-6038 forbids resolving by that answer. On the branch accepted_quote_email fails (td_pick_42..., line 312, 3 passed 1 failed); on origin/main 4 passed. Reviewer counted 18 failures across the four files. Smallest plan change: add these fixtures to T894's owned files, or a harness task, to write request_job the way set_first_job does. Confirmed by a second reviewer.\nre-queued after plan fix D-6582: D-6582 merged (#1793): T999 fixes server fixtures first; T894 harness owns four integration fixtures",
    "history": [
@@ -154624,7 +154630,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T16:08:43Z",
+ "updated_at": "2026-12-04T16:09:29Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -154722,7 +154728,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "1383d62ec03f0529ca6d26e14d76b893582ef2e1",
+ "runner_sha": "492a255b0c47af5774236e192d0d03d39609470a",
  "starter": "actions",
  "smoke_runs": [
   {
