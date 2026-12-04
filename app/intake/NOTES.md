@@ -490,3 +490,6 @@
 - [INT-044 CON-021 TXT-034] (task 859) Photo replies and carrier media admission require SMS consent for the exact request; carrier drive rechecks its request and job under the homeowner and request locks.
 - [INT-044 TXT-034] (task 859) Page photo asks use separate English and Spanish copy with no carrier or portal link.
 - [INT-044] (task 859) A page upload left off after the one re-ask (or refused, too many pixels) re-shows the branded page photo ask, keyed `photo_ask`; no new copy (D-6545).
+- [INT-044 CON-021 PRIV-014] (task 993) `picture_text::fetch_and_keep` fetches carrier media with no lock held, then under homeowner and request locks rechecks inbox binding, open request, job, consent rows and opt-out before storing; stale: nothing stored, no step, media discarded (D-6563).
+- [INT-044 PRIV-014] (task 993) A `photo_media` outcome prefixed `delete.` or `discard.` records an owed provider delete, done after commit (`finish_outcome`) and then cleared; `PictureSource::take` is only a legacy default for classify-only sources (D-6563).
+- [INT-044] (tests) `tests/integration/tests/picture_text_fetch_boundary.rs`: barrier-paused fetch; close, job change, web-only consent, inbox rebind, STOP, under-13 purge store nothing on A or B (task 993).

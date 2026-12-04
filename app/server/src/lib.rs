@@ -1667,22 +1667,41 @@ impl ServerPictures {
 }
 
 impl askhava_intake::api::PictureSource for ServerPictures {
-    /// SEC-041: `privacy::api::take_picture_text` over the rebuilt URL; a tail of another shape is
-    /// refused with nothing fetched or deleted.
-    async fn take(
+    /// SEC-041, INT-044: prepare over the rebuilt URL, before the intake write lock.
+    async fn fetch(
+        &self,
+        url: &str,
+        min_side: u32,
+    ) -> Result<Option<askhava_privacy::api::PreparedPicture>, askhava_privacy::api::PhotoError>
+    {
+        use askhava_privacy::api::{PreparedPicture, prepare_picture_text};
+        let Some(url) = self.url(url) else {
+            return Ok(Some(PreparedPicture::refused()));
+        };
+        prepare_picture_text(&self.media, &url, min_side)
+            .await
+            .map(Some)
+    }
+
+    /// INT-044, PRIV-014: store only under intake's revalidated request lock.
+    async fn store(
         &self,
         db: &mut sqlx::PgConnection,
         job: Uuid,
-        url: &str,
-        (min_side, at): (u32, jiff::Timestamp),
-    ) -> Result<askhava_privacy::api::PictureText, askhava_privacy::api::PhotoError> {
-        use askhava_privacy::api::{MediaState, PhotoTaken, PictureText, take_picture_text};
-        let Some(url) = self.url(url) else {
-            let (taken, media) = (PhotoTaken::Refused, MediaState::NothingToDelete);
-            return Ok(PictureText { taken, media });
-        };
+        prepared: askhava_privacy::api::PreparedPicture,
+        at: jiff::Timestamp,
+    ) -> Result<askhava_privacy::api::PhotoTaken, askhava_privacy::api::PhotoError> {
         let keys = (&self.seal, &*self.storage, &self.id_secret);
-        take_picture_text(db, keys, &self.media, (job, &url), (min_side, at)).await
+        askhava_privacy::api::store_prepared_picture(db, keys, job, prepared, at).await
+    }
+
+    /// SEC-018, PRIV-014: normal provider cleanup after the outer commit.
+    async fn delete(&self, job: Uuid, url: &str) -> askhava_privacy::api::MediaState {
+        use askhava_privacy::api::{MediaState, delete_picture_text};
+        let Some(url) = self.url(url) else {
+            return MediaState::NothingToDelete;
+        };
+        delete_picture_text(&self.media, &self.id_secret, (job, &url)).await
     }
 
     /// INT-044, SEC-018: deletes the media at Twilio, keyed on its URL.
