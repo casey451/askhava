@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T996",
+ "current": "T718",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -107021,13 +107021,13 @@
     "T998",
     "T993"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 1,
    "slug": "intake-order-second-job-steps",
    "type": "build",
    "stage": "5",
-   "attempt_started_at": "2026-12-04T15:39:22Z",
-   "lane": "2",
+   "attempt_started_at": "2026-12-04T19:10:17Z",
+   "lane": "1",
    "decision_ids": [
     6597,
     6598,
@@ -107035,38 +107035,7 @@
     6600,
     6601
    ],
-   "progress": [
-    {
-     "at": "2026-12-04T15:47:35Z",
-     "attempt": 1,
-     "note": "build; done: draft applied, timer handler, 49/49; next: strengthen tests, docs; tests: 49 pass; turns: 45"
-    },
-    {
-     "at": "2026-12-04T15:49:48Z",
-     "attempt": 1,
-     "note": "tests; done: timer handler + L03 test 9/9; next: same-design photo test, docs; tests: 9 pass; turns: 62"
-    },
-    {
-     "at": "2026-12-04T15:56:30Z",
-     "attempt": 1,
-     "note": "tests; done: same-design test, clippy clean; next: regression suites, docs, commit; tests: 10 pass; turns: 80"
-    },
-    {
-     "at": "2026-12-04T16:03:40Z",
-     "attempt": 1,
-     "note": "prehandin; done: committed cda7035a2e, 50/50; next: prehandin, ally; tests: 50 pass; turns: 95"
-    },
-    {
-     "at": "2026-12-04T16:20:52Z",
-     "attempt": 1,
-     "note": "worker returned; done: T718 committed; next: suites then review; tests: worker reports 50 pass; turns: 1"
-    },
-    {
-     "at": "2026-12-04T16:25:55Z",
-     "attempt": 1,
-     "note": "review; done: diff read, targeted test run; next: report; tests: 50 pass 0 fail; turns: 16"
-    }
-   ],
+   "progress": [],
    "reason": null,
    "last_failure": "PLAN GAP: outside ownership: app/intake/src/picture_text.rs, app/intake/src/web_dispatch.rs. picture_text.rs:200 binds a carrier picture to intake.conversation.job_id only (Some(job) => Hold::Take(conversation, job)), so a second job's picture text is stored on the first job; T718 needs it bound to the active job (order_dispatch::regular_place). web_dispatch.rs:160 photo_job reads the old photo_ask/photo_done keys for the first job only. Neither file is in T718's prompt (grep picture_text kit/prompts/T718.md: no match). Reviewer a220df5091fffd4a4 confirmed at head cda7035a2e; everything else reviewed OK, 50 T718 tests pass.\nre-queued after plan fix D-6605: D-6605 merged (#1807): T718 owns picture_text.rs and web_dispatch.rs for second-job pictures; continue from claude/wip/T718-a1",
    "history": [
@@ -133553,7 +133522,13 @@
    "attempts": 0,
    "slug": "recipient-guard",
    "type": "build",
-   "stage": "5"
+   "stage": "5",
+   "plan_gap": {
+    "at": "2026-12-04T19:10:17Z",
+    "problems": [
+     "T895: dependency T894 is DONE but its owned file tests/integration/tests/job_request_resolution.rs is not on main"
+    ]
+   }
   },
   {
    "id": "T892",
@@ -145185,7 +145160,7 @@
    "input_tokens": 109,
    "output_tokens": 17256
   },
-  "source": "session_reading 2026-12-04T18:23:44Z (week)",
+  "source": "session_reading 2026-12-04T18:57:57Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -154918,8 +154893,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T718": {
-    "estimated_bytes": 443624,
-    "estimated_tokens": 1263396,
+    "estimated_bytes": 497031,
+    "estimated_tokens": 1406615,
     "usage_counting": "message_id",
     "output_tokens": 51515,
     "input_tokens": 199,
@@ -154950,7 +154925,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T19:10:04Z",
+ "updated_at": "2026-12-04T19:10:37Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -155048,16 +155023,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "a42ab46994073733039427d73dfbe4bce9aecc09",
+ "runner_sha": "e58b35be59fb729af87971ef8e6604d64967cc8e",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "0460bed91375fc00a0a7fa2b712f2006a07bba6a",
-   "ok": true,
-   "at": "2026-12-04T06:54:19Z",
-   "why": "start routine (background, plan half of 75094e8899d449b20b847c6ad2ce5b720c543d49)",
-   "seconds": 332
-  },
   {
    "sha": "0460bed91375fc00a0a7fa2b712f2006a07bba6a",
    "ok": true,
@@ -155197,24 +155165,32 @@
    "at": "2026-12-04T18:35:16Z",
    "why": "start routine (background)",
    "seconds": 1262
+  },
+  {
+   "sha": "a42ab46994073733039427d73dfbe4bce9aecc09",
+   "ok": true,
+   "at": "2026-12-04T19:10:17Z",
+   "why": "start routine (ancestry reuse of e58b35be59fb, 2026-12-04T18:35:16Z)",
+   "reused": "2026-12-04T18:35:16Z",
+   "base": "e58b35be59fb729af87971ef8e6604d64967cc8e"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T996 estimated 1.4M tokens (calibrated); week has 178.0M left (no five-hour budget, D-3056) (session_reading 2026-12-04T18:23:44Z (week)); claimed",
-  "at": "2026-12-04T18:35:16Z",
+  "last": "T718 estimated 1.4M tokens (calibrated); week has 174.6M left (no five-hour budget, D-3056) after 1.4M still running in another lane (session_reading 2026-12-04T18:57:57Z (week)); claimed",
+  "at": "2026-12-04T19:10:17Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 16000000,
+    "used": 19448311,
     "budget": 194000000,
-    "left": 178000000,
+    "left": 174551689,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
-  "remaining_estimate": 419396388,
-  "projected_finish": "2026-12-19T21:46:35Z"
+  "remaining_estimate": 416677371,
+  "projected_finish": "2026-12-19T20:00:19Z"
  },
  "main_red_history": [
   {

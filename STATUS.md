@@ -1,19 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-04T19:10:04Z by runner a42ab4699407 (actions).
+Updated 2026-12-04T19:10:37Z by runner e58b35be59fb (actions).
 
-**Building: T996 in progress since 18:35Z; 783 of 929 done; week 9% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T718 in progress since 19:10Z; 783 of 929 done; week 9% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 783 of 929 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T996 claimed 18:35Z, lease until 21:57Z
-- **Week:** 9% used, 178.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:59Z, 10 min before this update
+- **Lane:** lane 1: T718 claimed 19:10Z, lease until 22:10Z; lane 2: T996 claimed 18:35Z, lease until 21:57Z
+- **Week:** 9% used, 174.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 19:10Z, 0 min before this update
 - **Keeper:** last ran 18:59Z, next wake 19:19Z
 
 ## Needs attention
 - BLOCKED T749: stage proof missing (the proof waits for: stage 5's proof is recorded by hand (`python3 -m runner --record-proof 5 --evidence TEXT`) (its twin chaos run runs inside T126, not in nightly-main, and T125's no-Critical-or-High audit is a report))
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
+- PLAN GAP T895 (since 2026-12-04T19:10:17Z, no attempt used; a plan change fixes it): T895: dependency T894 is DONE but its owned file tests/integration/tests/job_request_resolution.rs is not on main
 - Strict plan check red: 20 problem(s) on tasks still to run (+402 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
@@ -78,7 +79,7 @@ Updated 2026-12-04T19:10:04Z by runner a42ab4699407 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-04T18:23:44Z (week)): week: 16.0M used, 178.0M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-19T21:46:35Z.
+- Pacing (session_reading 2026-12-04T18:57:57Z (week)): week: 19.4M used, 174.6M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-19T20:00:19Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -93,7 +94,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T718 (lease until 2026-12-04T22:10:17Z)
 - lane 2: T996 (lease until 2026-12-04T21:57:59Z)
 
 ## Last usage reading
