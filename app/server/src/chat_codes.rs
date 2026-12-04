@@ -407,13 +407,16 @@ async fn check_token(
     let mut request = request;
     if request.method() == Method::POST {
         let ip = security_event_client(&request);
-        if photos && request.uri().path() == REQUEST_PHOTOS {
-            return check_photo_token(pool, jar, request, next, ip).await;
-        }
+        let photo = photos && request.uri().path() == REQUEST_PHOTOS;
+        let limit = if photo { PHOTO_FORM_LIMIT } else { FORM_LIMIT };
         let (parts, body) = request.into_parts();
-        let Ok(bytes) = to_bytes(body, FORM_LIMIT).await else {
+        let Ok(bytes) = to_bytes(body, limit).await else {
             return StatusCode::PAYLOAD_TOO_LARGE.into_response();
         };
+        if photo {
+            let request = Request::from_parts(parts, Body::from(bytes));
+            return check_photo_token(pool, jar, request, next, ip).await;
+        }
         if !csrf_matches(&jar, &posted_csrf(bytes.clone()).await) {
             return refuse(&pool, ip, &parts.headers).await;
         }
@@ -428,7 +431,8 @@ async fn check_token(
 /// SEC-042, PRIV-025: route-specific cap; ordinary chat POSTs still use FORM_LIMIT.
 const PHOTO_FORM_LIMIT: usize = MAX_PHOTO_BYTES + FORM_LIMIT;
 
-/// SEC-042: parse only the bounded multipart body, then check the same cookie token.
+/// SEC-042: parse the multipart body [`check_token`] already read under `PHOTO_FORM_LIMIT`, then
+/// check the same cookie token.
 async fn check_photo_token(
     pool: PgPool,
     jar: CookieJar,
@@ -437,15 +441,7 @@ async fn check_photo_token(
     ip: IpAddr,
 ) -> Response {
     let (parts, body) = request.into_parts();
-    let Ok(bytes) = to_bytes(body, PHOTO_FORM_LIMIT).await else {
-        return StatusCode::PAYLOAD_TOO_LARGE.into_response();
-    };
-    let mut request = Request::from_parts(parts.clone(), Body::from(bytes));
-    DefaultBodyLimit::max(PHOTO_FORM_LIMIT).apply(&mut request);
-    let Ok(fields) = Multipart::from_request(request, &()).await else {
-        return StatusCode::BAD_REQUEST.into_response();
-    };
-    let Ok((mut text, file)) = photo_fields(fields).await else {
+    let Ok((mut text, file)) = photo_fields(Request::from_parts(parts.clone(), body)).await else {
         return StatusCode::BAD_REQUEST.into_response();
     };
     if !csrf_matches(&jar, &text.remove("csrf").unwrap_or_default()) {
@@ -459,10 +455,15 @@ async fn check_photo_token(
     with_token(jar, request, next).await
 }
 
-/// SEC-010: no unknown or duplicate field, no truncated multipart body, no unbounded text field.
+/// SEC-010: `request`'s multipart fields: no unknown or duplicate field, no truncated multipart
+/// body, no unbounded text field.
 async fn photo_fields(
-    mut parts: Multipart,
+    mut request: Request,
 ) -> Result<(std::collections::BTreeMap<String, String>, Option<Vec<u8>>), StatusCode> {
+    DefaultBodyLimit::max(PHOTO_FORM_LIMIT).apply(&mut request);
+    let mut parts = Multipart::from_request(request, &())
+        .await
+        .map_err(|_| StatusCode::BAD_REQUEST)?;
     let mut text = std::collections::BTreeMap::new();
     let mut file = None;
     while let Some(field) = parts
