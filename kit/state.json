@@ -107022,8 +107022,8 @@
     "T998",
     "T993"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 1,
+   "status": "QUEUED",
+   "attempts": 2,
    "slug": "intake-order-second-job-steps",
    "type": "build",
    "stage": "5",
@@ -107069,7 +107069,7 @@
     }
    ],
    "reason": null,
-   "last_failure": "PLAN GAP: outside ownership: app/intake/src/picture_text.rs, app/intake/src/web_dispatch.rs. picture_text.rs:200 binds a carrier picture to intake.conversation.job_id only (Some(job) => Hold::Take(conversation, job)), so a second job's picture text is stored on the first job; T718 needs it bound to the active job (order_dispatch::regular_place). web_dispatch.rs:160 photo_job reads the old photo_ask/photo_done keys for the first job only. Neither file is in T718's prompt (grep picture_text kit/prompts/T718.md: no match). Reviewer a220df5091fffd4a4 confirmed at head cda7035a2e; everything else reviewed OK, 50 T718 tests pass.\nre-queued after plan fix D-6605: D-6605 merged (#1807): T718 owns picture_text.rs and web_dispatch.rs for second-job pictures; continue from claude/wip/T718-a1",
+   "last_failure": "runner smoke red on b551af35769d (bash scripts/smoke.sh, D-3530):\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.22s\n\n     Running tests/architecture_migrations.rs (/home/runner/work/askhava/askhava/target/smoke/debug/deps/architecture_migrations-eb8b61c62253fa9c)\n\nrunning 7 tests\ntest td_sec_10_clean_plant_passes ... ok\ntest td_sec_10_missing_migrations_folder_fails ... ok\ntest td_sec_10_cross_schema_calls_are_exactly_the_listed_ones ... ok\ntest td_sec_35_core_default_revoke_exception_is_narrow ... ok\ntest td_sec_36_dynamic_sql_is_a_finding_unless_allow_listed ... ok\ntest td_sec_10_planted_violations_fail ... ok\ntest td_sec_10_migrations_and_sql_obey_the_rules ... FAILED\n\nfailures:\n\n---- td_sec_10_migrations_and_sql_obey_the_rules stdout ----\n\nthread 'td_sec_10_migrations_and_sql_obey_the_rules' (352009) panicked at tests/integration/tests/architecture_migrations.rs:791:5:\nassertion `left == right` failed\n  left: [\"app/intake/src/order_dispatch.rs: SQL outside the query macros: `query_scalar`\", \"app/intake/src/photos.rs: SQL outside the query macros: `query_scalar`\"]\n right: []\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    td_sec_10_migrations_and_sql_obey_the_rules\n\ntest result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.92s\n\nerror: test failed, to rerun pass `-p askhava-integration --test architecture_migrations`",
    "history": [
     {
      "attempt": 1,
@@ -107093,6 +107093,30 @@
        "turns": 20
       }
      }
+    },
+    {
+     "attempt": 2,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 140,
+     "head_sha": "b551af35769d4cb99a3e00c74addfa7f3c5e7ce4",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-04T19:10:17Z",
+     "ended_at": "2026-12-04T20:51:42Z",
+     "result": "QUEUED",
+     "usage": {
+      "worker": {
+       "tokens": 4576927,
+       "turns": 79
+      },
+      "reviewer": {
+       "tokens": 2111258,
+       "turns": 43
+      }
+     },
+     "continued_from": "claude/wip/T718-a1"
     }
    ],
    "requeues": [
@@ -107110,12 +107134,6 @@
      "plan_now": "27bf9ff5f21d20a5b812e99e0e7918e9db5d37c516bee8b5c7566d4e24d38284"
     }
    ],
-   "wip_claim": {
-    "attempt": 2,
-    "remote_sha": "",
-    "continued_sha": "cda7035a2efa2a1bfda49135064897ea699b3682",
-    "continued_from": "claude/wip/T718-a1"
-   },
    "wip_used": true
   },
   {
@@ -145300,12 +145318,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T895",
-   "at": "2026-12-04T20:20:00Z",
-   "output_tokens": 11944,
-   "cache_creation_input_tokens": 68148,
-   "input_tokens": 77,
-   "cache_read_input_tokens": 1453084
+   "task": "T718",
+   "at": "2026-12-04T20:51:42Z",
+   "input_tokens": 240,
+   "cache_creation_input_tokens": 258674,
+   "cache_read_input_tokens": 6383059,
+   "output_tokens": 46212
   },
   "source": "session_reading 2026-12-04T18:57:57Z (week)",
   "by_task": {
@@ -155043,14 +155061,14 @@
     "estimated_bytes": 497031,
     "estimated_tokens": 1406615,
     "usage_counting": "message_id",
-    "output_tokens": 51515,
-    "input_tokens": 199,
-    "cache_read_input_tokens": 9081556,
-    "cache_creation_input_tokens": 217902,
-    "worker_tokens": 7975615,
-    "worker_turns": 82,
-    "reviewer_tokens": 1375557,
-    "reviewer_turns": 20,
+    "output_tokens": 97727,
+    "input_tokens": 439,
+    "cache_read_input_tokens": 15464615,
+    "cache_creation_input_tokens": 476576,
+    "worker_tokens": 12552542,
+    "worker_turns": 161,
+    "reviewer_tokens": 3486815,
+    "reviewer_turns": 63,
     "last_model": "claude-opus-5-5"
    },
    "T895": {
@@ -155071,11 +155089,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-04T20:20:00Z",
-    "tokens": 225477
+    "tokens": 1168908
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 16234467
+    "tokens": 17177898
    }
   },
   "session_reading": {
@@ -155086,7 +155104,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T20:50:42Z",
+ "updated_at": "2026-12-04T20:51:44Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -155184,8 +155202,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "871957883ec2d083e76307980cb2ea52b1a29acc",
- "starter": "manual",
+ "runner_sha": "b551af35769d4cb99a3e00c74addfa7f3c5e7ce4",
+ "starter": "actions",
  "smoke_runs": [
   {
    "sha": "0460bed91375fc00a0a7fa2b712f2006a07bba6a",
