@@ -486,3 +486,7 @@
 
 - [INT-043 INT-030 INT-006 INT-033 INT-039] (task 858) The authenticated `web_dispatch` runs the shared timing and question walker after coverage; page sinks do not queue homeowner SMS.
 - [INT-004 INT-005 INT-038 INT-044 INT-045 INT-027] (task 858) Page holds prefix the warning; the age stop and session forget are atomic. Page photo/design asks mark only successful replies and do not consume stored photos. `page_turn.<message-id>` markers re-show the open question without storing a reply.
+
+- [INT-044 CON-021 TXT-034] (task 859) Photo replies and carrier media admission require SMS consent for the exact request; carrier drive rechecks its request and job under the homeowner and request locks.
+- [INT-044 TXT-034] (task 859) Page photo asks use separate English and Spanish copy with no carrier or portal link.
+- [INT-044] (task 859) A page upload left off after the one re-ask (or refused, too many pixels) re-shows the branded page photo ask, keyed `photo_ask`; no new copy (D-6545).

@@ -285,7 +285,10 @@ async fn request(pool: &PgPool, inbox: Uuid) {
         "WITH h AS (INSERT INTO intake.homeowner (contact_id, created_at) VALUES ($1, $3) RETURNING id),
          c AS (INSERT INTO intake.conversation (homeowner_id, job_id, language, first_inbox_id,
                consent_template, consent_sent_at, opened_at)
-               SELECT id, $2, 'en', $4, 'consent_en', $3, $3 FROM h RETURNING id)
+               SELECT id, $2, 'en', $4, 'consent_en', $3, $3 FROM h RETURNING id, homeowner_id),
+         consent AS (INSERT INTO intake.consent_record (homeowner_id, conversation_id, channel,
+               inbox_id, consent_version, consented_at)
+               SELECT homeowner_id, id, 'sms', $4, 'consent_en', $3 FROM c)
          INSERT INTO intake.intake_answer (conversation_id, question_id, choice, answered_at)
          SELECT id, 'photo_pending', $5, $3 FROM c",
     )
