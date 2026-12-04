@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-04T13:38:13Z by runner 70e30f0ed52a (actions).
+Updated 2026-12-04T13:44:44Z by runner 70e30f0ed52a (actions).
 
 **Idle since 13:26Z; 779 of 927 done; week 6% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,11 +8,12 @@ Updated 2026-12-04T13:38:13Z by runner 70e30f0ed52a (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 13:26Z (no task in progress)
 - **Week:** 6% used, 181.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 13:38Z, 0 min before this update
+- **Last run:** 13:38Z, 6 min before this update
 - **Keeper:** last ran 13:30Z, next wake 13:50Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
+- PLAN GAP T999 (since 2026-12-04T13:37:15Z, no attempt used; a plan change fixes it): T999: prompt kit/prompts/T999.md is missing; run scripts/gen_prompts.py; T999: branch claude/task/T999-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet
 - Strict plan check red: 27 problem(s) on tasks still to run (+402 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours

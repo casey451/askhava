@@ -144351,7 +144351,14 @@
    "attempts": 0,
    "slug": "job-link-fixtures",
    "type": "harness",
-   "stage": "5"
+   "stage": "5",
+   "plan_gap": {
+    "at": "2026-12-04T13:37:15Z",
+    "problems": [
+     "T999: prompt kit/prompts/T999.md is missing; run scripts/gen_prompts.py",
+     "T999: branch claude/task/T999-plan-health is named by its requirements, tests or reads, but neither it nor a dependency owns it and it does not exist yet"
+    ]
+   }
   }
  ],
  "owner_waits": [],
@@ -154109,7 +154116,7 @@
    }
   }
  },
- "updated_at": "2026-12-04T13:38:13Z",
+ "updated_at": "2026-12-04T13:44:44Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
