@@ -1,17 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-04T06:03:00Z by runner df7aaab60a01 (actions).
+Updated 2026-12-04T06:03:38Z by runner df7aaab60a01 (actions).
 
 **Building: T859 in progress since 05:25Z; 775 of 926 done; week 3% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 775 of 926 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T859 claimed 05:25Z, lease until 08:42Z; lane 3: T899 claimed 04:45Z, lease until 09:01Z
+- **Lane:** lane 2: T859 claimed 05:25Z, lease until 08:42Z
 - **Week:** 3% used, 186.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:02Z, 0 min before this update
+- **Last run:** 06:02Z, 1 min before this update
 - **Keeper:** last ran 05:39Z, next wake 08:20Z
 
 ## Needs attention
+- BLOCKED T899: review_missing on df7aaab60a01 (D-3728): not proven reviewed or worker-made
+(b) df7aaab60a01 T899: D-6539 records TD-INT-20's outbox-id check and where the one-row count lives (review): no --worker-agent transcript holds Git's `[claude/task/T899-age-stop-purge-sender <abbrev>]` line for it
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
 - Strict plan check red: 21 problem(s) on tasks still to run (+392 on DONE tasks); first: T704: stored context_pct 33% but it measures 38%; regenerate
@@ -19,7 +21,8 @@ Updated 2026-12-04T06:03:00Z by runner df7aaab60a01 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T899 | intake: an age stop holds even when the request already clos | QUEUED | 2 | 65 min | 04:33Z | review_missing on 4905a37c120b (D-3728): not proven reviewed or worker-made / (b) 7f6c989b27a1 T899: D-6540 describes TD |
+| T899 | intake: an age stop holds even when the request already clos | BLOCKED | 3 | 76 min | 06:02Z | review_missing on 4905a37c120b (D-3728): not proven reviewed or worker-made / (b) 7f6c989b27a1 T899: D-6540 describes TD |
+| T899 | intake: an age stop holds even when the request already clos | QUEUED | 2 | 65 min | 04:33Z |  |
 | T859 | intake and site: photo upload on the chat page for a web req | BLOCKED | 1 | 88 min | 04:26Z | Budget stop during the smoke-red fix round. Head 56da7ffe83 on claude/task/T859-web-photo-upload. Reviewer approved 320f |
 | T899 | intake: an age stop holds even when the request already clos | BLOCKED | 1 | 7 min | 03:05Z |  |
 | T858 | intake: the web request answers the remaining question steps | done | 1 | 91 min | 02:12Z |  |
@@ -85,7 +88,6 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - nothing
 - lane 2: T859 (lease until 2026-12-04T08:42:41Z)
-- lane 3: T899 (lease until 2026-12-04T09:01:32Z)
 
 ## Last usage reading
-- {"task": "T899", "at": "2026-12-04T04:33:07Z", "input_tokens": 345, "output_tokens": 77728, "cache_creation_input_tokens": 413398, "cache_read_input_tokens": 12062516}
+- {"task": "T899", "at": "2026-12-04T06:02:28Z", "cache_creation_input_tokens": 408896, "input_tokens": 341, "cache_read_input_tokens": 12659019, "output_tokens": 73526}
