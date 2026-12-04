@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-04T16:23:12Z by runner cda7035a2efa (actions).
+Updated 2026-12-04T16:23:58Z by runner 2f1891eb0367 (manual).
 
 **Building: T749 in progress since 15:50Z; 782 of 929 done; week 7% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-04T16:23:12Z by runner cda7035a2efa (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T749 claimed 15:50Z, lease until 19:06Z; lane 2: T718 claimed 15:39Z, lease until 19:23Z; lane 3: T894 claimed 16:07Z, lease until 19:09Z
 - **Week:** 7% used, 178.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:21Z, 1 min before this update
+- **Last run:** 16:23Z, 0 min before this update
 - **Keeper:** last ran 15:37Z, next wake 15:57Z
 
 ## Needs attention
@@ -33,7 +33,7 @@ E2e failed at step: The journeys (npx playwright test tests/e2e)
   ✘  153 [main] › tests/e2e/site_speed.spec.ts:210:1 › WEB-030: every .route( call of the site router is read, the home page among them; planted unread calls fail (11ms)
 ##[error]  1) [main] › tests/e2e/site_speed.spec.ts:210:1 › WEB-030: every .route( call of the site router is read, the home page among them; planted unread calls fail 
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 23 problem(s) on tasks still to run (+400 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 21 problem(s) on tasks still to run (+402 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -65,31 +65,31 @@ E2e failed at step: The journeys (npx playwright test tests/e2e)
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 437 of 736 (59.4%) · partial 290 · unstarted 9
+**Requirements verified:** 148 of 736 (20.1%) · partial 579 · unstarted 9
 **Tasks merged (throughput only):** 782 of 929
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 29 | 6 | 0 | 35 |
-| ai | 10 | 16 | 3 | 29 |
-| businesses | 37 | 20 | 1 | 58 |
-| calls | 18 | 7 | 0 | 25 |
-| consent | 20 | 15 | 0 | 35 |
-| fees | 21 | 31 | 0 | 52 |
-| intake | 12 | 31 | 1 | 44 |
-| job-cards | 16 | 8 | 0 | 24 |
-| licensing | 25 | 23 | 0 | 48 |
-| lifecycle | 26 | 2 | 0 | 28 |
-| messaging | 25 | 20 | 0 | 45 |
-| ops-recovery | 29 | 24 | 1 | 54 |
-| privacy | 9 | 22 | 0 | 31 |
-| quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 30 | 26 | 0 | 56 |
-| recurring | 10 | 1 | 0 | 11 |
-| security | 23 | 29 | 3 | 55 |
-| terms | 34 | 1 | 0 | 35 |
-| website | 29 | 1 | 0 | 30 |
-| wording | 29 | 3 | 0 | 32 |
+| accessibility | 6 | 29 | 0 | 35 |
+| ai | 0 | 26 | 3 | 29 |
+| businesses | 7 | 50 | 1 | 58 |
+| calls | 1 | 24 | 0 | 25 |
+| consent | 3 | 32 | 0 | 35 |
+| fees | 0 | 52 | 0 | 52 |
+| intake | 1 | 42 | 1 | 44 |
+| job-cards | 2 | 22 | 0 | 24 |
+| licensing | 1 | 47 | 0 | 48 |
+| lifecycle | 0 | 28 | 0 | 28 |
+| messaging | 3 | 42 | 0 | 45 |
+| ops-recovery | 26 | 27 | 1 | 54 |
+| privacy | 3 | 28 | 0 | 31 |
+| quiet-hours | 0 | 9 | 0 | 9 |
+| quotes-pick | 4 | 52 | 0 | 56 |
+| recurring | 3 | 8 | 0 | 11 |
+| security | 4 | 48 | 3 | 55 |
+| terms | 32 | 3 | 0 | 35 |
+| website | 28 | 2 | 0 | 30 |
+| wording | 24 | 8 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
