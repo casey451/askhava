@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-04T12:36:57Z by runner 67750d386fb2 (actions).
+Updated 2026-12-04T12:37:42Z by runner 67750d386fb2 (actions).
 
 **Building: T993 in progress since 12:03Z; 778 of 926 done; week 5% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-04T12:36:57Z by runner 67750d386fb2 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T993 claimed 12:03Z, lease until 15:35Z
 - **Week:** 5% used, 181.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 12:36Z, 0 min before this update
-- **Keeper:** last ran 12:28Z, next wake 15:17Z
+- **Last run:** 12:37Z, 0 min before this update
+- **Keeper:** last ran 12:37Z, next wake 15:37Z
 
 ## Needs attention
 - BLOCKED T894: plan gap reported: PLAN GAP: outside ownership: tests/integration/tests/accepted_quote_email.rs, tests/integration/tests/connect_moves.rs, tests/integration/tests/vault_phone_grant_review.rs, tests/integration/tests/vault_release_races.rs (and probably app/server/tests/*). These fixtures link a job to its request only through a job.% answer (accepted_quote_email.rs:104-112 record_answer job.hvac.p0; connect_moves.rs:163; vault_phone_grant_review.rs:577; vault_release_races.rs:301) and never write intake.request_job. D-6038 forbids resolving by that answer. On the branch accepted_quote_email fails (td_pick_42...,; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T894 --plan-fix D-### --reason "..."` (D-2859)
