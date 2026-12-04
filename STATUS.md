@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-04T07:10:32Z by runner 0460bed91375 (actions).
+Updated 2026-12-04T07:15:08Z by runner 7d72cc6e8b6e (actions).
 
 **Building: T899 in progress since 06:22Z; 776 of 926 done; week 4% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 776 of 926 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T899 claimed 06:22Z, lease until 09:40Z; lane 2: T875 claimed 06:54Z, lease until 10:10Z; lane 3: T996 claimed 07:04Z, lease until 10:07Z
+- **Lane:** lane 1: T899 claimed 06:22Z, lease until 10:15Z; lane 2: T875 claimed 06:54Z, lease until 10:10Z; lane 3: T996 claimed 07:04Z, lease until 10:07Z
 - **Week:** 4% used, 183.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 07:08Z, 1 min before this update
+- **Last run:** 07:11Z, 4 min before this update
 - **Keeper:** last ran 06:21Z, next wake 06:41Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T723 (since 2026-11-24T00:30:33Z, no attempt used; a plan change fixes it): T723: measures 48% of the context window, over its 45% limit
-- Strict plan check red: 26 problem(s) on tasks still to run (+395 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 21 problem(s) on tasks still to run (+392 on DONE tasks); first: T704: stored context_pct 33% but it measures 38%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -33,7 +33,6 @@ Updated 2026-12-04T07:10:32Z by runner 0460bed91375 (actions).
 | T897 | runner (harness): rule (b) proves a worker's quiet commit fr | done | 1 | 74 min | 07:45Z |  |
 | T896 | payments: the payment timer re-checks its due time, the paus | done | 1 | 67 min | 07:38Z |  |
 | T924 | intake, privacy and core: CR-VAULT phone-in-address, release | done | 5 | 49 min | 07:19Z | Reviewer after the findings round (head d71765991e4223d24b055c7f97183e4f756eb347) still found: phone_shaped (app/privacy |
-| T966 | Sentinel Rust router panic, log/Sentry and AI transport proo | QUEUED | 1 | 41 min | 07:14Z |  |
 
 ### Plan and harness merges on main
 - 18:32Z Harness: re-point the stale sole-word CANCEL mutant after T873 (D-6523) (#1758)
@@ -84,7 +83,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T899 (lease until 2026-12-04T09:40:14Z)
+- T899 (lease until 2026-12-04T10:15:08Z)
 - lane 2: T875 (lease until 2026-12-04T10:10:32Z)
 - lane 3: T996 (lease until 2026-12-04T10:07:58Z)
 
