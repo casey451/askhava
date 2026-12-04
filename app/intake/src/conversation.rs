@@ -6,9 +6,8 @@
 //! rules are in [`crate::rules`]; this file is the database side. [`begin_job`] is the one
 //! job-opening path: the first job of a request, and the second job after an ALSO reply (INT-032;
 //! the two-trade detection and the reply are T042's). [`stop_if_under_18`] sends the one INT-038
-//! reply and closes the request, also one already closed, and cancels her jobs sender-wide; the
-//! under-13 purge of every request of hers is `age_purge`'s (D-6047); when the consent guard
-//! refuses that reply, the close, the job cancels and an under-13 purge still commit (D-5982). The name-and-address answer goes to the
+//! reply and closes the request, even one already closed, and cancels her jobs sender-wide
+//! (D-6047; a refused reply still commits, D-5982). The name-and-address answer goes to the
 //! vault and nowhere else
 //! (INT-027, D-146): nothing in this file touches an AI. A new job's no-reply wait and each
 //! reply's restart of it are `handlers`' (INT-019).
@@ -276,18 +275,14 @@ pub async fn record_answer(
     Ok(Recorded::Stored(choice.to_owned()))
 }
 
-/// The INT-038 reply, if the sender stated an age under 18 or said they are in school, and the
-/// request closed (no card ever goes). The stop holds whoever closed the request first (D-6047 B):
-/// an already-closed request still gets the stop, the reply and `Some`, and her other open request
-/// closes too. Under 13, every request of hers and its data are deleted, except the consent and
-/// opt-out record, and the sender's vault contact (`msg.contact`) is cleared by
-/// `privacy::api::purge_contact` (the sealed phone kept for the consent and opt-out records), in
-/// this same transaction (PRIV-007, D-4051, D-4142, `age_purge`). At both tiers the request's own
-/// jobs are cancelled and, on her other requests, every non-final job except Payment pending and
-/// Connected ones (D-6062). The reply goes once per inbound: its outbox subject is
-/// `[conversation, inbox]`, so a repeat writes no second row. The caller screens for an emergency
-/// first (INT-002), so its 911 text is already queued before this one. `msg.contact` must be the
-/// request's homeowner, else [`IntakeError::UnknownRequest`].
+/// The INT-038 reply, if the sender stated an age under 18 or said they are in school; the stop
+/// holds whoever closed the request first (D-6047 B): closed or not, it closes her open requests,
+/// cancels the request's own jobs and, on her other requests, every non-final job but Payment
+/// pending and Connected (D-6062), replies once per inbound (subject `[conversation, inbox]`) and
+/// answers `Some`. Under 13, every request of hers and its data are deleted except the consent and
+/// opt-out record, and `purge_contact` clears her vault contact (phone kept), in this transaction
+/// (PRIV-007, D-4142, `age_purge`). `msg.contact` must be the request's homeowner. The caller
+/// screens for an emergency first (INT-002), so its 911 text is already queued before this one.
 ///
 /// D-5982 (child safety): the text is `None` only when the consent guard refused it with
 /// [`IntakeError::NoConsent`] (mapped by `text_unless_refused`); the close, the job cancels, the
