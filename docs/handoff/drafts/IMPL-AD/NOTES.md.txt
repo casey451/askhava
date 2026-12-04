@@ -1,0 +1,27 @@
+# IMPL-AD — T999 and T894 fixture draft
+
+## T894 — integration
+- `accepted_quote_email.rs`: `her_request` calls `link_job` after recording the job answer.
+- `connect_moves.rs`: `her_request` calls `link_job` after recording the job answer.
+- `vault_phone_grant_review.rs`: `name_job` calls `link_job` after recording the job answer.
+- `vault_release_races.rs`: `name_job` calls `link_job` after recording the job answer.
+- Each helper mirrors both `set_first_job` writes, including the exact `opened_at` lookup and conflict target.
+
+## T999 — server
+- `clock_composition.rs`: `her_request` opens the job at the supplied clock time; `quoted_job` and `picked` use its ID.
+- `safe_mode_release.rs`: `her_request` and `picked` open before facts/cards/quote.
+- `safe_mode_release_once.rs`: `her_request` and `picked` open before facts/cards/quote.
+- `address_rerelease.rs`: `her_request`, `her_zip`, `emergency_job`, `picked`, `ended_request`; preserve ZIP after quoting or cancellation and historical `final_at`.
+- `confirm_route.rs`: `her_request`, `quoted`, `picked`; retain contact and use opened job ID.
+- `name_address_answer.rs`: `her_request` optionally calls `emergency_job` before ZIP; no-job coverage path unchanged; callers use returned job.
+- `release_contact_choice.rs`: `her_request`, `her_zip`, `quoted_job`, `picked`; keep ZIP after quote and preserve contact-choice setup.
+- `release_recovery.rs`: `her_request`, `quoted_job`, `quoted_job_of`, `picked` and two direct test setups; second job uses distinct `hvac` rather than `plumbing` trade.
+- `safe_mode_address_in.rs`: `her_request`, `her_zip`, `emergency_job`, `emergency_pick`; retain emergency flag and ZIP after quoting.
+
+## Cannot hold / verification risks
+- No assertion identified as necessarily impossible; this is an uncompiled draft, not proof that all hold.
+- `begin_job` creates as Homeowner and schedules no-reply tasks. All jobs still leave Intake (or cancel); check task and audit counts before declaring green.
+- First reruns: `clock_composition` advanced-clock release tests; `address_rerelease` historical purge and address-in counts; `name_address_answer` address-in count; `release_recovery` two-job and line-retry cases; safe-mode task-count tests.
+- Other server task checks generally filter by task kind/subject; no filters/assertions changed. Check the quote-notification counts in integration tests too.
+- Static checks: 13 owned files only; assertion macro text and SQLx test names preserved; no added SQL under app/; no production changes; `git diff --check` and reverse apply check passed.
+- Full Cargo workspace, rustfmt and PostgreSQL unavailable here. Overseer must run fmt, clippy, all 13 test targets, architecture_migrations, then merge T894 on top of T999 locally and rerun. Split ownership by path when applying.
