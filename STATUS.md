@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-04T18:59:05Z by runner c689622aa517 (actions).
+Updated 2026-12-04T19:10:04Z by runner a42ab4699407 (actions).
 
-**Building: T996 in progress since 18:35Z; 782 of 929 done; week 9% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T996 in progress since 18:35Z; 783 of 929 done; week 9% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 782 of 929 build tasks (owner gates not counted)
+- **Tasks done:** 783 of 929 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T996 claimed 18:35Z, lease until 21:57Z
 - **Week:** 9% used, 178.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:58Z, 0 min before this update
+- **Last run:** 18:59Z, 10 min before this update
 - **Keeper:** last ran 18:59Z, next wake 19:19Z
 
 ## Needs attention
@@ -19,7 +19,7 @@ Updated 2026-12-04T18:59:05Z by runner c689622aa517 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T894 | intake: job texts and quote updates find a job's request onl | MERGE_PENDING | 2 | 2 h 1 min | 18:09Z | PLAN GAP: outside ownership: tests/integration/tests/accepted_quote_email.rs, tests/integration/tests/connect_moves.rs,  |
+| T894 | intake: job texts and quote updates find a job's request onl | done | 2 | 2 h 1 min | 18:09Z | PLAN GAP: outside ownership: tests/integration/tests/accepted_quote_email.rs, tests/integration/tests/connect_moves.rs,  |
 | T749 | messaging: the unused `business_pick_waiting` text template  | proof_missing | 3 | 51 min | 16:41Z | runner smoke red on 4a9ce9b82ef5 (bash scripts/smoke.sh, D-3530): / running 13 tests / test td_pick_36_the_code_page_doe |
 | T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | BLOCKED | 1 | 47 min | 16:27Z | PLAN GAP: outside ownership: app/intake/src/picture_text.rs, app/intake/src/web_dispatch.rs. picture_text.rs:200 binds a |
 | T996 | server and site: the guarded step-9 photo upload route on th | check_failed | 3 | 82 min | 15:22Z | PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs / tests/security/tests/auth_matrix.rs:~649 (td_sec_01)  |
@@ -50,7 +50,7 @@ Updated 2026-12-04T18:59:05Z by runner c689622aa517 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 443 of 736 (60.2%) · partial 284 · unstarted 9
-**Tasks merged (throughput only):** 782 of 929
+**Tasks merged (throughput only):** 783 of 929
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -86,7 +86,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 425 of 464 done
+- stage 5: 426 of 464 done
 - stage 6: 0 of 113 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
