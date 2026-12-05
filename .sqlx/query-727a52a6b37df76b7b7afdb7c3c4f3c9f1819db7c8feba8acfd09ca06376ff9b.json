@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO intake.page_notice (job, kind, count, held_until, email_on_file, created_at) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (job, kind) DO NOTHING",
+  "query": "INSERT INTO intake.page_notice (job, kind, count, held_until, mail_on_file, created_at) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (job, kind) DO NOTHING",
   "describe": {
     "columns": [],
     "parameters": {
@@ -15,5 +15,5 @@
     },
     "nullable": []
   },
-  "hash": "27c8fe9d2e3d90a20653f9dd1a7a82b3b5b5c8cba4e06d5fdc178ed5a2b45a4f"
+  "hash": "727a52a6b37df76b7b7afdb7c3c4f3c9f1819db7c8feba8acfd09ca06376ff9b"
 }

@@ -513,7 +513,7 @@ type Notice = (
 );
 /// Fetch the durable notice rows created by migration 0221.
 async fn notices(db: &mut PgConnection, p: Page) -> Vec<Notice> {
-    sqlx::query_as("SELECT count::bigint,email_on_file,held_until,shown_at FROM intake.page_notice WHERE job=$1 ORDER BY kind")
+    sqlx::query_as("SELECT count::bigint,mail_on_file,held_until,shown_at FROM intake.page_notice WHERE job=$1 ORDER BY kind")
         .bind(p.job).fetch_all(db).await.expect("notices")
 }
 /// Get one approved web job before cards-out; test may change update channel before the worker.

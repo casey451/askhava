@@ -6,7 +6,7 @@ CREATE TABLE intake.page_notice (
   kind text NOT NULL CHECK (kind = 'cards_out_web'),
   count bigint NOT NULL CHECK (count > 0),
   held_until timestamptz,
-  email_on_file boolean NOT NULL,
+  mail_on_file boolean NOT NULL,
   created_at timestamptz NOT NULL,
   shown_at timestamptz CHECK (shown_at IS NULL OR shown_at >= created_at),
   PRIMARY KEY (job, kind)

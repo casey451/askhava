@@ -758,7 +758,7 @@ async fn append_notices(
     page_reply(tx, (id, session), (CARDS_OUT_WEB_TEMPLATE, String::new())).await?;
     for job in models::request_jobs(tx, id).await? {
         let row = sqlx::query!(
-            "SELECT count, held_until, email_on_file FROM intake.page_notice \
+            "SELECT count, held_until, mail_on_file FROM intake.page_notice \
              WHERE job = $1 AND kind = 'cards_out_web' AND shown_at IS NULL FOR UPDATE",
             job
         )
@@ -779,7 +779,7 @@ async fn append_notices(
         let snapshot = (
             count,
             row.held_until.map(|t| t.to_jiff()),
-            row.email_on_file,
+            row.mail_on_file,
         );
         let body = page_notice_body(
             tx,

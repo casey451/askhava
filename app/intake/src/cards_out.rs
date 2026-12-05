@@ -648,7 +648,7 @@ async fn save_page_notice(
             .is_some_and(|s| !s.bounced);
     let held = (!stored.facts.emergency).then(|| held_until(now)).flatten();
     sqlx::query!(
-        "INSERT INTO intake.page_notice (job, kind, count, held_until, email_on_file, created_at) \
+        "INSERT INTO intake.page_notice (job, kind, count, held_until, mail_on_file, created_at) \
          VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (job, kind) DO NOTHING",
         stored.job,
         CARDS_OUT_WEB_TEMPLATE,

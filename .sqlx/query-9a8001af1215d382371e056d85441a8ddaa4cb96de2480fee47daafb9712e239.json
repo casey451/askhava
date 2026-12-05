@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT count, held_until, email_on_file FROM intake.page_notice WHERE job = $1 AND kind = 'cards_out_web' AND shown_at IS NULL FOR UPDATE",
+  "query": "SELECT count, held_until, mail_on_file FROM intake.page_notice WHERE job = $1 AND kind = 'cards_out_web' AND shown_at IS NULL FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -27,12 +27,12 @@
       },
       {
         "ordinal": 2,
-        "name": "email_on_file",
+        "name": "mail_on_file",
         "type_info": "Bool",
         "origin": {
           "Table": {
             "table": "intake.page_notice",
-            "name": "email_on_file"
+            "name": "mail_on_file"
           }
         }
       }
@@ -48,5 +48,5 @@
       false
     ]
   },
-  "hash": "4b13c1d43df3c613d61734b3bbc550fa2069013127e313cc97f138283c6a7afb"
+  "hash": "9a8001af1215d382371e056d85441a8ddaa4cb96de2480fee47daafb9712e239"
 }
