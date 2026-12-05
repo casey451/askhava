@@ -24,9 +24,7 @@ use std::sync::Arc;
 
 use askama::Template;
 use askhava_core::api::Environment;
-use askhava_intake::api::rules::{
-    SAFETY_TEMPLATE, Settings as IntakeSettings, UNDER_18_TEMPLATE, language_from_code,
-};
+use askhava_intake::api::rules::{SAFETY_TEMPLATE, Settings as IntakeSettings, language_from_code};
 use askhava_intake::api::{
     ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, PagePhoto, PagePhotoAction,
     PagePhotoPost, PageReply, WebTurn, chat_contact, chat_message, chat_opt_out, start_chat,
@@ -672,7 +670,10 @@ impl<C: ChatKeys> Chat<C> {
         };
         if let ChatAnswer::Shown(template, body) = answer {
             if let Some(keys) = &self.keys
-                && matches!(template, SAFETY_TEMPLATE | UNDER_18_TEMPLATE)
+                && matches!(
+                    template,
+                    SAFETY_TEMPLATE | askhava_intake::api::rules::UNDER_18_TEMPLATE
+                )
                 && chat_contact(db, &key).await?.is_some()
             {
                 return self
