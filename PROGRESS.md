@@ -14490,3 +14490,4 @@
 - 2026-12-05T03:15:09Z runner df0b4c7be212 (actions): {"T860": "IN_PROGRESS -> QUEUED"}
 - 2026-12-05T03:17:10Z runner df0b4c7be212 (actions): {}
 - 2026-12-05T03:18:01Z runner e6f236b7b35e (actions): {}
+- 2026-12-05T03:25:48Z runner 496856792b68 (actions): {"T860": "QUEUED -> IN_PROGRESS"}; T860 estimated 1.7M tokens (calibrated); week has 172.0M left (no five-hour budget, D-3056) (session_reading 2026-12-05T03:17:09Z (week)); claimed
