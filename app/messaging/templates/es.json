@@ -750,5 +750,65 @@
     "draft": true,
     "segments": 3,
     "text": "{brand_short}: El trabajo {job} queda en espera. Ahora tiene hasta {time} para confirmar. No le enviamos un texto al propietario sobre esto."
+  },
+  "web_updates_ask": {
+    "audience": "homeowner",
+    "draft": true,
+    "segments": 4,
+    "text": "{brand_short}: ¿Cómo quiere recibir avisos sobre sus cotizaciones? 1. Correo electrónico 2. Mensaje de texto 3. Ambos. O escriba SKIP. De todos modos, puede ver sus cotizaciones en su página de cotizaciones."
+  },
+  "web_updates_email_ask": {
+    "audience": "homeowner",
+    "draft": true,
+    "segments": 2,
+    "text": "{brand_short}: ¿Qué correo electrónico quiere usar? Nunca lo compartimos con los negocios."
+  },
+  "web_updates_email_bad": {
+    "audience": "homeowner",
+    "draft": true,
+    "segments": 2,
+    "text": "{brand_short}: Parece que esa dirección de correo electrónico no es válida. ¿Qué correo electrónico quiere usar?"
+  },
+  "web_updates_email_dropped": {
+    "audience": "homeowner",
+    "draft": true,
+    "segments": 2,
+    "text": "{brand_short}: Ese correo electrónico todavía no parece válido, así que no se guardó nada."
+  },
+  "web_updates_saved": {
+    "audience": "homeowner",
+    "draft": true,
+    "segments": 2,
+    "text": "{brand_short}: Sus avisos sobre cotizaciones llegarán por correo electrónico. Esto se aplica a todas sus solicitudes de {brand}."
+  },
+  "web_updates_text_how": {
+    "audience": "homeowner",
+    "draft": true,
+    "segments": 6,
+    "text": "{brand_short}: Para recibir textos, envíe un mensaje de texto al {number} desde su teléfono. Al enviar ese texto a {brand}, acepta recibir textos automatizados sobre su solicitud. Frecuencia variable. Pueden aplicar cargos de msj y datos. Responda AYUDA para ayuda, PARAR para salir. Términos: {domain}/sms-terms Privacidad: {domain}/privacy"
+  },
+  "web_updates_text_unavailable": {
+    "audience": "homeowner",
+    "draft": true,
+    "segments": 3,
+    "text": "{brand_short}: Los mensajes de texto aún no están disponibles. Podemos enviarle avisos por correo electrónico: escriba 1 para correo electrónico o SKIP para seguir."
+  },
+  "web_updates_texts_not_yet": {
+    "audience": "homeowner",
+    "draft": true,
+    "segments": 1,
+    "text": "{brand_short}: Los mensajes de texto aún no están disponibles."
+  },
+  "web_updates_email_now": {
+    "audience": "homeowner",
+    "draft": true,
+    "segments": 2,
+    "text": "{brand_short}: Ya recibe sus avisos por correo electrónico. Puede cambiarlo en su página de cotizaciones."
+  },
+  "web_updates_skip": {
+    "audience": "homeowner",
+    "draft": true,
+    "segments": 2,
+    "text": "{brand_short}: Su solicitud sigue adelante. Puede consultar sus cotizaciones en su página de cotizaciones."
   }
 }

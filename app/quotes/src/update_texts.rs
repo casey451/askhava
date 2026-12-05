@@ -115,7 +115,7 @@ pub const UPDATE_TEXTS: [(&str, Shape); 27] = [
 /// intake; `job_unsure` is INT-040's, cold-read under WORD-028), the card review texts
 /// (INT-041), and the command replies that are not updates (CLOSE, LIST-which, the other
 /// `text_pick_*` replies, the missed-call note). A template is in this list or in [`UPDATE_TEXTS`], never both (`src/tests/update_texts.rs`).
-pub const NOT_UPDATE_TEXTS: [&str; 52] = [
+pub const NOT_UPDATE_TEXTS: [&str; 62] = [
     "consent",
     "consent_safety_call",
     "who_is_this",
@@ -169,6 +169,16 @@ pub const NOT_UPDATE_TEXTS: [&str; 52] = [
     "card_link",
     "card_edit",
     "business_signup_reply",
+    "web_updates_ask",
+    "web_updates_email_ask",
+    "web_updates_email_bad",
+    "web_updates_email_dropped",
+    "web_updates_saved",
+    "web_updates_text_how",
+    "web_updates_text_unavailable",
+    "web_updates_texts_not_yet",
+    "web_updates_email_now",
+    "web_updates_skip",
 ];
 
 /// One way a text breaks TXT-040.
