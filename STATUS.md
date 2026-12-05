@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-05T02:11:40Z by runner 310dda830927 (actions).
+Updated 2026-12-05T02:16:01Z by runner 310dda830927 (actions).
 
 **Building: T860 in progress since 01:21Z; 788 of 930 done; week 11% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 788 of 930 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T860 claimed 01:21Z, lease until 05:11Z
+- **Lane:** lane 1: T860 claimed 01:21Z, lease until 05:16Z
 - **Week:** 11% used, 172.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:10Z, 1 min before this update
+- **Last run:** 02:12Z, 3 min before this update
 - **Keeper:** last ran 01:24Z, next wake 04:24Z
 
 ## Needs attention
@@ -47,7 +47,6 @@ Updated 2026-12-05T02:11:40Z by runner 310dda830927 (actions).
 | T899 | intake: an age stop holds even when the request already clos | QUEUED | 2 | 65 min | 04:33Z |  |
 | T859 | intake and site: photo upload on the chat page for a web req | BLOCKED | 1 | 88 min | 04:26Z |  |
 | T899 | intake: an age stop holds even when the request already clos | BLOCKED | 1 | 7 min | 03:05Z |  |
-| T858 | intake: the web request answers the remaining question steps | done | 1 | 91 min | 02:12Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -98,7 +97,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T860 (lease until 2026-12-05T05:11:40Z)
+- T860 (lease until 2026-12-05T05:16:01Z)
 
 ## Last usage reading
 - {"task": "T718", "at": "2026-12-05T00:34:55Z", "cache_read_input_tokens": 3216188, "cache_creation_input_tokens": 144517, "input_tokens": 113, "output_tokens": 20361}
