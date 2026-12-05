@@ -27343,7 +27343,8 @@
     "T908",
     "T909",
     "T921",
-    "T972"
+    "T972",
+    "T539"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -27741,7 +27742,8 @@
     "T988",
     "T989",
     "T991",
-    "T992"
+    "T992",
+    "T546"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -32885,7 +32887,8 @@
     "T747",
     "T922",
     "T926",
-    "T977"
+    "T977",
+    "T546"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -32995,7 +32998,8 @@
     "T988",
     "T989",
     "T991",
-    "T992"
+    "T992",
+    "T546"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -33056,7 +33060,8 @@
     "T988",
     "T989",
     "T991",
-    "T992"
+    "T992",
+    "T546"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -33117,7 +33122,8 @@
     "T988",
     "T989",
     "T991",
-    "T992"
+    "T992",
+    "T546"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -104272,7 +104278,8 @@
     "T899",
     "T906",
     "T922",
-    "T923"
+    "T923",
+    "T546"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -119383,7 +119390,8 @@
     "T878",
     "T824",
     "T990",
-    "T997"
+    "T997",
+    "T545"
    ],
    "status": "QUEUED",
    "attempts": 1,
@@ -122885,7 +122893,8 @@
     "T858",
     "T922",
     "T924",
-    "T999"
+    "T999",
+    "T545"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -136287,7 +136296,8 @@
     "T652",
     "T924",
     "T823",
-    "T875"
+    "T875",
+    "T545"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -144869,7 +144879,9 @@
     "T938",
     "T954",
     "T966",
-    "T993"
+    "T993",
+    "T539",
+    "T546"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -146735,6 +146747,76 @@
     "runner/state.py",
     "tests/test_runner_logic.py"
    ]
+  },
+  {
+   "id": "T545",
+   "deps": [
+    "T100",
+    "T594",
+    "T656",
+    "T181",
+    "T075",
+    "T646",
+    "T103",
+    "T645",
+    "T649",
+    "T057",
+    "T489",
+    "T517",
+    "T609",
+    "T595",
+    "T593",
+    "T343",
+    "T644",
+    "T763",
+    "T745",
+    "T676",
+    "T671",
+    "T725",
+    "T831",
+    "T856",
+    "T857",
+    "T858",
+    "T859",
+    "T860",
+    "T864",
+    "T865",
+    "T840",
+    "T866",
+    "T824",
+    "T990",
+    "T997",
+    "T878",
+    "T872"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "web-chat-intake-cutover",
+   "type": "harness",
+   "stage": "5"
+  },
+  {
+   "id": "T546",
+   "deps": [
+    "T545"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "remove-receive-chat",
+   "type": "build",
+   "stage": "5"
+  },
+  {
+   "id": "T539",
+   "deps": [
+    "T801",
+    "T996"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "mount-request-photos",
+   "type": "harness",
+   "stage": "5"
   }
  ],
  "owner_waits": [],
@@ -156640,7 +156722,7 @@
    }
   }
  },
- "updated_at": "2026-12-05T18:26:50Z",
+ "updated_at": "2026-12-05T18:27:15Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -156738,7 +156820,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "c5d8daccb7043839f738a6ea1b83e90454b21337",
+ "runner_sha": "35b753bcab37c2a5563420a7b514e8a412c0c17f",
  "starter": "actions",
  "smoke_runs": [
   {
