@@ -146012,7 +146012,13 @@
     6681,
     6682
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-05T23:46:21Z",
+     "attempt": 2,
+     "note": "prehandin; done: VALUES fix committed, owned tests green; next: prehandin, ally; tests: 66+16+3 pass; turns: 8"
+    }
+   ],
    "reason": null,
    "last_failure": "PLAN GAP: outside ownership: app/messaging/src/tests/template_registry.rs\nThe fixed VALUES list at template_registry.rs:10 lacks job_type, town and fee, which the new templates pick_notice_email and pick_notice_email_free need. Test tests::template_registry::every_kind_has_both_languages_and_begins_ask_hava fails with MissingValue { id: \"pick_notice_email\", name: \"job_type\" }. The file is owned by T026, T386 and T421, not T994. A reviewer confirmed it (GAP-CONFIRMED). Smallest plan change: let T994 add (\"job_type\",\"Plumbing\"), (\"town\",\"Lake Havasu City\"), (\"fee\",\"75\") to VALUES, nothing else.\nre-queued after plan fix D-6683: Plan gap fixed (D-6683): T994 owns template_registry.rs VALUES for three fake values; continue from claude/wip/T994-a1",
    "history": [
@@ -157438,7 +157444,7 @@
    }
   }
  },
- "updated_at": "2026-12-05T23:45:25Z",
+ "updated_at": "2026-12-05T23:46:22Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -157536,7 +157542,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "bdec02ad41ff075406757df30efd754e92c0596b",
+ "runner_sha": "a9c8d8de9324cb2c1aea83fbc2f5f89fb66df884",
  "starter": "actions",
  "smoke_runs": [
   {
