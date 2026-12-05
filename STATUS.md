@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-05T22:52:14Z by runner 92553de6d683 (actions).
+Updated 2026-12-05T23:14:11Z by runner 3f7233e3ea7f (actions).
 
 **Building: T876 in progress since 22:30Z; 796 of 933 done; week 16% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-05T22:52:14Z by runner 92553de6d683 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T876 claimed 22:30Z, lease until 01:52Z
 - **Week:** 16% used, 162.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:51Z, 0 min before this update
+- **Last run:** 23:12Z, 2 min before this update
 - **Keeper:** last ran 22:11Z, next wake 22:31Z
 
 ## Needs attention
@@ -17,7 +17,7 @@ The fixed VALUES list at template_registry.rs:10 lacks job_type, town and fee, w
 - BLOCKED T545: over budget: Worker hit budget stop with 3 local commits (8f81d3dc5c, 96d1d8b79d, 69888c4ec4). Open PLAN GAPs: (1) tests/integration/tests/guarded_enqueue.rs:374 the_chat_exemption_keeps_the_old_chat_texts expects open_verified to queue the consent text; owned by T535 (D-6594); smallest change: T545 co-owns that one test (expect zero homeowner outbox rows and one web_chat record). (2) app/server/tests/web_chat_after_code.rs:394 and :450: td_int_43_the_chat_answer_lands_on_her_vault_contact and td_ai_30_a_stated_name_is_removed_from_a_later_turn fail because page dispatch no longer saves a later free-text m; split the task or fix the plan, then run `python3 -m runner --requeue T545 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T994 (since 2026-12-05T21:44:11Z, no attempt used; a plan change fixes it): outside ownership: app/messaging/src/tests/template_registry.rs
-- Strict plan check red: 20 problem(s) on tasks still to run (+405 on DONE tasks); first: T222: stored context_pct 9% but it measures 13%; regenerate
+- Strict plan check red: 19 problem(s) on tasks still to run (+405 on DONE tasks); first: T222: stored context_pct 9% but it measures 13%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
