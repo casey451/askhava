@@ -99,6 +99,8 @@ def with_task(state: State, task_id: str, **fields: Any) -> State:
 def sync_graph(state: State, graph: list[Task]) -> State:
     """Add graph tasks (kit/tasks.json) that the state does not hold yet, as QUEUED, and copy a
     changed `deps` list onto every entry not yet DONE or SKIPPED (D-1126).
+    Copy a changed `type` onto those same unfinished entries (D-6607); a finished entry keeps
+    the type it ran with, and a retyped cleanup no longer waits for its former stage proof.
 
     A task's `stage` is copied too (also onto entries that lack it), because eligibility gates
     each stage on the previous stage's exit test (docs/governance.md section 6, D-486); a changed
@@ -120,6 +122,8 @@ def sync_graph(state: State, graph: list[Task]) -> State:
             out = with_task(out, task["id"], stage=task["stage"])
         if found.get("status") not in SATISFIED and list(found.get("deps", [])) != list(task["deps"]):
             out = with_task(out, task["id"], deps=list(task["deps"]))
+        if found.get("status") not in SATISFIED and found.get("type") != task.get("type"):
+            out = with_task(out, task["id"], type=task.get("type"))
     return out
 
 
