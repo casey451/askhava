@@ -1,20 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-05T02:16:01Z by runner 310dda830927 (actions).
+Updated 2026-12-05T02:20:15Z by runner 251f3de0dd77 (actions).
 
-**Building: T860 in progress since 01:21Z; 788 of 930 done; week 11% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T860 in progress since 01:21Z; 789 of 930 done; week 11% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 788 of 930 build tasks (owner gates not counted)
+- **Tasks done:** 789 of 930 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T860 claimed 01:21Z, lease until 05:16Z
 - **Week:** 11% used, 172.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:12Z, 3 min before this update
+- **Last run:** 02:16Z, 3 min before this update
 - **Keeper:** last ran 01:24Z, next wake 04:24Z
 
 ## Needs attention
-- BLOCKED T749: stage proof missing (the proof waits for: stage 5's proof is recorded by hand (`python3 -m runner --record-proof 5 --evidence TEXT`) (its twin chaos run runs inside T126, not in nightly-main, and T125's no-Critical-or-High audit is a report))
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 22 problem(s) on tasks still to run (+401 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 19 problem(s) on tasks still to run (+403 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -54,7 +53,7 @@ Updated 2026-12-05T02:16:01Z by runner 310dda830927 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 443 of 736 (60.2%) · partial 284 · unstarted 9
-**Tasks merged (throughput only):** 788 of 930
+**Tasks merged (throughput only):** 789 of 930
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -90,7 +89,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 431 of 465 done
+- stage 5: 432 of 465 done
 - stage 6: 0 of 113 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done

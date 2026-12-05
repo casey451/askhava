@@ -26282,7 +26282,7 @@
    "status": "QUEUED",
    "attempts": 1,
    "slug": "e2e-j4-outage",
-   "type": "build",
+   "type": "harness",
    "stage": "5",
    "attempt_started_at": "2026-11-24T01:59:33Z",
    "lane": "4",
@@ -26354,7 +26354,7 @@
    "status": "QUEUED",
    "attempts": 0,
    "slug": "privacy-sentinel",
-   "type": "build",
+   "type": "harness",
    "stage": "5"
   },
   {
@@ -112333,10 +112333,10 @@
     "T386",
     "T995"
    ],
-   "status": "BLOCKED",
+   "status": "DONE",
    "attempts": 2,
    "slug": "retire-business-pick-waiting",
-   "type": "cleanup",
+   "type": "build",
    "stage": "5",
    "attempt_started_at": "2026-12-04T15:50:29Z",
    "decision_ids": [
@@ -112567,7 +112567,7 @@
    "update_waiting_since": null,
    "update_push_failures": null,
    "merge_turn_since": "2026-12-04T17:03:52Z",
-   "reason": "stage proof missing",
+   "reason": null,
    "merged_sha": "a82ab4e6134f273fdd78c8e780de227f100feca0",
    "merged_at": "2026-12-04T17:32:42Z",
    "files": [
@@ -117709,7 +117709,7 @@
    "status": "QUEUED",
    "attempts": 0,
    "slug": "dispute-without-due-date",
-   "type": "build",
+   "type": "harness",
    "stage": "6"
   },
   {
@@ -128383,7 +128383,7 @@
    "status": "IN_PROGRESS",
    "attempts": 0,
    "slug": "web-card-on-page",
-   "type": "build",
+   "type": "harness",
    "stage": "5",
    "attempt_started_at": "2026-12-05T01:21:49Z",
    "decision_ids": [
@@ -128934,7 +128934,7 @@
    "status": "QUEUED",
    "attempts": 0,
    "slug": "pick-code-by-email",
-   "type": "build",
+   "type": "harness",
    "stage": "5"
   },
   {
@@ -144718,7 +144718,7 @@
    "status": "QUEUED",
    "attempts": 0,
    "slug": "pick-email-confirm-link",
-   "type": "build",
+   "type": "harness",
    "stage": "5"
   },
   {
@@ -155820,7 +155820,7 @@
    }
   }
  },
- "updated_at": "2026-12-05T02:16:01Z",
+ "updated_at": "2026-12-05T02:20:15Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -155918,7 +155918,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "310dda830927b72470fa5e21c9f97325f41a0dd5",
+ "runner_sha": "251f3de0dd77f4a223b6c5a0d60a89a49020dca6",
  "starter": "actions",
  "smoke_runs": [
   {
