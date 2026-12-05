@@ -1,0 +1,27 @@
+# T906 refreshed draft — IMPL-AV
+
+Status: rebased draft; patch application verified on the attached base files, not compiled or runtime-tested on the new base.
+
+## Changes
+- `app/intake/src/conversation.rs`: recheck request row under the homeowner lock in `begin_job`; retain the base's sender-wide close, authorization, purge and commit machinery. Recheck job eligibility on each read, preserve the base's SEC-031 paid-status-code comparison, and use one initial attempt plus `JobStatus::ALL.len()` retries. One final read precedes the deduplicated High alert. Queue masked-line closure only after an applied cancel.
+- `app/intake/src/replies.rs`: carrier-only lock/recheck before dispatch; closed request handling follows D-6521. Preserve the base's age-statement check-in exclusion and T823's `take_and_reask` logic verbatim. Chat, HELP and opt-out are excluded from the added carrier lock.
+- `app/intake/src/api.rs`: export alert kind, retaining all current exports.
+- `app/ops/src/alerts.rs`: add alert kind to `PUSH_AT_ONCE`.
+- `tests/integration/tests/age_stop_races.rs`: retained the W2b 873-line, 20-test version byte-for-byte, rather than reverting to the separate 441-line original draft (14 tests). W2b contains the previously exercised peer transaction/barrier setup corrections and D-6521 regression cases. This is a deliberate interpretation of the instruction to retain tests: no W2b assertions edited or removed; no existing repository tests edited. If the separate original draft was intended as the literal source, confirm this choice before applying. No new API call mismatches were identifiable from the supplied interfaces alone.
+
+## SQL and ownership
+- New SQLx `query!`/`query_as!` macros: none. No new raw SQL or cross-schema SQL in app code. Reused `models::lock_homeowner`, `models::lock_conversation`, `jobs::current`, `move_to`, `queue_line_close`, `ops::raise_alert_once`, existing screen, consent, check-in and stop helpers.
+- `models.rs`, `lib.rs`, CLAUDE.md, NOTES.md and docs untouched, as requested for this draft.
+
+## Plan gaps and uncertainties
+- No new demonstrated PLAN GAP requiring an out-of-scope file change. Known lock-order inversion (D-6062 H), not fixed per T906: `app/intake/src/conversation.rs:141-145` takes homeowner then request; `app/intake/src/web_chat.rs:336,353-361` is documented by the task as taking the reverse order. Added carrier path follows homeowner-then-request order at `app/intake/src/replies.rs:297-301`. The full web-chat implementation was not supplied to independently verify those documented line references.
+- Full workspace, migrations, models, jobs/ops API implementations and Rust toolchain are not present. Confirm API types (`Guarded::Applied`, `IntakeError::Alert`, `Then`, `raise_alert_once`, status ALL) at integration, and exercise lock waits, late status races, replay/alert deduplication and closed-request consent/safety/check-in cases. Earlier W2b success is evidence on its earlier base only.
+- Rustfmt was not available here. Earlier W2b report explicitly lists rustfmt differences. Run `cargo fmt` before checking; no formatting pass is claimed.
+
+## Verification actually performed
+- Created patch against exact attached app-file bytes using a temporary git baseline.
+- `git diff --cached --check`: passed.
+- `git apply --check T906.patch.txt` and `git apply T906.patch.txt` in a separate copy of the supplied app base: passed.
+- Compared resulting integration test bytes to W2b test hunk: identical.
+- Inspected added app lines: no new SQLx query calls. No unrelated documentation hunks.
+- Not run: compilation, rustfmt, Clippy, SQLx prepare, PostgreSQL integration tests, smoke/prehandin/Ally, two independent Opus review rounds. Run `cargo test -p askhava-integration --test age_stop_races` and existing conversation, purge, routing, intake and ops tests on the actual stacked repository before hand-in. This is not a green or production-ready hand-in.
