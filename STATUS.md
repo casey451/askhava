@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-05T11:14:11Z by runner 5169e5186494 (actions).
+Updated 2026-12-05T11:16:21Z by runner 5169e5186494 (actions).
 
 **Building: T866 in progress since 09:24Z; 791 of 930 done; week 12% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-05T11:14:11Z by runner 5169e5186494 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T866 claimed 09:24Z, lease until 14:00Z
 - **Week:** 12% used, 168.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:07Z, 6 min before this update
+- **Last run:** 11:14Z, 1 min before this update
 - **Keeper:** last ran 10:22Z, next wake 13:06Z
 
 ## Needs attention
@@ -42,7 +42,6 @@ Updated 2026-12-05T11:14:11Z by runner 5169e5186494 (actions).
 | T894 | intake: job texts and quote updates find a job's request onl | BLOCKED | 1 | 32 min | 12:24Z |  |
 | T723 | intake: a job type still unsure after "Which fits best?" get | done | 1 | 113 min | 12:10Z |  |
 | T996 | server and site: the guarded step-9 photo upload route on th | BLOCKED | 2 | 5 min | 11:38Z |  |
-| T899 | intake: an age stop holds even when the request already clos | done | 5 | 60 min | 11:14Z | review_missing on 4905a37c120b (D-3728): not proven reviewed or worker-made / (b) 7f6c989b27a1 T899: D-6540 describes TD |
 
 ### Plan and harness merges on main
 - none
