@@ -2665,6 +2665,57 @@ impl askhava_messaging::api::SendChecks for NoticeChecks {
             .ok()
             .flatten()
     }
+
+    async fn pick_email(
+        &self,
+        conn: &mut sqlx::PgConnection,
+        ask: askhava_messaging::api::PickEmailAsk,
+    ) -> Option<askhava_messaging::api::PickEmail> {
+        pick_email(conn, ask).await
+    }
+}
+
+/// PICK-037, PICK-021, BIZ-043, SEC-025, D-6494: the pick email for `ask.mailbox`. The mailbox is
+/// bound to its member only through `businesses::api::notice_mailboxes` (a backup gets its
+/// member's link; an unmatched mailbox gets none); the Confirm link is minted by
+/// `portals::api::mint_action_link` for that pick, business and member, from the send to the
+/// "Accept by" end; the fee is the stored `payments::api::pick_fee` (0 when not charged), the town
+/// and job type the sent card's. Any failed read or refused mint is `None`: no email, nothing
+/// logged.
+async fn pick_email(
+    conn: &mut sqlx::PgConnection,
+    ask: askhava_messaging::api::PickEmailAsk,
+) -> Option<askhava_messaging::api::PickEmail> {
+    use askhava_businesses::api::{NoticePurpose, notice_mailboxes};
+    use askhava_portals::api::{ActionKind, ActionTarget, mint_action_link};
+    let fee = askhava_payments::api::pick_fee(conn, ask.pick)
+        .await
+        .ok()??;
+    if fee.business.0 != ask.business {
+        return None;
+    }
+    let people = notice_mailboxes(conn, ask.business, NoticePurpose::PicksAndRelease).await;
+    let member = people
+        .ok()?
+        .into_iter()
+        .find(|p| p.mailbox == ask.mailbox)?
+        .member;
+    let card = askhava_quotes::api::sent_card(conn, fee.job).await.ok()??;
+    let category = askhava_catalog::api::category(conn, &card.facts.category);
+    let job_type = category.await.ok()??.name;
+    let target = ActionTarget {
+        kind: ActionKind::Confirm,
+        object: ask.pick,
+        member,
+        business: ask.business,
+    };
+    let link = mint_action_link(conn, target, None, (ask.now, ask.ends)).await;
+    Some(askhava_messaging::api::PickEmail {
+        link: link.ok()?,
+        job_type,
+        town: card.card.town().to_owned(),
+        fee_cents: if fee.charged { fee.cents } else { 0 },
+    })
 }
 
 /// The business-notice and receipt senders over the footer's postal line (SEC-028, D-1826 (1)).

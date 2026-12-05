@@ -41,6 +41,7 @@ The layer-3 crate that sends and receives messages (`docs/architecture.md` secti
 - QH-006, QH-001, D-6192: no row is claimed before its `not_before` on any path, an exemption is re-read at each row's send and a zone fault holds, never expires: `tests/integration/tests/text_send_path_review.rs` (`tr_10_*`, `tr_11_*`, `tr_12_*`).
 - `suppress_indexed` lists only by the digests given, in the caller's transaction: `app/server/tests/web_chat_stops.rs`. More: `(never 34)` in NOTES.md.
 - Only `UPDATE_TEMPLATES` rows are emailed as updates, only to the update address: `tests/integration/tests/update_email_sends.rs` (T730). More: `(never 35)` in NOTES.md.
+- PICK-037, BIZ-043, D-6494: a pick email goes only with the recipient's own Confirm link from `SendChecks::pick_email` (none: no email) and never logs it: `tests/integration/tests/business_notices.rs` (`t994_*`).
 
 ## Detail
 Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/messaging/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/messaging/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
