@@ -7,10 +7,8 @@
 use crate::emergency::{Check, check};
 use crate::handlers::{PageReply, page_reply};
 use crate::models::{self, IntakeError};
-use crate::order_dispatch::{first_for_page, page_steps};
-use crate::photos::{
-    self, PHOTO_ANSWERED, PHOTO_ASK_TEMPLATE, PHOTO_ASKED, PHOTO_DONE, PHOTO_REASKED, PHOTO_SHOWN,
-};
+use crate::order_dispatch::{first_for_page, page_steps, photo_job_of};
+use crate::photos::{self, PHOTO_ANSWERED, PHOTO_ASK_TEMPLATE, PHOTO_REASKED, PHOTO_SHOWN};
 use crate::rules::{AgeStop, Inbound, SAFETY_TEMPLATE, Settings, age_stop, wanted_language};
 use crate::service::{Asked, Screened, TextIn, request_language, screen_for_page};
 use crate::web_chat::{ChatError, ChatIn};
@@ -157,21 +155,18 @@ async fn lock_verified_page(
     Ok(ids)
 }
 
-/// INT-044: the first job used by order_dispatch::questions, only while step 9 is open.
+/// INT-044, D-6605: the request's active job (`order_dispatch::photo_job_of`: the first job, or
+/// the second once the first job's path is done), only while that job's step 9 is open.
 async fn photo_job(db: &mut PgConnection, request: Uuid) -> Result<Option<Uuid>, IntakeError> {
-    let job = models::conversation(db, request)
+    let first = models::conversation(db, request)
         .await?
         .and_then(|c| c.job_id);
-    let Some(job) = job else {
+    let Some(first) = first else {
         return Ok(None);
     };
+    let job = photo_job_of(db, request, first).await?;
     let card = format!("card.{}", job.simple());
-    if models::latest_answer(db, request, PHOTO_ASKED)
-        .await?
-        .is_none()
-        || models::latest_answer(db, request, PHOTO_DONE)
-            .await?
-            .is_some()
+    if !photos::photo_step_open(db, request, job).await?
         || models::latest_answer(db, request, &card).await?.is_some()
     {
         return Ok(None);
