@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-05T22:11:29Z by runner 69888c4ec4ee (actions).
+Updated 2026-12-05T22:11:47Z by runner 2e4765cb760a (actions).
 
 **Idle since 22:08Z; 795 of 933 done; week 16% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-05T22:11:29Z by runner 69888c4ec4ee (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 22:08Z (no task in progress)
 - **Week:** 16% used, 161.5M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:10Z, 0 min before this update
-- **Keeper:** last ran 21:47Z, next wake 22:07Z
+- **Last run:** 22:11Z, 0 min before this update
+- **Keeper:** last ran 22:11Z, next wake 22:31Z
 
 ## Needs attention
 - BLOCKED T994: plan gap reported: PLAN GAP: outside ownership: app/messaging/src/tests/template_registry.rs
