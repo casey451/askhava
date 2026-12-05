@@ -126,7 +126,8 @@ use crate::refusal_inputs::move_states;
 use crate::replies::quote_link;
 use crate::routing::{
     NOT_COVERED_KIND, Outcome, Request, Routing, SPLIT_TEMPLATE, apply, apply_for_page,
-    is_split_reply, route, tell_coverage, tell_coverage_for_page, trade_is_open,
+    is_split_reply, route, tell_coverage, tell_coverage_for_page, tell_linked_coverage,
+    trade_is_open,
 };
 use crate::routing_confidence::after_fit;
 use crate::rules::{
@@ -319,6 +320,7 @@ trait Seam {
         tx: &mut PgConnection,
         t: (&Request<'_>, Coverage, Uuid),
         r: &Routing<'_>,
+        linked: bool,
     ) -> Result<Option<Self::Out>, IntakeError>;
     async fn apply(
         &self,
@@ -367,8 +369,13 @@ impl Seam for TextSink<'_> {
         tx: &mut PgConnection,
         t: (&Request<'_>, Coverage, Uuid),
         r: &Routing<'_>,
+        linked: bool,
     ) -> Result<Option<Queued>, IntakeError> {
-        tell_coverage(tx, self.0, t, r).await
+        if linked {
+            tell_linked_coverage(tx, self.0, t, r).await
+        } else {
+            tell_coverage(tx, self.0, t, r).await
+        }
     }
     async fn apply(
         &self,
@@ -428,6 +435,7 @@ impl Seam for PageSink {
         tx: &mut PgConnection,
         t: (&Request<'_>, Coverage, Uuid),
         r: &Routing<'_>,
+        _linked: bool,
     ) -> Result<Option<PageReply>, IntakeError> {
         tell_coverage_for_page(tx, self.0, t, r).await
     }
@@ -1676,15 +1684,58 @@ async fn trade_check<S: Seam>(
             Fit::Go(pairs) => pairs,
         }
     };
+    finish_trade_check(
+        tx,
+        sink,
+        request,
+        (place, reached),
+        (trade, job, words, pairs),
+        settings,
+    )
+    .await
+}
+
+/// Preserve first-job coverage and the SPLIT offer before checking linked jobs.
+async fn finish_trade_check<S: Seam>(
+    tx: &mut PgConnection,
+    sink: &S,
+    request: (&TextIn<'_>, Uuid),
+    (place, reached): (&Place, (&str, Option<&str>)),
+    (trade, job, words, pairs): (String, Uuid, String, Vec<Pair>),
+    settings: Settings,
+) -> Result<Vec<S::Out>, IntakeError> {
+    let (msg, conversation) = request;
     let told = (trade.as_str(), job, (words.as_str(), &pairs[..]));
     let mut texts = tell(tx, sink, request, told, (reached, settings, true)).await?;
     let other = place.trades.iter().find(|t| **t != trade);
     if let Some(other) = other.filter(|_| texts.iter().any(|q| q.template() == SPLIT_TEMPLATE)) {
-        models::insert_plain(tx, conversation, (SPLIT_OFFER, other), at).await?;
+        models::insert_plain(tx, conversation, (SPLIT_OFFER, other), msg.received_at).await?;
+    }
+    if coverage_paused(&texts)
+        || !models::conversation_state(tx, conversation)
+            .await?
+            .is_some_and(|(_, open)| open)
+    {
+        return Ok(texts);
     }
     let also = (job, words.as_str());
-    texts.extend(tell_also(tx, sink, request, (place, also), (reached, settings)).await?);
+    let (next, checked) = tell_also(tx, sink, request, (place, also), (reached, settings)).await?;
+    let paused = coverage_paused(&next);
+    texts.extend(next);
+    if !paused {
+        texts.extend(tell_remaining(tx, sink, request, (job, checked), (reached, settings)).await?);
+    }
     Ok(texts)
+}
+
+/// D-6550: a clarification or job offer takes precedence over further coverage.
+fn coverage_paused<T: Templated>(texts: &[T]) -> bool {
+    texts.iter().any(|q| {
+        matches!(
+            q.template(),
+            JOB_UNSURE | TWO_JOBS_TEMPLATE | SPLIT_TEMPLATE
+        )
+    })
 }
 
 /// INT-032, INT-017, D-4441: after the first job's coverage line, the coverage line of the second
@@ -1696,9 +1747,9 @@ async fn tell_also<S: Seam>(
     request: (&TextIn<'_>, Uuid),
     (place, (first, words)): (&Place, (Uuid, &str)),
     (reached, settings): ((&str, Option<&str>), Settings),
-) -> Result<Vec<S::Out>, IntakeError> {
+) -> Result<(Vec<S::Out>, Option<Uuid>), IntakeError> {
     let Some(second) = place.trades.get(1).filter(|t| place.job_trades.contains(t)) else {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), None));
     };
     let conversation = request.1;
     if models::latest_answer(tx, conversation, TRADE_CHECK)
@@ -1709,15 +1760,107 @@ async fn tell_also<S: Seam>(
             .is_some()
         || waits(tx, conversation, second).await?
     {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), None));
     }
-    let jobs = models::request_jobs(tx, conversation).await?;
-    let Some(job) = jobs.into_iter().find(|j| *j != first) else {
-        return Ok(Vec::new());
+    for job in models::request_jobs(tx, conversation).await? {
+        if job == first || !needs_coverage(tx, conversation, job).await? {
+            continue;
+        }
+        let link = crate::picture_text::job_trade(tx, (conversation, job)).await?;
+        if link.is_some_and(|trade| trade == *second) {
+            let kept = kept_words(tx, job).await?;
+            let words = if kept.is_empty() { words } else { &kept };
+            let pairs = rebuilt(second, &stored_pairs(tx, conversation, second).await?).job_types;
+            let told = (second.as_str(), job, (words, &pairs[..]));
+            let texts = tell(tx, sink, request, told, (reached, settings, false)).await?;
+            return Ok((texts, Some(job)));
+        }
+    }
+    Ok((Vec::new(), None))
+}
+
+/// INT-017, INT-032: a distinct durable coverage marker for a linked job.
+fn coverage_marker(job: Uuid) -> String {
+    format!("trade_check.{}", job.simple())
+}
+
+/// INT-017: final jobs or jobs already told coverage must not receive another line.
+async fn needs_coverage(
+    tx: &mut PgConnection,
+    conversation: Uuid,
+    job: Uuid,
+) -> Result<bool, IntakeError> {
+    if models::latest_answer(tx, conversation, &coverage_marker(job))
+        .await?
+        .is_some()
+    {
+        return Ok(false);
+    }
+    Ok(!current(tx, job)
+        .await
+        .map_err(|_| IntakeError::Job)?
+        .status
+        .is_final())
+}
+
+/// INT-017, INT-032: after the existing ALSO line, check any other pre-ZIP job once.
+async fn tell_remaining<S: Seam>(
+    tx: &mut PgConnection,
+    sink: &S,
+    request: (&TextIn<'_>, Uuid),
+    (first, checked): (Uuid, Option<Uuid>),
+    (reached, settings): ((&str, Option<&str>), Settings),
+) -> Result<Vec<S::Out>, IntakeError> {
+    let conversation = request.1;
+    let mut texts = Vec::new();
+    for job in models::request_jobs(tx, conversation).await? {
+        if !models::conversation_state(tx, conversation)
+            .await?
+            .is_some_and(|(_, open)| open)
+        {
+            break;
+        }
+        if job == first || Some(job) == checked || !needs_coverage(tx, conversation, job).await? {
+            continue;
+        }
+        let Some(trade) = crate::picture_text::job_trade(tx, (conversation, job)).await? else {
+            continue;
+        };
+        if waits(tx, conversation, &trade).await? {
+            continue;
+        }
+        let words = kept_words(tx, job).await?;
+        let pairs = linked_pairs(tx, conversation, &trade, &words).await?;
+        let told = (trade.as_str(), job, (words.as_str(), &pairs[..]));
+        let next = tell(tx, sink, request, told, (reached, settings, false)).await?;
+        let paused = coverage_paused(&next);
+        texts.extend(next);
+        if paused {
+            break;
+        }
+    }
+    Ok(texts)
+}
+
+/// CARD-001, LIC-043: use the linked job's own description and its own trade's stored
+/// candidates, not a different job's description or candidate labels.
+async fn linked_pairs(
+    tx: &mut PgConnection,
+    conversation: Uuid,
+    trade: &str,
+    words: &str,
+) -> Result<Vec<Pair>, IntakeError> {
+    let reading = keyword_reading(words);
+    let read = Reading {
+        trade,
+        job_type: None,
     };
-    let pairs = rebuilt(second, &stored_pairs(tx, conversation, second).await?).job_types;
-    let told = (second.as_str(), job, (words, &pairs[..]));
-    tell(tx, sink, request, told, (reached, settings, false)).await
+    if !words.is_empty() {
+        return Ok(candidates(trade, [read, read], &reading).job_types);
+    }
+    let pairs = stored_pairs(tx, conversation, trade).await?;
+    let own: Vec<_> = pairs.into_iter().filter(|(t, _)| t == trade).collect();
+    Ok(rebuilt(trade, &own).job_types)
 }
 
 /// INT-032, D-1020, D-4441: SPLIT or ALSO before the step's answer, as the module comment says;
@@ -2447,10 +2590,13 @@ async fn tell_routed<S: Seam>(
         models::insert_plain(tx, conversation, (TRADE_CHECK, "told"), at).await?;
     }
     let split = matches!(coverage, Coverage::Split);
-    let told = sink.coverage(tx, (req, coverage, job), routing).await?;
+    let told = sink
+        .coverage(tx, (req, coverage, job), routing, !first)
+        .await?;
     if told.is_some() && !split {
         let marker = format!("coverage_done.{trade}");
         models::insert_plain(tx, conversation, (&marker, "told"), at).await?;
+        models::insert_plain(tx, conversation, (&coverage_marker(job), "told"), at).await?;
     }
     Ok(told.into_iter().collect())
 }
