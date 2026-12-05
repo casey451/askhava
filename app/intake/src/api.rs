@@ -192,6 +192,9 @@ pub use crate::web_dispatch::{
     reshow_page_card, web_dispatch, web_dispatch_rendered, web_dispatch_with_secret,
     web_photo_turn,
 };
+pub use crate::web_update_store::{
+    WebUpdateMark, has_web_update_mark, mark_web_update, store_web_update_address,
+};
 pub use crate::zip_step::{
     ZIP_AGAIN_TEMPLATE, ZIP_QUESTION_TEMPLATE, ZipPlace, ZipStep, answer_zip, answer_zip_for_page,
     ask_zip, ask_zip_for_page, place_zip, read_zip, zip_body,
