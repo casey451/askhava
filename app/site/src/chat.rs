@@ -235,6 +235,7 @@ const OPEN: Notice = (
     "Thanks, we've got your request. We just sent you a text.",
     false,
 );
+/// A verified turn's page replies show in the chat with no notice (D-6673).
 const FAILED: Notice = ("Something went wrong on our side. Please try again.", true);
 
 /// One line of the chat so far: ours or hers.
