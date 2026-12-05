@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-05T23:30:44Z by runner 92553de6d683 (actions).
+Updated 2026-12-05T23:31:29Z by runner 92553de6d683 (actions).
 
 **Building: T545 in progress since 23:28Z; 796 of 933 done; week 16% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 796 of 933 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T545 claimed 23:28Z, lease until 02:28Z; lane 2: T876 claimed 22:30Z, lease until 02:18Z
+- **Lane:** lane 1: T545 claimed 23:28Z, lease until 02:28Z
 - **Week:** 16% used, 161.2M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:29Z, 0 min before this update
+- **Last run:** 23:29Z, 1 min before this update
 - **Keeper:** last ran 23:18Z, next wake 01:55Z
 
 ## Needs attention
@@ -18,6 +18,7 @@ Updated 2026-12-05T23:30:44Z by runner 92553de6d683 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T876 | intake and messaging: a web-only homeowner with an email get | MERGE_PENDING | 1 | 59 min | 23:30Z |  |
 | T545 | intake (harness): the chat-run web request runs on web dispa | BLOCKED | 1 | 47 min | 22:08Z | Worker hit budget stop with 3 local commits (8f81d3dc5c, 96d1d8b79d, 69888c4ec4). Open PLAN GAPs: (1) tests/integration/ |
 | T994 | messaging and server: every pick-notice email carries the re | BLOCKED | 1 | 21 min | 21:44Z | PLAN GAP: outside ownership: app/messaging/src/tests/template_registry.rs / The fixed VALUES list at template_registry.r |
 | T760 | intake: an ALSO job opened before the ZIP gets its coverage  | done | 1 | 66 min | 21:41Z |  |
@@ -83,7 +84,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T545 (lease until 2026-12-06T02:28:51Z)
-- lane 2: T876 (lease until 2026-12-06T02:18:37Z)
 
 ## Last usage reading
-- {"task": "T545", "at": "2026-12-05T22:08:52Z", "input_tokens": 228, "cache_creation_input_tokens": 182328, "output_tokens": 52179, "cache_read_input_tokens": 14224913}
+- {"task": "T876", "at": "2026-12-05T23:30:41Z", "output_tokens": 21063, "cache_read_input_tokens": 2621088, "cache_creation_input_tokens": 117418, "input_tokens": 107}
