@@ -14702,3 +14702,4 @@
 - 2026-12-05T21:16:25Z runner 2e4765cb760a (actions): {"T878": "MERGE_PENDING -> DONE"}
 - 2026-12-05T21:22:09Z runner 2e4765cb760a (actions): {"T545": "QUEUED -> IN_PROGRESS"}; T545 estimated 1.5M tokens (calibrated); week has 163.0M left (no five-hour budget, D-3056) after 1.0M still running in another lane (session_reading 2026-12-05T20:47:56Z (week)); claimed
 - 2026-12-05T21:22:45Z runner 2e4765cb760a (actions): {}
+- 2026-12-05T21:23:19Z runner 2e4765cb760a (actions): {"T994": "QUEUED -> IN_PROGRESS"}; T994 estimated 1.4M tokens (calibrated); week has 161.5M left (no five-hour budget, D-3056) after 2.5M still running in another lane (session_reading 2026-12-05T20:47:56Z (week)); claimed

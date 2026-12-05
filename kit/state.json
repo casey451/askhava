@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T545",
+ "current": "T994",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -145795,11 +145795,20 @@
     "T878",
     "T682"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 0,
    "slug": "pick-email-confirm-link",
    "type": "harness",
-   "stage": "5"
+   "stage": "5",
+   "attempt_started_at": "2026-12-05T21:23:01Z",
+   "lane": "2",
+   "decision_ids": [
+    6678,
+    6679,
+    6680,
+    6681,
+    6682
+   ]
   },
   {
    "id": "T995",
@@ -157050,6 +157059,10 @@
    "T545": {
     "estimated_bytes": 542688,
     "estimated_tokens": 1524285
+   },
+   "T994": {
+    "estimated_bytes": 511354,
+    "estimated_tokens": 1436275
    }
   },
   "windows": {
@@ -157070,7 +157083,7 @@
    }
   }
  },
- "updated_at": "2026-12-05T21:22:45Z",
+ "updated_at": "2026-12-05T21:23:19Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -157171,13 +157184,6 @@
  "runner_sha": "2e4765cb760a10828061277a29234bc46ac52529",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "d810dfa403ed3a586c856d45d7a264da83ad3b4e",
-   "ok": true,
-   "at": "2026-12-04T22:23:32Z",
-   "why": "start routine (pre-session, ancestor of a06d4c2023e3)",
-   "seconds": 1565
-  },
   {
    "sha": "a06d4c2023e323e5d7710fc84bc000b3fd92c968",
    "ok": true,
@@ -157324,24 +157330,32 @@
    "why": "start routine (ancestry reuse of ddef40e5b15c, 2026-12-05T17:54:23Z)",
    "reused": "2026-12-05T17:54:23Z",
    "base": "ddef40e5b15c1619ba34d49e7125afd844e76c89"
+  },
+  {
+   "sha": "2e4765cb760a10828061277a29234bc46ac52529",
+   "ok": true,
+   "at": "2026-12-05T21:23:01Z",
+   "why": "start routine (ancestry reuse of ddef40e5b15c, 2026-12-05T17:54:23Z)",
+   "reused": "2026-12-05T17:54:23Z",
+   "base": "ddef40e5b15c1619ba34d49e7125afd844e76c89"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T545 estimated 1.5M tokens (calibrated); week has 163.0M left (no five-hour budget, D-3056) after 1.0M still running in another lane (session_reading 2026-12-05T20:47:56Z (week)); claimed",
-  "at": "2026-12-05T21:21:52Z",
+  "last": "T994 estimated 1.4M tokens (calibrated); week has 161.5M left (no five-hour budget, D-3056) after 2.5M still running in another lane (session_reading 2026-12-05T20:47:56Z (week)); claimed",
+  "at": "2026-12-05T21:23:01Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 31007771,
+    "used": 32532056,
     "budget": 194000000,
-    "left": 162992229,
+    "left": 161467944,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
   "remaining_estimate": 413322122,
-  "projected_finish": "2026-12-20T19:17:34Z"
+  "projected_finish": "2026-12-20T19:18:43Z"
  },
  "main_red_history": [
   {
@@ -157459,7 +157473,7 @@
    "why": "smoke red while Ci, Twin and Ally were green on the head"
   }
  ],
- "next_decision": 6678,
+ "next_decision": 6683,
  "stage_proofs": {
   "1": {
    "evidence": "Recorded by the runner (D-551): nightly-main green (Ci, Twin, Ally) on main 5d45d8ef0bee8d8e290462e58aa81c580bf57c1e, which contains every stage-1 merge (T002 739f29a31cec, T003 7161be09784c, T004 36b13e66ddf4, T172 189cfe54c716, T005 f55fa02095c0, T006 1e9c2dbb261b, T007 d57693ea8e79, T008 d57693ea8e79, T170 1cdbd960f712, T154 b4f7265f01d2, T167 5d45d8ef0bee); the exit row's tests ran in it (tests/twin/test_gate.py, tests/test_check_catalog.py, tests/test_matching_examples.py, tests/contract/test_stand_in_server.py); every requirement owned only by tasks of stage 1 or earlier is verified (OPS-053).",
