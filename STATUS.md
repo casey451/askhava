@@ -1,24 +1,24 @@
 # Ask Hava build status
 
-Updated 2026-12-05T11:00:21Z by runner 1d0238bf7ae9 (actions).
+Updated 2026-12-05T11:06:47Z by runner acf8a97c4b10 (actions).
 
-**Building: T866 in progress since 09:24Z; 790 of 930 done; week 12% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T866 in progress since 09:24Z; 791 of 930 done; week 12% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 790 of 930 build tasks (owner gates not counted)
+- **Tasks done:** 791 of 930 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T866 claimed 09:24Z, lease until 14:00Z
 - **Week:** 12% used, 168.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:59Z, 1 min before this update
+- **Last run:** 11:01Z, 5 min before this update
 - **Keeper:** last ran 10:22Z, next wake 13:06Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 23 problem(s) on tasks still to run (+401 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 19 problem(s) on tasks still to run (+403 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T719 | intake: a request with no job yet gets INT-019's no-reply wa | MERGE_PENDING | 1 | 115 min | 10:19Z |  |
+| T719 | intake: a request with no job yet gets INT-019's no-reply wa | done | 1 | 115 min | 10:19Z |  |
 | T866 | intake and site (harness): with texting live the web chat sh | QUEUED | 1 | 46 min | 09:12Z | Reviewer after findings round (head e96695c14864e1b8304307467154940ee91a17ba): FINDINGS. Privacy, INT-038: app/site/src/ |
 | T860 | intake and site: the card on the chat page (step 12); the ti | done | 3 | 2 h 28 min | 07:18Z | PLAN GAP: outside ownership: app/messaging/src/update_emails.rs / T860 must add ("cards_out_web", Shape::Capped) to UPDA |
 | T860 | intake and site: the card on the chat page (step 12); the ti | BLOCKED | 2 | 3 min | 03:28Z |  |
@@ -48,7 +48,7 @@ Updated 2026-12-05T11:00:21Z by runner 1d0238bf7ae9 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 443 of 736 (60.2%) · partial 284 · unstarted 9
-**Tasks merged (throughput only):** 790 of 930
+**Tasks merged (throughput only):** 791 of 930
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -84,7 +84,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 433 of 465 done
+- stage 5: 434 of 465 done
 - stage 6: 0 of 113 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
