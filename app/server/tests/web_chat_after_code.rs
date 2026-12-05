@@ -4,8 +4,9 @@
 //! question is open, her chat answer lands on her own vault contact (the one the release finds by
 //! her number), no kept description or intake answer holds its words and it is not asked again;
 //! an age under 13 then also deletes the chat session row; LIST keeps its path. With no question
-//! open a message is kept as before, scrubbed of her vault name and of a name she stated in an
-//! earlier turn; before the code it is scrubbed with no vault name. The question is asked through
+//! open a message is a step answer of web dispatch, as by text (D-6689), and no stored row holds
+//! her vault name or a name she stated in an earlier turn; before the code it is scrubbed with no
+//! vault name. Web dispatch opens her job, as by text (no setup job, D-6673). The question is asked through
 //! `intake::api` after her ZIP (setup only). Fake data only: 555-01xx numbers, made-up names and streets.
 
 use std::collections::BTreeSet;
@@ -20,9 +21,7 @@ use askhava_ops::api::Actor;
 
 use askhava_core::api::{MIGRATOR, Settings};
 use askhava_intake::api::rules::{Inbound, NAME_ADDRESS_TEMPLATE, UNDER_18_TEMPLATE};
-use askhava_intake::api::{
-    JobStart, Opened, TextIn, ZipStep, answer_zip, ask_name_address, begin_job,
-};
+use askhava_intake::api::{TextIn, ZipStep, answer_zip, ask_name_address};
 use askhava_messaging::api::{Language, render};
 use askhava_privacy::api::{CONTACT_FIELDS_SET, Vault, find_by_phone};
 use askhava_server::chat_codes::chat_keys;
@@ -53,6 +52,8 @@ const ID_SECRET: &str = "test-only-id-secret-not-a-real-key-0649";
 
 /// The page's line for a reply shown in the chat (D-5848: the page, never a text).
 const OURS: &str = "<li class=\"said-ours\">";
+/// The step answer web dispatch stores for a "sink leaks" turn (D-6689: as by text).
+const LEAK_STEP: &str = "job_type.plumbing_repair=leak_repair";
 /// The fake R-37 license number the covering business holds.
 const ROC_NUMBER: &str = "ROC900649";
 
@@ -178,19 +179,6 @@ impl Chat {
         let id = |v: String| Uuid::parse_str(&v).expect("a verified session");
         chat.contact = id(text(pool, row("contact_id")).await);
         chat.request = id(text(pool, row("conversation_id")).await);
-        let start = JobStart {
-            conversation: chat.request,
-            words: FIRST,
-            emergency: false,
-            trade: "plumbing",
-            at: Timestamp::now(),
-        };
-        let mut db = pool.acquire().await.expect("db");
-        let opened = begin_job(&mut db, &start).await.expect("job");
-        assert!(
-            matches!(opened, Opened::Created(_)),
-            "her job opened (setup)"
-        );
         chat
     }
 
@@ -343,8 +331,8 @@ async fn fields_set(pool: &PgPool, contact: Uuid) -> String {
 
 /// TD-INT-43 (INT-027, PRIV-005, PRIV-008, PRIV-001): with the question open, the chat answer
 /// sets the name and address on her own vault contact, keeps no description or intake answer
-/// holding its words and is not asked again; a later message is kept as before, without her
-/// vault name (TD-AI-30, AI-003).
+/// holding its words and is not asked again; a later message is web dispatch's step answer, and
+/// no stored row holds her vault name (TD-AI-30, AI-003, D-6689).
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_int_43_the_chat_answer_lands_on_her_vault_contact(pool: PgPool) {
     covered(&pool).await;
@@ -377,6 +365,7 @@ async fn td_int_43_the_chat_answer_lands_on_her_vault_contact(pool: PgPool) {
         "the question answered: {after}"
     );
     assert_ne!(before, after);
+    assert!(!after.contains(LEAK_STEP), "no step answer yet: {after}");
     let page = chat.say("Maria Sample's sink leaks").await;
     assert!(page.contains(OURS), "the page shows the reply (D-5848)");
     assert_eq!(
@@ -392,8 +381,8 @@ async fn td_int_43_the_chat_answer_lands_on_her_vault_contact(pool: PgPool) {
     assert_eq!(text(&pool, asked).await, "1", "not asked again");
     let later = kept(&pool, chat.request).await;
     assert!(
-        later.contains("sink leaks"),
-        "a later message is kept: {later}"
+        later.contains(LEAK_STEP),
+        "a later message is dispatch's step answer: {later}"
     );
     assert!(!later.contains("Maria"), "her vault name removed: {later}");
 }
@@ -437,8 +426,8 @@ async fn td_int_43_list_keeps_its_path_while_the_question_is_open(pool: PgPool) 
     assert!(!after.contains("address_contact"), "still open: {after}");
 }
 
-/// TD-AI-30 (AI-020, AI-003): a name she stated in an earlier chat turn is removed from a later
-/// turn's kept words; before the code a message is scrubbed with no vault name, as today.
+/// TD-AI-30 (AI-020, AI-003): a name she stated in an earlier chat turn is in no row web dispatch
+/// stores for a later turn (D-6689); before the code a message is scrubbed with no vault name, as today.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_ai_30_a_stated_name_is_removed_from_a_later_turn(pool: PgPool) {
     covered(&pool).await;
@@ -448,8 +437,8 @@ async fn td_ai_30_a_stated_name_is_removed_from_a_later_turn(pool: PgPool) {
     chat.say("Dana's sink leaks").await;
     let later = kept(&pool, chat.request).await;
     assert!(
-        later.contains("sink leaks"),
-        "the later turn is kept: {later}"
+        later.contains(LEAK_STEP),
+        "the later turn is dispatch's step answer: {later}"
     );
     assert!(!later.contains("Dana"), "the stated name removed: {later}");
     let app = router(&pool).await;
