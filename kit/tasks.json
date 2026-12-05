@@ -59129,7 +59129,8 @@
     "app/site/templates/request.html",
     "tests/integration/tests/web_card_on_page.rs",
     "migrations/0221_intake_page_notice.sql",
-    "app/server/src/lib.rs"
+    "app/server/src/lib.rs",
+    "app/messaging/src/update_emails.rs"
    ],
    "reads": [
     "docs/architecture.md",
@@ -59140,8 +59141,7 @@
     "docs/spec/privacy.md",
     "docs/spec/messaging.md",
     "docs/spec/consent.md",
-    "docs/handoff/pf-2026-11-28/PF-ES-WEB_opus_verification.md",
-    "docs/handoff/drafts/IMPL-AN/run-results.md"
+    "docs/handoff/drafts/IMPL-AK/run-results-on-main.md"
    ],
    "requirements": [
     "INT-041",
@@ -59166,13 +59166,14 @@
     "D-6604",
     "D-6614",
     "D-6615",
-    "D-6618"
+    "D-6618",
+    "D-6637"
    ],
    "cites": [],
    "budget": {
-    "files": 9,
+    "files": 10,
     "lines": 500,
-    "context_pct": 49
+    "context_pct": 50
    },
    "checks": [
     "Ci",
@@ -59181,7 +59182,7 @@
    ],
    "branch": "claude/task/T860-web-card-on-page",
    "prompt": "kit/prompts/T860.md",
-   "acceptance": "A web request's card is shown on the page, its timer starts at render and SEND or EDIT typed there acts on it, with no new homeowner outbox rows; the cards-out notice is stored once in `intake.page_notice` with its original count and shown on her next authorised POST; an `sms` request is unchanged; every existing test passes unchanged; two Opus review rounds. A re-show of the card leaves its timer row and due time unchanged and queues no timer. `cards_out_web` is in `UPDATE_TEXTS` as `Shape::Capped` and TD-TXT-25 passes. D-6101: a retry of the address message that rendered the card re-shows the current revision and leaves the timer unchanged. D-6146: when it wires T875's page raw-address path into `web_dispatch.rs`, a turn while the name-and-address question is open reaches T875's page answer (`Asked::NameAndAddress`, INT-002) before web dispatch's general screen, so a street name such as \"Smoketree Ave\" never opens a 911 hold; a test pins it. D-6221: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-10/web_card_on_page.rs.txt`); on main it does not compile only because it imports APIs that T864 and this task add (names from the drafts); align the calls, not the assertions (`docs/handoff/drafts/TESTS-10/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6325: a pre-claim implementation draft (ChatGPT DRAFTS-19, unrun) is in `docs/handoff/drafts/T860.md`; read it first; this goal, acceptance and the TD rows win over it. D-6604, D-6614: start from `docs/handoff/drafts/IMPL-AK/T860.patch.txt` (ChatGPT IMPL-AK; it replaces IMPL-AH), based on T718's merged work: `web_card_on_page` 18/18 and 24 intake and web suites green (`docs/handoff/drafts/IMPL-AK/run-results.md`); it already exports the API, adds `cards_out_web`, registers the page timer in `app/server/src/lib.rs` (this task owns that file solely for that registration, and is `harness` only for that reason) and corrects the `address_contact` assertion. D-6615: the draft now also splits the four long functions (IMPL-AM part A). Still to do: `cards_out_web`'s `{followup}` placeholder fails `template_registry`'s every-kind render (`docs/handoff/drafts/IMPL-AM/run-results.md`; fix it in this task's files, never in that test), regenerate `.sqlx`, and the docs. The goal, acceptance and TD rows win over the draft. D-6617: the draft now also fixes `cards_out_web`'s placeholder (IMPL-AO part A; its email variant is `cards_out_web_page_email`); `askhava-messaging` 66/66 (`docs/handoff/drafts/IMPL-AN/run-results.md`)."
+   "acceptance": "A web request's card is shown on the page, its timer starts at render and SEND or EDIT typed there acts on it, with no new homeowner outbox rows; the cards-out notice is stored once in `intake.page_notice` with its original count and shown on her next authorised POST; an `sms` request is unchanged; every existing test passes unchanged; two Opus review rounds. A re-show of the card leaves its timer row and due time unchanged and queues no timer. `cards_out_web` is in `UPDATE_TEXTS` as `Shape::Capped` and TD-TXT-25 passes. D-6101: a retry of the address message that rendered the card re-shows the current revision and leaves the timer unchanged. D-6146: when it wires T875's page raw-address path into `web_dispatch.rs`, a turn while the name-and-address question is open reaches T875's page answer (`Asked::NameAndAddress`, INT-002) before web dispatch's general screen, so a street name such as \"Smoketree Ave\" never opens a 911 hold; a test pins it. D-6221: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-10/web_card_on_page.rs.txt`); on main it does not compile only because it imports APIs that T864 and this task add (names from the drafts); align the calls, not the assertions (`docs/handoff/drafts/TESTS-10/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6325: a pre-claim implementation draft (ChatGPT DRAFTS-19, unrun) is in `docs/handoff/drafts/T860.md`; read it first; this goal, acceptance and the TD rows win over it. D-6604, D-6614, D-6615, D-6617, D-6637: start from `docs/handoff/drafts/IMPL-AK/T860-on-main.patch.txt`, ChatGPT's IMPL-AK (with IMPL-AM and IMPL-AO part A) refreshed by the overseer on main after T718 and T538; it exports the API, adds `cards_out_web` and its email variant `cards_out_web_page_email`, registers the page timer in `app/server/src/lib.rs` (this task owns that file solely for that registration, and is `harness` only for that reason) and corrects the `address_contact` assertion. D-6637: this task shares `app/messaging/src/update_emails.rs` with T876 only to add those two ids to `TEXT_ONLY_UPDATES` (TD-TXT-25 and `update_email_sends` stay green). Results on main: `web_card_on_page` 18/18, `update_email_sends` 9/9, every `intake_order*` and `web_*` suite green, clippy clean (`docs/handoff/drafts/IMPL-AK/run-results-on-main.md`). Still to do: `.sqlx`, the docs, and attempt 1's two review findings (lost; re-check the card re-show and timer cases). The goal, acceptance and TD rows win over the draft."
   },
   {
    "id": "T861",
