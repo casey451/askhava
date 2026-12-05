@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-05T18:58:14Z by runner 35b753bcab37 (manual).
+Updated 2026-12-05T19:08:33Z by runner e95de9f7d724 (actions).
 
 **Building: T736 in progress since 17:59Z; 793 of 933 done; week 14% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 793 of 933 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T736 claimed 17:59Z, lease until 21:36Z
+- **Lane:** lane 1: T736 claimed 17:59Z, lease until 22:08Z
 - **Week:** 14% used, 164.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:58Z, 0 min before this update
+- **Last run:** 18:58Z, 10 min before this update
 - **Keeper:** last ran 18:46Z, next wake 21:38Z
 
 ## Needs attention
 - BLOCKED T878: over budget: Budget stop after the fix round. Head 95ec4ded65 adds tests for the branches review 1 found untested (Text/Both while live, existing email kept, emergency path, answer after timer, Both with no sms record); task test 34/34, fmt and clippy clean. NOT done: bash scripts/prehandin.sh was still running at the stop, prehandin --ally not run, and the new head was not reviewed. Next attempt: run prehandin and prehandin --ally, then a reviewer on the new head.; split the task or fix the plan, then run `python3 -m runner --requeue T878 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 17 problem(s) on tasks still to run (+403 on DONE tasks); first: T222: stored context_pct 9% but it measures 13%; regenerate
+- Strict plan check red: 25 problem(s) on tasks still to run (+403 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -41,7 +41,7 @@ Updated 2026-12-05T18:58:14Z by runner 35b753bcab37 (manual).
 ## Progress (requirements verified)
 
 **Requirements verified:** 448 of 736 (60.9%) · partial 280 · unstarted 8
-**Tasks merged (throughput only):** 793 of 933
+**Tasks merged (throughput only):** 793 of 930
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -84,7 +84,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T736 (lease until 2026-12-05T21:36:07Z)
+- T736 (lease until 2026-12-05T22:08:32Z)
 
 ## Last usage reading
 - {"task": "T878", "at": "2026-12-05T18:32:02Z", "cache_read_input_tokens": 8661785, "input_tokens": 252, "cache_creation_input_tokens": 259842, "output_tokens": 58505}
