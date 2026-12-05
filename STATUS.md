@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-05T09:13:04Z by runner e96695c14864 (actions).
+Updated 2026-12-05T09:13:39Z by runner e96695c14864 (actions).
 
-**Building: T866 in progress since 08:26Z; 790 of 930 done; week 12% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T719 in progress since 08:24Z; 790 of 930 done; week 12% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 790 of 930 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T866 claimed 08:26Z, lease until 12:11Z; lane 2: T719 claimed 08:24Z, lease until 12:12Z
+- **Lane:** lane 2: T719 claimed 08:24Z, lease until 12:12Z
 - **Week:** 12% used, 168.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:12Z, 0 min before this update
+- **Last run:** 09:12Z, 1 min before this update
 - **Keeper:** last ran 08:07Z, next wake 13:47Z
 
 ## Needs attention
@@ -18,6 +18,7 @@ Updated 2026-12-05T09:13:04Z by runner e96695c14864 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T866 | intake and site (harness): with texting live the web chat sh | QUEUED | 1 | 46 min | 09:12Z | Reviewer after findings round (head e96695c14864e1b8304307467154940ee91a17ba): FINDINGS. Privacy, INT-038: app/site/src/ |
 | T860 | intake and site: the card on the chat page (step 12); the ti | done | 3 | 2 h 28 min | 07:18Z | PLAN GAP: outside ownership: app/messaging/src/update_emails.rs / T860 must add ("cards_out_web", Shape::Capped) to UPDA |
 | T860 | intake and site: the card on the chat page (step 12); the ti | BLOCKED | 2 | 3 min | 03:28Z |  |
 | T860 | intake and site: the card on the chat page (step 12); the ti | QUEUED | 1 | 113 min | 03:15Z |  |
@@ -90,8 +91,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T866 (lease until 2026-12-05T12:11:43Z)
+- nothing
 - lane 2: T719 (lease until 2026-12-05T12:12:17Z)
 
 ## Last usage reading
-- {"task": "T860", "at": "2026-12-05T07:18:18Z", "input_tokens": 307, "output_tokens": 69852, "cache_read_input_tokens": 7816776, "cache_creation_input_tokens": 343112}
+- {"task": "T866", "at": "2026-12-05T09:12:38Z", "cache_creation_input_tokens": 195447, "cache_read_input_tokens": 4304087, "output_tokens": 37796, "input_tokens": 175}
