@@ -461,7 +461,7 @@ use askhava_intake::api::{
     check_code_replay, web_dispatch, web_dispatch_with_secret, web_photo_turn,
 };
 use askhava_ops::api::Actor;
-use askhava_privacy::api::{DEFAULT_MIN_SHORT_SIDE, PhotoSeal, take_upload};
+use askhava_privacy::api::{DEFAULT_MIN_SHORT_SIDE, MAX_PHOTO_BYTES, PhotoSeal, take_upload};
 use std::path::PathBuf;
 
 const KEY: &str = "0123456789abcdef0123456789abcdef";
@@ -506,6 +506,11 @@ async fn fixture_business(db: &mut PgConnection, name: &str, now: Timestamp) {
 }
 
 async fn page_words(db: &mut PgConnection, words: &str) -> WebTurn {
+    page_words_as(db, KEY, words).await
+}
+
+/// One page turn on the chat opened with `key`.
+async fn page_words_as(db: &mut PgConnection, key: &str, words: &str) -> WebTurn {
     let input = ChatIn {
         message_id: Uuid::new_v4(),
         words,
@@ -514,7 +519,7 @@ async fn page_words(db: &mut PgConnection, words: &str) -> WebTurn {
     web_dispatch_with_secret(
         db,
         &secret(),
-        &SecretString::from(KEY.to_owned()),
+        &SecretString::from(key.to_owned()),
         &input,
         Settings::default(),
     )
@@ -534,11 +539,16 @@ async fn coverage_fixtures(db: &mut PgConnection, now: Timestamp) {
 
 /// The page chat opened, described and verified, at the ZIP question: (session, request).
 async fn verified_chat(db: &mut PgConnection) -> (Uuid, Uuid) {
+    coverage_fixtures(db, Timestamp::now()).await;
+    verified_as(db, KEY, "+19285550159").await
+}
+
+/// A page chat opened with `key`, described and verified with fake `phone`: (session, request).
+async fn verified_as(db: &mut PgConnection, key: &str, phone: &str) -> (Uuid, Uuid) {
     use askhava_intake::api::ZIP_QUESTION_TEMPLATE;
     let now = Timestamp::now();
-    coverage_fixtures(db, now).await;
-    let key = SecretString::from(KEY.to_owned());
-    let number = SecretString::from("+19285550159".to_owned());
+    let key = SecretString::from(key.to_owned());
+    let number = SecretString::from(phone.to_owned());
     let session = start_chat(db, &key, None, now).await.expect("session");
     let first = ChatIn {
         message_id: Uuid::new_v4(),
@@ -583,11 +593,17 @@ async fn verified_chat(db: &mut PgConnection) -> (Uuid, Uuid) {
 
 /// The verified page chat walked through T858's order to step 9's photo ask.
 async fn step_nine(db: &mut PgConnection) -> (Uuid, Uuid, Uuid) {
+    let (session, request) = verified_chat(db).await;
+    let job = to_photo_ask(db, KEY, request).await;
+    (session, request, job)
+}
+
+/// Walks the verified page chat opened with `key` from the ZIP question to step 9: its job.
+async fn to_photo_ask(db: &mut PgConnection, key: &str, request: Uuid) -> Uuid {
     use askhava_intake::api::{
         COUNT_MANY_TEMPLATE, HOW_SOON_TEMPLATE, PHOTO_ASK_TEMPLATE, TRADE_QUESTION_TEMPLATE,
     };
-    let (session, request) = verified_chat(db).await;
-    let coverage = page_words(db, "86403").await;
+    let coverage = page_words_as(db, key, "86403").await;
     assert_eq!(
         coverage
             .replies
@@ -597,13 +613,13 @@ async fn step_nine(db: &mut PgConnection) -> (Uuid, Uuid, Uuid) {
         [COUNT_MANY_TEMPLATE, HOW_SOON_TEMPLATE]
     );
     for words in ["2", "door repair", "1", "not sure"] {
-        let page = page_words(db, words).await;
+        let page = page_words_as(db, key, words).await;
         assert_eq!(
             page.replies.iter().map(|r| r.template).collect::<Vec<_>>(),
             [TRADE_QUESTION_TEMPLATE]
         );
     }
-    let page = page_words(db, "it sticks at the top").await;
+    let page = page_words_as(db, key, "it sticks at the top").await;
     assert_eq!(
         page.replies.iter().map(|r| r.template).collect::<Vec<_>>(),
         [PHOTO_ASK_TEMPLATE]
@@ -611,7 +627,7 @@ async fn step_nine(db: &mut PgConnection) -> (Uuid, Uuid, Uuid) {
     let form = page.photo.expect("step nine form");
     assert!(form.photo_id.is_nil());
     assert_eq!(page.conversation, request);
-    (session, request, form.job)
+    form.job
 }
 
 // Fake image, independent of a vendor or image encoder dependency.
@@ -1144,6 +1160,45 @@ async fn step9_upload_and_replay_same_photo(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "MIGRATOR")]
+async fn stale_preview_cannot_confirm_or_remove_new_photo(pool: PgPool) {
+    let k = photo_kit(&pool).await;
+    let a = preview_id(
+        &html(
+            post_photo(
+                &k,
+                &upload_fields(&k, Uuid::nil(), png(400, 320)),
+                "same-origin",
+            )
+            .await,
+        )
+        .await,
+    );
+    let b = preview_id(
+        &html(post_photo(&k, &upload_fields(&k, a, png(401, 320)), "same-origin").await).await,
+    );
+    assert_ne!(a, b);
+    let before = counts(&pool, &k).await;
+    for answer in ["yes", "remove"] {
+        assert_eq!(
+            post_photo(&k, &press(&k, a, answer), "same-origin")
+                .await
+                .status(),
+            StatusCode::CONFLICT
+        );
+        assert_eq!(counts(&pool, &k).await, before);
+    }
+    let _ = html(post_photo(&k, &press(&k, b, "remove"), "same-origin").await).await;
+    let mut db = pool.acquire().await.expect("db");
+    assert!(
+        !job_photos(&mut db, k.job)
+            .await
+            .expect("photos")
+            .contains(&b)
+    );
+    assert_eq!(counts(&pool, &k).await.outbox, before.outbox);
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
 async fn multipart_guard_rejects_invalid_fields(pool: PgPool) {
     let k = photo_kit(&pool).await;
     let before = counts(&pool, &k).await;
@@ -1255,4 +1310,440 @@ async fn photo_csrf_and_cross_site_refused(pool: PgPool) {
             )
         );
     }
+}
+
+/// A second homeowner's step-9 page chat, own key, session and contact: (request, job).
+async fn other_step_nine(pool: &PgPool, k: &PhotoKit) -> (Uuid, Uuid) {
+    let mut db = pool.acquire().await.expect("db");
+    let key = Uuid::new_v4().simple().to_string();
+    let (session, request) = verified_as(&mut db, &key, "+19285550172").await;
+    let job = to_photo_ask(&mut db, &key, request).await;
+    let contacts: Vec<Uuid> =
+        sqlx::query_scalar("SELECT contact_id FROM intake.web_chat_session WHERE id = ANY($1)")
+            .bind([k.session, session])
+            .fetch_all(&mut *db)
+            .await
+            .expect("contacts");
+    assert_eq!(contacts.len(), 2);
+    assert_ne!(contacts[0], contacts[1]);
+    assert!(session != k.session && request != k.request && job != k.job);
+    (request, job)
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn upload_binding_rejects_wrong_job_request_and_key(pool: PgPool) {
+    let k = photo_kit(&pool).await;
+    let (other_request, other_job) = other_step_nine(&pool, &k).await;
+    let before = counts(&pool, &k).await;
+    let cases = [
+        ("job", Uuid::new_v4().to_string()),
+        ("request", Uuid::new_v4().to_string()),
+        ("chat", Uuid::new_v4().simple().to_string()),
+        ("job", other_job.to_string()),
+        ("request", other_request.to_string()),
+    ];
+    for (name, wrong) in cases {
+        let mut f = upload_fields(&k, Uuid::nil(), png(400, 320));
+        f.iter_mut().find(|(n, _)| *n == name).expect("field").1 = wrong.into_bytes();
+        assert_eq!(
+            post_photo(&k, &f, "same-origin").await.status(),
+            StatusCode::CONFLICT
+        );
+        assert_eq!(counts(&pool, &k).await, before);
+    }
+    let mut db = pool.acquire().await.expect("db");
+    for job in [k.job, other_job] {
+        assert!(job_photos(&mut db, job).await.expect("photos").is_empty());
+    }
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn upload_after_step_nine_refused(pool: PgPool) {
+    let k = photo_kit(&pool).await;
+    let f = upload_fields(&k, Uuid::nil(), png(400, 320));
+    let _ = page_words(&mut pool.acquire().await.expect("db"), "no").await;
+    let before = counts(&pool, &k).await;
+    assert_eq!(
+        post_photo(&k, &f, "same-origin").await.status(),
+        StatusCode::CONFLICT
+    );
+    assert_eq!(counts(&pool, &k).await, before);
+}
+
+fn padded_png(size: usize) -> Vec<u8> {
+    let mut image = png(400, 320);
+    let end = image.split_off(image.len() - 12);
+    let n = size - image.len() - end.len() - 12;
+    image.extend(u32::try_from(n).expect("length").to_be_bytes());
+    let from = image.len();
+    image.extend(b"paDd");
+    image.resize(image.len() + n, 0);
+    image.extend(crc(&image[from..]).to_be_bytes());
+    image.extend(end);
+    assert_eq!(image.len(), size);
+    image
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn exact_photo_limit_and_over_envelope(pool: PgPool) {
+    let k = photo_kit(&pool).await;
+    let before = counts(&pool, &k).await;
+    let _ = post_photo(
+        &k,
+        &upload_fields(&k, Uuid::nil(), padded_png(MAX_PHOTO_BYTES + 1)),
+        "same-origin",
+    )
+    .await;
+    let after = counts(&pool, &k).await;
+    assert_eq!(
+        (after.photo, after.objects, after.outbox),
+        (before.photo, before.objects, before.outbox)
+    );
+    assert_eq!(
+        post_photo(
+            &k,
+            &upload_fields(&k, Uuid::nil(), vec![0; MAX_PHOTO_BYTES + 65_537]),
+            "same-origin"
+        )
+        .await
+        .status(),
+        StatusCode::PAYLOAD_TOO_LARGE
+    );
+    let page = html(
+        post_photo(
+            &k,
+            &upload_fields(&k, Uuid::nil(), padded_png(MAX_PHOTO_BYTES)),
+            "same-origin",
+        )
+        .await,
+    )
+    .await;
+    assert!(!preview_id(&page).is_nil());
+}
+
+async fn fixture_contact(pool: &PgPool, k: &PhotoKit) -> Uuid {
+    sqlx::query_scalar("SELECT contact_id FROM intake.web_chat_session WHERE id=$1")
+        .bind(k.session)
+        .fetch_one(pool)
+        .await
+        .expect("contact")
+}
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn different_verified_session_same_contact_refused(pool: PgPool) {
+    let k = photo_kit(&pool).await;
+    let mut db = pool.acquire().await.expect("db");
+    let key_text = Uuid::new_v4().simple().to_string();
+    let key = SecretString::from(key_text.clone());
+    let now = Timestamp::now();
+    let session = start_chat(&mut db, &key, None, now)
+        .await
+        .expect("second session");
+    let number = SecretString::from("+19285550159".to_owned());
+    assert!(
+        send_code(&mut db, (&vault(), &FakeCode), &key, &number, now)
+            .await
+            .expect("send")
+    );
+    let settings = ChatSettings {
+        language: Language::En,
+        settings: Settings::default(),
+        ip: None,
+    };
+    let checked = check_code(
+        &mut db,
+        (&secret(), &vault(), &FakeCode),
+        &key,
+        (&number, "123456"),
+        (settings, now),
+    )
+    .await
+    .expect("check");
+    assert!(matches!(checked,Checked::Verified(id,_) if id==k.request));
+    let other: Uuid =
+        sqlx::query_scalar("SELECT contact_id FROM intake.web_chat_session WHERE id=$1")
+            .bind(session)
+            .fetch_one(&mut *db)
+            .await
+            .expect("other contact");
+    assert_eq!(other, fixture_contact(&pool, &k).await);
+    let before = counts(&pool, &k).await;
+    let mut f = upload_fields(&k, Uuid::nil(), png(400, 320));
+    f.iter_mut().find(|(n, _)| *n == "chat").expect("key").1 = key_text.into_bytes();
+    assert_eq!(
+        post_photo(&k, &f, "same-origin").await.status(),
+        StatusCode::CONFLICT
+    );
+    assert_eq!(counts(&pool, &k).await, before);
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn upload_after_close_refused(pool: PgPool) {
+    let k = photo_kit(&pool).await;
+    sqlx::query("UPDATE intake.conversation SET closed_at=now() WHERE id=$1")
+        .bind(k.request)
+        .execute(&pool)
+        .await
+        .expect("close fixture");
+    let before = counts(&pool, &k).await;
+    assert_eq!(
+        post_photo(
+            &k,
+            &upload_fields(&k, Uuid::nil(), png(400, 320)),
+            "same-origin"
+        )
+        .await
+        .status(),
+        StatusCode::CONFLICT
+    );
+    assert_eq!(counts(&pool, &k).await, before);
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn real_cleaner_rejects_bad_images(pool: PgPool) {
+    let k = photo_kit(&pool).await;
+    let before = counts(&pool, &k).await;
+    for bytes in [
+        b"not a photo".to_vec(),
+        png(10, 10),
+        b"\0\0\0\x10ftypheic\0\0\0\0".to_vec(),
+        png(8001, 1),
+    ] {
+        let response =
+            html(post_photo(&k, &upload_fields(&k, Uuid::nil(), bytes), "same-origin").await).await;
+        assert!(preview_id(&response).is_nil());
+        let after = counts(&pool, &k).await;
+        assert_eq!(
+            (
+                after.photo,
+                after.objects,
+                after.shown,
+                after.link,
+                after.outbox
+            ),
+            (
+                before.photo,
+                before.objects,
+                before.shown,
+                before.link,
+                before.outbox
+            )
+        );
+    }
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn upload_after_sms_handoff_refused(pool: PgPool) {
+    let k = photo_kit(&pool).await;
+    let contact = fixture_contact(&pool, &k).await;
+    let mut db = pool.acquire().await.expect("db");
+    receive_text(&mut db, &secret(), &msg(contact), Settings::default())
+        .await
+        .expect("handoff");
+    assert!(
+        may_text_request(&mut db, k.request)
+            .await
+            .expect("SMS consent")
+    );
+    let before = counts(&pool, &k).await;
+    assert_eq!(
+        post_photo(
+            &k,
+            &upload_fields(&k, Uuid::nil(), png(400, 320)),
+            "same-origin"
+        )
+        .await
+        .status(),
+        StatusCode::CONFLICT
+    );
+    assert_eq!(counts(&pool, &k).await, before);
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn upload_after_card_refused(pool: PgPool) {
+    let k = photo_kit(&pool).await;
+    sqlx::query("INSERT INTO intake.intake_answer (conversation_id,question_id,choice,answered_at) VALUES ($1,$2,'yes',now())")
+        .bind(k.request).bind(format!("card.{}",k.job.simple())).execute(&pool).await.expect("card marker");
+    let before = counts(&pool, &k).await;
+    assert_eq!(
+        post_photo(
+            &k,
+            &upload_fields(&k, Uuid::nil(), png(400, 320)),
+            "same-origin"
+        )
+        .await
+        .status(),
+        StatusCode::CONFLICT
+    );
+    assert_eq!(counts(&pool, &k).await, before);
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn held_page_leads_with_warning_and_does_not_attach(pool: PgPool) {
+    use askhava_intake::api::rules::SAFETY_TEMPLATE;
+    let k = photo_kit(&pool).await;
+    let mut db = pool.acquire().await.expect("db");
+    let a = preview_id(
+        &html(
+            post_photo(
+                &k,
+                &upload_fields(&k, Uuid::nil(), png(400, 320)),
+                "same-origin",
+            )
+            .await,
+        )
+        .await,
+    );
+    let hold = page_words(&mut db, "I smell gas").await;
+    assert_eq!(hold.replies[0].template, SAFETY_TEMPLATE);
+    assert!(hold.photo.is_none());
+    let before = counts(&pool, &k).await;
+    let warning = &hold.replies[0].body;
+    for f in [
+        upload_fields(&k, a, png(400, 320)),
+        press(&k, a, "yes"),
+        press(&k, a, "remove"),
+    ] {
+        let page = html(post_photo(&k, &f, "same-origin").await).await;
+        assert!(!page.contains("action=\"/request/photos\""));
+        // The template's first sentence must appear in the first chat reply, before any next question.
+        let first = page
+            .split("class=\"said-ours\"")
+            .nth(1)
+            .expect("warning reply");
+        let phrase = warning.split('.').next().expect("warning sentence");
+        assert!(first.contains(phrase));
+        assert_eq!(counts(&pool, &k).await, before);
+    }
+    let safe = page_words(&mut db, "SAFE").await;
+    assert_eq!(safe.photo.expect("resumed form").photo_id, a);
+    let b = preview_id(
+        &html(post_photo(&k, &upload_fields(&k, a, png(401, 320)), "same-origin").await).await,
+    );
+    assert_ne!(a, b);
+}
+
+/// Starts one fresh-photo upload on its own task, so a test can watch it wait on a real lock.
+fn spawn_upload(k: &Arc<PhotoKit>) -> tokio::task::JoinHandle<axum::response::Response> {
+    let k = k.clone();
+    tokio::spawn(async move {
+        post_photo(
+            &k,
+            &upload_fields(&k, Uuid::nil(), png(400, 320)),
+            "same-origin",
+        )
+        .await
+    })
+}
+
+// Observe actual PostgreSQL waits, not a sleep or an assumed task scheduling order.
+async fn blocked_by(pool: &PgPool, blocker: i32) -> i32 {
+    tokio::time::timeout(std::time::Duration::from_secs(15),async {
+        loop {
+            let pid: Option<i32> = sqlx::query_scalar("SELECT pid FROM pg_stat_activity WHERE datname=current_database() AND $1=ANY(pg_blocking_pids(pid)) LIMIT 1").bind(blocker).fetch_optional(pool).await.expect("lock observation");
+            if let Some(pid)=pid { return pid; }
+            tokio::task::yield_now().await;
+        }
+    }).await.expect("observed blocked transaction")
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn handoff_transaction_precedes_waiting_upload(pool: PgPool) {
+    let k = Arc::new(photo_kit(&pool).await);
+    let contact = fixture_contact(&pool, &k).await;
+    let mut tx = pool.begin().await.expect("handoff tx");
+    let pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *tx)
+        .await
+        .expect("pid");
+    receive_text(&mut tx, &secret(), &msg(contact), Settings::default())
+        .await
+        .expect("handoff");
+    assert!(may_text_request(&mut tx, k.request).await.expect("consent"));
+    let task = spawn_upload(&k);
+    blocked_by(&pool, pid).await;
+    tx.commit().await.expect("handoff commit");
+    let after = counts(&pool, &k).await;
+    assert_eq!(
+        task.await.expect("upload task").status(),
+        StatusCode::CONFLICT
+    );
+    assert_eq!(counts(&pool, &k).await, after);
+    assert_eq!((after.photo, after.objects, after.shown), (0, 0, 0));
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn upload_transaction_precedes_waiting_handoff(pool: PgPool) {
+    let k = Arc::new(photo_kit(&pool).await);
+    let contact = fixture_contact(&pool, &k).await;
+    let before = counts(&pool, &k).await;
+    let mut blocker = pool.begin().await.expect("storage row blocker");
+    let pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *blocker)
+        .await
+        .expect("pid");
+    sqlx::query("LOCK TABLE privacy.photo IN SHARE MODE")
+        .execute(&mut *blocker)
+        .await
+        .expect("lock");
+    let upload = spawn_upload(&k);
+    let upload_pid = blocked_by(&pool, pid).await;
+    let handoff = {
+        let pool = pool.clone();
+        tokio::spawn(async move {
+            let mut db = pool.acquire().await.expect("db");
+            receive_text(&mut db, &secret(), &msg(contact), Settings::default())
+                .await
+                .expect("handoff")
+        })
+    };
+    blocked_by(&pool, upload_pid).await;
+    blocker.commit().await.expect("unblock upload");
+    let response = html(upload.await.expect("upload")).await;
+    let photo = preview_id(&response);
+    handoff.await.expect("handoff task");
+    let after = counts(&pool, &k).await;
+    assert_eq!(
+        (after.photo, after.objects, after.shown),
+        (before.photo + 1, before.objects + 1, before.shown + 1)
+    );
+    let mut db = pool.acquire().await.expect("db");
+    assert_eq!(job_photos(&mut db, k.job).await.expect("photos"), [photo]);
+    assert!(may_text_request(&mut db, k.request).await.expect("consent"));
+    let queued:i64=sqlx::query_scalar("SELECT count(*) FROM messaging.outbox WHERE template_id IN ('photo_check','photo_reask','photo_ask')").fetch_one(&pool).await.expect("carrier photo fallback");
+    assert_eq!(queued, 0);
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn deferred_link_failure_never_returns_preview(pool: PgPool) {
+    let k = photo_kit(&pool).await;
+    sqlx::raw_sql("CREATE FUNCTION fail_photo_link() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'fixture rejects commit'; END $$; CREATE CONSTRAINT TRIGGER fail_photo_link AFTER INSERT ON privacy.photo_link DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION fail_photo_link();").execute(&pool).await.expect("deferred failure fixture");
+    let before = counts(&pool, &k).await;
+    let response = post_photo(
+        &k,
+        &upload_fields(&k, Uuid::nil(), png(400, 320)),
+        "same-origin",
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    let after = counts(&pool, &k).await;
+    assert_eq!(
+        (
+            after.photo,
+            after.link,
+            after.shown,
+            after.answers,
+            after.audit,
+            after.outbox
+        ),
+        (
+            before.photo,
+            before.link,
+            before.shown,
+            before.answers,
+            before.audit,
+            before.outbox
+        )
+    );
+    // Existing privacy orphan sweep owns any sealed object left by rollback.
+    assert!(after.objects <= before.objects + 1);
 }
