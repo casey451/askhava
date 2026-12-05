@@ -79,6 +79,11 @@
     "segments": 2,
     "text": "{brand_short}: Request {job} is out to {count} {trade} businesses. Not every business answers. We'll email you when the first quote comes in."
   },
+  "cards_out_web_email": {
+    "audience": "homeowner",
+    "segments": 2,
+    "text": "{brand_short}: Request {job} is out to {count} {trade} businesses. Not every business answers. We'll email you when the first quote comes in."
+  },
   "first_quote": {
     "audience": "homeowner",
     "segments": 2,
