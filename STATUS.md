@@ -1,24 +1,24 @@
 # Ask Hava build status
 
-Updated 2026-12-05T20:12:48Z by runner 74ff3761dd1e (actions).
+Updated 2026-12-05T20:28:38Z by runner 92d0b20860ed (actions).
 
-**Building: T878 in progress since 19:31Z; 793 of 933 done; week 15% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T878 in progress since 19:31Z; 794 of 933 done; week 15% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 793 of 933 build tasks (owner gates not counted)
+- **Tasks done:** 794 of 933 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T878 claimed 19:31Z, lease until 22:49Z
 - **Week:** 15% used, 164.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:12Z, 0 min before this update
+- **Last run:** 20:13Z, 15 min before this update
 - **Keeper:** last ran 20:12Z, next wake 22:51Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 17 problem(s) on tasks still to run (+403 on DONE tasks); first: T222: stored context_pct 9% but it measures 13%; regenerate
+- Strict plan check red: 19 problem(s) on tasks still to run (+404 on DONE tasks); first: T222: stored context_pct 9% but it measures 13%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T736 | intake: a later text in an open request joins her job or ope | MERGE_PENDING | 1 | 116 min | 19:55Z |  |
+| T736 | intake: a later text in an open request joins her job or ope | done | 1 | 116 min | 19:55Z |  |
 | T878 | intake: the web chat asks once how to send quote updates (Em | BLOCKED | 1 | 37 min | 18:32Z | Budget stop after the fix round. Head 95ec4ded65 adds tests for the branches review 1 found untested (Text/Both while li |
 | T892 | intake: the web update choice's storage: step 11a's once-per | done | 1 | 60 min | 16:44Z |  |
 | T866 | intake and site (harness): with texting live the web chat sh | done | 2 | 3 h 7 min | 12:32Z | Reviewer after findings round (head e96695c14864e1b8304307467154940ee91a17ba): FINDINGS. Privacy, INT-038: app/site/src/ |
@@ -33,7 +33,6 @@ Updated 2026-12-05T20:12:48Z by runner 74ff3761dd1e (actions).
 | T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | BLOCKED | 3 | 94 min | 22:38Z |  |
 | T996 | server and site: the guarded step-9 photo upload route on th | done | 4 | 2 h 33 min | 21:08Z | PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs / tests/security/tests/auth_matrix.rs:~649 (td_sec_01)  |
 | T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | QUEUED | 2 | 101 min | 20:51Z |  |
-| T895 | intake: the guarded text sink queues only to the request's o | done | 1 | 61 min | 20:20Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -41,7 +40,7 @@ Updated 2026-12-05T20:12:48Z by runner 74ff3761dd1e (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 448 of 736 (60.9%) · partial 280 · unstarted 8
-**Tasks merged (throughput only):** 793 of 933
+**Tasks merged (throughput only):** 794 of 933
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -77,7 +76,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 436 of 468 done
+- stage 5: 437 of 468 done
 - stage 6: 0 of 113 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
