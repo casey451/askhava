@@ -298,8 +298,9 @@ async fn opens(
             askhava_jobs::api::current(db, new)
                 .await
                 .expect("new job")
-                .status,
-            askhava_jobs::api::JobStatus::NotCovered
+                .status
+                .code(),
+            "not_covered"
         );
     }
 }
