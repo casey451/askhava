@@ -192,8 +192,10 @@ async fn step(
         None
     };
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
-    models::lock_conversation(&mut tx, wait.request).await?;
+    // Homeowner first, then conversation: the order every inbound intake path uses, so a reply
+    // racing this step waits instead of deadlocking.
     models::lock_homeowner(&mut tx, row.homeowner_id).await?;
+    models::lock_conversation(&mut tx, wait.request).await?;
     let Some(row) = models::conversation(&mut tx, wait.request).await? else {
         return Ok(());
     };

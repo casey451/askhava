@@ -825,3 +825,46 @@ async fn td_int_56_held_tell_rechecks_suppression(pool: PgPool) {
     assert_eq!(closed(&mut db, req).await, Some(end));
     assert_close_audit(&mut db, req).await;
 }
+/// Waits until another backend is blocked on a row lock, or fails after five seconds.
+async fn until_blocked(pool: &PgPool) {
+    for _ in 0..100 {
+        let n: i64 = sqlx::query_scalar("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type='Lock' AND datname=current_database()")
+            .fetch_one(pool).await.expect("activity");
+        if n > 0 {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    panic!("the close step never waited on the homeowner lock");
+}
+/// Review fix: an inbound reply holding the homeowner lock never deadlocks the close step,
+/// because the step locks the homeowner before the conversation, as every intake path does.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_56_close_step_locks_homeowner_before_request(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let from = az("2026-11-02T10:00:00-07:00");
+    let (her, req) = open(&mut db, "sticky door", from).await;
+    let close_at = from + SignedDuration::from_hours(72);
+    let close = due(&mut db, req, "close", close_at).await;
+    let mut reply = pool.begin().await.expect("reply tx");
+    sqlx::query("SELECT h.id FROM intake.homeowner h JOIN intake.conversation c ON c.homeowner_id=h.id WHERE c.id=$1 FOR UPDATE OF h")
+        .bind(req).fetch_one(&mut *reply).await.expect("homeowner lock");
+    let worker = tokio::spawn({
+        let pool = pool.clone();
+        async move { run_task(&pool, close, close_at).await }
+    });
+    until_blocked(&pool).await;
+    sqlx::query("SET LOCAL lock_timeout = '3s'")
+        .execute(&mut *reply)
+        .await
+        .expect("timeout");
+    sqlx::query("SELECT id FROM intake.conversation WHERE id=$1 FOR UPDATE")
+        .bind(req)
+        .fetch_one(&mut *reply)
+        .await
+        .expect("conversation still free for the reply");
+    reply.commit().await.expect("reply commits");
+    worker.await.expect("close step completes");
+    assert_eq!(closed(&mut db, req).await, Some(close_at));
+    assert_eq!(bodies(&mut db, her, CLOSE).await.len(), 1);
+}
