@@ -146,7 +146,8 @@ pub enum ChatAnswer {
     /// Before the code, nothing to show: the page asks for her mobile number.
     AskNumber,
     /// CON-025, D-5848: after the code, the page dispatch's replies for the page, never a
-    /// homeowner outbox row.
+    /// homeowner outbox row; the site shows each reply's body in the chat with no notice
+    /// (D-6673).
     Page(Vec<PageReply>),
 }
 
