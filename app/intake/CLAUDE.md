@@ -57,6 +57,7 @@ The layer-7 crate that turns a homeowner's inbound text into a request (`docs/ar
 - INT-044: a stale carrier fetch attaches nothing and advances no step: `picture_text_fetch_boundary.rs` (T993, D-6471).
 - A job's request resolves only through `request_of_subject`, one request or none: `job_request_resolution.rs`. More: `(task 894)` in NOTES.md.
 - INT-019 at request level: a request with no job is reminded once and closed at 72h, never texted without `may_text_request`: `request_no_reply.rs` (T719).
+- INT-050 step 11a: each mark is stored once per request and none after `Closed`; the web update store writes both address rows and the channel in the caller's transaction (all or none), refuses a non-literal address with no write, and queues nothing: `web_update_store.rs` (T892).
 ## Detail
 Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/intake/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/intake/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
 
