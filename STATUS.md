@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-05T15:14:08Z by runner 44c252dc1a56 (actions).
+Updated 2026-12-05T15:44:41Z by runner 44c252dc1a56 (actions).
 
-**Idle since 13:16Z; 792 of 930 done; week 14% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T892 in progress since 15:44Z; 792 of 930 done; week 14% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 792 of 930 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 13:16Z (no task in progress)
-- **Week:** 14% used, 168.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:13Z, 0 min before this update
+- **Lane:** lane 1: T892 claimed 15:44Z, lease until 18:44Z
+- **Week:** 14% used, 166.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 15:14Z, 29 min before this update
 - **Keeper:** last ran 15:14Z, next wake 15:34Z
 
 ## Needs attention
@@ -34,8 +34,6 @@ Updated 2026-12-05T15:14:08Z by runner 44c252dc1a56 (actions).
 | T894 | intake: job texts and quote updates find a job's request onl | done | 2 | 2 h 1 min | 18:09Z | PLAN GAP: outside ownership: tests/integration/tests/accepted_quote_email.rs, tests/integration/tests/connect_moves.rs,  |
 | T749 | messaging: the unused `business_pick_waiting` text template  | proof_missing | 3 | 51 min | 16:41Z | runner smoke red on 4a9ce9b82ef5 (bash scripts/smoke.sh, D-3530): / running 13 tests / test td_pick_36_the_code_page_doe |
 | T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | BLOCKED | 1 | 47 min | 16:27Z |  |
-| T996 | server and site: the guarded step-9 photo upload route on th | check_failed | 3 | 82 min | 15:22Z |  |
-| T999 | test: server fixtures open a job through begin_job so it is  | done | 1 | 57 min | 15:21Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -71,7 +69,7 @@ Updated 2026-12-05T15:14:08Z by runner 44c252dc1a56 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-05T09:14:26Z (week)): week: 25.3M used, 168.7M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-20T08:12:01Z.
+- Pacing (session_reading 2026-12-05T15:13:09Z (week)): week: 28.0M used, 166.0M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-20T13:55:17Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -86,7 +84,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T892 (lease until 2026-12-05T18:44:35Z)
 
 ## Last usage reading
 - {"task": "T866", "at": "2026-12-05T12:32:45Z", "cache_creation_input_tokens": 241693, "cache_read_input_tokens": 6322217, "input_tokens": 222, "output_tokens": 51601}
