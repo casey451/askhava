@@ -776,11 +776,7 @@ async fn append_notices(
             return Err(IntakeError::UnknownRequest);
         }
         let count = u32::try_from(row.count).map_err(|_| IntakeError::Quotes)?;
-        let snapshot = (
-            count,
-            row.held_until.map(|t| t.to_jiff()),
-            row.mail_on_file,
-        );
+        let snapshot = (count, row.held_until.map(|t| t.to_jiff()), row.mail_on_file);
         let body = page_notice_body(
             tx,
             (id, job),
