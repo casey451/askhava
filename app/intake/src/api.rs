@@ -182,8 +182,8 @@ pub use crate::text_failed_urgency::contact_urgent;
 pub use crate::text_pick_reply::answer_opted_out_pick;
 pub use crate::web_chat::{
     ChatAnswer, ChatError, ChatIn, ChatSettings, ChatStep, Checked, CodeStep, MAX_CODE_TRIES,
-    chat_message, check_code, check_code_replay, request_source, send_code, start_chat,
-    web_chat_consent_text, web_chat_order,
+    chat_message, check_code, check_code_replay, request_source, screen as web_chat_screen,
+    send_code, start_chat, web_chat_consent_text, web_chat_order,
 };
 pub use crate::web_chat::{ChatRaw, chat_contact, chat_opt_out, chat_raw_message};
 pub use crate::web_dispatch::{

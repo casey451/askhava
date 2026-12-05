@@ -11,12 +11,15 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use askhava_core::api::MIGRATOR;
-use askhava_server::{RouterParts, build_router};
+use askhava_messaging::api::{Audience, SendingNumber, switch_off, switch_on};
+use askhava_server::{RouterParts, build_router, chat_codes::with_live_texting};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
 use axum::http::{Request, header};
+use jiff::Timestamp;
 use sqlx::PgPool;
+use sqlx::types::Uuid;
 use tower::ServiceExt;
 
 const HOST: &str = "askhava.test";
@@ -37,6 +40,10 @@ struct World {
 
 fn world(pool: &PgPool) -> World {
     let parts = RouterParts::from((None, None, None, None));
+    world_with(pool, parts)
+}
+
+fn world_with(pool: &PgPool, parts: RouterParts) -> World {
     let app = build_router(pool.clone(), Router::new(), parts);
     let events = Events::default();
     let guard = tracing::subscriber::set_default(events.clone());
@@ -219,5 +226,94 @@ async fn td_sec_72_wrong_token_or_cross_site_post_is_refused(pool: PgPool) {
         assert_eq!(rejected(&w), before + 1, "{case}: one csrf_rejected event");
         assert!(reply.pre.is_none(), "{case}: no cookie set");
         assert!(!reply.text.contains(WORDS), "{case}: no chat list");
+    }
+}
+
+/// TD-CON-10, D-5989: a configured line switching on invalidates already issued forms.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_con_10_live_switch_refuses_stale_steps(pool: PgPool) {
+    let number = SendingNumber::parse("+19285550100").expect("fake public number");
+    let owner = Uuid::new_v4();
+    let now = Timestamp::now();
+    let mut db = pool.acquire().await.expect("connection");
+    switch_off(&mut db, Audience::Homeowner, (owner, now))
+        .await
+        .expect("off");
+    let keys = with_live_texting(None, (Some(number), Some(now)));
+    let parts = RouterParts::from((None, None, None, None)).with_chat_codes(keys);
+    let w = world_with(&pool, parts);
+    let (cookie, token, _) = opened(&w, 30).await;
+    let first = send(
+        &w,
+        "POST",
+        (&cookie, "same-origin"),
+        &form(Some(&token)),
+        30,
+    )
+    .await;
+    assert!(first.text.contains("name=\"number\""));
+    switch_on(&mut db, Audience::Homeowner, (owner, Timestamp::now()))
+        .await
+        .expect("on");
+    drop(db);
+    let fresh = send(&w, "GET", ("", "same-origin"), "", 31).await;
+    live_start(&fresh);
+    for step in ["number", "code", "message"] {
+        let body = format!(
+            "csrf={token}&chat={CHAT}&message={MESSAGE}&step={step}&number=928-555-0101&code=123456&said=stale-marker&words=the+sink+leaks"
+        );
+        let reply = send(&w, "POST", (&cookie, "same-origin"), &body, 30).await;
+        live_start(&reply);
+        for secret in ["928-555-0101", "123456", "stale-marker"] {
+            assert!(!reply.text.contains(secret), "stale value: {step}");
+        }
+    }
+    live_stops(&w, &cookie, &token).await;
+}
+
+fn live_start(reply: &Reply) {
+    assert_eq!(reply.status, 200);
+    assert!(reply.no_store);
+    for text in [
+        "Text +19285550100 from your phone to continue.",
+        "Message frequency",
+        "rates may apply",
+        "HELP",
+        "STOP",
+        "/sms-terms",
+        "/privacy",
+        "18 or older",
+    ] {
+        assert!(reply.text.contains(text), "missing {text}");
+    }
+    no_stale_controls(&reply.text);
+}
+
+fn no_stale_controls(page: &str) {
+    for field in [
+        "name=\"number\"",
+        "name=\"code\"",
+        "name=\"said\"",
+        "id=\"chat-words\"",
+        "class=\"card form-card chat-form\"",
+    ] {
+        assert!(!page.contains(field), "stale control {field}");
+    }
+}
+
+/// INT-004, INT-038, TD-CON-36: exceptional answers are on-screen only, in safety order.
+async fn live_stops(w: &World, cookie: &str, token: &str) {
+    for (words, expected) in [
+        ("I+am+12+years+old", "Please ask a parent or adult"),
+        ("I+am+12+years+old+and+smell+gas", "call 911 from outside"),
+        ("parar", "Se canceló su suscripción"),
+        ("I+am+a+contractor", "/b/signup"),
+    ] {
+        let body = format!("csrf={token}&chat={CHAT}&message={MESSAGE}&step=message&words={words}");
+        let reply = send(w, "POST", (cookie, "same-origin"), &body, 30).await;
+        assert_eq!(reply.status, 200);
+        assert!(reply.text.contains(expected), "missing reply: {words}");
+        assert!(!reply.text.contains("from your phone to continue"));
+        no_stale_controls(&reply.text);
     }
 }

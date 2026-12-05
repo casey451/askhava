@@ -157,6 +157,10 @@ fn business_parts(
     let number = askhava_server::business_number(settings.business_number())?;
     let env: Vec<(String, String)> = std::env::vars().collect();
     let texting = askhava_server::homeowner_number(settings, &env)?;
+    let chat = askhava_server::chat_codes::with_live_texting(
+        chat,
+        (texting.clone(), settings.launch_date()),
+    );
     let pages = askhava_site::api::SitePages::from_settings(settings)
         .with_homeowner_texting(texting, settings.launch_date());
     let quote_keys = askhava_server::quote_page_keys(settings, std::env::vars())?;

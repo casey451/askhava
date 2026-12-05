@@ -27,8 +27,8 @@ use askhava_core::api::Environment;
 use askhava_intake::api::rules::{SAFETY_TEMPLATE, Settings as IntakeSettings, language_from_code};
 use askhava_intake::api::{
     ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, PagePhoto, PagePhotoAction,
-    PagePhotoPost, PageReply, WebTurn, chat_message, chat_opt_out, start_chat,
-    web_chat_consent_text,
+    PagePhotoPost, PageReply, WebTurn, chat_contact, chat_message, chat_opt_out, start_chat,
+    web_chat_consent_text, web_chat_screen,
 };
 use axum::extract::{Query, Request, State};
 use axum::http::StatusCode;
@@ -96,6 +96,38 @@ pub struct ChatRead {
 /// D-963, D-3144, D-3744: the code step, implemented by `server` over T103's `send_code` and
 /// `check_code` with the vault, Verify and `ASKHAVA_ID_SECRET`. A full number is never logged.
 pub trait ChatKeys: Send + Sync + 'static {
+    /// CON-025: Verify credentials and the public texting switch are independent.
+    fn has_codes(&self) -> bool {
+        true
+    }
+
+    /// CON-025, D-5989: the current public number; errors must not admit a web turn.
+    fn live_number(
+        &self,
+        _db: &mut PgConnection,
+    ) -> impl Future<Output = Result<Option<String>, ChatError>> + Send {
+        async { Ok(None) }
+    }
+
+    /// D-6101: the page turn receives the resolved live number. While live, only the
+    /// bound opt-out runs here, without a vault read or legacy text dispatch.
+    fn turn_with_texting(
+        &self,
+        db: &mut PgConnection,
+        key: &SecretString,
+        said: (&ChatIn<'_>, &SecretString),
+        intake: IntakeSettings,
+        number: Option<String>,
+    ) -> impl Future<Output = Result<Option<ChatAnswer>, ChatError>> + Send {
+        async move {
+            if number.is_some() {
+                chat_opt_out(db, key, said.0).await
+            } else {
+                self.turn(db, key, said, intake).await.map(Some)
+            }
+        }
+    }
+
     /// `ASKHAVA_ID_SECRET`, for the text path's outbox keys (SEC-018).
     fn secret(&self) -> &SecretString;
     /// INT-043, D-6458: verified page dispatch (fixture before T801, no legacy fallback).
@@ -174,6 +206,7 @@ enum Ask {
     Message,
     Number,
     Code,
+    Live,
 }
 
 /// A line the page shows, and whether it is an error: a focused summary first in `main` (A11Y-030).
@@ -247,6 +280,8 @@ struct Link {
 struct RequestPage {
     banner_shown: bool,
     ai_on: bool,
+    live_number: String,
+    verified: bool,
     consent_es: String,
     consent_en: String,
     turn: Turn,
@@ -429,6 +464,7 @@ async fn photo_post<C: ChatKeys>(
     match keys.photo_turn(&mut db, checked, chat.intake).await {
         Ok(page) => {
             turn.show_page(page);
+            drop(db);
             chat.render(turn, (Ask::Message, None), String::new()).await
         }
         Err(
@@ -531,7 +567,7 @@ fn keeps_number(ask: Ask, notice: Option<Notice>) -> bool {
     match ask {
         Ask::Code => true,
         Ask::Number => notice.is_some_and(|n| n.1),
-        Ask::Message => false,
+        Ask::Message | Ask::Live => false,
     }
 }
 
@@ -566,15 +602,76 @@ impl<C: ChatKeys> Chat<C> {
         form: &Posted,
         (id, ip): (Uuid, Option<IpAddr>),
     ) -> (Ask, Option<Notice>) {
-        let step = match form.step.as_str() {
-            "number" => self.number(db, turn).await,
-            "code" => self.code(db, turn, (&form.code, &form.said), ip).await,
-            _ => self.message(db, turn, id, &form.words).await,
-        };
+        let step = self.dispatch(db, turn, form, (id, ip)).await;
         step.unwrap_or_else(|error| {
+            if error == ChatError::TextingLive {
+                turn.said.clear();
+                turn.number.clear();
+                return (Ask::Live, None);
+            }
             tracing::warn!(%error, "web-chat turn failed");
             (Ask::Message, Some(FAILED))
         })
+    }
+
+    /// CON-025, D-5989: refuse stale steps before a vault, Verify or intake write.
+    async fn dispatch(
+        &self,
+        db: &mut PgConnection,
+        turn: &mut Turn,
+        form: &Posted,
+        (id, ip): (Uuid, Option<IpAddr>),
+    ) -> Step {
+        if let Some(keys) = &self.keys
+            && let Some(number) = keys.live_number(db).await?
+        {
+            turn.said.clear();
+            turn.number.clear();
+            if !matches!(form.step.as_str(), "number" | "code") {
+                self.live_message(db, turn, id, &form.words, number).await?;
+            }
+            return Ok((Ask::Live, None));
+        }
+        match form.step.as_str() {
+            "number" => self.number(db, turn).await,
+            "code" => self.code(db, turn, (&form.code, &form.said), ip).await,
+            _ => self.message(db, turn, id, &form.words).await,
+        }
+    }
+
+    /// INT-004, INT-038, TD-CON-36: screen only; do not retain pre-code words or open a session.
+    async fn live_message(
+        &self,
+        db: &mut PgConnection,
+        turn: &mut Turn,
+        id: Uuid,
+        raw: &str,
+        number: String,
+    ) -> Result<(), ChatError> {
+        let key = turn.key();
+        let words = (self.scrub)(raw);
+        let msg = ChatIn {
+            message_id: id,
+            words: &words,
+            received_at: Timestamp::now(),
+        };
+        let answer = if let Some(keys) = &self.keys
+            && chat_contact(db, &key).await?.is_some()
+        {
+            let raw = SecretString::from(raw.to_owned());
+            keys.turn_with_texting(db, &key, (&msg, &raw), self.intake, Some(number))
+                .await?
+        } else {
+            None
+        };
+        let answer = match answer {
+            Some(answer) => answer,
+            None => web_chat_screen(&words, self.intake)?,
+        };
+        if let ChatAnswer::Shown(_, body) = answer {
+            turn.add(true, &body);
+        }
+        Ok(())
     }
 
     /// D-6458: on the page dispatch, her scrubbed words through the keys' secret-carrying
@@ -606,7 +703,11 @@ impl<C: ChatKeys> Chat<C> {
     async fn message(&self, db: &mut PgConnection, turn: &mut Turn, id: Uuid, raw: &str) -> Step {
         let (key, now) = (turn.key(), Timestamp::now());
         let raw = SecretString::from(raw.to_owned());
-        let read = match &self.keys {
+        let keys = self
+            .keys
+            .as_ref()
+            .filter(|k| self.page_dispatch || k.has_codes());
+        let read = match keys {
             Some(keys) => keys.read(db, &key, &raw).await?,
             None => ChatRead {
                 words: (self.scrub)(raw.expose_secret()),
@@ -658,8 +759,11 @@ impl<C: ChatKeys> Chat<C> {
         (msg, raw): (&ChatIn<'_>, &SecretString),
         go_on: bool,
     ) -> Result<Option<ChatAnswer>, ChatError> {
-        match &self.keys {
-            Some(keys) if go_on => keys.turn(db, key, (msg, raw), self.intake).await.map(Some),
+        match self.keys.as_ref().filter(|keys| keys.has_codes()) {
+            Some(keys) if go_on => {
+                keys.turn_with_texting(db, key, (msg, raw), self.intake, None)
+                    .await
+            }
             Some(_) => chat_opt_out(db, key, msg).await,
             None => {
                 // Without keys no session passes the code, so the text path never reads it.
@@ -674,7 +778,7 @@ impl<C: ChatKeys> Chat<C> {
     /// CON-025, D-3744: the typed number gets a Verify code; without keys nothing is sent,
     /// stored or shown back.
     async fn number(&self, db: &mut PgConnection, turn: &mut Turn) -> Step {
-        let Some(keys) = &self.keys else {
+        let Some(keys) = self.keys.as_ref().filter(|keys| keys.has_codes()) else {
             turn.number.clear();
             return Ok((Ask::Number, Some(NO_CODES)));
         };
@@ -697,7 +801,7 @@ impl<C: ChatKeys> Chat<C> {
         (typed, said): (&str, &str),
         ip: Option<IpAddr>,
     ) -> Step {
-        let Some(keys) = &self.keys else {
+        let Some(keys) = self.keys.as_ref().filter(|keys| keys.has_codes()) else {
             return Ok((Ask::Number, Some(NO_CODES)));
         };
         let number = SecretString::from(turn.number.clone());
@@ -730,7 +834,7 @@ impl<C: ChatKeys> Chat<C> {
     /// box's words in the chat box, cut to [`WORDS_MAX_CHARS`], for her to send. Nothing is
     /// written, queued, sent or logged: the words are only escaped into the page.
     async fn carried(&self, csrf: String, job: &str) -> Response {
-        let turn = Turn {
+        let mut turn = Turn {
             csrf,
             chat: fresh_id().simple().to_string(),
             g: String::new(),
@@ -738,8 +842,30 @@ impl<C: ChatKeys> Chat<C> {
             number: String::new(),
             photo: None,
         };
-        let words = job.chars().take(WORDS_MAX_CHARS).collect();
-        self.render(turn, (Ask::Message, None), words).await
+        let words: String = job.chars().take(WORDS_MAX_CHARS).collect();
+        match self.screen_carry(&mut turn, &words).await {
+            Ok(true) => self.render(turn, (Ask::Live, None), String::new()).await,
+            Ok(false) => self.render(turn, (Ask::Message, None), words).await,
+            Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        }
+    }
+
+    /// CON-025: screen a carried message only while texting is live.
+    async fn screen_carry(&self, turn: &mut Turn, words: &str) -> Result<bool, ChatError> {
+        let Some(keys) = &self.keys else {
+            return Ok(false);
+        };
+        let mut db = self
+            .pool
+            .acquire()
+            .await
+            .map_err(|_| askhava_intake::api::IntakeError::Database)?;
+        let Some(number) = keys.live_number(&mut db).await? else {
+            return Ok(false);
+        };
+        self.live_message(&mut db, turn, fresh_id(), words, number)
+            .await?;
+        Ok(true)
     }
 
     /// The page for `turn` asking `ask` with `notice`, `words` already in the chat box (WEB-014,
@@ -747,8 +873,58 @@ impl<C: ChatKeys> Chat<C> {
     async fn render(
         &self,
         mut turn: Turn,
+        (mut ask, mut notice): (Ask, Option<Notice>),
+        mut words: String,
+    ) -> Response {
+        let Ok((number, verified)) = self.render_state(&turn).await else {
+            return StatusCode::SERVICE_UNAVAILABLE.into_response();
+        };
+        if number.is_some() || ask == Ask::Live {
+            if ask != Ask::Live {
+                turn.said.clear();
+            }
+            turn.number.clear();
+            turn.g.clear();
+            turn.photo = None;
+            words.clear();
+            notice = None;
+            ask = if number.is_some() {
+                Ask::Live
+            } else {
+                Ask::Message
+            };
+        }
+        self.render_page(
+            turn,
+            (ask, notice),
+            words,
+            (number.unwrap_or_default(), verified),
+        )
+        .await
+    }
+
+    /// CON-025: read the current switch and server-held verification state, not posted fields.
+    async fn render_state(&self, turn: &Turn) -> Result<(Option<String>, bool), ChatError> {
+        let Some(keys) = &self.keys else {
+            return Ok((None, false));
+        };
+        let mut db = self
+            .pool
+            .acquire()
+            .await
+            .map_err(|_| askhava_intake::api::IntakeError::Database)?;
+        let number = keys.live_number(&mut db).await?;
+        let verified = chat_contact(&mut db, &turn.key()).await?.is_some();
+        Ok((number, verified))
+    }
+
+    /// Build the four render states with no stale phone or code values in the live states.
+    async fn render_page(
+        &self,
+        mut turn: Turn,
         (ask, notice): (Ask, Option<Notice>),
         words: String,
+        (live_number, verified): (String, bool),
     ) -> Response {
         if !keeps_number(ask, notice) {
             turn.number.clear();
@@ -767,6 +943,8 @@ impl<C: ChatKeys> Chat<C> {
         let page = RequestPage {
             banner_shown: banner_shown(&self.pool).await,
             ai_on: ai_on(&self.pool, self.env).await,
+            live_number,
+            verified,
             consent_es,
             consent_en,
             turn,
@@ -793,6 +971,7 @@ impl RequestPage {
             Ask::Message => "chat-words",
             Ask::Number => "chat-number",
             Ask::Code => "chat-code",
+            Ask::Live => "chat-notice",
         }
     }
 }
@@ -1002,6 +1181,8 @@ mod tests {
         let page = RequestPage {
             banner_shown: false,
             ai_on: false,
+            live_number: String::new(),
+            verified: false,
             consent_es: "es".to_owned(),
             consent_en: "en".to_owned(),
             turn,
@@ -1054,6 +1235,7 @@ mod tests {
                 Ask::Message => html.contains(&format!(">{WORDS}</textarea>")),
                 Ask::Number => input.contains(&format!("value=\"{TYPED}\"")),
                 Ask::Code => !input.contains("value="),
+                Ask::Live => false,
             };
             assert!(kept, "{}", notice.0);
         }

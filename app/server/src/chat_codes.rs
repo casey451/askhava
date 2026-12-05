@@ -27,7 +27,7 @@ use askhava_adapters::api::{
     CodeChannel, IdempotencyKey, LocalStorage, TwilioConfig, TwilioVerify, VerifyAdapter,
     twilio_clients,
 };
-use askhava_businesses::api::public_names;
+use askhava_businesses::api::{homeowner_texting_number, public_names};
 use askhava_core::api::{IdSecret, Settings, SystemClock};
 use askhava_intake::api::rules::Settings as IntakeSettings;
 use askhava_intake::api::{
@@ -36,6 +36,7 @@ use askhava_intake::api::{
     check_code, check_code_replay, list_ask, name_address_open, open_request_jobs,
     reads_as_address, send_code, web_dispatch_with_secret, web_photo_turn,
 };
+use askhava_messaging::api::SendingNumber;
 use askhava_portals::api::{
     CookieJar, SecurityEvent, SecurityEventKind, WebSecurity, admit_security_event, csrf_matches,
     csrf_token, ensure_pre_session, no_store, record_security_event, refuse_cross_site,
@@ -71,9 +72,27 @@ const FORM_LIMIT: usize = 64 * 1024;
 pub struct ChatCodes {
     verify: TwilioVerify,
     secret: SecretString,
+    texting: Texting,
+}
+
+/// CON-025: the configured public number and Gate C launch date, not a cached switch value.
+type Texting = (Option<SendingNumber>, Option<Timestamp>);
+
+/// CON-005, CON-025: use T725's one public-number predicate; read errors refuse the turn.
+async fn live_number(
+    db: &mut PgConnection,
+    texting: &Texting,
+) -> Result<Option<String>, ChatError> {
+    homeowner_texting_number(db, texting.clone(), Timestamp::now())
+        .await
+        .map_err(|_| IntakeError::Database.into())
 }
 
 impl CodeStep for ChatCodes {
+    async fn live_number(&self, db: &mut PgConnection) -> Result<Option<String>, ChatError> {
+        live_number(db, &self.texting).await
+    }
+
     async fn send(&self, number: &SecretString, key: &str) -> Result<(), ChatError> {
         let key = IdempotencyKey::derive(&self.secret, "verify.web_chat", &[key]);
         let to = number.expose_secret();
@@ -91,12 +110,50 @@ impl CodeStep for ChatCodes {
 /// `ASKHAVA_ID_SECRET`. No `Debug` (R6).
 pub struct ChatParts {
     code: Option<ChatCodes>,
-    vault: Vault,
+    vault: Option<Vault>,
     secret: SecretString,
     photos: Option<ChatPhotoStore>,
+    texting: Texting,
+}
+
+impl ChatParts {
+    fn vault(&self) -> Result<&Vault, ChatError> {
+        self.vault.as_ref().ok_or(ChatError::Vault)
+    }
+}
+
+/// CON-025, D-6037: supply the public number and launch date, independently of Verify.
+#[must_use]
+pub fn with_live_texting(
+    keys: Option<ChatParts>,
+    texting: (Option<SendingNumber>, Option<Timestamp>),
+) -> Option<ChatParts> {
+    if keys.is_none() && (texting.0.is_none() || texting.1.is_none()) {
+        return None;
+    }
+    let mut parts = keys.unwrap_or_else(|| ChatParts {
+        code: None,
+        vault: None,
+        secret: SecretString::from(String::new()),
+        photos: None,
+        texting: (None, None),
+    });
+    if let Some(code) = &mut parts.code {
+        code.texting = texting.clone();
+    }
+    parts.texting = texting;
+    Some(parts)
 }
 
 impl ChatKeys for ChatParts {
+    fn has_codes(&self) -> bool {
+        self.code.is_some()
+    }
+
+    async fn live_number(&self, db: &mut PgConnection) -> Result<Option<String>, ChatError> {
+        live_number(db, &self.texting).await
+    }
+
     fn secret(&self) -> &SecretString {
         &self.secret
     }
@@ -141,7 +198,7 @@ impl ChatKeys for ChatParts {
         now: Timestamp,
     ) -> Result<bool, ChatError> {
         let code = self.code.as_ref().ok_or(ChatError::CodeStep)?;
-        send_code(db, (&self.vault, code), key, number, now).await
+        send_code(db, (self.vault()?, code), key, number, now).await
     }
 
     async fn check(
@@ -152,7 +209,7 @@ impl ChatKeys for ChatParts {
         at: (ChatSettings, Timestamp),
     ) -> Result<Checked, ChatError> {
         let code = self.code.as_ref().ok_or(ChatError::CodeStep)?;
-        let parts = (&self.secret, &self.vault, code);
+        let parts = (&self.secret, self.vault()?, code);
         check_code(db, parts, key, typed, at).await
     }
 
@@ -166,7 +223,7 @@ impl ChatKeys for ChatParts {
         let code = self.code.as_ref().ok_or(ChatError::CodeStep)?;
         check_code_replay(
             db,
-            (&self.secret, &self.vault, code),
+            (&self.secret, self.vault()?, code),
             key,
             (number, typed, Some(said)),
             at,
@@ -185,7 +242,8 @@ impl ChatKeys for ChatParts {
         let Some(contact) = chat_contact(db, key).await? else {
             return Ok(plain(raw, true));
         };
-        let mut read = read_for(db, &self.vault, contact, raw).await?;
+        let vault = self.vault()?;
+        let mut read = read_for(db, vault, contact, raw).await?;
         let raw = raw.expose_secret();
         if reads_as_address(raw) && name_address_open(db, contact).await? {
             read.words = answer_words(&read.words, true).to_owned();
@@ -201,10 +259,8 @@ impl ChatKeys for ChatParts {
         intake: IntakeSettings,
     ) -> Result<ChatAnswer, ChatError> {
         let names = list_names(db, key, msg.words).await?;
-        let raw = RawReply {
-            raw,
-            vault: &self.vault,
-        };
+        let vault = self.vault()?;
+        let raw = RawReply { raw, vault };
         let said = (msg, (raw, names.as_slice()));
         chat_raw_message(db, (&self.secret, key), said, intake).await
     }
@@ -255,9 +311,10 @@ pub fn photo_fixture_parts(
     };
     let keys = ChatParts {
         code: None,
-        vault,
+        vault: Some(vault),
         secret,
         photos: Some(photos),
+        texting: (None, None),
     };
     chat_photo_fixture(pool, intake, scrubbed, keys)
 }
@@ -372,12 +429,14 @@ where
     let code = ChatCodes {
         verify,
         secret: secret.clone(),
+        texting: (None, None),
     };
     Ok(Some(ChatParts {
         code: Some(code),
-        vault,
+        vault: Some(vault),
         secret,
         photos: None,
+        texting: (None, None),
     }))
 }
 
