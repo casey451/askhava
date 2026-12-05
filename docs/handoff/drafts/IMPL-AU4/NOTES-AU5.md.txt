@@ -1,0 +1,15 @@
+# T545 / IMPL-AU5 fixture-only fix
+
+Changed only `app/server/tests/web_chat_after_code.rs` in the patch.
+
+- Reuse the TD-AI-30 covered leak-repair setup: two eligible plumbers, verified replay of LEAK_FIRST, and a page ZIP answer that reaches the how-soon question.
+- For TD-INT-43, answer timing with `2`, then open the original name/address question through the existing text-side setup API without re-submitting the ZIP. This retains the single setup outbox notice required by the existing `not asked again` assertion. The actual address answer still travels through the assembled browser router, not a direct address-writing call.
+- The supplied `web_dispatch.rs` `raw_address_turn` calls `prepare_page_reply` when the address is stored; a successful rendered card is marked shown by `commit_render_effects`. Enter EDIT through the real browser before submitting the unchanged Maria message. `page_card_answer` keeps scrubbed words when the card state is `edit`. The supplied T878 integration test also exercises EDIT while the update choice is open.
+- Share the covered-job and EDIT helpers with TD-AI-30. Its existing Dana turn, explicit render helper and original assertions remain. Both tests now check that `sink leaks` is absent before the final message; LEAK_FIRST deliberately uses different wording.
+- All original TD-INT-43 assertions remain, including exact vault-field count, contact identity, no leaked answer words, page rather than text reply, one name/address outbox notice, `sink leaks` retained and no `Maria`. The age and LIST fixtures retain their original ZIP setup. No new SQL, direct state-marker writes, production changes or real data.
+
+## Validation and limits
+
+`git apply --check ../T545-fix2.patch.txt` succeeded against the supplied base. The archive contains only a partial source snapshot (no Cargo workspace, migrations, or Rust toolchain in this runtime), so cargo fmt, Clippy and PostgreSQL tests could not be run. The patch follows the supplied Rust formatting conventions but is not rustfmt-verified. Runtime success depends on the covered replay/timing setup leaving the address question available for the existing setup API, and the browser address turn rendering an editable card. These transitions are inferred from the supplied passing sibling fixture and dispatch code; they are not independently executed here. The existing ask assertion and final description assertions will fail if those assumptions are wrong.
+
+Overseer: run `cargo fmt --all -- --check`, the existing Clippy gate and `cargo test -p askhava-server --test web_chat_after_code` against the integrated tree with PostgreSQL 16 and all migrations. Do not declare the test green until it actually passes.

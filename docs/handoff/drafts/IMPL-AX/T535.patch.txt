@@ -1,0 +1,415 @@
+diff --git a/app/intake/src/consent_guard.rs b/app/intake/src/consent_guard.rs
+index 4d72379..c18b2b3 100644
+--- a/app/intake/src/consent_guard.rs
++++ b/app/intake/src/consent_guard.rs
+@@ -1,16 +1,16 @@
+ //! The consent guard for request texts (T856; CON-005, CON-007, CON-021, CON-001, INT-004,
+-//! D-5848, D-5918, D-5971).
++//! D-5848, D-5918, D-5971; T535, D-5989, D-6594).
+ //!
+ //! [`request_text`] takes a request and the kind of text about to be queued for it and answers
+ //! [`Delivery::Outbox`], or refuses with [`IntakeError::NoConsent`] (fail closed): a request text
+ //! goes only when the request has an `sms` consent record of its own
+ //! (`models::sms_consented`). Named exemptions only: the consent text of a carrier-inbound first
+ //! text ([`TextKind::CarrierConsent`]), the INT-004 safety text of a carrier-inbound request with
+-//! no consent record yet ([`TextKind::CarrierSafety`]; a web request's safety text is shown on
+-//! the page), the carrier keyword replies ([`TextKind::CarrierKeyword`]), the business sign-up
+-//! reply ([`TextKind::BusinessSignup`]), and the chat exemption: a request whose only consent
+-//! records are `web_chat` keeps outbox delivery whatever the caller, until T801 deletes this
+-//! branch. T856 calls it at its own call sites; T857 and T865 put every caller behind it.
++//! no `sms` record yet ([`TextKind::CarrierSafety`]; a web request's safety text is shown on
++//! the page until her first carrier text), the carrier keyword replies
++//! ([`TextKind::CarrierKeyword`]), and the business sign-up reply
++//! ([`TextKind::BusinessSignup`]). A `web_chat` record alone
++//! never authorizes a request text.
+ 
+ use sqlx::PgConnection;
+ use sqlx::types::Uuid;
+@@ -41,9 +41,9 @@ pub enum Delivery {
+ 
+ /// The guard (CON-005, CON-007, CON-021, INT-004, D-5848): whether a text of `kind` about
+ /// `request` may be queued. Keyword and business sign-up replies and the consent text of a
+-/// carrier-inbound first text always go; a carrier safety text goes while the request has no
+-/// record yet; otherwise the request's `sms` record lets it go, and a request whose records are
+-/// all `web_chat` keeps the outbox under the chat exemption (deleted by T801).
++/// carrier-inbound first text always go; a carrier safety text may go before the request has an
++/// `sms` record (including a web-only request). All other request texts need that request's own
++/// `sms` record; a `web_chat` record never suffices (T535, D-5989, D-6594).
+ ///
+ /// # Errors
+ ///
+@@ -63,13 +63,8 @@ pub async fn request_text(
+     let Some(request) = request else {
+         return Err(IntakeError::NoConsent);
+     };
+-    let records = models::consent_records(db, request).await?;
+-    if records.is_empty() && kind == TextKind::CarrierSafety {
+-        return Ok(Delivery::Outbox);
+-    }
+-    let sms = records.iter().any(|r| r.channel == "sms");
+-    let web_chat_only = !sms && records.iter().any(|r| r.channel == "web_chat");
+-    if sms || web_chat_only {
++    let sms = models::sms_consented(db, request).await?;
++    if sms || kind == TextKind::CarrierSafety {
+         Ok(Delivery::Outbox)
+     } else {
+         Err(IntakeError::NoConsent)
+diff --git a/tests/integration/tests/consent_per_request.rs b/tests/integration/tests/consent_per_request.rs
+index e13bc63..0baae13 100644
+--- a/tests/integration/tests/consent_per_request.rs
++++ b/tests/integration/tests/consent_per_request.rs
+@@ -6,8 +6,8 @@
+ //! is not textable until her first text, which gets the consent text and one `sms` record (two
+ //! racing first texts give one of each); that a `web_chat` record never makes `may_text` or
+ //! `may_text_request` true (the owner's help reply goes by email only); that a chat turn writes no
+-//! record and queues no consent text, also when her request closed under it; that the guard keeps
+-//! the chat exemption and refuses a request with no record; and that the INT-004 text still goes
++//! record and queues no consent text, also when her request closed under it; that the guard refuses
++//! web-only requests and requests with no record; and that the INT-004 text still goes
+ //! before the consent text. Her first carrier text through the reply entry that a reply step answers
+ //! before the screen (a CLOSE, a "<n> YES", a LIST) also gets the consent text and one `sms`
+ //! record (D-5893). Fake numbers, IDs and words only.
+@@ -285,9 +285,8 @@ async fn a_chat_turn_writes_no_consent_record(pool: sqlx::PgPool) {
+     assert_eq!((sms, opened), (0, 1));
+ }
+ 
+-/// D-5848: the guard keeps the chat exemption for a `web_chat`-only request, lets an `sms`
+-/// request text go, refuses a request with no record (fail closed), and lets the carrier
+-/// exemptions go.
++/// D-5848, D-6594: the guard refuses a `web_chat`-only request or one with no record,
++/// lets an `sms` request text go, and preserves the carrier exemptions.
+ #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+ async fn the_guard_refuses_a_request_with_no_record(pool: sqlx::PgPool) {
+     let mut db = pool.acquire().await.expect("conn");
+@@ -295,7 +294,11 @@ async fn the_guard_refuses_a_request_with_no_record(pool: sqlx::PgPool) {
+     let guard = |r: Result<Delivery, IntakeError>| r.map_err(|e| e == IntakeError::NoConsent);
+     let none = Some(Uuid::from_u128(0xbeef));
+     let ask = request_text(&mut db, Some(web), TextKind::Request).await;
++    assert_eq!(guard(ask), Err(true));
++    let ask = request_text(&mut db, Some(web), TextKind::CarrierSafety).await;
+     assert_eq!(guard(ask), Ok(Delivery::Outbox));
++    let ask = request_text(&mut db, None, TextKind::CarrierSafety).await;
++    assert_eq!(guard(ask), Err(true));
+     let ask = request_text(&mut db, none, TextKind::Request).await;
+     assert_eq!(guard(ask), Err(true));
+     let ask = request_text(&mut db, None, TextKind::Request).await;
+@@ -435,3 +438,54 @@ async fn a_pick_or_list_as_her_first_text_gets_consent_and_a_record(pool: sqlx::
+         .expect("list");
+     texted_in(&mut db, (id, contact), 0x9002, before).await;
+ }
++
++/// T801, D-5848: the former chat exemption cannot authorize even a legacy request text.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn t801_web_only_request_text_is_refused(pool: sqlx::PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let (id, _) = web_request(&mut db, 41).await;
++    assert_eq!(
++        request_text(&mut db, Some(id), TextKind::Request).await,
++        Err(IntakeError::NoConsent)
++    );
++    assert_eq!(
++        channels(&mut db, id).await,
++        vec![("web_chat".to_owned(), None)]
++    );
++    let rows: i64 = sqlx::query_scalar("SELECT count(*) FROM messaging.outbox")
++        .fetch_one(&mut *db)
++        .await
++        .expect("outbox");
++    assert_eq!(rows, 0);
++}
++
++/// T801, D-5989: a web-only request's first carrier safety text precedes its consent text.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn t801_carrier_safety_after_web_consent(pool: sqlx::PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let (id, contact) = web_request(&mut db, 42).await;
++    let before: i64 = sqlx::query_scalar("SELECT count(*) FROM messaging.outbox")
++        .fetch_one(&mut *db)
++        .await
++        .expect("outbox");
++    assert_eq!(before, 0);
++    let first = carrier(&mut db, &text(contact, 0x80142, "I smell gas", 6)).await;
++    assert_eq!(first.conversation, Some(id));
++    assert_eq!(templates(&first), vec![SAFETY_TEMPLATE, consent()]);
++    let after: i64 = sqlx::query_scalar("SELECT count(*) FROM messaging.outbox")
++        .fetch_one(&mut *db)
++        .await
++        .expect("outbox");
++    assert_eq!(after - before, 2);
++    assert_eq!(
++        channels(&mut db, id).await,
++        vec![
++            ("web_chat".to_owned(), None),
++            ("sms".to_owned(), Some(Uuid::from_u128(0x80142))),
++        ]
++    );
++    assert_eq!(
++        request_text(&mut db, Some(id), TextKind::Request).await,
++        Ok(Delivery::Outbox)
++    );
++}
+diff --git a/tests/integration/tests/guarded_direct_callers.rs b/tests/integration/tests/guarded_direct_callers.rs
+index 50d74a0..a333b8b 100644
+--- a/tests/integration/tests/guarded_direct_callers.rs
++++ b/tests/integration/tests/guarded_direct_callers.rs
+@@ -2,8 +2,8 @@
+ //! (T865; CON-005, CON-007, CON-021, TXT-034, INT-043; D-5848).
+ //!
+ //! `routing::apply`/`tell_coverage`, `closing::answer_close` and `zip_step` reach the outbox only
+-//! through T857's guarded sink: an `sms` request's reply is queued, a web-chat-only request keeps
+-//! its chat text (the exemption), a request with no record is refused with its close rolled back.
++//! through T857's guarded sink: an `sms` request's reply is queued; a web-chat-only request or
++//! a request with no record is refused with its close rolled back (T535, D-6594).
+ //! Each has a `..._for_page` variant that returns a web request's reply with zero outbox rows.
+ //! The job-text gate reads the job's own request's `sms` record, never another request's of the
+ //! same contact. Fake IDs, words and 928-555-01xx numbers only.
+@@ -235,22 +235,19 @@ async fn still_open(db: &mut PgConnection, request: Uuid) -> bool {
+         .expect("open")
+ }
+ 
+-/// D-5848, CON-007: the chat exemption keeps the INT-022 out-of-area text of a `web_chat`-only
+-/// request in the outbox through the guarded routing sink, and the request closes.
++/// D-5848, D-6594, CON-007: a web-only request's legacy INT-022 out-of-area text is refused
++/// by the guarded routing sink, and the close rolls back.
+ #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+-async fn a_web_chat_only_out_of_area_reply_is_still_queued(pool: PgPool) {
++async fn a_web_chat_only_out_of_area_reply_is_refused(pool: PgPool) {
+     let mut db = pool.acquire().await.expect("db");
+     let (request, _, contact) = web(&mut db, 51).await;
+     let msg = text_in(contact, "86401");
+-    let before = all_rows(&mut db).await;
++    assert_eq!(all_rows(&mut db).await, 0);
+     let step = answer_zip(&mut db, &secret(), (&msg, request), Settings::default()).await;
+-    let Ok(ZipStep::OutOfArea(Some(queued))) = step else {
+-        panic!("out of area")
+-    };
+-    assert_eq!(queued.template, OUT_OF_AREA_TEMPLATE);
+-    assert_eq!(rows(&mut db, request, OUT_OF_AREA_TEMPLATE).await, 1);
+-    assert_eq!(all_rows(&mut db).await, before + 1);
+-    assert!(closed(&mut db, request).await);
++    assert_eq!(step, Err(IntakeError::NoConsent));
++    assert_eq!(rows(&mut db, request, OUT_OF_AREA_TEMPLATE).await, 0);
++    assert_eq!(all_rows(&mut db).await, 0);
++    assert!(still_open(&mut db, request).await);
+ }
+ 
+ /// D-5848, CON-021: a request with no consent record gets no routing text, and the close rolls
+@@ -558,3 +555,16 @@ async fn records(db: &mut PgConnection, request: Uuid, channel: &str) -> i64 {
+     .await
+     .expect("records")
+ }
++
++/// T801, D-5848: the old out-of-area SMS sink refuses and rolls back a web-only request.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn t801_web_only_routing_text_refused(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let (request, _, contact) = web(&mut db, 61).await;
++    let msg = text_in(contact, "86401");
++    assert_eq!(all_rows(&mut db).await, 0);
++    let step = answer_zip(&mut db, &secret(), (&msg, request), Settings::default()).await;
++    assert_eq!(step, Err(IntakeError::NoConsent));
++    assert_eq!(all_rows(&mut db).await, 0);
++    assert!(still_open(&mut db, request).await);
++}
+diff --git a/tests/integration/tests/guarded_enqueue.rs b/tests/integration/tests/guarded_enqueue.rs
+index f1efba6..34e526f 100644
+--- a/tests/integration/tests/guarded_enqueue.rs
++++ b/tests/integration/tests/guarded_enqueue.rs
+@@ -3,8 +3,8 @@
+ //! `conversation::queue_text` and `handlers::queue_body` find the request from `subject[0]` (a
+ //! request ID, or a job ID mapped to the request that opened it) and ask T856's guard first: an
+ //! `sms` request's texts reach the outbox, a request with no consent record is refused with
+-//! nothing kept, a job never borrows the caller's request, and a `web_chat`-only request keeps
+-//! its old chat texts (the chat exemption, until T801). `page_reply` returns a web request's
++//! nothing kept, a job never borrows the caller's request, and a `web_chat`-only request cannot
++//! queue legacy texts (T535, D-6594). `page_reply` returns a web request's
+ //! reply for the page with zero outbox rows and refuses any other request or session. Fake IDs,
+ //! fake words and fake 928-555-01xx numbers only.
+ 
+@@ -362,32 +362,31 @@ async fn a_request_with_no_record_is_refused_with_nothing_kept(pool: PgPool) {
+     );
+ }
+ 
+-/// CON-007, D-5848, T649, T645 (acceptance 4): the chat exemption keeps a `web_chat`-only
+-/// request's old chat texts in the outbox: the consent text, a ZIP question and INT-038's reply.
++/// CON-007, D-5848, D-6594, T649, T645 (acceptance 4): a web-only request cannot queue
++/// the legacy consent, ZIP or age-stop texts; the age stop still closes the request.
+ #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+-async fn the_chat_exemption_keeps_the_old_chat_texts(pool: PgPool) {
++async fn the_chat_exemption_is_removed(pool: PgPool) {
+     let mut db = pool.acquire().await.expect("db");
+     let (request, _, contact) = web(&mut db, 51).await;
+     assert_eq!(records(&mut db, request, "web_chat").await, 1);
+     assert_eq!(records(&mut db, request, "sms").await, 0);
+     let consent = consent_template(Settings::default().safety_call_on);
+-    assert_eq!(
+-        rows(&mut db, request, consent).await,
+-        1,
+-        "open_verified's consent text"
+-    );
++    assert_eq!(rows(&mut db, request, consent).await, 0);
++    assert_eq!(all_rows(&mut db).await, 0);
+     let zip = reply(contact, 0x85731, "ok");
+-    ask_zip(&mut db, &secret(), (&zip, request), Settings::default())
+-        .await
+-        .expect("queue_body");
+-    assert_eq!(rows(&mut db, request, ZIP_QUESTION_TEMPLATE).await, 1);
+-    let young = reply(contact, 0x85732, "I am 16 years old");
+-    let stop = stop_if_under_18(&mut db, &secret(), &young, request, false).await;
+     assert!(matches!(
+-        stop.expect("queue_text"),
+-        Some((AgeStop::Under18, Some(_)))
++        ask_zip(&mut db, &secret(), (&zip, request), Settings::default()).await,
++        Err(REFUSED)
+     ));
+-    assert_eq!(rows(&mut db, request, UNDER_18_TEMPLATE).await, 1);
++    assert_eq!(rows(&mut db, request, ZIP_QUESTION_TEMPLATE).await, 0);
++    assert_eq!(zip_marks(&mut db, request).await, 0);
++    let young = reply(contact, 0x85732, "I am 16 years old");
++    let stop = stop_if_under_18(&mut db, &secret(), &young, request, false).await;
++    assert!(matches!(stop, Ok(Some((AgeStop::Under18, None)))));
++    assert_eq!(rows(&mut db, request, UNDER_18_TEMPLATE).await, 0);
++    assert!(!still_open(&mut db, request).await);
++    assert_eq!(all_rows(&mut db).await, 0);
++    assert_eq!(records(&mut db, request, "sms").await, 0);
+ }
+ 
+ /// TXT-034, CON-005, D-5848 (acceptance 2): the page function returns a web request's reply
+@@ -539,3 +538,23 @@ async fn the_page_function_refuses_a_web_request_once_she_texts_in(pool: PgPool)
+     .await;
+     assert_eq!(page, Err(IntakeError::UnknownRequest));
+ }
++
++/// T801, D-5848: both legacy guard seams refuse web-only request texts.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn t801_legacy_zip_and_age_do_not_queue_web_text(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let (request, _, contact) = web(&mut db, 61).await;
++    assert_eq!(all_rows(&mut db).await, 0);
++    let zip = reply(contact, 0x80161, "ok");
++    assert!(matches!(
++        ask_zip(&mut db, &secret(), (&zip, request), Settings::default()).await,
++        Err(REFUSED)
++    ));
++    let young = reply(contact, 0x80162, "I am 16 years old");
++    let stop = stop_if_under_18(&mut db, &secret(), &young, request, false).await;
++    // The age stop still closes the request while refusing the legacy text (D-5982).
++    assert!(matches!(stop, Ok(Some((AgeStop::Under18, None)))));
++    assert!(!still_open(&mut db, request).await);
++    assert_eq!(all_rows(&mut db).await, 0);
++    assert_eq!(records(&mut db, request, "sms").await, 0);
++}
+diff --git a/tests/integration/tests/web_last_question.rs b/tests/integration/tests/web_last_question.rs
+index dc23155..b6ba293 100644
+--- a/tests/integration/tests/web_last_question.rs
++++ b/tests/integration/tests/web_last_question.rs
+@@ -6,8 +6,8 @@ use askhava_intake::api::rules::{
+ use askhava_intake::api::{
+     ChatError, ChatIn, ChatSettings, Checked, CodeStep, IntakeError, JobStart, Opened, Taken,
+     TextIn, ask_last_question_for_page, ask_name_address, ask_name_address_for_page, begin_job,
+-    chat_contact, chat_message, check_code, name_address_open, send_code, start_chat,
+-    stop_if_under_18, stop_if_under_18_for_page, take_name_address,
++    chat_contact, chat_message, check_code, may_text_request, name_address_open, receive_text,
++    send_code, start_chat, stop_if_under_18, stop_if_under_18_for_page, take_name_address,
+ };
+ use askhava_messaging::api::Language;
+ use askhava_privacy::api::Vault;
+@@ -461,6 +461,20 @@ async fn asked(
+     (job, outbox(db).await)
+ }
+ 
++/// T535, CON-005: establish this request's own SMS consent through carrier intake, after
++/// the page fixture is complete (page replies refuse a request with an SMS record).
++async fn carrier_consent(db: &mut PgConnection, request: Uuid, contact: Uuid) -> i64 {
++    let mut msg = text_in(contact, "it drips under the cabinet");
++    msg.inbox_id = Uuid::new_v4();
++    assert!(!may_text_request(db, request).await.expect("web only"));
++    let handled = receive_text(db, &secret(), &msg, Settings::default())
++        .await
++        .expect("carrier intake");
++    assert_eq!(handled.conversation, Some(request));
++    assert!(may_text_request(db, request).await.expect("sms consent"));
++    outbox(db).await
++}
++
+ /// A fresh "I'm 12" message from `contact`.
+ fn child(contact: Uuid) -> TextIn<'static> {
+     let mut msg = text_in(contact, "I'm 12");
+@@ -492,6 +506,16 @@ async fn assert_intact(db: &mut PgConnection, request: Uuid, contact: Uuid, job:
+ 
+ /// INT-038: request data removed, consent retained.
+ async fn assert_purged(db: &mut PgConnection, request: Uuid, contact: Uuid) {
++    assert_purged_with_consent_count(db, request, contact, 1).await;
++}
++
++/// INT-038: purge leaves the original consent records (web alone, or web and SMS).
++async fn assert_purged_with_consent_count(
++    db: &mut PgConnection,
++    request: Uuid,
++    contact: Uuid,
++    expected: i64,
++) {
+     assert_eq!(
+         sqlx::query_scalar!(
+             r#"SELECT count(*) AS "count!" FROM intake.intake_answer WHERE conversation_id = $1"#,
+@@ -520,7 +544,7 @@ async fn assert_purged(db: &mut PgConnection, request: Uuid, contact: Uuid) {
+         .fetch_one(&mut *db)
+         .await
+         .expect("count"),
+-        1
++        expected
+     );
+ }
+ 
+@@ -799,7 +823,8 @@ async fn reask_write_faults_are_atomic(pool: PgPool) {
+ async fn text_sink_failure_rolls_back_stop_and_reask(pool: PgPool) {
+     let mut db = pool.acquire().await.expect("db");
+     let (request, session, contact) = web(&mut db, 26).await;
+-    let (job, before) = asked(&mut db, (request, session, contact)).await;
++    let (job, _) = asked(&mut db, (request, session, contact)).await;
++    let before = carrier_consent(&mut db, request, contact).await;
+     fail_function(&mut db).await;
+     fixture_sql(&mut db, "CREATE TRIGGER t874_fault BEFORE INSERT ON messaging.outbox FOR EACH ROW EXECUTE FUNCTION public.t874_fail()").await;
+     let msg = child(contact);
+@@ -1140,18 +1165,22 @@ async fn text_name_address_refuses_other_contact_and_waits_for_area(pool: PgPool
+ async fn text_stop_refuses_unknown_and_closed_requests(pool: PgPool) {
+     let mut db = pool.acquire().await.expect("db");
+     let (request, session, contact) = web(&mut db, 25).await;
+-    let (job, before) = asked(&mut db, (request, session, contact)).await;
++    let (job, _) = asked(&mut db, (request, session, contact)).await;
++    let before = carrier_consent(&mut db, request, contact).await;
+     let msg = text_in(contact, "I'm 13");
+     assert!(matches!(
+         stop_if_under_18(&mut db, &secret(), &msg, Uuid::new_v4(), true).await,
+         Err(IntakeError::UnknownRequest)
+     ));
+     assert_intact(&mut db, request, contact, job).await;
+-    stop_if_under_18_for_page(&mut db, session, &msg, request, true)
++    let first = stop_if_under_18(&mut db, &secret(), &msg, request, true)
+         .await
+         .expect("stop")
+         .expect("closed");
++    assert_eq!(first.0, AgeStop::Under18);
++    assert_eq!(first.1.expect("age reply").template, UNDER_18_TEMPLATE);
+     stopped(&mut db, request, job).await;
++    assert_eq!(outbox(&mut db).await, before + 1);
+     // D-6047 B, D-6549: the text stop on the closed request holds: `Some`, purged, its reply
+     // queued once, and a repeat of that inbound adds no second outbox row.
+     let msg = child(contact);
+@@ -1161,12 +1190,13 @@ async fn text_stop_refuses_unknown_and_closed_requests(pool: PgPool) {
+         .expect("stop holds");
+     assert_eq!(again.0, AgeStop::Under13);
+     assert_eq!(stop_audits(&mut db, request).await, 2);
+-    assert_purged(&mut db, request, contact).await;
++    assert_purged_with_consent_count(&mut db, request, contact, 2).await;
++    assert!(may_text_request(&mut db, request).await.expect("sms retained"));
+     assert!(again.1.is_some(), "the age reply is queued once");
+-    assert_eq!(outbox(&mut db).await, before + 1);
++    assert_eq!(outbox(&mut db).await, before + 2);
+     let repeat = stop_if_under_18(&mut db, &secret(), &msg, request, true)
+         .await
+         .expect("repeat");
+     assert_eq!(repeat.map(|s| s.0), Some(AgeStop::Under13));
+-    assert_eq!(outbox(&mut db).await, before + 1);
++    assert_eq!(outbox(&mut db).await, before + 2);
+ }
