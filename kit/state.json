@@ -128413,6 +128413,11 @@
      "at": "2026-12-05T05:20:52Z",
      "attempt": 3,
      "note": "T860 review: reading the diff and the test file"
+    },
+    {
+     "at": "2026-12-05T05:23:06Z",
+     "attempt": 3,
+     "note": "T860 review: suite 19/19 green; checking update text registries"
     }
    ],
    "last_failure": "PLAN GAP: outside ownership: app/messaging/src/update_emails.rs\nT860 must add (\"cards_out_web\", Shape::Capped) to UPDATE_TEXTS (app/quotes/src/update_texts.rs, TD-TXT-25). tests/integration/tests/update_email_sends.rs:339 (td_txt_39_the_update_lists_split_update_texts) requires UPDATE_TEXTS ids == UPDATE_TEMPLATES + TEXT_ONLY_UPDATES (app/messaging/src/update_emails.rs:43, :49, owned by T876 per D-5995, not shared with T860). Adding the entry fails that test (the previous attempt's smoke red). Fix: T860 owns/shares update_emails.rs to add cards_out_web (and cards_out_web_page_email if kept) to TEXT_ONLY_UPDATES, or move the entry into T876. Reviewer confirmed.\nre-queued after plan fix D-6637: D-6637: T860 shares update_emails.rs for TEXT_ONLY_UPDATES; draft refreshed on main",
@@ -155886,7 +155891,7 @@
    }
   }
  },
- "updated_at": "2026-12-05T05:20:52Z",
+ "updated_at": "2026-12-05T05:23:06Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
