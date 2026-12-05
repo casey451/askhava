@@ -131447,7 +131447,14 @@
    "attempts": 0,
    "slug": "web-update-choice",
    "type": "build",
-   "stage": "5"
+   "stage": "5",
+   "plan_gap": {
+    "at": "2026-12-05T17:46:39Z",
+    "problems": [
+     "T878: dependency T892 is DONE but its owned file app/intake/src/web_update_store.rs is not on main",
+     "T878: dependency T892 is DONE but its owned file tests/integration/tests/web_update_store.rs is not on main"
+    ]
+   }
   },
   {
    "id": "T879",
@@ -156558,7 +156565,7 @@
    }
   }
  },
- "updated_at": "2026-12-05T17:26:34Z",
+ "updated_at": "2026-12-05T17:46:47Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -156656,16 +156663,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "ddef40e5b15c1619ba34d49e7125afd844e76c89",
+ "runner_sha": "0f4a299bdbae3e2bf16ad30f75b937aee7723dbd",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "1c375262fbd7b208f04434b76581433ed9f0aeb2",
-   "ok": false,
-   "at": "2026-12-04T17:03:52Z",
-   "why": "start routine (pre-session)",
-   "seconds": 509
-  },
   {
    "sha": "9bc0c5eb3d8922c1098b463189eb6053abeaf88c",
    "ok": false,
@@ -156812,6 +156812,14 @@
    "at": "2026-12-05T15:44:35Z",
    "why": "start routine (pre-session)",
    "seconds": 1276
+  },
+  {
+   "sha": "0f4a299bdbae3e2bf16ad30f75b937aee7723dbd",
+   "ok": false,
+   "at": "2026-12-05T17:46:14Z",
+   "why": "start routine (pre-session, ancestor of ddef40e5b15c)",
+   "seconds": 2100,
+   "timed_out": true
   }
  ],
  "main_red": null,
