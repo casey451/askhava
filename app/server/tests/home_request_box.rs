@@ -710,13 +710,42 @@ async fn t866_verified_stop_remains_reachable(pool: PgPool) {
     }
 }
 
-/// One count by `sql` with `$1` the request.
-async fn scalar(pool: &PgPool, sql: &'static str, request: Uuid) -> i64 {
-    sqlx::query_scalar(sql)
-        .bind(request)
-        .fetch_one(pool)
-        .await
-        .expect("count")
+/// The rows of `table` (schema, name) whose `column` is the request `id` and that meet `filter`,
+/// a fixed condition, each count run by `query_to_xml` like [`tasks`].
+async fn rows_for(pool: &PgPool, table: (&str, &str), column: &str, id: Uuid, filter: &str) -> i64 {
+    sqlx::query_scalar!(
+        r#"SELECT (xpath('/row/n/text()', query_to_xml(
+               format('SELECT count(*) AS n FROM %I.%I WHERE %I = %L::uuid AND %s',
+                      $1::text, $2::text, $3::text, $4::uuid::text, $5::text),
+               false, true, '')))[1]::text::bigint AS "n!""#,
+        table.0,
+        table.1,
+        column,
+        id,
+        filter
+    )
+    .fetch_one(pool)
+    .await
+    .expect("count")
+}
+
+/// The closed, under-18-audit and answer counts for the request `id` (INT-038).
+async fn under_13_counts(pool: &PgPool, id: Uuid) -> (i64, i64, i64) {
+    let closed = ("intake", "conversation");
+    let audit = ("ops", "audit_log");
+    let answers = ("intake", "intake_answer");
+    (
+        rows_for(pool, closed, "id", id, "closed_at IS NOT NULL").await,
+        rows_for(
+            pool,
+            audit,
+            "subject_id",
+            id,
+            "action = 'intake.under_18_closed'",
+        )
+        .await,
+        rows_for(pool, answers, "conversation_id", id, "true").await,
+    )
 }
 
 /// INT-038, TD-CON-10 (D-5989 #13): a verified session that states an age under 13 after texting
@@ -727,13 +756,12 @@ async fn t866_live_verified_under_13_closes_and_purges(pool: PgPool) {
     let outbox = count(&counts(&pool).await, "messaging.outbox");
     let page = live.say("I+am+12+years+old").await;
     assert!(page.text.contains("18"), "the INT-038 reply is shown");
-    let closed = "SELECT count(*) FROM intake.conversation WHERE id = $1 AND closed_at IS NOT NULL";
-    assert_eq!(scalar(&pool, closed, live.request).await, 1);
-    let audit = "SELECT count(*) FROM ops.audit_log WHERE subject_id = $1 \
-                 AND action = 'intake.under_18_closed'";
-    assert_eq!(scalar(&pool, audit, live.request).await, 1);
-    let answers = "SELECT count(*) FROM intake.intake_answer WHERE conversation_id = $1";
-    assert_eq!(scalar(&pool, answers, live.request).await, 0);
+    let (closed, audit, answers) = under_13_counts(&pool, live.request).await;
+    assert_eq!(
+        (closed, audit, answers),
+        (1, 1, 0),
+        "closed, audited and purged"
+    );
     assert_eq!(count(&counts(&pool).await, "messaging.outbox"), outbox);
 }
 
