@@ -279,6 +279,7 @@ pub(crate) async fn first_text(
         let asked = ask_first_zip(tx, &TextSink(secret), (msg, conversation), settings).await?;
         handled.texts.extend(asked);
     }
+    crate::request_wait::schedule(tx, conversation).await?;
     Ok(())
 }
 
@@ -600,7 +601,9 @@ pub(crate) async fn first_for_page(
 ) -> Result<Vec<PageReply>, IntakeError> {
     let place = locked(tx, r.1).await?.ok_or(IntakeError::UnknownRequest)?;
     read_first(tx, r, place.homeowner, false).await?;
-    ask_first_zip(tx, &PageSink(session), r, settings).await
+    let replies = ask_first_zip(tx, &PageSink(session), r, settings).await?;
+    crate::request_wait::schedule(tx, r.1).await?;
+    Ok(replies)
 }
 
 /// INT-043: continue after coverage, or re-show an open question without hearing an answer.
@@ -809,6 +812,7 @@ pub(crate) async fn reply_step(
         return Ok(Vec::new());
     };
     if place.waiting_safe || !may_queue(tx, conversation, TextKind::Request).await? {
+        crate::request_wait::schedule(tx, conversation).await?;
         return Ok(Vec::new());
     }
     let request = (msg, conversation);
@@ -827,6 +831,7 @@ pub(crate) async fn reply_step(
     {
         texts.extend(ask_step(tx, &TextSink(secret), request, &now, settings).await?);
     }
+    crate::request_wait::schedule(tx, conversation).await?;
     Ok(texts)
 }
 

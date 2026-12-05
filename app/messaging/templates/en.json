@@ -284,6 +284,16 @@
     "segments": 1,
     "text": "{brand_short}: We closed request {job} because we didn't hear back. No problem. Text us any time and we'll start again."
   },
+  "request_reminder": {
+    "audience": "homeowner",
+    "segments": 1,
+    "text": "{brand_short}: Your request is still open. Reply to our last question when you can and we'll pick up where we left off."
+  },
+  "request_closed_no_reply": {
+    "audience": "homeowner",
+    "segments": 1,
+    "text": "{brand_short}: We closed your request because we didn't hear back. No problem. Text us any time and we'll start again."
+  },
   "close_which": {
     "audience": "homeowner",
     "segments": 1,

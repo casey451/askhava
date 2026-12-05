@@ -349,6 +349,18 @@
     "segments": 2,
     "text": "{brand_short}: Cerramos la solicitud {job} porque no tuvimos respuesta. No hay problema. Escríbanos cuando quiera y empezamos de nuevo."
   },
+  "request_reminder": {
+    "audience": "homeowner",
+    "draft": true,
+    "segments": 2,
+    "text": "{brand_short}: Su solicitud sigue abierta. Responda a nuestra última pregunta cuando pueda y retomamos donde lo dejamos."
+  },
+  "request_closed_no_reply": {
+    "audience": "homeowner",
+    "draft": true,
+    "segments": 2,
+    "text": "{brand_short}: Cerramos su solicitud porque no recibimos respuesta. No hay problema. Escríbanos cuando quiera y empezamos de nuevo."
+  },
   "close_which": {
     "audience": "homeowner",
     "draft": true,
