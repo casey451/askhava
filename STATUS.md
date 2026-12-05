@@ -1,26 +1,26 @@
 # Ask Hava build status
 
-Updated 2026-12-04T23:59:56Z by runner 5b5fd72e5f95 (actions).
+Updated 2026-12-05T00:06:25Z by runner 2e55c9dc2442 (actions).
 
-**Building: T718 in progress since 23:31Z; 785 of 930 done; week 11% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T718 in progress since 23:31Z; 786 of 930 done; week 11% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 785 of 930 build tasks (owner gates not counted)
+- **Tasks done:** 786 of 930 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T718 claimed 23:31Z, lease until 02:59Z
 - **Week:** 11% used, 172.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:58Z, 1 min before this update
+- **Last run:** 00:00Z, 5 min before this update
 - **Keeper:** last ran 23:41Z, next wake 02:36Z
 
 ## Needs attention
 - BLOCKED T749: stage proof missing (the proof waits for: stage 5's proof is recorded by hand (`python3 -m runner --record-proof 5 --evidence TEXT`) (its twin chaos run runs inside T126, not in nightly-main, and T125's no-Critical-or-High audit is a report))
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 21 problem(s) on tasks still to run (+401 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 17 problem(s) on tasks still to run (+404 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T538 | runner (harness): a plan change's retype reaches kit-state,  | MERGE_PENDING | 1 | 54 min | 23:27Z |  |
-| T997 | test: the remaining step-9 photo upload vectors over HTTP (T | MERGE_PENDING | 1 | 59 min | 23:23Z |  |
+| T997 | test: the remaining step-9 photo upload vectors over HTTP (T | done | 1 | 59 min | 23:23Z |  |
 | T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | BLOCKED | 3 | 94 min | 22:38Z | Budget stop latched; runner smoke red on 867f7b898050: askhava-site lib test failed to compile: "error: queries overflow |
 | T996 | server and site: the guarded step-9 photo upload route on th | done | 4 | 2 h 33 min | 21:08Z | PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs / tests/security/tests/auth_matrix.rs:~649 (td_sec_01)  |
 | T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | QUEUED | 2 | 101 min | 20:51Z |  |
@@ -54,7 +54,7 @@ Updated 2026-12-04T23:59:56Z by runner 5b5fd72e5f95 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 443 of 736 (60.2%) · partial 284 · unstarted 9
-**Tasks merged (throughput only):** 785 of 930
+**Tasks merged (throughput only):** 786 of 930
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -90,7 +90,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 428 of 465 done
+- stage 5: 429 of 465 done
 - stage 6: 0 of 113 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
