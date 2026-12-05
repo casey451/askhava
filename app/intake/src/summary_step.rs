@@ -452,7 +452,8 @@ async fn queue_timer(tx: &mut PgConnection, t: &CardTimer) -> Result<(), IntakeE
         .map_err(|_| IntakeError::Database)
 }
 
-fn parse(p: &Value) -> Option<CardTimer> {
+/// A [`CardTimer`] from its task payload; `None` when a field is missing or malformed.
+pub(crate) fn parse(p: &Value) -> Option<CardTimer> {
     let id = |key: &str| p[key].as_str().and_then(|s| Uuid::parse_str(s).ok());
     Some(CardTimer {
         job: id("job")?,
