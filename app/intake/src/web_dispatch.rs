@@ -17,6 +17,7 @@ use crate::rules::{AgeStop, Inbound, SAFETY_TEMPLATE, Settings, age_stop, wanted
 use crate::service::{Asked, Screened, TextIn, request_language, screen_for_page};
 use crate::summary_step::{self, AUTO_SEND_AFTER, CARD_SHOWN_TEMPLATE, CARD_SLOT};
 use crate::web_chat::{ChatError, ChatIn};
+use crate::web_update_choice::Choice;
 use askhava_core::api::IdSecret;
 use askhava_messaging::api::{Language, render};
 use askhava_privacy::api::{InboundWords, Vault, VaultError, read_inbound_for};
@@ -528,7 +529,8 @@ pub(crate) async fn lock_page_turn(
 
 /// INT-041, TXT-032: pending server-owned render effects. No client transcript is consulted.
 #[derive(Default)]
-struct RenderEffects {
+struct RenderEffects<'a> {
+    number: Option<&'a str>,
     card: Option<(Uuid, String)>,
     notices: Vec<Uuid>,
 }
@@ -545,9 +547,28 @@ pub async fn web_dispatch_rendered<R>(
     settings: Settings,
     render_page: impl FnOnce(&WebTurn) -> Result<(R, Timestamp), IntakeError>,
 ) -> Result<(WebTurn, R), IntakeError> {
+    web_dispatch_rendered_with_number(db, ids, (msg, raw, secret), settings, None, render_page)
+        .await
+}
+
+/// INT-050, CON-025: prepared page turn with the resolved T725 public homeowner number.
+/// The composition caller must obtain the number from `homeowner_texting_number`.
+/// # Errors
+/// As `web_dispatch_rendered`.
+pub async fn web_dispatch_rendered_with_number<R>(
+    db: &mut PgConnection,
+    ids: (Uuid, Uuid),
+    (msg, raw, secret): (&TextIn<'_>, RawReply<'_>, &SecretString),
+    settings: Settings,
+    number: Option<&str>,
+    render_page: impl FnOnce(&WebTurn) -> Result<(R, Timestamp), IntakeError>,
+) -> Result<(WebTurn, R), IntakeError> {
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
     lock_page_turn(&mut tx, ids, msg.contact).await?;
-    let mut effects = RenderEffects::default();
+    let mut effects = RenderEffects {
+        number,
+        ..RenderEffects::default()
+    };
     let mut replies = dispatch_steps(
         &mut tx,
         ids.0,
@@ -587,7 +608,7 @@ pub async fn web_dispatch_rendered<R>(
 async fn commit_render_effects(
     tx: &mut PgConnection,
     (session, conversation): (Uuid, Uuid),
-    effects: RenderEffects,
+    effects: RenderEffects<'_>,
     at: Timestamp,
 ) -> Result<(), IntakeError> {
     if let Some((job, digest)) = effects.card {
@@ -689,7 +710,7 @@ async fn prepare_page_reply(
     session: Uuid,
     request: (&TextIn<'_>, Uuid),
     settings: Settings,
-    effects: &mut RenderEffects,
+    effects: &mut RenderEffects<'_>,
 ) -> Result<Vec<PageReply>, IntakeError> {
     match show_card_step_for_page(tx, session, request).await? {
         PageCard::Built(job, card) => {
@@ -708,7 +729,7 @@ async fn page_card_answer(
     session: Uuid,
     request: (&TextIn<'_>, Uuid),
     settings: Settings,
-    effects: &mut RenderEffects,
+    effects: &mut RenderEffects<'_>,
 ) -> Result<Option<Vec<PageReply>>, IntakeError> {
     let (msg, id) = request;
     for card in unsent_cards(tx, id)
@@ -752,7 +773,7 @@ async fn append_notices(
     (session, id): (Uuid, Uuid),
     secret: &SecretString,
     now: Timestamp,
-    (replies, effects): (&mut Vec<PageReply>, &mut RenderEffects),
+    (replies, effects): (&mut Vec<PageReply>, &mut RenderEffects<'_>),
     settings: Settings,
 ) -> Result<(), IntakeError> {
     page_reply(tx, (id, session), (CARDS_OUT_WEB_TEMPLATE, String::new())).await?;
@@ -920,7 +941,7 @@ async fn dispatch_steps(
     request: (&TextIn<'_>, Uuid),
     settings: Settings,
     secret: Option<&SecretString>,
-    mut prepared: Option<(RawReply<'_>, &mut RenderEffects)>,
+    mut prepared: Option<(RawReply<'_>, &mut RenderEffects<'_>)>,
 ) -> Result<Vec<PageReply>, IntakeError> {
     let (msg, id) = request;
     if applied(db, id, msg.inbox_id).await? {
@@ -930,6 +951,22 @@ async fn dispatch_steps(
             return finish(db, (id, session), vec![card], settings).await;
         }
         return retry_page(db, session, request, settings).await;
+    }
+    let opt_out = prepared
+        .as_ref()
+        .map_or(msg.inbound.words, |(raw, _)| raw.raw.expose_secret());
+    if let Some(how) = askhava_messaging::api::detect_opt_out(opt_out) {
+        let choice = Choice {
+            ids: (session, id),
+            msg,
+            raw: None,
+            number: None,
+            settings,
+        };
+        choice.close(db).await?;
+        let replies = choice.opt_out(db, how).await?;
+        mark_applied(db, request).await?;
+        return finish(db, (id, session), replies, settings).await;
     }
     if let Some((raw, effects)) = prepared.as_mut()
         && crate::conversation::name_address_open_for_request(db, id).await?
@@ -944,7 +981,7 @@ async fn dispatch_steps(
         request,
         settings,
         secret,
-        (screen.screened, screen.replies, prepared.map(|(_, e)| e)),
+        (screen.screened, screen.replies, prepared),
     )
     .await
 }
@@ -956,10 +993,23 @@ async fn dispatch_screened(
     request: (&TextIn<'_>, Uuid),
     settings: Settings,
     secret: Option<&SecretString>,
-    (screened, mut replies, effects): (Screened, Vec<PageReply>, Option<&mut RenderEffects>),
+    (screened, mut replies, prepared): (
+        Screened,
+        Vec<PageReply>,
+        Option<(RawReply<'_>, &mut RenderEffects<'_>)>,
+    ),
 ) -> Result<Vec<PageReply>, IntakeError> {
     let (msg, id) = request;
     if age_stop(msg.inbound.words).is_some() {
+        Choice {
+            ids: (session, id),
+            msg,
+            raw: None,
+            number: None,
+            settings,
+        }
+        .close(db)
+        .await?;
         replies = finish(db, (id, session), replies, settings).await?;
         if let Some((stop, page)) = crate::conversation::stop_if_under_18_for_page(
             db,
@@ -979,7 +1029,7 @@ async fn dispatch_screened(
     }
     if !matches!(screened, Screened::Matched(_) | Screened::BeepAsked) {
         replies.extend(
-            answer_page_steps(db, session, request, settings, secret, (screened, effects)).await?,
+            answer_page_steps(db, session, request, settings, secret, (screened, prepared)).await?,
         );
     }
     mark_applied(db, request).await?;
@@ -1009,7 +1059,7 @@ async fn raw_address_turn(
     request: (&TextIn<'_>, Uuid),
     raw: RawReply<'_>,
     settings: Settings,
-    effects: &mut RenderEffects,
+    effects: &mut RenderEffects<'_>,
 ) -> Result<Vec<PageReply>, IntakeError> {
     let (msg, id) = request;
     let outcome =
@@ -1021,9 +1071,49 @@ async fn raw_address_turn(
     }
     if matches!(outcome.taken, Some(crate::conversation::Taken::Stored(_))) {
         replies.extend(prepare_page_reply(db, session, request, settings, effects).await?);
+        if effects.card.is_some() || models::release_state(db, id).await?.emergency {
+            let choice = Choice {
+                ids: (session, id),
+                msg,
+                raw: None,
+                number: None,
+                settings,
+            };
+            replies.extend(choice.ask(db).await?);
+        }
     }
     mark_applied(db, request).await?;
     finish(db, (id, session), replies, settings).await
+}
+
+/// INT-050: step 11a settles a clear, non-HELP, non-opt-out reply while open; an answer is
+/// followed by the current card revision through `current_card_reply` (no timer touched).
+/// `None` hands the reply on to the card and question handlers unchanged.
+async fn update_choice_answer(
+    db: &mut PgConnection,
+    session: Uuid,
+    (msg, id): (&TextIn<'_>, Uuid),
+    settings: Settings,
+    prepared: &Option<(RawReply<'_>, &mut RenderEffects<'_>)>,
+) -> Result<Option<Vec<PageReply>>, IntakeError> {
+    if msg.inbound.help || msg.inbound.opt_out {
+        return Ok(None);
+    }
+    let (raw, number) = prepared
+        .as_ref()
+        .map_or((None, None), |(raw, effects)| (Some(*raw), effects.number));
+    let choice = Choice {
+        ids: (session, id),
+        msg,
+        raw,
+        number,
+        settings,
+    };
+    let Some(mut replies) = choice.answer(db).await? else {
+        return Ok(None);
+    };
+    replies.extend(current_card_reply(db, (session, id), settings).await?);
+    Ok(Some(replies))
 }
 
 /// TXT-031: LIST precedes question parsing, including while waiting for SAFE.
@@ -1033,7 +1123,7 @@ async fn answer_page_steps(
     request: (&TextIn<'_>, Uuid),
     settings: Settings,
     secret: Option<&SecretString>,
-    (screened, effects): (Screened, Option<&mut RenderEffects>),
+    (screened, prepared): (Screened, Option<(RawReply<'_>, &mut RenderEffects<'_>)>),
 ) -> Result<Vec<PageReply>, IntakeError> {
     let (msg, id) = request;
     if let Some(ask) = crate::handlers::list_ask(msg.inbound.words) {
@@ -1057,7 +1147,13 @@ async fn answer_page_steps(
     if models::release_state(db, id).await?.waiting_safe {
         return Ok(Vec::new());
     }
-    if let Some(effects) = effects {
+    if screened == Screened::Clear
+        && let Some(replies) =
+            update_choice_answer(db, session, request, settings, &prepared).await?
+    {
+        return Ok(replies);
+    }
+    if let Some((_, effects)) = prepared {
         if screened == Screened::Safe {
             if let Some(card) = current_card_reply(db, (session, id), settings).await? {
                 return Ok(vec![card]);
