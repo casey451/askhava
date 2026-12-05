@@ -1,23 +1,25 @@
 # Ask Hava build status
 
-Updated 2026-12-05T18:32:36Z by runner 95ec4ded6556 (actions).
+Updated 2026-12-05T18:33:16Z by runner 95ec4ded6556 (actions).
 
 **Building: T736 in progress since 17:59Z; 793 of 933 done; week 14% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 793 of 933 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T736 claimed 17:59Z, lease until 21:29Z; lane 2: T878 claimed 17:54Z, lease until 21:31Z
+- **Lane:** lane 1: T736 claimed 17:59Z, lease until 21:29Z
 - **Week:** 14% used, 164.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:31Z, 0 min before this update
+- **Last run:** 18:31Z, 1 min before this update
 - **Keeper:** last ran 18:28Z, next wake 21:26Z
 
 ## Needs attention
+- BLOCKED T878: over budget: Budget stop after the fix round. Head 95ec4ded65 adds tests for the branches review 1 found untested (Text/Both while live, existing email kept, emergency path, answer after timer, Both with no sms record); task test 34/34, fmt and clippy clean. NOT done: bash scripts/prehandin.sh was still running at the stop, prehandin --ally not run, and the new head was not reviewed. Next attempt: run prehandin and prehandin --ally, then a reviewer on the new head.; split the task or fix the plan, then run `python3 -m runner --requeue T878 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 24 problem(s) on tasks still to run (+402 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T878 | intake: the web chat asks once how to send quote updates (Em | BLOCKED | 1 | 37 min | 18:32Z | Budget stop after the fix round. Head 95ec4ded65 adds tests for the branches review 1 found untested (Text/Both while li |
 | T892 | intake: the web update choice's storage: step 11a's once-per | done | 1 | 60 min | 16:44Z |  |
 | T866 | intake and site (harness): with texting live the web chat sh | done | 2 | 3 h 7 min | 12:32Z | Reviewer after findings round (head e96695c14864e1b8304307467154940ee91a17ba): FINDINGS. Privacy, INT-038: app/site/src/ |
 | T719 | intake: a request with no job yet gets INT-019's no-reply wa | done | 1 | 115 min | 10:19Z |  |
@@ -83,7 +85,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T736 (lease until 2026-12-05T21:29:55Z)
-- lane 2: T878 (lease until 2026-12-05T21:31:16Z)
 
 ## Last usage reading
-- {"task": "T892", "at": "2026-12-05T16:44:48Z", "output_tokens": 27905, "cache_read_input_tokens": 3155335, "input_tokens": 122, "cache_creation_input_tokens": 128638}
+- {"task": "T878", "at": "2026-12-05T18:32:02Z", "cache_read_input_tokens": 8661785, "input_tokens": 252, "cache_creation_input_tokens": 259842, "output_tokens": 58505}
