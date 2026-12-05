@@ -24,7 +24,9 @@ use std::sync::Arc;
 
 use askama::Template;
 use askhava_core::api::Environment;
-use askhava_intake::api::rules::{SAFETY_TEMPLATE, Settings as IntakeSettings, language_from_code};
+use askhava_intake::api::rules::{
+    SAFETY_TEMPLATE, Settings as IntakeSettings, UNDER_18_TEMPLATE, language_from_code,
+};
 use askhava_intake::api::{
     ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, PagePhoto, PagePhotoAction,
     PagePhotoPost, PageReply, WebTurn, chat_contact, chat_message, chat_opt_out, start_chat,
@@ -668,8 +670,40 @@ impl<C: ChatKeys> Chat<C> {
             Some(answer) => answer,
             None => web_chat_screen(&words, self.intake)?,
         };
-        if let ChatAnswer::Shown(_, body) = answer {
+        if let ChatAnswer::Shown(template, body) = answer {
+            if let Some(keys) = &self.keys
+                && matches!(template, SAFETY_TEMPLATE | UNDER_18_TEMPLATE)
+                && chat_contact(db, &key).await?.is_some()
+            {
+                return self
+                    .live_stop(db, keys, turn, (&key, &msg), (template, &body))
+                    .await;
+            }
             turn.add(true, &body);
+        }
+        Ok(())
+    }
+
+    /// INT-004, INT-038, D-5989: a verified session's 911-list or under-18 message while live
+    /// goes through the verified page dispatch, so the SAFE hold is placed (`warned_by` 'page')
+    /// or the request is closed, cancelled and audited (under 13 purged) under the request lock;
+    /// only its page replies are shown, never a text. A failed 911 dispatch still shows INT-004's
+    /// words; a failed age stop is an error, so the age reply never shows without the stop.
+    async fn live_stop(
+        &self,
+        db: &mut PgConnection,
+        keys: &C,
+        turn: &mut Turn,
+        (key, msg): (&SecretString, &ChatIn<'_>),
+        (template, body): (&str, &str),
+    ) -> Result<(), ChatError> {
+        match keys.page_turn(db, key, msg, self.intake).await {
+            Ok(page) => page.replies.iter().for_each(|r| turn.add(true, &r.body)),
+            Err(error) if template == SAFETY_TEMPLATE => {
+                tracing::warn!(%error, "live 911 page dispatch failed");
+                turn.add(true, body);
+            }
+            Err(error) => return Err(error),
         }
         Ok(())
     }

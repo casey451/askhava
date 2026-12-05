@@ -16,7 +16,7 @@ use askhava_core::api::MIGRATOR;
 use askhava_intake::api::rules::Settings as IntakeSettings;
 use askhava_intake::api::{
     ChatError, ChatSettings, Checked, CodeStep, IntakeError, chat_contact, check_code,
-    check_code_replay, send_code, start_chat,
+    check_code_replay, page_warned, send_code, start_chat,
 };
 use askhava_messaging::api::{Audience, Language, SendingNumber, switch_off, switch_on};
 use askhava_ops::api::STREAM_KIND;
@@ -611,9 +611,17 @@ async fn t866_switch_during_verify_refuses_open_and_future_vendor_calls(pool: Pg
     assert_eq!(without_switch(before), without_switch(after));
 }
 
-/// TD-CON-36: the switched verified page can list only its bound contact, without another text.
-#[sqlx::test(migrator = "MIGRATOR")]
-async fn t866_verified_stop_remains_reachable(pool: PgPool) {
+/// A verified chat session whose homeowner texting went live after the code: the router, the
+/// pre-session cookie, its token, the chat key and the verified request.
+struct LiveVerified {
+    app: Router,
+    cookie: String,
+    token: String,
+    chat: &'static str,
+    request: Uuid,
+}
+
+async fn verified_then_live(pool: &PgPool) -> LiveVerified {
     let now = Timestamp::now();
     let code = FlipCode {
         pool: pool.clone(),
@@ -646,36 +654,99 @@ async fn t866_verified_stop_remains_reachable(pool: PgPool) {
         settings: IntakeSettings::default(),
         ip: None,
     };
-    assert!(matches!(
-        check_code(
-            &mut db,
-            (&secret, &vault, &code),
-            &key,
-            (&number, "123456"),
-            (settings, now)
-        )
-        .await,
-        Ok(Checked::Verified(..))
-    ));
+    let parts = (&secret, &vault, &code);
+    let checked = check_code(&mut db, parts, &key, (&number, "123456"), (settings, now)).await;
+    let Ok(Checked::Verified(request, _)) = checked else {
+        panic!("verified: {checked:?}");
+    };
     switch_on(&mut db, Audience::Homeowner, (code.owner, Timestamp::now()))
         .await
         .expect("on");
-    drop(db);
+    LiveVerified {
+        app,
+        cookie,
+        token,
+        chat,
+        request,
+    }
+}
+
+impl LiveVerified {
+    async fn say(&self, words: &str) -> Reply {
+        let form = format!(
+            "csrf={}&chat={}&message={}&step=message&words={words}",
+            self.token,
+            self.chat,
+            Uuid::new_v4()
+        );
+        let page = send(
+            &self.app,
+            ("POST", "/request"),
+            (&self.cookie, "same-origin"),
+            &form,
+        )
+        .await;
+        assert_eq!(page.status, 200);
+        assert!(!page.text.contains("name=\"number\"") && !page.text.contains("name=\"code\""));
+        page
+    }
+}
+
+fn count(rows: &[(String, i64)], table: &str) -> i64 {
+    rows.iter().find(|(n, _)| n == table).expect("table").1
+}
+
+/// TD-CON-36: the switched verified page can list only its bound contact, without another text.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn t866_verified_stop_remains_reachable(pool: PgPool) {
+    let live = verified_then_live(&pool).await;
     let before = counts(&pool).await;
-    let form = format!(
-        "csrf={token}&chat={chat}&message={}&step=message&words=STOP",
-        Uuid::new_v4()
-    );
-    let page = send(&app, ("POST", "/request"), (&cookie, "same-origin"), &form).await;
-    assert_eq!(page.status, 200);
+    let page = live.say("STOP").await;
     assert!(page.text.contains("unsubscribed") && page.text.contains("Stop texts"));
-    assert!(!page.text.contains("name=\"number\"") && !page.text.contains("name=\"code\""));
     let after = counts(&pool).await;
-    let count = |rows: &[(String, i64)], table: &str| {
-        rows.iter().find(|(n, _)| n == table).expect("table").1
-    };
     assert!(count(&after, "messaging.suppression") > count(&before, "messaging.suppression"));
     for table in ["messaging.outbox", "intake.conversation"] {
         assert_eq!(count(&before, table), count(&after, table));
     }
+}
+
+/// One count by `sql` with `$1` the request.
+async fn scalar(pool: &PgPool, sql: &'static str, request: Uuid) -> i64 {
+    sqlx::query_scalar(sql)
+        .bind(request)
+        .fetch_one(pool)
+        .await
+        .expect("count")
+}
+
+/// INT-038, TD-CON-10 (D-5989 #13): a verified session that states an age under 13 after texting
+/// went live gets the age reply and its request is closed, audited and its answers purged; no text.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn t866_live_verified_under_13_closes_and_purges(pool: PgPool) {
+    let live = verified_then_live(&pool).await;
+    let outbox = count(&counts(&pool).await, "messaging.outbox");
+    let page = live.say("I+am+12+years+old").await;
+    assert!(page.text.contains("18"), "the INT-038 reply is shown");
+    let closed = "SELECT count(*) FROM intake.conversation WHERE id = $1 AND closed_at IS NOT NULL";
+    assert_eq!(scalar(&pool, closed, live.request).await, 1);
+    let audit = "SELECT count(*) FROM ops.audit_log WHERE subject_id = $1 \
+                 AND action = 'intake.under_18_closed'";
+    assert_eq!(scalar(&pool, audit, live.request).await, 1);
+    let answers = "SELECT count(*) FROM intake.intake_answer WHERE conversation_id = $1";
+    assert_eq!(scalar(&pool, answers, live.request).await, 0);
+    assert_eq!(count(&counts(&pool).await, "messaging.outbox"), outbox);
+}
+
+/// INT-004, TD-CON-10 (D-5989 #13): a verified session's 911-list message after texting went
+/// live shows the INT-004 words and places the page-warned SAFE hold; no text is queued.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn t866_live_verified_911_places_the_hold(pool: PgPool) {
+    let live = verified_then_live(&pool).await;
+    let mut db = pool.acquire().await.expect("connection");
+    assert!(!page_warned(&mut db, live.request).await.expect("warned"));
+    let outbox = count(&counts(&pool).await, "messaging.outbox");
+    let page = live.say("I+smell+gas+in+the+kitchen").await;
+    assert!(page.text.contains("911"), "the INT-004 words are shown");
+    assert!(page_warned(&mut db, live.request).await.expect("warned"));
+    assert_eq!(count(&counts(&pool).await, "messaging.outbox"), outbox);
 }
