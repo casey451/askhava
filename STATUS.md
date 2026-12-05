@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-05T01:23:35Z by runner e6f236b7b35e (actions).
+Updated 2026-12-05T01:24:32Z by runner e6f236b7b35e (actions).
 
 **Building: T860 in progress since 01:21Z; 787 of 930 done; week 11% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-05T01:23:35Z by runner e6f236b7b35e (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T860 claimed 01:21Z, lease until 04:21Z
 - **Week:** 11% used, 172.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:23Z, 0 min before this update
-- **Keeper:** last ran 00:50Z, next wake 01:10Z
+- **Last run:** 01:24Z, 0 min before this update
+- **Keeper:** last ran 01:24Z, next wake 04:24Z
 
 ## Needs attention
 - BLOCKED T749: stage proof missing (the proof waits for: stage 5's proof is recorded by hand (`python3 -m runner --record-proof 5 --evidence TEXT`) (its twin chaos run runs inside T126, not in nightly-main, and T125's no-Critical-or-High audit is a report))
