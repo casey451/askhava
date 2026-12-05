@@ -127203,6 +127203,11 @@
      "at": "2026-12-05T09:59:14Z",
      "attempt": 2,
      "note": "worker returned; done: fix for INT-038/911 live verified, 2 commits; next: suites then reviewer; tests: home_request_box 9/9, prehandin green; turns: 1"
+    },
+    {
+     "at": "2026-12-05T10:03:37Z",
+     "attempt": 2,
+     "note": "review diff; done: read full diff and tests; next: run named tests; tests: not run; turns: 9"
     }
    ],
    "last_failure": "Reviewer after findings round (head e96695c14864e1b8304307467154940ee91a17ba): FINDINGS. Privacy, INT-038: app/site/src/chat.rs:151-166 (live_message) and default ChatKeys::turn_with_texting (chat.rs:35-50). A verified session whose texting goes live mid-chat and who sends \"I am 12\" gets the INT-038 age-stop reply but the request is not closed and its data is not deleted (verified path runs only chat_opt_out then web_chat_screen). Same for 911: safety text shown, no 911 hold placed. Suggested fix: for a verified session while live, run intake::api::stop_if_under_18_for_page (lock, close, cancel, under-13 delete, audit) and hold_911_for_page / page_warned before falling back to the screen; add a home_request_box test: verified session, switch on, POST I+am+12+years+old, assert request closed and data deleted. Note (non-blocking): photo_post in app/site/src/chat.rs ~441 lacks the live check; T801 mounts it.",
@@ -156149,7 +156154,7 @@
    }
   }
  },
- "updated_at": "2026-12-05T10:01:46Z",
+ "updated_at": "2026-12-05T10:03:37Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
