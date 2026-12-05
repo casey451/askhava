@@ -18,6 +18,9 @@ const VALUES: &[(&str, &str)] = &[
     ("time", "5 p.m."),
     ("reply_time", "2 days"),
     ("cant_take", "example.com/b/picks/x/cant-take"),
+    ("job_type", "Plumbing"),
+    ("town", "Lake Havasu City"),
+    ("fee", "75"),
 ];
 
 fn registry() -> &'static Registry {
