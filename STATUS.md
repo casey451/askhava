@@ -1,24 +1,24 @@
 # Ask Hava build status
 
-Updated 2026-12-05T16:48:06Z by runner 44c252dc1a56 (actions).
+Updated 2026-12-05T17:26:34Z by runner ddef40e5b15c (actions).
 
-**Idle since 16:44Z; 792 of 930 done; week 14% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 17:21Z; 793 of 930 done; week 14% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 792 of 930 build tasks (owner gates not counted)
+- **Tasks done:** 793 of 930 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 16:44Z (no task in progress)
+- **Lane:** idle since 17:21Z (no task in progress)
 - **Week:** 14% used, 166.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:47Z, 0 min before this update
+- **Last run:** 16:48Z, 37 min before this update
 - **Keeper:** last ran 16:48Z, next wake 17:08Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 22 problem(s) on tasks still to run (+402 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 22 problem(s) on tasks still to run (+403 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T892 | intake: the web update choice's storage: step 11a's once-per | MERGE_PENDING | 1 | 60 min | 16:44Z |  |
+| T892 | intake: the web update choice's storage: step 11a's once-per | done | 1 | 60 min | 16:44Z |  |
 | T866 | intake and site (harness): with texting live the web chat sh | done | 2 | 3 h 7 min | 12:32Z | Reviewer after findings round (head e96695c14864e1b8304307467154940ee91a17ba): FINDINGS. Privacy, INT-038: app/site/src/ |
 | T719 | intake: a request with no job yet gets INT-019's no-reply wa | done | 1 | 115 min | 10:19Z |  |
 | T866 | intake and site (harness): with texting live the web chat sh | QUEUED | 1 | 46 min | 09:12Z |  |
@@ -39,8 +39,8 @@ Updated 2026-12-05T16:48:06Z by runner 44c252dc1a56 (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 443 of 736 (60.2%) · partial 284 · unstarted 9
-**Tasks merged (throughput only):** 792 of 930
+**Requirements verified:** 443 of 736 (60.2%) · partial 285 · unstarted 8
+**Tasks merged (throughput only):** 793 of 930
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -50,7 +50,7 @@ Updated 2026-12-05T16:48:06Z by runner 44c252dc1a56 (actions).
 | calls | 18 | 7 | 0 | 25 |
 | consent | 20 | 15 | 0 | 35 |
 | fees | 21 | 31 | 0 | 52 |
-| intake | 14 | 29 | 1 | 44 |
+| intake | 14 | 30 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
 | licensing | 25 | 23 | 0 | 48 |
 | lifecycle | 26 | 2 | 0 | 28 |
@@ -76,7 +76,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 435 of 465 done
+- stage 5: 436 of 465 done
 - stage 6: 0 of 113 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
