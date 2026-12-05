@@ -147253,6 +147253,11 @@
      "at": "2026-12-05T22:07:00Z",
      "attempt": 1,
      "note": "report; done: committed cut-over, prehandin green, ally skipped (timeout); next: hand in with PLAN GAP guarded_enqueue (T535) and after_code kept-words; tests: owned int suites green, after_code 2/4, "
+    },
+    {
+     "at": "2026-12-05T22:08:06Z",
+     "attempt": 1,
+     "note": "handing in; done: worker committed 3 commits; next: over_budget hand-in; tests: 2 plan gaps red; turns: n/a"
     }
    ]
   },
@@ -157235,7 +157240,7 @@
    }
   }
  },
- "updated_at": "2026-12-05T22:07:00Z",
+ "updated_at": "2026-12-05T22:08:06Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
