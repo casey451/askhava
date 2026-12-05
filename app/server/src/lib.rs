@@ -1177,6 +1177,21 @@ fn register_intake_asks(registry: &mut Registry, id_secret: &SecretString, clock
     );
 }
 
+/// `intake`'s card timers: the text card's approval auto-send and its next-job continuation
+/// (INT-041, T718) and the page card's timer, started only by a render (INT-041, T860), both on
+/// the worker clock (D-4310).
+fn register_card_timers(registry: &mut Registry, id_secret: &SecretString, clock: &Arc<dyn Clock>) {
+    let (secret, at) = (id_secret.clone(), Arc::clone(clock));
+    registry.register(askhava_intake::api::CARD_TIMER_KIND, move |pool, task| {
+        askhava_intake::api::run_card_timer_next_at(pool, secret.clone(), task, at.now())
+    });
+    let page_clock = Arc::clone(clock);
+    registry.register(
+        askhava_intake::api::PAGE_CARD_TIMER_KIND,
+        move |pool, task| askhava_intake::api::run_page_card_timer_at(pool, task, page_clock.now()),
+    );
+}
+
 /// Every module's `core.task` handlers, one `register` call per kind (D-481, D-491). The worker
 /// runs what it returns; tests hold it in a `OnceLock`. A kind with no handler is failed with
 /// `NO_HANDLER` and dead-lettered after its attempts (JOB-006). `stream` is the off-database
@@ -1207,15 +1222,13 @@ where
     let clock = Arc::clone(&stream.clock);
     let mut registry = Registry::new();
     register_intake_asks(&mut registry, &stream.id_secret, &clock);
-    let (timer_secret, at) = (stream.id_secret.clone(), Arc::clone(&clock));
-    registry.register(askhava_intake::api::CARD_TIMER_KIND, move |pool, task| {
-        askhava_intake::api::run_card_timer_next_at(pool, timer_secret.clone(), task, at.now())
-    });
-    let page_clock = Arc::clone(&clock);
-    registry.register(
-        askhava_intake::api::PAGE_CARD_TIMER_KIND,
-        move |pool, task| askhava_intake::api::run_page_card_timer_at(pool, task, page_clock.now()),
+    askhava_intake::api::register_request_wait(
+        &mut registry,
+        &stream.id_secret,
+        texts.clone(),
+        &clock,
     );
+    register_card_timers(&mut registry, &stream.id_secret, &clock);
     offdb_stream::register(&mut registry, stream);
     registry.register(askhava_jobs::api::TIMER_KIND, askhava_jobs::api::run_timer);
     registry.register(

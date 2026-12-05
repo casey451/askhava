@@ -61,6 +61,7 @@ mod question_bank;
 mod quote_updates;
 mod refusal_inputs;
 mod replies;
+mod request_wait;
 mod resubscribe;
 mod routing;
 mod routing_confidence;
