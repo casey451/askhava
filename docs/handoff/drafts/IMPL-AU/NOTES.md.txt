@@ -1,0 +1,54 @@
+# T801 implementation handoff — PARTIAL / NOT VERIFIED
+
+Base: the supplied owned-file snapshot of main + T718 + the named predecessor stack. No repository checkout, complete Cargo workspace, database, or Rust compiler was supplied. This is a draft for review, not a passing implementation or an approval to merge.
+
+## Route changes
+
+- Existing GET /request and POST /request retain their route path. Verified web-only message POSTs now use a renderer callback under the page request lock; the public homeowner texting number is passed through the existing T878 dispatcher when available. New requests when texting is live still use the live handoff; a web-only verified request stays on the page until carrier consent exists. STOP has a separate fallback.
+- Code POST records presented web consent and does not queue a consent SMS; first-reply replay and Spanish-off notice are page replies. A second verified session has its own consent record. An SMS request is refused a web attachment.
+- **NOT DONE (missing base):** T996 exported homeowner web-chat upload handler is not present in the supplied site source or stack patches. Neither its actual mount path/signature nor docs/architecture.md is included. No guessed route was added. The section-13 row to flip is T996's homeowner web-chat photo-upload POST row; exact row/path could not be verified. The literal `post(` mounting requirement is outstanding. The copy-panel registry, docs/decisions.md, app/intake/CLAUDE.md, and tests/a11y/page_states.ts are also missing; existing-request help wording is implemented directly, not registered in copy data. Accessibility was not tested.
+
+## SQL / scope
+
+No new SQL statement requiring a new SQLx query macro was intentionally introduced. Existing request-source and consent operations are reused; server tests reuse the existing static `query_to_xml` query helper (`text` or `value` in the respective test). No SQLx prepare was run. T535's consent guard and its three exemption test files are unchanged, as D-6594 requires. T901's retention marker work is not attempted. The D-6596 consent_per_request change is limited to the named test. The T860/T878 dispatcher render-effect path is reused; its underlying card, choice and storage functions are not rewritten. Their behavior still needs verification.
+
+## PLAN GAPs / known limitations
+
+- AUDIT-2 identifies legacy carrier-only calls in `tests/integration/tests/web_last_question.rs:801–824,1165–1171`, with web-only setup at :82–119 and :448–461. These require an SMS outbox fault or delivery without carrier consent. D-6594 explicitly defers exemption removal and its legacy callers to T535; do not alter these unowned assertions. Not executed here.
+- `app/server/tests/web_chat_stops.rs.txt` is absent. The owned transport changes were drafted manually; the supplied other drafts were used where available. The real HTTP Spanish-off check was added, but same-POST retry and HTTP Spanish-on coverage are incomplete (direct API coverage is not equivalent). Do not claim D-5989 #24 fully tested.
+- `app/server/tests/web_chat_after_code.rs` fixture now drives the actual browser path, but its progression to name/address and the preexisting scrubbed-description retention assertions must be validated; the complete order/page implementation is not supplied. No new general-purpose description write was added because that could retain step answers or duplicate storage contrary to T892. If the existing page steps do not retain the required scrubbed description, implement the narrow correction with the actual storage code in hand rather than weakening the tests.
+- The new `ChatAnswer::Page` variant, lock ordering and render transaction behavior need full-workspace checking (including exhaustive matches in unowned callers, concurrent carrier takeover, replay retries, real rendering and card/choice effects). Existing-request refusal wording is not integrated into the missing copy registry. Existing direct API STOP and page rendering behavior must be checked against all prior controls.
+- No Rust formatting, compiler, Clippy, SQLx metadata, database, Playwright or Ally check was run. Source-level and patch checks only. Function-length and changed-line budget compliance are not certified. This is not an exhaustive discovery of outside-owner failures.
+
+## T878 setup trace (static, not a test result)
+
+`tests/integration/tests/web_update_choice.rs:172–205` calls setup, starts a chat, submits the first description, sends Verify, and calls `check_code_replay` with an English carried description. `check_code_inner` enters `open_verified`; the revised fresh branch records the web consent and `intake.consent_shown`, sets the session and returns `Checked::Verified(id, Vec::new())`. The fresh replay uses the existing `first_for_page` path, not SMS consent enqueue. Therefore the specific line-205 `queued.is_empty()` assertion is expected to pass. This addresses the reported shared blocker, not the rest of the setup: the subsequent ZIP, selection and job-answer turns (:207–222) still require a runnable integration test. Supplied result before T801: 1/27 passing. After this draft: **not run; no new pass count**. Do not report 27/27.
+
+## Line counts
+
+Git diff insertions + deletions against the exact supplied base. Draft exemption estimate counts only added lines that survive unchanged in the corresponding supplied ahead-written draft, using sequence matching. Shared export is shown in the raw total; actual runner budget accounting may differ. No budget waiver assumed.
+
+| File | Added | Deleted | Raw total | Unchanged draft additions (estimate) |
+|---|---:|---:|---:|---:|
+| `app/intake/src/api.rs` | 1 | 1 | 2 | 0 |
+| `app/intake/src/web_chat.rs` | 148 | 160 | 308 | 0 |
+| `app/intake/src/web_dispatch.rs` | 34 | 8 | 42 | 0 |
+| `app/server/src/chat_codes.rs` | 52 | 3 | 55 | 0 |
+| `app/server/tests/web_chat_after_code.rs` | 58 | 30 | 88 | 43 |
+| `app/server/tests/web_chat_stops.rs` | 15 | 33 | 48 | 0 |
+| `app/site/src/chat.rs` | 104 | 24 | 128 | 0 |
+| `app/site/templates/request.html` | 7 | 4 | 11 | 0 |
+| `tests/e2e/web_chat.spec.ts` | 22 | 8 | 30 | 17 |
+| `tests/integration/tests/consent_per_request.rs` | 7 | 3 | 10 | 0 |
+| `tests/integration/tests/consent_records.rs` | 26 | 0 | 26 | 26 |
+| `tests/integration/tests/web_chat.rs` | 159 | 20 | 179 | 152 |
+| `tests/integration/tests/web_dispatch_zip.rs` | 12 | 5 | 17 | 0 |
+| **Total** | 645 | 299 | **944** | **238** |
+
+Estimated adjusted changed lines: **706**, before any shared-file exclusions. The 700-line limit is not certified; missing required files may add further lines.
+
+## Verification performed
+
+- `git diff --check`: clean.
+- `git apply --reverse --check T801.patch.txt`: successful against the edited snapshot.
+- Forward application against a clean copy of the supplied tracked snapshot checked separately before packaging.
