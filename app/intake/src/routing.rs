@@ -412,6 +412,18 @@ pub async fn tell_coverage(
     tell_coverage_with(db, &ToOutbox(secret), (req, coverage, job), routing).await
 }
 
+/// INT-017, INT-032, TXT-011: coverage for a named secondary job. Keep the existing
+/// request and inbox subjects and add the job ID before the usual consent/outbox sink.
+pub(crate) async fn tell_linked_coverage(
+    db: &mut PgConnection,
+    secret: &SecretString,
+    (req, coverage, job): (&Request<'_>, Coverage, Uuid),
+    routing: &Routing<'_>,
+) -> Result<Option<Queued>, IntakeError> {
+    let sink = LinkedOutbox { secret, job };
+    tell_coverage_with(db, &sink, (req, coverage, job), routing).await
+}
+
 /// [`tell_coverage`] for a web chat request (TXT-034, CON-005, D-5848): the count line, SPLIT
 /// offer or Not covered reply is returned for the page of chat session `session`, nothing is
 /// queued.
@@ -698,6 +710,29 @@ impl Sink for ToOutbox<'_> {
         (template, subject, body): (&'static str, &[Uuid], String),
     ) -> Result<Queued, IntakeError> {
         queue_body(db, self.0, (recipient, template), subject, &body).await
+    }
+}
+
+/// TXT-011: only the explicitly linked coverage path uses a job-specific subject.
+struct LinkedOutbox<'a> {
+    secret: &'a SecretString,
+    job: Uuid,
+}
+
+impl Sink for LinkedOutbox<'_> {
+    type Out = Queued;
+
+    async fn deliver(
+        &self,
+        db: &mut PgConnection,
+        ids: (Uuid, Uuid),
+        (template, subject, body): (&'static str, &[Uuid], String),
+    ) -> Result<Queued, IntakeError> {
+        let mut linked = subject.to_vec();
+        linked.push(self.job);
+        ToOutbox(self.secret)
+            .deliver(db, ids, (template, &linked, body))
+            .await
     }
 }
 

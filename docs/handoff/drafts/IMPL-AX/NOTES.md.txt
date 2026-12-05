@@ -1,0 +1,66 @@
+# T535 — implementation handoff
+
+Status: PATCH DRAFT / NOT RUNTIME VERIFIED. Five owned files, 232 changed lines (170 additions, 62 deletions); no unowned edits. The patch applies cleanly to the exact supplied base. This is not a green hand-in or a task-completion claim.
+
+## Changes
+
+- `app/intake/src/consent_guard.rs`: remove the `web_chat_only` allowance and stale exemption documentation. Reuse `models::sms_consented`, already used by `service.rs:248,270,385,1457`, rather than adding SQL or duplicating the consent predicate. Keep request identity check, propagation of DB errors, carrier consent/keyword/business exceptions and fail-closed ordinary request texts. `CarrierSafety` still works for a supplied request ID without an SMS record, including web-only requests; it also works with SMS consent as before. `CHAT_LEGACY_TEXTS` is already absent from the supplied base, so no deletion was needed.
+- `tests/integration/tests/consent_per_request.rs`: reverse the obsolete ordinary-request allowance; exercise safety with web-only and missing request IDs; append both applicable TESTS-12 cases. The gas regression pins actual queued template order, two outbox rows, the same request's web and SMS consent channels and inbound ID, and subsequent ordinary-text eligibility. T545's `a_chat_turn_writes_no_consent_record` is byte-for-byte unchanged (page reply and unchanged homeowner outbox count).
+- `tests/integration/tests/guarded_enqueue.rs`: replace the old exemption test's positive transport assertions with zero rows, refused ZIP and rolled-back ZIP marker, under-18 stop with no queued reply and durable close. Append the draft regression, tightening its permissive `Err(REFUSED)` age-stop alternative to the existing D-5982 contract `Ok(Some((Under18, None)))` and verifying closure. Keep the existing SMS-positive and no-record cases.
+- `tests/integration/tests/guarded_direct_callers.rs`: replace obsolete out-of-area success with `NoConsent`, zero rows and open request (rollback); append the TESTS-12 routing refusal regression. Keep the page and real-SMS cases unchanged.
+- `tests/integration/tests/web_last_question.rs`: only the two named scenarios have changed behavior. Establish genuine per-request SMS consent with the existing `receive_text` API after the page fixture/marker is complete; use a fresh fake inbound ID and assert the request identity and consent transition. Take the outbox baseline after carrier consent. In the closed-request case the first age stop must now use the text variant because a page reply refuses SMS-consented requests (`guarded_enqueue.rs` base 522–539). Assert the first age reply, durable close, the second age reply, two audits, two retained consent records, retained SMS eligibility and no extra row on exact retry. Shared purge assertion is parameterized behind an unchanged one-record wrapper for all other page cases. Fault-trigger, error variants, marker rollback/retry and exact row-count assertions remain intact.
+
+## Caller audit (line numbers refer to original supplied base)
+
+Every executable `request_text` / `may_queue` call in the included production `.rs` files was inspected:
+
+| Location | Reason no removed allowance is needed |
+|---|---|
+| `app/intake/src/service.rs:285` | `first_text_in` (260–299) locks the conversation, checks SMS consent again, uses `CarrierSafety` before the record for a hazard and explicitly uses `CarrierConsent` for the consent reply. `receive_answer` (328–342) appends SMS consent in the same enclosing transaction. |
+| `app/intake/src/service.rs:396` | `consent_on_first_reply` (375–399) locks, skips already-consented/no-record requests, explicitly uses `CarrierConsent`, queues and records SMS in the same transaction. |
+| `app/intake/src/service.rs:435` | `business_reply` (427–440) uses the existing `BusinessSignup` exception; no request opened. |
+| `app/intake/src/service.rs:477` | `open_request` (451–489) uses `CarrierSafety` and `CarrierConsent` for the first inbound plan; neither relies on web consent. |
+| `app/intake/src/service.rs:797` | `warning` (792–802) is called by `match_reply` at 782. Page mode bypasses it and shows the warning on page (781, 785, 547–567). Text mode uses `CarrierSafety` for first carrier intake (274) or `Request` for ordinary steps (207, 1351), returning `Warned::None` when refused. |
+| `app/intake/src/consent_guard.rs:89` | `may_queue` delegates to the updated guard, converts only `NoConsent` to false and preserves other errors. No external call site is included in the archive. |
+
+`service.rs:824–845, 988–1001, 1057, 1136, 1357–1368`: page variants select page delivery; `say` uses `page_reply`, not the outbox for that mode. Read-only `page_timing_safety.rs:489–503` already pins two actual queued texts for first carrier gas, and 510–519 pins no duplicate warning after a page hold. Integration tests cover legacy guarded sinks and deliberate unconsented calls; these are test inputs, not evidence of active production callers.
+
+## Uncertainty / possible plan gap
+
+- Can't tell whether the whole production call graph is free of old callers: `web_dispatch.rs`, web chat dispatch implementation, API exports, models, `conversation.rs`, `handlers.rs`, routing, worker and server call sites are absent. The supplied T545 test and job description indicate migration to page dispatch, but do not prove every caller was migrated. Before merge, search the full tree for `request_text`, `may_queue`, `receive_chat`, `CHAT_LEGACY_TEXTS` and text-only service variants; trace every remaining caller and its consent/transport boundary. No confirmed external production caller relying on the removed branch is present in this archive.
+- Conditional PLAN GAP: `app/intake/src/service.rs:411–421` (unowned). Legacy public `receive_chat` still reaches `handle` with `Via::Chat`, `Out::Text` (207, 247, 419). A web-only call with a beeping-alarm input can reach `ask_beep` (691, 725–731) and `say` (555–556), which calls raw `queue` without this guard. If any active production caller remains after T545, the owner must migrate it to page dispatch or remove the legacy path; ordinary safety refusals would also now change its behavior. Can't tell whether that entry is reachable in production from this package. This is a pre-existing potential bypass, not created or fixed by this patch. Similar text-only helpers such as `ask_how_soon` (968–978) must be checked in the complete call graph. Do not treat the partial audit as proof of no SMS bypasses.
+- Unowned `app/intake/src/service.rs:1447–1448` still describes the old chat exemption in the `may_text_request` documentation. Owner should remove that stale sentence. `app/intake/CLAUDE.md` has no explicit chat exemption description; no edit needed. Its referenced NOTES.md is not supplied.
+- The exact implementation of `models::sms_consented` is not supplied; its expected per-request bool/error semantics are supported by its existing service use and tests. Verify the actual implementation and the `CarrierSafety` missing-record test in the full repo.
+
+## Test names
+
+Added from TESTS-12 (strengthened where necessary): `t801_web_only_request_text_is_refused`, `t801_carrier_safety_after_web_consent`, `t801_legacy_zip_and_age_do_not_queue_web_text`, `t801_web_only_routing_text_refused`.
+
+Changed: `the_guard_refuses_a_request_with_no_record`; `the_chat_exemption_keeps_the_old_chat_texts` renamed `the_chat_exemption_is_removed`; `a_web_chat_only_out_of_area_reply_is_still_queued` renamed `a_web_chat_only_out_of_area_reply_is_refused`; `text_sink_failure_rolls_back_stop_and_reask`; `text_stop_refuses_unknown_and_closed_requests`.
+
+## Verification
+
+Actually run in a temporary local Git baseline created solely from this package:
+- `git diff --check`: exit 0 before and after reapplication.
+- `git apply --check T535.patch.txt`: exit 0 against original supplied base.
+- `git apply T535.patch.txt`: exit 0; all five reapplied files compared byte-for-byte with edited versions (`cmp`).
+- `git diff --name-only` / `--numstat`: exactly five owned paths, 232 changed lines (within 300-line budget).
+- Scripted equality check of the entire T545 page test function: passed. Legacy `web_chat_only` identifier absent from guard: passed.
+
+Not run: Cargo, rustfmt, clippy, PostgreSQL integration tests, smoke, prehandin, Ally, code-doc checker or full-repo caller scan. This archive contains neither workspace manifest, complete repository/migrations/scripts nor Rust toolchain. Formatting was manually reviewed, not rustfmt verified. No compile or test result claimed. Full repo owner must run:
+
+```
+cargo fmt --check
+cargo test -p askhava-integration --test consent_per_request
+cargo test -p askhava-integration --test guarded_enqueue
+cargo test -p askhava-integration --test guarded_direct_callers
+cargo test -p askhava-integration --test web_last_question
+cargo test -p askhava-intake
+cargo clippy --workspace --all-targets -- -D warnings
+bash scripts/smoke.sh
+bash scripts/prehandin.sh
+bash scripts/prehandin.sh --ally
+python3 scripts/check_code_docs.py
+```
+
+Progress note: Removed ordinary web-only SMS eligibility and preserved first-carrier emergency/consent replies in the draft; updated regression tests for the new consent boundary. Full-repository caller audit and execution gates remain pending.
