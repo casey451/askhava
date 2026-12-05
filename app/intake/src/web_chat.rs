@@ -79,6 +79,15 @@ pub const MAX_CODE_TRIES: i32 = 5;
 /// The page's two calls to Twilio Verify, implemented by T489's composition over
 /// `adapters::api::VerifyAdapter` (D-3144, D-4044); a full number is never logged.
 pub trait CodeStep: Sync {
+    /// CON-025, D-5989: read the live homeowner number before Verify or opening a request.
+    /// Legacy callers without texting configuration remain on the web path.
+    fn live_number(
+        &self,
+        _db: &mut PgConnection,
+    ) -> impl Future<Output = Result<Option<String>, ChatError>> + Send {
+        async { Ok(None) }
+    }
+
     /// Sends a code to `number` under the idempotency `key` (no personal data in it, SEC-018).
     fn send(
         &self,
@@ -115,6 +124,9 @@ pub enum ChatError {
     /// START (CON-013, CON-015, D-4056).
     #[error("the number has opted out of texts")]
     OptedOut,
+    /// CON-025: the homeowner must now text the public number instead of using Verify.
+    #[error("homeowner texting is live")]
+    TextingLive,
     /// The new-request limit could not be checked.
     #[error("the new-request limit failed")]
     Limit,
@@ -577,7 +589,11 @@ async fn start_again(db: &mut PgConnection, id: Uuid, msg: &ChatIn<'_>) -> Resul
 /// The pre-code screen (INT-002, INT-004, INT-020, INT-038, CON-008, CON-010, D-4292): the stem
 /// match first, then an opt-out (CON-009's words, nothing listed: no number yet), a stated age
 /// under 18 (INT-038's reply), then the phrase list; only a message with none asks the number.
-fn screen(words: &str, settings: Settings) -> Result<ChatAnswer, IntakeError> {
+/// Live callers interpret `AskNumber` as the public texting instruction, without writes.
+///
+/// # Errors
+/// A reply template could not be rendered.
+pub fn screen(words: &str, settings: Settings) -> Result<ChatAnswer, IntakeError> {
     let wanted = wanted_language(words, None);
     let spanish_on = settings.spanish_conversations_on;
     if matches!(check(words, false), Check::Match(_)) {
@@ -630,6 +646,7 @@ pub async fn send_code<C: CodeStep>(
     number: &SecretString,
     now: Timestamp,
 ) -> Result<bool, ChatError> {
+    require_web(db, code).await?;
     let s = session(db, key).await?;
     if s.conversation.is_some() {
         return Ok(false);
@@ -648,6 +665,7 @@ pub async fn send_code<C: CodeStep>(
     .await
     .map_err(|_| IntakeError::Database)?;
     let idempotency = format!("web-chat-{}-{}", s.id.simple(), now.as_second());
+    require_web(db, code).await?;
     code.send(number, &idempotency).await?;
     Ok(true)
 }
@@ -733,6 +751,7 @@ async fn check_code_inner<C: CodeStep>(
         Ok(s) => s,
         Err(done) => return Ok((done, Vec::new())),
     };
+    require_web(&mut tx, code).await?;
     // D-6036: an attaching browser must not replay forged age or opt-out words.
     let attaching = replay_page && attaches(&mut tx, &s).await?;
     if replay_page
@@ -742,6 +761,7 @@ async fn check_code_inner<C: CodeStep>(
         tx.commit().await.map_err(|_| IntakeError::Database)?;
         return Ok((done, Vec::new()));
     }
+    require_web(&mut tx, code).await?;
     let (done, fresh) = open_verified(&mut tx, secret, &s, chat, now).await?;
     if !(replay_page && fresh) {
         tx.commit().await.map_err(|_| IntakeError::Database)?;
@@ -894,6 +914,7 @@ async fn right_code<C: CodeStep>(
     (number, typed): (&SecretString, &str),
     now: Timestamp,
 ) -> Result<Result<Session, Checked>, ChatError> {
+    require_web(db, code).await?;
     let s = session(db, key).await?;
     if let Some(id) = s.conversation {
         return Ok(Err(Checked::Verified(id, Vec::new())));
@@ -912,11 +933,26 @@ async fn right_code<C: CodeStep>(
         Err(VaultError::BadPhone) => false,
         Err(_) => return Err(ChatError::Vault),
     };
-    if !s.sent || typed.is_empty() || !same || !code.check(number, typed).await? {
+    let accepted = if s.sent && !typed.is_empty() && same {
+        let checked = code.check(number, typed).await;
+        require_web(db, code).await?;
+        checked?
+    } else {
+        false
+    };
+    if !accepted {
         wrong_try(db, s.id).await?;
         return Ok(Err(Checked::Wrong));
     }
     Ok(Ok(s))
+}
+
+/// CON-025, D-5989: a live or unreadable switch is never permission to use web Verify.
+async fn require_web<C: CodeStep>(db: &mut PgConnection, code: &C) -> Result<(), ChatError> {
+    if code.live_number(db).await?.is_some() {
+        return Err(ChatError::TextingLive);
+    }
+    Ok(())
 }
 
 /// CON-013, CON-015, D-4056: whether `contact`'s number is on the suppression list.
