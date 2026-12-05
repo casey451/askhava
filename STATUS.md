@@ -1,20 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-05T17:50:08Z by runner 0f4a299bdbae (actions).
+Updated 2026-12-05T17:54:32Z by runner ddef40e5b15c (actions).
 
-**Idle since 17:21Z; 793 of 930 done; week 14% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T878 in progress since 17:54Z; 793 of 930 done; week 14% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 793 of 930 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 17:21Z (no task in progress)
+- **Lane:** lane 2: T878 claimed 17:54Z, lease until 20:54Z
 - **Week:** 14% used, 166.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:49Z, 0 min before this update
+- **Last run:** 17:50Z, 3 min before this update
 - **Keeper:** last ran 17:50Z, next wake 18:10Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- PLAN GAP T878 (since 2026-12-05T17:46:39Z, no attempt used; a plan change fixes it): T878: dependency T892 is DONE but its owned file app/intake/src/web_update_store.rs is not on main; T878: dependency T892 is DONE but its owned file tests/integration/tests/web_update_store.rs is not on main
-- Strict plan check red: 22 problem(s) on tasks still to run (+402 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 22 problem(s) on tasks still to run (+403 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -69,7 +68,7 @@ Updated 2026-12-05T17:50:08Z by runner 0f4a299bdbae (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-05T15:13:09Z (week)): week: 28.0M used, 166.0M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-20T13:55:17Z.
+- Pacing (session_reading 2026-12-05T17:49:08Z (week)): week: 28.0M used, 166.0M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-20T14:44:18Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -85,6 +84,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
+- lane 2: T878 (lease until 2026-12-05T20:54:23Z)
 
 ## Last usage reading
 - {"task": "T892", "at": "2026-12-05T16:44:48Z", "output_tokens": 27905, "cache_read_input_tokens": 3155335, "input_tokens": 122, "cache_creation_input_tokens": 128638}
