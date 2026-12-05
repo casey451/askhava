@@ -1,19 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-05T10:35:24Z by runner 96334a1af925 (actions).
+Updated 2026-12-05T10:57:26Z by runner 1d0238bf7ae9 (actions).
 
 **Building: T866 in progress since 09:24Z; 790 of 930 done; week 12% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 790 of 930 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T866 claimed 09:24Z, lease until 13:35Z
+- **Lane:** lane 1: T866 claimed 09:24Z, lease until 13:57Z
 - **Week:** 12% used, 168.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:35Z, 0 min before this update
+- **Last run:** 10:36Z, 21 min before this update
 - **Keeper:** last ran 10:22Z, next wake 13:06Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 22 problem(s) on tasks still to run (+401 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 23 problem(s) on tasks still to run (+401 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -41,7 +41,6 @@ Updated 2026-12-05T10:35:24Z by runner 96334a1af925 (actions).
 | T723 | intake: a job type still unsure after "Which fits best?" get | done | 1 | 113 min | 12:10Z |  |
 | T996 | server and site: the guarded step-9 photo upload route on th | BLOCKED | 2 | 5 min | 11:38Z |  |
 | T899 | intake: an age stop holds even when the request already clos | done | 5 | 60 min | 11:14Z | review_missing on 4905a37c120b (D-3728): not proven reviewed or worker-made / (b) 7f6c989b27a1 T899: D-6540 describes TD |
-| T993 | privacy and intake: carrier picture text fetches, then reval | check_failed | 1 | 2 h 19 min | 10:36Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -92,7 +91,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T866 (lease until 2026-12-05T13:35:24Z)
+- T866 (lease until 2026-12-05T13:57:26Z)
 
 ## Last usage reading
 - {"task": "T719", "at": "2026-12-05T10:19:15Z", "output_tokens": 51054, "cache_read_input_tokens": 7480530, "input_tokens": 245, "cache_creation_input_tokens": 248585}
