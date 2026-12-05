@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-05T23:14:11Z by runner 3f7233e3ea7f (actions).
+Updated 2026-12-05T23:15:09Z by runner 3f7233e3ea7f (actions).
 
 **Building: T876 in progress since 22:30Z; 796 of 933 done; week 16% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-05T23:14:11Z by runner 3f7233e3ea7f (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T876 claimed 22:30Z, lease until 01:52Z
 - **Week:** 16% used, 162.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:12Z, 2 min before this update
-- **Keeper:** last ran 22:11Z, next wake 22:31Z
+- **Last run:** 23:14Z, 0 min before this update
+- **Keeper:** last ran 23:15Z, next wake 01:55Z
 
 ## Needs attention
 - BLOCKED T994: plan gap reported: PLAN GAP: outside ownership: app/messaging/src/tests/template_registry.rs
