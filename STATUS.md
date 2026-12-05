@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-05T13:20:43Z by runner ec0051285ba6 (actions).
+Updated 2026-12-05T14:03:54Z by runner 6e5e66bf6b93 (manual).
 
 **Idle since 13:16Z; 792 of 930 done; week 13% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-05T13:20:43Z by runner ec0051285ba6 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 13:16Z (no task in progress)
 - **Week:** 13% used, 168.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 13:09Z, 11 min before this update
+- **Last run:** 13:21Z, 42 min before this update
 - **Keeper:** last ran 13:08Z, next wake 13:28Z
 
 ## Needs attention
@@ -39,7 +39,6 @@ Updated 2026-12-05T13:20:43Z by runner ec0051285ba6 (actions).
 | T996 | server and site: the guarded step-9 photo upload route on th | check_failed | 3 | 82 min | 15:22Z |  |
 | T999 | test: server fixtures open a job through begin_job so it is  | done | 1 | 57 min | 15:21Z |  |
 | T998 | test: the remaining job-unsure vectors (two-job precedence,  | done | 1 | 36 min | 14:46Z |  |
-| T993 | privacy and intake: carrier picture text fetches, then reval | done | 2 | 82 min | 13:26Z | Ci: failure; Coverage: failure; Lint and slow tests: failure / Coverage failed at step: Branch coverage (cargo llvm-cov  |
 
 ### Plan and harness merges on main
 - none
