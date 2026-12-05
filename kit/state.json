@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T876",
+ "current": "T545",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -147339,12 +147339,12 @@
     "T878",
     "T872"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 1,
    "slug": "web-chat-intake-cutover",
    "type": "harness",
    "stage": "5",
-   "attempt_started_at": "2026-12-05T21:21:52Z",
+   "attempt_started_at": "2026-12-05T23:28:51Z",
    "decision_ids": [
     6673,
     6674,
@@ -147352,28 +147352,7 @@
     6676,
     6677
    ],
-   "progress": [
-    {
-     "at": "2026-12-05T21:30:20Z",
-     "attempt": 1,
-     "note": "apply draft; done: intake cut-over applied, Entry::Chat removed, clippy clean; next: run tests; tests: not run; turns: 45"
-    },
-    {
-     "at": "2026-12-05T21:36:49Z",
-     "attempt": 1,
-     "note": "tests; done: owned suites green except 2 web_chat_after_code kept-words asserts; next: broader chat suites, docs, commit; tests: web_chat 16/16 zip 17/17 stops 7/7 after_code 2/4; turns: 80"
-    },
-    {
-     "at": "2026-12-05T22:07:00Z",
-     "attempt": 1,
-     "note": "report; done: committed cut-over, prehandin green, ally skipped (timeout); next: hand in with PLAN GAP guarded_enqueue (T535) and after_code kept-words; tests: owned int suites green, after_code 2/4, "
-    },
-    {
-     "at": "2026-12-05T22:08:06Z",
-     "attempt": 1,
-     "note": "handing in; done: worker committed 3 commits; next: over_budget hand-in; tests: 2 plan gaps red; turns: n/a"
-    }
-   ],
+   "progress": [],
    "reason": null,
    "last_failure": "Worker hit budget stop with 3 local commits (8f81d3dc5c, 96d1d8b79d, 69888c4ec4). Open PLAN GAPs: (1) tests/integration/tests/guarded_enqueue.rs:374 the_chat_exemption_keeps_the_old_chat_texts expects open_verified to queue the consent text; owned by T535 (D-6594); smallest change: T545 co-owns that one test (expect zero homeowner outbox rows and one web_chat record). (2) app/server/tests/web_chat_after_code.rs:394 and :450: td_int_43_the_chat_answer_lands_on_her_vault_contact and td_ai_30_a_stated_name_is_removed_from_a_later_turn fail because page dispatch no longer saves a later free-text message as the job description; needs a logged decision to assert the page path's saved words, or order_dispatch.rs to save them. Other chat-driving suites (27 targets) pass; prehandin green; prehandin --ally not finished; e2e not run (playwright missing). chat_web_open and lock_chat_page left to T801.\nre-queued after plan fix D-6689: Plan fix (D-6689, Fable): co-own one guarded_enqueue assertion; TD-INT-43/TD-AI-30 dispatch parity; continue from claude/wip/T545-a1 69888c4",
    "history": [
@@ -147481,7 +147460,7 @@
    "output_tokens": 52179,
    "cache_read_input_tokens": 14224913
   },
-  "source": "session_reading 2026-12-05T22:10:54Z (week)",
+  "source": "session_reading 2026-12-05T23:17:07Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -157368,8 +157347,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T545": {
-    "estimated_bytes": 542688,
-    "estimated_tokens": 1524285,
+    "estimated_bytes": 463904,
+    "estimated_tokens": 1298410,
     "usage_counting": "message_id",
     "input_tokens": 228,
     "cache_creation_input_tokens": 182328,
@@ -157418,7 +157397,7 @@
    }
   }
  },
- "updated_at": "2026-12-05T23:25:37Z",
+ "updated_at": "2026-12-05T23:29:09Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -157516,17 +157495,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "bdec02ad41ff075406757df30efd754e92c0596b",
- "starter": "manual",
+ "runner_sha": "3a65e3dd7df876c5b19458ecad7c7bb58484dbca",
+ "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "9c92ef8795cf31dca4c976653b44bbd71e7cd821",
-   "ok": true,
-   "at": "2026-12-04T23:31:13Z",
-   "why": "start routine (ancestry reuse of d810dfa403ed, 2026-12-04T22:23:32Z)",
-   "reused": "2026-12-04T22:23:32Z",
-   "base": "d810dfa403ed3a586c856d45d7a264da83ad3b4e"
-  },
   {
    "sha": "e6f236b7b35ed4cd510b5739572c76427a6bfa94",
    "ok": true,
@@ -157672,24 +157643,32 @@
    "why": "start routine (ancestry reuse of 886cb9c183f2, 2026-12-05T22:30:29Z)",
    "reused": "2026-12-05T22:30:29Z",
    "base": "886cb9c183f2d5785538faf71d683f3f46a5f78a"
+  },
+  {
+   "sha": "bdec02ad41ff075406757df30efd754e92c0596b",
+   "ok": true,
+   "at": "2026-12-05T23:28:51Z",
+   "why": "start routine (ancestry reuse of 886cb9c183f2, 2026-12-05T22:30:29Z)",
+   "reused": "2026-12-05T22:30:29Z",
+   "base": "886cb9c183f2d5785538faf71d683f3f46a5f78a"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T876 estimated 780k tokens (calibrated); week has 162.0M left (no five-hour budget, D-3056) (session_reading 2026-12-05T22:10:54Z (week)); claimed",
-  "at": "2026-12-05T22:30:55Z",
+  "last": "T545 estimated 1.3M tokens (calibrated); week has 161.2M left (no five-hour budget, D-3056) after 780k still running in another lane (session_reading 2026-12-05T23:17:07Z (week)); claimed",
+  "at": "2026-12-05T23:28:51Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 32000000,
+    "used": 32779870,
     "budget": 194000000,
-    "left": 162000000,
+    "left": 161220130,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
-  "remaining_estimate": 411684667,
-  "projected_finish": "2026-12-20T19:01:33Z"
+  "remaining_estimate": 412501127,
+  "projected_finish": "2026-12-20T20:41:54Z"
  },
  "main_red_history": [
   {

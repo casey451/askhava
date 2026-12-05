@@ -1,18 +1,17 @@
 # Ask Hava build status
 
-Updated 2026-12-05T23:25:37Z by runner bdec02ad41ff (manual).
+Updated 2026-12-05T23:29:09Z by runner 3a65e3dd7df8 (actions).
 
-**Building: T876 in progress since 22:30Z; 796 of 933 done; week 16% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T545 in progress since 23:28Z; 796 of 933 done; week 16% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 796 of 933 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T876 claimed 22:30Z, lease until 02:18Z
-- **Week:** 16% used, 162.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:25Z, 0 min before this update
+- **Lane:** lane 1: T545 claimed 23:28Z, lease until 02:28Z; lane 2: T876 claimed 22:30Z, lease until 02:18Z
+- **Week:** 16% used, 161.2M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 23:25Z, 3 min before this update
 - **Keeper:** last ran 23:18Z, next wake 01:55Z
 
 ## Needs attention
-- CLAIMS STOPPED: nightly success on ddef40e5b15c, failures_since_green 0; no stage passed its exit test
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 19 problem(s) on tasks still to run (+404 on DONE tasks); first: T222: stored context_pct 9% but it measures 13%; regenerate
 
@@ -33,43 +32,42 @@ Updated 2026-12-05T23:25:37Z by runner bdec02ad41ff (manual).
 | T860 | intake and site: the card on the chat page (step 12); the ti | BLOCKED | 2 | 3 min | 03:28Z |  |
 | T860 | intake and site: the card on the chat page (step 12); the ti | QUEUED | 1 | 113 min | 03:15Z |  |
 | T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | done | 4 | 63 min | 00:34Z | Budget stop latched; runner smoke red on 867f7b898050: askhava-site lib test failed to compile: "error: queries overflow |
-| T538 | runner (harness): a plan change's retype reaches kit-state,  | done | 1 | 54 min | 23:27Z |  |
 
 ### Plan and harness merges on main
 - none
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 0 of 736 (0.0%) · partial 728 · unstarted 8
+**Requirements verified:** 447 of 736 (60.7%) · partial 281 · unstarted 8
 **Tasks merged (throughput only):** 796 of 933
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 0 | 35 | 0 | 35 |
-| ai | 0 | 26 | 3 | 29 |
-| businesses | 0 | 57 | 1 | 58 |
-| calls | 0 | 25 | 0 | 25 |
-| consent | 0 | 35 | 0 | 35 |
-| fees | 0 | 52 | 0 | 52 |
-| intake | 0 | 44 | 0 | 44 |
-| job-cards | 0 | 24 | 0 | 24 |
-| licensing | 0 | 48 | 0 | 48 |
-| lifecycle | 0 | 28 | 0 | 28 |
-| messaging | 0 | 45 | 0 | 45 |
-| ops-recovery | 0 | 53 | 1 | 54 |
-| privacy | 0 | 31 | 0 | 31 |
-| quiet-hours | 0 | 9 | 0 | 9 |
-| quotes-pick | 0 | 56 | 0 | 56 |
-| recurring | 0 | 11 | 0 | 11 |
-| security | 0 | 52 | 3 | 55 |
-| terms | 0 | 35 | 0 | 35 |
-| website | 0 | 30 | 0 | 30 |
-| wording | 0 | 32 | 0 | 32 |
+| accessibility | 29 | 6 | 0 | 35 |
+| ai | 8 | 18 | 3 | 29 |
+| businesses | 37 | 20 | 1 | 58 |
+| calls | 18 | 7 | 0 | 25 |
+| consent | 21 | 14 | 0 | 35 |
+| fees | 21 | 31 | 0 | 52 |
+| intake | 16 | 28 | 0 | 44 |
+| job-cards | 17 | 7 | 0 | 24 |
+| licensing | 25 | 23 | 0 | 48 |
+| lifecycle | 27 | 1 | 0 | 28 |
+| messaging | 27 | 18 | 0 | 45 |
+| ops-recovery | 30 | 23 | 1 | 54 |
+| privacy | 9 | 22 | 0 | 31 |
+| quiet-hours | 5 | 4 | 0 | 9 |
+| quotes-pick | 30 | 26 | 0 | 56 |
+| recurring | 10 | 1 | 0 | 11 |
+| security | 24 | 28 | 3 | 55 |
+| terms | 34 | 1 | 0 | 35 |
+| website | 29 | 1 | 0 | 30 |
+| wording | 30 | 2 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-05T22:10:54Z (week)): week: 32.0M used, 162.0M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-20T19:01:33Z.
+- Pacing (session_reading 2026-12-05T23:17:07Z (week)): week: 32.8M used, 161.2M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-20T20:41:54Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -84,7 +82,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T545 (lease until 2026-12-06T02:28:51Z)
 - lane 2: T876 (lease until 2026-12-06T02:18:37Z)
 
 ## Last usage reading
