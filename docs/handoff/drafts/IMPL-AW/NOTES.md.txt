@@ -1,0 +1,32 @@
+# IMPL-AW — refreshed T866 implementation draft
+
+Status: PATCH APPLIES CLEANLY to the exact supplied current base. Build/test status: UNRUN. This is a draft for the builder, not a passing acceptance report.
+
+## Reconciliation versus IMPL-AT
+- Applied all non-conflicting code hunks; reconciled the rejected hunks in chat_codes.rs, chat.rs and request.html against the current snapshots. Retained the newer T718 replay/second-job behavior, T860 page-card behavior, and T996/T997 photo fixture, upload handlers, page replies, warning ordering and photo markup.
+- Kept the current ChatParts optional Verify provider and independent photo store. Made its vault optional so a configured live public number works without Verify or vault credentials; both the real keys constructor and photo fixture retain their vaults. The fixture's non-live page_dispatch path still uses its vault-backed scrubber even without Verify. The production composition passes the same number and launch date to the site and code step. Reused T725's homeowner_texting_number and the existing intake screen, chat_contact, chat_opt_out and Verify functions. No new route, query, ChatSettings field, or send_code/check_code signature change.
+- Kept the old live-screen/verified-STOP behavior, stale form rejection and post-Verify switch rechecks. The live template branch encloses both normal chat and photo forms, so the live screen cannot expose a stale photo form. Non-live retains the base photo forms and displayed_said ordering. Release the photo handler's DB connection before rendering, which now performs a DB read.
+- Replaced the old nested carry match with a short screen_carry helper using early returns and a flat three-way match in carried. This removes the known nested structure reported by Clippy; cannot tell whether the full workspace's lint passes without running it. No existing production function was intentionally lengthened beyond the 50-line limit. Existing copied test bodies remain unchanged.
+- Only the eight supplied code files are in the diff. No documentation changes; builder owns the docs and decision entry.
+
+## Test preservation
+- Both server test files: every added/deleted line is byte-for-byte identical to the old patch (home_request_box.rs: 240 changed lines; web_chat_route.rs: 98). No test setup changes versus IMPL-AT. No changed or weakened existing assertion.
+- The site unit-test hunks also match the old patch exactly, including the RequestPage initialization and exhaustive Ask arm. The base's existing photo initialization stays intact. No base-forced test setup adjustments were necessary.
+- IMPL-AT's historical results are not results for this refresh: 4/4 web_chat_route, 7/7 home_request_box and all ten web_* integration suites passed on the earlier stack.
+
+## Size budget
+- git diff --numstat: 711 raw added/deleted lines across the eight files; 705 in the six owned files. Shared main.rs and intake/api.rs account for six lines. Both server test files contain 335 unchanged copied additions and three unchanged deletions, verified against the old draft. Conservatively subtracting only the 335 identical test additions under D-6239/D-6433 gives 370 owned changed lines, below 550. This does not require exempting production changes or the three deleted test setup lines. The earlier reported 575 used an unspecified counting basis in the supplied notes; do not equate it with raw git numstat. The full runner's budget checker is unavailable; confirm its actual accounting on the repository. Raw count still exceeds 550 without the explicit copied-draft exemption; no risky compression or test trimming was attempted.
+
+## Checks performed
+- git diff --check: PASS.
+- git apply --check against a fresh archive of the exact supplied base, without any exclusions: PASS.
+- git apply on that fresh archive: PASS. All eight resulting files byte-identical to the reconciled working files.
+- Compared changed lines in both server test files and the site's unit tests against IMPL-AT: identical.
+- Scanned added lines: no sqlx::query* calls (raw or macro), no added .route( calls. No new SQL.
+- Full repository, Cargo manifests, rustfmt/clippy, database and runner/Ally fixtures are not supplied. Cannot verify compilation, formatting/lints, runtime behavior, function-size checker, integration tests, smoke or Ally. No such pass is claimed.
+
+## Outstanding / handoff
+- Apply this patch, run rustfmt, cargo test -p askhava-server --test web_chat_route and --test home_request_box, relevant web integration and photo-fixture tests, then full Clippy, smoke and prehandin/Ally. Confirm D-6239/D-6433 budget with runner. In particular validate photo fixture behavior and all existing non-live assertions on the actual stack.
+- The existing IMPL-AT Ally fixture gap is not resolvable from the supplied code-only archive. The builder must inspect the current tests/a11y/page_states.ts and test server config, add reachable live-state checks without altering existing tests, and handle any necessary plan scope with the overseer. Cannot tell whether another merged task already resolved this.
+- Builder writes the required architecture/decision/CLAUDE/NOTES documentation. No docs included.
+- As in IMPL-AT, rechecking the switch after Verify and immediately before opening is not a transactional guarantee that an unrelated switch commit cannot occur between the last check and opening. Nor can it undo a Verify send already started. No new atomicity guarantee is claimed. T801 owns the later non-live text-transport rule and production page-photo routing.
