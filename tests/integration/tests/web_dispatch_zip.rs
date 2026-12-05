@@ -116,7 +116,7 @@ async fn open(db: &mut PgConnection, k: u8, words: &str, minute: i64) -> (Open, 
     let session = pending(db, k, words, minute).await;
     let before = outbox(db).await;
     let (checked, shown) = verify(db, k, Some(words), minute).await.expect("verify");
-    assert_eq!(outbox(db).await, before + 1);
+    assert_eq!(outbox(db).await, before);
     assert_eq!(count(db, CONSENT, session).await, 1);
     let Checked::Verified(request, _) = checked else {
         panic!("expected verified")
@@ -536,7 +536,7 @@ async fn a_stated_name_and_a_cued_address_in_a_911_replay_persist_nothing(mut db
             let Checked::Verified(request, _) = checked else {
                 panic!("not verified")
             };
-            assert_eq!(outbox(&mut db).await, before + 1);
+            assert_eq!(outbox(&mut db).await, before);
             assert_eq!(count(&mut db, CONSENT, session).await, 1);
             let contact =
                 sqlx::query_scalar("SELECT contact_id FROM intake.web_chat_session WHERE id=$1")
@@ -668,7 +668,7 @@ async fn a_failure_after_the_open_leaves_no_request_and_the_retry_replays(mut db
     assert_eq!(templates(&shown), [ZIP_QUESTION_TEMPLATE]);
     assert_eq!(count(&mut db, KEPT, id).await, 1);
     assert_eq!(count(&mut db, CONSENT, session).await, 1);
-    assert_eq!(outbox(&mut db).await, base + 1);
+    assert_eq!(outbox(&mut db).await, base);
 }
 /// A new browser attached to an existing request must not replay a second description.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
@@ -685,6 +685,28 @@ async fn attach_ignores_forged_age(db: Db) {
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn attach_ignores_forged_stop(db: Db) {
     attach_with_replay(db, "STOP").await;
+}
+
+/// Session 18's code POST for phone 17 with replay words `raw`, at `when`.
+async fn replay_18(
+    db: &mut PgConnection,
+    raw: &SecretString,
+    when: Timestamp,
+) -> Result<(Checked, Vec<PageReply>), ChatError> {
+    let number = SecretString::from(phone(17));
+    let settings = ChatSettings {
+        language: Language::En,
+        settings: Settings::default(),
+        ip: None,
+    };
+    check_code_replay(
+        db,
+        (&secret(), &vault(), &FakeVerify),
+        &key(18),
+        (&number, RIGHT, Some(raw)),
+        (settings, when),
+    )
+    .await
 }
 
 async fn attach_with_replay(mut db: Db, words: &str) {
@@ -707,24 +729,15 @@ async fn attach_with_replay(mut db: Db, words: &str) {
         .await
         .expect("send");
     let raw = SecretString::from(words.to_owned());
-    let settings = ChatSettings {
-        language: Language::En,
-        settings: Settings::default(),
-        ip: None,
-    };
-    let (checked, shown) = check_code_replay(
-        &mut db,
-        (&secret(), &vault(), &FakeVerify),
-        &key(18),
-        (&number, RIGHT, Some(&raw)),
-        (settings, at(7)),
-    )
-    .await
-    .expect("attach");
+    let (checked, shown) = replay_18(&mut db, &raw, at(7)).await.expect("attach");
     assert!(matches!(checked,Checked::Verified(id,_) if id==x.request));
     assert!(shown.is_empty());
     assert_eq!(count(&mut db, SESSION, session).await, 1);
-    assert_eq!(count(&mut db, CONSENT, session).await, 0);
+    assert_eq!(count(&mut db, CONSENT, session).await, 1);
+    let (retried, replayed) = replay_18(&mut db, &raw, at(8)).await.expect("retry");
+    assert!(matches!(retried, Checked::Verified(id, ref q) if id == x.request && q.is_empty()));
+    assert!(replayed.is_empty());
+    assert_eq!(count(&mut db, CONSENT, session).await, 1);
     assert_eq!(
         count(
             &mut db,
@@ -754,7 +767,7 @@ async fn a_missing_empty_or_over_cap_said_gets_one_description_request(mut db: D
         assert_eq!(count(&mut db, KEPT, id).await, 0);
         assert_eq!(count(&mut db, SESSION, session).await, 1);
         assert_eq!(count(&mut db, CONSENT, session).await, 1);
-        assert_eq!(outbox(&mut db).await, base + 1);
+        assert_eq!(outbox(&mut db).await, base);
     }
     // Raw posted line boundary is covered by site unit tests.
 }

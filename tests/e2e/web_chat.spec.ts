@@ -6,7 +6,7 @@
 // case runs against `keyedUrl()`, with JavaScript off (A11Y-035: one question per server-rendered
 // page). The Verify code is read from the stand-in's `GET /_stand_in/twilio/code`, standing in for
 // her phone. The keyed binary runs no worker, so no text reaches the stand-in's sent log: the consent
-// record and the queued texts are read through psql from `intake.consent_record` and
+// record and the zero-text control are read through psql from `intake.consent_record` and
 // `messaging.outbox`. Her contact is found by the vault's blind index of her number. AI-026's line
 // is checked as shown only: outside Live the AI mode is always on, and the off case is T489's unit
 // test (D-4120). The texting number's suspension is a `messaging.mode_state` row, restored after.
@@ -128,7 +128,7 @@ test("TD-CON-10 TD-WEB-01 CON-025 WEB-006 WEB-014 AI-026: the Spanish draft, the
   expect(consentsSince(from)).toEqual([]);
 });
 
-test("TD-CON-10 TD-INT-09 TD-INT-30 TD-A11Y-02 TD-SEC-73 CON-025 A11Y-035 SEC-042: one question per page; only the Verify code until the right code, which records web-chat consent and queues the consent text first", async ({ page }) => {
+test("TD-CON-10 TD-INT-09 TD-INT-30 TD-A11Y-02 TD-SEC-73 CON-025 A11Y-035 SEC-042: one question per page; only the Verify code until the right code, which records presented web-chat consent with no queued texts", async ({ page }) => {
   const from = since();
   const her = fakeNumber();
   await toNumber(page);
@@ -153,12 +153,7 @@ test("TD-CON-10 TD-INT-09 TD-INT-30 TD-A11Y-02 TD-SEC-73 CON-025 A11Y-035 SEC-04
   await sendCode(page, code);
   await expect(page.locator("#chat-notice")).toContainText("we've got your request");
   expect(consentsSince(from, contact)).toEqual(["web_chat"]);
-  const texts = textsTo(contact, from);
-  expect(texts).toHaveLength(1);
-  expect(texts[0]).toMatch(/^consent/);
-  const body = psql(`SELECT body FROM messaging.outbox WHERE recipient_id = '${contact}' AND created_at >= '${from}'`);
-  const shown = (await page.locator('main [data-fixed="WEB-014"]').innerText()).trim();
-  expect(body.trim()).toBe(shown);
+  expect(textsTo(contact, from)).toEqual([]);
   // TD-INT-09: the web chat started a request: the consent record's conversation is open on a job.
   const opened = psql(`SELECT count(*) FROM intake.consent_record r JOIN intake.homeowner h ON h.id = r.homeowner_id
     JOIN intake.conversation c ON c.id = r.conversation_id WHERE h.contact_id = '${contact}' AND r.consented_at >= '${from}'

@@ -8,7 +8,15 @@
 //! earlier turn; before the code it is scrubbed with no vault name. The question is asked through
 //! `intake::api` after her ZIP (setup only). Fake data only: 555-01xx numbers, made-up names and streets.
 
+use std::collections::BTreeSet;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+
+use askhava_businesses::api::{
+    Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
+    set_job_types, set_towns, welcome_sent,
+};
+use askhava_licensing::api::{ROC_HEADER, check_license, import_roc_list};
+use askhava_ops::api::Actor;
 
 use askhava_core::api::{MIGRATOR, Settings};
 use askhava_intake::api::rules::{Inbound, NAME_ADDRESS_TEMPLATE, UNDER_18_TEMPLATE};
@@ -42,8 +50,11 @@ const FIRST: &str = "the kitchen sink drips under the cabinet";
 const ANSWER: &str = "Maria Sample, 42 Sample St";
 /// The chat's fake `ASKHAVA_ID_SECRET`.
 const ID_SECRET: &str = "test-only-id-secret-not-a-real-key-0649";
-/// The page's line after a turn the text path took.
-const TEXTED: &str = "We&#39;ll answer by text";
+
+/// The page's line for a reply shown in the chat (D-5848: the page, never a text).
+const OURS: &str = "<li class=\"said-ours\">";
+/// The fake R-37 license number the covering business holds.
+const ROC_NUMBER: &str = "ROC900649";
 
 /// A fake Verify on a loopback port that approves every send and check; its base URL.
 async fn fake_verify() -> String {
@@ -215,7 +226,23 @@ fn encode(words: &str) -> String {
 /// Her ZIP stored, then her name-and-address question asked on `chat`'s request through
 /// `intake::api` (setup only).
 async fn ask(pool: &PgPool, chat: &Chat) {
-    let reply = |words| TextIn {
+    zip(pool, chat).await;
+    let mut db = pool.acquire().await.expect("db");
+    let asked = ask_name_address(&mut db, &secret(), &reply(chat, "ok"), chat.request, false).await;
+    assert!(asked.expect("asked").is_some(), "the question asked");
+}
+
+/// Her ZIP 86403 stored on `chat`'s request through `intake::api` (setup only).
+async fn zip(pool: &PgPool, chat: &Chat) {
+    let (mut db, secret) = (pool.acquire().await.expect("db"), secret());
+    let zip = reply(chat, "86403");
+    let zip = answer_zip(&mut db, &secret, (&zip, chat.request), Default::default()).await;
+    assert!(matches!(zip.expect("zip"), ZipStep::Stored(_)), "her ZIP");
+}
+
+/// `words` as her reply on `chat`'s contact, for the setup calls.
+fn reply<'a>(chat: &Chat, words: &'a str) -> TextIn<'a> {
+    TextIn {
         inbox_id: Uuid::new_v4(),
         contact: chat.contact,
         inbound: Inbound {
@@ -226,13 +253,47 @@ async fn ask(pool: &PgPool, chat: &Chat) {
             ai_spanish: None,
         },
         received_at: Timestamp::now(),
+    }
+}
+
+/// D-6651 (setup only, through the modules' APIs, no SQL): one active, welcomed R-37 business
+/// serving Lake Havasu City and ticking leak repair, so her ZIP 86403 is covered on the page.
+async fn covered(pool: &PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    askhava_catalog::api::load_embedded(&mut db)
+        .await
+        .expect("catalog");
+    let day = Timestamp::now().to_zoned(jiff::tz::TimeZone::UTC).date();
+    let roc = format!("{ROC_HEADER}\n{ROC_NUMBER},R-37,Active,2012-05-01\n");
+    import_roc_list(&mut db, day, &roc).await.expect("roc list");
+    let now = Timestamp::now();
+    let b = create(&mut db, false, now).await.expect("business");
+    check_license(&mut db, b, ROC_NUMBER)
+        .await
+        .expect("license");
+    add_owner(&mut db, b, Uuid::new_v4(), now)
+        .await
+        .expect("owner");
+    let ok = Checks {
+        code_done: true,
+        match_passed: true,
+        flagged: false,
     };
-    let (mut db, secret) = (pool.acquire().await.expect("db"), secret());
-    let zip = reply("86403");
-    let zip = answer_zip(&mut db, &secret, (&zip, chat.request), Default::default()).await;
-    assert!(matches!(zip.expect("zip"), ZipStep::Stored(_)), "her ZIP");
-    let asked = ask_name_address(&mut db, &secret, &reply("ok"), chat.request, false).await;
-    assert!(asked.expect("asked").is_some(), "the question asked");
+    let active = apply(&mut db, b, Event::Checked(ok), Actor::System, now).await;
+    active.expect("active");
+    request_welcome(&mut db, b, now).await.expect("welcome");
+    welcome_sent(&mut db, b, now).await.expect("sent");
+    let name = ("Sample Pipe One LLC", None);
+    save_business_name(&mut db, b, name, None)
+        .await
+        .expect("name");
+    let actor = Actor::Business(b);
+    let town = set_towns(&mut db, b, &["lake_havasu_city"], actor).await;
+    town.expect("towns");
+    let choice = JobTypeChoice::new("plumbing_repair", "leak repair");
+    let allowed: BTreeSet<_> = [choice.clone()].into();
+    let ticked = set_job_types(&mut db, b, &[choice], &allowed, actor).await;
+    ticked.expect("job types");
 }
 
 fn secret() -> SecretString {
@@ -286,6 +347,7 @@ async fn fields_set(pool: &PgPool, contact: Uuid) -> String {
 /// vault name (TD-AI-30, AI-003).
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_int_43_the_chat_answer_lands_on_her_vault_contact(pool: PgPool) {
+    covered(&pool).await;
     let chat = Chat::verified(&pool, 1).await;
     ask(&pool, &chat).await;
     let before = kept(&pool, chat.request).await;
@@ -316,7 +378,7 @@ async fn td_int_43_the_chat_answer_lands_on_her_vault_contact(pool: PgPool) {
     );
     assert_ne!(before, after);
     let page = chat.say("Maria Sample's sink leaks").await;
-    assert!(page.contains(TEXTED), "the text path took it");
+    assert!(page.contains(OURS), "the page shows the reply (D-5848)");
     assert_eq!(
         fields_set(&pool, chat.contact).await,
         "2",
@@ -365,7 +427,7 @@ async fn td_int_43_list_keeps_its_path_while_the_question_is_open(pool: PgPool) 
     let chat = Chat::verified(&pool, 3).await;
     ask(&pool, &chat).await;
     let page = chat.say("LIST").await;
-    assert!(page.contains(TEXTED), "answered by text");
+    assert!(page.contains(OURS), "LIST answered on the page (D-5848)");
     assert_eq!(
         fields_set(&pool, chat.contact).await,
         "0",
@@ -379,7 +441,9 @@ async fn td_int_43_list_keeps_its_path_while_the_question_is_open(pool: PgPool) 
 /// turn's kept words; before the code a message is scrubbed with no vault name, as today.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_ai_30_a_stated_name_is_removed_from_a_later_turn(pool: PgPool) {
+    covered(&pool).await;
     let chat = Chat::verified(&pool, 4).await;
+    zip(&pool, &chat).await;
     chat.say("my name is Dana").await;
     chat.say("Dana's sink leaks").await;
     let later = kept(&pool, chat.request).await;

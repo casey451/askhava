@@ -16,11 +16,11 @@ use std::sync::Arc;
 
 use askhava_core::api::{Environment, MIGRATOR, ManualClock};
 use askhava_intake::api::rules::{
-    Inbound, SAFETY_TEMPLATE, Settings as IntakeSettings, UNDER_18_TEMPLATE, consent_template,
+    Inbound, SAFETY_TEMPLATE, Settings as IntakeSettings, UNDER_18_TEMPLATE,
 };
 use askhava_intake::api::{
-    ChatError, ChatIn, ChatSettings, Checked, CodeStep, SPANISH_NOT_YET_TEMPLATE, TextIn, ask_zip,
-    chat_message, check_code, send_code, start_chat,
+    ChatError, ChatIn, ChatSettings, Checked, CodeStep, TextIn, ask_zip_for_page, chat_message,
+    check_code, send_code, start_chat,
 };
 use askhava_messaging::api::{
     CONFIRMATION_TEMPLATE, Language, OutboxError, RevokeChannel, render, suppress_indexed,
@@ -307,7 +307,14 @@ async fn asked_zip(pool: &PgPool, contact: Uuid, id: Uuid) {
         received_at: Timestamp::now(),
     };
     let mut conn = pool.acquire().await.expect("connection");
-    let asked = ask_zip(&mut conn, &secret(), (&msg, id), settings(false)).await;
+    let session: Uuid = value(
+        pool,
+        format!("SELECT id::text AS v FROM intake.web_chat_session WHERE conversation_id = '{id}'"),
+    )
+    .await
+    .parse()
+    .expect("session");
+    let asked = ask_zip_for_page(&mut conn, session, (&msg, id), settings(false)).await;
     asked.expect("the ZIP question");
 }
 
@@ -388,7 +395,13 @@ async fn td_con_36_an_opt_out_after_the_code_lists_the_number_at_once(pool: PgPo
     chat.say(FIRST).await;
     let (id, _) = chat.verify(&pool, "+19285550109", settings(false)).await;
     let page = chat.say("can stop by at 3").await;
-    assert!(ours(&page).is_empty(), "a normal message shows no opt-out");
+    let replies = ours(&page);
+    assert!(
+        !replies.is_empty(),
+        "a normal message receives a page reply"
+    );
+    assert!(!replies.contains(&body(CONFIRMATION_TEMPLATE, Language::En, false)));
+    assert!(!replies.contains(&body(CONFIRMATION_TEMPLATE, Language::Es, false)));
     assert!(listed(&pool, &chat.key).await.is_empty(), "nothing listed");
     assert!(!request(&pool, id).await.0, "the request stays open");
 }
@@ -500,10 +513,7 @@ async fn td_con_36_an_under_18_age_after_the_code_closes_the_request(pool: PgPoo
         "INT-038's reply on the page"
     );
     let queued = texts(&pool, id).await;
-    assert!(
-        queued.contains(&(UNDER_18_TEMPLATE.to_owned(), reply)),
-        "the INT-038 text"
-    );
+    assert!(queued.is_empty(), "the INT-038 reply is page only");
     assert!(request(&pool, id).await.0, "the request closed");
     let cards = count(&pool, "messaging.outbox WHERE template_id LIKE '%card%'").await;
     assert_eq!(cards, 0, "no card");
@@ -568,14 +578,8 @@ async fn td_con_36_a_spanish_first_message_makes_the_request_spanish(pool: PgPoo
     chat.say("tengo una fuga debajo del fregadero de la cocina")
         .await;
     let (id, queued) = chat.verify(&pool, "+19285550121", settings(true)).await;
-    let consent = consent_template(false);
-    assert_eq!(queued, vec![consent], "the consent text alone");
-    let spanish = body(consent, Language::Es, true);
-    assert_eq!(
-        texts(&pool, id).await,
-        vec![(consent.to_owned(), spanish)],
-        "Spanish consent"
-    );
+    assert!(queued.is_empty(), "no Spanish consent text queued");
+    assert!(texts(&pool, id).await.is_empty());
     assert_eq!(request(&pool, id).await.2, "es", "a Spanish conversation");
 }
 
@@ -588,22 +592,7 @@ async fn td_con_36_spanish_off_sends_the_txt_041_line_after_the_first_reply(pool
     chat.say("tengo una fuga debajo del fregadero de la cocina")
         .await;
     let (id, queued) = chat.verify(&pool, "+19285550122", settings(false)).await;
-    let consent = consent_template(false);
-    assert_eq!(
-        queued,
-        vec![consent, SPANISH_NOT_YET_TEMPLATE],
-        "the line after the first reply"
-    );
-    let line = body(SPANISH_NOT_YET_TEMPLATE, Language::Es, false);
-    let all = texts(&pool, id).await;
-    assert!(
-        all.contains(&(SPANISH_NOT_YET_TEMPLATE.to_owned(), line)),
-        "TXT-041's line"
-    );
-    let english = body(consent, Language::En, false);
-    assert!(
-        all.contains(&(consent.to_owned(), english)),
-        "English consent"
-    );
+    assert!(queued.is_empty(), "no consent or TXT-041 texts queued");
+    assert!(texts(&pool, id).await.is_empty());
     assert_eq!(request(&pool, id).await.2, "en", "an English conversation");
 }
