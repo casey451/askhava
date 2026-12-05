@@ -145840,8 +145840,8 @@
     "T878",
     "T682"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 0,
+   "status": "BLOCKED",
+   "attempts": 1,
    "slug": "pick-email-confirm-link",
    "type": "harness",
    "stage": "5",
@@ -145854,10 +145854,6 @@
     6681,
     6682
    ],
-   "wip_claim": {
-    "attempt": 1,
-    "remote_sha": ""
-   },
    "progress": [
     {
      "at": "2026-12-05T21:24:25Z",
@@ -145883,6 +145879,42 @@
      "at": "2026-12-05T21:41:15Z",
      "attempt": 1,
      "note": "plan gap; done: committed f833056fa8; next: report PLAN GAP template_registry VALUES; tests: owned 19 pass, messaging lib 1 fail; turns: 100"
+    }
+   ],
+   "reason": "plan gap reported: PLAN GAP: outside ownership: app/messaging/src/tests/template_registry.rs\nThe fixed VALUES list at template_registry.rs:10 lacks job_type, town and fee, which the new templates pick_notice_email and pick_notice_email_free need. Test tests::template_registry::every_kind_has_both_languages_and_begins_ask_hava fails with MissingValue { id: \"pick_notice_email\", name: \"job_type\" }. The file is owned by T026, T386 and T421, not T994. A reviewer confirmed it (GAP-CONFIRMED). Smallest plan change: let T994 add (\"job_type\",\"Plumbing\"), (\"town\",\"Lake Havasu City\"), (\"fee\",\"75\") to VALUES, nothing else.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T994 --plan-fix D-### --reason \"...\"` (D-2859)",
+   "last_failure": "PLAN GAP: outside ownership: app/messaging/src/tests/template_registry.rs\nThe fixed VALUES list at template_registry.rs:10 lacks job_type, town and fee, which the new templates pick_notice_email and pick_notice_email_free need. Test tests::template_registry::every_kind_has_both_languages_and_begins_ask_hava fails with MissingValue { id: \"pick_notice_email\", name: \"job_type\" }. The file is owned by T026, T386 and T421, not T994. A reviewer confirmed it (GAP-CONFIRMED). Smallest plan change: let T994 add (\"job_type\",\"Plumbing\"), (\"town\",\"Lake Havasu City\"), (\"fee\",\"75\") to VALUES, nothing else.",
+   "plan_gap": {
+    "at": "2026-12-05T21:44:11Z",
+    "problems": [
+     "outside ownership: app/messaging/src/tests/template_registry.rs"
+    ],
+    "paths": [
+     "app/messaging/src/tests/template_registry.rs"
+    ]
+   },
+   "history": [
+    {
+     "attempt": 1,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 157,
+     "head_sha": "f833056fa8c267ecfbfae4abf869352fb8dcfe91",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-05T21:23:01Z",
+     "ended_at": "2026-12-05T21:44:11Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 12056559,
+       "turns": 94
+      },
+      "reviewer": {
+       "tokens": 115094,
+       "turns": 5
+      }
+     }
     }
    ],
    "wip": {
@@ -147268,12 +147300,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T760",
-   "at": "2026-12-05T21:41:22Z",
-   "cache_read_input_tokens": 3821123,
-   "output_tokens": 27978,
-   "input_tokens": 136,
-   "cache_creation_input_tokens": 135673
+   "task": "T994",
+   "at": "2026-12-05T21:44:11Z",
+   "cache_creation_input_tokens": 191787,
+   "output_tokens": 53730,
+   "input_tokens": 199,
+   "cache_read_input_tokens": 11925937
   },
   "source": "session_reading 2026-12-05T20:47:56Z (week)",
   "by_task": {
@@ -157167,17 +157199,27 @@
    },
    "T994": {
     "estimated_bytes": 511354,
-    "estimated_tokens": 1436275
+    "estimated_tokens": 1436275,
+    "usage_counting": "message_id",
+    "cache_creation_input_tokens": 191787,
+    "output_tokens": 53730,
+    "input_tokens": 199,
+    "cache_read_input_tokens": 11925937,
+    "worker_tokens": 12056559,
+    "worker_turns": 94,
+    "reviewer_tokens": 115094,
+    "reviewer_turns": 5,
+    "last_model": "claude-opus-5-5"
    }
   },
   "windows": {
    "five_hour": {
     "start": "2026-12-05T16:44:48Z",
-    "tokens": 3206709
+    "tokens": 4645018
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 29072356
+    "tokens": 30510665
    }
   },
   "session_reading": {
@@ -157188,7 +157230,7 @@
    }
   }
  },
- "updated_at": "2026-12-05T21:45:20Z",
+ "updated_at": "2026-12-05T21:45:26Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",

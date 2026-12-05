@@ -1,23 +1,27 @@
 # Ask Hava build status
 
-Updated 2026-12-05T21:45:20Z by runner f833056fa8c2 (actions).
+Updated 2026-12-05T21:45:26Z by runner f833056fa8c2 (actions).
 
 **Building: T545 in progress since 21:21Z; 795 of 933 done; week 15% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 795 of 933 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T545 claimed 21:21Z, lease until 00:36Z; lane 2: T994 claimed 21:23Z, lease until 00:42Z
+- **Lane:** lane 1: T545 claimed 21:21Z, lease until 00:36Z
 - **Week:** 15% used, 161.5M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 21:44Z, 0 min before this update
 - **Keeper:** last ran 21:44Z, next wake 00:39Z
 
 ## Needs attention
+- BLOCKED T994: plan gap reported: PLAN GAP: outside ownership: app/messaging/src/tests/template_registry.rs
+The fixed VALUES list at template_registry.rs:10 lacks job_type, town and fee, which the new templates pick_notice_email and pick_notice_email_free need. Test tests::template_registry::every_kind_has_both_languages_and_begins_ask_hava fails with MissingValue { id: "pick_notice_email", name: "job_type" }. The file is owned by T026, T386 and T421, not T994. A reviewer confirmed it (GAP-CONFIRMED). Smallest plan change: let T994 add ("job_type","Plumbing"), ("town","Lake Havasu City"), ("fee","75") to VALUES, nothing else.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T994 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
+- PLAN GAP T994 (since 2026-12-05T21:44:11Z, no attempt used; a plan change fixes it): outside ownership: app/messaging/src/tests/template_registry.rs
 - Strict plan check red: 21 problem(s) on tasks still to run (+405 on DONE tasks); first: T222: stored context_pct 9% but it measures 13%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T994 | messaging and server: every pick-notice email carries the re | BLOCKED | 1 | 21 min | 21:44Z | PLAN GAP: outside ownership: app/messaging/src/tests/template_registry.rs / The fixed VALUES list at template_registry.r |
 | T760 | intake: an ALSO job opened before the ZIP gets its coverage  | MERGE_PENDING | 1 | 66 min | 21:41Z |  |
 | T878 | intake: the web chat asks once how to send quote updates (Em | done | 2 | 59 min | 20:30Z | Budget stop after the fix round. Head 95ec4ded65 adds tests for the branches review 1 found untested (Text/Both while li |
 | T736 | intake: a later text in an open request joins her job or ope | done | 1 | 116 min | 19:55Z |  |
@@ -84,7 +88,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T545 (lease until 2026-12-06T00:36:49Z)
-- lane 2: T994 (lease until 2026-12-06T00:42:59Z)
 
 ## Last usage reading
-- {"task": "T760", "at": "2026-12-05T21:41:22Z", "cache_read_input_tokens": 3821123, "output_tokens": 27978, "input_tokens": 136, "cache_creation_input_tokens": 135673}
+- {"task": "T994", "at": "2026-12-05T21:44:11Z", "cache_creation_input_tokens": 191787, "output_tokens": 53730, "input_tokens": 199, "cache_read_input_tokens": 11925937}
