@@ -55927,7 +55927,8 @@
     "docs/spec/messaging.md",
     "docs/spec/intake.md",
     "docs/spec/website.md",
-    "docs/handoff/drafts/T866.md"
+    "docs/handoff/drafts/T866.md",
+    "docs/handoff/drafts/IMPL-AT/run-results.md"
    ],
    "requirements": [
     "CON-005",
@@ -55943,14 +55944,15 @@
     "D-6187",
     "D-6239",
     "D-6433",
-    "D-6440"
+    "D-6440",
+    "D-6631"
    ],
    "budget": {
     "files": 6,
     "lines": 550,
-    "context_pct": 31
+    "context_pct": 36
    },
-   "acceptance": "With texting live the chat opens no request and shows the number with the SMS disclosures and the 18-or-older line; an unverified session switches to it when texting goes live; outside that state every existing chat test passes unchanged; Ally passes. D-6101 (for T878): the new entry point also gives the verified page turn the resolved live number (`Option<String>`, `homeowner_texting_number`, `app/businesses/src/texting_switch.rs:37` to `:44`). `docs/handoff/drafts/T866.md` is an unrun implementation draft (DRAFTS-16, D-6187, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6187 (866-06): budget raised to 550 lines for the composition, four render states and served tests.",
+   "acceptance": "With texting live the chat opens no request and shows the number with the SMS disclosures and the 18-or-older line; an unverified session switches to it when texting goes live; outside that state every existing chat test passes unchanged; Ally passes. D-6101 (for T878): the new entry point also gives the verified page turn the resolved live number (`Option<String>`, `homeowner_texting_number`, `app/businesses/src/texting_switch.rs:37` to `:44`). `docs/handoff/drafts/T866.md` is an unrun implementation draft (DRAFTS-16, D-6187, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6187 (866-06): budget raised to 550 lines for the composition, four render states and served tests. D-6631: start from `docs/handoff/drafts/IMPL-AT/T866.patch.txt` (ChatGPT IMPL-AT; notes `NOTES.md.txt`): `web_chat_route` 4/4, `home_request_box` 7/7 and every `web_*` integration suite green on the T718 to T876 stack, no new route; fix the `excessive_nesting` lint at `app/site/src/chat.rs:680` and the 575-line count against the 550 budget (`docs/handoff/drafts/IMPL-AT/run-results.md`).",
    "branch": "claude/task/T866-chat-live-handoff",
    "prompt": "kit/prompts/T866.md"
   },
