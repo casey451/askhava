@@ -147372,7 +147372,13 @@
     6676,
     6677
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-05T23:41:29Z",
+     "attempt": 2,
+     "note": "gaps 1-2; done: guarded_enqueue 0 consent rows, after_code dispatch step answer; next: EDIT-state privacy test in web_dispatch_zip; tests: guarded_enqueue 10/10, web_chat_after_code 4/4; turns: 45"
+    }
+   ],
    "reason": null,
    "last_failure": "Worker hit budget stop with 3 local commits (8f81d3dc5c, 96d1d8b79d, 69888c4ec4). Open PLAN GAPs: (1) tests/integration/tests/guarded_enqueue.rs:374 the_chat_exemption_keeps_the_old_chat_texts expects open_verified to queue the consent text; owned by T535 (D-6594); smallest change: T545 co-owns that one test (expect zero homeowner outbox rows and one web_chat record). (2) app/server/tests/web_chat_after_code.rs:394 and :450: td_int_43_the_chat_answer_lands_on_her_vault_contact and td_ai_30_a_stated_name_is_removed_from_a_later_turn fail because page dispatch no longer saves a later free-text message as the job description; needs a logged decision to assert the page path's saved words, or order_dispatch.rs to save them. Other chat-driving suites (27 targets) pass; prehandin green; prehandin --ally not finished; e2e not run (playwright missing). chat_web_open and lock_chat_page left to T801.\nre-queued after plan fix D-6689: Plan fix (D-6689, Fable): co-own one guarded_enqueue assertion; TD-INT-43/TD-AI-30 dispatch parity; continue from claude/wip/T545-a1 69888c4",
    "history": [
@@ -157427,7 +157433,7 @@
    }
   }
  },
- "updated_at": "2026-12-05T23:41:14Z",
+ "updated_at": "2026-12-05T23:41:29Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -157525,7 +157531,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "bdec02ad41ff075406757df30efd754e92c0596b",
+ "runner_sha": "f15c015c1041d8d3650cc959c4d1619007e576c3",
  "starter": "actions",
  "smoke_runs": [
   {
