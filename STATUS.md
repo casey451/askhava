@@ -1,19 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-05T08:25:45Z by runner 5169e5186494 (actions).
+Updated 2026-12-05T08:26:53Z by runner 5169e5186494 (actions).
 
-**Building: T719 in progress since 08:24Z; 790 of 930 done; week 12% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T866 in progress since 08:26Z; 790 of 930 done; week 12% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 790 of 930 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T719 claimed 08:24Z, lease until 11:25Z
-- **Week:** 12% used, 170.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 08:25Z, 0 min before this update
+- **Lane:** lane 1: T866 claimed 08:26Z, lease until 11:26Z; lane 2: T719 claimed 08:24Z, lease until 11:25Z
+- **Week:** 12% used, 168.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 08:26Z, 0 min before this update
 - **Keeper:** last ran 08:07Z, next wake 13:47Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 19 problem(s) on tasks still to run (+404 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 18 problem(s) on tasks still to run (+404 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -41,7 +41,6 @@ Updated 2026-12-05T08:25:45Z by runner 5169e5186494 (actions).
 | T899 | intake: an age stop holds even when the request already clos | done | 5 | 60 min | 11:14Z | review_missing on 4905a37c120b (D-3728): not proven reviewed or worker-made / (b) 7f6c989b27a1 T899: D-6540 describes TD |
 | T993 | privacy and intake: carrier picture text fetches, then reval | check_failed | 1 | 2 h 19 min | 10:36Z |  |
 | T875 | intake: the card, the raw-address path and LIST on the page | done | 2 | 57 min | 09:04Z | Reviewer 2 on head c7cdade960a1d6c263bef6ba6d00da1ae404d3a8: FINDINGS. Test-coverage (compliance/licensing), app/intake/ |
-| T996 | server and site: the guarded step-9 photo upload route on th | check_failed | 1 | 81 min | 08:26Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -77,7 +76,7 @@ Updated 2026-12-05T08:25:45Z by runner 5169e5186494 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-05T08:06:44Z (week)): week: 24.0M used, 170.0M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-20T07:11:21Z.
+- Pacing (session_reading 2026-12-05T08:06:44Z (week)): week: 25.3M used, 168.7M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-20T07:13:42Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -92,7 +91,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T866 (lease until 2026-12-05T11:26:29Z)
 - lane 2: T719 (lease until 2026-12-05T11:25:45Z)
 
 ## Last usage reading
