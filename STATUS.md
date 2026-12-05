@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-05T14:03:54Z by runner 6e5e66bf6b93 (manual).
+Updated 2026-12-05T14:14:11Z by runner ec0051285ba6 (actions).
 
 **Idle since 13:16Z; 792 of 930 done; week 13% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,11 @@ Updated 2026-12-05T14:03:54Z by runner 6e5e66bf6b93 (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 13:16Z (no task in progress)
 - **Week:** 13% used, 168.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 13:21Z, 42 min before this update
+- **Last run:** 14:04Z, 10 min before this update
 - **Keeper:** last ran 13:08Z, next wake 13:28Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- PLAN GAP T736 (since 2026-12-05T11:14:06Z, no attempt used; a plan change fixes it): T736: dependency T719 is DONE but its owned file app/intake/src/request_wait.rs is not on main; T736: dependency T719 is DONE but its owned file tests/integration/tests/request_no_reply.rs is not on main
-- PLAN GAP T892 (since 2026-12-05T11:14:06Z, no attempt used; a plan change fixes it): T892: dependency T719 is DONE but its owned file app/intake/src/request_wait.rs is not on main; T892: dependency T719 is DONE but its owned file tests/integration/tests/request_no_reply.rs is not on main
 - Strict plan check red: 22 problem(s) on tasks still to run (+402 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
