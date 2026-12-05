@@ -618,5 +618,55 @@
     "audience": "business",
     "segments": 1,
     "text": "{brand_short}: Job {job} is on hold. You now have until {time} to confirm. We don't text the homeowner about it."
+  },
+  "web_updates_ask": {
+    "audience": "homeowner",
+    "segments": 1,
+    "text": "{brand_short}: How should we send your quote updates? 1. Email 2. Text 3. Both. Or type SKIP. You can see your quotes on your quote page either way."
+  },
+  "web_updates_email_ask": {
+    "audience": "homeowner",
+    "segments": 1,
+    "text": "{brand_short}: What email should we use? We never share it with businesses."
+  },
+  "web_updates_email_bad": {
+    "audience": "homeowner",
+    "segments": 1,
+    "text": "{brand_short}: That email address doesn't look right. What email should we use?"
+  },
+  "web_updates_email_dropped": {
+    "audience": "homeowner",
+    "segments": 1,
+    "text": "{brand_short}: That email still doesn't look right, so nothing was saved."
+  },
+  "web_updates_saved": {
+    "audience": "homeowner",
+    "segments": 1,
+    "text": "{brand_short}: Your quote updates will go by email. This applies to all your {brand} requests."
+  },
+  "web_updates_text_how": {
+    "audience": "homeowner",
+    "segments": 2,
+    "text": "{brand_short}: To get texts, text {number} from your phone. Texting {brand} is your OK to get automated texts about your request. Msg frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to opt out. Terms: {domain}/sms-terms Privacy: {domain}/privacy"
+  },
+  "web_updates_text_unavailable": {
+    "audience": "homeowner",
+    "segments": 1,
+    "text": "{brand_short}: Texts aren't available yet. We can email you instead: type 1 for email, or SKIP to go on."
+  },
+  "web_updates_texts_not_yet": {
+    "audience": "homeowner",
+    "segments": 1,
+    "text": "{brand_short}: Texts aren't available yet."
+  },
+  "web_updates_email_now": {
+    "audience": "homeowner",
+    "segments": 1,
+    "text": "{brand_short}: You're getting updates by email now. You can change that on your quote page."
+  },
+  "web_updates_skip": {
+    "audience": "homeowner",
+    "segments": 1,
+    "text": "{brand_short}: Your request will continue. You can still check your quotes on your quote page."
   }
 }
