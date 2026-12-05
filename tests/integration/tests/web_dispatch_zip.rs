@@ -1,12 +1,14 @@
-//! T864; INT-043, INT-022, INT-016, INT-017, INT-002, INT-038, PRIV-008, TXT-034; D-5848, D-6036, D-6091. No named TD row. Fake data only.
+//! T864; INT-043, INT-022, INT-016, INT-017, INT-002, INT-038, PRIV-008, TXT-034; D-5848, D-6036, D-6091; TD-AI-30 (the EDIT-state case, AI-003, AI-020, D-6689). Fake data only.
+use askhava_intake::api::rules::NAME_ADDRESS_TEMPLATE;
 use askhava_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings, UNDER_18_TEMPLATE};
 use askhava_intake::api::{
-    ChatError, ChatIn, ChatSettings, Checked, CodeStep, IntakeError, PageReply, WebTurn,
-    chat_message, check_code_replay, send_code, start_chat, web_dispatch,
+    CARD_EDIT_TEMPLATE, CARD_SHOWN_TEMPLATE, ChatError, ChatIn, ChatSettings, Checked, CodeStep,
+    IntakeError, PageReply, RawReply, WebTurn, chat_message, check_code_replay, send_code,
+    start_chat, web_dispatch, web_dispatch_rendered,
 };
 use askhava_intake::api::{TextIn, receive_text};
 use askhava_messaging::api::Language;
-use askhava_privacy::api::Vault;
+use askhava_privacy::api::{InboundWords, Vault, read_inbound_for};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
@@ -882,4 +884,107 @@ async fn waiting_on_a_lock(db: &mut PgConnection) -> bool {
     .fetch_one(db)
     .await
     .expect("activity")
+}
+
+/// Her made-up name-and-address answer: the vault name a later turn must not keep.
+const VAULT_ANSWER: &str = "Maria Sample, 42 Sample St";
+
+/// One page turn as the composition runs it: `words` scrubbed with her vault name and stated
+/// names (`privacy::api::read_inbound_for`), then web dispatch through the render seam with a
+/// test renderer that accepts every page (D-6689).
+async fn rendered(db: &mut PgConnection, x: Open, words: &str, minute: i64) -> Vec<PageReply> {
+    let lists = InboundWords {
+        emergency: &[],
+        opt_out: &[],
+        help: &[],
+        start: &[],
+    };
+    let read = read_inbound_for(db, &vault(), x.contact, words, &lists)
+        .await
+        .expect("scrub");
+    let msg = TextIn {
+        inbox_id: Uuid::from_u128(0x6689_000 + minute as u128),
+        contact: x.contact,
+        inbound: Inbound {
+            words: read.text.as_str(),
+            opt_out: false,
+            help: false,
+            emergency: false,
+            ai_spanish: None,
+        },
+        received_at: at(minute),
+    };
+    let raw = SecretString::from(words.to_owned());
+    let raw = RawReply {
+        raw: &raw,
+        vault: &vault(),
+    };
+    let seam = (x.session, x.request);
+    let page = |_: &WebTurn| Ok(((), at(minute)));
+    let secret = secret();
+    let turn = web_dispatch_rendered(db, seam, (&msg, raw, &secret), Settings::default(), page);
+    turn.await.expect("page turn").0.replies
+}
+
+/// Every kept description and intake answer of `request`, joined.
+async fn stored(db: &mut PgConnection, request: Uuid) -> String {
+    sqlx::query_scalar(
+        "SELECT coalesce(string_agg(v, ' | '), '') FROM ( \
+         SELECT words AS v FROM quotes.job_description WHERE request_id = $1 \
+         UNION ALL SELECT question_id || '=' || coalesce(choice, '') \
+         FROM intake.intake_answer WHERE conversation_id = $1) s",
+    )
+    .bind(request)
+    .fetch_one(db)
+    .await
+    .expect("stored rows")
+}
+
+/// TD-AI-30 (AI-003, AI-020, INT-041; D-6689): in the card's EDIT state a later turn naming her
+/// vault name and a name she stated earlier ("my name is Dana") is kept with both names removed;
+/// no stored row holds either name, and no homeowner text is queued.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn an_edit_turn_keeps_her_words_without_her_vault_or_stated_name(mut db: Db) {
+    setup(&mut db, &HANDYMEN).await;
+    let (x, _) = open(&mut db, 66, "my front door is sticking badly", 0).await;
+    let before = outbox(&mut db).await;
+    let steps = ["86403", "2", "door repair", "1", "not sure"];
+    for (minute, words) in (4..).zip(steps) {
+        rendered(&mut db, x, words, minute).await;
+    }
+    rendered(&mut db, x, "my name is Dana, it sticks at the top", 9).await;
+    let asked = rendered(&mut db, x, "no", 10).await;
+    assert!(
+        templates(&asked).contains(&NAME_ADDRESS_TEMPLATE),
+        "{:?}",
+        templates(&asked)
+    );
+    let card = rendered(&mut db, x, VAULT_ANSWER, 11).await;
+    assert!(
+        templates(&card).contains(&CARD_SHOWN_TEMPLATE),
+        "{:?}",
+        templates(&card)
+    );
+    rendered(&mut db, x, "SKIP", 12).await;
+    let edit = rendered(&mut db, x, "EDIT", 13).await;
+    assert!(
+        templates(&edit).contains(&CARD_EDIT_TEMPLATE),
+        "{:?}",
+        templates(&edit)
+    );
+    let later = "Maria Sample and Dana say the top hinge is loose too";
+    let changed = rendered(&mut db, x, later, 14).await;
+    let card = changed.iter().map(|r| r.body.as_str()).collect::<String>();
+    let kept = stored(&mut db, x.request).await;
+    let scrubbed = "[removed] and [removed] say the top hinge is loose too";
+    assert!(card.contains(scrubbed), "the changed card: {card}");
+    assert!(
+        kept.contains(scrubbed),
+        "the EDIT turn's words kept: {kept}"
+    );
+    for name in ["Maria", "Sample", "Dana"] {
+        assert!(!card.contains(name), "the card shows no {name}");
+        assert!(!kept.contains(name), "no stored row holds {name}: {kept}");
+    }
+    assert_eq!(outbox(&mut db).await, before, "no homeowner text");
 }
