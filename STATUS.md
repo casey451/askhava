@@ -1,26 +1,26 @@
 # Ask Hava build status
 
-Updated 2026-12-05T13:08:34Z by runner acf8a97c4b10 (actions).
+Updated 2026-12-05T13:20:43Z by runner ec0051285ba6 (actions).
 
-**Idle since 12:32Z; 791 of 930 done; week 13% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 13:16Z; 792 of 930 done; week 13% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 791 of 930 build tasks (owner gates not counted)
+- **Tasks done:** 792 of 930 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 12:32Z (no task in progress)
+- **Lane:** idle since 13:16Z (no task in progress)
 - **Week:** 13% used, 168.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 13:08Z, 0 min before this update
+- **Last run:** 13:09Z, 11 min before this update
 - **Keeper:** last ran 13:08Z, next wake 13:28Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T736 (since 2026-12-05T11:14:06Z, no attempt used; a plan change fixes it): T736: dependency T719 is DONE but its owned file app/intake/src/request_wait.rs is not on main; T736: dependency T719 is DONE but its owned file tests/integration/tests/request_no_reply.rs is not on main
 - PLAN GAP T892 (since 2026-12-05T11:14:06Z, no attempt used; a plan change fixes it): T892: dependency T719 is DONE but its owned file app/intake/src/request_wait.rs is not on main; T892: dependency T719 is DONE but its owned file tests/integration/tests/request_no_reply.rs is not on main
-- Strict plan check red: 19 problem(s) on tasks still to run (+403 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 22 problem(s) on tasks still to run (+402 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T866 | intake and site (harness): with texting live the web chat sh | MERGE_PENDING | 2 | 3 h 7 min | 12:32Z | Reviewer after findings round (head e96695c14864e1b8304307467154940ee91a17ba): FINDINGS. Privacy, INT-038: app/site/src/ |
+| T866 | intake and site (harness): with texting live the web chat sh | done | 2 | 3 h 7 min | 12:32Z | Reviewer after findings round (head e96695c14864e1b8304307467154940ee91a17ba): FINDINGS. Privacy, INT-038: app/site/src/ |
 | T719 | intake: a request with no job yet gets INT-019's no-reply wa | done | 1 | 115 min | 10:19Z |  |
 | T866 | intake and site (harness): with texting live the web chat sh | QUEUED | 1 | 46 min | 09:12Z |  |
 | T860 | intake and site: the card on the chat page (step 12); the ti | done | 3 | 2 h 28 min | 07:18Z | PLAN GAP: outside ownership: app/messaging/src/update_emails.rs / T860 must add ("cards_out_web", Shape::Capped) to UPDA |
@@ -47,7 +47,7 @@ Updated 2026-12-05T13:08:34Z by runner acf8a97c4b10 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 443 of 736 (60.2%) · partial 284 · unstarted 9
-**Tasks merged (throughput only):** 791 of 930
+**Tasks merged (throughput only):** 792 of 930
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -83,7 +83,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 434 of 465 done
+- stage 5: 435 of 465 done
 - stage 6: 0 of 113 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
