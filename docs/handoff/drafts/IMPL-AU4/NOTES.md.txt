@@ -1,0 +1,59 @@
+# T545 / IMPL-AU4 handoff
+
+Status: targeted patch prepared and cleanly applied to the supplied base. NOT compiled, formatted with rustfmt, or integration-tested. Do not treat this as a green gate.
+
+## Changes by requested item
+
+1. **Dead chat reply dispatcher — `app/intake/src/replies.rs`.** Removed `receive_chat_reply`, the entire now-single-purpose `Entry` enum, and its `screen` forwarding helper. The two carrier entry points now call the existing carrier `receive_answer` directly. The carrier-only first-reply consent condition reduces to its existing `plain` condition; transaction boundaries, screening, check-in, name/address handling and consent ordering are unchanged. Removed the unused import of `service::receive_chat`; left the service function and its public re-export in `app/intake/src/api.rs` untouched for T546.
+
+2. **`td_int_43_the_chat_answer_lands_on_her_vault_contact`.** Replaced only the obsolete `TEXTED` assertion with a positive server-rendered `said-ours` chat-line check and a negative `TEXTED` check. The POST helper sends an empty carried history for these turns, so a previous chat reply cannot satisfy this assertion. All contact, vault-field, no-repeat and kept-words assertions are unchanged.
+
+3. **`td_int_43_list_keeps_its_path_while_the_question_is_open`.** Replaced only the obsolete transport assertion with the same positive page-reply and negative `TEXTED` check. The no-name/address and still-open checks are unchanged.
+
+4. **`td_ai_30_a_stated_name_is_removed_from_a_later_turn`.** Replaced the incomplete manual-job fixture for this test with actual code replay of a specific leak description. The original first three tests continue to use their original empty-history verification and manually opened job. The new fixture loads the catalog and imports fake city and ROC lists, checks two fake R-37 businesses using `licensing::api::check_license`, activates and welcomes them, and ticks plumbing leak repair in Lake Havasu City. It uses two businesses to match the known covered fixture in `web_dispatch_zip.rs`; the ROC list is dated by the actual Arizona clock to avoid stale-license failures. The ZIP 86403 is explicitly submitted and the timing question is required on the resulting page.
+
+   Merely populating coverage is not enough to establish the privacy assertion: ZIP and trade/timing answers are not descriptions. The supplied `web_dispatch.rs::page_card_answer` keeps new description words when an existing card is in EDIT state. Therefore this fixture submits the original stated-name message through the assembled router, proceeds past timing, opens the address question via the page API if not already open, and prepares the card through `web_dispatch_rendered` with the test renderer seam used by the supplied `web_update_choice.rs` integration fixture. The fake vault name is Maria Sample, not Dana. It then sends EDIT and the original `Dana's sink leaks` through the assembled router. The initial description intentionally does not contain the literal `sink leaks`; a setup guard checks that those words are absent before the final turn. The original two kept-words assertions and the before-code assertion are unchanged. No description or edit state is injected by SQL. No changes to production page dispatch, licensing, or the privacy scrubber are made.
+
+## Evidence and decisions
+
+- The supplied ZIP fixture writes `licensing.license_check` with raw SQL. That is not permitted in the server test. I used read-only GitHub source at the main commit `0f4a299` named in the T545 prompt to confirm the public replacement and dependencies (these files were missing from the ZIP):
+  - https://github.com/casey451/askhava/blob/0f4a299/app/licensing/src/service.rs — `check_license` obtains the latest ROC list, records the business's check and returns `DailyCheck::Active` for an active number.
+  - https://github.com/casey451/askhava/blob/0f4a299/app/licensing/src/handlers.rs — `arizona_day`.
+  - https://github.com/casey451/askhava/blob/0f4a299/app/server/Cargo.toml — the server already declares businesses, catalog, licensing, ops, and privacy dependencies.
+  - https://github.com/casey451/askhava/blob/0f4a299/app/intake/src/order_dispatch.rs — first replay, ZIP/coverage, timing and card preparation.
+  - https://github.com/casey451/askhava/blob/0f4a299/app/intake/src/matching.rs — `leaking` selects the plumbing repair category's leak-repair job type.
+  - https://github.com/casey451/askhava/blob/0f4a299/app/privacy/src/scrub_context.rs — stated names and the vault name are distinct inputs to `read_inbound_for`.
+- The pinned references are not a substitute for compiling against the exact main-plus-drafts tree used by the overseer. They confirm public interfaces in the named main commit. The ZIP's own `api.rs` and `web_dispatch.rs` were used for the page APIs.
+- The first two replacement assertions deliberately use the existing `said-ours` rendering marker, also used by the supplied `web_chat_stops.rs::ours`. No carried assistant history is posted on either tested turn.
+- Only the two owned files are changed. The original `query_to_xml` observation helper in the server test is unchanged; no raw SQLx call, new cross-schema macro or SQL mutation was introduced. All new contacts and business data are fake.
+
+## Verification performed
+
+- `git diff --check`: passed.
+- `git diff --stat`: 2 files; 219 insertions, 86 deletions.
+- Source scan of the supplied `app/` and `tests/` for `receive_chat_reply`, `Entry::Chat`, and `Entry::Carrier`: no remaining matches.
+- `app/intake/src/api.rs`: confirmed `receive_chat` re-export remains.
+- Scan of added patch lines for `sqlx::query`: no added calls.
+- `git apply --check T545-fix.patch.txt` against a second, fresh extraction of the original ZIP: passed.
+- Applied the patch to that clean extraction and compared both resulting files byte-for-byte with the edited files: passed.
+
+## Remaining blockers / gate risks
+
+- The ZIP is not a complete Rust workspace; it has no workspace Cargo.toml, migrations, or supporting crate source. `cargo`, `rustc`, and `rustfmt` are not installed in the available container. Accordingly, neither `cargo test`, clippy, edition-2024 rustfmt, the complete consent/web suites, nor Ally could be executed. Changed lines were manually formatted in the existing Rust style. Run the actual formatter and gates before merge.
+- Item 2 was deliberately limited to the named assertion as requested. There is a material follow-on risk: its existing fixture opens a manual `plumbing` job and asks name/address without replaying the real category/coverage/card-review path. The new page dispatcher may treat its later `Maria Sample's sink leaks` turn as a trade/timing answer or reject it rather than retain it as a description. The supplied `web_dispatch.rs::page_card_answer` explicitly retains later words in EDIT, not for arbitrary turns. The original later-word assertion was preserved. If it fails after the transport assertion is corrected, that requires an additional fixture decision outside the item-2 edit restriction; do not delete or weaken the privacy assertion.
+- The new item-4 fixture is source-grounded but unexecuted. The explicit timing, rendered-card and absent-before-description guards are intended to expose any mismatch with the exact overseer tree rather than silently pass. Verify especially the live coverage count, address/card render seam, EDIT transition, and final scrubbed-description persistence.
+- The historical `web_update_choice::opted_out_number_stays_opted_out` failure named in the long task prompt was not reproduced or independently attributed. The AU4 job lists four current fixes and treats that file as read-only; no changes were made to it, and no claim is made that this historical failure has been resolved.
+
+## Overseer commands (not executed here)
+
+From the real repository with the exact combined base and PostgreSQL 16:
+
+```sh
+git apply --check /path/to/T545-fix.patch.txt
+git apply /path/to/T545-fix.patch.txt
+rustfmt --edition 2024 app/intake/src/replies.rs app/server/tests/web_chat_after_code.rs
+cargo test -p askhava-server --test web_chat_after_code
+cargo clippy --workspace --all-targets -- -D warnings
+```
+
+Then run the prompt's complete consent/web-chat regression, prehandin and Ally gates. Do not mark T545 complete until those results are green.
