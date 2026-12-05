@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-05T05:51:41Z by runner d4d4522cea09 (actions).
+Updated 2026-12-05T06:24:08Z by runner d4d4522cea09 (actions).
 
 **Building: T860 in progress since 04:49Z; 789 of 930 done; week 11% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 789 of 930 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T860 claimed 04:49Z, lease until 08:51Z
+- **Lane:** lane 1: T860 claimed 04:49Z, lease until 09:24Z
 - **Week:** 11% used, 172.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:50Z, 0 min before this update
+- **Last run:** 06:23Z, 0 min before this update
 - **Keeper:** last ran 03:41Z, next wake 09:21Z
 
 ## Needs attention
@@ -43,8 +43,6 @@ Updated 2026-12-05T05:51:41Z by runner d4d4522cea09 (actions).
 | T996 | server and site: the guarded step-9 photo upload route on th | check_failed | 1 | 81 min | 08:26Z |  |
 | T875 | intake: the card, the raw-address path and LIST on the page | QUEUED | 1 | 57 min | 07:52Z |  |
 | T899 | intake: an age stop holds even when the request already clos | check_failed | 4 | 59 min | 07:21Z |  |
-| T859 | intake and site: photo upload on the chat page for a web req | done | 2 | 52 min | 06:18Z | Budget stop during the smoke-red fix round. Head 56da7ffe83 on claude/task/T859-web-photo-upload. Reviewer approved 320f |
-| T899 | intake: an age stop holds even when the request already clos | BLOCKED | 3 | 76 min | 06:02Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -95,7 +93,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T860 (lease until 2026-12-05T08:51:41Z)
+- T860 (lease until 2026-12-05T09:24:08Z)
 
 ## Last usage reading
 - {"task": "T860", "at": "2026-12-05T03:28:50Z", "input_tokens": 36, "output_tokens": 6725, "cache_creation_input_tokens": 54837, "cache_read_input_tokens": 444426}
