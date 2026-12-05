@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-05T18:45:25Z by runner 35b753bcab37 (actions).
+Updated 2026-12-05T18:46:22Z by runner 35b753bcab37 (actions).
 
 **Building: T736 in progress since 17:59Z; 793 of 933 done; week 14% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-05T18:45:25Z by runner 35b753bcab37 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T736 claimed 17:59Z, lease until 21:36Z
 - **Week:** 14% used, 164.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:45Z, 0 min before this update
-- **Keeper:** last ran 18:34Z, next wake 21:32Z
+- **Last run:** 18:46Z, 0 min before this update
+- **Keeper:** last ran 18:46Z, next wake 21:38Z
 
 ## Needs attention
 - BLOCKED T878: over budget: Budget stop after the fix round. Head 95ec4ded65 adds tests for the branches review 1 found untested (Text/Both while live, existing email kept, emergency path, answer after timer, Both with no sms record); task test 34/34, fmt and clippy clean. NOT done: bash scripts/prehandin.sh was still running at the stop, prehandin --ally not run, and the new head was not reviewed. Next attempt: run prehandin and prehandin --ally, then a reviewer on the new head.; split the task or fix the plan, then run `python3 -m runner --requeue T878 --plan-fix D-### --reason "..."` (D-6028)
