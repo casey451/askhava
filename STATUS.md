@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-05T07:37:20Z by runner 8068470c5c0c (actions).
+Updated 2026-12-05T08:06:44Z by runner c127b5ef21b5 (actions).
 
 **Idle since 07:18Z; 789 of 930 done; week 12% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-05T07:37:20Z by runner 8068470c5c0c (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 07:18Z (no task in progress)
 - **Week:** 12% used, 172.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 07:37Z, 0 min before this update
+- **Last run:** 08:06Z, 0 min before this update
 - **Keeper:** last ran 07:37Z, next wake 07:57Z
 
 ## Needs attention
@@ -42,7 +42,6 @@ Updated 2026-12-05T07:37:20Z by runner 8068470c5c0c (actions).
 | T993 | privacy and intake: carrier picture text fetches, then reval | check_failed | 1 | 2 h 19 min | 10:36Z |  |
 | T875 | intake: the card, the raw-address path and LIST on the page | done | 2 | 57 min | 09:04Z | Reviewer 2 on head c7cdade960a1d6c263bef6ba6d00da1ae404d3a8: FINDINGS. Test-coverage (compliance/licensing), app/intake/ |
 | T996 | server and site: the guarded step-9 photo upload route on th | check_failed | 1 | 81 min | 08:26Z |  |
-| T875 | intake: the card, the raw-address path and LIST on the page | QUEUED | 1 | 57 min | 07:52Z |  |
 
 ### Plan and harness merges on main
 - none
