@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-05T19:55:56Z by runner e95de9f7d724 (actions).
+Updated 2026-12-05T19:56:42Z by runner e95de9f7d724 (actions).
 
-**Building: T736 in progress since 17:59Z; 793 of 933 done; week 14% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T878 in progress since 19:31Z; 793 of 933 done; week 14% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 793 of 933 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T736 claimed 17:59Z, lease until 22:13Z; lane 2: T878 claimed 19:31Z, lease until 22:49Z
+- **Lane:** lane 2: T878 claimed 19:31Z, lease until 22:49Z
 - **Week:** 14% used, 164.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 19:49Z, 6 min before this update
 - **Keeper:** last ran 19:39Z, next wake 22:16Z
@@ -18,6 +18,7 @@ Updated 2026-12-05T19:55:56Z by runner e95de9f7d724 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T736 | intake: a later text in an open request joins her job or ope | MERGE_PENDING | 1 | 116 min | 19:55Z |  |
 | T878 | intake: the web chat asks once how to send quote updates (Em | BLOCKED | 1 | 37 min | 18:32Z | Budget stop after the fix round. Head 95ec4ded65 adds tests for the branches review 1 found untested (Text/Both while li |
 | T892 | intake: the web update choice's storage: step 11a's once-per | done | 1 | 60 min | 16:44Z |  |
 | T866 | intake and site (harness): with texting live the web chat sh | done | 2 | 3 h 7 min | 12:32Z | Reviewer after findings round (head e96695c14864e1b8304307467154940ee91a17ba): FINDINGS. Privacy, INT-038: app/site/src/ |
@@ -83,8 +84,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T736 (lease until 2026-12-05T22:13:25Z)
+- nothing
 - lane 2: T878 (lease until 2026-12-05T22:49:12Z)
 
 ## Last usage reading
-- {"task": "T878", "at": "2026-12-05T18:32:02Z", "cache_read_input_tokens": 8661785, "input_tokens": 252, "cache_creation_input_tokens": 259842, "output_tokens": 58505}
+- {"task": "T736", "at": "2026-12-05T19:55:54Z", "input_tokens": 228, "cache_creation_input_tokens": 218397, "output_tokens": 43020, "cache_read_input_tokens": 5614920}
