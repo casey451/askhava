@@ -1211,6 +1211,11 @@ where
     registry.register(askhava_intake::api::CARD_TIMER_KIND, move |pool, task| {
         askhava_intake::api::run_card_timer_next_at(pool, timer_secret.clone(), task, at.now())
     });
+    let page_clock = Arc::clone(&clock);
+    registry.register(
+        askhava_intake::api::PAGE_CARD_TIMER_KIND,
+        move |pool, task| askhava_intake::api::run_page_card_timer_at(pool, task, page_clock.now()),
+    );
     offdb_stream::register(&mut registry, stream);
     registry.register(askhava_jobs::api::TIMER_KIND, askhava_jobs::api::run_timer);
     registry.register(

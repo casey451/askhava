@@ -29,7 +29,7 @@
 //! category and candidates) and queues each new card's notice: `queue_card_notice` (held whole
 //! by quiet hours in `messaging`, its 24 hours from the actual send) or, on the emergency path,
 //! `queue_emergency_card`. After the commit the homeowner's TXT-032 text goes through the steps
-//! T240's job texts use: `may_text`, `messaging::api::send_window` (opt-out, quiet hours: a held
+//! T240's job texts use: `may_text_request`, `messaging::api::send_window` (opt-out, quiet hours: a held
 //! row waits in the outbox, whose sender holds it to the window) and one outbox row per job.
 //!
 //! T249 (CARD-024, D-1519, D-1521): the pool also gets the ZIP of the same `intake.property` row,
@@ -45,9 +45,11 @@ use std::sync::Arc;
 
 use askhava_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
 use askhava_jobs::api::{JobStatus, job_number, lock_for_quote_change, move_to, record_job_facts};
-use askhava_messaging::api::{SendWindow, SendingNumber, held_until, load_lines, send_window};
+use askhava_messaging::api::{
+    SendWindow, SendingNumber, UpdateChannel, held_until, load_lines, send_window, update_channel,
+};
 use askhava_ops::api::Actor;
-use askhava_privacy::api::Vault;
+use askhava_privacy::api::{Vault, update_status};
 use askhava_quotes::api::{
     CardLines, CardNotice, CardPool, CardsOut, Pool, Reader, Recipient, SLOW_AT_MOST, StoredCard,
     band_floor_cents, card_holders, card_pool_at, cards_out_text, description, mark_card_sent,
@@ -55,6 +57,7 @@ use askhava_quotes::api::{
     stored_card, unsent_cards,
 };
 use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
@@ -64,12 +67,14 @@ use crate::models::{self, IntakeError};
 use crate::order_dispatch::send_pairs;
 use crate::rules::language_from_code;
 use crate::service::{
-    EMERGENCY_RELEASED_KIND, Queued, card_allowed, how_soon, may_text, safe_hold,
+    EMERGENCY_RELEASED_KIND, Queued, card_allowed, how_soon, may_text_request, safe_hold,
 };
 use crate::summary_step::{CARDS_APPROVED_KIND, approved_card};
 
 /// TXT-032's template ID, the cards-out text's first sentence.
 pub const CARDS_OUT_TEMPLATE: &str = "request_out";
+/// TXT-032: durable web-only cards-out notice kind.
+pub const CARDS_OUT_WEB_TEMPLATE: &str = "cards_out_web";
 /// The "How soon?" code of "Today, it's urgent" (INT-030), for TXT-032's extra lines.
 const TODAY: &str = "today";
 const BAD_PAYLOAD: &str = "bad intake card sender payload";
@@ -390,41 +395,70 @@ async fn send_stored(
     }
     let floor = band.as_deref().and_then(band_floor_cents);
     let quotes = |_| IntakeError::Quotes;
-    let trade = stored.facts.category.as_str();
-    let pairs = send_pairs(&mut tx, conversation, trade).await?;
-    let place = ((town.as_str(), zip.as_deref()), &stored.facts);
-    let pool = match pairs {
-        Some(pairs) => pair_pool_at(&mut tx, place, (text, floor), &pairs, now).await,
-        None => card_pool_at(&mut tx, place, text, floor, now).await,
-    };
-    let pool = pool.map_err(quotes)?;
+    let pool = matched_pool(
+        &mut tx,
+        (conversation, stored),
+        (&town, zip.as_deref()),
+        (text, floor),
+        now,
+    )
+    .await?;
     mark_card_sent(&mut tx, stored.job, &stored.digest, now)
         .await
         .map_err(quotes)?;
-    let chosen = Pool {
-        businesses: &pool.businesses,
-        pauses: &pool.pauses,
-    };
-    let matched = (&pool.job, &chosen, &pool.reach);
-    let new = send_job_cards_in_reach(&mut tx, pool.map, stored.job, matched, now)
-        .await
-        .map_err(quotes)?;
-    record_job_facts(
-        &mut tx,
-        stored.job,
-        &stored.facts.category,
-        &stored.facts.candidates,
-    )
-    .await
-    .map_err(|_| IntakeError::Job)?;
+    let new = send_matched_cards(&mut tx, stored, &pool, now).await?;
     let parts = (&pool, keys.business.clone());
     let count = notices(&mut tx, (conversation, stored), parts, &new, now).await?;
+    save_page_notice(&mut tx, (conversation, stored), count, now).await?;
     tx.commit().await.map_err(|_| IntakeError::Database)?;
     let text = cards_out(db, keys, (conversation, stored), (&pool, count), now).await?;
     Ok(CardsSent::Sent {
         recipients: new,
         text,
     })
+}
+
+/// CARD-001, CARD-016: match the same stored trade and job-type pairs.
+async fn matched_pool(
+    tx: &mut PgConnection,
+    (conversation, stored): (Uuid, &StoredCard),
+    (town, zip): (&str, Option<&str>),
+    (text, floor): (String, Option<u64>),
+    now: Timestamp,
+) -> Result<CardPool, IntakeError> {
+    let pairs = send_pairs(tx, conversation, stored.facts.category.as_str()).await?;
+    let place = ((town, zip), &stored.facts);
+    match pairs {
+        Some(pairs) => pair_pool_at(tx, place, (text, floor), &pairs, now).await,
+        None => card_pool_at(tx, place, text, floor, now).await,
+    }
+    .map_err(|_| IntakeError::Quotes)
+}
+
+/// CARD-001: record the selected businesses, then the stored job facts.
+async fn send_matched_cards(
+    tx: &mut PgConnection,
+    stored: &StoredCard,
+    pool: &CardPool,
+    now: Timestamp,
+) -> Result<Vec<Recipient>, IntakeError> {
+    let chosen = Pool {
+        businesses: &pool.businesses,
+        pauses: &pool.pauses,
+    };
+    let matched = (&pool.job, &chosen, &pool.reach);
+    let new = send_job_cards_in_reach(tx, pool.map, stored.job, matched, now)
+        .await
+        .map_err(|_| IntakeError::Quotes)?;
+    record_job_facts(
+        tx,
+        stored.job,
+        &stored.facts.category,
+        &stored.facts.candidates,
+    )
+    .await
+    .map_err(|_| IntakeError::Job)?;
+    Ok(new)
 }
 
 /// CARD-001, CARD-024, D-1521: the job's own town and its ZIP (none: towns only) from the
@@ -551,7 +585,7 @@ async fn cards_out(
     let Some((contact, language)) = models::recipient(db, conversation).await? else {
         return Err(IntakeError::UnknownRequest);
     };
-    if count == 0 || !may_text(db, contact).await? {
+    if count == 0 || !may_text_request(db, conversation).await? {
         return Ok(None);
     }
     let window = send_window(db, &keys.vault, contact, now)
@@ -581,4 +615,50 @@ async fn cards_out(
     Ok(Some(
         queue_body(db, &keys.outbox, to, &[stored.job], &body).await?,
     ))
+}
+
+/// TXT-032, D-5989, D-6037: snapshot the original count and update channel in the
+/// recipients' transaction, independent of the SMS send window and without opening an address.
+async fn save_page_notice(
+    tx: &mut PgConnection,
+    (conversation, stored): (Uuid, &StoredCard),
+    count: u32,
+    now: Timestamp,
+) -> Result<(), IntakeError> {
+    if count == 0 || may_text_request(tx, conversation).await? {
+        return Ok(());
+    }
+    if !models::consent_records(tx, conversation)
+        .await?
+        .iter()
+        .any(|r| r.channel == "web_chat")
+    {
+        return Ok(());
+    }
+    let (contact, _) = models::recipient(tx, conversation)
+        .await?
+        .ok_or(IntakeError::UnknownRequest)?;
+    let channel = update_channel(tx, contact)
+        .await
+        .map_err(|_| IntakeError::Database)?;
+    let email = matches!(channel, UpdateChannel::Email | UpdateChannel::Both)
+        && update_status(tx, contact)
+            .await
+            .map_err(|_| IntakeError::Vault)?
+            .is_some_and(|s| !s.bounced);
+    let held = (!stored.facts.emergency).then(|| held_until(now)).flatten();
+    sqlx::query!(
+        "INSERT INTO intake.page_notice (job, kind, count, held_until, mail_on_file, created_at) \
+         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (job, kind) DO NOTHING",
+        stored.job,
+        CARDS_OUT_WEB_TEMPLATE,
+        i64::from(count),
+        held.map(|t| t.to_sqlx()) as _,
+        email,
+        now.to_sqlx() as _
+    )
+    .execute(tx)
+    .await
+    .map_err(|_| IntakeError::Database)?;
+    Ok(())
 }
