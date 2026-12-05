@@ -128380,7 +128380,7 @@
     "T997",
     "T998"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 2,
    "slug": "web-card-on-page",
    "type": "harness",
@@ -128394,7 +128394,7 @@
     6636
    ],
    "progress": [],
-   "last_failure": "PLAN GAP: outside ownership: app/messaging/src/update_emails.rs\nT860 must add (\"cards_out_web\", Shape::Capped) to UPDATE_TEXTS (app/quotes/src/update_texts.rs, TD-TXT-25). tests/integration/tests/update_email_sends.rs:339 (td_txt_39_the_update_lists_split_update_texts) requires UPDATE_TEXTS ids == UPDATE_TEMPLATES + TEXT_ONLY_UPDATES (app/messaging/src/update_emails.rs:43, :49, owned by T876 per D-5995, not shared with T860). Adding the entry fails that test (the previous attempt's smoke red). Fix: T860 owns/shares update_emails.rs to add cards_out_web (and cards_out_web_page_email if kept) to TEXT_ONLY_UPDATES, or move the entry into T876. Reviewer confirmed.",
+   "last_failure": "PLAN GAP: outside ownership: app/messaging/src/update_emails.rs\nT860 must add (\"cards_out_web\", Shape::Capped) to UPDATE_TEXTS (app/quotes/src/update_texts.rs, TD-TXT-25). tests/integration/tests/update_email_sends.rs:339 (td_txt_39_the_update_lists_split_update_texts) requires UPDATE_TEXTS ids == UPDATE_TEMPLATES + TEXT_ONLY_UPDATES (app/messaging/src/update_emails.rs:43, :49, owned by T876 per D-5995, not shared with T860). Adding the entry fails that test (the previous attempt's smoke red). Fix: T860 owns/shares update_emails.rs to add cards_out_web (and cards_out_web_page_email if kept) to TEXT_ONLY_UPDATES, or move the entry into T876. Reviewer confirmed.\nre-queued after plan fix D-6637: D-6637: T860 shares update_emails.rs for TEXT_ONLY_UPDATES; draft refreshed on main",
    "history": [
     {
      "attempt": 1,
@@ -128444,16 +128444,22 @@
     }
    ],
    "lane": "2",
-   "reason": "plan gap reported: PLAN GAP: outside ownership: app/messaging/src/update_emails.rs\nT860 must add (\"cards_out_web\", Shape::Capped) to UPDATE_TEXTS (app/quotes/src/update_texts.rs, TD-TXT-25). tests/integration/tests/update_email_sends.rs:339 (td_txt_39_the_update_lists_split_update_texts) requires UPDATE_TEXTS ids == UPDATE_TEMPLATES + TEXT_ONLY_UPDATES (app/messaging/src/update_emails.rs:43, :49, owned by T876 per D-5995, not shared with T860). Adding the entry fails that test (the previous attempt's smoke red). Fix: T860 owns/shares update_emails.rs to add cards_out_web (and cards_out_web_page_email if kept) to; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T860 --plan-fix D-### --reason \"...\"` (D-2859)",
-   "plan_gap": {
-    "at": "2026-12-05T03:28:50Z",
-    "problems": [
-     "outside ownership: app/messaging/src/update_emails.rs"
-    ],
-    "paths": [
-     "app/messaging/src/update_emails.rs"
-    ]
-   }
+   "reason": null,
+   "requeues": [
+    {
+     "at": "2026-12-05T04:39:57Z",
+     "reason": "D-6637: T860 shares update_emails.rs for TEXT_ONLY_UPDATES; draft refreshed on main",
+     "by": "manual-e0d6d6802c1d",
+     "was": "plan gap reported: PLAN GAP: outside ownership: app/messaging/src/update_emails.rs\nT860 must add (\"cards_out_web\", Shape::Capped) to UPDATE_TEXTS (app/quotes/src/update_texts.rs, TD-TXT-25). tests/integration/tests/update_email_sends.rs:339 (td_txt_39_the_update_lists_split_update_texts) requires UPDATE_TEXTS ids == UPDATE_TEMPLATES + TEXT_ONLY_UPDATES (app/messaging/src/update_emails.rs:43, :49, owned by T876 per D-5995, not shared with T860). Adding the entry fails that test (the previous attempt's smoke red). Fix: T860 owns/shares update_emails.rs to add cards_out_web (and cards_out_web_page_email if kept) to; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T860 --plan-fix D-### --reason \"...\"` (D-2859)",
+     "attempts": 2,
+     "plan_fix": "D-6637",
+     "plan_since": "2026-12-05T03:25:41Z",
+     "plan_base": "496856792b68ca418fed5d580fc339fe61a33d11",
+     "plan_head": "42e8626f90b45677294077afec5a6555ece0ca29",
+     "plan_then": "e290781859ece51bf8607319ee15446e204cdcdc778b0fa7667d18a15a69b93c",
+     "plan_now": "6fbd66dbbcab4e8a97c66506e2e0f22ca1afc12601e6db150381ae4683c785c8"
+    }
+   ]
   },
   {
    "id": "T861",
@@ -155855,7 +155861,7 @@
    }
   }
  },
- "updated_at": "2026-12-05T04:29:10Z",
+ "updated_at": "2026-12-05T04:39:57Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -155953,7 +155959,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "496856792b68ca418fed5d580fc339fe61a33d11",
+ "runner_sha": "42e8626f90b45677294077afec5a6555ece0ca29",
  "starter": "manual",
  "smoke_runs": [
   {

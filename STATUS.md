@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-05T04:29:10Z by runner 496856792b68 (manual).
+Updated 2026-12-05T04:39:57Z by runner 42e8626f90b4 (manual).
 
 **Idle since 03:28Z; 789 of 930 done; week 11% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,14 +8,11 @@ Updated 2026-12-05T04:29:10Z by runner 496856792b68 (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 03:28Z (no task in progress)
 - **Week:** 11% used, 172.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:46Z, 42 min before this update
+- **Last run:** 04:29Z, 10 min before this update
 - **Keeper:** last ran 03:41Z, next wake 09:21Z
 
 ## Needs attention
-- BLOCKED T860: plan gap reported: PLAN GAP: outside ownership: app/messaging/src/update_emails.rs
-T860 must add ("cards_out_web", Shape::Capped) to UPDATE_TEXTS (app/quotes/src/update_texts.rs, TD-TXT-25). tests/integration/tests/update_email_sends.rs:339 (td_txt_39_the_update_lists_split_update_texts) requires UPDATE_TEXTS ids == UPDATE_TEMPLATES + TEXT_ONLY_UPDATES (app/messaging/src/update_emails.rs:43, :49, owned by T876 per D-5995, not shared with T860). Adding the entry fails that test (the previous attempt's smoke red). Fix: T860 owns/shares update_emails.rs to add cards_out_web (and cards_out_web_page_email if kept) to; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T860 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- PLAN GAP T860 (since 2026-12-05T03:28:50Z, no attempt used; a plan change fixes it): outside ownership: app/messaging/src/update_emails.rs
 - Strict plan check red: 18 problem(s) on tasks still to run (+403 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
@@ -48,7 +45,6 @@ T860 must add ("cards_out_web", Shape::Capped) to UPDATE_TEXTS (app/quotes/src/u
 | T899 | intake: an age stop holds even when the request already clos | check_failed | 4 | 59 min | 07:21Z |  |
 | T859 | intake and site: photo upload on the chat page for a web req | done | 2 | 52 min | 06:18Z | Budget stop during the smoke-red fix round. Head 56da7ffe83 on claude/task/T859-web-photo-upload. Reviewer approved 320f |
 | T899 | intake: an age stop holds even when the request already clos | BLOCKED | 3 | 76 min | 06:02Z |  |
-| T899 | intake: an age stop holds even when the request already clos | QUEUED | 2 | 65 min | 04:33Z |  |
 
 ### Plan and harness merges on main
 - none
