@@ -88,8 +88,8 @@
 //! (INT-049). No words or ZIP are logged.
 
 use askhava_catalog::api::category;
-use askhava_core::api::{NewTask, arizona, enqueue as enqueue_task};
-use askhava_jobs::api::{create, job_number};
+use askhava_core::api::{Claimed, HandlerError, NewTask, arizona, enqueue as enqueue_task};
+use askhava_jobs::api::{JobStatus, create, job_number};
 use askhava_messaging::api::Language;
 use askhava_ops::api::Actor;
 use askhava_quotes::api::{
@@ -101,7 +101,7 @@ use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::types::Uuid;
-use sqlx::{Connection, PgConnection};
+use sqlx::{Connection, PgConnection, PgPool};
 
 use askhava_messaging::api::render;
 
@@ -134,7 +134,9 @@ use crate::service::{
     Handled, NEEDED_BY_TEMPLATE, Queued, Screened, TextIn, Trade, answer_how_soon, ask_how_soon,
     offer_emergency_choice, release_emergency, request_language, start_hold, warning,
 };
-use crate::summary_step::{AUTO_SEND_AFTER, CardStep, Shown, answer_card, card_reply};
+use crate::summary_step::{
+    AUTO_SEND_AFTER, CardStep, Shown, answer_card, card_reply, card_timer_step, parse as timer_of,
+};
 use crate::zip_step::{
     ZIP_AGAIN_TEMPLATE, ZIP_QUESTION_TEMPLATE, ZipPlace, ZipStep, answer_zip, answer_zip_for_page,
     ask_zip, ask_zip_for_page, read_zip, zip_body,
@@ -165,6 +167,10 @@ const HOW_SOON: &str = "how_soon";
 const CHOICE: &str = "emergency_choice";
 /// The card state `summary_step::answer_card` stores on EDIT: the next reply says what to change.
 const CARD_EDIT: &str = "edit";
+const CARD_SENT: &str = "sent.";
+/// [`run_card_timer_next_at`]'s fixed error sentences.
+const TIMER_BAD_PAYLOAD: &str = "bad intake card timer payload";
+const TIMER_FAILED: &str = "the intake card timer failed";
 /// The prefix of the card state `summary_step::show_card` stores for a shown card.
 const CARD_SHOWN: &str = "shown.";
 /// The step-marker question prefix of one stored (trade, job type) pair, `job_type.<trade>`, its
@@ -187,6 +193,7 @@ pub const WHICH_FITS_TEMPLATE: &str = "which_fits";
 pub const TRADE_ASK_TEMPLATE: &str = "trade_ask";
 
 /// Where request `conversation` is in the order, read from its stored rows.
+#[derive(Clone)]
 struct Place {
     homeowner: Uuid,
     open: bool,
@@ -851,12 +858,15 @@ async fn step_answer(
     place: &Place,
     settings: Settings,
 ) -> Result<Vec<Queued>, IntakeError> {
-    if let Some(texts) = card_answer(tx, secret, request, place).await? {
+    if let Some(active) = regular_place(tx, request.1, place).await?
+        && let Some(texts) = card_answer(tx, secret, request, &active, settings).await?
+    {
         return Ok(texts);
     }
     if let Some(texts) = second_job(tx, secret, request, place, settings).await? {
         return Ok(texts);
     }
+    // T723: a clarification turn returns coverage only, never a timing or bank question.
     if let Some(texts) = secondary_answer(tx, &TextSink(secret), request, place, settings).await? {
         return Ok(texts);
     }
@@ -974,8 +984,10 @@ pub(crate) async fn ask_open_again(
             return open_question_again(tx, &TextSink(secret), request, &place, settings).await;
         }
         let mut texts = ask_step(tx, &TextSink(secret), request, &place, settings).await?;
-        if texts.is_empty() {
-            texts.extend(card_again(tx, secret, request, &place).await?);
+        if texts.is_empty()
+            && let Some(active) = regular_place(tx, conversation, &place).await?
+        {
+            texts.extend(card_again(tx, secret, request, &active).await?);
         }
         return Ok(texts);
     }
@@ -995,8 +1007,189 @@ fn card_question(job: Uuid) -> String {
     format!("card.{}", job.simple())
 }
 
+/// Only the digest-bearing state written by summary_step::approve is an approval.
+fn card_sent(state: Option<&str>) -> bool {
+    state
+        .and_then(|s| s.strip_prefix(CARD_SENT))
+        .is_some_and(|digest| digest.len() == 32 && digest.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
+/// The first job must finish its own path before another job takes over the order.
+async fn first_finished(
+    tx: &mut PgConnection,
+    conversation: Uuid,
+    place: &Place,
+    first: Uuid,
+) -> Result<bool, IntakeError> {
+    if !models::release_state(tx, conversation).await?.emergency {
+        let state = models::latest_answer(tx, conversation, &card_question(first)).await?;
+        return Ok(card_sent(state.as_deref()));
+    }
+    let Some(trade) = place.trades.first() else {
+        return Ok(false);
+    };
+    if models::latest_answer(tx, conversation, ADDRESS_CONTACT)
+        .await?
+        .is_none()
+    {
+        return Ok(false);
+    }
+    crate::photos::stage_complete(tx, conversation, first, trade).await
+}
+
+/// Select the next live job only after the first finishes. Its exact link determines the trade.
+async fn regular_place(
+    tx: &mut PgConnection,
+    conversation: Uuid,
+    place: &Place,
+) -> Result<Option<Place>, IntakeError> {
+    let Some(first) = place.job else {
+        return Ok(Some(place.clone()));
+    };
+    if !first_finished(tx, conversation, place, first).await? {
+        return Ok(Some(place.clone()));
+    }
+    let mut others = models::request_jobs(tx, conversation)
+        .await?
+        .into_iter()
+        .filter(|j| *j != first);
+    let Some(job) = others.next() else {
+        return Ok(None);
+    };
+    if others.next().is_some() {
+        return Err(IntakeError::Database);
+    }
+    let state = models::latest_answer(tx, conversation, &card_question(job)).await?;
+    if card_sent(state.as_deref()) {
+        return Ok(None);
+    }
+    let Some(trade) = linked_live_trade(tx, conversation, job).await? else {
+        return Ok(None);
+    };
+    let mut active = place.clone();
+    active.job = Some(job);
+    active.trades = vec![trade];
+    Ok(Some(active))
+}
+
+/// INT-044, D-6605: the job a picture text or the page photo step of request `conversation`
+/// binds to now: the job [`regular_place`] makes active (the second live job once the first job's
+/// path is done), else `first` (`intake.conversation.job_id`), so a single-job request reads as
+/// before.
+///
+/// # Errors
+///
+/// [`IntakeError::Database`].
+pub(crate) async fn photo_job_of(
+    db: &mut PgConnection,
+    conversation: Uuid,
+    first: Uuid,
+) -> Result<Uuid, IntakeError> {
+    let Some(place) = place(db, conversation).await? else {
+        return Ok(first);
+    };
+    let active = regular_place(db, conversation, &place).await?;
+    Ok(active.and_then(|p| p.job).unwrap_or(first))
+}
+
+/// The trade of `job`'s link row (`picture_text::job_trade`), only while the job is still in
+/// Intake (`jobs::current`), so a job that left Intake (Not covered, closed) is skipped.
+async fn linked_live_trade(
+    tx: &mut PgConnection,
+    conversation: Uuid,
+    job: Uuid,
+) -> Result<Option<String>, IntakeError> {
+    let row = askhava_jobs::api::current(tx, job).await;
+    // Only Intake has the arrow to Closed early (JOB-002), so this reads "still in Intake".
+    if !row
+        .map_err(|_| IntakeError::Job)?
+        .status
+        .can_move_to(JobStatus::ClosedEarly)
+    {
+        return Ok(None);
+    }
+    crate::picture_text::job_trade(tx, (conversation, job)).await
+}
+
+/// Do not let a repeated address turn build a card for an unfinished second job.
+async fn active_card_place(
+    tx: &mut PgConnection,
+    conversation: Uuid,
+    original: &Place,
+) -> Result<Option<Place>, IntakeError> {
+    let Some(active) = regular_place(tx, conversation, original).await? else {
+        return Ok(None);
+    };
+    if active.job != original.job {
+        let (Some(job), Some(trade)) = (active.job, active.trades.first()) else {
+            return Ok(None);
+        };
+        if !crate::photos::stage_complete(tx, conversation, job, trade).await? {
+            return Ok(None);
+        }
+    }
+    Ok(Some(active))
+}
+
+/// Only a completed second job may enter its own regular card review.
+pub(crate) async fn show_secondary_card(
+    tx: &mut PgConnection,
+    secret: &SecretString,
+    request: (&TextIn<'_>, Uuid),
+    job: Uuid,
+) -> Result<Vec<Queued>, IntakeError> {
+    let Some(place) = locked(tx, request.1).await? else {
+        return Ok(Vec::new());
+    };
+    if place.job == Some(job)
+        || !place.told
+        || place.waiting_safe
+        || !may_queue(tx, request.1, TextKind::Request).await?
+        || models::release_state(tx, request.1).await?.emergency
+        || models::latest_answer(tx, request.1, ADDRESS_CONTACT)
+            .await?
+            .is_none()
+        || models::latest_answer(tx, request.1, &card_question(job))
+            .await?
+            .is_some()
+    {
+        return Ok(Vec::new());
+    }
+    let active = regular_place(tx, request.1, &place).await?;
+    if active.as_ref().and_then(|p| p.job) != Some(job) {
+        return Ok(Vec::new());
+    }
+    show_regular_card(tx, secret, request, &place).await
+}
+
+/// At the existing step-11 callback, an emergency skips regular card review but may ask job two.
+async fn emergency_after_address(
+    tx: &mut PgConnection,
+    secret: &SecretString,
+    request: (&TextIn<'_>, Uuid),
+    original: &Place,
+) -> Result<Vec<Queued>, IntakeError> {
+    let Some(active) = regular_place(tx, request.1, original).await? else {
+        return Ok(Vec::new());
+    };
+    let Some(job) = active.job.filter(|j| Some(*j) != original.job) else {
+        return Ok(Vec::new());
+    };
+    if secondary_started(tx, request.1, job).await? {
+        return Ok(Vec::new());
+    }
+    let settings = Settings {
+        spanish_conversations_on: askhava_messaging::api::spanish_switch(tx)
+            .await
+            .map_err(|_| IntakeError::Database)?
+            .is_on(),
+        ..Settings::default()
+    };
+    questions(tx, &TextSink(secret), request, original, (settings, false)).await
+}
+
 /// INT-041, INT-043, INT-029, CARD-007, PRIV-008, D-4360, D-4880: step 12, as the module comment
-/// says: the card of the request's first job built from her kept words and shown, with the wait
+/// says: the active job's card built from her kept words and shown, with the wait
 /// before it goes out as shown. Empty when the step is skipped.
 ///
 /// # Errors
@@ -1011,9 +1204,25 @@ pub(crate) async fn show_card_step(
         return Ok(Vec::new());
     };
     let emergency = models::release_state(tx, conversation).await?.emergency;
-    if emergency || place.waiting_safe || !may_queue(tx, conversation, TextKind::Request).await? {
+    if place.waiting_safe || !may_queue(tx, conversation, TextKind::Request).await? {
         return Ok(Vec::new());
     }
+    if emergency {
+        return emergency_after_address(tx, secret, (msg, conversation), &place).await;
+    }
+    show_regular_card(tx, secret, (msg, conversation), &place).await
+}
+
+/// Regular-only helper: photo completion cannot re-enter the emergency question walker.
+async fn show_regular_card(
+    tx: &mut PgConnection,
+    secret: &SecretString,
+    (msg, conversation): (&TextIn<'_>, Uuid),
+    original: &Place,
+) -> Result<Vec<Queued>, IntakeError> {
+    let Some(place) = active_card_place(tx, conversation, original).await? else {
+        return Ok(Vec::new());
+    };
     if let Some(told) = refuse_card(tx, &TextSink(secret), (msg, conversation), &place).await? {
         return Ok(told);
     }
@@ -1079,6 +1288,9 @@ async fn prepare_page_card(
     let Some(place) = locked(tx, id).await?.filter(|p| p.told) else {
         return Ok(PageCard::Skipped);
     };
+    let Some(place) = active_card_place(tx, id, &place).await? else {
+        return Ok(PageCard::Skipped);
+    };
     if let Some(replies) = refuse_card(tx, &PageSink(session), request, &place).await? {
         return Ok(PageCard::Replies(replies));
     }
@@ -1092,7 +1304,7 @@ async fn prepare_page_card(
     Ok(built.map_or(PageCard::Skipped, |built| PageCard::Built(card.job, built)))
 }
 
-/// INT-041, PRIV-008, D-4360: her reply while the request's first job has a card row. A shown card
+/// INT-041, PRIV-008, D-4360: her reply while the active job has a card row. A shown card
 /// takes EDIT or SEND (`summary_step::answer_card`; any other reply sends nothing); after EDIT the
 /// reply is kept as her words and the new card shown (a SEND or EDIT word there is not kept).
 /// `None` when no card waits (never shown, or already sent), so the reply goes on as before.
@@ -1101,6 +1313,7 @@ async fn card_answer(
     secret: &SecretString,
     (msg, conversation): (&TextIn<'_>, Uuid),
     place: &Place,
+    settings: Settings,
 ) -> Result<Option<Vec<Queued>>, IntakeError> {
     let Some(job) = place.job.filter(|_| place.told) else {
         return Ok(None);
@@ -1124,7 +1337,15 @@ async fn card_answer(
             let step = answer_card(tx, secret, msg, (conversation, job)).await?;
             Ok(Some(match step {
                 CardStep::Edit(asked) => vec![asked],
-                CardStep::Sent | CardStep::Nothing => Vec::new(),
+                CardStep::Sent => {
+                    // SEND is approval, never an answer to the next job's bank.
+                    let request = (msg, conversation);
+                    let Some(original) = locked(tx, conversation).await? else {
+                        return Ok(Some(Vec::new()));
+                    };
+                    ask_step(tx, &TextSink(secret), request, &original, settings).await?
+                }
+                CardStep::Nothing => Vec::new(),
             }))
         }
         _ => Ok(None),
@@ -2552,32 +2773,157 @@ async fn questions<S: TimingSink>(
     (settings, hear): (Settings, bool),
 ) -> Result<Vec<S::Out>, IntakeError> {
     let (msg, conversation) = request;
-    let (Some(trade), Some(job)) = (place.trades.first(), place.job) else {
+    let Some(active) = regular_place(tx, conversation, place).await? else {
         return Ok(Vec::new());
     };
+    let (Some(trade), Some(job)) = (active.trades.first(), active.job) else {
+        return Ok(Vec::new());
+    };
+    if waits(tx, conversation, trade).await? {
+        return open_question_again(tx, sink, request, &active, settings).await;
+    }
     let state = models::release_state(tx, conversation).await?;
     if !starts_now(state.emergency, state.consented && state.area_done) {
         return Ok(Vec::new());
     }
+    let secondary = active.job != place.job;
+    let started = !secondary || secondary_started(tx, conversation, job).await?;
+    let about = PhotoJob {
+        trade,
+        job,
+        spanish_on: settings.spanish_conversations_on,
+    };
+    let texts = question_turn(
+        tx,
+        sink,
+        request,
+        about,
+        (settings, state.emergency, secondary, hear && started),
+    )
+    .await?;
+    if !started && !texts.is_empty() {
+        let key = secondary_started_key(job);
+        models::insert_plain(tx, conversation, (&key, "asked"), msg.received_at).await?;
+    }
+    Ok(texts)
+}
+
+/// A separate marker, not a bank answer: a coverage-only reply cannot answer an unseen question.
+fn secondary_started_key(job: Uuid) -> String {
+    format!("second_asked.{}", job.simple())
+}
+
+async fn secondary_started(
+    tx: &mut PgConnection,
+    conversation: Uuid,
+    job: Uuid,
+) -> Result<bool, IntakeError> {
+    Ok(
+        models::latest_answer_time(tx, conversation, &secondary_started_key(job))
+            .await?
+            .is_some(),
+    )
+}
+
+/// INT-041, JOB-006, QH-001, R11, R12 (T718, D-4441, D-6581): the `CARD_TIMER_KIND` handler
+/// `server` registers on the worker clock in place of `summary_step::run_card_timer_at`. One
+/// transaction: the card-timer step runs as a savepoint (it locks the homeowner first, as a reply
+/// does), then [`timer_next`] queues the second job's first question from stored rows, so the
+/// approval and the question commit together and a rerun queues nothing new.
+///
+/// # Errors
+///
+/// A fixed [`HandlerError`] sentence on a bad payload or a failed step.
+pub async fn run_card_timer_next_at(
+    pool: PgPool,
+    secret: SecretString,
+    task: Claimed,
+    now: Timestamp,
+) -> Result<(), HandlerError> {
+    let timer = timer_of(&task.payload).ok_or(HandlerError(TIMER_BAD_PAYLOAD))?;
+    let failed = |_| HandlerError(TIMER_FAILED);
+    let mut tx = pool.begin().await.map_err(failed)?;
+    card_timer_step(&mut tx, &timer, now)
+        .await
+        .map_err(|_| HandlerError(TIMER_FAILED))?;
+    if !timer.watch && now >= timer.due {
+        timer_next(&mut tx, &secret, timer.conversation, now)
+            .await
+            .map_err(|_| HandlerError(TIMER_FAILED))?;
+    }
+    tx.commit().await.map_err(failed)
+}
+
+/// INT-039, INT-041, QH-001, JOB-006: after the first job's card is approved (read from its
+/// stored `card.<job>` row, not the timer's return), the second live job's first question, once:
+/// the `second_asked.<job>` marker (no inbox ID) is written with it, so a rerun or an earlier SEND
+/// leaves nothing to do. Not a direct reply: queued without the QH-004 exemption, so the sender
+/// holds it to 8 a.m. Its outbox subject is the request and the job (TXT-011's key, R13).
+async fn timer_next(
+    tx: &mut PgConnection,
+    secret: &SecretString,
+    conversation: Uuid,
+    now: Timestamp,
+) -> Result<(), IntakeError> {
+    let Some(place) = locked(tx, conversation).await? else {
+        return Ok(());
+    };
+    if place.waiting_safe || !may_queue(tx, conversation, TextKind::Request).await? {
+        return Ok(());
+    }
+    let Some(active) = regular_place(tx, conversation, &place).await? else {
+        return Ok(());
+    };
+    let (Some(trade), Some(job)) = (active.trades.first(), active.job) else {
+        return Ok(());
+    };
+    if active.job == place.job || secondary_started(tx, conversation, job).await? {
+        return Ok(());
+    }
+    let Some((homeowner, _)) = models::recipient(tx, conversation).await? else {
+        return Ok(());
+    };
     let candidates = facts(trade, &final_pairs(tx, conversation, trade).await?).candidates;
-    let spanish_on = settings.spanish_conversations_on;
+    let switch = askhava_messaging::api::spanish_switch(tx).await;
+    let spanish_on = switch.map_err(|_| IntakeError::Database)?.is_on();
     let spanish = spanish_on && request_language(tx, conversation).await? == Language::Es;
-    let about = (trade.as_str(), &candidates[..], (state.emergency, spanish));
-    let turn = bank_turn(tx, (conversation, job), about, hear.then_some(msg)).await?;
+    let bank = (trade.as_str(), &candidates[..], (false, spanish));
+    let BankTurn::Ask(prompt) = bank_turn(tx, (conversation, job), bank, None).await? else {
+        return Ok(());
+    };
+    let body = format!("{}: {}", trade_label(trade), prompt.render());
+    let to = (homeowner, TRADE_QUESTION_TEMPLATE);
+    queue_body(tx, secret, to, &[conversation, job], &body).await?;
+    let key = secondary_started_key(job);
+    models::insert_plain(tx, conversation, (&key, "asked"), now).await
+}
+
+async fn question_turn<S: TimingSink>(
+    tx: &mut PgConnection,
+    sink: &S,
+    request: (&TextIn<'_>, Uuid),
+    about: PhotoJob<'_>,
+    (settings, emergency, secondary, hear): (Settings, bool, bool, bool),
+) -> Result<Vec<S::Out>, IntakeError> {
+    let (msg, conversation) = request;
+    let trade = about.trade;
+    let candidates = facts(trade, &final_pairs(tx, conversation, trade).await?).candidates;
+    let spanish = about.spanish_on && request_language(tx, conversation).await? == Language::Es;
+    let bank = (trade, &candidates[..], (emergency, spanish));
+    let turn = bank_turn(tx, (conversation, about.job), bank, hear.then_some(msg)).await?;
     Ok(match turn {
-        BankTurn::Ask(prompt) => vec![
-            sink.body(tx, request, TRADE_QUESTION_TEMPLATE, &prompt.render())
-                .await?,
-        ],
-        BankTurn::Safety(kind) => sink.hold(tx, request, settings, kind).await?,
-        BankTurn::Done => {
-            let about = PhotoJob {
-                trade,
-                job,
-                spanish_on,
-            };
-            sink.photos(tx, request, about, hear).await?
+        BankTurn::Ask(prompt) => {
+            let mut body = prompt.render();
+            if secondary {
+                body = format!("{}: {body}", trade_label(trade));
+            }
+            vec![
+                sink.body(tx, request, TRADE_QUESTION_TEMPLATE, &body)
+                    .await?,
+            ]
         }
+        BankTurn::Safety(kind) => sink.hold(tx, request, settings, kind).await?,
+        BankTurn::Done => sink.photos(tx, request, about, hear).await?,
     })
 }
 
