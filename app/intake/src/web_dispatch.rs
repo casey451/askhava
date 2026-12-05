@@ -4,19 +4,28 @@
 //! [`replay`] reads the pre-code description on a fresh open, inside the opening transaction:
 //! the 911 list (INT-002) and INT-038 before anything is kept, the vault scrub in a savepoint
 //! (PRIV-008), then the first-message steps; the server never keeps the pre-code words (D-4292).
+use crate::cards_out::{CARDS_OUT_TEMPLATE, CARDS_OUT_WEB_TEMPLATE};
 use crate::emergency::{Check, check};
 use crate::handlers::{PageReply, page_reply};
 use crate::models::{self, IntakeError};
-use crate::order_dispatch::{first_for_page, page_steps, photo_job_of};
+use crate::order_dispatch::{
+    PageCard, first_for_page, page_steps, photo_job_of, show_card_step_for_page,
+};
 use crate::photos::{self, PHOTO_ANSWERED, PHOTO_ASK_TEMPLATE, PHOTO_REASKED, PHOTO_SHOWN};
+use crate::replies::RawReply;
 use crate::rules::{AgeStop, Inbound, SAFETY_TEMPLATE, Settings, age_stop, wanted_language};
 use crate::service::{Asked, Screened, TextIn, request_language, screen_for_page};
+use crate::summary_step::{self, AUTO_SEND_AFTER, CARD_SHOWN_TEMPLATE, CARD_SLOT};
 use crate::web_chat::{ChatError, ChatIn};
 use askhava_core::api::IdSecret;
 use askhava_messaging::api::{Language, render};
 use askhava_privacy::api::{InboundWords, Vault, VaultError, read_inbound_for};
 use askhava_privacy::api::{PhotoTaken, issue_link, photo_path};
+use askhava_quotes::api::{
+    CardsOut, JobCard, Reader, SLOW_AT_MOST, cards_out_text, sent_card, unsent_cards,
+};
 use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use secrecy::{ExposeSecret, SecretString};
 use sha2::{Digest, Sha256};
 use sqlx::{Connection, PgConnection, types::Uuid};
@@ -54,7 +63,8 @@ pub async fn web_dispatch(
     {
         return Err(IntakeError::UnknownRequest);
     }
-    let replies = dispatch_steps(&mut tx, session, (msg, conversation), settings, None).await?;
+    let replies =
+        dispatch_steps(&mut tx, session, (msg, conversation), settings, None, None).await?;
     tx.commit().await.map_err(|_| IntakeError::Database)?;
     Ok(WebTurn {
         conversation,
@@ -218,6 +228,7 @@ pub async fn web_dispatch_with_secret(
         (&msg, conversation),
         settings,
         Some(secret),
+        None,
     )
     .await?;
     let mut photo = None;
@@ -515,6 +526,345 @@ pub(crate) async fn lock_page_turn(
     Ok(())
 }
 
+/// INT-041, TXT-032: pending server-owned render effects. No client transcript is consulted.
+#[derive(Default)]
+struct RenderEffects {
+    card: Option<(Uuid, String)>,
+    notices: Vec<Uuid>,
+}
+
+/// INT-041, INT-027, TXT-032: prepared verified-page POST with the raw address kept in the
+/// vault path. The renderer returns its output and completion time only on success; a failed
+/// render rolls back the turn and all effects. T801 must wire its actual HTML renderer here.
+/// # Errors
+/// Unauthorized request, failed intake, failed render or failed durable commit.
+pub async fn web_dispatch_rendered<R>(
+    db: &mut PgConnection,
+    ids: (Uuid, Uuid),
+    (msg, raw, secret): (&TextIn<'_>, RawReply<'_>, &SecretString),
+    settings: Settings,
+    render_page: impl FnOnce(&WebTurn) -> Result<(R, Timestamp), IntakeError>,
+) -> Result<(WebTurn, R), IntakeError> {
+    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    lock_page_turn(&mut tx, ids, msg.contact).await?;
+    let mut effects = RenderEffects::default();
+    let mut replies = dispatch_steps(
+        &mut tx,
+        ids.0,
+        (msg, ids.1),
+        settings,
+        Some(secret),
+        Some((raw, &mut effects)),
+    )
+    .await?;
+    if models::conversation_state(&mut tx, ids.1)
+        .await?
+        .is_some_and(|(_, open)| open)
+    {
+        append_notices(
+            &mut tx,
+            ids,
+            secret,
+            msg.received_at,
+            (&mut replies, &mut effects),
+            settings,
+        )
+        .await?;
+        replies = finish(&mut tx, (ids.1, ids.0), replies, settings).await?;
+    }
+    let turn = WebTurn {
+        conversation: ids.1,
+        replies,
+        photo: None,
+    };
+    let (output, at) = render_page(&turn)?;
+    commit_render_effects(&mut tx, ids, effects, at).await?;
+    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    Ok((turn, output))
+}
+
+/// INT-041, TXT-032: commit only effects of the successful render under the same authorization lock.
+async fn commit_render_effects(
+    tx: &mut PgConnection,
+    (session, conversation): (Uuid, Uuid),
+    effects: RenderEffects,
+    at: Timestamp,
+) -> Result<(), IntakeError> {
+    if let Some((job, digest)) = effects.card {
+        summary_step::mark_page_rendered(tx, (session, conversation, job), &digest, at).await?;
+    }
+    for job in effects.notices {
+        sqlx::query!(
+            "UPDATE intake.page_notice SET shown_at = GREATEST(created_at, $2) \
+             WHERE job = $1 AND kind = 'cards_out_web' AND shown_at IS NULL",
+            job,
+            at.to_sqlx() as _
+        )
+        .execute(&mut *tx)
+        .await
+        .map_err(|_| IntakeError::Database)?;
+    }
+    Ok(())
+}
+
+/// INT-041: re-show the exact still-waiting revision through the page sink; never starts a timer.
+/// # Errors
+/// Unauthorized page or failed card read/render.
+pub async fn reshow_page_card(
+    db: &mut PgConnection,
+    ids: (Uuid, Uuid),
+    contact: Uuid,
+    settings: Settings,
+) -> Result<Vec<PageReply>, IntakeError> {
+    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    lock_page_turn(&mut tx, ids, contact).await?;
+    let replies = current_card_reply(&mut tx, ids, settings)
+        .await?
+        .into_iter()
+        .collect();
+    let replies = finish(&mut tx, (ids.1, ids.0), replies, settings).await?;
+    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    Ok(replies)
+}
+
+/// INT-041: build the full card, never the SMS fallback link.
+async fn card_page_reply(
+    tx: &mut PgConnection,
+    (session, id): (Uuid, Uuid),
+    job: Uuid,
+    card: &JobCard,
+    settings: Settings,
+) -> Result<PageReply, IntakeError> {
+    let number = askhava_jobs::api::job_number(tx, job)
+        .await
+        .map_err(|_| IntakeError::Job)?
+        .to_string();
+    let language = request_language(tx, id).await?;
+    let unit = if language == Language::Es && settings.spanish_conversations_on {
+        "minutos"
+    } else {
+        "minutes"
+    };
+    let wait = format!("{} {unit}", AUTO_SEND_AFTER.as_mins());
+    let values = [("job", number.as_str()), ("time", wait.as_str())];
+    let body = render(
+        CARD_SHOWN_TEMPLATE,
+        language,
+        settings.spanish_conversations_on,
+        &values,
+    )
+    .map_err(|_| IntakeError::Template)?
+    .body
+    .replacen(CARD_SLOT, card.text(), 1);
+    page_reply(tx, (id, session), (CARD_SHOWN_TEMPLATE, body)).await
+}
+
+/// INT-041: only a current, shown and still unsent revision is eligible for replay.
+async fn current_card_reply(
+    tx: &mut PgConnection,
+    ids: (Uuid, Uuid),
+    settings: Settings,
+) -> Result<Option<PageReply>, IntakeError> {
+    if models::release_state(tx, ids.1).await?.waiting_safe {
+        return Ok(None);
+    }
+    for card in unsent_cards(tx, ids.1)
+        .await
+        .map_err(|_| IntakeError::Quotes)?
+    {
+        let (_, state) = summary_step::state(tx, ids.1, card.job).await?;
+        if summary_step::shown_digest(&state) == Some(card.digest.as_str()) && !card.facts.emergency
+        {
+            return Ok(Some(
+                card_page_reply(tx, ids, card.job, &card.card, settings).await?,
+            ));
+        }
+    }
+    Ok(None)
+}
+
+/// INT-041: consume T875's stored outcome; the render transaction owns the subsequent show.
+async fn prepare_page_reply(
+    tx: &mut PgConnection,
+    session: Uuid,
+    request: (&TextIn<'_>, Uuid),
+    settings: Settings,
+    effects: &mut RenderEffects,
+) -> Result<Vec<PageReply>, IntakeError> {
+    match show_card_step_for_page(tx, session, request).await? {
+        PageCard::Built(job, card) => {
+            let reply = card_page_reply(tx, (session, request.1), job, &card, settings).await?;
+            effects.card = Some((job, summary_step::card_digest(card.text())));
+            Ok(vec![reply])
+        }
+        PageCard::Replies(replies) => Ok(replies),
+        PageCard::Skipped => Ok(Vec::new()),
+    }
+}
+
+/// INT-041: EDIT keeps scrubbed new words; SEND/EDIT command words never become job text.
+async fn page_card_answer(
+    tx: &mut PgConnection,
+    session: Uuid,
+    request: (&TextIn<'_>, Uuid),
+    settings: Settings,
+    effects: &mut RenderEffects,
+) -> Result<Option<Vec<PageReply>>, IntakeError> {
+    let (msg, id) = request;
+    for card in unsent_cards(tx, id)
+        .await
+        .map_err(|_| IntakeError::Quotes)?
+    {
+        if card.facts.emergency {
+            continue;
+        }
+        let (_, state) = summary_step::state(tx, id, card.job).await?;
+        if state == "edit" {
+            if summary_step::card_reply(msg.inbound.words).is_none()
+                && !msg.inbound.opt_out
+                && !msg.inbound.help
+            {
+                crate::order::keep_words(
+                    tx,
+                    (id, card.job),
+                    msg.inbox_id,
+                    (msg.inbound.words, msg.received_at),
+                )
+                .await?;
+                return Ok(Some(
+                    prepare_page_reply(tx, session, request, settings, effects).await?,
+                ));
+            }
+            return Ok(Some(Vec::new()));
+        }
+        if summary_step::shown_digest(&state) == Some(card.digest.as_str()) {
+            let reply = summary_step::answer_page_card(
+                tx,
+                (session, id, card.job),
+                msg,
+                settings.spanish_conversations_on,
+            )
+            .await?;
+            return Ok(Some(reply.into_iter().collect()));
+        }
+    }
+    Ok(None)
+}
+
+/// TXT-032: pending notices are selected by request job ownership, never by carried history.
+async fn append_notices(
+    tx: &mut PgConnection,
+    (session, id): (Uuid, Uuid),
+    secret: &SecretString,
+    now: Timestamp,
+    (replies, effects): (&mut Vec<PageReply>, &mut RenderEffects),
+    settings: Settings,
+) -> Result<(), IntakeError> {
+    page_reply(tx, (id, session), (CARDS_OUT_WEB_TEMPLATE, String::new())).await?;
+    for job in models::request_jobs(tx, id).await? {
+        let row = sqlx::query!(
+            "SELECT count, held_until, email_on_file FROM intake.page_notice \
+             WHERE job = $1 AND kind = 'cards_out_web' AND shown_at IS NULL FOR UPDATE",
+            job
+        )
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(|_| IntakeError::Database)?;
+        let Some(row) = row else {
+            continue;
+        };
+        let card = sent_card(tx, job)
+            .await
+            .map_err(|_| IntakeError::Quotes)?
+            .ok_or(IntakeError::NoStoredCard)?;
+        if card.request != id {
+            return Err(IntakeError::UnknownRequest);
+        }
+        let count = u32::try_from(row.count).map_err(|_| IntakeError::Quotes)?;
+        let snapshot = (
+            count,
+            row.held_until.map(|t| t.to_jiff()),
+            row.email_on_file,
+        );
+        let body = page_notice_body(
+            tx,
+            (id, job),
+            &card.facts.category,
+            snapshot,
+            (secret, now),
+            settings,
+        )
+        .await?;
+        replies.push(page_reply(tx, (id, session), (CARDS_OUT_WEB_TEMPLATE, body)).await?);
+        effects.notices.push(job);
+    }
+    Ok(())
+}
+
+/// TXT-032: use stored count/channel and the existing SMS held/urgent/slow suffixes, not its
+/// text-update promise. Both followups use registered templates.
+async fn page_notice_body(
+    tx: &mut PgConnection,
+    (id, job): (Uuid, Uuid),
+    category: &str,
+    (count, held_until, email): (u32, Option<Timestamp>, bool),
+    (secret, now): (&SecretString, Timestamp),
+    settings: Settings,
+) -> Result<String, IntakeError> {
+    let language = request_language(tx, id).await?;
+    let on = settings.spanish_conversations_on;
+    let number = askhava_jobs::api::job_number(tx, job)
+        .await
+        .map_err(|_| IntakeError::Job)?
+        .to_string();
+    let trade = crate::matching::trade_label(category);
+    let n = count.to_string();
+    let base = [
+        ("job", number.as_str()),
+        ("count", n.as_str()),
+        ("trade", trade.as_str()),
+    ];
+    let reader = Reader {
+        wanted: language,
+        spanish_on: on,
+    };
+    let web = render_page_notice(tx, job, email, (secret, now), (language, on), &base).await?;
+    let sms = render(CARDS_OUT_TEMPLATE, language, on, &base)
+        .map_err(|_| IntakeError::Template)?
+        .body;
+    let out = CardsOut {
+        job: &number,
+        count,
+        trade: &trade,
+        held_until,
+        today: crate::service::how_soon(tx, id).await?.as_deref() == Some("today"),
+        slow_at_most: SLOW_AT_MOST,
+    };
+    let all = cards_out_text(reader, &out, &[]).map_err(|_| IntakeError::Template)?;
+    let suffix = all.strip_prefix(&sms).ok_or(IntakeError::Template)?;
+    Ok(format!("{web}{suffix}"))
+}
+
+/// TXT-032: render the email promise or an actual quote-page link.
+async fn render_page_notice(
+    tx: &mut PgConnection,
+    job: Uuid,
+    email: bool,
+    (secret, now): (&SecretString, Timestamp),
+    (language, on): (Language, bool),
+    base: &[(&str, &str)],
+) -> Result<String, IntakeError> {
+    let rendered = if email {
+        render("cards_out_web_page_email", language, on, base)
+    } else {
+        let link = crate::replies::quote_link(tx, secret, job, now).await?;
+        let mut values = base.to_vec();
+        values.push(("link", link.as_str()));
+        render(CARDS_OUT_WEB_TEMPLATE, language, on, &values)
+    };
+    Ok(rendered.map_err(|_| IntakeError::Template)?.body)
+}
+
 /// INT-043, D-6091: a durable marker per applied message, not a stored reply.
 fn turn_marker(message: Uuid) -> String {
     format!("page_turn.{}", message.simple())
@@ -579,13 +929,45 @@ async fn dispatch_steps(
     request: (&TextIn<'_>, Uuid),
     settings: Settings,
     secret: Option<&SecretString>,
+    mut prepared: Option<(RawReply<'_>, &mut RenderEffects)>,
 ) -> Result<Vec<PageReply>, IntakeError> {
     let (msg, id) = request;
     if applied(db, id, msg.inbox_id).await? {
+        if prepared.is_some()
+            && let Some(card) = current_card_reply(db, (session, id), settings).await?
+        {
+            return finish(db, (id, session), vec![card], settings).await;
+        }
         return retry_page(db, session, request, settings).await;
     }
+    if let Some((raw, effects)) = prepared.as_mut()
+        && crate::conversation::name_address_open_for_request(db, id).await?
+        && crate::handlers::list_ask(msg.inbound.words).is_none()
+    {
+        return raw_address_turn(db, session, request, *raw, settings, effects).await;
+    }
     let screen = screen_for_page(db, (session, id), (msg, Asked::Other), settings).await?;
-    let (screened, mut replies) = (screen.screened, screen.replies);
+    dispatch_screened(
+        db,
+        session,
+        request,
+        settings,
+        secret,
+        (screen.screened, screen.replies, prepared.map(|(_, e)| e)),
+    )
+    .await
+}
+
+/// INT-043, INT-038: finish the screened turn, including age-stop and replay markers.
+async fn dispatch_screened(
+    db: &mut PgConnection,
+    session: Uuid,
+    request: (&TextIn<'_>, Uuid),
+    settings: Settings,
+    secret: Option<&SecretString>,
+    (screened, mut replies, effects): (Screened, Vec<PageReply>, Option<&mut RenderEffects>),
+) -> Result<Vec<PageReply>, IntakeError> {
+    let (msg, id) = request;
     if age_stop(msg.inbound.words).is_some() {
         replies = finish(db, (id, session), replies, settings).await?;
         if let Some((stop, page)) = crate::conversation::stop_if_under_18_for_page(
@@ -605,8 +987,18 @@ async fn dispatch_steps(
         }
     }
     if !matches!(screened, Screened::Matched(_) | Screened::BeepAsked) {
-        replies.extend(answer_page_steps(db, session, request, settings, secret, screened).await?);
+        replies.extend(
+            answer_page_steps(db, session, request, settings, secret, (screened, effects)).await?,
+        );
     }
+    mark_applied(db, request).await?;
+    finish(db, (id, session), replies, settings).await
+}
+
+async fn mark_applied(
+    db: &mut PgConnection,
+    (msg, id): (&TextIn<'_>, Uuid),
+) -> Result<(), IntakeError> {
     if models::lock_conversation(db, id).await? {
         models::insert_answer(
             db,
@@ -616,6 +1008,30 @@ async fn dispatch_steps(
         )
         .await?;
     }
+    Ok(())
+}
+
+/// INT-027, INT-002: raw address classification must precede the generic alarm screen.
+async fn raw_address_turn(
+    db: &mut PgConnection,
+    session: Uuid,
+    request: (&TextIn<'_>, Uuid),
+    raw: RawReply<'_>,
+    settings: Settings,
+    effects: &mut RenderEffects,
+) -> Result<Vec<PageReply>, IntakeError> {
+    let (msg, id) = request;
+    let outcome =
+        crate::replies::answer_name_address_for_page(db, (session, id), (msg, raw), settings)
+            .await?;
+    let mut replies = outcome.replies;
+    if outcome.age.is_some() {
+        return Ok(replies);
+    }
+    if matches!(outcome.taken, Some(crate::conversation::Taken::Stored(_))) {
+        replies.extend(prepare_page_reply(db, session, request, settings, effects).await?);
+    }
+    mark_applied(db, request).await?;
     finish(db, (id, session), replies, settings).await
 }
 
@@ -626,7 +1042,7 @@ async fn answer_page_steps(
     request: (&TextIn<'_>, Uuid),
     settings: Settings,
     secret: Option<&SecretString>,
-    screened: Screened,
+    (screened, effects): (Screened, Option<&mut RenderEffects>),
 ) -> Result<Vec<PageReply>, IntakeError> {
     let (msg, id) = request;
     if let Some(ask) = crate::handlers::list_ask(msg.inbound.words) {
@@ -649,6 +1065,17 @@ async fn answer_page_steps(
     }
     if models::release_state(db, id).await?.waiting_safe {
         return Ok(Vec::new());
+    }
+    if let Some(effects) = effects {
+        if screened == Screened::Safe {
+            if let Some(card) = current_card_reply(db, (session, id), settings).await? {
+                return Ok(vec![card]);
+            }
+        } else if let Some(replies) =
+            page_card_answer(db, session, request, settings, effects).await?
+        {
+            return Ok(replies);
+        }
     }
     page_steps(db, session, request, settings, screened == Screened::Safe).await
 }

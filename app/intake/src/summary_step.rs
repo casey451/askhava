@@ -48,6 +48,8 @@ pub const CARD_EDIT_TEMPLATE: &str = "card_edit";
 pub const CARD_SLOT: &str = "[card]";
 /// The `core.task` kind of the no-reply auto-send (INT-041).
 pub const CARD_TIMER_KIND: &str = "intake.card_timer";
+/// INT-041: page auto-send runs from successful render, never an outbox status.
+pub const PAGE_CARD_TIMER_KIND: &str = "intake.page_card_timer";
 /// The event the card sender handles once a job's card is approved (INT-041, CARD-007).
 pub const CARDS_APPROVED_KIND: &str = "intake.cards_approved";
 /// INT-041's default wait before the cards go out as shown (a setting, D-460).
@@ -385,7 +387,7 @@ fn shown_choice(digest: &str, show: Timestamp) -> String {
 }
 
 /// The card digest of a `shown.<digest>.<show>` state, `None` for any other state.
-fn shown_digest(state: &str) -> Option<&str> {
+pub(crate) fn shown_digest(state: &str) -> Option<&str> {
     let rest = state.strip_prefix("shown.")?;
     rest.split_once('.').map(|(digest, _)| digest)
 }
@@ -402,7 +404,7 @@ async fn next_time(
 }
 
 /// Locks the request's homeowner and reads the job's card state ("" when none), with the homeowner.
-async fn state(
+pub(crate) async fn state(
     tx: &mut PgConnection,
     conversation: Uuid,
     job: Uuid,
@@ -497,4 +499,248 @@ async fn ask_edit(
         &body,
     )
     .await
+}
+
+/// INT-041: the exact page revision and successful render time; no outbox fields.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PageCardTimer {
+    /// Job whose card was rendered.
+    pub job: Uuid,
+    /// Request owning the job.
+    pub conversation: Uuid,
+    /// Digest of the exact rendered card.
+    pub card: String,
+    /// Durable show identity (the state row's time).
+    pub show: Timestamp,
+    /// End of the render-based wait.
+    pub due: Timestamp,
+}
+
+/// INT-041: acknowledge a freshly rendered current card under the verified page lock.
+/// Called only after the render succeeds, within the render transaction.
+/// # Errors
+/// Rejects a foreign or stale card, or a failed database operation.
+pub(crate) async fn mark_page_rendered(
+    tx: &mut PgConnection,
+    (session, conversation, job): (Uuid, Uuid, Uuid),
+    digest: &str,
+    at: Timestamp,
+) -> Result<(), IntakeError> {
+    crate::handlers::page_reply(
+        tx,
+        (conversation, session),
+        (CARD_SHOWN_TEMPLATE, String::new()),
+    )
+    .await?;
+    let (_, current) = state(tx, conversation, job).await?;
+    if current.starts_with("sent.") || shown_digest(&current) == Some(digest) {
+        return Ok(());
+    }
+    let release = models::release_state(tx, conversation).await?;
+    let cards = askhava_quotes::api::unsent_cards(tx, conversation)
+        .await
+        .map_err(|_| IntakeError::Quotes)?;
+    if release.waiting_safe
+        || release.emergency
+        || !release.consented
+        || !cards
+            .iter()
+            .any(|c| c.job == job && c.digest == digest && !c.facts.emergency)
+    {
+        return Err(IntakeError::UnknownRequest);
+    }
+    let show = next_time(tx, (conversation, job), at).await?;
+    models::insert_plain(
+        tx,
+        conversation,
+        (&question(job), &shown_choice(digest, show)),
+        show,
+    )
+    .await?;
+    let timer = PageCardTimer {
+        job,
+        conversation,
+        card: digest.to_owned(),
+        show,
+        due: at + AUTO_SEND_AFTER,
+    };
+    queue_page_timer(tx, &timer).await
+}
+
+/// INT-041: one timer per render identity, not per HTTP retry.
+async fn queue_page_timer(tx: &mut PgConnection, t: &PageCardTimer) -> Result<(), IntakeError> {
+    let show = t.show.as_microsecond();
+    let payload = json!({"job": t.job, "conversation": t.conversation,
+        "card": t.card, "show": show, "due": t.due.as_microsecond()});
+    let mut task = NewTask::new(PAGE_CARD_TIMER_KIND, payload, t.due);
+    task.dedupe_key = Some(format!("{PAGE_CARD_TIMER_KIND}.{}.{show}", t.job));
+    enqueue_task(tx, &task)
+        .await
+        .map(|_| ())
+        .map_err(|_| IntakeError::Database)
+}
+
+/// INT-041: approve only the exact still-waiting page show, no delivery-status poll.
+/// # Errors
+/// A database or audit error.
+pub async fn page_card_timer_step(
+    db: &mut PgConnection,
+    t: &PageCardTimer,
+    now: Timestamp,
+) -> Result<bool, IntakeError> {
+    if now < t.due {
+        return Ok(false);
+    }
+    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    if state(&mut tx, t.conversation, t.job).await?.1 != shown_choice(&t.card, t.show) {
+        return Ok(false);
+    }
+    if !models::lock_conversation(&mut tx, t.conversation).await? {
+        return Ok(false);
+    }
+    let release = models::release_state(&mut tx, t.conversation).await?;
+    if !release.consented || release.emergency || !card_allowed(&mut tx, t.conversation).await? {
+        return Ok(false);
+    }
+    let cards = askhava_quotes::api::unsent_cards(&mut tx, t.conversation)
+        .await
+        .map_err(|_| IntakeError::Quotes)?;
+    if !cards
+        .iter()
+        .any(|c| c.job == t.job && c.digest == t.card && !c.facts.emergency)
+    {
+        return Ok(false);
+    }
+    approve(
+        &mut tx,
+        (t.conversation, t.job),
+        (&t.card, (Actor::System, AUTO_SENT_ACTION)),
+        now,
+    )
+    .await?;
+    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    Ok(true)
+}
+
+fn parse_page_timer(p: &Value) -> Option<PageCardTimer> {
+    let id = |key: &str| p[key].as_str().and_then(|s| Uuid::parse_str(s).ok());
+    Some(PageCardTimer {
+        job: id("job")?,
+        conversation: id("conversation")?,
+        card: p["card"].as_str()?.to_owned(),
+        show: Timestamp::from_microsecond(p["show"].as_i64()?).ok()?,
+        due: Timestamp::from_microsecond(p["due"].as_i64()?).ok()?,
+    })
+}
+
+/// INT-041: worker entry on the injected clock.
+/// # Errors
+/// Invalid payload or failed approval.
+pub async fn run_page_card_timer_at(
+    pool: PgPool,
+    task: Claimed,
+    now: Timestamp,
+) -> Result<(), HandlerError> {
+    let timer = parse_page_timer(&task.payload).ok_or(HandlerError(BAD_PAYLOAD))?;
+    let mut db = pool.acquire().await.map_err(|_| HandlerError(FAILED))?;
+    page_card_timer_step(&mut db, &timer, now)
+        .await
+        .map(|_| ())
+        .map_err(|_| HandlerError(FAILED))
+}
+
+/// INT-041: page SEND/EDIT acts on the exact current shown revision, without a text queue.
+pub(crate) async fn answer_page_card(
+    tx: &mut PgConnection,
+    (session, conversation, job): (Uuid, Uuid, Uuid),
+    msg: &TextIn<'_>,
+    spanish_on: bool,
+) -> Result<Option<crate::handlers::PageReply>, IntakeError> {
+    let Some(reply) =
+        card_reply(msg.inbound.words).filter(|_| !msg.inbound.opt_out && !msg.inbound.help)
+    else {
+        return Ok(None);
+    };
+    let (homeowner, current) = state(tx, conversation, job).await?;
+    let Some(digest) = shown_digest(&current) else {
+        return Ok(None);
+    };
+    let release = models::release_state(tx, conversation).await?;
+    if release.waiting_safe
+        || release.emergency
+        || !release.consented
+        || !card_allowed(tx, conversation).await?
+    {
+        return Ok(None);
+    }
+    check_page_card(tx, (conversation, job), digest).await?;
+    crate::handlers::page_reply(
+        tx,
+        (conversation, session),
+        (CARD_EDIT_TEMPLATE, String::new()),
+    )
+    .await?;
+    if reply == CardReply::Send {
+        approve(
+            tx,
+            (conversation, job),
+            (digest, (Actor::Homeowner(homeowner), APPROVED_ACTION)),
+            msg.received_at,
+        )
+        .await?;
+        return Ok(None);
+    }
+    edit_page_card(tx, (session, conversation, job), msg, spanish_on).await
+}
+
+/// INT-041: reject an absent, changed or emergency card before interpreting SEND/EDIT.
+async fn check_page_card(
+    tx: &mut PgConnection,
+    (conversation, job): (Uuid, Uuid),
+    digest: &str,
+) -> Result<(), IntakeError> {
+    let cards = askhava_quotes::api::unsent_cards(tx, conversation)
+        .await
+        .map_err(|_| IntakeError::Quotes)?;
+    if !cards
+        .iter()
+        .any(|c| c.job == job && c.digest == digest && !c.facts.emergency)
+    {
+        return Err(IntakeError::UnknownRequest);
+    }
+    Ok(())
+}
+
+/// INT-041: record EDIT and render the next question on the same page.
+async fn edit_page_card(
+    tx: &mut PgConnection,
+    (session, conversation, job): (Uuid, Uuid, Uuid),
+    msg: &TextIn<'_>,
+    spanish_on: bool,
+) -> Result<Option<crate::handlers::PageReply>, IntakeError> {
+    let at = next_time(tx, (conversation, job), msg.received_at).await?;
+    models::insert_answer(
+        tx,
+        (conversation, msg.inbox_id),
+        (&question(job), "edit"),
+        at,
+    )
+    .await?;
+    let language = crate::service::request_language(tx, conversation).await?;
+    let number = job_number(tx, job)
+        .await
+        .map_err(|_| IntakeError::Job)?
+        .to_string();
+    let body = render(
+        CARD_EDIT_TEMPLATE,
+        language,
+        spanish_on,
+        &[("job", &number)],
+    )
+    .map_err(|_| IntakeError::Template)?
+    .body;
+    Ok(Some(
+        crate::handlers::page_reply(tx, (conversation, session), (CARD_EDIT_TEMPLATE, body))
+            .await?,
+    ))
 }

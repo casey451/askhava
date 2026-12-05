@@ -79,7 +79,7 @@ impl Shape {
 /// TXT-040: every homeowner update template after intake about her quotes, and its shape, then
 /// the other texts after intake held to the 20-word limit only (D-1293, D-1842); the
 /// who's-calling texts are `Capped`: TXT-027 fixes their words (T318, TD-TXT-29).
-pub const UPDATE_TEXTS: [(&str, Shape); 25] = [
+pub const UPDATE_TEXTS: [(&str, Shape); 27] = [
     ("first_quote", Shape::Fixed),
     ("quote_update", Shape::Update),
     ("text_pick_package", Shape::Update),
@@ -87,6 +87,8 @@ pub const UPDATE_TEXTS: [(&str, Shape); 25] = [
     ("quote_list", Shape::List),
     ("quote_list_end", Shape::List),
     ("request_out", Shape::Capped),
+    ("cards_out_web", Shape::Capped),
+    ("cards_out_web_page_email", Shape::Capped),
     ("request_out_held", Shape::Capped),
     ("request_out_today", Shape::Capped),
     ("request_out_slow", Shape::Capped),
