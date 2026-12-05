@@ -8,17 +8,32 @@
 //! kicker read from `markets.yaml`. Fake words only: no name, phone or address.
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
+use askhava_businesses::api::homeowner_texting_number;
 use askhava_core::api::MIGRATOR;
+use askhava_intake::api::rules::Settings as IntakeSettings;
+use askhava_intake::api::{
+    ChatError, ChatSettings, Checked, CodeStep, IntakeError, chat_contact, check_code,
+    check_code_replay, page_warned, send_code, start_chat,
+};
+use askhava_messaging::api::{Audience, Language, SendingNumber, switch_off, switch_on};
 use askhava_ops::api::STREAM_KIND;
-use askhava_server::{RouterParts, build_router};
-use askhava_site::api::WORDS_MAX_CHARS;
+use askhava_privacy::api::Vault;
+use askhava_server::{RouterParts, build_router, chat_codes::with_live_texting};
+use askhava_site::api::{SitePages, WORDS_MAX_CHARS};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
 use axum::http::{Request, header};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use secrecy::SecretString;
 use sqlx::PgPool;
+use sqlx::postgres::PgConnection;
+use sqlx::types::Uuid;
 use tower::ServiceExt;
 
 const HOST: &str = "askhava.test";
@@ -442,4 +457,324 @@ async fn t593_home_paths_are_no_store_and_hold_the_copy(pool: PgPool) {
     ] {
         assert!(!text.contains(gone), "{gone}");
     }
+}
+
+fn fake_texting(at: Timestamp) -> (Option<SendingNumber>, Option<Timestamp>) {
+    (
+        Some(SendingNumber::parse("+19285550100").expect("fake number")),
+        Some(at),
+    )
+}
+
+/// TD-CON-10, T593: a hero form issued before launch cannot carry words or create records live.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn t866_live_hero_post_and_message_write_nothing(pool: PgPool) {
+    let owner = Uuid::new_v4();
+    let now = Timestamp::now();
+    let mut db = pool.acquire().await.expect("connection");
+    switch_off(&mut db, Audience::Homeowner, (owner, now))
+        .await
+        .expect("off");
+    let (number, launch) = fake_texting(now);
+    let pages = SitePages::default().with_homeowner_texting(number.clone(), launch);
+    let keys = with_live_texting(None, (number, launch));
+    let parts = RouterParts::from((None, None, None, None))
+        .with_site_pages(pages)
+        .with_chat_codes(keys);
+    let app = build_router(pool.clone(), Router::new(), parts);
+    let (cookie, token, _) = opened(&app, "/").await;
+    switch_on(&mut db, Audience::Homeowner, (owner, Timestamp::now()))
+        .await
+        .expect("on");
+    drop(db);
+    let before = counts(&pool).await;
+    let carry = hero(Some(&token), MARKER);
+    let chat = format!(
+        "csrf={token}&chat=0123456789abcdef0123456789abcdef&message={}&step=message&words=parar",
+        Uuid::new_v4()
+    );
+    for form in [carry, chat] {
+        let reply = send(&app, ("POST", "/request"), (&cookie, "same-origin"), &form).await;
+        assert_eq!(reply.status, 200);
+        assert!(reply.no_store);
+        for stale in [
+            MARKER,
+            "name=\"number\"",
+            "name=\"code\"",
+            "name=\"said\"",
+            "id=\"chat-words\"",
+        ] {
+            assert!(!reply.text.contains(stale));
+        }
+    }
+    assert_eq!(
+        counts(&pool).await,
+        before,
+        "no request, consent, suppression, vault or outbox row"
+    );
+}
+
+/// Verify fake: its check commits the switch on a separate connection before answering.
+struct FlipCode {
+    pool: PgPool,
+    owner: Uuid,
+    launch: Timestamp,
+    checks: AtomicUsize,
+    sends: AtomicUsize,
+    flip: bool,
+}
+
+impl CodeStep for FlipCode {
+    async fn live_number(&self, db: &mut PgConnection) -> Result<Option<String>, ChatError> {
+        homeowner_texting_number(db, fake_texting(self.launch), Timestamp::now())
+            .await
+            .map_err(|_| IntakeError::Database.into())
+    }
+    async fn send(&self, _: &SecretString, _: &str) -> Result<(), ChatError> {
+        self.sends.fetch_add(1, Ordering::SeqCst);
+        Ok(())
+    }
+    async fn check(&self, _: &SecretString, _: &str) -> Result<bool, ChatError> {
+        self.checks.fetch_add(1, Ordering::SeqCst);
+        if self.flip {
+            let mut db = self
+                .pool
+                .acquire()
+                .await
+                .map_err(|_| IntakeError::Database)?;
+            switch_on(&mut db, Audience::Homeowner, (self.owner, Timestamp::now()))
+                .await
+                .map_err(|_| IntakeError::Database)?;
+        }
+        Ok(true)
+    }
+}
+
+fn fake_vault() -> Vault {
+    let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
+    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    Vault::new(&key(0x36), &key(0x63), &url).expect("fake vault")
+}
+
+/// D-5989: a successful Verify answer is not authorization to open after the switch flips.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn t866_switch_during_verify_refuses_open_and_future_vendor_calls(pool: PgPool) {
+    let now = Timestamp::now();
+    let code = FlipCode {
+        pool: pool.clone(),
+        owner: Uuid::new_v4(),
+        launch: now,
+        checks: AtomicUsize::new(0),
+        sends: AtomicUsize::new(0),
+        flip: true,
+    };
+    let mut db = pool.acquire().await.expect("connection");
+    switch_off(&mut db, Audience::Homeowner, (code.owner, now))
+        .await
+        .expect("off");
+    let key = SecretString::from("0123456789abcdef0123456789abcdef".to_owned());
+    let number = SecretString::from("+19285550101".to_owned());
+    let secret = SecretString::from("test-only-id-secret-not-a-real-key".to_owned());
+    let vault = fake_vault();
+    start_chat(&mut db, &key, None, now).await.expect("session");
+    assert_eq!(
+        send_code(&mut db, (&vault, &code), &key, &number, now).await,
+        Ok(true)
+    );
+    let before = counts(&pool).await;
+    let settings = ChatSettings {
+        language: Language::En,
+        settings: IntakeSettings::default(),
+        ip: None,
+    };
+    let parts = (&secret, &vault, &code);
+    let at = (settings, now);
+    let result = check_code_replay(&mut db, parts, &key, (&number, "123456", None), at).await;
+    assert!(matches!(result, Err(ChatError::TextingLive)));
+    assert_eq!(
+        check_code(&mut db, parts, &key, (&number, "123456"), at).await,
+        Err(ChatError::TextingLive)
+    );
+    assert_eq!(
+        send_code(&mut db, (&vault, &code), &key, &number, now).await,
+        Err(ChatError::TextingLive)
+    );
+    assert_eq!(code.checks.load(Ordering::SeqCst), 1);
+    assert_eq!(code.sends.load(Ordering::SeqCst), 1);
+    assert_eq!(chat_contact(&mut db, &key).await.expect("contact"), None);
+    let after = counts(&pool).await;
+    let without_switch = |rows: Vec<(String, i64)>| {
+        rows.into_iter()
+            .filter(|(name, _)| name != "messaging.mode_state")
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(without_switch(before), without_switch(after));
+}
+
+/// A verified chat session whose homeowner texting went live after the code: the router, the
+/// pre-session cookie, its token, the chat key and the verified request.
+struct LiveVerified {
+    app: Router,
+    cookie: String,
+    token: String,
+    chat: &'static str,
+    request: Uuid,
+}
+
+async fn verified_then_live(pool: &PgPool) -> LiveVerified {
+    let now = Timestamp::now();
+    let code = FlipCode {
+        pool: pool.clone(),
+        owner: Uuid::new_v4(),
+        launch: now,
+        checks: AtomicUsize::new(0),
+        sends: AtomicUsize::new(0),
+        flip: false,
+    };
+    let mut db = pool.acquire().await.expect("connection");
+    switch_off(&mut db, Audience::Homeowner, (code.owner, now))
+        .await
+        .expect("off");
+    let parts = RouterParts::from((None, None, None, None))
+        .with_chat_codes(with_live_texting(None, fake_texting(now)));
+    let app = build_router(pool.clone(), Router::new(), parts);
+    let (cookie, token, _) = opened(&app, "/request").await;
+    let chat = "0123456789abcdef0123456789abcdef";
+    let key = SecretString::from(chat.to_owned());
+    let number = SecretString::from("+19285550101".to_owned());
+    let secret = SecretString::from("test-only-id-secret-not-a-real-key".to_owned());
+    let vault = fake_vault();
+    start_chat(&mut db, &key, None, now).await.expect("session");
+    assert_eq!(
+        send_code(&mut db, (&vault, &code), &key, &number, now).await,
+        Ok(true)
+    );
+    let settings = ChatSettings {
+        language: Language::En,
+        settings: IntakeSettings::default(),
+        ip: None,
+    };
+    let parts = (&secret, &vault, &code);
+    let checked = check_code(&mut db, parts, &key, (&number, "123456"), (settings, now)).await;
+    let Ok(Checked::Verified(request, _)) = checked else {
+        panic!("verified: {checked:?}");
+    };
+    switch_on(&mut db, Audience::Homeowner, (code.owner, Timestamp::now()))
+        .await
+        .expect("on");
+    LiveVerified {
+        app,
+        cookie,
+        token,
+        chat,
+        request,
+    }
+}
+
+impl LiveVerified {
+    async fn say(&self, words: &str) -> Reply {
+        let form = format!(
+            "csrf={}&chat={}&message={}&step=message&words={words}",
+            self.token,
+            self.chat,
+            Uuid::new_v4()
+        );
+        let page = send(
+            &self.app,
+            ("POST", "/request"),
+            (&self.cookie, "same-origin"),
+            &form,
+        )
+        .await;
+        assert_eq!(page.status, 200);
+        assert!(!page.text.contains("name=\"number\"") && !page.text.contains("name=\"code\""));
+        page
+    }
+}
+
+fn count(rows: &[(String, i64)], table: &str) -> i64 {
+    rows.iter().find(|(n, _)| n == table).expect("table").1
+}
+
+/// TD-CON-36: the switched verified page can list only its bound contact, without another text.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn t866_verified_stop_remains_reachable(pool: PgPool) {
+    let live = verified_then_live(&pool).await;
+    let before = counts(&pool).await;
+    let page = live.say("STOP").await;
+    assert!(page.text.contains("unsubscribed") && page.text.contains("Stop texts"));
+    let after = counts(&pool).await;
+    assert!(count(&after, "messaging.suppression") > count(&before, "messaging.suppression"));
+    for table in ["messaging.outbox", "intake.conversation"] {
+        assert_eq!(count(&before, table), count(&after, table));
+    }
+}
+
+/// The rows of `table` (schema, name) whose `column` is the request `id` and that meet `filter`,
+/// a fixed condition, each count run by `query_to_xml` like [`tasks`].
+async fn rows_for(pool: &PgPool, table: (&str, &str), column: &str, id: Uuid, filter: &str) -> i64 {
+    sqlx::query_scalar!(
+        r#"SELECT (xpath('/row/n/text()', query_to_xml(
+               format('SELECT count(*) AS n FROM %I.%I WHERE %I = %L::uuid AND %s',
+                      $1::text, $2::text, $3::text, $4::uuid::text, $5::text),
+               false, true, '')))[1]::text::bigint AS "n!""#,
+        table.0,
+        table.1,
+        column,
+        id,
+        filter
+    )
+    .fetch_one(pool)
+    .await
+    .expect("count")
+}
+
+/// The closed, under-18-audit and answer counts for the request `id` (INT-038).
+async fn under_13_counts(pool: &PgPool, id: Uuid) -> (i64, i64, i64) {
+    let closed = ("intake", "conversation");
+    let audit = ("ops", "audit_log");
+    let answers = ("intake", "intake_answer");
+    (
+        rows_for(pool, closed, "id", id, "closed_at IS NOT NULL").await,
+        rows_for(
+            pool,
+            audit,
+            "subject_id",
+            id,
+            "action = 'intake.under_18_closed'",
+        )
+        .await,
+        rows_for(pool, answers, "conversation_id", id, "true").await,
+    )
+}
+
+/// INT-038, TD-CON-10 (D-5989 #13): a verified session that states an age under 13 after texting
+/// went live gets the age reply and its request is closed, audited and its answers purged; no text.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn t866_live_verified_under_13_closes_and_purges(pool: PgPool) {
+    let live = verified_then_live(&pool).await;
+    let outbox = count(&counts(&pool).await, "messaging.outbox");
+    let page = live.say("I+am+12+years+old").await;
+    assert!(page.text.contains("18"), "the INT-038 reply is shown");
+    let (closed, audit, answers) = under_13_counts(&pool, live.request).await;
+    assert_eq!(
+        (closed, audit, answers),
+        (1, 1, 0),
+        "closed, audited and purged"
+    );
+    assert_eq!(count(&counts(&pool).await, "messaging.outbox"), outbox);
+}
+
+/// INT-004, TD-CON-10 (D-5989 #13): a verified session's 911-list message after texting went
+/// live shows the INT-004 words and places the page-warned SAFE hold; no text is queued.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn t866_live_verified_911_places_the_hold(pool: PgPool) {
+    let live = verified_then_live(&pool).await;
+    let mut db = pool.acquire().await.expect("connection");
+    assert!(!page_warned(&mut db, live.request).await.expect("warned"));
+    let outbox = count(&counts(&pool).await, "messaging.outbox");
+    let page = live.say("I+smell+gas+in+the+kitchen").await;
+    assert!(page.text.contains("911"), "the INT-004 words are shown");
+    assert!(page_warned(&mut db, live.request).await.expect("warned"));
+    assert_eq!(count(&counts(&pool).await, "messaging.outbox"), outbox);
 }
