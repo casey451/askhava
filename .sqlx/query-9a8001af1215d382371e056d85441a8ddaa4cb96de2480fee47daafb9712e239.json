@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count, held_until, mail_on_file FROM intake.page_notice WHERE job = $1 AND kind = 'cards_out_web' AND shown_at IS NULL FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "intake.page_notice",
+            "name": "count"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "held_until",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "intake.page_notice",
+            "name": "held_until"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "mail_on_file",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "intake.page_notice",
+            "name": "mail_on_file"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "9a8001af1215d382371e056d85441a8ddaa4cb96de2480fee47daafb9712e239"
+}

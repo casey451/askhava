@@ -45,8 +45,9 @@ pub const UPDATE_TEMPLATES: [&str; 3] = ["first_quote", "quote_update", "all_quo
 /// TXT-018, TXT-027, D-5533: the update texts that stay text whatever she chose: direct replies
 /// to her own texts, the who's-calling texts, texts that ask for a text answer and the
 /// request-out texts, whose words promise a text (TXT-032), and the closed-job texts, which name
-/// no quote page and so no way to stop update emails (SEC-028, CON-035, D-5562).
-pub const TEXT_ONLY_UPDATES: [&str; 22] = [
+/// no quote page and so no way to stop update emails (SEC-028, CON-035, D-5562), and the
+/// web-only cards-out replies shown on the chat page (TXT-034, D-6637; T876 sends its own email).
+pub const TEXT_ONLY_UPDATES: [&str; 24] = [
     "quote_list",
     "quote_list_end",
     "text_pick_package",
@@ -69,6 +70,8 @@ pub const TEXT_ONLY_UPDATES: [&str; 22] = [
     "closed_no_pick",
     "closed_no_quote_left",
     "unreachable_closed",
+    "cards_out_web",
+    "cards_out_web_page_email",
 ];
 
 /// The template prefix of an update email: `update.<text template>` (TXT-018).
