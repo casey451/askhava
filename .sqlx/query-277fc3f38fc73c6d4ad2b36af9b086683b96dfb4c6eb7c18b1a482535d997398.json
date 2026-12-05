@@ -1,0 +1,43 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.choice AS \"job!\", split_part(a.question_id, '.', 2) AS \"trade!\",\n           GREATEST(a.answered_at, COALESCE((SELECT max(h.answered_at)\n             FROM intake.intake_answer h WHERE h.conversation_id = a.conversation_id\n             AND h.question_id = 'heard' AND h.inbox_id <> $2), a.answered_at)) AS \"last!\"\n           FROM intake.intake_answer a WHERE a.conversation_id = $1\n             AND a.question_id LIKE 'job.%' AND a.choice IS NOT NULL\n           ORDER BY a.answered_at DESC, a.id DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "job!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "intake.intake_answer",
+            "name": "choice"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "trade!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "last!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "277fc3f38fc73c6d4ad2b36af9b086683b96dfb4c6eb7c18b1a482535d997398"
+}
