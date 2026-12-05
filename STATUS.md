@@ -1,21 +1,21 @@
 # Ask Hava build status
 
-Updated 2026-12-05T11:21:52Z by runner acf8a97c4b10 (actions).
+Updated 2026-12-05T11:22:39Z by runner 1d0238bf7ae9 (actions).
 
 **Building: T866 in progress since 09:24Z; 791 of 930 done; week 12% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 791 of 930 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T866 claimed 09:24Z, lease until 14:00Z
+- **Lane:** lane 1: T866 claimed 09:24Z, lease until 14:22Z
 - **Week:** 12% used, 168.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:21Z, 0 min before this update
+- **Last run:** 11:22Z, 0 min before this update
 - **Keeper:** last ran 11:17Z, next wake 14:03Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T736 (since 2026-12-05T11:14:06Z, no attempt used; a plan change fixes it): T736: dependency T719 is DONE but its owned file app/intake/src/request_wait.rs is not on main; T736: dependency T719 is DONE but its owned file tests/integration/tests/request_no_reply.rs is not on main
 - PLAN GAP T892 (since 2026-12-05T11:14:06Z, no attempt used; a plan change fixes it): T892: dependency T719 is DONE but its owned file app/intake/src/request_wait.rs is not on main; T892: dependency T719 is DONE but its owned file tests/integration/tests/request_no_reply.rs is not on main
-- Strict plan check red: 19 problem(s) on tasks still to run (+403 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 23 problem(s) on tasks still to run (+401 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -92,7 +92,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T866 (lease until 2026-12-05T14:00:21Z)
+- T866 (lease until 2026-12-05T14:22:38Z)
 
 ## Last usage reading
 - {"task": "T719", "at": "2026-12-05T10:19:15Z", "output_tokens": 51054, "cache_read_input_tokens": 7480530, "input_tokens": 245, "cache_creation_input_tokens": 248585}
