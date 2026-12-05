@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-05T22:18:25Z by runner 3f7233e3ea7f (actions).
+Updated 2026-12-05T22:31:10Z by runner 886cb9c183f2 (actions).
 
-**Idle since 22:13Z; 796 of 933 done; week 16% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T876 in progress since 22:30Z; 796 of 933 done; week 16% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 796 of 933 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 22:13Z (no task in progress)
-- **Week:** 16% used, 161.5M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:12Z, 6 min before this update
+- **Lane:** lane 2: T876 claimed 22:30Z, lease until 01:30Z
+- **Week:** 16% used, 162.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 22:19Z, 12 min before this update
 - **Keeper:** last ran 22:11Z, next wake 22:31Z
 
 ## Needs attention
@@ -74,7 +74,7 @@ The fixed VALUES list at template_registry.rs:10 lacks job_type, town and fee, w
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-05T20:47:56Z (week)): week: 32.5M used, 161.5M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-20T19:18:43Z.
+- Pacing (session_reading 2026-12-05T22:10:54Z (week)): week: 32.0M used, 162.0M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-20T19:01:33Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -90,6 +90,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
+- lane 2: T876 (lease until 2026-12-06T01:30:55Z)
 
 ## Last usage reading
 - {"task": "T545", "at": "2026-12-05T22:08:52Z", "input_tokens": 228, "cache_creation_input_tokens": 182328, "output_tokens": 52179, "cache_read_input_tokens": 14224913}
