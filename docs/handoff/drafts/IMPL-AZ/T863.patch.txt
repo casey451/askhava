@@ -1,0 +1,2178 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index ca51044a2..701594ee5 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -696,6 +696,7 @@ dependencies = [
+  "askhava-payments",
+  "askhava-privacy",
+  "askhava-quotes",
++ "hmac 0.13.0",
+  "jiff",
+  "jiff-sqlx",
+  "proptest",
+@@ -705,6 +706,7 @@ dependencies = [
+  "sqlx",
+  "thiserror 2.0.21",
+  "tokio",
++ "uuid",
+ ]
+ 
+ [[package]]
+diff --git a/app/intake/NOTES.md b/app/intake/NOTES.md
+index c54a32dc2..e2d9e6085 100644
+--- a/app/intake/NOTES.md
++++ b/app/intake/NOTES.md
+@@ -579,5 +579,3 @@
+ - [INT-050 TXT-018 CON-025] (task 878) `web_update_choice::Choice` settles 11a from `web_dispatch.rs` (`raw_address_turn` asks, `answer_page_steps` answers, `dispatch_steps` closes on opt-out); addresses only via `store_web_update_address`; `web_dispatch_rendered_with_number` passes T725's number for `web_updates_text_how`.
+ - [INT-010 INT-022 INT-043] (task 736) `order_dispatch::follow_up`: once every job of the request is past its card (or final) and no step waits, `rules::follow_up_joins` decides on the request's newest non-final job (D-6663; none open: opens one), `last` = later of its opening and the latest other `heard` row (D-5670), this text's keyword trade and the job's kept words. Join keeps the words; else `open_job` (property none) + coverage.
+ - [INT-010] (tests) `tests/integration/tests/intake_follow_up_joins.rs` (task 736, TD-INT-58): 1:59:59 other trade joins, 2:00:00 5/10 joins, 49/100 opens, other trade after window opens, waiting ZIP/details questions keep answers, previous heard restarts the window and is never joined to a final job (D-6663); message-to-job association pinned in `quotes.job_description`.
+-- [INT-032 INT-017] (task 760) `order_dispatch::finish_trade_check`: after the first job's line and `tell_also` (kept, D-4441), `tell_remaining` tells every other linked job of the request with no `trade_check.<job>` marker and not final its own coverage line once, in the ZIP turn; nothing after a close or a JOB_UNSURE/TWO_JOBS/SPLIT reply. Linked lines go through `routing::tell_linked_coverage` (job ID in outbox subject).
+-- [INT-032 INT-017] (tests) `tests/integration/tests/intake_also_coverage.rs` (task 760): ALSO job told once on the ZIP turn; a third linked job outside `tell_also` gets its own line, distinct outbox subjects, exact retry queues none; a checked job gets nothing more; first job's `TradeNotOpen` close gives one refusal and every job final (D-6464).
+diff --git a/app/intake/src/order_dispatch.rs b/app/intake/src/order_dispatch.rs
+index 5cd838c40..e3797b32d 100644
+--- a/app/intake/src/order_dispatch.rs
++++ b/app/intake/src/order_dispatch.rs
+@@ -126,8 +126,7 @@ use crate::refusal_inputs::move_states;
+ use crate::replies::quote_link;
+ use crate::routing::{
+     NOT_COVERED_KIND, Outcome, Request, Routing, SPLIT_TEMPLATE, apply, apply_for_page,
+-    is_split_reply, route, tell_coverage, tell_coverage_for_page, tell_linked_coverage,
+-    trade_is_open,
++    is_split_reply, route, tell_coverage, tell_coverage_for_page, trade_is_open,
+ };
+ use crate::routing_confidence::after_fit;
+ use crate::rules::{
+@@ -320,7 +319,6 @@ trait Seam {
+         tx: &mut PgConnection,
+         t: (&Request<'_>, Coverage, Uuid),
+         r: &Routing<'_>,
+-        linked: bool,
+     ) -> Result<Option<Self::Out>, IntakeError>;
+     async fn apply(
+         &self,
+@@ -369,13 +367,8 @@ impl Seam for TextSink<'_> {
+         tx: &mut PgConnection,
+         t: (&Request<'_>, Coverage, Uuid),
+         r: &Routing<'_>,
+-        linked: bool,
+     ) -> Result<Option<Queued>, IntakeError> {
+-        if linked {
+-            tell_linked_coverage(tx, self.0, t, r).await
+-        } else {
+-            tell_coverage(tx, self.0, t, r).await
+-        }
++        tell_coverage(tx, self.0, t, r).await
+     }
+     async fn apply(
+         &self,
+@@ -435,7 +428,6 @@ impl Seam for PageSink {
+         tx: &mut PgConnection,
+         t: (&Request<'_>, Coverage, Uuid),
+         r: &Routing<'_>,
+-        _linked: bool,
+     ) -> Result<Option<PageReply>, IntakeError> {
+         tell_coverage_for_page(tx, self.0, t, r).await
+     }
+@@ -1684,60 +1676,17 @@ async fn trade_check<S: Seam>(
+             Fit::Go(pairs) => pairs,
+         }
+     };
+-    finish_trade_check(
+-        tx,
+-        sink,
+-        request,
+-        (place, reached),
+-        (trade, job, words, pairs),
+-        settings,
+-    )
+-    .await
+-}
+-
+-/// Preserve first-job coverage and the SPLIT offer before checking linked jobs.
+-async fn finish_trade_check<S: Seam>(
+-    tx: &mut PgConnection,
+-    sink: &S,
+-    request: (&TextIn<'_>, Uuid),
+-    (place, reached): (&Place, (&str, Option<&str>)),
+-    (trade, job, words, pairs): (String, Uuid, String, Vec<Pair>),
+-    settings: Settings,
+-) -> Result<Vec<S::Out>, IntakeError> {
+-    let (msg, conversation) = request;
+     let told = (trade.as_str(), job, (words.as_str(), &pairs[..]));
+     let mut texts = tell(tx, sink, request, told, (reached, settings, true)).await?;
+     let other = place.trades.iter().find(|t| **t != trade);
+     if let Some(other) = other.filter(|_| texts.iter().any(|q| q.template() == SPLIT_TEMPLATE)) {
+-        models::insert_plain(tx, conversation, (SPLIT_OFFER, other), msg.received_at).await?;
+-    }
+-    if coverage_paused(&texts)
+-        || !models::conversation_state(tx, conversation)
+-            .await?
+-            .is_some_and(|(_, open)| open)
+-    {
+-        return Ok(texts);
++        models::insert_plain(tx, conversation, (SPLIT_OFFER, other), at).await?;
+     }
+     let also = (job, words.as_str());
+-    let (next, checked) = tell_also(tx, sink, request, (place, also), (reached, settings)).await?;
+-    let paused = coverage_paused(&next);
+-    texts.extend(next);
+-    if !paused {
+-        texts.extend(tell_remaining(tx, sink, request, (job, checked), (reached, settings)).await?);
+-    }
++    texts.extend(tell_also(tx, sink, request, (place, also), (reached, settings)).await?);
+     Ok(texts)
+ }
+ 
+-/// D-6550: a clarification or job offer takes precedence over further coverage.
+-fn coverage_paused<T: Templated>(texts: &[T]) -> bool {
+-    texts.iter().any(|q| {
+-        matches!(
+-            q.template(),
+-            JOB_UNSURE | TWO_JOBS_TEMPLATE | SPLIT_TEMPLATE
+-        )
+-    })
+-}
+-
+ /// INT-032, INT-017, D-4441: after the first job's coverage line, the coverage line of the second
+ /// job an ALSO opened before step 5 (the request's other job), through `routing::tell_coverage`;
+ /// nothing when step 5 told nothing (no `trade_check` marker) or no ALSO job is open.
+@@ -1747,9 +1696,9 @@ async fn tell_also<S: Seam>(
+     request: (&TextIn<'_>, Uuid),
+     (place, (first, words)): (&Place, (Uuid, &str)),
+     (reached, settings): ((&str, Option<&str>), Settings),
+-) -> Result<(Vec<S::Out>, Option<Uuid>), IntakeError> {
++) -> Result<Vec<S::Out>, IntakeError> {
+     let Some(second) = place.trades.get(1).filter(|t| place.job_trades.contains(t)) else {
+-        return Ok((Vec::new(), None));
++        return Ok(Vec::new());
+     };
+     let conversation = request.1;
+     if models::latest_answer(tx, conversation, TRADE_CHECK)
+@@ -1760,107 +1709,15 @@ async fn tell_also<S: Seam>(
+             .is_some()
+         || waits(tx, conversation, second).await?
+     {
+-        return Ok((Vec::new(), None));
+-    }
+-    for job in models::request_jobs(tx, conversation).await? {
+-        if job == first || !needs_coverage(tx, conversation, job).await? {
+-            continue;
+-        }
+-        let link = crate::picture_text::job_trade(tx, (conversation, job)).await?;
+-        if link.is_some_and(|trade| trade == *second) {
+-            let kept = kept_words(tx, job).await?;
+-            let words = if kept.is_empty() { words } else { &kept };
+-            let pairs = rebuilt(second, &stored_pairs(tx, conversation, second).await?).job_types;
+-            let told = (second.as_str(), job, (words, &pairs[..]));
+-            let texts = tell(tx, sink, request, told, (reached, settings, false)).await?;
+-            return Ok((texts, Some(job)));
+-        }
+-    }
+-    Ok((Vec::new(), None))
+-}
+-
+-/// INT-017, INT-032: a distinct durable coverage marker for a linked job.
+-fn coverage_marker(job: Uuid) -> String {
+-    format!("trade_check.{}", job.simple())
+-}
+-
+-/// INT-017: final jobs or jobs already told coverage must not receive another line.
+-async fn needs_coverage(
+-    tx: &mut PgConnection,
+-    conversation: Uuid,
+-    job: Uuid,
+-) -> Result<bool, IntakeError> {
+-    if models::latest_answer(tx, conversation, &coverage_marker(job))
+-        .await?
+-        .is_some()
+-    {
+-        return Ok(false);
+-    }
+-    Ok(!current(tx, job)
+-        .await
+-        .map_err(|_| IntakeError::Job)?
+-        .status
+-        .is_final())
+-}
+-
+-/// INT-017, INT-032: after the existing ALSO line, check any other pre-ZIP job once.
+-async fn tell_remaining<S: Seam>(
+-    tx: &mut PgConnection,
+-    sink: &S,
+-    request: (&TextIn<'_>, Uuid),
+-    (first, checked): (Uuid, Option<Uuid>),
+-    (reached, settings): ((&str, Option<&str>), Settings),
+-) -> Result<Vec<S::Out>, IntakeError> {
+-    let conversation = request.1;
+-    let mut texts = Vec::new();
+-    for job in models::request_jobs(tx, conversation).await? {
+-        if !models::conversation_state(tx, conversation)
+-            .await?
+-            .is_some_and(|(_, open)| open)
+-        {
+-            break;
+-        }
+-        if job == first || Some(job) == checked || !needs_coverage(tx, conversation, job).await? {
+-            continue;
+-        }
+-        let Some(trade) = crate::picture_text::job_trade(tx, (conversation, job)).await? else {
+-            continue;
+-        };
+-        if waits(tx, conversation, &trade).await? {
+-            continue;
+-        }
+-        let words = kept_words(tx, job).await?;
+-        let pairs = linked_pairs(tx, conversation, &trade, &words).await?;
+-        let told = (trade.as_str(), job, (words.as_str(), &pairs[..]));
+-        let next = tell(tx, sink, request, told, (reached, settings, false)).await?;
+-        let paused = coverage_paused(&next);
+-        texts.extend(next);
+-        if paused {
+-            break;
+-        }
++        return Ok(Vec::new());
+     }
+-    Ok(texts)
+-}
+-
+-/// CARD-001, LIC-043: use the linked job's own description and its own trade's stored
+-/// candidates, not a different job's description or candidate labels.
+-async fn linked_pairs(
+-    tx: &mut PgConnection,
+-    conversation: Uuid,
+-    trade: &str,
+-    words: &str,
+-) -> Result<Vec<Pair>, IntakeError> {
+-    let reading = keyword_reading(words);
+-    let read = Reading {
+-        trade,
+-        job_type: None,
++    let jobs = models::request_jobs(tx, conversation).await?;
++    let Some(job) = jobs.into_iter().find(|j| *j != first) else {
++        return Ok(Vec::new());
+     };
+-    if !words.is_empty() {
+-        return Ok(candidates(trade, [read, read], &reading).job_types);
+-    }
+-    let pairs = stored_pairs(tx, conversation, trade).await?;
+-    let own: Vec<_> = pairs.into_iter().filter(|(t, _)| t == trade).collect();
+-    Ok(rebuilt(trade, &own).job_types)
++    let pairs = rebuilt(second, &stored_pairs(tx, conversation, second).await?).job_types;
++    let told = (second.as_str(), job, (words, &pairs[..]));
++    tell(tx, sink, request, told, (reached, settings, false)).await
+ }
+ 
+ /// INT-032, D-1020, D-4441: SPLIT or ALSO before the step's answer, as the module comment says;
+@@ -2590,13 +2447,10 @@ async fn tell_routed<S: Seam>(
+         models::insert_plain(tx, conversation, (TRADE_CHECK, "told"), at).await?;
+     }
+     let split = matches!(coverage, Coverage::Split);
+-    let told = sink
+-        .coverage(tx, (req, coverage, job), routing, !first)
+-        .await?;
++    let told = sink.coverage(tx, (req, coverage, job), routing).await?;
+     if told.is_some() && !split {
+         let marker = format!("coverage_done.{trade}");
+         models::insert_plain(tx, conversation, (&marker, "told"), at).await?;
+-        models::insert_plain(tx, conversation, (&coverage_marker(job), "told"), at).await?;
+     }
+     Ok(told.into_iter().collect())
+ }
+diff --git a/app/intake/src/routing.rs b/app/intake/src/routing.rs
+index b2cd6f0c0..d3d0480a5 100644
+--- a/app/intake/src/routing.rs
++++ b/app/intake/src/routing.rs
+@@ -412,18 +412,6 @@ pub async fn tell_coverage(
+     tell_coverage_with(db, &ToOutbox(secret), (req, coverage, job), routing).await
+ }
+ 
+-/// INT-017, INT-032, TXT-011: coverage for a named secondary job. Keep the existing
+-/// request and inbox subjects and add the job ID before the usual consent/outbox sink.
+-pub(crate) async fn tell_linked_coverage(
+-    db: &mut PgConnection,
+-    secret: &SecretString,
+-    (req, coverage, job): (&Request<'_>, Coverage, Uuid),
+-    routing: &Routing<'_>,
+-) -> Result<Option<Queued>, IntakeError> {
+-    let sink = LinkedOutbox { secret, job };
+-    tell_coverage_with(db, &sink, (req, coverage, job), routing).await
+-}
+-
+ /// [`tell_coverage`] for a web chat request (TXT-034, CON-005, D-5848): the count line, SPLIT
+ /// offer or Not covered reply is returned for the page of chat session `session`, nothing is
+ /// queued.
+@@ -713,29 +701,6 @@ impl Sink for ToOutbox<'_> {
+     }
+ }
+ 
+-/// TXT-011: only the explicitly linked coverage path uses a job-specific subject.
+-struct LinkedOutbox<'a> {
+-    secret: &'a SecretString,
+-    job: Uuid,
+-}
+-
+-impl Sink for LinkedOutbox<'_> {
+-    type Out = Queued;
+-
+-    async fn deliver(
+-        &self,
+-        db: &mut PgConnection,
+-        ids: (Uuid, Uuid),
+-        (template, subject, body): (&'static str, &[Uuid], String),
+-    ) -> Result<Queued, IntakeError> {
+-        let mut linked = subject.to_vec();
+-        linked.push(self.job);
+-        ToOutbox(self.secret)
+-            .deliver(db, ids, (template, &linked, body))
+-            .await
+-    }
+-}
+-
+ /// The page path: the reply is returned for the web chat session `.0`, never queued (TXT-034).
+ pub(crate) struct ToPage(pub(crate) Uuid);
+ 
+diff --git a/app/picks/CLAUDE.md b/app/picks/CLAUDE.md
+index b8d48be32..90ffcafd8 100644
+--- a/app/picks/CLAUDE.md
++++ b/app/picks/CLAUDE.md
+@@ -4,6 +4,7 @@
+ The layer-6 crate that takes the homeowner's pick and carries it to the business's Confirm, the charge and the release (`docs/architecture.md` section 3).
+ 
+ ## Never break
++- PICK-029, D-6325: the stored attempt channel and keyed destination must match before a try or Verify check; replacement requires a fresh email send: `tests/integration/tests/pick_code_by_email.rs::td_pick_13_replaced_address_does_not_retarget_check`.
+ - Refused at exactly 10:00, cooldown after the fifth wrong try, paste reads: `src/tests/pick_code_rules.rs`, `tests/security/tests/pick_code.rs::td_pick_06_*`.
+ - Voice only on the tap and never at night from another session; every cap holds; one alert a day; no number stored: `pick_code.rs::pick_055_*`.
+ - No pick before the Terms line; one acceptance per text pick: `tests/integration/tests/text_pick.rs::td_pick_40_*`.
+diff --git a/app/picks/Cargo.toml b/app/picks/Cargo.toml
+index 68b3a9e64..32c02b347 100644
+--- a/app/picks/Cargo.toml
++++ b/app/picks/Cargo.toml
+@@ -18,6 +18,7 @@ askhava-ops = { workspace = true }
+ askhava-payments = { workspace = true }
+ askhava-privacy = { workspace = true }
+ askhava-quotes = { workspace = true }
++hmac = { workspace = true }
+ jiff = { workspace = true }
+ jiff-sqlx = { workspace = true, features = ["postgres"] }
+ secrecy = { workspace = true }
+@@ -26,6 +27,7 @@ sha2 = { workspace = true }
+ sqlx = { workspace = true }
+ thiserror = { workspace = true }
+ tokio = { workspace = true }
++uuid = { workspace = true, features = ["v4"] }
+ 
+ [dev-dependencies]
+ proptest = { workspace = true }
+diff --git a/app/picks/src/api.rs b/app/picks/src/api.rs
+index 6bf7a1f54..71f0a9d7f 100644
+--- a/app/picks/src/api.rs
++++ b/app/picks/src/api.rs
+@@ -125,7 +125,7 @@ pub use crate::digest_counts::{NoShow, no_shows};
+ pub use crate::dispute_steps::run_dispute_opened;
+ pub use crate::email_code::{
+     CodeRoute, ConversationEmail, EmailFrom, OptedOutYes, Texting, check_email_code, code_route,
+-    opted_out_yes, send_email_code,
++    opted_out_yes, send_email_code, send_page_email_code,
+ };
+ pub use crate::emergency_emails::{EmergencyPick, emergency_pick_plan, emergency_pick_subject};
+ pub use crate::final_status_end::end_for_final;
+@@ -174,8 +174,8 @@ pub use crate::service::{
+     CONFIRMED_TEMPLATE, CodeCheck, CodeSent, CodeTo, DONE_TEMPLATE, NO_QUOTE_TEMPLATE,
+     NONE_TEMPLATE, PICK_MADE_KIND, PICK_WITHDRAWN_KIND, PageCodeKeys, PagePick, TERMS_TEMPLATE,
+     TextPickDone, TextPickIn, VERIFY_CAP_ALERT, WAITING_TEMPLATE, WHICH_TEMPLATE, check_code,
+-    check_page_code, page_pick, record_terms_line, send_code, send_page_code, terms_line,
+-    terms_line_sent, text_pick, waiting_quote, withdraw_paused,
++    check_page_code, page_code_channel, page_pick, record_terms_line, send_code, send_page_code,
++    terms_line, terms_line_sent, text_pick, waiting_quote, withdraw_paused,
+ };
+ pub use crate::service::{ChosenTier, TierPick};
+ pub use crate::settle::{
+diff --git a/app/picks/src/email_code.rs b/app/picks/src/email_code.rs
+index 5cc1a9d2c..e22ef996f 100644
+--- a/app/picks/src/email_code.rs
++++ b/app/picks/src/email_code.rs
+@@ -12,10 +12,13 @@
+ //! picks with no text back, only once the PICK-016 Terms line was sent for that request.
+ 
+ use askhava_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
+-use askhava_ops::api::{Actor, NewAlert, Severity, raise_alert};
++use askhava_ops::api::Actor;
++use askhava_privacy::api::read_conversation_for_pick_code;
++use hmac::{Hmac, KeyInit, Mac};
+ use jiff::Timestamp;
+ use jiff::tz::{TimeZone, offset};
+ use secrecy::{ExposeSecret, SecretString};
++use sha2::Sha256;
+ use sqlx::types::Uuid;
+ use sqlx::{Connection, PgConnection};
+ 
+@@ -25,8 +28,8 @@ use crate::rules::{
+     send_allowed,
+ };
+ use crate::service::{
+-    CodeCheck, CodeSent, CodeTo, PagePick, VERIFY_CAP_ALERT, bound_pick, check_code,
+-    shown_business, view,
++    CodeCheck, CodeSent, CodeTo, PageCodeKeys, PagePick, bound_pick, cap_alert, check_bound_code,
++    lock_verify_day, shown_business, view,
+ };
+ 
+ /// Whether Ask Hava may text the homeowner now (PICK-029).
+@@ -73,7 +76,7 @@ pub fn code_route(texting: Texting, email: Option<EmailFrom>) -> CodeRoute {
+ 
+ /// An email address from the homeowner's own conversation, the only kind a code may go to
+ /// (PICK-029). The address is private and its `Debug` shows nothing of it (PRIV-016).
+-pub struct ConversationEmail(SecretString);
++pub struct ConversationEmail(pub(crate) SecretString);
+ 
+ impl ConversationEmail {
+     /// `address` when the caller says it came from her own conversation; `None` for a quote-page
+@@ -101,7 +104,7 @@ fn arizona_day(at: Timestamp) -> Result<(String, Timestamp), PicksError> {
+ 
+ /// Sends a 6-digit pick code by Verify's email channel to `to` for `(job, contact)` (PICK-029,
+ /// PICK-013, PICK-055): the cooldown and the caps are checked and the send recorded in one short
+-/// transaction (the row's channel is `sms`, a non-voice send, D-1613); a global cap hit raises
++/// transaction (the row's channel is `email`, with a keyed digest, D-6325); a global cap hit raises
+ /// the one High alert a day. Verify is called after the commit, keyed by the row (SEC-018).
+ ///
+ /// # Errors
+@@ -118,11 +121,12 @@ pub async fn send_email_code<V: VerifyAdapter>(
+     let (day, since) = arizona_day(at)?;
+     let mut tx = db.begin().await.map_err(|_| PicksError::Database)?;
+     models::lock_contact(&mut tx, contact).await?;
+-    if let Some((_, row)) = models::latest_code(&mut tx, (job, contact)).await?
++    if let Some((_, row, _, _)) = models::latest_code(&mut tx, (job, contact)).await?
+         && let CodeState::CoolingDown { until } = code_state(&row, at)
+     {
+         return Ok(CodeSent::Refused(SendRefused::CoolingDown(until)));
+     }
++    lock_verify_day(&mut tx, &day).await?;
+     let counts = models::send_counts(&mut tx, (job, contact), since).await?;
+     let ask = SendAsk {
+         via: CodeVia::Text,
+@@ -131,19 +135,20 @@ pub async fn send_email_code<V: VerifyAdapter>(
+     };
+     if let Err(refused) = send_allowed(ask, counts, threshold) {
+         if refused == SendRefused::GlobalCap && models::cap_hit(&mut tx, &day, at).await? {
+-            let alert = NewAlert {
+-                kind: VERIFY_CAP_ALERT,
+-                severity: Severity::High,
+-                subject: None,
+-            };
+-            raise_alert(&mut tx, &alert)
+-                .await
+-                .map_err(|_| PicksError::Audit)?;
++            cap_alert(&mut tx).await?;
+         }
+         tx.commit().await.map_err(|_| PicksError::Database)?;
+         return Ok(CodeSent::Refused(refused));
+     }
+-    let row = models::insert_code(&mut tx, (job, contact), "sms", at).await?;
++    let id = Uuid::new_v4();
++    let digest = destination_mac(secret, id, &to.0).finalize().into_bytes();
++    let row = models::insert_code(
++        &mut tx,
++        (job, contact),
++        (id, "email", Some(digest.as_slice())),
++        at,
++    )
++    .await?;
+     tx.commit().await.map_err(|_| PicksError::Database)?;
+     let key = IdempotencyKey::derive(secret, "verify.send", &[&row.to_string()]);
+     verify
+@@ -154,15 +159,15 @@ pub async fn send_email_code<V: VerifyAdapter>(
+ }
+ 
+ /// Checks a code typed on the quote page against the emailed one (PICK-029, PICK-013, PICK-014):
+-/// [`check_code`] with the conversation address as the destination, so tries, expiry and the
++/// [`crate::service::check_code`] with the conversation address as the destination, so tries, expiry and the
+ /// cooldown are the texted code's.
+ ///
+ /// # Errors
+ ///
+-/// As [`check_code`].
++/// As [`crate::service::check_code`].
+ pub async fn check_email_code<V: VerifyAdapter>(
+     db: &mut PgConnection,
+-    verify: &V,
++    (verify, secret): (&V, &SecretString),
+     (job, contact): (Uuid, Uuid),
+     to: &ConversationEmail,
+     (input, at): (&str, Timestamp),
+@@ -172,7 +177,58 @@ pub async fn check_email_code<V: VerifyAdapter>(
+         contact,
+         to: &to.0,
+     };
+-    check_code(db, verify, &to, input, at).await
++    check_bound_code(db, (verify, secret), &to, (input, at), (true, None)).await
++}
++
++/// PICK-029, D-6325: the v1 ID_SECRET digest, scoped to this exact attempt and address.
++pub(crate) fn destination_mac(
++    secret: &SecretString,
++    id: Uuid,
++    address: &SecretString,
++) -> Hmac<Sha256> {
++    let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(secret.expose_secret().as_bytes())
++        .unwrap_or_else(|_| unreachable!("HMAC accepts any key length"));
++    mac.update(&1_u16.to_be_bytes());
++    let lower = address.expose_secret().to_lowercase();
++    for part in [
++        b"picks.code_dest".as_slice(),
++        id.as_bytes().as_slice(),
++        lower.as_bytes(),
++    ] {
++        mac.update(&(part.len() as u64).to_be_bytes());
++        mac.update(part);
++    }
++    mac
++}
++
++/// PICK-029: read only the audited conversation address, never the quote-page address.
++pub(crate) async fn conversation_address<V>(
++    db: &mut PgConnection,
++    keys: &PageCodeKeys<'_, V>,
++    contact: Uuid,
++) -> Result<Option<ConversationEmail>, PicksError> {
++    read_conversation_for_pick_code(db, keys.vault, contact)
++        .await
++        .map(|address| address.map(|a| ConversationEmail(a.into_secret())))
++        .map_err(|_| PicksError::Database)
++}
++
++/// PICK-029: send to the conversation address if present; disclose only the send result.
++///
++/// # Errors
++/// A failed audited read or send returns a value-free picks error.
++pub async fn send_page_email_code<V: VerifyAdapter>(
++    db: &mut PgConnection,
++    keys: &PageCodeKeys<'_, V>,
++    ids: (Uuid, Uuid),
++    when: (Timestamp, i64),
++) -> Result<Option<CodeSent>, PicksError> {
++    let Some(to) = conversation_address(db, keys, ids.1).await? else {
++        return Ok(None);
++    };
++    send_email_code(db, (keys.verify, keys.secret), ids, &to, when)
++        .await
++        .map(Some)
+ }
+ 
+ /// What an opted-out homeowner's "<number> YES" did; no text goes back in any case (PICK-030,
+diff --git a/app/picks/src/models.rs b/app/picks/src/models.rs
+index 827728168..afe5290eb 100644
+--- a/app/picks/src/models.rs
++++ b/app/picks/src/models.rs
+@@ -158,9 +158,9 @@ pub(crate) async fn lock_contact(tx: &mut PgConnection, contact: Uuid) -> Result
+ pub(crate) async fn latest_code(
+     tx: &mut PgConnection,
+     (job, contact): (Uuid, Uuid),
+-) -> Result<Option<(Uuid, CodeRow)>, PicksError> {
++) -> Result<Option<(Uuid, CodeRow, String, Option<Vec<u8>>)>, PicksError> {
+     let row = db(sqlx::query!(
+-        "SELECT id, sent_at, tries, last_try_at, verified_at IS NOT NULL AS \"verified!\" \
++        "SELECT id, sent_at, tries, last_try_at, channel, dest_digest, verified_at IS NOT NULL AS \"verified!\" \
+          FROM picks.code_attempt WHERE job_id = $1 AND contact_id = $2 \
+          ORDER BY sent_at DESC, id DESC LIMIT 1 FOR UPDATE",
+         job,
+@@ -175,7 +175,7 @@ pub(crate) async fn latest_code(
+             last_try_at: r.last_try_at.map(|t| t.to_jiff()),
+             verified: r.verified,
+         };
+-        (r.id, code)
++        (r.id, code, r.channel, r.dest_digest)
+     }))
+ }
+ 
+@@ -204,19 +204,21 @@ pub(crate) async fn send_counts(
+     })
+ }
+ 
+-/// Records one code sent for `job` to `contact` by `channel` (`sms` or `call`).
++/// Records one code attempt, binding an email destination by digest (PICK-029, D-6325).
+ pub(crate) async fn insert_code(
+     tx: &mut PgConnection,
+     (job, contact): (Uuid, Uuid),
+-    channel: &str,
++    (id, channel, digest): (Uuid, &str, Option<&[u8]>),
+     at: Timestamp,
+ ) -> Result<Uuid, PicksError> {
+     db(sqlx::query_scalar!(
+-        "INSERT INTO picks.code_attempt (job_id, contact_id, channel, sent_at) \
+-         VALUES ($1, $2, $3, $4) RETURNING id",
++        "INSERT INTO picks.code_attempt (id, job_id, contact_id, channel, dest_digest, sent_at) \
++         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
++        id,
+         job,
+         contact,
+         channel,
++        digest,
+         at.to_sqlx() as _,
+     )
+     .fetch_one(tx)
+diff --git a/app/picks/src/service.rs b/app/picks/src/service.rs
+index 314eb4f7a..931f3cf20 100644
+--- a/app/picks/src/service.rs
++++ b/app/picks/src/service.rs
+@@ -28,6 +28,7 @@
+ 
+ use std::sync::OnceLock;
+ 
++use crate::email_code::{conversation_address, destination_mac};
+ use askhava_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
+ use askhava_core::api::{Guarded, IdSecret, NewTask, brand, enqueue as enqueue_task};
+ use askhava_jobs::api::quote_token::issue;
+@@ -42,6 +43,7 @@ use askhava_privacy::api::{Vault, read_for_pick_code};
+ use askhava_quotes::api::{
+     Period, Price, VisitSchedule, page_quotes, quoted_prices, shown_numbers, visit_schedule_of,
+ };
++use hmac::Mac;
+ use jiff::Timestamp;
+ use jiff::tz::{TimeZone, offset};
+ use secrecy::{ExposeSecret, SecretString};
+@@ -1187,7 +1189,7 @@ pub async fn send_code<V: VerifyAdapter>(
+     let mut tx = db.begin().await.map_err(|_| PicksError::Database)?;
+     models::lock_contact(&mut tx, to.contact).await?;
+     let ids = (to.job, to.contact);
+-    if let Some((_, row)) = models::latest_code(&mut tx, ids).await?
++    if let Some((_, row, _, _)) = models::latest_code(&mut tx, ids).await?
+         && let CodeState::CoolingDown { until } = code_state(&row, at)
+     {
+         return Ok(CodeSent::Refused(SendRefused::CoolingDown(until)));
+@@ -1211,7 +1213,7 @@ pub async fn send_code<V: VerifyAdapter>(
+         CodeVia::Text => (CodeChannel::Sms, "sms"),
+         CodeVia::CallTapped => (CodeChannel::Call, "call"),
+     };
+-    let row = models::insert_code(&mut tx, ids, stored, at).await?;
++    let row = models::insert_code(&mut tx, ids, (Uuid::new_v4(), stored, None), at).await?;
+     tx.commit().await.map_err(|_| PicksError::Database)?;
+     let key = IdempotencyKey::derive(secret, "verify.send", &[&row.to_string()]);
+     verify
+@@ -1226,7 +1228,7 @@ pub async fn send_code<V: VerifyAdapter>(
+ /// contact's: the global cap holds under concurrency (PICK-055, D-2335). Transaction-level, so it
+ /// is released at the commit, before Verify is called; taken after the contact's lock, always in
+ /// that order.
+-async fn lock_verify_day(tx: &mut PgConnection, day: &str) -> Result<(), PicksError> {
++pub(crate) async fn lock_verify_day(tx: &mut PgConnection, day: &str) -> Result<(), PicksError> {
+     sqlx::query!(
+         "SELECT pg_advisory_xact_lock(hashtextextended('picks.verify_day:' || $1::text, 55))",
+         day
+@@ -1237,7 +1239,7 @@ async fn lock_verify_day(tx: &mut PgConnection, day: &str) -> Result<(), PicksEr
+     .map_err(|_| PicksError::Database)
+ }
+ 
+-async fn cap_alert(tx: &mut PgConnection) -> Result<(), PicksError> {
++pub(crate) async fn cap_alert(tx: &mut PgConnection) -> Result<(), PicksError> {
+     let alert = NewAlert {
+         kind: VERIFY_CAP_ALERT,
+         severity: Severity::High,
+@@ -1278,19 +1280,37 @@ pub enum CodeCheck {
+ /// [`PicksError::Verify`] or [`PicksError::Database`].
+ pub async fn check_code<V: VerifyAdapter>(
+     db: &mut PgConnection,
+-    verify: &V,
++    (verify, secret): (&V, &SecretString),
+     to: &CodeTo<'_>,
+     input: &str,
+     at: Timestamp,
++) -> Result<CodeCheck, PicksError> {
++    check_bound_code(db, (verify, secret), to, (input, at), (false, None)).await
++}
++
++/// PICK-029, D-6325: validate the delivery binding under the contact/attempt lock.
++pub(crate) async fn check_bound_code<V: VerifyAdapter>(
++    db: &mut PgConnection,
++    (verify, secret): (&V, &SecretString),
++    to: &CodeTo<'_>,
++    (input, at): (&str, Timestamp),
++    (email, expected): (bool, Option<Uuid>),
+ ) -> Result<CodeCheck, PicksError> {
+     let Some(code) = parse_code(input) else {
+         return Ok(CodeCheck::Malformed);
+     };
+     let mut tx = db.begin().await.map_err(|_| PicksError::Database)?;
+     models::lock_contact(&mut tx, to.contact).await?;
+-    let Some((id, row)) = models::latest_code(&mut tx, (to.job, to.contact)).await? else {
++    let Some((id, row, channel, digest)) =
++        models::latest_code(&mut tx, (to.job, to.contact)).await?
++    else {
+         return Ok(CodeCheck::NoCode);
+     };
++    if expected.is_some_and(|expected| expected != id)
++        || !destination_matches(secret, id, to.to, email, &channel, digest.as_deref())
++    {
++        return Ok(CodeCheck::NoCode);
++    }
+     match code_state(&row, at) {
+         CodeState::Open { .. } => {}
+         CodeState::Expired => return Ok(CodeCheck::Expired),
+@@ -1315,6 +1335,24 @@ pub async fn check_code<V: VerifyAdapter>(
+     })
+ }
+ 
++/// PICK-029, D-6325: an email cannot be checked as a phone code or at another address.
++fn destination_matches(
++    secret: &SecretString,
++    id: Uuid,
++    to: &SecretString,
++    email: bool,
++    channel: &str,
++    digest: Option<&[u8]>,
++) -> bool {
++    match (email, channel, digest) {
++        (true, "email", Some(digest)) => {
++            destination_mac(secret, id, to).verify_slice(digest).is_ok()
++        }
++        (false, "sms" | "call", None) => true,
++        _ => false,
++    }
++}
++
+ /// The page code's keys: the Verify client, the vault the phone is read from and the secret its
+ /// idempotency keys are derived under (PICK-013, SEC-018, D-1516).
+ pub struct PageCodeKeys<'a, V> {
+@@ -1364,6 +1402,23 @@ pub async fn send_page_code<V: VerifyAdapter>(
+     send_code(db, (keys.verify, keys.secret), &to, ask, when).await
+ }
+ 
++/// PICK-029: the last attempt's delivery channel, for page copy only, not authorization.
++///
++/// # Errors
++/// A failed query returns a picks database error.
++pub async fn page_code_channel(
++    db: &mut PgConnection,
++    ids: (Uuid, Uuid),
++) -> Result<Option<CodeChannel>, PicksError> {
++    Ok(models::latest_code(db, ids)
++        .await?
++        .map(|(_, _, channel, _)| match channel.as_str() {
++            "email" => CodeChannel::Email,
++            "call" => CodeChannel::Call,
++            _ => CodeChannel::Sms,
++        }))
++}
++
+ /// Checks the page pick's code typed for job `job` against the phone of `contact` (PICK-013,
+ /// PICK-014, D-1516): a malformed code is [`CodeCheck::Malformed`] at once, with no vault read
+ /// and no try counted; otherwise the phone is read with [`read_for_pick_code`] and [`check_code`]
+@@ -1382,11 +1437,29 @@ pub async fn check_page_code<V: VerifyAdapter>(
+     if parse_code(input).is_none() {
+         return Ok(CodeCheck::Malformed);
+     }
+-    let phone = phone_of(db, keys.vault, contact).await?;
++    let Some((id, _, channel, _)) = models::latest_code(db, (job, contact)).await? else {
++        return Ok(CodeCheck::NoCode);
++    };
++    let email = channel == "email";
++    let destination = if email {
++        let Some(address) = conversation_address(db, keys, contact).await? else {
++            return Ok(CodeCheck::NoCode);
++        };
++        address.0
++    } else {
++        phone_of(db, keys.vault, contact).await?
++    };
+     let to = CodeTo {
+         job,
+         contact,
+-        to: &phone,
++        to: &destination,
+     };
+-    check_code(db, keys.verify, &to, input, at).await
++    check_bound_code(
++        db,
++        (keys.verify, keys.secret),
++        &to,
++        (input, at),
++        (email, Some(id)),
++    )
++    .await
+ }
+diff --git a/app/portals/CLAUDE.md b/app/portals/CLAUDE.md
+index 9433ab836..aa6341dc1 100644
+--- a/app/portals/CLAUDE.md
++++ b/app/portals/CLAUDE.md
+@@ -4,6 +4,7 @@
+ The layer-8 crate for the homeowner, business and owner portals (`docs/architecture.md` section 3).
+ 
+ ## Never break
++- PICK-029, TD-PICK-76: a no-address call is offered only when texting is unavailable and she has not opted out; Verify calls only on a tap: `tests/integration/tests/pick_code_by_email.rs`.
+ - No cookie without the `__Host-` attributes, and no cookie survives a login: `tests/security/tests/cookies_csrf.rs`. More: `(never 1)` in NOTES.md.
+ - Every response carries the SEC-012 headers, HSTS has no `preload`: `tests/security/tests/headers.rs`. More: `(never 2)` in NOTES.md.
+ - Security events carry no phone, name or path, 50 of one kind in an hour raise one alert, and a steady 50 an hour raises one per hour, not one per event: `cookies_csrf.rs`. More: `(never 3)` in NOTES.md.
+diff --git a/app/portals/src/pick_flow.rs b/app/portals/src/pick_flow.rs
+index 2e784868d..ff3a3a13b 100644
+--- a/app/portals/src/pick_flow.rs
++++ b/app/portals/src/pick_flow.rs
+@@ -82,8 +82,8 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+ use std::sync::Arc;
+ 
+ use askama::Template;
+-use askhava_adapters::api::VerifyAdapter;
+-use askhava_businesses::api::public_names;
++use askhava_adapters::api::{CodeChannel, VerifyAdapter};
++use askhava_businesses::api::{homeowner_texting_number, public_names};
+ use askhava_core::api::{ClientIpPolicy, Clock, LinkToken};
+ use askhava_intake::api::{
+     Admission, JobHomeowner, TermsAcceptance, TermsChannel, job_homeowner, job_language,
+@@ -91,13 +91,14 @@ use askhava_intake::api::{
+ };
+ use askhava_jobs::api::quote_token::resolve;
+ use askhava_jobs::api::{JobStatus, current, job_number};
+-use askhava_messaging::api::{Language, SendWindow, send_window};
++use askhava_messaging::api::{Language, SendWindow, SendingNumber, send_window};
+ use askhava_ops::api::Actor;
+ use askhava_picks::api::rules::{CodeVia, SendAsk, SendRefused, Stage, parse_code, stage};
+ use askhava_picks::api::{
+     Browser, ChosenTier, CodeCheck, CodeSent, ContactChoice, PageCodeKeys, PagePick, TierPick,
+     backup_changed, bind_backup, bind_share, bound_pick, check_page_code, choose_backup,
+-    page_pick_tier, record_contact_choice, send_page_code, share_ticked, tick_share, waiting_quote,
++    page_code_channel, page_pick_tier, record_contact_choice, send_page_code, send_page_email_code,
++    share_ticked, tick_share, waiting_quote,
+ };
+ use askhava_privacy::api::{Vault, store_shared_email};
+ use axum::Router;
+@@ -108,6 +109,7 @@ use axum::middleware::{from_fn, from_fn_with_state};
+ use axum::response::{Html, IntoResponse, Redirect, Response};
+ use axum::routing::post;
+ use axum_extra::extract::cookie::{Cookie, CookieJar};
++use jiff::Timestamp;
+ use secrecy::SecretString;
+ use sha2::{Digest, Sha256};
+ use sqlx::PgPool;
+@@ -319,6 +321,7 @@ pub struct PickCodeKeys<V> {
+     terms: (String, &'static str),
+     threshold: i64,
+     client_ip: Option<ClientIpPolicy>,
++    texting: (Option<SendingNumber>, Option<Timestamp>),
+ }
+ 
+ impl<V> PickCodeKeys<V> {
+@@ -338,6 +341,7 @@ impl<V> PickCodeKeys<V> {
+             terms,
+             threshold: VERIFY_DAILY_THRESHOLD,
+             client_ip: ClientIpPolicy::from_pairs(std::iter::empty()).ok(),
++            texting: (None, None),
+         }
+     }
+ 
+@@ -356,6 +360,17 @@ impl<V> PickCodeKeys<V> {
+         self
+     }
+ 
++    /// PICK-029, TXT-034: the configured homeowner number and Gate C instant.
++    #[must_use]
++    pub fn with_homeowner_texting(
++        mut self,
++        number: Option<SendingNumber>,
++        launch: Option<Timestamp>,
++    ) -> Self {
++        self.texting = (number, launch);
++        self
++    }
++
+     fn code_keys(&self) -> PageCodeKeys<'_, V> {
+         PageCodeKeys {
+             verify: &self.verify,
+@@ -759,8 +774,24 @@ where
+     V: VerifyAdapter + Send + Sync,
+ {
+     let browser = browser(&view.csrf);
+-    match start_code(flow, (keys, ip), (job, bound.place, tiered), &browser).await {
++    view.language = code_language(flow, job).await;
++    match start_code(
++        flow,
++        (keys, ip),
++        (job, bound.place, tiered),
++        (&browser, view.call_tapped),
++    )
++    .await
++    {
+         Ok(Start::Same) => done(view.request, bound.number, view.token),
++        Ok(Start::Delivery(line, form, channel)) => {
++            view.line = Some(line);
++            view.form = form;
++            view.channel = channel;
++            view.call_offer = !form && channel == Some(CodeChannel::Call);
++            view.call_help = !form && line == CALL_UNAVAILABLE;
++            render(view)
++        }
+         Ok(Start::Line(line, form)) => {
+             view.line = Some(line);
+             view.form = form;
+@@ -776,6 +807,8 @@ enum Start {
+     Same,
+     /// The line to show, and whether the form shows under it.
+     Line(PageLine, bool),
++    /// The delivery line, form state and channel used for the page copy.
++    Delivery(PageLine, bool, Option<CodeChannel>),
+ }
+ 
+ /// Sends the page code for the quote at list place `quote` of `job`, unless that quote already waits with the backup
+@@ -788,7 +821,7 @@ async fn start_code<V>(
+     flow: &PickFlow<V>,
+     (keys, ip): (&PickCodeKeys<V>, IpAddr),
+     (job, quote, tiered): (Uuid, usize, bool),
+-    browser: &Browser,
++    (browser, call_tapped): (&Browser, bool),
+ ) -> Result<Start, StatusCode>
+ where
+     V: VerifyAdapter + Send + Sync,
+@@ -813,30 +846,97 @@ where
+         .await
+         .map_err(|_| failed("homeowner"))?;
+     let Some(owner) = owner.filter(|_| !paused) else {
+-        return Ok(Start::Line(CANT_TEXT, false));
++        return Ok(Start::Line(CODE_UNAVAILABLE, false));
+     };
+     let now = flow.clock.now();
+     let window = send_window(&mut db, &keys.vault, owner.contact, now)
+         .await
+         .map_err(|_| failed("window"))?;
+-    if matches!(window, SendWindow::OptedOut | SendWindow::NotTextable) {
+-        return Ok(Start::Line(CANT_TEXT, false));
++    route_code(
++        flow,
++        &mut db,
++        (keys, ip),
++        (job, owner.contact),
++        (window, call_tapped),
++    )
++    .await
++}
++
++/// PICK-029, TXT-034, CON-013: use the same Gate C and sender predicate as the home page.
++async fn route_code<V: VerifyAdapter>(
++    flow: &PickFlow<V>,
++    db: &mut sqlx::PgConnection,
++    (keys, ip): (&PickCodeKeys<V>, IpAddr),
++    ids: (Uuid, Uuid),
++    (window, tapped): (SendWindow, bool),
++) -> Result<Start, StatusCode> {
++    let now = flow.clock.now();
++    let opted_out = matches!(window, SendWindow::OptedOut);
++    let before_gate = keys.texting.1.is_none_or(|launch| launch > now);
++    let live = before_gate
++        || homeowner_texting_number(db, keys.texting.clone(), now)
++            .await
++            .map_err(|_| failed("texting mode"))?
++            .is_some();
++    let when = (now, keys.threshold);
++    if !opted_out && live && !matches!(window, SendWindow::NotTextable) {
++        if tapped {
++            return Ok(Start::Line(CODE_UNAVAILABLE, false));
++        }
++        if !send_admitted(flow, keys, ip).await? {
++            return Ok(Start::Line(CAPPED, true));
++        }
++        let sent = send_page_code(db, &keys.code_keys(), ids, PAGE_ASK, when).await;
++        return Ok(delivery(sent, CodeChannel::Sms));
++    }
++    if !opted_out && before_gate {
++        return Ok(Start::Line(CODE_UNAVAILABLE, false));
+     }
+     if !send_admitted(flow, keys, ip).await? {
+-        return Ok(Start::Line(CAPPED, true));
++        return Ok(if tapped && !opted_out {
++            Start::Delivery(CALL_UNAVAILABLE, false, None)
++        } else {
++            Start::Line(CODE_UNAVAILABLE, false)
++        });
+     }
+-    let ids = (job, owner.contact);
+-    let when = (now, keys.threshold);
+-    let sent = send_page_code(&mut db, &keys.code_keys(), ids, PAGE_ASK, when).await;
+-    Ok(match sent {
+-        Ok(CodeSent::Sent) => Start::Line(CODE_SENT, true),
+-        Ok(CodeSent::Refused(SendRefused::CoolingDown(_))) => Start::Line(COOLING_DOWN, true),
+-        Ok(CodeSent::Refused(_)) => Start::Line(CAPPED, true),
+-        Err(_) => {
+-            tracing::warn!("pick code send failed");
+-            Start::Line(NOT_SENT, true)
++    match send_page_email_code(db, &keys.code_keys(), ids, when).await {
++        Ok(Some(sent)) => return Ok(delivery(Ok(sent), CodeChannel::Email)),
++        Ok(None) => {}
++        Err(_) => return Ok(Start::Delivery(NOT_SENT, true, Some(CodeChannel::Email))),
++    }
++    if opted_out {
++        return Ok(Start::Line(CODE_UNAVAILABLE, false));
++    }
++    if !tapped {
++        return Ok(Start::Delivery(CALL_OFFER, false, Some(CodeChannel::Call)));
++    }
++    let ask = SendAsk {
++        via: CodeVia::CallTapped,
++        ..PAGE_ASK
++    };
++    let sent = send_page_code(db, &keys.code_keys(), ids, ask, when).await;
++    Ok(delivery(sent, CodeChannel::Call))
++}
++
++/// PICK-013, PICK-055: explain the actual delivery result, without a destination value.
++fn delivery(sent: Result<CodeSent, askhava_picks::api::PicksError>, channel: CodeChannel) -> Start {
++    let line = match sent {
++        Ok(CodeSent::Sent) => match channel {
++            CodeChannel::Email => EMAIL_SENT,
++            CodeChannel::Call => CALL_SENT,
++            _ => CODE_SENT,
++        },
++        Ok(CodeSent::Refused(SendRefused::CoolingDown(_))) => COOLING_DOWN,
++        Ok(CodeSent::Refused(_)) if channel == CodeChannel::Call => {
++            return Start::Delivery(CALL_UNAVAILABLE, false, None);
+         }
+-    })
++        Ok(CodeSent::Refused(_)) => CAPPED,
++        Err(_) if channel == CodeChannel::Call => {
++            return Start::Delivery(CALL_UNAVAILABLE, false, None);
++        }
++        Err(_) => NOT_SENT,
++    };
++    Start::Delivery(line, true, Some(channel))
+ }
+ 
+ /// SEC-014, PICK-055, D-2634, D-3144, D-3880: whether one pick code send from `ip` passes the
+@@ -1113,6 +1213,20 @@ const CODE_SENT: PageLine = (
+     "We texted a 6-digit code to your phone. Type it below to finish your pick.",
+ );
+ /// A paused job or a number that can't be texted (CON-029, QH-003).
++const EMAIL_SENT: PageLine = (
++    "code-sent",
++    "We emailed you a 6-digit code. Enter it below to finish your pick.",
++);
++const CALL_SENT: PageLine = (
++    "code-sent",
++    "We called your phone with a 6-digit code. Enter it below to finish your pick.",
++);
++const CODE_UNAVAILABLE: PageLine = (
++    "pick-not-open",
++    "We can't send your code here. Nothing was picked.",
++);
++const CALL_OFFER: PageLine = ("pick-not-open", "You can get your code by phone call.");
++const CALL_UNAVAILABLE: PageLine = ("pick-not-open", "We can't place the call right now.");
+ const CANT_TEXT: PageLine = (
+     "pick-not-open",
+     "We can't text your phone right now, so no code was sent and nothing was picked.",
+@@ -1176,9 +1290,57 @@ struct CodeView {
+     form: bool,
+     /// The business the quote was shown for, carried by the form (PICK-008, D-2632).
+     bound: String,
++    language: PageLanguage,
++    channel: Option<CodeChannel>,
++    call_offer: bool,
++    call_help: bool,
++    call_tapped: bool,
+ }
+ 
+ impl CodeView {
++    fn emailed(&self) -> bool {
++        self.channel == Some(CodeChannel::Email)
++    }
++    fn called(&self) -> bool {
++        self.channel == Some(CodeChannel::Call)
++    }
++    fn spanish(&self) -> bool {
++        self.language == PageLanguage::Es
++    }
++    fn line_words(&self, line: &PageLine) -> &'static str {
++        if *line == NOT_SENT && self.emailed() {
++            return if self.spanish() {
++                "No pudimos enviar el código por correo electrónico. Pide otro para volver a intentarlo."
++            } else {
++                "We couldn't email the code. Press \"Send a new code by email\" to try again."
++            };
++        }
++        if *line == COOLING_DOWN && self.emailed() {
++            return if self.spanish() {
++                "El código no coincidió 5 veces. Espera 15 minutos antes de pedir otro por correo electrónico."
++            } else {
++                "That code didn't match 5 times. Wait 15 minutes before asking for another code by email."
++            };
++        }
++        if !self.spanish() {
++            return line.1;
++        }
++        match *line {
++            EMAIL_SENT => {
++                "Te enviamos un código de 6 dígitos por correo electrónico. Ingresa el código para terminar tu elección."
++            }
++            CALL_SENT => {
++                "Te llamamos con un código de 6 dígitos. Ingresa el código para terminar tu elección."
++            }
++            CODE_UNAVAILABLE => {
++                "No podemos enviarte el código aquí. No se eligió ninguna cotización."
++            }
++            CALL_OFFER => "Puedes recibir tu código por teléfono.",
++            CALL_UNAVAILABLE => "No podemos hacer la llamada en este momento.",
++            _ => line.1,
++        }
++    }
++
+     /// The step on arrival from the final Pick: no check, no line yet.
+     fn arrival(request: i64, quote: usize, token: String, csrf: String) -> Self {
+         let form = CodeForm {
+@@ -1221,9 +1383,14 @@ impl CodeView {
+             line: None,
+             form: true,
+             bound: form.business,
++            language: PageLanguage::En,
++            channel: None,
++            call_offer: false,
++            call_help: false,
++            call_tapped: form.send == "call",
+         };
+         match form.send.as_str() {
+-            "new" => view.code.clear(),
++            "new" | "call" => view.code.clear(),
+             "pick" => {
+                 view.code_error = code_problem(&view.code).map(str::to_owned);
+                 view.reach_error = reach_problem(&view.reach);
+@@ -1241,6 +1408,13 @@ impl CodeView {
+ 
+     /// The code field failed with `message` after Verify's answer (A11Y-011).
+     fn code_failed(mut self, message: String) -> Self {
++        let message = if self.emailed() {
++            message.replace("Send a new code", "Send a new code by email")
++        } else if self.called() {
++            message.replace("Send a new code", "Call me with a new code")
++        } else {
++            message
++        };
+         self.code_error = Some(message);
+         self.failed = true;
+         self
+@@ -1253,7 +1427,7 @@ const MALFORMED_CODE: &str = "The code must be 6 numbers, like 123456.";
+ /// The code field's message, if any (PICK-014: spaces and dashes are allowed, as when pasted).
+ fn code_problem(code: &str) -> Option<&'static str> {
+     if code.trim().is_empty() {
+-        Some("Enter the 6-digit code from our text.")
++        Some("Enter the 6-digit code.")
+     } else if parse_code(code).is_none() {
+         Some(MALFORMED_CODE)
+     } else {
+@@ -1301,6 +1475,23 @@ fn check_message(check: CodeCheck) -> Option<String> {
+     }
+ }
+ 
++/// PICK-013 (D-5848): an empty code names the channel the code went by, email or call.
++fn empty_code_line(view: &mut CodeView) {
++    if !view.code.trim().is_empty() {
++        return;
++    }
++    let line = match (view.channel, view.spanish()) {
++        (Some(CodeChannel::Email), true) => {
++            "Ingresa el código de 6 dígitos del correo electrónico."
++        }
++        (Some(CodeChannel::Email), false) => "Enter the 6-digit code from our email.",
++        (Some(CodeChannel::Call), true) => "Ingresa el código de 6 dígitos que escuchaste.",
++        (Some(CodeChannel::Call), false) => "Enter the 6-digit code you heard.",
++        _ => return,
++    };
++    view.code_error = Some(line.to_owned());
++}
++
+ /// `POST /q/{token}/code`: the code-and-contact step for a quote that can still be picked
+ /// (PICK-013, PICK-018); a bad link is a bare 404, a quote that can't be picked goes back to its
+ /// card. Without keys it sends and stores nothing and says so (D-1264); with them "Send a new
+@@ -1343,9 +1534,17 @@ where
+         }
+         return render(view);
+     };
++    view.language = code_language(&flow, job).await;
++    if send == "pick" {
++        match latest_channel(&flow, job).await {
++            Ok(channel) => view.channel = channel,
++            Err(status) => return status.into_response(),
++        }
++        empty_code_line(&mut view);
++    }
+     let tiered = given.is_some();
+     match send.as_str() {
+-        "new" => started(&flow, (&keys, ip), (job, bound, tiered), view).await,
++        "new" | "call" => started(&flow, (&keys, ip), (job, bound, tiered), view).await,
+         "pick" if !view.failed => match tier_or_again(&flow, (job, quote), given).await {
+             Ok(tier) => finish(&flow, (&keys, ip), (job, bound, tier), view).await,
+             Err(no) => no.answer(&view.token, quote),
+@@ -1354,6 +1553,34 @@ where
+     }
+ }
+ 
++/// PICK-029: use stored attempt channel only for copy; picks independently checks the binding.
++async fn latest_channel<V>(
++    flow: &PickFlow<V>,
++    job: Uuid,
++) -> Result<Option<CodeChannel>, StatusCode> {
++    let mut db = flow.pool.acquire().await.map_err(|_| failed("pool"))?;
++    let Some(owner) = job_homeowner(&mut db, job)
++        .await
++        .map_err(|_| failed("homeowner"))?
++    else {
++        return Ok(None);
++    };
++    page_code_channel(&mut db, (job, owner.contact))
++        .await
++        .map_err(|_| failed("code channel"))
++}
++
++/// CON-026: the language of this request's code page.
++async fn code_language<V>(flow: &PickFlow<V>, job: Uuid) -> PageLanguage {
++    if let Ok(mut db) = flow.pool.acquire().await
++        && matches!(job_language(&mut db, job).await, Ok(Language::Es))
++    {
++        PageLanguage::Es
++    } else {
++        PageLanguage::En
++    }
++}
++
+ /// "Finish my pick" with every field shaped: past the per-IP try limit ([`try_admitted`]; refused,
+ /// the daily-cap line and no Verify call), checks the code against her vaulted phone, then
+ /// stores the pick, her contact choice and the terms acceptance in one transaction (PICK-013,
+diff --git a/app/portals/templates/pick_code.html b/app/portals/templates/pick_code.html
+index 32150d7c7..e79f533be 100644
+--- a/app/portals/templates/pick_code.html
++++ b/app/portals/templates/pick_code.html
+@@ -20,8 +20,13 @@
+ {% endif %}{% if let Some(message) = email_error %}<p><a href="#email">{{ message }}</a></p>
+ {% endif %}{% if let Some(message) = code_error %}<p><a href="#code">{{ message }}</a></p>
+ {% endif %}</div>
+-{% else %}{% if let Some(line) = line %}<p id="{{ line.0 }}" tabindex="-1" autofocus>{{ line.1 }}</p>
+-{% endif %}{% endif %}{% if form %}<form method="post" action="/q/{{ token }}/code" novalidate>
++{% else %}{% if let Some(line) = line %}<p id="{{ line.0 }}" tabindex="-1" autofocus>{{ self.line_words(line) }}</p>
++{% endif %}{% endif %}{% if call_offer %}<form method="post" action="/q/{{ token }}/code">
++<input type="hidden" name="csrf" value="{{ csrf }}">
++<input type="hidden" name="quote" value="{{ quote }}">
++<input type="hidden" name="business" value="{{ bound }}">
++<p><button type="submit" name="send" value="call">{% if self.spanish() %}Llámenme con el código{% else %}Call me with the code instead{% endif %}</button></p>
++</form>{% endif %}{% if call_help %}<p><a href="https://{{ askhava_core::api::brand().domain() }}/help">{% if self.spanish() %}Obtén ayuda{% else %}Get help{% endif %}</a></p>{% endif %}{% if form %}<form method="post" action="/q/{{ token }}/code" novalidate>
+ <input type="hidden" name="csrf" value="{{ csrf }}">
+ <input type="hidden" name="quote" value="{{ quote }}">
+ <input type="hidden" name="business" value="{{ bound }}">
+@@ -39,11 +44,11 @@
+ {% if let Some(message) = email_error %}<p id="email-error">Error: {{ message }}</p>
+ {% endif %}<p><input type="email" id="email" name="email" value="{{ email }}" autocomplete="email" aria-describedby="email-hint{% if email_error.is_some() %} email-error{% endif %}"{% if email_error.is_some() %} aria-invalid="true"{% endif %}></p>
+ <p><label for="code">6-digit code</label></p>
+-<p id="code-hint">Type or paste the code from our text, or your phone may fill it in. It works for 10 minutes. If it runs out, press "Send a new code". You won't lose your answers.</p>
++<p id="code-hint">{% if self.emailed() %}{% if self.spanish() %}Ingresa el código del correo electrónico. Es válido por 10 minutos. Puedes pedir otro sin perder tus respuestas.{% else %}Enter the code from our email. It works for 10 minutes. You can ask for another without losing your answers.{% endif %}{% elif self.called() %}{% if self.spanish() %}Ingresa el código que escuchaste. Es válido por 10 minutos.{% else %}Enter the code you heard. It works for 10 minutes.{% endif %}{% else %}Type or paste the code from our text, or your phone may fill it in. It works for 10 minutes. If it runs out, press "Send a new code". You won't lose your answers.{% endif %}</p>
+ {% if let Some(message) = code_error %}<p id="code-error">Error: {{ message }}</p>
+ {% endif %}<p><input type="text" id="code" name="code" value="{{ code }}" inputmode="numeric" autocomplete="one-time-code" aria-describedby="code-hint{% if code_error.is_some() %} code-error{% endif %}"{% if code_error.is_some() %} aria-invalid="true"{% endif %}></p>
+ <p><button type="submit" name="send" value="pick" id="finish-pick">Finish my pick</button></p>
+-<p><button type="submit" name="send" value="new" id="new-code">Send a new code</button></p>
++<p><button type="submit" name="send" value="{% if self.called() %}call{% else %}new{% endif %}" id="new-code">{% if self.emailed() %}{% if self.spanish() %}Enviar otro código por correo electrónico{% else %}Send a new code by email{% endif %}{% elif self.called() %}{% if self.spanish() %}Llámenme con otro código{% else %}Call me with a new code{% endif %}{% else %}Send a new code{% endif %}</button></p>
+ </form>
+ {% endif %}<p><a href="/q/{{ token }}?#quote-{{ quote }}">Back to your quotes</a></p>
+ {% endblock %}
+diff --git a/docs/decisions.md b/docs/decisions.md
+index 111967ac6..03fdf0ca3 100644
+--- a/docs/decisions.md
++++ b/docs/decisions.md
+@@ -3434,4 +3434,3 @@ Casey: "make Ask Hava's existing development blueprint as complete, internally c
+ - **D-6657** Choice (T878; INT-050, CON-005, CON-025; D-6221, D-6618): ChatGPT's TESTS-12 setup in `tests/integration/tests/web_update_choice.rs` asserted `check_code_replay` queues nothing, which is T801's change, and T801 depends on T878 (`kit/tasks.json`), so on T878's base every case stopped in setup. Options: wait for T801 (a cycle), drop the check, or set aside only the code check's own row. Chosen: the setup now asserts the code check queued at most the consent text (`setup_texts`) and `no_text` counts every homeowner outbox row except that one, so each 11a branch still must queue none; when T801 lands the set-aside list is empty and the check is unchanged in force. Also the `opted_out_number_stays_opted_out` fixture passed `"STOP"` as `suppress`'s detected label, which `messaging.optout_event.detected`'s check refuses; it now passes `"word:stop"` as other suites do. No assertion of 11a behaviour was weakened. Kind: test correction toward the spec.
+ - **D-6658** Choice (T878; INT-050, TXT-018, CON-025, CON-021; D-5995, D-5997, D-6037, D-6101): T878 lands ChatGPT's IMPL-AR (`docs/handoff/drafts/IMPL-AR/T878.patch.txt`) with `NOT_UPDATE_TEXTS` re-cut on `main` (52 to 62; T876's `cards_out_web_email` is not on `main` yet). Step 11a lives in `intake::web_update_choice` and is reached only from `web_dispatch.rs`; the Spanish lines are PF-ES-WEB rows 3 to 10 and 9b, row 6's first sentence for `web_updates_texts_not_yet`, all `draft: true`. The live number reaches 11a only through `web_dispatch_rendered_with_number` (T725's `homeowner_texting_number`, resolved by the server); the served chat (`web_chat::chat_turn`) does not yet route page turns through the rendered dispatcher and its own opt-out returns before 11a can close, so wiring the served composition (rendered dispatch with the resolved number, and 11a's close on its opt-out) falls to T801, which owns `web_chat.rs` and depends on T878. Until then Text meets the not-live line, as INT-050 expects while a web request exists. Kind: build.
+ - **D-6659** Choice (T878 fix round; INT-050, TXT-018, CON-025, TD-INT-59, TD-INT-60; D-5997): the review found untested 11a branches behind `BLOCKED:` comments. `tests/integration/tests/web_update_choice.rs` now covers them with fixtures already on `main`: Text and Both while live through `web_dispatch_rendered_with_number` with a fake 555 number (the text-in line names it, sets nothing; Both saves, then the text-in line); SKIP and Text with an earlier Email channel set through T892's `store_web_update_address` (channel and addresses unchanged, `web_updates_email_now` added); the emergency path (how soon `1`: cards released before step 11, the question last in the address reply, no page card or timer); an answer after `run_page_card_timer_at` fired is stored; Both with no `sms` record sends `first_quote` through `job_text_step` by email only, no text row. The `BLOCKED:` comments are gone.
+-- **D-6668** Choice (T760; INT-032, INT-017; D-4441, D-4777, D-5670, D-6446, D-6464, D-6618, D-6639): T760 lands the STACK-1205 draft (`docs/handoff/drafts/STACK-1205/T760.patch.txt`) with three corrections. (1) After T736's D-6663, `order_dispatch::prior_job` returns the request's newest non-final job and no longer takes a job, so `tell_also` and `tell_remaining` read a linked job's trade with the existing `picture_text::job_trade` (finality is already checked by `needs_coverage`). (2) `tell_also` keeps its `coverage_done.<trade>` guard (the draft dropped it; the task says keep `tell_also`, not rebuild it); it now also skips a job with its own `trade_check.<job>` marker or a final status, and reports which job it told. (3) The test file gains D-6464's case `first_job_close_tells_linked_jobs_nothing`: handyman is switched off between ALSO and the ZIP, so the first job routes `TradeNotOpen`, `routing::apply_with` closes the request with one refusal and both jobs final, and no linked line follows. Remaining linked jobs (`tell_remaining`) get one line each, marked `trade_check.<job>`; the pass stops when the request closes or a job-unsure, ALSO or SPLIT reply was just sent (D-6618). D-6446: `routing::tell_linked_coverage` (the `LinkedOutbox` sink) appends the job ID to the outbox subject only for linked jobs, so two uncovered jobs in one turn give two rows and an exact retry gives none; `tell_coverage`, the page path, wording and the consent sink are unchanged. `conversation.rs` and `service.rs` untouched. Kind: choice. Source: T760.
+diff --git a/migrations/0222_picks_code_email.sql b/migrations/0222_picks_code_email.sql
+new file mode 100644
+index 000000000..4d62f6b46
+--- /dev/null
++++ b/migrations/0222_picks_code_email.sql
+@@ -0,0 +1,9 @@
++-- T863, PICK-029, D-6325: persist the delivery channel and keyed email destination binding.
++ALTER TABLE picks.code_attempt DROP CONSTRAINT code_attempt_channel_check;
++ALTER TABLE picks.code_attempt ADD CONSTRAINT code_attempt_channel_check
++  CHECK (channel IN ('sms', 'call', 'email')) NOT VALID;
++ALTER TABLE picks.code_attempt ADD COLUMN dest_digest bytea;
++ALTER TABLE picks.code_attempt ADD CONSTRAINT code_attempt_dest_digest_check
++  CHECK ((channel = 'email') = (dest_digest IS NOT NULL)) NOT VALID;
++ALTER TABLE picks.code_attempt VALIDATE CONSTRAINT code_attempt_channel_check;
++ALTER TABLE picks.code_attempt VALIDATE CONSTRAINT code_attempt_dest_digest_check;
+diff --git a/tests/integration/tests/email_pick_code.rs b/tests/integration/tests/email_pick_code.rs
+index 655a626e8..fefc5b5f2 100644
+--- a/tests/integration/tests/email_pick_code.rs
++++ b/tests/integration/tests/email_pick_code.rs
+@@ -205,9 +205,23 @@ async fn td_pick_13_the_emailed_code_keeps_the_pick_code_limits(pool: PgPool) {
+     assert_eq!(sent.expect("send"), CodeSent::Sent);
+     let first = verify.sent.lock().expect("lock")[0].clone();
+     assert_eq!(first, (EMAIL.to_owned(), CodeChannel::Email));
+-    let wrong = check_email_code(&mut db, &verify, (job, her), &to, ("654321", at)).await;
++    let wrong = check_email_code(
++        &mut db,
++        (&verify, &secret()),
++        (job, her),
++        &to,
++        ("654321", at),
++    )
++    .await;
+     assert_eq!(wrong.expect("check"), CodeCheck::Wrong { left: 4 });
+-    let right = check_email_code(&mut db, &verify, (job, her), &to, ("123 456", at)).await;
++    let right = check_email_code(
++        &mut db,
++        (&verify, &secret()),
++        (job, her),
++        &to,
++        ("123 456", at),
++    )
++    .await;
+     assert_eq!(right.expect("check"), CodeCheck::Accepted);
+     for _ in 0..4 {
+         at += SignedDuration::from_mins(11);
+@@ -234,7 +248,14 @@ async fn td_pick_13_five_wrong_emailed_codes_cool_down(pool: PgPool) {
+     let sent = send_email_code(&mut db, (&verify, &secret()), (job, her), &to, (at, 500)).await;
+     assert_eq!(sent.expect("send"), CodeSent::Sent);
+     for _ in 0..5 {
+-        let tried = check_email_code(&mut db, &verify, (job, her), &to, ("000000", at)).await;
++        let tried = check_email_code(
++            &mut db,
++            (&verify, &secret()),
++            (job, her),
++            &to,
++            ("000000", at),
++        )
++        .await;
+         assert!(!matches!(tried.expect("check"), CodeCheck::Accepted));
+     }
+     let again = send_email_code(&mut db, (&verify, &secret()), (job, her), &to, (at, 500)).await;
+diff --git a/tests/integration/tests/intake_also_coverage.rs b/tests/integration/tests/intake_also_coverage.rs
+deleted file mode 100644
+index 2cfd6d40d..000000000
+--- a/tests/integration/tests/intake_also_coverage.rs
++++ /dev/null
+@@ -1,332 +0,0 @@
+-//! T760 / INT-032, INT-017; D-4360, D-4777, D-5670. No assigned new TD row;
+-//! TD-INT-54 existing behavior pinned. Real SMS entry and PostgreSQL; fake data only.
+-use askhava_businesses::api::{
+-    Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
+-    set_job_types, set_towns, welcome_sent,
+-};
+-use askhava_catalog::api::load_embedded;
+-use askhava_intake::api::rules::{Inbound, Settings};
+-use askhava_intake::api::{
+-    COUNT_MANY_TEMPLATE, COUNT_ONE_TEMPLATE, Handled, JobStart, NOT_COVERED_TEMPLATE, Opened,
+-    RawReply, Reply, TextIn, ZIP_QUESTION_TEMPLATE, begin_job, receive_raw_reply,
+-};
+-use askhava_integration::set_app_role;
+-use askhava_licensing::api::import_city_list;
+-use askhava_ops::api::Actor;
+-use askhava_privacy::api::Vault;
+-use base64::Engine;
+-use base64::engine::general_purpose::STANDARD;
+-use jiff::Timestamp;
+-use jiff::civil::date;
+-use secrecy::SecretString;
+-use sqlx::PgConnection;
+-use sqlx::types::Uuid;
+-use std::collections::BTreeSet;
+-type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;
+-const TOWN: &str = "lake_havasu_city";
+-/// A Lake Havasu City ZIP (INT-048).
+-const HOME_ZIP: &str = "86403";
+-/// A first text naming two trades, `handyman` first, then `plumbing_repair`.
+-const TWO_TRADES: &str = "the front door sticks and the toilet runs";
+-const CITY: &str = "license_number,business_name,trade_name,owner_name,issued_on\n\
+-CL-7171,Sample Fixit One LLC,,,2019-03-04\nCL-7172,Sample Fixit Two LLC,,,2019-03-04\n";
+-const NAMES: [&str; 2] = ["One", "Two"];
+-/// Request `id`'s job links, by name.
+-const LINKS: &str = "SELECT question_id FROM intake.intake_answer WHERE conversation_id = $1 \
+-                     AND question_id LIKE 'job.%' ORDER BY question_id";
+-/// Fake idempotency secret.
+-fn secret() -> SecretString {
+-    SecretString::from("test-only-id-secret-not-a-real-key".to_owned())
+-}
+-/// Fake vault keys.
+-fn vault() -> Vault {
+-    let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
+-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+-    Vault::new(&key(0x73), &key(0x74), &url).expect("vault")
+-}
+-/// Fixed fixture clock.
+-fn at(minute: i64) -> Timestamp {
+-    Timestamp::from_second(1_793_000_000 + minute * 60).expect("time")
+-}
+-/// `words` from fake contact `contact` at `minute`, through the route's entry; the templates
+-/// queued, in order.
+-async fn sent(db: &mut PgConnection, contact: u128, words: &str, minute: i64) -> Vec<&'static str> {
+-    let msg = TextIn {
+-        inbox_id: Uuid::from_u128(0x73_0000 + contact * 100 + minute.unsigned_abs() as u128),
+-        contact: Uuid::from_u128(contact),
+-        inbound: Inbound {
+-            words,
+-            opt_out: false,
+-            help: false,
+-            emergency: false,
+-            ai_spanish: None,
+-        },
+-        received_at: at(minute),
+-    };
+-    let raw = SecretString::from(words.to_owned());
+-    let vault = vault();
+-    let keys = RawReply {
+-        raw: &raw,
+-        vault: &vault,
+-    };
+-    let reply = receive_raw_reply(db, &secret(), (&msg, keys), (Settings::default(), &[])).await;
+-    match reply.expect("reply") {
+-        Reply::Handled(Handled { texts, .. }) | Reply::NameAddress(_, Handled { texts, .. }) => {
+-            texts.iter().map(|q| q.template).collect()
+-        }
+-        _ => panic!("expected handled reply"),
+-    }
+-}
+-/// The catalog and the fake city list; then the app role.
+-async fn setup(db: &mut PgConnection) {
+-    load_embedded(db).await.expect("catalog");
+-    import_city_list(db, date(2026, 11, 1), CITY)
+-        .await
+-        .expect("city list");
+-    set_app_role(db).await.expect("SET ROLE askhava_app");
+-}
+-/// The `n`th (0 or 1) active, welcomed handyman business serving the town, ticking door repair.
+-async fn business(db: &mut PgConnection, n: usize) {
+-    let b = create(db, false, at(0)).await.expect("business");
+-    sqlx::query(
+-        "INSERT INTO businesses.signup (business_id, mailbox_id, submitted_at, trades) \
+-         VALUES ($1, $2, now(), ARRAY['handyman'])",
+-    )
+-    .bind(b)
+-    .bind(Uuid::from_u128(0x7600_1000 + n as u128))
+-    .execute(&mut *db)
+-    .await
+-    .expect("signed up as a handyman");
+-    add_owner(db, b, Uuid::from_u128(0x7600_2000 + n as u128), at(0))
+-        .await
+-        .expect("owner");
+-    let ok = Checks {
+-        code_done: true,
+-        match_passed: true,
+-        flagged: false,
+-    };
+-    apply(db, b, Event::Checked(ok), Actor::System, at(0))
+-        .await
+-        .expect("active");
+-    request_welcome(db, b, at(0)).await.expect("welcome");
+-    welcome_sent(db, b, at(0)).await.expect("sent");
+-    let name = format!("Sample Fixit {} LLC", NAMES[n]);
+-    save_business_name(db, b, (&name, None), None)
+-        .await
+-        .expect("name");
+-    let actor = Actor::Business(b);
+-    set_towns(db, b, &[TOWN], actor).await.expect("towns");
+-    let choice = JobTypeChoice::new("handyman", "door repair");
+-    let allowed: BTreeSet<_> = [choice.clone()].into();
+-    set_job_types(db, b, &[choice], &allowed, actor)
+-        .await
+-        .expect("job types");
+-}
+-/// Both handyman businesses.
+-async fn businesses(db: &mut PgConnection) {
+-    business(db, 0).await;
+-    business(db, 1).await;
+-}
+-/// Fake contact `contact`'s newest request.
+-async fn request(db: &mut PgConnection, contact: u128) -> Uuid {
+-    sqlx::query_scalar(
+-        "SELECT c.id FROM intake.conversation c JOIN intake.homeowner h ON h.id = c.homeowner_id \
+-         WHERE h.contact_id = $1 ORDER BY c.opened_at DESC LIMIT 1",
+-    )
+-    .bind(Uuid::from_u128(contact))
+-    .fetch_one(db)
+-    .await
+-    .expect("request")
+-}
+-/// Request `id`'s job links, by name.
+-async fn links(db: &mut PgConnection, id: Uuid) -> Vec<String> {
+-    let rows = sqlx::query_scalar(LINKS).bind(id).fetch_all(db).await;
+-    rows.expect("links")
+-}
+-/// The job ID of request `id`'s job link `name`.
+-async fn linked(db: &mut PgConnection, id: Uuid, name: &str) -> Uuid {
+-    let choice: String = sqlx::query_scalar(
+-        "SELECT choice FROM intake.intake_answer WHERE conversation_id = $1 AND question_id = $2",
+-    )
+-    .bind(id)
+-    .bind(name)
+-    .fetch_one(db)
+-    .await
+-    .expect("link");
+-    Uuid::parse_str(&choice).expect("job ID")
+-}
+-/// Count all coverage lines actually queued to this contact.
+-async fn coverage_count(db: &mut PgConnection, contact: u128) -> i64 {
+-    sqlx::query_scalar("SELECT count(*) FROM messaging.outbox WHERE recipient_id = $1 AND template_id IN ('coverage_count_many', 'coverage_count_one', 'not_covered', 'split_offer')")
+-        .bind(Uuid::from_u128(contact)).fetch_one(db).await.expect("coverage count")
+-}
+-/// Count occurrences of a reply template in one turn.
+-fn count(texts: &[&str], template: &str) -> usize {
+-    texts.iter().filter(|&&t| t == template).count()
+-}
+-/// Open the ordinary ALSO path before ZIP, retaining the real dispatcher entry.
+-async fn before_zip(db: &mut PgConnection, contact: u128) -> Uuid {
+-    setup(db).await;
+-    businesses(db).await;
+-    sent(db, contact, TWO_TRADES, 0).await;
+-    let id = request(db, contact).await;
+-    assert_eq!(sent(db, contact, "ALSO", 1).await, [ZIP_QUESTION_TEMPLATE]);
+-    assert_eq!(
+-        links(db, id).await,
+-        ["job.handyman.none", "job.plumbing_repair.none"]
+-    );
+-    assert_eq!(coverage_count(db, contact).await, 0);
+-    id
+-}
+-/// T760: preserve the two-job behavior; coverage is told on the ZIP turn, not before.
+-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+-async fn also_before_zip_gets_coverage_once(mut db: Db) {
+-    let contact = 0x0555_0760;
+-    let id = before_zip(&mut db, contact).await;
+-    let zip = sent(&mut db, contact, HOME_ZIP, 2).await;
+-    assert_eq!(
+-        zip.get(..2),
+-        Some(&[COUNT_MANY_TEMPLATE, NOT_COVERED_TEMPLATE][..])
+-    );
+-    assert_eq!(coverage_count(&mut db, contact).await, 2);
+-    let second = linked(&mut db, id, "job.plumbing_repair.none").await;
+-    let status = askhava_jobs::api::current(&mut db, second)
+-        .await
+-        .expect("second job");
+-    assert_eq!(status.status.code(), "not_covered");
+-    sent(&mut db, contact, "2", 3).await;
+-    assert_eq!(coverage_count(&mut db, contact).await, 2);
+-}
+-/// T760/D-5670: a linked third pre-ZIP job outside place.trades[1] must also be checked.
+-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+-async fn linked_job_outside_tell_also_gets_coverage(mut db: Db) {
+-    let contact = 0x0555_0761;
+-    let id = before_zip(&mut db, contact).await;
+-    let opened = begin_job(
+-        &mut db,
+-        &JobStart {
+-            conversation: id,
+-            words: "the electrical outlet is broken",
+-            emergency: false,
+-            trade: "electrical",
+-            at: at(2),
+-        },
+-    )
+-    .await
+-    .expect("open third linked job");
+-    let Opened::Created(third) = opened else {
+-        panic!("third job must be new")
+-    };
+-    assert_eq!(links(&mut db, id).await.len(), 3);
+-    assert_eq!(coverage_count(&mut db, contact).await, 0);
+-    let zip = sent(&mut db, contact, HOME_ZIP, 3).await;
+-    assert_eq!(count(&zip, COUNT_MANY_TEMPLATE), 1);
+-    assert_eq!(
+-        count(&zip, NOT_COVERED_TEMPLATE),
+-        2,
+-        "both uncovered trades get their own line"
+-    );
+-    let second = linked(&mut db, id, "job.plumbing_repair.none").await;
+-    for job in [second, third] {
+-        let status = askhava_jobs::api::current(&mut db, job)
+-            .await
+-            .expect("linked job");
+-        assert_eq!(status.status.code(), "not_covered");
+-    }
+-    let demand: i64 = sqlx::query_scalar("SELECT count(*) FROM intake.recruiting_demand WHERE conversation_id = $1 AND trade = 'electrical'")
+-        .bind(id).fetch_one(&mut *db).await.expect("third trade demand");
+-    assert_eq!(demand, 1);
+-    assert_eq!(coverage_count(&mut db, contact).await, 3);
+-    distinct_coverage_subjects(&mut db, contact, id, [second, third]).await;
+-    sent(&mut db, contact, HOME_ZIP, 3).await;
+-    assert_eq!(coverage_count(&mut db, contact).await, 3);
+-    sent(&mut db, contact, "2", 4).await;
+-    assert_eq!(coverage_count(&mut db, contact).await, 3);
+-}
+-/// Check that each uncovered job has its own durable outbox subject.
+-async fn distinct_coverage_subjects(
+-    db: &mut PgConnection,
+-    contact: u128,
+-    id: Uuid,
+-    jobs: [Uuid; 2],
+-) {
+-    let subjects: Vec<Vec<Uuid>> = sqlx::query_scalar(
+-        "SELECT subject_ids FROM messaging.outbox WHERE recipient_id = $1 AND template_id = 'not_covered'",
+-    )
+-    .bind(Uuid::from_u128(contact))
+-    .fetch_all(db)
+-    .await
+-    .expect("coverage subjects");
+-    let inbox = Uuid::from_u128(0x73_0000 + contact * 100 + 3);
+-    assert_eq!(subjects.len(), 2);
+-    for job in jobs {
+-        assert_eq!(
+-            subjects
+-                .iter()
+-                .filter(|ids| {
+-                    ids.len() == 3
+-                        && ids.contains(&id)
+-                        && ids.contains(&inbox)
+-                        && ids.contains(&job)
+-                })
+-                .count(),
+-            1
+-        );
+-    }
+-}
+-
+-/// T760/D-6464: when the first job's check closes the request through `routing::apply_with`
+-/// (handyman switched off between ALSO and the ZIP, LIC-003, so its route is `TradeNotOpen`),
+-/// the linked ALSO job gets no coverage line: one refusal, every linked job out of intake.
+-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+-async fn first_job_close_tells_linked_jobs_nothing(mut db: Db) {
+-    let contact = 0x0555_0763;
+-    let id = before_zip(&mut db, contact).await;
+-    let mut jobs = Vec::new();
+-    for name in ["job.handyman.none", "job.plumbing_repair.none"] {
+-        jobs.push(linked(&mut db, id, name).await);
+-    }
+-    sqlx::query("RESET ROLE")
+-        .execute(&mut *db)
+-        .await
+-        .expect("owner role");
+-    let owner = Actor::Owner(Uuid::from_u128(0x0e1));
+-    askhava_catalog::api::set_category_enabled(&mut db, "handyman", false, owner)
+-        .await
+-        .expect("switched off");
+-    set_app_role(&mut db).await.expect("SET ROLE askhava_app");
+-    let zip = sent(&mut db, contact, HOME_ZIP, 2).await;
+-    assert_eq!(zip, [NOT_COVERED_TEMPLATE]);
+-    assert_eq!(coverage_count(&mut db, contact).await, 1);
+-    for job in jobs {
+-        let status = askhava_jobs::api::current(&mut db, job).await.expect("job");
+-        assert!(status.status.is_final(), "every linked job left intake");
+-    }
+-    sent(&mut db, contact, "2", 3).await;
+-    assert_eq!(coverage_count(&mut db, contact).await, 1);
+-}
+-
+-/// T760: an already checked live job never gets another line on a later answer.
+-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+-async fn already_checked_live_job_is_not_told_again(mut db: Db) {
+-    let contact = 0x0555_0762;
+-    let id = before_zip(&mut db, contact).await;
+-    let first = linked(&mut db, id, "job.handyman.none").await;
+-    let zip = sent(&mut db, contact, HOME_ZIP, 2).await;
+-    assert_eq!(count(&zip, COUNT_MANY_TEMPLATE), 1);
+-    assert_eq!(coverage_count(&mut db, contact).await, 2);
+-    let status = askhava_jobs::api::current(&mut db, first)
+-        .await
+-        .expect("first job");
+-    assert!(!status.status.is_final());
+-    for (minute, words) in [(3, "2"), (4, "door repair"), (5, "1")] {
+-        let texts = sent(&mut db, contact, words, minute).await;
+-        assert_eq!(
+-            count(&texts, COUNT_MANY_TEMPLATE)
+-                + count(&texts, COUNT_ONE_TEMPLATE)
+-                + count(&texts, NOT_COVERED_TEMPLATE),
+-            0
+-        );
+-    }
+-    assert_eq!(coverage_count(&mut db, contact).await, 2);
+-}
+diff --git a/tests/integration/tests/pick_code_by_email.rs b/tests/integration/tests/pick_code_by_email.rs
+new file mode 100644
+index 000000000..f49501599
+--- /dev/null
++++ b/tests/integration/tests/pick_code_by_email.rs
+@@ -0,0 +1,487 @@
++//! T863; TD-PICK-13 and TD-PICK-76; D-5848, D-5997, D-050. Served pick routes,
++//! fake Verify, fixed clock, fake data only. T862 capture via existing read_inbound_for.
++
++use std::sync::{Arc, Mutex};
++
++use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
++use askhava_core::api::{IdSecret, ManualClock};
++use askhava_intake::api::rules::{Inbound, Settings};
++use askhava_intake::api::{
++    JobStart, Opened, TextIn, answer_opted_out_pick, begin_job, receive_text,
++};
++use askhava_jobs::api::quote_token::issue;
++use askhava_jobs::api::{JobStatus, move_to, record_job_facts};
++use askhava_messaging::api::{RevokeChannel, suppress};
++use askhava_ops::api::Actor;
++use askhava_picks::api::{OptedOutYes, record_terms_line};
++use askhava_portals::api::{PRE_SESSION_COOKIE, PickCodeKeys, pick_flow_routes, quote_page_routes};
++use askhava_privacy::api::{
++    InboundWords, NewContact, UpdateAddress, Vault, read_inbound_for, store_contact,
++    store_update_address,
++};
++use axum::Router;
++use axum::body::{Body, to_bytes};
++use axum::http::{Request, StatusCode, header};
++use base64::Engine as _;
++use base64::engine::general_purpose::STANDARD;
++use jiff::Timestamp;
++use jiff_sqlx::ToSqlx;
++use secrecy::SecretString;
++use sha2::{Digest, Sha256};
++use sqlx::types::Uuid;
++use sqlx::{PgConnection, PgPool};
++use tower::ServiceExt;
++
++const PHONE: &str = "+19285550151";
++const CODE: &str = "123456";
++const COOKIE: &str = "fake-pre-session-cookie-value-0001";
++const DAY: &str = "2026-11-02T17:00:00Z";
++const TERMS_TEXT: &str = "Sample homeowner terms for tests only.";
++const DONE: &str = "Done. The business has your pick.";
++
++/// Ts.
++fn ts(s: &str) -> Timestamp {
++    s.parse().expect("instant")
++}
++
++/// Vault.
++fn vault() -> Vault {
++    let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
++    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
++    Vault::new(&key(0x46), &key(0x56), &url).expect("vault")
++}
++
++/// Secret.
++fn secret() -> SecretString {
++    SecretString::from("test-only-id-secret-not-a-real-key-246".to_owned())
++}
++
++/// A Verify stand-in: counts sends and passes only [`CODE`].
++#[derive(Clone, Default)]
++struct FakeVerify {
++    sent: Arc<Mutex<Vec<(String, CodeChannel)>>>,
++    checked: Arc<Mutex<Vec<String>>>,
++}
++
++impl VerifyAdapter for FakeVerify {
++    /// Send code.
++    async fn send_code(
++        &self,
++        _key: &IdempotencyKey,
++        to: &str,
++        channel: CodeChannel,
++    ) -> Result<String, AdapterError> {
++        self.sent
++            .lock()
++            .expect("lock")
++            .push((to.to_owned(), channel));
++        Ok("VEfake".to_owned())
++    }
++
++    /// Check code.
++    async fn check_code(&self, to: &str, code: &str) -> Result<bool, AdapterError> {
++        self.checked.lock().expect("lock").push(to.to_owned());
++        Ok(code == CODE
++            && self
++                .sent
++                .lock()
++                .expect("lock")
++                .last()
++                .is_some_and(|(dest, _)| dest == to))
++    }
++}
++
++/// The page under test: the pick routes with keys over `verify`, and the quote page.
++struct Page {
++    app: Router,
++    verify: FakeVerify,
++    clock: Arc<ManualClock>,
++    token: String,
++}
++
++impl Page {
++    /// New.
++    fn new(pool: &PgPool, token: String) -> Self {
++        Self::with_gate(pool, token, None)
++    }
++
++    /// Configures a reached Gate C with no homeowner sender (web-and-email).
++    fn with_gate(pool: &PgPool, token: String, gate: Option<Timestamp>) -> Self {
++        let verify = FakeVerify::default();
++        let terms = ("2026-11-01".to_owned(), TERMS_TEXT);
++        let keys = PickCodeKeys::new(verify.clone(), vault(), secret(), terms)
++            .with_homeowner_texting(None, gate);
++        let clock = Arc::new(ManualClock::new(ts(DAY)));
++        let app = pick_flow_routes(pool.clone(), clock.clone(), Some(keys))
++            .merge(quote_page_routes(pool.clone(), clock.clone()));
++        Self {
++            app,
++            verify,
++            clock,
++            token,
++        }
++    }
++
++    /// Sends.
++    fn sends(&self) -> usize {
++        self.verify.sent.lock().expect("lock").len()
++    }
++
++    /// Posts `pairs` to `/q/<token><tail>` as the browser would; returns status and body.
++    async fn post(&self, tail: &str, pairs: &[(&str, &str)]) -> (StatusCode, String) {
++        let csrf: String = Sha256::digest(format!("askhava.csrf.pre\0{COOKIE}").as_bytes())
++            .iter()
++            .map(|b| format!("{b:02x}"))
++            .collect();
++        let mut body = format!("csrf={csrf}");
++        for (k, v) in pairs {
++            body.push_str(&format!("&{k}={v}"));
++        }
++        let request = Request::post(format!("/q/{}{tail}", self.token))
++            .header(header::HOST, "askhava.test")
++            .header(header::ORIGIN, "https://askhava.test")
++            .header("sec-fetch-site", "same-origin")
++            .header(header::COOKIE, format!("{PRE_SESSION_COOKIE}={COOKIE}"))
++            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
++            .body(Body::from(body))
++            .expect("request");
++        read(self.app.clone().oneshot(request).await.expect("response")).await
++    }
++
++    /// The final Pick of quote `n` (the code step).
++    async fn pick(&self, n: &str) -> String {
++        self.clock.advance(jiff::SignedDuration::from_secs(1));
++        let (status, body) = self.post("/pick", &[("quote", n), ("share", "yes")]).await;
++        assert_eq!(status, StatusCode::OK, "{body}");
++        body
++    }
++
++    /// "Finish my pick" on quote `n` with `code` and a call as the contact choice.
++    async fn finish(&self, n: &str, code: &str) -> (StatusCode, String) {
++        let form = [
++            ("quote", n),
++            ("code", code),
++            ("reach", "call"),
++            ("send", "pick"),
++        ];
++        self.post("/code", &form).await
++    }
++}
++
++/// Read.
++async fn read(response: axum::response::Response) -> (StatusCode, String) {
++    let status = response.status();
++    let bytes = to_bytes(response.into_body(), 1 << 20).await.expect("body");
++    (status, String::from_utf8(bytes.to_vec()).expect("utf8"))
++}
++
++/// A homeowner texts in, gets a plumbing job in Quotes ready with `quotes` confirmed quotes and a
++/// quote-page token; returns the request, the job and the token.
++async fn ready(db: &mut PgConnection, quotes: u128) -> (Uuid, Uuid, String) {
++    let new = NewContact {
++        name: None,
++        phone: Some(SecretString::from(PHONE.to_owned())),
++        email: None,
++        address: None,
++        onsite_contact: None,
++    };
++    let her = store_contact(db, &vault(), &new).await.expect("contact");
++    let words = "my kitchen sink is leaking under the cabinet";
++    let inbound = Inbound {
++        words,
++        opt_out: false,
++        help: false,
++        emergency: false,
++        ai_spanish: None,
++    };
++    let msg = TextIn {
++        inbox_id: Uuid::new_v4(),
++        contact: her,
++        inbound,
++        received_at: ts(DAY),
++    };
++    let handled = receive_text(db, &secret(), &msg, Settings::default()).await;
++    let conversation = handled.expect("open").conversation.expect("request");
++    let start = JobStart {
++        conversation,
++        words,
++        emergency: false,
++        trade: "plumbing",
++        at: ts(DAY),
++    };
++    let Ok(Opened::Created(job)) = begin_job(db, &start).await else {
++        panic!("a new job");
++    };
++    facts(db, job).await;
++    for step in [
++        (JobStatus::Intake, JobStatus::Open),
++        (JobStatus::Open, JobStatus::QuotesReady),
++    ] {
++        let moved = move_to(db, job, step, ts(DAY), Actor::System).await;
++        assert!(moved.expect("move").applied().is_some());
++    }
++    for n in 1..=quotes {
++        quote(db, job, n).await;
++    }
++    let link = IdSecret::new(1, secret()).expect("id");
++    let token = issue(db, &link, job, ts(DAY)).await.expect("token");
++    (her, job, token.as_str().to_owned())
++}
++
++/// Stores the catalog and records `job`'s facts, plumbing repair and leak repair: not fee-free,
++/// the default visit tier, one-time (FEE-005, D-2331).
++async fn facts(db: &mut PgConnection, job: Uuid) {
++    askhava_catalog::api::load_embedded(db)
++        .await
++        .expect("catalog");
++    let types = ["leak repair".to_owned()];
++    record_job_facts(db, job, "plumbing_repair", &types)
++        .await
++        .expect("job facts");
++}
++
++/// Business `n` quotes on `job`, confirmed, arriving `n` minutes in (fake wording).
++async fn quote(db: &mut PgConnection, job: Uuid, n: u128) {
++    sqlx::query(
++        "INSERT INTO quotes.quote (job_id, business_id, format, amount_cents, confirm_on_site, \
++         notes, original, ai_read, confirmed, received_at) \
++         VALUES ($1, $2, 'firm', 19000, false, '', 'Sample wording', false, true, $3)",
++    )
++    .bind(job)
++    .bind(business(n))
++    .bind((ts(DAY) + jiff::SignedDuration::from_mins(i64::try_from(n).expect("small"))).to_sqlx())
++    .execute(db)
++    .await
++    .expect("quote");
++}
++
++/// Business.
++fn business(n: u128) -> Uuid {
++    Uuid::from_u128(0xb246 + n)
++}
++
++const EMAIL: &str = "zelda@example.invalid";
++const REPLACEMENT: &str = "zelda2@example.invalid";
++
++/// Capture an address by the actual conversation reader, not the quote page or vault contact.
++async fn capture(db: &mut PgConnection, her: Uuid, address: &str) {
++    let words = InboundWords {
++        emergency: &[],
++        opt_out: &["stop"],
++        help: &["help"],
++        start: &["start"],
++    };
++    let raw = format!("my email is {address}");
++    read_inbound_for(db, &vault(), her, &raw, &words)
++        .await
++        .expect("capture");
++}
++
++/// Place the fake verified number on the actual opt-out list.
++async fn opted_out(db: &mut PgConnection) {
++    suppress(
++        db,
++        &vault(),
++        PHONE,
++        (RevokeChannel::Portal, "portal"),
++        ts(DAY),
++    )
++    .await
++    .expect("suppress");
++}
++
++/// Count all outbound rows for the homeowner, excluding preexisting setup traffic by comparison.
++async fn traffic(db: &mut PgConnection, her: Uuid) -> (i64, i64) {
++    sqlx::query_as("SELECT (SELECT count(*) FROM messaging.outbox WHERE recipient_id = $1), (SELECT count(*) FROM messaging.email_outbox WHERE recipient_id = $1)").bind(her).fetch_one(db).await.expect("traffic")
++}
++
++/// Assert the Verify recipient and channel without exposing contact values in diagnostics.
++fn sent_to(page: &Page, address: &str, channel: CodeChannel) {
++    let sent = page.verify.sent.lock().expect("lock");
++    assert_eq!(sent.len(), 1);
++    assert!(sent[0].0 == address, "wrong Verify destination");
++    assert_eq!(sent[0].1, channel);
++}
++
++/// An opted-out homeowner receives the code only at the captured conversation address.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_pick_13_opted_out_conversation_email(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let (her, _, token) = ready(&mut db, 2).await;
++    capture(&mut db, her, EMAIL).await;
++    opted_out(&mut db).await;
++    let before = traffic(&mut db, her).await;
++    let page = Page::new(&pool, token);
++    let body = page.pick("2").await;
++    sent_to(&page, EMAIL, CodeChannel::Email);
++    assert!(!body.contains("Call me with the code instead"));
++    assert!(!body.contains("We texted a 6-digit code"));
++    assert!(body.to_lowercase().contains("email"));
++    let (status, body) = page.finish("2", CODE).await;
++    assert_eq!(status, StatusCode::OK);
++    assert!(body.contains(DONE));
++    assert_eq!(traffic(&mut db, her).await, before);
++}
++
++/// D-6325: replacing the address voids the outstanding code until a fresh send.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_pick_13_replaced_address_does_not_retarget_check(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let (her, _, token) = ready(&mut db, 2).await;
++    capture(&mut db, her, EMAIL).await;
++    opted_out(&mut db).await;
++    let page = Page::new(&pool, token);
++    page.pick("2").await;
++    sent_to(&page, EMAIL, CodeChannel::Email);
++    capture(&mut db, her, REPLACEMENT).await;
++    let (status, body) = page.finish("2", CODE).await;
++    assert_eq!(status, StatusCode::OK);
++    assert!(!body.contains(DONE));
++    assert!(page.verify.checked.lock().expect("lock").is_empty());
++    page.clock.advance(jiff::SignedDuration::from_secs(1));
++    let (status, body) = page.post("/code", &[("quote", "2"), ("send", "new")]).await;
++    assert_eq!(status, StatusCode::OK);
++    assert!(body.contains("emailed"));
++    {
++        let sent = page.verify.sent.lock().expect("lock");
++        assert_eq!(sent.len(), 2);
++        assert!(sent[1].0 == REPLACEMENT);
++        assert_eq!(sent[1].1, CodeChannel::Email);
++    }
++    let (status, body) = page.finish("2", CODE).await;
++    assert_eq!(status, StatusCode::OK);
++    assert!(body.contains(DONE));
++    let checked = page.verify.checked.lock().expect("lock");
++    assert_eq!(checked.len(), 1);
++    assert!(checked[0] == REPLACEMENT);
++}
++
++/// An update address typed on the quote page never receives a pick code; no call is offered.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_pick_13_quote_page_address_is_not_a_conversation_address(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let (her, _, token) = ready(&mut db, 2).await;
++    let addr = UpdateAddress::parse(EMAIL).expect("fake address");
++    store_update_address(&mut db, &vault(), her, &addr, ts(DAY))
++        .await
++        .expect("store update address");
++    opted_out(&mut db).await;
++    let before = traffic(&mut db, her).await;
++    let page = Page::new(&pool, token);
++    let body = page.pick("2").await;
++    assert_eq!(page.sends(), 0);
++    assert!(!body.contains("Call me with the code instead"));
++    assert!(!body.contains("type=\"email\""));
++    assert_eq!(traffic(&mut db, her).await, before);
++}
++
++/// Opt-out with no address: page refuses a code but the real text-pick entry still works.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_pick_76_opted_out_no_address_still_accepts_yes(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let (her, job, token) = ready(&mut db, 2).await;
++    opted_out(&mut db).await;
++    let before = traffic(&mut db, her).await;
++    let page = Page::new(&pool, token);
++    let body = page.pick("2").await;
++    assert_eq!(page.sends(), 0);
++    assert!(!body.contains("Call me with the code instead"));
++    assert!(!body.contains("type=\"email\""));
++    assert!(body.contains("can&#39;t send your code here"));
++    record_terms_line(
++        &mut db,
++        (job, Uuid::from_u128(0x0008_6311)),
++        "fake:en:000000000000",
++        ts(DAY),
++    )
++    .await
++    .expect("terms line");
++    let picked = answer_opted_out_pick(&mut db, her, "2 YES", ts(DAY))
++        .await
++        .expect("yes");
++    assert!(matches!(picked, Some(OptedOutYes::Picked(_))));
++    assert_eq!(traffic(&mut db, her).await, before);
++}
++
++/// Before Gate C, the existing unconfigured page fixture still uses Verify SMS.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_pick_76_before_gate_c_sms_pin(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let (_, _, token) = ready(&mut db, 2).await;
++    let page = Page::new(&pool, token);
++    let body = page.pick("2").await;
++    sent_to(&page, PHONE, CodeChannel::Sms);
++    assert!(body.contains("We texted a 6-digit code to your phone."));
++    let (status, body) = page.finish("2", CODE).await;
++    assert_eq!(status, StatusCode::OK);
++    assert!(body.contains(DONE));
++}
++/// TD-PICK-76: texting unavailable, no address, explicit call and no messages.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_pick_76_tapped_call_without_address(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let (her, _, token) = ready(&mut db, 2).await;
++    let before = traffic(&mut db, her).await;
++    let page = Page::with_gate(&pool, token, Some(ts(DAY)));
++    let body = page.pick("2").await;
++    assert!(body.contains("Call me with the code instead"));
++    assert!(!body.contains("type=\"email\""));
++    assert_eq!(page.sends(), 0);
++    let (status, body) = page
++        .post("/code", &[("quote", "2"), ("send", "call")])
++        .await;
++    assert_eq!(status, StatusCode::OK);
++    assert!(body.contains("We called your phone"));
++    sent_to(&page, PHONE, CodeChannel::Call);
++    let (status, body) = page.finish("2", CODE).await;
++    assert_eq!(status, StatusCode::OK);
++    assert!(body.contains(DONE));
++    assert_eq!(traffic(&mut db, her).await, before);
++}
++
++/// TD-PICK-13: after Gate C, an unavailable sender uses the conversation email.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_pick_13_web_email_mode(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let (her, _, token) = ready(&mut db, 2).await;
++    capture(&mut db, her, EMAIL).await;
++    let before = traffic(&mut db, her).await;
++    let page = Page::with_gate(&pool, token, Some(ts(DAY)));
++    let body = page.pick("2").await;
++    sent_to(&page, EMAIL, CodeChannel::Email);
++    assert!(body.contains("We emailed you"));
++    assert!(body.contains("Send a new code by email"));
++    assert!(!body.contains("code from our text"));
++    let (_, body) = page.finish("2", "").await;
++    assert!(body.contains("Enter the 6-digit code from our email"));
++    assert!(page.verify.checked.lock().expect("lock").is_empty());
++    let (status, body) = page.finish("2", CODE).await;
++    assert_eq!(status, StatusCode::OK);
++    assert!(body.contains(DONE));
++    assert_eq!(traffic(&mut db, her).await, before);
++}
++
++/// TD-PICK-76: a tapped call after 9 p.m. is refused without an email field.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn td_pick_76_call_quiet_hours(pool: PgPool) {
++    let mut db = pool.acquire().await.expect("db");
++    let (her, _, token) = ready(&mut db, 2).await;
++    let before = traffic(&mut db, her).await;
++    let page = Page::with_gate(&pool, token, Some(ts(DAY)));
++    assert!(
++        page.pick("2")
++            .await
++            .contains("Call me with the code instead")
++    );
++    page.clock
++        .advance(jiff::SignedDuration::from_secs(11 * 3600));
++    let (status, body) = page
++        .post("/code", &[("quote", "2"), ("send", "call")])
++        .await;
++    assert_eq!(status, StatusCode::OK);
++    assert!(body.contains("can&#39;t place the call"));
++    assert!(body.contains("/help"));
++    assert!(!body.contains("type=\"email\""));
++    assert_eq!(page.sends(), 0);
++    assert_eq!(traffic(&mut db, her).await, before);
++}
+diff --git a/tests/security/tests/pick_code.rs b/tests/security/tests/pick_code.rs
+index f866e7869..c4b9da91e 100644
+--- a/tests/security/tests/pick_code.rs
++++ b/tests/security/tests/pick_code.rs
+@@ -100,7 +100,9 @@ async fn check(
+     code: &str,
+     at: Timestamp,
+ ) -> CodeCheck {
+-    check_code(db, v, to, code, at).await.expect("check")
++    check_code(db, (v, &secret()), to, code, at)
++        .await
++        .expect("check")
+ }
+ 
+ fn to(job: u128, contact: u128, phone: &SecretString) -> CodeTo<'_> {
