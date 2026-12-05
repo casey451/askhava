@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-05T20:48:39Z by runner 92d0b20860ed (actions).
+Updated 2026-12-05T20:59:16Z by runner 0233ff756ebb (actions).
 
 **Building: T760 in progress since 20:35Z; 794 of 933 done; week 15% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 794 of 933 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T760 claimed 20:35Z, lease until 23:41Z
+- **Lane:** lane 3: T760 claimed 20:35Z, lease until 23:59Z
 - **Week:** 15% used, 164.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:48Z, 0 min before this update
+- **Last run:** 20:49Z, 10 min before this update
 - **Keeper:** last ran 20:48Z, next wake 23:43Z
 
 ## Needs attention
@@ -33,7 +33,6 @@ Updated 2026-12-05T20:48:39Z by runner 92d0b20860ed (actions).
 | T997 | test: the remaining step-9 photo upload vectors over HTTP (T | done | 1 | 59 min | 23:23Z |  |
 | T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | BLOCKED | 3 | 94 min | 22:38Z |  |
 | T996 | server and site: the guarded step-9 photo upload route on th | done | 4 | 2 h 33 min | 21:08Z | PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs / tests/security/tests/auth_matrix.rs:~649 (td_sec_01)  |
-| T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | QUEUED | 2 | 101 min | 20:51Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -85,7 +84,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T760 (lease until 2026-12-05T23:41:20Z)
+- lane 3: T760 (lease until 2026-12-05T23:59:15Z)
 
 ## Last usage reading
 - {"task": "T878", "at": "2026-12-05T20:30:30Z", "output_tokens": 12155, "cache_creation_input_tokens": 72817, "cache_read_input_tokens": 956728, "input_tokens": 54}
