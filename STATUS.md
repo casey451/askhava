@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-05T00:16:15Z by runner 2e55c9dc2442 (actions).
+Updated 2026-12-05T00:26:04Z by runner 5b5fd72e5f95 (actions).
 
 **Building: T718 in progress since 23:31Z; 786 of 930 done; week 11% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 786 of 930 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T718 claimed 23:31Z, lease until 02:59Z
+- **Lane:** lane 1: T718 claimed 23:31Z, lease until 03:25Z
 - **Week:** 11% used, 172.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:15Z, 0 min before this update
+- **Last run:** 00:25Z, 0 min before this update
 - **Keeper:** last ran 00:16Z, next wake 03:02Z
 
 ## Needs attention
 - BLOCKED T749: stage proof missing (the proof waits for: stage 5's proof is recorded by hand (`python3 -m runner --record-proof 5 --evidence TEXT`) (its twin chaos run runs inside T126, not in nightly-main, and T125's no-Critical-or-High audit is a report))
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 17 problem(s) on tasks still to run (+404 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 20 problem(s) on tasks still to run (+402 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -97,7 +97,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T718 (lease until 2026-12-05T02:59:55Z)
+- T718 (lease until 2026-12-05T03:25:24Z)
 
 ## Last usage reading
 - {"task": "T538", "at": "2026-12-04T23:27:48Z", "input_tokens": 53, "cache_read_input_tokens": 894848, "output_tokens": 10497, "cache_creation_input_tokens": 63696}
