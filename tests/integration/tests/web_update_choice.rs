@@ -7,14 +7,20 @@ use askhava_businesses::api::{
     set_job_types, set_towns, welcome_sent,
 };
 use askhava_catalog::api::load_embedded;
+use askhava_core::api::{Claimed, IdSecret};
 use askhava_intake::api::rules::{Inbound, Settings};
 use askhava_intake::api::{
-    ChatError, ChatIn, ChatSettings, Checked, CodeStep, Queued, RawReply, TextIn, chat_contact,
-    chat_message, check_code_replay, consent_records, receive_text, send_code, start_chat,
-    web_dispatch_rendered,
+    CARDS_APPROVED_KIND, ChatError, ChatIn, ChatSettings, Checked, CodeStep, JobTextKeys,
+    JobTextStep, PAGE_CARD_TIMER_KIND, Queued, RawReply, TextIn, chat_contact, chat_message,
+    check_code_replay, consent_records, job_text_step, parse_job_text, receive_text,
+    run_page_card_timer_at, send_code, start_chat, store_web_update_address,
+    web_dispatch_rendered_with_number,
 };
 use askhava_licensing::api::import_city_list;
-use askhava_messaging::api::{Language, RevokeChannel, SendWindow, send_window, suppress};
+use askhava_messaging::api::{
+    Language, MailboxKind, PostalAddress, RevokeChannel, SendWindow, UpdateChannel, send_window,
+    set_update_footer, suppress,
+};
 use askhava_ops::api::Actor;
 use askhava_privacy::api::{InboundWords, Vault, read_inbound_for};
 use base64::Engine as _;
@@ -35,6 +41,9 @@ const UNAVAILABLE: &str = "web_updates_text_unavailable";
 const ADDRESS: &str = "Zelda Test, 12 Test St";
 const MAIL: &str = "zelda@example.com";
 const PHONE: &str = "+19285550181";
+const LIVE: &str = "+19285550199";
+const TEXT_HOW: &str = "web_updates_text_how";
+const NOW: &str = "web_updates_email_now";
 
 /// No provider is contacted.
 struct FakeVerify;
@@ -125,6 +134,26 @@ async fn page_ids(db: &mut PgConnection) -> (Uuid, Uuid, Uuid) {
 }
 /// Drive the actual public raw web entry point, keeping the same ID on exact retries.
 async fn turn(db: &mut PgConnection, words: &str, minute: i64) -> String {
+    turn_with(db, words, minute, None).await
+}
+/// As [`turn`], with the resolved public homeowner texting number while texting is live.
+async fn turn_with(
+    db: &mut PgConnection,
+    words: &str,
+    minute: i64,
+    number: Option<&str>,
+) -> String {
+    let replies = replies(db, words, minute, number).await;
+    let names: Vec<_> = replies.iter().map(|(t, _)| *t).collect();
+    names.join(" ")
+}
+/// The page replies of one turn: template and rendered body.
+async fn replies(
+    db: &mut PgConnection,
+    words: &str,
+    minute: i64,
+    number: Option<&str>,
+) -> Vec<(&'static str, String)> {
     let raw = SecretString::from(words.to_owned());
     let v = vault();
     let (contact, session, request) = page_ids(db).await;
@@ -149,7 +178,7 @@ async fn turn(db: &mut PgConnection, words: &str, minute: i64) -> String {
         },
         received_at: at(minute),
     };
-    let (answer, _) = web_dispatch_rendered(
+    let (answer, _) = web_dispatch_rendered_with_number(
         db,
         (session, request),
         (
@@ -161,16 +190,16 @@ async fn turn(db: &mut PgConnection, words: &str, minute: i64) -> String {
             &secret(),
         ),
         Settings::default(),
+        number,
         |_| Ok(((), at(minute))),
     )
     .await
     .expect("web turn");
     answer
         .replies
-        .iter()
-        .map(|r| r.template)
-        .collect::<Vec<_>>()
-        .join(" ")
+        .into_iter()
+        .map(|r| (r.template, r.body))
+        .collect()
 }
 
 /// Send and check the Verify code, replaying her first words; returns the request.
@@ -202,6 +231,10 @@ async fn verify(db: &mut PgConnection) -> Uuid {
 }
 /// Open through Verify and progress through the same steps as TD-INT-47's door fixture.
 async fn before_address(db: &mut PgConnection) -> (Uuid, Uuid) {
+    before_address_on(db, "2").await
+}
+/// As [`before_address`], with her how-soon answer (`1` is the emergency path).
+async fn before_address_on(db: &mut PgConnection, soon: &str) -> (Uuid, Uuid) {
     setup(db).await;
     start_chat(db, &key(), None, at(0)).await.expect("session");
     let first = ChatIn {
@@ -219,7 +252,7 @@ async fn before_address(db: &mut PgConnection) -> (Uuid, Uuid) {
         .expect("set");
     for (i, words) in [
         "86403",
-        "2",
+        soon,
         "door repair",
         "1",
         "not sure",
@@ -302,6 +335,38 @@ async fn timers(db: &mut PgConnection) -> Vec<serde_json::Value> {
     .fetch_all(db)
     .await
     .expect("timers")
+}
+/// The request's one page card timer task, as the worker claims it.
+async fn timer_task(db: &mut PgConnection) -> Claimed {
+    let (id, payload): (i64, serde_json::Value) =
+        sqlx::query_as("SELECT id, payload FROM core.task WHERE kind = $1")
+            .bind(PAGE_CARD_TIMER_KIND)
+            .fetch_one(db)
+            .await
+            .expect("page timer task");
+    Claimed {
+        id,
+        kind: PAGE_CARD_TIMER_KIND.to_owned(),
+        payload,
+        attempts: 1,
+    }
+}
+/// Fake job text keys.
+fn keys() -> JobTextKeys {
+    JobTextKeys::new(
+        IdSecret::new(1, secret()).expect("secret"),
+        secret(),
+        vault(),
+    )
+}
+/// Her email channel from an earlier explicit choice (T892's store); returns the state it left.
+async fn existing_email(db: &mut PgConnection, contact: Uuid) -> (Option<String>, i64, i64) {
+    let v = vault();
+    let stored = store_web_update_address(db, &v, contact, MAIL, UpdateChannel::Email, at(10));
+    assert!(stored.await.expect("earlier email"));
+    let before = state(db, contact).await;
+    assert_eq!(before.0.as_deref(), Some("email"));
+    before
 }
 /// No explicit choice or address.
 async fn empty(db: &mut PgConnection, contact: Uuid) {
@@ -401,7 +466,29 @@ async fn both_when_texting_unavailable(pool: PgPool) {
     sealed(&mut db, contact).await;
     web_only(&mut db, id).await;
     no_text(&mut db, contact).await;
-    // BLOCKED: prove actual quote-update email-only routing with merged T877/T892 job fixture.
+    let job = timer_task(&mut db).await.payload["job"].clone();
+    let version: i32 = sqlx::query_scalar("SELECT version FROM jobs.job WHERE id = $1::uuid")
+        .bind(job.as_str().expect("job"))
+        .fetch_one(&mut *db)
+        .await
+        .expect("version");
+    let payload = serde_json::json!({"job": job, "version": version,
+        "template": "first_quote", "values": {"job": 1001}});
+    let text = parse_job_text(&payload).expect("payload");
+    let postal = PostalAddress::new("PO Box 0878, Sample City, AZ 86400", MailboxKind::PoBox);
+    set_update_footer(postal.expect("postal"));
+    let step = job_text_step(&mut db, &keys(), &text, at(13)).await;
+    let step = step.expect("step");
+    assert!(matches!(step, JobTextStep::Queued(_)), "{step:?}");
+    let emails: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM messaging.email_outbox WHERE recipient_id = $1 AND template_id = 'update.first_quote'",
+    )
+    .bind(contact)
+    .fetch_one(&mut *db)
+    .await
+    .expect("emails");
+    assert_eq!(emails, 1);
+    no_text(&mut db, contact).await;
 }
 
 /// T878, TD-INT-59/60: text unavailable then email.
@@ -494,7 +581,31 @@ async fn leaving_choice_keeps_timer(pool: PgPool) {
     has(&turn(&mut db, "1", 11).await, EMAIL);
     assert_eq!(timers(&mut db).await, before);
     empty(&mut db, contact).await;
-    // BLOCKED: invoke actual timer after T860 provides its page timer payload and runner seam.
+}
+
+/// T878, INT-050, D-5997: an answer after the card's timer fired is still taken and stored.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn answer_after_timer_fired_is_stored(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (id, contact) = choice(&mut db).await;
+    let task = timer_task(&mut db).await;
+    run_page_card_timer_at(pool.clone(), task, at(41))
+        .await
+        .expect("timer");
+    let sent: i64 = sqlx::query_scalar("SELECT count(*) FROM core.task WHERE kind = $1")
+        .bind(CARDS_APPROVED_KIND)
+        .fetch_one(&mut *db)
+        .await
+        .expect("approved");
+    assert_eq!(sent, 1);
+    has(&turn(&mut db, "1", 42).await, EMAIL);
+    has(&turn(&mut db, MAIL, 43).await, SAVED);
+    assert_eq!(
+        state(&mut db, contact).await,
+        (Some("email".to_owned()), 1, 1)
+    );
+    web_only(&mut db, id).await;
+    no_text(&mut db, contact).await;
 }
 
 /// T878, TD-INT-59/60: edit at choice closes choice.
@@ -724,12 +835,103 @@ async fn under_13_at_email_prompt(pool: PgPool) {
     empty(&mut db, contact).await;
 }
 
-// BLOCKED: emergency path card-out-before-choice requires T860's page-dispatch fixture.
-// BLOCKED: live Text/Both, existing email non-erasure and late-after-timer require the merged
-// T866/T860/T877/T892 paths, including a configured homeowner_texting_number; no such fixture
-// is in the package. Do not simulate these by inserting choice-state rows or granting consent.
-// BLOCKED: exact-ID retry should also pin the conversation-address row and state marker identities
-// once T892's marker names are available. The current test pins the update-address ID and counts.
+/// T878, TD-INT-59, CON-025: Text while texting is live shows the text-in line with the number
+/// and sets nothing; the step closes.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn text_while_live_shows_text_in_line(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (id, contact) = choice(&mut db).await;
+    let got = replies(&mut db, "2", 11, Some(LIVE)).await;
+    let names: Vec<_> = got.iter().map(|(t, _)| *t).collect();
+    assert!(names.contains(&TEXT_HOW));
+    assert!(!names.contains(&UNAVAILABLE) && !names.contains(&NOW));
+    let how = got.iter().find(|(t, _)| *t == TEXT_HOW).expect("text in");
+    assert!(how.1.contains(LIVE), "the text-in line names the number");
+    empty(&mut db, contact).await;
+    assert!(
+        !turn_with(&mut db, "1", 12, Some(LIVE))
+            .await
+            .contains(EMAIL)
+    );
+    empty(&mut db, contact).await;
+    web_only(&mut db, id).await;
+}
+
+/// T878, TD-INT-59/60: Both while texting is live saves the address, then the text-in line.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn both_while_live_saves_then_text_in_line(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (id, contact) = choice(&mut db).await;
+    has(&turn_with(&mut db, "3", 11, Some(LIVE)).await, EMAIL);
+    let reply = turn_with(&mut db, MAIL, 12, Some(LIVE)).await;
+    let saved = reply.find(SAVED).expect("saved");
+    assert!(saved < reply.find(TEXT_HOW).expect("text in"));
+    assert!(!reply.contains("web_updates_texts_not_yet"));
+    assert_eq!(
+        state(&mut db, contact).await,
+        (Some("both".to_owned()), 1, 1)
+    );
+    web_only(&mut db, id).await;
+    no_text(&mut db, contact).await;
+}
+
+/// T878, INT-050: SKIP keeps an existing email channel and says updates go by email.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn skip_keeps_existing_email(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (_, contact) = choice(&mut db).await;
+    let before = existing_email(&mut db, contact).await;
+    let reply = turn(&mut db, "SKIP", 11).await;
+    assert!(reply.find(SKIP).expect("skip") < reply.find(NOW).expect("email now"));
+    assert_eq!(state(&mut db, contact).await, before);
+    no_text(&mut db, contact).await;
+}
+
+/// T878, INT-050: Text (not live) keeps an existing email channel and says so.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn text_unavailable_keeps_existing_email(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (_, contact) = choice(&mut db).await;
+    let before = existing_email(&mut db, contact).await;
+    let reply = turn(&mut db, "2", 11).await;
+    has(&reply, UNAVAILABLE);
+    has(&reply, NOW);
+    assert_eq!(state(&mut db, contact).await, before);
+    no_text(&mut db, contact).await;
+}
+
+/// T878, INT-050: Text while live keeps an existing email channel and says so.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn text_live_keeps_existing_email(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (_, contact) = choice(&mut db).await;
+    let before = existing_email(&mut db, contact).await;
+    let reply = turn_with(&mut db, "2", 11, Some(LIVE)).await;
+    assert!(reply.find(TEXT_HOW).expect("text in") < reply.find(NOW).expect("email now"));
+    assert_eq!(state(&mut db, contact).await, before);
+    no_text(&mut db, contact).await;
+}
+
+/// T878, TD-INT-59, D-5997: on the emergency path the cards are released before step 11, and
+/// the question comes last in the reply to the name and address, with no page card or timer.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn emergency_choice_after_cards(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (_, contact) = before_address_on(&mut db, "1").await;
+    let released: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM core.task WHERE kind = 'intake.emergency_released'",
+    )
+    .fetch_one(&mut *db)
+    .await
+    .expect("released");
+    assert_eq!(released, 1);
+    let reply = turn(&mut db, ADDRESS, 10).await;
+    assert!(reply.ends_with(ASK), "question comes last");
+    assert!(!reply.contains("card_shown") && !reply.contains("card_link"));
+    assert!(timers(&mut db).await.is_empty());
+    has(&turn(&mut db, "SKIP", 11).await, SKIP);
+    empty(&mut db, contact).await;
+}
 
 /// T878, TD-INT-59, D-6037: all ten homeowner copy keys exist, ES is draft,
 /// and none is classified as an update text by TD-TXT-25's real registry.
