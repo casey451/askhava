@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-05T22:33:09Z by runner 3f7233e3ea7f (actions).
+Updated 2026-12-05T22:39:49Z by runner 92553de6d683 (actions).
 
 **Building: T876 in progress since 22:30Z; 796 of 933 done; week 16% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 796 of 933 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T876 claimed 22:30Z, lease until 01:33Z
+- **Lane:** lane 2: T876 claimed 22:30Z, lease until 01:39Z
 - **Week:** 16% used, 162.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:31Z, 1 min before this update
+- **Last run:** 22:33Z, 6 min before this update
 - **Keeper:** last ran 22:11Z, next wake 22:31Z
 
 ## Needs attention
@@ -38,7 +38,6 @@ The fixed VALUES list at template_registry.rs:10 lacks job_type, town and fee, w
 | T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | done | 4 | 63 min | 00:34Z | Budget stop latched; runner smoke red on 867f7b898050: askhava-site lib test failed to compile: "error: queries overflow |
 | T538 | runner (harness): a plan change's retype reaches kit-state,  | done | 1 | 54 min | 23:27Z |  |
 | T997 | test: the remaining step-9 photo upload vectors over HTTP (T | done | 1 | 59 min | 23:23Z |  |
-| T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | BLOCKED | 3 | 94 min | 22:38Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -90,7 +89,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T876 (lease until 2026-12-06T01:33:08Z)
+- lane 2: T876 (lease until 2026-12-06T01:39:49Z)
 
 ## Last usage reading
 - {"task": "T545", "at": "2026-12-05T22:08:52Z", "input_tokens": 228, "cache_creation_input_tokens": 182328, "output_tokens": 52179, "cache_read_input_tokens": 14224913}
