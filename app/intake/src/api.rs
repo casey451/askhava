@@ -135,6 +135,7 @@ pub use crate::replies::{
     reads_as_address, receive_raw_reply,
 };
 pub use crate::replies::{Reply, receive_reply};
+pub use crate::request_wait::register_request_wait;
 pub use crate::resubscribe::{pause_on_repeat_cancel, restart_after_start};
 pub use crate::routing::{
     COUNT_MANY_TEMPLATE, COUNT_ONE_TEMPLATE, NOT_COVERED_KIND, NOT_COVERED_TEMPLATE,
