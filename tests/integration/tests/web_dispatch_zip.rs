@@ -903,7 +903,7 @@ async fn rendered(db: &mut PgConnection, x: Open, words: &str, minute: i64) -> V
         .await
         .expect("scrub");
     let msg = TextIn {
-        inbox_id: Uuid::from_u128(0x6689_000 + minute as u128),
+        inbox_id: Uuid::from_u128(0x0066_8900 + minute as u128),
         contact: x.contact,
         inbound: Inbound {
             words: read.text.as_str(),
