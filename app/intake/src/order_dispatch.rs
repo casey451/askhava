@@ -966,28 +966,37 @@ async fn cards_finished(tx: &mut PgConnection, conversation: Uuid) -> Result<boo
     Ok(true)
 }
 
-/// INT-010, D-5670: trade and last prior message of this request's selected job.
-/// The current inbox row is already in `heard`, so it must not start its own window.
+/// INT-010, INT-022, D-5670: the newest job of this request that is not final, its trade and
+/// the last prior message. The current inbox row is already in `heard`, so it must not start
+/// its own window; a final job (not covered, cancelled, closed early) is never joined.
 async fn prior_job(
     tx: &mut PgConnection,
-    (conversation, job, inbox): (Uuid, Uuid, Uuid),
-) -> Result<Option<(String, Timestamp)>, IntakeError> {
-    let row = sqlx::query!(
-        r#"SELECT split_part(a.question_id, '.', 2) AS "trade!",
+    (conversation, inbox): (Uuid, Uuid),
+) -> Result<Option<(Uuid, String, Timestamp)>, IntakeError> {
+    let rows = sqlx::query!(
+        r#"SELECT a.choice AS "job!", split_part(a.question_id, '.', 2) AS "trade!",
            GREATEST(a.answered_at, COALESCE((SELECT max(h.answered_at)
              FROM intake.intake_answer h WHERE h.conversation_id = a.conversation_id
-             AND h.question_id = 'heard' AND h.inbox_id <> $3), a.answered_at)) AS "last!"
-           FROM intake.intake_answer a WHERE a.conversation_id = $1 AND a.choice = $2
-             AND a.question_id LIKE 'job.%'
-           ORDER BY a.answered_at DESC, a.id DESC LIMIT 1"#,
+             AND h.question_id = 'heard' AND h.inbox_id <> $2), a.answered_at)) AS "last!"
+           FROM intake.intake_answer a WHERE a.conversation_id = $1
+             AND a.question_id LIKE 'job.%' AND a.choice IS NOT NULL
+           ORDER BY a.answered_at DESC, a.id DESC"#,
         conversation,
-        job.simple().to_string(),
         inbox
     )
-    .fetch_optional(tx)
+    .fetch_all(&mut *tx)
     .await
     .map_err(|_| IntakeError::Database)?;
-    Ok(row.map(|r| (r.trade, r.last.to_jiff())))
+    for row in rows {
+        let Ok(job) = Uuid::parse_str(&row.job) else {
+            continue;
+        };
+        let status = current(tx, job).await.map_err(|_| IntakeError::Job)?.status;
+        if !status.is_final() {
+            return Ok(Some((job, row.trade, row.last.to_jiff())));
+        }
+    }
+    Ok(None)
 }
 
 /// INT-010, INT-022, INT-043: decide only clear descriptive follow-ups after the card,
@@ -1011,23 +1020,9 @@ async fn follow_up(
     if !place.told || !opens_job(words, false) || !cards_finished(tx, conversation).await? {
         return Ok(None);
     }
-    let Some((job, _)) = models::newest_job(tx, place.homeowner).await? else {
-        return Ok(None);
-    };
-    let Some((trade, last)) = prior_job(tx, (conversation, job, msg.inbox_id)).await? else {
-        return Ok(None);
-    };
+    let prior = prior_job(tx, (conversation, msg.inbox_id)).await?;
     let reading = keyword_reading(words);
-    let result = follow_up_action(
-        tx,
-        secret,
-        request,
-        place,
-        (job, &trade, last),
-        settings,
-        &reading,
-    )
-    .await?;
+    let result = follow_up_action(tx, secret, request, place, prior, settings, &reading).await?;
     let Some((target, texts)) = result else {
         return Ok(None);
     };
@@ -1035,18 +1030,20 @@ async fn follow_up(
     Ok(Some(texts))
 }
 
-/// INT-010: retain words on exactly one job or open its successor.
+/// INT-010: retain words on the request's open job or, with none open or no join, open a job.
 async fn follow_up_action(
     tx: &mut PgConnection,
     secret: &SecretString,
     request: (&TextIn<'_>, Uuid),
     place: &Place,
-    (job, trade, last): (Uuid, &str, Timestamp),
+    prior: Option<(Uuid, String, Timestamp)>,
     settings: Settings,
     reading: &KeywordReading,
 ) -> Result<Option<(Uuid, Vec<Queued>)>, IntakeError> {
     let (msg, conversation) = request;
-    if joins_prior_job(tx, msg, job, (trade, last), reading).await? {
+    if let Some((job, trade, last)) = prior
+        && joins_prior_job(tx, msg, job, (&trade, last), reading).await?
+    {
         keep_words(
             tx,
             (conversation, job),

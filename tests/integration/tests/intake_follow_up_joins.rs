@@ -414,3 +414,27 @@ async fn td_int_58_previous_heard_restarts_window(mut db: Db) {
     )
     .await;
 }
+/// TD-INT-58, INT-022: a not-covered follow-up job is final, so a later covered text inside the
+/// window joins the request's open job, never the closed one, and tells no new coverage.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_58_closed_follow_up_job_is_never_joined(mut db: Db) {
+    let (her, id, old) = approved(&mut db).await;
+    let toilet = "the toilet runs and it is loud";
+    opens(
+        &mut db,
+        (her, id, old),
+        toilet,
+        540 + 7201,
+        "plumbing_repair",
+    )
+    .await;
+    let card = card_snapshot(&mut db, old).await;
+    let door = "the door hinge squeaks too";
+    assert_eq!(keyword_reading(door).trades, ["handyman"]);
+    let texts = sent(&mut db, her, door, 540 + 7201 + 600).await;
+    assert_eq!(request(&mut db, her).await, id);
+    assert_eq!(links(&mut db, id).await.len(), 2, "no third job");
+    assert!(!texts.iter().any(coverage), "no new job coverage");
+    association(&mut db, id, old, door, 540 + 7201 + 600).await;
+    assert_eq!(card_snapshot(&mut db, old).await, card);
+}
