@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-05T10:19:16Z by runner 0b1571558a6b (actions).
+Updated 2026-12-05T10:19:59Z by runner 0b1571558a6b (actions).
 
 **Building: T866 in progress since 09:24Z; 790 of 930 done; week 12% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 790 of 930 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T866 claimed 09:24Z, lease until 13:03Z; lane 2: T719 claimed 08:24Z, lease until 13:06Z
+- **Lane:** lane 1: T866 claimed 09:24Z, lease until 13:03Z
 - **Week:** 12% used, 168.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:07Z, 11 min before this update
+- **Last run:** 10:07Z, 12 min before this update
 - **Keeper:** last ran 09:15Z, next wake 09:35Z
 
 ## Needs attention
@@ -18,6 +18,7 @@ Updated 2026-12-05T10:19:16Z by runner 0b1571558a6b (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T719 | intake: a request with no job yet gets INT-019's no-reply wa | MERGE_PENDING | 1 | 115 min | 10:19Z |  |
 | T866 | intake and site (harness): with texting live the web chat sh | QUEUED | 1 | 46 min | 09:12Z | Reviewer after findings round (head e96695c14864e1b8304307467154940ee91a17ba): FINDINGS. Privacy, INT-038: app/site/src/ |
 | T860 | intake and site: the card on the chat page (step 12); the ti | done | 3 | 2 h 28 min | 07:18Z | PLAN GAP: outside ownership: app/messaging/src/update_emails.rs / T860 must add ("cards_out_web", Shape::Capped) to UPDA |
 | T860 | intake and site: the card on the chat page (step 12); the ti | BLOCKED | 2 | 3 min | 03:28Z |  |
@@ -92,7 +93,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T866 (lease until 2026-12-05T13:03:37Z)
-- lane 2: T719 (lease until 2026-12-05T13:06:54Z)
 
 ## Last usage reading
-- {"task": "T866", "at": "2026-12-05T09:12:38Z", "cache_creation_input_tokens": 195447, "cache_read_input_tokens": 4304087, "output_tokens": 37796, "input_tokens": 175}
+- {"task": "T719", "at": "2026-12-05T10:19:15Z", "output_tokens": 51054, "cache_read_input_tokens": 7480530, "input_tokens": 245, "cache_creation_input_tokens": 248585}
