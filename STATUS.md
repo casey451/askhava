@@ -1,24 +1,24 @@
 # Ask Hava build status
 
-Updated 2026-12-05T08:07:29Z by runner c127b5ef21b5 (actions).
+Updated 2026-12-05T08:18:22Z by runner 5169e5186494 (actions).
 
-**Idle since 07:18Z; 789 of 930 done; week 12% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 08:14Z; 790 of 930 done; week 12% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 789 of 930 build tasks (owner gates not counted)
+- **Tasks done:** 790 of 930 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 07:18Z (no task in progress)
+- **Lane:** idle since 08:14Z (no task in progress)
 - **Week:** 12% used, 172.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 08:07Z, 0 min before this update
+- **Last run:** 08:08Z, 10 min before this update
 - **Keeper:** last ran 08:07Z, next wake 13:47Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 17 problem(s) on tasks still to run (+403 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 18 problem(s) on tasks still to run (+404 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T860 | intake and site: the card on the chat page (step 12); the ti | MERGE_PENDING | 3 | 2 h 28 min | 07:18Z | PLAN GAP: outside ownership: app/messaging/src/update_emails.rs / T860 must add ("cards_out_web", Shape::Capped) to UPDA |
+| T860 | intake and site: the card on the chat page (step 12); the ti | done | 3 | 2 h 28 min | 07:18Z | PLAN GAP: outside ownership: app/messaging/src/update_emails.rs / T860 must add ("cards_out_web", Shape::Capped) to UPDA |
 | T860 | intake and site: the card on the chat page (step 12); the ti | BLOCKED | 2 | 3 min | 03:28Z |  |
 | T860 | intake and site: the card on the chat page (step 12); the ti | QUEUED | 1 | 113 min | 03:15Z |  |
 | T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | done | 4 | 63 min | 00:34Z | Budget stop latched; runner smoke red on 867f7b898050: askhava-site lib test failed to compile: "error: queries overflow |
@@ -49,7 +49,7 @@ Updated 2026-12-05T08:07:29Z by runner c127b5ef21b5 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 443 of 736 (60.2%) · partial 284 · unstarted 9
-**Tasks merged (throughput only):** 789 of 930
+**Tasks merged (throughput only):** 790 of 930
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -85,7 +85,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 432 of 465 done
+- stage 5: 433 of 465 done
 - stage 6: 0 of 113 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
