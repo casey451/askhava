@@ -10834,7 +10834,8 @@
     "T899",
     "T906",
     "T922",
-    "T923"
+    "T923",
+    "T546"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -10882,7 +10883,7 @@
    "budget": {
     "files": 7,
     "lines": 320,
-    "context_pct": 33
+    "context_pct": 39
    },
    "checks": [
     "Ci",
@@ -34442,7 +34443,8 @@
     "T908",
     "T909",
     "T921",
-    "T972"
+    "T972",
+    "T539"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -34511,7 +34513,7 @@
    "budget": {
     "files": 2,
     "lines": 800,
-    "context_pct": 44
+    "context_pct": 48
    },
    "checks": [
     "Ci",
@@ -37981,7 +37983,8 @@
     "T747",
     "T922",
     "T926",
-    "T977"
+    "T977",
+    "T546"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -38061,7 +38064,7 @@
    "budget": {
     "files": 9,
     "lines": 600,
-    "context_pct": 23
+    "context_pct": 29
    },
    "checks": [
     "Ci",
@@ -40531,7 +40534,8 @@
     "T988",
     "T989",
     "T991",
-    "T992"
+    "T992",
+    "T546"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -40670,7 +40674,8 @@
     "T988",
     "T989",
     "T991",
-    "T992"
+    "T992",
+    "T546"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -40801,7 +40806,8 @@
     "T988",
     "T989",
     "T991",
-    "T992"
+    "T992",
+    "T546"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -41136,7 +41142,8 @@
     "T988",
     "T989",
     "T991",
-    "T992"
+    "T992",
+    "T546"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -41182,7 +41189,7 @@
    "budget": {
     "files": 6,
     "lines": 400,
-    "context_pct": 49
+    "context_pct": 54
    },
    "checks": [
     "Ci",
@@ -55968,131 +55975,6 @@
    "stage": "5",
    "module": "intake",
    "deps": [
-    "T100",
-    "T594",
-    "T656",
-    "T181",
-    "T075",
-    "T646",
-    "T103",
-    "T645",
-    "T649",
-    "T057",
-    "T489",
-    "T517",
-    "T609",
-    "T595",
-    "T593",
-    "T343",
-    "T644",
-    "T763",
-    "T745",
-    "T676",
-    "T671",
-    "T725",
-    "T831",
-    "T856",
-    "T857",
-    "T858",
-    "T859",
-    "T860",
-    "T864",
-    "T865",
-    "T840",
-    "T866",
-    "T878",
-    "T824",
-    "T990",
-    "T997"
-   ],
-   "effort": "high",
-   "reviewer_model": "claude-opus-5-5",
-   "tests": [
-    "TD-CON-10",
-    "TD-CON-36",
-    "TD-INT-43"
-   ],
-   "cites": [],
-   "checks": [
-    "Ci",
-    "Twin",
-    "Ally"
-   ],
-   "id": "T801",
-   "slug": "chat-code-not-optin",
-   "title": "intake and site (harness): the chat-run web request runs on the page with zero texts; the chat exemption and the old transport assertions go",
-   "goal": "Plan change D-5848 (task H of the T801 chain, after T856 to T860; Fable's scope decision section 1, design decisions b and c, and T3; supersedes the transport and test assumptions of D-5279's narrow path and moves D-5716's `j1_homeowner.spec.ts` clause to T861). (1) T866 serves the live handoff screen and switches an unverified session to it. (2) When texting goes live mid-chat a verified open web request finishes on the page with zero texts; if she texts in, T856's path appends the `sms` record and the request goes on by text (Fable's b). (3) Outside that state the chat-run request runs on the page through T857 to T860's web dispatch: `open_verified` (its queued consent text and audit, `web_chat.rs:784` to `:794`) queues no consent text or Spanish line (the consent text is shown above the chat box), writes the `web_chat` record and an audit event \"shown\", not `intake.consent_sent` (Fable's c; `consent_sent_at` means presented, no migration); `text_turn` (`web_chat.rs:464` to `:492`) goes to web dispatch; `chat.rs` shows the replies (no TEXTED, `chat.rs:436` to `:445`; OPEN loses \"We just sent you a text.\", `:153` to `:156`, but keeps \"got your request\" and \"we've got your request\", `app/server/tests/web_chat_client_ip.rs:35`, `tests/e2e/web_chat.spec.ts:153`); leave no web-dispatch function reachable only from tests. (4) The old transport assertions change under this decision only (CLAUDE.md rule 6): T645's `app/server/tests/web_chat_stops.rs` (:391, where `ours(&page).is_empty()` becomes a positive page reply with no CON-009 line; :502 to :506, :572 to :578, :592 to :607, matching TD-CON-36 as reworded), T649's `app/server/tests/web_chat_after_code.rs` (the fixture `ask()` at :216 to :235 asks through the chat, not the SMS API; :46, :319, :325 to :330, :368), T103's `tests/integration/tests/web_chat.rs` (:360 to :373, :501 to :505, :552, :631; the genuine SMS business-intent path at :202 to :211 stays), `tests/e2e/web_chat.spec.ts` (:154 to :161 read the page; reword the header, :8 to :10), `chat.rs`'s unit tests (:769, :852, :879), and `tests/integration/tests/consent_records.rs` where it expects the old texts; the shared `tests/a11y/page_states.ts` `/request` entries (:544) are updated add-only. Run every test that drives the chat (`grep -rln 'web_chat\\|/request' tests app/server/tests`) and report one this task does not own that fails as a plan gap. Consent: Opus worker, Opus consent and privacy review, two review rounds. Fake data only. Update `app/intake/CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`. Plan change D-5982: `raw_turn` (`app/intake/src/web_chat.rs:438` to `:444`) must detect a post-screen age stop without relying on the queued under-18 text (it may be refused; D-5982). Plan change D-5989 (PF-CHAIN2; findings 5, 15, 17, 18, 20, 24; Fable's ruling 5): (#24) the TXT-041 line shows on the page once per request after the first reply, through the real code POST (extend `web_chat_stops.rs:585` to `:608`, which calls `check_code` directly): Spanish on and off, once, the conversation's language, no homeowner outbox row, none twice on a retry. (#17, ruling 5) Existing request (`web_chat.rs:773` to `:778`): a retry in the same session is idempotent (a record is inserted only if none exists for (conversation, session), under a lock on the session row); a second verified session on a web-only request writes a genuine `web_chat` consent record for that session (CON-025; `migrations/0053_intake_tables.sql:49` to `:60` allows several) and then attaches; an existing `sms` request gets no attach, no record, no text and no new request, and the page shows a fixed line that she has a request open by text, pointing to laftly.com/help (new copy key `web_existing_text_request`, English and Spanish, copy panel; D-5997, ES-WEB row 13 verbatim: \"You already have a request open by text. For help, go to {domain}/help.\", Spanish `draft: true` \"Ya tiene una solicitud abierta por mensaje de texto. Si necesita ayuda, visite {domain}/help.\"). (#18) A page-sink `UnknownRequest` for a request that went on by text becomes the handoff screen, decided under the conversation lock, with no mutation and no text from the browser; a verified STOP still works. (#5) From opening to completion, while the request stays web-only, zero homeowner outbox rows (Verify excluded, CON-025); after her first carrier text, one `sms` record and the consent text. Plan change D-5995: the web chat's update choice (T878, INT-050) runs on the page after the switch too; choosing Text never texts a number typed on the page. D-6594: the chat exemption's removal, D-5989's `CarrierSafety` widening and the three exemption test files move to T535 (after this task); zero-row assertions here hold through web dispatch, and a legacy caller still texting a web-only request is a `PLAN GAP:`; `web_dispatch_zip.rs` changes as the acceptance says. D-6575: mount T996's exported upload with a literal `post(` on the `.route(` line and mark its section 13 row `yes`; the `web_chat_after_code.rs` outbox count uses that file's static `value` helper.",
-   "type": "harness",
-   "model": "claude-opus-5-5",
-   "review_areas": [
-    "harness",
-    "compliance",
-    "privacy"
-   ],
-   "owns": [
-    "app/intake/src/web_chat.rs",
-    "app/intake/src/web_dispatch.rs",
-    "app/site/src/chat.rs",
-    "app/site/templates/request.html",
-    "app/server/src/chat_codes.rs",
-    "tests/integration/tests/web_chat.rs",
-    "app/server/tests/web_chat_stops.rs",
-    "app/server/tests/web_chat_after_code.rs",
-    "tests/e2e/web_chat.spec.ts",
-    "tests/integration/tests/consent_records.rs",
-    "tests/integration/tests/web_dispatch_zip.rs",
-    "tests/integration/tests/consent_per_request.rs"
-   ],
-   "reads": [
-    "docs/architecture.md",
-    "docs/architecture/02-intake.md",
-    "docs/architecture/02-server.md",
-    "docs/architecture/02-site.md",
-    "docs/spec/consent.md",
-    "docs/spec/messaging.md",
-    "docs/spec/intake.md",
-    "docs/spec/website.md"
-   ],
-   "requirements": [
-    "CON-005",
-    "CON-007",
-    "CON-025",
-    "TXT-021",
-    "TXT-034",
-    "TXT-038",
-    "WEB-009",
-    "CON-008"
-   ],
-   "decisions": [
-    "D-5279",
-    "D-470",
-    "D-5716",
-    "D-5848",
-    "D-5982",
-    "D-5995",
-    "D-5997",
-    "D-6221",
-    "D-6325",
-    "D-6239",
-    "D-6433",
-    "D-6440",
-    "D-6594",
-    "D-6596"
-   ],
-   "budget": {
-    "files": 12,
-    "lines": 700,
-    "context_pct": 50
-   },
-   "acceptance": "With texting live the chat opens no request and shows the number with the SMS disclosures; outside it a chat-run request runs on the page with zero texts and her first inbound text gets the consent text; only the listed transport assertions change (`web_chat_stops.rs:391` included); the TXT-041 line shows once on the page through the real code POST; the existing-request cases follow ruling 5; Ally passes. D-6221: step 1 is done ahead. ChatGPT added this task's tests to its five owned test files (`docs/handoff/drafts/TESTS-12/<file>.txt` for web_chat.rs, web_chat_stops.rs, web_chat_after_code.rs, web_chat.spec.ts, consent_records.rs; every existing test kept; the three exemption drafts go to T535, D-6594), and the overseer ran them on main with a local PostgreSQL (10 new t801_ tests fail as expected, everything else passes; `docs/handoff/drafts/TESTS-12/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6325: a pre-claim implementation draft (ChatGPT DRAFTS-19, unrun) is in `docs/handoff/drafts/T801.md`; read it first; this goal, acceptance and the TD rows win over it. D-6594 (ChatGPT AUDIT-2, `docs/handoff/drafts/AUDIT-2/AUDIT.md`): `tests/integration/tests/web_dispatch_zip.rs` passes with only these changed: the `open` helper and the counts in `a_stated_name_and_a_cued_address_in_a_911_replay_persist_nothing`, `a_failure_after_the_open_leaves_no_request_and_the_retry_replays` and `a_missing_empty_or_over_cap_said_gets_one_description_request` expect zero new outbox rows on web verify with exactly one consent record; `the_attach_path_replays_nothing`, `attach_ignores_forged_age` and `attach_ignores_forged_stop` expect one genuine `web_chat` record for the second verified session, still one after a retry; every ZIP, replay, rollback, forged-age/STOP and privacy assertion stays. D-6596 (ChatGPT AUDIT-4, `docs/handoff/drafts/AUDIT-4/AUDIT.md`): this task also owns `tests/integration/tests/consent_per_request.rs` solely for `a_chat_turn_writes_no_consent_record`, whose `ChatAnswer::Texted` match becomes the page reply with zero additional homeowner outbox rows; its one `web_chat` record, stale-close control and `(sms, opened) == (0, 1)` assertions stay. The file's exemption assertions stay for T535, which keeps this change.",
-   "branch": "claude/task/T801-chat-code-not-optin",
-   "prompt": "kit/prompts/T801.md"
-  },
-  {
-   "phase": 1,
-   "stage": "5",
-   "module": "intake",
-   "deps": [
     "T801",
     "T899",
     "T856",
@@ -57317,7 +57199,8 @@
     "T858",
     "T922",
     "T924",
-    "T999"
+    "T999",
+    "T545"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -60695,7 +60578,8 @@
     "D-6239",
     "D-6433",
     "D-6440",
-    "D-6618"
+    "D-6618",
+    "D-6667"
    ],
    "cites": [],
    "budget": {
@@ -60710,7 +60594,7 @@
    ],
    "branch": "claude/task/T878-web-update-choice",
    "prompt": "kit/prompts/T878.md",
-   "acceptance": "TD-INT-59 and TD-INT-60 pass; on the regular path the card and then the question come in one reply, and her next reply settles step 11a, except the email prompt and the one reply after texts-unavailable, and 11a never holds the card (an unrecognised reply closes it and acts on the card); it is asked once per request and queues no homeowner text; a stored address goes through T892's one store; no number typed on the page is texted and no consent is recorded by the choice; Text and SKIP set nothing and never erase an email channel; an opt-out word or an age stop at either prompt sets nothing; the ten copy keys exist in English and Spanish (draft) and are in `NOT_UPDATE_TEXTS`, and TD-TXT-25 passes; every existing test passes unchanged; two Opus review rounds. D-6101: an exact-ID retry at either prompt sets nothing new, re-stores nothing and reopens nothing. D-6221: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-12/web_update_choice.rs.txt`); it compiles on main, but its shared setup requires the no-text web code check that T801 adds, so re-run it on the claim base before trusting any result (`docs/handoff/drafts/TESTS-12/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6326: a pre-claim implementation draft (ChatGPT DRAFTS-20, unrun) is in `docs/handoff/drafts/T878.md`; read it first; this goal, acceptance and the TD rows win over it. D-6618: start from `docs/handoff/drafts/IMPL-AR/T878.patch.txt` (ChatGPT IMPL-AR; notes `NOTES.md.txt`): it compiles on the T718 to T876 stack and keeps 28 suites green, but `web_update_choice` passes 1/27, every failure in the shared setup (line 205: `check_code_replay` queues a `consent` text, the T801 dependency named above) (`docs/handoff/drafts/IMPL-AR/run-results.md`).",
+   "acceptance": "TD-INT-59 and TD-INT-60 pass; on the regular path the card and then the question come in one reply, and her next reply settles step 11a, except the email prompt and the one reply after texts-unavailable, and 11a never holds the card (an unrecognised reply closes it and acts on the card); it is asked once per request and queues no homeowner text; a stored address goes through T892's one store; no number typed on the page is texted and no consent is recorded by the choice; Text and SKIP set nothing and never erase an email channel; an opt-out word or an age stop at either prompt sets nothing; the ten copy keys exist in English and Spanish (draft) and are in `NOT_UPDATE_TEXTS`, and TD-TXT-25 passes; every existing test passes unchanged; two Opus review rounds. D-6101: an exact-ID retry at either prompt sets nothing new, re-stores nothing and reopens nothing. D-6221: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-12/web_update_choice.rs.txt`); it compiles on main, but its shared setup requires the no-text web code check that T801 adds, so re-run it on the claim base before trusting any result (`docs/handoff/drafts/TESTS-12/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6326: a pre-claim implementation draft (ChatGPT DRAFTS-20, unrun) is in `docs/handoff/drafts/T878.md`; read it first; this goal, acceptance and the TD rows win over it. D-6618: start from `docs/handoff/drafts/IMPL-AR/T878.patch.txt` (ChatGPT IMPL-AR; notes `NOTES.md.txt`): it compiles on the T718 to T876 stack and keeps 28 suites green, but `web_update_choice` passes 1/27, every failure in the shared setup (line 205: `check_code_replay` queues a `consent` text, the T801 dependency named above) (`docs/handoff/drafts/IMPL-AR/run-results.md`). D-6667: attempt 1 went BLOCKED on a budget stop after its fix round; its head `95ec4ded65` on `claude/wip/T878-a1` adds the tests review round 1 asked for (Text/Both while live, existing email kept, emergency path, answer after the timer, Both with no `sms` record), `web_update_choice` 34/34, fmt and clippy clean. Continue from that head: run `bash scripts/prehandin.sh` and `bash scripts/prehandin.sh --ally`, fix only what they or the reviewer on that head find, and add no new scope.",
    "copy": true
   },
   {
@@ -61814,7 +61698,8 @@
     "T652",
     "T924",
     "T823",
-    "T875"
+    "T875",
+    "T545"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -61874,6 +61759,341 @@
    "branch": "claude/task/T906-age-stop-races",
    "prompt": "kit/prompts/T906.md",
    "acceptance": "`age_stop_races.rs` passes against PostgreSQL with no sleeps (the MovedOn, cycle, retries-run-out and lock-race cases fail on `main`; the `order_dispatch` case as D-6521 says); when the retries run out the stop commits with one `intake.age_stop_job_open` alert (none on a repeat inbound), which `alerts_to_push` returns until `record_push` records it (in `PUSH_AT_ONCE`); `begin_job` re-checks the request under the homeowner lock with its row locked; `models.rs` unchanged; every existing conversation, purge and routing test passes unchanged; the TD-INT-65 D-6102 cases pass (a test-only trigger for the last-retry final or Payment pending case, a sequence-counted trigger asserting exactly `JobStatus::ALL.len()` retries, a 10-second `pg_locks` deadline); line numbers are as on the base commit, so code is located by function name; two Opus review rounds. Plan change D-6104 (drafts policy, Fable's ruling 4): a Grok implementation draft (DRAFTS-4B), its anchors script-checked against the plan branch, is in `docs/handoff/drafts/T906.md`. Read docs/handoff/drafts/T906.md's 'Worker: read this first' header first; the goal and acceptance win over the draft. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-1/age_stop_races.rs.txt`), and the overseer ran them on main with a local PostgreSQL (2 pass, 12 fail; one \"no observed wait\" to check against the checkpoint; `docs/handoff/drafts/TESTS-1/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6305 (PF-NEXT8J, `docs/handoff/drafts/PF-NEXT8J/PF-NEXT8J-review.md`): I06: `td_int_65_a_job_on_another_request_turned_paid_is_left` showed no observed wait on main, which is a harness checkpoint, not a reproduced defect; at the claim base, force and observe the wait on the job's cancellation transition (a test-only lock barrier with `pg_locks` evidence), then assert PaymentPending survives with no alert; if the stop correctly skips the job before that checkpoint, split the exempt control from a driven MovedOn re-read vector; keep the 10-second deadline and no sleeps. I07: red before T906 is required only of the begin-job race and the driven MovedOn retry cases; the closer orders and the order_dispatch race are parity controls when green at the post-T899 base (record the real baseline); retries are one initial attempt plus `JobStatus::ALL.len()` retries. D-6516: implementation draft written ahead (ChatGPT IMPL-S1): `docs/handoff/drafts/IMPL-S/S1/T906.patch.txt`, applied with T899's (notes `NOTES-S1.md.txt`). Overseer run on main 90ceb774d with PostgreSQL 16, T899 and T906 applied together: `under_13_purge_sender` 23/23, `under_13_purge` 6/6, `under_13_purge_complete` 1/1, `line_close_paths` 10/10, askhava-intake lib 899/899, clippy clean, `cargo fmt --check` fails (run `cargo fmt`); `age_stop_races` 13/14: `td_int_65_an_order_dispatch_reply_waiting_on_the_stop_queues_nothing` fails (expects 0 answers, gets 1) because the reply that waited on the stop runs `in_request` then `conversation::hear` and inserts a heard row on the request the stop already closed and purged; the draft rechecks only in `begin_job`, so add the same recheck on the reply path (a privacy fix in the code, never a test change). The reviewer checks every D-6440 setup correction listed in `docs/handoff/drafts/IMPL-S/run-results.md`, notably that T899's HELP/STOP test, which now unions `detect_opt_out` into its keyword closure, is setup and not a weakened assertion. The goal, acceptance and TD rows win over the draft; correct a test only toward the spec and change only setup, every assertion unchanged (D-6440); a starting point, not proof. D-6521 (Fable): `td_int_65_an_order_dispatch_reply_waiting_on_the_stop_queues_nothing` passes unchanged and is red at the post-T899 base. New cases, same harness (two connections, `pg_locks`, no sleeps): (1) a first carrier text into a request with no `sms` record, waiting on an under-13 stop, leaves no `sms` consent record and no outbox row beyond the age reply; (2) a 911-list text waiting on the stop gets the 911 text, and the stopped request stays closed and purged with zero answers; (3) 'gas smell, I'm 11' waiting on an ordinary closer gets the 911 text first, one age reply, no open request of hers afterwards, purge done; (4) a 'DONE' check-in answer waiting on an ordinary closer is recorded, and the same text with no due check-in writes nothing; (5) a chat reply takes no homeowner lock in `reply_in`. D-6525: ChatGPT's corrected IMPL-W2b draft is `docs/handoff/drafts/IMPL-W2b/T906.patch.txt`, applied after T899's `T899.patch.txt` there on main 75634e4 (it supersedes IMPL-V3's and IMPL-S1's). The overseer ran both against PostgreSQL 16: `age_stop_races` 20/20, `under_13_purge_sender` 23/23, the three other `under_13_purge*` binaries and `askhava-intake` 899 pass, clippy clean, rustfmt not yet (`docs/handoff/drafts/IMPL-W2b/run-results.md`). Rebase onto the landed T899; a starting point, not proof: the goal, acceptance and TD rows win. D-6638: ChatGPT's IMPL-AV refreshes IMPL-W2b on main after T718 plus T823's draft: `docs/handoff/drafts/IMPL-AV/T906.patch.txt` (it supersedes IMPL-W2b's patch; same test file). Overseer run: `age_stop_races` 20/20, every `under_13_purge*` suite, `line_close_paths` and `askhava-intake` lib green; one test clippy finding (`too_many_lines`, `begin_race`) to split (`docs/handoff/drafts/IMPL-AV/run-results.md`). A starting point, not proof: the goal, acceptance and TD rows win."
+  },
+  {
+   "phase": 1,
+   "stage": "5",
+   "module": "intake",
+   "deps": [
+    "T100",
+    "T594",
+    "T656",
+    "T181",
+    "T075",
+    "T646",
+    "T103",
+    "T645",
+    "T649",
+    "T057",
+    "T489",
+    "T517",
+    "T609",
+    "T595",
+    "T593",
+    "T343",
+    "T644",
+    "T763",
+    "T745",
+    "T676",
+    "T671",
+    "T725",
+    "T831",
+    "T856",
+    "T857",
+    "T858",
+    "T859",
+    "T860",
+    "T864",
+    "T865",
+    "T840",
+    "T866",
+    "T824",
+    "T990",
+    "T997",
+    "T878",
+    "T872"
+   ],
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "tests": [
+    "TD-CON-10",
+    "TD-CON-36"
+   ],
+   "cites": [],
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "id": "T545",
+   "slug": "web-chat-intake-cutover",
+   "title": "intake (harness): the chat-run web request runs on web dispatch with zero texts (the intake half of T801's cut-over)",
+   "goal": "Plan change D-6651 (Fable's split of T801, December 5, 2026; `docs/handoff/drafts/IMPL-AU3/SPLIT-PLAN.md`): this task is the intake half of D-5848's cut-over and merges before T801 (site and server half). (1) The chat-run request runs on the page through T857 to T860's web dispatch: `open_verified` queues no consent text or Spanish line (the consent text is shown above the chat box), writes the `web_chat` record and an audit event \"shown\", not `intake.consent_sent` (Fable's c; `consent_sent_at` means presented, no migration); `text_turn` goes to web dispatch and returns the new `ChatAnswer::Page` replies; leave no web-dispatch function reachable only from tests. When texting goes live mid-chat a verified open web request finishes on the page with zero texts; if she texts in, T856's path appends the `sms` record and the request goes on by text (Fable's b). (2) Delete `receive_chat_reply` and `Entry::Chat` in `app/intake/src/replies.rs`, dead once the chat runs on web dispatch (clippy denies dead code). `service::receive_chat` stays for T546. (3) `app/site/src/chat.rs`: only one match arm, so the site compiles: `ChatAnswer::Page(replies)` adds each reply's body to the turn and shows no notice (the overseer's gate; T801 owns the rest of the file, and the old site copy such as \"We just sent you a text.\" on OPEN stays until T801, acceptable before Gate C). (4) D-5982: `raw_turn` detects a post-screen age stop without relying on the queued under-18 text. D-5989 ruling 5 (#17), intake side: a retry in the same session is idempotent (a record only if none exists for (conversation, session), under a lock on the session row); a second verified session on a web-only request writes a genuine `web_chat` record (CON-025) then attaches; an existing `sms` request gets no attach, no record, no text and no new request (T801 shows the page line). (#18) A page-sink `UnknownRequest` for a request that went on by text becomes the handoff screen, decided under the conversation lock, with no mutation and no text from the browser; a verified STOP still works. (#5) From opening to completion, while the request stays web-only, zero homeowner outbox rows (Verify excluded); after her first carrier text, one `sms` record and the consent text. D-5995: the update choice (T878, INT-050) runs on the page; choosing Text never texts a number typed on the page. D-6594: the chat exemption's removal and the three exemption test files are T535's; a legacy caller still texting a web-only request is a `PLAN GAP:`. (5) The old transport assertions change under this decision only (CLAUDE.md rule 6): `web_chat_stops.rs` (`ours(&page).is_empty()` becomes a positive page reply with no CON-009 line; the TD-CON-36 cases), `tests/integration/tests/web_chat.rs` (the genuine SMS business-intent path stays), `consent_records.rs` where it expects the old texts, `web_dispatch_zip.rs` and `consent_per_request.rs` as the acceptance says, `tests/e2e/web_chat.spec.ts` text-count assertions only, and in `app/server/tests/web_chat_after_code.rs` only what the cut-over breaks (the gate: `td_int_43_the_chat_answer_lands_on_her_vault_contact` and `td_int_43_list_keeps_its_path_while_the_question_is_open` assert `TEXTED` where the page now shows the reply; `td_ai_30_a_stated_name_is_removed_from_a_later_turn` needs an eligible business for its ZIP, set up through a served or API path as `web_dispatch_zip.rs` does, no raw SQL in `app/`). Run every test that drives the chat (`grep -rln 'web_chat\\|/request' tests app/server/tests`) and report one this task does not own that fails as a plan gap. Consent: Opus worker, Opus consent and privacy review, two review rounds. Fake data only. Update `app/intake/CLAUDE.md` (keep it under its size cap), `docs/architecture.md` and `docs/decisions.md`.",
+   "type": "harness",
+   "model": "claude-opus-5-5",
+   "review_areas": [
+    "harness",
+    "compliance",
+    "privacy"
+   ],
+   "owns": [
+    "app/intake/src/web_chat.rs",
+    "app/intake/src/web_dispatch.rs",
+    "app/intake/src/replies.rs",
+    "app/intake/src/api.rs",
+    "tests/integration/tests/web_chat.rs",
+    "tests/integration/tests/web_dispatch_zip.rs",
+    "tests/integration/tests/consent_per_request.rs",
+    "tests/integration/tests/consent_records.rs",
+    "app/server/tests/web_chat_stops.rs",
+    "app/server/tests/web_chat_after_code.rs",
+    "tests/e2e/web_chat.spec.ts",
+    "app/site/src/chat.rs"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/spec/consent.md",
+    "docs/spec/messaging.md"
+   ],
+   "requirements": [
+    "CON-005",
+    "CON-007",
+    "CON-008",
+    "TXT-034"
+   ],
+   "decisions": [
+    "D-5279",
+    "D-470",
+    "D-5716",
+    "D-5848",
+    "D-5982",
+    "D-5995",
+    "D-5997",
+    "D-6221",
+    "D-6325",
+    "D-6239",
+    "D-6433",
+    "D-6440",
+    "D-6594",
+    "D-6596",
+    "D-6651"
+   ],
+   "budget": {
+    "files": 12,
+    "lines": 800,
+    "context_pct": 50
+   },
+   "acceptance": "Outside live texting a chat-run request runs on the page through web dispatch with zero homeowner texts and her first inbound text gets the consent text; `receive_chat_reply` and `Entry::Chat` are gone; only the listed transport assertions change; the existing-request intake cases follow ruling 5; Ally passes. Draft (D-6651): take this task's files from `docs/handoff/drafts/IMPL-AU3/T801.patch.txt` (`app/intake/src/api.rs`, `web_chat.rs`, `web_dispatch.rs`, `app/server/tests/web_chat_stops.rs` and the four `tests/integration/tests/` files; the e2e spec's text-count hunks only) plus the one `chat.rs` arm above. The overseer's gate, on main 0f4a299 plus the T736, T760, T892, T876 and T878 drafts and these files: `web_chat_stops` 7/7, `web_chat_route`, `web_chat_client_ip`, `home_request_box`, `name_address_answer`, `web_chat` 16/16, `web_dispatch_zip` 17/17, `consent_per_request`, `consent_records` and every `consent_*` and `web_*` integration suite green, `web_chat_photos` 68/68 unchanged; red: the three `web_chat_after_code` tests above (yours) and `web_update_choice` `opted_out_number_stays_opted_out` (`opt out: Database`, line 547; red with the full T801 draft too: find whether this task's opt-out path causes it, and report it as a `PLAN GAP:` if it is T878's). Results: `docs/handoff/drafts/IMPL-AU3/run-results.md`. D-6594: `tests/integration/tests/web_dispatch_zip.rs` passes with only these changed: the `open` helper and the counts in `a_stated_name_and_a_cued_address_in_a_911_replay_persist_nothing`, `a_failure_after_the_open_leaves_no_request_and_the_retry_replays` and `a_missing_empty_or_over_cap_said_gets_one_description_request` expect zero new outbox rows on web verify with exactly one consent record; `the_attach_path_replays_nothing`, `attach_ignores_forged_age` and `attach_ignores_forged_stop` expect one genuine `web_chat` record for the second verified session, still one after a retry; every ZIP, replay, rollback, forged-age/STOP and privacy assertion stays. D-6596: this task owns `consent_per_request.rs` solely for `a_chat_turn_writes_no_consent_record`, whose `ChatAnswer::Texted` match becomes the page reply with zero additional homeowner outbox rows; its other assertions stay for T535. The goal, acceptance and TD rows win over the draft.",
+   "branch": "claude/task/T545-web-chat-intake-cutover",
+   "prompt": "kit/prompts/T545.md"
+  },
+  {
+   "phase": 1,
+   "stage": "5",
+   "module": "intake",
+   "deps": [
+    "T100",
+    "T594",
+    "T656",
+    "T181",
+    "T075",
+    "T646",
+    "T103",
+    "T645",
+    "T649",
+    "T057",
+    "T489",
+    "T517",
+    "T609",
+    "T595",
+    "T593",
+    "T343",
+    "T644",
+    "T763",
+    "T745",
+    "T676",
+    "T671",
+    "T725",
+    "T831",
+    "T856",
+    "T857",
+    "T858",
+    "T859",
+    "T860",
+    "T864",
+    "T865",
+    "T840",
+    "T866",
+    "T878",
+    "T824",
+    "T990",
+    "T997",
+    "T545"
+   ],
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "tests": [
+    "TD-CON-10",
+    "TD-INT-43"
+   ],
+   "cites": [],
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "id": "T801",
+   "slug": "chat-code-not-optin",
+   "title": "site and server (harness): the chat page shows web dispatch's replies with zero texts (the site half of the cut-over, after T545)",
+   "goal": "Plan change D-5848 (task H of the T801 chain; Fable's design decisions b and c) as split by D-6651 (`docs/handoff/drafts/IMPL-AU3/SPLIT-PLAN.md`): T545 (merged before this) moved the chat-run request onto web dispatch in `intake`; this task is the site and server half. (1) T866 serves the live handoff screen and switches an unverified session to it. (2) `chat.rs` shows web dispatch's replies: no TEXTED notice; OPEN loses \"We just sent you a text.\" but keeps \"got your request\" and \"we've got your request\" (`app/server/tests/web_chat_client_ip.rs`, `tests/e2e/web_chat.spec.ts`); its unit tests change only where they expect the old texts. (3) D-5989 #24: the TXT-041 line shows on the page once per request after the first reply, through the real code POST (`chat_codes.rs`): Spanish on and off, once, the conversation's language, no homeowner outbox row, none twice on a retry. (4) Ruling 5, page side: an existing `sms` request shows a fixed line that she has a request open by text, pointing to laftly.com/help (new copy key `web_existing_text_request`, English and Spanish, copy panel; D-5997 ES-WEB row 13 verbatim: \"You already have a request open by text. For help, go to {domain}/help.\", Spanish `draft: true` \"Ya tiene una solicitud abierta por mensaje de texto. Si necesita ayuda, visite {domain}/help.\"). (5) Does not mount `POST /request/photos` (T539 does); `tests/integration/tests/web_chat_photos.rs` passes unchanged, including `different_verified_session_same_contact_refused` (409). (6) Test changes under this decision only (CLAUDE.md rule 6): `app/server/tests/web_chat_after_code.rs` (the fixture `ask()` asks through the chat, not the SMS API; the outbox count uses that file's static `value` helper, D-6575) and `tests/e2e/web_chat.spec.ts` page assertions (reword the header); the shared `tests/a11y/page_states.ts` `/request` entries are updated add-only. Run every test that drives the chat (`grep -rln 'web_chat\\|/request' tests app/server/tests`) and report one this task does not own that fails as a plan gap. Consent: Opus worker, Opus consent and privacy review, two review rounds. Fake data only. Update `app/site/CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`.",
+   "type": "harness",
+   "model": "claude-opus-5-5",
+   "review_areas": [
+    "harness",
+    "compliance",
+    "privacy"
+   ],
+   "owns": [
+    "app/site/src/chat.rs",
+    "app/site/templates/request.html",
+    "app/server/src/chat_codes.rs",
+    "app/server/tests/web_chat_after_code.rs",
+    "tests/e2e/web_chat.spec.ts"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/architecture/02-server.md",
+    "docs/architecture/02-site.md",
+    "docs/spec/consent.md",
+    "docs/spec/messaging.md",
+    "docs/spec/website.md"
+   ],
+   "requirements": [
+    "CON-025",
+    "WEB-009",
+    "TXT-021",
+    "TXT-038"
+   ],
+   "decisions": [
+    "D-5279",
+    "D-470",
+    "D-5716",
+    "D-5848",
+    "D-5982",
+    "D-5995",
+    "D-5997",
+    "D-6221",
+    "D-6325",
+    "D-6239",
+    "D-6433",
+    "D-6440",
+    "D-6594",
+    "D-6596",
+    "D-6651"
+   ],
+   "budget": {
+    "files": 5,
+    "lines": 800,
+    "context_pct": 24
+   },
+   "acceptance": "With texting live the chat opens no request and shows the number with the SMS disclosures; outside it the page shows the chat-run request's replies with no text notice; the TXT-041 line shows once on the page through the real code POST; the existing-text-request line follows ruling 5; `/request/photos` stays unmounted; Ally passes. Draft (D-6651): take this task's files from `docs/handoff/drafts/IMPL-AU3/T801.patch.txt` (`app/site/src/chat.rs`, `app/site/templates/request.html`, `app/server/src/chat_codes.rs`, `app/server/tests/web_chat_after_code.rs`, the e2e spec's page hunks); on top of T545's merged files expect some hunks to need re-placing. With the full draft: `home_request_box` 7/7, `web_chat_route` 4/4, `web_chat_stops` 7/7, `web_chat_photos` 68/68, every `web_*` and `consent_*` suite, site and security green; red `web_chat_after_code` 1/5: the three TD-INT-43 setups re-ask ZIP 86403 (no eligible business; set one up through a served or API path as `web_dispatch_zip.rs` does, no raw SQL in `app/`) and `td_ai_30_a_stated_name_is_removed_from_a_later_turn` (`docs/handoff/drafts/IMPL-AU3/run-results.md`). The goal, acceptance and TD rows win over the draft.",
+   "branch": "claude/task/T801-chat-code-not-optin",
+   "prompt": "kit/prompts/T801.md"
+  },
+  {
+   "phase": 1,
+   "stage": "5",
+   "module": "intake",
+   "deps": [
+    "T545"
+   ],
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "tests": [],
+   "cites": [],
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "id": "T546",
+   "slug": "remove-receive-chat",
+   "title": "intake: remove the unused `service::receive_chat` after the web cut-over",
+   "goal": "Plan change D-6651 (Fable): after T545 the web chat no longer calls `service::receive_chat`, which is `pub` and re-exported from `app/intake/src/api.rs`. Delete it, its re-export and anything only it used; no behaviour change. Update `app/intake/CLAUDE.md` and `docs/decisions.md`.",
+   "type": "build",
+   "model": "claude-opus-5-5",
+   "review_areas": [],
+   "owns": [
+    "app/intake/src/service.rs",
+    "app/intake/src/api.rs"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/architecture/02-intake.md",
+    "docs/spec/consent.md"
+   ],
+   "requirements": [
+    "CON-005"
+   ],
+   "decisions": [
+    "D-5848",
+    "D-6651"
+   ],
+   "budget": {
+    "files": 2,
+    "lines": 200,
+    "context_pct": 19
+   },
+   "acceptance": "`grep -rn receive_chat app tests` finds nothing; clippy with warnings denied and every `askhava-intake`, `askhava-site`, `askhava-server` and integration suite pass unchanged.",
+   "branch": "claude/task/T546-remove-receive-chat",
+   "prompt": "kit/prompts/T546.md"
+  },
+  {
+   "phase": 1,
+   "stage": "5",
+   "module": "server",
+   "deps": [
+    "T801",
+    "T996"
+   ],
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "tests": [],
+   "cites": [],
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "id": "T539",
+   "slug": "mount-request-photos",
+   "title": "site (harness): mount `POST /request/photos` behind its guard",
+   "goal": "Plan change D-6651 (Fable's ruling 1; D-6575): `build_router` mounts T996's exported upload handler `POST /request/photos` (`chat.rs` `REQUEST_PHOTOS`) behind `photo_guard`, with a literal `post(` on the `.route(` line, and the `docs/architecture.md` section 13 row's Wired column becomes `yes`. In `tests/integration/tests/web_chat_photos.rs`, `default_router_does_not_mount_upload` becomes `default_router_mounts_upload_behind_its_guard`: a same-origin POST without a valid form gets the guard's 400, never 404, and stores no photo; a cross-site POST is refused; every other test in the file unchanged. Fake data only. Update `app/site/CLAUDE.md` and `docs/decisions.md`.",
+   "type": "harness",
+   "model": "claude-opus-5-5",
+   "review_areas": [
+    "harness",
+    "privacy"
+   ],
+   "owns": [
+    "app/site/src/chat.rs",
+    "app/server/src/chat_codes.rs",
+    "tests/integration/tests/web_chat_photos.rs"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/architecture/02-site.md",
+    "docs/architecture/02-server.md",
+    "docs/spec/intake.md",
+    "docs/spec/security.md"
+   ],
+   "requirements": [
+    "INT-044",
+    "SEC-042"
+   ],
+   "decisions": [
+    "D-6575",
+    "D-6602",
+    "D-6651"
+   ],
+   "budget": {
+    "files": 3,
+    "lines": 300,
+    "context_pct": 27
+   },
+   "acceptance": "`web_chat_photos` passes with only that test changed; `tests/security/tests/auth_matrix.rs`, `route_wiring` and the site and server suites pass; Ally passes.",
+   "branch": "claude/task/T539-mount-request-photos",
+   "prompt": "kit/prompts/T539.md"
   },
   {
    "id": "T907",
@@ -66355,7 +66575,9 @@
     "T938",
     "T954",
     "T966",
-    "T993"
+    "T993",
+    "T539",
+    "T546"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
