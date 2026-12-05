@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-05T00:34:57Z by runner 5b5fd72e5f95 (actions).
+Updated 2026-12-05T00:35:42Z by runner 5b5fd72e5f95 (actions).
 
-**Building: T718 in progress since 23:31Z; 786 of 930 done; week 11% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 00:34Z; 786 of 930 done; week 11% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 786 of 930 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T718 claimed 23:31Z, lease until 03:25Z
+- **Lane:** idle since 00:34Z (no task in progress)
 - **Week:** 11% used, 172.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:27Z, 7 min before this update
+- **Last run:** 00:27Z, 8 min before this update
 - **Keeper:** last ran 00:26Z, next wake 03:27Z
 
 ## Needs attention
@@ -19,9 +19,10 @@ Updated 2026-12-05T00:34:57Z by runner 5b5fd72e5f95 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | MERGE_PENDING | 4 | 63 min | 00:34Z | Budget stop latched; runner smoke red on 867f7b898050: askhava-site lib test failed to compile: "error: queries overflow |
 | T538 | runner (harness): a plan change's retype reaches kit-state,  | MERGE_PENDING | 1 | 54 min | 23:27Z |  |
 | T997 | test: the remaining step-9 photo upload vectors over HTTP (T | done | 1 | 59 min | 23:23Z |  |
-| T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | BLOCKED | 3 | 94 min | 22:38Z | Budget stop latched; runner smoke red on 867f7b898050: askhava-site lib test failed to compile: "error: queries overflow |
+| T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | BLOCKED | 3 | 94 min | 22:38Z |  |
 | T996 | server and site: the guarded step-9 photo upload route on th | done | 4 | 2 h 33 min | 21:08Z | PLAN GAP: outside ownership: tests/security/tests/auth_matrix.rs / tests/security/tests/auth_matrix.rs:~649 (td_sec_01)  |
 | T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | QUEUED | 2 | 101 min | 20:51Z |  |
 | T895 | intake: the guarded text sink queues only to the request's o | done | 1 | 61 min | 20:20Z |  |
@@ -97,7 +98,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T718 (lease until 2026-12-05T03:25:24Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T538", "at": "2026-12-04T23:27:48Z", "input_tokens": 53, "cache_read_input_tokens": 894848, "output_tokens": 10497, "cache_creation_input_tokens": 63696}
+- {"task": "T718", "at": "2026-12-05T00:34:55Z", "cache_read_input_tokens": 3216188, "cache_creation_input_tokens": 144517, "input_tokens": 113, "output_tokens": 20361}
