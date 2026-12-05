@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-05T12:02:26Z by runner acf8a97c4b10 (actions).
+Updated 2026-12-05T12:20:42Z by runner acf8a97c4b10 (actions).
 
-**Building: T866 in progress since 09:24Z; 791 of 930 done; week 12% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T866 in progress since 09:24Z; 791 of 930 done; week 13% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 791 of 930 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T866 claimed 09:24Z, lease until 14:40Z
-- **Week:** 12% used, 168.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 12:02Z, 0 min before this update
+- **Week:** 13% used, 168.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 12:20Z, 0 min before this update
 - **Keeper:** last ran 12:02Z, next wake 14:43Z
 
 ## Needs attention
@@ -40,7 +40,6 @@ Updated 2026-12-05T12:02:26Z by runner acf8a97c4b10 (actions).
 | T998 | test: the remaining job-unsure vectors (two-job precedence,  | done | 1 | 36 min | 14:46Z |  |
 | T993 | privacy and intake: carrier picture text fetches, then reval | done | 2 | 82 min | 13:26Z | Ci: failure; Coverage: failure; Lint and slow tests: failure / Coverage failed at step: Branch coverage (cargo llvm-cov  |
 | T894 | intake: job texts and quote updates find a job's request onl | BLOCKED | 1 | 32 min | 12:24Z |  |
-| T723 | intake: a job type still unsure after "Which fits best?" get | done | 1 | 113 min | 12:10Z |  |
 
 ### Plan and harness merges on main
 - none
