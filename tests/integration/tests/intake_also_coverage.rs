@@ -193,7 +193,7 @@ async fn also_before_zip_gets_coverage_once(mut db: Db) {
     let status = askhava_jobs::api::current(&mut db, second)
         .await
         .expect("second job");
-    assert_eq!(status.status, askhava_jobs::api::JobStatus::NotCovered);
+    assert_eq!(status.status.code(), "not_covered");
     sent(&mut db, contact, "2", 3).await;
     assert_eq!(coverage_count(&mut db, contact).await, 2);
 }
@@ -231,7 +231,7 @@ async fn linked_job_outside_tell_also_gets_coverage(mut db: Db) {
         let status = askhava_jobs::api::current(&mut db, job)
             .await
             .expect("linked job");
-        assert_eq!(status.status, askhava_jobs::api::JobStatus::NotCovered);
+        assert_eq!(status.status.code(), "not_covered");
     }
     let demand: i64 = sqlx::query_scalar("SELECT count(*) FROM intake.recruiting_demand WHERE conversation_id = $1 AND trade = 'electrical'")
         .bind(id).fetch_one(&mut *db).await.expect("third trade demand");
