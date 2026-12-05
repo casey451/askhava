@@ -128380,8 +128380,8 @@
     "T997",
     "T998"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 0,
+   "status": "QUEUED",
+   "attempts": 1,
    "slug": "web-card-on-page",
    "type": "harness",
    "stage": "5",
@@ -128393,10 +128393,6 @@
     6635,
     6636
    ],
-   "wip_claim": {
-    "attempt": 1,
-    "remote_sha": ""
-   },
    "progress": [
     {
      "at": "2026-12-05T02:07:54Z",
@@ -128427,6 +128423,32 @@
      "at": "2026-12-05T03:13:21Z",
      "attempt": 1,
      "note": "smoke_red on df0b4c7be2; done: reviews approved; next: fix round on smoke output; tests: web_card_on_page 22/22; turns: n/a"
+    }
+   ],
+   "last_failure": "runner smoke red on df0b4c7be212 (bash scripts/smoke.sh, D-3530):\n     Running tests/update_email_sends.rs (/home/runner/work/askhava/askhava/target/smoke/debug/deps/update_email_sends-34f2ae9b4dba4c79)\n\nrunning 9 tests\ntest td_txt_39_an_emergency_first_quote_is_the_email_only ... ok\ntest td_txt_39_a_hard_bounce_sets_text_and_the_next_update_is_a_text ... ok\ntest td_txt_39_a_replaced_address_drops_its_emails_and_bounces ... ok\ntest td_txt_39_a_spanish_update_is_a_spanish_email ... ok\ntest td_txt_39_both_is_a_text_and_an_email_and_text_is_a_text ... ok\ntest td_txt_39_the_update_lists_split_update_texts ... FAILED\ntest td_txt_39_safety_codes_and_replies_stay_text ... ok\ntest td_txt_39_email_only_first_quote_is_one_email_and_no_text ... ok\ntest td_txt_39_queue_update_email_stores_only_the_email ... ok\n\nfailures:\n\n---- td_txt_39_the_update_lists_split_update_texts stdout ----\n\nthread 'td_txt_39_the_update_lists_split_update_texts' (271467) panicked at tests/integration/tests/update_email_sends.rs:339:5:\nassertion `left == right` failed\n  left: [\"all_quotes_in\", \"check_in_day14\", \"check_in_day3\", \"check_in_more\", \"closed_no_pick\", \"closed_no_quote_left\", \"closed_no_quotes\", \"emailed_question\", \"feedback_request\", \"first_quote\", \"no_q\n right: [\"all_quotes_in\", \"cards_out_web\", \"cards_out_web_page_email\", \"check_in_day14\", \"check_in_day3\", \"check_in_more\", \"closed_no_pick\", \"closed_no_quote_left\", \"closed_no_quotes\", \"emailed_questi\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    td_txt_39_the_update_lists_split_update_texts\n\ntest result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.98s\n\nerror: test failed, to rerun pass `-p askhava-integration --test update_email_sends`",
+   "history": [
+    {
+     "attempt": 1,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 142,
+     "head_sha": "df0b4c7be2121b1999682696c062b5b03a19d8c5",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-05T01:21:49Z",
+     "ended_at": "2026-12-05T03:15:08Z",
+     "result": "QUEUED",
+     "usage": {
+      "worker": {
+       "tokens": 5207906,
+       "turns": 86
+      },
+      "reviewer": {
+       "tokens": 1935877,
+       "turns": 41
+      }
+     }
     }
    ]
   },
@@ -146002,12 +146024,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T718",
-   "at": "2026-12-05T00:34:55Z",
-   "cache_read_input_tokens": 3216188,
-   "cache_creation_input_tokens": 144517,
-   "input_tokens": 113,
-   "output_tokens": 20361
+   "task": "T860",
+   "at": "2026-12-05T03:15:08Z",
+   "cache_read_input_tokens": 6848149,
+   "input_tokens": 248,
+   "output_tokens": 52519,
+   "cache_creation_input_tokens": 242867
   },
   "source": "session_reading 2026-12-05T00:49:12Z (week)",
   "by_task": {
@@ -155799,17 +155821,27 @@
    },
    "T860": {
     "estimated_bytes": 597286,
-    "estimated_tokens": 1690340
+    "estimated_tokens": 1690340,
+    "usage_counting": "message_id",
+    "cache_read_input_tokens": 6848149,
+    "input_tokens": 248,
+    "output_tokens": 52519,
+    "cache_creation_input_tokens": 242867,
+    "worker_tokens": 5207906,
+    "worker_turns": 86,
+    "reviewer_tokens": 1935877,
+    "reviewer_turns": 41,
+    "last_model": "claude-opus-5-5"
    }
   },
   "windows": {
    "five_hour": {
-    "start": "2026-12-04T20:20:00Z",
-    "tokens": 4937721
+    "start": "2026-12-05T03:15:08Z",
+    "tokens": 980448
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 20946711
+    "tokens": 21927159
    }
   },
   "session_reading": {
@@ -155820,7 +155852,7 @@
    }
   }
  },
- "updated_at": "2026-12-05T03:13:21Z",
+ "updated_at": "2026-12-05T03:15:09Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",

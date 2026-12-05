@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-05T03:13:21Z by runner df0b4c7be212 (actions).
+Updated 2026-12-05T03:15:09Z by runner df0b4c7be212 (actions).
 
-**Building: T860 in progress since 01:21Z; 789 of 930 done; week 11% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 03:15Z; 789 of 930 done; week 11% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 789 of 930 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T860 claimed 01:21Z, lease until 06:13Z
+- **Lane:** idle since 03:15Z (no task in progress)
 - **Week:** 11% used, 172.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:13Z, 0 min before this update
+- **Last run:** 03:13Z, 1 min before this update
 - **Keeper:** last ran 03:01Z, next wake 05:42Z
 
 ## Needs attention
@@ -18,6 +18,7 @@ Updated 2026-12-05T03:13:21Z by runner df0b4c7be212 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T860 | intake and site: the card on the chat page (step 12); the ti | QUEUED | 1 | 113 min | 03:15Z | runner smoke red on df0b4c7be212 (bash scripts/smoke.sh, D-3530): / Running tests/update_email_sends.rs (/home/runner/wo |
 | T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | done | 4 | 63 min | 00:34Z | Budget stop latched; runner smoke red on 867f7b898050: askhava-site lib test failed to compile: "error: queries overflow |
 | T538 | runner (harness): a plan change's retype reaches kit-state,  | done | 1 | 54 min | 23:27Z |  |
 | T997 | test: the remaining step-9 photo upload vectors over HTTP (T | done | 1 | 59 min | 23:23Z |  |
@@ -95,7 +96,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T860 (lease until 2026-12-05T06:13:21Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T718", "at": "2026-12-05T00:34:55Z", "cache_read_input_tokens": 3216188, "cache_creation_input_tokens": 144517, "input_tokens": 113, "output_tokens": 20361}
+- {"task": "T860", "at": "2026-12-05T03:15:08Z", "cache_read_input_tokens": 6848149, "input_tokens": 248, "output_tokens": 52519, "cache_creation_input_tokens": 242867}
