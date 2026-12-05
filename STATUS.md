@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-05T12:21:28Z by runner acf8a97c4b10 (actions).
+Updated 2026-12-05T12:32:47Z by runner 1d0238bf7ae9 (actions).
 
 **Building: T866 in progress since 09:24Z; 791 of 930 done; week 13% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,14 +8,14 @@ Updated 2026-12-05T12:21:28Z by runner acf8a97c4b10 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T866 claimed 09:24Z, lease until 14:40Z
 - **Week:** 13% used, 168.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 12:21Z, 0 min before this update
+- **Last run:** 12:22Z, 10 min before this update
 - **Keeper:** last ran 12:21Z, next wake 14:42Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T736 (since 2026-12-05T11:14:06Z, no attempt used; a plan change fixes it): T736: dependency T719 is DONE but its owned file app/intake/src/request_wait.rs is not on main; T736: dependency T719 is DONE but its owned file tests/integration/tests/request_no_reply.rs is not on main
 - PLAN GAP T892 (since 2026-12-05T11:14:06Z, no attempt used; a plan change fixes it): T892: dependency T719 is DONE but its owned file app/intake/src/request_wait.rs is not on main; T892: dependency T719 is DONE but its owned file tests/integration/tests/request_no_reply.rs is not on main
-- Strict plan check red: 19 problem(s) on tasks still to run (+403 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 23 problem(s) on tasks still to run (+401 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -39,7 +39,6 @@ Updated 2026-12-05T12:21:28Z by runner acf8a97c4b10 (actions).
 | T999 | test: server fixtures open a job through begin_job so it is  | done | 1 | 57 min | 15:21Z |  |
 | T998 | test: the remaining job-unsure vectors (two-job precedence,  | done | 1 | 36 min | 14:46Z |  |
 | T993 | privacy and intake: carrier picture text fetches, then reval | done | 2 | 82 min | 13:26Z | Ci: failure; Coverage: failure; Lint and slow tests: failure / Coverage failed at step: Branch coverage (cargo llvm-cov  |
-| T894 | intake: job texts and quote updates find a job's request onl | BLOCKED | 1 | 32 min | 12:24Z |  |
 
 ### Plan and harness merges on main
 - none
