@@ -12,9 +12,9 @@ use askhava_intake::api::rules::{NAME_ADDRESS_TEMPLATE, SAFETY_TEMPLATE};
 use askhava_intake::api::{
     CARD_EDIT_TEMPLATE, CARD_SHOWN_TEMPLATE, CARD_TIMER_KIND, CARDS_APPROVED_KIND, CardIn,
     CardsOutKeys, ChatError, ChatIn, ChatSettings, Checked, CodeStep, PAGE_CARD_TIMER_KIND,
-    PageReply, RawReply, chat_contact, chat_message, check_code_replay, reshow_page_card,
-    run_cards_approved_at, run_page_card_timer_at, safe_hold, send_code, show_built_card_for_page,
-    start_chat, web_dispatch, web_dispatch_rendered,
+    PageReply, RawReply, TRADE_QUESTION_TEMPLATE, chat_contact, chat_message, check_code_replay,
+    reshow_page_card, run_cards_approved_at, run_page_card_timer_at, safe_hold, send_code,
+    show_built_card_for_page, start_chat, web_dispatch, web_dispatch_rendered,
 };
 use askhava_integration::set_app_role;
 use askhava_licensing::api::{ROC_HEADER, import_city_list, import_roc_list};
@@ -32,6 +32,8 @@ const CITY: &str = "license_number,business_name,trade_name,owner_name,issued_on
 const ROC_NUMBER: &str = "ROC900137";
 const DOOR: (bool, (&str, &str)) = (true, ("handyman", "door repair"));
 const FIRST: &str = "my front door is sticking badly";
+const TOILET: (bool, (&str, &str)) = (false, ("plumbing_repair", "toilet repair"));
+const TWO: &str = "the front door sticks and the toilet runs";
 const ADDRESS: &str = "Zelda 12 Test St";
 const RIGHT: &str = "246810";
 const NOTICE: &str = "cards_out_web";
@@ -181,13 +183,17 @@ struct Page {
 }
 /// Open the real page fixture from T864's draft, replaying the homeowner's pre-code description.
 async fn open(db: &mut PgConnection) -> Page {
+    open_with(db, FIRST).await
+}
+/// [`open`] with the given pre-code description.
+async fn open_with(db: &mut PgConnection, said_first: &str) -> Page {
     let key = SecretString::from("fake-session-key-t860".to_owned());
     let phone = SecretString::from("+19285550181".to_owned());
     let fake = FakeVerify::default();
     let session = start_chat(db, &key, None, at(0)).await.expect("session");
     let first = ChatIn {
         message_id: Uuid::from_u128(0x860001),
-        words: FIRST,
+        words: said_first,
         received_at: at(1),
     };
     chat_message(db, &secret(), &key, &first, Settings::default())
@@ -196,7 +202,7 @@ async fn open(db: &mut PgConnection) -> Page {
     send_code(db, (&vault(), &fake), &key, &phone, at(2))
         .await
         .expect("code");
-    let said = SecretString::from(format!("you {FIRST}"));
+    let said = SecretString::from(format!("you {said_first}"));
     let settings = ChatSettings {
         language: Language::En,
         settings: Settings::default(),
@@ -431,6 +437,35 @@ async fn page_send_approves_shown_revision_once(
     assert_eq!(approvals(&mut db, p).await, 1);
     turn(&mut db, p, "SEND", 13, 0x860100 + 12).await;
     assert_eq!(approvals(&mut db, p).await, 1);
+    assert_eq!(outbox(&mut db, p).await, base);
+}
+/// INT-041, INT-043: page SEND on a two-job request asks the second job's first question in
+/// the same turn (as the SMS SEND path does), and SEND is never kept as that question's answer.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn page_send_asks_second_job_first_question(
+    mut db: sqlx::pool::PoolConnection<sqlx::Postgres>,
+) {
+    setup(&mut db, &[DOOR, TOILET]).await;
+    let p = open_with(&mut db, TWO).await;
+    let base = outbox(&mut db, p).await;
+    page(&mut db, p, "ALSO", 3).await;
+    to_address(&mut db, p).await;
+    address_card(&mut db, p, ADDRESS).await;
+    let answers = "SELECT count(*) FROM intake.intake_answer WHERE conversation_id=$1 \
+                   AND question_id LIKE 'bank.%' AND choice IS NOT NULL";
+    let before = count(&mut db, answers, p.req).await;
+    let sent = page(&mut db, p, "SEND", 12).await;
+    assert_eq!(approvals(&mut db, p).await, 1);
+    assert!(
+        sent.iter().any(|r| r.template == TRADE_QUESTION_TEMPLATE),
+        "second job's first question shown on the page: {:?}",
+        sent.iter().map(|r| r.template).collect::<Vec<_>>()
+    );
+    assert_eq!(
+        count(&mut db, answers, p.req).await,
+        before,
+        "SEND kept as no answer"
+    );
     assert_eq!(outbox(&mut db, p).await, base);
 }
 /// EDIT asks on page, stores no approval, and the changed card needs its own revision.

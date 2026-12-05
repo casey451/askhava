@@ -649,21 +649,23 @@ pub async fn run_page_card_timer_at(
         .map_err(|_| HandlerError(FAILED))
 }
 
-/// INT-041: page SEND/EDIT acts on the exact current shown revision, without a text queue.
+/// INT-041, INT-043: page SEND/EDIT acts on the exact current shown revision, without a text
+/// queue. SEND then goes on to the open step's question in the same turn (the next job's first
+/// question), as the SMS SEND path does; SEND is never read as that question's answer.
 pub(crate) async fn answer_page_card(
     tx: &mut PgConnection,
     (session, conversation, job): (Uuid, Uuid, Uuid),
     msg: &TextIn<'_>,
-    spanish_on: bool,
-) -> Result<Option<crate::handlers::PageReply>, IntakeError> {
+    settings: crate::rules::Settings,
+) -> Result<Vec<crate::handlers::PageReply>, IntakeError> {
     let Some(reply) =
         card_reply(msg.inbound.words).filter(|_| !msg.inbound.opt_out && !msg.inbound.help)
     else {
-        return Ok(None);
+        return Ok(Vec::new());
     };
     let (homeowner, current) = state(tx, conversation, job).await?;
     let Some(digest) = shown_digest(&current) else {
-        return Ok(None);
+        return Ok(Vec::new());
     };
     let release = models::release_state(tx, conversation).await?;
     if release.waiting_safe
@@ -671,7 +673,7 @@ pub(crate) async fn answer_page_card(
         || !release.consented
         || !card_allowed(tx, conversation).await?
     {
-        return Ok(None);
+        return Ok(Vec::new());
     }
     check_page_card(tx, (conversation, job), digest).await?;
     crate::handlers::page_reply(
@@ -688,9 +690,12 @@ pub(crate) async fn answer_page_card(
             msg.received_at,
         )
         .await?;
-        return Ok(None);
+        let request = (msg, conversation);
+        return crate::order_dispatch::page_steps(tx, session, request, settings, true).await;
     }
-    edit_page_card(tx, (session, conversation, job), msg, spanish_on).await
+    let spanish_on = settings.spanish_conversations_on;
+    let edited = edit_page_card(tx, (session, conversation, job), msg, spanish_on).await?;
+    Ok(edited.into_iter().collect())
 }
 
 /// INT-041: reject an absent, changed or emergency card before interpreting SEND/EDIT.

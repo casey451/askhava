@@ -738,14 +738,9 @@ async fn page_card_answer(
             return Ok(Some(Vec::new()));
         }
         if summary_step::shown_digest(&state) == Some(card.digest.as_str()) {
-            let reply = summary_step::answer_page_card(
-                tx,
-                (session, id, card.job),
-                msg,
-                settings.spanish_conversations_on,
-            )
-            .await?;
-            return Ok(Some(reply.into_iter().collect()));
+            let replies =
+                summary_step::answer_page_card(tx, (session, id, card.job), msg, settings).await?;
+            return Ok(Some(replies));
         }
     }
     Ok(None)
