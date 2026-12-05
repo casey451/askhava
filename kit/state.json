@@ -147248,6 +147248,11 @@
      "at": "2026-12-05T21:36:49Z",
      "attempt": 1,
      "note": "tests; done: owned suites green except 2 web_chat_after_code kept-words asserts; next: broader chat suites, docs, commit; tests: web_chat 16/16 zip 17/17 stops 7/7 after_code 2/4; turns: 80"
+    },
+    {
+     "at": "2026-12-05T22:07:00Z",
+     "attempt": 1,
+     "note": "report; done: committed cut-over, prehandin green, ally skipped (timeout); next: hand in with PLAN GAP guarded_enqueue (T535) and after_code kept-words; tests: owned int suites green, after_code 2/4, "
     }
    ]
   },
@@ -157230,7 +157235,7 @@
    }
   }
  },
- "updated_at": "2026-12-05T21:47:46Z",
+ "updated_at": "2026-12-05T22:07:00Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -157328,7 +157333,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "2e4765cb760a10828061277a29234bc46ac52529",
+ "runner_sha": "69888c4ec4ee312334e00fbac6cc95b00ed9b012",
  "starter": "actions",
  "smoke_runs": [
   {
