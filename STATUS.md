@@ -1,19 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-05T22:09:23Z by runner 69888c4ec4ee (actions).
+Updated 2026-12-05T22:10:04Z by runner 69888c4ec4ee (actions).
 
-**Building: T545 in progress since 21:21Z; 795 of 933 done; week 15% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 22:08Z; 795 of 933 done; week 15% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 795 of 933 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T545 claimed 21:21Z, lease until 01:08Z
+- **Lane:** idle since 22:08Z (no task in progress)
 - **Week:** 15% used, 161.5M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:08Z, 0 min before this update
+- **Last run:** 22:08Z, 1 min before this update
 - **Keeper:** last ran 21:47Z, next wake 22:07Z
 
 ## Needs attention
 - BLOCKED T994: plan gap reported: PLAN GAP: outside ownership: app/messaging/src/tests/template_registry.rs
 The fixed VALUES list at template_registry.rs:10 lacks job_type, town and fee, which the new templates pick_notice_email and pick_notice_email_free need. Test tests::template_registry::every_kind_has_both_languages_and_begins_ask_hava fails with MissingValue { id: "pick_notice_email", name: "job_type" }. The file is owned by T026, T386 and T421, not T994. A reviewer confirmed it (GAP-CONFIRMED). Smallest plan change: let T994 add ("job_type","Plumbing"), ("town","Lake Havasu City"), ("fee","75") to VALUES, nothing else.; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T994 --plan-fix D-### --reason "..."` (D-2859)
+- BLOCKED T545: over budget: Worker hit budget stop with 3 local commits (8f81d3dc5c, 96d1d8b79d, 69888c4ec4). Open PLAN GAPs: (1) tests/integration/tests/guarded_enqueue.rs:374 the_chat_exemption_keeps_the_old_chat_texts expects open_verified to queue the consent text; owned by T535 (D-6594); smallest change: T545 co-owns that one test (expect zero homeowner outbox rows and one web_chat record). (2) app/server/tests/web_chat_after_code.rs:394 and :450: td_int_43_the_chat_answer_lands_on_her_vault_contact and td_ai_30_a_stated_name_is_removed_from_a_later_turn fail because page dispatch no longer saves a later free-text m; split the task or fix the plan, then run `python3 -m runner --requeue T545 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T994 (since 2026-12-05T21:44:11Z, no attempt used; a plan change fixes it): outside ownership: app/messaging/src/tests/template_registry.rs
 - Strict plan check red: 20 problem(s) on tasks still to run (+404 on DONE tasks); first: T222: stored context_pct 9% but it measures 13%; regenerate
@@ -21,6 +22,7 @@ The fixed VALUES list at template_registry.rs:10 lacks job_type, town and fee, w
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T545 | intake (harness): the chat-run web request runs on web dispa | BLOCKED | 1 | 47 min | 22:08Z | Worker hit budget stop with 3 local commits (8f81d3dc5c, 96d1d8b79d, 69888c4ec4). Open PLAN GAPs: (1) tests/integration/ |
 | T994 | messaging and server: every pick-notice email carries the re | BLOCKED | 1 | 21 min | 21:44Z | PLAN GAP: outside ownership: app/messaging/src/tests/template_registry.rs / The fixed VALUES list at template_registry.r |
 | T760 | intake: an ALSO job opened before the ZIP gets its coverage  | MERGE_PENDING | 1 | 66 min | 21:41Z |  |
 | T878 | intake: the web chat asks once how to send quote updates (Em | done | 2 | 59 min | 20:30Z | Budget stop after the fix round. Head 95ec4ded65 adds tests for the branches review 1 found untested (Text/Both while li |
@@ -87,7 +89,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T545 (lease until 2026-12-06T01:08:06Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T994", "at": "2026-12-05T21:44:11Z", "cache_creation_input_tokens": 191787, "output_tokens": 53730, "input_tokens": 199, "cache_read_input_tokens": 11925937}
+- {"task": "T545", "at": "2026-12-05T22:08:52Z", "input_tokens": 228, "cache_creation_input_tokens": 182328, "output_tokens": 52179, "cache_read_input_tokens": 14224913}
