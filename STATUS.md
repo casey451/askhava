@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-05T03:46:39Z by runner 496856792b68 (manual).
+Updated 2026-12-05T04:29:10Z by runner 496856792b68 (manual).
 
 **Idle since 03:28Z; 789 of 930 done; week 11% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-05T03:46:39Z by runner 496856792b68 (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 03:28Z (no task in progress)
 - **Week:** 11% used, 172.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:42Z, 4 min before this update
+- **Last run:** 03:46Z, 42 min before this update
 - **Keeper:** last ran 03:41Z, next wake 09:21Z
 
 ## Needs attention
@@ -49,7 +49,6 @@ T860 must add ("cards_out_web", Shape::Capped) to UPDATE_TEXTS (app/quotes/src/u
 | T859 | intake and site: photo upload on the chat page for a web req | done | 2 | 52 min | 06:18Z | Budget stop during the smoke-red fix round. Head 56da7ffe83 on claude/task/T859-web-photo-upload. Reviewer approved 320f |
 | T899 | intake: an age stop holds even when the request already clos | BLOCKED | 3 | 76 min | 06:02Z |  |
 | T899 | intake: an age stop holds even when the request already clos | QUEUED | 2 | 65 min | 04:33Z |  |
-| T859 | intake and site: photo upload on the chat page for a web req | BLOCKED | 1 | 88 min | 04:26Z |  |
 
 ### Plan and harness merges on main
 - none
