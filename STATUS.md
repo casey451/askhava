@@ -1,24 +1,28 @@
 # Ask Hava build status
 
-Updated 2026-12-05T03:28:34Z by runner 496856792b68 (actions).
+Updated 2026-12-05T03:29:27Z by runner 496856792b68 (actions).
 
-**Building: T860 in progress since 03:25Z; 789 of 930 done; week 11% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 03:28Z; 789 of 930 done; week 11% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 789 of 930 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T860 claimed 03:25Z, lease until 06:27Z
+- **Lane:** idle since 03:28Z (no task in progress)
 - **Week:** 11% used, 172.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:28Z, 0 min before this update
+- **Last run:** 03:29Z, 0 min before this update
 - **Keeper:** last ran 03:18Z, next wake 03:38Z
 
 ## Needs attention
+- BLOCKED T860: plan gap reported: PLAN GAP: outside ownership: app/messaging/src/update_emails.rs
+T860 must add ("cards_out_web", Shape::Capped) to UPDATE_TEXTS (app/quotes/src/update_texts.rs, TD-TXT-25). tests/integration/tests/update_email_sends.rs:339 (td_txt_39_the_update_lists_split_update_texts) requires UPDATE_TEXTS ids == UPDATE_TEMPLATES + TEXT_ONLY_UPDATES (app/messaging/src/update_emails.rs:43, :49, owned by T876 per D-5995, not shared with T860). Adding the entry fails that test (the previous attempt's smoke red). Fix: T860 owns/shares update_emails.rs to add cards_out_web (and cards_out_web_page_email if kept) to; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T860 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
+- PLAN GAP T860 (since 2026-12-05T03:28:50Z, no attempt used; a plan change fixes it): outside ownership: app/messaging/src/update_emails.rs
 - Strict plan check red: 18 problem(s) on tasks still to run (+403 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T860 | intake and site: the card on the chat page (step 12); the ti | QUEUED | 1 | 113 min | 03:15Z | runner smoke red on df0b4c7be212 (bash scripts/smoke.sh, D-3530): / Running tests/update_email_sends.rs (/home/runner/wo |
+| T860 | intake and site: the card on the chat page (step 12); the ti | BLOCKED | 2 | 3 min | 03:28Z | PLAN GAP: outside ownership: app/messaging/src/update_emails.rs / T860 must add ("cards_out_web", Shape::Capped) to UPDA |
+| T860 | intake and site: the card on the chat page (step 12); the ti | QUEUED | 1 | 113 min | 03:15Z |  |
 | T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | done | 4 | 63 min | 00:34Z | Budget stop latched; runner smoke red on 867f7b898050: askhava-site lib test failed to compile: "error: queries overflow |
 | T538 | runner (harness): a plan change's retype reaches kit-state,  | done | 1 | 54 min | 23:27Z |  |
 | T997 | test: the remaining step-9 photo upload vectors over HTTP (T | done | 1 | 59 min | 23:23Z |  |
@@ -97,7 +101,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T860 (lease until 2026-12-05T06:27:32Z)
 
 ## Last usage reading
-- {"task": "T860", "at": "2026-12-05T03:15:08Z", "cache_read_input_tokens": 6848149, "input_tokens": 248, "output_tokens": 52519, "cache_creation_input_tokens": 242867}
+- {"task": "T860", "at": "2026-12-05T03:28:50Z", "input_tokens": 36, "output_tokens": 6725, "cache_creation_input_tokens": 54837, "cache_read_input_tokens": 444426}
