@@ -11,6 +11,7 @@ The layer-7 crate that turns a homeowner's inbound text into a request (`docs/ar
 - INT-038: a stop on an already closed request closes and cancels sender-wide; under 13 purges all her requests, not another sender's: `under_13_purge_sender.rs`.
 - The English consent text equals CON-031, GSM-7 in 2 segments: `tests::consent::td_con_18_english_consent_text_is_con_031_exactly`.
 - Spanish consent only while the setting is on: `td_con_18_spanish_consent_text_only_while_spanish_is_on`, `td_txt_24_*`.
+- CON-025: while homeowner texting is live, no web Verify send, code check or request open (checked before and after Verify): `app/server/tests/web_chat_route.rs` `td_con_10_live_switch_refuses_stale_steps` (T866).
 - Consent first and once per request: `tests::prop_consent_first::td_con_01_*`. More: `(never 56)` in NOTES.md.
 - No text asks for a consent reply: `td_con_24_*`, `tests::safety_text::td_int_17_*`. More: `(never 44)` in NOTES.md.
 - No phone number but 911 in any template or page: `tests/docs/test_no_phone_numbers_in_templates.py`. More: `(never 25)` in NOTES.md.

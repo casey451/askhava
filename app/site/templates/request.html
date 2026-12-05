@@ -23,6 +23,20 @@
 <p><a href="#{{ self.field() }}">{{ notice }}</a></p>
 </div>
 {%- endif %}
+{%- if !live_number.is_empty() %}
+{%- if turn.said.is_empty() %}
+<h1 class="chat-intro">Text {{ live_number }} from your phone to continue.</h1>
+{%- else %}
+<h1 class="chat-intro">Your chat with {{ brand }}</h1>
+{%- endif %}
+<section class="chat-consent" data-chat-state="{% if verified %}verified-switched{% else %}live-unverified{% endif %}">
+<h2>How we'll text you</h2>
+<p>Texting {{ brand }} is your OK to get automated texts about your own request. Using the web chat doesn't sign you up for texts.</p>
+<p>Message frequency varies. Message and data rates may apply. Text HELP for help or STOP to opt out.</p>
+<p><a href="/sms-terms">Terms</a> and <a href="/privacy">Privacy policy</a></p>
+<p>You must be 18 or older to use {{ brand }}.</p>
+</section>
+{%- else %}
 <h1 class="chat-intro">Tell us the job. We'll answer by text.</h1>
 <section class="chat-consent">
 <h2>How we'll text you</h2>
@@ -33,8 +47,9 @@
 <p data-fixed="WEB-014">{{ consent_en }}</p>
 <p>You must be 18 or older to use {{ brand }}.</p>
 </section>
+{%- endif %}
 {%- if !turn.said.is_empty() %}
-<h2>Your chat with {{ brand }}</h2>
+{%- if live_number.is_empty() %}<h2>Your chat with {{ brand }}</h2>{%- endif %}
 <ol>
 {%- for s in turn.displayed_said() %}
 <li class="{% if s.ours %}said-ours{% else %}said-hers{% endif %}">{% if s.ours %}{{ brand }}{% else %}You{% endif %}: {% if s.leading_warning %}{% for part in s.warning_parts() %}{% if !loop.first %}'{% endif %}{{ part }}{% endfor %}{% else %}{{ s.text }}{% endif %}</li>
@@ -46,10 +61,21 @@
 {%- if !notice.is_empty() %}<p>{{ notice }}</p>{% endif -%}
 </div>
 {%- endif %}
-{%- if ai_on %}
+{%- if live_number.is_empty() && ai_on %}
 <p data-fixed="AI-026">An AI service helps word our questions.</p>
 {%- endif %}
-<form class="card form-card chat-form" method="post" action="/request" novalidate>
+{%- if !live_number.is_empty() %}
+{%- if verified %}
+<form class="card form-card chat-form" method="post" action="/request">
+<input type="hidden" name="csrf" value="{{ turn.csrf }}">
+<input type="hidden" name="chat" value="{{ turn.chat }}">
+<input type="hidden" name="message" value="{{ message }}">
+<input type="hidden" name="step" value="message">
+<p><button type="submit" name="words" value="STOP">Stop texts</button></p>
+</form>
+{%- endif %}
+{%- else %}
+<form class="card form-card chat-form" method="post" action="/request" novalidate data-chat-state="{% if verified %}verified-web{% else %}web-intake{% endif %}">
 <input type="hidden" name="csrf" value="{{ turn.csrf }}">
 <input type="hidden" name="chat" value="{{ turn.chat }}">
 <input type="hidden" name="message" value="{{ message }}">
@@ -75,6 +101,7 @@
 <p id="chat-code-hint">It's in the text we just sent.</p>
 <p><input id="chat-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" aria-describedby="chat-code-hint{% if error %} chat-notice{% endif %}"{% if error %} aria-invalid="true"{% endif %}></p>
 <p><button type="submit">Check the code</button></p>
+{%- when Ask::Live %}
 {%- endmatch %}
 </form>
 {% if let Some(photo) = turn.photo %}
@@ -107,4 +134,5 @@
 </form>
 </section>
 {% endif %}
+{%- endif %}
 {% endblock %}
