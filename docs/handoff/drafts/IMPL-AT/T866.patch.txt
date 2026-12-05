@@ -1,0 +1,1129 @@
+diff --git a/app/intake/CLAUDE.md b/app/intake/CLAUDE.md
+index 20cbd11..fb50aeb 100644
+--- a/app/intake/CLAUDE.md
++++ b/app/intake/CLAUDE.md
+@@ -4,6 +4,7 @@
+ The layer-7 crate that turns a homeowner's inbound text into a request (`docs/architecture.md` section 3).
+ 
+ ## Never break
++- CON-025: live homeowner texting refuses web Verify before storage/vendor calls and again after Verify; `app/server/tests/home_request_box.rs` (T866).
+ - Photo replies and carrier media require their exact request’s SMS consent: `tests/integration/tests/web_chat_photos.rs` (T859).
+ - T858: page steps follow TD-INT-30; a retry never consumes the next answer and a page SAFE hold never advances (`web_chat_order_steps.rs`, `web_timing_safety.rs`).
+ - INT-038: a stop on an already closed request closes and cancels sender-wide; under 13 purges all her requests, not another sender's: `under_13_purge_sender.rs`.
+diff --git a/app/intake/src/api.rs b/app/intake/src/api.rs
+index 4d3a902..f0c936c 100644
+--- a/app/intake/src/api.rs
++++ b/app/intake/src/api.rs
+@@ -183,7 +183,7 @@ pub use crate::text_failed_urgency::contact_urgent;
+ pub use crate::text_pick_reply::answer_opted_out_pick;
+ pub use crate::web_chat::{
+     ChatAnswer, ChatError, ChatIn, ChatSettings, ChatStep, Checked, CodeStep, MAX_CODE_TRIES,
+-    chat_message, check_code, check_code_replay, request_source, send_code, start_chat,
++    chat_message, check_code, check_code_replay, request_source, screen as web_chat_screen, send_code, start_chat,
+     web_chat_consent_text, web_chat_order,
+ };
+ pub use crate::web_chat::{ChatRaw, chat_contact, chat_opt_out, chat_raw_message};
+diff --git a/app/intake/src/web_chat.rs b/app/intake/src/web_chat.rs
+index 97f73e3..e8260c0 100644
+--- a/app/intake/src/web_chat.rs
++++ b/app/intake/src/web_chat.rs
+@@ -79,6 +79,15 @@ pub const MAX_CODE_TRIES: i32 = 5;
+ /// The page's two calls to Twilio Verify, implemented by T489's composition over
+ /// `adapters::api::VerifyAdapter` (D-3144, D-4044); a full number is never logged.
+ pub trait CodeStep: Sync {
++    /// CON-025, D-5989: read the live homeowner number before Verify or opening a request.
++    /// Legacy callers without texting configuration remain on the web path.
++    fn live_number(
++        &self,
++        _db: &mut PgConnection,
++    ) -> impl Future<Output = Result<Option<String>, ChatError>> + Send {
++        async { Ok(None) }
++    }
++
+     /// Sends a code to `number` under the idempotency `key` (no personal data in it, SEC-018).
+     fn send(
+         &self,
+@@ -115,6 +124,9 @@ pub enum ChatError {
+     /// START (CON-013, CON-015, D-4056).
+     #[error("the number has opted out of texts")]
+     OptedOut,
++    /// CON-025: the homeowner must now text the public number instead of using Verify.
++    #[error("homeowner texting is live")]
++    TextingLive,
+     /// The new-request limit could not be checked.
+     #[error("the new-request limit failed")]
+     Limit,
+@@ -577,7 +589,11 @@ async fn start_again(db: &mut PgConnection, id: Uuid, msg: &ChatIn<'_>) -> Resul
+ /// The pre-code screen (INT-002, INT-004, INT-020, INT-038, CON-008, CON-010, D-4292): the stem
+ /// match first, then an opt-out (CON-009's words, nothing listed: no number yet), a stated age
+ /// under 18 (INT-038's reply), then the phrase list; only a message with none asks the number.
+-fn screen(words: &str, settings: Settings) -> Result<ChatAnswer, IntakeError> {
++/// Live callers interpret `AskNumber` as the public texting instruction, without writes.
++///
++/// # Errors
++/// A reply template could not be rendered.
++pub fn screen(words: &str, settings: Settings) -> Result<ChatAnswer, IntakeError> {
+     let wanted = wanted_language(words, None);
+     let spanish_on = settings.spanish_conversations_on;
+     if matches!(check(words, false), Check::Match(_)) {
+@@ -630,6 +646,7 @@ pub async fn send_code<C: CodeStep>(
+     number: &SecretString,
+     now: Timestamp,
+ ) -> Result<bool, ChatError> {
++    require_web(db, code).await?;
+     let s = session(db, key).await?;
+     if s.conversation.is_some() {
+         return Ok(false);
+@@ -648,6 +665,7 @@ pub async fn send_code<C: CodeStep>(
+     .await
+     .map_err(|_| IntakeError::Database)?;
+     let idempotency = format!("web-chat-{}-{}", s.id.simple(), now.as_second());
++    require_web(db, code).await?;
+     code.send(number, &idempotency).await?;
+     Ok(true)
+ }
+@@ -733,6 +751,7 @@ async fn check_code_inner<C: CodeStep>(
+         Ok(s) => s,
+         Err(done) => return Ok((done, Vec::new())),
+     };
++    require_web(&mut tx, code).await?;
+     // D-6036: an attaching browser must not replay forged age or opt-out words.
+     let attaching = replay_page && attaches(&mut tx, &s).await?;
+     if replay_page
+@@ -742,6 +761,7 @@ async fn check_code_inner<C: CodeStep>(
+         tx.commit().await.map_err(|_| IntakeError::Database)?;
+         return Ok((done, Vec::new()));
+     }
++    require_web(&mut tx, code).await?;
+     let (done, fresh) = open_verified(&mut tx, secret, &s, chat, now).await?;
+     if !(replay_page && fresh) {
+         tx.commit().await.map_err(|_| IntakeError::Database)?;
+@@ -894,6 +914,7 @@ async fn right_code<C: CodeStep>(
+     (number, typed): (&SecretString, &str),
+     now: Timestamp,
+ ) -> Result<Result<Session, Checked>, ChatError> {
++    require_web(db, code).await?;
+     let s = session(db, key).await?;
+     if let Some(id) = s.conversation {
+         return Ok(Err(Checked::Verified(id, Vec::new())));
+@@ -912,13 +933,28 @@ async fn right_code<C: CodeStep>(
+         Err(VaultError::BadPhone) => false,
+         Err(_) => return Err(ChatError::Vault),
+     };
+-    if !s.sent || typed.is_empty() || !same || !code.check(number, typed).await? {
++    let accepted = if s.sent && !typed.is_empty() && same {
++        let checked = code.check(number, typed).await;
++        require_web(db, code).await?;
++        checked?
++    } else {
++        false
++    };
++    if !accepted {
+         wrong_try(db, s.id).await?;
+         return Ok(Err(Checked::Wrong));
+     }
+     Ok(Ok(s))
+ }
+ 
++/// CON-025, D-5989: a live or unreadable switch is never permission to use web Verify.
++async fn require_web<C: CodeStep>(db: &mut PgConnection, code: &C) -> Result<(), ChatError> {
++    if code.live_number(db).await?.is_some() {
++        return Err(ChatError::TextingLive);
++    }
++    Ok(())
++}
++
+ /// CON-013, CON-015, D-4056: whether `contact`'s number is on the suppression list.
+ async fn opted_out(
+     db: &mut PgConnection,
+diff --git a/app/server/src/chat_codes.rs b/app/server/src/chat_codes.rs
+index 3ae11e4..ff10cfe 100644
+--- a/app/server/src/chat_codes.rs
++++ b/app/server/src/chat_codes.rs
+@@ -26,7 +26,7 @@ use crate::inbound_text::answer_words;
+ use askhava_adapters::api::{
+     CodeChannel, IdempotencyKey, TwilioConfig, TwilioVerify, VerifyAdapter, twilio_clients,
+ };
+-use askhava_businesses::api::public_names;
++use askhava_businesses::api::{homeowner_texting_number, public_names};
+ use askhava_core::api::{IdSecret, Settings, SystemClock};
+ use askhava_intake::api::rules::Settings as IntakeSettings;
+ use askhava_intake::api::{
+@@ -34,6 +34,7 @@ use askhava_intake::api::{
+     RawReply, chat_contact, chat_raw_message, check_code, check_code_replay, list_ask,
+     name_address_open, open_request_jobs, reads_as_address, send_code,
+ };
++use askhava_messaging::api::SendingNumber;
+ use askhava_portals::api::{
+     CookieJar, SecurityEvent, SecurityEventKind, WebSecurity, admit_security_event, csrf_matches,
+     csrf_token, ensure_pre_session, no_store, record_security_event, refuse_cross_site,
+@@ -67,9 +68,27 @@ const FORM_LIMIT: usize = 64 * 1024;
+ pub struct ChatCodes {
+     verify: TwilioVerify,
+     secret: SecretString,
++    texting: Texting,
++}
++
++/// CON-025: the configured public number and Gate C launch date, not a cached switch value.
++type Texting = (Option<SendingNumber>, Option<Timestamp>);
++
++/// CON-005, CON-025: use T725's one public-number predicate; read errors refuse the turn.
++async fn live_number(
++    db: &mut PgConnection,
++    texting: &Texting,
++) -> Result<Option<String>, ChatError> {
++    homeowner_texting_number(db, texting.clone(), Timestamp::now())
++        .await
++        .map_err(|_| IntakeError::Database.into())
+ }
+ 
+ impl CodeStep for ChatCodes {
++    async fn live_number(&self, db: &mut PgConnection) -> Result<Option<String>, ChatError> {
++        live_number(db, &self.texting).await
++    }
++
+     async fn send(&self, number: &SecretString, key: &str) -> Result<(), ChatError> {
+         let key = IdempotencyKey::derive(&self.secret, "verify.web_chat", &[key]);
+         let to = number.expose_secret();
+@@ -86,12 +105,51 @@ impl CodeStep for ChatCodes {
+ /// D-963, D-3144: the chat's code step: T103's calls over the vault and [`ChatCodes`], with
+ /// `ASKHAVA_ID_SECRET`. No `Debug` (R6).
+ pub struct ChatParts {
+-    code: ChatCodes,
+-    vault: Vault,
++    credentials: Option<(Vault, ChatCodes)>,
+     secret: SecretString,
++    texting: Texting,
++}
++
++impl ChatParts {
++    fn credentials(&self) -> Result<(&Vault, &ChatCodes), ChatError> {
++        self.credentials
++            .as_ref()
++            .map(|(vault, code)| (vault, code))
++            .ok_or(ChatError::CodeStep)
++    }
++}
++
++/// CON-025, D-6037: supply the same configured number and launch date as the home page,
++/// even without Verify credentials. Existing no-config callers keep their old behavior.
++#[must_use]
++pub fn with_live_texting(
++    keys: Option<ChatParts>,
++    texting: (Option<SendingNumber>, Option<Timestamp>),
++) -> Option<ChatParts> {
++    if keys.is_none() && (texting.0.is_none() || texting.1.is_none()) {
++        return None;
++    }
++    let mut parts = keys.unwrap_or_else(|| ChatParts {
++        credentials: None,
++        secret: SecretString::from(String::new()),
++        texting: (None, None),
++    });
++    if let Some((_, code)) = &mut parts.credentials {
++        code.texting = texting.clone();
++    }
++    parts.texting = texting;
++    Some(parts)
+ }
+ 
+ impl ChatKeys for ChatParts {
++    fn has_codes(&self) -> bool {
++        self.credentials.is_some()
++    }
++
++    async fn live_number(&self, db: &mut PgConnection) -> Result<Option<String>, ChatError> {
++        live_number(db, &self.texting).await
++    }
++
+     fn secret(&self) -> &SecretString {
+         &self.secret
+     }
+@@ -103,7 +161,7 @@ impl ChatKeys for ChatParts {
+         number: &SecretString,
+         now: Timestamp,
+     ) -> Result<bool, ChatError> {
+-        send_code(db, (&self.vault, &self.code), key, number, now).await
++        send_code(db, self.credentials()?, key, number, now).await
+     }
+ 
+     async fn check(
+@@ -113,7 +171,8 @@ impl ChatKeys for ChatParts {
+         typed: (&SecretString, &str),
+         at: (ChatSettings, Timestamp),
+     ) -> Result<Checked, ChatError> {
+-        let parts = (&self.secret, &self.vault, &self.code);
++        let (vault, code) = self.credentials()?;
++        let parts = (&self.secret, vault, code);
+         check_code(db, parts, key, typed, at).await
+     }
+ 
+@@ -124,9 +183,10 @@ impl ChatKeys for ChatParts {
+         (number, typed, said): (&SecretString, &str, &SecretString),
+         at: (ChatSettings, Timestamp),
+     ) -> Result<(Checked, Vec<PageReply>), ChatError> {
++        let (vault, code) = self.credentials()?;
+         check_code_replay(
+             db,
+-            (&self.secret, &self.vault, &self.code),
++            (&self.secret, vault, code),
+             key,
+             (number, typed, Some(said)),
+             at,
+@@ -145,7 +205,8 @@ impl ChatKeys for ChatParts {
+         let Some(contact) = chat_contact(db, key).await? else {
+             return Ok(plain(raw, true));
+         };
+-        let mut read = read_for(db, &self.vault, contact, raw).await?;
++        let (vault, _) = self.credentials()?;
++        let mut read = read_for(db, vault, contact, raw).await?;
+         let raw = raw.expose_secret();
+         if reads_as_address(raw) && name_address_open(db, contact).await? {
+             read.words = answer_words(&read.words, true).to_owned();
+@@ -161,10 +222,8 @@ impl ChatKeys for ChatParts {
+         intake: IntakeSettings,
+     ) -> Result<ChatAnswer, ChatError> {
+         let names = list_names(db, key, msg.words).await?;
+-        let raw = RawReply {
+-            raw,
+-            vault: &self.vault,
+-        };
++        let (vault, _) = self.credentials()?;
++        let raw = RawReply { raw, vault };
+         let said = (msg, (raw, names.as_slice()));
+         chat_raw_message(db, (&self.secret, key), said, intake).await
+     }
+@@ -272,11 +331,12 @@ where
+     let code = ChatCodes {
+         verify,
+         secret: secret.clone(),
++        texting: (None, None),
+     };
+     Ok(Some(ChatParts {
+-        code,
+-        vault,
++        credentials: Some((vault, code)),
+         secret,
++        texting: (None, None),
+     }))
+ }
+ 
+diff --git a/app/server/src/main.rs b/app/server/src/main.rs
+index 35156ea..fd90b99 100644
+--- a/app/server/src/main.rs
++++ b/app/server/src/main.rs
+@@ -157,6 +157,10 @@ fn business_parts(
+     let number = askhava_server::business_number(settings.business_number())?;
+     let env: Vec<(String, String)> = std::env::vars().collect();
+     let texting = askhava_server::homeowner_number(settings, &env)?;
++    let chat = askhava_server::chat_codes::with_live_texting(
++        chat,
++        (texting.clone(), settings.launch_date()),
++    );
+     let pages = askhava_site::api::SitePages::from_settings(settings)
+         .with_homeowner_texting(texting, settings.launch_date());
+     let quote_keys = askhava_server::quote_page_keys(settings, std::env::vars())?;
+diff --git a/app/server/tests/home_request_box.rs b/app/server/tests/home_request_box.rs
+index 0eba970..5cfd1d9 100644
+--- a/app/server/tests/home_request_box.rs
++++ b/app/server/tests/home_request_box.rs
+@@ -8,17 +8,32 @@
+ //! kicker read from `markets.yaml`. Fake words only: no name, phone or address.
+ 
+ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
++use std::sync::atomic::{AtomicUsize, Ordering};
+ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+ 
++use askhava_businesses::api::homeowner_texting_number;
+ use askhava_core::api::MIGRATOR;
++use askhava_intake::api::rules::Settings as IntakeSettings;
++use askhava_intake::api::{
++    ChatError, ChatSettings, Checked, CodeStep, IntakeError, chat_contact, check_code,
++    check_code_replay, send_code, start_chat,
++};
++use askhava_messaging::api::{Audience, Language, SendingNumber, switch_off, switch_on};
+ use askhava_ops::api::STREAM_KIND;
+-use askhava_server::{RouterParts, build_router};
+-use askhava_site::api::WORDS_MAX_CHARS;
++use askhava_privacy::api::Vault;
++use askhava_server::{RouterParts, build_router, chat_codes::with_live_texting};
++use askhava_site::api::{SitePages, WORDS_MAX_CHARS};
+ use axum::Router;
+ use axum::body::{Body, to_bytes};
+ use axum::extract::ConnectInfo;
+ use axum::http::{Request, header};
++use base64::Engine as _;
++use base64::engine::general_purpose::STANDARD;
++use jiff::Timestamp;
++use secrecy::SecretString;
+ use sqlx::PgPool;
++use sqlx::postgres::PgConnection;
++use sqlx::types::Uuid;
+ use tower::ServiceExt;
+ 
+ const HOST: &str = "askhava.test";
+@@ -443,3 +458,224 @@ async fn t593_home_paths_are_no_store_and_hold_the_copy(pool: PgPool) {
+         assert!(!text.contains(gone), "{gone}");
+     }
+ }
++
++fn fake_texting(at: Timestamp) -> (Option<SendingNumber>, Option<Timestamp>) {
++    (
++        Some(SendingNumber::parse("+19285550100").expect("fake number")),
++        Some(at),
++    )
++}
++
++/// TD-CON-10, T593: a hero form issued before launch cannot carry words or create records live.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn t866_live_hero_post_and_message_write_nothing(pool: PgPool) {
++    let owner = Uuid::new_v4();
++    let now = Timestamp::now();
++    let mut db = pool.acquire().await.expect("connection");
++    switch_off(&mut db, Audience::Homeowner, (owner, now))
++        .await
++        .expect("off");
++    let (number, launch) = fake_texting(now);
++    let pages = SitePages::default().with_homeowner_texting(number.clone(), launch);
++    let keys = with_live_texting(None, (number, launch));
++    let parts = RouterParts::from((None, None, None, None))
++        .with_site_pages(pages)
++        .with_chat_codes(keys);
++    let app = build_router(pool.clone(), Router::new(), parts);
++    let (cookie, token, _) = opened(&app, "/").await;
++    switch_on(&mut db, Audience::Homeowner, (owner, Timestamp::now()))
++        .await
++        .expect("on");
++    drop(db);
++    let before = counts(&pool).await;
++    let carry = hero(Some(&token), MARKER);
++    let chat = format!(
++        "csrf={token}&chat=0123456789abcdef0123456789abcdef&message={}&step=message&words=parar",
++        Uuid::new_v4()
++    );
++    for form in [carry, chat] {
++        let reply = send(&app, ("POST", "/request"), (&cookie, "same-origin"), &form).await;
++        assert_eq!(reply.status, 200);
++        assert!(reply.no_store);
++        for stale in [
++            MARKER,
++            "name=\"number\"",
++            "name=\"code\"",
++            "name=\"said\"",
++            "id=\"chat-words\"",
++        ] {
++            assert!(!reply.text.contains(stale));
++        }
++    }
++    assert_eq!(
++        counts(&pool).await,
++        before,
++        "no request, consent, suppression, vault or outbox row"
++    );
++}
++
++/// Verify fake: its check commits the switch on a separate connection before answering.
++struct FlipCode {
++    pool: PgPool,
++    owner: Uuid,
++    launch: Timestamp,
++    checks: AtomicUsize,
++    sends: AtomicUsize,
++    flip: bool,
++}
++
++impl CodeStep for FlipCode {
++    async fn live_number(&self, db: &mut PgConnection) -> Result<Option<String>, ChatError> {
++        homeowner_texting_number(db, fake_texting(self.launch), Timestamp::now())
++            .await
++            .map_err(|_| IntakeError::Database.into())
++    }
++    async fn send(&self, _: &SecretString, _: &str) -> Result<(), ChatError> {
++        self.sends.fetch_add(1, Ordering::SeqCst);
++        Ok(())
++    }
++    async fn check(&self, _: &SecretString, _: &str) -> Result<bool, ChatError> {
++        self.checks.fetch_add(1, Ordering::SeqCst);
++        if self.flip {
++            let mut db = self
++                .pool
++                .acquire()
++                .await
++                .map_err(|_| IntakeError::Database)?;
++            switch_on(&mut db, Audience::Homeowner, (self.owner, Timestamp::now()))
++                .await
++                .map_err(|_| IntakeError::Database)?;
++        }
++        Ok(true)
++    }
++}
++
++fn fake_vault() -> Vault {
++    let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
++    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
++    Vault::new(&key(0x36), &key(0x63), &url).expect("fake vault")
++}
++
++/// D-5989: a successful Verify answer is not authorization to open after the switch flips.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn t866_switch_during_verify_refuses_open_and_future_vendor_calls(pool: PgPool) {
++    let now = Timestamp::now();
++    let code = FlipCode {
++        pool: pool.clone(),
++        owner: Uuid::new_v4(),
++        launch: now,
++        checks: AtomicUsize::new(0),
++        sends: AtomicUsize::new(0),
++        flip: true,
++    };
++    let mut db = pool.acquire().await.expect("connection");
++    switch_off(&mut db, Audience::Homeowner, (code.owner, now))
++        .await
++        .expect("off");
++    let key = SecretString::from("0123456789abcdef0123456789abcdef".to_owned());
++    let number = SecretString::from("+19285550101".to_owned());
++    let secret = SecretString::from("test-only-id-secret-not-a-real-key".to_owned());
++    let vault = fake_vault();
++    start_chat(&mut db, &key, None, now).await.expect("session");
++    assert_eq!(
++        send_code(&mut db, (&vault, &code), &key, &number, now).await,
++        Ok(true)
++    );
++    let before = counts(&pool).await;
++    let settings = ChatSettings {
++        language: Language::En,
++        settings: IntakeSettings::default(),
++        ip: None,
++    };
++    let parts = (&secret, &vault, &code);
++    let at = (settings, now);
++    let result = check_code_replay(&mut db, parts, &key, (&number, "123456", None), at).await;
++    assert!(matches!(result, Err(ChatError::TextingLive)));
++    assert_eq!(
++        check_code(&mut db, parts, &key, (&number, "123456"), at).await,
++        Err(ChatError::TextingLive)
++    );
++    assert_eq!(
++        send_code(&mut db, (&vault, &code), &key, &number, now).await,
++        Err(ChatError::TextingLive)
++    );
++    assert_eq!(code.checks.load(Ordering::SeqCst), 1);
++    assert_eq!(code.sends.load(Ordering::SeqCst), 1);
++    assert_eq!(chat_contact(&mut db, &key).await.expect("contact"), None);
++    let after = counts(&pool).await;
++    let without_switch = |rows: Vec<(String, i64)>| {
++        rows.into_iter()
++            .filter(|(name, _)| name != "messaging.mode_state")
++            .collect::<Vec<_>>()
++    };
++    assert_eq!(without_switch(before), without_switch(after));
++}
++
++/// TD-CON-36: the switched verified page can list only its bound contact, without another text.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn t866_verified_stop_remains_reachable(pool: PgPool) {
++    let now = Timestamp::now();
++    let code = FlipCode {
++        pool: pool.clone(),
++        owner: Uuid::new_v4(),
++        launch: now,
++        checks: AtomicUsize::new(0),
++        sends: AtomicUsize::new(0),
++        flip: false,
++    };
++    let mut db = pool.acquire().await.expect("connection");
++    switch_off(&mut db, Audience::Homeowner, (code.owner, now))
++        .await
++        .expect("off");
++    let parts = RouterParts::from((None, None, None, None))
++        .with_chat_codes(with_live_texting(None, fake_texting(now)));
++    let app = build_router(pool.clone(), Router::new(), parts);
++    let (cookie, token, _) = opened(&app, "/request").await;
++    let chat = "0123456789abcdef0123456789abcdef";
++    let key = SecretString::from(chat.to_owned());
++    let number = SecretString::from("+19285550101".to_owned());
++    let secret = SecretString::from("test-only-id-secret-not-a-real-key".to_owned());
++    let vault = fake_vault();
++    start_chat(&mut db, &key, None, now).await.expect("session");
++    assert_eq!(
++        send_code(&mut db, (&vault, &code), &key, &number, now).await,
++        Ok(true)
++    );
++    let settings = ChatSettings {
++        language: Language::En,
++        settings: IntakeSettings::default(),
++        ip: None,
++    };
++    assert!(matches!(
++        check_code(
++            &mut db,
++            (&secret, &vault, &code),
++            &key,
++            (&number, "123456"),
++            (settings, now)
++        )
++        .await,
++        Ok(Checked::Verified(..))
++    ));
++    switch_on(&mut db, Audience::Homeowner, (code.owner, Timestamp::now()))
++        .await
++        .expect("on");
++    drop(db);
++    let before = counts(&pool).await;
++    let form = format!(
++        "csrf={token}&chat={chat}&message={}&step=message&words=STOP",
++        Uuid::new_v4()
++    );
++    let page = send(&app, ("POST", "/request"), (&cookie, "same-origin"), &form).await;
++    assert_eq!(page.status, 200);
++    assert!(page.text.contains("unsubscribed") && page.text.contains("Stop texts"));
++    assert!(!page.text.contains("name=\"number\"") && !page.text.contains("name=\"code\""));
++    let after = counts(&pool).await;
++    let count = |rows: &[(String, i64)], table: &str| {
++        rows.iter().find(|(n, _)| n == table).expect("table").1
++    };
++    assert!(count(&after, "messaging.suppression") > count(&before, "messaging.suppression"));
++    for table in ["messaging.outbox", "intake.conversation"] {
++        assert_eq!(count(&before, table), count(&after, table));
++    }
++}
+diff --git a/app/server/tests/web_chat_route.rs b/app/server/tests/web_chat_route.rs
+index de61893..167b9ba 100644
+--- a/app/server/tests/web_chat_route.rs
++++ b/app/server/tests/web_chat_route.rs
+@@ -11,12 +11,15 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+ use std::sync::{Arc, Mutex, PoisonError};
+ 
+ use askhava_core::api::MIGRATOR;
+-use askhava_server::{RouterParts, build_router};
++use askhava_messaging::api::{Audience, SendingNumber, switch_off, switch_on};
++use askhava_server::{RouterParts, build_router, chat_codes::with_live_texting};
+ use axum::Router;
+ use axum::body::{Body, to_bytes};
+ use axum::extract::ConnectInfo;
+ use axum::http::{Request, header};
++use jiff::Timestamp;
+ use sqlx::PgPool;
++use sqlx::types::Uuid;
+ use tower::ServiceExt;
+ 
+ const HOST: &str = "askhava.test";
+@@ -37,6 +40,10 @@ struct World {
+ 
+ fn world(pool: &PgPool) -> World {
+     let parts = RouterParts::from((None, None, None, None));
++    world_with(pool, parts)
++}
++
++fn world_with(pool: &PgPool, parts: RouterParts) -> World {
+     let app = build_router(pool.clone(), Router::new(), parts);
+     let events = Events::default();
+     let guard = tracing::subscriber::set_default(events.clone());
+@@ -221,3 +228,92 @@ async fn td_sec_72_wrong_token_or_cross_site_post_is_refused(pool: PgPool) {
+         assert!(!reply.text.contains(WORDS), "{case}: no chat list");
+     }
+ }
++
++/// TD-CON-10, D-5989: a configured line switching on invalidates already issued forms.
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn td_con_10_live_switch_refuses_stale_steps(pool: PgPool) {
++    let number = SendingNumber::parse("+19285550100").expect("fake public number");
++    let owner = Uuid::new_v4();
++    let now = Timestamp::now();
++    let mut db = pool.acquire().await.expect("connection");
++    switch_off(&mut db, Audience::Homeowner, (owner, now))
++        .await
++        .expect("off");
++    let keys = with_live_texting(None, (Some(number), Some(now)));
++    let parts = RouterParts::from((None, None, None, None)).with_chat_codes(keys);
++    let w = world_with(&pool, parts);
++    let (cookie, token, _) = opened(&w, 30).await;
++    let first = send(
++        &w,
++        "POST",
++        (&cookie, "same-origin"),
++        &form(Some(&token)),
++        30,
++    )
++    .await;
++    assert!(first.text.contains("name=\"number\""));
++    switch_on(&mut db, Audience::Homeowner, (owner, Timestamp::now()))
++        .await
++        .expect("on");
++    drop(db);
++    let fresh = send(&w, "GET", ("", "same-origin"), "", 31).await;
++    live_start(&fresh);
++    for step in ["number", "code", "message"] {
++        let body = format!(
++            "csrf={token}&chat={CHAT}&message={MESSAGE}&step={step}&number=928-555-0101&code=123456&said=stale-marker&words=the+sink+leaks"
++        );
++        let reply = send(&w, "POST", (&cookie, "same-origin"), &body, 30).await;
++        live_start(&reply);
++        for secret in ["928-555-0101", "123456", "stale-marker"] {
++            assert!(!reply.text.contains(secret), "stale value: {step}");
++        }
++    }
++    live_stops(&w, &cookie, &token).await;
++}
++
++fn live_start(reply: &Reply) {
++    assert_eq!(reply.status, 200);
++    assert!(reply.no_store);
++    for text in [
++        "Text +19285550100 from your phone to continue.",
++        "Message frequency",
++        "rates may apply",
++        "HELP",
++        "STOP",
++        "/sms-terms",
++        "/privacy",
++        "18 or older",
++    ] {
++        assert!(reply.text.contains(text), "missing {text}");
++    }
++    no_stale_controls(&reply.text);
++}
++
++fn no_stale_controls(page: &str) {
++    for field in [
++        "name=\"number\"",
++        "name=\"code\"",
++        "name=\"said\"",
++        "id=\"chat-words\"",
++        "class=\"card form-card chat-form\"",
++    ] {
++        assert!(!page.contains(field), "stale control {field}");
++    }
++}
++
++/// INT-004, INT-038, TD-CON-36: exceptional answers are on-screen only, in safety order.
++async fn live_stops(w: &World, cookie: &str, token: &str) {
++    for (words, expected) in [
++        ("I+am+12+years+old", "Please ask a parent or adult"),
++        ("I+am+12+years+old+and+smell+gas", "call 911 from outside"),
++        ("parar", "Se canceló su suscripción"),
++        ("I+am+a+contractor", "/b/signup"),
++    ] {
++        let body = format!("csrf={token}&chat={CHAT}&message={MESSAGE}&step=message&words={words}");
++        let reply = send(w, "POST", (cookie, "same-origin"), &body, 30).await;
++        assert_eq!(reply.status, 200);
++        assert!(reply.text.contains(expected), "missing reply: {words}");
++        assert!(!reply.text.contains("from your phone to continue"));
++        no_stale_controls(&reply.text);
++    }
++}
+diff --git a/app/site/src/chat.rs b/app/site/src/chat.rs
+index e1dfa6f..83fcfb2 100644
+--- a/app/site/src/chat.rs
++++ b/app/site/src/chat.rs
+@@ -26,8 +26,8 @@ use askama::Template;
+ use askhava_core::api::Environment;
+ use askhava_intake::api::rules::{Settings as IntakeSettings, language_from_code};
+ use askhava_intake::api::{
+-    ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, PageReply, chat_message, chat_opt_out,
+-    start_chat, web_chat_consent_text,
++    ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, PageReply, chat_contact, chat_message,
++    chat_opt_out, start_chat, web_chat_consent_text, web_chat_screen,
+ };
+ use axum::extract::{Query, State};
+ use axum::http::StatusCode;
+@@ -81,6 +81,38 @@ pub struct ChatRead {
+ /// D-963, D-3144, D-3744: the code step, implemented by `server` over T103's `send_code` and
+ /// `check_code` with the vault, Verify and `ASKHAVA_ID_SECRET`. A full number is never logged.
+ pub trait ChatKeys: Send + Sync + 'static {
++    /// CON-025: Verify credentials and the public texting switch are independent.
++    fn has_codes(&self) -> bool {
++        true
++    }
++
++    /// CON-025, D-5989: the current public number; errors must not admit a web turn.
++    fn live_number(
++        &self,
++        _db: &mut PgConnection,
++    ) -> impl Future<Output = Result<Option<String>, ChatError>> + Send {
++        async { Ok(None) }
++    }
++
++    /// D-6101: the page turn receives the resolved live number. While live, only the
++    /// bound opt-out runs here, without a vault read or legacy text dispatch.
++    fn turn_with_texting(
++        &self,
++        db: &mut PgConnection,
++        key: &SecretString,
++        said: (&ChatIn<'_>, &SecretString),
++        intake: IntakeSettings,
++        number: Option<String>,
++    ) -> impl Future<Output = Result<Option<ChatAnswer>, ChatError>> + Send {
++        async move {
++            if number.is_some() {
++                chat_opt_out(db, key, said.0).await
++            } else {
++                self.turn(db, key, said, intake).await.map(Some)
++            }
++        }
++    }
++
+     /// `ASKHAVA_ID_SECRET`, for the text path's outbox keys (SEC-018).
+     fn secret(&self) -> &SecretString;
+     /// T103's `send_code` for the session of `key`: whether a code went.
+@@ -140,6 +172,7 @@ enum Ask {
+     Message,
+     Number,
+     Code,
++    Live,
+ }
+ 
+ /// A line the page shows, and whether it is an error: a focused summary first in `main` (A11Y-030).
+@@ -205,6 +238,8 @@ struct Link {
+ struct RequestPage {
+     banner_shown: bool,
+     ai_on: bool,
++    live_number: String,
++    verified: bool,
+     consent_es: String,
+     consent_en: String,
+     turn: Turn,
+@@ -389,7 +424,7 @@ fn keeps_number(ask: Ask, notice: Option<Notice>) -> bool {
+     match ask {
+         Ask::Code => true,
+         Ask::Number => notice.is_some_and(|n| n.1),
+-        Ask::Message => false,
++        Ask::Message | Ask::Live => false,
+     }
+ }
+ 
+@@ -424,23 +459,84 @@ impl<C: ChatKeys> Chat<C> {
+         form: &Posted,
+         (id, ip): (Uuid, Option<IpAddr>),
+     ) -> (Ask, Option<Notice>) {
+-        let step = match form.step.as_str() {
+-            "number" => self.number(db, turn).await,
+-            "code" => self.code(db, turn, (&form.code, &form.said), ip).await,
+-            _ => self.message(db, turn, id, &form.words).await,
+-        };
++        let step = self.dispatch(db, turn, form, (id, ip)).await;
+         step.unwrap_or_else(|error| {
++            if error == ChatError::TextingLive {
++                turn.said.clear();
++                turn.number.clear();
++                return (Ask::Live, None);
++            }
+             tracing::warn!(%error, "web-chat turn failed");
+             (Ask::Message, Some(FAILED))
+         })
+     }
+ 
++    /// CON-025, D-5989: refuse stale steps before a vault, Verify or intake write.
++    async fn dispatch(
++        &self,
++        db: &mut PgConnection,
++        turn: &mut Turn,
++        form: &Posted,
++        (id, ip): (Uuid, Option<IpAddr>),
++    ) -> Step {
++        if let Some(keys) = &self.keys
++            && let Some(number) = keys.live_number(db).await?
++        {
++            turn.said.clear();
++            turn.number.clear();
++            if !matches!(form.step.as_str(), "number" | "code") {
++                self.live_message(db, turn, id, &form.words, number).await?;
++            }
++            return Ok((Ask::Live, None));
++        }
++        match form.step.as_str() {
++            "number" => self.number(db, turn).await,
++            "code" => self.code(db, turn, (&form.code, &form.said), ip).await,
++            _ => self.message(db, turn, id, &form.words).await,
++        }
++    }
++
++    /// INT-004, INT-038, TD-CON-36: screen only; do not retain pre-code words or open a session.
++    async fn live_message(
++        &self,
++        db: &mut PgConnection,
++        turn: &mut Turn,
++        id: Uuid,
++        raw: &str,
++        number: String,
++    ) -> Result<(), ChatError> {
++        let key = turn.key();
++        let words = (self.scrub)(raw);
++        let msg = ChatIn {
++            message_id: id,
++            words: &words,
++            received_at: Timestamp::now(),
++        };
++        let answer = if let Some(keys) = &self.keys
++            && chat_contact(db, &key).await?.is_some()
++        {
++            let raw = SecretString::from(raw.to_owned());
++            keys.turn_with_texting(db, &key, (&msg, &raw), self.intake, Some(number))
++                .await?
++        } else {
++            None
++        };
++        let answer = match answer {
++            Some(answer) => answer,
++            None => web_chat_screen(&words, self.intake)?,
++        };
++        if let ChatAnswer::Shown(_, body) = answer {
++            turn.add(true, &body);
++        }
++        Ok(())
++    }
++
+     /// INT-002, PRIV-008, AI-003, D-4294: her words, scrubbed by the keys' [`ChatKeys::read`]
+     /// (with no keys by [`Scrub`]), as T103's chat message under message ID `id`.
+     async fn message(&self, db: &mut PgConnection, turn: &mut Turn, id: Uuid, raw: &str) -> Step {
+         let (key, now) = (turn.key(), Timestamp::now());
+         let raw = SecretString::from(raw.to_owned());
+-        let read = match &self.keys {
++        let read = match self.keys.as_ref().filter(|keys| keys.has_codes()) {
+             Some(keys) => keys.read(db, &key, &raw).await?,
+             None => ChatRead {
+                 words: (self.scrub)(raw.expose_secret()),
+@@ -487,8 +583,11 @@ impl<C: ChatKeys> Chat<C> {
+         (msg, raw): (&ChatIn<'_>, &SecretString),
+         go_on: bool,
+     ) -> Result<Option<ChatAnswer>, ChatError> {
+-        match &self.keys {
+-            Some(keys) if go_on => keys.turn(db, key, (msg, raw), self.intake).await.map(Some),
++        match self.keys.as_ref().filter(|keys| keys.has_codes()) {
++            Some(keys) if go_on => {
++                keys.turn_with_texting(db, key, (msg, raw), self.intake, None)
++                    .await
++            }
+             Some(_) => chat_opt_out(db, key, msg).await,
+             None => {
+                 // Without keys no session passes the code, so the text path never reads it.
+@@ -503,7 +602,7 @@ impl<C: ChatKeys> Chat<C> {
+     /// CON-025, D-3744: the typed number gets a Verify code; without keys nothing is sent,
+     /// stored or shown back.
+     async fn number(&self, db: &mut PgConnection, turn: &mut Turn) -> Step {
+-        let Some(keys) = &self.keys else {
++        let Some(keys) = self.keys.as_ref().filter(|keys| keys.has_codes()) else {
+             turn.number.clear();
+             return Ok((Ask::Number, Some(NO_CODES)));
+         };
+@@ -526,7 +625,7 @@ impl<C: ChatKeys> Chat<C> {
+         (typed, said): (&str, &str),
+         ip: Option<IpAddr>,
+     ) -> Step {
+-        let Some(keys) = &self.keys else {
++        let Some(keys) = self.keys.as_ref().filter(|keys| keys.has_codes()) else {
+             return Ok((Ask::Number, Some(NO_CODES)));
+         };
+         let number = SecretString::from(turn.number.clone());
+@@ -559,24 +658,94 @@ impl<C: ChatKeys> Chat<C> {
+     /// box's words in the chat box, cut to [`WORDS_MAX_CHARS`], for her to send. Nothing is
+     /// written, queued, sent or logged: the words are only escaped into the page.
+     async fn carried(&self, csrf: String, job: &str) -> Response {
+-        let turn = Turn {
++        let mut turn = Turn {
+             csrf,
+             chat: fresh_id().simple().to_string(),
+             g: String::new(),
+             said: Vec::new(),
+             number: String::new(),
+         };
+-        let words = job.chars().take(WORDS_MAX_CHARS).collect();
++        let words: String = job.chars().take(WORDS_MAX_CHARS).collect();
++        if let Some(keys) = &self.keys {
++            let Ok(mut db) = self.pool.acquire().await else {
++                return StatusCode::SERVICE_UNAVAILABLE.into_response();
++            };
++            // Only screen the carry when live; the legacy carry remains read-only.
++            match keys.live_number(&mut db).await {
++                Ok(Some(number)) => {
++                    if self
++                        .live_message(&mut db, &mut turn, fresh_id(), &words, number)
++                        .await
++                        .is_err()
++                    {
++                        return StatusCode::SERVICE_UNAVAILABLE.into_response();
++                    }
++                    drop(db);
++                    return self.render(turn, (Ask::Live, None), String::new()).await;
++                }
++                Ok(None) => (),
++                Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
++            }
++        }
+         self.render(turn, (Ask::Message, None), words).await
+     }
+ 
+     /// The page for `turn` asking `ask` with `notice`, `words` already in the chat box (WEB-014,
+     /// WEB-006, AI-026, WEB-007).
+     async fn render(
++        &self,
++        mut turn: Turn,
++        (mut ask, mut notice): (Ask, Option<Notice>),
++        mut words: String,
++    ) -> Response {
++        let Ok((number, verified)) = self.render_state(&turn).await else {
++            return StatusCode::SERVICE_UNAVAILABLE.into_response();
++        };
++        if number.is_some() || ask == Ask::Live {
++            if ask != Ask::Live {
++                turn.said.clear();
++            }
++            turn.number.clear();
++            turn.g.clear();
++            words.clear();
++            notice = None;
++            ask = if number.is_some() {
++                Ask::Live
++            } else {
++                Ask::Message
++            };
++        }
++        self.render_page(
++            turn,
++            (ask, notice),
++            words,
++            (number.unwrap_or_default(), verified),
++        )
++        .await
++    }
++
++    /// CON-025: read the current switch and server-held verification state, not posted fields.
++    async fn render_state(&self, turn: &Turn) -> Result<(Option<String>, bool), ChatError> {
++        let Some(keys) = &self.keys else {
++            return Ok((None, false));
++        };
++        let mut db = self
++            .pool
++            .acquire()
++            .await
++            .map_err(|_| askhava_intake::api::IntakeError::Database)?;
++        let number = keys.live_number(&mut db).await?;
++        let verified = chat_contact(&mut db, &turn.key()).await?.is_some();
++        Ok((number, verified))
++    }
++
++    /// Build the four render states with no stale phone or code values in the live states.
++    async fn render_page(
+         &self,
+         mut turn: Turn,
+         (ask, notice): (Ask, Option<Notice>),
+         words: String,
++        (live_number, verified): (String, bool),
+     ) -> Response {
+         if !keeps_number(ask, notice) {
+             turn.number.clear();
+@@ -595,6 +764,8 @@ impl<C: ChatKeys> Chat<C> {
+         let page = RequestPage {
+             banner_shown: banner_shown(&self.pool).await,
+             ai_on: ai_on(&self.pool, self.env).await,
++            live_number,
++            verified,
+             consent_es,
+             consent_en,
+             turn,
+@@ -621,6 +792,7 @@ impl RequestPage {
+             Ask::Message => "chat-words",
+             Ask::Number => "chat-number",
+             Ask::Code => "chat-code",
++            Ask::Live => "chat-notice",
+         }
+     }
+ }
+@@ -829,6 +1001,8 @@ mod tests {
+         let page = RequestPage {
+             banner_shown: false,
+             ai_on: false,
++            live_number: String::new(),
++            verified: false,
+             consent_es: "es".to_owned(),
+             consent_en: "en".to_owned(),
+             turn,
+@@ -881,6 +1055,7 @@ mod tests {
+                 Ask::Message => html.contains(&format!(">{WORDS}</textarea>")),
+                 Ask::Number => input.contains(&format!("value=\"{TYPED}\"")),
+                 Ask::Code => !input.contains("value="),
++                Ask::Live => false,
+             };
+             assert!(kept, "{}", notice.0);
+         }
+diff --git a/app/site/templates/request.html b/app/site/templates/request.html
+index cebcf5c..e976348 100644
+--- a/app/site/templates/request.html
++++ b/app/site/templates/request.html
+@@ -23,6 +23,20 @@
+ <p><a href="#{{ self.field() }}">{{ notice }}</a></p>
+ </div>
+ {%- endif %}
++{%- if !live_number.is_empty() %}
++{%- if turn.said.is_empty() %}
++<h1 class="chat-intro">Text {{ live_number }} from your phone to continue.</h1>
++{%- else %}
++<h1 class="chat-intro">Your chat with {{ brand }}</h1>
++{%- endif %}
++<section class="chat-consent" data-chat-state="{% if verified %}verified-switched{% else %}live-unverified{% endif %}">
++<h2>How we'll text you</h2>
++<p>Texting {{ brand }} is your OK to get automated texts about your own request. The web chat does not sign you up for texts.</p>
++<p>Message frequency varies. Message and data rates may apply. Text HELP for help or STOP to opt out.</p>
++<p><a href="/sms-terms">Terms</a> and <a href="/privacy">Privacy policy</a></p>
++<p>You must be 18 or older to use {{ brand }}.</p>
++</section>
++{%- else %}
+ <h1 class="chat-intro">Tell us the job. We'll answer by text.</h1>
+ <section class="chat-consent">
+ <h2>How we'll text you</h2>
+@@ -33,8 +47,9 @@
+ <p data-fixed="WEB-014">{{ consent_en }}</p>
+ <p>You must be 18 or older to use {{ brand }}.</p>
+ </section>
++{%- endif %}
+ {%- if !turn.said.is_empty() %}
+-<h2>Your chat with {{ brand }}</h2>
++{%- if live_number.is_empty() %}<h2>Your chat with {{ brand }}</h2>{%- endif %}
+ <ol>
+ {%- for s in turn.said %}
+ <li class="{% if s.ours %}said-ours{% else %}said-hers{% endif %}">{% if s.ours %}{{ brand }}{% else %}You{% endif %}: {{ s.text }}</li>
+@@ -46,10 +61,21 @@
+ {%- if !notice.is_empty() %}<p>{{ notice }}</p>{% endif -%}
+ </div>
+ {%- endif %}
+-{%- if ai_on %}
++{%- if live_number.is_empty() && ai_on %}
+ <p data-fixed="AI-026">An AI service helps word our questions.</p>
+ {%- endif %}
+-<form class="card form-card chat-form" method="post" action="/request" novalidate>
++{%- if !live_number.is_empty() %}
++{%- if verified %}
++<form class="card form-card chat-form" method="post" action="/request">
++<input type="hidden" name="csrf" value="{{ turn.csrf }}">
++<input type="hidden" name="chat" value="{{ turn.chat }}">
++<input type="hidden" name="message" value="{{ message }}">
++<input type="hidden" name="step" value="message">
++<p><button type="submit" name="words" value="STOP">Stop texts</button></p>
++</form>
++{%- endif %}
++{%- else %}
++<form class="card form-card chat-form" method="post" action="/request" novalidate data-chat-state="{% if verified %}verified-web{% else %}web-intake{% endif %}">
+ <input type="hidden" name="csrf" value="{{ turn.csrf }}">
+ <input type="hidden" name="chat" value="{{ turn.chat }}">
+ <input type="hidden" name="message" value="{{ message }}">
+@@ -75,6 +101,8 @@
+ <p id="chat-code-hint">It's in the text we just sent.</p>
+ <p><input id="chat-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" aria-describedby="chat-code-hint{% if error %} chat-notice{% endif %}"{% if error %} aria-invalid="true"{% endif %}></p>
+ <p><button type="submit">Check the code</button></p>
++{%- when Ask::Live %}
+ {%- endmatch %}
+ </form>
++{%- endif %}
+ {% endblock %}
+diff --git a/docs/architecture.md b/docs/architecture.md
+index 55fdefb..539b986 100644
+--- a/docs/architecture.md
++++ b/docs/architecture.md
+@@ -186,6 +186,7 @@ Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/archi
+ - Direct callers and background gates (T865, D-6029): `intake`'s `routing::apply`/`tell_coverage`, `closing::answer_close`, `zip_step::ask_zip`/`answer_zip` and the help auto-answer hand every reply to a private `Sink` (guarded `queue_body`, or `page_reply` for the `..._for_page` variants, which return `PageReply` and queue nothing); the job and quote-update text gates ask `service::may_text_request` for the job's own request.
+ - Page ZIP step check (T893, D-6038, D-6039, D-6287): `zip_step::ask_zip_for_page` and `answer_zip_for_page` open one transaction and first run the private `page_request_check`: `models::lock_conversation` (request before homeowner, as the takeover; closed or missing refuses), then `handlers::page_reply`'s web-request check (called, not copied), then `models::recipient` must name `msg.contact`; any refusal is `UnknownRequest` with no property, `zip` marker, close or audit row kept. The SMS variants are unchanged.
+ - Web dispatch after the code (T864, D-5848, D-6036, D-6091, D-6421): `intake`'s `order_dispatch` walks steps 4 and 5 (`ask_first_zip`, `zip_answer`, `trade_check`, `fit_turn`, `tell`) through a private `Seam` with two sinks: `TextSink` (the unchanged SMS path, `Queued`) and `PageSink` (`PageReply`, nothing queued). `web_chat::check_code_replay` (called by the server's `ChatKeys::check_replay` on the code POST) locks the session row, then the homeowner row by contact before its attach precheck, checks a stated age or opt-out in the capped raw `said` before `open_verified`, and on a fresh open only runs `web_dispatch::replay` in the same transaction: the 911 list, `read_inbound_for` in a savepoint, INT-038 again, then `first_for_page`; any failure rolls the open back. `web_dispatch::web_dispatch` is the later page turn (ZIP to the coverage line); T801 switches the served chat to it.
++- Live web chat hand-off (T866, D-5848, D-5989, D-6037, D-6101): `server::chat_codes::with_live_texting` passes the configured number and launch date to `businesses::api::homeowner_texting_number` for site turns and `intake::web_chat::CodeStep`; reads fail closed before Verify and before opening. `site::chat` screens live words without starting a session, uses `chat_opt_out` only for a bound verified session, and renders no stale number or code fields. T801 owns the non-live transport change.
+ - INT-038 sender-wide stop (T899, D-6047): `intake::conversation` closes under the homeowner lock and cancels durable jobs; `intake::age_purge` reads the stopped request’s durable links and clears all sender request/job content under 13. Consent, opt-out, IDs-only and financial records stay. The text stop and T874's page stop run the same core (D-6539).
+ - Unsure job type (T723, D-4602, D-5550, D-6569; INT-040): `intake`'s `order_dispatch::tell` swaps `<trade>_other` for the offered or catalog job types and counts only businesses covering every kept one; when none covers all but one covers some, it sends `job_unsure` through the `Seam` (page variant on the web) and, in the reply's transaction, `models::insert_demand` plus one `intake::api::NOT_COVERED_KIND` task (`order_dispatch::demand_month_count`), with no Not covered move.
+ - Second job of a request (T718, D-4441, D-6597; INT-032, INT-041, JOB-006): `intake`'s `order_dispatch` runs steps 8 to 12 for the request's second live job after the first card's approval, telling jobs apart by job-qualified answer keys (`bank.<job>.`, `photo.<job>.`, `card.<job>`, `second_asked.<job>`; the first job keeps the legacy keys). `server`'s `register_handlers` registers `intake::api::run_card_timer_then_next_at` for `CARD_TIMER_KIND`: `summary_step::card_timer_step` in a savepoint of the handler's transaction, then the second job's first question queued (not a direct reply, so quiet hours hold it) with its marker in that transaction.

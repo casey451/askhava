@@ -1,0 +1,39 @@
+# T866 — first implementation hand-off (UNRUN DRAFT)
+
+Base: the supplied owned-file snapshots, already incorporating the two supplied stack patches. Shared-file hunks were prepared using read-only repository excerpts; no remote branch, commit, or PR was created. Do not merge without applying and running the full checks below.
+
+## Changes
+- Compose the configured homeowner number and Gate C launch date through `chat_codes::with_live_texting`; use T725's `homeowner_texting_number` reader for both site decisions and intake code steps. A failed read refuses progression instead of assuming texting is off.
+- Screen live unverified messages without opening requests or starting Verify; preserve emergency, opt-out, age and business-intent precedence. Gate stale phone/code submissions before storage/vendor work, recheck after Verify, and gate opening. Preserve existing public send/check signatures and ChatSettings fields.
+- Distinguish live unverified, non-live, verified web, and verified switched rendering. Live screens omit stale controls and hidden phone/code values. Verified STOP remains reachable. Pass resolved live number to verified turn seam for T878. Do not switch to T801's dispatcher or intentionally change T860's page-card logic.
+- Routes added: NONE. Existing GET/POST /request only; no new section-13 route row.
+- New SQL query macros: NONE. No new raw SQL in app code or tests; tests reuse existing count helper and switch APIs.
+
+## Tests added (not executed)
+- `app/server/tests/web_chat_route.rs::td_con_10_live_switch_refuses_stale_steps`: live start and stale number/code posts, missing controls and hidden values, ordinary phrases, underage, Spanish cancel, emergency before age, and business signup reply; checks that live unverified actions do not create chat records.
+- `app/server/tests/home_request_box.rs::t866_live_hero_post_and_message_write_nothing`: assembled router, home form carry and live message, persistence counts and live hand-off.
+- `app/server/tests/home_request_box.rs::t866_switch_during_verify_refuses_open_and_future_vendor_calls`: fake Verify changes the actual stored homeowner switch during code check; asserts refusal, no opening/consent/outbox changes, and no extra vendor calls on subsequent stale requests.
+- `app/server/tests/home_request_box.rs::t866_verified_stop_remains_reachable`: preseeded verified session then live switch; verifies STOP remains actionable and suppression is recorded without new request or outbox rows.
+- Existing non-live assertions retained; no test run establishes compatibility yet. TD-CON-10 non-live transport clause remains T801's scope.
+
+## Verification actually performed
+- `git diff --check` on supplied-file changes: passed.
+- `git apply --stat /mnt/data/T866.patch.txt`: parsed successfully.
+- `git apply --check --exclude=app/server/src/main.rs --exclude=app/intake/CLAUDE.md --exclude=docs/architecture.md /mnt/data/T866.patch.txt` on a fresh archive of the supplied base: passed. Shared-file hunks are not covered by this check.
+- No Cargo workspace, scripts, PostgreSQL test database, cargo or rustfmt were available in the supplied environment. No compile, clippy, rustfmt, SQLx validation, smoke, prehandin, integration tests, or Ally run. Rust trait/enum consumer compatibility and function-size lint remain unverified.
+
+## PLAN GAPs / outstanding work
+1. Ally live-state fixture: `tests/a11y/page_states.ts:544` has the existing /request entry. `tests/e2e/webserver.ts:116–178` strips inherited ASKHAVA settings; the normal server has neither launch date nor homeowner number, and the keyed server sets a launch date but no homeowner number. T725 consequently cannot return a live number in these fixtures. Merely appending a live state would be an unreachable failing test. Globally enabling the keyed server would also change existing non-live tests (homeowner switch defaults on). Proposed smallest scope change: authorize isolated live-texting fixture configuration/server and database or equivalent fixture support, then append the /request live state and switched verified state without weakening existing tests. No Ally entry was added in this draft.
+2. Size: six owned files changed, 575 raw changed lines (25 above the 550-line limit); all ten files total 581 changed lines. No claimed exemption for copied draft lines. Trim/recount under D-6239/D-6433 or obtain an explicit budget ruling before hand-in.
+3. Shared integration: `app/server/src/main.rs:150–177`, `app/intake/CLAUDE.md` and `docs/architecture.md:188–191` were not included in the base snapshot. Their patch hunks are based on read-only main excerpts. Check them against the actual stacked base. `docs/decisions.md` and crate NOTES entries remain outstanding: append a properly numbered entry using the repository's runner/owner rules, not an invented reserved decision number. Suggested content: T866 implements D-5848/D-5989/D-6037/D-6101 through the T725 reader and four page states, preserving T860 and leaving T801's non-live text transport change out of scope. Record actual verification results only.
+4. Concurrent switch boundary: the implementation rechecks after Verify and before opening, but a predicate read alone does not serialize a later switch commit with the subsequent request-open transaction. It also cannot undo a Verify send begun before a later switch. No stronger atomicity is claimed; if strict linearization is required, coordinate with the mode-state lock in a separately reviewed change. Verify the exact interleaving with the full workspace.
+
+## Source confirmation (read-only repository excerpts, not the full stacked base)
+- T725 reader: https://github.com/casey451/askhava/blob/main/app/businesses/src/texting_switch.rs#L33-L45
+- Production composition: https://github.com/casey451/askhava/blob/main/app/server/src/main.rs#L150-L177
+- Existing routing seam: https://github.com/casey451/askhava/blob/main/app/server/src/lib.rs#L650-L684
+- Ally configuration: https://github.com/casey451/askhava/blob/main/tests/e2e/webserver.ts#L116-L178
+- Ally state entry: https://github.com/casey451/askhava/blob/main/tests/a11y/page_states.ts#L524-L545
+
+## Next checks on the actual stacked workspace
+Apply the full patch with `git apply --check` first, resolve shared context if needed, run rustfmt and check the size, then execute every test in T866.md's Run your tests section, smoke, prehandin and prehandin --ally. Do not treat this hand-off as acceptance or proof of passing tests.
