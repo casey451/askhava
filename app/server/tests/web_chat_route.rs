@@ -305,8 +305,10 @@ fn no_stale_controls(page: &str) {
 async fn live_stops(w: &World, cookie: &str, token: &str) {
     for (words, expected) in [
         ("I+am+12+years+old", "Please ask a parent or adult"),
+        ("I+am+16", "Please ask a parent or adult"),
         ("I+am+12+years+old+and+smell+gas", "call 911 from outside"),
         ("parar", "Se canceló su suscripción"),
+        ("cancelar", "Se canceló su suscripción"),
         ("I+am+a+contractor", "/b/signup"),
     ] {
         let body = format!("csrf={token}&chat={CHAT}&message={MESSAGE}&step=message&words={words}");
