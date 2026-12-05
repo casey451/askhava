@@ -1,19 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-05T03:01:12Z by runner 496856792b68 (actions).
+Updated 2026-12-05T03:13:21Z by runner df0b4c7be212 (actions).
 
 **Building: T860 in progress since 01:21Z; 789 of 930 done; week 11% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 789 of 930 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T860 claimed 01:21Z, lease until 05:39Z
+- **Lane:** lane 1: T860 claimed 01:21Z, lease until 06:13Z
 - **Week:** 11% used, 172.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:01Z, 0 min before this update
+- **Last run:** 03:13Z, 0 min before this update
 - **Keeper:** last ran 03:01Z, next wake 05:42Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 18 problem(s) on tasks still to run (+403 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 22 problem(s) on tasks still to run (+401 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -45,7 +45,6 @@ Updated 2026-12-05T03:01:12Z by runner 496856792b68 (actions).
 | T899 | intake: an age stop holds even when the request already clos | BLOCKED | 3 | 76 min | 06:02Z |  |
 | T899 | intake: an age stop holds even when the request already clos | QUEUED | 2 | 65 min | 04:33Z |  |
 | T859 | intake and site: photo upload on the chat page for a web req | BLOCKED | 1 | 88 min | 04:26Z |  |
-| T899 | intake: an age stop holds even when the request already clos | BLOCKED | 1 | 7 min | 03:05Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -96,7 +95,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T860 (lease until 2026-12-05T05:39:08Z)
+- T860 (lease until 2026-12-05T06:13:21Z)
 
 ## Last usage reading
 - {"task": "T718", "at": "2026-12-05T00:34:55Z", "cache_read_input_tokens": 3216188, "cache_creation_input_tokens": 144517, "input_tokens": 113, "output_tokens": 20361}
