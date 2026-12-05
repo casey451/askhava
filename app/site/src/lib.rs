@@ -11,6 +11,7 @@
 //! `legal_pages` (T221). The request page and its web chat at `/request` are [`chat`] (T489). The
 //! router's fallback, the styled 404 page for an unknown path, is `not_found` (T615). Autoescaping stays on in every template; only `legal.html` prints a
 //! draft's rendered Markdown, whose raw HTML is shown as text (SEC-011).
+#![recursion_limit = "256"]
 
 pub mod api;
 mod assets;

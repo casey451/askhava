@@ -451,7 +451,7 @@ pub const UPLOAD_PATH: &str = "/h/requests/{job}/photos";
 /// The words that skip the describe-the-look question (INT-045).
 const SKIP_WORDS: [&str; 2] = ["skip", "omitir"];
 
-/// The request's first job a photo step works on.
+/// The request job a photo step works on.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct PhotoJob<'a> {
     /// The job's trade code, which is also its question set's ID.
@@ -474,13 +474,49 @@ enum Stage {
     Done,
 }
 
-/// INT-044, INT-045: the stage of `conversation`; step 10 only in a `design: true` category.
+/// Keep the original marker keys for the first job, including single-job requests.
+/// Subsequent jobs use a UUID-qualified key even when the trades are identical.
+async fn stage_prefix(
+    db: &mut PgConnection,
+    conversation: Uuid,
+    job: Uuid,
+) -> Result<String, IntakeError> {
+    let first = sqlx::query_scalar!(
+        "SELECT job_id FROM intake.conversation WHERE id = $1",
+        conversation
+    )
+    .fetch_one(db)
+    .await
+    .map_err(|_| IntakeError::Database)?;
+    Ok(if first == Some(job) {
+        String::new()
+    } else {
+        format!("photo.{}.", job.simple())
+    })
+}
+
+/// Write a step marker for the job whose photo stage actually advanced.
+async fn mark_stage(
+    db: &mut PgConnection,
+    (conversation, job): (Uuid, Uuid),
+    marker: &str,
+    at: Timestamp,
+) -> Result<(), IntakeError> {
+    let key = format!("{}{marker}", stage_prefix(db, conversation, job).await?);
+    models::insert_plain(db, conversation, (&key, MARKED), at).await
+}
+
+/// INT-044, INT-045: the stage of this job; step 10 only in a design category.
 async fn stage(
     db: &mut PgConnection,
     conversation: Uuid,
-    trade: &str,
+    about: &PhotoJob<'_>,
 ) -> Result<Stage, IntakeError> {
-    let markers: Vec<String> = STAGE_MARKERS.iter().map(|m| (*m).to_owned()).collect();
+    let prefix = stage_prefix(db, conversation, about.job).await?;
+    let markers: Vec<String> = STAGE_MARKERS
+        .iter()
+        .map(|m| format!("{prefix}{m}"))
+        .collect();
     let have = sqlx::query_scalar!(
         r#"SELECT ARRAY(SELECT DISTINCT question_id FROM intake.intake_answer
              WHERE conversation_id = $1 AND question_id = ANY($2)) AS "have!: Vec<String>""#,
@@ -490,8 +526,8 @@ async fn stage(
     .fetch_one(db)
     .await
     .map_err(|_| IntakeError::Database)?;
-    let has = |m: &str| have.iter().any(|h| h == m);
-    let design = crate::design::is_design_category(trade);
+    let has = |m: &str| have.iter().any(|h| h == &format!("{prefix}{m}"));
+    let design = crate::design::is_design_category(about.trade);
     Ok(match () {
         () if !has(PHOTO_ASKED) => Stage::Ask,
         () if !has(PHOTO_DONE) => Stage::Photos,
@@ -502,6 +538,46 @@ async fn stage(
         () if !has(DESCRIBED) => Stage::Describe,
         () => Stage::Done,
     })
+}
+
+/// INT-044, D-6605: whether `job`'s photo step is open (asked and not done), read from that job's
+/// own markers; the first job's are the legacy unprefixed keys.
+///
+/// # Errors
+///
+/// [`IntakeError::Database`].
+pub(crate) async fn photo_step_open(
+    db: &mut PgConnection,
+    conversation: Uuid,
+    job: Uuid,
+) -> Result<bool, IntakeError> {
+    let prefix = stage_prefix(db, conversation, job).await?;
+    let asked = format!("{prefix}{PHOTO_ASKED}");
+    if models::latest_answer(db, conversation, &asked)
+        .await?
+        .is_none()
+    {
+        return Ok(false);
+    }
+    let done = format!("{prefix}{PHOTO_DONE}");
+    Ok(models::latest_answer(db, conversation, &done)
+        .await?
+        .is_none())
+}
+
+/// Whether this job completed its photo and design stages.
+pub(crate) async fn stage_complete(
+    db: &mut PgConnection,
+    conversation: Uuid,
+    job: Uuid,
+    trade: &str,
+) -> Result<bool, IntakeError> {
+    let about = PhotoJob {
+        trade,
+        job,
+        spanish_on: false,
+    };
+    Ok(stage(db, conversation, &about).await? == Stage::Done)
 }
 
 /// The choices of `conversation`'s `question` rows.
@@ -554,6 +630,21 @@ async fn show(
     request: (&TextIn<'_>, Uuid),
     (photo, spanish_on): (Uuid, bool),
 ) -> Result<Vec<Queued>, IntakeError> {
+    let Some(queued) = preview_photo(db, secret, request, (photo, spanish_on)).await? else {
+        return Ok(Vec::new());
+    };
+    let code = photo.simple().to_string();
+    models::insert_plain(db, request.1, (PHOTO_SHOWN, &code), request.0.received_at).await?;
+    Ok(vec![queued])
+}
+
+/// A preview can be repeated without resetting the photo's answer state.
+async fn preview_photo(
+    db: &mut PgConnection,
+    secret: &SecretString,
+    request: (&TextIn<'_>, Uuid),
+    (photo, spanish_on): (Uuid, bool),
+) -> Result<Option<Queued>, IntakeError> {
     let at = request.0.received_at;
     let key = IdSecret::new(1, secret.clone()).map_err(|_| IntakeError::Job)?;
     let token = issue_link(db, &key, photo, at)
@@ -561,12 +652,7 @@ async fn show(
         .map_err(|_| IntakeError::Database)?;
     let link = format!("https://{}{}", brand().domain(), photo_path(&token));
     let check = PhotoText::Check { link: &link };
-    let Some(queued) = photo_text(db, secret, request, check, spanish_on).await? else {
-        return Ok(Vec::new());
-    };
-    let code = photo.simple().to_string();
-    models::insert_plain(db, request.1, (PHOTO_SHOWN, &code), at).await?;
-    Ok(vec![queued])
+    photo_text(db, secret, request, check, spanish_on).await
 }
 
 /// INT-044, PRIV-015: step 9's photo ask: the job type's asks (`catalog::api::photo_asks` of its
@@ -578,6 +664,32 @@ async fn ask_photos(
     request: (&TextIn<'_>, Uuid),
     about: PhotoJob<'_>,
 ) -> Result<Vec<Queued>, IntakeError> {
+    let Some(queued) = send_photo_ask(db, secret, request, about).await? else {
+        return Ok(Vec::new());
+    };
+    mark_stage(
+        db,
+        (request.1, about.job),
+        PHOTO_ASKED,
+        request.0.received_at,
+    )
+    .await?;
+    let mut texts = vec![queued];
+    if let (_, unshown) = photo_queue(db, request.1, about.job).await?
+        && let Some(first) = unshown.first()
+    {
+        texts.extend(show(db, secret, request, (*first, about.spanish_on)).await?);
+    }
+    Ok(texts)
+}
+
+/// Render the same upload ask for a START/SAFE re-ask without another stage row.
+async fn send_photo_ask(
+    db: &mut PgConnection,
+    secret: &SecretString,
+    request: (&TextIn<'_>, Uuid),
+    about: PhotoJob<'_>,
+) -> Result<Option<Queued>, IntakeError> {
     let language = crate::service::request_language(db, request.1).await?;
     let spanish = about.spanish_on && language == Language::Es;
     let asks = if spanish {
@@ -594,18 +706,7 @@ async fn ask_photos(
         asks: &asks,
         link: &link,
     };
-    let Some(queued) = photo_text(db, secret, request, ask, about.spanish_on).await? else {
-        return Ok(Vec::new());
-    };
-    let at = request.0.received_at;
-    models::insert_plain(db, request.1, (PHOTO_ASKED, MARKED), at).await?;
-    let mut texts = vec![queued];
-    if let (_, unshown) = photo_queue(db, request.1, about.job).await?
-        && let Some(first) = unshown.first()
-    {
-        texts.extend(show(db, secret, request, (*first, about.spanish_on)).await?);
-    }
-    Ok(texts)
+    photo_text(db, secret, request, ask, about.spanish_on).await
 }
 
 /// INT-045: one step-10 question (`text`) and its marker; nothing during a SAFE hold.
@@ -614,13 +715,13 @@ async fn ask_marked(
     secret: &SecretString,
     request: (&TextIn<'_>, Uuid),
     (text, marker): (PhotoText<'_>, &str),
-    spanish_on: bool,
+    about: PhotoJob<'_>,
 ) -> Result<Vec<Queued>, IntakeError> {
-    let Some(queued) = photo_text(db, secret, request, text, spanish_on).await? else {
+    let Some(queued) = photo_text(db, secret, request, text, about.spanish_on).await? else {
         return Ok(Vec::new());
     };
     let at = request.0.received_at;
-    models::insert_plain(db, request.1, (marker, MARKED), at).await?;
+    mark_stage(db, (request.1, about.job), marker, at).await?;
     Ok(vec![queued])
 }
 
@@ -634,19 +735,28 @@ async fn advance(
     about: PhotoJob<'_>,
 ) -> Result<Vec<Queued>, IntakeError> {
     let on = about.spanish_on;
-    match stage(db, request.1, about.trade).await? {
+    match stage(db, request.1, &about).await? {
         Stage::Ask => ask_photos(db, secret, request, about).await,
         Stage::AskLook => {
-            ask_marked(db, secret, request, (PhotoText::LookAsk, LOOK_ASKED), on).await
+            ask_marked(db, secret, request, (PhotoText::LookAsk, LOOK_ASKED), about).await
         }
         Stage::AskDescribe => {
             let text = (PhotoText::DescribeLook, DESCRIBE_ASKED);
-            ask_marked(db, secret, request, text, on).await
+            ask_marked(db, secret, request, text, about).await
         }
-        Stage::Done => Ok(crate::order::ask_last_question(db, secret, request, on)
-            .await?
-            .into_iter()
-            .collect()),
+        Stage::Done => {
+            let mut texts: Vec<_> = crate::order::ask_last_question(db, secret, request, on)
+                .await?
+                .into_iter()
+                .collect();
+            if texts.is_empty() {
+                texts.extend(
+                    crate::order_dispatch::show_secondary_card(db, secret, request, about.job)
+                        .await?,
+                );
+            }
+            Ok(texts)
+        }
         Stage::Photos | Stage::Look | Stage::Describe => Ok(Vec::new()),
     }
 }
@@ -663,7 +773,7 @@ async fn end_photos(
     } else {
         PHOTO_DONE
     };
-    models::insert_plain(db, request.1, (marker, MARKED), request.0.received_at).await?;
+    mark_stage(db, (request.1, about.job), marker, request.0.received_at).await?;
     advance(db, secret, request, about).await
 }
 
@@ -696,8 +806,11 @@ pub(crate) async fn photo_steps(
     about: PhotoJob<'_>,
     hear: bool,
 ) -> Result<Vec<Queued>, IntakeError> {
-    let now = stage(db, request.1, about.trade).await?;
+    let now = stage(db, request.1, &about).await?;
     let open = matches!(now, Stage::Photos | Stage::Look | Stage::Describe);
+    if !hear && open && !stage_prefix(db, request.1, about.job).await?.is_empty() {
+        return reask_secondary(db, secret, request, about, now).await;
+    }
     if !hear || !open {
         return advance(db, secret, request, about).await;
     }
@@ -711,7 +824,7 @@ pub(crate) async fn photo_steps(
             let words = (msg.inbound.words, msg.received_at);
             crate::order::keep_words(db, (conversation, about.job), msg.inbox_id, words).await?;
         }
-        models::insert_plain(db, conversation, (DESCRIBED, MARKED), msg.received_at).await?;
+        mark_stage(db, (conversation, about.job), DESCRIBED, msg.received_at).await?;
         return advance(db, secret, request, about).await;
     }
     let (waiting, unshown) = photo_queue(db, conversation, about.job).await?;
@@ -722,6 +835,48 @@ pub(crate) async fn photo_steps(
         return show(db, secret, request, (*next, about.spanish_on)).await;
     }
     end_photos(db, secret, request, (about, now)).await
+}
+
+/// START/SAFE on job two repeats its open photo question; it consumes no answer or marker.
+async fn reask_secondary(
+    db: &mut PgConnection,
+    secret: &SecretString,
+    request: (&TextIn<'_>, Uuid),
+    about: PhotoJob<'_>,
+    now: Stage,
+) -> Result<Vec<Queued>, IntakeError> {
+    if matches!(now, Stage::Photos | Stage::Look) {
+        let (waiting, unshown) = photo_queue(db, request.1, about.job).await?;
+        if let Some(photo) = waiting {
+            return Ok(
+                preview_photo(db, secret, request, (photo, about.spanish_on))
+                    .await?
+                    .into_iter()
+                    .collect(),
+            );
+        }
+        if let Some(photo) = unshown.first() {
+            return show(db, secret, request, (*photo, about.spanish_on)).await;
+        }
+    }
+    let queued = match now {
+        Stage::Photos => send_photo_ask(db, secret, request, about).await?,
+        Stage::Look => {
+            photo_text(db, secret, request, PhotoText::LookAsk, about.spanish_on).await?
+        }
+        Stage::Describe => {
+            photo_text(
+                db,
+                secret,
+                request,
+                PhotoText::DescribeLook,
+                about.spanish_on,
+            )
+            .await?
+        }
+        _ => None,
+    };
+    Ok(queued.into_iter().collect())
 }
 
 /// INT-044, CARD-013: her reply `msg` to shown `photo`: YES records [`PHOTO_OK`], REMOVE deletes
@@ -763,7 +918,7 @@ pub(crate) async fn picture_step(
     about: PhotoJob<'_>,
     steps: &[PhotoStep],
 ) -> Result<Vec<Queued>, IntakeError> {
-    let now = stage(db, request.1, about.trade).await?;
+    let now = stage(db, request.1, &about).await?;
     if !matches!(now, Stage::Photos | Stage::Look) {
         return Ok(Vec::new());
     }
@@ -776,8 +931,17 @@ pub(crate) async fn picture_step(
     }
     let on = about.spanish_on;
     if steps.contains(&PhotoStep::ReAsk) {
-        let marked = (PhotoText::ReAsk, PHOTO_REASKED);
-        return ask_marked(db, secret, request, marked, on).await;
+        let key = format!(
+            "{}{PHOTO_REASKED}",
+            stage_prefix(db, request.1, about.job).await?
+        );
+        if models::latest_answer_time(db, request.1, &key)
+            .await?
+            .is_none()
+        {
+            let marked = (PhotoText::ReAsk, PHOTO_REASKED);
+            return ask_marked(db, secret, request, marked, about).await;
+        }
     }
     if steps.contains(&PhotoStep::Heic) {
         return Ok(photo_text(db, secret, request, PhotoText::Heic, on)
@@ -889,7 +1053,7 @@ pub(crate) async fn reshow(
 ) -> Result<Vec<crate::handlers::PageReply>, IntakeError> {
     let (_, id) = request;
     let language = crate::service::request_language(db, id).await?;
-    let now = stage(db, id, about.trade).await?;
+    let now = stage(db, id, about).await?;
     let (template, body) = match now {
         Stage::Ask | Stage::Photos => page_photo_body(about, language),
         Stage::AskLook | Stage::Look => photo_body(PhotoText::LookAsk, language, about.spanish_on),
@@ -939,8 +1103,8 @@ async fn page_photo_answer(
         _ => None,
     };
     if let Some(marker) = marker {
-        models::insert_plain(db, id, (marker, MARKED), msg.received_at).await?;
-        return stage(db, id, about.trade).await;
+        mark_stage(db, (id, about.job), marker, msg.received_at).await?;
+        return stage(db, id, about).await;
     }
     Ok(now)
 }
@@ -954,7 +1118,7 @@ pub(crate) async fn page_photo_steps(
     hear: bool,
 ) -> Result<Vec<crate::handlers::PageReply>, IntakeError> {
     let (msg, id) = request;
-    let mut now = stage(db, id, about.trade).await?;
+    let mut now = stage(db, id, &about).await?;
     if hear && !msg.inbound.words.trim().is_empty() {
         now = page_photo_answer(db, request, &about, now).await?;
     }
@@ -977,7 +1141,7 @@ pub(crate) async fn page_photo_steps(
         _ => None,
     };
     if let Some(marker) = marker.filter(|_| !replies.is_empty()) {
-        models::insert_plain(db, id, (marker, MARKED), msg.received_at).await?;
+        mark_stage(db, (id, about.job), marker, msg.received_at).await?;
     }
     Ok(replies)
 }
