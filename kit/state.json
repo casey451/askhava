@@ -107022,7 +107022,7 @@
     "T998",
     "T993"
    ],
-   "status": "MERGE_PENDING",
+   "status": "DONE",
    "attempts": 3,
    "slug": "intake-order-second-job-steps",
    "type": "build",
@@ -107147,13 +107147,70 @@
      "model": "claude-opus-5-5",
      "model_evidence_count": 51,
      "head_sha": "5b5fd72e5f95ad72d82b068b5024595e99429f3f",
-     "pr": null,
-     "checks": null,
+     "pr": 1826,
+     "checks": [
+      {
+       "name": "backup lane ${{ needs.gate.outputs.lane }}",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "keeper",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "gate",
+       "conclusion": "success"
+      },
+      {
+       "name": "Governance",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ci",
+       "conclusion": "success"
+      },
+      {
+       "name": "CodeRabbit",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "E2e",
+       "conclusion": "success"
+      },
+      {
+       "name": "Python",
+       "conclusion": "success"
+      },
+      {
+       "name": "Coverage",
+       "conclusion": "success"
+      },
+      {
+       "name": "Checks",
+       "conclusion": "success"
+      },
+      {
+       "name": "auto-pr",
+       "conclusion": "success"
+      },
+      {
+       "name": "Lint and slow tests",
+       "conclusion": "success"
+      },
+      {
+       "name": "Twin",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ally",
+       "conclusion": "success"
+      }
+     ],
      "reviewer_model": "claude-opus-5-5",
      "path_check_ok": true,
      "started_at": "2026-12-04T23:31:13Z",
      "ended_at": "2026-12-05T00:34:55Z",
-     "result": "MERGE_PENDING",
+     "result": "done",
      "usage": {
       "worker": {
        "tokens": 1306298,
@@ -107218,7 +107275,26 @@
     }
    ],
    "update_waiting_since": null,
-   "update_push_failures": null
+   "update_push_failures": null,
+   "merged_sha": "e6f236b7b35ed4cd510b5739572c76427a6bfa94",
+   "merged_at": "2026-12-05T01:10:39Z",
+   "files": [
+    ".sqlx/query-61ccdf92ffe4ea26e77b03d4d87311fe84cba3efc62efefe3d647686192352a1.json",
+    ".sqlx/query-c6e16c8a3822c339b72abcf3597922f0c3c183bfd56dac13992eb2e93bce7a31.json",
+    "app/intake/CLAUDE.md",
+    "app/intake/NOTES.md",
+    "app/intake/src/api.rs",
+    "app/intake/src/order_dispatch.rs",
+    "app/intake/src/photos.rs",
+    "app/intake/src/picture_text.rs",
+    "app/intake/src/summary_step.rs",
+    "app/intake/src/web_dispatch.rs",
+    "app/server/src/lib.rs",
+    "app/site/src/lib.rs",
+    "docs/architecture.md",
+    "docs/decisions.md",
+    "tests/integration/tests/intake_order_second_job.rs"
+   ]
   },
   {
    "id": "T719",
@@ -145741,7 +145817,7 @@
      }
     }
    ],
-   "reviewed_sha": "f9a4000434b6b92f3a80a450a02e72d55d2db9bf",
+   "reviewed_sha": "301d16ef0fd04e83696bfc4202ba76e40453c2bf",
    "review_lease": {
     "task": "T538",
     "session": "actions-47430907548",
@@ -145773,11 +145849,23 @@
       "Ally": "success"
      },
      "at": "2026-12-05T00:06:14Z"
+    },
+    {
+     "from": "f9a4000434b6b92f3a80a450a02e72d55d2db9bf",
+     "to": "301d16ef0fd04e83696bfc4202ba76e40453c2bf",
+     "main": "e6f236b7b35ed4cd510b5739572c76427a6bfa94",
+     "how": "runner",
+     "checks": {
+      "Ci": "success",
+      "Twin": "success",
+      "Ally": "success"
+     },
+     "at": "2026-12-05T01:15:23Z"
     }
    ],
    "update_waiting_since": null,
    "update_push_failures": null,
-   "merge_turn_since": "2026-12-05T00:06:14Z"
+   "merge_turn_since": "2026-12-05T01:15:23Z"
   }
  ],
  "owner_waits": [],
@@ -155619,7 +155707,7 @@
    }
   }
  },
- "updated_at": "2026-12-05T01:15:10Z",
+ "updated_at": "2026-12-05T01:16:08Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -155718,7 +155806,7 @@
   ]
  },
  "runner_sha": "e6f236b7b35ed4cd510b5739572c76427a6bfa94",
- "starter": "manual",
+ "starter": "actions",
  "smoke_runs": [
   {
    "sha": "45372b6f1f3a8ae5ac0d3478770f67766922d01c",

@@ -1,25 +1,25 @@
 # Ask Hava build status
 
-Updated 2026-12-05T01:15:10Z by runner e6f236b7b35e (manual).
+Updated 2026-12-05T01:16:08Z by runner e6f236b7b35e (actions).
 
-**Idle since 00:34Z; 786 of 930 done; week 11% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 01:10Z; 787 of 930 done; week 11% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 786 of 930 build tasks (owner gates not counted)
+- **Tasks done:** 787 of 930 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 00:34Z (no task in progress)
+- **Lane:** idle since 01:10Z (no task in progress)
 - **Week:** 11% used, 172.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:50Z, 24 min before this update
+- **Last run:** 01:15Z, 0 min before this update
 - **Keeper:** last ran 00:50Z, next wake 01:10Z
 
 ## Needs attention
 - BLOCKED T749: stage proof missing (the proof waits for: stage 5's proof is recorded by hand (`python3 -m runner --record-proof 5 --evidence TEXT`) (its twin chaos run runs inside T126, not in nightly-main, and T125's no-Critical-or-High audit is a report))
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 20 problem(s) on tasks still to run (+402 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 19 problem(s) on tasks still to run (+403 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | MERGE_PENDING | 4 | 63 min | 00:34Z | Budget stop latched; runner smoke red on 867f7b898050: askhava-site lib test failed to compile: "error: queries overflow |
+| T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | done | 4 | 63 min | 00:34Z | Budget stop latched; runner smoke red on 867f7b898050: askhava-site lib test failed to compile: "error: queries overflow |
 | T538 | runner (harness): a plan change's retype reaches kit-state,  | MERGE_PENDING | 1 | 54 min | 23:27Z |  |
 | T997 | test: the remaining step-9 photo upload vectors over HTTP (T | done | 1 | 59 min | 23:23Z |  |
 | T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | BLOCKED | 3 | 94 min | 22:38Z |  |
@@ -54,8 +54,8 @@ Updated 2026-12-05T01:15:10Z by runner e6f236b7b35e (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 442 of 736 (60.1%) · partial 285 · unstarted 9
-**Tasks merged (throughput only):** 786 of 930
+**Requirements verified:** 443 of 736 (60.2%) · partial 284 · unstarted 9
+**Tasks merged (throughput only):** 787 of 930
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -71,7 +71,7 @@ Updated 2026-12-05T01:15:10Z by runner e6f236b7b35e (manual).
 | lifecycle | 26 | 2 | 0 | 28 |
 | messaging | 26 | 19 | 0 | 45 |
 | ops-recovery | 30 | 23 | 1 | 54 |
-| privacy | 8 | 23 | 0 | 31 |
+| privacy | 9 | 22 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
 | quotes-pick | 30 | 26 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
@@ -91,7 +91,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 429 of 465 done
+- stage 5: 430 of 465 done
 - stage 6: 0 of 113 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
