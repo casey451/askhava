@@ -1,19 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-05T09:16:32Z by runner dddac3c7a0e6 (actions).
+Updated 2026-12-05T09:25:07Z by runner 5169e5186494 (actions).
 
-**Building: T719 in progress since 08:24Z; 790 of 930 done; week 12% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T866 in progress since 09:24Z; 790 of 930 done; week 12% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 790 of 930 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T719 claimed 08:24Z, lease until 12:16Z
+- **Lane:** lane 1: T866 claimed 09:24Z, lease until 12:24Z; lane 2: T719 claimed 08:24Z, lease until 12:16Z
 - **Week:** 12% used, 168.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:15Z, 0 min before this update
+- **Last run:** 09:17Z, 7 min before this update
 - **Keeper:** last ran 09:15Z, next wake 09:35Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 20 problem(s) on tasks still to run (+402 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 18 problem(s) on tasks still to run (+404 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -76,7 +76,7 @@ Updated 2026-12-05T09:16:32Z by runner dddac3c7a0e6 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-05T08:06:44Z (week)): week: 25.3M used, 168.7M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-20T07:13:42Z.
+- Pacing (session_reading 2026-12-05T09:14:26Z (week)): week: 25.3M used, 168.7M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-20T08:12:01Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -91,7 +91,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T866 (lease until 2026-12-05T12:24:48Z)
 - lane 2: T719 (lease until 2026-12-05T12:16:32Z)
 
 ## Last usage reading
