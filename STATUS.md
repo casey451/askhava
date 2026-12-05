@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-05T03:30:30Z by runner 496856792b68 (actions).
+Updated 2026-12-05T03:31:11Z by runner 496856792b68 (actions).
 
 **Idle since 03:28Z; 789 of 930 done; week 11% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -9,7 +9,7 @@ Updated 2026-12-05T03:30:30Z by runner 496856792b68 (actions).
 - **Lane:** idle since 03:28Z (no task in progress)
 - **Week:** 11% used, 172.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 03:30Z, 0 min before this update
-- **Keeper:** last ran 03:29Z, next wake 06:30Z
+- **Keeper:** last ran 03:30Z, next wake 03:50Z
 
 ## Needs attention
 - BLOCKED T860: plan gap reported: PLAN GAP: outside ownership: app/messaging/src/update_emails.rs
