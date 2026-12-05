@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-05T16:30:39Z by runner 0f4a299bdbae (actions).
+Updated 2026-12-05T16:44:49Z by runner 3524731cabd1 (actions).
 
 **Building: T892 in progress since 15:44Z; 792 of 930 done; week 14% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,12 +8,12 @@ Updated 2026-12-05T16:30:39Z by runner 0f4a299bdbae (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T892 claimed 15:44Z, lease until 19:06Z
 - **Week:** 14% used, 166.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:30Z, 0 min before this update
+- **Last run:** 16:31Z, 13 min before this update
 - **Keeper:** last ran 16:30Z, next wake 19:09Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 22 problem(s) on tasks still to run (+402 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
+- Strict plan check red: 23 problem(s) on tasks still to run (+402 on DONE tasks); first: T704: stored context_pct 33% but it measures 39%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -32,7 +32,6 @@ Updated 2026-12-05T16:30:39Z by runner 0f4a299bdbae (actions).
 | T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | QUEUED | 2 | 101 min | 20:51Z |  |
 | T895 | intake: the guarded text sink queues only to the request's o | done | 1 | 61 min | 20:20Z |  |
 | T894 | intake: job texts and quote updates find a job's request onl | done | 2 | 2 h 1 min | 18:09Z | PLAN GAP: outside ownership: tests/integration/tests/accepted_quote_email.rs, tests/integration/tests/connect_moves.rs,  |
-| T749 | messaging: the unused `business_pick_waiting` text template  | proof_missing | 3 | 51 min | 16:41Z | runner smoke red on 4a9ce9b82ef5 (bash scripts/smoke.sh, D-3530): / running 13 tests / test td_pick_36_the_code_page_doe |
 
 ### Plan and harness merges on main
 - none

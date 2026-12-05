@@ -134517,7 +134517,26 @@
      "attempt": 1,
      "note": "Reviewed store code, privacy callees, doc move (53 bullets verbatim); running tests next."
     }
-   ]
+   ],
+   "reviewed_sha": "f0f56253f7136e3e386b8a1a5b303bfb65446825",
+   "review_lease": {
+    "task": "T892",
+    "session": "actions-47533482045",
+    "expires": "2026-12-05T19:06:53Z"
+   },
+   "branch": "claude/task/T892-web-update-store",
+   "head_check_since": null,
+   "update_merges": [
+    {
+     "from": "3524731cabd1a481565e50dc211ce11e977fdac0",
+     "to": "f0f56253f7136e3e386b8a1a5b303bfb65446825",
+     "main": "0f4a299bdbae3e2bf16ad30f75b937aee7723dbd",
+     "how": "hand-in",
+     "at": "2026-12-05T16:44:49Z"
+    }
+   ],
+   "update_waiting_since": null,
+   "update_push_failures": null
   },
   {
    "id": "T896",
@@ -156435,7 +156454,7 @@
    }
   }
  },
- "updated_at": "2026-12-05T16:30:39Z",
+ "updated_at": "2026-12-05T16:44:49Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -156533,7 +156552,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "0f4a299bdbae3e2bf16ad30f75b937aee7723dbd",
+ "runner_sha": "3524731cabd1a481565e50dc211ce11e977fdac0",
  "starter": "actions",
  "smoke_runs": [
   {
