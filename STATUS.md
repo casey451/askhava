@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-05T20:59:16Z by runner 0233ff756ebb (actions).
+Updated 2026-12-05T21:00:16Z by runner 0233ff756ebb (actions).
 
 **Building: T760 in progress since 20:35Z; 794 of 933 done; week 15% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 794 of 933 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T760 claimed 20:35Z, lease until 23:59Z
+- **Lane:** lane 3: T760 claimed 20:35Z, lease until 00:00Z
 - **Week:** 15% used, 164.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:49Z, 10 min before this update
+- **Last run:** 20:59Z, 0 min before this update
 - **Keeper:** last ran 20:48Z, next wake 23:43Z
 
 ## Needs attention
@@ -84,7 +84,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T760 (lease until 2026-12-05T23:59:15Z)
+- lane 3: T760 (lease until 2026-12-06T00:00:15Z)
 
 ## Last usage reading
 - {"task": "T878", "at": "2026-12-05T20:30:30Z", "output_tokens": 12155, "cache_creation_input_tokens": 72817, "cache_read_input_tokens": 956728, "input_tokens": 54}
