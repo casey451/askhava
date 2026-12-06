@@ -59414,60 +59414,6 @@
    "acceptance": "The conversation address is sealed in its own table, read only by `picks` under the pick-code grant (its new reader, the only PickCode read of an email; `privacy.contact.email` stays unreadable under PickCode, with a test) and by her own-record read under `(PortalsHomeowner, OwnRecord)`, which T870 puts in her data copy; it is never filled from the quote page or the page pick and is purged with the contact; every existing test passes unchanged; two Opus review rounds. Only a cued address (INT-012's cue, English or Spanish) is taken; an uncued, forwarded or quoted address never is. The update-choice entry point keeps a bare address; a bare address anywhere else is never taken. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-2/conversation_email.rs.txt`), and the overseer ran them on main with a local PostgreSQL (does not compile on main: it uses the API this task adds, and its #[path] includes must follow link_reply.rs; `docs/handoff/drafts/TESTS-2/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6292 (Fable, replaces D-6240's quote rules and every reported-speech, forward and quote guard): the address is taken only when the WHOLE inbound message, after trimming, lowercasing and accent-folding, is exactly `[greeting][,.!]? cue [:]? address [.!]? [thanks[.!]?]` with tokens separated only by spaces, tabs or line feeds; greeting one of hi, hello, hey, hola, buenas, buenos dias, buenas tardes, buenas noches; cue one of my email is, my email address is, mi correo es, mi correo electronico es; exactly one well-formed address and exactly one `@` in the message; thanks one of thanks, thank you, gracias. Any other character anywhere refuses (zero-width and control characters are never stripped); a refusal writes no row and no capture audit and leaves the scrubbed text unchanged. Folding and lowercasing are only for matching the greeting, cue and thanks words; the address is taken from her original text, lowercased only, without one final `.` or `!`, and any non-ASCII character in the address refuses. The update-choice entry point keeps a bare address. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do. D-6322: attempt 4's code passed both reviews and every check but Coverage, which hit its 40-minute limit under runner contention (other Coverage runs at the same time took 31 to 32 minutes; `web_chat_after_code`, where the log stopped, passes in 4 seconds on the head): a chance failure, not a code fault. Attempt 5 keeps the reviewed head on `claude/task/T862-conversation-email` (4131c45): merge main, rerun the checks, change nothing else unless a check fails, and hand in."
   },
   {
-   "id": "T568",
-   "slug": "page-pick-done-text",
-   "title": "A quote-page pick sends the homeowner the PICK-045 Done text",
-   "goal": "Plan change D-6725 (T851 attempt 3's reviewer finding; Fable's ruling). PICK-045: a non-emergency pick made on the quote page queues no homeowner text today; only the text-reply pick sends `DONE_TEMPLATE` (`app/picks/src/service.rs`, about line 450). Fix in picks, the single choke point for `page_pick`, `page_pick_tier` and `bound_pick`: on a new pick (`PagePick::Picked`, never `Same`) of a job not chosen as an emergency, queue the one `DONE_TEMPLATE` homeowner text (\"Laftly: Done. <Business> has your pick. We'll text you when they accept. You can still pick another quote on your page.\") in the pick's transaction, through the same outbound path and the same email-and-portal-note fallback the text pick uses when texts can't go (opted out, texting not live). A re-pick of another quote texts the newly picked business's name; the same quote again sends nothing; an emergency pick sends nothing (PICK-044's message is out of scope; if it has no template, say so in the report as a separate gap, do not build it). The text-reply path is unchanged. `app/portals/src/pick_flow.rs` changes only to pass what the queue needs. New test `app/server/tests/page_pick_done_text.rs` through the served quote-page pick: one Done text per new page pick naming the business; a re-pick texts the new business; the same quote again sends none; an emergency pick sends none; an opted-out homeowner gets the email and portal note and no text. Update `app/picks/CLAUDE.md` (one never-break line naming the new test) and `docs/decisions.md`.",
-   "type": "build",
-   "phase": 1,
-   "stage": "5",
-   "module": "picks",
-   "deps": [
-    "T246",
-    "T564",
-    "T361",
-    "T854",
-    "T589"
-   ],
-   "model": "claude-opus-5-5",
-   "effort": "high",
-   "reviewer_model": "claude-opus-5-5",
-   "review_areas": [
-    "privacy",
-    "security"
-   ],
-   "owns": [
-    "app/picks/src/service.rs",
-    "app/portals/src/pick_flow.rs",
-    "app/server/tests/page_pick_done_text.rs",
-    "app/picks/CLAUDE.md"
-   ],
-   "reads": [
-    "docs/spec/quotes-pick.md"
-   ],
-   "requirements": [
-    "PICK-045"
-   ],
-   "tests": [],
-   "decisions": [
-    "D-6725"
-   ],
-   "cites": [],
-   "budget": {
-    "files": 4,
-    "lines": 300,
-    "context_pct": 19
-   },
-   "checks": [
-    "Ci",
-    "Twin",
-    "Ally"
-   ],
-   "branch": "claude/task/T568-page-pick-done-text",
-   "prompt": "kit/prompts/T568.md",
-   "acceptance": "`cargo test -p askhava-server --test page_pick_done_text` passes; `text_pick_route` and the picks and portals suites still pass unchanged; full Ci, Twin and Ally pass."
-  },
-  {
    "id": "T863",
    "slug": "pick-code-by-email",
    "title": "portals and site: the pick code goes by email when texting is off, suspended or web-and-email",
@@ -59480,8 +59426,7 @@
     "T862",
     "T535",
     "T854",
-    "T880",
-    "T568"
+    "T880"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -59533,8 +59478,7 @@
     "D-6433",
     "D-6440",
     "D-6596",
-    "D-6689",
-    "D-6725"
+    "D-6689"
    ],
    "cites": [],
    "budget": {
@@ -59551,6 +59495,82 @@
    "prompt": "kit/prompts/T863.md",
    "acceptance": "In web-and-email mode, texting off or suspended, or opted out, the code goes by email to her conversation address and no Verify SMS is sent; otherwise unchanged; two Opus review rounds. With texting off, not opted out and no conversation address, her tapped call gets the code and the pick completes with zero texts and zero emails to her (TD-PICK-76). Opted out with no conversation address, the page says the code can't be sent here, with no email field and no call offer, and \"<n> YES\" from her phone still picks. D-6223: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-14/pick_code_by_email.rs.txt`), and the overseer ran it on main with a local PostgreSQL (3 pass, 2 expected fail; `docs/handoff/drafts/TESTS-14/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6325: a pre-claim implementation draft (ChatGPT DRAFTS-19, unrun) is in `docs/handoff/drafts/T863.md`; read it first; this goal, acceptance and the TD rows win over it. D-6325 spec change (CLAUDE.md rule 6, Fable): the ahead-written `td_pick_13_replaced_address_does_not_retarget_check` (`docs/handoff/drafts/TESTS-14/pick_code_by_email.rs.txt:322`) expected the old address to still pass; it now expects refusal with zero Verify checks, then success after a resend to the new address (a replaced address is often a mistyped one). If the change needs more than 600 counted lines (copied draft lines do not count, D-6239), report `PLAN GAP:`. D-6596 (ChatGPT AUDIT-4): `check_email_code` and `check_code` are also called by `tests/integration/tests/email_pick_code.rs` (`td_pick_13_the_emailed_code_keeps_the_pick_code_limits`, `td_pick_13_five_wrong_emailed_codes_cool_down`) and `tests/security/tests/pick_code.rs` (the shared `check` helper); this task owns both files solely to pass each fixture's existing secret (the one its send already uses) to those calls; every assertion in them stays, and `cargo test -p askhava-security --test pick_code` runs with the integration suites. Harness only for this purpose (D-6596). D-6689: ChatGPT IMPL-AZ's draft with the overseer's fixes is `docs/handoff/drafts/IMPL-AZ/T863.patch.txt` (on main 886cb9c: `pick_code_by_email` 8/8, `email_pick_code` 4/4, security `pick_code` 6/6, picks lib 51/51, portals lib 160/160, fmt and clippy clean; `docs/handoff/drafts/IMPL-AZ/run-results.md`); apply it, check it against this goal and the TD rows, and finish: wire `PickCodeKeys::with_homeowner_texting` in `app/server/src/main.rs` or `lib.rs` (shared) from typed settings (`app/core/src/settings.rs`, own `ASKHAVA_*` keys; no literal number, key or date; before Gate C texting stays not live; registration alphabetical in its crate's block; exercised by a test or the smoke), add the tests its NOTES list as missing (texting switched off, suspended and paused each; the voice cap; a mode flip), and update docs. Residual accepted (Fable, D-6689): a replacement address committing between the audited read and the locked attempt check can still let the old address's code pass; sequential replacement stays refused (`td_pick_13_replaced_address_does_not_retarget_check` unweakened); write it in `docs/decisions.md`, `docs/for-casey-review.md` and a picks `NOTES.md` line, and tell both Opus review rounds; if contested, the fix is a plan change for a privacy-owning task, not a T863 workaround.",
    "copy": true
+  },
+  {
+   "id": "T568",
+   "slug": "page-pick-done-text",
+   "title": "A quote-page pick sends the homeowner the PICK-045 Done text",
+   "goal": "Plan change D-6725, amended by D-6737 (attempt 1's reviewer-confirmed PLAN GAP; Fable's ruling). PICK-045: a non-emergency quote-page pick queues no homeowner text today. `text_pick_done` is the text-reply pick's reply (and a pinned Twilio campaign sample) and is not changed. Add template `page_pick_done` (homeowner) to `app/messaging/templates/en.json`: \"{brand_short}: Done. {business} has your pick. We'll text you when they accept. You can still pick another quote on your page.\" and `page_pick_done_email`: the same with \"You'll see on your page when they accept.\" as its third sentence; both in `es.json` with `\"draft\": true`. In picks, the single choke point for `page_pick`, `page_pick_tier` and `bound_pick`: on a new pick (`PagePick::Picked`, never `Same`) of a job not chosen as an emergency, queue in the pick's transaction one `jobs.homeowner_text` event naming `page_pick_done`, as `pick_ended::queue_pick_text` does (`app/picks/src/pick_ended.rs`; IDs only in `values`: the pick and its business; the job's version now; dedupe key by pick and template). In `app/intake/src/job_texts.rs` add it to `JOB_TEXT_TEMPLATES`, resolve the business's public name as `pick_lapsed` does, and send it through `job_text_step`'s existing gates (own `sms` consent, opt-out, quiet hours). When a gate stops the text, queue one `page_pick_done_email` to her unbounced update address through a new `messaging::api` function in `app/messaging/src/update_emails.rs` modelled on `queue_cards_out_email` (footer set, her `/q/` link as the stop control, deduped by job and pick, no channel-preference requirement, never a text row); with no address nothing is sent and the pick result page is the portal note (no page change). List `page_pick_done` in `TEXT_ONLY_UPDATES` and as `Shape::Capped` in `app/quotes/src/update_texts.rs` `UPDATE_TEXTS`, and `page_pick_done_email` in `NOT_UPDATE_TEXTS` (fixed-length arrays: bump each length). A re-pick names the newly picked business (the earlier event is skipped as moved on); the same quote again and an emergency pick queue nothing (PICK-044's message is out of scope; report it if it has no template). The text-reply path is unchanged. `app/portals/src/pick_flow.rs` changes only to pass what the queue needs. New test `app/server/tests/page_pick_done_text.rs` through the served quote-page pick and the worker: one Done text per new page pick naming the business; a re-pick texts the new business only; the same quote again sends none; an emergency pick sends none; an opted-out homeowner with an update address gets the email once and no text; one with no address gets neither. `update_email_sends`, `app/quotes/src/tests/update_texts.rs`, `app/intake/src/tests/job_texts.rs`, `check_in_texts`, `voice_calls`, `text_pick_route`, `pick_lapsed_email` and `pick_moved_text` pass unchanged; a failure there is a `PLAN GAP:`, never an edit. Update `app/picks/CLAUDE.md` (one never-break line naming the new test), a NOTES line in `intake` and `messaging`, `docs/decisions.md`, and `docs/for-casey-review.md` (the email's third sentence and the Spanish drafts). Notes from ChatGPT's IMPL-BB review (D-6737): (a) a re-pick on an Awaiting Confirm job may not bump the job version, so the worker also checks, before rendering and in the insert transaction, that the event's pick is still the job's waiting pick for that business (a picks `api` helper over `models::lock_waiting`, keeping the pick-row-before-job-row lock order); an ended or mismatched pick is skipped; (b) key the hold and outbox rows per pick, as `pick_lapsed` and `pick_moved` do, without adding the template to the emergency `exempt` list; (c) quiet hours hold the text (no email); only a hard refusal (opted out, not textable, no consent) falls back to the email; (d) the email goes only to her unbounced update address with the footer set (`update_status`), never to a contact or pick address, and a quote-page token issued for it is rolled back when no email row is written; (e) `page_pick_done` is not added to `UPDATE_TEMPLATES`; (f) the opted-out cases complete a served pick while textable, then opt the number out before the worker runs (the suppression helper `pick_lapsed_email.rs` uses), since `pick_flow` refuses a code to an opted-out number. Owns `en.json` and `es.json` for the two new keys only.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "picks",
+   "deps": [
+    "T246",
+    "T564",
+    "T361",
+    "T854",
+    "T589",
+    "T923",
+    "T583",
+    "T716",
+    "T840",
+    "T723",
+    "T719",
+    "T730",
+    "T816",
+    "T865",
+    "T860",
+    "T894",
+    "T876",
+    "T875",
+    "T878",
+    "T801",
+    "T863"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "security"
+   ],
+   "owns": [
+    "app/picks/src/service.rs",
+    "app/portals/src/pick_flow.rs",
+    "app/intake/src/job_texts.rs",
+    "app/messaging/src/update_emails.rs",
+    "app/quotes/src/update_texts.rs",
+    "app/server/tests/page_pick_done_text.rs",
+    "app/picks/CLAUDE.md",
+    "app/messaging/templates/en.json",
+    "app/messaging/templates/es.json"
+   ],
+   "reads": [
+    "docs/spec/quotes-pick.md"
+   ],
+   "requirements": [
+    "PICK-045"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-6725",
+    "D-6737"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 9,
+    "lines": 450,
+    "context_pct": 37
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T568-page-pick-done-text",
+   "prompt": "kit/prompts/T568.md",
+   "acceptance": "`cargo test -p askhava-server --test page_pick_done_text` passes; `update_email_sends`, `update_texts`, `job_texts`, `check_in_texts`, `voice_calls`, `text_pick_route`, `pick_lapsed_email` and `pick_moved_text` pass unchanged; full Ci, Twin and Ally pass."
   },
   {
    "id": "T867",
@@ -62381,7 +62401,7 @@
    "id": "T901",
    "slug": "web-age-bar",
    "title": "intake (harness): a web chat session that states an age under 18 is barred server-side from the code and the request, and an under-13 stop keeps one detached marker row and deletes her other sessions",
-   "goal": "Plan change D-6047 (CR-AGE-STOP findings 1 and 12, verified by Opus on `main` 75d7a85a; INT-038, PRIV-007, PRIV-008, CON-025; D-4292, D-4726). After T801, T866, T858, T898 and T899; findings 3 and 14 stay T801's. (1) Before the code, `screen` (`app/intake/src/web_chat.rs:576`) shows INT-038's reply for a stated age (`:585`) but keeps nothing, so `send_code` (`:622`) and `check_code` (`:680`) can still verify a number and open a request. Any under-18 age or school form (T898's `age_stop`) on a web session, verified or not, marks that session row age-stopped: one new boolean column, no words and no age, in `migrations/0222_intake_web_chat_age_stop.sql`. A stopped session cannot request or check a code or open a request, enforced in `send_code`, `check_code` and the turn functions on the server, never by the page alone, and every later message gets the INT-038 line. The mark lasts the session's normal expiry; a new session starts clean. (2) On an under-13 stop the current session row is kept, detached from the contact, as the marker (today `forget_session`, `:495`, deletes it, `:450` and `:478`), and every other session attached to that contact is deleted, on the SMS path too (finding 12): that delete goes in T899's sender-wide purge in `app/intake/src/age_purge.rs`, owned here after T899. TD-INT-43 (`app/server/tests/web_chat_after_code.rs:339` to `:360`) counts no session row with her contact, so it passes unchanged. Harness, because one test a build task may not touch says the opposite: TD-CON-36's `td_con_36_an_under_13_age_deletes_the_request_data_and_the_session` (`app/server/tests/web_chat_stops.rs:516`, owned after T801) asserts the session row is gone (`:559`); by D-6047 under BUILD_BRIEF rule 6 that one assertion becomes the row kept with `contact_id IS NULL` and the age-stopped flag set (no words, no age); no other assertion in that file changes. Tests (TD-INT-64) in the new `app/server/tests/web_age_bar.rs`, through the assembled router, fake data and 555 numbers only: an unverified \"I'm 11\" bars the code request, the code check and the request on that session, and a fresh session works; \"I'm in 8th grade\" before the code bars it too; a post-code under-13 stop keeps the marker row with no contact and deletes her other sessions; an SMS-path under-13 stop deletes her web sessions; emergency first on the post-code web paths (gas words with an age under 13 show the INT-004 words first, then INT-038's). Privacy and compliance: Opus worker and review. Update `app/intake/CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`. D-6683 (Fable): T901 also owns, on top of T545's merged version, only the age-stop branches of `app/intake/src/web_dispatch.rs` (the two `forget_session` calls after a stop) and `app/intake/src/replies.rs` (the under-13 branch of the page name-and-address answer): the current session is detached and marked age-stopped before `age_purge::purge_sender` deletes her other sessions, in the same transaction (before T823 and T906, which also own `replies.rs`); and in `tests/integration/tests/web_dispatch_zip.rs` only the k=12 assertion of `a_forged_age_line_opens_no_request` changes (session count 0 becomes one detached, age-stopped marker; D-6047 spec consequence, as D-6588). The prewritten `web_age_bar.rs` lines are counted outside this task's 500-line budget (T901 only).",
+   "goal": "Plan change D-6047 (CR-AGE-STOP findings 1 and 12, verified by Opus on `main` 75d7a85a; INT-038, PRIV-007, PRIV-008, CON-025; D-4292, D-4726). After T801, T866, T858, T898 and T899; findings 3 and 14 stay T801's. (1) Before the code, `screen` (`app/intake/src/web_chat.rs:576`) shows INT-038's reply for a stated age (`:585`) but keeps nothing, so `send_code` (`:622`) and `check_code` (`:680`) can still verify a number and open a request. Any under-18 age or school form (T898's `age_stop`) on a web session, verified or not, marks that session row age-stopped: one new boolean column, no words and no age, in `migrations/0222_intake_web_chat_age_stop.sql`. A stopped session cannot request or check a code or open a request, enforced in `send_code`, `check_code` and the turn functions on the server, never by the page alone, and every later message gets the INT-038 line. The mark lasts the session's normal expiry; a new session starts clean. (2) On an under-13 stop the current session row is kept, detached from the contact, as the marker (today `forget_session`, `:495`, deletes it, `:450` and `:478`), and every other session attached to that contact is deleted, on the SMS path too (finding 12): that delete goes in T899's sender-wide purge in `app/intake/src/age_purge.rs`, owned here after T899. TD-INT-43 (`app/server/tests/web_chat_after_code.rs:339` to `:360`) counts no session row with her contact, so it passes unchanged. Harness, because one test a build task may not touch says the opposite: TD-CON-36's `td_con_36_an_under_13_age_deletes_the_request_data_and_the_session` (`app/server/tests/web_chat_stops.rs:516`, owned after T801) asserts the session row is gone (`:559`); by D-6047 under BUILD_BRIEF rule 6 that one assertion becomes the row kept with `contact_id IS NULL` and the age-stopped flag set (no words, no age); no other assertion in that file changes. Tests (TD-INT-64) in the new `app/server/tests/web_age_bar.rs`, through the assembled router, fake data and 555 numbers only: an unverified \"I'm 11\" bars the code request, the code check and the request on that session, and a fresh session works; \"I'm in 8th grade\" before the code bars it too; a post-code under-13 stop keeps the marker row with no contact and deletes her other sessions; an SMS-path under-13 stop deletes her web sessions; emergency first on the post-code web paths (gas words with an age under 13 show the INT-004 words first, then INT-038's). Privacy and compliance: Opus worker and review. Update `app/intake/CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`. D-6683 (Fable): T901 also owns, on top of T545's merged version, only the age-stop branches of `app/intake/src/web_dispatch.rs` (the two `forget_session` calls after a stop) and `app/intake/src/replies.rs` (the under-13 branch of the page name-and-address answer): the current session is detached and marked age-stopped before `age_purge::purge_sender` deletes her other sessions, in the same transaction (before T823 and T906, which also own `replies.rs`); and in `tests/integration/tests/web_dispatch_zip.rs` only the k=12 assertion of `a_forged_age_line_opens_no_request` changes (session count 0 becomes one detached, age-stopped marker; D-6047 spec consequence, as D-6588). The prewritten `web_age_bar.rs` lines are counted outside this task's 500-line budget (T901 only). D-6731 (attempt 1 stopped on budget after its fix round): continue from `claude/wip/T901-a1` (bdce4715a6), which holds the reviewed work plus the fix commit for reviewer 1's three findings (INT-004 911 text first after a stop, STOP on a verified 13-17 session opts out, Spanish kept after a stop) with their three `web_age_bar` tests (D-6716); do not redo or cherry-pick them. Left to do: `cargo fmt --check`, clippy, the owned suites (`web_age_bar`, `web_chat_stops`, `web_chat_order_steps`, `web_card_address_list`, `web_dispatch_zip`), `prehandin.sh` and `prehandin.sh --ally`, then hand in for a fresh review of the fix head. If the WIP was dropped, stop with `PLAN GAP: WIP dropped`.",
    "type": "harness",
    "phase": 1,
    "stage": "5",
@@ -62448,13 +62468,14 @@
     "D-6575",
     "D-6581",
     "D-6588",
-    "D-6683"
+    "D-6683",
+    "D-6731"
    ],
    "cites": [],
    "budget": {
     "files": 10,
     "lines": 500,
-    "context_pct": 46
+    "context_pct": 50
    },
    "checks": [
     "Ci",
