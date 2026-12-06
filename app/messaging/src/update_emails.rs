@@ -36,7 +36,7 @@ use crate::email::{
     set_update_channel, update_channel,
 };
 use crate::models::{EmailError, OutboxError};
-use crate::service::NewText;
+use crate::service::{NewText, Relation};
 use crate::templates::{Audience, Language};
 
 /// TXT-018, D-5533: the proactive quote updates that go by email when she chose it.
@@ -162,6 +162,70 @@ pub async fn queue_update_email(
 ) -> Result<Option<(Uuid, bool)>, OutboxError> {
     let queued = emailed(db, secret, text).await?;
     Ok(queued.map(|(_, id, created)| (id, created)))
+}
+
+/// TXT-032, TXT-034: the web-only cards-out email's registry key, not a routed text.
+pub const CARDS_OUT_WEB_EMAIL: &str = "cards_out_web_email";
+
+/// TXT-018, TXT-032: whether the cards-out email can be queued now, without opening the address.
+///
+/// # Errors
+/// [`OutboxError::Database`] when a preference or address-state read fails.
+pub async fn cards_out_email_ready(
+    db: &mut PgConnection,
+    contact: Uuid,
+) -> Result<bool, OutboxError> {
+    Ok(cards_out_status(db, contact).await?.is_some())
+}
+
+/// TXT-018, TXT-032: the current unbounced update address, only with an email preference and footer.
+async fn cards_out_status(
+    db: &mut PgConnection,
+    contact: Uuid,
+) -> Result<Option<UpdateStatus>, OutboxError> {
+    if FOOTER.get().is_none()
+        || !matches!(
+            update_channel(db, contact).await.map_err(db_err)?,
+            UpdateChannel::Email | UpdateChannel::Both
+        )
+    {
+        return Ok(None);
+    }
+    Ok(update_status(db, contact)
+        .await
+        .map_err(|_| OutboxError::Database)?
+        .filter(|status| !status.bounced))
+}
+
+/// TXT-018, TXT-032, TXT-034, SEC-028: queue one web-only cards-out email in the caller's
+/// transaction. The caller verifies the request origin and passes its actual quote-page link.
+/// The update address is read only at send time, never the pick-shared address. Dedupes by job
+/// and address row; returns the queued row ID and whether it was created, or None if ineligible.
+///
+/// # Errors
+/// [`OutboxError::Database`] on a failed eligibility read or queue write.
+pub async fn queue_cards_out_email(
+    db: &mut PgConnection,
+    secret: &SecretString,
+    (contact, job): (Uuid, Uuid),
+    (body, link): (&str, &str),
+) -> Result<Option<(Uuid, bool)>, OutboxError> {
+    let Some(postal) = FOOTER.get() else {
+        return Ok(None);
+    };
+    let Some(status) = cards_out_status(db, contact).await? else {
+        return Ok(None);
+    };
+    let text = NewText {
+        template_id: CARDS_OUT_WEB_EMAIL,
+        subject: &[job],
+        recipient: contact,
+        relation: Relation::OpenRequest,
+        body,
+    };
+    queue_update(db, (secret, postal), (&text, link), &status)
+        .await
+        .map(Some)
 }
 
 /// TXT-018: queues `text`'s update email when every rule of [`route`] but the homeowner check

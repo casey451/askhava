@@ -249,11 +249,24 @@ async fn racing_first_texts_give_one_consent_text_and_one_record(pool: sqlx::PgP
 async fn a_chat_turn_writes_no_consent_record(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (id, _) = web_request(&mut db, 3).await;
-    let ChatAnswer::Texted(turn) = chat(&mut db, 3, 0x4001, "it drips under the cabinet").await
+    let before: i64 = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "count!" FROM messaging.outbox WHERE recipient_kind = 'homeowner'"#
+    )
+    .fetch_one(&mut *db)
+    .await
+    .expect("outbox");
+    let ChatAnswer::Page(turn) = chat(&mut db, 3, 0x4001, "it drips under the cabinet").await
     else {
-        panic!("not the text path");
+        panic!("not the page path");
     };
-    assert!(!templates(&turn).contains(&consent()));
+    assert!(!turn.iter().any(|reply| reply.template == consent()));
+    let after: i64 = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "count!" FROM messaging.outbox WHERE recipient_kind = 'homeowner'"#
+    )
+    .fetch_one(&mut *db)
+    .await
+    .expect("outbox");
+    assert_eq!(after, before);
     assert_eq!(
         channels(&mut db, id).await,
         vec![("web_chat".to_owned(), None)]

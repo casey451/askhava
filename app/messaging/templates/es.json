@@ -102,6 +102,12 @@
     "segments": 3,
     "text": "{brand_short}: La solicitud {job} se envió a {count} negocios de {trade}. No todos responden. Le avisaremos por correo electrónico cuando llegue la primera cotización."
   },
+  "cards_out_web_email": {
+    "audience": "homeowner",
+    "draft": true,
+    "segments": 3,
+    "text": "{brand_short}: La solicitud {job} se envió a {count} negocios de {trade}. No todos responden. Le avisaremos por correo electrónico cuando llegue la primera cotización."
+  },
   "first_quote": {
     "audience": "homeowner",
     "draft": true,
