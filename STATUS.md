@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-06T03:38:40Z by runner 77d936790f55 (actions).
+Updated 2026-12-06T03:39:33Z by runner 17ff5763ea54 (actions).
 
 **Building: T801 in progress since 02:31Z; 798 of 934 done; week 18% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-06T03:38:40Z by runner 77d936790f55 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T801 claimed 02:31Z, lease until 06:26Z
 - **Week:** 18% used, 158.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:38Z, 0 min before this update
-- **Keeper:** last ran 03:31Z, next wake 06:28Z
+- **Last run:** 03:39Z, 0 min before this update
+- **Keeper:** last ran 03:39Z, next wake 03:59Z
 
 ## Needs attention
 - BLOCKED T994: plan gap reported: PLAN GAP: outside ownership: tests/integration/tests/voice_calls.rs
