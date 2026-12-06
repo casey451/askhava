@@ -24,10 +24,10 @@ use askhava_licensing::api::{ROC_HEADER, check_license, import_roc_list};
 use askhava_ops::api::Actor;
 
 use askhava_core::api::{Environment, MIGRATOR, ManualClock, Settings};
-use askhava_intake::api::name_address_open;
 use askhava_intake::api::rules::{
-    NAME_ADDRESS_TEMPLATE, Settings as IntakeSettings, UNDER_18_TEMPLATE,
+    Inbound, NAME_ADDRESS_TEMPLATE, Settings as IntakeSettings, UNDER_18_TEMPLATE, language_code,
 };
+use askhava_intake::api::{EXISTING_TEXT_TEMPLATE, TextIn, name_address_open, receive_text};
 use askhava_messaging::api::{Language, render};
 use askhava_privacy::api::{CONTACT_FIELDS_SET, Vault, find_by_phone};
 use askhava_server::chat_codes::chat_keys;
@@ -303,6 +303,17 @@ async fn ask(pool: &PgPool, chat: &Chat) {
     );
 }
 
+/// TD-INT-43: the name-and-address question is closed for her contact, so it is not asked again.
+async fn not_open(pool: &PgPool, chat: &Chat) {
+    let mut db = pool.acquire().await.expect("db");
+    assert!(
+        !name_address_open(&mut db, chat.contact)
+            .await
+            .expect("read"),
+        "the question is closed after her answer"
+    );
+}
+
 /// D-6651 (setup only, through the modules' APIs, no SQL): one active, welcomed R-37 business
 /// serving Lake Havasu City and ticking leak repair, so her ZIP 86403 is covered on the page.
 async fn covered(pool: &PgPool) {
@@ -403,6 +414,10 @@ async fn td_int_43_the_chat_answer_lands_on_her_vault_contact(pool: PgPool) {
         "2",
         "name and address set"
     );
+    let question = render(NAME_ADDRESS_TEMPLATE, Language::En, false, &[]).expect("question");
+    let question = question.body.split('\'').next().expect("question line");
+    assert!(!page.contains(question), "the question is not asked again");
+    not_open(&pool, &chat).await;
     let mut db = pool.acquire().await.expect("db");
     let found = find_by_phone(&mut db, &vault(), &chat.number).await;
     assert_eq!(
@@ -440,6 +455,8 @@ async fn td_int_43_the_chat_answer_lands_on_her_vault_contact(pool: PgPool) {
         "2",
         "a later message is no answer"
     );
+    assert!(!page.contains(question), "nor after a later message");
+    not_open(&pool, &chat).await;
     let asked = format!(
         "SELECT count(*)::text AS v FROM messaging.outbox WHERE '{}' = ANY(subject_ids) \
          AND template_id = '{NAME_ADDRESS_TEMPLATE}'",
@@ -448,7 +465,7 @@ async fn td_int_43_the_chat_answer_lands_on_her_vault_contact(pool: PgPool) {
     assert_eq!(
         value(&pool, asked).await,
         "0",
-        "no name/address text queued"
+        "asked on the page only, never by text"
     );
     let later = kept(&pool, chat.request).await;
     assert!(
@@ -588,9 +605,10 @@ async fn t801_spanish_off_notice_on_code_post_once(pool: PgPool) {
         "no new TXT-041 on a code retry"
     );
     let next = chat.say("la cocina").await;
-    assert!(
-        next.matches(line).count() <= 1,
-        "not appended a second time"
+    assert_eq!(
+        next.matches(line).count(),
+        0,
+        "once per request: not shown again after the next turn"
     );
     let rows: i64 = value(
         &pool,
@@ -630,6 +648,91 @@ async fn t801_spanish_on_code_post(pool: PgPool) {
         .await,
         "0"
     );
+}
+
+/// Her text from the chat's number, received as a carrier text for the chat's open request.
+async fn texted(pool: &PgPool, chat: &Chat, (words, spanish): (&str, bool)) {
+    let mut db = pool.acquire().await.expect("db");
+    let text = TextIn {
+        inbox_id: Uuid::new_v4(),
+        contact: chat.contact,
+        inbound: Inbound {
+            words,
+            opt_out: false,
+            help: false,
+            emergency: false,
+            ai_spanish: None,
+        },
+        received_at: Timestamp::now(),
+    };
+    let settings = IntakeSettings {
+        spanish_conversations_on: spanish,
+        ..IntakeSettings::default()
+    };
+    receive_text(&mut db, &SecretString::from(ID_SECRET), &text, settings)
+        .await
+        .expect("her text to the request");
+    drop(db);
+}
+
+/// D-5997 ruling 5: her text to the chat's request makes the next turn's page the existing-text
+/// screen; its line is `language`'s and the other language's is absent; nothing more is queued.
+async fn existing_text_screen(pool: &PgPool, (words, spanish): (&str, bool), language: Language) {
+    let (mut chat, _) = t801_browser(pool, words, spanish).await;
+    let sql = format!(
+        "SELECT contact_id::text AS v FROM intake.web_chat_session \
+         WHERE key_digest = sha256(convert_to('{}', 'UTF8'))",
+        chat.key
+    );
+    chat.contact = Uuid::parse_str(&value(pool, sql).await).expect("verified");
+    texted(pool, &chat, (words, spanish)).await;
+    let outbox = "SELECT count(*)::text AS v FROM messaging.outbox";
+    let before = value(pool, outbox.to_owned()).await;
+    let page = chat.say(words).await;
+    let domain = askhava_core::api::brand().domain();
+    let line = |language| {
+        let line = render(EXISTING_TEXT_TEMPLATE, language, true, &[]).expect("line");
+        line.body.split(domain).next().expect("words").to_owned()
+    };
+    let other = if language == Language::Es {
+        Language::En
+    } else {
+        Language::Es
+    };
+    let lang = format!("id=\"chat-existing\" lang=\"{}\"", language_code(language));
+    assert!(page.contains(&lang), "the line in its language: {page}");
+    assert_eq!(
+        page.matches(&line(language)).count(),
+        1,
+        "shown once: {page}"
+    );
+    assert!(!page.contains(&line(other)), "not the other language");
+    assert!(page.contains(&format!("href=\"/help\">{domain}/help")));
+    assert_eq!(
+        value(pool, outbox.to_owned()).await,
+        before,
+        "a page line only"
+    );
+}
+
+/// TD-CON-36, D-5997 ruling 5: an English chat gets the English line.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn t801_existing_text_request_english(pool: PgPool) {
+    existing_text_screen(&pool, (FIRST, false), Language::En).await;
+}
+
+/// TD-CON-36, D-5997 ruling 5: a Spanish chat with Spanish on gets the Spanish draft line.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn t801_existing_text_request_spanish(pool: PgPool) {
+    let words = "tengo una fuga debajo del fregadero de la cocina";
+    existing_text_screen(&pool, (words, true), Language::Es).await;
+}
+
+/// TD-CON-36, D-5997 ruling 5: a Spanish chat with Spanish off gets the English line.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn t801_existing_text_request_spanish_off(pool: PgPool) {
+    let words = "tengo una fuga debajo del fregadero de la cocina";
+    existing_text_screen(&pool, (words, false), Language::En).await;
 }
 
 /// Read only the job description, not the answer log, for the EDIT privacy check.

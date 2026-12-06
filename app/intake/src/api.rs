@@ -187,7 +187,8 @@ pub use crate::web_chat::{
     send_code, start_chat, web_chat_consent_text, web_chat_order,
 };
 pub use crate::web_chat::{
-    ChatRaw, chat_contact, chat_opt_out, chat_raw_message, chat_web_open, lock_chat_page,
+    ChatRaw, EXISTING_TEXT_TEMPLATE, chat_contact, chat_existing_text, chat_opt_out,
+    chat_raw_message, chat_web_open, lock_chat_page,
 };
 pub use crate::web_dispatch::{
     PagePhoto, PagePhotoAction, PagePhotoPost, PageUpload, WEB_DESCRIBE_AGAIN_TEMPLATE, WebTurn,

@@ -24,11 +24,13 @@ use std::sync::Arc;
 
 use askama::Template;
 use askhava_core::api::Environment;
-use askhava_intake::api::rules::{SAFETY_TEMPLATE, Settings as IntakeSettings, language_from_code};
+use askhava_intake::api::rules::{
+    SAFETY_TEMPLATE, Settings as IntakeSettings, language_code, language_from_code,
+};
 use askhava_intake::api::{
     ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, IntakeError, PagePhoto, PagePhotoAction,
-    PagePhotoPost, PageReply, WebTurn, chat_contact, chat_message, chat_opt_out, chat_web_open,
-    start_chat, web_chat_consent_text, web_chat_screen,
+    PagePhotoPost, PageReply, WebTurn, chat_contact, chat_existing_text, chat_message,
+    chat_opt_out, chat_web_open, start_chat, web_chat_consent_text, web_chat_screen,
 };
 use axum::extract::{Query, Request, State};
 use axum::http::StatusCode;
@@ -290,6 +292,9 @@ struct RequestPage {
     banner_shown: bool,
     ai_on: bool,
     live_number: String,
+    /// D-5997 ruling 5: the `web_existing_text_request` line and its language code, set only on
+    /// the existing-text-request screen (live state, no live number).
+    existing: (&'static str, String),
     verified: bool,
     consent_es: String,
     consent_en: String,
@@ -1114,10 +1119,16 @@ impl<C: ChatKeys> Chat<C> {
             return Err(IntakeError::Template);
         };
         let (notice, error) = notice.unwrap_or(("", false));
+        let existing = if ask == Ask::Live && live_number.is_empty() {
+            self.existing_text(&turn).await?
+        } else {
+            ("en", String::new())
+        };
         Ok(RequestPage {
             banner_shown: banner_shown(&self.pool).await,
             ai_on: ai_on(&self.pool, self.env).await,
             live_number,
+            existing,
             verified,
             consent_es,
             consent_en,
@@ -1128,6 +1139,22 @@ impl<C: ChatKeys> Chat<C> {
             message: fresh_id().to_string(),
             words,
         })
+    }
+}
+
+impl<C: ChatKeys> Chat<C> {
+    /// CON-025, D-5997 ruling 5: the existing-text-request line in the chat's language, read
+    /// after the turn's own transaction has ended.
+    async fn existing_text(&self, turn: &Turn) -> Result<(&'static str, String), IntakeError> {
+        let mut db = self
+            .pool
+            .acquire()
+            .await
+            .map_err(|_| IntakeError::Database)?;
+        let (language, line) = chat_existing_text(&mut db, &turn.key(), self.intake)
+            .await
+            .map_err(|_| IntakeError::Template)?;
+        Ok((language_code(language), line))
     }
 }
 
@@ -1349,6 +1376,7 @@ mod tests {
             banner_shown: false,
             ai_on: false,
             live_number: String::new(),
+            existing: ("en", String::new()),
             verified: false,
             consent_es: "es".to_owned(),
             consent_en: "en".to_owned(),

@@ -1018,7 +1018,7 @@ async fn open_verified(
                 return Err(IntakeError::UnknownRequest.into());
             }
             if has_sms(tx, id).await? {
-                return Ok((existing_text_request(language), false));
+                return Ok((existing_text_request(language)?, false));
             }
             (id, false)
         }
@@ -1040,17 +1040,48 @@ async fn open_verified(
     Ok((Checked::Verified(id, Vec::new()), fresh))
 }
 
-/// D-5997: fixed page-only notice; the domain is brand data.
-fn existing_text_request(language: Language) -> Checked {
-    let domain = askhava_core::api::brand().domain();
-    let body = if language == Language::Es {
-        format!(
-            "Ya tiene una solicitud abierta por mensaje de texto. Si necesita ayuda, visite {domain}/help."
-        )
-    } else {
-        format!("You already have a request open by text. For help, go to {domain}/help.")
+/// D-5997 ruling 5: the page-only line for a request already open by text, never queued.
+pub const EXISTING_TEXT_TEMPLATE: &str = "web_existing_text_request";
+
+/// D-5997 ruling 5: the code step's [`EXISTING_TEXT_TEMPLATE`] line, in `language` already chosen
+/// by [`consent_language`].
+fn existing_text_request(language: Language) -> Result<Checked, IntakeError> {
+    Ok(Checked::Stopped(
+        EXISTING_TEXT_TEMPLATE,
+        existing_text_line(language)?,
+    ))
+}
+
+/// The [`EXISTING_TEXT_TEMPLATE`] text in `language`, already chosen by [`consent_language`].
+fn existing_text_line(language: Language) -> Result<String, IntakeError> {
+    Ok(render(
+        EXISTING_TEXT_TEMPLATE,
+        language,
+        language == Language::Es,
+        &[],
+    )
+    .map_err(|_| IntakeError::Template)?
+    .body)
+}
+
+/// CON-025, D-5997 ruling 5: the page's [`EXISTING_TEXT_TEMPLATE`] line after a later turn meets
+/// the request's text consent, in the chat's language while Spanish conversations are on and in
+/// English while they are off (English for an unknown session); returned with its language.
+/// # Errors
+/// A failed session read or an unrenderable template.
+pub async fn chat_existing_text(
+    db: &mut PgConnection,
+    key: &SecretString,
+    settings: Settings,
+) -> Result<(Language, String), ChatError> {
+    let code = match session(db, key).await {
+        Ok(s) => s.language,
+        Err(ChatError::UnknownSession) => None,
+        Err(error) => return Err(error),
     };
-    Checked::Stopped("web_existing_text_request", body)
+    let wanted = language_from_code(code.as_deref().unwrap_or("en"));
+    let language = consent_language(wanted, settings.spanish_conversations_on);
+    Ok((language, existing_text_line(language)?))
 }
 
 /// INT-047: preserve the original request source on later web-session attachments.
