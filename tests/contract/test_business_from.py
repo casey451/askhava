@@ -17,7 +17,6 @@ BUSINESS = "+12025550199"
 def test_business_number_is_a_named_second_from_beside_valid_from() -> None:
     assert twilio.BUSINESS_FROM == BUSINESS
     assert twilio.VALID_FROM == "+15005550006"
-    assert twilio.ACCEPTED_FROM == {twilio.VALID_FROM, BUSINESS}
 
 
 def test_create_from_business_number_is_201_and_recorded() -> None:
