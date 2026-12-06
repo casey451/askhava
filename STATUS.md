@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-06T02:59:01Z by runner bd63e772fb74 (actions).
+Updated 2026-12-06T03:05:18Z by runner 17ff5763ea54 (manual).
 
 **Building: T801 in progress since 02:31Z; 798 of 933 done; week 17% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-06T02:59:01Z by runner bd63e772fb74 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T801 claimed 02:31Z, lease until 05:50Z
 - **Week:** 17% used, 158.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:58Z, 0 min before this update
+- **Last run:** 02:59Z, 5 min before this update
 - **Keeper:** last ran 02:59Z, next wake 03:19Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-06T02:59:01Z by runner bd63e772fb74 (actions).
 Smoke red on 60edf62f41: td_call_06_no_route_lets_a_business_text_a_homeowner (voice_calls.rs:251) panics with `{job_type} in en`. Its fixed `slots` allow-list (voice_calls.rs:231-242) lacks {fee}, {job_type}, {town}, which appear only in T994's new pick_notice_email and pick_notice_email_free templates (en.json, es.json). T994 does not own voice_calls.rs. Smallest plan change: let T994 add "{fee}", "{job_type}", "{town}" to that list in sorted order, nothing else; log in docs/decisions.md. Reviewer confirmed (GAP-CONFIRMED). ; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T994 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T994 (since 2026-12-06T02:55:57Z, no attempt used; a plan change fixes it): outside ownership: tests/integration/tests/voice_calls.rs
-- Strict plan check red: 19 problem(s) on tasks still to run (+404 on DONE tasks); first: T222: stored context_pct 9% but it measures 13%; regenerate
+- Strict plan check red: 20 problem(s) on tasks still to run (+406 on DONE tasks); first: T222: stored context_pct 9% but it measures 13%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -45,31 +45,31 @@ Smoke red on 60edf62f41: td_call_06_no_route_lets_a_business_text_a_homeowner (v
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 449 of 736 (61.0%) · partial 279 · unstarted 8
+**Requirements verified:** 399 of 736 (54.2%) · partial 329 · unstarted 8
 **Tasks merged (throughput only):** 798 of 933
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 29 | 6 | 0 | 35 |
-| ai | 10 | 16 | 3 | 29 |
-| businesses | 37 | 20 | 1 | 58 |
-| calls | 18 | 7 | 0 | 25 |
-| consent | 21 | 14 | 0 | 35 |
-| fees | 21 | 31 | 0 | 52 |
-| intake | 16 | 28 | 0 | 44 |
-| job-cards | 17 | 7 | 0 | 24 |
-| licensing | 25 | 23 | 0 | 48 |
-| lifecycle | 27 | 1 | 0 | 28 |
-| messaging | 27 | 18 | 0 | 45 |
-| ops-recovery | 30 | 23 | 1 | 54 |
-| privacy | 9 | 22 | 0 | 31 |
-| quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 30 | 26 | 0 | 56 |
+| accessibility | 27 | 8 | 0 | 35 |
+| ai | 9 | 17 | 3 | 29 |
+| businesses | 33 | 24 | 1 | 58 |
+| calls | 12 | 13 | 0 | 25 |
+| consent | 20 | 15 | 0 | 35 |
+| fees | 18 | 34 | 0 | 52 |
+| intake | 10 | 34 | 0 | 44 |
+| job-cards | 16 | 8 | 0 | 24 |
+| licensing | 24 | 24 | 0 | 48 |
+| lifecycle | 24 | 4 | 0 | 28 |
+| messaging | 25 | 20 | 0 | 45 |
+| ops-recovery | 28 | 25 | 1 | 54 |
+| privacy | 6 | 25 | 0 | 31 |
+| quiet-hours | 4 | 5 | 0 | 9 |
+| quotes-pick | 24 | 32 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 24 | 28 | 3 | 55 |
+| security | 18 | 34 | 3 | 55 |
 | terms | 34 | 1 | 0 | 35 |
-| website | 29 | 1 | 0 | 30 |
-| wording | 30 | 2 | 0 | 32 |
+| website | 28 | 2 | 0 | 30 |
+| wording | 29 | 3 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
