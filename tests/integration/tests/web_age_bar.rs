@@ -12,10 +12,10 @@ use askhava_intake::api::rules::{
     Inbound, SAFETY_TEMPLATE, Settings as IntakeSettings, UNDER_18_TEMPLATE,
 };
 use askhava_intake::api::{
-    ChatError, ChatSettings, Checked, CodeStep, RawReply, TextIn, check_code, receive_raw_reply,
-    send_code, start_chat,
+    ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, RawReply, TextIn, chat_message,
+    check_code, receive_raw_reply, send_code, start_chat,
 };
-use askhava_messaging::api::{Language, render};
+use askhava_messaging::api::{CONFIRMATION_TEMPLATE, Language, render};
 use askhava_privacy::api::Vault;
 #[path = r"../../../app/server/src/lib.rs"]
 #[allow(
@@ -507,6 +507,90 @@ async fn td_int_64_emergency_first_after_code(pool: PgPool) {
     assert_eq!(marker(&pool, &a).await, (true, true));
     assert_eq!(attached(&pool, id).await, 0);
     still_stopped(&a).await;
+}
+
+/// TD-INT-64, INT-004, D-385, D-6716: gas words after a pre-code stop show INT-004's words
+/// first, then the age line; a message without them shows the age line alone.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_64_emergency_first_after_stop(pool: PgPool) {
+    let app = router(&pool, false);
+    let chat = open(&app, 1).await;
+    chat.say("I'm 11").await;
+    let shown = ours(&chat.say("I smell gas in the kitchen").await);
+    assert_eq!(
+        shown,
+        vec![
+            body(SAFETY_TEMPLATE, Language::En, false),
+            body(UNDER_18_TEMPLATE, Language::En, false)
+        ]
+    );
+    assert_eq!(marker(&pool, &chat).await, (true, true));
+    still_stopped(&chat).await;
+}
+
+/// TD-INT-64, PRIV-008, D-6716: the detached marker keeps the first message's language code, so
+/// later messages get the Spanish age line.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_64_spanish_kept_after_stop(pool: PgPool) {
+    let app = router(&pool, true);
+    let chat = open(&app, 1).await;
+    let spanish = body(UNDER_18_TEMPLATE, Language::Es, true);
+    assert_eq!(
+        ours(&chat.say("tengo 11 años").await),
+        vec![spanish.clone()]
+    );
+    assert_eq!(ours(&chat.say("the sink drips").await), vec![spanish]);
+    assert_eq!(marker(&pool, &chat).await, (true, true));
+}
+
+/// Counts suppression listings on `channel` for the session's contact.
+async fn listed(pool: &PgPool, chat: &Chat, channel: &str) -> i64 {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM intake.web_chat_session w \
+         JOIN privacy.contact_index i ON i.contact_id = w.contact_id \
+         JOIN messaging.suppression s ON s.index_version = i.key_version AND s.digest = i.digest \
+         JOIN messaging.optout_event e ON e.id = s.event_id \
+         WHERE w.key_digest = sha256(convert_to($1, 'UTF8')) AND e.channel = $2",
+    )
+    .bind(&chat.key)
+    .bind(channel)
+    .fetch_one(pool)
+    .await
+    .expect("listings")
+}
+
+/// TD-CON-36, TD-INT-64, CON-008, CON-010, D-6716: a verified 13 to 17 stop keeps her contact,
+/// and "STOP" afterwards still lists her number with CON-009's words, never the age line, both
+/// through `chat_message` (the age bar comes after the opt-out) and through the router.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_64_stop_after_teen_stop_opts_out(pool: PgPool) {
+    let app = router(&pool, false);
+    let chat = open(&app, 1).await;
+    chat.say(FIRST).await;
+    chat.verify(&pool, "+19285550196", settings(false)).await;
+    chat.say("I'm 15").await;
+    assert_eq!(listed(&pool, &chat, "web_chat").await, 0);
+    let queued = outbox_count(&pool).await;
+    let confirm = body(CONFIRMATION_TEMPLATE, Language::En, false);
+    let mut db = pool.acquire().await.expect("db");
+    let msg = ChatIn {
+        message_id: Uuid::new_v4(),
+        words: "STOP",
+        received_at: Timestamp::now(),
+    };
+    let key = SecretString::from(chat.key.clone());
+    let direct = chat_message(&mut db, &secret(), &key, &msg, settings(false)).await;
+    assert_eq!(
+        direct,
+        Ok(ChatAnswer::Shown(CONFIRMATION_TEMPLATE, confirm.clone()))
+    );
+    assert_eq!(listed(&pool, &chat, "web_chat").await, 1);
+    drop(db);
+    assert_eq!(ours(&chat.say("STOP").await), vec![confirm]);
+    assert!(listed(&pool, &chat, "web_chat").await >= 1);
+    assert_eq!(outbox_count(&pool).await, queued);
+    assert_eq!(marker(&pool, &chat).await, (true, false));
+    still_stopped(&chat).await;
 }
 
 /// K10: a stopped session never reaches Verify again or opens another request.

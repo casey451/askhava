@@ -147,7 +147,8 @@ pub enum ChatAnswer {
     AskNumber,
     /// CON-025, D-5848: after the code, the page dispatch's replies for the page, never a
     /// homeowner outbox row; the site shows each reply's body in the chat with no notice
-    /// (D-6673).
+    /// (D-6673). Also an age-stopped session's INT-004 words then INT-038's line (D-6716; a
+    /// detached marker's replies carry the nil request ID).
     Page(Vec<PageReply>),
 }
 
@@ -325,7 +326,9 @@ pub async fn chat_raw_message(
     chat_turn(db, (secret, key), (msg, Some(raw)), settings).await
 }
 
-/// The one body of [`chat_message`] and [`chat_raw_message`].
+/// The one body of [`chat_message`] and [`chat_raw_message`]. CON-008, CON-010, INT-038, D-6716:
+/// a session still holding a contact and request (a 13 to 17 stop keeps them) opts out first, so
+/// the age bar never blocks an opt-out; then an age-stopped session gets [`stopped_answer`].
 async fn chat_turn(
     db: &mut PgConnection,
     (secret, key): (&SecretString, &SecretString),
@@ -333,8 +336,13 @@ async fn chat_turn(
     settings: Settings,
 ) -> Result<ChatAnswer, ChatError> {
     let s = session(db, key).await?;
+    if let (Some(contact), Some(_)) = (s.contact, s.conversation)
+        && let Some(how) = detect_opt_out(msg.words)
+    {
+        return opt_out(db, (contact, &s), how, msg.received_at).await;
+    }
     if s.age_stopped {
-        return stopped_answer(&s, settings).map_err(ChatError::from);
+        return stopped_answer(&s, msg.words, settings).map_err(ChatError::from);
     }
     let (Some(contact), Some(request)) = (s.contact, s.conversation) else {
         return pre_code_turn(db, key, msg, settings).await;
@@ -357,14 +365,11 @@ async fn verified_turn(
     settings: Settings,
     (s, contact, request): (Session, Uuid, Uuid),
 ) -> Result<ChatAnswer, ChatError> {
-    if let Some(how) = detect_opt_out(msg.words) {
-        return opt_out(db, (contact, &s), how, msg.received_at).await;
-    }
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
     if !still_open(&mut tx, contact, request).await? {
         let current = lock_session(&mut tx, key).await?;
         if current.age_stopped {
-            return stopped_answer(&current, settings).map_err(ChatError::from);
+            return stopped_answer(&current, msg.words, settings).map_err(ChatError::from);
         }
         if (current.contact, current.conversation) != (s.contact, s.conversation) {
             return Err(ChatError::UnknownSession);
@@ -375,7 +380,7 @@ async fn verified_turn(
     }
     let current = lock_session(&mut tx, key).await?;
     if current.age_stopped {
-        return stopped_answer(&current, settings).map_err(ChatError::from);
+        return stopped_answer(&current, msg.words, settings).map_err(ChatError::from);
     }
     if (current.contact, current.conversation) != (s.contact, s.conversation) {
         return Err(ChatError::UnknownSession);
@@ -421,18 +426,31 @@ async fn dispatch_verified(
     })
 }
 
-/// INT-038: render the age line without retaining the age or message.
-fn stopped_answer(s: &Session, settings: Settings) -> Result<ChatAnswer, IntakeError> {
+/// INT-038, INT-002, INT-004, D-385, D-6716: a stopped session's answer in its kept language,
+/// retaining neither the age nor the message: the age line, after INT-004's safety words when
+/// `words` hit the 911 list (emergency first, as [`screen`]).
+fn stopped_answer(s: &Session, words: &str, settings: Settings) -> Result<ChatAnswer, IntakeError> {
     let language = s
         .language
         .as_deref()
         .map(language_from_code)
         .unwrap_or(Language::En);
-    shown(
-        UNDER_18_TEMPLATE,
-        language,
-        settings.spanish_conversations_on,
-    )
+    let spanish_on = settings.spanish_conversations_on;
+    let age = rendered(UNDER_18_TEMPLATE, language, spanish_on)?;
+    if !matches!(check(words, false), Check::Match(_)) {
+        return Ok(ChatAnswer::Shown(UNDER_18_TEMPLATE, age));
+    }
+    let safety = rendered(SAFETY_TEMPLATE, language, spanish_on)?;
+    let conversation = s.conversation.unwrap_or_default();
+    let reply = |template, body| PageReply {
+        conversation,
+        template,
+        body,
+    };
+    Ok(ChatAnswer::Page(vec![
+        reply(SAFETY_TEMPLATE, safety),
+        reply(UNDER_18_TEMPLATE, age),
+    ]))
 }
 
 /// Lock the session and read its current state, never the pre-Verify snapshot.
@@ -458,7 +476,7 @@ async fn pre_code_turn(
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
     let s = lock_session(&mut tx, key).await?;
     if s.age_stopped {
-        return stopped_answer(&s, settings).map_err(ChatError::from);
+        return stopped_answer(&s, msg.words, settings).map_err(ChatError::from);
     }
     if s.conversation.is_some() {
         return Err(ChatError::UnknownSession);
@@ -617,12 +635,13 @@ pub async fn lock_chat_page(
     Ok(Some((s.id, request, contact)))
 }
 
-/// INT-038, PRIV-007, D-6047: keep only a detached marker, before sender-wide purge.
+/// INT-038, PRIV-007, PRIV-008, D-6047, D-6716: keep only a detached marker (the flag and the
+/// first message's language code, neither words nor age), before sender-wide purge.
 pub(crate) async fn forget_session(tx: &mut PgConnection, id: Uuid) -> Result<(), IntakeError> {
     sqlx::query!(
         "UPDATE intake.web_chat_session SET age_stopped = true, contact_id = NULL, \
          conversation_id = NULL, first_message_id = NULL, code_sent_at = NULL, \
-         verified_at = NULL, wrong_tries = 0, language = NULL WHERE id = $1",
+         verified_at = NULL, wrong_tries = 0 WHERE id = $1",
         id
     )
     .execute(tx)
@@ -702,10 +721,21 @@ fn shown(
     language: Language,
     spanish_on: bool,
 ) -> Result<ChatAnswer, IntakeError> {
-    let body = render(template, language, spanish_on, &[])
-        .map_err(|_| IntakeError::Template)?
-        .body;
-    Ok(ChatAnswer::Shown(template, body))
+    Ok(ChatAnswer::Shown(
+        template,
+        rendered(template, language, spanish_on)?,
+    ))
+}
+
+/// `template`'s words in `language` (as the registry allows).
+fn rendered(
+    template: &'static str,
+    language: Language,
+    spanish_on: bool,
+) -> Result<String, IntakeError> {
+    render(template, language, spanish_on, &[])
+        .map(|r| r.body)
+        .map_err(|_| IntakeError::Template)
 }
 
 /// SEC-014, INT-047, CON-005, D-1951, D-4056: the session's request has closed, so the session
@@ -1075,7 +1105,7 @@ async fn under_age(
 }
 
 fn stopped_checked(s: &Session, settings: Settings) -> Result<Checked, IntakeError> {
-    let ChatAnswer::Shown(template, body) = stopped_answer(s, settings)? else {
+    let ChatAnswer::Shown(template, body) = stopped_answer(s, "", settings)? else {
         return Err(IntakeError::Template);
     };
     Ok(Checked::Stopped(template, body))
