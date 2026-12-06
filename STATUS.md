@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-06T00:40:43Z by runner e5fa986ba1ad (actions).
+Updated 2026-12-06T00:40:56Z by runner bdec02ad41ff (actions).
 
 **Building: T545 in progress since 23:28Z; 796 of 933 done; week 17% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -9,14 +9,14 @@ Updated 2026-12-06T00:40:43Z by runner e5fa986ba1ad (actions).
 - **Lane:** lane 1: T545 claimed 23:28Z, lease until 03:40Z; lane 2: T876 claimed 00:32Z, lease until 03:34Z
 - **Week:** 17% used, 159.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 00:40Z, 0 min before this update
-- **Keeper:** last ran 00:22Z, next wake 00:42Z
+- **Keeper:** last ran 00:40Z, next wake 03:36Z
 
 ## Needs attention
 - BLOCKED T994: plan gap reported: PLAN GAP: outside ownership: app/intake/src/tests/intake_timeouts.rs
 Test tests::intake_timeouts::td_int_08_no_template_is_a_hold_text (intake_timeouts.rs:83) panics with renders: MissingValue { id: "pick_notice_email", name: "job_type" }: its fixed VALUES list (intake_timeouts.rs:64-75) lacks job_type, town and fee, which T994's new pick_notice_email and pick_notice_email_free templates need. The file is owned by T048, T420 and T386, not T994. A reviewer confirmed it (GAP-CONFIRMED). Smallest plan change: let T994 add ("job_type","Plumbing"), ("town","Lake Havasu City"), ("fee","75") to VALUE; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T994 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T994 (since 2026-12-06T00:37:45Z, no attempt used; a plan change fixes it): outside ownership: app/intake/src/tests/intake_timeouts.rs
-- Strict plan check red: 20 problem(s) on tasks still to run (+404 on DONE tasks); first: T222: stored context_pct 9% but it measures 13%; regenerate
+- Strict plan check red: 19 problem(s) on tasks still to run (+404 on DONE tasks); first: T222: stored context_pct 9% but it measures 13%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
