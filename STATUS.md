@@ -1,19 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-06T20:23:31Z by runner fe6176d70842 (manual).
+Updated 2026-12-06T20:24:41Z by runner 42ea33f569be (actions).
 
 **Building: T567 in progress since 19:43Z; 805 of 938 done; week 22% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 805 of 938 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T567 claimed 19:43Z, lease until 23:20Z; lane 2: T863 claimed 19:59Z, lease until 23:21Z; lane 3: T901 claimed 19:38Z, lease until 23:12Z
+- **Lane:** lane 1: T567 claimed 19:43Z, lease until 23:24Z; lane 2: T863 claimed 19:59Z, lease until 23:21Z; lane 3: T901 claimed 19:38Z, lease until 23:12Z
 - **Week:** 22% used, 147.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:22Z, 1 min before this update
+- **Last run:** 20:23Z, 0 min before this update
 - **Keeper:** last ran 19:48Z, next wake 20:08Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 14 problem(s) on tasks still to run (+408 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
+- Strict plan check red: 16 problem(s) on tasks still to run (+408 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -54,7 +54,7 @@ Updated 2026-12-06T20:23:31Z by runner fe6176d70842 (manual).
 ## Progress (requirements verified)
 
 **Requirements verified:** 455 of 736 (61.8%) · partial 273 · unstarted 8
-**Tasks merged (throughput only):** 805 of 938
+**Tasks merged (throughput only):** 805 of 937
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -97,7 +97,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T567 (lease until 2026-12-06T23:20:49Z)
+- T567 (lease until 2026-12-06T23:24:41Z)
 - lane 2: T863 (lease until 2026-12-06T23:21:57Z)
 - lane 3: T901 (lease until 2026-12-06T23:12:30Z)
 
