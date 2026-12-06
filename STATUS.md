@@ -1,23 +1,25 @@
 # Ask Hava build status
 
-Updated 2026-12-06T15:21:48Z by runner bdce4715a6c5 (actions).
+Updated 2026-12-06T15:22:29Z by runner bdce4715a6c5 (actions).
 
-**Building: T901 in progress since 14:13Z; 803 of 937 done; week 19% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T535 in progress since 14:16Z; 803 of 937 done; week 19% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 803 of 937 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T901 claimed 14:13Z, lease until 18:20Z; lane 2: T535 claimed 14:16Z, lease until 18:16Z; lane 3: T539 claimed 14:21Z, lease until 18:05Z
+- **Lane:** lane 2: T535 claimed 14:16Z, lease until 18:16Z; lane 3: T539 claimed 14:21Z, lease until 18:05Z
 - **Week:** 19% used, 153.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:21Z, 0 min before this update
+- **Last run:** 15:21Z, 1 min before this update
 - **Keeper:** last ran 13:30Z, next wake 13:50Z
 
 ## Needs attention
+- BLOCKED T901: over budget: Budget stop after fix round. Reviewer 1 findings (head dd127889a1): (1) stopped session got no INT-004 911 text before INT-038 age line (web_chat.rs:336); (2) STOP on verified 13-17 session blocked by age bar before opt-out; (3) Spanish lost after stop (forget_session cleared language). Fix commit bdce4715a6 addresses all three with tests td_int_64_emergency_first_after_stop, td_int_64_spanish_kept_after_stop, td_int_64_stop_after_teen_stop_opts_out (web_age_bar 52/52). Not run: cargo fmt --check, clippy, web_chat_stops, web_chat_order_steps, web_card_address_list, web_dispatch_zip, prehandin.; split the task or fix the plan, then run `python3 -m runner --requeue T901 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 17 problem(s) on tasks still to run (+410 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T901 | intake (harness): a web chat session that states an age unde | BLOCKED | 1 | 67 min | 15:21Z | Budget stop after fix round. Reviewer 1 findings (head dd127889a1): (1) stopped session got no INT-004 911 text before I |
 | T801 | site and server (harness): the chat page shows web dispatch' | done | 5 | 66 min | 13:27Z | Runner smoke red on f50ffb10955b (reviewer-approved head): cargo test -p askhava-quotes --lib fails tests::update_texts: |
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 3 | 43 min | 13:13Z | PLAN GAP: app/payments/src/service.rs:343-379 (may_confirm refuses with NewAuthorizationNeeded; app/portals/src/confirm_ |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 6 | 26 min | 12:53Z | PLAN GAP: outside ownership: app/portals/src/confirm_pay.rs, app/payments/src/service.rs / No served path records a busi |
@@ -93,9 +95,9 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T901 (lease until 2026-12-06T18:20:28Z)
+- nothing
 - lane 2: T535 (lease until 2026-12-06T18:16:11Z)
 - lane 3: T539 (lease until 2026-12-06T18:05:13Z)
 
 ## Last usage reading
-- {"task": "T801", "at": "2026-12-06T13:27:08Z", "output_tokens": 11289, "input_tokens": 65, "cache_read_input_tokens": 1318727, "cache_creation_input_tokens": 90643}
+- {"task": "T901", "at": "2026-12-06T15:21:15Z", "cache_read_input_tokens": 12053889, "output_tokens": 68800, "cache_creation_input_tokens": 258405, "input_tokens": 330}
