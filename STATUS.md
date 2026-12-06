@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-06T09:01:31Z by runner b19c47a3261b (actions).
+Updated 2026-12-06T09:01:51Z by runner 760e67b734a9 (actions).
 
 **Building: T994 in progress since 08:59Z; 801 of 935 done; week 18% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-06T09:01:31Z by runner b19c47a3261b (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T994 claimed 08:59Z, lease until 12:00Z
 - **Week:** 18% used, 158.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:00Z, 0 min before this update
+- **Last run:** 09:01Z, 0 min before this update
 - **Keeper:** last ran 08:29Z, next wake 08:49Z
 
 ## Needs attention
@@ -17,7 +17,7 @@ Updated 2026-12-06T09:01:31Z by runner b19c47a3261b (actions).
 (b) 89fda536cfb2 T801: regenerate T646's prompt for the moved chat.rs source line: no --worker-agent transcript holds Git's `[claude/task/T801-chat-code-not-optin <abbrev>]` line for it
 (b) 5dc45e20037f T801: chat page shows web dispatch's replies with zero texts (D-5767): no --worker-agent transcript holds Git's `[claude/task/T801-chat-code-not-optin <abbrev>]` line for it
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 17 problem(s) on tasks still to run (+406 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
+- Strict plan check red: 16 problem(s) on tasks still to run (+406 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
