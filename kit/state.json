@@ -119825,7 +119825,16 @@
     "remote_sha": "",
     "continued_sha": "befd556d0aa94be71282e160cd672d2448a87a94",
     "continued_from": "claude/wip/T801-a3"
-   }
+   },
+   "reviewed_sha": "60ddb521df667e428d32a99c8ce4c24d5664a02b",
+   "review_lease": {
+    "task": "T801",
+    "session": "actions-47634072545",
+    "expires": "2026-12-06T13:42:43Z",
+    "lane": "2"
+   },
+   "branch": "claude/task/T801-chat-code-not-optin",
+   "head_check_since": null
   },
   {
    "id": "T802",
@@ -158471,7 +158480,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T10:42:43Z",
+ "updated_at": "2026-12-06T10:56:14Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
