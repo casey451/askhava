@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-06T13:11:52Z by runner 0b38659ddb54 (actions).
+Updated 2026-12-06T13:12:05Z by runner 80541f664f8d (actions).
 
 **Building: T801 in progress since 12:20Z; 802 of 935 done; week 19% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 802 of 935 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T801 claimed 12:20Z, lease until 15:49Z; lane 2: T851 claimed 12:30Z, lease until 16:10Z
+- **Lane:** lane 1: T801 claimed 12:20Z, lease until 15:49Z; lane 2: T851 claimed 12:30Z, lease until 16:12Z
 - **Week:** 19% used, 152.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 13:11Z, 0 min before this update
 - **Keeper:** last ran 13:11Z, next wake 15:52Z
@@ -16,7 +16,7 @@ Updated 2026-12-06T13:11:52Z by runner 0b38659ddb54 (actions).
 No served path records a business's FEE-015 card authorization before its first paid Confirm. confirm_pay.rs:1823 calls may_confirm (payments/src/service.rs:344-379), which refuses with NewAuthorizationNeeded when no payments.card_authorization row exists. That row is written only by insert_card (service.rs:156, reached after the charge at confirm_pay.rs:2196/2199) and accept_authorization (service.rs:277, no route calls it). Existing e2e specs seed it by SQL (tests/e2e/keyed.ts:249, j2.ts:131-137), which ; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T222 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T222 (since 2026-12-06T12:53:09Z, no attempt used; a plan change fixes it): outside ownership: app/portals/src/confirm_pay.rs, app/payments/src/service.rs
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 15 problem(s) on tasks still to run (+407 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
+- Strict plan check red: 21 problem(s) on tasks still to run (+407 on DONE tasks); first: T533: stored context_pct 8% but it measures 13%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -95,7 +95,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T801 (lease until 2026-12-06T15:49:56Z)
-- lane 2: T851 (lease until 2026-12-06T16:10:55Z)
+- lane 2: T851 (lease until 2026-12-06T16:12:05Z)
 
 ## Last usage reading
 - {"task": "T222", "at": "2026-12-06T12:53:09Z", "output_tokens": 43453, "cache_creation_input_tokens": 196501, "cache_read_input_tokens": 11416768, "input_tokens": 246}
