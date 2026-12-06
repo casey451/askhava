@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T863",
+ "current": "T119",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -26368,13 +26368,13 @@
     "T963",
     "T964"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 2,
    "slug": "e2e-j4-outage",
    "type": "harness",
    "stage": "5",
-   "attempt_started_at": "2026-12-06T16:41:42Z",
-   "lane": "2",
+   "attempt_started_at": "2026-12-06T22:14:20Z",
+   "lane": "1",
    "decision_ids": [
     5710,
     5711,
@@ -26461,38 +26461,7 @@
      "plan_now": "6fb193400782809c7cee6be1764ec61b1001b63963e3cefe9826364602031ceb"
     }
    ],
-   "progress": [
-    {
-     "at": "2026-12-06T17:07:12Z",
-     "attempt": 2,
-     "note": "worker returned; done: J4 specs committed; next: suites then review; tests: tsc/eslint/prehandin green, playwright not run; turns: 3"
-    },
-    {
-     "at": "2026-12-06T17:12:45Z",
-     "attempt": 2,
-     "note": "reviewing T119 j4.ts against stand-ins and owner controls"
-    },
-    {
-     "at": "2026-12-06T17:16:25Z",
-     "attempt": 2,
-     "note": "T119 review done: findings on M04 logs proof, M14 synthesized link, M15 next-quote, TXT-022 vacuous check"
-    },
-    {
-     "at": "2026-12-06T17:18:26Z",
-     "attempt": 2,
-     "note": "review round 1 findings; next: fix-round worker; tests: not run; turns: 5"
-    },
-    {
-     "at": "2026-12-06T17:20:51Z",
-     "attempt": 2,
-     "note": "fix round; done: read findings and helpers; next: edit j4.ts for 4 findings; tests: not run; turns: 22"
-    },
-    {
-     "at": "2026-12-06T17:21:50Z",
-     "attempt": 2,
-     "note": "budget stop; done: researched fixes, no edits; next: proveJourney on step3 pick, real quote via served Quote link, alt quote + pick_lapsed task assert, clear twilio fault after step1; tests: not run; "
-    }
-   ],
+   "progress": [],
    "wip": {
     "ref": "claude/wip/T119-a2",
     "sha": "af5eb7b083091cf01f3b87450bad4e386a672372",
@@ -149911,7 +149880,7 @@
    "cache_read_input_tokens": 5931443,
    "cache_creation_input_tokens": 213546
   },
-  "source": "session_reading 2026-12-06T21:42:32Z (week)",
+  "source": "session_reading 2026-12-06T22:06:33Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -157740,8 +157709,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T119": {
-    "estimated_bytes": 238411,
-    "estimated_tokens": 279714,
+    "estimated_bytes": 238878,
+    "estimated_tokens": 280262,
     "usage_counting": "message_id",
     "cache_read_input_tokens": 25546721,
     "cache_creation_input_tokens": 579974,
@@ -159984,7 +159953,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T22:10:51Z",
+ "updated_at": "2026-12-06T22:14:42Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -160085,14 +160054,6 @@
  "runner_sha": "07d8a568491c09ff4a97827ded28ceefc0f316a2",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "7d560e3b92d9c9bcb45e19b43f64a697a517c612",
-   "ok": true,
-   "at": "2026-12-06T12:27:07Z",
-   "why": "start routine (ancestry reuse of 0b40620a0a12, 2026-12-06T07:33:34Z)",
-   "reused": "2026-12-06T07:33:34Z",
-   "base": "0b40620a0a121525c24f7be41b5e8018ae49d95f"
-  },
   {
    "sha": "7d560e3b92d9c9bcb45e19b43f64a697a517c612",
    "ok": true,
@@ -160236,24 +160197,32 @@
    "why": "start routine (ancestry reuse of 739961b06832, 2026-12-06T19:43:25Z)",
    "reused": "2026-12-06T19:43:25Z",
    "base": "739961b06832f2a3f425d9c24a073efefb818280"
+  },
+  {
+   "sha": "07d8a568491c09ff4a97827ded28ceefc0f316a2",
+   "ok": true,
+   "at": "2026-12-06T22:14:20Z",
+   "why": "start routine (ancestry reuse of 739961b06832, 2026-12-06T19:43:25Z)",
+   "reused": "2026-12-06T19:43:25Z",
+   "base": "739961b06832f2a3f425d9c24a073efefb818280"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T863 estimated 1.3M tokens (calibrated); week has 144.4M left (no five-hour budget, D-3056) after 1.6M still running in another lane (session_reading 2026-12-06T21:42:32Z (week)); claimed",
-  "at": "2026-12-06T21:51:34Z",
+  "last": "T119 estimated 280k tokens (calibrated); week has 144.7M left (no five-hour budget, D-3056) after 1.3M still running in another lane (session_reading 2026-12-06T22:06:33Z (week)); claimed",
+  "at": "2026-12-06T22:14:20Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 49576537,
+    "used": 49289006,
     "budget": 194000000,
-    "left": 144423463,
+    "left": 144710994,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
-  "remaining_estimate": 413909844,
-  "projected_finish": "2026-12-21T20:17:49Z"
+  "remaining_estimate": 413991051,
+  "projected_finish": "2026-12-21T20:44:48Z"
  },
  "main_red_history": [
   {
