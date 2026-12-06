@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-06T16:38:02Z by runner 690eec869f2a (actions).
+Updated 2026-12-06T16:42:07Z by runner 690eec869f2a (actions).
 
 **Building: T567 in progress since 16:34Z; 804 of 937 done; week 20% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 804 of 937 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T567 claimed 16:34Z, lease until 19:38Z
-- **Week:** 20% used, 154.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:35Z, 2 min before this update
+- **Lane:** lane 1: T567 claimed 16:34Z, lease until 19:38Z; lane 2: T119 claimed 16:41Z, lease until 19:41Z
+- **Week:** 20% used, 153.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 16:38Z, 3 min before this update
 - **Keeper:** last ran 16:08Z, next wake 16:28Z
 
 ## Needs attention
@@ -17,7 +17,7 @@ Updated 2026-12-06T16:38:02Z by runner 690eec869f2a (actions).
 Evidence: DONE_TEMPLATE (text_pick_done, app/picks/src/service.rs:64) text at en.json:337 has no business placeholder, but PICK-045 needs "<Business> has your pick"; the prompt says T568 owns no customer copy. text_pick_done is in TEXT_ONLY_UPDATES (app/messaging/src/update_emails.rs:56), so no email fallback exists for an opted-out homeowner, which the prompt requires; no pick-done email template exists. Reviewer confirmed (GAP-VERDICT:; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T568 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T568 (since 2026-12-06T16:06:25Z, no attempt used; a plan change fixes it): outside ownership: app/messaging/templates/en.json, app/messaging/templates/es.json, app/messaging/src/update_emails.rs, app/intake/src/job_texts.rs
-- Strict plan check red: 16 problem(s) on tasks still to run (+409 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
+- Strict plan check red: 16 problem(s) on tasks still to run (+408 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -86,7 +86,7 @@ Evidence: DONE_TEMPLATE (text_pick_done, app/picks/src/service.rs:64) text at en
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-06T16:07:27Z (week)): week: 40.0M used, 154.0M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-21T14:22:29Z.
+- Pacing (session_reading 2026-12-06T16:07:27Z (week)): week: 40.4M used, 153.6M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-21T14:29:54Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -102,6 +102,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T567 (lease until 2026-12-06T19:38:02Z)
+- lane 2: T119 (lease until 2026-12-06T19:41:42Z)
 
 ## Last usage reading
 - {"task": "T568", "at": "2026-12-06T16:06:25Z", "input_tokens": 64, "cache_creation_input_tokens": 95492, "output_tokens": 13749, "cache_read_input_tokens": 1234108}
