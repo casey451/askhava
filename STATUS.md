@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-06T17:15:03Z by runner b46b46749d4f (actions).
+Updated 2026-12-06T17:16:25Z by runner af5eb7b08309 (actions).
 
 **Building: T119 in progress since 16:41Z; 805 of 937 done; week 20% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 805 of 937 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T119 claimed 16:41Z, lease until 20:12Z
+- **Lane:** lane 2: T119 claimed 16:41Z, lease until 20:16Z
 - **Week:** 20% used, 153.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:13Z, 1 min before this update
+- **Last run:** 17:15Z, 0 min before this update
 - **Keeper:** last ran 16:08Z, next wake 16:28Z
 
 ## Needs attention
@@ -20,7 +20,7 @@ Reviewer-confirmed (head b46b46749d4f59ce95b210ddc8c2c339be112eb9): J3 step 4 (s
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T568 (since 2026-12-06T16:06:25Z, no attempt used; a plan change fixes it): outside ownership: app/messaging/templates/en.json, app/messaging/templates/es.json, app/messaging/src/update_emails.rs, app/intake/src/job_texts.rs
 - PLAN GAP T567 (since 2026-12-06T17:14:01Z, no attempt used; a plan change fixes it): outside ownership: tests/e2e/j3.ts
-- Strict plan check red: 16 problem(s) on tasks still to run (+408 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
+- Strict plan check red: 19 problem(s) on tasks still to run (+408 on DONE tasks); first: T119: stored context_pct 12% but it measures 20%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -105,7 +105,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T119 (lease until 2026-12-06T20:12:45Z)
+- lane 2: T119 (lease until 2026-12-06T20:16:25Z)
 
 ## Last usage reading
 - {"task": "T567", "at": "2026-12-06T17:14:01Z", "input_tokens": 159, "cache_read_input_tokens": 6601218, "cache_creation_input_tokens": 183157, "output_tokens": 51930}
