@@ -12,11 +12,9 @@
 //! [`check_code`] calls [`CodeStep::check`] only when the number's blind index is the session's
 //! own contact; the right code admits SEC-014's new-request limit on the opening transaction,
 //! opens the request (`first_inbox_id` is the first chat message's ID, the source stored),
-//! records consent (channel `web_chat`, this session), then queues the consent text as its first
-//! text under T856's chat exemption (`consent_guard`, D-5848). After that each chat message runs
-//! the chat's own service entry ([`crate::service::receive_chat`], which never writes a consent
-//! record or queues a consent text, D-5918) with its chat message ID, and a message in a request with a job is kept through
-//! `keep_description` under that ID, so a retried POST stores nothing twice (D-3189). Once the
+//! records the presented consent (channel `web_chat`, this session) and audits it as shown.
+//! No consent text is queued (D-5848). Verified messages use the page sink under the request
+//! lock; a carrier consent record transfers the request away from browser dispatch. Once the
 //! session's request closes, its next message sends it back to before the code, so a new request
 //! opens only through [`check_code`] (D-4056). A number on the suppression list gets
 //! [`ChatError::OptedOut`] and no code (CON-013, D-4056). The page's consent text is the text the
@@ -26,13 +24,12 @@
 //! the code an opt-out word or phrase lists the session's number by its stored blind-index digests
 //! (`privacy::api::phone_digests`, `messaging::api::suppress_indexed`, channel `web_chat`) and
 //! shows CON-009's words; nothing else runs. INT-038's stop runs on the pre-code screen (after the
-//! 911 check) and after `receive_chat` (`conversation::stop_if_under_18`; under 13 the session row
-//! goes in the same transaction). The first message's language code is kept on the session and
+//! 911 check) and inside page dispatch (under 13 the session row goes in the same transaction). The first message's language code is kept on the session and
 //! decides the consent text's language, and TXT-041's line, in [`check_code`].
 //!
 //! T649 (INT-027, PRIV-005, PRIV-008, AI-003, AI-020, D-4294): [`chat_raw_message`], the
 //! composition's entry, also holds the raw words, the vault and the LIST's names; while her
-//! name-and-address question is open the turn goes to `replies::receive_chat_reply`, so her answer
+//! name-and-address question is open the turn goes to the page address handler, so her answer
 //! lands on her vault contact and never in the kept description. [`chat_contact`] gives the
 //! composition the verified session's contact for its vault-name scrub, and [`chat_opt_out`] is
 //! the turn after a vault read that failed (D-2088).
@@ -55,23 +52,19 @@ use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 use thiserror::Error;
 
-use crate::consent_guard::{TextKind, request_text};
-use crate::conversation::{
-    BUSINESS_SIGNUP_TEMPLATE, name_address_open, queue_text, shows_business_intent,
-    stop_if_under_18,
-};
+use crate::conversation::{BUSINESS_SIGNUP_TEMPLATE, shows_business_intent};
 use crate::emergency::{Check, check};
-use crate::handlers::PageReply;
+use crate::handlers::{PageReply, page_reply};
 use crate::limits::{Admission, admit_new_request};
 use crate::models::{self, IntakeError};
-use crate::order::{Path, SPANISH_NOT_YET_TEMPLATE, Step, keep_words, order};
-use crate::replies::{RawReply, Reply, receive_chat_reply};
+use crate::order::{Path, SPANISH_NOT_YET_TEMPLATE, Step, order};
+use crate::replies::RawReply;
 use crate::rules::{
     AgeStop, Inbound, SAFETY_TEMPLATE, Settings, UNDER_18_TEMPLATE, age_stop, consent_language,
     consent_template, language_code, language_from_code, wanted_language,
 };
-use crate::service::{Asked, Handled, Queued, TextIn, audit_action, consent_version, receive_chat};
-use crate::web_dispatch::{Replay, replay};
+use crate::service::{Queued, TextIn, audit_action, consent_version};
+use crate::web_dispatch::{Replay, replay, unrendered_turn, web_dispatch_with_secret};
 
 /// Wrong code tries one session may make; past it [`check_code`] calls nothing (CON-025).
 pub const MAX_CODE_TRIES: i32 = 5;
@@ -148,15 +141,14 @@ pub struct ChatIn<'a> {
 pub enum ChatAnswer {
     /// A text for the chat to show (`template`, rendered): before the code, with nothing queued;
     /// at any time, an opt-out's CON-009 confirmation (on screen, never texted, CON-035); and
-    /// after the code, INT-038's reply, also queued as a text as on the text path (D-4292).
+    /// after the code, a page-only reply (D-5848).
     Shown(&'static str, String),
     /// Before the code, nothing to show: the page asks for her mobile number.
     AskNumber,
-    /// After the code: the text path's answer.
-    Texted(Handled),
-    /// After the code, while her name-and-address question is open: the reply path's answer
-    /// (INT-027, D-4294), as on a text.
-    Replied(Reply),
+    /// CON-025, D-5848: after the code, the page dispatch's replies for the page, never a
+    /// homeowner outbox row; the site shows each reply's body in the chat with no notice
+    /// (D-6673).
+    Page(Vec<PageReply>),
 }
 
 /// The raw words of one chat message, the vault its name-and-address answer goes to and the
@@ -167,7 +159,7 @@ pub type ChatRaw<'a> = (RawReply<'a>, &'a [(Uuid, String)]);
 /// What [`check_code`] did.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Checked {
-    /// The right code: the request and the texts queued now (the consent text first, CON-025).
+    /// The right code: the request and an empty queue (CON-025).
     Verified(Uuid, Vec<Queued>),
     /// A wrong or missing code, or another number: nothing sent, no consent.
     Wrong,
@@ -175,7 +167,7 @@ pub enum Checked {
     TooManyTries,
     /// SEC-014's new-request limit is full: nothing opened (D-1951).
     Refused,
-    /// INT-038 or CON-009: the page shows a stop; no request opened.
+    /// INT-038, CON-009 or an existing SMS request: a page-only notice; no request opened.
     Stopped(&'static str, String),
 }
 
@@ -204,9 +196,9 @@ struct Session {
 }
 
 /// CON-025, CON-026, D-4044, D-4057: the consent text the request page shows above the chat box,
-/// exactly the first text [`check_code`] queues for the same `settings`: the template
+/// the wording presented and recorded by [`check_code`] for the same `settings`: the template
 /// [`consent_template`] picks, in `language` while Spanish conversations are on and in English
-/// while they are off (a Spanish page then shows the English text that will be sent).
+/// while they are off (a Spanish page then shows the English text that is presented).
 ///
 /// # Errors
 ///
@@ -297,8 +289,8 @@ async fn session(db: &mut PgConnection, key: &SecretString) -> Result<Session, C
 /// chat message. Before the code it is screened only ([`ChatAnswer::Shown`] or
 /// [`ChatAnswer::AskNumber`]) and its language code kept. After it, an opt-out word or phrase
 /// lists the session's number at once ([`ChatAnswer::Shown`] with CON-009's words, nothing texted,
-/// no job changed); any other message runs the text path and then INT-038's stop, in one
-/// transaction, and, in a request with a job, is kept under its message ID.
+/// no job changed); any other verified message runs through page dispatch, with its own
+/// request lock, screening, and age-stop handling.
 ///
 /// # Errors
 ///
@@ -315,15 +307,13 @@ pub async fn chat_message(
 
 /// INT-027, PRIV-001, PRIV-005, D-4294, D-5387: [`chat_message`] with her raw words, the vault
 /// and the LIST's public names. After the code, while her name-and-address question is open
-/// (`name_address_open`), the turn goes to `replies::receive_chat_reply` as a text would (LIST
-/// and CLOSE keep their paths; `reads_as_address` decides the screen): the answer lands on her
-/// own vault contact and its words are never kept as the job description. The opt-out check
-/// stays first and INT-038's stop runs once, inside the reply path; under 13 the session row
-/// goes in the same transaction. Otherwise exactly [`chat_message`].
+/// the raw address handler in page dispatch stores the answer only on her vault contact. The
+/// opt-out check stays first and INT-038 is handled by the page sink. Otherwise exactly
+/// [`chat_message`]. The served router instead uses the transactional HTML renderer.
 ///
 /// # Errors
 ///
-/// As [`chat_message`], and `receive_chat_reply`'s; nothing is kept on an error.
+/// As [`chat_message`]; a page-dispatch error rolls back its transaction.
 pub async fn chat_raw_message(
     db: &mut PgConnection,
     (secret, key): (&SecretString, &SecretString),
@@ -354,11 +344,21 @@ async fn chat_turn(
         tx.commit().await.map_err(|_| IntakeError::Database)?;
         return screen(msg.words, settings).map_err(ChatError::from);
     }
+    if has_sms(&mut tx, request).await? {
+        return Err(ChatError::TextingLive);
+    }
     let answer = match raw {
-        Some(raw) if name_address_open(&mut tx, contact).await? => {
-            raw_turn(&mut tx, (secret, s.id, contact), (msg, raw), settings).await?
+        Some((raw, _)) => {
+            let text = text_in(contact, msg);
+            let page =
+                unrendered_turn(&mut tx, (s.id, request), (&text, raw, secret), settings).await?;
+            ChatAnswer::Page(page.replies)
         }
-        _ => text_turn(&mut tx, secret, (&s, contact, request), msg, settings).await?,
+        None => ChatAnswer::Page(
+            web_dispatch_with_secret(&mut tx, secret, key, msg, settings)
+                .await?
+                .replies,
+        ),
     };
     tx.commit().await.map_err(|_| IntakeError::Database)?;
     Ok(answer)
@@ -371,6 +371,10 @@ async fn still_open(
     contact: Uuid,
     request: Uuid,
 ) -> Result<bool, IntakeError> {
+    let Some((homeowner, true)) = models::conversation_state(tx, request).await? else {
+        return Ok(false);
+    };
+    models::lock_homeowner(tx, homeowner).await?;
     Ok(
         models::open_conversation(tx, contact).await? == Some(request)
             && models::lock_conversation(tx, request).await?,
@@ -390,10 +394,11 @@ pub async fn chat_opt_out(
     key: &SecretString,
     msg: &ChatIn<'_>,
 ) -> Result<Option<ChatAnswer>, ChatError> {
+    let Some(how) = detect_opt_out(msg.words) else {
+        return Ok(None);
+    };
     let s = session(db, key).await?;
-    let (Some(contact), Some(_), Some(how)) =
-        (s.contact, s.conversation, detect_opt_out(msg.words))
-    else {
+    let (Some(contact), Some(_)) = (s.contact, s.conversation) else {
         return Ok(None);
     };
     opt_out(db, (contact, &s), how, msg.received_at)
@@ -437,74 +442,12 @@ fn text_in<'a>(contact: Uuid, msg: &ChatIn<'a>) -> TextIn<'a> {
     }
 }
 
-/// INT-027, INT-038, PRIV-005, PRIV-007, PRIV-008, D-4294: the turn while her name-and-address
-/// question is open: `receive_chat_reply` with the raw text and the vault, nothing kept as the
-/// job description. An INT-038 stop (its `Reply::UnderAge`, or its text last in `Handled`)
-/// shows INT-038's reply; under 13 the session row goes in this transaction too.
-async fn raw_turn(
-    tx: &mut PgConnection,
-    (secret, session, contact): (&SecretString, Uuid, Uuid),
-    (msg, (raw, names)): (&ChatIn<'_>, ChatRaw<'_>),
-    settings: Settings,
-) -> Result<ChatAnswer, ChatError> {
-    let text = text_in(contact, msg);
-    let reply = receive_chat_reply(tx, secret, (&text, raw), (settings, names)).await?;
-    let stop = match &reply {
-        Reply::UnderAge(stop, _) => Some(*stop),
-        Reply::Handled(h)
-            if h.texts
-                .last()
-                .is_some_and(|q| q.template == UNDER_18_TEMPLATE) =>
-        {
-            age_stop(msg.words)
-        }
-        _ => None,
-    };
-    let Some(stop) = stop else {
-        return Ok(ChatAnswer::Replied(reply));
-    };
-    if stop == AgeStop::Under13 {
-        forget_session(tx, session).await?;
-    }
-    let (language, spanish_on) = (
-        wanted_language(msg.words, None),
-        settings.spanish_conversations_on,
-    );
-    shown(UNDER_18_TEMPLATE, language, spanish_on).map_err(ChatError::from)
-}
-
-/// After the code (INT-002, INT-038, PRIV-008, D-4142, D-4292): the text path, then INT-038's
-/// stop on the request it went on, as `replies::stop_after` does after the 911 screen. A stop
-/// shows INT-038's reply (its text queued by the stop); under 13 the session row goes too, in this
-/// transaction, so nothing of it remains. Otherwise, in a request with a job, the words are kept.
-async fn text_turn(
-    tx: &mut PgConnection,
-    secret: &SecretString,
-    (s, contact, request): (&Session, Uuid, Uuid),
-    msg: &ChatIn<'_>,
-    settings: Settings,
-) -> Result<ChatAnswer, ChatError> {
-    let text = text_in(contact, msg);
-    let handled = receive_chat(tx, secret, &text, settings, Asked::Other).await?;
-    let spanish_on = settings.spanish_conversations_on;
-    if let Some(conversation) = handled.conversation
-        && let Some((stop, _)) =
-            stop_if_under_18(tx, secret, &text, conversation, spanish_on).await?
-    {
-        if stop == AgeStop::Under13 {
-            forget_session(tx, s.id).await?;
-        }
-        let language = wanted_language(msg.words, None);
-        return shown(UNDER_18_TEMPLATE, language, spanish_on).map_err(ChatError::from);
-    }
-    if let Some(job) = models::conversation(tx, request)
+/// CON-025: a carrier consent record permanently excludes browser dispatch for this request.
+pub(crate) async fn has_sms(db: &mut PgConnection, request: Uuid) -> Result<bool, IntakeError> {
+    Ok(models::consent_records(db, request)
         .await?
-        .and_then(|c| c.job_id)
-    {
-        let words = (msg.words, msg.received_at);
-        keep_words(tx, (request, job), msg.message_id, words).await?;
-    }
-    Ok(ChatAnswer::Texted(handled))
+        .iter()
+        .any(|r| r.channel == "sms"))
 }
 
 /// INT-038, PRIV-007, D-4726: an under-13 stop deletes the session row (its contact and language).
@@ -735,7 +678,7 @@ pub async fn check_code_replay<C: CodeStep>(
 
 async fn check_code_inner<C: CodeStep>(
     db: &mut PgConnection,
-    (secret, vault, code): (&SecretString, &Vault, &C),
+    (_secret, vault, code): (&SecretString, &Vault, &C),
     key: &SecretString,
     (number, typed, said): (&SecretString, &str, Option<&SecretString>),
     (chat, now): (ChatSettings, Timestamp),
@@ -762,7 +705,7 @@ async fn check_code_inner<C: CodeStep>(
         return Ok((done, Vec::new()));
     }
     require_web(&mut tx, code).await?;
-    let (done, fresh) = open_verified(&mut tx, secret, &s, chat, now).await?;
+    let (done, fresh) = open_verified(&mut tx, &s, chat, now).await?;
     if !(replay_page && fresh) {
         tx.commit().await.map_err(|_| IntakeError::Database)?;
         return Ok((done, Vec::new()));
@@ -857,7 +800,20 @@ async fn replay_fresh(
         return Ok(Replay::Page(Vec::new()));
     };
     let ids = (*id, s.first.unwrap_or(s.id));
-    replay(tx, (vault, s.id, contact), ids, (raw, now), settings).await
+    let mut result = replay(tx, (vault, s.id, contact), ids, (raw, now), settings).await?;
+    if let Replay::Page(page) = &mut result
+        && !settings.spanish_conversations_on
+        && s.language.as_deref() == Some("es")
+    {
+        let template = SPANISH_NOT_YET_TEMPLATE;
+        page.retain(|reply| reply.template != template);
+        let body = render(template, Language::Es, false, &[])
+            .map_err(|_| IntakeError::Template)?
+            .body;
+        let line = page_reply(tx, (*id, s.id), (template, body)).await?;
+        page.insert(if page.is_empty() { 0 } else { 1 }, line);
+    }
+    Ok(result)
 }
 
 /// INT-038, CON-009, D-6036: a stop in the replayed raw `said`: a stated age under 18 shows INT-038's
@@ -979,17 +935,11 @@ async fn wrong_try(db: &mut PgConnection, id: Uuid) -> Result<(), IntakeError> {
     .map_err(|_| IntakeError::Database)
 }
 
-/// The right code, in one transaction: SEC-014's limit first (a refusal opens nothing), then the
-/// request (or her open one, with no second consent text, CON-027), its source, the consent record
-/// (channel `web_chat`, this session, the text's version; CON-005), then the consent text the
-/// consent guard lets go under T856's chat exemption (D-5848). The
-/// language is Spanish when the session's first message read as Spanish (TXT-002, D-4292), else
-/// the page's (D-4057, D-4468); with Spanish conversations off, a Spanish first message gets
-/// TXT-041's line right after the consent text, as `order::spanish_line` queues it (same subject,
-/// so once per request, TXT-011).
+/// CON-025, D-5989: admit, open or attach, and record presented web consent atomically.
+/// Attaching to an SMS request is refused; no consent text and no TXT-041 line is queued (the
+/// line shows on the page once per request through `replay_fresh`, TXT-011, D-6673).
 async fn open_verified(
     tx: &mut PgConnection,
-    secret: &SecretString,
     s: &Session,
     chat: ChatSettings,
     now: Timestamp,
@@ -1001,57 +951,88 @@ async fn open_verified(
     if admitted != Admission::Admitted {
         return Ok((Checked::Refused, false));
     }
-    let settings = chat.settings;
-    let template = consent_template(settings.safety_call_on);
-    let first_spanish = s.language.as_deref() == Some("es");
-    let wanted = if first_spanish {
+    let template = consent_template(chat.settings.safety_call_on);
+    let wanted = if s.language.as_deref() == Some("es") {
         Language::Es
     } else {
         chat.language
     };
-    let language = consent_language(wanted, settings.spanish_conversations_on);
+    let language = consent_language(wanted, chat.settings.spanish_conversations_on);
     let homeowner = models::homeowner_for(tx, contact, now).await?;
     let first = (homeowner, s.first.unwrap_or(s.id));
     let names = (language_code(language), template);
-    let Some(id) = models::open(tx, first, names, now).await? else {
-        let open = models::open_conversation(tx, contact).await?;
-        let id = open.ok_or(IntakeError::Database)?;
-        verified(tx, s.id, id, now).await?;
-        return Ok((Checked::Verified(id, Vec::new()), false));
+    let (id, fresh) = match models::open(tx, first, names, now).await? {
+        Some(id) => (id, true),
+        None => {
+            let id = models::open_conversation(tx, contact)
+                .await?
+                .ok_or(IntakeError::Database)?;
+            if !models::lock_conversation(tx, id).await? {
+                return Err(IntakeError::UnknownRequest.into());
+            }
+            if has_sms(tx, id).await? {
+                return Ok((existing_text_request(language), false));
+            }
+            (id, false)
+        }
     };
-    let spanish = settings.spanish_conversations_on;
-    let body = render(template, language, spanish, &[])
-        .map_err(|_| IntakeError::Template)?
-        .body;
+    let body = render(
+        template,
+        language,
+        chat.settings.spanish_conversations_on,
+        &[],
+    )
+    .map_err(|_| IntakeError::Template)?
+    .body;
     let version = consent_version(template, language, &body);
-    record(tx, (homeowner, id, s), &version, now).await?;
-    request_text(tx, Some(id), TextKind::Request).await?;
-    let text = (template, language);
-    let mut queued = vec![queue_text(tx, secret, contact, text, &[id], spanish).await?];
-    if !spanish && first_spanish {
-        let not_yet = (SPANISH_NOT_YET_TEMPLATE, Language::Es);
-        queued.push(queue_text(tx, secret, contact, not_yet, &[id], false).await?);
+    if fresh {
+        set_source(tx, id, &s.source).await?;
     }
+    record(tx, (homeowner, id, s), &version, now).await?;
     verified(tx, s.id, id, now).await?;
-    audit_action(tx, Actor::Homeowner(homeowner), "intake.consent_sent", id).await?;
-    Ok((Checked::Verified(id, queued), true))
+    Ok((Checked::Verified(id, Vec::new()), fresh))
 }
 
-/// The request's INT-047 source and its CON-005 consent record (channel `web_chat`).
+/// D-5997: fixed page-only notice; the domain is brand data.
+fn existing_text_request(language: Language) -> Checked {
+    let domain = askhava_core::api::brand().domain();
+    let body = if language == Language::Es {
+        format!(
+            "Ya tiene una solicitud abierta por mensaje de texto. Si necesita ayuda, visite {domain}/help."
+        )
+    } else {
+        format!("You already have a request open by text. For help, go to {domain}/help.")
+    };
+    Checked::Stopped("web_existing_text_request", body)
+}
+
+/// INT-047: preserve the original request source on later web-session attachments.
+async fn set_source(tx: &mut PgConnection, id: Uuid, source: &str) -> Result<(), IntakeError> {
+    sqlx::query!(
+        "UPDATE intake.conversation SET request_source = $2 WHERE id = $1",
+        id,
+        source
+    )
+    .execute(tx)
+    .await
+    .map(|_| ())
+    .map_err(|_| IntakeError::Database)
+}
+
+/// CON-005, D-5989: one genuine consent presentation per verified session and conversation.
 async fn record(
     tx: &mut PgConnection,
     (homeowner, id, s): (Uuid, Uuid, &Session),
     version: &str,
     now: Timestamp,
 ) -> Result<(), IntakeError> {
-    sqlx::query!(
-        "UPDATE intake.conversation SET request_source = $2 WHERE id = $1",
-        id,
-        s.source
-    )
-    .execute(&mut *tx)
-    .await
-    .map_err(|_| IntakeError::Database)?;
+    if models::consent_records(tx, id)
+        .await?
+        .iter()
+        .any(|r| r.channel == "web_chat" && r.web_chat_session == Some(s.id))
+    {
+        return Ok(());
+    }
     sqlx::query!(
         "INSERT INTO intake.consent_record (homeowner_id, conversation_id, channel, \
          web_chat_session, consent_version, consented_at) VALUES ($1, $2, 'web_chat', $3, $4, $5)",
@@ -1061,10 +1042,11 @@ async fn record(
         version,
         now.to_sqlx() as _
     )
-    .execute(tx)
+    .execute(&mut *tx)
     .await
-    .map(|_| ())
-    .map_err(|_| IntakeError::Database)
+    .map_err(|_| IntakeError::Database)?;
+    audit_action(tx, Actor::Homeowner(homeowner), "intake.consent_shown", id).await?;
+    Ok(())
 }
 
 async fn verified(

@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT 1 FROM intake.web_chat_session s\n           JOIN intake.conversation c ON c.id = s.conversation_id\n           WHERE s.id = $1 AND c.id = $2 AND s.verified_at = c.opened_at\n             AND COALESCE(s.first_message_id, s.id) = c.first_inbox_id\n             AND NOT EXISTS (SELECT 1 FROM intake.web_chat_session other\n               WHERE other.conversation_id = c.id AND other.id <> s.id\n                 AND other.verified_at = c.opened_at\n                 AND COALESCE(other.first_message_id, other.id) = c.first_inbox_id)) AS \"ok!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "ok!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "801d1dda5ab541d11d988b13b2827fde45f9916b8098c727fb7107c0be9923fc"
+}
