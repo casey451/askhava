@@ -149541,7 +149541,13 @@
     6741,
     6742
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-06T19:45:45Z",
+     "attempt": 2,
+     "note": "j3 step 4; done: rewrote step4FeeMode per D-6743; next: tsc/eslint/playwright j3; tests: not run; turns: 14"
+    }
+   ],
    "reason": null,
    "last_failure": "PLAN GAP: outside ownership: tests/e2e/j3.ts\nReviewer-confirmed (head b46b46749d4f59ce95b210ddc8c2c339be112eb9): J3 step 4 (step4FeeMode, tests/e2e/j3.ts:279-282, run by j3_operator.spec.ts) switches to flat fee mode, stores an old-version authorization row, presses Confirm with pm_card_visa and expects the removed refusal text \"Accept the updated card authorization in your portal, then confirm. Nothing was charged.\" and standInCharges == []. With T567's behaviour (confirm_pay.rs:1848) the press records a new-version authorization row and charges, so the required E2e job and Ci go red. Smallest plan change: add tests/e2e/j3.ts (step 4 only) to T567's files; step 4 then asserts one new-version authorization row and a charge, doc comment cites D-6738. Work is otherwise complete and approved on every other point (4 new tests pass, clippy/fmt clean).\nre-queued after plan fix D-6743: D-6743 merged (#1876)",
    "history": [
@@ -159688,7 +159694,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T19:44:17Z",
+ "updated_at": "2026-12-06T19:45:46Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -159786,7 +159792,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "739961b06832f2a3f425d9c24a073efefb818280",
+ "runner_sha": "d206bac516cfb06d2c243082073826e292b12514",
  "starter": "actions",
  "smoke_runs": [
   {
