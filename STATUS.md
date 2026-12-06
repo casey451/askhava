@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-06T09:02:12Z by runner 760e67b734a9 (actions).
+Updated 2026-12-06T09:23:45Z by runner b19c47a3261b (actions).
 
 **Building: T994 in progress since 08:59Z; 801 of 935 done; week 18% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 801 of 935 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T994 claimed 08:59Z, lease until 12:00Z
+- **Lane:** lane 1: T994 claimed 08:59Z, lease until 12:23Z
 - **Week:** 18% used, 158.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:01Z, 0 min before this update
+- **Last run:** 09:02Z, 20 min before this update
 - **Keeper:** last ran 09:02Z, next wake 12:03Z
 
 ## Needs attention
@@ -17,7 +17,7 @@ Updated 2026-12-06T09:02:12Z by runner 760e67b734a9 (actions).
 (b) 89fda536cfb2 T801: regenerate T646's prompt for the moved chat.rs source line: no --worker-agent transcript holds Git's `[claude/task/T801-chat-code-not-optin <abbrev>]` line for it
 (b) 5dc45e20037f T801: chat page shows web dispatch's replies with zero texts (D-5767): no --worker-agent transcript holds Git's `[claude/task/T801-chat-code-not-optin <abbrev>]` line for it
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 16 problem(s) on tasks still to run (+406 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
+- Strict plan check red: 17 problem(s) on tasks still to run (+406 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -42,7 +42,6 @@ Updated 2026-12-06T09:02:12Z by runner 760e67b734a9 (actions).
 | T892 | intake: the web update choice's storage: step 11a's once-per | done | 1 | 60 min | 16:44Z |  |
 | T866 | intake and site (harness): with texting live the web chat sh | done | 2 | 3 h 7 min | 12:32Z | Reviewer after findings round (head e96695c14864e1b8304307467154940ee91a17ba): FINDINGS. Privacy, INT-038: app/site/src/ |
 | T719 | intake: a request with no job yet gets INT-019's no-reply wa | done | 1 | 115 min | 10:19Z |  |
-| T866 | intake and site (harness): with texting live the web chat sh | QUEUED | 1 | 46 min | 09:12Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -93,7 +92,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T994 (lease until 2026-12-06T12:00:46Z)
+- T994 (lease until 2026-12-06T12:23:45Z)
 
 ## Last usage reading
 - {"task": "T566", "at": "2026-12-06T08:13:26Z", "output_tokens": 4135, "cache_read_input_tokens": 237757, "cache_creation_input_tokens": 43604, "input_tokens": 24}
