@@ -14774,3 +14774,4 @@
 - 2026-12-06T00:20:42Z runner bdec02ad41ff (actions): {"T876": "MERGE_PENDING -> QUEUED"}
 - 2026-12-06T00:21:32Z runner bdec02ad41ff (actions): {}
 - 2026-12-06T00:22:23Z runner bdec02ad41ff (actions): {}
+- 2026-12-06T00:32:41Z runner bdec02ad41ff (actions): {"T876": "QUEUED -> IN_PROGRESS"}; T876 estimated 780k tokens (calibrated); week has 159.3M left (no five-hour budget, D-3056) after 2.7M still running in another lane (session_reading 2026-12-06T00:21:31Z (week)); claimed
