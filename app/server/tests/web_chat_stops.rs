@@ -608,7 +608,15 @@ async fn td_con_36_an_under_13_age_deletes_the_request_data_and_the_session(pool
         0,
         "its answers deleted"
     );
-    assert_eq!(count(&pool, &session).await, 0, "the session row deleted");
+    assert_eq!(
+        count(
+            &pool,
+            &format!("{session} AND contact_id IS NULL AND age_stopped")
+        )
+        .await,
+        1,
+        "the detached age-stop marker remains"
+    );
 }
 
 /// TD-CON-36 (TXT-002): with Spanish conversations on, a first message in Spanish makes the

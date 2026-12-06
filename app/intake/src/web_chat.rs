@@ -24,7 +24,7 @@
 //! the code an opt-out word or phrase lists the session's number by its stored blind-index digests
 //! (`privacy::api::phone_digests`, `messaging::api::suppress_indexed`, channel `web_chat`) and
 //! shows CON-009's words; nothing else runs. INT-038's stop runs on the pre-code screen (after the
-//! 911 check) and inside page dispatch (under 13 the session row goes in the same transaction). The first message's language code is kept on the session and
+//! 911 check) and inside page dispatch (under 13 the current session is detached in the stop transaction). The first message's language code is kept on the session and
 //! decides the consent text's language, and TXT-041's line, in [`check_code`].
 //!
 //! T649 (INT-027, PRIV-005, PRIV-008, AI-003, AI-020, D-4294): [`chat_raw_message`], the
@@ -189,6 +189,7 @@ struct Session {
     first: Option<Uuid>,
     contact: Option<Uuid>,
     sent: bool,
+    age_stopped: bool,
     tries: i32,
     conversation: Option<Uuid>,
     /// The first message's language code (`en` or `es`), never its words (PRIV-008, D-4292).
@@ -265,7 +266,7 @@ fn digest(key: &SecretString) -> Vec<u8> {
 async fn session(db: &mut PgConnection, key: &SecretString) -> Result<Session, ChatError> {
     let row = sqlx::query!(
         "SELECT id, request_source, first_message_id, contact_id, wrong_tries, conversation_id, \
-         language, code_sent_at IS NOT NULL AS \"sent!\" FROM intake.web_chat_session \
+         language, age_stopped, code_sent_at IS NOT NULL AS \"sent!\" FROM intake.web_chat_session \
          WHERE key_digest = $1",
         digest(key)
     )
@@ -279,6 +280,7 @@ async fn session(db: &mut PgConnection, key: &SecretString) -> Result<Session, C
         first: row.first_message_id,
         contact: row.contact_id,
         sent: row.sent,
+        age_stopped: row.age_stopped,
         tries: row.wrong_tries,
         conversation: row.conversation_id,
         language: row.language,
@@ -331,35 +333,142 @@ async fn chat_turn(
     settings: Settings,
 ) -> Result<ChatAnswer, ChatError> {
     let s = session(db, key).await?;
+    if s.age_stopped {
+        return stopped_answer(&s, settings).map_err(ChatError::from);
+    }
     let (Some(contact), Some(request)) = (s.contact, s.conversation) else {
-        first_message(db, s.id, msg).await?;
-        return screen(msg.words, settings).map_err(ChatError::from);
+        return pre_code_turn(db, key, msg, settings).await;
     };
+    verified_turn(
+        db,
+        (secret, key),
+        (msg, raw),
+        settings,
+        (s, contact, request),
+    )
+    .await
+}
+
+/// INT-038, CON-025: dispatch a verified turn under the homeowner/request/session locks.
+async fn verified_turn(
+    db: &mut PgConnection,
+    (secret, key): (&SecretString, &SecretString),
+    (msg, raw): (&ChatIn<'_>, Option<ChatRaw<'_>>),
+    settings: Settings,
+    (s, contact, request): (Session, Uuid, Uuid),
+) -> Result<ChatAnswer, ChatError> {
     if let Some(how) = detect_opt_out(msg.words) {
         return opt_out(db, (contact, &s), how, msg.received_at).await;
     }
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
     if !still_open(&mut tx, contact, request).await? {
+        let current = lock_session(&mut tx, key).await?;
+        if current.age_stopped {
+            return stopped_answer(&current, settings).map_err(ChatError::from);
+        }
+        if (current.contact, current.conversation) != (s.contact, s.conversation) {
+            return Err(ChatError::UnknownSession);
+        }
         start_again(&mut tx, s.id, msg).await?;
         tx.commit().await.map_err(|_| IntakeError::Database)?;
-        return screen(msg.words, settings).map_err(ChatError::from);
+        return pre_code_turn(db, key, msg, settings).await;
+    }
+    let current = lock_session(&mut tx, key).await?;
+    if current.age_stopped {
+        return stopped_answer(&current, settings).map_err(ChatError::from);
+    }
+    if (current.contact, current.conversation) != (s.contact, s.conversation) {
+        return Err(ChatError::UnknownSession);
     }
     if has_sms(&mut tx, request).await? {
         return Err(ChatError::TextingLive);
     }
-    let answer = match raw {
+    let answer = dispatch_verified(
+        &mut tx,
+        (secret, key),
+        (msg, raw),
+        settings,
+        (s.id, contact, request),
+    )
+    .await?;
+    if age_stop(msg.words).is_some() {
+        mark_age_stopped(&mut tx, s.id).await?;
+    }
+    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    Ok(answer)
+}
+
+/// CON-025: route the verified message through the existing page sink in the caller's transaction.
+async fn dispatch_verified(
+    tx: &mut PgConnection,
+    (secret, key): (&SecretString, &SecretString),
+    (msg, raw): (&ChatIn<'_>, Option<ChatRaw<'_>>),
+    settings: Settings,
+    (session, contact, request): (Uuid, Uuid, Uuid),
+) -> Result<ChatAnswer, ChatError> {
+    Ok(match raw {
         Some((raw, _)) => {
             let text = text_in(contact, msg);
             let page =
-                unrendered_turn(&mut tx, (s.id, request), (&text, raw, secret), settings).await?;
+                unrendered_turn(tx, (session, request), (&text, raw, secret), settings).await?;
             ChatAnswer::Page(page.replies)
         }
         None => ChatAnswer::Page(
-            web_dispatch_with_secret(&mut tx, secret, key, msg, settings)
+            web_dispatch_with_secret(tx, secret, key, msg, settings)
                 .await?
                 .replies,
         ),
-    };
+    })
+}
+
+/// INT-038: render the age line without retaining the age or message.
+fn stopped_answer(s: &Session, settings: Settings) -> Result<ChatAnswer, IntakeError> {
+    let language = s
+        .language
+        .as_deref()
+        .map(language_from_code)
+        .unwrap_or(Language::En);
+    shown(
+        UNDER_18_TEMPLATE,
+        language,
+        settings.spanish_conversations_on,
+    )
+}
+
+/// Lock the session and read its current state, never the pre-Verify snapshot.
+async fn lock_session(tx: &mut PgConnection, key: &SecretString) -> Result<Session, ChatError> {
+    sqlx::query_scalar!(
+        "SELECT id FROM intake.web_chat_session WHERE key_digest = $1 FOR UPDATE",
+        digest(key)
+    )
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|_| IntakeError::Database)?
+    .ok_or(ChatError::UnknownSession)?;
+    session(tx, key).await
+}
+
+/// INT-038: the pre-code screen persists a stop before returning its reply.
+async fn pre_code_turn(
+    db: &mut PgConnection,
+    key: &SecretString,
+    msg: &ChatIn<'_>,
+    settings: Settings,
+) -> Result<ChatAnswer, ChatError> {
+    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let s = lock_session(&mut tx, key).await?;
+    if s.age_stopped {
+        return stopped_answer(&s, settings).map_err(ChatError::from);
+    }
+    if s.conversation.is_some() {
+        return Err(ChatError::UnknownSession);
+    }
+    first_message(&mut tx, s.id, msg).await?;
+    if age_stop(msg.words).is_some() {
+        // The entered phone is not proof of ownership; detach only this browser.
+        forget_session(&mut tx, s.id).await?;
+    }
+    let answer = screen(msg.words, settings)?;
     tx.commit().await.map_err(|_| IntakeError::Database)?;
     Ok(answer)
 }
@@ -418,7 +527,9 @@ pub async fn chat_contact(
     key: &SecretString,
 ) -> Result<Option<Uuid>, IntakeError> {
     match session(db, key).await {
-        Ok(s) => Ok(s.contact.filter(|_| s.conversation.is_some())),
+        Ok(s) => Ok(s
+            .contact
+            .filter(|_| !s.age_stopped && s.conversation.is_some())),
         Err(ChatError::UnknownSession) => Ok(None),
         Err(_) => Err(IntakeError::Database),
     }
@@ -459,6 +570,9 @@ pub async fn chat_web_open(db: &mut PgConnection, key: &SecretString) -> Result<
         Err(ChatError::UnknownSession) => return Ok(false),
         Err(error) => return Err(error),
     };
+    if s.age_stopped {
+        return Ok(false);
+    }
     let (Some(contact), Some(request)) = (s.contact, s.conversation) else {
         return Ok(false);
     };
@@ -481,13 +595,19 @@ pub async fn lock_chat_page(
         Err(ChatError::UnknownSession) => return Ok(None),
         Err(error) => return Err(error),
     };
+    if s.age_stopped {
+        return Ok(None);
+    }
     let (Some(contact), Some(request)) = (s.contact, s.conversation) else {
         return Ok(None);
     };
     if !still_open(tx, contact, request).await? {
         return Ok(None);
     }
-    let current = session(tx, key).await?;
+    let current = lock_session(tx, key).await?;
+    if current.age_stopped {
+        return Ok(None);
+    }
     if (current.id, current.contact, current.conversation) != (s.id, s.contact, s.conversation) {
         return Err(IntakeError::UnknownRequest.into());
     }
@@ -497,13 +617,45 @@ pub async fn lock_chat_page(
     Ok(Some((s.id, request, contact)))
 }
 
-/// INT-038, PRIV-007, D-4726: an under-13 stop deletes the session row (its contact and language).
+/// INT-038, PRIV-007, D-6047: keep only a detached marker, before sender-wide purge.
 pub(crate) async fn forget_session(tx: &mut PgConnection, id: Uuid) -> Result<(), IntakeError> {
-    sqlx::query!("DELETE FROM intake.web_chat_session WHERE id = $1", id)
-        .execute(tx)
-        .await
-        .map(|_| ())
-        .map_err(|_| IntakeError::Database)
+    sqlx::query!(
+        "UPDATE intake.web_chat_session SET age_stopped = true, contact_id = NULL, \
+         conversation_id = NULL, first_message_id = NULL, code_sent_at = NULL, \
+         verified_at = NULL, wrong_tries = 0, language = NULL WHERE id = $1",
+        id
+    )
+    .execute(tx)
+    .await
+    .map(|_| ())
+    .map_err(|_| IntakeError::Database)
+}
+
+/// INT-038: persist the bar without changing the retained data of a 13–17 stop.
+pub(crate) async fn mark_age_stopped(tx: &mut PgConnection, id: Uuid) -> Result<(), IntakeError> {
+    sqlx::query!(
+        "UPDATE intake.web_chat_session SET age_stopped = true WHERE id = $1",
+        id
+    )
+    .execute(tx)
+    .await
+    .map(|_| ())
+    .map_err(|_| IntakeError::Database)
+}
+
+/// INT-038, PRIV-007, D-6047, D-6683: bars a verified page session for its age stop before the
+/// stop runs, in the caller's transaction: under 13 the row becomes the detached marker
+/// ([`forget_session`]) so `age_purge::purge_sender` deletes only her other sessions; 13 to 17
+/// keeps the row and sets the flag ([`mark_age_stopped`]).
+pub(crate) async fn bar_for_stop(
+    tx: &mut PgConnection,
+    id: Uuid,
+    stop: AgeStop,
+) -> Result<(), IntakeError> {
+    match stop {
+        AgeStop::Under13 => forget_session(tx, id).await,
+        AgeStop::Under18 => mark_age_stopped(tx, id).await,
+    }
 }
 
 /// CON-008, CON-010, CON-022, CON-035, D-4418, D-4473: an opt-out typed after the code lists the
@@ -636,8 +788,11 @@ pub async fn send_code<C: CodeStep>(
     number: &SecretString,
     now: Timestamp,
 ) -> Result<bool, ChatError> {
-    require_web(db, code).await?;
     let s = session(db, key).await?;
+    if s.age_stopped {
+        return Ok(false);
+    }
+    require_web(db, code).await?;
     if s.conversation.is_some() {
         return Ok(false);
     }
@@ -645,8 +800,9 @@ pub async fn send_code<C: CodeStep>(
     if opted_out(db, vault, contact, now).await? {
         return Err(ChatError::OptedOut);
     }
-    sqlx::query!(
-        "UPDATE intake.web_chat_session SET contact_id = $2, code_sent_at = $3 WHERE id = $1",
+    let updated = sqlx::query!(
+        "UPDATE intake.web_chat_session SET contact_id = $2, code_sent_at = $3 \
+         WHERE id = $1 AND NOT age_stopped AND conversation_id IS NULL",
         s.id,
         contact,
         now.to_sqlx() as _
@@ -654,8 +810,14 @@ pub async fn send_code<C: CodeStep>(
     .execute(&mut *db)
     .await
     .map_err(|_| IntakeError::Database)?;
+    if updated.rows_affected() != 1 {
+        return Ok(false);
+    }
     let idempotency = format!("web-chat-{}-{}", s.id.simple(), now.as_second());
     require_web(db, code).await?;
+    if session(db, key).await?.age_stopped {
+        return Ok(false);
+    }
     code.send(number, &idempotency).await?;
     Ok(true)
 }
@@ -731,13 +893,13 @@ async fn check_code_inner<C: CodeStep>(
     (chat, now): (ChatSettings, Timestamp),
     replay_page: bool,
 ) -> Result<(Checked, Vec<PageReply>), ChatError> {
-    let s = match right_code(db, (vault, code), key, (number, typed), now).await? {
+    let s = match right_code(db, (vault, code), key, (number, typed), (chat, now)).await? {
         Ok(s) => s,
         Err(done) => return Ok((done, Vec::new())),
     };
     let raw = capped(said);
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
-    let s = match relock(&mut tx, key, s).await? {
+    let s = match relock(&mut tx, key, s, chat.settings).await? {
         Ok(s) => s,
         Err(done) => return Ok((done, Vec::new())),
     };
@@ -801,15 +963,21 @@ async fn relock(
     tx: &mut PgConnection,
     key: &SecretString,
     checked: Session,
+    settings: Settings,
 ) -> Result<Result<Session, Checked>, ChatError> {
-    sqlx::query_scalar!(
-        "SELECT id FROM intake.web_chat_session WHERE id = $1 FOR UPDATE",
-        checked.id
-    )
-    .fetch_optional(&mut *tx)
-    .await
-    .map_err(|_| IntakeError::Database)?;
-    let s = session(tx, key).await?;
+    if let Some(contact) = checked.contact {
+        sqlx::query_scalar!(
+            "SELECT id FROM intake.homeowner WHERE contact_id = $1 FOR UPDATE",
+            contact
+        )
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(|_| IntakeError::Database)?;
+    }
+    let s = lock_session(tx, key).await?;
+    if s.age_stopped {
+        return Ok(Err(stopped_checked(&s, settings)?));
+    }
     if s.contact != checked.contact || !s.sent {
         return Ok(Err(Checked::Wrong));
     }
@@ -885,7 +1053,7 @@ async fn replay_stop(
     Ok(None)
 }
 
-/// INT-038, D-4726: INT-038's words for the page; an under-13 stop deletes the session row.
+/// INT-038, D-6047: INT-038's words for the page and the persisted session bar.
 async fn under_age(
     db: &mut PgConnection,
     s: &Session,
@@ -893,9 +1061,7 @@ async fn under_age(
     chat: ChatSettings,
     stop: AgeStop,
 ) -> Result<Checked, ChatError> {
-    if stop == AgeStop::Under13 {
-        forget_session(db, s.id).await?;
-    }
+    bar_for_stop(db, s.id, stop).await?;
     let language = wanted_language(raw, None);
     let ChatAnswer::Shown(template, body) = shown(
         UNDER_18_TEMPLATE,
@@ -908,6 +1074,13 @@ async fn under_age(
     Ok(Checked::Stopped(template, body))
 }
 
+fn stopped_checked(s: &Session, settings: Settings) -> Result<Checked, IntakeError> {
+    let ChatAnswer::Shown(template, body) = stopped_answer(s, settings)? else {
+        return Err(IntakeError::Template);
+    };
+    Ok(Checked::Stopped(template, body))
+}
+
 /// CON-025, SEC-014: the session when the typed code is right; otherwise the page's result
 /// (already verified, too many tries or wrong, a wrong try counted).
 async fn right_code<C: CodeStep>(
@@ -915,10 +1088,13 @@ async fn right_code<C: CodeStep>(
     (vault, code): (&Vault, &C),
     key: &SecretString,
     (number, typed): (&SecretString, &str),
-    now: Timestamp,
+    (chat, now): (ChatSettings, Timestamp),
 ) -> Result<Result<Session, Checked>, ChatError> {
-    require_web(db, code).await?;
     let s = session(db, key).await?;
+    if s.age_stopped {
+        return Ok(Err(stopped_checked(&s, chat.settings)?));
+    }
+    require_web(db, code).await?;
     if let Some(id) = s.conversation {
         return Ok(Err(Checked::Verified(id, Vec::new())));
     }
@@ -943,6 +1119,10 @@ async fn right_code<C: CodeStep>(
     } else {
         false
     };
+    let current = session(db, key).await?;
+    if current.age_stopped {
+        return Ok(Err(stopped_checked(&current, chat.settings)?));
+    }
     if !accepted {
         wrong_try(db, s.id).await?;
         return Ok(Err(Checked::Wrong));
@@ -973,7 +1153,7 @@ async fn opted_out(
 
 async fn wrong_try(db: &mut PgConnection, id: Uuid) -> Result<(), IntakeError> {
     sqlx::query!(
-        "UPDATE intake.web_chat_session SET wrong_tries = wrong_tries + 1 WHERE id = $1",
+        "UPDATE intake.web_chat_session SET wrong_tries = wrong_tries + 1 WHERE id = $1 AND NOT age_stopped",
         id
     )
     .execute(db)
@@ -991,6 +1171,9 @@ async fn open_verified(
     chat: ChatSettings,
     now: Timestamp,
 ) -> Result<(Checked, bool), ChatError> {
+    if s.age_stopped {
+        return Ok((stopped_checked(s, chat.settings)?, false));
+    }
     let contact = s.contact.ok_or(IntakeError::Database)?;
     let admitted = admit_new_request(&mut *tx, (contact, chat.ip), now)
         .await
@@ -999,12 +1182,7 @@ async fn open_verified(
         return Ok((Checked::Refused, false));
     }
     let template = consent_template(chat.settings.safety_call_on);
-    let wanted = if s.language.as_deref() == Some("es") {
-        Language::Es
-    } else {
-        chat.language
-    };
-    let language = consent_language(wanted, chat.settings.spanish_conversations_on);
+    let language = opening_language(s, chat);
     let homeowner = models::homeowner_for(tx, contact, now).await?;
     let first = (homeowner, s.first.unwrap_or(s.id));
     let names = (language_code(language), template);
@@ -1038,6 +1216,17 @@ async fn open_verified(
     record(tx, (homeowner, id, s), &version, now).await?;
     verified(tx, s.id, id, now).await?;
     Ok((Checked::Verified(id, Vec::new()), fresh))
+}
+
+/// CON-031, TXT-041: the consent language of the opening, Spanish when the session's first
+/// message was, else the page's, as the Spanish switch allows.
+fn opening_language(s: &Session, chat: ChatSettings) -> Language {
+    let wanted = if s.language.as_deref() == Some("es") {
+        Language::Es
+    } else {
+        chat.language
+    };
+    consent_language(wanted, chat.settings.spanish_conversations_on)
 }
 
 /// D-5997 ruling 5: the page-only line for a request already open by text, never queued.

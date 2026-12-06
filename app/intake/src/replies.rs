@@ -499,15 +499,13 @@ async fn page_address_turn(
     let screen = crate::service::screen_for_page(tx, (session, id), (msg, asked), settings).await?;
     let mut replies = screen.replies;
     let on = settings.spanish_conversations_on;
-    if age_stop(msg.inbound.words).is_some() {
+    if let Some(stop) = age_stop(msg.inbound.words) {
         replies = crate::web_dispatch::finish(tx, (id, session), replies, settings).await?;
+        crate::web_chat::bar_for_stop(tx, session, stop).await?;
         if let Some((stop, page)) =
             crate::conversation::stop_if_under_18_for_page(tx, session, msg, id, on).await?
         {
             replies.extend(page);
-            if stop == AgeStop::Under13 {
-                crate::web_chat::forget_session(tx, session).await?;
-            }
             return Ok(PageNameAddress {
                 taken: None,
                 age: Some(stop),
