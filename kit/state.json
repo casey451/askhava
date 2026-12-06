@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T876",
+ "current": "T994",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -146036,12 +146036,12 @@
     "T878",
     "T682"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 2,
    "slug": "pick-email-confirm-link",
    "type": "harness",
    "stage": "5",
-   "attempt_started_at": "2026-12-05T23:39:38Z",
+   "attempt_started_at": "2026-12-06T01:23:57Z",
    "lane": "3",
    "decision_ids": [
     6678,
@@ -146050,38 +146050,7 @@
     6681,
     6682
    ],
-   "progress": [
-    {
-     "at": "2026-12-05T23:46:21Z",
-     "attempt": 2,
-     "note": "prehandin; done: VALUES fix committed, owned tests green; next: prehandin, ally; tests: 66+16+3 pass; turns: 8"
-    },
-    {
-     "at": "2026-12-06T00:03:19Z",
-     "attempt": 2,
-     "note": "worker returned; done: worker commit a9c8d8de93; next: suites then review; tests: worker reports messaging 66/66; turns: 3"
-    },
-    {
-     "at": "2026-12-06T00:07:09Z",
-     "attempt": 2,
-     "note": "reviewed diff; checking real hook coverage and running owned tests"
-    },
-    {
-     "at": "2026-12-06T00:10:50Z",
-     "attempt": 2,
-     "note": "fix1 waiver predictor; done: found portals waiver_now pattern (rolled-back decide_at_confirm via public APIs); next: implement in server lib.rs + real-hook test; tests: not run; turns: 25"
-    },
-    {
-     "at": "2026-12-06T00:17:52Z",
-     "attempt": 2,
-     "note": "fix1+2 done; done: rolled-back decide_at_confirm in server hook + real-hook tests; next: scoped tests, prehandin; tests: business_notices 59/59 pass; turns: 45"
-    },
-    {
-     "at": "2026-12-06T00:35:34Z",
-     "attempt": 2,
-     "note": "committed 3c15e522e1; done: findings 1 and 2 fixed; next: report PLAN GAP intake_timeouts.rs VALUES; tests: server ok, integration 1722/0, prehandin fail 1 (intake td_int_08, unowned); turns: 60"
-    }
-   ],
+   "progress": [],
    "reason": null,
    "last_failure": "PLAN GAP: outside ownership: app/intake/src/tests/intake_timeouts.rs\nTest tests::intake_timeouts::td_int_08_no_template_is_a_hold_text (intake_timeouts.rs:83) panics with renders: MissingValue { id: \"pick_notice_email\", name: \"job_type\" }: its fixed VALUES list (intake_timeouts.rs:64-75) lacks job_type, town and fee, which T994's new pick_notice_email and pick_notice_email_free templates need. The file is owned by T048, T420 and T386, not T994. A reviewer confirmed it (GAP-CONFIRMED). Smallest plan change: let T994 add (\"job_type\",\"Plumbing\"), (\"town\",\"Lake Havasu City\"), (\"fee\",\"75\") to VALUES, nothing else (same as D-6683 for template_registry.rs). Work committed on the branch (3c15e522e1): both reviewer findings (free-win/repeat fee wording via read-only decide_at_confirm; real NoticeChecks hook tests) fixed.\nre-queued after plan fix D-6692: Plan gap fixed (D-6692): T994 owns intake_timeouts.rs VALUES; continue from claude/wip/T994-a2",
    "history": [
@@ -147660,7 +147629,7 @@
    "cache_read_input_tokens": 10065028,
    "cache_creation_input_tokens": 300218
   },
-  "source": "session_reading 2026-12-06T00:21:31Z (week)",
+  "source": "session_reading 2026-12-06T01:21:55Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -157561,8 +157530,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T994": {
-    "estimated_bytes": 508305,
-    "estimated_tokens": 1422682,
+    "estimated_bytes": 513764,
+    "estimated_tokens": 1437962,
     "usage_counting": "message_id",
     "cache_creation_input_tokens": 433021,
     "output_tokens": 110074,
@@ -157607,7 +157576,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T01:23:30Z",
+ "updated_at": "2026-12-06T01:24:21Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -157705,17 +157674,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "3a65e3dd7df876c5b19458ecad7c7bb58484dbca",
+ "runner_sha": "bd63e772fb748976cb5f304940c92150ae398be0",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "42e8626f90b45677294077afec5a6555ece0ca29",
-   "ok": true,
-   "at": "2026-12-05T04:49:39Z",
-   "why": "start routine (ancestry reuse of 496856792b68, 2026-12-05T03:25:41Z)",
-   "reused": "2026-12-05T03:25:41Z",
-   "base": "496856792b68ca418fed5d580fc339fe61a33d11"
-  },
   {
    "sha": "5169e5186494c106ac2ac7117121b22cfe20f4dc",
    "ok": true,
@@ -157862,24 +157823,32 @@
    "why": "start routine (ancestry reuse of 886cb9c183f2, 2026-12-05T22:30:29Z)",
    "reused": "2026-12-05T22:30:29Z",
    "base": "886cb9c183f2d5785538faf71d683f3f46a5f78a"
+  },
+  {
+   "sha": "d8326d238cb7374bba6176a70494866117bc6ad9",
+   "ok": true,
+   "at": "2026-12-06T01:23:57Z",
+   "why": "start routine (ancestry reuse of 886cb9c183f2, 2026-12-05T22:30:29Z)",
+   "reused": "2026-12-05T22:30:29Z",
+   "base": "886cb9c183f2d5785538faf71d683f3f46a5f78a"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T876 estimated 780k tokens (calibrated); week has 159.3M left (no five-hour budget, D-3056) after 2.7M still running in another lane (session_reading 2026-12-06T00:21:31Z (week)); claimed",
-  "at": "2026-12-06T00:32:21Z",
+  "last": "T994 estimated 1.4M tokens (calibrated); week has 159.2M left (no five-hour budget, D-3056) after 780k still running in another lane (session_reading 2026-12-06T01:21:55Z (week)); claimed",
+  "at": "2026-12-06T01:23:57Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 34721092,
+    "used": 34779870,
     "budget": 194000000,
-    "left": 159278908,
+    "left": 159220130,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
-  "remaining_estimate": 412632008,
-  "projected_finish": "2026-12-20T21:52:12Z"
+  "remaining_estimate": 412842756,
+  "projected_finish": "2026-12-20T22:54:45Z"
  },
  "main_red_history": [
   {
