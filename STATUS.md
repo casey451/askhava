@@ -1,23 +1,28 @@
 # Ask Hava build status
 
-Updated 2026-12-06T17:23:51Z by runner af5eb7b08309 (actions).
+Updated 2026-12-06T17:24:39Z by runner af5eb7b08309 (actions).
 
-**Building: T119 in progress since 16:41Z; 805 of 937 done; week 21% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 17:23Z; 805 of 937 done; week 21% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 805 of 937 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T119 claimed 16:41Z, lease until 20:21Z
+- **Lane:** idle since 17:23Z (no task in progress)
 - **Week:** 21% used, 153.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:22Z, 1 min before this update
+- **Last run:** 17:22Z, 2 min before this update
 - **Keeper:** last ran 17:18Z, next wake 20:19Z
 
 ## Needs attention
+- BLOCKED T119: over budget: Reviewer findings on head af5eb7b083091cf01f3b87450bad4e386a672372 (REVIEW-VERDICT: FINDINGS), none fixed (budget stop):
+1. tests/e2e/j4.ts:420-429 privacy proof skips web/worker logs and has no positive control; use journey_proof.ts logBoundary/captureLog/proveJourney (M04, T955); D-5712 may defer only Sentry and AI-stub input.
+2. tests/e2e/j4.ts:162-173 queueFirstQuote inserts a bare outbox row with an invented /q/<hex> link (M14); drive the real quote send (j1_homeowner.spec.ts quoteFrom, intake.request_job, job_texts first_quote row) and open the emailed link.
+3. tests/e2e/j4.ts:333-343 ne; split the task or fix the plan, then run `python3 -m runner --requeue T119 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 19 problem(s) on tasks still to run (+408 on DONE tasks); first: T119: stored context_pct 12% but it measures 20%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 2 | 41 min | 17:23Z | Reviewer findings on head af5eb7b083091cf01f3b87450bad4e386a672372 (REVIEW-VERDICT: FINDINGS), none fixed (budget stop): |
 | T567 | Confirm press records the FEE-015 authorization for a busine | BLOCKED | 1 | 39 min | 17:14Z | PLAN GAP: outside ownership: tests/e2e/j3.ts / Reviewer-confirmed (head b46b46749d4f59ce95b210ddc8c2c339be112eb9): J3 st |
 | T568 | A quote-page pick sends the homeowner the PICK-045 Done text | BLOCKED | 1 | 6 min | 16:06Z | PLAN GAP: outside ownership: app/messaging/templates/en.json, app/messaging/templates/es.json, app/messaging/src/update_ |
 | T539 | site (harness): mount `POST /request/photos` behind its guar | done | 1 | 88 min | 15:50Z |  |
@@ -98,7 +103,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T119 (lease until 2026-12-06T20:21:50Z)
 
 ## Last usage reading
-- {"task": "T567", "at": "2026-12-06T17:14:01Z", "input_tokens": 159, "cache_read_input_tokens": 6601218, "cache_creation_input_tokens": 183157, "output_tokens": 51930}
+- {"task": "T119", "at": "2026-12-06T17:23:04Z", "cache_creation_input_tokens": 379111, "input_tokens": 343, "cache_read_input_tokens": 17376330, "output_tokens": 95165}
