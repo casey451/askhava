@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-06T04:34:57Z by runner f50ffb10955b (actions).
+Updated 2026-12-06T04:35:16Z by runner 93a23b661f6a (actions).
 
 **Building: T546 in progress since 03:59Z; 798 of 934 done; week 18% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-06T04:34:57Z by runner f50ffb10955b (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T546 claimed 03:59Z, lease until 07:15Z
 - **Week:** 18% used, 156.5M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:34Z, 0 min before this update
-- **Keeper:** last ran 04:34Z, next wake 07:18Z
+- **Last run:** 04:35Z, 0 min before this update
+- **Keeper:** last ran 04:35Z, next wake 07:18Z
 
 ## Needs attention
 - BLOCKED T801: over budget: Runner smoke red on f50ffb10955b (reviewer-approved head): cargo test -p askhava-quotes --lib fails tests::update_texts::td_txt_25_every_homeowner_template_is_scanned_or_left_out at app/quotes/src/tests/update_texts.rs:153: "web_existing_text_request: scanned false, left out false". The new copy key web_existing_text_request (app/messaging/templates/en.json, es.json) must be listed as scanned or left out in the quotes update_texts test (or its list); budget was stop so no fix round ran.; the last pre-hand-in gate before it: runner smoke red on f50ffb10955b (bash scripts/smoke.sh, D-3530):
@@ -18,7 +18,7 @@ test; split the task or fix the plan, then run `python3 -m runner --requeue T801
 Smoke red on 60edf62f41: td_call_06_no_route_lets_a_business_text_a_homeowner (voice_calls.rs:251) panics with `{job_type} in en`. Its fixed `slots` allow-list (voice_calls.rs:231-242) lacks {fee}, {job_type}, {town}, which appear only in T994's new pick_notice_email and pick_notice_email_free templates (en.json, es.json). T994 does not own voice_calls.rs. Smallest plan change: let T994 add "{fee}", "{job_type}", "{town}" to that list in sorted order, nothing else; log in docs/decisions.md. Reviewer confirmed (GAP-CONFIRMED). ; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T994 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T994 (since 2026-12-06T02:55:57Z, no attempt used; a plan change fixes it): outside ownership: tests/integration/tests/voice_calls.rs
-- Strict plan check red: 21 problem(s) on tasks still to run (+406 on DONE tasks); first: T222: stored context_pct 9% but it measures 13%; regenerate
+- Strict plan check red: 19 problem(s) on tasks still to run (+405 on DONE tasks); first: T222: stored context_pct 9% but it measures 13%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
