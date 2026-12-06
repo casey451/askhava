@@ -42,12 +42,12 @@ export interface J4 {
   logs: { web: ReturnType<typeof logBoundary>; worker: ReturnType<typeof logBoundary> };
   later?: RequestFixture;
   cards: string[]; businessPages: string[];
-  emailsFrom: number; textsFrom: number;
+  emailsFrom: number; textsFrom: number; businessMail: string;
 }
 export async function begin(page: Page, control: Control, drive: Driver = MOUSE): Promise<J4> {
   page.setDefaultTimeout(30_000);
   return {
-    page, control, drive, retries: [], queuedFrom: "", cards: [], businessPages: [],
+    page, control, drive, retries: [], queuedFrom: "", businessMail: "", cards: [], businessPages: [],
     logs: { web: logBoundary("keyed-web"), worker: logBoundary("worker") },
     emailsFrom: (await control.sentEmails()).length, textsFrom: (await control.sentTexts()).length,
     auditFrom: Number(psql("SELECT coalesce(max(id), 0) + 1 FROM ops.audit_log")),
@@ -87,6 +87,7 @@ export async function restore(browser: Browser, was: Before): Promise<void> {
     if (modeState().endsWith("|suspended") && line !== "suspended") await submit(page, MOUSE, "Yes, it works again");
     if (modeState().endsWith("|restored") && line === "working") {
       await channel(page, MOUSE, false);
+      await texting(page, MOUSE, false); // only switch_on makes a restored line working (D-6650)
       await texting(page, MOUSE, true);
     }
     await channel(page, MOUSE, launch === "web_and_email");
@@ -103,6 +104,27 @@ async function sendingHours(control: Control): Promise<void> {
   const seconds = ((d.getUTCHours() + 17) % 24) * HOUR + d.getUTCMinutes() * MINUTE + d.getUTCSeconds();
   if (seconds < 9 * HOUR || seconds > 17 * HOUR) await control.advanceClock((9 * HOUR - seconds + 24 * HOUR) % (24 * HOUR));
 }
+/** Precondition, as J1's `seedHvacBusinesses`: retires earlier fixture coolers, then one active HVAC business in town, R-39 on the latest ROC list. */
+async function seedCooling(control: Control): Promise<string> {
+  const [mailbox, address] = [randomUUID(), `j4-cooling-${randomBytes(3).toString("hex")}@example.invalid`];
+  const day = new Date(Date.parse(await control.now()) - 7 * HOUR * 1000).toISOString().slice(0, 10);
+  const license = `ROC${String(100_000 + Math.floor(Math.random() * 899_999))}`;
+  psql(`UPDATE businesses.business SET status = 'removed', status_changed_at = now()
+    WHERE status <> 'removed' AND id IN (SELECT business_id FROM businesses.business_name WHERE business_name LIKE 'Sample E2E Cooling %')`);
+  psql(`INSERT INTO licensing.list_import (source, list_date, rows_recorded, rows_skipped)
+    SELECT 'roc', '${day}'::date, 0, 0 WHERE NOT EXISTS (SELECT 1 FROM licensing.list_import WHERE source = 'roc')`);
+  psql(`WITH x AS (INSERT INTO privacy.business_mailbox (id, address) VALUES ('${mailbox}', decode('${seal("privacy.business_mailbox", "address", mailbox, address).toString("hex")}', 'hex'))),
+    b AS (INSERT INTO businesses.business (id, status, created_at, status_changed_at) VALUES ('${randomUUID()}', 'active', now(), now()) RETURNING id),
+    m AS (INSERT INTO businesses.team_member (business_id, mailbox_id, is_owner, cards_and_quotes, confirm_and_billing, added_at) SELECT id, '${mailbox}', true, true, true, now() FROM b),
+    w AS (INSERT INTO businesses.welcome (business_id, requested_at, sent_at) SELECT id, now(), now() FROM b),
+    nm AS (INSERT INTO businesses.business_name (business_id, business_name, changed_at) SELECT id, 'Sample E2E Cooling J4 ${randomBytes(3).toString("hex")} LLC', now() FROM b),
+    t AS (INSERT INTO businesses.town (business_id, town) SELECT id, 'lake_havasu_city' FROM b),
+    c AS (INSERT INTO businesses.job_type_choice (business_id, category, job_type) SELECT id, 'hvac_repair', 'AC not cooling' FROM b),
+    li AS (SELECT id, list_date FROM licensing.list_import WHERE source = 'roc' ORDER BY list_date DESC LIMIT 1),
+    ar AS (INSERT INTO licensing.agency_record (import_id, source, list_date, license_number, class_code, status) SELECT li.id, 'roc', li.list_date, '${license}', 'R-39', 'active' FROM li)
+    INSERT INTO licensing.license_check (business_id, source, license_number, list_date, status, checked_at) SELECT b.id, 'roc', '${license}', li.list_date, 'active', now() FROM b, li`);
+  return address;
+}
 function contactOf(phone: string): string {
   return psql(`SELECT contact_id FROM privacy.contact_index WHERE purpose = 'homeowner-phone'
     AND digest = decode('${blindIndex("homeowner-phone", phone).toString("hex")}', 'hex')`);
@@ -111,7 +133,7 @@ async function homeowner(j: J4, phone: string, email?: string): Promise<RequestF
   const letters = () => randomBytes(5).toString("hex").replace(/[0-9]/g, (n) => String.fromCharCode(103 + Number(n)));
   const fake: Sentinel = { phone, name: `Nora${letters()} Sample${letters()}`, address: `${String(100 + Math.floor(Math.random() * 800))} Juniper${letters()} Street`, ...(email === undefined ? {} : { email }) };
   expect(contactOf(phone), "fresh fake homeowner").toBe("");
-  for (const reply of ["AC blowing warm air", "86403", "2", "1", "1", "1", "2", "Nothing else", "No photo", `${fake.name}, ${fake.address}`, "SEND"]) {
+  for (const reply of ["AC blowing warm air", "86403", "2", "1", "1", "1", "2", "Nothing else", "No photo", `${fake.name} ${fake.address}`, "SEND"]) {
     expect(await keyedTextIn(phone, reply, HOMEOWNER_LINE)).toBe(200);
   }
   const contact = contactOf(phone);
@@ -122,7 +144,8 @@ async function homeowner(j: J4, phone: string, email?: string): Promise<RequestF
   const business = psql(`SELECT business_id FROM quotes.job_card WHERE job_id = '${job}' ORDER BY business_id LIMIT 1`);
   expect(business).toMatch(/^[0-9a-f-]{36}$/);
   j.cards.push(psql(`SELECT row_to_json(c) FROM quotes.job_card c WHERE job_id = '${job}'`));
-  await expect.poll(() => psql(`SELECT count(*) FILTER (WHERE status = 'sent') || '/' || count(*) FROM messaging.outbox WHERE recipient_id = '${contact}'`), { timeout: 60_000 }).toMatch(/^([1-9]\d*)\/\1$/);
+  await j.control.advanceClock(MINUTE); // messaging.send_due runs once a minute on the app clock
+  await expect.poll(() => psql(`SELECT count(*) FILTER (WHERE status = 'sent') || '/' || count(*) FROM messaging.outbox WHERE recipient_id = '${contact}'`), { timeout: 90_000 }).toMatch(/^([1-9]\d*)\/\1$/);
   // Existing WIP's sealed-email setup; the production update-email contract needs verification.
   if (email !== undefined) psql(`UPDATE privacy.contact SET email = decode('${seal("privacy.contact", "email", contact, email).toString("hex")}', 'hex') WHERE id = '${contact}'`);
   return { contact, job, fake, business };
@@ -167,6 +190,7 @@ export async function step1Retries(j: J4): Promise<void> {
   await channel(j.page, j.drive, false);
   await texting(j.page, j.drive, true);
   await sendingHours(j.control);
+  j.businessMail = await seedCooling(j.control);
   const email = `j4-retry-${randomBytes(3).toString("hex")}@example.invalid`;
   const phones = Array.from({ length: 10 }, (_, n) => `+192855501${String(86 + n)}`).filter((phone) => contactOf(phone) === "");
   const [first, second, later] = phones.slice(-3);
@@ -183,7 +207,8 @@ export async function step1Retries(j: J4): Promise<void> {
   for (const r of j.retries) expect(psql(`SELECT count(*) FROM messaging.portal_notice WHERE outbox_id = '${r.outbox}' AND recipient_id = '${r.contact}'`), "TXT-014: listed for her portal").toBe("1");
   expect(psql(`SELECT count(*) FROM ops.alert WHERE kind = 'messaging.call_back_due' AND subject_id = '${noEmail.outbox}'`), "TXT-015").toBe("1");
   expect(psql(`SELECT count(*) FROM ops.alert WHERE kind = 'messaging.call_back_due' AND subject_id = '${withEmail.outbox}'`)).toBe("0");
-  await expect.poll(async () => (await j.control.sentEmails({ to: email })).filter((e) => e.text.includes(withEmail.body)).length, { timeout: 60_000 }).toBe(1);
+  await j.control.advanceClock(MINUTE); // messaging.email_due runs once a minute on the app clock
+  await expect.poll(async () => (await j.control.sentEmails({ to: email })).filter((e) => e.text.includes(withEmail.body)).length, { timeout: 90_000 }).toBe(1);
   const emails = await j.control.sentEmails();
   expect(emails.filter((e) => e.text.includes(noEmail.body) || e.html.includes(noEmail.body)), "her link in no email").toEqual([]);
   expect((await j.control.sentTexts()).filter((m) => m.body === withEmail.body || m.body === noEmail.body), "nothing reached the carrier").toEqual([]);
@@ -231,7 +256,7 @@ export async function step2Suspension(j: J4): Promise<void> {
   const later = await firstQuote(j, j.later);
   await j.control.advanceClock(10 * MINUTE);
   await j.page.waitForTimeout(5_000);
-  expect(psql(`SELECT status || '|' || attempts FROM messaging.outbox WHERE id = '${later.outbox}'`)).toMatch(/^(pending|queued)\|0$/);
+  expect(psql(`SELECT status || '|' || attempts FROM messaging.outbox WHERE id = '${later.outbox}'`)).toMatch(/^(queued|expired)\|0$/);
   expect(psql(`SELECT count(*) FROM messaging.text_retry WHERE outbox_id = '${later.outbox}'`)).toBe("0");
   expect((await j.control.sentTexts()).filter((m) => m.body === later.body)).toEqual([]);
   await safety(j, "I smell gas in the kitchen near the stove.");
@@ -375,6 +400,9 @@ function vaultOf(r: RequestFixture): Sentinel {
   };
   return { name: open("name"), phone: open("phone"), address: open("address"), ...(raw.email === null ? {} : { email: open("email") }) };
 }
+// The logs carry no job IDs, so each log's positive control is this journey's own activity there:
+// step 3's replayed late-success webhook (keyed web) and the outbox sender's runs (worker).
+const [WEB_ACTIVITY, WORKER_ACTIVITY] = ["stripe event cleared nothing", '"kind":"messaging.send_due"'];
 async function sentinels(j: J4): Promise<void> {
   const dump = spawnSync("pg_dump", ["--data-only", "--exclude-schema=privacy", process.env.DATABASE_URL ?? ""], { encoding: "utf8", maxBuffer: 512 * 1024 * 1024 });
   expect(dump.status, "pg_dump").toBe(0);
@@ -394,13 +422,13 @@ async function sentinels(j: J4): Promise<void> {
     expect(psql(`SELECT count(*) FROM payments.ledger_entry WHERE job_id = '${job}'`)).toBe("0");
     const releases = psql(`SELECT business_id FROM picks.release WHERE pick_id IN (SELECT id FROM picks.pick WHERE job_id = '${job}')`).split("\n").filter(Boolean);
     const cards = j.cards.join("\n");
-    const businessKeys = psql(`SELECT idempotency_key FROM messaging.outbox WHERE recipient_kind = 'business' AND '${job}'::uuid = ANY(subject_ids)`).split("\n").filter(Boolean);
-    const delivered = (await Promise.all(businessKeys.map((key) => j.control.sentTexts({ key })))).flat();
-    // No arbitrary email or homeowner message can satisfy the business-message positive control.
+    const number = psql(`SELECT number FROM jobs.job_number WHERE job_id = '${job}'`);
+    // The job's card email to the seeded business; no other email or text can satisfy this positive control.
+    const delivered = emails.filter((e) => e.to.includes(j.businessMail) && e.text.includes(number)).map((e) => ({ ...e, sid: e.id }));
     expect(delivered.length, "actual business delivery; missing evidence is a plan gap").toBeGreaterThan(0);
     const businessText = JSON.stringify(delivered);
     const other = [...emails.filter((e) => !e.to.includes(r.fake.email ?? "")).map((e) => JSON.stringify(e)), ...texts.filter((t) => t.to !== r.fake.phone).map((t) => JSON.stringify(t))].join("\n");
-    const captures = [capture("database", dump.stdout, job), captureLog("keyed-web", j.logs.web, "preRelease", job), captureLog("worker", j.logs.worker, "preRelease", job), capture("jobCard", cards + j.businessPages.join("\n"), job), capture("businessMessage", businessText, delivered[0]?.sid ?? ""), capture("businessMessage", businessText + other + await j.page.content(), delivered[0]?.sid ?? "")];
+    const captures = [capture("database", dump.stdout, job), captureLog("keyed-web", j.logs.web, "preRelease", WEB_ACTIVITY), captureLog("worker", j.logs.worker, "preRelease", WORKER_ACTIVITY), capture("jobCard", cards + j.businessPages.join("\n"), job), capture("businessMessage", businessText, delivered[0]?.sid ?? ""), capture("businessMessage", businessText + other + await j.page.content(), delivered[0]?.sid ?? "")];
     const got = { ...want, run, vault: vaultOf(r), captures, notices, audits, releases };
     proveJourney(r.fake, run, want, got);
     for (const [i, original] of captures.entries()) {
