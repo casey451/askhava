@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-06T17:08:11Z by runner b46b46749d4f (actions).
+Updated 2026-12-06T17:08:37Z by runner b46b46749d4f (actions).
 
 **Building: T567 in progress since 16:34Z; 805 of 937 done; week 20% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-06T17:08:11Z by runner b46b46749d4f (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T567 claimed 16:34Z, lease until 20:08Z; lane 2: T119 claimed 16:41Z, lease until 20:07Z
 - **Week:** 20% used, 153.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:07Z, 0 min before this update
+- **Last run:** 17:08Z, 0 min before this update
 - **Keeper:** last ran 16:08Z, next wake 16:28Z
 
 ## Needs attention
@@ -100,7 +100,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T567 (lease until 2026-12-06T20:08:11Z)
+- T567 (lease until 2026-12-06T20:08:37Z)
 - lane 2: T119 (lease until 2026-12-06T20:07:12Z)
 
 ## Last usage reading
