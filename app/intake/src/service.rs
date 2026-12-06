@@ -130,17 +130,7 @@ pub async fn on_text(
     msg: &TextIn<'_>,
     settings: Settings,
 ) -> Result<Handled, IntakeError> {
-    handle(db, secret, msg, settings, (Asked::Other, Via::Carrier)).await
-}
-
-/// Where a message came from (CON-005, D-5848): only a carrier inbound text may give a request its
-/// `sms` consent record; a web-chat turn never does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Via {
-    /// An inbound text from the carrier (`receive_text`, `receive_answer`).
-    Carrier,
-    /// A web-chat turn after the code ([`receive_chat`]).
-    Chat,
+    handle(db, secret, msg, settings, Asked::Other).await
 }
 
 /// Where a step's words go (D-5989): queued as texts, or shown on the web chat page of a chat
@@ -182,7 +172,7 @@ async fn handle(
     secret: &SecretString,
     msg: &TextIn<'_>,
     settings: Settings,
-    (asked, via): (Asked, Via),
+    asked: Asked,
 ) -> Result<Handled, IntakeError> {
     let check = emergency::check(msg.inbound.words, asked == Asked::NameAndAddress);
     let inbound = Inbound {
@@ -190,13 +180,10 @@ async fn handle(
         ..msg.inbound
     };
     let open = models::open_conversation(db, msg.contact).await?;
-    let sent = consent_sent(db, open, via).await?;
+    let sent = consent_sent(db, open).await?;
     let decided = plan(sent, &inbound, settings);
     if decided.then == Then::Nothing {
         return Ok(handled(open, Vec::new(), decided.then, Screened::Clear));
-    }
-    if open.is_none() && via == Via::Chat {
-        return Err(IntakeError::NoConsent);
     }
     let step = Step {
         secret,
@@ -224,28 +211,22 @@ async fn handle(
     let id = models::open_conversation(db, msg.contact)
         .await?
         .ok_or(IntakeError::Database)?;
-    let sent = consent_sent(db, Some(id), via).await?;
+    let sent = consent_sent(db, Some(id)).await?;
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
     let done = screen_reply(&mut tx, &step, id, plan(sent, &inbound, settings).then).await?;
     tx.commit().await.map_err(|_| IntakeError::Database)?;
     Ok(done)
 }
 
-/// `rules::plan`'s consent input (CON-001, CON-005, CON-027, D-5848): for a carrier text, whether
-/// the open request has an `sms` record of its own ([`may_text_request`]), so a web-opened request
-/// (`web_chat` records only) gets the consent text and its record from her first text; a chat
-/// turn's input stays "request open", so it never queues a consent text or writes a record. A
-/// request with no record at all, which only this crate's tests' [`on_text`] opens (every other
-/// opening writes its record in its own transaction), keeps "consent sent" (D-5891).
-async fn consent_sent(
-    db: &mut PgConnection,
-    open: Option<Uuid>,
-    via: Via,
-) -> Result<bool, IntakeError> {
-    match (open, via) {
-        (None, _) => Ok(false),
-        (Some(_), Via::Chat) => Ok(true),
-        (Some(id), Via::Carrier) => Ok(models::sms_consented(db, id).await?
+/// `rules::plan`'s consent input (CON-001, CON-005, CON-027, D-5848): whether the open request has
+/// an `sms` record of its own ([`may_text_request`]), so a web-opened request (`web_chat` records
+/// only) gets the consent text and its record from her first text. A request with no record at
+/// all, which only this crate's tests' [`on_text`] opens (every other opening writes its record in
+/// its own transaction), keeps "consent sent" (D-5891).
+async fn consent_sent(db: &mut PgConnection, open: Option<Uuid>) -> Result<bool, IntakeError> {
+    match open {
+        None => Ok(false),
+        Some(id) => Ok(models::sms_consented(db, id).await?
             || models::consent_records(db, id).await?.is_empty()),
     }
 }
@@ -335,7 +316,7 @@ pub async fn receive_answer(
     asked: Asked,
 ) -> Result<Handled, IntakeError> {
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
-    let handled = handle(&mut tx, secret, msg, settings, (asked, Via::Carrier)).await?;
+    let handled = handle(&mut tx, secret, msg, settings, asked).await?;
     let sent = handled.texts.iter().find(|q| is_consent(q.template));
     if let (Some(consent), Some(id)) = (sent, handled.conversation) {
         record_sms(&mut tx, consent.template, (id, msg), settings).await?;
@@ -397,28 +378,6 @@ pub(crate) async fn consent_on_first_reply(
     let queued = queue(tx, &step, (template, language), &[id, msg.inbox_id], &[]).await?;
     record_sms(tx, queued.template, (id, msg), settings).await?;
     Ok(Some(queued))
-}
-
-/// The chat's own service entry (CON-005, CON-025, D-5848, D-5918): a web-chat turn after the code
-/// in its open request, screened as [`receive_answer`] screens a reply to `asked`, with
-/// `rules::plan`'s input "request open". It never reaches [`receive_text`] or [`receive_answer`],
-/// so it queues no consent text and writes no consent record; with no open request it opens
-/// nothing ([`IntakeError::NoConsent`]).
-///
-/// # Errors
-///
-/// As [`on_text`], and [`IntakeError::NoConsent`]; nothing is kept on an error.
-pub async fn receive_chat(
-    db: &mut PgConnection,
-    secret: &SecretString,
-    msg: &TextIn<'_>,
-    settings: Settings,
-    asked: Asked,
-) -> Result<Handled, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
-    let handled = handle(&mut tx, secret, msg, settings, (asked, Via::Chat)).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
-    Ok(handled)
 }
 
 /// INT-020, CON-001, D-132: a would-be first message showing business intent gets one text, the
@@ -1444,8 +1403,7 @@ pub async fn may_text(db: &mut PgConnection, contact: Uuid) -> Result<bool, Inta
 
 /// Whether request `conversation` may be texted (CON-005, CON-007, CON-021, D-5848): only with an
 /// `sms` consent record of its own, from her own inbound text; a `web_chat` record never counts.
-/// It decides `rules::plan`'s consent input; the chat exemption is the consent guard's
-/// (`consent_guard::request_text`), not this predicate's.
+/// It decides `rules::plan`'s consent input.
 ///
 /// # Errors
 ///
