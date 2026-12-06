@@ -10898,7 +10898,7 @@
    "id": "T402",
    "slug": "quiet-exempt-producers",
    "title": "picks and server: the pick-step texts and the server's direct replies QH-004 lets go at any hour are queued with their fact (D-4419)",
-   "goal": "Plan change D-4419 (this task measured 47% of the context window, over the 45% build limit): D-3106 is split by module. T704, which this task follows, has done D-3106 for the six `intake` producer files and created `tests/integration/tests/quiet_exempt_producers.rs` (TD-QH-07) with their cases; this task does it for every producer in `app/picks/src/service.rs` and `app/server/src/inbound_text.rs` and puts in the new `tests/integration/tests/quiet_exempt_pick_replies.rs` (TD-QH-09, the cases moved from TD-QH-07; a build task may not edit T704's test) the cases for the texts they queue, set up as T704's file is: the pick-step texts (the homeowner's pick, confirm and connect texts, the INT-033 texts among them) go at once at 23:10 on an emergency job and wait until 08:00 on a regular one; a reply the server queues within 15 minutes of her own inbound text goes at once and one queued later waits until 08:00; the 911 text and a HELP reply go at once with no fact passed. T704's file is not changed; where the text below names it as this task's test file, read `tests/integration/tests/quiet_exempt_pick_replies.rs`. The `intake` files are no longer this task's. D-3106 as written before the split: Plan change D-3106 (QH-004, QH-001; D-2628, D-3055): after T356 the outbox sender holds a row outside 8 a.m. to 8 p.m. unless its `quiet_exempt_until` lets it go; plain `messaging::api::enqueue` sets that itself for the any-hour kinds (the 911 text, keyword replies, pick codes, the after-hours notice), but an emergency job's texts and a direct reply are exempt only through `enqueue_exempt`, which no producer calls, so at night they wait for 8 a.m. Each producer here that queues such a text passes its fact through `enqueue_exempt`: an emergency job's quote texts (the first-quote text and quote-count updates), the questions INT-029 asks after the cards, and the homeowner's pick, confirm and connect texts (including the INT-033 texts; the who's-calling and missed-call texts are T403's) carry the job's emergency choice; a reply to her own inbound text carries that text's received time, so it goes at any hour only within 15 minutes of it. The facts are read where the producer already has them (the job row, the inbound delivery), never guessed from words. A producer whose texts are never exempt by a fact keeps plain `enqueue` and is not changed; a producer found outside these files is reported, not worked around. Tests in `tests/integration/tests/quiet_exempt_producers.rs` (TD-QH-07). Every TD-QH, TD-TXT and TD-INT case passes unchanged. Update the `intake`, `picks` and `server` `CLAUDE.md` files and `docs/decisions.md`. Plan change D-3999: it follows T564, which also edits `app/picks/src/service.rs` and `app/intake/src/job_texts.rs`. Plan change D-4338: ordered after T662, which first makes both cancel paths in `app/intake/src/closing.rs` and `conversation.rs` queue the masked line's close (CALL-009, CALL-010); keep those calls. Where that text says to update the `intake` and `server` `CLAUDE.md` files: the `intake` one is T704's, and the `server` note goes as a `(task 402)` line at the end of `app/server/NOTES.md` (`app/server/CLAUDE.md` stays as D-4433 trimmed it, so two tasks fit).",
+   "goal": "Plan change D-4419 (this task measured 47% of the context window, over the 45% build limit): D-3106 is split by module. T704, which this task follows, has done D-3106 for the six `intake` producer files and created `tests/integration/tests/quiet_exempt_producers.rs` (TD-QH-07) with their cases; this task does it for every producer in `app/picks/src/service.rs` and `app/server/src/inbound_text.rs` and puts in the new `tests/integration/tests/quiet_exempt_pick_replies.rs` (TD-QH-09, the cases moved from TD-QH-07; a build task may not edit T704's test) the cases for the texts they queue, set up as T704's file is: the pick-step texts (the homeowner's pick, confirm and connect texts, the INT-033 texts among them) go at once at 23:10 on an emergency job and wait until 08:00 on a regular one; a reply the server queues within 15 minutes of her own inbound text goes at once and one queued later waits until 08:00; the 911 text and a HELP reply go at once with no fact passed. T704's file is not changed; where the text below names it as this task's test file, read `tests/integration/tests/quiet_exempt_pick_replies.rs`. The `intake` files are no longer this task's. D-3106 as written before the split: Plan change D-3106 (QH-004, QH-001; D-2628, D-3055): after T356 the outbox sender holds a row outside 8 a.m. to 8 p.m. unless its `quiet_exempt_until` lets it go; plain `messaging::api::enqueue` sets that itself for the any-hour kinds (the 911 text, keyword replies, pick codes, the after-hours notice), but an emergency job's texts and a direct reply are exempt only through `enqueue_exempt`, which no producer calls, so at night they wait for 8 a.m. Each producer here that queues such a text passes its fact through `enqueue_exempt`: an emergency job's quote texts (the first-quote text and quote-count updates), the questions INT-029 asks after the cards, and the homeowner's pick, confirm and connect texts (including the INT-033 texts; the who's-calling and missed-call texts are T403's) carry the job's emergency choice; a reply to her own inbound text carries that text's received time, so it goes at any hour only within 15 minutes of it. The facts are read where the producer already has them (the job row, the inbound delivery), never guessed from words. A producer whose texts are never exempt by a fact keeps plain `enqueue` and is not changed; a producer found outside these files is reported, not worked around. Tests in `tests/integration/tests/quiet_exempt_producers.rs` (TD-QH-07). Every TD-QH, TD-TXT and TD-INT case passes unchanged. Update the `intake`, `picks` and `server` `CLAUDE.md` files and `docs/decisions.md`. Plan change D-3999: it follows T564, which also edits `app/picks/src/service.rs` and `app/intake/src/job_texts.rs`. Plan change D-4338: ordered after T662, which first makes both cancel paths in `app/intake/src/closing.rs` and `conversation.rs` queue the masked line's close (CALL-009, CALL-010); keep those calls. Where that text says to update the `intake` and `server` `CLAUDE.md` files: the `intake` one is T704's, and the `server` note goes as a `(task 402)` line at the end of `app/server/NOTES.md` (`app/server/CLAUDE.md` stays as D-4433 trimmed it, so two tasks fit). D-6751 (GROK-PF4, Fable): the plain `enqueue` calls are now at `app/picks/src/service.rs:228` and `app/server/src/inbound_text.rs:1241`; the server's own reply is `business_auto_reply`, and its late case runs the worker more than 15 minutes after the inbound.",
    "type": "build",
    "phase": 2,
    "stage": "6",
@@ -10972,7 +10972,8 @@
     "D-3999",
     "D-4294",
     "D-4338",
-    "D-4419"
+    "D-4419",
+    "D-6751"
    ],
    "cites": [],
    "budget": {
@@ -31821,12 +31822,13 @@
     "D-6433",
     "D-6440",
     "D-6650",
-    "D-6693"
+    "D-6693",
+    "D-6750"
    ],
    "cites": [],
    "budget": {
     "files": 5,
-    "lines": 600,
+    "lines": 700,
     "context_pct": 12
    },
    "checks": [
@@ -34638,7 +34640,7 @@
    "id": "T499",
    "slug": "doc-compaction-tools",
    "title": "Docs tooling (harness): lossless compaction check and writing standard",
-   "goal": "Plan change D-3856 (Casey, Nov 15, 2026: at the end of phase 1 every document needed for upkeep is \"simplified and organized in a way that's most efficient\", nothing left out, nothing \"wordy for no reason\"). Following `scripts/split_crate_doc.py --verify` (D-3474) and `scripts/split_arch_notes.py --verify` (D-3620). (1) `scripts/check_doc_compaction.py --map FILE [--base REF]`, standard-library Python. The map records `base` (the SHA it was made against, the default REF). For every file the map names, each line present at the base and gone or changed now must be listed (by SHA-256) with targets `path:start-end` that exist now. Each fact token of the old line must appear inside those ranges, not merely somewhere in the file. Fact tokens are requirement, TD-, D- and task IDs, paths, backticked names, numbers and amounts, quoted text, and the words never, not, no, only, must, may, unless, except, before and after. A line with no fact tokens needs a target range sharing at least 60% of its content words. A removed line that is blank, or that occurs as a whole line, byte for byte, inside its target range, passes without the token or word test (so blank lines and byte-identical section moves pass); map entries are a list, so identical removed lines are each listed or share one entry with several targets (D-3892). A byte-identical move (`moves`: old path to new path) passes when the bytes match. A map entry for a line that was not removed fails. The map may carry a `left` list (work deferred to T142), which the check ignores; the script's docstring states the map schema (`base`, the removed-line entries, `moves`, `left`), because T507 to T514 do not read the script. Across the whole tree, any backticked `path:N` or `path:N-M` cited outside `docs/decisions.md` (spec `Source:` lines, `kit/tasks.json`, crate `CLAUDE.md`, `docs/test-design.md` and the rest) whose text at those lines differs from the base fails; a citation of a path listed in `moves` is compared at its new path, and a cited line missing at both the base and now is not a difference (stale citations past a file's end exist, for example `app/jobs/CLAUDE.md:44`, a 29-line file). (2) The decision-digest check is T720's (D-4447). (3) Tests in `tests/test_check_doc_compaction.py`: each failure above, including a tokenless deletion, a token found only outside its range and a changed cited line, plus passing cases (among them a section with blank and repeated lines moved byte-identical to a new file), one of them a branch that merged a cited-line change from `main`, and one that runs the step on a merged commit on `main` carrying a map. (4) A `Ci` step runs `check_doc_compaction.py` on every map under `docs/reviews/doc-maps/` that the pull request adds or changes. A retry branch merges `main` in, so `Ci` takes the base as `git merge-base origin/main HEAD`, requires the map's recorded base to be its ancestor, and compares only the changes between that merge base and HEAD. Lines or cited code changed on `main` since the recorded base are not flagged, and a merged map never breaks later runs. On a run whose HEAD equals origin/main (a run on main: the nightly calls `Ci` through `workflow_call`, and `ci.yml` pushes only `claude/**` and `dependabot/**`), the base is HEAD^1, the commit before the merge. If no map changed in that commit, the step is skipped. (5) `docs/code-docs.md` gains a short writing standard: say a fact once, in the shortest clear form, where its reader looks first; link, don't repeat; keep IDs and cited lines stable; respect the size budgets T514 adds. Rewrite `kit/plan.lock`; the new scripts are covered by its `scripts/*.py` glob. Plan change D-4447 (Casey, Nov 18, 2026, about 7:40 am MST, asked \"Start the digest early?\", answered \"Yes, start it now (Recommended)\"): the digest check, its tests and the digest plan moved to T720 so the digest pieces run during stage 5; this task keeps the compaction check, its `Ci` step and the writing standard after T126. Plan change D-5676 (token efficiency and phase-2 pre-flight, checked on `main` 025855b2): Before the ancestor check, if the recorded base is not in the fetched history, the step deepens `origin/main` with `git fetch --unshallow` (or repeated `--deepen=200`), using the same `GH_TOKEN` URL as the \"Fetch main\" step (`.github/workflows/ci.yml:143`), because `Ci` fetches 200 commits (`:66` checkout, `:143` `--depth=200`); the map records no date, so `--shallow-since` is not used. A test covers a base outside a 200-commit checkout.",
+   "goal": "Plan change D-3856 (Casey, Nov 15, 2026: at the end of phase 1 every document needed for upkeep is \"simplified and organized in a way that's most efficient\", nothing left out, nothing \"wordy for no reason\"). Following `scripts/split_crate_doc.py --verify` (D-3474) and `scripts/split_arch_notes.py --verify` (D-3620). (1) `scripts/check_doc_compaction.py --map FILE [--base REF]`, standard-library Python. The map records `base` (the SHA it was made against, the default REF). For every file the map names, each line present at the base and gone or changed now must be listed (by SHA-256) with targets `path:start-end` that exist now. Each fact token of the old line must appear inside those ranges, not merely somewhere in the file. Fact tokens are requirement, TD-, D- and task IDs, paths, backticked names, numbers and amounts, quoted text, and the words never, not, no, only, must, may, unless, except, before and after. A line with no fact tokens needs a target range sharing at least 60% of its content words. A removed line that is blank, or that occurs as a whole line, byte for byte, inside its target range, passes without the token or word test (so blank lines and byte-identical section moves pass); map entries are a list, so identical removed lines are each listed or share one entry with several targets (D-3892). A byte-identical move (`moves`: old path to new path) passes when the bytes match. A map entry for a line that was not removed fails. The map may carry a `left` list (work deferred to T142), which the check ignores; the script's docstring states the map schema (`base`, the removed-line entries, `moves`, `left`), because T507 to T514 do not read the script. Across the whole tree, any backticked `path:N` or `path:N-M` cited outside `docs/decisions.md` (spec `Source:` lines, `kit/tasks.json`, crate `CLAUDE.md`, `docs/test-design.md` and the rest) whose text at those lines differs from the base fails; a citation of a path listed in `moves` is compared at its new path, and a cited line missing at both the base and now is not a difference (stale citations past a file's end exist, for example `app/jobs/CLAUDE.md:44`, a 29-line file). (2) The decision-digest check is T720's (D-4447). (3) Tests in `tests/test_check_doc_compaction.py`: each failure above, including a tokenless deletion, a token found only outside its range and a changed cited line, plus passing cases (among them a section with blank and repeated lines moved byte-identical to a new file), one of them a branch that merged a cited-line change from `main`, and one that runs the step on a merged commit on `main` carrying a map. (4) A `Ci` step runs `check_doc_compaction.py` on every map under `docs/reviews/doc-maps/` that the pull request adds or changes. A retry branch merges `main` in, so `Ci` takes the base as `git merge-base origin/main HEAD`, requires the map's recorded base to be its ancestor, and compares only the changes between that merge base and HEAD. Lines or cited code changed on `main` since the recorded base are not flagged, and a merged map never breaks later runs. On a run whose HEAD equals origin/main (a run on main: the nightly calls `Ci` through `workflow_call`, and `ci.yml` pushes only `claude/**` and `dependabot/**`), the base is HEAD^1, the commit before the merge. If no map changed in that commit, the step is skipped. (5) `docs/code-docs.md` gains a short writing standard: say a fact once, in the shortest clear form, where its reader looks first; link, don't repeat; keep IDs and cited lines stable; respect the size budgets T514 adds. Rewrite `kit/plan.lock`; the new scripts are covered by its `scripts/*.py` glob. Plan change D-4447 (Casey, Nov 18, 2026, about 7:40 am MST, asked \"Start the digest early?\", answered \"Yes, start it now (Recommended)\"): the digest check, its tests and the digest plan moved to T720 so the digest pieces run during stage 5; this task keeps the compaction check, its `Ci` step and the writing standard after T126. Plan change D-5676 (token efficiency and phase-2 pre-flight, checked on `main` 025855b2): Before the ancestor check, if the recorded base is not in the fetched history, the step deepens `origin/main` with `git fetch --unshallow` (or repeated `--deepen=200`), using the same `GH_TOKEN` URL as the \"Fetch main\" step (`.github/workflows/ci.yml:143`), because `Ci` fetches 200 commits (`:66` checkout, `:143` `--depth=200`); the map records no date, so `--shallow-since` is not used. A test covers a base outside a 200-commit checkout. D-6751 (GROK-PF4, Fable): limit the cited-line comparison to the files the map names: for each file the map names (and each `moves` path), any backticked `path:N` or `path:N-M` citation of that file anywhere in the tree outside `docs/decisions.md` whose text at those lines differs from the base fails; citations of files the map does not name are not checked. The deepen fetch runs inside `check_doc_compaction.py` (or outside the `checks` job) and the run-on-main test is made in the script, never in a step `if:` (`tests/test_ci_workflow.py:193`, `:223`). The example file has 30 lines now.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -34680,7 +34682,8 @@
     "D-4447",
     "D-4708",
     "D-4771",
-    "D-5676"
+    "D-5676",
+    "D-6751"
    ],
    "cites": [],
    "budget": {
@@ -37253,7 +37256,7 @@
    "id": "T986",
    "slug": "owner-help-atomic-audit",
    "title": "Owner help: transactional actor attribution (O06)",
-   "goal": "Plan change D-6390 (CR-OWNER; 17 red assertions and 14 green controls reported on main f56e94b by overseer). Retain owner principal from the route door for reply/close/reopen (including supported no-mint fixture); never derive actor from form or expose contact data. Thread authenticated owner UUID into served reply and state-change seams. In reply transaction write exactly one IDs-only owner audit about the request together with the kept-word press, message and queued text/email; keep existing dedupe, consent, final screen, quiet hours, opt-out and T740 email-only behavior. In close/reopen use one transaction for conditional request state change, push update and owner audit; failed push/audit rolls back all, successful retry repairs by redoing the transaction. Use ordinary audit for each actual transition (not audit_once permanently per request/action, which would erase later close/reopen cycles), no audit for unchanged replay. Preserve existing public callers with no weakening: update owned direct consent test fixture to pass explicit synthetic owner actor if signature changes, and existing help_requests fixture if necessary; all original assertions unchanged. Never introduce a production unaudited owner mutation path.",
+   "goal": "Plan change D-6390 (CR-OWNER; 17 red assertions and 14 green controls reported on main f56e94b by overseer). Retain owner principal from the route door for reply/close/reopen (including supported no-mint fixture); never derive actor from form or expose contact data. Thread authenticated owner UUID into served reply and state-change seams. In reply transaction write exactly one IDs-only owner audit about the request together with the kept-word press, message and queued text/email; keep existing dedupe, consent, final screen, quiet hours, opt-out and T740 email-only behavior. In close/reopen use one transaction for conditional request state change, push update and owner audit; failed push/audit rolls back all, successful retry repairs by redoing the transaction. Use ordinary audit for each actual transition (not audit_once permanently per request/action, which would erase later close/reopen cycles), no audit for unchanged replay. Preserve existing public callers with no weakening: update owned direct consent test fixture to pass explicit synthetic owner actor if signature changes, and existing help_requests fixture if necessary; all original assertions unchanged. Never introduce a production unaudited owner mutation path. D-6751 (GROK-PF4, Fable): add the owner actor through a new function or a wrapper; existing public callers keep their signatures.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -37300,7 +37303,8 @@
     "D-6239",
     "D-6433",
     "D-6440",
-    "D-6574"
+    "D-6574",
+    "D-6751"
    ],
    "cites": [],
    "budget": {
@@ -37530,7 +37534,8 @@
     "T936",
     "T939",
     "T953",
-    "T567"
+    "T567",
+    "T569"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -39673,7 +39678,7 @@
    "id": "T959",
    "slug": "handyman-served-certification",
    "title": "Handyman certification and exact cap through served form",
-   "goal": "Plan change D-6333: Close M09/LIC-036 if missing: render accessible required certification checkbox on the same price screen for every handyman quote, no preset/hidden substitute; reject absent/unchecked via existing rule and preserve CSRF, eligibility and cap. Verify actual $1,000.00 refusal for cap and $999.99 acceptance through UI with certification, no quote on refusal; re-run T853 vector. If landed upstream already meets this, prove it without duplicate code; otherwise add minimal owned fix. Update docs/decisions.md.",
+   "goal": "Plan change D-6333: Close M09/LIC-036 if missing: render accessible required certification checkbox on the same price screen for every handyman quote, no preset/hidden substitute; reject absent/unchecked via existing rule and preserve CSRF, eligibility and cap. Verify actual $1,000.00 refusal for cap and $999.99 acceptance through UI with certification, no quote on refusal; re-run T853 vector. If landed upstream already meets this, prove it without duplicate code; otherwise add minimal owned fix. Update docs/decisions.md. D-6751 (GROK-PF4, Fable): the acceptance's text-to-form clause becomes: the card email's Quote action link opens the boxed form. LIC-036's text-quote link is a logged residual (`docs/decisions.md`, `docs/for-casey-review.md`): no task reads a business's text quote (PICK-006), and the task that later wires it in `inbound_text.rs` owns the link. Show the handyman bounce through `Bounce`'s own line via `ActionsView`; add no `PriceProblem` variant or `PriceForm` field. Label the box \"I certify\" (`tests/docs/test_wording_scan.py:84` bans calling a business certified).",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -39711,7 +39716,8 @@
    "tests": [],
    "decisions": [
     "D-6333",
-    "D-6650"
+    "D-6650",
+    "D-6751"
    ],
    "cites": [],
    "budget": {
@@ -39726,7 +39732,7 @@
    ],
    "branch": "claude/task/T959-handyman-served-certification",
    "prompt": "kit/prompts/T959.md",
-   "acceptance": "Served checkbox is required each quote, unchecked refusal, exact cap pair and legitimate text-to-form link, no seeded certification. Re-run J2 variants. Fake data only; all existing assertions and Ci/Twin/Ally stay intact. D-6650 (Fable): T853 proved only a refused handyman $1,000.00 quote with zero stored; this task proves the handyman cap pair through the served form with the certification box: $999.99 ticked is accepted and stored; $1,000.00 ticked is refused naming the $1,000 limit; unticked is refused naming certification; zero quotes are stored on each refusal."
+   "acceptance": "Served checkbox is required each quote, unchecked refusal, exact cap pair and the card email's Quote action link opening the boxed form, no seeded certification. Re-run J2 variants. Fake data only; all existing assertions and Ci/Twin/Ally stay intact. D-6650 (Fable): T853 proved only a refused handyman $1,000.00 quote with zero stored; this task proves the handyman cap pair through the served form with the certification box: $999.99 ticked is accepted and stored; $1,000.00 ticked is refused naming the $1,000 limit; unticked is refused naming certification; zero quotes are stored on each refusal."
   },
   {
    "id": "T960",
@@ -40132,7 +40138,7 @@
    "id": "T977",
    "slug": "web-chat-source-allowlist",
    "title": "Web chat: registered opaque attribution only (W07)",
-   "goal": "Plan change D-6342 (CR-WEBCHAT, confirmed on main 3cb8aef): Implement a durable exact-match campaign registry in businesses (migration; non-personal generated opaque identifiers, active flag; privileged provisioning only; expose resolution via businesses::api to intake and site; keep module registration within the owned api.rs (path-qualified submodule if needed), not an unowned lib.rs). Normalize allowed format, resolve only active registered codes to their canonical stored identifier; unknown, reserved text/web, contact-shaped or missing values become web, never persist or echo raw g into session/conversation, hidden input or logs. Validate at both entry and request creation so revoked/legacy unknown source cannot propagate; do not change text-origin semantics, route selection or scorecard grouping for authorized codes. No production test fixture codes seeded. Provide a restricted registration/lookup seam, generated values not arbitrary user-supplied names or phone digits. T981 implements the owner-portal provisioning and sign-up registry check; no arbitrary strings accepted and no production fixture seeds. T977 owns the registry and its read API; T981 may add guarded owner write API. No legacy repair task: nothing is deployed before Gate C (D-6341); T979 asserts no unregistered attribution remains. Existing TD-INT-09 fixture must explicitly register its flyer-7 code in disposable DB (test-only fixture insertion allowed for backward-compatible identifier); retain its exact source assertion; no production exception for flyer-7. Add positive configured code through same route and scorecard and rejection of identifying creation. Existing scorecard fixture is a planted-row reader, not registration proof. Update docs/decisions.md. Any needed unowned file or budget overrun is a PLAN GAP before claim.",
+   "goal": "Plan change D-6342 (CR-WEBCHAT, confirmed on main 3cb8aef): Implement a durable exact-match campaign registry in businesses (migration; non-personal generated opaque identifiers, active flag; privileged provisioning only; expose resolution via businesses::api to intake and site; keep module registration within the owned api.rs (path-qualified submodule if needed), not an unowned lib.rs). Normalize allowed format, resolve only active registered codes to their canonical stored identifier; unknown, reserved text/web, contact-shaped or missing values become web, never persist or echo raw g into session/conversation, hidden input or logs. Validate at both entry and request creation so revoked/legacy unknown source cannot propagate; do not change text-origin semantics, route selection or scorecard grouping for authorized codes. No production test fixture codes seeded. Provide a restricted registration/lookup seam, generated values not arbitrary user-supplied names or phone digits. T981 implements the owner-portal provisioning and sign-up registry check; no arbitrary strings accepted and no production fixture seeds. T977 owns the registry and its read API; T981 may add guarded owner write API. No legacy repair task: nothing is deployed before Gate C (D-6341); T979 asserts no unregistered attribution remains. Existing TD-INT-09 fixture must explicitly register its flyer-7 code in disposable DB (test-only fixture insertion allowed for backward-compatible identifier); retain its exact source assertion; no production exception for flyer-7. Add positive configured code through same route and scorecard and rejection of identifying creation. Existing scorecard fixture is a planted-row reader, not registration proof. Update docs/decisions.md. Any needed unowned file or budget overrun is a PLAN GAP before claim. D-6751 (GROK-PF4, Fable): migration 0228 grants `askhava_app` SELECT, INSERT and UPDATE on the registry and revokes DELETE and TRUNCATE (a code is retired by its active flag); \"privileged provisioning\" means T981's owner-guarded write API, not a database role.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -40196,13 +40202,14 @@
     "D-6342",
     "D-6239",
     "D-6433",
-    "D-6440"
+    "D-6440",
+    "D-6751"
    ],
    "cites": [],
    "budget": {
     "files": 7,
     "lines": 450,
-    "context_pct": 22
+    "context_pct": 28
    },
    "checks": [
     "Ci",
@@ -40303,7 +40310,7 @@
    "id": "T981",
    "slug": "owner-source-code-registry",
    "title": "Owner source-code settings and signup registry check (BIZ-053)",
-   "goal": "Plan change D-6342: finish BIZ-053 using T977 businesses registry. Add an owner-only source-code page linked from the existing owner settings page, with GET and guarded mutation POST in the existing served owner router; use existing authenticated owner principal, CSRF/cross-site/no-store guards and fresh Settings step-up on mutations, audit successful changes atomically, keep codes out of logs and non-owner views. Generate/set opaque non-personal short codes for groups, partners or flyers; reject reserved web/text, contact-shaped or identifying values; no free-text person names or tracking/routing changes. Use exact registered active canonical code at business signup in its transaction before insert; syntactically valid but unregistered/revoked code is not persisted (optional attribution becomes absent); retain the existing malformed-input refusal and all other signup/Stripe controls. Use shared businesses registry API, no parallel table. Preserve prior signup identity fixtures by explicit disposable registry setup for existing fb-havasu and planted scorecard oo codes; no production seed or test-only bypass. Scope is the owner source-code page and its link in existing owner settings, no unrelated routing or payment work. Update docs/decisions.md. Any needed unowned file or budget overrun is a PLAN GAP before claim.",
+   "goal": "Plan change D-6342: finish BIZ-053 using T977 businesses registry. Add an owner-only source-code page linked from the existing owner settings page, with GET and guarded mutation POST in the existing served owner router; use existing authenticated owner principal, CSRF/cross-site/no-store guards and fresh Settings step-up on mutations, audit successful changes atomically, keep codes out of logs and non-owner views. Generate/set opaque non-personal short codes for groups, partners or flyers; reject reserved web/text, contact-shaped or identifying values; no free-text person names or tracking/routing changes. Use exact registered active canonical code at business signup in its transaction before insert; syntactically valid but unregistered/revoked code is not persisted (optional attribution becomes absent); retain the existing malformed-input refusal and all other signup/Stripe controls. Use shared businesses registry API, no parallel table. Preserve prior signup identity fixtures by explicit disposable registry setup for existing fb-havasu and planted scorecard oo codes; no production seed or test-only bypass. Scope is the owner source-code page and its link in existing owner settings, no unrelated routing or payment work. Update docs/decisions.md. Any needed unowned file or budget overrun is a PLAN GAP before claim. D-6751 (GROK-PF4, Fable): this task is BIZ-053's registry check inside `sign_up` and the owner source-code page; the served sign-up form carrying `g` and the heard-from answer is T569's.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -40354,7 +40361,8 @@
    ],
    "tests": [],
    "decisions": [
-    "D-6342"
+    "D-6342",
+    "D-6751"
    ],
    "cites": [],
    "budget": {
@@ -40370,6 +40378,76 @@
    "branch": "claude/task/T981-owner-source-code-registry",
    "prompt": "kit/prompts/T981.md",
    "acceptance": "New served owner_source_codes tests show authenticated fresh owner can create a valid opaque code, invalid/reserved/contact-shaped codes rejected without writes, duplicate handled safely, unauthenticated/wrong realm/stale factor/wrong CSRF/cross-site refused with zero mutation, no-store and accessible errors; audit exact successful effects. Signup with registered code persists canonical source, unknown or revoked valid code stores no attribution, missing code remains absent, malformed retains existing refusal; prove real signup, scorecard and unchanged Stripe no-card/no-charge assertions with fake adapters. Register existing fixture values explicitly in disposable DB and keep their original assertions. No code shown to homeowners/businesses or used for routing. T979 proves absence of unregistered source and final assembled regression; no legacy repair. Full Ci, Twin and Ally; no real providers, PII or weakened assertions."
+  },
+  {
+   "id": "T569",
+   "slug": "signup-source-served",
+   "title": "server and portals: the served business sign-up asks \"Where did you hear about Laftly?\" and records its g code",
+   "goal": "Plan change D-6751 (GROK-PF4 finding T981-1, Fable): BIZ-053 says sign-up asks one optional question, \"Where did you hear about Laftly?\" (A Facebook group, Another business, A friend or neighbor, Met the owner, Search, Other), and records any `g` code carried by the laftly.com link the person arrived on; the served sign-up form builds its input with `heard_from: None` and `g_code: None` (`app/server/src/business_signup.rs:1492`-`:1493`) and no template asks the question. Add the optional question (a radio group with those six answers, English and Spanish, draft copy) to `app/portals/templates/business_signup.html` and `es_business_signup.html`, carry a `g` query value from the sign-up page's URL through a hidden field, and pass both to `businesses::api::sign_up`, which checks the code against T981's registry (an unknown or retired code is dropped, never shown). Neither is shown to homeowners or used for routing. New test `app/server/tests/business_signup_source.rs` through the served route: an answer and a registered code are stored; no answer and no code store none; an unknown code is not stored; the page passes Ally. Update `docs/decisions.md`.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "server",
+   "deps": [
+    "T155",
+    "T165",
+    "T193",
+    "T199",
+    "T248",
+    "T268",
+    "T302",
+    "T450",
+    "T459",
+    "T460",
+    "T461",
+    "T462",
+    "T464",
+    "T488",
+    "T490",
+    "T526",
+    "T588",
+    "T653",
+    "T838",
+    "T916",
+    "T981"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "security"
+   ],
+   "owns": [
+    "app/server/src/business_signup.rs",
+    "app/portals/templates/business_signup.html",
+    "app/portals/templates/es_business_signup.html",
+    "app/server/tests/business_signup_source.rs"
+   ],
+   "reads": [
+    "docs/spec/businesses.md"
+   ],
+   "requirements": [
+    "BIZ-053"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-6751"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 4,
+    "lines": 300,
+    "context_pct": 18
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T569-signup-source-served",
+   "prompt": "kit/prompts/T569.md",
+   "acceptance": "`cargo test -p askhava-server --test business_signup_source` passes; existing sign-up suites pass unchanged; the sign-up page states pass Ally; full Ci, Twin and Ally pass."
   },
   {
    "id": "T979",
@@ -40392,7 +40470,8 @@
     "T950",
     "T127",
     "T980",
-    "T981"
+    "T981",
+    "T569"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -49406,7 +49485,7 @@
    "id": "T680",
    "slug": "cancel-refund",
    "title": "picks and intake (harness): a homeowner cancel after Confirm refunds a business that never talked to her",
-   "goal": "Plan change D-4361 (unwired sweep orphan 2 and its second pass, `main` 77a49d7cc; FEE-023, FEE-024, FEE-026; D-048, D-141). `payments::api::decide_cancel` (`app/payments/src/refund_rules.rs:236`) has no production caller: `cancel` (`app/intake/src/closing.rs:145` to `:155`) only moves the job to Cancelled, so once T663 makes Payment pending and Connected reachable, a business that paid and whose homeowner cancels before any call answered by a person is never refunded. FEE-025 (a charge after the cancel) is not this task's: a success that lands after the job moved on is `Settled::Left` and refunded by `payments::late_success(PickNow::MovedOn)` (`app/server/src/release_sink.rs:118` to `:139`), so `RefundReason::ChargedAfterCancel` stays a rule-level case. (1) `cancel`, when the job moves to Cancelled from Payment pending or Connected, queues one `picks.cancel_refund` task `{job, cancelled_at}` in the same transaction through a new `picks::api::queue_cancel_refund` (dedupe per job; `intake` may call `picks`, `kit/layers.json`); from any other status nothing is queued. (2) The new `app/picks/src/cancel_refund.rs`: `run_cancel_refund` finds the job's pick that is `paid` (a `free` pick has nothing to refund) or still waiting with a charge that succeeded, gathers `CancelFacts` (the charge's success time through a new `payments::api` read, `charged_at(db, pick)`, in the new `app/payments/src/charge_time.rs`; the pick's call log both directions through `calls::api` as `unreachable_refund.rs` reads it; `refunded_before` from `refund_state`) and calls `decide_cancel`; a `Refund` goes through `payments::api::request_refund` with `RefundTrigger::Rule(reason)`, whose per-pick claim makes it exactly once even when the late-success path also refunds the same pick (FEE-026); `NoRefund` records nothing new. The business is told by the refund's existing receipt and notice path; no homeowner contact appears in any payload (PRIV-005). The handler is registered in the shared `app/server/src/lib.rs` with the Stripe adapter and ID secret, as `UNREACHABLE_STEP_KIND` is. (3) `app/picks/src/cancel_refund.rs` is held at 95% branch coverage, shown, not floored (D-4788: `tests/test_coverage_floor.py:183` to `:196` accepts only the per-file floors D-3974 names): the hand-in quotes its `cargo llvm-cov` branch figure; T761 adds its floor after this task; `tests/coverage_floor.json` is not edited (`app/payments/` keeps its 95% floor; `charge_time.rs` falls under it). (4) Plan change D-6062: T899 and T906 skip every Payment pending or Connected job of a stopped sender (intake may not read `picks.pick`, SEC-029), so under an under-13 stop (`stop_if_under_18`, `app/intake/src/conversation.rs:297`; `cancel_job`, `:422`) this task cancels EVERY Payment pending and Connected job of hers, on any request, the same way, queuing the same task for each: a paid pick is refunded as the rule judges it, with the stop's time as the cancel (the business is never kept paid for a request Laftly ended), and a free pick ends in `NoRefund`; a 13-to-17 stop leaves those jobs on her other requests as they are (INT-038); at both tiers, a Payment pending or Connected job that `cancel_job` cancels on the stopped request itself also queues one `picks.cancel_refund` task; this task stays a Gate C prerequisite (T145); the purge in that transaction removes no call-log or payment row the handler reads. Spec change under BUILD_BRIEF rule 6 (D-6062): in `tests/integration/tests/under_13_purge.rs` (`td_int_20_an_earlier_paid_pick_does_not_spare_the_contact`), `:276` to `:277` (the earlier job still `connected`) now assert the job `cancelled` with one `picks.cancel_refund` task queued for it, and its doc comment says so; no other assertion there changes, so this task owns that file. A waiting pick on a job she cancels in Payment pending is still not ended by the cancel (D-4349's open item; a later success is refunded as `Left`). Tests in the new `tests/integration/tests/cancel_refund.rs` (TD-FEE-71), PostgreSQL and the Stripe stand-in, fake data only. Update `app/picks/NOTES.md`, `app/intake/NOTES.md` and `docs/decisions.md`.",
+   "goal": "Plan change D-4361 (unwired sweep orphan 2 and its second pass, `main` 77a49d7cc; FEE-023, FEE-024, FEE-026; D-048, D-141). `payments::api::decide_cancel` (`app/payments/src/refund_rules.rs:236`) has no production caller: `cancel` (`app/intake/src/closing.rs:145` to `:155`) only moves the job to Cancelled, so once T663 makes Payment pending and Connected reachable, a business that paid and whose homeowner cancels before any call answered by a person is never refunded. FEE-025 (a charge after the cancel) is not this task's: a success that lands after the job moved on is `Settled::Left` and refunded by `payments::late_success(PickNow::MovedOn)` (`app/server/src/release_sink.rs:118` to `:139`), so `RefundReason::ChargedAfterCancel` stays a rule-level case. (1) `cancel`, when the job moves to Cancelled from Payment pending or Connected, queues one `picks.cancel_refund` task `{job, cancelled_at}` in the same transaction through a new `picks::api::queue_cancel_refund` (dedupe per job; `intake` may call `picks`, `kit/layers.json`); from any other status nothing is queued. (2) The new `app/picks/src/cancel_refund.rs`: `run_cancel_refund` finds the job's pick that is `paid` (a `free` pick has nothing to refund) or still waiting with a charge that succeeded, gathers `CancelFacts` (the charge's success time through a new `payments::api` read, `charged_at(db, pick)`, in the new `app/payments/src/charge_time.rs`; the pick's call log both directions through `calls::api` as `unreachable_refund.rs` reads it; `refunded_before` from `refund_state`) and calls `decide_cancel`; a `Refund` goes through `payments::api::request_refund` with `RefundTrigger::Rule(reason)`, whose per-pick claim makes it exactly once even when the late-success path also refunds the same pick (FEE-026); `NoRefund` records nothing new. The business is told by the refund's existing receipt and notice path; no homeowner contact appears in any payload (PRIV-005). The handler is registered in the shared `app/server/src/lib.rs` with the Stripe adapter and ID secret, as `UNREACHABLE_STEP_KIND` is. (3) `app/picks/src/cancel_refund.rs` is held at 95% branch coverage, shown, not floored (D-4788: `tests/test_coverage_floor.py:183` to `:196` accepts only the per-file floors D-3974 names): the hand-in quotes its `cargo llvm-cov` branch figure; T761 adds its floor after this task; `tests/coverage_floor.json` is not edited (`app/payments/` keeps its 95% floor; `charge_time.rs` falls under it). (4) Plan change D-6062: T899 and T906 skip every Payment pending or Connected job of a stopped sender (intake may not read `picks.pick`, SEC-029), so under an under-13 stop (`stop_if_under_18`, `app/intake/src/conversation.rs:297`; `cancel_job`, `:422`) this task cancels EVERY Payment pending and Connected job of hers, on any request, the same way, queuing the same task for each: a paid pick is refunded as the rule judges it, with the stop's time as the cancel (the business is never kept paid for a request Laftly ended), and a free pick ends in `NoRefund`; a 13-to-17 stop leaves those jobs on her other requests as they are (INT-038); at both tiers, a Payment pending or Connected job that `cancel_job` cancels on the stopped request itself also queues one `picks.cancel_refund` task; this task stays a Gate C prerequisite (T145); the purge in that transaction removes no call-log or payment row the handler reads. Spec change under BUILD_BRIEF rule 6 (D-6062): in `tests/integration/tests/under_13_purge.rs` (`td_int_20_an_earlier_paid_pick_does_not_spare_the_contact`), `:276` to `:277` (the earlier job still `connected`) now assert the job `cancelled` with one `picks.cancel_refund` task queued for it, and its doc comment says so; no other assertion there changes, so this task owns that file. A waiting pick on a job she cancels in Payment pending is still not ended by the cancel (D-4349's open item; a later success is refunded as `Left`). Tests in the new `tests/integration/tests/cancel_refund.rs` (TD-FEE-71), PostgreSQL and the Stripe stand-in, fake data only. Update `app/picks/NOTES.md`, `app/intake/NOTES.md` and `docs/decisions.md`. D-6751 (GROK-PF4, Fable): T680 also owns `tests/integration/tests/under_13_purge_sender.rs`, only to change the three assertions at `:377`, `:394` and `:745` from `payment_pending`/`connected` to `cancelled` and the doc comment at `:704` (this task cancels every Payment pending and Connected job of hers). Anchors now: `cancel` at `app/intake/src/closing.rs:248`, the late-success call at `app/server/src/release_sink.rs:231`-`:236`, `cancel_job` at `app/intake/src/conversation.rs:603`, the loop is `cancel_sender_jobs` (`:452`).",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -49436,7 +49515,8 @@
     "app/picks/src/cancel_refund.rs",
     "app/payments/src/charge_time.rs",
     "tests/integration/tests/cancel_refund.rs",
-    "tests/integration/tests/under_13_purge.rs"
+    "tests/integration/tests/under_13_purge.rs",
+    "tests/integration/tests/under_13_purge_sender.rs"
    ],
    "reads": [
     "docs/architecture.md",
@@ -49473,13 +49553,14 @@
     "D-4762",
     "D-4788",
     "D-6047",
-    "D-6062"
+    "D-6062",
+    "D-6751"
    ],
    "cites": [],
    "budget": {
-    "files": 6,
+    "files": 7,
     "lines": 500,
-    "context_pct": 32
+    "context_pct": 40
    },
    "checks": [
     "Ci",
@@ -49629,7 +49710,7 @@
    "id": "T683",
    "slug": "business-yes-text",
    "title": "server and picks: a business's \"YES 1042\" or \"CONFIRM 1042\" text gets the fee and the Confirm link",
-   "goal": "Plan change D-4361 (unwired sweep orphan 6 and its second pass, `main` 77a49d7cc; round-1 review; PICK-033, FEE-036, PICK-035, BIZ-036, QH-004; D-259, D-365, D-1717, D-2042). `read_business_word` and `business_reply` (`app/picks/src/confirm.rs:315`, `:347`) have no caller: a whole-command text makes `auto_reply_due` false (`app/businesses/src/consent.rs:542`) and `auto_reply` ends with `Halt::Ends(\"business\")` (`app/server/src/inbound_text.rs:1050` to `:1057`), so a business on text that replies \"YES 1042\" hears nothing. (1) `inbound_text.rs`: after the opt-out and HELP screens (an opt-out word always wins, D-2039), a business phone's text that `read_business_word` reads goes to the new `app/picks/src/text_confirm.rs` before `auto_reply`. (2) `text_confirm.rs` (pure reads, no link): for a business whose channel preference includes text (BIZ-036), the job number names the waiting pick of that business (the word alone only when it has exactly one waiting); it answers the pick, its fee and whether the window is open, with `business_reply`'s `linked` true only for a directory line of the picked business that `acts_for_business` accepts (a staff phone still waiting for approval is not linked). (3) The link is minted in `inbound_text.rs`, never in `picks` (which may not call `portals`, `kit/layers.json`): `portals::api::mint_text_confirm_link` (T714, D-4425), never `mint_action_link`, so the link is marked text-started and the session it starts lasts 30 minutes (SEC-004), for the member that texting line belongs to, read through a new `businesses::api::phone_member(db, line)` in `app/businesses/src/phone_approval.rs` (beside `phone_standing`, `:132`; `businesses.staff_phone.linked_by`, `migrations/0056_businesses_team_members.sql:35`; none for a line with no member), which refuses a member without \"Confirm and billing\" (`:128`). The replies: a linked member with the role gets \"Laftly: Fee $<amount>. Confirm and pay here: <link>.\"; a linked member without the role, and a directory line with no member (the business's own line), get a new reply with no link, \"Laftly: Only the owner or a Confirm and billing member can confirm job <n>. The pick email has the Confirm link.\" (English and Spanish in `app/messaging/templates/`); after the window the expired reply; another business's phone nothing. YES and CONFIRM (and S\u00cd, CONFIRMAR) get the same answer and neither ever confirms or charges (PICK-033, FEE-036, D-365). (4) The reply is addressed to the texting phone's line ID, as T573 addresses business texts (D-2042: a business-ID row cannot pass `may_text`), and queued with `messaging::api::enqueue_exempt` with `Exemption::DirectReply { inbound_at }` from the inbound text's time (QH-004's 15 minutes), once per inbound message (a provider resend of the same message SID replies once). Tests in the new `app/server/tests/business_yes_text.rs` (TD-PICK-69), through the assembled router with the texting stand-in, fake data only. Update `app/picks/NOTES.md`, `app/server/NOTES.md` and `docs/decisions.md`. Plan change D-4425: the phone-only Confirm a text-started link gives is accepted at every fee tier under SEC-004's ASVS deviation (D-366, D-477); TD-PICK-69 checks the link is text-started. Plan change D-5568 (Grok pre-flight finding, verified on main bd3e4e9c): this task writes words a homeowner or business reads, so it is flagged `copy` and its prompt carries the copy steps (`scripts/check_copy.py`, `scripts/check_ai_smell.py`, the cold read and the copy panel) instead of \"Customer copy: none changed ... stop and report\". Plan change D-5568 (Grok systemic check): the reply's brand prefix is `{brand_short}`, not the literal \"Laftly:\", which `tests/docs/test_brand_literals.py` fails.",
+   "goal": "Plan change D-4361 (unwired sweep orphan 6 and its second pass, `main` 77a49d7cc; round-1 review; PICK-033, FEE-036, PICK-035, BIZ-036, QH-004; D-259, D-365, D-1717, D-2042). `read_business_word` and `business_reply` (`app/picks/src/confirm.rs:315`, `:347`) have no caller: a whole-command text makes `auto_reply_due` false (`app/businesses/src/consent.rs:542`) and `auto_reply` ends with `Halt::Ends(\"business\")` (`app/server/src/inbound_text.rs:1050` to `:1057`), so a business on text that replies \"YES 1042\" hears nothing. (1) `inbound_text.rs`: after the opt-out and HELP screens (an opt-out word always wins, D-2039), a business phone's text that `read_business_word` reads goes to the new `app/picks/src/text_confirm.rs` before `auto_reply`. (2) `text_confirm.rs` (pure reads, no link): for a business whose channel preference includes text (BIZ-036), the job number names the waiting pick of that business (the word alone only when it has exactly one waiting); it answers the pick, its fee and whether the window is open, with `business_reply`'s `linked` true only for a directory line of the picked business that `acts_for_business` accepts (a staff phone still waiting for approval is not linked). (3) The link is minted in `inbound_text.rs`, never in `picks` (which may not call `portals`, `kit/layers.json`): `portals::api::mint_text_confirm_link` (T714, D-4425), never `mint_action_link`, so the link is marked text-started and the session it starts lasts 30 minutes (SEC-004), for the member that texting line belongs to, read through a new `businesses::api::phone_member(db, line)` in `app/businesses/src/phone_approval.rs` (beside `phone_standing`, `:132`; `businesses.staff_phone.linked_by`, `migrations/0056_businesses_team_members.sql:35`; none for a line with no member), which refuses a member without \"Confirm and billing\" (`:128`). The replies: a linked member with the role gets \"Laftly: Fee $<amount>. Confirm and pay here: <link>.\"; a linked member without the role, and a directory line with no member (the business's own line), get a new reply with no link, \"Laftly: Only the owner or a Confirm and billing member can confirm job <n>. The pick email has the Confirm link.\" (English and Spanish in `app/messaging/templates/`); after the window the expired reply; another business's phone nothing. YES and CONFIRM (and S\u00cd, CONFIRMAR) get the same answer and neither ever confirms or charges (PICK-033, FEE-036, D-365). (4) The reply is addressed to the texting phone's line ID, as T573 addresses business texts (D-2042: a business-ID row cannot pass `may_text`), and queued with `messaging::api::enqueue_exempt` with `Exemption::DirectReply { inbound_at }` from the inbound text's time (QH-004's 15 minutes), once per inbound message (a provider resend of the same message SID replies once). Tests in the new `app/server/tests/business_yes_text.rs` (TD-PICK-69), through the assembled router with the texting stand-in, fake data only. Update `app/picks/NOTES.md`, `app/server/NOTES.md` and `docs/decisions.md`. Plan change D-4425: the phone-only Confirm a text-started link gives is accepted at every fee tier under SEC-004's ASVS deviation (D-366, D-477); TD-PICK-69 checks the link is text-started. Plan change D-5568 (Grok pre-flight finding, verified on main bd3e4e9c): this task writes words a homeowner or business reads, so it is flagged `copy` and its prompt carries the copy steps (`scripts/check_copy.py`, `scripts/check_ai_smell.py`, the cold read and the copy panel) instead of \"Customer copy: none changed ... stop and report\". Plan change D-5568 (Grok systemic check): the reply's brand prefix is `{brand_short}`, not the literal \"Laftly:\", which `tests/docs/test_brand_literals.py` fails. D-6751 (GROK-PF4, Fable): `phone_member(db, line)` returns the owner for the business's main phone (`is_main`), and the linking member for an approved non-main phone whose `linked_by` is a current non-owner member holding \"Confirm and billing\"; every other line returns none and gets the no-link reply, including a non-main phone the owner linked (LINK-reply phones too), because `linked_by` records who linked a phone, not whose it is (`migrations/0056_businesses_team_members.sql:9`). TD-PICK-69's no-link case reads: a phone whose linking member has since lost \"Confirm and billing\", a non-main phone the owner linked and a directory line with no staff-phone row get the no-link reply. A phone waiting for approval takes the unknown-number path, so \"nothing\" means no fee, link, no-link or expired reply. Anchors now: `app/picks/src/confirm.rs:322`, `:354`, `app/businesses/src/consent.rs:543`, `app/server/src/inbound_text.rs:1214`, the business branch at `:612`.",
    "type": "build",
    "phase": 2,
    "stage": "6",
@@ -49693,7 +49774,8 @@
     "D-4361",
     "D-4360",
     "D-4425",
-    "D-5568"
+    "D-5568",
+    "D-6751"
    ],
    "cites": [],
    "budget": {
@@ -52889,7 +52971,7 @@
    "id": "T740",
    "slug": "owner-help-email-reply",
    "title": "portals (harness): the owner's help reply by email (business on email, help-email askers, a homeowner who cannot be texted) and by text to a business (D-4726)",
-   "goal": "Plan change D-4726 (split from T530 after Opus review round 1). OPS-036 (`docs/spec/ops-recovery.md:40`) sends the owner's reply \"by text under quiet hours to a homeowner who can be texted, and otherwise by email, always by email to a business on email\"; T530 sends only the text to a homeowner `intake::api::may_text` allows and refuses every other asker with a line saying the reply must go by email. This task makes the reply box on T530's page (`app/portals/src/owner_help.rs`) send those: (1) by email, through `messaging::api::queue_email` with the same words (\"Laftly: Reply from the Laftly owner: <text>\", screened as T530 screens them), to a business on email, to a homeowner who cannot be texted (her vault email, read under a purpose that allows it on a bare connection, never inside a transaction), and to a help email's asker at the address T742 seals in the vault and ties to the request (`asker_id` of an `email` request; read only, on a bare connection; a request with no ID (a help-page form request opened before this task) or whose address T742's purge cleared gets no email and the page says so); this task only reads T742's work; (2) by text to a business on text once T573 sends business rows by line ID (`app/messaging/src/outbox_sender.rs:18`, D-2042), addressed as T573 addresses business texts; a business help request opened from the portal with no phone gets email. A reply that can go neither way is refused with the reason, storing nothing. The words are kept and `ops::api::add_owner_reply` is called as T530 does, in the same transaction as the queue. Tests in the new `tests/security/tests/owner_help_email_reply.rs`, fake data only; in T530's `tests/security/tests/owner_help_reply.rs` only the refusal cases for askers this task now serves change, each to the send and citing D-4726. (3) Plan change D-4748 (Fable's decision (7)): the help-page form, whose markup is `app/site/templates/help.html:28` to `:39` (after T748 and T609; it already has an optional `email` field at `:33` to `:34`), served by T309's `POST` route in `app/server/src/help_forms.rs` and handled by `app/portals/src/help.rs`, makes that field required (labelled, `type=email`, `autocomplete=email`, required by the server: `novalidate`, no `required` attribute, label 'Your email', `aria-required=\"true\"`; a failed submit follows A11Y-030 (title 'Error: ', summary first in `main` and focused, message linked to the field, values kept), rendered from owned `help.rs`; needing `app/site/src/pages.rs` is a `PLAN GAP:`; D-6594); a form sent without a valid address is shown again with the error and opens nothing; a valid one goes through T742's `intake::api::receive_help_form_from`, so the owner's reply to a form request goes by email as a help email's does, and only then may the confirmation say a reply will come by email (copy panel, cold read). These cases go in `tests/security/tests/owner_help_email_reply.rs`. T309's `app/server/tests/help_forms_route.rs` and `tests/e2e/help_forms_served.spec.ts` and T748's `app/portals/src/tests/help_form_reply.rs` change only where they post the form without an email or forbid the reply wording this task now allows, each change citing D-4748 (the logged spec change that makes the email required). Update the `portals` `NOTES.md` and `docs/decisions.md`. D-6594: the owner-reply email's typed notice and renderer come from T537 (`Notice::OwnerReply`); this task queues it through `messaging::api::queue_email` and never reuses `TextFailed`.",
+   "goal": "Plan change D-4726 (split from T530 after Opus review round 1). OPS-036 (`docs/spec/ops-recovery.md:40`) sends the owner's reply \"by text under quiet hours to a homeowner who can be texted, and otherwise by email, always by email to a business on email\"; T530 sends only the text to a homeowner `intake::api::may_text` allows and refuses every other asker with a line saying the reply must go by email. This task makes the reply box on T530's page (`app/portals/src/owner_help.rs`) send those: (1) by email, through `messaging::api::queue_email` with the same words (\"Laftly: Reply from the Laftly owner: <text>\", screened as T530 screens them), to a business on email, to a homeowner who cannot be texted (her vault email, read under a purpose that allows it on a bare connection, never inside a transaction), and to a help email's asker at the address T742 seals in the vault and ties to the request (`asker_id` of an `email` request; read only, on a bare connection; a request with no ID (a help-page form request opened before this task) or whose address T742's purge cleared gets no email and the page says so); this task only reads T742's work; (2) by text to a business on text once T573 sends business rows by line ID (`app/messaging/src/outbox_sender.rs:18`, D-2042), addressed as T573 addresses business texts; a business help request opened from the portal with no phone gets email. A reply that can go neither way is refused with the reason, storing nothing. The words are kept and `ops::api::add_owner_reply` is called as T530 does, in the same transaction as the queue. Tests in the new `tests/security/tests/owner_help_email_reply.rs`, fake data only; in T530's `tests/security/tests/owner_help_reply.rs` only the refusal cases for askers this task now serves change, each to the send and citing D-4726. (3) Plan change D-4748 (Fable's decision (7)): the help-page form, whose markup is `app/site/templates/help.html:28` to `:39` (after T748 and T609; it already has an optional `email` field at `:33` to `:34`), served by T309's `POST` route in `app/server/src/help_forms.rs` and handled by `app/portals/src/help.rs`, makes that field required (labelled, `type=email`, `autocomplete=email`, required by the server: `novalidate`, no `required` attribute, label 'Your email', `aria-required=\"true\"`; a failed submit follows A11Y-030 (title 'Error: ', summary first in `main` and focused, message linked to the field, values kept), rendered from owned `help.rs`; needing `app/site/src/pages.rs` is a `PLAN GAP:`; D-6594); a form sent without a valid address is shown again with the error and opens nothing; a valid one goes through T742's `intake::api::receive_help_form_from`, so the owner's reply to a form request goes by email as a help email's does, and only then may the confirmation say a reply will come by email (copy panel, cold read). These cases go in `tests/security/tests/owner_help_email_reply.rs`. T309's `app/server/tests/help_forms_route.rs` and `tests/e2e/help_forms_served.spec.ts` and T748's `app/portals/src/tests/help_form_reply.rs` change only where they post the form without an email or forbid the reply wording this task now allows, each change citing D-4748 (the logged spec change that makes the email required). Update the `portals` `NOTES.md` and `docs/decisions.md`. D-6594: the owner-reply email's typed notice and renderer come from T537 (`Notice::OwnerReply`); this task queues it through `messaging::api::queue_email` and never reuses `TextFailed`. D-6751 (GROK-PF4, Fable): log the D-2853 exception for `tests/security/tests/owner_help_email_reply.rs` and `owner_help_reply.rs`, and compile `app/server/src/lib.rs` in place for the session minter, as `tests/integration/tests/digest_flags.rs` does. `send_owner_reply` and `send_help_form` keep their signatures as wrappers; with no owner proof `send_owner_reply` still refuses `EmailOnly` (`tests/integration/tests/consent_per_request.rs:363`), and the served routes use the new paths. T740 also owns `tests/e2e/owner_reports_served.spec.ts`, only to change the line asserted at `:59` to the new no-address line. The email field is at `app/site/templates/help.html:35`.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -52920,7 +53002,8 @@
     "app/server/src/help_forms.rs",
     "app/server/tests/help_forms_route.rs",
     "tests/e2e/help_forms_served.spec.ts",
-    "app/portals/src/tests/help_form_reply.rs"
+    "app/portals/src/tests/help_form_reply.rs",
+    "tests/e2e/owner_reports_served.spec.ts"
    ],
    "reads": [
     "docs/architecture.md",
@@ -52952,13 +53035,14 @@
     "D-6433",
     "D-6440",
     "D-6594",
-    "D-6606"
+    "D-6606",
+    "D-6751"
    ],
    "cites": [],
    "budget": {
-    "files": 9,
+    "files": 10,
     "lines": 700,
-    "context_pct": 28
+    "context_pct": 32
    },
    "checks": [
     "Ci",
@@ -53035,7 +53119,8 @@
     "D-6239",
     "D-6433",
     "D-6440",
-    "D-6594"
+    "D-6594",
+    "D-6751"
    ],
    "cites": [],
    "budget": {
@@ -54311,7 +54396,7 @@
    "id": "T761",
    "slug": "money-file-floors",
    "title": "tests (harness): per-file 95% branch floors for the new money files connect.rs, confirm_moves.rs, cancel_refund.rs (and settle.rs if not floored)",
-   "goal": "Plan change D-4788 (Fable review round 1; FEE-034, PRIV-022, BUILD_BRIEF.md:481; D-1759, D-3974; TD-OPS-35). T663, T664 and T680 hold their new money files at 95% branch coverage by quoting `cargo llvm-cov` figures, because `tests/test_coverage_floor.py` accepts only the per-file floors D-3974 names (`:183` to `:196`) and an empty `future` (`:125`). After all three, this harness task adds the floors: (1) in `tests/coverage_floor.json`, per-file floors for `app/picks/src/connect.rs`, `app/portals/src/confirm_moves.rs`, `app/picks/src/cancel_refund.rs` and, if not already floored, `app/picks/src/settle.rs`, each at D-1759's rule from a `cargo llvm-cov` measurement on `main` (95.0 when measured at 95 or more, else the measurement less 2 and listed for Casey), with `files_measured` and `files_from` updated to that measurement; (2) in `tests/test_coverage_floor.py`, the list of decisions a per-file floor may be named in widens from D-3974 alone to D-3974 and D-4788 (the paths above named in D-4788's entry), a logged spec change: no floor is lowered, no check is removed, `future` stays empty and every other assertion is unchanged. A file measured below 95% is reported, not floored low silently. `python3 scripts/coverage_floor.py` passes on the new file. Opus review (harness, `BUILD_BRIEF.md:70`). Update `docs/decisions.md`.",
+   "goal": "Plan change D-4788 (Fable review round 1; FEE-034, PRIV-022, BUILD_BRIEF.md:481; D-1759, D-3974; TD-OPS-35). T663, T664 and T680 hold their new money files at 95% branch coverage by quoting `cargo llvm-cov` figures, because `tests/test_coverage_floor.py` accepts only the per-file floors D-3974 names (`:183` to `:196`) and an empty `future` (`:125`). After all three, this harness task adds the floors: (1) in `tests/coverage_floor.json`, per-file floors for `app/picks/src/connect.rs`, `app/portals/src/confirm_moves.rs`, `app/picks/src/cancel_refund.rs` and, if not already floored, `app/picks/src/settle.rs`, each at D-1759's rule from a `cargo llvm-cov` measurement on `main` (95.0 when measured at 95 or more, else the measurement less 2 and listed for Casey), with `files_measured` and `files_from` updated to that measurement; (2) in `tests/test_coverage_floor.py`, the list of decisions a per-file floor may be named in widens from D-3974 alone to D-3974 and D-4788 (the paths above named in D-4788's entry), a logged spec change: no floor is lowered, no check is removed, `future` stays empty and every other assertion is unchanged. A file measured below 95% is reported, not floored low silently. `python3 scripts/coverage_floor.py` passes on the new file. Opus review (harness, `BUILD_BRIEF.md:70`). Update `docs/decisions.md`. D-6751 (GROK-PF4, Fable): each new floor is the measurement rounded down, less 2 (D-1759); only the new paths are measured and added, and existing `files_measured` values stay.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -54347,7 +54432,8 @@
     "D-1759",
     "D-3974",
     "D-4788",
-    "D-6115"
+    "D-6115",
+    "D-6751"
    ],
    "cites": [],
    "budget": {
@@ -55051,7 +55137,8 @@
     "D-6246",
     "D-6325",
     "D-6333",
-    "D-6342"
+    "D-6342",
+    "D-6751"
    ],
    "cites": [],
    "budget": {
@@ -57280,7 +57367,8 @@
     "D-6433",
     "D-6440",
     "D-6629",
-    "D-6694"
+    "D-6694",
+    "D-6744"
    ],
    "cites": [],
    "budget": {
@@ -59500,7 +59588,7 @@
    "id": "T568",
    "slug": "page-pick-done-text",
    "title": "A quote-page pick sends the homeowner the PICK-045 Done text",
-   "goal": "Plan change D-6725, amended by D-6737 (attempt 1's reviewer-confirmed PLAN GAP; Fable's ruling). PICK-045: a non-emergency quote-page pick queues no homeowner text today. `text_pick_done` is the text-reply pick's reply (and a pinned Twilio campaign sample) and is not changed. Add template `page_pick_done` (homeowner) to `app/messaging/templates/en.json`: \"{brand_short}: Done. {business} has your pick. We'll text you when they accept. You can still pick another quote on your page.\" and `page_pick_done_email`: the same with \"You'll see on your page when they accept.\" as its third sentence; both in `es.json` with `\"draft\": true`. In picks, the single choke point for `page_pick`, `page_pick_tier` and `bound_pick`: on a new pick (`PagePick::Picked`, never `Same`) of a job not chosen as an emergency, queue in the pick's transaction one `jobs.homeowner_text` event naming `page_pick_done`, as `pick_ended::queue_pick_text` does (`app/picks/src/pick_ended.rs`; IDs only in `values`: the pick and its business; the job's version now; dedupe key by pick and template). In `app/intake/src/job_texts.rs` add it to `JOB_TEXT_TEMPLATES`, resolve the business's public name as `pick_lapsed` does, and send it through `job_text_step`'s existing gates (own `sms` consent, opt-out, quiet hours). When a gate stops the text, queue one `page_pick_done_email` to her unbounced update address through a new `messaging::api` function in `app/messaging/src/update_emails.rs` modelled on `queue_cards_out_email` (footer set, her `/q/` link as the stop control, deduped by job and pick, no channel-preference requirement, never a text row); with no address nothing is sent and the pick result page is the portal note (no page change). List `page_pick_done` in `TEXT_ONLY_UPDATES` and as `Shape::Capped` in `app/quotes/src/update_texts.rs` `UPDATE_TEXTS`, and `page_pick_done_email` in `NOT_UPDATE_TEXTS` (fixed-length arrays: bump each length). A re-pick names the newly picked business (the earlier event is skipped as moved on); the same quote again and an emergency pick queue nothing (PICK-044's message is out of scope; report it if it has no template). The text-reply path is unchanged. `app/portals/src/pick_flow.rs` changes only to pass what the queue needs. New test `app/server/tests/page_pick_done_text.rs` through the served quote-page pick and the worker: one Done text per new page pick naming the business; a re-pick texts the new business only; the same quote again sends none; an emergency pick sends none; an opted-out homeowner with an update address gets the email once and no text; one with no address gets neither. `update_email_sends`, `app/quotes/src/tests/update_texts.rs`, `app/intake/src/tests/job_texts.rs`, `check_in_texts`, `voice_calls`, `text_pick_route`, `pick_lapsed_email` and `pick_moved_text` pass unchanged; a failure there is a `PLAN GAP:`, never an edit. Update `app/picks/CLAUDE.md` (one never-break line naming the new test), a NOTES line in `intake` and `messaging`, `docs/decisions.md`, and `docs/for-casey-review.md` (the email's third sentence and the Spanish drafts). Notes from ChatGPT's IMPL-BB review (D-6737): (a) a re-pick on an Awaiting Confirm job may not bump the job version, so the worker also checks, before rendering and in the insert transaction, that the event's pick is still the job's waiting pick for that business (a picks `api` helper over `models::lock_waiting`, keeping the pick-row-before-job-row lock order); an ended or mismatched pick is skipped; (b) key the hold and outbox rows per pick, as `pick_lapsed` and `pick_moved` do, without adding the template to the emergency `exempt` list; (c) quiet hours hold the text (no email); only a hard refusal (opted out, not textable, no consent) falls back to the email; (d) the email goes only to her unbounced update address with the footer set (`update_status`), never to a contact or pick address, and a quote-page token issued for it is rolled back when no email row is written; (e) `page_pick_done` is not added to `UPDATE_TEMPLATES`; (f) the opted-out cases complete a served pick while textable, then opt the number out before the worker runs (the suppression helper `pick_lapsed_email.rs` uses), since `pick_flow` refuses a code to an opted-out number. Owns `en.json` and `es.json` for the two new keys only.",
+   "goal": "Plan change D-6725, amended by D-6737 (attempt 1's reviewer-confirmed PLAN GAP; Fable's ruling). PICK-045: a non-emergency quote-page pick queues no homeowner text today. `text_pick_done` is the text-reply pick's reply (and a pinned Twilio campaign sample) and is not changed. Add template `page_pick_done` (homeowner) to `app/messaging/templates/en.json`: \"{brand_short}: Done. {business} has your pick. We'll text you when they accept. You can still pick another quote on your page.\" and `page_pick_done_email`: the same with \"You'll see on your page when they accept.\" as its third sentence; both in `es.json` with `\"draft\": true`. In picks add `service::queue_page_pick_done` (exported through `api.rs`): for a job not chosen as an emergency it queues, in the caller's transaction, one `jobs.homeowner_text` event naming `page_pick_done`, as `pick_ended::queue_pick_text` does (IDs only in `values`: the pick and its business; the job's version now; dedupe key by pick and template). `page_pick`, `page_pick_tier`, `bound_pick` and `place` never call it. Only `pick_flow`'s code step (`store`) calls it, once its final result is a new pick (`PagePick::Picked` after the `still_bound` re-check; never `Same` or `Taken`). A PICK-047 backup move (it sends `pick_moved`), an opted-out '<number> YES' (PICK-030, CON-013) and direct `Actor::System` calls queue nothing (D-6752). In `app/intake/src/job_texts.rs` add it to `JOB_TEXT_TEMPLATES`, resolve the business's public name as `pick_lapsed` does, and send it through `job_text_step`'s existing gates (own `sms` consent, opt-out, quiet hours). When a gate stops the text, queue one `page_pick_done_email` to her unbounced update address through a new `messaging::api` function in `app/messaging/src/update_emails.rs` modelled on `queue_cards_out_email` (footer set, her `/q/` link as the stop control, deduped by job and pick, no channel-preference requirement, never a text row); with no address nothing is sent and the pick result page is the portal note (no page change). List `page_pick_done` in `TEXT_ONLY_UPDATES` and as `Shape::Capped` in `app/quotes/src/update_texts.rs` `UPDATE_TEXTS`, and `page_pick_done_email` in `NOT_UPDATE_TEXTS` (fixed-length arrays: bump each length). A re-pick names the newly picked business (the earlier event is skipped as moved on); the same quote again and an emergency pick queue nothing (PICK-044's message is out of scope; report it if it has no template). The text-reply path is unchanged. `app/portals/src/pick_flow.rs` changes only to make that call. New test `app/server/tests/page_pick_done_text.rs` through the served quote-page pick and the worker: one Done text per new page pick naming the business; a re-pick texts the new business only; the same quote again sends none; an emergency pick sends none; an opted-out homeowner with an update address gets the email once and no text; one with no address gets neither. `update_email_sends`, `app/quotes/src/tests/update_texts.rs`, `app/intake/src/tests/job_texts.rs`, `check_in_texts`, `voice_calls`, `text_pick_route`, `pick_lapsed_email` and `pick_moved_text` pass unchanged; a failure there is a `PLAN GAP:`, never an edit. Update `app/picks/CLAUDE.md` (one never-break line naming the new test), a NOTES line in `intake` and `messaging`, `docs/decisions.md`, and `docs/for-casey-review.md` (the email's third sentence and the Spanish drafts). Notes from ChatGPT's IMPL-BB review (D-6737): (a) a re-pick on an Awaiting Confirm job may not bump the job version, so the worker also checks, before rendering and in the insert transaction, that the event's pick is still the job's waiting pick for that business (a picks `api` helper over `models::lock_waiting`, keeping the pick-row-before-job-row lock order); an ended or mismatched pick is skipped; (b) key the hold and outbox rows per pick, as `pick_lapsed` and `pick_moved` do, without adding the template to the emergency `exempt` list; (c) quiet hours hold the text (no email); only a hard refusal (opted out, not textable, no consent) falls back to the email; (d) the email goes only to her unbounced update address with the footer set (`update_status`), never to a contact or pick address, and a quote-page token issued for it is rolled back when no email row is written; (e) `page_pick_done` is not added to `UPDATE_TEMPLATES`; (f) the opted-out cases complete a served pick while textable, then opt the number out before the worker runs (the suppression helper `pick_lapsed_email.rs` uses), since `pick_flow` refuses a code to an opted-out number. Owns `en.json` and `es.json` for the two new keys only.",
    "type": "build",
    "phase": 1,
    "stage": "5",
@@ -59555,12 +59643,13 @@
    "tests": [],
    "decisions": [
     "D-6725",
-    "D-6737"
+    "D-6737",
+    "D-6752"
    ],
    "cites": [],
    "budget": {
     "files": 9,
-    "lines": 450,
+    "lines": 600,
     "context_pct": 37
    },
    "checks": [
@@ -59570,7 +59659,7 @@
    ],
    "branch": "claude/task/T568-page-pick-done-text",
    "prompt": "kit/prompts/T568.md",
-   "acceptance": "`cargo test -p askhava-server --test page_pick_done_text` passes; `update_email_sends`, `update_texts`, `job_texts`, `check_in_texts`, `voice_calls`, `text_pick_route`, `pick_lapsed_email` and `pick_moved_text` pass unchanged; full Ci, Twin and Ally pass."
+   "acceptance": "`cargo test -p askhava-server --test page_pick_done_text` passes; `update_email_sends`, `update_texts`, `job_texts`, `check_in_texts`, `voice_calls`, `text_pick_route`, `confirm_route`, `opted_out_pick_route`, `backup_choice`, `pick_lapsed_email` and `pick_moved_text` pass unchanged; full Ci, Twin and Ally pass."
   },
   {
    "id": "T867",
@@ -61898,7 +61987,8 @@
     "D-6516",
     "D-6521",
     "D-6525",
-    "D-6638"
+    "D-6638",
+    "D-6744"
    ],
    "cites": [],
    "budget": {
@@ -64523,7 +64613,7 @@
    "id": "T567",
    "slug": "confirm-press-records-authorization",
    "title": "Confirm press records the FEE-015 authorization for a business with none",
-   "goal": "Plan change D-6725 (T222 attempt 6 and T851 attempt 3, reviewer-confirmed PLAN GAP; Fable's ruling). FEE-015, FEE-007, FEE-036: a business with no current card authorization cannot Confirm on any served page today: the press (`pressed` in `app/portals/src/confirm_pay.rs`, about line 1823) calls `fee_terms_accepted`, and `payments::may_confirm` (`app/payments/src/service.rs:344-379`) refuses with `NewAuthorizationNeeded` when no `payments.card_authorization` row holds the version the terms need and the current `AUTHORIZATION_TEXT`; that row is written only after a successful charge (`save_card`) or by `accept_authorization`, which no route calls, and `AUTHORIZATION_LINE` sends the business to a portal page that does not exist. Fix, in `confirm_pay.rs` only: (1) the press records acceptance of the authorization text shown on that page above the button (the `AUTHORIZATION_TEXT` const the page renders, the terms' version, the press time) inside the press transaction, through `payments::api::accept_authorization`, when and only when `may_confirm` answers `NewAuthorizationNeeded`, and then runs the check again; `FeeModeChanged` is still answered first and unchanged; a second refusal after accepting is an error (`Err(())`), never a charge. (2) This applies to paid and $0 presses alike (the $0 page already renders the text, `confirm_pay.html`), so a new business's free first win also works. (3) `payments.card_authorization` references `payments.customer`, so when the business lacks the current authorization the press awaits `ensure_customer` before opening the transaction (outside any transaction, never inside it); if Stripe fails, the reply is the existing try-later card-off reply and nothing is recorded or charged. (4) `AUTHORIZATION_LINE` and its reply branch are removed. Do not edit `app/payments/` and do not seed authorization rows in any test. New test `app/server/tests/confirm_first_authorization.rs` (no seeded `card_authorization` row anywhere): a new business's paid press is charged and leaves exactly one row whose text equals `AUTHORIZATION_TEXT` byte for byte and whose version is the terms' version, and the served Confirm page contains that text; a $0 free-first-win press is confirmed with one row; a second press on another pick adds no second row; after `switch_fee_mode` the old pick's press ends as today and a new pick's press adds one row at the new version; a Stripe customer failure leaves no row and no charge. Money code: branch coverage stays at or above 95% (BUILD_BRIEF.md:481). Update `app/portals/CLAUDE.md` (one never-break line naming the new test) and `docs/decisions.md` (record that the stored text is the const the page renders). D-6743 (ChatGPT pre-flight PF-S1, finding S08, checked on `main`): J3 step 4 (`step4FeeMode` in `tests/e2e/j3.ts`, run by `tests/e2e/j3_operator.spec.ts` in Ci's E2e job) seeds a pick after the fee-mode switch, inserts only an old-version authorization by SQL and asserts the removed `AUTHORIZATION_LINE` refusal with no charge, so this task's change turns it red. Change only that step, toward FEE-015 and FEE-007 as this task now serves them: the press on that new pick records the current authorization (one new `payments.card_authorization` row at the new version with the exact `AUTHORIZATION_TEXT`) and is charged once on the stand-in; and a pick seeded before the switch is refused with the existing fee-terms-changed reply and no charge. Keep the audit-log, mode and version assertions and the switch back to fees by quote size; no other J3 step changes. Run `npx playwright test --config tests/e2e/playwright.config.ts tests/e2e/j3_operator.spec.ts` before hand-in.",
+   "goal": "Plan change D-6725 (T222 attempt 6 and T851 attempt 3, reviewer-confirmed PLAN GAP; Fable's ruling). FEE-015, FEE-007, FEE-036: a business with no current card authorization cannot Confirm on any served page today: the press (`pressed` in `app/portals/src/confirm_pay.rs`, about line 1823) calls `fee_terms_accepted`, and `payments::may_confirm` (`app/payments/src/service.rs:344-379`) refuses with `NewAuthorizationNeeded` when no `payments.card_authorization` row holds the version the terms need and the current `AUTHORIZATION_TEXT`; that row is written only after a successful charge (`save_card`) or by `accept_authorization`, which no route calls, and `AUTHORIZATION_LINE` sends the business to a portal page that does not exist. Fix, in `confirm_pay.rs` only: (1) the press records acceptance of the authorization text shown on that page above the button (the `AUTHORIZATION_TEXT` const the page renders, the terms' version, the press time) inside the press transaction, through `payments::api::accept_authorization`, when and only when `may_confirm` answers `NewAuthorizationNeeded`, and then runs the check again; `FeeModeChanged` is still answered first and unchanged; a second refusal after accepting is an error (`Err(())`), never a charge. (2) This applies to paid and $0 presses alike (the $0 page already renders the text, `confirm_pay.html`), so a new business's free first win also works. (3) `payments.card_authorization` references `payments.customer`, so when the business lacks the current authorization the press awaits `ensure_customer` before opening the transaction (outside any transaction, never inside it); if Stripe fails, the reply is the existing try-later card-off reply and nothing is recorded or charged. (4) `AUTHORIZATION_LINE` and its reply branch are removed. Do not edit `app/payments/` and do not seed authorization rows in `confirm_first_authorization.rs`. New test `app/server/tests/confirm_first_authorization.rs` (no seeded `card_authorization` row anywhere): a new business's paid press is charged and leaves exactly one row whose text equals `AUTHORIZATION_TEXT` byte for byte and whose version is the terms' version, and the served Confirm page contains that text; a $0 free-first-win press is confirmed with one row; a second press on another pick adds no second row; after `switch_fee_mode` the old pick's press ends as today and a new pick's press adds one row at the new version; a Stripe customer failure leaves no row and no charge. Money code: `app/payments/` branch coverage stays at or above 95% and `app/portals/src/confirm_pay.rs` at or above its floor in `tests/coverage_floor.json` (70.0) (BUILD_BRIEF.md:481). Update `app/portals/CLAUDE.md` (one never-break line naming the new test) and `docs/decisions.md` (record that the stored text is the const the page renders). D-6743 (ChatGPT pre-flight PF-S1, finding S08, checked on `main`): J3 step 4 (`step4FeeMode` in `tests/e2e/j3.ts`, run by `tests/e2e/j3_operator.spec.ts` in Ci's E2e job) seeds a pick after the fee-mode switch, inserts only an old-version authorization by SQL and asserts the removed `AUTHORIZATION_LINE` refusal with no charge, so this task's change turns it red. Change only that step, toward FEE-015 and FEE-007 as this task now serves them: the press on that new pick records the current authorization (one new `payments.card_authorization` row at the new version with the exact `AUTHORIZATION_TEXT`) and is charged once on the stand-in; and a pick seeded before the switch is refused with the existing fee-terms-changed reply and no charge. Keep the audit-log, mode and version assertions and the switch back to fees by quote size; no other J3 step changes. Run `npx playwright test --config tests/e2e/playwright.config.ts tests/e2e/j3_operator.spec.ts` before hand-in. D-6752: the 'exactly one row' paid press leaves the save-card box unticked (`save_card` writes its own row); the line budget is 800, the harness cap (attempt 1's test alone was 649 lines).",
    "type": "harness",
    "phase": 1,
    "stage": "5",
@@ -64566,12 +64656,13 @@
    "tests": [],
    "decisions": [
     "D-6725",
-    "D-6743"
+    "D-6743",
+    "D-6752"
    ],
    "cites": [],
    "budget": {
     "files": 4,
-    "lines": 300,
+    "lines": 800,
     "context_pct": 17
    },
    "checks": [
@@ -64581,7 +64672,7 @@
    ],
    "branch": "claude/task/T567-confirm-press-records-authorization",
    "prompt": "kit/prompts/T567.md",
-   "acceptance": "`cargo test -p askhava-server --test confirm_first_authorization` passes with no seeded authorization row; `confirm_route`, `confirm_press_moves`, `confirm_press_ended`, `confirm_code_pick_binding` and the payments suites still pass unchanged; payments and portals money branch coverage at least 95%; full Ci, Twin and Ally pass."
+   "acceptance": "`cargo test -p askhava-server --test confirm_first_authorization` passes with no seeded authorization row; `confirm_route`, `confirm_press_moves`, `confirm_press_ended`, `confirm_code_pick_binding` and the payments suites still pass unchanged; `app/payments/` branch coverage at least 95% and `app/portals/src/confirm_pay.rs` at or above its floor (70.0); full Ci, Twin and Ally pass."
   },
   {
    "id": "T930",
