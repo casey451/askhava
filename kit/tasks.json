@@ -61984,7 +61984,8 @@
     "T824",
     "T990",
     "T997",
-    "T545"
+    "T545",
+    "T876"
    ],
    "effort": "high",
    "reviewer_model": "claude-opus-5-5",
@@ -62015,7 +62016,8 @@
     "app/server/src/chat_codes.rs",
     "app/server/tests/web_chat_after_code.rs",
     "tests/e2e/web_chat.spec.ts",
-    "app/intake/src/web_chat.rs"
+    "app/intake/src/web_chat.rs",
+    "app/quotes/src/update_texts.rs"
    ],
    "reads": [
     "docs/architecture.md",
@@ -62048,10 +62050,11 @@
     "D-6596",
     "D-6651",
     "D-6689",
-    "D-6691"
+    "D-6691",
+    "D-6706"
    ],
    "budget": {
-    "files": 6,
+    "files": 7,
     "lines": 800,
     "context_pct": 30
    },
@@ -66756,6 +66759,54 @@
    "acceptance": "Task report records scoped scan outputs, every changed or retained group and reason, exact tests/results, unresolved findings and file/line budget; no test changes. No stage-proof claim.  For security route duplicates (sign-in/session/link-token/CSRF) preserve each actor, binding and response; document exact guarding tests. Do not coalesce merely identical-looking methods. Close or explicitly block all outstanding cross-shard groups; a remaining finding is not a pass. Never SKIP; server-member groups must close or block for an exact predecessor. Removing an unused dependency is reported, not done (neither task owns `Cargo.lock`)."
   },
   {
+   "id": "T566",
+   "slug": "voice-calls-template-slots",
+   "title": "Tests (harness): voice_calls template slot list gains T994's three placeholders",
+   "goal": "Plan change D-6695 (T994 attempt 3's reviewer-confirmed PLAN GAP): `td_call_06_no_route_lets_a_business_text_a_homeowner` in `tests/integration/tests/voice_calls.rs` checks every `{placeholder}` in `app/messaging/templates/en.json` and `es.json` against a fixed `slots` list, which lacks `{fee}`, `{job_type}` and `{town}`. T994 adds `pick_notice_email` and `pick_notice_email_free` templates that use them, and its smoke went red on that assertion. Add exactly `\"{fee}\"`, `\"{job_type}\"` and `\"{town}\"` to that list, each in sorted order; change nothing else in the file and no other file except `docs/decisions.md`. The list is an allow-list, so adding names before T994's templates land keeps the test green on main. Test-only work: Sonnet worker with its Opus reviewer (D-483).",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T386",
+    "T378",
+    "T271",
+    "T383",
+    "T425",
+    "T080"
+   ],
+   "model": "claude-sonnet-5-5",
+   "effort": "low",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness"
+   ],
+   "owns": [
+    "tests/integration/tests/voice_calls.rs"
+   ],
+   "reads": [],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-483",
+    "D-6695"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 1,
+    "lines": 10,
+    "context_pct": 5
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T566-voice-calls-template-slots",
+   "prompt": "kit/prompts/T566.md",
+   "acceptance": "`cargo test -p askhava-integration --test voice_calls` passes on main with the three names added; the diff to `tests/integration/tests/voice_calls.rs` is exactly three added list lines; full Ci, Twin and Ally pass; no other assertion changes."
+  },
+  {
    "id": "T994",
    "slug": "pick-email-confirm-link",
    "title": "messaging and server: every pick-notice email carries the recipient's own Confirm link and PICK-037's fee sentence",
@@ -66771,7 +66822,8 @@
     "T936",
     "T749",
     "T878",
-    "T682"
+    "T682",
+    "T566"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -66793,7 +66845,6 @@
     "app/intake/src/tests/intake_timeouts.rs"
    ],
    "reads": [
-    "docs/architecture/02-messaging.md",
     "docs/spec/quotes-pick.md",
     "docs/spec/businesses.md"
    ],
@@ -66813,7 +66864,8 @@
     "D-6520",
     "D-6575",
     "D-6683",
-    "D-6692"
+    "D-6692",
+    "D-6695"
    ],
    "cites": [],
    "budget": {
