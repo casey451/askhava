@@ -450,6 +450,53 @@ pub(crate) async fn has_sms(db: &mut PgConnection, request: Uuid) -> Result<bool
         .any(|r| r.channel == "sms"))
 }
 
+/// CON-025: presentation hint only; authorization is repeated under locks for a write.
+/// # Errors
+/// A failed session or consent read.
+pub async fn chat_web_open(db: &mut PgConnection, key: &SecretString) -> Result<bool, ChatError> {
+    let s = match session(db, key).await {
+        Ok(s) => s,
+        Err(ChatError::UnknownSession) => return Ok(false),
+        Err(error) => return Err(error),
+    };
+    let (Some(contact), Some(request)) = (s.contact, s.conversation) else {
+        return Ok(false);
+    };
+    Ok(
+        models::open_conversation(db, contact).await? == Some(request)
+            && !has_sms(db, request).await?,
+    )
+}
+
+/// CON-025: obtain the verified page's IDs under the homeowner/request lock order.
+/// The caller must keep its transaction open through scrubbing, dispatch and rendering.
+/// # Errors
+/// A carrier handoff or failed authorization/database read.
+pub async fn lock_chat_page(
+    tx: &mut PgConnection,
+    key: &SecretString,
+) -> Result<Option<(Uuid, Uuid, Uuid)>, ChatError> {
+    let s = match session(tx, key).await {
+        Ok(s) => s,
+        Err(ChatError::UnknownSession) => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    let (Some(contact), Some(request)) = (s.contact, s.conversation) else {
+        return Ok(None);
+    };
+    if !still_open(tx, contact, request).await? {
+        return Ok(None);
+    }
+    let current = session(tx, key).await?;
+    if (current.id, current.contact, current.conversation) != (s.id, s.contact, s.conversation) {
+        return Err(IntakeError::UnknownRequest.into());
+    }
+    if has_sms(tx, request).await? {
+        return Err(ChatError::TextingLive);
+    }
+    Ok(Some((s.id, request, contact)))
+}
+
 /// INT-038, PRIV-007, D-4726: an under-13 stop deletes the session row (its contact and language).
 pub(crate) async fn forget_session(tx: &mut PgConnection, id: Uuid) -> Result<(), IntakeError> {
     sqlx::query!("DELETE FROM intake.web_chat_session WHERE id = $1", id)
