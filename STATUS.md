@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-06T15:36:55Z by runner af089b894b38 (manual).
+Updated 2026-12-06T15:45:53Z by runner bfa124c08ac1 (actions).
 
 **Building: T539 in progress since 14:21Z; 803 of 937 done; week 20% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 803 of 937 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T539 claimed 14:21Z, lease until 18:05Z
+- **Lane:** lane 3: T539 claimed 14:21Z, lease until 18:45Z
 - **Week:** 20% used, 153.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:33Z, 3 min before this update
+- **Last run:** 15:37Z, 8 min before this update
 - **Keeper:** last ran 15:32Z, next wake 15:52Z
 
 ## Needs attention
@@ -52,8 +52,8 @@ Updated 2026-12-06T15:36:55Z by runner af089b894b38 (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 449 of 736 (61.0%) · partial 279 · unstarted 8
-**Tasks merged (throughput only):** 803 of 937
+**Requirements verified:** 450 of 736 (61.1%) · partial 278 · unstarted 8
+**Tasks merged (throughput only):** 803 of 935
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -71,7 +71,7 @@ Updated 2026-12-06T15:36:55Z by runner af089b894b38 (manual).
 | ops-recovery | 30 | 23 | 1 | 54 |
 | privacy | 9 | 22 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 29 | 27 | 0 | 56 |
+| quotes-pick | 30 | 26 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
 | security | 24 | 28 | 3 | 55 |
 | terms | 34 | 1 | 0 | 35 |
@@ -97,7 +97,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T539 (lease until 2026-12-06T18:05:13Z)
+- lane 3: T539 (lease until 2026-12-06T18:45:53Z)
 
 ## Last usage reading
 - {"task": "T535", "at": "2026-12-06T15:29:38Z", "input_tokens": 88, "cache_creation_input_tokens": 93377, "cache_read_input_tokens": 1818305, "output_tokens": 17442}
