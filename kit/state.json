@@ -131486,7 +131486,7 @@
     "T860",
     "T878"
    ],
-   "status": "IN_PROGRESS",
+   "status": "MERGE_PENDING",
    "attempts": 1,
    "slug": "cards-out-email",
    "type": "build",
@@ -131585,6 +131585,29 @@
        "turns": 22
       }
      }
+    },
+    {
+     "attempt": 2,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 23,
+     "head_sha": "3ab5d836f1585974386be710598579b275724bed",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": true,
+     "started_at": "2026-12-06T00:32:21Z",
+     "ended_at": "2026-12-06T01:29:54Z",
+     "result": "MERGE_PENDING",
+     "usage": {
+      "worker": {
+       "tokens": 444296,
+       "turns": 13
+      },
+      "reviewer": {
+       "tokens": 1034304,
+       "turns": 22
+      }
+     }
     }
    ],
    "reviewed_sha": "4a86fc6630dcf8a834aa2582ec66e0990e024b5d",
@@ -131597,18 +131620,13 @@
    "branch": "claude/task/T876-cards-out-email",
    "auto_merge": {
     "enabled": true,
-    "why": "auto-merge on #1852 (gh pr merge)",
-    "head": "9039c52b4490bc3f573865d8b6df9d2e7ab74c7d"
+    "why": "auto-merge on #1858 (gh pr merge)",
+    "head": "4a86fc6630dcf8a834aa2582ec66e0990e024b5d"
    },
    "last_failure": "Ci: failure; E2e: failure\nE2e failed at step: The journeys (npx playwright test tests/e2e)\n{\"timestamp\":\"2026-12-05T23:37:28.059422Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":1932,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-05T23:37:28.061696Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":1935,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-05T23:37:28.063092Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":1936,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-05T23:37:28.063269Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":1937,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-05T23:37:28.064621Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":1934,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n  \u2713  175 [main] \u203a tests/e2e/site_speed.spec.ts:219:3 \u203a WEB-030: /business/help loads no script and preloads the two first-screen fonts, each used (85ms)\n  \u2718  176 [main] \u203a tests/e2e/site_speed.spec.ts:227:1 \u203a WEB-030: planted script elements, script requests and font preloads fail (102ms)\n##[error]  1) [main] \u203a tests/e2e/site_speed.spec.ts:227:1 \u203a WEB-030: planted script elements, script requests and font preloads fail \nCi failed at step: All five jobs passed\n##[error]Process completed with exit code 1.",
-   "wip_claim": {
-    "attempt": 2,
-    "remote_sha": "9039c52b4490bc3f573865d8b6df9d2e7ab74c7d"
-   },
    "runner_closed_prs": [
     1852
    ],
-   "head_check_since": null,
    "update_merges": [
     {
      "from": "3ab5d836f1585974386be710598579b275724bed",
@@ -147627,12 +147645,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T545",
-   "at": "2026-12-06T01:19:16Z",
-   "input_tokens": 298,
-   "output_tokens": 61911,
-   "cache_read_input_tokens": 10065028,
-   "cache_creation_input_tokens": 300218
+   "task": "T876",
+   "at": "2026-12-06T01:29:54Z",
+   "input_tokens": 71,
+   "output_tokens": 9729,
+   "cache_creation_input_tokens": 83799,
+   "cache_read_input_tokens": 1385001
   },
   "source": "session_reading 2026-12-06T01:21:55Z (week)",
   "by_task": {
@@ -157552,25 +157570,25 @@
     "estimated_bytes": 278637,
     "estimated_tokens": 779870,
     "usage_counting": "message_id",
-    "output_tokens": 21063,
-    "cache_read_input_tokens": 2621088,
-    "cache_creation_input_tokens": 117418,
-    "input_tokens": 107,
-    "worker_tokens": 1671618,
-    "worker_turns": 32,
-    "reviewer_tokens": 1088058,
-    "reviewer_turns": 22,
+    "output_tokens": 30792,
+    "cache_read_input_tokens": 4006089,
+    "cache_creation_input_tokens": 201217,
+    "input_tokens": 178,
+    "worker_tokens": 2115914,
+    "worker_turns": 45,
+    "reviewer_tokens": 2122362,
+    "reviewer_turns": 44,
     "last_model": "claude-opus-5-5"
    }
   },
   "windows": {
    "five_hour": {
     "start": "2026-12-05T22:08:52Z",
-    "tokens": 4422896
+    "tokens": 4654995
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 34933561
+    "tokens": 35165660
    }
   },
   "session_reading": {
@@ -157581,7 +157599,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T01:29:57Z",
+ "updated_at": "2026-12-06T01:30:42Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
