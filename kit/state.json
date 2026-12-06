@@ -119658,7 +119658,8 @@
     "T824",
     "T990",
     "T997",
-    "T545"
+    "T545",
+    "T876"
    ],
    "status": "QUEUED",
    "attempts": 2,
@@ -146215,7 +146216,8 @@
     "T936",
     "T749",
     "T878",
-    "T682"
+    "T682",
+    "T566"
    ],
    "status": "QUEUED",
    "attempts": 3,
@@ -148244,6 +148246,22 @@
     "stand_ins/twilio.py",
     "tests/contract/test_business_from.py"
    ]
+  },
+  {
+   "id": "T566",
+   "deps": [
+    "T386",
+    "T378",
+    "T271",
+    "T383",
+    "T425",
+    "T080"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "voice-calls-template-slots",
+   "type": "harness",
+   "stage": "5"
   }
  ],
  "owner_waits": [],
@@ -158253,7 +158271,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T07:02:22Z",
+ "updated_at": "2026-12-06T07:33:37Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -158352,7 +158370,7 @@
   ]
  },
  "runner_sha": "0b40620a0a121525c24f7be41b5e8018ae49d95f",
- "starter": "manual",
+ "starter": "actions",
  "smoke_runs": [
   {
    "sha": "44c252dc1a560e1b6b1147426f0d02a2e6d5f66d",
