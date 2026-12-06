@@ -137033,7 +137033,13 @@
     6718,
     6719
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-06T23:38:15Z",
+     "attempt": 4,
+     "note": "fmt/clippy; done: reverted b6f6edf and re-made the architecture line; next: fmt, clippy, owned suites; tests: not run; turns: 9"
+    }
+   ],
    "reason": null,
    "last_failure": "Reviewer 2 (head bb32c016bd34df15c92b303a7d1df1b13df3b843) FINDINGS: privacy, INT-038/PRIV-007. After a 13-17 stop on a verified web session (contact kept), a later under-13 statement (\"I'm 15\" then \"actually I'm 12\") gets only the age line: app/intake/src/web_chat.rs chat_turn `if s.age_stopped { return stopped_answer(...) }` and the same check under the lock in verified_turn. Probe: marker=(true,false) attached=1 requests=1, so contact still attached and request data not purged. Fix inside T901 files: when an age-stopped session still has a contact and age_stop(words) is under 13, run bar_for_stop(Under13) to detach, then sender-wide purge_sender under the existing lock order, then show the age line; add a web_age_bar test for 15 then 12 (one detached marker, no attached sessions, request data purged, consent record kept). Reviewer 1 migration-header finding was fixed in bb32c016bd.\nre-queued after plan fix D-6773: D-6773 merged (#1887): attempt 4 continues from claude/wip/T901-a3; worker re-makes the reviewer's b6f6edf change",
    "history": [
@@ -160153,7 +160159,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T23:37:23Z",
+ "updated_at": "2026-12-06T23:38:16Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -160251,7 +160257,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "ca78aeb81142cba4ad7adffbbeb1e315e6a8f349",
+ "runner_sha": "994923589290ff5bb01bb8469c9d4dfb2ac9bcfd",
  "starter": "actions",
  "smoke_runs": [
   {
