@@ -343,7 +343,7 @@ impl PageUpload for ChatPhotoStore {
 /// D-6325, D-6575, D-6602: the real page-dispatch chat handlers and, apart, its real upload
 /// handler over a prepared verified session, for a test fixture's own router to mount at
 /// `site::api::REQUEST_PATH` and `site::api::REQUEST_PHOTOS` and wrap in [`photo_guard`].
-/// No Verify provider is installed; T539 owns the production upload mount.
+/// No Verify provider is installed; the production mount is in `site::api::chat_routes`.
 pub fn photo_fixture_parts(
     pool: PgPool,
     intake: IntakeSettings,
@@ -366,12 +366,15 @@ pub fn photo_fixture_parts(
     chat_photo_fixture(pool, intake, scrubbed, keys)
 }
 
-/// SEC-042, PRIV-025, D-5989 #6: [`guard`] with the upload's route-specific branch: a `POST` to
+/// SEC-042, PRIV-025, D-5989 #6: the photo-aware guard used by production and fixtures: a `POST` to
 /// `site::api::REQUEST_PHOTOS` is read as multipart under its own cap
 /// (`MAX_PHOTO_BYTES + FORM_LIMIT`) and its CSRF field checked; every other chat `POST` keeps
 /// `FORM_LIMIT` and its URL-encoded token, all inside the cross-site refusal.
 pub fn photo_guard(chat: Router, pool: PgPool) -> Router {
-    guard_mode(chat, pool, true)
+    let security = WebSecurity::new(pool.clone(), Arc::new(SystemClock));
+    chat.layer(from_fn_with_state(pool, check_token))
+        .layer(from_fn(no_store))
+        .layer(from_fn_with_state(security, refuse_cross_site))
 }
 
 /// INT-027, AI-003, AI-020: scrub the bound contact, sealing stated names in its vault memory.
@@ -485,6 +488,7 @@ where
         .map(|(_, v)| SecretString::from(v.trim().to_owned()))
         .ok_or_else(|| io::Error::other("missing ASKHAVA_ID_SECRET"))?;
     IdSecret::new(1, secret.clone()).map_err(io::Error::other)?;
+    let photos = chat_photo_store(settings, &pairs, &secret)?;
     let twilio = TwilioConfig::from_settings(settings, pairs).map_err(io::Error::other)?;
     let (_, _, verify) = twilio_clients(&twilio).map_err(io::Error::other)?;
     let code = ChatCodes {
@@ -496,22 +500,48 @@ where
         code: Some(code),
         vault: Some(vault),
         secret,
-        photos: None,
+        photos,
         texting: (None, None),
     }))
 }
 
-/// SEC-042, SEC-048, SEC-034, D-3882: `chat` behind the token check, `no-store` and the
-/// cross-site refusal (outermost), recording refusals over `pool`.
-pub fn guard(chat: Router, pool: PgPool) -> Router {
-    guard_mode(chat, pool, false)
+/// PRIV-025, D-6714: the chat's photo store from the `VAULT_KEY` and `ASKHAVA_STORAGE_BASE_URL`
+/// the homeowner page's [`crate::homeowner_portal::photo_parts`] also reads; `None`, so the
+/// mounted upload fails closed, when either is absent.
+fn chat_photo_store(
+    settings: &Settings,
+    pairs: &[(String, String)],
+    secret: &SecretString,
+) -> io::Result<Option<ChatPhotoStore>> {
+    let value = |name: &str| {
+        pairs
+            .iter()
+            .find(|(k, v)| k == name && !v.trim().is_empty())
+            .map(|(_, v)| v.trim().to_owned())
+    };
+    let (Some(key), Some(base)) = (value("VAULT_KEY"), value(STORAGE_BASE_URL)) else {
+        return Ok(None);
+    };
+    askhava_core::api::check_base_url(settings.environment(), STORAGE_BASE_URL, &base)
+        .map_err(io::Error::other)?;
+    let storage = LocalStorage::new(&base)
+        .map_err(|_| io::Error::other("invalid ASKHAVA_STORAGE_BASE_URL"))?;
+    let seal = PhotoSeal::new(&SecretString::from(key)).map_err(io::Error::other)?;
+    Ok(Some(ChatPhotoStore {
+        seal,
+        storage,
+        secret: secret.clone(),
+    }))
 }
 
-fn guard_mode(chat: Router, pool: PgPool, photos: bool) -> Router {
-    let security = WebSecurity::new(pool.clone(), Arc::new(SystemClock));
-    chat.layer(from_fn_with_state((pool, photos), check_token))
-        .layer(from_fn(no_store))
-        .layer(from_fn_with_state(security, refuse_cross_site))
+/// The storage base URL key, as [`crate::homeowner_portal::photo_parts`] names it.
+const STORAGE_BASE_URL: &str = "ASKHAVA_STORAGE_BASE_URL";
+
+/// SEC-042, SEC-048, SEC-034, D-3882: `chat` behind the token check, `no-store` and the
+/// cross-site refusal (outermost), recording refusals over `pool`. D-6651: the mounted photo
+/// route uses the bounded multipart branch of [`photo_guard`].
+pub fn guard(chat: Router, pool: PgPool) -> Router {
+    photo_guard(chat, pool)
 }
 
 /// SEC-042, SEC-048: a `POST` whose `csrf` field is not the cookie's token is a 403 with one
@@ -521,16 +551,12 @@ fn guard_mode(chat: Router, pool: PgPool, photos: bool) -> Router {
 /// Not only a token peek: on the mounted `/request/photos` it reads the whole multipart body
 /// (up to `PHOTO_FORM_LIMIT`, about 15 MiB) and hands it to [`check_photo_token`], whose
 /// [`photo_fields`] closed list the TD-SEC-05 scan does not see (D-6561).
-async fn check_token(
-    State((pool, photos)): State<(PgPool, bool)>,
-    request: Request,
-    next: Next,
-) -> Response {
+async fn check_token(State(pool): State<PgPool>, request: Request, next: Next) -> Response {
     let jar = CookieJar::from_headers(request.headers());
     let mut request = request;
     if request.method() == Method::POST {
         let ip = security_event_client(&request);
-        let photo = photos && request.uri().path() == REQUEST_PHOTOS;
+        let photo = request.uri().path() == REQUEST_PHOTOS;
         let limit = if photo { PHOTO_FORM_LIMIT } else { FORM_LIMIT };
         let (parts, body) = request.into_parts();
         let Ok(bytes) = to_bytes(body, limit).await else {
@@ -541,7 +567,7 @@ async fn check_token(
             return check_photo_token(pool, jar, request, next, ip).await;
         }
         if !csrf_matches(&jar, &posted_csrf(bytes.clone()).await) {
-            return refuse(&pool, ip, &parts.headers).await;
+            return refuse(&pool, ip, &parts.headers, REQUEST_PATH).await;
         }
         request = Request::from_parts(parts, Body::from(bytes));
         if !ip.is_unspecified() {
@@ -568,7 +594,7 @@ async fn check_photo_token(
         return StatusCode::BAD_REQUEST.into_response();
     };
     if !csrf_matches(&jar, &text.remove("csrf").unwrap_or_default()) {
-        return refuse(&pool, ip, &parts.headers).await;
+        return refuse(&pool, ip, &parts.headers, REQUEST_PHOTOS).await;
     }
     let Some(post) = photo_form(text, file) else {
         return StatusCode::BAD_REQUEST.into_response();
@@ -718,15 +744,15 @@ async fn posted_csrf(bytes: axum::body::Bytes) -> String {
 
 /// SEC-048: the 403 for a wrong-token `POST`, with its security event (request ID and route, no
 /// actor: there is no session on this page) while the per-minute cap admits it.
-async fn refuse(pool: &PgPool, ip: IpAddr, headers: &HeaderMap) -> Response {
+async fn refuse(pool: &PgPool, ip: IpAddr, headers: &HeaderMap, route: &'static str) -> Response {
     let (kind, now) = (SecurityEventKind::CsrfRejected, Timestamp::now());
-    if admit_security_event(kind, ip, REQUEST_PATH, now) {
+    if admit_security_event(kind, ip, route, now) {
         let request_id = headers
             .get("x-request-id")
             .and_then(|id| Uuid::try_parse_ascii(id.as_bytes()).ok());
         let event = SecurityEvent {
             kind,
-            route: REQUEST_PATH,
+            route,
             request_id,
             actor_ref: None,
         };
@@ -739,4 +765,73 @@ async fn refuse(pool: &PgPool, ip: IpAddr, headers: &HeaderMap) -> Response {
         }
     }
     StatusCode::FORBIDDEN.into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    //! PRIV-025, D-6714: [`chat_keys`] builds the chat's photo store exactly when both
+    //! `VAULT_KEY` and `ASKHAVA_STORAGE_BASE_URL` are set.
+
+    use super::*;
+    use base64::Engine;
+    use base64::engine::general_purpose::STANDARD;
+
+    /// The fake chat keys, with `VAULT_KEY` and the storage base URL only where asked.
+    fn pairs(vault: bool, storage: bool) -> Vec<(String, String)> {
+        let key = |b: u8| format!("1:{}", STANDARD.encode([b; 32]));
+        let mut pairs = vec![
+            ("ASKHAVA_APP_ENV", "dev".to_owned()),
+            (
+                "ASKHAVA_DATABASE_URL",
+                "postgres://fake@127.0.0.1:1/none".to_owned(),
+            ),
+            (
+                "ASKHAVA_ID_SECRET",
+                "fake-id-secret-0123456789abcdef0123456789".to_owned(),
+            ),
+            (
+                "ASKHAVA_TWILIO_ACCOUNT_SID",
+                format!("AC{}", "0".repeat(32)),
+            ),
+            (
+                "ASKHAVA_TWILIO_AUTH_TOKEN",
+                "fake_twilio_auth_token".to_owned(),
+            ),
+            (
+                "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+                format!("VA{}1", "0".repeat(31)),
+            ),
+            ("ASKHAVA_MASKED_POOL_SIZE", "1".to_owned()),
+            ("ASKHAVA_MASKED_NUMBERS", "+15005550100".to_owned()),
+        ];
+        if vault {
+            pairs.push(("VAULT_KEY", key(0x49)));
+            pairs.push(("VAULT_INDEX_KEY", key(0x64)));
+        }
+        if storage {
+            pairs.push((
+                STORAGE_BASE_URL,
+                "file:///nonexistent/askhava-fake".to_owned(),
+            ));
+        }
+        pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
+    }
+
+    /// Whether `chat_keys` over `pairs(vault, storage)` holds a photo store.
+    fn has_store(vault: bool, storage: bool) -> bool {
+        let pairs = pairs(vault, storage);
+        let settings = Settings::from_pairs(pairs.clone()).expect("fake settings");
+        chat_keys(&settings, pairs)
+            .expect("chat keys")
+            .is_some_and(|parts| parts.photos.is_some())
+    }
+
+    /// PRIV-025: both keys give a store; either one missing gives none.
+    #[test]
+    fn chat_keys_build_the_photo_store_only_with_both_keys() {
+        assert!(has_store(true, true));
+        assert!(!has_store(true, false));
+        assert!(!has_store(false, true));
+        assert!(!has_store(false, false));
+    }
 }
