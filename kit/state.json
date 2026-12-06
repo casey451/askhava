@@ -21793,6 +21793,11 @@
      "at": "2026-12-06T12:40:51Z",
      "attempt": 6,
      "note": "step 7; done: steps 1-6 pass (license line fixed, M03 carrier order, media deletion added); next: confirm PLAN GAP at confirm_pay.rs:1823 (no served FEE-015 acceptance before first paid Confirm); test"
+    },
+    {
+     "at": "2026-12-06T12:48:46Z",
+     "attempt": 6,
+     "note": "worker returned PLAN GAP; done: steps 1-6 pass; next: reviewer checks gap; tests: j1 spec stops at step 7; turns: n/a"
     }
    ],
    "wip_claim": {
@@ -158745,7 +158750,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T12:47:36Z",
+ "updated_at": "2026-12-06T12:48:46Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -158843,7 +158848,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "c1a7e7e77851ba7ab9963a943429ead5fbafac9e",
+ "runner_sha": "b5a31353ba2ea27c127e313047fbf7cdcb26ad9f",
  "starter": "actions",
  "smoke_runs": [
   {
