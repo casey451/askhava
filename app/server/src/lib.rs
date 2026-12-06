@@ -915,7 +915,9 @@ pub(crate) fn terms_version() -> String {
 /// builds the sender's (D-1302): with both vault keys, the Verify client from
 /// `adapters::api::twilio_clients`, the vault, a strong `ASKHAVA_ID_SECRET` and the compiled-in
 /// homeowner Terms, and the client-IP policy (`ASKHAVA_CLIENT_IP_HEADER`, `ASKHAVA_PROXIED_HOSTS`)
-/// the per-IP code limits read (SEC-014, SEC-040, D-3144); with neither, `None` in dev and CI (the page sends nothing and says so) and an
+/// the per-IP code limits read (SEC-014, SEC-040, D-3144), and the homeowner number and Gate C
+/// date ([`homeowner_number`], `ASKHAVA_LAUNCH_DATE`) that route the code by email or a tapped
+/// call while homeowner texting is not live (PICK-029, D-5997); with neither, `None` in dev and CI (the page sends nothing and says so) and an
 /// error in the test and live projects; one key without the other is an error everywhere.
 ///
 /// # Errors
@@ -939,11 +941,15 @@ where
         .ok_or_else(|| io::Error::other("missing ASKHAVA_ID_SECRET"))?;
     IdSecret::new(1, id_secret.clone()).map_err(io::Error::other)?;
     let client_ip = ClientIpPolicy::from_pairs(pairs.clone()).map_err(io::Error::other)?;
+    let texting = homeowner_number(settings, &pairs)?;
     let twilio = TwilioConfig::from_settings(settings, pairs).map_err(io::Error::other)?;
     let (_, _, verify) = twilio_clients(&twilio).map_err(io::Error::other)?;
     let terms = (terms_version(), askhava_core::api::homeowner_terms().1);
     let keys = PickCodeKeys::new(verify, vault, id_secret, terms);
-    Ok(Some(keys.with_client_ip(client_ip)))
+    Ok(Some(
+        keys.with_client_ip(client_ip)
+            .with_homeowner_texting(texting, settings.launch_date()),
+    ))
 }
 
 /// The quote page's routes on `clock` with the parts' update keys, taken out of `site` (T729,

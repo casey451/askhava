@@ -205,9 +205,23 @@ async fn td_pick_13_the_emailed_code_keeps_the_pick_code_limits(pool: PgPool) {
     assert_eq!(sent.expect("send"), CodeSent::Sent);
     let first = verify.sent.lock().expect("lock")[0].clone();
     assert_eq!(first, (EMAIL.to_owned(), CodeChannel::Email));
-    let wrong = check_email_code(&mut db, &verify, (job, her), &to, ("654321", at)).await;
+    let wrong = check_email_code(
+        &mut db,
+        (&verify, &secret()),
+        (job, her),
+        &to,
+        ("654321", at),
+    )
+    .await;
     assert_eq!(wrong.expect("check"), CodeCheck::Wrong { left: 4 });
-    let right = check_email_code(&mut db, &verify, (job, her), &to, ("123 456", at)).await;
+    let right = check_email_code(
+        &mut db,
+        (&verify, &secret()),
+        (job, her),
+        &to,
+        ("123 456", at),
+    )
+    .await;
     assert_eq!(right.expect("check"), CodeCheck::Accepted);
     for _ in 0..4 {
         at += SignedDuration::from_mins(11);
@@ -234,7 +248,14 @@ async fn td_pick_13_five_wrong_emailed_codes_cool_down(pool: PgPool) {
     let sent = send_email_code(&mut db, (&verify, &secret()), (job, her), &to, (at, 500)).await;
     assert_eq!(sent.expect("send"), CodeSent::Sent);
     for _ in 0..5 {
-        let tried = check_email_code(&mut db, &verify, (job, her), &to, ("000000", at)).await;
+        let tried = check_email_code(
+            &mut db,
+            (&verify, &secret()),
+            (job, her),
+            &to,
+            ("000000", at),
+        )
+        .await;
         assert!(!matches!(tried.expect("check"), CodeCheck::Accepted));
     }
     let again = send_email_code(&mut db, (&verify, &secret()), (job, her), &to, (at, 500)).await;
