@@ -1,13 +1,13 @@
 # Ask Hava build status
 
-Updated 2026-12-06T21:21:28Z by runner a16e11775962 (actions).
+Updated 2026-12-06T21:22:20Z by runner a16e11775962 (actions).
 
 **Building: T567 in progress since 19:43Z; 805 of 938 done; week 23% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 805 of 938 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T567 claimed 19:43Z, lease until 23:58Z; lane 2: T863 claimed 19:59Z, lease until 00:17Z
-- **Week:** 23% used, 147.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Lane:** lane 1: T567 claimed 19:43Z, lease until 23:58Z; lane 2: T863 claimed 19:59Z, lease until 00:17Z; lane 3: T901 claimed 21:21Z, lease until 00:21Z
+- **Week:** 23% used, 146.2M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 21:18Z, 3 min before this update
 - **Keeper:** last ran 21:12Z, next wake 21:32Z
 
@@ -82,7 +82,7 @@ Updated 2026-12-06T21:21:28Z by runner a16e11775962 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-06T19:47:59Z (week)): week: 46.1M used, 147.9M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-21T17:16:27Z.
+- Pacing (session_reading 2026-12-06T21:10:58Z (week)): week: 47.8M used, 146.2M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-21T19:47:38Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -99,6 +99,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T567 (lease until 2026-12-06T23:58:29Z)
 - lane 2: T863 (lease until 2026-12-07T00:17:48Z)
+- lane 3: T901 (lease until 2026-12-07T00:21:24Z)
 
 ## Last usage reading
 - {"task": "T901", "at": "2026-12-06T21:08:28Z", "cache_read_input_tokens": 3572477, "input_tokens": 154, "output_tokens": 29907, "cache_creation_input_tokens": 176129}
