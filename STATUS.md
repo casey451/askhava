@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-06T14:19:25Z by runner 9793d31fae1e (actions).
+Updated 2026-12-06T14:21:52Z by runner 9793d31fae1e (actions).
 
 **Building: T901 in progress since 14:13Z; 803 of 935 done; week 19% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 803 of 935 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T901 claimed 14:13Z, lease until 17:13Z; lane 2: T535 claimed 14:16Z, lease until 17:19Z
-- **Week:** 19% used, 154.5M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 14:19Z, 0 min before this update
+- **Lane:** lane 1: T901 claimed 14:13Z, lease until 17:13Z; lane 2: T535 claimed 14:16Z, lease until 17:19Z; lane 3: T539 claimed 14:21Z, lease until 17:21Z
+- **Week:** 19% used, 153.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 14:19Z, 2 min before this update
 - **Keeper:** last ran 13:30Z, next wake 13:50Z
 
 ## Needs attention
@@ -17,7 +17,7 @@ No served path records a business's FEE-015 card authorization before its first 
 - BLOCKED T851: plan gap reported: PLAN GAP: app/payments/src/service.rs:343-379 (may_confirm refuses with NewAuthorizationNeeded; app/portals/src/confirm_pay.rs:1823-1827). A brand-new business cannot Confirm its first paid pick through any served page: the FEE-015 authorization is stored only after a payment succeeds (confirm_pay.rs:~2196, via store_reported after ChargeOutcome::Succeeded), and payments::accept_authorization has no non-test caller or route. Reviewer confirmed (GAP CONFIRMED); T851 does not own confirm_pay.rs or service.rs. Needs a stage-5 predecessor owning app/portals/src/confirm_pay.rs (and app/payments/src; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T851 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T222 (since 2026-12-06T12:53:09Z, no attempt used; a plan change fixes it): outside ownership: app/portals/src/confirm_pay.rs, app/payments/src/service.rs
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 16 problem(s) on tasks still to run (+408 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
+- Strict plan check red: 16 problem(s) on tasks still to run (+409 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -82,7 +82,7 @@ No served path records a business's FEE-015 card authorization before its first 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-06T13:29:45Z (week)): week: 39.5M used, 154.5M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-21T12:18:17Z.
+- Pacing (session_reading 2026-12-06T13:29:45Z (week)): week: 40.7M used, 153.3M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-21T12:23:02Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -99,6 +99,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T901 (lease until 2026-12-06T17:13:57Z)
 - lane 2: T535 (lease until 2026-12-06T17:19:25Z)
+- lane 3: T539 (lease until 2026-12-06T17:21:40Z)
 
 ## Last usage reading
 - {"task": "T801", "at": "2026-12-06T13:27:08Z", "output_tokens": 11289, "input_tokens": 65, "cache_read_input_tokens": 1318727, "cache_creation_input_tokens": 90643}
