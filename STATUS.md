@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-06T00:35:34Z by runner 3c15e522e1f7 (actions).
+Updated 2026-12-06T00:36:03Z by runner 3c15e522e1f7 (actions).
 
 **Building: T545 in progress since 23:28Z; 796 of 933 done; week 16% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 796 of 933 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T545 claimed 23:28Z, lease until 03:19Z; lane 2: T876 claimed 00:32Z, lease until 03:34Z; lane 3: T994 claimed 23:39Z, lease until 03:35Z
+- **Lane:** lane 1: T545 claimed 23:28Z, lease until 03:19Z; lane 2: T876 claimed 00:32Z, lease until 03:34Z; lane 3: T994 claimed 23:39Z, lease until 03:36Z
 - **Week:** 16% used, 159.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 00:35Z, 0 min before this update
 - **Keeper:** last ran 00:22Z, next wake 00:42Z
@@ -84,7 +84,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T545 (lease until 2026-12-06T03:19:24Z)
 - lane 2: T876 (lease until 2026-12-06T03:34:36Z)
-- lane 3: T994 (lease until 2026-12-06T03:35:34Z)
+- lane 3: T994 (lease until 2026-12-06T03:36:02Z)
 
 ## Last usage reading
 - {"task": "T876", "at": "2026-12-05T23:30:41Z", "output_tokens": 21063, "cache_read_input_tokens": 2621088, "cache_creation_input_tokens": 117418, "input_tokens": 107}
