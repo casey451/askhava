@@ -325,6 +325,12 @@
     "segments": 1,
     "text": "{brand_short}: Aún no hay cotizaciones."
   },
+  "web_existing_text_request": {
+    "audience": "homeowner",
+    "draft": true,
+    "segments": 1,
+    "text": "{brand_short}: Ya tiene una solicitud abierta por mensaje de texto. Si necesita ayuda, visite {domain}/help."
+  },
   "request_out_held": {
     "audience": "homeowner",
     "draft": true,

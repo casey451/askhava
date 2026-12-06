@@ -264,6 +264,11 @@
     "segments": 1,
     "text": "{brand_short}: No quotes yet."
   },
+  "web_existing_text_request": {
+    "audience": "homeowner",
+    "segments": 1,
+    "text": "{brand_short}: You already have a request open by text. For help, go to {domain}/help."
+  },
   "request_out_held": {
     "audience": "homeowner",
     "segments": 1,
