@@ -666,6 +666,59 @@ async fn verified_teen_remains_stopped(pool: PgPool) {
     assert!(!marker(&pool, &fresh).await.0);
 }
 
+/// Counts the request's answers (`true`) or consent records (`false`) (fake data only).
+async fn rows_of(pool: &PgPool, answers: bool, request: Uuid) -> i64 {
+    let sql = if answers {
+        "SELECT count(*) FROM intake.intake_answer WHERE conversation_id = $1"
+    } else {
+        "SELECT count(*) FROM intake.consent_record WHERE conversation_id = $1"
+    };
+    sqlx::query_scalar(sql)
+        .bind(request)
+        .fetch_one(pool)
+        .await
+        .expect("rows")
+}
+
+/// INT-038, PRIV-007, D-6717: "I'm 15" then "actually I'm 12" on a verified page session turns the
+/// kept row into the one detached marker, leaves no session on her contact and purges the request
+/// data sender-wide, keeping the consent record.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_64_under_13_after_teen_stop_purges(pool: PgPool) {
+    let (a, b, id) = two(&pool).await;
+    let request: Uuid = sqlx::query_scalar("SELECT id FROM intake.conversation")
+        .fetch_one(&pool)
+        .await
+        .expect("request");
+    a.say("86403").await;
+    assert!(rows_of(&pool, true, request).await > 0, "her ZIP answer");
+    let consent = rows_of(&pool, false, request).await;
+    assert!(consent > 0);
+    let line = vec![body(UNDER_18_TEMPLATE, Language::En, false)];
+    assert_eq!(ours(&a.say("I'm 15").await), line);
+    assert_eq!(marker(&pool, &a).await, (true, false));
+    assert_eq!(ours(&a.say("actually I'm 12").await), line);
+    assert_eq!(marker(&pool, &a).await, (true, true));
+    assert_eq!(attached(&pool, id).await, 0);
+    let left: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM intake.web_chat_session WHERE key_digest = sha256(convert_to($1, 'UTF8'))",
+    )
+    .bind(&b.key)
+    .fetch_one(&pool)
+    .await
+    .expect("other session");
+    assert_eq!(left, 0);
+    let markers: i64 = sqlx::query_scalar("SELECT count(*) FROM intake.web_chat_session")
+        .fetch_one(&pool)
+        .await
+        .expect("sessions");
+    assert_eq!(markers, 1, "one detached marker stays");
+    assert_eq!(rows_of(&pool, true, request).await, 0);
+    assert_eq!(rows_of(&pool, false, request).await, consent);
+    still_stopped(&a).await;
+    refuses_codes(&pool, &a, "+19285550193").await;
+}
+
 /// A provider check pauses after invocation until the test releases it.
 #[derive(Default)]
 struct BlockedCode {

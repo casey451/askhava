@@ -342,7 +342,7 @@ async fn chat_turn(
         return opt_out(db, (contact, &s), how, msg.received_at).await;
     }
     if s.age_stopped {
-        return stopped_answer(&s, msg.words, settings).map_err(ChatError::from);
+        return stopped_turn(db, key, msg, settings).await;
     }
     let (Some(contact), Some(request)) = (s.contact, s.conversation) else {
         return pre_code_turn(db, key, msg, settings).await;
@@ -369,7 +369,8 @@ async fn verified_turn(
     if !still_open(&mut tx, contact, request).await? {
         let current = lock_session(&mut tx, key).await?;
         if current.age_stopped {
-            return stopped_answer(&current, msg.words, settings).map_err(ChatError::from);
+            drop(tx);
+            return stopped_turn(db, key, msg, settings).await;
         }
         if (current.contact, current.conversation) != (s.contact, s.conversation) {
             return Err(ChatError::UnknownSession);
@@ -380,7 +381,8 @@ async fn verified_turn(
     }
     let current = lock_session(&mut tx, key).await?;
     if current.age_stopped {
-        return stopped_answer(&current, msg.words, settings).map_err(ChatError::from);
+        drop(tx);
+        return stopped_turn(db, key, msg, settings).await;
     }
     if (current.contact, current.conversation) != (s.contact, s.conversation) {
         return Err(ChatError::UnknownSession);
@@ -451,6 +453,48 @@ fn stopped_answer(s: &Session, words: &str, settings: Settings) -> Result<ChatAn
         reply(SAFETY_TEMPLATE, safety),
         reply(UNDER_18_TEMPLATE, age),
     ]))
+}
+
+/// INT-038, PRIV-007, D-6717: the turn of an age-stopped session. A later under-13 statement on a
+/// session a 13 to 17 stop left attached to her contact first makes the row the detached marker
+/// ([`bar_for_stop`]) and purges sender-wide ([`crate::age_purge::purge_sender`]), homeowner row
+/// locked before the session row (the existing lock order); then [`stopped_answer`].
+async fn stopped_turn(
+    db: &mut PgConnection,
+    key: &SecretString,
+    msg: &ChatIn<'_>,
+    settings: Settings,
+) -> Result<ChatAnswer, ChatError> {
+    let s = session(db, key).await?;
+    let (Some(contact), Some(AgeStop::Under13)) = (s.contact, age_stop(msg.words)) else {
+        return stopped_answer(&s, msg.words, settings).map_err(ChatError::from);
+    };
+    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let homeowner = lock_homeowner_of(&mut tx, contact).await?;
+    let current = lock_session(&mut tx, key).await?;
+    if current.age_stopped && current.contact == Some(contact) {
+        bar_for_stop(&mut tx, current.id, AgeStop::Under13).await?;
+        if let Some(homeowner) = homeowner {
+            crate::age_purge::purge_sender(&mut tx, (homeowner, contact), msg.received_at).await?;
+        }
+        tx.commit().await.map_err(|_| IntakeError::Database)?;
+    }
+    stopped_answer(&current, msg.words, settings).map_err(ChatError::from)
+}
+
+/// Locks the homeowner row of `contact` (the first lock of every turn that changes her rows) and
+/// returns its ID; `None` when she has none.
+async fn lock_homeowner_of(
+    tx: &mut PgConnection,
+    contact: Uuid,
+) -> Result<Option<Uuid>, IntakeError> {
+    sqlx::query_scalar!(
+        "SELECT id FROM intake.homeowner WHERE contact_id = $1 FOR UPDATE",
+        contact
+    )
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|_| IntakeError::Database)
 }
 
 /// Lock the session and read its current state, never the pre-Verify snapshot.
@@ -996,13 +1040,7 @@ async fn relock(
     settings: Settings,
 ) -> Result<Result<Session, Checked>, ChatError> {
     if let Some(contact) = checked.contact {
-        sqlx::query_scalar!(
-            "SELECT id FROM intake.homeowner WHERE contact_id = $1 FOR UPDATE",
-            contact
-        )
-        .fetch_optional(&mut *tx)
-        .await
-        .map_err(|_| IntakeError::Database)?;
+        lock_homeowner_of(tx, contact).await?;
     }
     let s = lock_session(tx, key).await?;
     if s.age_stopped {
@@ -1022,13 +1060,7 @@ async fn relock(
 /// other session or text can open or close her request between this check and the open.
 async fn attaches(tx: &mut PgConnection, s: &Session) -> Result<bool, ChatError> {
     let contact = s.contact.ok_or(IntakeError::Database)?;
-    sqlx::query_scalar!(
-        "SELECT id FROM intake.homeowner WHERE contact_id = $1 FOR UPDATE",
-        contact
-    )
-    .fetch_optional(&mut *tx)
-    .await
-    .map_err(|_| IntakeError::Database)?;
+    lock_homeowner_of(tx, contact).await?;
     Ok(models::open_conversation(tx, contact).await?.is_some())
 }
 
