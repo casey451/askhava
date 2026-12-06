@@ -1176,6 +1176,48 @@ impl SendChecks for Real {
     }
 }
 
+/// T994 (PICK-037, BIZ-043, SEC-025, D-6494, D-6682): through `business_notice`, the real hook
+/// gives the owner, the "Confirm and billing" member and that member's backup each a Confirm link
+/// that acts only as their own member of the notice's business, only for its own pick and only
+/// before the "Accept by" end.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn t994_the_real_hook_binds_each_mailbox_to_its_own_member(pool: PgPool) {
+    use askhava_portals::api::{ActionKind, open_action_link, use_action_link};
+    let mut db = pool.acquire().await.expect("connection");
+    let (code, _) = a_category(&mut db).await;
+    let (b, [owner, _, bill]) = business(&mut db, 0x3c0).await;
+    backup(&mut db, (b, bill), BACKUP).await;
+    let (pick, next) = (Uuid::from_u128(0x6c1), Uuid::from_u128(0x6c2));
+    fee_row(&mut db, (pick, b), &code, 7500).await;
+    fee_row(&mut db, (next, b), &code, 2500).await;
+    let to = [0x3c0, 0x3c2, BACKUP].map(Uuid::from_u128);
+    let payload = json!({"template": "pick_notice", "business": b, "pick": pick,
+        "to": to, "texts": [],
+        "values": {"job": 1042, "window": 240, "cant_take": "example.com/b/picks/x/cant-take"}});
+    let checks = Real(waiver(None));
+    let parts = (&sender(), &checks, &lines(false));
+    business_notice(&mut db, parts, (0x3c1, &payload), at(NOON))
+        .await
+        .expect("sent");
+    let rows = emailed(&mut db, b).await;
+    let mailboxes: Vec<Uuid> = rows.iter().map(|r| r.0).collect();
+    assert_eq!(mailboxes, to, "one email per mailbox");
+    let tokens: Vec<String> = rows.iter().map(|r| token(&r.3, 0x6c1)).collect();
+    assert_ne!(tokens[0], tokens[1], "owner and member get different links");
+    for (token, mine) in tokens.iter().zip([owner, bill, bill]) {
+        let other = open_action_link(&mut db, (ActionKind::Confirm, next), token, at(NOON));
+        assert!(other.await.is_err(), "another pick");
+        let late = open_action_link(&mut db, (ActionKind::Confirm, pick), token, at(ACCEPT_BY));
+        assert!(late.await.is_err(), "at the Accept by end");
+        let just = at("2026-11-10T22:59:59Z");
+        let just = open_action_link(&mut db, (ActionKind::Confirm, pick), token, just);
+        assert!(just.await.is_ok(), "a second before the Accept by end");
+        let grant = use_action_link(&mut db, (ActionKind::Confirm, pick), token, None, at(NOON));
+        let grant = grant.await.expect("works for its own person");
+        assert_eq!((grant.member(), grant.business()), (mine, b));
+    }
+}
+
 /// T994 (PICK-037, FEE-010 to FEE-012, D-478, D-6682): a $75 pick that is the business's free
 /// first win is emailed "tap Confirm" with no fee, decided as Confirm would and rolled back, so the
 /// win stays unused; with no launch setting there is no win and the email names $75.
