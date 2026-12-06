@@ -1,24 +1,13 @@
 /// <reference types="node" />
-// Journey J4 keyboard-only, with axe at three widths (T119; A11Y-005, A11Y-021; docs/test-design.md
-// sections 5 and 6; D-3744, D-3844, D-3889, D-5657, D-5716). tests/e2e/j4.ts's steps, each control
-// reached with Tab and used with Enter, the arrow keys or typed text; every stop is the next control
-// in source order, with a focus indicator, in the viewport and uncovered (A11Y-005). On each new page
-// axe runs at 320, 768 and 1280 px and focus leaves and comes back with Shift+Tab (no trap): the same
-// driver as j3_keyboard.spec.ts. Sign-in is owner_session.ts's own (D-3744); the e2e `test` gets the
-// control secret for `control.setFaults` (T497). `afterAll` restores the mode. Fake data only.
 import type { Locator, Page } from "@playwright/test";
 import { REVIEWED_INCOMPLETE, TARGETS, WIDTHS, axeScan } from "./fixtures";
 import { expect, test } from "../e2e/fixtures";
 import type { Driver } from "../e2e/j3";
 import { before, begin, closingChecks, restore, step1Retries, step2Suspension, step3Stripe, step4Ai, step5Recover, type Before } from "../e2e/j4";
 import { controlSecret } from "../e2e/webserver";
-
 test.use({ controlSecret: controlSecret() });
 test.setTimeout(1_500_000);
-
 interface Focus { index: number; next: number; name: string; problems: string[] }
-
-/** Where focus is: its place among the tabbable controls, where Tab must move it, and any A11Y-005 problem. Runs in the page. */
 function focusReport(targets: string): Focus {
   // A radio group is one Tab stop: its checked button, so an unchecked one beside it is skipped.
   const groupStop = (t: HTMLElement): boolean =>
@@ -43,10 +32,7 @@ function focusReport(targets: string): Focus {
   if (hit !== null && hit !== el && !el.contains(hit) && !ownLabel) problems.push(`${name}: covered by <${hit.tagName}>`);
   return { index, next, name, problems };
 }
-
 const where = (page: Page): Promise<Focus> => page.evaluate(focusReport, TARGETS);
-
-/** One Tab: focus moves to the next control in source order, visible and uncovered (A11Y-005). */
 async function tab(page: Page): Promise<Focus> {
   const was = await where(page);
   await page.keyboard.press("Tab");
@@ -55,15 +41,11 @@ async function tab(page: Page): Promise<Focus> {
   expect(at.problems).toEqual([]);
   return at;
 }
-
-/** Whether `target` (or, with `group`, any radio button of its name in its form) has focus. */
 const focused = (target: Locator, group: boolean): Promise<boolean> =>
   target.evaluate((el, radios) => {
     const at = document.activeElement;
     return at === el || (radios && at instanceof HTMLInputElement && at.type === "radio" && at.name === (el as HTMLInputElement).name && at.form === (el as HTMLInputElement).form);
   }, group);
-
-/** Tabs from where focus is until `target` (or its radio group) has focus, checking every stop. */
 async function tabTo(target: Locator, group = false): Promise<void> {
   const page = target.page();
   for (let stop = 0; stop < 80; stop += 1) {
@@ -72,8 +54,6 @@ async function tabTo(target: Locator, group = false): Promise<void> {
   }
   throw new Error(`no focus on ${target.toString()} within 80 Tab presses`);
 }
-
-/** Tabs through every control and off the page; Shift+Tab then comes back to the last one (no trap). */
 async function noTrap(page: Page): Promise<void> {
   let last = -1;
   for (let stop = 0; stop < 120; stop += 1) {
@@ -85,11 +65,7 @@ async function noTrap(page: Page): Promise<void> {
   await page.keyboard.press("Shift+Tab");
   expect((await where(page)).index, "Shift+Tab comes back to the last control").toBe(last);
 }
-
-/** The pages already checked with axe and for a trap, by route. */
 const scanned = new Set<string>();
-
-/** axe at three widths on the page's route once, then back to 1280 px; no violation, nothing unreviewed (TD-A11Y-01). */
 async function axeOnce(page: Page): Promise<void> {
   const route = new URL(page.url()).pathname.replace(/[0-9a-f-]{36}/, "{pick}");
   if (scanned.has(route)) return;
@@ -109,8 +85,6 @@ async function axeOnce(page: Page): Promise<void> {
   await noTrap(page);
   await page.keyboard.press("Tab");
 }
-
-/** The keyboard driver: Tab to the control, then Enter, the arrow keys or typed text (A11Y-005). */
 const KEYBOARD: Driver = {
   async press(target) {
     await axeOnce(target.page());
@@ -130,17 +104,14 @@ const KEYBOARD: Driver = {
     await target.page().keyboard.type(text);
   },
 };
-
 let was: Before | undefined;
-
 test.afterAll(async ({ browser }) => {
   if (was !== undefined) await restore(browser, was);
 });
-
 test("A11Y-005 A11Y-021 J4 keyboard-only: retries, suspension, Stripe outage, AI outage, recovery, closing checks; axe at three widths on each page", async ({ page, control }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   was = before();
-  const j = begin(page, control, KEYBOARD);
+  const j = await begin(page, control, KEYBOARD);
   await step1Retries(j);
   await step2Suspension(j);
   await step3Stripe(j);
