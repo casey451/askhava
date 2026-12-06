@@ -66737,7 +66737,8 @@
     "tests/integration/tests/business_notices.rs",
     "tests/integration/tests/confirm_reminders_sent.rs",
     "app/businesses/src/backup_address.rs",
-    "app/messaging/src/tests/template_registry.rs"
+    "app/messaging/src/tests/template_registry.rs",
+    "app/intake/src/tests/intake_timeouts.rs"
    ],
    "reads": [
     "docs/architecture/02-messaging.md",
@@ -66759,11 +66760,12 @@
     "D-6440",
     "D-6520",
     "D-6575",
-    "D-6683"
+    "D-6683",
+    "D-6692"
    ],
    "cites": [],
    "budget": {
-    "files": 9,
+    "files": 10,
     "lines": 700,
     "context_pct": 50
    },
@@ -66774,7 +66776,7 @@
    ],
    "branch": "claude/task/T994-pick-email-confirm-link",
    "prompt": "kit/prompts/T994.md",
-   "acceptance": "New cases in `business_notices.rs`: two Confirm-and-billing members of one business get different Confirm links in their pick-notice emails, and a backup address gets its member's link; member A's link is refused for member B, for another pick and after the \"Accept by\" end; the emergency template carries the link the same way; a send whose link cannot be minted sends no email; no log line holds the link or its token; the text path is unchanged; the body's fee sentence shows the right introduction fee for each job size, from the fee source, English in production, with Spanish proven at template render for each fee tier and with no fee, and \"tap Confirm\" alone when no fee is due; `notice_recipients` pairs each mailbox with its member in `notice_addresses`' order (D-3176's first place) and `notice_addresses` returns identical lists; an unmatched mailbox gets no email; \"Can't take it\" is still in the email; in `business_notices.rs` and `confirm_reminders_sent.rs` only setup changes plus the single PICK-037 subject-and-opening assertion (stricter, never looser), every other existing test passing unchanged (D-6440); two Opus review rounds. D-6517: an UNTESTED implementation draft written ahead (ChatGPT IMPL-S2): `docs/handoff/drafts/IMPL-S/S2/T994.patch.txt` (notes `NOTES-S2.md.txt`); never run here; the goal and acceptance win over it; a starting point, not proof. D-6575 (AUDIT-1): the IMPL-S2 patch creates `tests/integration/tests/pick_email_confirm.rs`, which D-6517 dropped; port those cases into the owned `business_notices.rs` and never create the separate file. D-6683 (attempt 1 plan gap, reviewer-confirmed): T994 also owns `app/messaging/src/tests/template_registry.rs` solely to add `(\"job_type\", \"Plumbing\")`, `(\"town\", \"Lake Havasu City\")` and `(\"fee\", \"75\")` to its fixed `VALUES` list (fake data) so `every_kind_has_both_languages_and_begins_ask_hava` renders `pick_notice_email` and `pick_notice_email_free`; nothing else there changes. Continue from `claude/wip/T994-a1` (f833056fa8: code and owned tests green); then run clippy, the crate tests and docs."
+   "acceptance": "New cases in `business_notices.rs`: two Confirm-and-billing members of one business get different Confirm links in their pick-notice emails, and a backup address gets its member's link; member A's link is refused for member B, for another pick and after the \"Accept by\" end; the emergency template carries the link the same way; a send whose link cannot be minted sends no email; no log line holds the link or its token; the text path is unchanged; the body's fee sentence shows the right introduction fee for each job size, from the fee source, English in production, with Spanish proven at template render for each fee tier and with no fee, and \"tap Confirm\" alone when no fee is due; `notice_recipients` pairs each mailbox with its member in `notice_addresses`' order (D-3176's first place) and `notice_addresses` returns identical lists; an unmatched mailbox gets no email; \"Can't take it\" is still in the email; in `business_notices.rs` and `confirm_reminders_sent.rs` only setup changes plus the single PICK-037 subject-and-opening assertion (stricter, never looser), every other existing test passing unchanged (D-6440); two Opus review rounds. D-6517: an UNTESTED implementation draft written ahead (ChatGPT IMPL-S2): `docs/handoff/drafts/IMPL-S/S2/T994.patch.txt` (notes `NOTES-S2.md.txt`); never run here; the goal and acceptance win over it; a starting point, not proof. D-6575 (AUDIT-1): the IMPL-S2 patch creates `tests/integration/tests/pick_email_confirm.rs`, which D-6517 dropped; port those cases into the owned `business_notices.rs` and never create the separate file. D-6683 (attempt 1 plan gap, reviewer-confirmed): T994 also owns `app/messaging/src/tests/template_registry.rs` solely to add `(\"job_type\", \"Plumbing\")`, `(\"town\", \"Lake Havasu City\")` and `(\"fee\", \"75\")` to its fixed `VALUES` list (fake data) so `every_kind_has_both_languages_and_begins_ask_hava` renders `pick_notice_email` and `pick_notice_email_free`; nothing else there changes. Continue from `claude/wip/T994-a1` (f833056fa8: code and owned tests green); then run clippy, the crate tests and docs. D-6692 (attempt 2 plan gap, reviewer-confirmed): `app/intake/src/tests/intake_timeouts.rs` keeps a second copy of the registry's fixed `VALUES` list (lines 64 to 75, used by `td_int_08_no_template_is_a_hold_text`); T994 also owns it solely to add the same three fake values there, nothing else. The overseer ran every other test that renders all templates on attempt 2's head (`claude/wip/T994-a2` 3c15e522e1): intake, picks, quotes and messaging libs, `signup_screens`, `help_start`, `update_email_sends` and security `notice_addresses` all pass, and only this list was missing them. Continue from that head."
   }
  ]
 }
