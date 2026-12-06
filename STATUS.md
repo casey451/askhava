@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-06T03:46:43Z by runner 0a45e467b5de (actions).
+Updated 2026-12-06T03:48:07Z by runner 1b87bec16041 (actions).
 
 **Building: T801 in progress since 02:31Z; 798 of 934 done; week 18% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 798 of 934 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T801 claimed 02:31Z, lease until 06:26Z; lane 2: T547 claimed 03:45Z, lease until 06:45Z
+- **Lane:** lane 1: T801 claimed 02:31Z, lease until 06:26Z; lane 2: T547 claimed 03:45Z, lease until 06:48Z
 - **Week:** 18% used, 156.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:40Z, 6 min before this update
+- **Last run:** 03:46Z, 1 min before this update
 - **Keeper:** last ran 03:39Z, next wake 03:59Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-06T03:46:43Z by runner 0a45e467b5de (actions).
 Smoke red on 60edf62f41: td_call_06_no_route_lets_a_business_text_a_homeowner (voice_calls.rs:251) panics with `{job_type} in en`. Its fixed `slots` allow-list (voice_calls.rs:231-242) lacks {fee}, {job_type}, {town}, which appear only in T994's new pick_notice_email and pick_notice_email_free templates (en.json, es.json). T994 does not own voice_calls.rs. Smallest plan change: let T994 add "{fee}", "{job_type}", "{town}" to that list in sorted order, nothing else; log in docs/decisions.md. Reviewer confirmed (GAP-CONFIRMED). ; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T994 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T994 (since 2026-12-06T02:55:57Z, no attempt used; a plan change fixes it): outside ownership: tests/integration/tests/voice_calls.rs
-- Strict plan check red: 17 problem(s) on tasks still to run (+406 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
+- Strict plan check red: 17 problem(s) on tasks still to run (+407 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -89,7 +89,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T801 (lease until 2026-12-06T06:26:16Z)
-- lane 2: T547 (lease until 2026-12-06T06:45:15Z)
+- lane 2: T547 (lease until 2026-12-06T06:48:07Z)
 
 ## Last usage reading
 - {"task": "T546", "at": "2026-12-06T03:37:39Z", "input_tokens": 85, "cache_creation_input_tokens": 99805, "cache_read_input_tokens": 1275695, "output_tokens": 16181}
