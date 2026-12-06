@@ -26368,7 +26368,7 @@
     "T963",
     "T964"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 2,
    "slug": "e2e-j4-outage",
    "type": "harness",
@@ -26382,8 +26382,8 @@
     5713,
     5714
    ],
-   "reason": "over budget: Reviewer findings on head af5eb7b083091cf01f3b87450bad4e386a672372 (REVIEW-VERDICT: FINDINGS), none fixed (budget stop):\n1. tests/e2e/j4.ts:420-429 privacy proof skips web/worker logs and has no positive control; use journey_proof.ts logBoundary/captureLog/proveJourney (M04, T955); D-5712 may defer only Sentry and AI-stub input.\n2. tests/e2e/j4.ts:162-173 queueFirstQuote inserts a bare outbox row with an invented /q/<hex> link (M14); drive the real quote send (j1_homeowner.spec.ts quoteFrom, intake.request_job, job_texts first_quote row) and open the emailed link.\n3. tests/e2e/j4.ts:333-343 ne; split the task or fix the plan, then run `python3 -m runner --requeue T119 --plan-fix D-### --reason \"...\"` (D-6028)",
-   "last_failure": "Reviewer findings on head af5eb7b083091cf01f3b87450bad4e386a672372 (REVIEW-VERDICT: FINDINGS), none fixed (budget stop):\n1. tests/e2e/j4.ts:420-429 privacy proof skips web/worker logs and has no positive control; use journey_proof.ts logBoundary/captureLog/proveJourney (M04, T955); D-5712 may defer only Sentry and AI-stub input.\n2. tests/e2e/j4.ts:162-173 queueFirstQuote inserts a bare outbox row with an invented /q/<hex> link (M14); drive the real quote send (j1_homeowner.spec.ts quoteFrom, intake.request_job, job_texts first_quote row) and open the emailed link.\n3. tests/e2e/j4.ts:333-343 next-quote offer at the 4-hour due time not asserted (M15, J4 step 3); seed an alternative quote (confirm_pay.spec.ts:92-95) and assert picks.pick payment_failed, job quotes_ready, one jobs.homeowner_text task template pick_lapsed.\n4. tests/e2e/j4.ts:266 \"no other number is used\" check cannot fail while the twilio suspended fault is set; clear the fault after step 1 give-up and assert a later homeowner row stays unsent with zero attempts.\nAlso: Playwright J4 specs never run; diff is 657 lines against a 600-line budget; D-5713 and D-5714 unused.",
+   "reason": null,
+   "last_failure": "Reviewer findings on head af5eb7b083091cf01f3b87450bad4e386a672372 (REVIEW-VERDICT: FINDINGS), none fixed (budget stop):\n1. tests/e2e/j4.ts:420-429 privacy proof skips web/worker logs and has no positive control; use journey_proof.ts logBoundary/captureLog/proveJourney (M04, T955); D-5712 may defer only Sentry and AI-stub input.\n2. tests/e2e/j4.ts:162-173 queueFirstQuote inserts a bare outbox row with an invented /q/<hex> link (M14); drive the real quote send (j1_homeowner.spec.ts quoteFrom, intake.request_job, job_texts first_quote row) and open the emailed link.\n3. tests/e2e/j4.ts:333-343 next-quote offer at the 4-hour due time not asserted (M15, J4 step 3); seed an alternative quote (confirm_pay.spec.ts:92-95) and assert picks.pick payment_failed, job quotes_ready, one jobs.homeowner_text task template pick_lapsed.\n4. tests/e2e/j4.ts:266 \"no other number is used\" check cannot fail while the twilio suspended fault is set; clear the fault after step 1 give-up and assert a later homeowner row stays unsent with zero attempts.\nAlso: Playwright J4 specs never run; diff is 657 lines against a 600-line budget; D-5713 and D-5714 unused.\nre-queued after plan fix D-6750: D-6750 merged (#1882): continue from a2 WIP with IMPL-BE",
    "history": [
     {
      "attempt": 1,
@@ -26446,6 +26446,19 @@
      "plan_head": "664b9e81172d8fe6afaa45748c72ee8873685b09",
      "plan_then": "045de115696b22c3e9f89dab8f824538cd90c038bbf10dac30a7fc505d026c64",
      "plan_now": "9eba86c3b2b50d5956e211a7686ee2f2b83864ed36c78fa0758ac4c5052ebd2e"
+    },
+    {
+     "at": "2026-12-06T19:49:15Z",
+     "reason": "D-6750 merged (#1882): continue from a2 WIP with IMPL-BE",
+     "by": "overseer",
+     "was": "over budget: Reviewer findings on head af5eb7b083091cf01f3b87450bad4e386a672372 (REVIEW-VERDICT: FINDINGS), none fixed (budget stop):\n1. tests/e2e/j4.ts:420-429 privacy proof skips web/worker logs and has no positive control; use journey_proof.ts logBoundary/captureLog/proveJourney (M04, T955); D-5712 may defer only Sentry and AI-stub input.\n2. tests/e2e/j4.ts:162-173 queueFirstQuote inserts a bare outbox row with an invented /q/<hex> link (M14); drive the real quote send (j1_homeowner.spec.ts quoteFrom, intake.request_job, job_texts first_quote row) and open the emailed link.\n3. tests/e2e/j4.ts:333-343 ne; split the task or fix the plan, then run `python3 -m runner --requeue T119 --plan-fix D-### --reason \"...\"` (D-6028)",
+     "attempts": 2,
+     "plan_fix": "D-6750",
+     "plan_since": "2026-12-06T16:41:42Z",
+     "plan_base": "690eec869f2a3bb31c414a28a6d6c0c2779526e9",
+     "plan_head": "e287347e6acdfe4bfa77538ec4c4288944c201b1",
+     "plan_then": "c54bd7a62ea17a1b43a8b344a79d2160621893655e7b877148451f1369e2a9e3",
+     "plan_now": "6fb193400782809c7cee6be1764ec61b1001b63963e3cefe9826364602031ceb"
     }
    ],
    "progress": [
@@ -159732,7 +159745,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T19:48:00Z",
+ "updated_at": "2026-12-06T19:49:15Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -159830,8 +159843,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "9a9f1dc91fe458b86f6428c441167a47af2bbb3b",
- "starter": "actions",
+ "runner_sha": "e287347e6acdfe4bfa77538ec4c4288944c201b1",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "7632d368f8911db0cfd2a2a9787f11ff7f9bcac4",
