@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-06T03:05:18Z by runner 17ff5763ea54 (manual).
+Updated 2026-12-06T03:09:18Z by runner 862381fee397 (actions).
 
 **Building: T801 in progress since 02:31Z; 798 of 933 done; week 17% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 798 of 933 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T801 claimed 02:31Z, lease until 05:50Z
+- **Lane:** lane 1: T801 claimed 02:31Z, lease until 06:09Z
 - **Week:** 17% used, 158.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:59Z, 5 min before this update
+- **Last run:** 03:05Z, 3 min before this update
 - **Keeper:** last ran 02:59Z, next wake 03:19Z
 
 ## Needs attention
@@ -45,31 +45,31 @@ Smoke red on 60edf62f41: td_call_06_no_route_lets_a_business_text_a_homeowner (v
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 399 of 736 (54.2%) · partial 329 · unstarted 8
+**Requirements verified:** 449 of 736 (61.0%) · partial 279 · unstarted 8
 **Tasks merged (throughput only):** 798 of 933
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 27 | 8 | 0 | 35 |
-| ai | 9 | 17 | 3 | 29 |
-| businesses | 33 | 24 | 1 | 58 |
-| calls | 12 | 13 | 0 | 25 |
-| consent | 20 | 15 | 0 | 35 |
-| fees | 18 | 34 | 0 | 52 |
-| intake | 10 | 34 | 0 | 44 |
-| job-cards | 16 | 8 | 0 | 24 |
-| licensing | 24 | 24 | 0 | 48 |
-| lifecycle | 24 | 4 | 0 | 28 |
-| messaging | 25 | 20 | 0 | 45 |
-| ops-recovery | 28 | 25 | 1 | 54 |
-| privacy | 6 | 25 | 0 | 31 |
-| quiet-hours | 4 | 5 | 0 | 9 |
-| quotes-pick | 24 | 32 | 0 | 56 |
+| accessibility | 29 | 6 | 0 | 35 |
+| ai | 10 | 16 | 3 | 29 |
+| businesses | 37 | 20 | 1 | 58 |
+| calls | 18 | 7 | 0 | 25 |
+| consent | 21 | 14 | 0 | 35 |
+| fees | 21 | 31 | 0 | 52 |
+| intake | 16 | 28 | 0 | 44 |
+| job-cards | 17 | 7 | 0 | 24 |
+| licensing | 25 | 23 | 0 | 48 |
+| lifecycle | 27 | 1 | 0 | 28 |
+| messaging | 27 | 18 | 0 | 45 |
+| ops-recovery | 30 | 23 | 1 | 54 |
+| privacy | 9 | 22 | 0 | 31 |
+| quiet-hours | 5 | 4 | 0 | 9 |
+| quotes-pick | 30 | 26 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 18 | 34 | 3 | 55 |
+| security | 24 | 28 | 3 | 55 |
 | terms | 34 | 1 | 0 | 35 |
-| website | 28 | 2 | 0 | 30 |
-| wording | 29 | 3 | 0 | 32 |
+| website | 29 | 1 | 0 | 30 |
+| wording | 30 | 2 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
@@ -89,7 +89,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T801 (lease until 2026-12-06T05:50:11Z)
+- T801 (lease until 2026-12-06T06:09:18Z)
 
 ## Last usage reading
 - {"task": "T994", "at": "2026-12-06T02:55:57Z", "cache_read_input_tokens": 4727090, "cache_creation_input_tokens": 290905, "output_tokens": 39615, "input_tokens": 196}
