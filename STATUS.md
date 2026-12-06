@@ -1,25 +1,29 @@
 # Ask Hava build status
 
-Updated 2026-12-06T12:53:48Z by runner b5a31353ba2e (actions).
+Updated 2026-12-06T12:54:29Z by runner b5a31353ba2e (actions).
 
 **Building: T801 in progress since 12:20Z; 802 of 935 done; week 19% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 802 of 935 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T801 claimed 12:20Z, lease until 15:49Z; lane 2: T851 claimed 12:30Z, lease until 15:43Z; lane 3: T222 claimed 12:27Z, lease until 15:51Z
+- **Lane:** lane 1: T801 claimed 12:20Z, lease until 15:49Z; lane 2: T851 claimed 12:30Z, lease until 15:43Z
 - **Week:** 19% used, 152.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 12:52Z, 1 min before this update
+- **Last run:** 12:52Z, 2 min before this update
 - **Keeper:** last ran 12:10Z, next wake 17:50Z
 
 ## Needs attention
+- BLOCKED T222: plan gap reported: PLAN GAP: outside ownership: app/portals/src/confirm_pay.rs, app/payments/src/service.rs
+No served path records a business's FEE-015 card authorization before its first paid Confirm. confirm_pay.rs:1823 calls may_confirm (payments/src/service.rs:344-379), which refuses with NewAuthorizationNeeded when no payments.card_authorization row exists. That row is written only by insert_card (service.rs:156, reached after the charge at confirm_pay.rs:2196/2199) and accept_authorization (service.rs:277, no route calls it). Existing e2e specs seed it by SQL (tests/e2e/keyed.ts:249, j2.ts:131-137), which ; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T222 --plan-fix D-### --reason "..."` (D-2859)
+- PLAN GAP T222 (since 2026-12-06T12:53:09Z, no attempt used; a plan change fixes it): outside ownership: app/portals/src/confirm_pay.rs, app/payments/src/service.rs
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 22 problem(s) on tasks still to run (+407 on DONE tasks); first: T222: stored context_pct 13% but it measures 18%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 6 | 26 min | 12:53Z | PLAN GAP: outside ownership: app/portals/src/confirm_pay.rs, app/payments/src/service.rs / No served path records a busi |
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 2 | 31 min | 11:40Z | T851 stopped on budget. Committed 30fdcf985e adds tests/e2e/j2_full.ts and j2_full.spec.ts. Steps 1-2, capability step a |
-| T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 5 | 27 min | 11:35Z | Worker hit budget stop. Committed 2253fb63c2: tests/e2e/j1_full.ts, j1_full.spec.ts, license fixture, D-5641. Steps 1-5  |
+| T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 5 | 27 min | 11:35Z |  |
 | T801 | site and server (harness): the chat page shows web dispatch' | check_failed | 4 | 68 min | 10:56Z | Runner smoke red on f50ffb10955b (reviewer-approved head): cargo test -p askhava-quotes --lib fails tests::update_texts: |
 | T994 | messaging and server: every pick-notice email carries the re | done | 4 | 72 min | 10:11Z | PLAN GAP: outside ownership: tests/integration/tests/voice_calls.rs / Smoke red on 60edf62f41: td_call_06_no_route_lets_ |
 | T566 | Tests (harness): voice_calls template slot list gains T994's | done | 1 | 28 min | 08:13Z |  |
@@ -92,7 +96,6 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T801 (lease until 2026-12-06T15:49:56Z)
 - lane 2: T851 (lease until 2026-12-06T15:43:10Z)
-- lane 3: T222 (lease until 2026-12-06T15:51:49Z)
 
 ## Last usage reading
-- {"task": "T851", "at": "2026-12-06T11:40:34Z", "output_tokens": 37486, "input_tokens": 228, "cache_creation_input_tokens": 157634, "cache_read_input_tokens": 13119150}
+- {"task": "T222", "at": "2026-12-06T12:53:09Z", "output_tokens": 43453, "cache_creation_input_tokens": 196501, "cache_read_input_tokens": 11416768, "input_tokens": 246}

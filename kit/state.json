@@ -21605,8 +21605,8 @@
     "T957",
     "T994"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 5,
+   "status": "BLOCKED",
+   "attempts": 6,
    "slug": "journeys-full-variants",
    "type": "harness",
    "stage": "5",
@@ -21619,7 +21619,7 @@
     5644,
     5645
    ],
-   "last_failure": "Worker hit budget stop. Committed 2253fb63c2: tests/e2e/j1_full.ts, j1_full.spec.ts, license fixture, D-5641. Steps 1-5 pass locally; step 5 template fixed to quote_update but not re-run. Steps 6-7, closing checks, D-6333 items, eslint, check_code_docs, prehandin and ally not done. Open for reviewer: picture-text signed with run token (departs from D-6165 wording); first reminder email Confirm link not checked.\nre-queued after plan fix D-6713: D-6713 merged (#1869): see decision",
+   "last_failure": "PLAN GAP: outside ownership: app/portals/src/confirm_pay.rs, app/payments/src/service.rs\nNo served path records a business's FEE-015 card authorization before its first paid Confirm. confirm_pay.rs:1823 calls may_confirm (payments/src/service.rs:344-379), which refuses with NewAuthorizationNeeded when no payments.card_authorization row exists. That row is written only by insert_card (service.rs:156, reached after the charge at confirm_pay.rs:2196/2199) and accept_authorization (service.rs:277, no route calls it). Existing e2e specs seed it by SQL (tests/e2e/keyed.ts:249, j2.ts:131-137), which T222 forbids. Reviewer a8b5b6f3d69ac47ff confirmed both the missing path and that no queued task owns it. Needs a predecessor task owning confirm_pay.rs (or business_portal.rs) that records the acceptance in the press transaction before may_confirm; T222, T851, T853, T533 depend on it. Steps 1-6 pass (head b5a31353ba); steps 7-9 and closing checks not reached.",
    "history": [
     {
      "attempt": 1,
@@ -21739,9 +21739,33 @@
       }
      },
      "over_budget": true
+    },
+    {
+     "attempt": 6,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 173,
+     "head_sha": "b5a31353ba2ea27c127e313047fbf7cdcb26ad9f",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-06T12:27:07Z",
+     "ended_at": "2026-12-06T12:53:09Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 10524901,
+       "turns": 104
+      },
+      "reviewer": {
+       "tokens": 1132067,
+       "turns": 22
+      }
+     },
+     "continued_from": "claude/wip/T222-a5"
     }
    ],
-   "reason": null,
+   "reason": "plan gap reported: PLAN GAP: outside ownership: app/portals/src/confirm_pay.rs, app/payments/src/service.rs\nNo served path records a business's FEE-015 card authorization before its first paid Confirm. confirm_pay.rs:1823 calls may_confirm (payments/src/service.rs:344-379), which refuses with NewAuthorizationNeeded when no payments.card_authorization row exists. That row is written only by insert_card (service.rs:156, reached after the charge at confirm_pay.rs:2196/2199) and accept_authorization (service.rs:277, no route calls it). Existing e2e specs seed it by SQL (tests/e2e/keyed.ts:249, j2.ts:131-137), which ; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T222 --plan-fix D-### --reason \"...\"` (D-2859)",
    "requeues": [
     {
      "at": "2026-11-26T18:28:35Z",
@@ -21805,13 +21829,17 @@
      "note": "T222 gap review: may_confirm gate confirmed, checking committed work"
     }
    ],
-   "wip_claim": {
-    "attempt": 6,
-    "remote_sha": "",
-    "continued_sha": "2253fb63c271aa2b8a4f48eead8cca3c36d75751",
-    "continued_from": "claude/wip/T222-a5"
-   },
    "wip_used": true,
+   "plan_gap": {
+    "at": "2026-12-06T12:53:09Z",
+    "problems": [
+     "outside ownership: app/portals/src/confirm_pay.rs, app/payments/src/service.rs"
+    ],
+    "paths": [
+     "app/portals/src/confirm_pay.rs",
+     "app/payments/src/service.rs"
+    ]
+   },
    "wip": {
     "ref": "claude/wip/T222-a6",
     "sha": "b5a31353ba2ea27c127e313047fbf7cdcb26ad9f",
@@ -148771,12 +148799,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T851",
-   "at": "2026-12-06T11:40:34Z",
-   "output_tokens": 37486,
-   "input_tokens": 228,
-   "cache_creation_input_tokens": 157634,
-   "cache_read_input_tokens": 13119150
+   "task": "T222",
+   "at": "2026-12-06T12:53:09Z",
+   "output_tokens": 43453,
+   "cache_creation_input_tokens": 196501,
+   "cache_read_input_tokens": 11416768,
+   "input_tokens": 246
   },
   "source": "session_reading 2026-12-06T12:09:19Z (week)",
   "by_task": {
@@ -156442,14 +156470,14 @@
     "estimated_bytes": 909603,
     "estimated_tokens": 2545146,
     "usage_counting": "message_id",
-    "cache_creation_input_tokens": 1649842,
-    "cache_read_input_tokens": 150910116,
-    "input_tokens": 2009,
-    "output_tokens": 525712,
-    "worker_tokens": 146715656,
-    "worker_turns": 926,
-    "reviewer_tokens": 6372023,
-    "reviewer_turns": 124,
+    "cache_creation_input_tokens": 1846343,
+    "cache_read_input_tokens": 162326884,
+    "input_tokens": 2255,
+    "output_tokens": 569165,
+    "worker_tokens": 157240557,
+    "worker_turns": 1030,
+    "reviewer_tokens": 7504090,
+    "reviewer_turns": 146,
     "last_model": "claude-opus-5-5"
    },
    "T745": {
@@ -158752,11 +158780,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-06T10:11:18Z",
-    "tokens": 3633065
+    "tokens": 5014941
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 42137393
+    "tokens": 43519269
    }
   },
   "session_reading": {
@@ -158767,7 +158795,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T12:53:48Z",
+ "updated_at": "2026-12-06T12:54:29Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
