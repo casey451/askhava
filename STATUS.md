@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-06T03:36:23Z by runner 77d936790f55 (actions).
+Updated 2026-12-06T03:37:40Z by runner 77d936790f55 (actions).
 
 **Building: T801 in progress since 02:31Z; 798 of 934 done; week 18% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 798 of 934 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T801 claimed 02:31Z, lease until 06:26Z; lane 3: T546 claimed 03:10Z, lease until 06:36Z
+- **Lane:** lane 1: T801 claimed 02:31Z, lease until 06:26Z
 - **Week:** 18% used, 158.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:35Z, 0 min before this update
+- **Last run:** 03:37Z, 0 min before this update
 - **Keeper:** last ran 03:31Z, next wake 06:28Z
 
 ## Needs attention
@@ -21,6 +21,7 @@ Smoke red on 60edf62f41: td_call_06_no_route_lets_a_business_text_a_homeowner (v
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T546 | intake: remove the unused `service::receive_chat` after the  | QUEUED | 1 | 27 min | 03:37Z | review_missing on 77d936790f55 (D-3728): not proven reviewed or worker-made / (b) b34851e79f99 T546 review: keep the acc |
 | T994 | messaging and server: every pick-notice email carries the re | BLOCKED | 3 | 92 min | 02:55Z | PLAN GAP: outside ownership: tests/integration/tests/voice_calls.rs / Smoke red on 60edf62f41: td_call_06_no_route_lets_ |
 | T876 | intake and messaging: a web-only homeowner with an email get | done | 2 | 57 min | 01:29Z | Ci: failure; E2e: failure / E2e failed at step: The journeys (npx playwright test tests/e2e) / {"timestamp":"2026-12-05T |
 | T545 | intake (harness): the chat-run web request runs on web dispa | done | 2 | 110 min | 01:19Z | Worker hit budget stop with 3 local commits (8f81d3dc5c, 96d1d8b79d, 69888c4ec4). Open PLAN GAPs: (1) tests/integration/ |
@@ -88,7 +89,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T801 (lease until 2026-12-06T06:26:16Z)
-- lane 3: T546 (lease until 2026-12-06T06:36:23Z)
 
 ## Last usage reading
-- {"task": "T994", "at": "2026-12-06T02:55:57Z", "cache_read_input_tokens": 4727090, "cache_creation_input_tokens": 290905, "output_tokens": 39615, "input_tokens": 196}
+- {"task": "T546", "at": "2026-12-06T03:37:39Z", "input_tokens": 85, "cache_creation_input_tokens": 99805, "cache_read_input_tokens": 1275695, "output_tokens": 16181}
