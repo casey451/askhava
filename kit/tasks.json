@@ -16626,7 +16626,7 @@
    "slug": "journeys-full-variants",
    "title": "Journey J1 full core: homeowner text through day-3 DONE (SMS mode)",
    "goal": "Plan change D-5836 (Fable's scope decision section 2 and clock decisions C1 to C5, Nov 26, 2026; `docs/handoff/2026-11-24-fable-scope-T801-T222.md`): this task is rewritten as J1's full core and every earlier version of this goal is history (its three attempts failed on scope and on a web binary serving real time while the worker ran on the test clock; T849 fixes the second). J2 moves to T851, the variants to T852 and T853, the web-chat start to T533. In `tests/e2e/j1_full.spec.ts`, its steps in `tests/e2e/j1_full.ts` (exported for T532, T533 and T852), J1 in the INT-043 order, `docs/test-design.md:77` to `:84`: (1) \"AC blowing warm air\" from a fake number is the consent (CON-005), no safety or heat text (INT-002, D-436), the consent text first and the next text with no reply asked (D-419); (2) ZIP and area first (INT-016), the stored job type `ac_not_cooling` (category `hvac_repair`, D-6158) and the coverage line's count (INT-017); the two stand-in AI readings of TD-INT-03 are not driven here: the AI reading is served only from T299 (phase 2, `inbound_text.rs:164` to `:170`), so that clause stays unclaimed (D-5836); (3) \"How soon?\" 2 (INT-030), the hvac questions one at a time with the AI off (INT-039), two photos asked and one sent by picture text, checked and shown back (INT-044), first name and address to the vault (INT-027), no own-or-rent question; (4) the card shown by link and SEND (INT-041); five seeded businesses (R-39, R-39R that ticked AC repair, R-39 that ticked only heating, one paused, one in Kingman), exactly the first two get the card with the photo (CARD-001, CARD-013), the cards-out text (TXT-032), no updates question; (5) two diagnostic-visit quotes (PICK-053), the first-quote text's free line, LIST line and link (TXT-016), the quote page in arrival order with WORD-005's line, licence lines and review links, announced by `aria-live`; (6) pick quote 2: the share box unticked and required (PICK-049, D-492), only \"By picking, you agree to the Terms\" beside Pick, \"Go back\", pick again, a wrong code then the right one, masked call, no call window and no who-lets-in question (D-440), focus on the result heading; (7) the business confirms, stripe-mock succeeds, the same signed webhook twice (SEC-017), one charge and one release of first name and address without the phone (PICK-022, PICK-023), a person-placed masked call of 50 seconds (CALL-007), the clock advanced from the release to day 3, the worker's check-in, \"DONE\" \u2192 Done \u2192 one private feedback request (JOB-017), a second DONE adds nothing, the other quoter's PICK-026 notice once. TD-BIZ-22's and TD-BIZ-25's J1 half: no call to a business phone except a person-placed masked call (D-492). Seeds take the app clock through T850's options; sessions stay real (C5). Every driven journey ends with the four closing checks of `docs/test-design.md:75` (no duplicate message or charge, ledger equals Stripe, every status change audited, no sentinel outside the vault), each asserting its expected positive evidence first (an empty log is not a pass). Fake data and stand-ins only; no SQL-seeded quote, pick, Connected, DONE or authorization claimed as a journey step; no clock rewind, retry or loosened assertion; T098's and T099's specs stay unchanged; a step whose served path is missing is a `PLAN GAP:` with file:line, never seeded around. Shared steps live in helper modules (`tests/e2e/j1_full.ts`, `tests/e2e/j2_full.ts`), never in a `.spec.ts` (Playwright refuses importing one, D-3892); iterate with `--no-deps` (T536). Not claimed: TD-TXT-15's parked clauses (T533), PICK-029. Update `docs/decisions.md`. Plan change D-5848: this task follows T861, which makes J1's existing spec read a sent text from the fake carrier once the sender clears its body. Plan change D-5979 (pre-flight): each step takes a `Driver` (as `tests/e2e/j3.ts:19` to `:31`), default `MOUSE`, so T532 reuses them keyboard-only.",
-   "type": "build",
+   "type": "harness",
    "phase": 1,
    "stage": "5",
    "module": null,
@@ -16673,7 +16673,8 @@
    ],
    "owns": [
     "tests/e2e/j1_full.spec.ts",
-    "tests/e2e/j1_full.ts"
+    "tests/e2e/j1_full.ts",
+    "tests/fixtures/license_source/roc"
    ],
    "reads": [
     "docs/architecture.md",
@@ -16721,13 +16722,14 @@
     "D-6433",
     "D-6440",
     "D-6494",
-    "D-6575"
+    "D-6575",
+    "D-6693"
    ],
    "cites": [],
    "budget": {
-    "files": 2,
+    "files": 3,
     "lines": 600,
-    "context_pct": 9
+    "context_pct": 13
    },
    "checks": [
     "Ci",
@@ -16736,7 +16738,7 @@
    ],
    "branch": "claude/task/T222-journeys-full-variants",
    "prompt": "kit/prompts/T222.md",
-   "acceptance": "Each step in `tests/e2e/j1_full.ts` takes a `Driver`, default `MOUSE`. `docs/handoff/drafts/T222.md` is an unrun implementation draft (DRAFTS-12, D-6158, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6165: the picture-text step uses T915's opt-in fixture mode of the Twilio stand-in's inbound control and sends its returned signed fields unchanged; no seeded photo rows or mocked media. D-6221: step 1 is done ahead. ChatGPT drafted this task's journey (`docs/handoff/drafts/TESTS-13/j1_full.spec.ts.txt`, `docs/handoff/drafts/TESTS-13/j1_full.ts.txt`; typechecks on main; eslint errors to fix mechanically are listed in `docs/handoff/drafts/TESTS-13/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6333 (PF-NEXT8M, `docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md`): M01: T957 widens the class to 128; use the real importer and prove the full state-record subclass is storable and readable. Seed the exact eligible R-39 and full R-39R cooling subclass, prove the exact two recipients and excluded bare/unmapped or ineligible classes; no truncation or replacement by R-39. M02: before claim, trace the landed original pick and first reminder through the worker, template and recipient-specific link composition; record real delivered links for the correct pick and member. Drive the actual delivered Confirm through its signed-out code flow and one-use rules, never a journey-minted token or synthesized URL. Independently trace HOLD/Away/BUSY and use the actual served control only where the spec permits it. Q2: if the original pick email\u2019s real Confirm link is absent, hard PLAN GAP before claim: trace exact producer/template/route and add one narrow stage-5 predecessor by plan change, with dependency on it for T222/T851/T853/T533 as applicable. No minted token; a green T457 route alone is not proof. Missing reminder link or HOLD/Away/BUSY control: narrow only that vector, log residual in docs/decisions.md and name T960; keep all reachable controls and original Confirm/charge proof. M03: observe the real first-turn deterministic enqueue/send sequence, including equal-timestamp cases; prove consent first then the exact required next question without any extra consent-confirmation demand. Preserve duplicate inbound SID replay; distinguish enqueue from delivery evidence, never sort UUIDs/IDs to infer chronology or sleep. If ordering is unobservable, narrow only the ordering vector, log residual in docs/decisions.md and name T961; retain consent content/no-extra-confirmation and SID replay proof. Missing consent itself is a hard PLAN GAP. M07: export locale-neutral shared steps with explicit answer/expected-rendered-message vectors (English default, Driver independent) and no English literals embedded in locale-neutral mechanics; preserve the English full run. For T532/T533, own and export one shared keyboard implementation in its already owned `tests/e2e/j1_full.ts` (Q4 permits real text/native editing keys only to enter/correct values); focus and final value are asserted, never fill, direct focus, JS assignment or mouse fallback. Fix HVAC cleanup by exact fixture IDs in finally (the draft deletes Sample E2E Cooling but inserts Example Cooling); prove repeat isolation. M04: use T955\u2019s positive-first proof per exact journey and outcome: non-vault DB, web/worker logs, cards, pre-release business messages, ledger and matching audits; require positive fixture/activity and planted controls. Missing in-scope privacy, consent or money evidence is a hard PLAN GAP; other missing evidence narrows only the affected vector, with residual logged in docs/decisions.md and T958 named. Sentry envelopes and AI-stub input are expressly not proved in stage 5: log both residuals for T958 (stage 6); no claim of full TD-PRIV-02 coverage. Keep all original assertions. D-6575 (AUDIT-1): the TESTS-13 `j1_full.ts` draft still rejects a license class longer than 16 characters and seeds license rows directly; replace that obsolete guard and seed with the real importer path (D-6333 M01: full R-39R class, 128-character bound, no truncation)."
+   "acceptance": "Each step in `tests/e2e/j1_full.ts` takes a `Driver`, default `MOUSE`. `docs/handoff/drafts/T222.md` is an unrun implementation draft (DRAFTS-12, D-6158, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6165: the picture-text step uses T915's opt-in fixture mode of the Twilio stand-in's inbound control and sends its returned signed fields unchanged; no seeded photo rows or mocked media. D-6221: step 1 is done ahead. ChatGPT drafted this task's journey (`docs/handoff/drafts/TESTS-13/j1_full.spec.ts.txt`, `docs/handoff/drafts/TESTS-13/j1_full.ts.txt`; typechecks on main; eslint errors to fix mechanically are listed in `docs/handoff/drafts/TESTS-13/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6333 (PF-NEXT8M, `docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md`): M01: T957 widens the class to 128; use the real importer and prove the full state-record subclass is storable and readable. Seed the exact eligible R-39 and full R-39R cooling subclass, prove the exact two recipients and excluded bare/unmapped or ineligible classes; no truncation or replacement by R-39. M02: before claim, trace the landed original pick and first reminder through the worker, template and recipient-specific link composition; record real delivered links for the correct pick and member. Drive the actual delivered Confirm through its signed-out code flow and one-use rules, never a journey-minted token or synthesized URL. Independently trace HOLD/Away/BUSY and use the actual served control only where the spec permits it. Q2: if the original pick email\u2019s real Confirm link is absent, hard PLAN GAP before claim: trace exact producer/template/route and add one narrow stage-5 predecessor by plan change, with dependency on it for T222/T851/T853/T533 as applicable. No minted token; a green T457 route alone is not proof. Missing reminder link or HOLD/Away/BUSY control: narrow only that vector, log residual in docs/decisions.md and name T960; keep all reachable controls and original Confirm/charge proof. M03: observe the real first-turn deterministic enqueue/send sequence, including equal-timestamp cases; prove consent first then the exact required next question without any extra consent-confirmation demand. Preserve duplicate inbound SID replay; distinguish enqueue from delivery evidence, never sort UUIDs/IDs to infer chronology or sleep. If ordering is unobservable, narrow only the ordering vector, log residual in docs/decisions.md and name T961; retain consent content/no-extra-confirmation and SID replay proof. Missing consent itself is a hard PLAN GAP. M07: export locale-neutral shared steps with explicit answer/expected-rendered-message vectors (English default, Driver independent) and no English literals embedded in locale-neutral mechanics; preserve the English full run. For T532/T533, own and export one shared keyboard implementation in its already owned `tests/e2e/j1_full.ts` (Q4 permits real text/native editing keys only to enter/correct values); focus and final value are asserted, never fill, direct focus, JS assignment or mouse fallback. Fix HVAC cleanup by exact fixture IDs in finally (the draft deletes Sample E2E Cooling but inserts Example Cooling); prove repeat isolation. M04: use T955\u2019s positive-first proof per exact journey and outcome: non-vault DB, web/worker logs, cards, pre-release business messages, ledger and matching audits; require positive fixture/activity and planted controls. Missing in-scope privacy, consent or money evidence is a hard PLAN GAP; other missing evidence narrows only the affected vector, with residual logged in docs/decisions.md and T958 named. Sentry envelopes and AI-stub input are expressly not proved in stage 5: log both residuals for T958 (stage 6); no claim of full TD-PRIV-02 coverage. Keep all original assertions. D-6575 (AUDIT-1): the TESTS-13 `j1_full.ts` draft still rejects a license class longer than 16 characters and seeds license rows directly; replace that obsolete guard and seed with the real importer path (D-6333 M01: full R-39R class, 128-character bound, no truncation). D-6693 (Fable; GROK-PF2): T222 also owns `tests/fixtures/license_source/roc`, append-only, to add the fake R-39, full-class R-39R and any other licence rows the journey needs, so the real importer (`tests/e2e/webserver.ts:136`) proves them (D-6333 M01). `ROC100001,R-37,Active,2015-06-01` stays byte-identical, and the fixture's other readers (`tests/e2e/j2.ts`, `keyed.ts`, `business_signup_served.spec.ts`, `tests/a11y/j2_keyboard.spec.ts`) stay green. If no e2e path from owned or read files can trigger the importer, report `PLAN GAP:`; never fall back to seeding."
   },
   {
    "id": "T533",
@@ -31782,7 +31784,8 @@
     "tests/e2e/j4_outage.spec.ts",
     "tests/a11y/j4_keyboard.spec.ts",
     "tests/e2e/j4.ts",
-    "tests/e2e/webserver.ts"
+    "tests/e2e/webserver.ts",
+    "tests/e2e/intake_order_paths.spec.ts"
    ],
    "reads": [
     "docs/architecture.md",
@@ -31812,11 +31815,12 @@
     "D-6239",
     "D-6433",
     "D-6440",
-    "D-6650"
+    "D-6650",
+    "D-6693"
    ],
    "cites": [],
    "budget": {
-    "files": 4,
+    "files": 5,
     "lines": 600,
     "context_pct": 12
    },
@@ -31827,7 +31831,7 @@
    ],
    "branch": "claude/task/T119-e2e-j4-outage",
    "prompt": "kit/prompts/T119.md",
-   "acceptance": "D-6224: step 1 is done ahead. ChatGPT drafted this task's spec files (`docs/handoff/drafts/TESTS-17/j4_outage.spec.ts.txt`, `docs/handoff/drafts/TESTS-17/j4_keyboard.spec.ts.txt`, `docs/handoff/drafts/TESTS-17/j4.ts.txt`, `docs/handoff/drafts/TESTS-17/webserver.ts.txt`); on main, with the TESTS-13 journey drafts in place, they pass `tsc --noEmit` and eslint, and they run only in CI (`docs/handoff/drafts/TESTS-17/run-results-on-main.txt`; helper names from T222's and T851's drafts, so align the imports with the merged journeys). Copy each to its owned path, check every step against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix what fails in CI. The goal, acceptance and TD rows win over the drafts. D-6333 (PF-NEXT8M, `docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md`): M14: before claim verify landed T307/T801 actual worker fallback on authorized homeowner\u2019s served portal and actual banner role=status; T963 fixes banner semantics before T119; T119 must never edit site_layout.html. Drive actual visible usable quote link if landed, never synthesized URL or bare DB row; check wrong homeowner isolation; use real update-email storage/reader contract and actual worker with/without email. If served fallback link is missing, narrow only that vector, log residual in docs/decisions.md and name T962; retain worker/email/callback and privacy proof. M15: establish actual provider intent through served flow before injecting existing Stripe fault at intended Confirm boundary; if the existing fault cannot express it, use T964\u2019s narrowly scoped fake-only fault seam; hard PLAN GAP if the money boundary is still unproved. Seed legitimate alternative quote input only, label setup; read persisted payment-pending start/due, assert four hours, no expiry one tick early and real expiry plus next quote offer at due. Assert each attempt\u2019s exact idempotency key, replay identical late success webhook, one matching provider refund, exact ledger charge/refund amounts, no late release, one owner alert, clean subsequent reconcile. No fabricated expiry/release/refund or net-zero-only assertion. Keep mode snapshot/restoration, no-new-outbox rule after switch, and unchanged main/late/Ally suites after homeowner sender enablement. M04: use T955\u2019s positive-first proof per exact journey and outcome: non-vault DB, web/worker logs, cards, pre-release business messages, ledger and matching audits; require positive fixture/activity and planted controls. Missing in-scope privacy, consent or money evidence is a hard PLAN GAP; other missing evidence narrows only the affected vector, with residual logged in docs/decisions.md and T958 named. Sentry envelopes and AI-stub input are expressly not proved in stage 5: log both residuals for T958 (stage 6); no claim of full TD-PRIV-02 coverage. Keep all original assertions. D-6650 (PF-JOURNEYS, verified on main): do not copy `docs/handoff/drafts/TESTS-17/webserver.ts.txt` over `tests/e2e/webserver.ts`: it predates T920's business sender and T955's log capture and would delete them; keep the current file and add only the homeowner-number line and its doc comment to `keyedEnv`. In `j4.ts`, the owner's \"Yes, it works again\" (`record_restore`) leaves the line `restored`, not `working` (only `switch_on` makes it `working`): assert `restored` there and have `restore` handle a `restored` line explicitly, through the served owner controls."
+   "acceptance": "D-6224: step 1 is done ahead. ChatGPT drafted this task's spec files (`docs/handoff/drafts/TESTS-17/j4_outage.spec.ts.txt`, `docs/handoff/drafts/TESTS-17/j4_keyboard.spec.ts.txt`, `docs/handoff/drafts/TESTS-17/j4.ts.txt`, `docs/handoff/drafts/TESTS-17/webserver.ts.txt`); on main, with the TESTS-13 journey drafts in place, they pass `tsc --noEmit` and eslint, and they run only in CI (`docs/handoff/drafts/TESTS-17/run-results-on-main.txt`; helper names from T222's and T851's drafts, so align the imports with the merged journeys). Copy each to its owned path, check every step against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix what fails in CI. The goal, acceptance and TD rows win over the drafts. D-6333 (PF-NEXT8M, `docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md`): M14: before claim verify landed T307/T801 actual worker fallback on authorized homeowner\u2019s served portal and actual banner role=status; T963 fixes banner semantics before T119; T119 must never edit site_layout.html. Drive actual visible usable quote link if landed, never synthesized URL or bare DB row; check wrong homeowner isolation; use real update-email storage/reader contract and actual worker with/without email. If served fallback link is missing, narrow only that vector, log residual in docs/decisions.md and name T962; retain worker/email/callback and privacy proof. M15: establish actual provider intent through served flow before injecting existing Stripe fault at intended Confirm boundary; if the existing fault cannot express it, use T964\u2019s narrowly scoped fake-only fault seam; hard PLAN GAP if the money boundary is still unproved. Seed legitimate alternative quote input only, label setup; read persisted payment-pending start/due, assert four hours, no expiry one tick early and real expiry plus next quote offer at due. Assert each attempt\u2019s exact idempotency key, replay identical late success webhook, one matching provider refund, exact ledger charge/refund amounts, no late release, one owner alert, clean subsequent reconcile. No fabricated expiry/release/refund or net-zero-only assertion. Keep mode snapshot/restoration, no-new-outbox rule after switch, and unchanged main/late/Ally suites after homeowner sender enablement. M04: use T955\u2019s positive-first proof per exact journey and outcome: non-vault DB, web/worker logs, cards, pre-release business messages, ledger and matching audits; require positive fixture/activity and planted controls. Missing in-scope privacy, consent or money evidence is a hard PLAN GAP; other missing evidence narrows only the affected vector, with residual logged in docs/decisions.md and T958 named. Sentry envelopes and AI-stub input are expressly not proved in stage 5: log both residuals for T958 (stage 6); no claim of full TD-PRIV-02 coverage. Keep all original assertions. D-6650 (PF-JOURNEYS, verified on main): do not copy `docs/handoff/drafts/TESTS-17/webserver.ts.txt` over `tests/e2e/webserver.ts`: it predates T920's business sender and T955's log capture and would delete them; keep the current file and add only the homeowner-number line and its doc comment to `keyedEnv`. In `j4.ts`, the owner's \"Yes, it works again\" (`record_restore`) leaves the line `restored`, not `working` (only `switch_on` makes it `working`): assert `restored` there and have `restore` handle a `restored` line explicitly, through the served owner controls. D-6693 (GROK-PF2): once texts go out, the worker clears `body` when it sends (`app/messaging/src/models.rs:315`), so `intake_order_paths.spec.ts`'s `queuedFor` (`:70-72`, used at `:113` and `:152`) can read NULL. T119 also owns that spec solely to read a sent body through the stand-in by message key, as `j1_homeowner.spec.ts`'s `queuedFor` does; every assertion stays."
   },
   {
    "id": "T120",
@@ -39887,7 +39891,7 @@
    "id": "T975",
    "slug": "web-chat-challenge-generation",
    "title": "Web chat: atomic identity and code challenge lifecycle (W01\u2013W03)",
-   "goal": "Plan change D-6342 (CR-WEBCHAT, confirmed on main 3cb8aef): Replace timestamp-only pending state with durable per-session purpose/contact/generation, first-successful-send time, expiry, reserved tries and consumed marker, via an additive migration. A live same-contact resend preserves generation, expiry and tries; a new contact or expired/used generation requires a new successful send, never inheriting tries or proof. Claim send state conditionally before provider HTTP; stale send completion must not overwrite a newer challenge, age stop or verified identity; failed/ambiguous first send cannot enable a check. For live resend, preserve prior valid challenge only if it remains valid; serialize competing starts/checks logically without a transaction/row lock across HTTP. Use generation-specific idempotency and fence every completion. Before provider check, atomically reserve one of five tries on the exact unused unexpired successfully-sent challenge, including provider errors and valid final try; keep existing no-provider wrong destination/missing-code behavior and bounded invalid attempts. Use injected clock, ten-minute life (SEC-055/D-2348; W03 vector); verify configured provider TTL and provider challenge identity match, otherwise PLAN GAP; a provider approval for a different purpose/session must never be treated as this generation proof (check same-phone concurrent sessions and upstream purpose binding). Revalidate generation/contact/expiry/age/suppression and consume once in the same transaction as request attachment/open, consent and any effects; failed commit cannot authorize a stale result. Reject or safely return existing coherent result for duplicate checks, never open or attach a second request. Guard all post-code vault reads/writes, opt-out and dispatch against the exact session contact/request identity before effects, including start_again and T901 detached marker; preserve privacy deletion fences and T801/T866 page-only consent. Do not hold row locks across network. Add concurrent checks of last permit and independent sessions; stale responses cannot change the winning contact. Update docs/decisions.md. Any needed unowned file or budget overrun is a PLAN GAP before claim.",
+   "goal": "Plan change D-6342 (CR-WEBCHAT, confirmed on main 3cb8aef): Replace timestamp-only pending state with durable per-session purpose/contact/generation, first-successful-send time, expiry, reserved tries and consumed marker, via an additive migration. A live same-contact resend preserves generation, expiry and tries; a new contact or expired/used generation requires a new successful send, never inheriting tries or proof. Claim send state conditionally before provider HTTP; stale send completion must not overwrite a newer challenge, age stop or verified identity; failed/ambiguous first send cannot enable a check. For live resend, preserve prior valid challenge only if it remains valid; serialize competing starts/checks logically without a transaction/row lock across HTTP. Use generation-specific idempotency and fence every completion. Before provider check, atomically reserve one of five tries on the exact unused unexpired successfully-sent challenge, including provider errors and valid final try; keep existing no-provider wrong destination/missing-code behavior and bounded invalid attempts. Use injected clock, ten-minute life (SEC-055/D-2348; W03 vector); store the SID that `send_code` returns on the challenge (a nullable column in this task's `0226` migration); the provider-side TTL and the check-side SID comparison are not checked here (D-6693: there is no TTL setting, and `check_code` in `app/adapters/src/verify.rs` drops the SID; T939 owns the check side, and the real code life goes on the Gate C account checklist); a provider approval for a different purpose/session must never be treated as this generation proof (check same-phone concurrent sessions and upstream purpose binding). Revalidate generation/contact/expiry/age/suppression and consume once in the same transaction as request attachment/open, consent and any effects; failed commit cannot authorize a stale result. Reject or safely return existing coherent result for duplicate checks, never open or attach a second request. Guard all post-code vault reads/writes, opt-out and dispatch against the exact session contact/request identity before effects, including start_again and T901 detached marker; preserve privacy deletion fences and T801/T866 page-only consent. Do not hold row locks across network. Add concurrent checks of last permit and independent sessions; stale responses cannot change the winning contact. Update docs/decisions.md. Any needed unowned file or budget overrun is a PLAN GAP before claim.",
    "type": "build",
    "phase": 2,
    "stage": "6",
@@ -39950,13 +39954,14 @@
     "D-6342",
     "D-6239",
     "D-6433",
-    "D-6440"
+    "D-6440",
+    "D-6693"
    ],
    "cites": [],
    "budget": {
     "files": 7,
     "lines": 600,
-    "context_pct": 15
+    "context_pct": 24
    },
    "checks": [
     "Ci",
@@ -43366,7 +43371,8 @@
     "D-3676",
     "D-3999",
     "D-4338",
-    "D-5314"
+    "D-5314",
+    "D-6693"
    ],
    "cites": [],
    "budget": {
@@ -43380,7 +43386,8 @@
     "Ally"
    ],
    "branch": "claude/task/T382-verify-max-tries-cooldown",
-   "prompt": "kit/prompts/T382.md"
+   "prompt": "kit/prompts/T382.md",
+   "acceptance": " D-6693 (Fable; GROK-PF2): the business identity flow never sends Verify a sixth attempt (each resend moves to a new destination, `app/businesses/src/identity.rs:120,180`, and checks cap at `IDENTITY_CODE_TRIES = 5`). So its case uses a counting fake `VerifyAdapter` whose `check_code` returns the 60202 error, shown failing before the fix (it maps to `SignupError::Verify`). The pick and business sign-in cases stay on the served stand-in (TD-PICK-61 as amended by D-6693). `IDENTITY_CODE_TRIES` and the resend behaviour stay."
   },
   {
    "id": "T363",
@@ -49931,7 +49938,8 @@
     "app/quotes/src/tests/project_limit.rs",
     "app/server/tests/project_limit_route.rs",
     "app/quotes/src/quote_facts.rs",
-    "app/server/tests/per_visit_quote_route.rs"
+    "app/server/tests/per_visit_quote_route.rs",
+    "app/quotes/src/formats.rs"
    ],
    "reads": [
     "docs/architecture.md",
@@ -49962,11 +49970,12 @@
     "D-2333",
     "D-4338",
     "D-5534",
-    "D-5568"
+    "D-5568",
+    "D-6693"
    ],
    "cites": [],
    "budget": {
-    "files": 6,
+    "files": 7,
     "lines": 560,
     "context_pct": 23
    },
@@ -49977,7 +49986,7 @@
    ],
    "branch": "claude/task/T687-project-limit-quotes",
    "prompt": "kit/prompts/T687.md",
-   "acceptance": "TD-LIC-35 passes; `QuoteRules` and `parse_quote` are unchanged; every quote form and handyman test passes unchanged. D-4338: TD-PICK-66 passes through the assembled router, a per-visit quote sent through the served form being picked; `quote_facts_store.rs` and `quote_page_cards.rs` pass unchanged.",
+   "acceptance": "TD-LIC-35 passes; `QuoteRules` and `parse_quote` are unchanged; every quote form and handyman test passes unchanged. D-4338: TD-PICK-66 passes through the assembled router, a per-visit quote sent through the served form being picked; `quote_facts_store.rs` and `quote_page_cards.rs` pass unchanged. D-6693 (GROK-PF2): the price field shows only `PriceProblem::message()` (`app/quotes/src/formats.rs:128-147`), so TD-LIC-35's explanation on the price field needs a new variant. T687 also owns `app/quotes/src/formats.rs` solely to add `PriceProblem::OverProjectLimit`, with a message that states the limit. Check every `PriceProblem` match before landing.",
    "copy": true
   },
   {
@@ -62053,7 +62062,8 @@
    "module": "server",
    "deps": [
     "T801",
-    "T996"
+    "T996",
+    "T734"
    ],
    "effort": "medium",
    "reviewer_model": "claude-opus-5-5",
@@ -62077,7 +62087,8 @@
    "owns": [
     "app/site/src/chat.rs",
     "app/server/src/chat_codes.rs",
-    "tests/integration/tests/web_chat_photos.rs"
+    "tests/integration/tests/web_chat_photos.rs",
+    "app/server/tests/door_matrix.rs"
    ],
    "reads": [
     "docs/architecture.md",
@@ -62093,14 +62104,15 @@
    "decisions": [
     "D-6575",
     "D-6602",
-    "D-6651"
+    "D-6651",
+    "D-6693"
    ],
    "budget": {
-    "files": 3,
+    "files": 4,
     "lines": 300,
-    "context_pct": 27
+    "context_pct": 38
    },
-   "acceptance": "`web_chat_photos` passes with only that test changed; `tests/security/tests/auth_matrix.rs`, `route_wiring` and the site and server suites pass; Ally passes.",
+   "acceptance": "`web_chat_photos` passes with only that test changed; `tests/security/tests/auth_matrix.rs`, `route_wiring` and the site and server suites pass; Ally passes. D-6693 (GROK-PF2): once its row is `yes`, `door_matrix.rs` probes `/request/photos` with non-multipart wrong-token forms (`:1441`) and expects 403 with the event route `/request/photos` (`:648`), while the guard answers 400 on a failed multipart parse and `refuse` records `/request`. T539 also owns `app/server/tests/door_matrix.rs` solely to send that route's CSRF probes as multipart with a wrong `csrf` field; `refuse` in the owned `chat_codes.rs` takes the posted route. Every other matrix row stays.",
    "branch": "claude/task/T539-mount-request-photos",
    "prompt": "kit/prompts/T539.md"
   },
@@ -66434,7 +66446,8 @@
     "D-6355",
     "D-6239",
     "D-6433",
-    "D-6440"
+    "D-6440",
+    "D-6693"
    ],
    "cites": [],
    "budget": {
@@ -66449,7 +66462,7 @@
    ],
    "branch": "claude/task/T968-sentinel-j2",
    "prompt": "kit/prompts/T968.md",
-   "acceptance": "Complete J2 on actual claim-base code, record positive and negative per-surface evidence and unchanged journey outcome; this is only J2 coverage, aggregate closure is T120. Real business sign-up, owner/member steps, quote, Confirm, payment/Connected and statement; use actual delivered links, verify pre/post release; unchanged helper proves ledger and no duplicate charge/release. Each sentinel spec calls the journey's shared helper unchanged, so its closing checks run; adds only leak scans and positive controls. A missing expected record or failed/truncated capture fails. PRIV-005/006/016/028 (docs/spec/privacy.md:9,10,20,32): logs, cards, dashboards and AI never contain contact; only exact spec-authorized surface, actor, fields and state may disclose, with confirmed paid or recorded $0 decision; business never receives real homeowner phone. No generic owner or post-release bypass. A leak or failing journey assertion is reported as Critical for a plan change; never narrow a scan or change code here. Ahead-written test (D-6355, D-6209): `docs/handoff/drafts/TESTS-23/sentinel_j2.spec.ts.txt` is ChatGPT's TESTS-23 draft of `tests/e2e/sentinel_j2.spec.ts`; red on main only on the missing T967 exports (`docs/handoff/drafts/TESTS-23/t23-overseer-check.txt`). Check it against the goal and correct only toward the spec."
+   "acceptance": "Complete J2 on actual claim-base code, record positive and negative per-surface evidence and unchanged journey outcome; this is only J2 coverage, aggregate closure is T120. Real business sign-up, owner/member steps, quote, Confirm, payment/Connected and statement; use actual delivered links, verify pre/post release; unchanged helper proves ledger and no duplicate charge/release. Each sentinel spec calls the journey's shared helper unchanged, so its closing checks run; adds only leak scans and positive controls. A missing expected record or failed/truncated capture fails. PRIV-005/006/016/028 (docs/spec/privacy.md:9,10,20,32): logs, cards, dashboards and AI never contain contact; only exact spec-authorized surface, actor, fields and state may disclose, with confirmed paid or recorded $0 decision; business never receives real homeowner phone. No generic owner or post-release bypass. A leak or failing journey assertion is reported as Critical for a plan change; never narrow a scan or change code here. Ahead-written test (D-6355, D-6209): `docs/handoff/drafts/TESTS-23/sentinel_j2.spec.ts.txt` is ChatGPT's TESTS-23 draft of `tests/e2e/sentinel_j2.spec.ts`; red on main only on the missing T967 exports (`docs/handoff/drafts/TESTS-23/t23-overseer-check.txt`). Check it against the goal and correct only toward the spec. D-6693 (GROK-PF2): \"relevant logs/Sentry ... clean\" means the server logs. Sentry envelope and AI-input capture is T958's (`tests/e2e/journey_proof.ts:5`), and T958 runs after this task; name it as the residual and add no Sentry stub."
   },
   {
    "id": "T969",
@@ -66496,7 +66509,8 @@
     "D-6355",
     "D-6239",
     "D-6433",
-    "D-6440"
+    "D-6440",
+    "D-6693"
    ],
    "cites": [],
    "budget": {
@@ -66511,7 +66525,7 @@
    ],
    "branch": "claude/task/T969-sentinel-j3-j4",
    "prompt": "kit/prompts/T969.md",
-   "acceptance": "Complete J3 and J4 on actual claim-base code, record positive and negative per-surface evidence and unchanged journey outcome; this is only J3/J4 coverage, aggregate closure is T120. Actual operator portal session, safe mode/STOP, recovery and authorized owner views, with T941 event deltas; run full J3 including required masking and closing checks. Each sentinel spec calls the journey's shared helper unchanged, so its closing checks run; adds only leak scans and positive controls. A missing expected record or failed/truncated capture fails. PRIV-005/006/016/028 (docs/spec/privacy.md:9,10,20,32): logs, cards, dashboards and AI never contain contact; only exact spec-authorized surface, actor, fields and state may disclose, with confirmed paid or recorded $0 decision; business never receives real homeowner phone. No generic owner or post-release bypass. Actual served J4 outage/fallback, vendor faults and retry/late refund as the landed J4 requires; use the unchanged helper, preserve recovery and ledger assertions, scan exact recipient boundaries, no manufactured state. A leak or failing journey assertion is reported as Critical for a plan change; never narrow a scan or change code here. Ahead-written tests (D-6355, D-6209): `docs/handoff/drafts/TESTS-23/sentinel_j3.spec.ts.txt` and `docs/handoff/drafts/TESTS-23/sentinel_j4.spec.ts.txt` are ChatGPT's TESTS-23 drafts of the two owned specs; red on main only on the missing T967/T119 exports (`docs/handoff/drafts/TESTS-23/t23-overseer-check.txt`). Check them against the goal and correct only toward the spec."
+   "acceptance": "Complete J3 and J4 on actual claim-base code, record positive and negative per-surface evidence and unchanged journey outcome; this is only J3/J4 coverage, aggregate closure is T120. Actual operator portal session, safe mode/STOP, recovery and authorized owner views, with T941 event deltas; run full J3 including required masking and closing checks. Each sentinel spec calls the journey's shared helper unchanged, so its closing checks run; adds only leak scans and positive controls. A missing expected record or failed/truncated capture fails. PRIV-005/006/016/028 (docs/spec/privacy.md:9,10,20,32): logs, cards, dashboards and AI never contain contact; only exact spec-authorized surface, actor, fields and state may disclose, with confirmed paid or recorded $0 decision; business never receives real homeowner phone. No generic owner or post-release bypass. Actual served J4 outage/fallback, vendor faults and retry/late refund as the landed J4 requires; use the unchanged helper, preserve recovery and ledger assertions, scan exact recipient boundaries, no manufactured state. A leak or failing journey assertion is reported as Critical for a plan change; never narrow a scan or change code here. Ahead-written tests (D-6355, D-6209): `docs/handoff/drafts/TESTS-23/sentinel_j3.spec.ts.txt` and `docs/handoff/drafts/TESTS-23/sentinel_j4.spec.ts.txt` are ChatGPT's TESTS-23 drafts of the two owned specs; red on main only on the missing T967/T119 exports (`docs/handoff/drafts/TESTS-23/t23-overseer-check.txt`). Check them against the goal and correct only toward the spec. D-6693 (GROK-PF2): \"relevant logs/Sentry ... clean\" means the server logs. Sentry envelope and AI-input capture is T958's (`tests/e2e/journey_proof.ts:5`), and T958 runs after this task; name it as the residual and add no Sentry stub."
   },
   {
    "id": "T971",
