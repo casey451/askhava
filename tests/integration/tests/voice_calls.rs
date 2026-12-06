@@ -232,12 +232,15 @@ fn td_call_06_no_route_lets_a_business_text_a_homeowner() {
         "{business}",
         "{cant_take}",
         "{count}",
+        "{fee}",
         "{job}",
+        "{job_type}",
         "{link}",
         "{number}",
         "{quoted}",
         "{reply_time}",
         "{time}",
+        "{town}",
         "{trade}",
     ];
     for lang in ["en", "es"] {
