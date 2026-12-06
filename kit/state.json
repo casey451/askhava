@@ -119723,11 +119723,6 @@
    },
    "progress": [
     {
-     "at": "2026-12-06T03:13:43Z",
-     "attempt": 2,
-     "note": "reviewing T801 diff: copy key and TXT-041 checks"
-    },
-    {
      "at": "2026-12-06T03:15:43Z",
      "attempt": 2,
      "note": "running integration chat suites for T801"
@@ -119751,6 +119746,11 @@
      "at": "2026-12-06T03:51:11Z",
      "attempt": 2,
      "note": "fix round done; done: fix worker committed; next: reviewer 2 then --after; tests: worker green; turns: 3"
+    },
+    {
+     "at": "2026-12-06T03:53:37Z",
+     "attempt": 2,
+     "note": "T801 review: diff read, fixes verified by reading; running suites"
     }
    ]
   },
@@ -157971,7 +157971,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T03:52:05Z",
+ "updated_at": "2026-12-06T03:53:37Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
