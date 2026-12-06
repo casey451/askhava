@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-06T04:31:41Z by runner f50ffb10955b (actions).
+Updated 2026-12-06T04:31:52Z by runner 74d5c1a79e69 (actions).
 
 **Building: T801 in progress since 02:31Z; 798 of 934 done; week 18% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 798 of 934 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T801 claimed 02:31Z, lease until 07:29Z; lane 2: T547 claimed 03:45Z, lease until 07:28Z; lane 3: T546 claimed 03:59Z, lease until 07:15Z
+- **Lane:** lane 1: T801 claimed 02:31Z, lease until 07:29Z; lane 3: T546 claimed 03:59Z, lease until 07:15Z
 - **Week:** 18% used, 156.5M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 04:30Z, 1 min before this update
 - **Keeper:** last ran 03:39Z, next wake 03:59Z
@@ -16,11 +16,12 @@ Updated 2026-12-06T04:31:41Z by runner f50ffb10955b (actions).
 Smoke red on 60edf62f41: td_call_06_no_route_lets_a_business_text_a_homeowner (voice_calls.rs:251) panics with `{job_type} in en`. Its fixed `slots` allow-list (voice_calls.rs:231-242) lacks {fee}, {job_type}, {town}, which appear only in T994's new pick_notice_email and pick_notice_email_free templates (en.json, es.json). T994 does not own voice_calls.rs. Smallest plan change: let T994 add "{fee}", "{job_type}", "{town}" to that list in sorted order, nothing else; log in docs/decisions.md. Reviewer confirmed (GAP-CONFIRMED). ; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T994 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T994 (since 2026-12-06T02:55:57Z, no attempt used; a plan change fixes it): outside ownership: tests/integration/tests/voice_calls.rs
-- Strict plan check red: 21 problem(s) on tasks still to run (+406 on DONE tasks); first: T222: stored context_pct 9% but it measures 13%; regenerate
+- Strict plan check red: 17 problem(s) on tasks still to run (+406 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T547 | Stand-ins (harness): the fake Twilio accepts the fake busine | MERGE_PENDING | 1 | 45 min | 04:30Z |  |
 | T546 | intake: remove the unused `service::receive_chat` after the  | QUEUED | 1 | 27 min | 03:37Z | review_missing on 77d936790f55 (D-3728): not proven reviewed or worker-made / (b) b34851e79f99 T546 review: keep the acc |
 | T994 | messaging and server: every pick-notice email carries the re | BLOCKED | 3 | 92 min | 02:55Z | PLAN GAP: outside ownership: tests/integration/tests/voice_calls.rs / Smoke red on 60edf62f41: td_call_06_no_route_lets_ |
 | T876 | intake and messaging: a web-only homeowner with an email get | done | 2 | 57 min | 01:29Z | Ci: failure; E2e: failure / E2e failed at step: The journeys (npx playwright test tests/e2e) / {"timestamp":"2026-12-05T |
@@ -45,7 +46,7 @@ Smoke red on 60edf62f41: td_call_06_no_route_lets_a_business_text_a_homeowner (v
 ## Progress (requirements verified)
 
 **Requirements verified:** 449 of 736 (61.0%) · partial 279 · unstarted 8
-**Tasks merged (throughput only):** 798 of 933
+**Tasks merged (throughput only):** 798 of 934
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -89,8 +90,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T801 (lease until 2026-12-06T07:29:38Z)
-- lane 2: T547 (lease until 2026-12-06T07:28:42Z)
 - lane 3: T546 (lease until 2026-12-06T07:15:38Z)
 
 ## Last usage reading
-- {"task": "T546", "at": "2026-12-06T03:37:39Z", "input_tokens": 85, "cache_creation_input_tokens": 99805, "cache_read_input_tokens": 1275695, "output_tokens": 16181}
+- {"task": "T547", "at": "2026-12-06T04:30:32Z", "output_tokens": 16297, "cache_read_input_tokens": 1475186, "cache_creation_input_tokens": 75354, "input_tokens": 74}

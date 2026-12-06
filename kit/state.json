@@ -147943,7 +147943,7 @@
     "T956",
     "T920"
    ],
-   "status": "IN_PROGRESS",
+   "status": "MERGE_PENDING",
    "attempts": 0,
    "slug": "stand-in-business-from",
    "type": "harness",
@@ -147957,10 +147957,6 @@
     6704,
     6705
    ],
-   "wip_claim": {
-    "attempt": 1,
-    "remote_sha": ""
-   },
    "progress": [
     {
      "at": "2026-12-06T03:48:07Z",
@@ -147983,6 +147979,31 @@
      "note": "hand-in; done: T547 approved, runner smoke running; next: --after verdict; tests: contract 237 pass; turns: 8"
     }
    ],
+   "history": [
+    {
+     "attempt": 1,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 48,
+     "head_sha": "74d5c1a79e694772af4aeac7a674978fea978402",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": true,
+     "started_at": "2026-12-06T03:45:15Z",
+     "ended_at": "2026-12-06T04:30:32Z",
+     "result": "MERGE_PENDING",
+     "usage": {
+      "worker": {
+       "tokens": 1253757,
+       "turns": 27
+      },
+      "reviewer": {
+       "tokens": 313154,
+       "turns": 12
+      }
+     }
+    }
+   ],
    "reviewed_sha": "74d5c1a79e694772af4aeac7a674978fea978402",
    "review_lease": {
     "task": "T547",
@@ -147991,7 +148012,11 @@
     "lane": "2"
    },
    "branch": "claude/task/T547-stand-in-business-from",
-   "head_check_since": null
+   "auto_merge": {
+    "enabled": true,
+    "why": "auto-merge on #1859 (gh pr merge)",
+    "head": "74d5c1a79e694772af4aeac7a674978fea978402"
+   }
   }
  ],
  "owner_waits": [],
@@ -148019,12 +148044,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T546",
-   "at": "2026-12-06T03:37:39Z",
-   "input_tokens": 85,
-   "cache_creation_input_tokens": 99805,
-   "cache_read_input_tokens": 1275695,
-   "output_tokens": 16181
+   "task": "T547",
+   "at": "2026-12-06T04:30:32Z",
+   "output_tokens": 16297,
+   "cache_read_input_tokens": 1475186,
+   "cache_creation_input_tokens": 75354,
+   "input_tokens": 74
   },
   "source": "session_reading 2026-12-06T03:38:39Z (week)",
   "by_task": {
@@ -157970,17 +157995,27 @@
    },
    "T547": {
     "estimated_bytes": 130358,
-    "estimated_tokens": 364855
+    "estimated_tokens": 364855,
+    "usage_counting": "message_id",
+    "output_tokens": 16297,
+    "cache_read_input_tokens": 1475186,
+    "cache_creation_input_tokens": 75354,
+    "input_tokens": 74,
+    "worker_tokens": 1253757,
+    "worker_turns": 27,
+    "reviewer_tokens": 313154,
+    "reviewer_turns": 12,
+    "last_model": "claude-opus-5-5"
    }
   },
   "windows": {
    "five_hour": {
     "start": "2026-12-06T03:37:39Z",
-    "tokens": 243640
+    "tokens": 482883
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 36212725
+    "tokens": 36451968
    }
   },
   "session_reading": {
@@ -157991,7 +158026,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T04:31:41Z",
+ "updated_at": "2026-12-06T04:31:52Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -158089,7 +158124,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "f50ffb10955bacdf8fdbba26ec69ef0005079fe7",
+ "runner_sha": "74d5c1a79e694772af4aeac7a674978fea978402",
  "starter": "actions",
  "smoke_runs": [
   {
