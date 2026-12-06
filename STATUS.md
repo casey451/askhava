@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-06T19:49:34Z by runner 739961b06832 (actions).
+Updated 2026-12-06T19:59:18Z by runner e287347e6acd (actions).
 
 **Building: T567 in progress since 19:43Z; 805 of 937 done; week 22% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 805 of 937 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T567 claimed 19:43Z, lease until 22:45Z; lane 3: T901 claimed 19:38Z, lease until 22:46Z
-- **Week:** 22% used, 147.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 19:49Z, 0 min before this update
+- **Lane:** lane 1: T567 claimed 19:43Z, lease until 22:45Z; lane 2: T863 claimed 19:59Z, lease until 22:59Z; lane 3: T901 claimed 19:38Z, lease until 22:46Z
+- **Week:** 22% used, 147.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 19:50Z, 9 min before this update
 - **Keeper:** last ran 19:48Z, next wake 20:08Z
 
 ## Needs attention
@@ -47,7 +47,6 @@ Updated 2026-12-06T19:49:34Z by runner 739961b06832 (actions).
 | T994 | messaging and server: every pick-notice email carries the re | BLOCKED | 1 | 21 min | 21:44Z |  |
 | T760 | intake: an ALSO job opened before the ZIP gets its coverage  | done | 1 | 66 min | 21:41Z |  |
 | T878 | intake: the web chat asks once how to send quote updates (Em | done | 2 | 59 min | 20:30Z | Budget stop after the fix round. Head 95ec4ded65 adds tests for the branches review 1 found untested (Text/Both while li |
-| T736 | intake: a later text in an open request joins her job or ope | done | 1 | 116 min | 19:55Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -83,7 +82,7 @@ Updated 2026-12-06T19:49:34Z by runner 739961b06832 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-06T19:09:59Z (week)): week: 46.9M used, 147.1M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-21T16:52:04Z.
+- Pacing (session_reading 2026-12-06T19:47:59Z (week)): week: 46.1M used, 147.9M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-21T17:16:27Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -99,6 +98,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T567 (lease until 2026-12-06T22:45:45Z)
+- lane 2: T863 (lease until 2026-12-06T22:59:02Z)
 - lane 3: T901 (lease until 2026-12-06T22:46:26Z)
 
 ## Last usage reading
