@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-06T11:39:48Z by runner 7632d368f891 (actions).
+Updated 2026-12-06T11:40:21Z by runner 30fdcf985e30 (actions).
 
 **Building: T851 in progress since 11:08Z; 802 of 935 done; week 19% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 802 of 935 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T851 claimed 11:08Z, lease until 14:39Z
+- **Lane:** lane 3: T851 claimed 11:08Z, lease until 14:40Z
 - **Week:** 19% used, 156.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 11:39Z, 0 min before this update
 - **Keeper:** last ran 11:39Z, next wake 14:18Z
@@ -14,7 +14,7 @@ Updated 2026-12-06T11:39:48Z by runner 7632d368f891 (actions).
 ## Needs attention
 - BLOCKED T222: over budget: Worker hit budget stop. Committed 2253fb63c2: tests/e2e/j1_full.ts, j1_full.spec.ts, license fixture, D-5641. Steps 1-5 pass locally; step 5 template fixed to quote_update but not re-run. Steps 6-7, closing checks, D-6333 items, eslint, check_code_docs, prehandin and ally not done. Open for reviewer: picture-text signed with run token (departs from D-6165 wording); first reminder email Confirm link not checked.; split the task or fix the plan, then run `python3 -m runner --requeue T222 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 16 problem(s) on tasks still to run (+407 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
+- Strict plan check red: 20 problem(s) on tasks still to run (+407 on DONE tasks); first: T533: stored context_pct 8% but it measures 13%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -92,7 +92,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T851 (lease until 2026-12-06T14:39:05Z)
+- lane 3: T851 (lease until 2026-12-06T14:40:20Z)
 
 ## Last usage reading
 - {"task": "T222", "at": "2026-12-06T11:35:38Z", "cache_read_input_tokens": 13759124, "input_tokens": 234, "output_tokens": 44285, "cache_creation_input_tokens": 160881}
