@@ -519,7 +519,7 @@ Every HTTP route the `web` process serves or a queued task's goal says it will s
 | GET | /coverage | site | yes |
 | GET | /request | site | yes |
 | POST | /request | site | yes |
-| POST | /request/photos | site | T539 |
+| POST | /request/photos | site | yes |
 | GET | /business | site | yes |
 | GET | /es/business | site | yes |
 | GET | /business/help | site | yes |
