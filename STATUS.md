@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-06T18:22:17Z by runner 739961b06832 (actions).
+Updated 2026-12-06T18:34:31Z by runner 739961b06832 (actions).
 
 **Building: T863 in progress since 18:09Z; 805 of 937 done; week 21% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 805 of 937 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T863 claimed 18:09Z, lease until 21:21Z
+- **Lane:** lane 2: T863 claimed 18:09Z, lease until 21:33Z
 - **Week:** 21% used, 152.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:21Z, 0 min before this update
+- **Last run:** 18:34Z, 0 min before this update
 - **Keeper:** last ran 18:21Z, next wake 21:14Z
 
 ## Needs attention
@@ -17,7 +17,7 @@ Updated 2026-12-06T18:22:17Z by runner 739961b06832 (actions).
 2. tests/e2e/j4.ts:162-173 queueFirstQuote inserts a bare outbox row with an invented /q/<hex> link (M14); drive the real quote send (j1_homeowner.spec.ts quoteFrom, intake.request_job, job_texts first_quote row) and open the emailed link.
 3. tests/e2e/j4.ts:333-343 ne; split the task or fix the plan, then run `python3 -m runner --requeue T119 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 15 problem(s) on tasks still to run (+408 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
+- Strict plan check red: 16 problem(s) on tasks still to run (+410 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -51,29 +51,28 @@ Updated 2026-12-06T18:22:17Z by runner 739961b06832 (actions).
 | T760 | intake: an ALSO job opened before the ZIP gets its coverage  | done | 1 | 66 min | 21:41Z |  |
 | T878 | intake: the web chat asks once how to send quote updates (Em | done | 2 | 59 min | 20:30Z | Budget stop after the fix round. Head 95ec4ded65 adds tests for the branches review 1 found untested (Text/Both while li |
 | T736 | intake: a later text in an open request joins her job or ope | done | 1 | 116 min | 19:55Z |  |
-| T878 | intake: the web chat asks once how to send quote updates (Em | BLOCKED | 1 | 37 min | 18:32Z |  |
 
 ### Plan and harness merges on main
 - none
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 449 of 736 (61.0%) · partial 279 · unstarted 8
+**Requirements verified:** 455 of 736 (61.8%) · partial 273 · unstarted 8
 **Tasks merged (throughput only):** 805 of 937
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
 | accessibility | 29 | 6 | 0 | 35 |
 | ai | 11 | 15 | 3 | 29 |
-| businesses | 37 | 20 | 1 | 58 |
+| businesses | 38 | 19 | 1 | 58 |
 | calls | 18 | 7 | 0 | 25 |
-| consent | 21 | 14 | 0 | 35 |
+| consent | 23 | 12 | 0 | 35 |
 | fees | 21 | 31 | 0 | 52 |
-| intake | 16 | 28 | 0 | 44 |
+| intake | 18 | 26 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
 | licensing | 25 | 23 | 0 | 48 |
 | lifecycle | 27 | 1 | 0 | 28 |
-| messaging | 27 | 18 | 0 | 45 |
+| messaging | 28 | 17 | 0 | 45 |
 | ops-recovery | 30 | 23 | 1 | 54 |
 | privacy | 9 | 22 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
@@ -103,7 +102,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T863 (lease until 2026-12-06T21:21:46Z)
+- lane 2: T863 (lease until 2026-12-06T21:33:53Z)
 
 ## Last usage reading
 - {"task": "T119", "at": "2026-12-06T17:23:04Z", "cache_creation_input_tokens": 379111, "input_tokens": 343, "cache_read_input_tokens": 17376330, "output_tokens": 95165}
