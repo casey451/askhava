@@ -1,3 +1,5 @@
+//! T801; TD-CON-10, TD-CON-36, TD-INT-30; D-5848, D-5989: additional regression vectors; fake data only.
+//!
 //! Consent records, the gates on cards and texts, and the homeowner terms acceptance on a fresh
 //! database (TD-CON-02, TD-CON-03, TD-CON-14, TD-CON-24, TD-TERMS-07; CON-005, CON-007, CON-021,
 //! TERMS-001, TERMS-016, TERMS-033).
@@ -368,4 +370,28 @@ async fn terms_acceptances_are_append_only_for_the_app_role(mut db: Db) {
     ] {
         assert!(sqlx::query(sql).execute(&mut *db).await.is_err(), "{sql}");
     }
+}
+
+/// T801, CON-005: actual carrier consent still queues the consent text and uses channel sms.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn t801_carrier_consent_remains_a_real_text(mut db: Db) {
+    let contact = Uuid::from_u128(0x80145);
+    let got = receive_text(
+        &mut db,
+        &secret(),
+        &text(contact, 0, words("my sink leaks")),
+        Settings::default(),
+    )
+    .await
+    .expect("carrier");
+    let id = got.conversation.expect("request");
+    let records = consent_records(&mut db, id).await.expect("records");
+    assert_eq!(records.len(), 1);
+    assert_eq!(records[0].channel, "sms");
+    assert!(records[0].inbox_id.is_some());
+    assert!(
+        got.texts
+            .first()
+            .is_some_and(|q| q.template.starts_with("consent"))
+    );
 }

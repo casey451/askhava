@@ -23,7 +23,7 @@ The layer-7 crate that turns a homeowner's inbound text into a request (`docs/ar
 - "cancel" alone never closes: `td_job_05_*`, `close_by_text.rs`. More: `(never 95)` in NOTES.md.
 - A check-in PROBLEM's words are stored first: `check_in_replies.rs`. More: `(never 96)` in NOTES.md.
 - After HELP a 911 match gets the safety text: `help_answers.rs`. More: `(never 97)` in NOTES.md.
-- Web chat texts nothing before Verify: `web_chat.rs`. More: `(never 98)` in NOTES.md.
+- Web chat texts nothing before Verify, and a web-only request nothing after (D-6673): `web_chat.rs`, `web_dispatch_zip.rs`. More: `(never 98)` in NOTES.md.
 - PICK-046 email and PICK-047 text go once: `pick_lapsed_email.rs`, `pick_moved_text.rs`. More: `(never 99)`, `(never 100)` in NOTES.md.
 - Text intake: consent then ZIP: `intake_order_area_trade.rs`. More: `(never 101)` in NOTES.md.
 - SAFE is never a ZIP answer: `intake_order_corrections.rs`. More: `(never 102)` in NOTES.md.
