@@ -2,7 +2,7 @@
 
 Messages: POST /2010-04-01/Accounts/{AccountSid}/Messages.json (form fields To, From,
 Body), 201 with a message resource, errors as {code, message, more_info, status}.
-Magic numbers (Twilio test credentials docs): From +15005550006 is valid; To
+Magic numbers (Twilio test credentials docs): From +15005550006 is valid, as is the fake business number +12025550199 (D-6694); To
 +15005550001 invalid (21211), +15005550002 cannot be routed (21612), +15005550003 no
 permission (21408), +15005550004 blocked (21610), +15005550009 cannot receive SMS (21614).
 Advanced Opt-Out comes from `stand_ins/provider_optout.json` (CON-030, D-492, D-493): an inbound
@@ -24,8 +24,7 @@ API does (else 400, code 21205); its `StatusCallback`, `StatusCallbackEvent` lis
 `AsyncAmdStatusCallback` (with `MachineDetection`) are kept apart from the Call resource, and
 `progress` gives the callbacks Twilio would post for an outcome, only to those URLs: `answered`
 without `AnsweredBy`, the detection result as its own post, then `completed` (D-2762, D-2771).
-Webhooks carry
-X-Twilio-Signature: base64(HMAC-SHA1(auth token, URL + sorted key+value pairs)). Verify: POST
+Webhooks carry X-Twilio-Signature: base64(HMAC-SHA1(auth token, URL + sorted key+value pairs)). Verify: POST
 /v2/Services/{sid}/Verifications and /VerificationCheck.
 """
 
@@ -48,6 +47,7 @@ from typing import Any
 from stand_ins.common import Reply, fake_id
 
 VALID_FROM = "+15005550006"
+BUSINESS_FROM = "+12025550199"  # The fake business sending number (`ASKHAVA_BUSINESS_NUMBER`, D-6317), a second From (D-6694).
 MAGIC_TO = {
     "+15005550001": (21211, "The 'To' number {to} is not a valid phone number."),
     "+15005550002": (
@@ -156,7 +156,7 @@ class FakeTwilio:
             return error(code, text.format(to=to, frm=frm))
         if not E164.match(to):
             return error(21211, f"The 'To' number {to} is not a valid phone number.")
-        if frm != VALID_FROM:
+        if frm not in (VALID_FROM, BUSINESS_FROM):
             return error(21606, f"The From phone number {frm} is not a valid, SMS-capable Twilio phone number.")
         if (frm, to) in self.opted_out:
             return error(21610, "Attempt to send to unsubscribed recipient")
