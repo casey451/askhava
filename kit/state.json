@@ -136918,7 +136918,7 @@
     "T912",
     "T899"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 3,
    "slug": "web-age-bar",
    "type": "harness",
@@ -136953,8 +136953,8 @@
      "note": "T901 review: tests green locally; checking code-check replay under-13 path and docs/pii scripts."
     }
    ],
-   "reason": "review_missing on 580c473a1238 (D-3728): not proven reviewed or worker-made\n(b) b6f6edf2c142 T901 review: architecture note matches the kept language code and INT-004/opt-out order (D-6716): no --worker-agent transcript holds Git's `[claude/task/T901-web-age-bar <abbrev>]` line for it",
-   "last_failure": "Reviewer 2 (head bb32c016bd34df15c92b303a7d1df1b13df3b843) FINDINGS: privacy, INT-038/PRIV-007. After a 13-17 stop on a verified web session (contact kept), a later under-13 statement (\"I'm 15\" then \"actually I'm 12\") gets only the age line: app/intake/src/web_chat.rs chat_turn `if s.age_stopped { return stopped_answer(...) }` and the same check under the lock in verified_turn. Probe: marker=(true,false) attached=1 requests=1, so contact still attached and request data not purged. Fix inside T901 files: when an age-stopped session still has a contact and age_stop(words) is under 13, run bar_for_stop(Under13) to detach, then sender-wide purge_sender under the existing lock order, then show the age line; add a web_age_bar test for 15 then 12 (one detached marker, no attached sessions, request data purged, consent record kept). Reviewer 1 migration-header finding was fixed in bb32c016bd.",
+   "reason": null,
+   "last_failure": "Reviewer 2 (head bb32c016bd34df15c92b303a7d1df1b13df3b843) FINDINGS: privacy, INT-038/PRIV-007. After a 13-17 stop on a verified web session (contact kept), a later under-13 statement (\"I'm 15\" then \"actually I'm 12\") gets only the age line: app/intake/src/web_chat.rs chat_turn `if s.age_stopped { return stopped_answer(...) }` and the same check under the lock in verified_turn. Probe: marker=(true,false) attached=1 requests=1, so contact still attached and request data not purged. Fix inside T901 files: when an age-stopped session still has a contact and age_stop(words) is under 13, run bar_for_stop(Under13) to detach, then sender-wide purge_sender under the existing lock order, then show the age line; add a web_age_bar test for 15 then 12 (one detached marker, no attached sessions, request data purged, consent record kept). Reviewer 1 migration-header finding was fixed in bb32c016bd.\nre-queued after plan fix D-6773: D-6773 merged (#1887): attempt 4 continues from claude/wip/T901-a3; worker re-makes the reviewer's b6f6edf change",
    "history": [
     {
      "attempt": 1,
@@ -137042,6 +137042,19 @@
      "plan_head": "739961b06832f2a3f425d9c24a073efefb818280",
      "plan_then": "8c0366b72119450334af8ddc170075f94507f5d3093213e9d648fcdef34d3161",
      "plan_now": "239fd4fedbe01784500e6a5308c7aee3a2e6fdf84a05c30446b850b8bc1a6cb2"
+    },
+    {
+     "at": "2026-12-06T22:32:51Z",
+     "reason": "D-6773 merged (#1887): attempt 4 continues from claude/wip/T901-a3; worker re-makes the reviewer's b6f6edf change",
+     "by": "manual-733b1921357a",
+     "was": "review_missing on 580c473a1238 (D-3728): not proven reviewed or worker-made\n(b) b6f6edf2c142 T901 review: architecture note matches the kept language code and INT-004/opt-out order (D-6716): no --worker-agent transcript holds Git's `[claude/task/T901-web-age-bar <abbrev>]` line for it",
+     "attempts": 3,
+     "plan_fix": "D-6773",
+     "plan_since": "2026-12-06T21:21:24Z",
+     "plan_base": "a16e11775962f03c2f4732087bef40e4e7937a87",
+     "plan_head": "ca78aeb81142cba4ad7adffbbeb1e315e6a8f349",
+     "plan_then": "239fd4fedbe01784500e6a5308c7aee3a2e6fdf84a05c30446b850b8bc1a6cb2",
+     "plan_now": "9987c33b92093a36fadb3f2eb4af7c168671301fbee65f6c7dd08109fcbc0c0f"
     }
    ],
    "lane": "3",
@@ -159959,7 +159972,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T22:24:17Z",
+ "updated_at": "2026-12-06T22:32:51Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -160057,8 +160070,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "07d8a568491c09ff4a97827ded28ceefc0f316a2",
- "starter": "actions",
+ "runner_sha": "ca78aeb81142cba4ad7adffbbeb1e315e6a8f349",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "7d560e3b92d9c9bcb45e19b43f64a697a517c612",

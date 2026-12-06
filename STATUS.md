@@ -1,21 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-06T22:24:17Z by runner 07d8a568491c (actions).
+Updated 2026-12-06T22:32:51Z by runner ca78aeb81142 (manual).
 
-**Building: T119 in progress since 22:14Z; 806 of 938 done; week 25% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T119 in progress since 22:14Z; 806 of 945 done; week 25% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 806 of 938 build tasks (owner gates not counted)
+- **Tasks done:** 806 of 945 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T119 claimed 22:14Z, lease until 01:17Z; lane 2: T863 claimed 21:51Z, lease until 01:08Z
 - **Week:** 25% used, 144.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:24Z, 0 min before this update
+- **Last run:** 22:24Z, 7 min before this update
 - **Keeper:** last ran 22:24Z, next wake 01:11Z
 
 ## Needs attention
-- BLOCKED T901: review_missing on 580c473a1238 (D-3728): not proven reviewed or worker-made
-(b) b6f6edf2c142 T901 review: architecture note matches the kept language code and INT-004/opt-out order (D-6716): no --worker-agent transcript holds Git's `[claude/task/T901-web-age-bar <abbrev>]` line for it
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 14 problem(s) on tasks still to run (+409 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
+- Strict plan check red: 11 problem(s) on tasks still to run (+409 on DONE tasks); first: T508: measures 53% of the window, over its 45% limit; trim its reads or split it
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -55,14 +53,14 @@ Updated 2026-12-06T22:24:17Z by runner 07d8a568491c (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 455 of 736 (61.8%) · partial 273 · unstarted 8
-**Tasks merged (throughput only):** 806 of 938
+**Requirements verified:** 452 of 736 (61.4%) · partial 276 · unstarted 8
+**Tasks merged (throughput only):** 806 of 945
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
 | accessibility | 29 | 6 | 0 | 35 |
 | ai | 11 | 15 | 3 | 29 |
-| businesses | 38 | 19 | 1 | 58 |
+| businesses | 36 | 21 | 1 | 58 |
 | calls | 18 | 7 | 0 | 25 |
 | consent | 23 | 12 | 0 | 35 |
 | fees | 21 | 31 | 0 | 52 |
@@ -74,7 +72,7 @@ Updated 2026-12-06T22:24:17Z by runner 07d8a568491c (actions).
 | ops-recovery | 30 | 23 | 1 | 54 |
 | privacy | 9 | 22 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 29 | 27 | 0 | 56 |
+| quotes-pick | 28 | 28 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
 | security | 24 | 28 | 3 | 55 |
 | terms | 34 | 1 | 0 | 35 |
