@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-06T16:08:36Z by runner af089b894b38 (actions).
+Updated 2026-12-06T16:12:10Z by runner 690eec869f2a (manual).
 
 **Idle since 16:06Z; 803 of 937 done; week 20% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-06T16:08:36Z by runner af089b894b38 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 16:06Z (no task in progress)
 - **Week:** 20% used, 154.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:08Z, 0 min before this update
+- **Last run:** 16:09Z, 2 min before this update
 - **Keeper:** last ran 16:08Z, next wake 16:28Z
 
 ## Needs attention
@@ -17,7 +17,7 @@ Updated 2026-12-06T16:08:36Z by runner af089b894b38 (actions).
 Evidence: DONE_TEMPLATE (text_pick_done, app/picks/src/service.rs:64) text at en.json:337 has no business placeholder, but PICK-045 needs "<Business> has your pick"; the prompt says T568 owns no customer copy. text_pick_done is in TEXT_ONLY_UPDATES (app/messaging/src/update_emails.rs:56), so no email fallback exists for an opted-out homeowner, which the prompt requires; no pick-done email template exists. Reviewer confirmed (GAP-VERDICT:; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T568 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T568 (since 2026-12-06T16:06:25Z, no attempt used; a plan change fixes it): outside ownership: app/messaging/templates/en.json, app/messaging/templates/es.json, app/messaging/src/update_emails.rs, app/intake/src/job_texts.rs
-- Strict plan check red: 16 problem(s) on tasks still to run (+409 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
+- Strict plan check red: 16 problem(s) on tasks still to run (+408 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
