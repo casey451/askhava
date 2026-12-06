@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-06T15:32:24Z by runner 9793d31fae1e (actions).
+Updated 2026-12-06T15:36:55Z by runner af089b894b38 (manual).
 
 **Building: T539 in progress since 14:21Z; 803 of 937 done; week 20% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-06T15:32:24Z by runner 9793d31fae1e (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T539 claimed 14:21Z, lease until 18:05Z
 - **Week:** 20% used, 153.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:32Z, 0 min before this update
+- **Last run:** 15:33Z, 3 min before this update
 - **Keeper:** last ran 15:32Z, next wake 15:52Z
 
 ## Needs attention
@@ -52,8 +52,8 @@ Updated 2026-12-06T15:32:24Z by runner 9793d31fae1e (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 450 of 736 (61.1%) · partial 278 · unstarted 8
-**Tasks merged (throughput only):** 803 of 935
+**Requirements verified:** 449 of 736 (61.0%) · partial 279 · unstarted 8
+**Tasks merged (throughput only):** 803 of 937
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -71,7 +71,7 @@ Updated 2026-12-06T15:32:24Z by runner 9793d31fae1e (actions).
 | ops-recovery | 30 | 23 | 1 | 54 |
 | privacy | 9 | 22 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 30 | 26 | 0 | 56 |
+| quotes-pick | 29 | 27 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
 | security | 24 | 28 | 3 | 55 |
 | terms | 34 | 1 | 0 | 35 |
