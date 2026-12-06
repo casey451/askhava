@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-06T08:05:18Z by runner befd556d0aa9 (actions).
+Updated 2026-12-06T08:06:11Z by runner befd556d0aa9 (actions).
 
 **Building: T801 in progress since 07:33Z; 800 of 935 done; week 18% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 800 of 935 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T801 claimed 07:33Z, lease until 11:05Z; lane 2: T566 claimed 07:44Z, lease until 10:48Z
+- **Lane:** lane 1: T801 claimed 07:33Z, lease until 11:06Z; lane 2: T566 claimed 07:44Z, lease until 10:48Z
 - **Week:** 18% used, 156.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 07:49Z, 16 min before this update
+- **Last run:** 08:05Z, 0 min before this update
 - **Keeper:** last ran 06:44Z, next wake 12:24Z
 
 ## Needs attention
@@ -87,7 +87,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T801 (lease until 2026-12-06T11:05:18Z)
+- T801 (lease until 2026-12-06T11:06:11Z)
 - lane 2: T566 (lease until 2026-12-06T10:48:28Z)
 
 ## Last usage reading
