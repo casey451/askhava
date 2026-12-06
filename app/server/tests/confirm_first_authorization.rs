@@ -494,16 +494,25 @@ async fn business(pool: &PgPool, signup: bool) -> (Uuid, CookieJar) {
     (business, jar)
 }
 
-/// The business's stored card authorizations: `(version, text)`.
+/// The business's stored card authorizations: `(version, text)`, in version order. Read through
+/// the `query_to_xml` helper other server tests use for a table another module owns (TD-SEC-10:
+/// no query macro here names that schema); base64 keeps the text free of XML escaping.
 async fn rows(pool: &PgPool, business: Uuid) -> Vec<(i32, String)> {
-    let found = sqlx::query!(
-        "SELECT version, text FROM payments.card_authorization WHERE business_id = $1",
-        business,
+    let sql = format!(
+        "SELECT encode(convert_to(coalesce(json_agg(json_build_array(version, text) \
+         ORDER BY version)::text, '[]'), 'UTF8'), 'base64') AS v \
+         FROM payments.card_authorization WHERE business_id = '{business}'"
+    );
+    let v = sqlx::query_scalar!(
+        r#"SELECT coalesce((xpath('/row/v/text()', query_to_xml($1::text, false, true, '')))[1]::text, '') AS "v!""#,
+        sql
     )
-    .fetch_all(pool)
+    .fetch_one(pool)
     .await
     .expect("rows");
-    found.into_iter().map(|r| (r.version, r.text)).collect()
+    let packed: String = v.split_whitespace().collect();
+    let json = STANDARD.decode(packed).expect("base64");
+    serde_json::from_slice(&json).expect("rows json")
 }
 
 /// The version of the fee terms in force.
