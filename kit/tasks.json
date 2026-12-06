@@ -62164,14 +62164,15 @@
     "D-6575",
     "D-6602",
     "D-6651",
-    "D-6693"
+    "D-6693",
+    "D-6714"
    ],
    "budget": {
     "files": 4,
     "lines": 300,
     "context_pct": 38
    },
-   "acceptance": "`web_chat_photos` passes with only that test changed; `tests/security/tests/auth_matrix.rs`, `route_wiring` and the site and server suites pass; Ally passes. D-6693 (GROK-PF2): once its row is `yes`, `door_matrix.rs` probes `/request/photos` with non-multipart wrong-token forms (`:1441`) and expects 403 with the event route `/request/photos` (`:648`), while the guard answers 400 on a failed multipart parse and `refuse` records `/request`. T539 also owns `app/server/tests/door_matrix.rs` solely to send that route's CSRF probes as multipart with a wrong `csrf` field; `refuse` in the owned `chat_codes.rs` takes the posted route. Every other matrix row stays.",
+   "acceptance": "`web_chat_photos` passes with only that test changed; `tests/security/tests/auth_matrix.rs`, `route_wiring` and the site and server suites pass; Ally passes. D-6693 (GROK-PF2): once its row is `yes`, `door_matrix.rs` probes `/request/photos` with non-multipart wrong-token forms (`:1441`) and expects 403 with the event route `/request/photos` (`:648`), while the guard answers 400 on a failed multipart parse and `refuse` records `/request`. T539 also owns `app/server/tests/door_matrix.rs` solely to send that route's CSRF probes as multipart with a wrong `csrf` field; `refuse` in the owned `chat_codes.rs` takes the posted route. Every other matrix row stays. D-6714: a verified draft is at `docs/handoff/drafts/IMPL-AY3/T539.patch.txt` (against main 7632d36 merged into T801's head 6db6f69; results in `run-results.md` there: `web_chat_photos` 68/68, `door_matrix` 15/15, `route_wiring`, `auth_matrix`, site and server suites and clippy green). It mounts the route in the owned `chat_routes` and `guard` (no `lib.rs` change) and makes `chat_keys` build the chat's photo store from `VAULT_KEY` and `ASKHAVA_STORAGE_BASE_URL` (without it the mounted upload fails closed in every deployment). Apply it on T801's merged code, resolve any drift, add a test that `chat_keys` yields a store exactly when both keys are set, update `app/site/NOTES.md`'s unmounted-route line, and run the suites the draft's results name plus e2e and Ally.",
    "branch": "claude/task/T539-mount-request-photos",
    "prompt": "kit/prompts/T539.md"
   },
