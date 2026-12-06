@@ -21798,6 +21798,11 @@
      "at": "2026-12-06T12:48:46Z",
      "attempt": 6,
      "note": "worker returned PLAN GAP; done: steps 1-6 pass; next: reviewer checks gap; tests: j1 spec stops at step 7; turns: n/a"
+    },
+    {
+     "at": "2026-12-06T12:51:49Z",
+     "attempt": 6,
+     "note": "T222 gap review: may_confirm gate confirmed, checking committed work"
     }
    ],
    "wip_claim": {
@@ -158755,7 +158760,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T12:50:14Z",
+ "updated_at": "2026-12-06T12:51:49Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
