@@ -153,6 +153,7 @@ pub use crate::scorecard_inputs::{
     CardApprovals, IntakeCompletion, SourceCount, StopCount, cards_approved, intake_completion,
     requests_by_source,
 };
+pub use crate::service::may_text_request;
 /// The first-reply step without the consent record, for this crate's own tests only.
 #[cfg(test)]
 pub(crate) use crate::service::on_text;
@@ -170,7 +171,6 @@ pub use crate::service::{
     ask_how_soon_for_page, offer_emergency_choice_for_page, page_warned, run_safety_call_back,
     screen_for_page,
 };
-pub use crate::service::{may_text_request, receive_chat};
 pub use crate::summary_step::{
     APPROVED_ACTION, AUTO_SEND_AFTER, AUTO_SENT_ACTION, CARD_EDIT_TEMPLATE, CARD_LINK_TEMPLATE,
     CARD_SHOWN_TEMPLATE, CARD_SLOT, CARD_TIMER_KIND, CARDS_APPROVED_KIND, CardReply, CardStep,
