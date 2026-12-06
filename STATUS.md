@@ -1,26 +1,30 @@
 # Ask Hava build status
 
-Updated 2026-12-06T00:38:24Z by runner 3c15e522e1f7 (actions).
+Updated 2026-12-06T00:39:05Z by runner 3c15e522e1f7 (actions).
 
 **Building: T545 in progress since 23:28Z; 796 of 933 done; week 16% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 796 of 933 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T545 claimed 23:28Z, lease until 03:37Z; lane 2: T876 claimed 00:32Z, lease until 03:34Z; lane 3: T994 claimed 23:39Z, lease until 03:36Z
+- **Lane:** lane 1: T545 claimed 23:28Z, lease until 03:37Z; lane 2: T876 claimed 00:32Z, lease until 03:34Z
 - **Week:** 16% used, 159.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:38Z, 0 min before this update
+- **Last run:** 00:38Z, 1 min before this update
 - **Keeper:** last ran 00:22Z, next wake 00:42Z
 
 ## Needs attention
+- BLOCKED T994: plan gap reported: PLAN GAP: outside ownership: app/intake/src/tests/intake_timeouts.rs
+Test tests::intake_timeouts::td_int_08_no_template_is_a_hold_text (intake_timeouts.rs:83) panics with renders: MissingValue { id: "pick_notice_email", name: "job_type" }: its fixed VALUES list (intake_timeouts.rs:64-75) lacks job_type, town and fee, which T994's new pick_notice_email and pick_notice_email_free templates need. The file is owned by T048, T420 and T386, not T994. A reviewer confirmed it (GAP-CONFIRMED). Smallest plan change: let T994 add ("job_type","Plumbing"), ("town","Lake Havasu City"), ("fee","75") to VALUE; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T994 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
+- PLAN GAP T994 (since 2026-12-06T00:37:45Z, no attempt used; a plan change fixes it): outside ownership: app/intake/src/tests/intake_timeouts.rs
 - Strict plan check red: 20 problem(s) on tasks still to run (+404 on DONE tasks); first: T222: stored context_pct 9% but it measures 13%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T994 | messaging and server: every pick-notice email carries the re | BLOCKED | 2 | 58 min | 00:37Z | PLAN GAP: outside ownership: app/intake/src/tests/intake_timeouts.rs / Test tests::intake_timeouts::td_int_08_no_templat |
 | T876 | intake and messaging: a web-only homeowner with an email get | check_failed | 1 | 59 min | 23:30Z | Ci: failure; E2e: failure / E2e failed at step: The journeys (npx playwright test tests/e2e) / {"timestamp":"2026-12-05T |
 | T545 | intake (harness): the chat-run web request runs on web dispa | BLOCKED | 1 | 47 min | 22:08Z | Worker hit budget stop with 3 local commits (8f81d3dc5c, 96d1d8b79d, 69888c4ec4). Open PLAN GAPs: (1) tests/integration/ |
-| T994 | messaging and server: every pick-notice email carries the re | BLOCKED | 1 | 21 min | 21:44Z | PLAN GAP: outside ownership: app/messaging/src/tests/template_registry.rs / The fixed VALUES list at template_registry.r |
+| T994 | messaging and server: every pick-notice email carries the re | BLOCKED | 1 | 21 min | 21:44Z |  |
 | T760 | intake: an ALSO job opened before the ZIP gets its coverage  | done | 1 | 66 min | 21:41Z |  |
 | T878 | intake: the web chat asks once how to send quote updates (Em | done | 2 | 59 min | 20:30Z | Budget stop after the fix round. Head 95ec4ded65 adds tests for the branches review 1 found untested (Text/Both while li |
 | T736 | intake: a later text in an open request joins her job or ope | done | 1 | 116 min | 19:55Z |  |
@@ -84,7 +88,6 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T545 (lease until 2026-12-06T03:37:25Z)
 - lane 2: T876 (lease until 2026-12-06T03:34:36Z)
-- lane 3: T994 (lease until 2026-12-06T03:36:02Z)
 
 ## Last usage reading
-- {"task": "T876", "at": "2026-12-05T23:30:41Z", "output_tokens": 21063, "cache_read_input_tokens": 2621088, "cache_creation_input_tokens": 117418, "input_tokens": 107}
+- {"task": "T994", "at": "2026-12-06T00:37:45Z", "input_tokens": 211, "output_tokens": 56344, "cache_read_input_tokens": 6982568, "cache_creation_input_tokens": 241234}
