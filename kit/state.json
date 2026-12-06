@@ -136803,11 +136803,6 @@
    },
    "progress": [
     {
-     "at": "2026-12-06T14:38:26Z",
-     "attempt": 1,
-     "note": "verify; done: 5 owned suites + 9 neighbours green, .sqlx regenerated; next: clippy, intake tests, docs, commit; tests: 100/100 owned pass; turns: 60"
-    },
-    {
      "at": "2026-12-06T14:47:22Z",
      "attempt": 1,
      "note": "handin; done: committed f955d1658f, all owned suites green; next: prehandin and --ally; tests: 100 owned + 9 neighbour suites pass; turns: 80"
@@ -136831,6 +136826,11 @@
      "at": "2026-12-06T15:18:35Z",
      "attempt": 1,
      "note": "fix round; done: 3 fixes + 3 tests in web_age_bar; next: docs, checks; tests: web_age_bar new 3 fail on old code; turns: 30"
+    },
+    {
+     "at": "2026-12-06T15:19:32Z",
+     "attempt": 1,
+     "note": "stopped on budget; done: 3 review fixes committed bdce4715a6 with 3 tests, D-6716; next: fmt/clippy/neighbour tests/prehandin not run; tests: web_age_bar 52/52 pass; turns: 33"
     }
    ]
   },
@@ -159074,7 +159074,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T15:18:35Z",
+ "updated_at": "2026-12-06T15:19:32Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -159172,7 +159172,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "dd127889a12928a2554cf83b71d87e8f0942789b",
+ "runner_sha": "bdce4715a6c57ae0447dc408a799284fafd2c725",
  "starter": "actions",
  "smoke_runs": [
   {
