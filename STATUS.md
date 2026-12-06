@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-06T22:54:35Z by runner a16e11775962 (actions).
+Updated 2026-12-06T23:13:43Z by runner ca78aeb81142 (manual).
 
 **Idle since 22:50Z; 806 of 945 done; week 25% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,14 +8,14 @@ Updated 2026-12-06T22:54:35Z by runner a16e11775962 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 22:50Z (no task in progress)
 - **Week:** 25% used, 144.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:54Z, 0 min before this update
+- **Last run:** 22:55Z, 18 min before this update
 - **Keeper:** last ran 22:54Z, next wake 23:14Z
 
 ## Needs attention
 - BLOCKED T119: plan gap reported: PLAN GAP: app/server/src/inbound_text.rs:675 (paused_emergency is called only from the inbound-text path at :622, :998, :1004; the web-chat path in app/intake/src/web_dispatch.rs never calls it or show_banner, and T119 owns neither file) contradicts docs/spec/messaging.md:28 (TXT-024: critical alert and site banner in the web chat while texting is off or suspended). Evidence: j4_outage.spec.ts --no-deps fails at j4.ts safety() critical-alert count (Expected >0, Received 0) and the WEB-007 banner check; step 4 sparks check hits the same gap. Reviewer (agent ae8be5906593a15e9) CONFIRMED. Smalles; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T119 --plan-fix D-### --reason "..."` (D-2859)
 - BLOCKED T863: over budget: Budget stop after fix round. Head 68400b6afc fixes reviewer finding (route_off_text reads address before per-IP check; CAPPED keeps form in email mode; 2 new tests, pick_code_by_email 16/16, fmt and clippy clean). Not run: cargo test -p askhava-portals, -p askhava-picks, other integration files using askhava_portals, scripts/prehandin.sh (plain and --ally). New head not re-reviewed. Earlier note: first worker's prehandin green but coverage step timed out and Ally skipped. Possible runner smoke DB holds attempt 1's migration 0222 (checksum mismatch 'migration 222 previously applied but modified; split the task or fix the plan, then run `python3 -m runner --requeue T863 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 14 problem(s) on tasks still to run (+408 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
+- Strict plan check red: 11 problem(s) on tasks still to run (+409 on DONE tasks); first: T508: measures 53% of the window, over its 45% limit; trim its reads or split it
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -57,14 +57,14 @@ Updated 2026-12-06T22:54:35Z by runner a16e11775962 (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 455 of 736 (61.8%) · partial 273 · unstarted 8
-**Tasks merged (throughput only):** 806 of 938
+**Requirements verified:** 452 of 736 (61.4%) · partial 276 · unstarted 8
+**Tasks merged (throughput only):** 806 of 945
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
 | accessibility | 29 | 6 | 0 | 35 |
 | ai | 11 | 15 | 3 | 29 |
-| businesses | 38 | 19 | 1 | 58 |
+| businesses | 36 | 21 | 1 | 58 |
 | calls | 18 | 7 | 0 | 25 |
 | consent | 23 | 12 | 0 | 35 |
 | fees | 21 | 31 | 0 | 52 |
@@ -76,7 +76,7 @@ Updated 2026-12-06T22:54:35Z by runner a16e11775962 (actions).
 | ops-recovery | 30 | 23 | 1 | 54 |
 | privacy | 9 | 22 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 29 | 27 | 0 | 56 |
+| quotes-pick | 28 | 28 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
 | security | 24 | 28 | 3 | 55 |
 | terms | 34 | 1 | 0 | 35 |
