@@ -487,6 +487,18 @@
     "segments": 3,
     "text": "{brand_short}: EMERGENCIA: un propietario eligió su cotización para el trabajo {job}. Acepte antes de {time}. ¿No puede aceptarlo? {cant_take}"
   },
+  "pick_notice_email": {
+    "audience": "business",
+    "draft": true,
+    "segments": 5,
+    "text": "{brand_short}: Un propietario eligió su cotización para el trabajo {job} ({job_type}, {town}). Para aceptar la presentación, toque Confirmar y pague ${fee} antes de {time}. Luego le damos su nombre y la dirección del trabajo, como lo pidió. ¿No puede aceptarlo? {cant_take}"
+  },
+  "pick_notice_email_free": {
+    "audience": "business",
+    "draft": true,
+    "segments": 5,
+    "text": "{brand_short}: Un propietario eligió su cotización para el trabajo {job} ({job_type}, {town}). Para aceptar la presentación, toque Confirmar antes de {time}. Luego le damos su nombre y la dirección del trabajo, como lo pidió. ¿No puede aceptarlo? {cant_take}"
+  },
   "pick_fee_reply": {
     "audience": "business",
     "draft": true,

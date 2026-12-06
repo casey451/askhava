@@ -9,22 +9,28 @@
 //! card-fix emails carry a per-person signed sign-in link and no homeowner detail, that no
 //! business text template can carry one, that a card email holds no image and one job-page link,
 //! that the sent count leaves out a business whose card notice hard-bounced, and that both pick
-//! notices carry the "Can't take it" line (TD-PICK-43, PICK-050). Fake data only.
+//! notices carry the "Can't take it" line (TD-PICK-43, PICK-050). T994 (PICK-037, BIZ-043,
+//! D-6494, D-6517): every pick email carries the recipient's own Confirm link and opens with
+//! PICK-037's fee sentence; [`Minting`] mirrors the server composition's hook (the mailbox bound to
+//! its member through `notice_mailboxes`, the link minted by `portals`), and the real hook
+//! (`server::pick_email`) names the fee Confirm would charge: each stored tier, none for a fee-free
+//! job type, a free first win or a repeat customer, writing nothing (D-6682). Fake data only.
 
 use askhava_businesses::api::{
     Acting, ChannelError, Checks, ConsentChannel, Event, NoticeChannel, NoticePurpose, Roles,
-    add_member, add_owner, apply, create, may_text, notice_recipients, record_consent,
-    request_welcome, set_notice_channel, welcome_sent,
+    add_member, add_owner, apply, create, may_text, notice_addresses, notice_mailboxes,
+    notice_recipients, record_consent, request_welcome, set_notice_channel, welcome_sent,
 };
 use askhava_core::api::{IdSecret, brand};
 use askhava_messaging::api::{
-    LINK_LIFE, Line, Lines, MailboxKind, NoticeOutcome, NoticeSender, NumberState, SendChecks,
-    SendingNumber, business_notice, held_until, sign_in_link,
+    LINK_LIFE, Language, Line, Lines, MailboxKind, NoticeOutcome, NoticeSender, NumberState,
+    PickEmail, PickEmailAsk, SendChecks, SendingNumber, business_notice, held_until, render,
+    sign_in_link,
 };
 use askhava_ops::api::Actor;
 use askhava_quotes::api::{CardNotice, queue_card_notice, sent_count};
 use jiff::Timestamp;
-use secrecy::SecretString;
+use secrecy::{ExposeSecret, SecretString};
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -101,6 +107,25 @@ impl SendChecks for Gate {
 
     async fn accept_by(&self, _: &mut PgConnection, pick: Uuid, _: Timestamp) -> Option<Timestamp> {
         (pick == Uuid::from_u128(WAITING_PICK)).then(|| at(ACCEPT_BY))
+    }
+
+    /// A stand-in for the composition's pick-email hook (D-6517): a fake link and fake facts.
+    async fn pick_email(&self, _: &mut PgConnection, ask: PickEmailAsk) -> Option<PickEmail> {
+        Some(fake_pick_email(&ask, 7500))
+    }
+}
+
+/// The fixture's fake pick email: a fake Confirm link for the mailbox and fake card facts.
+fn fake_pick_email(ask: &PickEmailAsk, fee_cents: u64) -> PickEmail {
+    let link = format!(
+        "https://example.test/b/a/confirm/{}/fake-{}",
+        ask.pick, ask.mailbox
+    );
+    PickEmail {
+        link: SecretString::from(link),
+        job_type: "Plumbing".to_owned(),
+        town: "Lake Havasu City".to_owned(),
+        fee_cents,
     }
 }
 
@@ -556,12 +581,22 @@ async fn td_biz_14_times_are_set_at_send_and_a_link_is_never_unsigned(pool: PgPo
     send(&mut db, (&fix, 14), false, at(NOON))
         .await
         .expect("fix");
-    let plains: Vec<String> = emailed(&mut db, b).await.into_iter().map(|e| e.3).collect();
+    let mails = emailed(&mut db, b).await;
+    let plains: Vec<String> = mails.iter().map(|e| e.3.clone()).collect();
     let line = branded(
         "{brand_short}: A homeowner picked your quote for job 1042. Accept by 4 p.m. Arizona time.",
         false,
     );
-    assert!(plains.iter().any(|p| p.starts_with(&line)), "{plains:?}");
+    let opening = branded(
+        "{brand_short}: A homeowner picked your quote for job 1042 (Plumbing, Lake Havasu City). \
+         To accept the introduction, tap Confirm and pay $75 by 4 p.m. Arizona time.",
+        false,
+    );
+    let pick_mail = mails
+        .iter()
+        .find(|m| m.1 == line)
+        .expect("PICK-037 subject");
+    assert!(pick_mail.3.starts_with(&opening), "{}", pick_mail.3);
     let untimed = plains
         .iter()
         .find(|p| p.contains("didn't go through"))
@@ -605,5 +640,701 @@ async fn td_pick_43_pick_notices_carry_the_cant_take_line(pool: PgPool) {
             .find(|p| p.contains("take it:"))
             .expect("the line's paragraph");
         assert!(held.contains(address) && !held.contains("<a"), "{held}");
+    }
+}
+
+/// The backup mailbox of the "Confirm and billing" member in the T994 cases.
+const BACKUP: u128 = 0x3f0;
+
+/// The pick emails' checks for T994, as the server composition's hook does them: the mailbox
+/// bound to its member only through `notice_mailboxes`, the Confirm link minted by `portals` for
+/// that pick, business and member to the "Accept by" end, fake card facts and `fee_cents`; every
+/// pick waits until [`ACCEPT_BY`]; `texting` stands in for `may_text`.
+struct Minting {
+    fee_cents: u64,
+    texting: bool,
+}
+
+impl SendChecks for Minting {
+    async fn may_text(&self, _: &mut PgConnection, _: Uuid, _: Uuid) -> bool {
+        self.texting
+    }
+
+    async fn accept_by(&self, _: &mut PgConnection, _: Uuid, _: Timestamp) -> Option<Timestamp> {
+        Some(at(ACCEPT_BY))
+    }
+
+    async fn pick_email(&self, db: &mut PgConnection, ask: PickEmailAsk) -> Option<PickEmail> {
+        use askhava_portals::api::{ActionKind, ActionTarget, mint_action_link};
+        let people = notice_mailboxes(db, ask.business, NoticePurpose::PicksAndRelease).await;
+        let member = people
+            .ok()?
+            .into_iter()
+            .find(|p| p.mailbox == ask.mailbox)?
+            .member;
+        let target = ActionTarget {
+            kind: ActionKind::Confirm,
+            object: ask.pick,
+            member,
+            business: ask.business,
+        };
+        let link = mint_action_link(db, target, None, (ask.now, ask.ends)).await;
+        let fake = fake_pick_email(&ask, self.fee_cents);
+        Some(PickEmail {
+            link: link.ok()?,
+            ..fake
+        })
+    }
+}
+
+/// Gives member `member` of `b` the verified backup mailbox `mailbox` (BIZ-043).
+async fn backup(db: &mut PgConnection, (b, member): (Uuid, Uuid), mailbox: u128) {
+    sqlx::query(
+        "INSERT INTO businesses.backup_address (business_id, member_id, mailbox_id, \
+         requested_by, sent_at, verified_at) VALUES ($1, $2, $3, $2, now(), now())",
+    )
+    .bind(b)
+    .bind(member)
+    .bind(Uuid::from_u128(mailbox))
+    .execute(db)
+    .await
+    .expect("backup");
+}
+
+/// Runs the notice `template` for `pick` to `to` through [`Minting`] at noon.
+async fn send_pick(
+    db: &mut PgConnection,
+    (checks, b, pick): (&Minting, Uuid, u128),
+    (template, to): (&str, &[Uuid]),
+    texts: Value,
+) -> NoticeOutcome {
+    let payload = json!({"template": template, "business": b, "pick": Uuid::from_u128(pick),
+        "to": to, "texts": texts,
+        "values": {"job": 1042, "window": 240, "cant_take": "example.com/b/picks/x/cant-take"}});
+    let parts = (&sender(), checks, &lines(checks.texting));
+    let id = i64::try_from(pick).expect("id");
+    business_notice(db, parts, (id, &payload), at(NOON))
+        .await
+        .expect("sent")
+}
+
+/// The token of the one Confirm link for `pick` in `plain`.
+fn token(plain: &str, pick: u128) -> String {
+    let path = format!("/b/a/confirm/{}/", Uuid::from_u128(pick));
+    let mut found = plain
+        .lines()
+        .filter_map(|l| l.split_once(&path).map(|x| x.1));
+    let one = found.next().expect("a Confirm link").to_owned();
+    assert!(found.next().is_none(), "one Confirm link: {plain}");
+    one
+}
+
+/// The events and span fields every log line holds, as text.
+struct Capture(std::sync::Arc<std::sync::Mutex<Vec<String>>>);
+struct Fields(String);
+
+impl tracing::field::Visit for Fields {
+    fn record_debug(&mut self, f: &tracing::field::Field, v: &dyn std::fmt::Debug) {
+        self.0.push_str(&format!("{}={v:?} ", f.name()));
+    }
+}
+
+impl Capture {
+    fn keep(&self, line: Fields) {
+        self.0.lock().expect("lock").push(line.0);
+    }
+}
+
+impl tracing::Subscriber for Capture {
+    fn enabled(&self, _: &tracing::Metadata<'_>) -> bool {
+        true
+    }
+    fn new_span(&self, s: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        let mut line = Fields(s.metadata().name().to_owned());
+        s.record(&mut line);
+        self.keep(line);
+        tracing::span::Id::from_u64(1)
+    }
+    fn record(&self, _: &tracing::span::Id, r: &tracing::span::Record<'_>) {
+        let mut line = Fields(String::new());
+        r.record(&mut line);
+        self.keep(line);
+    }
+    fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+    fn event(&self, e: &tracing::Event<'_>) {
+        let mut line = Fields(String::new());
+        e.record(&mut line);
+        self.keep(line);
+    }
+    fn enter(&self, _: &tracing::span::Id) {}
+    fn exit(&self, _: &tracing::span::Id) {}
+}
+
+/// T994 (PICK-037, PICK-021, BIZ-043, SEC-025, D-6494): the owner and the "Confirm and billing"
+/// member each get their own Confirm link, one per email; the member's backup gets the member's;
+/// a link works only for its own person and pick and only before the "Accept by" end; the
+/// "Can't take it" line stays; no log line holds a link or its token.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn t994_each_person_gets_their_own_confirm_link_and_a_backup_its_members(pool: PgPool) {
+    use askhava_portals::api::{ActionKind, open_action_link, use_action_link};
+    let mut db = pool.acquire().await.expect("connection");
+    let (b, [owner, _, bill]) = business(&mut db, 0x300).await;
+    backup(&mut db, (b, bill), BACKUP).await;
+    let to = notice_addresses(&mut db, b, NoticePurpose::PicksAndRelease)
+        .await
+        .expect("to");
+    assert_eq!(to, [0x300, 0x302, BACKUP].map(Uuid::from_u128));
+    let checks = Minting {
+        fee_cents: 7500,
+        texting: false,
+    };
+    let logs = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let guard = tracing::subscriber::set_default(Capture(std::sync::Arc::clone(&logs)));
+    let sent = send_pick(
+        &mut db,
+        (&checks, b, 0x601),
+        ("pick_notice", &to),
+        json!([]),
+    )
+    .await;
+    drop(guard);
+    assert_eq!(
+        sent,
+        NoticeOutcome::Sent {
+            emails: 3,
+            texts: 0
+        }
+    );
+    let rows = emailed(&mut db, b).await;
+    let tokens: Vec<String> = rows.iter().map(|r| token(&r.3, 0x601)).collect();
+    assert_ne!(tokens[0], tokens[1], "owner and member get different links");
+    let logged = logs.lock().expect("lock").join("\n");
+    for ((mailbox, _, html, plain), token) in rows.iter().zip(&tokens) {
+        assert!(!logged.contains(token.as_str()), "a token in the logs");
+        let confirm = branded("href=\"https://{domain}/b/a/confirm/", false);
+        assert_eq!(html.matches(&confirm).count(), 1, "{html}");
+        assert!(plain.contains("Can't take it: example.com/b/picks/x/cant-take"));
+        let pick = Uuid::from_u128(0x601);
+        let other = open_action_link(
+            &mut db,
+            (ActionKind::Confirm, Uuid::from_u128(0x602)),
+            token,
+            at(NOON),
+        );
+        assert!(other.await.is_err(), "another pick");
+        let late = open_action_link(&mut db, (ActionKind::Confirm, pick), token, at(ACCEPT_BY));
+        assert!(late.await.is_err(), "after the Accept by end");
+        let grant = use_action_link(&mut db, (ActionKind::Confirm, pick), token, None, at(NOON));
+        let grant = grant.await.expect("works for its own person");
+        let (mine, theirs) = if *mailbox == Uuid::from_u128(0x300) {
+            (owner, bill)
+        } else {
+            (bill, owner)
+        };
+        assert_eq!((grant.member(), grant.business()), (mine, b));
+        assert_ne!(grant.member(), theirs, "never the other person's");
+    }
+    assert!(!logged.contains("/b/a/confirm/"), "a link in the logs");
+}
+
+/// T994 (PICK-037, PICK-044): the emergency pick email carries the recipient's own link the same
+/// way, under PICK-037's EMERGENCY subject; a cards-only member's mailbox and a mailbox bound to
+/// no member get no email, since no link is minted for them.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn t994_emergency_carries_the_link_and_no_link_sends_no_email(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let (b, _) = business(&mut db, 0x310).await;
+    let checks = Minting {
+        fee_cents: 2500,
+        texting: false,
+    };
+    let to = [0x310, 0x312].map(Uuid::from_u128);
+    let sent = send_pick(
+        &mut db,
+        (&checks, b, 0x611),
+        ("pick_notice_emergency", &to),
+        json!([]),
+    );
+    assert_eq!(
+        sent.await,
+        NoticeOutcome::Sent {
+            emails: 2,
+            texts: 0
+        }
+    );
+    let subject = branded(
+        "{brand_short}: EMERGENCY: a homeowner picked your quote for job 1042. Accept by 4 p.m. Arizona time.",
+        false,
+    );
+    let rows = emailed(&mut db, b).await;
+    assert_eq!(rows.len(), 2);
+    assert_ne!(token(&rows[0].3, 0x611), token(&rows[1].3, 0x611));
+    assert!(rows.iter().all(|r| r.1 == subject), "{rows:?}");
+    let none = [0x311, 0x3ff].map(Uuid::from_u128);
+    let sent = send_pick(
+        &mut db,
+        (&checks, b, 0x612),
+        ("pick_notice", &none),
+        json!([]),
+    );
+    assert_eq!(
+        sent.await,
+        NoticeOutcome::Sent {
+            emails: 0,
+            texts: 0
+        }
+    );
+    assert_eq!(
+        emailed(&mut db, b).await.len(),
+        2,
+        "no email without a link"
+    );
+}
+
+/// T994 (PICK-037, FEE-045, D-478): the body opens with PICK-037's sentence and the introduction
+/// fee by job size for each tier, and "tap Confirm" alone when no fee is due; English in
+/// production, the Spanish templates render each tier and the no-fee one.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn t994_the_fee_sentence_shows_each_tier_and_none_when_no_fee_is_due(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let (b, _) = business(&mut db, 0x320).await;
+    let head = "{brand_short}: A homeowner picked your quote for job 1042 (Plumbing, Lake Havasu City). \
+                To accept the introduction, tap Confirm";
+    let tail =
+        " by 4 p.m. Arizona time. Then we share their first name and job address, as they asked.";
+    for (n, (cents, pay)) in [
+        (2500, " and pay $25"),
+        (7500, " and pay $75"),
+        (19900, " and pay $199"),
+        (0, ""),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let pick = 0x621 + u128::try_from(n).expect("n");
+        let checks = Minting {
+            fee_cents: cents,
+            texting: false,
+        };
+        let to = [Uuid::from_u128(0x320)];
+        send_pick(&mut db, (&checks, b, pick), ("pick_notice", &to), json!([])).await;
+        let rows = emailed(&mut db, b).await;
+        let path = format!("/b/a/confirm/{}/", Uuid::from_u128(pick));
+        let plain = &rows.iter().find(|r| r.3.contains(&path)).expect("email").3;
+        let opening = branded(&format!("{head}{pay}{tail}"), false);
+        assert!(plain.starts_with(&opening), "{plain}");
+        assert_eq!(plain.contains('$'), cents > 0, "{plain}");
+        assert!(!plain.to_lowercase().contains("commission"));
+    }
+    let values = |fee: &'static str| {
+        [
+            ("job", "1042"),
+            ("job_type", "Fontanería"),
+            ("town", "Lake Havasu City"),
+            ("fee", fee),
+            ("time", "4 p.m."),
+            ("cant_take", "example.com/x"),
+        ]
+    };
+    for fee in ["25", "75", "199"] {
+        let es = render("pick_notice_email", Language::Es, true, &values(fee)).expect("es");
+        assert_eq!(es.language, Language::Es);
+        let want =
+            format!("Para aceptar la presentación, toque Confirmar y pague ${fee} antes de 4 p.m.");
+        assert!(es.body.contains(&want), "{}", es.body);
+    }
+    let free = render("pick_notice_email_free", Language::Es, true, &values("0")).expect("es");
+    assert!(free.body.contains("toque Confirmar antes de 4 p.m.") && !free.body.contains('$'));
+    let en = render("pick_notice_email_free", Language::En, false, &values("0")).expect("en");
+    assert!(en.body.contains("tap Confirm by 4 p.m.") && !en.body.contains('$'));
+}
+
+/// T994 (PICK-037, TXT-001): the text path is unchanged: the text keeps T714's words with no
+/// Confirm link, while the other people's emails carry theirs.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn t994_the_text_keeps_its_words_and_gets_no_confirm_link(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let (b, [owner, _, _]) = business(&mut db, 0x330).await;
+    let p0 = phone(&mut db, b, owner).await;
+    let checks = Minting {
+        fee_cents: 7500,
+        texting: true,
+    };
+    let to = [Uuid::from_u128(0x332)];
+    let texts = json!([{"mailbox": Uuid::from_u128(0x330), "phone": p0}]);
+    let sent = send_pick(&mut db, (&checks, b, 0x631), ("pick_notice", &to), texts).await;
+    assert_eq!(
+        sent,
+        NoticeOutcome::Sent {
+            emails: 1,
+            texts: 1
+        }
+    );
+    let body: String =
+        sqlx::query_scalar("SELECT body FROM messaging.outbox WHERE recipient_id = $1")
+            .bind(p0)
+            .fetch_one(&mut *db)
+            .await
+            .expect("text");
+    let want = branded(
+        "{brand_short}: A homeowner picked your quote for job 1042. Accept by 4 p.m. Arizona time. \
+         Can't take it: example.com/b/picks/x/cant-take",
+        false,
+    );
+    assert_eq!(body, want);
+    let rows = emailed(&mut db, b).await;
+    assert_eq!(rows.len(), 1);
+    token(&rows[0].3, 0x631);
+}
+
+/// T994 (BIZ-043, D-3176): `notice_mailboxes` pairs each mailbox with its member in
+/// `notice_addresses`' order, a backup with its member, a mailbox where it first comes with that
+/// place's member, and `notice_addresses` is its projection for every purpose.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn t994_notice_mailboxes_pairs_each_mailbox_with_its_member(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let (b, [owner, cards, bill]) = business(&mut db, 0x340).await;
+    backup(&mut db, (b, owner), 0x342).await;
+    backup(&mut db, (b, bill), BACKUP).await;
+    let pairs = notice_mailboxes(&mut db, b, NoticePurpose::PicksAndRelease)
+        .await
+        .expect("pairs");
+    let got: Vec<(Uuid, Uuid)> = pairs.iter().map(|p| (p.mailbox, p.member)).collect();
+    let boxes = |m: u128| Uuid::from_u128(m);
+    assert_eq!(
+        got,
+        vec![
+            (boxes(0x340), owner),
+            (boxes(0x342), owner),
+            (boxes(BACKUP), bill)
+        ]
+    );
+    for purpose in [
+        NoticePurpose::PicksAndRelease,
+        NoticePurpose::Cards,
+        NoticePurpose::Money,
+        NoticePurpose::Account,
+    ] {
+        let pairs = notice_mailboxes(&mut db, b, purpose).await.expect("pairs");
+        let flat = notice_addresses(&mut db, b, purpose).await.expect("flat");
+        assert_eq!(pairs.iter().map(|p| p.mailbox).collect::<Vec<_>>(), flat);
+    }
+    let cards_pairs = notice_mailboxes(&mut db, b, NoticePurpose::Cards)
+        .await
+        .expect("cards");
+    assert!(
+        cards_pairs
+            .iter()
+            .any(|p| p.mailbox == boxes(0x341) && p.member == cards)
+    );
+}
+
+/// The composition root, `app/server/src/lib.rs`, compiled into this test crate, so the real pick
+/// email hook (`server::pick_email`) runs against stored fee rows (T994, D-6682).
+#[path = r"../../../app/server/src/lib.rs"]
+#[allow(dead_code, reason = "only the pick email hook is called here")]
+mod server;
+#[allow(
+    unused_imports,
+    reason = "the composition's modules name each other as `crate::<module>`"
+)]
+use server::*;
+
+/// The real hook's settings: a fake ID secret and the launch at `launch`.
+fn waiver(launch: Option<&str>) -> server::PickWaiver {
+    server::PickWaiver {
+        secret: SecretString::from("fake-id-secret-t994".to_owned()),
+        launch: launch.map(at),
+    }
+}
+
+/// The shipped catalog stored; its first category's code and name.
+async fn a_category(db: &mut PgConnection) -> (String, String) {
+    askhava_catalog::api::load_embedded(db)
+        .await
+        .expect("catalog");
+    sqlx::query_as("SELECT code, name FROM catalog.category ORDER BY code LIMIT 1")
+        .fetch_one(db)
+        .await
+        .expect("category")
+}
+
+/// A new fake job of trade `code` with its sent card in Lake Havasu City and the fee fixed at
+/// `pick` for business `b` (`cents`: 0 is a fee-free job type); returns the job.
+async fn fee_row(db: &mut PgConnection, (pick, b): (Uuid, Uuid), code: &str, cents: i64) -> Uuid {
+    let job = Uuid::new_v4();
+    let text = format!("Fake card for {job}");
+    sqlx::query(
+        "INSERT INTO quotes.shown_card (request_id, job_id, digest, card_text, town, place, \
+         photo_ids, category, candidates, emergency, recorded_at, sent_at) VALUES ($1, $2, $3, \
+         $4, 'Lake Havasu City', 'house', '{}', $5, '{}', false, now(), now())",
+    )
+    .bind(Uuid::new_v4())
+    .bind(job)
+    .bind(askhava_quotes::api::card_digest(&text))
+    .bind(&text)
+    .bind(code)
+    .execute(&mut *db)
+    .await
+    .expect("card");
+    let kind = if cents > 0 { "charged" } else { "fee_free" };
+    sqlx::query(
+        "INSERT INTO payments.pick_fee (pick_id, business_id, job_id, mode, kind, amount_cents, \
+         terms_version, fixed_at) VALUES ($1, $2, $3, 'tiers', $4, $5, 1, now())",
+    )
+    .bind(pick)
+    .bind(b)
+    .bind(job)
+    .bind(kind)
+    .bind(cents)
+    .execute(db)
+    .await
+    .expect("pick fee");
+    job
+}
+
+/// The real hook's pick email for `pick` of `b` to mailbox `mailbox`, sent at noon.
+async fn real_email(
+    db: &mut PgConnection,
+    (pick, b, mailbox): (Uuid, Uuid, u128),
+    waiver: &server::PickWaiver,
+) -> Option<PickEmail> {
+    let ask = PickEmailAsk {
+        pick,
+        business: b,
+        mailbox: Uuid::from_u128(mailbox),
+        now: at(NOON),
+        ends: at(ACCEPT_BY),
+    };
+    server::pick_email(db, ask, waiver).await
+}
+
+/// Rows in the waiver tables, which the hook's check must leave as they were.
+async fn waiver_rows(db: &mut PgConnection) -> i64 {
+    sqlx::query_scalar(
+        "SELECT (SELECT count(*) FROM payments.ledger_entry) \
+              + (SELECT count(*) FROM payments.free_win) \
+              + (SELECT count(*) FROM payments.free_win_claim)",
+    )
+    .fetch_one(db)
+    .await
+    .expect("count")
+}
+
+/// T994 (PICK-037, FEE-045, D-6682): the server's own hook reads the stored $25, $75 and $199
+/// rows and a fee-free row of the notice's business, with the sent card's job type and town and
+/// the recipient's Confirm link; a fee row of another business gives no email; nothing written.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn t994_the_real_hook_reads_each_stored_fee_and_its_card(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let (code, name) = a_category(&mut db).await;
+    let (b, _) = business(&mut db, 0x380).await;
+    let (other, _) = business(&mut db, 0x390).await;
+    let settings = waiver(Some(NOON));
+    for cents in [2500, 7500, 19900, 0] {
+        let pick = Uuid::new_v4();
+        fee_row(&mut db, (pick, b), &code, cents).await;
+        let email = real_email(&mut db, (pick, b, 0x380), &settings).await;
+        let email = email.expect("an email");
+        assert_eq!(i64::try_from(email.fee_cents).expect("cents"), cents);
+        assert_eq!(
+            (email.job_type.as_str(), email.town.as_str()),
+            (name.as_str(), "Lake Havasu City")
+        );
+        let link = email.link.expose_secret().to_owned();
+        assert!(link.contains(&format!("/b/a/confirm/{pick}/")), "{link}");
+    }
+    let theirs = Uuid::new_v4();
+    fee_row(&mut db, (theirs, other), &code, 7500).await;
+    assert!(
+        real_email(&mut db, (theirs, b, 0x380), &settings)
+            .await
+            .is_none()
+    );
+    assert!(
+        real_email(&mut db, (Uuid::new_v4(), b, 0x380), &settings)
+            .await
+            .is_none()
+    );
+    assert_eq!(waiver_rows(&mut db).await, 0);
+}
+
+/// The real hook as the worker's checks: every pick waits until [`ACCEPT_BY`], no texting.
+struct Real(server::PickWaiver);
+
+impl SendChecks for Real {
+    async fn may_text(&self, _: &mut PgConnection, _: Uuid, _: Uuid) -> bool {
+        false
+    }
+
+    async fn accept_by(&self, _: &mut PgConnection, _: Uuid, _: Timestamp) -> Option<Timestamp> {
+        Some(at(ACCEPT_BY))
+    }
+
+    async fn pick_email(&self, db: &mut PgConnection, ask: PickEmailAsk) -> Option<PickEmail> {
+        server::pick_email(db, ask, &self.0).await
+    }
+}
+
+/// T994 (PICK-037, BIZ-043, SEC-025, D-6494, D-6682): through `business_notice`, the real hook
+/// gives the owner, the "Confirm and billing" member and that member's backup each a Confirm link
+/// that acts only as their own member of the notice's business, only for its own pick and only
+/// before the "Accept by" end.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn t994_the_real_hook_binds_each_mailbox_to_its_own_member(pool: PgPool) {
+    use askhava_portals::api::{ActionKind, open_action_link, use_action_link};
+    let mut db = pool.acquire().await.expect("connection");
+    let (code, _) = a_category(&mut db).await;
+    let (b, [owner, _, bill]) = business(&mut db, 0x3c0).await;
+    backup(&mut db, (b, bill), BACKUP).await;
+    let (pick, next) = (Uuid::from_u128(0x6c1), Uuid::from_u128(0x6c2));
+    fee_row(&mut db, (pick, b), &code, 7500).await;
+    fee_row(&mut db, (next, b), &code, 2500).await;
+    let to = [0x3c0, 0x3c2, BACKUP].map(Uuid::from_u128);
+    let payload = json!({"template": "pick_notice", "business": b, "pick": pick,
+        "to": to, "texts": [],
+        "values": {"job": 1042, "window": 240, "cant_take": "example.com/b/picks/x/cant-take"}});
+    let checks = Real(waiver(None));
+    let parts = (&sender(), &checks, &lines(false));
+    business_notice(&mut db, parts, (0x3c1, &payload), at(NOON))
+        .await
+        .expect("sent");
+    let rows = emailed(&mut db, b).await;
+    let mailboxes: Vec<Uuid> = rows.iter().map(|r| r.0).collect();
+    assert_eq!(mailboxes, to, "one email per mailbox");
+    let tokens: Vec<String> = rows.iter().map(|r| token(&r.3, 0x6c1)).collect();
+    assert_ne!(tokens[0], tokens[1], "owner and member get different links");
+    for (token, mine) in tokens.iter().zip([owner, bill, bill]) {
+        let other = open_action_link(&mut db, (ActionKind::Confirm, next), token, at(NOON));
+        assert!(other.await.is_err(), "another pick");
+        let late = open_action_link(&mut db, (ActionKind::Confirm, pick), token, at(ACCEPT_BY));
+        assert!(late.await.is_err(), "at the Accept by end");
+        let just = at("2026-11-10T22:59:59Z");
+        let just = open_action_link(&mut db, (ActionKind::Confirm, pick), token, just);
+        assert!(just.await.is_ok(), "a second before the Accept by end");
+        let grant = use_action_link(&mut db, (ActionKind::Confirm, pick), token, None, at(NOON));
+        let grant = grant.await.expect("works for its own person");
+        assert_eq!((grant.member(), grant.business()), (mine, b));
+    }
+}
+
+/// T994 (PICK-037, FEE-010 to FEE-012, D-478, D-6682): a $75 pick that is the business's free
+/// first win is emailed "tap Confirm" with no fee, decided as Confirm would and rolled back, so the
+/// win stays unused; with no launch setting there is no win and the email names $75.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn t994_a_free_first_win_is_told_no_fee_and_nothing_is_written(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let (code, _) = a_category(&mut db).await;
+    let (b, _) = business(&mut db, 0x3a0).await;
+    sqlx::query(
+        "INSERT INTO businesses.signup (business_id, mailbox_id, submitted_at, trades) \
+         VALUES ($1, gen_random_uuid(), $2::timestamptz, '{}')",
+    )
+    .bind(b)
+    .bind(NOON)
+    .execute(&mut *db)
+    .await
+    .expect("sign-up row");
+    let pick = Uuid::new_v4();
+    fee_row(&mut db, (pick, b), &code, 7500).await;
+    let none = real_email(&mut db, (pick, b, 0x3a0), &waiver(None)).await;
+    assert_eq!(none.expect("email").fee_cents, 7500);
+    let checks = Real(waiver(Some(NOON)));
+    let payload = json!({"template": "pick_notice", "business": b, "pick": pick,
+        "to": [Uuid::from_u128(0x3a0)], "texts": [],
+        "values": {"job": 1042, "window": 240, "cant_take": "example.com/b/picks/x/cant-take"}});
+    let parts = (&sender(), &checks, &lines(false));
+    business_notice(&mut db, parts, (0x3a1, &payload), at(NOON))
+        .await
+        .expect("sent");
+    let rows = emailed(&mut db, b).await;
+    let plain = &rows
+        .iter()
+        .find(|r| r.3.contains(&pick.to_string()))
+        .expect("email")
+        .3;
+    assert!(
+        plain.contains("tap Confirm by") && !plain.contains('$'),
+        "{plain}"
+    );
+    assert_eq!(waiver_rows(&mut db).await, 0);
+    let again = real_email(&mut db, (pick, b, 0x3a0), &checks.0).await;
+    assert_eq!(
+        again.expect("email").fee_cents,
+        0,
+        "the win is still unused"
+    );
+}
+
+/// T994 (PICK-037, FEE-013, D-478, D-6682): a $75 pick by a homeowner whose earlier job with the
+/// business was a confirmed introduction is a repeat customer: the real hook names no fee.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn t994_a_repeat_customer_is_told_no_fee(pool: PgPool) {
+    use askhava_payments::api::{
+        BusinessId, FeeJob, FeeMode, FeeQuote, PeriodJob, RecurringCap, Service, VisitTier,
+        fee_at_pick,
+    };
+    use askhava_portals::api::{ConfirmedPick, decide_at_confirm};
+    use sqlx::Connection as _;
+    let mut db = pool.acquire().await.expect("connection");
+    let (code, _) = a_category(&mut db).await;
+    let (b, _) = business(&mut db, 0x3b0).await;
+    let (first_pick, pick) = (Uuid::new_v4(), Uuid::new_v4());
+    let first = fee_row(&mut db, (first_pick, b), &code, 0).await;
+    let job = fee_row(&mut db, (pick, b), &code, 7500).await;
+    let period = PeriodJob {
+        job: FeeJob {
+            diagnostic_visit: false,
+            visit_tier: VisitTier::DEFAULT,
+            fee_free: true,
+        },
+        service: Service::NotRecurring,
+        cap: RecurringCap::DEFAULT,
+    };
+    let free = fee_at_pick(FeeQuote::Fixed(100_000), None, period, FeeMode::Tiers, None);
+    let free = free.expect("fee-free");
+    let confirmed = ConfirmedPick {
+        pick: first_pick,
+        business: BusinessId(b),
+        job: first,
+        picked: &free,
+        same_customer_jobs: &[],
+    };
+    let mut tx = db.begin().await.expect("begin");
+    let secret = waiver(None).secret;
+    decide_at_confirm(&mut tx, &secret, confirmed, None)
+        .await
+        .expect("first job confirmed");
+    tx.commit().await.expect("commit");
+    let before = waiver_rows(&mut db).await;
+    let charged = real_email(&mut db, (pick, b, 0x3b0), &waiver(None)).await;
+    assert_eq!(charged.expect("email").fee_cents, 7500, "not yet her job");
+    her_requests(&mut db, (first, job)).await;
+    let email = real_email(&mut db, (pick, b, 0x3b0), &waiver(None)).await;
+    assert_eq!(email.expect("email").fee_cents, 0);
+    assert_eq!(waiver_rows(&mut db).await, before);
+}
+
+/// One fake homeowner whose closed request opened job `first` and whose open request opened `job`.
+async fn her_requests(db: &mut PgConnection, (first, job): (Uuid, Uuid)) {
+    let home: Uuid = sqlx::query_scalar(
+        "INSERT INTO intake.homeowner (contact_id, created_at) \
+         VALUES (gen_random_uuid(), now()) RETURNING id",
+    )
+    .fetch_one(&mut *db)
+    .await
+    .expect("homeowner");
+    for (j, closed) in [(first, true), (job, false)] {
+        sqlx::query(
+            "INSERT INTO intake.conversation (homeowner_id, language, first_inbox_id, \
+             consent_template, consent_sent_at, opened_at, closed_at, job_id) VALUES ($1, 'en', \
+             gen_random_uuid(), 'consent_first', now(), now(), CASE WHEN $2 THEN now() END, $3)",
+        )
+        .bind(home)
+        .bind(closed)
+        .bind(j)
+        .execute(&mut *db)
+        .await
+        .expect("request");
     }
 }

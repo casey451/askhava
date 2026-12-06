@@ -4,7 +4,8 @@
 //! owner may add, change or remove it, and only within [`STEP_UP_LIFE`] of passing a Verify code;
 //! a refusal, a request and every change are audit-logged on the person with the acting member.
 //! The backup gets nothing until the 6-digit code emailed to it comes back ([`confirm_backup`]);
-//! then [`notice_addresses`] adds it after its person's main address for every purpose that person
+//! then [`notice_mailboxes`] (paired with its member) and its projection [`notice_addresses`]
+//! add it after its person's main address for every purpose that person
 //! gets but the account notices, so the release reaches it only for the owner or a "Confirm and
 //! billing" member (`Roles::fits`). A change or removal emails the person's main address
 //! ([`BACKUP_CHANGED_KIND`], [`backup_changed_words`]). A removed member's backup gets nothing more. No address value
@@ -302,21 +303,30 @@ pub async fn remove_backup(
     Ok(removed)
 }
 
-/// The opaque email IDs a notice of `purpose` goes to (D-492): the owner plus every current
-/// member whose roles fit it, the owner first, each followed by that person's verified backup
-/// (BIZ-043) except for account notices. The release (`PicksAndRelease`) therefore reaches a
-/// backup only for the owner or a "Confirm and billing" member (D-329). Each mailbox is listed
-/// once, where it first comes (BIZ-043, D-3176). `quotes`, `picks` and
-/// `businesses` call it before enqueuing a notice.
+/// One mailbox a notice goes to, with the team member it belongs to: the member's own main
+/// address or their verified backup (BIZ-043, SEC-025). The composition binds a per-person action
+/// link to the mailbox only through this pairing, never by list position (PICK-037, D-6494).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NoticeMailbox {
+    /// The opaque email ID.
+    pub mailbox: Uuid,
+    /// The team member whose main or backup address it is.
+    pub member: Uuid,
+}
+
+/// BIZ-043, PICK-037, D-3176: each mailbox a notice of `purpose` goes to, paired with its member:
+/// the owner plus every current member whose roles fit it, the owner first, each followed by that
+/// person's verified backup except for account notices. Each mailbox is listed once, where it
+/// first comes, with the member of that first place. [`notice_addresses`] is its projection.
 ///
 /// # Errors
 ///
 /// [`TeamError::Database`].
-pub async fn notice_addresses(
+pub async fn notice_mailboxes(
     conn: &mut PgConnection,
     business: Uuid,
     purpose: NoticePurpose,
-) -> Result<Vec<Uuid>, TeamError> {
+) -> Result<Vec<NoticeMailbox>, TeamError> {
     let main = crate::team::notice_addresses(conn, business, purpose).await?;
     let people = members(conn, business).await?;
     let ids: Vec<Uuid> = people.iter().map(|m| m.id).collect();
@@ -328,19 +338,41 @@ pub async fn notice_addresses(
     );
     let backups = q.fetch_all(conn).await.map_err(|_| TeamError::Database)?;
     let with_backup = purpose != NoticePurpose::Account;
-    let backup_of = |mailbox: Uuid| {
-        let member = people.iter().find(|m| m.mailbox == mailbox).map(|m| m.id);
-        let mine = backups.iter().filter(move |b| Some(b.member_id) == member);
-        mine.filter(move |_| with_backup).map(|b| b.mailbox_id)
-    };
-    let mut out: Vec<Uuid> = Vec::new();
-    for id in main
-        .iter()
-        .flat_map(|&m| std::iter::once(m).chain(backup_of(m)))
-    {
-        if !out.contains(&id) {
-            out.push(id);
+    let mut out: Vec<NoticeMailbox> = Vec::new();
+    for mailbox in main {
+        let Some(member) = people.iter().find(|m| m.mailbox == mailbox).map(|m| m.id) else {
+            continue;
+        };
+        let mine = backups
+            .iter()
+            .filter(|b| with_backup && b.member_id == member);
+        for id in std::iter::once(mailbox).chain(mine.map(|b| b.mailbox_id)) {
+            if !out.iter().any(|r| r.mailbox == id) {
+                out.push(NoticeMailbox {
+                    mailbox: id,
+                    member,
+                });
+            }
         }
     }
     Ok(out)
+}
+
+/// The opaque email IDs a notice of `purpose` goes to (D-492): the mailboxes of
+/// [`notice_mailboxes`], in its order: the owner plus every current member whose roles fit it,
+/// the owner first, each followed by that person's verified backup (BIZ-043) except for account
+/// notices. The release (`PicksAndRelease`) therefore reaches a backup only for the owner or a
+/// "Confirm and billing" member (D-329). Each mailbox is listed once, where it first comes
+/// (BIZ-043, D-3176). `quotes`, `picks` and `businesses` call it before enqueuing a notice.
+///
+/// # Errors
+///
+/// [`TeamError::Database`].
+pub async fn notice_addresses(
+    conn: &mut PgConnection,
+    business: Uuid,
+    purpose: NoticePurpose,
+) -> Result<Vec<Uuid>, TeamError> {
+    let pairs = notice_mailboxes(conn, business, purpose).await?;
+    Ok(pairs.into_iter().map(|p| p.mailbox).collect())
 }

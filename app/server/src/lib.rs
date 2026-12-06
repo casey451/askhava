@@ -1643,7 +1643,8 @@ fn register_twilio_handlers(
     if let (Some(vault), Some(phones)) = vaults {
         let keys = (id_secret.clone(), vault);
         let sender = outbox_sender(settings, keys, sms.clone(), (&pairs, Arc::clone(&clock)))?;
-        let gate = NoticeChecks { confirm };
+        let waiver = PickWaiver::from_settings(settings, &id_secret);
+        let gate = NoticeChecks { confirm, waiver };
         let phones = business_text_phone::BusinessTextPhone::new(phones);
         let number = business_number(settings.business_number())?;
         let sender = sender.with_business((gate, phones), number);
@@ -2645,6 +2646,29 @@ where
 /// read, sends no pick notice.
 struct NoticeChecks {
     confirm: askhava_picks::api::ConfirmSettings,
+    waiver: PickWaiver,
+}
+
+/// What the pick email's fee check runs `portals::api::decide_at_confirm` with (FEE-010, PICK-037,
+/// D-3813, D-6682): `ASKHAVA_ID_SECRET` and the launch setting (`None`: no launch window, so no
+/// free first win, as at Confirm).
+#[derive(Clone)]
+pub struct PickWaiver {
+    /// The entity-key secret Confirm's waiver check uses.
+    pub secret: SecretString,
+    /// `ASKHAVA_LAUNCH_DATE`.
+    pub launch: Option<jiff::Timestamp>,
+}
+
+impl PickWaiver {
+    /// The worker's waiver settings: `id_secret` and `settings`' launch date.
+    #[must_use]
+    pub fn from_settings(settings: &Settings, id_secret: &SecretString) -> Self {
+        Self {
+            secret: id_secret.clone(),
+            launch: settings.launch_date(),
+        }
+    }
 }
 
 impl askhava_messaging::api::SendChecks for NoticeChecks {
@@ -2665,12 +2689,137 @@ impl askhava_messaging::api::SendChecks for NoticeChecks {
             .ok()
             .flatten()
     }
+
+    async fn pick_email(
+        &self,
+        conn: &mut sqlx::PgConnection,
+        ask: askhava_messaging::api::PickEmailAsk,
+    ) -> Option<askhava_messaging::api::PickEmail> {
+        pick_email(conn, ask, &self.waiver).await
+    }
 }
 
-/// The business-notice and receipt senders over the footer's postal line (SEC-028, D-1826 (1)).
+/// PICK-037, PICK-021, BIZ-043, SEC-025, D-6494: the pick email for `ask.mailbox`. The mailbox is
+/// bound to its member only through `businesses::api::notice_mailboxes` (a backup gets its
+/// member's link; an unmatched mailbox gets none); the Confirm link is minted by
+/// `portals::api::mint_action_link` for that pick, business and member, from the send to the
+/// "Accept by" end; the fee is the one Confirm would charge now ([`fee_due`]: 0 for a fee-free job
+/// type, a free first win or a repeat customer, D-478, D-6682), the town and job type the sent
+/// card's. Any failed read or refused mint is `None`: no email, nothing logged.
+pub async fn pick_email(
+    conn: &mut sqlx::PgConnection,
+    ask: askhava_messaging::api::PickEmailAsk,
+    waiver: &PickWaiver,
+) -> Option<askhava_messaging::api::PickEmail> {
+    use askhava_businesses::api::{NoticePurpose, notice_mailboxes};
+    use askhava_portals::api::{ActionKind, ActionTarget, mint_action_link};
+    let fee = askhava_payments::api::pick_fee(conn, ask.pick)
+        .await
+        .ok()??;
+    if fee.business.0 != ask.business {
+        return None;
+    }
+    let people = notice_mailboxes(conn, ask.business, NoticePurpose::PicksAndRelease).await;
+    let member = people
+        .ok()?
+        .into_iter()
+        .find(|p| p.mailbox == ask.mailbox)?
+        .member;
+    let card = askhava_quotes::api::sent_card(conn, fee.job).await.ok()??;
+    let category = askhava_catalog::api::category(conn, &card.facts.category);
+    let job_type = category.await.ok()??.name;
+    let target = ActionTarget {
+        kind: ActionKind::Confirm,
+        object: ask.pick,
+        member,
+        business: ask.business,
+    };
+    let fee_cents = fee_due(conn, &fee, ask.pick, waiver).await?;
+    let link = mint_action_link(conn, target, None, (ask.now, ask.ends)).await;
+    Some(askhava_messaging::api::PickEmail {
+        link: link.ok()?,
+        job_type,
+        town: card.card.town().to_owned(),
+        fee_cents,
+    })
+}
+
+/// FEE-010 to FEE-013, FEE-045, PICK-037, D-478, D-6682: the fee Confirm would charge for `pick`
+/// now: 0 for a fee-free job type, else `portals::api::decide_at_confirm` run in a transaction
+/// (a savepoint inside a caller's) that is always rolled back (dropped on a failed read), so
+/// nothing is written: 0 for a free
+/// first win or a repeat customer, the stored fee otherwise or when another Confirm raced it (as
+/// the Confirm page's own check). `None` when a read fails or the stored fee is no tier.
+async fn fee_due(
+    conn: &mut sqlx::PgConnection,
+    fee: &askhava_payments::api::StoredPickFee,
+    pick: Uuid,
+    waiver: &PickWaiver,
+) -> Option<u64> {
+    use askhava_payments::api::FreeWinError;
+    use askhava_portals::api::{ConfirmFee, ConfirmWaiverError, ConfirmedPick, decide_at_confirm};
+    use sqlx::Connection as _;
+    if !fee.charged {
+        return Some(0);
+    }
+    let picked = charged_fee(fee.cents)?;
+    let mut tx = conn.begin().await.ok()?;
+    let jobs = her_jobs(&mut tx, fee.job).await?;
+    let confirmed = ConfirmedPick {
+        pick,
+        business: fee.business,
+        job: fee.job,
+        picked: &picked,
+        same_customer_jobs: &jobs,
+    };
+    let decided = decide_at_confirm(&mut tx, &waiver.secret, confirmed, waiver.launch).await;
+    tx.rollback().await.ok()?;
+    match decided {
+        Ok(ConfirmFee::NoFee(_)) => Some(0),
+        Ok(ConfirmFee::Charge) | Err(ConfirmWaiverError::FreeWin(FreeWinError::Race)) => {
+            Some(fee.cents)
+        }
+        Err(_) => None,
+    }
+}
+
+/// FEE-005, D-3717: a stored charged fee of `cents` as the `PickedFee` the waiver check reads,
+/// rebuilt through `payments::api::fee_at_pick` with its tier as a flat edit; `None` for no tier.
+fn charged_fee(cents: u64) -> Option<askhava_payments::api::PickedFee> {
+    use askhava_payments::api::{
+        FeeJob, FeeMode, FeeQuote, PeriodJob, RecurringCap, Service, VisitTier, fee_at_pick,
+        tier_of_fee,
+    };
+    let job = PeriodJob {
+        job: FeeJob {
+            diagnostic_visit: false,
+            visit_tier: VisitTier::DEFAULT,
+            fee_free: false,
+        },
+        service: Service::NotRecurring,
+        cap: RecurringCap::DEFAULT,
+    };
+    let tier = Some(tier_of_fee(cents)?);
+    fee_at_pick(FeeQuote::Fixed(cents), None, job, FeeMode::Flat, tier).ok()
+}
+
+/// FEE-013, D-3719: the jobs of the homeowner of `job` (her vault contact's, through
+/// `intake::api::job_homeowner` and `jobs_of_contact`), so the waiver check finds a repeat
+/// customer; none when no open request opened the job; `None` when a read fails.
+async fn her_jobs(conn: &mut sqlx::PgConnection, job: Uuid) -> Option<Vec<Uuid>> {
+    use askhava_intake::api::{job_homeowner, jobs_of_contact};
+    let Some(her) = job_homeowner(conn, job).await.ok()? else {
+        return Some(Vec::new());
+    };
+    jobs_of_contact(conn, her.contact).await.ok()
+}
+
+/// The business-notice and receipt senders over the footer's postal line (SEC-028, D-1826 (1)),
+/// and the pick email's waiver settings (D-6682).
 type NoticeSenders = (
     askhava_messaging::api::NoticeSender,
     askhava_messaging::api::ReceiptSender,
+    PickWaiver,
 );
 
 /// Both senders from `ASKHAVA_POSTAL_ADDRESS` (a P.O. box or private mailbox, whichever the line
@@ -2698,15 +2847,17 @@ fn notice_senders(
     let notice = NoticeSender::new((id_secret.clone(), links), postal, kind).map_err(invalid)?;
     let notice = notice.with_business_number(business_number(settings.business_number())?);
     let receipt = ReceiptSender::new(id_secret.clone(), postal, kind).map_err(invalid)?;
-    Ok(Some((notice, receipt)))
+    let waiver = PickWaiver::from_settings(settings, id_secret);
+    Ok(Some((notice, receipt, waiver)))
 }
 
 /// Registers `messaging.business_notice` (`run_business_notice` with [`NoticeChecks`] and the
 /// worker's clock: CARD-020, CARD-021, BIZ-019, QH-005, D-2203) and `messaging.charge_receipt`
-/// (`run_receipt_email`, FEE-031, D-2287), the two senders [`notice_senders`] built.
+/// (`run_receipt_email`, FEE-031, D-2287), the two senders [`notice_senders`] built (with the
+/// pick email's [`PickWaiver`]).
 fn register_notice_senders(
     registry: &mut Registry,
-    (notice, receipt): NoticeSenders,
+    (notice, receipt, waiver): NoticeSenders,
     (clock, confirm): (
         Arc<dyn askhava_core::api::Clock>,
         askhava_picks::api::ConfirmSettings,
@@ -2718,7 +2869,7 @@ fn register_notice_senders(
     };
     let worker = Arc::new(NoticeWorker {
         sender: notice,
-        checks: NoticeChecks { confirm },
+        checks: NoticeChecks { confirm, waiver },
         clock,
     });
     registry.register(BUSINESS_NOTICE_KIND, move |pool, task| {
