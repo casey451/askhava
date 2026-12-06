@@ -1,0 +1,34 @@
+# IMPL-BA2 — T801 round 2
+
+## Handoff
+
+`T801.patch.txt` is a full replacement unified diff against the supplied `base/` (T545 head 69888c4), not an incremental patch on round 1. Apply it to a clean base.
+
+## Changes since round 1
+
+- `app/server/tests/web_chat_after_code.rs`: `ask` now uses regular timing and drives the trade bank through actual `/request` message POSTs, waits for the rendered optional-photo form, declines photos, and retains the original `name_address_open` assertion. A bounded helper fails rather than treating an incomplete setup as success.
+- The EDIT test now explicitly checks the address POST rendered a reply containing the job description, before settling step 11a with `SKIP` and entering `EDIT`. It retains both original EDIT-state checks, all positive description-growth checks, and every name-absence assertion. The two T545 `contains("sink leaks")` assertions remain unchanged.
+- `app/site/src/chat.rs`: extract the existing response-match into `rendered_response`. Database acquisition, rendering, connection release, errors, and fallbacks are unchanged. The two functions are 39 and 24 physical lines respectively (including signatures/braces).
+- All other round-one files and patch sections, including the overseer's restored `chat_web_open` and `lock_chat_page` definitions and exports, are identical to the supplied round-one patch.
+
+## Actual page sequence used
+
+1. Existing browser fixture: GET `/request`, initial job message, fake number, approved fake Verify code with replayed job words.
+2. `86403`: ZIP, covered trade and timing question.
+3. `2`: regular timing (`few_days`), avoiding the urgent/emergency branch.
+4. Bank: `leak repair`, then numbered answer `1`; on a repeated visible question, try `not sure` and then `under the kitchen sink` if needed. Maximum 12 bank POSTs. Stop immediately when the response contains the actual optional-photo section (`id="chat-photo-title"`); fail if not reached.
+5. `no`: decline photos, as the integration tests do. Require the durable name/address-open state using the existing API.
+6. EDIT test only: `Maria Sample, 42 Sample St`, require two vault field audit events and the job card's visible reply, `SKIP` to settle the update-choice step, `EDIT` and require durable `edit` state. Then run the original two privacy checks, re-entering EDIT between them as before.
+
+Evidence: `web_chat_order_steps.rs` regular order test, `bank` helper and design-path bounded numbered-answer loop; `web_card_on_page.rs` `to_address`, `address_card`, and `page_edit_does_not_queue_ask_edit_text`; `web_dispatch.rs` `page_photo`, `prepared_turn`, `raw_address_turn`, and `page_card_answer`; `request.html` photo and reply markup; T545 D-5997 for update-choice `SKIP`.
+
+## Verification / limitations
+
+- PASS: applied the supplied round-one diff to the supplied clean base; built the replacement diff; `git apply --check` and actual application on a separate clean worktree succeeded; `git diff --check` succeeded.
+- PASS: compared applied round-one files with replacement files; only the server test and site chat file differ. Original intake helper patch sections were carried forward verbatim. Checked protected assertion lines remain intact.
+- NOT RUN: Cargo, Rustfmt, Clippy, PostgreSQL 16/SQLx or browser tests. The archive lacks the complete Cargo workspace, migrations and question-bank implementation/catalog; Rust tools are not installed in this environment. New code was formatted by hand to match surrounding edition-2024 style.
+- Can't tell from the supplied excerpts whether the live plumbing bank accepts each proposed answer, or whether time-dependent routing changes the observed sequence. The bounded bank driver is a source-grounded candidate, not a confirmed passing fixture. No success claim for the four failing tests.
+
+## Overseer gate
+
+Run edition-2024 rustfmt, `web_chat_after_code` (expect 7/7), Clippy with the existing `-D warnings` configuration, then the previously green server/site/web/consent/guarded suites. If setup still fails, capture each response's visible reply and the request's question markers to pinpoint the actual plumbing-bank step; do not weaken the assertions. Ignore the already-ruled T545 `the_chat_exemption_keeps_the_old_chat_texts` exception.

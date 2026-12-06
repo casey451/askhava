@@ -61953,7 +61953,8 @@
     "app/site/templates/request.html",
     "app/server/src/chat_codes.rs",
     "app/server/tests/web_chat_after_code.rs",
-    "tests/e2e/web_chat.spec.ts"
+    "tests/e2e/web_chat.spec.ts",
+    "app/intake/src/web_chat.rs"
    ],
    "reads": [
     "docs/architecture.md",
@@ -61985,14 +61986,15 @@
     "D-6594",
     "D-6596",
     "D-6651",
-    "D-6689"
+    "D-6689",
+    "D-6691"
    ],
    "budget": {
-    "files": 5,
+    "files": 6,
     "lines": 800,
-    "context_pct": 24
+    "context_pct": 30
    },
-   "acceptance": "With texting live the chat opens no request and shows the number with the SMS disclosures; outside it the page shows the chat-run request's replies with no text notice; the TXT-041 line shows once on the page through the real code POST; the existing-text-request line follows ruling 5; `/request/photos` stays unmounted; Ally passes. Draft (D-6651): take this task's files from `docs/handoff/drafts/IMPL-AU3/T801.patch.txt` (`app/site/src/chat.rs`, `app/site/templates/request.html`, `app/server/src/chat_codes.rs`, `app/server/tests/web_chat_after_code.rs`, the e2e spec's page hunks); on top of T545's merged files expect some hunks to need re-placing. With the full draft: `home_request_box` 7/7, `web_chat_route` 4/4, `web_chat_stops` 7/7, `web_chat_photos` 68/68, every `web_*` and `consent_*` suite, site and security green; red `web_chat_after_code` 1/5: the three TD-INT-43 setups re-ask ZIP 86403 (no eligible business; set one up through a served or API path as `web_dispatch_zip.rs` does, no raw SQL in `app/`) and `td_ai_30_a_stated_name_is_removed_from_a_later_turn` (`docs/handoff/drafts/IMPL-AU3/run-results.md`). The goal, acceptance and TD rows win over the draft. D-6689: after T545, a chat turn while no question is open goes to web dispatch (TD-INT-43, TD-AI-30 as amended there); with this task's page render (`rendered_turn`), add to `app/server/tests/web_chat_after_code.rs` the router-level check that a later turn in the card's EDIT state is kept with her vault name and a stated name removed.",
+   "acceptance": "With texting live the chat opens no request and shows the number with the SMS disclosures; outside it the page shows the chat-run request's replies with no text notice; the TXT-041 line shows once on the page through the real code POST; the existing-text-request line follows ruling 5; `/request/photos` stays unmounted; Ally passes. Draft (D-6651): take this task's files from `docs/handoff/drafts/IMPL-AU3/T801.patch.txt` (`app/site/src/chat.rs`, `app/site/templates/request.html`, `app/server/src/chat_codes.rs`, `app/server/tests/web_chat_after_code.rs`, the e2e spec's page hunks); on top of T545's merged files expect some hunks to need re-placing. With the full draft: `home_request_box` 7/7, `web_chat_route` 4/4, `web_chat_stops` 7/7, `web_chat_photos` 68/68, every `web_*` and `consent_*` suite, site and security green; red `web_chat_after_code` 1/5: the three TD-INT-43 setups re-ask ZIP 86403 (no eligible business; set one up through a served or API path as `web_dispatch_zip.rs` does, no raw SQL in `app/`) and `td_ai_30_a_stated_name_is_removed_from_a_later_turn` (`docs/handoff/drafts/IMPL-AU3/run-results.md`). The goal, acceptance and TD rows win over the draft. D-6689: after T545, a chat turn while no question is open goes to web dispatch (TD-INT-43, TD-AI-30 as amended there); with this task's page render (`rendered_turn`), add to `app/server/tests/web_chat_after_code.rs` the router-level check that a later turn in the card's EDIT state is kept with her vault name and a stated name removed. D-6691: ChatGPT IMPL-BA2's draft is `docs/handoff/drafts/IMPL-BA/T801.patch.txt` (on T545's attempt-1 head 69888c4; read `docs/handoff/drafts/IMPL-BA/run-results.md` first). The overseer verified it: `web_chat_after_code` 6/7 with the D-6689 EDIT test green, and every other server, site, `web_*`, `consent_*` and `guarded_*` suite and clippy green. Apply it on T545's merged version; expect some hunks to need re-placing. T801 also owns `app/intake/src/web_chat.rs` solely for the two page helpers its site code calls, `chat_web_open` and `lock_chat_page` (as in the draft; exported through the shared `api.rs`). The one red, `td_int_43_the_chat_answer_lands_on_her_vault_contact` line 418, is settled on T545's merged test toward the spec.",
    "branch": "claude/task/T801-chat-code-not-optin",
    "prompt": "kit/prompts/T801.md"
   },
