@@ -57233,8 +57233,6 @@
     "docs/architecture.md",
     "docs/architecture/02-intake.md",
     "docs/architecture/02-quotes.md",
-    "docs/architecture/02-server.md",
-    "docs/architecture/harness-checks.md",
     "docs/code-docs.md",
     "docs/spec/intake.md",
     "docs/spec/job-cards.md",
@@ -57272,7 +57270,8 @@
     "D-6239",
     "D-6433",
     "D-6440",
-    "D-6629"
+    "D-6629",
+    "D-6694"
    ],
    "cites": [],
    "budget": {
@@ -58332,6 +58331,57 @@
    "acceptance": "`docs/handoff/drafts/T852.md` is an unrun implementation draft (DRAFTS-16, D-6187, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6187 (DRAFTS-16 852-01, 852-02): the harness sets no homeowner number, so a homeowner text is proven by the row the app queued in `messaging.outbox` (body from the row or the fake carrier by MessageKey), as T222 and `tests/e2e/j1_homeowner.spec.ts:9` do; carrier delivery is not required. For the urgent variants (b) and (c), the positive status evidence is either the request's creation audit row or the audited transitions of driving on through the served emergency path; never a fabricated transition. D-6224: step 1 is done ahead. ChatGPT drafted this task's spec files (`docs/handoff/drafts/TESTS-16/j1_full_variants.spec.ts.txt`); on main, with the TESTS-13 journey drafts in place, they pass `tsc --noEmit` and eslint, and they run only in CI (`docs/handoff/drafts/TESTS-16/run-results-on-main.txt`; helper names from T222's and T851's drafts, so align the imports with the merged journeys). Copy each to its owned path, check every step against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix what fails in CI. The goal, acceptance and TD rows win over the drafts. D-6333 (PF-NEXT8M, `docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md`): M07: use T222\u2019s locale-neutral steps with actual Spanish answers, assert exact rendered Spanish registry/template and intake-local strings for every reached turn (null language metadata is not proof), run the full Spanish journey including signed media through T915 where reached, restore original served switch state in finally. Never fake launch approval; if the switch cannot accept honest synthetic review facts, report PLAN GAP. The two urgent variants retain their exact original stopping points and close independently. M04: use T955\u2019s positive-first proof per exact journey and outcome: non-vault DB, web/worker logs, cards, pre-release business messages, ledger and matching audits; require positive fixture/activity and planted controls. Missing in-scope privacy, consent or money evidence is a hard PLAN GAP; other missing evidence narrows only the affected vector, with residual logged in docs/decisions.md and T958 named. Sentry envelopes and AI-stub input are expressly not proved in stage 5: log both residuals for T958 (stage 6); no claim of full TD-PRIV-02 coverage. Keep all original assertions. D-6575 (AUDIT-1): the TESTS-16 `j1_full_variants.spec.ts` draft's Spanish branch stops early and throws an unconditional `PLAN GAP` line; replace that incomplete branch with the complete Spanish journey through T222's locale-neutral steps (D-6333 M07), never by deleting the throw alone."
   },
   {
+   "id": "T547",
+   "slug": "stand-in-business-from",
+   "title": "Stand-ins (harness): the fake Twilio accepts the fake business number as a second From",
+   "goal": "Plan change D-6694 (D-6693's open follow-up; GROK-PF2 T853-1, `docs/handoff/drafts/GROK-PF2/GROK-PF2.md`): the e2e keyed binary sends business texts from the fake business number `+12025550199` (`ASKHAVA_BUSINESS_NUMBER` in `tests/e2e/webserver.ts`, T920, D-6317), but the fake Twilio in `stand_ins/twilio.py` answers error 21606 to every From other than its one `VALID_FROM` (`+15005550006`), so a business text is refused and never recorded, and T853's J2 variants cannot see the two business texts they assert. Add `+12025550199` as a second accepted From for message creates (a named constant beside `VALID_FROM`, with a doc comment saying it is the fake business sending number), keeping `VALID_FROM` unchanged as the homeowner and main line, and keeping every other From refused with 21606 exactly as today, including `+19285550199` and `+19285550100`. Opt-out, magic-number, body-length, status-callback and the sticky fault behaviour (`stand_ins/server.py`, unchanged) apply to the new From the same way. Add one new contract test file `tests/contract/test_business_from.py`: a create from `+12025550199` answers 201 and appears in `sent_log(frm=...)`; a STOP to that From opts the recipient out for that From only; `+19285550199` and `+19285550100` still answer 21606. No existing contract assertion changes. Update `docs/decisions.md` and the stand-ins section of `docs/architecture.md` if it lists accepted numbers.",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T956",
+    "T920"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "low",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness"
+   ],
+   "owns": [
+    "stand_ins/twilio.py",
+    "tests/contract/test_business_from.py"
+   ],
+   "reads": [
+    "tests/contract/test_twilio_contract.py",
+    "tests/contract/test_stand_in_server.py",
+    "stand_ins/server.py",
+    "tests/e2e/webserver.ts"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-6317",
+    "D-6693",
+    "D-6694"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 2,
+    "lines": 120,
+    "context_pct": 17
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T547-stand-in-business-from",
+   "prompt": "kit/prompts/T547.md",
+   "acceptance": "The new `tests/contract/test_business_from.py` passes; every existing contract test (`tests/contract/`), and full Ci, Twin and Ally pass unchanged, with no existing assertion edited. `+12025550199` is accepted and recorded; `+19285550199` and `+19285550100` still answer 21606. No real number, no real provider call, gitleaks and the PII scanner pass."
+  },
+  {
    "id": "T853",
    "slug": "journey-j2-variants",
    "title": "Journey J2 variants: both channels, reminder and lapse, the handyman limit and the free first win",
@@ -58342,7 +58392,8 @@
    "module": null,
    "deps": [
     "T851",
-    "T920"
+    "T920",
+    "T547"
    ],
    "model": "claude-sonnet-5-5",
    "effort": "medium",
@@ -58389,7 +58440,8 @@
     "D-6433",
     "D-6440",
     "D-6575",
-    "D-6650"
+    "D-6650",
+    "D-6694"
    ],
    "cites": [],
    "budget": {
