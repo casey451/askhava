@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-06T14:31:24Z by runner af089b894b38 (manual).
+Updated 2026-12-06T14:36:43Z by runner 0f3a20a9e4a8 (actions).
 
 **Building: T901 in progress since 14:13Z; 803 of 937 done; week 19% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 803 of 937 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T901 claimed 14:13Z, lease until 17:30Z; lane 2: T535 claimed 14:16Z, lease until 17:19Z; lane 3: T539 claimed 14:21Z, lease until 17:24Z
+- **Lane:** lane 1: T901 claimed 14:13Z, lease until 17:30Z; lane 2: T535 claimed 14:16Z, lease until 17:19Z; lane 3: T539 claimed 14:21Z, lease until 17:36Z
 - **Week:** 19% used, 153.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 14:31Z, 0 min before this update
+- **Last run:** 14:31Z, 5 min before this update
 - **Keeper:** last ran 13:30Z, next wake 13:50Z
 
 ## Needs attention
@@ -49,8 +49,8 @@ Updated 2026-12-06T14:31:24Z by runner af089b894b38 (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 449 of 736 (61.0%) · partial 279 · unstarted 8
-**Tasks merged (throughput only):** 803 of 937
+**Requirements verified:** 450 of 736 (61.1%) · partial 278 · unstarted 8
+**Tasks merged (throughput only):** 803 of 935
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -68,7 +68,7 @@ Updated 2026-12-06T14:31:24Z by runner af089b894b38 (manual).
 | ops-recovery | 30 | 23 | 1 | 54 |
 | privacy | 9 | 22 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 29 | 27 | 0 | 56 |
+| quotes-pick | 30 | 26 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
 | security | 24 | 28 | 3 | 55 |
 | terms | 34 | 1 | 0 | 35 |
@@ -95,7 +95,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T901 (lease until 2026-12-06T17:30:27Z)
 - lane 2: T535 (lease until 2026-12-06T17:19:25Z)
-- lane 3: T539 (lease until 2026-12-06T17:24:37Z)
+- lane 3: T539 (lease until 2026-12-06T17:36:43Z)
 
 ## Last usage reading
 - {"task": "T801", "at": "2026-12-06T13:27:08Z", "output_tokens": 11289, "input_tokens": 65, "cache_read_input_tokens": 1318727, "cache_creation_input_tokens": 90643}
