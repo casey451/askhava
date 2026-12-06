@@ -24,9 +24,7 @@ use std::sync::Arc;
 
 use askama::Template;
 use askhava_core::api::Environment;
-use askhava_intake::api::rules::{
-    SAFETY_TEMPLATE, Settings as IntakeSettings, language_code, language_from_code,
-};
+use askhava_intake::api::rules::{SAFETY_TEMPLATE, Settings as IntakeSettings, language_from_code};
 use askhava_intake::api::{
     ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, IntakeError, PagePhoto, PagePhotoAction,
     PagePhotoPost, PageReply, WebTurn, chat_contact, chat_existing_text, chat_message,
@@ -292,13 +290,13 @@ struct RequestPage {
     banner_shown: bool,
     ai_on: bool,
     live_number: String,
-    /// D-5997 ruling 5: the `web_existing_text_request` line and its language code, set only on
-    /// the existing-text-request screen (live state, no live number).
-    existing: (&'static str, String),
     verified: bool,
     consent_es: String,
     consent_en: String,
     turn: Turn,
+    /// D-5997 ruling 5: the `web_existing_text_request` line and its language code, set only on
+    /// the existing-text-request screen (live state, no live number).
+    existing: (&'static str, String),
     ask: Ask,
     notice: &'static str,
     error: bool,
@@ -1154,7 +1152,7 @@ impl<C: ChatKeys> Chat<C> {
         let (language, line) = chat_existing_text(&mut db, &turn.key(), self.intake)
             .await
             .map_err(|_| IntakeError::Template)?;
-        Ok((language_code(language), line))
+        Ok((askhava_intake::api::rules::language_code(language), line))
     }
 }
 
