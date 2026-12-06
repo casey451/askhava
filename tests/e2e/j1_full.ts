@@ -73,6 +73,7 @@ export function pathFrom(body: string, pattern: RegExp): string {
   return path.replaceAll("&amp;", "&");
 }
 /** Resolve the actual conversation by the first signed inbound SID. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- D-5979: every step takes a Driver; this one drives texts only.
 export async function start(j: Journey, body: string, _drive: Driver = MOUSE): Promise<void> {
   await daytime(j.control);
   const sid = await text(j, body);
@@ -86,7 +87,9 @@ export async function start(j: Journey, body: string, _drive: Driver = MOUSE): P
   expect(psql(`SELECT channel FROM intake.consent_record WHERE conversation_id='${j.conversation}'`)).toBe("sms");
   expect(psql(`SELECT count(*) FROM intake.emergency_event WHERE conversation_id='${j.conversation}'`)).toBe("0");
   got.forEach((m) => j.seen.add(m.id));
-  // BLOCKED: consent/ZIP chronological ordering cannot be inferred from equal transaction timestamps (existing J1 D-2032); inspect carrier ordering if enabled.
+  expect(psql(`SELECT count(*) FROM messaging.inbox WHERE message_sid='${sid}'`), "one inbox row for a replayed SID").toBe("1");
+  // D-6333 M03: tests/e2e/webserver.ts sets no ASKHAVA_HOMEOWNER_NUMBER, so the sender never claims
+  // homeowner rows and delivery order is unobservable here: that vector alone is narrowed to T961.
 }
 /** Reads the request's actual job, after ZIP/area selection. */
 export function jobOf(j: Journey): string {
@@ -145,7 +148,7 @@ function seedCandidate(j: Journey, i: number, choice: string, when: { at: string
     v AS (INSERT INTO privacy.business_mailbox (id,address) VALUES ('${mailbox}',${bytes("privacy.business_mailbox","address",mailbox,email)})),
     ix AS (INSERT INTO privacy.business_mailbox_index (purpose,key_version,digest,mailbox_id) VALUES ('email',1,decode('${blindIndex("email",`business|${email}`).toString("hex")}','hex'),'${mailbox}')),
     w AS (INSERT INTO businesses.welcome (business_id,requested_at,sent_at) SELECT id,'${at}','${at}' FROM b),
-    nm AS (INSERT INTO businesses.business_name (business_id,business_name,changed_at) SELECT id,'Example Cooling ${i}','${at}' FROM b),
+    nm AS (INSERT INTO businesses.business_name (business_id,business_name,changed_at) SELECT id,'Example Cooling ${String(i)}','${at}' FROM b),
     t AS (INSERT INTO businesses.town (business_id,town) SELECT id,'${i === 4 ? "kingman" : "lake_havasu_city"}' FROM b),
     c AS (INSERT INTO businesses.job_type_choice (business_id,category,job_type) SELECT id,'hvac_repair','${choice}' FROM b),
     rl AS (INSERT INTO businesses.review_link (business_id,google_url,yelp_url,changed_at) SELECT id,'https://g.page/laftly-fixture-open','https://www.yelp.com/biz/laftly-fixture-open','${at}' FROM b),
@@ -159,6 +162,7 @@ function seedCandidate(j: Journey, i: number, choice: string, when: { at: string
   psql(`INSERT INTO businesses.mailbox_check (business_id,mailbox_id,open,sent_at,window_at,verified_at) VALUES ('${id}','${mailbox}',false,'${at}','${at}','${at}')`);
 }
 /** INT-016/017, D-6158: ZIP precedes urgency and the stored category/type is pinned. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- D-5979: every step takes a Driver; this one drives texts only.
 export async function step2Zip(j: Journey, _drive: Driver = MOUSE): Promise<void> {
   const got = await say(j, "86403", ["coverage_count_many", "how_soon"]);
   expect(got.find((m) => m.template === "coverage_count_many")?.body).toMatch(/send this to the 2 /);
@@ -166,6 +170,7 @@ export async function step2Zip(j: Journey, _drive: Driver = MOUSE): Promise<void
   expect(psql(`SELECT string_agg(question_id || '=' || choice, ',' ORDER BY question_id) FROM intake.intake_answer WHERE conversation_id='${j.conversation}' AND question_id IN ('trade_reading','job_type.hvac_repair')`)).toBe("job_type.hvac_repair=ac_not_cooling,trade_reading=hvac_repair");
 }
 /** INT-030/039/044: fixed HVAC question order and actual signed photo delivery. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- D-5979: every step takes a Driver; this one drives texts only.
 export async function step3Questions(j: Journey, _drive: Driver = MOUSE): Promise<void> {
   const questions = [/What kind of system/, /What's happening/, /About how old/, /error code or flashing light/, /Anything else/];
   for (const [i, answer] of ["2", "1", "1", "1", "2"].entries()) {
@@ -174,8 +179,10 @@ export async function step3Questions(j: Journey, _drive: Driver = MOUSE): Promis
   }
   const ask = await say(j, "Nothing else", ["photo_ask"]);
   expect(ask[0]?.body).toContain("A photo or two");
-  await picture(j);
+  const media = await picture(j);
   const shown = await notice(j, "photo_check");
+  // INT-044: copied off the texting provider and deleted there once stored.
+  await expect.poll(() => mediaStatus(media), { timeout: 30_000 }).toBe(404);
   expect(shown.body).toContain("Reply YES");
   const image = pathFrom(shown.body ?? "", /\/photos\/[a-zA-Z0-9_-]+/);
   const response = await j.page.request.get(BASE + image);
@@ -196,17 +203,26 @@ async function pictureText(j: Journey): Promise<{ params: Record<string, string>
   }
   throw new Error("no fresh picture-text SID");
 }
-/** T915 prerequisite: returned canonical params and signature are sent unchanged. */
-async function picture(j: Journey): Promise<void> {
+/** T915 prerequisite: returned canonical params are sent unchanged; returns the provider media path. */
+async function picture(j: Journey): Promise<string> {
   const result = await pictureText(j);
-  expect(result.params.MediaUrl0?.startsWith("https://api.twilio.com/")).toBe(true);
-  // D-5641: the stand-in signs with its own fixed token; the keyed binary checks the run's, so the
-  // returned fields go unchanged under the run's signature (every other inbound text's signer).
+  const media = result.params.MediaUrl0 ?? "";
+  expect(media.startsWith("https://api.twilio.com/")).toBe(true);
+  expect(await mediaStatus(media), "the picture is on the provider before it is stored").toBe(200);
+  // D-6713: the stand-in signs with its own fixed token, which the keyed binary's per-run token can
+  // never verify; the returned fields go unchanged under the run's signature (every inbound text's signer).
   expect(result.signature).not.toBe("");
   expect((await postForm(TWILIO_SMS_PATH, result.params)).status).toBe(200);
-  // BLOCKED: provider deletion proof requires the authenticated local media GET path from T915.
+  return media;
+}
+/** The provider's Media resource status for a picture-text media URL (INT-044: 404 once deleted there). */
+async function mediaStatus(media: string): Promise<number> {
+  const basic = Buffer.from(`${ACCOUNT}:fake`).toString("base64");
+  const reply = await fetch(`${STAND_IN}/twilio${new URL(media).pathname}.json`, { headers: { authorization: `Basic ${basic}` } });
+  return reply.status;
 }
 /** INT-027/041, CARD-001/013: real summary then SEND, exact eligible card set. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- D-5979: every step takes a Driver; this one drives texts only.
 export async function step4Card(j: Journey, _drive: Driver = MOUSE): Promise<void> {
   await text(j, `${j.name}, ${j.address}`);
   // INT-041: a card that fits in 2 segments is shown by text itself (no link), never with a contact detail.
@@ -274,7 +290,7 @@ export async function fillQuote(j: Journey, diagnostic: boolean, note: string, d
   const p = j.page;
   await drive.type(p.getByLabel(diagnostic ? "Visit fee ($)" : "Price ($)", { exact: true }), diagnostic ? "89" : "650.00");
   await drive.type(p.getByLabel(/^Note for the homeowner/), note);
-  for (const [name, value] of [["trip_fee", "none"], ["parts", diagnostic ? "on_site" : "included"], ["permit", "not_needed"], ["may_change", "no"], ["visit_part", "morning"], ["spanish", "no"]]) {
+  for (const [name = "", value = ""] of [["trip_fee", "none"], ["parts", diagnostic ? "on_site" : "included"], ["permit", "not_needed"], ["may_change", "no"], ["visit_part", "morning"], ["spanish", "no"]]) {
     await drive.choose(p.locator(`input[name="${name}"][value="${value}"]`));
   }
   await drive.type(p.getByLabel("Date", { exact: true }), new Date(Date.parse(await j.control.now()) + 86_400_000).toISOString().slice(0, 10));
@@ -310,9 +326,10 @@ export async function step5Quotes(j: Journey, drive: Driver = MOUSE): Promise<vo
   await expect(j.page.locator("main")).toContainText("Every eligible quote shown, in the order received.");
   await expect(j.page.locator("#quote-status")).toHaveAttribute("role", "status");
   for (const i of [1, 2]) {
-    const q = j.page.locator(`#quote-${i}`);
-    await expect(q).toContainText(`Diagnostic visit, example ${i}`);
-    await expect(q).toContainText(/R-39/);
+    const q = j.page.locator(`#quote-${String(i)}`);
+    await expect(q).toContainText(`Diagnostic visit, example ${String(i)}`);
+    // PICK-041: the licence number with its record line (LIC-026), the quoter's own fixture ROC number.
+    await expect(q).toContainText(`ROC #${LICENSES[i - 1] ?? ""} showed Active on the ROC website`);
     await expect(q.getByRole("link", { name: /Google/i })).toBeVisible();
     await expect(q.getByRole("link", { name: /Yelp/i })).toBeVisible();
   }
@@ -322,7 +339,7 @@ export async function pickQuote(j: Journey, n: number, drive: Driver = MOUSE): P
   const p = j.page;
   await p.context().clearCookies();
   await p.goto(BASE + j.path);
-  const button = p.getByRole("button", { name: `Pick #${n}` });
+  const button = p.getByRole("button", { name: `Pick #${String(n)}` });
   await drive.press(button);
   await expect(p.locator("#share")).not.toBeChecked();
   await drive.press(p.locator("#final-pick"));
@@ -364,8 +381,7 @@ export async function pay(j: Journey, drive: Driver = MOUSE): Promise<void> {
   expect(m.text + m.html).toContain("Can't take it");
   await p.context().clearCookies();
   await serve(p, "pm_card_visa");
-  // BLOCKED if the emitted pick notice lacks the action link; never mint an authorization link in SQL.
-  // PLAN GAP: app/picks/src/handlers.rs:109 supplies only cant_take; no Confirm action URL.
+  // D-6333 M02: the Confirm link the pick email delivered (T994, server::pick_email), never a minted one.
   const link = pathFrom(m.text + " " + m.html, /\/b\/a\/confirm\/[a-z0-9/-]+/);
   await p.goto(BASE + link);
   await drive.press(p.getByRole("button", { name: /^Confirm/ }));
@@ -376,11 +392,11 @@ export async function pay(j: Journey, drive: Driver = MOUSE): Promise<void> {
   await expect(p.getByRole("heading", { level: 2, name: "Before you confirm" })).toBeVisible();
   j.fee = Number(psql(`SELECT amount_cents FROM payments.pick_fee WHERE pick_id='${j.pick}'`));
   expect(j.fee).toBeGreaterThan(0);
-  await expect(p.locator("#fee-line")).toContainText(`$${j.fee / 100}`);
+  await expect(p.locator("#fee-line")).toContainText(`$${String(j.fee / 100)}`);
   await expect(p.getByRole("link", { name: "Go back" })).toBeVisible();
   await expect.poll(() => stripeCalls(p)).toEqual(["init test key", "mount #card-element"]);
   await drive.choose(p.locator("#save-card"));
-  await drive.press(p.getByRole("button", { name: `Confirm and pay $${j.fee / 100}` }));
+  await drive.press(p.getByRole("button", { name: `Confirm and pay $${String(j.fee / 100)}` }));
   await expect(p.locator("#confirm-status")).toHaveText(WAITING);
   expect(closing(b.id, j.pick, j.job).releases).toBe(0);
   await replayPayment(j);
@@ -404,6 +420,7 @@ async function replayPayment(j: Journey): Promise<void> {
   for (let i = 0; i < 2; i += 1) expect((await j.page.request.post(BASE + "/webhooks/stripe", { headers, data: payload })).status()).toBe(200);
 }
 /** Real person-placed inbound voice, followed by signed final dialed leg. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- D-5979: every step takes a Driver; this one drives texts only.
 export async function maskedCall(j: Journey, _drive: Driver = MOUSE): Promise<void> {
   if (!j.selected) throw new Error("no selected business");
   const number = psql(`SELECT pool_number FROM calls.number_pool WHERE job_id='${j.job}' AND closed_at IS NULL`);
@@ -420,6 +437,7 @@ export async function maskedCall(j: Journey, _drive: Driver = MOUSE): Promise<vo
   expect(psql(`SELECT caller || '|' || answered_by || '|' || length_seconds FROM calls.call_log WHERE call_sid='${leg}'`)).toBe("business|person|50");
 }
 /** Day-three worker task, real DONE and idempotent second DONE. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- D-5979: every step takes a Driver; this one drives texts only.
 export async function dayThree(j: Journey, _drive: Driver = MOUSE): Promise<void> {
   const due = psql(`SELECT run_at FROM core.task WHERE payload->>'job'='${j.job}' AND payload->>'template'='check_in_day3' ORDER BY run_at LIMIT 1`);
   expect(due.length).toBeGreaterThan(0);
@@ -439,6 +457,7 @@ export async function dayThree(j: Journey, _drive: Driver = MOUSE): Promise<void
   expect((await j.control.sentEmails({ to: other.email })).filter((e) => /went to another business this time/i.test(e.text)).length).toBe(1);
 }
 /** Four positive-first closing invariants; contact values never printed in assertion labels. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- D-5979: every step takes a Driver; this one drives texts only.
 export async function closingChecks(j: Journey, _drive: Driver = MOUSE): Promise<void> {
   if (!j.selected) throw new Error("no selected business");
   const m = await messages(j);
@@ -448,7 +467,7 @@ export async function closingChecks(j: Journey, _drive: Driver = MOUSE): Promise
   expect(await standInCharges(j.page.request, j.pick)).toEqual([j.fee]);
   const close = closing(j.selected.id, j.pick, j.job);
   expect(close.charges).toBe(1);
-  expect(close.ledger).toBe(`charge:${j.fee}`);
+  expect(close.ledger).toBe(`charge:${String(j.fee)}`);
   const moves = psql(`SELECT from_status || '|' || to_status FROM jobs.status_history WHERE job_id='${j.job}' ORDER BY id`);
   expect(moves).toContain("intake|open");
   expect(moves).toContain("awaiting_confirm|connected");
