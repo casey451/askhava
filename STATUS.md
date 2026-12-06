@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-06T01:19:19Z by runner e5fa986ba1ad (actions).
+Updated 2026-12-06T01:20:04Z by runner e5fa986ba1ad (actions).
 
-**Building: T545 in progress since 23:28Z; 796 of 933 done; week 17% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T876 in progress since 00:32Z; 796 of 933 done; week 17% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 796 of 933 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T545 claimed 23:28Z, lease until 03:40Z; lane 2: T876 claimed 00:32Z, lease until 03:49Z
+- **Lane:** lane 2: T876 claimed 00:32Z, lease until 03:49Z
 - **Week:** 17% used, 159.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 01:14Z, 5 min before this update
 - **Keeper:** last ran 00:51Z, next wake 03:43Z
@@ -18,9 +18,10 @@ Updated 2026-12-06T01:19:19Z by runner e5fa986ba1ad (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T545 | intake (harness): the chat-run web request runs on web dispa | MERGE_PENDING | 2 | 110 min | 01:19Z | Worker hit budget stop with 3 local commits (8f81d3dc5c, 96d1d8b79d, 69888c4ec4). Open PLAN GAPs: (1) tests/integration/ |
 | T994 | messaging and server: every pick-notice email carries the re | BLOCKED | 2 | 58 min | 00:37Z | PLAN GAP: outside ownership: app/intake/src/tests/intake_timeouts.rs / Test tests::intake_timeouts::td_int_08_no_templat |
 | T876 | intake and messaging: a web-only homeowner with an email get | check_failed | 1 | 59 min | 23:30Z | Ci: failure; E2e: failure / E2e failed at step: The journeys (npx playwright test tests/e2e) / {"timestamp":"2026-12-05T |
-| T545 | intake (harness): the chat-run web request runs on web dispa | BLOCKED | 1 | 47 min | 22:08Z | Worker hit budget stop with 3 local commits (8f81d3dc5c, 96d1d8b79d, 69888c4ec4). Open PLAN GAPs: (1) tests/integration/ |
+| T545 | intake (harness): the chat-run web request runs on web dispa | BLOCKED | 1 | 47 min | 22:08Z |  |
 | T994 | messaging and server: every pick-notice email carries the re | BLOCKED | 1 | 21 min | 21:44Z |  |
 | T760 | intake: an ALSO job opened before the ZIP gets its coverage  | done | 1 | 66 min | 21:41Z |  |
 | T878 | intake: the web chat asks once how to send quote updates (Em | done | 2 | 59 min | 20:30Z | Budget stop after the fix round. Head 95ec4ded65 adds tests for the branches review 1 found untested (Text/Both while li |
@@ -83,8 +84,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T545 (lease until 2026-12-06T03:40:41Z)
+- nothing
 - lane 2: T876 (lease until 2026-12-06T03:49:54Z)
 
 ## Last usage reading
-- {"task": "T994", "at": "2026-12-06T00:37:45Z", "input_tokens": 211, "output_tokens": 56344, "cache_read_input_tokens": 6982568, "cache_creation_input_tokens": 241234}
+- {"task": "T545", "at": "2026-12-06T01:19:16Z", "input_tokens": 298, "output_tokens": 61911, "cache_read_input_tokens": 10065028, "cache_creation_input_tokens": 300218}
