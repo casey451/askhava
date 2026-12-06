@@ -14972,3 +14972,4 @@
 - 2026-12-06T10:57:52Z runner 60ddb521df66 (actions): {}
 - 2026-12-06T10:58:44Z runner f8cc0691b04a (actions): {}
 - 2026-12-06T11:02:55Z runner 7632d368f891 (actions): {"T994": "MERGE_PENDING -> DONE"}
+- 2026-12-06T11:08:02Z runner 7632d368f891 (actions): {"T222": "QUEUED -> IN_PROGRESS"}; T222 estimated 1.1M tokens (calibrated); week has 158.0M left (no five-hour budget, D-3056) (session_reading 2026-12-06T10:57:52Z (week)); claimed

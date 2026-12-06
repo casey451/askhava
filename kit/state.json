@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T801",
+ "current": "T222",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -21605,13 +21605,13 @@
     "T957",
     "T994"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 4,
    "slug": "journeys-full-variants",
    "type": "harness",
    "stage": "5",
-   "attempt_started_at": "2026-12-03T05:26:57Z",
-   "lane": "3",
+   "attempt_started_at": "2026-12-06T11:07:47Z",
+   "lane": "1",
    "decision_ids": [
     5641,
     5642,
@@ -21746,23 +21746,7 @@
      "plan_now": "624d67d992aaaa08863a51b70841fbc0a139d270d95063f4f3be868bfb07251b"
     }
    ],
-   "progress": [
-    {
-     "at": "2026-12-03T05:28:03Z",
-     "attempt": 4,
-     "note": "start; done: read prompt, files planned j1_full.spec.ts j1_full.ts decisions.md (all owned/shared); next: copy drafts; tests: not run; turns: 8"
-    },
-    {
-     "at": "2026-12-03T05:29:31Z",
-     "attempt": 4,
-     "note": "plan gap; done: traced pick notice producer, no Confirm link (handlers.rs:107-110, reminder_run.rs:189-191); next: report PLAN GAP; tests: not run; turns: 26"
-    },
-    {
-     "at": "2026-12-03T05:30:59Z",
-     "attempt": 4,
-     "note": "T222 plan-gap review: code claims verified, checking tasks.json for owners"
-    }
-   ]
+   "progress": []
   },
   {
    "id": "T104",
@@ -148606,7 +148590,7 @@
    "cache_creation_input_tokens": 107327,
    "input_tokens": 65
   },
-  "source": "session_reading 2026-12-06T09:36:34Z (week)",
+  "source": "session_reading 2026-12-06T10:57:52Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -156267,8 +156251,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T222": {
-    "estimated_bytes": 891958,
-    "estimated_tokens": 1041907,
+    "estimated_bytes": 908146,
+    "estimated_tokens": 1065477,
     "usage_counting": "message_id",
     "cache_creation_input_tokens": 1488961,
     "cache_read_input_tokens": 137150992,
@@ -158595,7 +158579,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T11:02:55Z",
+ "updated_at": "2026-12-06T11:08:02Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -158696,13 +158680,6 @@
  "runner_sha": "7632d368f8911db0cfd2a2a9787f11ff7f9bcac4",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "ddef40e5b15c1619ba34d49e7125afd844e76c89",
-   "ok": true,
-   "at": "2026-12-05T17:59:49Z",
-   "why": "start routine (reused 2026-12-05T17:54:23Z)",
-   "reused": "2026-12-05T17:54:23Z"
-  },
   {
    "sha": "74ff3761dd1ebd8acbfc6de1896bc20c55edafb5",
    "ok": true,
@@ -158850,24 +158827,32 @@
    "why": "start routine (ancestry reuse of 0b40620a0a12, 2026-12-06T07:33:34Z)",
    "reused": "2026-12-06T07:33:34Z",
    "base": "0b40620a0a121525c24f7be41b5e8018ae49d95f"
+  },
+  {
+   "sha": "7632d368f8911db0cfd2a2a9787f11ff7f9bcac4",
+   "ok": true,
+   "at": "2026-12-06T11:07:47Z",
+   "why": "start routine (ancestry reuse of 0b40620a0a12, 2026-12-06T07:33:34Z)",
+   "reused": "2026-12-06T07:33:34Z",
+   "base": "0b40620a0a121525c24f7be41b5e8018ae49d95f"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T801 estimated 1.2M tokens (calibrated); week has 156.6M left (no five-hour budget, D-3056) after 1.4M still running in another lane (session_reading 2026-12-06T09:36:34Z (week)); claimed",
-  "at": "2026-12-06T09:47:45Z",
+  "last": "T222 estimated 1.1M tokens (calibrated); week has 158.0M left (no five-hour budget, D-3056) (session_reading 2026-12-06T10:57:52Z (week)); claimed",
+  "at": "2026-12-06T11:07:47Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 37405956,
+    "used": 36000000,
     "budget": 194000000,
-    "left": 156594044,
+    "left": 158000000,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
-  "remaining_estimate": 411097382,
-  "projected_finish": "2026-12-21T05:47:52Z"
+  "remaining_estimate": 410745673,
+  "projected_finish": "2026-12-21T06:49:37Z"
  },
  "main_red_history": [
   {
