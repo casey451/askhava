@@ -27524,7 +27524,8 @@
     "T909",
     "T921",
     "T972",
-    "T539"
+    "T539",
+    "T538"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -27763,7 +27764,8 @@
     "T663",
     "T664",
     "T676",
-    "T130"
+    "T130",
+    "T992"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -27924,7 +27926,10 @@
     "T989",
     "T991",
     "T992",
-    "T546"
+    "T546",
+    "T761",
+    "T625",
+    "T626"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -33180,7 +33185,12 @@
     "T989",
     "T991",
     "T992",
-    "T546"
+    "T546",
+    "T574",
+    "T575",
+    "T576",
+    "T577",
+    "T578"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -33611,7 +33621,8 @@
     "T979",
     "T989",
     "T991",
-    "T992"
+    "T992",
+    "T552"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -78878,7 +78889,8 @@
   {
    "id": "T507",
    "deps": [
-    "T499"
+    "T499",
+    "T132"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -78889,7 +78901,8 @@
   {
    "id": "T508",
    "deps": [
-    "T499"
+    "T499",
+    "T659"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -123503,7 +123516,8 @@
    "deps": [
     "T742",
     "T793",
-    "T977"
+    "T977",
+    "T988"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -144474,7 +144488,7 @@
    "status": "QUEUED",
    "attempts": 0,
    "slug": "contact-lifecycle-fence",
-   "type": "build",
+   "type": "harness",
    "stage": "6"
   },
   {
@@ -144970,7 +144984,8 @@
     "T792",
     "T793",
     "T900",
-    "T994"
+    "T994",
+    "T577"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -149952,6 +149967,106 @@
    "attempts": 0,
    "slug": "signup-source-served",
    "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T577",
+   "deps": [
+    "T532",
+    "T533",
+    "T678",
+    "T735",
+    "T792",
+    "T793",
+    "T853",
+    "T900",
+    "T945",
+    "T950",
+    "T959",
+    "T994"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "notice-hold-away-busy-links",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T578",
+   "deps": [
+    "T126",
+    "T863",
+    "T568",
+    "T299",
+    "T382",
+    "T402",
+    "T683"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "opted-out-pick-emails",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T574",
+   "deps": [
+    "T126",
+    "T942"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "page-pick-fixtures-eligible",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T575",
+   "deps": [
+    "T126",
+    "T943",
+    "T825",
+    "T578"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "text-pick-live-lookup",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T576",
+   "deps": [
+    "T126",
+    "T943"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "backup-promotion-live-check",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T625",
+   "deps": [
+    "T239"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "notes-compact-phase2-crates",
+   "type": "cleanup",
+   "stage": "6"
+  },
+  {
+   "id": "T626",
+   "deps": [
+    "T239",
+    "T625"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "digest-guides-compact-phase2",
+   "type": "cleanup",
    "stage": "6"
   }
  ],
@@ -160060,7 +160175,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T23:14:08Z",
+ "updated_at": "2026-12-06T23:31:27Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -160159,7 +160274,7 @@
   ]
  },
  "runner_sha": "ca78aeb81142cba4ad7adffbbeb1e315e6a8f349",
- "starter": "manual",
+ "starter": "actions",
  "smoke_runs": [
   {
    "sha": "7d560e3b92d9c9bcb45e19b43f64a697a517c612",

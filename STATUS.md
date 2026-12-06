@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-06T23:14:08Z by runner ca78aeb81142 (manual).
+Updated 2026-12-06T23:31:27Z by runner ca78aeb81142 (actions).
 
 **Idle since 22:50Z; 806 of 945 done; week 25% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-06T23:14:08Z by runner ca78aeb81142 (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 22:50Z (no task in progress)
 - **Week:** 25% used, 144.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:13Z, 0 min before this update
+- **Last run:** 23:14Z, 17 min before this update
 - **Keeper:** last ran 22:54Z, next wake 23:14Z
 
 ## Needs attention
@@ -50,7 +50,6 @@ Updated 2026-12-06T23:14:08Z by runner ca78aeb81142 (manual).
 | T876 | intake and messaging: a web-only homeowner with an email get | done | 2 | 57 min | 01:29Z | Ci: failure; E2e: failure / E2e failed at step: The journeys (npx playwright test tests/e2e) / {"timestamp":"2026-12-05T |
 | T545 | intake (harness): the chat-run web request runs on web dispa | done | 2 | 110 min | 01:19Z | Worker hit budget stop with 3 local commits (8f81d3dc5c, 96d1d8b79d, 69888c4ec4). Open PLAN GAPs: (1) tests/integration/ |
 | T994 | messaging and server: every pick-notice email carries the re | BLOCKED | 2 | 58 min | 00:37Z |  |
-| T876 | intake and messaging: a web-only homeowner with an email get | check_failed | 1 | 59 min | 23:30Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -95,7 +94,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
 - stage 5: 449 of 472 done
-- stage 6: 0 of 114 done
+- stage 6: 0 of 121 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
 - stage kit: 14 of 15 done
