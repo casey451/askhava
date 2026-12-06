@@ -43,8 +43,8 @@ pub use crate::away_busy::{
     BUSY_END_KIND, away_until, busy_until, run_busy_end, set_away, set_busy,
 };
 pub use crate::backup_address::{
-    BACKUP_CHANGED_KIND, backup_changed_words, confirm_backup, notice_addresses, remove_backup,
-    request_backup,
+    BACKUP_CHANGED_KIND, NoticeMailbox, backup_changed_words, confirm_backup, notice_addresses,
+    notice_mailboxes, remove_backup, request_backup,
 };
 pub use crate::capability::{
     Capability, CapabilityAnswers, CapabilitySaved, LARGEST_JOB_MAX_CENTS, LICENSE_CHANGE_KIND,

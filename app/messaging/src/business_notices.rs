@@ -1,6 +1,6 @@
 //! Business notices by the business's chosen channels (BIZ-019, BIZ-036, BIZ-037, CARD-020,
 //! TXT-014, TXT-035 to TXT-037, QH-005, PRIV-027, PICK-024; D-303, D-306 to D-308, D-491 to D-493,
-//! D-1715, D-1760, D-1761).
+//! D-1715, D-1760, D-1761; PICK-037, PICK-050, BIZ-043, D-6494, D-6517, D-6520).
 //!
 //! `messaging` never calls `businesses`. The enqueuing module (`quotes` for cards, `picks` for
 //! pick, release and money notices, `businesses` for account notices) resolves the people through
@@ -21,7 +21,13 @@
 //! [`SendChecks::accept_by`], a null time by the notice's `_untimed` variant. Each text candidate is
 //! checked through [`SendChecks::may_text`] (`businesses::api::may_text`, read now, D-1715,
 //! D-1760) and the business line's open sender (TXT-035); a refused phone, or a closed line, sends
-//! that person the email instead (BIZ-019). A `{link}` is a per-recipient signed sign-in link
+//! that person the email instead (BIZ-019). A pick notice's email (`pick_notice`,
+//! `pick_notice_emergency`, their reminders too) opens with PICK-037's fee sentence
+//! (`pick_notice_email`, or `pick_notice_email_free` when no fee is due) under PICK-037's subject
+//! and carries the recipient's own Confirm link in its link slot, from
+//! [`SendChecks::pick_email`] (the composition binds the mailbox to its member and mints the link
+//! through `portals`, which `messaging` cannot call); no link means no email to that mailbox, and
+//! the link is never logged. The text keeps its template. A `{link}` is a per-recipient signed sign-in link
 //! ([`sign_in_link`], D-1761); a notice with `{link}` and no job number fails, never falling back
 //! to the shared portal address. [`card_notice_accepted`] is what `quotes`' sent count reads
 //! (CARD-019, TD-TXT-22). [`run_business_notice`] is the worker's handler: it loads the stored
@@ -42,7 +48,7 @@ use askhava_core::api::{
     Claimed, Clock, HandlerError, IdSecret, LinkKind, LinkSalt, NewTask, link_token,
 };
 use jiff::{SignedDuration, Timestamp};
-use secrecy::SecretString;
+use secrecy::{ExposeSecret, SecretString};
 use serde_json::Value;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -74,6 +80,38 @@ const PICK_TEMPLATES: [&str; 2] = ["pick_notice", "pick_notice_emergency"];
 /// window stopped by the charging pause (FEE-020, FEE-038, D-1828).
 const UNTIMED: &str = "_untimed";
 
+/// The pick email's own words: PICK-037's fee sentence, and its "tap Confirm" variant (D-478).
+const PICK_EMAIL: [&str; 2] = ["pick_notice_email", "pick_notice_email_free"];
+
+/// PICK-037, D-6494: which pick email the composition is asked for: the pick, its business, the
+/// mailbox the email goes to and the link's life, from the send (`now`) to the "Accept by" end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PickEmailAsk {
+    /// The pick.
+    pub pick: Uuid,
+    /// The picked business.
+    pub business: Uuid,
+    /// The opaque email ID the email goes to (a member's main or backup address).
+    pub mailbox: Uuid,
+    /// The send.
+    pub now: Timestamp,
+    /// The notice's "Accept by", where the link stops working.
+    pub ends: Timestamp,
+}
+
+/// PICK-037, PICK-021: what the composition gives a pick email: the recipient's own Confirm link
+/// and the card's facts and fee the body's opening sentence shows.
+pub struct PickEmail {
+    /// The Confirm link minted for the mailbox's member; secret, never logged or stored in a task.
+    pub link: SecretString,
+    /// The job type as the business saw it on the card.
+    pub job_type: String,
+    /// The card's town.
+    pub town: String,
+    /// The introduction fee by job size fixed at the pick, in cents; 0 when no fee is due.
+    pub fee_cents: u64,
+}
+
 /// The send-time checks the composition supplies, since `messaging` cannot call `businesses` or
 /// `picks` (D-1715, D-1760, D-1828).
 pub trait SendChecks: Send + Sync {
@@ -94,6 +132,18 @@ pub trait SendChecks: Send + Sync {
         pick: Uuid,
         now: Timestamp,
     ) -> impl Future<Output = Option<Timestamp>> + Send;
+
+    /// PICK-037, PICK-021, BIZ-043, D-6494: the pick email for `ask.mailbox`: a Confirm link for
+    /// that pick, that business and the mailbox's own member, working from `ask.now` to
+    /// `ask.ends`, with the card's facts and the fixed fee. `None` (the default) sends no email.
+    fn pick_email(
+        &self,
+        conn: &mut PgConnection,
+        ask: PickEmailAsk,
+    ) -> impl Future<Output = Option<PickEmail>> + Send {
+        let _ = (conn, ask);
+        async { None }
+    }
 }
 
 /// The keys and the footer's postal line a business notice needs (SEC-028, SEC-018, SEC-037).
@@ -197,6 +247,8 @@ struct Parsed {
     text_template: String,
     business: Uuid,
     pick: Option<Uuid>,
+    /// A pick notice's "Accept by", once known (given in `values.time` or set at the send).
+    deadline: Option<Timestamp>,
     subject: Vec<Uuid>,
     job: Option<i64>,
     quote_hours: Option<i64>,
@@ -279,6 +331,9 @@ fn parse(p: &Value) -> Option<Parsed> {
             .collect(),
         business,
         pick: uuid(&p["pick"]),
+        deadline: p["values"]["time"]
+            .as_i64()
+            .and_then(|t| Timestamp::from_second(t).ok()),
         job: p["values"]["job"].as_i64(),
         quote_hours: p["values"]["quote_hours"].as_i64(),
         to: ids(&p["to"])?,
@@ -369,12 +424,22 @@ fn render(sender: &NoticeSender, n: &Parsed, link: Option<&str>) -> Result<Rende
         lines.extend([card.clone(), statement.clone()]);
         page = Some(url.as_str());
     }
+    laid_out(sender, (subject, &lines), page)
+}
+
+/// SEC-028: `lines` and the optional `page` link in the email layout with the business footer,
+/// as HTML and plain text, under `subject` (English, BIZ-018).
+fn laid_out(
+    sender: &NoticeSender,
+    (subject, lines): (String, &[String]),
+    page: Option<&str>,
+) -> Result<Rendered, EmailError> {
     let (why, manage_label) = footer_lines(Audience::Business, Language::En);
     let (portal, legal) = (PORTAL.to_string(), legal_name(Language::En));
     let view = NoticeView {
         lang: "en",
         subject: &subject,
-        lines: &lines,
+        lines,
         link: page,
         why: &why,
         manage_url: &portal,
@@ -396,6 +461,85 @@ fn render(sender: &NoticeSender, n: &Parsed, link: Option<&str>) -> Result<Rende
     })
 }
 
+/// PICK-037: "25" for 2500 cents, "12.50" for 1250: the fixed fee as the body shows it.
+fn dollars(cents: u64) -> String {
+    match cents % 100 {
+        0 => (cents / 100).to_string(),
+        rest => format!("{}.{rest:02}", cents / 100),
+    }
+}
+
+/// PICK-037's subject: an emergency reminder's own (`n.emergency`), else the notice's own words
+/// up to its "Can't take it" sentence, as "Laftly: A homeowner picked your quote for job <n>.
+/// Accept by <time>." (the EMERGENCY one for `pick_notice_emergency`).
+fn pick_subject(n: &Parsed) -> Result<String, EmailError> {
+    if let Some([subject, _]) = &n.emergency {
+        return Ok(subject.clone());
+    }
+    let words = words(n, &n.template, None)?;
+    let (subject, _) = words
+        .split_once(" Can't take it:")
+        .ok_or(EmailError::Template)?;
+    Ok(subject.to_owned())
+}
+
+/// PICK-037, PICK-050, PICK-021, D-478, D-6520: the pick email: an emergency reminder's first
+/// line, then the body opening with PICK-037's fee sentence ("tap Confirm and pay $<fee>", or
+/// "tap Confirm" alone when no fee is due) and the "Can't take it" line, under PICK-037's subject,
+/// with the recipient's own Confirm link in the link slot.
+fn render_pick(
+    sender: &NoticeSender,
+    n: &Parsed,
+    email: &PickEmail,
+) -> Result<Rendered, EmailError> {
+    let fee = dollars(email.fee_cents);
+    let mut pairs: Vec<(&str, &str)> = n
+        .values
+        .iter()
+        .map(|(k, v)| (k.as_str(), v.as_str()))
+        .collect();
+    let facts = [("job_type", &email.job_type), ("town", &email.town)];
+    pairs.extend(facts.map(|(k, v)| (k, v.as_str())));
+    pairs.push(("fee", &fee));
+    let id = PICK_EMAIL[usize::from(email.fee_cents == 0)];
+    let registry = Registry::embedded().map_err(|_| EmailError::Template)?;
+    let body = registry.render(id, Language::En, false, &pairs);
+    let body = body.map_err(|_| EmailError::Template)?.body;
+    let mut lines: Vec<String> = n.emergency.iter().map(|[_, f]| f.clone()).collect();
+    lines.push(body);
+    laid_out(
+        sender,
+        (pick_subject(n)?, &lines),
+        Some(email.link.expose_secret()),
+    )
+}
+
+/// PICK-037, D-6494: the pick email for `person` (a mailbox), or none: no "Accept by", or no link
+/// from the composition (which mints none for an end not after `now`), sends that mailbox no
+/// email.
+async fn pick_rendered(
+    db: &mut PgConnection,
+    (sender, checks): (&NoticeSender, &impl SendChecks),
+    n: &Parsed,
+    (person, now): (Uuid, Timestamp),
+) -> Result<Option<Rendered>, EmailError> {
+    let pick = n.pick.ok_or(EmailError::Template)?;
+    let Some(ends) = n.deadline else {
+        return Ok(None);
+    };
+    let ask = PickEmailAsk {
+        pick,
+        business: n.business,
+        mailbox: person,
+        now,
+        ends,
+    };
+    match checks.pick_email(db, ask).await {
+        Some(email) => render_pick(sender, n, &email).map(Some),
+        None => Ok(None),
+    }
+}
+
 /// D-1761: `person`'s signed link, or none without a job number; a template with `{link}` then
 /// fails rather than send the shared, unsigned portal address.
 fn link_for(sender: &NoticeSender, n: &Parsed, person: Uuid, now: Timestamp) -> Option<String> {
@@ -403,13 +547,21 @@ fn link_for(sender: &NoticeSender, n: &Parsed, person: Uuid, now: Timestamp) -> 
         .and_then(|job| sign_in_link(&sender.links, person, job, now + LINK_LIFE))
 }
 
+/// Stores `person`'s email of notice `n`; false when a pick email had no link (nothing stored).
 async fn store_email(
     db: &mut PgConnection,
-    sender: &NoticeSender,
+    (sender, checks): (&NoticeSender, &impl SendChecks),
     n: &Parsed,
     (person, now): (Uuid, Timestamp),
-) -> Result<(), EmailError> {
-    let rendered = render(sender, n, link_for(sender, n, person, now).as_deref())?;
+) -> Result<bool, EmailError> {
+    let rendered = if PICK_TEMPLATES.contains(&n.template.as_str()) {
+        match pick_rendered(db, (sender, checks), n, (person, now)).await? {
+            Some(rendered) => rendered,
+            None => return Ok(false),
+        }
+    } else {
+        render(sender, n, link_for(sender, n, person, now).as_deref())?
+    };
     let mut parts = vec![n.template.clone(), person.to_string()];
     parts.extend(n.subject.iter().map(Uuid::to_string));
     let parts: Vec<&str> = parts.iter().map(String::as_str).collect();
@@ -417,7 +569,7 @@ async fn store_email(
     let ids = (n.template.as_str(), person, n.subject.as_slice());
     let kind = audience_kind(Audience::Business);
     models::insert_email(db, (key.as_str(), ids, kind, false), &rendered, now).await?;
-    Ok(())
+    Ok(true)
 }
 
 /// Stores the texts the gate and the line allow and returns the people who get email instead.
@@ -475,6 +627,7 @@ async fn set_time(
     } else {
         None
     };
+    n.deadline = due;
     match due.and_then(|t| clock(t.as_second())) {
         Some(time) => n.values.push(("time".to_owned(), time)),
         None => untimed(n)?,
@@ -524,13 +677,11 @@ pub async fn business_notice(
     let (texts, fallback) = store_texts(db, (sender, gate, lines), &n, now).await?;
     let mut people = n.to.clone();
     people.extend(fallback.into_iter().filter(|p| !n.to.contains(p)));
+    let mut emails = 0;
     for &person in &people {
-        store_email(db, sender, &n, (person, now)).await?;
+        emails += usize::from(store_email(db, (sender, gate), &n, (person, now)).await?);
     }
-    Ok(NoticeOutcome::Sent {
-        emails: people.len(),
-        texts,
-    })
+    Ok(NoticeOutcome::Sent { emails, texts })
 }
 
 /// What the worker's [`BUSINESS_NOTICE_KIND`] handler holds: the sender, the composition's
@@ -622,6 +773,7 @@ mod token_tests {
             text_template: "release_text".to_owned(),
             business: Uuid::from_u128(0xb1),
             pick: None,
+            deadline: None,
             subject: Vec::new(),
             job: Some(1042),
             quote_hours: None,
