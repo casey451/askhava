@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T901",
+ "current": "T567",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -149528,12 +149528,12 @@
     "T890",
     "T941"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 1,
    "slug": "confirm-press-records-authorization",
    "type": "harness",
    "stage": "5",
-   "attempt_started_at": "2026-12-06T16:34:16Z",
+   "attempt_started_at": "2026-12-06T19:43:25Z",
    "decision_ids": [
     6738,
     6739,
@@ -149541,33 +149541,7 @@
     6741,
     6742
    ],
-   "progress": [
-    {
-     "at": "2026-12-06T16:38:02Z",
-     "attempt": 1,
-     "note": "code; done: confirm_pay press records authorization; next: new server test; tests: not run; turns: 14"
-    },
-    {
-     "at": "2026-12-06T16:49:44Z",
-     "attempt": 1,
-     "note": "prehandin; done: code, test, docs committed; next: prehandin and ally; tests: confirm suites 40 pass 0 fail; turns: 35"
-    },
-    {
-     "at": "2026-12-06T17:08:11Z",
-     "attempt": 1,
-     "note": "hand-in; done: committed, prehandin green, ally skipped (timeout); next: hand in; tests: confirm suites 40 pass 0 fail; turns: 45"
-    },
-    {
-     "at": "2026-12-06T17:08:37Z",
-     "attempt": 1,
-     "note": "worker done; done: T567 committed; next: suites then reviewer; tests: new 4 pass; turns: 3"
-    },
-    {
-     "at": "2026-12-06T17:11:40Z",
-     "attempt": 1,
-     "note": "T567 review: read code diff and payments helpers; reading new test file"
-    }
-   ],
+   "progress": [],
    "reason": null,
    "last_failure": "PLAN GAP: outside ownership: tests/e2e/j3.ts\nReviewer-confirmed (head b46b46749d4f59ce95b210ddc8c2c339be112eb9): J3 step 4 (step4FeeMode, tests/e2e/j3.ts:279-282, run by j3_operator.spec.ts) switches to flat fee mode, stores an old-version authorization row, presses Confirm with pm_card_visa and expects the removed refusal text \"Accept the updated card authorization in your portal, then confirm. Nothing was charged.\" and standInCharges == []. With T567's behaviour (confirm_pay.rs:1848) the press records a new-version authorization row and charges, so the required E2e job and Ci go red. Smallest plan change: add tests/e2e/j3.ts (step 4 only) to T567's files; step 4 then asserts one new-version authorization row and a charge, doc comment cites D-6738. Work is otherwise complete and approved on every other point (4 new tests pass, clippy/fmt clean).\nre-queued after plan fix D-6743: D-6743 merged (#1876)",
    "history": [
@@ -159678,8 +159652,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T567": {
-    "estimated_bytes": 157781,
-    "estimated_tokens": 441484,
+    "estimated_bytes": 184481,
+    "estimated_tokens": 516047,
     "usage_counting": "message_id",
     "input_tokens": 159,
     "cache_read_input_tokens": 6601218,
@@ -159714,7 +159688,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T19:39:58Z",
+ "updated_at": "2026-12-06T19:43:38Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -159815,14 +159789,6 @@
  "runner_sha": "739961b06832f2a3f425d9c24a073efefb818280",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "f8cc0691b04a233113ecfcaa455526fcb48b0c58",
-   "ok": true,
-   "at": "2026-12-06T09:47:45Z",
-   "why": "start routine (ancestry reuse of 0b40620a0a12, 2026-12-06T07:33:34Z)",
-   "reused": "2026-12-06T07:33:34Z",
-   "base": "0b40620a0a121525c24f7be41b5e8018ae49d95f"
-  },
   {
    "sha": "7632d368f8911db0cfd2a2a9787f11ff7f9bcac4",
    "ok": true,
@@ -159967,24 +159933,31 @@
    "at": "2026-12-06T19:38:56Z",
    "why": "start routine (pre-session)",
    "seconds": 1801
+  },
+  {
+   "sha": "739961b06832f2a3f425d9c24a073efefb818280",
+   "ok": true,
+   "at": "2026-12-06T19:43:25Z",
+   "why": "start routine (pre-session)",
+   "seconds": 1309
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T901 estimated 1.6M tokens (calibrated); week has 148.7M left (no five-hour budget, D-3056) after 1.3M still running in another lane (session_reading 2026-12-06T19:09:59Z (week)); claimed",
-  "at": "2026-12-06T19:38:56Z",
+  "last": "T567 estimated 516k tokens (calibrated); week has 147.1M left (no five-hour budget, D-3056) after 2.9M still running in another lane (session_reading 2026-12-06T19:09:59Z (week)); claimed",
+  "at": "2026-12-06T19:43:25Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 45289006,
+    "used": 46865543,
     "budget": 194000000,
-    "left": 148710994,
+    "left": 147134457,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
   "remaining_estimate": 412416567,
-  "projected_finish": "2026-12-21T16:47:35Z"
+  "projected_finish": "2026-12-21T16:52:04Z"
  },
  "main_red_history": [
   {
