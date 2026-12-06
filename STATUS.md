@@ -1,19 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-06T12:21:22Z by runner 7d560e3b92d9 (actions).
+Updated 2026-12-06T12:22:04Z by runner 1fc0ab20d963 (actions).
 
 **Building: T801 in progress since 12:20Z; 802 of 935 done; week 19% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 802 of 935 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T801 claimed 12:20Z, lease until 15:20Z
+- **Lane:** lane 1: T801 claimed 12:20Z, lease until 15:22Z
 - **Week:** 19% used, 156.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 12:12Z, 9 min before this update
+- **Last run:** 12:21Z, 0 min before this update
 - **Keeper:** last ran 12:10Z, next wake 17:50Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 15 problem(s) on tasks still to run (+407 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
+- Strict plan check red: 17 problem(s) on tasks still to run (+408 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -91,7 +91,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T801 (lease until 2026-12-06T15:20:25Z)
+- T801 (lease until 2026-12-06T15:22:04Z)
 
 ## Last usage reading
 - {"task": "T851", "at": "2026-12-06T11:40:34Z", "output_tokens": 37486, "input_tokens": 228, "cache_creation_input_tokens": 157634, "cache_read_input_tokens": 13119150}
