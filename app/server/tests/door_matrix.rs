@@ -431,7 +431,7 @@ fn site_headers(site: Site) -> (Option<&'static str>, String) {
 }
 
 /// A form request for `method path` with `jar`'s cookies, request ID `id` and the body
-/// `csrf=<token><extra>`.
+/// `csrf=<token><extra>` (multipart for the photo route's CSRF probes, D-6693).
 fn request(
     (method, path, extra): (&Method, &str, &str),
     jar: &CookieJar,
@@ -455,11 +455,25 @@ fn request(
     if let Some(fetch) = fetch {
         builder = builder.header("sec-fetch-site", fetch);
     }
+    let photo_probe = *method == Method::POST && path == "/request/photos" && site != Site::Own;
+    let (content_type, body) = if photo_probe {
+        (
+            "multipart/form-data; boundary=door-matrix",
+            format!(
+                "--door-matrix\r\nContent-Disposition: form-data; name=\"csrf\"\r\n\r\n{csrf}\r\n--door-matrix--\r\n"
+            ),
+        )
+    } else {
+        (
+            "application/x-www-form-urlencoded",
+            format!("csrf={csrf}{extra}"),
+        )
+    };
     builder
         .header("x-request-id", id.to_string())
         .header(header::COOKIE, cookies.join("; "))
-        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
-        .body(Body::from(format!("csrf={csrf}{extra}")))
+        .header(header::CONTENT_TYPE, content_type)
+        .body(Body::from(body))
         .expect("request")
 }
 
