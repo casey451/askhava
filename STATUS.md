@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-06T22:08:11Z by runner a16e11775962 (manual).
+Updated 2026-12-06T22:08:24Z by runner a16e11775962 (actions).
 
 **Building: T863 in progress since 21:51Z; 805 of 938 done; week 24% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 805 of 938 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T863 claimed 21:51Z, lease until 00:53Z
+- **Lane:** lane 2: T863 claimed 21:51Z, lease until 01:08Z
 - **Week:** 24% used, 144.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 22:08Z, 0 min before this update
 - **Keeper:** last ran 22:07Z, next wake 22:27Z
@@ -15,7 +15,7 @@ Updated 2026-12-06T22:08:11Z by runner a16e11775962 (manual).
 - BLOCKED T901: review_missing on 580c473a1238 (D-3728): not proven reviewed or worker-made
 (b) b6f6edf2c142 T901 review: architecture note matches the kept language code and INT-004/opt-out order (D-6716): no --worker-agent transcript holds Git's `[claude/task/T901-web-age-bar <abbrev>]` line for it
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 14 problem(s) on tasks still to run (+408 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
+- Strict plan check red: 15 problem(s) on tasks still to run (+410 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -101,7 +101,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T863 (lease until 2026-12-07T00:53:38Z)
+- lane 2: T863 (lease until 2026-12-07T01:08:23Z)
 
 ## Last usage reading
 - {"task": "T901", "at": "2026-12-06T22:04:10Z", "input_tokens": 218, "output_tokens": 47764, "cache_read_input_tokens": 5931443, "cache_creation_input_tokens": 213546}
