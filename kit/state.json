@@ -21605,7 +21605,7 @@
     "T957",
     "T994"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 6,
    "slug": "journeys-full-variants",
    "type": "harness",
@@ -21619,7 +21619,7 @@
     5644,
     5645
    ],
-   "last_failure": "PLAN GAP: outside ownership: app/portals/src/confirm_pay.rs, app/payments/src/service.rs\nNo served path records a business's FEE-015 card authorization before its first paid Confirm. confirm_pay.rs:1823 calls may_confirm (payments/src/service.rs:344-379), which refuses with NewAuthorizationNeeded when no payments.card_authorization row exists. That row is written only by insert_card (service.rs:156, reached after the charge at confirm_pay.rs:2196/2199) and accept_authorization (service.rs:277, no route calls it). Existing e2e specs seed it by SQL (tests/e2e/keyed.ts:249, j2.ts:131-137), which T222 forbids. Reviewer a8b5b6f3d69ac47ff confirmed both the missing path and that no queued task owns it. Needs a predecessor task owning confirm_pay.rs (or business_portal.rs) that records the acceptance in the press transaction before may_confirm; T222, T851, T853, T533 depend on it. Steps 1-6 pass (head b5a31353ba); steps 7-9 and closing checks not reached.",
+   "last_failure": "PLAN GAP: outside ownership: app/portals/src/confirm_pay.rs, app/payments/src/service.rs\nNo served path records a business's FEE-015 card authorization before its first paid Confirm. confirm_pay.rs:1823 calls may_confirm (payments/src/service.rs:344-379), which refuses with NewAuthorizationNeeded when no payments.card_authorization row exists. That row is written only by insert_card (service.rs:156, reached after the charge at confirm_pay.rs:2196/2199) and accept_authorization (service.rs:277, no route calls it). Existing e2e specs seed it by SQL (tests/e2e/keyed.ts:249, j2.ts:131-137), which T222 forbids. Reviewer a8b5b6f3d69ac47ff confirmed both the missing path and that no queued task owns it. Needs a predecessor task owning confirm_pay.rs (or business_portal.rs) that records the acceptance in the press transaction before may_confirm; T222, T851, T853, T533 depend on it. Steps 1-6 pass (head b5a31353ba); steps 7-9 and closing checks not reached.\nre-queued after plan fix D-6725: D-6725 merged (#1873): T567/T568 fix the FEE-015 and PICK-045 plan gaps; T222 waits on them",
    "history": [
     {
      "attempt": 1,
@@ -21765,7 +21765,7 @@
      "continued_from": "claude/wip/T222-a5"
     }
    ],
-   "reason": "plan gap reported: PLAN GAP: outside ownership: app/portals/src/confirm_pay.rs, app/payments/src/service.rs\nNo served path records a business's FEE-015 card authorization before its first paid Confirm. confirm_pay.rs:1823 calls may_confirm (payments/src/service.rs:344-379), which refuses with NewAuthorizationNeeded when no payments.card_authorization row exists. That row is written only by insert_card (service.rs:156, reached after the charge at confirm_pay.rs:2196/2199) and accept_authorization (service.rs:277, no route calls it). Existing e2e specs seed it by SQL (tests/e2e/keyed.ts:249, j2.ts:131-137), which ; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T222 --plan-fix D-### --reason \"...\"` (D-2859)",
+   "reason": null,
    "requeues": [
     {
      "at": "2026-11-26T18:28:35Z",
@@ -21805,6 +21805,19 @@
      "plan_head": "7d560e3b92d9c9bcb45e19b43f64a697a517c612",
      "plan_then": "81e7a0052dde363d35929a710e37823c7bef6d83593bd2beaa463e6a354d5b70",
      "plan_now": "0589fb5fb68699a7271560c298d62608b3e93a563d8a7cd6c6601edad9823f77"
+    },
+    {
+     "at": "2026-12-06T14:31:08Z",
+     "reason": "D-6725 merged (#1873): T567/T568 fix the FEE-015 and PICK-045 plan gaps; T222 waits on them",
+     "by": "overseer",
+     "was": "plan gap reported: PLAN GAP: outside ownership: app/portals/src/confirm_pay.rs, app/payments/src/service.rs\nNo served path records a business's FEE-015 card authorization before its first paid Confirm. confirm_pay.rs:1823 calls may_confirm (payments/src/service.rs:344-379), which refuses with NewAuthorizationNeeded when no payments.card_authorization row exists. That row is written only by insert_card (service.rs:156, reached after the charge at confirm_pay.rs:2196/2199) and accept_authorization (service.rs:277, no route calls it). Existing e2e specs seed it by SQL (tests/e2e/keyed.ts:249, j2.ts:131-137), which ; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T222 --plan-fix D-### --reason \"...\"` (D-2859)",
+     "attempts": 6,
+     "plan_fix": "D-6725",
+     "plan_since": "2026-12-06T12:27:07Z",
+     "plan_base": "7d560e3b92d9c9bcb45e19b43f64a697a517c612",
+     "plan_head": "af089b894b38f2c0ac9f27ebb718935fd28da5ac",
+     "plan_then": "0589fb5fb68699a7271560c298d62608b3e93a563d8a7cd6c6601edad9823f77",
+     "plan_now": "3211daac8e9d2365c882097fdf6841f0f987b52c76589459aaf39ae4009f3007"
     }
    ],
    "progress": [
@@ -21830,16 +21843,6 @@
     }
    ],
    "wip_used": true,
-   "plan_gap": {
-    "at": "2026-12-06T12:53:09Z",
-    "problems": [
-     "outside ownership: app/portals/src/confirm_pay.rs, app/payments/src/service.rs"
-    ],
-    "paths": [
-     "app/portals/src/confirm_pay.rs",
-     "app/payments/src/service.rs"
-    ]
-   },
    "wip": {
     "ref": "claude/wip/T222-a6",
     "sha": "b5a31353ba2ea27c127e313047fbf7cdcb26ad9f",
@@ -158993,7 +158996,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T14:30:27Z",
+ "updated_at": "2026-12-06T14:31:12Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -159091,8 +159094,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "9793d31fae1e894343339eeec6cfe5ee761c4c88",
- "starter": "actions",
+ "runner_sha": "af089b894b38f2c0ac9f27ebb718935fd28da5ac",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "bd63e772fb748976cb5f304940c92150ae398be0",
