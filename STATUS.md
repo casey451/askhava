@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-06T21:09:15Z by runner bb32c016bd34 (actions).
+Updated 2026-12-06T21:10:04Z by runner bb32c016bd34 (actions).
 
 **Building: T567 in progress since 19:43Z; 805 of 938 done; week 22% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 805 of 938 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T567 claimed 19:43Z, lease until 23:58Z; lane 2: T863 claimed 19:59Z, lease until 23:53Z; lane 3: T901 claimed 19:38Z, lease until 00:06Z
+- **Lane:** lane 1: T567 claimed 19:43Z, lease until 23:58Z; lane 2: T863 claimed 19:59Z, lease until 23:53Z
 - **Week:** 22% used, 147.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:07Z, 1 min before this update
+- **Last run:** 21:07Z, 2 min before this update
 - **Keeper:** last ran 19:48Z, next wake 20:08Z
 
 ## Needs attention
@@ -18,13 +18,14 @@ Updated 2026-12-06T21:09:15Z by runner bb32c016bd34 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T901 | intake (harness): a web chat session that states an age unde | QUEUED | 2 | 89 min | 21:08Z | Reviewer 2 (head bb32c016bd34df15c92b303a7d1df1b13df3b843) FINDINGS: privacy, INT-038/PRIV-007. After a 13-17 stop on a  |
 | T863 | portals and site: the pick code goes by email when texting i | QUEUED | 1 | 97 min | 19:46Z | runner smoke red on 9a9f1dc91fe4 (bash scripts/smoke.sh, D-3530): / Checking askhava-site v0.1.0 (/home/runner/work/_tem |
 | T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 2 | 41 min | 17:23Z | Reviewer findings on head af5eb7b083091cf01f3b87450bad4e386a672372 (REVIEW-VERDICT: FINDINGS), none fixed (budget stop): |
 | T567 | Confirm press records the FEE-015 authorization for a busine | BLOCKED | 1 | 39 min | 17:14Z | PLAN GAP: outside ownership: tests/e2e/j3.ts / Reviewer-confirmed (head b46b46749d4f59ce95b210ddc8c2c339be112eb9): J3 st |
 | T568 | A quote-page pick sends the homeowner the PICK-045 Done text | BLOCKED | 1 | 6 min | 16:06Z | PLAN GAP: outside ownership: app/messaging/templates/en.json, app/messaging/templates/es.json, app/messaging/src/update_ |
 | T539 | site (harness): mount `POST /request/photos` behind its guar | done | 1 | 88 min | 15:50Z |  |
 | T535 | intake (harness): the chat-only consent exemption goes (T801 | done | 1 | 72 min | 15:29Z |  |
-| T901 | intake (harness): a web chat session that states an age unde | BLOCKED | 1 | 67 min | 15:21Z | Budget stop after fix round. Reviewer 1 findings (head dd127889a1): (1) stopped session got no INT-004 911 text before I |
+| T901 | intake (harness): a web chat session that states an age unde | BLOCKED | 1 | 67 min | 15:21Z |  |
 | T801 | site and server (harness): the chat page shows web dispatch' | done | 5 | 66 min | 13:27Z | Runner smoke red on f50ffb10955b (reviewer-approved head): cargo test -p askhava-quotes --lib fails tests::update_texts: |
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 3 | 43 min | 13:13Z | PLAN GAP: app/payments/src/service.rs:343-379 (may_confirm refuses with NewAuthorizationNeeded; app/portals/src/confirm_ |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 6 | 26 min | 12:53Z | PLAN GAP: outside ownership: app/portals/src/confirm_pay.rs, app/payments/src/service.rs / No served path records a busi |
@@ -98,7 +99,6 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T567 (lease until 2026-12-06T23:58:29Z)
 - lane 2: T863 (lease until 2026-12-06T23:53:45Z)
-- lane 3: T901 (lease until 2026-12-07T00:06:50Z)
 
 ## Last usage reading
-- {"task": "T863", "at": "2026-12-06T19:46:58Z", "cache_creation_input_tokens": 254610, "cache_read_input_tokens": 8592896, "input_tokens": 230, "output_tokens": 52012}
+- {"task": "T901", "at": "2026-12-06T21:08:28Z", "cache_read_input_tokens": 3572477, "input_tokens": 154, "output_tokens": 29907, "cache_creation_input_tokens": 176129}

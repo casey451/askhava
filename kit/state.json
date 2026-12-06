@@ -136940,8 +136940,8 @@
     "T912",
     "T899"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 1,
+   "status": "QUEUED",
+   "attempts": 2,
    "slug": "web-age-bar",
    "type": "harness",
    "stage": "5",
@@ -136986,7 +136986,7 @@
     }
    ],
    "reason": null,
-   "last_failure": "Budget stop after fix round. Reviewer 1 findings (head dd127889a1): (1) stopped session got no INT-004 911 text before INT-038 age line (web_chat.rs:336); (2) STOP on verified 13-17 session blocked by age bar before opt-out; (3) Spanish lost after stop (forget_session cleared language). Fix commit bdce4715a6 addresses all three with tests td_int_64_emergency_first_after_stop, td_int_64_spanish_kept_after_stop, td_int_64_stop_after_teen_stop_opts_out (web_age_bar 52/52). Not run: cargo fmt --check, clippy, web_chat_stops, web_chat_order_steps, web_card_address_list, web_dispatch_zip, prehandin.sh, prehandin.sh --ally. Fix head not reviewed by a new reviewer.\nre-queued after plan fix D-6731: D-6731 merged (#1876)",
+   "last_failure": "Reviewer 2 (head bb32c016bd34df15c92b303a7d1df1b13df3b843) FINDINGS: privacy, INT-038/PRIV-007. After a 13-17 stop on a verified web session (contact kept), a later under-13 statement (\"I'm 15\" then \"actually I'm 12\") gets only the age line: app/intake/src/web_chat.rs chat_turn `if s.age_stopped { return stopped_answer(...) }` and the same check under the lock in verified_turn. Probe: marker=(true,false) attached=1 requests=1, so contact still attached and request data not purged. Fix inside T901 files: when an age-stopped session still has a contact and age_stop(words) is under 13, run bar_for_stop(Under13) to detach, then sender-wide purge_sender under the existing lock order, then show the age line; add a web_age_bar test for 15 then 12 (one detached marker, no attached sessions, request data purged, consent record kept). Reviewer 1 migration-header finding was fixed in bb32c016bd.",
    "history": [
     {
      "attempt": 1,
@@ -137011,6 +137011,30 @@
       }
      },
      "over_budget": true
+    },
+    {
+     "attempt": 2,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 39,
+     "head_sha": "bb32c016bd34df15c92b303a7d1df1b13df3b843",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-06T19:38:56Z",
+     "ended_at": "2026-12-06T21:08:28Z",
+     "result": "QUEUED",
+     "usage": {
+      "worker": {
+       "tokens": 727343,
+       "turns": 23
+      },
+      "reviewer": {
+       "tokens": 3051324,
+       "turns": 56
+      }
+     },
+     "continued_from": "claude/wip/T901-a1"
     }
    ],
    "requeues": [
@@ -137029,12 +137053,6 @@
     }
    ],
    "lane": "3",
-   "wip_claim": {
-    "attempt": 2,
-    "remote_sha": "",
-    "continued_sha": "bdce4715a6c57ae0447dc408a799284fafd2c725",
-    "continued_from": "claude/wip/T901-a1"
-   },
    "wip_used": true,
    "wip": {
     "ref": "claude/wip/T901-a2",
@@ -149726,12 +149744,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T863",
-   "at": "2026-12-06T19:46:58Z",
-   "cache_creation_input_tokens": 254610,
-   "cache_read_input_tokens": 8592896,
-   "input_tokens": 230,
-   "output_tokens": 52012
+   "task": "T901",
+   "at": "2026-12-06T21:08:28Z",
+   "cache_read_input_tokens": 3572477,
+   "input_tokens": 154,
+   "output_tokens": 29907,
+   "cache_creation_input_tokens": 176129
   },
   "source": "session_reading 2026-12-06T19:47:59Z (week)",
   "by_task": {
@@ -159707,14 +159725,14 @@
     "estimated_bytes": 563594,
     "estimated_tokens": 1576537,
     "usage_counting": "message_id",
-    "cache_read_input_tokens": 12053889,
-    "output_tokens": 68800,
-    "cache_creation_input_tokens": 258405,
-    "input_tokens": 330,
-    "worker_tokens": 10668190,
-    "worker_turns": 131,
-    "reviewer_tokens": 1713234,
-    "reviewer_turns": 36,
+    "cache_read_input_tokens": 15626366,
+    "output_tokens": 98707,
+    "cache_creation_input_tokens": 434534,
+    "input_tokens": 484,
+    "worker_tokens": 11395533,
+    "worker_turns": 154,
+    "reviewer_tokens": 4764558,
+    "reviewer_turns": 92,
     "last_model": "claude-opus-5-5"
    },
    "T535": {
@@ -159790,12 +159808,12 @@
   },
   "windows": {
    "five_hour": {
-    "start": "2026-12-06T15:21:15Z",
-    "tokens": 6783481
+    "start": "2026-12-06T21:08:28Z",
+    "tokens": 563437
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 52163457
+    "tokens": 52726894
    }
   },
   "session_reading": {
@@ -159806,7 +159824,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T21:09:15Z",
+ "updated_at": "2026-12-06T21:10:04Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
