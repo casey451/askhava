@@ -1,28 +1,28 @@
 # Ask Hava build status
 
-Updated 2026-12-06T22:08:24Z by runner a16e11775962 (actions).
+Updated 2026-12-06T22:10:51Z by runner 07d8a568491c (actions).
 
-**Building: T863 in progress since 21:51Z; 805 of 938 done; week 24% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T863 in progress since 21:51Z; 806 of 938 done; week 24% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 805 of 938 build tasks (owner gates not counted)
+- **Tasks done:** 806 of 938 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T863 claimed 21:51Z, lease until 01:08Z
 - **Week:** 24% used, 144.4M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:08Z, 0 min before this update
+- **Last run:** 22:09Z, 1 min before this update
 - **Keeper:** last ran 22:07Z, next wake 22:27Z
 
 ## Needs attention
 - BLOCKED T901: review_missing on 580c473a1238 (D-3728): not proven reviewed or worker-made
 (b) b6f6edf2c142 T901 review: architecture note matches the kept language code and INT-004/opt-out order (D-6716): no --worker-agent transcript holds Git's `[claude/task/T901-web-age-bar <abbrev>]` line for it
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 15 problem(s) on tasks still to run (+410 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
+- Strict plan check red: 14 problem(s) on tasks still to run (+409 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T901 | intake (harness): a web chat session that states an age unde | BLOCKED | 3 | 42 min | 22:04Z | Reviewer 2 (head bb32c016bd34df15c92b303a7d1df1b13df3b843) FINDINGS: privacy, INT-038/PRIV-007. After a 13-17 stop on a  |
 | T863 | portals and site: the pick code goes by email when texting i | QUEUED | 2 | 102 min | 21:41Z | runner smoke red on a04233dcb9a5 (bash scripts/smoke.sh, D-3530): / Checking askhava-portals v0.1.0 (/home/runner/work/_ |
-| T567 | Confirm press records the FEE-015 authorization for a busine | MERGE_PENDING | 2 | 100 min | 21:23Z | PLAN GAP: outside ownership: tests/e2e/j3.ts / Reviewer-confirmed (head b46b46749d4f59ce95b210ddc8c2c339be112eb9): J3 st |
+| T567 | Confirm press records the FEE-015 authorization for a busine | done | 2 | 100 min | 21:23Z | PLAN GAP: outside ownership: tests/e2e/j3.ts / Reviewer-confirmed (head b46b46749d4f59ce95b210ddc8c2c339be112eb9): J3 st |
 | T901 | intake (harness): a web chat session that states an age unde | QUEUED | 2 | 89 min | 21:08Z |  |
 | T863 | portals and site: the pick code goes by email when texting i | QUEUED | 1 | 97 min | 19:46Z |  |
 | T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 2 | 41 min | 17:23Z | Reviewer findings on head af5eb7b083091cf01f3b87450bad4e386a672372 (REVIEW-VERDICT: FINDINGS), none fixed (budget stop): |
@@ -49,7 +49,6 @@ Updated 2026-12-06T22:08:24Z by runner a16e11775962 (actions).
 | T545 | intake (harness): the chat-run web request runs on web dispa | done | 2 | 110 min | 01:19Z | Worker hit budget stop with 3 local commits (8f81d3dc5c, 96d1d8b79d, 69888c4ec4). Open PLAN GAPs: (1) tests/integration/ |
 | T994 | messaging and server: every pick-notice email carries the re | BLOCKED | 2 | 58 min | 00:37Z |  |
 | T876 | intake and messaging: a web-only homeowner with an email get | check_failed | 1 | 59 min | 23:30Z |  |
-| T545 | intake (harness): the chat-run web request runs on web dispa | BLOCKED | 1 | 47 min | 22:08Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -57,7 +56,7 @@ Updated 2026-12-06T22:08:24Z by runner a16e11775962 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 455 of 736 (61.8%) · partial 273 · unstarted 8
-**Tasks merged (throughput only):** 805 of 938
+**Tasks merged (throughput only):** 806 of 938
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -93,7 +92,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 448 of 472 done
+- stage 5: 449 of 472 done
 - stage 6: 0 of 114 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
