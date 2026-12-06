@@ -1,0 +1,63 @@
+# IMPL-AY3 / T539 — mount POST /request/photos
+
+Status: patch prepared and applied successfully to the supplied source snapshot (architecture section reconstructed at its supplied line offset). Compile and runtime gates NOT RUN. Not ready to mark T539 DONE.
+
+## Changes
+
+- `app/site/src/chat.rs`: mounts the existing `photo_post::<C>` handler on `REQUEST_PHOTOS` in `chat_routes`, using `axum::routing::post(...)` explicitly. No import of `post` collides with the local four-argument `post` function. The literal `post(` stays on the same `.route(` line for the source scanners. Both routes share the existing chat state. Existing fixture continues to return its two `MethodRouter`s; no extra fixture route registration.
+- `app/server/src/chat_codes.rs`: production `guard` delegates to the existing photo-aware `photo_guard`; removes the now-redundant mode flag so both production and fixtures use the same route-specific middleware. Cross-site refusal remains outermost, then no-store, then the token check. Only `/request/photos` gets the existing multipart cap/parser; ordinary chat POSTs retain their original form cap and parser. The wrong-token refusal receives the known static posted route (`REQUEST_PATH` or `REQUEST_PHOTOS`) for both rate admission and the recorded event. Reuses existing `photo_fields`, `photo_form`, cookie/CSRF helpers, and `record_security_event`; no new storage or privacy logic.
+- `tests/integration/tests/web_chat_photos.rs`: replaces only `default_router_does_not_mount_upload` with `default_router_mounts_upload_behind_its_guard`. Uses the real router and browser token; expects 400 for the same-origin non-multipart POST and 403 for its cross-site equivalent, checking the total `privacy.photo` row count after each. All other tests are byte-identical.
+- `app/server/tests/door_matrix.rs`: changes request encoding only for `/request/photos` POST CSRF probes (not the ordinary Own probe). Sends a valid multipart envelope with a `csrf` field. WrongToken and NullWrongToken retain the existing wrong token; Cross retains the existing cookie token so cross-site refusal is independently tested. The existing 403 and exact event-count/route judge is untouched. No other matrix row or request encoding changed.
+- `docs/architecture.md`: section 13, line 520, switches POST `/request/photos` from T539 to yes. Hunk positions include the supplied +371 offset.
+- `app/site/CLAUDE.md`: adds the route/guard invariant and its two test locations.
+
+## No lib.rs plan gap
+
+`app/server/src/lib.rs:666-685` already constructs `askhava_site::api::chat_routes(...)` and merges `chat_codes::guard(chat, pool.clone())`. Those two functions are in owned files. No lib.rs, main.rs, or other unowned source changes are needed for the requested mount.
+
+## Missing storage / scope boundary
+
+Keep the existing fail-closed behavior. In `chat.rs::photo_post`, missing chat keys produce 503; in `chat_codes.rs::ChatParts::photo_turn`, missing `photos` returns `ChatError::Vault`, which the existing handler maps to 500. Neither reaches `web_photo_turn` or storage. No fake/default storage or unauthenticated upload is introduced.
+
+Important: in this particular supplied base, `chat_keys` initializes `photos: None` (as does the texting-only constructor). Only `photo_fixture_parts` supplies `Some(ChatPhotoStore)`. `main.rs` configures the separate homeowner photo parts; that does not populate the chat photo store. Also, production `chat_routes` sets `page_dispatch: false` while the photo fixture sets it true. These are existing source facts, not changed by this mount-only patch. The requested mount and rejection tests do not establish end-to-end production photo-upload availability. The overseer should confirm the intended T801/store wiring before enabling real uploads; can't tell from the supplied base where the final store provisioning belongs. Do not mark production uploads operational based on this patch alone.
+
+## Required documentation append — source absent
+
+`docs/decisions.md` was not included in the ZIP. Can't tell its final line, current decision numbering, or EOF context; fabricating an append hunk could insert the entry in the wrong place or overwrite another task's decision. The following is the proposed decision text, to append at the actual EOF using the runner's assigned decision number (no number invented):
+
+- **D-<runner-assigned>** Implementation (T539; D-6651, D-6693): Mount `POST /request/photos` in the existing site chat router under the existing photo-aware guard, without a composition change in `lib.rs`. Only that route uses the bounded multipart parser; ordinary chat posts keep their prior form limit and CSRF checks. Wrong-token photo requests record `/request/photos` rather than `/request`. The assembled-router regression checks 400/403 and no added photo rows; the door matrix sends multipart CSRF probes for this route. Missing chat photo storage remains fail-closed; mounting is not storage provisioning.
+
+`app/site/NOTES.md:85` still describes the historical pre-mount state from T996. The job explicitly restricts shared document edits to architecture, decisions and site CLAUDE, so I did not modify NOTES.md. The new CLAUDE invariant documents the current state. If the overseer permits the additional shared notes edit under the general task prompt, update the obsolete mount wording there and append a T539 build note.
+
+## Verification actually performed
+
+- `git apply --check T539.patch.txt` and `git apply T539.patch.txt`: PASS in a clean scratch copy of the six supplied target files, with the architecture excerpt placed at line 372. This validates the supplied excerpt and source context, not the absent full architecture file.
+- Compared the patched files with the generated edited files and the architecture excerpt: PASS.
+- Compared integration file bytes before and after the replaced test region: PASS, all other tests unchanged.
+- Source-level check following `auth_matrix.rs::constants`, `methods_in` and the architecture yes-row requirement for the new registration: PASS for the new route only. This is not execution of the Rust auth_matrix suite.
+- Patch scope: four owned Rust/test files plus two supplied shared docs; 66 insertions, 39 deletions. No new SQL queries in app/; the integration-only photo count uses the existing test file's SQLx pattern and table.
+- Manually checked existing handler signatures, state shape, middleware callers and static route names. No compiler result claimed.
+
+## Gates not run / required on complete repository
+
+The archive contains only server/site and selected test sources/manifests; it omits most Cargo workspace members, Cargo.lock, migrations, scripts, full docs/architecture.md and docs/decisions.md. `cargo` and `rustfmt` are also unavailable in this environment. Can't tell if compilation, formatter, lints, database tests, or CI pass. Cross-site event recording depends on the existing portals middleware source not included here; the unchanged matrix judge will verify its route at runtime.
+
+On the full checkout, append the decisions entry, then apply/check the patch and run at minimum:
+
+```
+git apply --check T539.patch.txt
+git apply T539.patch.txt
+cargo fmt --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test -p askhava-integration --test web_chat_photos
+cargo test -p askhava-server --test door_matrix
+cargo test -p askhava-server --test route_wiring
+cargo test -p askhava-security --test auth_matrix
+cargo test -p askhava-site
+cargo test -p askhava-server
+bash scripts/smoke.sh
+bash scripts/prehandin.sh
+bash scripts/prehandin.sh --ally
+```
+
+Check the security crate package name against its manifest if needed. Follow the task's commit/start/end routine and other gates on the complete checkout. No smoke, prehandin, Ally, or test pass is asserted here. No PLAN GAP for the router mount; missing inputs and unavailable tools are verification/documentation limitations, not proof of a plan contradiction.
