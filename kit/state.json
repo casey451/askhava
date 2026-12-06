@@ -146248,7 +146248,13 @@
     6681,
     6682
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-06T09:00:46Z",
+     "attempt": 4,
+     "note": "start; done: switched branch, diff in owned/shared only; next: run tests; tests: not run; turns: 4"
+    }
+   ],
    "reason": null,
    "last_failure": "PLAN GAP: outside ownership: tests/integration/tests/voice_calls.rs\nSmoke red on 60edf62f41: td_call_06_no_route_lets_a_business_text_a_homeowner (voice_calls.rs:251) panics with `{job_type} in en`. Its fixed `slots` allow-list (voice_calls.rs:231-242) lacks {fee}, {job_type}, {town}, which appear only in T994's new pick_notice_email and pick_notice_email_free templates (en.json, es.json). T994 does not own voice_calls.rs. Smallest plan change: let T994 add \"{fee}\", \"{job_type}\", \"{town}\" to that list in sorted order, nothing else; log in docs/decisions.md. Reviewer confirmed (GAP-CONFIRMED). Work on the branch (head 60edf62f41) is reviewed and approved otherwise.; the last pre-hand-in gate before it: runner smoke red on 60edf62f417b (bash scripts/smoke.sh, D-3530):\nrunning 13 tests\ntest td_call_06_each_pin_prompt_is_spoken_waits_10_seconds_and_repeats_once ... ok\ntest td_call_06_the_code_call_opens_with_ask_hava_llc_and_says_the_code_twice ... ok\ntest ops_028_the_owner_bridge_rings_caseys_phone_from_the_ask_hava_number ... ok\ntest td_call_09_a_bridged_call_plays_nothing_to_the_homeowner ... ok\ntest td_call_06_no_route_lets_a_business_text_a_homeowner ... FAILED\ntest td_call_09_only_danger_words_trigger_the_safety_call ... ok\ntest td_call_09_the_code_call_goes_only_on_her_tap_and_never_to_a_business ... ok\ntest td_call_09_the_safety_script_is_short_and_generic ... ok\ntest td_call_09_the_safety_switch_stays_off_while_any_condition_is_unmet ... ok\ntest td_txt_09_intakes_event_is_the_calls_handler_kind ... ok\ntest ops_028_a_person_answering_acknowledges_the_critical_alert ... ok\ntest td_call_09_one_safety_call_from_a_non_main_number_and_press_9_stops_calls ... ok\ntest td_call_09_each_safety_call_is_claimed_once_and_every_key_and_result_is_logged ... ok\n\nfailures:\n\n---- td_call_06_no_route_lets_a_business_text_a_homeowner stdout ----\n\nthread 'td_call_06_no_route_lets_a_business_text_a_homeowner' (236708) panicked at tests/integration/tests/voice_calls.rs:251:13:\n{job_type} in en\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    td_call_06_no_route_lets_a_business_text_a_homeowner\n\ntest result: FAILED. 12 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.78s\n\nerror: test failed, to rerun pass `-p askhava-integration --test voice_calls`\nre-queued after plan fix D-6695: D-6695 merged (#1861): new harness T566 adds T994's three placeholders to voice_calls' slot list; T994 continues from claude/wip/T994-a3",
    "history": [
@@ -158386,7 +158392,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T09:00:10Z",
+ "updated_at": "2026-12-06T09:01:31Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -158484,7 +158490,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "760e67b734a9850871d3c375615448738298c547",
+ "runner_sha": "b19c47a3261bc8f8f54f9821c2d52b60ebe2c3f0",
  "starter": "actions",
  "smoke_runs": [
   {
