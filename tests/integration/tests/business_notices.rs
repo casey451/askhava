@@ -12,7 +12,9 @@
 //! notices carry the "Can't take it" line (TD-PICK-43, PICK-050). T994 (PICK-037, BIZ-043,
 //! D-6494, D-6517): every pick email carries the recipient's own Confirm link and opens with
 //! PICK-037's fee sentence; [`Minting`] mirrors the server composition's hook (the mailbox bound to
-//! its member through `notice_mailboxes`, the link minted by `portals`). Fake data only.
+//! its member through `notice_mailboxes`, the link minted by `portals`), and the real hook
+//! (`server::pick_email`) names the fee Confirm would charge: each stored tier, none for a fee-free
+//! job type, a free first win or a repeat customer, writing nothing (D-6682). Fake data only.
 
 use askhava_businesses::api::{
     Acting, ChannelError, Checks, ConsentChannel, Event, NoticeChannel, NoticePurpose, Roles,
@@ -28,7 +30,7 @@ use askhava_messaging::api::{
 use askhava_ops::api::Actor;
 use askhava_quotes::api::{CardNotice, queue_card_notice, sent_count};
 use jiff::Timestamp;
-use secrecy::SecretString;
+use secrecy::{ExposeSecret, SecretString};
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -1025,4 +1027,272 @@ async fn t994_notice_mailboxes_pairs_each_mailbox_with_its_member(pool: PgPool) 
             .iter()
             .any(|p| p.mailbox == boxes(0x341) && p.member == cards)
     );
+}
+
+/// The composition root, `app/server/src/lib.rs`, compiled into this test crate, so the real pick
+/// email hook (`server::pick_email`) runs against stored fee rows (T994, D-6682).
+#[path = r"../../../app/server/src/lib.rs"]
+#[allow(dead_code, reason = "only the pick email hook is called here")]
+mod server;
+#[allow(
+    unused_imports,
+    reason = "the composition's modules name each other as `crate::<module>`"
+)]
+use server::*;
+
+/// The real hook's settings: a fake ID secret and the launch at `launch`.
+fn waiver(launch: Option<&str>) -> server::PickWaiver {
+    server::PickWaiver {
+        secret: SecretString::from("fake-id-secret-t994".to_owned()),
+        launch: launch.map(at),
+    }
+}
+
+/// The shipped catalog stored; its first category's code and name.
+async fn a_category(db: &mut PgConnection) -> (String, String) {
+    askhava_catalog::api::load_embedded(db)
+        .await
+        .expect("catalog");
+    sqlx::query_as("SELECT code, name FROM catalog.category ORDER BY code LIMIT 1")
+        .fetch_one(db)
+        .await
+        .expect("category")
+}
+
+/// A new fake job of trade `code` with its sent card in Lake Havasu City and the fee fixed at
+/// `pick` for business `b` (`cents`: 0 is a fee-free job type); returns the job.
+async fn fee_row(db: &mut PgConnection, (pick, b): (Uuid, Uuid), code: &str, cents: i64) -> Uuid {
+    let job = Uuid::new_v4();
+    let text = format!("Fake card for {job}");
+    sqlx::query(
+        "INSERT INTO quotes.shown_card (request_id, job_id, digest, card_text, town, place, \
+         photo_ids, category, candidates, emergency, recorded_at, sent_at) VALUES ($1, $2, $3, \
+         $4, 'Lake Havasu City', 'house', '{}', $5, '{}', false, now(), now())",
+    )
+    .bind(Uuid::new_v4())
+    .bind(job)
+    .bind(askhava_quotes::api::card_digest(&text))
+    .bind(&text)
+    .bind(code)
+    .execute(&mut *db)
+    .await
+    .expect("card");
+    let kind = if cents > 0 { "charged" } else { "fee_free" };
+    sqlx::query(
+        "INSERT INTO payments.pick_fee (pick_id, business_id, job_id, mode, kind, amount_cents, \
+         terms_version, fixed_at) VALUES ($1, $2, $3, 'tiers', $4, $5, 1, now())",
+    )
+    .bind(pick)
+    .bind(b)
+    .bind(job)
+    .bind(kind)
+    .bind(cents)
+    .execute(db)
+    .await
+    .expect("pick fee");
+    job
+}
+
+/// The real hook's pick email for `pick` of `b` to mailbox `mailbox`, sent at noon.
+async fn real_email(
+    db: &mut PgConnection,
+    (pick, b, mailbox): (Uuid, Uuid, u128),
+    waiver: &server::PickWaiver,
+) -> Option<PickEmail> {
+    let ask = PickEmailAsk {
+        pick,
+        business: b,
+        mailbox: Uuid::from_u128(mailbox),
+        now: at(NOON),
+        ends: at(ACCEPT_BY),
+    };
+    server::pick_email(db, ask, waiver).await
+}
+
+/// Rows in the waiver tables, which the hook's check must leave as they were.
+async fn waiver_rows(db: &mut PgConnection) -> i64 {
+    sqlx::query_scalar(
+        "SELECT (SELECT count(*) FROM payments.ledger_entry) \
+              + (SELECT count(*) FROM payments.free_win) \
+              + (SELECT count(*) FROM payments.free_win_claim)",
+    )
+    .fetch_one(db)
+    .await
+    .expect("count")
+}
+
+/// T994 (PICK-037, FEE-045, D-6682): the server's own hook reads the stored $25, $75 and $199
+/// rows and a fee-free row of the notice's business, with the sent card's job type and town and
+/// the recipient's Confirm link; a fee row of another business gives no email; nothing written.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn t994_the_real_hook_reads_each_stored_fee_and_its_card(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let (code, name) = a_category(&mut db).await;
+    let (b, _) = business(&mut db, 0x380).await;
+    let (other, _) = business(&mut db, 0x390).await;
+    let settings = waiver(Some(NOON));
+    for cents in [2500, 7500, 19900, 0] {
+        let pick = Uuid::new_v4();
+        fee_row(&mut db, (pick, b), &code, cents).await;
+        let email = real_email(&mut db, (pick, b, 0x380), &settings).await;
+        let email = email.expect("an email");
+        assert_eq!(i64::try_from(email.fee_cents).expect("cents"), cents);
+        assert_eq!(
+            (email.job_type.as_str(), email.town.as_str()),
+            (name.as_str(), "Lake Havasu City")
+        );
+        let link = email.link.expose_secret().to_owned();
+        assert!(link.contains(&format!("/b/a/confirm/{pick}/")), "{link}");
+    }
+    let theirs = Uuid::new_v4();
+    fee_row(&mut db, (theirs, other), &code, 7500).await;
+    assert!(
+        real_email(&mut db, (theirs, b, 0x380), &settings)
+            .await
+            .is_none()
+    );
+    assert!(
+        real_email(&mut db, (Uuid::new_v4(), b, 0x380), &settings)
+            .await
+            .is_none()
+    );
+    assert_eq!(waiver_rows(&mut db).await, 0);
+}
+
+/// The real hook as the worker's checks: every pick waits until [`ACCEPT_BY`], no texting.
+struct Real(server::PickWaiver);
+
+impl SendChecks for Real {
+    async fn may_text(&self, _: &mut PgConnection, _: Uuid, _: Uuid) -> bool {
+        false
+    }
+
+    async fn accept_by(&self, _: &mut PgConnection, _: Uuid, _: Timestamp) -> Option<Timestamp> {
+        Some(at(ACCEPT_BY))
+    }
+
+    async fn pick_email(&self, db: &mut PgConnection, ask: PickEmailAsk) -> Option<PickEmail> {
+        server::pick_email(db, ask, &self.0).await
+    }
+}
+
+/// T994 (PICK-037, FEE-010 to FEE-012, D-478, D-6682): a $75 pick that is the business's free
+/// first win is emailed "tap Confirm" with no fee, decided as Confirm would and rolled back, so the
+/// win stays unused; with no launch setting there is no win and the email names $75.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn t994_a_free_first_win_is_told_no_fee_and_nothing_is_written(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let (code, _) = a_category(&mut db).await;
+    let (b, _) = business(&mut db, 0x3a0).await;
+    sqlx::query(
+        "INSERT INTO businesses.signup (business_id, mailbox_id, submitted_at, trades) \
+         VALUES ($1, gen_random_uuid(), $2::timestamptz, '{}')",
+    )
+    .bind(b)
+    .bind(NOON)
+    .execute(&mut *db)
+    .await
+    .expect("sign-up row");
+    let pick = Uuid::new_v4();
+    fee_row(&mut db, (pick, b), &code, 7500).await;
+    let none = real_email(&mut db, (pick, b, 0x3a0), &waiver(None)).await;
+    assert_eq!(none.expect("email").fee_cents, 7500);
+    let checks = Real(waiver(Some(NOON)));
+    let payload = json!({"template": "pick_notice", "business": b, "pick": pick,
+        "to": [Uuid::from_u128(0x3a0)], "texts": [],
+        "values": {"job": 1042, "window": 240, "cant_take": "example.com/b/picks/x/cant-take"}});
+    let parts = (&sender(), &checks, &lines(false));
+    business_notice(&mut db, parts, (0x3a1, &payload), at(NOON))
+        .await
+        .expect("sent");
+    let rows = emailed(&mut db, b).await;
+    let plain = &rows
+        .iter()
+        .find(|r| r.3.contains(&pick.to_string()))
+        .expect("email")
+        .3;
+    assert!(
+        plain.contains("tap Confirm by") && !plain.contains('$'),
+        "{plain}"
+    );
+    assert_eq!(waiver_rows(&mut db).await, 0);
+    let again = real_email(&mut db, (pick, b, 0x3a0), &checks.0).await;
+    assert_eq!(
+        again.expect("email").fee_cents,
+        0,
+        "the win is still unused"
+    );
+}
+
+/// T994 (PICK-037, FEE-013, D-478, D-6682): a $75 pick by a homeowner whose earlier job with the
+/// business was a confirmed introduction is a repeat customer: the real hook names no fee.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn t994_a_repeat_customer_is_told_no_fee(pool: PgPool) {
+    use askhava_payments::api::{
+        BusinessId, FeeJob, FeeMode, FeeQuote, PeriodJob, RecurringCap, Service, VisitTier,
+        fee_at_pick,
+    };
+    use askhava_portals::api::{ConfirmedPick, decide_at_confirm};
+    use sqlx::Connection as _;
+    let mut db = pool.acquire().await.expect("connection");
+    let (code, _) = a_category(&mut db).await;
+    let (b, _) = business(&mut db, 0x3b0).await;
+    let (first_pick, pick) = (Uuid::new_v4(), Uuid::new_v4());
+    let first = fee_row(&mut db, (first_pick, b), &code, 0).await;
+    let job = fee_row(&mut db, (pick, b), &code, 7500).await;
+    let period = PeriodJob {
+        job: FeeJob {
+            diagnostic_visit: false,
+            visit_tier: VisitTier::DEFAULT,
+            fee_free: true,
+        },
+        service: Service::NotRecurring,
+        cap: RecurringCap::DEFAULT,
+    };
+    let free = fee_at_pick(FeeQuote::Fixed(100_000), None, period, FeeMode::Tiers, None);
+    let free = free.expect("fee-free");
+    let confirmed = ConfirmedPick {
+        pick: first_pick,
+        business: BusinessId(b),
+        job: first,
+        picked: &free,
+        same_customer_jobs: &[],
+    };
+    let mut tx = db.begin().await.expect("begin");
+    let secret = waiver(None).secret;
+    decide_at_confirm(&mut tx, &secret, confirmed, None)
+        .await
+        .expect("first job confirmed");
+    tx.commit().await.expect("commit");
+    let before = waiver_rows(&mut db).await;
+    let charged = real_email(&mut db, (pick, b, 0x3b0), &waiver(None)).await;
+    assert_eq!(charged.expect("email").fee_cents, 7500, "not yet her job");
+    her_requests(&mut db, (first, job)).await;
+    let email = real_email(&mut db, (pick, b, 0x3b0), &waiver(None)).await;
+    assert_eq!(email.expect("email").fee_cents, 0);
+    assert_eq!(waiver_rows(&mut db).await, before);
+}
+
+/// One fake homeowner whose closed request opened job `first` and whose open request opened `job`.
+async fn her_requests(db: &mut PgConnection, (first, job): (Uuid, Uuid)) {
+    let home: Uuid = sqlx::query_scalar(
+        "INSERT INTO intake.homeowner (contact_id, created_at) \
+         VALUES (gen_random_uuid(), now()) RETURNING id",
+    )
+    .fetch_one(&mut *db)
+    .await
+    .expect("homeowner");
+    for (j, closed) in [(first, true), (job, false)] {
+        sqlx::query(
+            "INSERT INTO intake.conversation (homeowner_id, language, first_inbox_id, \
+             consent_template, consent_sent_at, opened_at, closed_at, job_id) VALUES ($1, 'en', \
+             gen_random_uuid(), 'consent_first', now(), now(), CASE WHEN $2 THEN now() END, $3)",
+        )
+        .bind(home)
+        .bind(closed)
+        .bind(j)
+        .execute(&mut *db)
+        .await
+        .expect("request");
+    }
 }
