@@ -408,7 +408,7 @@ impl<C> Clone for Chat<C> {
 
 /// CON-025, D-3144, D-3878: `GET` and `POST` [`REQUEST_PATH`] over `pool`, the AI switch read in
 /// `env`, `intake` the settings the SMS path uses, `scrub` the scrubber and `keys` the code step
-/// (none: no code goes).
+/// (none: no code goes). INT-044, D-6651: also mount the guarded photo handler.
 pub fn chat_routes<C: ChatKeys>(
     pool: PgPool,
     (env, intake): (Environment, IntakeSettings),
@@ -425,6 +425,7 @@ pub fn chat_routes<C: ChatKeys>(
     };
     Router::new()
         .route(REQUEST_PATH, get(page::<C>).post(carry::<C>))
+        .route(REQUEST_PHOTOS, axum::routing::post(photo_post::<C>))
         .with_state(chat)
 }
 
@@ -432,7 +433,7 @@ pub fn chat_routes<C: ChatKeys>(
 /// handlers (for [`REQUEST_PATH`]) and, apart, the real upload handler (for [`REQUEST_PHOTOS`])
 /// over the same state, both as `MethodRouter`s: the caller's test router mounts them inside
 /// `server`'s photo guard (its bounded multipart CSRF check), so no router is built under `app/`.
-/// T539 owns the production upload mount.
+/// The production router mounts the same handler through [`chat_routes`] (D-6651).
 pub fn chat_photo_fixture<C: ChatKeys>(
     pool: PgPool,
     intake: IntakeSettings,
