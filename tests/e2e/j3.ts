@@ -1,6 +1,6 @@
 /// <reference types="node" />
 // Journey J3's shared steps (T118; SEC-005, SEC-006, SEC-043, OPS-001, OPS-003, OPS-010, OPS-024,
-// FEE-007, FEE-016, FEE-017, FEE-026, FEE-028, INT-003, CON-009, TXT-021; D-3744, D-3844, D-3889,
+// FEE-007, FEE-015, FEE-016, FEE-017, FEE-026, FEE-028, INT-003, CON-009, TXT-021; D-3744, D-3844, D-3889,
 // D-5282 to D-5285), driven by j3_operator.spec.ts (mouse) and tests/a11y/j3_keyboard.spec.ts
 // (keyboard) through a `Driver`. All on the keyed binary (Stripe, D-3844), the owner signed in only
 // through owner_session.ts (D-3744). Owner sessions run on the system clock, so their age is moved
@@ -256,32 +256,71 @@ async function feeMode(j: J3, label: string): Promise<void> {
   await submit(j, "Save fee mode");
 }
 
+/** The pick's Confirm page in its own context, signed in as its owner; no authorization row is seeded. */
+async function confirmPage(j: J3, seeded: Seeded): Promise<Page> {
+  const page = await businessPage(j);
+  await serve(page, "pm_card_visa");
+  await signIn(page, seeded.owner);
+  await page.goto(keyedUrl() + confirmPath(seeded.pick));
+  return page;
+}
+
 /**
- * J3 step 4 (FEE-007, SEC-043, D-072): flat fee mode after a fresh code is logged, and a business
- * holding only the old authorization is refused at Confirm until it accepts the new one (D-3857:
- * the refusal only); then back to fees by quote size.
+ * FEE-007, D-1871, D-3722: a pick seeded before the switch shows the fee-terms line in place of the
+ * card form, and its press (the form posted as the page's script would) ends it with no charge.
+ */
+async function oldPickRefused(j: J3, seeded: Seeded): Promise<void> {
+  const page = await confirmPage(j, seeded);
+  await expect(page.locator("#card-off")).toHaveText("The fee terms changed after the homeowner picked you, so you can't confirm this one. Nothing was charged.");
+  const reply = await page.evaluate(async () => {
+    const form = document.querySelector<HTMLFormElement>("#confirm-form");
+    if (form === null) return "no form";
+    const body = new URLSearchParams(new FormData(form) as unknown as string[][]);
+    const sent = await fetch(form.action, { method: "POST", body, headers: { accept: "application/json" } });
+    return ((await sent.json()) as { message: string }).message;
+  });
+  expect(reply).toBe("The fee terms changed after the homeowner picked you, so you can't confirm this one. Nothing was charged and this pick is now closed.");
+  expect(await standInCharges(j.page.request, seeded.pick)).toEqual([]);
+  await page.context().close();
+}
+
+/**
+ * FEE-015, FEE-007, D-6738, D-6743: a pick seeded after the switch, by a business with no
+ * authorization row: the press records the authorization text the page shows above its button at
+ * the new version, in one row, and is charged once on the stand-in.
+ */
+async function newPickRecordsAuthorization(j: J3, seeded: Seeded, version: string): Promise<void> {
+  const page = await confirmPage(j, seeded);
+  await expect.poll(() => stripeCalls(page)).toEqual(["init test key", "mount #card-element"]);
+  const shown = (await page.locator("#save-card-text").textContent()) ?? "";
+  expect(psql(`SELECT count(*) FROM payments.card_authorization WHERE business_id = '${seeded.business}'`)).toBe("0");
+  await j.drive.press(page.getByRole("button", { name: "Confirm and pay $25" }));
+  await expect(page.locator("#confirm-status")).toHaveText(WAITING);
+  expect(await standInCharges(j.page.request, seeded.pick)).toEqual([2500]);
+  expect(psql(`SELECT version || '|' || text FROM payments.card_authorization WHERE business_id = '${seeded.business}'`),
+    "FEE-015: one row, the new version and the page's text").toBe(`${version}|${shown}`);
+  await page.context().close();
+}
+
+/**
+ * J3 step 4 (FEE-007, FEE-015, SEC-043, D-072, D-6743): flat fee mode after a fresh code is logged;
+ * a pick fixed under the old mode is refused and ends with no charge, and a new pick's press records
+ * the new authorization version and is charged once; then back to fees by quote size.
  */
 export async function step4FeeMode(j: J3): Promise<void> {
   const [, stored = "1"] = feeTerms().split("|");
   const old = String(Math.max(Number(stored), AUTHORIZATION_VERSION));
+  const before = seedPick();
+  j.picks.push(before);
   await feeMode(j, "One flat fee for each job type");
   const [mode, version = "0"] = feeTerms().split("|");
   expect(mode).toBe("flat");
   expect(Number(version), "FEE-007: the switch needs a new authorization").toBeGreaterThan(Number(old));
   expect(psql(`SELECT count(*) FROM ops.audit_log WHERE id >= ${String(j.auditFrom)} AND action = 'payments.fee_mode_switched'`)).toBe("1");
-  const seeded = seedPick();
-  j.picks.push(seeded);
-  const page = await businessPage(j);
-  await serve(page, "pm_card_visa");
-  await signIn(page, seeded.owner);
-  await page.goto(keyedUrl() + confirmPath(seeded.pick));
-  await expect.poll(() => stripeCalls(page)).toEqual(["init test key", "mount #card-element"]);
-  psql(`INSERT INTO payments.card_authorization (business_id, version, text, accepted_at)
-    VALUES ('${seeded.business}', ${old}, 'Fake earlier card authorization.', now())`);
-  await j.drive.press(page.getByRole("button", { name: "Confirm and pay $25" }));
-  await expect(page.locator("#confirm-status")).toContainText("Accept the updated card authorization in your portal, then confirm. Nothing was charged.");
-  expect(await standInCharges(j.page.request, seeded.pick)).toEqual([]);
-  await page.context().close();
+  await oldPickRefused(j, before);
+  const after = seedPick();
+  j.picks.push(after);
+  await newPickRecordsAuthorization(j, after, version);
   await signInOwner(j.page, keyedUrl());
   await feeMode(j, "By the size of each quote");
   expect(feeTerms()).toMatch(/^tiers\|/);
