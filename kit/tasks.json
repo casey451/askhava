@@ -31754,6 +31754,64 @@
    "prompt": "kit/prompts/T118.md"
   },
   {
+   "id": "T630",
+   "slug": "web-chat-paused-emergency",
+   "title": "A web-chat emergency while the homeowner line is paused raises the TXT-024 alert and banner",
+   "goal": "Plan change D-6774 (T119 attempt 3's reviewer-confirmed PLAN GAP, Fable's ruling). TXT-024 (`docs/spec/messaging.md:28`) and J4 step 2 (`docs/test-design.md`, \"a 'smell gas' web-chat message gets the safety text there and a critical alert\"): `emergency_plan` (`app/messaging/src/mode.rs`) already plans `safety_in_web_chat` and `banner_on`, but `raise_emergency` and `show_banner` are called only from the inbound-text path (`paused_emergency`, `app/server/src/inbound_text.rs`); the web-chat page path (`screen_for_page`, `app/intake/src/service.rs`) shows the INT-004 words and raises nothing. Change, in `app/intake/src/service.rs` only (hooking `screen_for_page` covers its three callers in `web_dispatch.rs` and `replies.rs`, which this task does not touch): a web-chat message that matches the 911 list while the homeowner line is paused (switched off, suspended, restored and waiting for Casey, or the ops `texting` or `all` pause on) does, once per page message and in the same transaction as the page's INT-004 words, what `paused_emergency` does for a text: `emergency_plan`, `raise_emergency` (one critical `messaging.paused_emergency` alert), `show_banner` by `BannerBy::System`, the INT-004 email when an email is on file, and the safety call only when the plan keeps it (TXT-024, WEB-007, INT-004, CALL-019, CALL-022). An open line or no match changes nothing; a replayed turn raises nothing more. Reach `messaging` only through its public `api` (no cross-schema query, no raw `sqlx::query*`, TD-SEC-10); if a needed call is not public, that is a `PLAN GAP:` with file:line. Tests in the new `tests/integration/tests/web_chat_paused_emergency.rs` (PostgreSQL, fake data and 555 numbers only): paused line plus a 911-list web message gives exactly one critical alert, the banner on by System, the INT-004 words on the page; open line gives none; a replayed turn adds none; an opted-out number gets no safety call. Never weaken or edit a test you do not own. Update the intake crate `CLAUDE.md`/`NOTES.md` line, `docs/architecture.md` and `docs/decisions.md`.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "intake",
+   "deps": [
+    "T279",
+    "T407",
+    "T858",
+    "T546"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "compliance",
+    "privacy",
+    "security"
+   ],
+   "owns": [
+    "app/intake/src/service.rs",
+    "tests/integration/tests/web_chat_paused_emergency.rs"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/code-docs.md",
+    "docs/spec/messaging.md",
+    "docs/spec/intake.md",
+    "app/server/src/inbound_text.rs",
+    "app/messaging/src/mode.rs"
+   ],
+   "requirements": [
+    "TXT-024",
+    "INT-004"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-6774"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 2,
+    "lines": 350,
+    "context_pct": 26
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T630-web-chat-paused-emergency",
+   "prompt": "kit/prompts/T630.md",
+   "acceptance": "`cargo test -p askhava-integration --test web_chat_paused_emergency` passes against PostgreSQL; every existing intake, web-chat and inbound-text test passes unchanged; full Ci, Twin and Ally pass. T119 depends on this task (its J4 step 2 safety check)."
+  },
+  {
    "id": "T119",
    "slug": "e2e-j4-outage",
    "title": "Journey J4 (vendor outage), with closing checks",
@@ -31777,7 +31835,8 @@
     "T920",
     "T955",
     "T963",
-    "T964"
+    "T964",
+    "T630"
    ],
    "model": "claude-sonnet-5-5",
    "effort": "medium",
@@ -31826,7 +31885,8 @@
     "D-6650",
     "D-6693",
     "D-6750",
-    "D-6763"
+    "D-6763",
+    "D-6774"
    ],
    "cites": [],
    "budget": {
@@ -31841,7 +31901,7 @@
    ],
    "branch": "claude/task/T119-e2e-j4-outage",
    "prompt": "kit/prompts/T119.md",
-   "acceptance": "D-6224: step 1 is done ahead. ChatGPT drafted this task's spec files (`docs/handoff/drafts/TESTS-17/j4_outage.spec.ts.txt`, `docs/handoff/drafts/TESTS-17/j4_keyboard.spec.ts.txt`, `docs/handoff/drafts/TESTS-17/j4.ts.txt`, `docs/handoff/drafts/TESTS-17/webserver.ts.txt`); on main, with the TESTS-13 journey drafts in place, they pass `tsc --noEmit` and eslint, and they run only in CI (`docs/handoff/drafts/TESTS-17/run-results-on-main.txt`; helper names from T222's and T851's drafts, so align the imports with the merged journeys). Copy each to its owned path, check every step against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix what fails in CI. The goal, acceptance and TD rows win over the drafts. D-6333 (PF-NEXT8M, `docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md`): M14: before claim verify landed T307/T801 actual worker fallback on authorized homeowner\u2019s served portal and actual banner role=status; T963 fixes banner semantics before T119; T119 must never edit site_layout.html. Drive actual visible usable quote link if landed, never synthesized URL or bare DB row; check wrong homeowner isolation; use real update-email storage/reader contract and actual worker with/without email. If served fallback link is missing, narrow only that vector, log residual in docs/decisions.md and name T962; retain worker/email/callback and privacy proof. M15: establish actual provider intent through served flow before injecting existing Stripe fault at intended Confirm boundary; if the existing fault cannot express it, use T964\u2019s narrowly scoped fake-only fault seam; hard PLAN GAP if the money boundary is still unproved. Seed legitimate alternative quote input only, label setup; read persisted payment-pending start/due, assert four hours, no expiry one tick early and real expiry plus next quote offer at due. Assert each attempt\u2019s exact idempotency key, replay identical late success webhook, one matching provider refund, exact ledger charge/refund amounts, no late release, one owner alert, clean subsequent reconcile. No fabricated expiry/release/refund or net-zero-only assertion. Keep mode snapshot/restoration, no-new-outbox rule after switch, and unchanged main/late/Ally suites after homeowner sender enablement. M04: use T955\u2019s positive-first proof per exact journey and outcome: non-vault DB, web/worker logs, cards, pre-release business messages, ledger and matching audits; require positive fixture/activity and planted controls. Missing in-scope privacy, consent or money evidence is a hard PLAN GAP; other missing evidence narrows only the affected vector, with residual logged in docs/decisions.md and T958 named. Sentry envelopes and AI-stub input are expressly not proved in stage 5: log both residuals for T958 (stage 6); no claim of full TD-PRIV-02 coverage. Keep all original assertions. D-6650 (PF-JOURNEYS, verified on main): do not copy `docs/handoff/drafts/TESTS-17/webserver.ts.txt` over `tests/e2e/webserver.ts`: it predates T920's business sender and T955's log capture and would delete them; keep the current file and add only the homeowner-number line and its doc comment to `keyedEnv`. In `j4.ts`, the owner's \"Yes, it works again\" (`record_restore`) leaves the line `restored`, not `working` (only `switch_on` makes it `working`): assert `restored` there and have `restore` handle a `restored` line explicitly, through the served owner controls. D-6693 (GROK-PF2): once texts go out, the worker clears `body` when it sends (`app/messaging/src/models.rs:315`), so `intake_order_paths.spec.ts`'s `queuedFor` (`:70-72`, used at `:113` and `:152`) can read NULL. T119 also owns that spec solely to read a sent body through the stand-in by message key, as `j1_homeowner.spec.ts`'s `queuedFor` does; every assertion stays. D-6763 (GROK-PF7 T119 Gap 1, Fable): the homeowner number goes only into the worker's env, never into `keyedEnv`: keep `keyedEnv` without it and start the worker with `{ ...keyed, ASKHAVA_HOMEOWNER_NUMBER: \"+15005550006\" }`, so the keyed web binary has no number and `/request` stays the web chat (with a number, `app/site/src/chat.rs` forces the \"Text ... from your phone\" page and `tests/e2e/web_chat.spec.ts` and `web_chat_errors.spec.ts` go red). This replaces D-5716's and D-6650's \"add only ... to `keyedEnv`\". Attempt 3 checks out `claude/wip/T119-a2`, applies `docs/handoff/drafts/IMPL-BE/T119.patch.txt` first, moves the line from `keyedEnv` to the worker start, and does not copy the TESTS-17 j4 drafts again; keep the all-texts-while-suspended assertion (TXT-022), filtering out only Verify texts if needed, with the reason logged."
+   "acceptance": "D-6224: step 1 is done ahead. ChatGPT drafted this task's spec files (`docs/handoff/drafts/TESTS-17/j4_outage.spec.ts.txt`, `docs/handoff/drafts/TESTS-17/j4_keyboard.spec.ts.txt`, `docs/handoff/drafts/TESTS-17/j4.ts.txt`, `docs/handoff/drafts/TESTS-17/webserver.ts.txt`); on main, with the TESTS-13 journey drafts in place, they pass `tsc --noEmit` and eslint, and they run only in CI (`docs/handoff/drafts/TESTS-17/run-results-on-main.txt`; helper names from T222's and T851's drafts, so align the imports with the merged journeys). Copy each to its owned path, check every step against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix what fails in CI. The goal, acceptance and TD rows win over the drafts. D-6333 (PF-NEXT8M, `docs/handoff/drafts/PF-NEXT8M/PF-NEXT8M-review.md`): M14: before claim verify landed T307/T801 actual worker fallback on authorized homeowner\u2019s served portal and actual banner role=status; T963 fixes banner semantics before T119; T119 must never edit site_layout.html. Drive actual visible usable quote link if landed, never synthesized URL or bare DB row; check wrong homeowner isolation; use real update-email storage/reader contract and actual worker with/without email. If served fallback link is missing, narrow only that vector, log residual in docs/decisions.md and name T962; retain worker/email/callback and privacy proof. M15: establish actual provider intent through served flow before injecting existing Stripe fault at intended Confirm boundary; if the existing fault cannot express it, use T964\u2019s narrowly scoped fake-only fault seam; hard PLAN GAP if the money boundary is still unproved. Seed legitimate alternative quote input only, label setup; read persisted payment-pending start/due, assert four hours, no expiry one tick early and real expiry plus next quote offer at due. Assert each attempt\u2019s exact idempotency key, replay identical late success webhook, one matching provider refund, exact ledger charge/refund amounts, no late release, one owner alert, clean subsequent reconcile. No fabricated expiry/release/refund or net-zero-only assertion. Keep mode snapshot/restoration, no-new-outbox rule after switch, and unchanged main/late/Ally suites after homeowner sender enablement. M04: use T955\u2019s positive-first proof per exact journey and outcome: non-vault DB, web/worker logs, cards, pre-release business messages, ledger and matching audits; require positive fixture/activity and planted controls. Missing in-scope privacy, consent or money evidence is a hard PLAN GAP; other missing evidence narrows only the affected vector, with residual logged in docs/decisions.md and T958 named. Sentry envelopes and AI-stub input are expressly not proved in stage 5: log both residuals for T958 (stage 6); no claim of full TD-PRIV-02 coverage. Keep all original assertions. D-6650 (PF-JOURNEYS, verified on main): do not copy `docs/handoff/drafts/TESTS-17/webserver.ts.txt` over `tests/e2e/webserver.ts`: it predates T920's business sender and T955's log capture and would delete them; keep the current file and add only the homeowner-number line and its doc comment to `keyedEnv`. In `j4.ts`, the owner's \"Yes, it works again\" (`record_restore`) leaves the line `restored`, not `working` (only `switch_on` makes it `working`): assert `restored` there and have `restore` handle a `restored` line explicitly, through the served owner controls. D-6693 (GROK-PF2): once texts go out, the worker clears `body` when it sends (`app/messaging/src/models.rs:315`), so `intake_order_paths.spec.ts`'s `queuedFor` (`:70-72`, used at `:113` and `:152`) can read NULL. T119 also owns that spec solely to read a sent body through the stand-in by message key, as `j1_homeowner.spec.ts`'s `queuedFor` does; every assertion stays. D-6763 (GROK-PF7 T119 Gap 1, Fable): the homeowner number goes only into the worker's env, never into `keyedEnv`: keep `keyedEnv` without it and start the worker with `{ ...keyed, ASKHAVA_HOMEOWNER_NUMBER: \"+15005550006\" }`, so the keyed web binary has no number and `/request` stays the web chat (with a number, `app/site/src/chat.rs` forces the \"Text ... from your phone\" page and `tests/e2e/web_chat.spec.ts` and `web_chat_errors.spec.ts` go red). This replaces D-5716's and D-6650's \"add only ... to `keyedEnv`\". Attempt 3 checks out `claude/wip/T119-a2`, applies `docs/handoff/drafts/IMPL-BE/T119.patch.txt` first, moves the line from `keyedEnv` to the worker start, and does not copy the TESTS-17 j4 drafts again; keep the all-texts-while-suspended assertion (TXT-022), filtering out only Verify texts if needed, with the reason logged. D-6774 (attempt 3's PLAN GAP, Fable): T630 makes the web chat raise TXT-024's critical alert and banner; T119 depends on it and keeps driving the emergency through the web chat. Attempt 4 continues from `claude/wip/T119-a3` (501ecd1), re-enables the two disabled probe lines, and fixes in owned files: step 5 records the restore and switches texting back on; the reconcile check covers the whole run (FEE-029: nothing unmatched), not this pick only; the privacy sentinels cover every homeowner in steps 1 to 4; confirm no other keyed spec depends on `ASKHAVA_HOMEOWNER_NUMBER` (D-6763 keeps it in the worker env only); run `j4_outage` and `j4_keyboard` with `--no-deps`, then prehandin."
   },
   {
    "id": "T120",
@@ -60330,7 +60390,8 @@
     "D-6433",
     "D-6440",
     "D-6596",
-    "D-6689"
+    "D-6689",
+    "D-6775"
    ],
    "cites": [],
    "budget": {
@@ -60345,7 +60406,7 @@
    ],
    "branch": "claude/task/T863-pick-code-by-email",
    "prompt": "kit/prompts/T863.md",
-   "acceptance": "In web-and-email mode, texting off or suspended, or opted out, the code goes by email to her conversation address and no Verify SMS is sent; otherwise unchanged; two Opus review rounds. With texting off, not opted out and no conversation address, her tapped call gets the code and the pick completes with zero texts and zero emails to her (TD-PICK-76). Opted out with no conversation address, the page says the code can't be sent here, with no email field and no call offer, and \"<n> YES\" from her phone still picks. D-6223: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-14/pick_code_by_email.rs.txt`), and the overseer ran it on main with a local PostgreSQL (3 pass, 2 expected fail; `docs/handoff/drafts/TESTS-14/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6325: a pre-claim implementation draft (ChatGPT DRAFTS-19, unrun) is in `docs/handoff/drafts/T863.md`; read it first; this goal, acceptance and the TD rows win over it. D-6325 spec change (CLAUDE.md rule 6, Fable): the ahead-written `td_pick_13_replaced_address_does_not_retarget_check` (`docs/handoff/drafts/TESTS-14/pick_code_by_email.rs.txt:322`) expected the old address to still pass; it now expects refusal with zero Verify checks, then success after a resend to the new address (a replaced address is often a mistyped one). If the change needs more than 600 counted lines (copied draft lines do not count, D-6239), report `PLAN GAP:`. D-6596 (ChatGPT AUDIT-4): `check_email_code` and `check_code` are also called by `tests/integration/tests/email_pick_code.rs` (`td_pick_13_the_emailed_code_keeps_the_pick_code_limits`, `td_pick_13_five_wrong_emailed_codes_cool_down`) and `tests/security/tests/pick_code.rs` (the shared `check` helper); this task owns both files solely to pass each fixture's existing secret (the one its send already uses) to those calls; every assertion in them stays, and `cargo test -p askhava-security --test pick_code` runs with the integration suites. Harness only for this purpose (D-6596). D-6689: ChatGPT IMPL-AZ's draft with the overseer's fixes is `docs/handoff/drafts/IMPL-AZ/T863.patch.txt` (on main 886cb9c: `pick_code_by_email` 8/8, `email_pick_code` 4/4, security `pick_code` 6/6, picks lib 51/51, portals lib 160/160, fmt and clippy clean; `docs/handoff/drafts/IMPL-AZ/run-results.md`); apply it, check it against this goal and the TD rows, and finish: wire `PickCodeKeys::with_homeowner_texting` in `app/server/src/main.rs` or `lib.rs` (shared) from typed settings (`app/core/src/settings.rs`, own `ASKHAVA_*` keys; no literal number, key or date; before Gate C texting stays not live; registration alphabetical in its crate's block; exercised by a test or the smoke), add the tests its NOTES list as missing (texting switched off, suspended and paused each; the voice cap; a mode flip), and update docs. Residual accepted (Fable, D-6689): a replacement address committing between the audited read and the locked attempt check can still let the old address's code pass; sequential replacement stays refused (`td_pick_13_replaced_address_does_not_retarget_check` unweakened); write it in `docs/decisions.md`, `docs/for-casey-review.md` and a picks `NOTES.md` line, and tell both Opus review rounds; if contested, the fix is a plan change for a privacy-owning task, not a T863 workaround.",
+   "acceptance": "In web-and-email mode, texting off or suspended, or opted out, the code goes by email to her conversation address and no Verify SMS is sent; otherwise unchanged; two Opus review rounds. With texting off, not opted out and no conversation address, her tapped call gets the code and the pick completes with zero texts and zero emails to her (TD-PICK-76). Opted out with no conversation address, the page says the code can't be sent here, with no email field and no call offer, and \"<n> YES\" from her phone still picks. D-6223: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-14/pick_code_by_email.rs.txt`), and the overseer ran it on main with a local PostgreSQL (3 pass, 2 expected fail; `docs/handoff/drafts/TESTS-14/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6325: a pre-claim implementation draft (ChatGPT DRAFTS-19, unrun) is in `docs/handoff/drafts/T863.md`; read it first; this goal, acceptance and the TD rows win over it. D-6325 spec change (CLAUDE.md rule 6, Fable): the ahead-written `td_pick_13_replaced_address_does_not_retarget_check` (`docs/handoff/drafts/TESTS-14/pick_code_by_email.rs.txt:322`) expected the old address to still pass; it now expects refusal with zero Verify checks, then success after a resend to the new address (a replaced address is often a mistyped one). If the change needs more than 600 counted lines (copied draft lines do not count, D-6239), report `PLAN GAP:`. D-6596 (ChatGPT AUDIT-4): `check_email_code` and `check_code` are also called by `tests/integration/tests/email_pick_code.rs` (`td_pick_13_the_emailed_code_keeps_the_pick_code_limits`, `td_pick_13_five_wrong_emailed_codes_cool_down`) and `tests/security/tests/pick_code.rs` (the shared `check` helper); this task owns both files solely to pass each fixture's existing secret (the one its send already uses) to those calls; every assertion in them stays, and `cargo test -p askhava-security --test pick_code` runs with the integration suites. Harness only for this purpose (D-6596). D-6689: ChatGPT IMPL-AZ's draft with the overseer's fixes is `docs/handoff/drafts/IMPL-AZ/T863.patch.txt` (on main 886cb9c: `pick_code_by_email` 8/8, `email_pick_code` 4/4, security `pick_code` 6/6, picks lib 51/51, portals lib 160/160, fmt and clippy clean; `docs/handoff/drafts/IMPL-AZ/run-results.md`); apply it, check it against this goal and the TD rows, and finish: wire `PickCodeKeys::with_homeowner_texting` in `app/server/src/main.rs` or `lib.rs` (shared) from typed settings (`app/core/src/settings.rs`, own `ASKHAVA_*` keys; no literal number, key or date; before Gate C texting stays not live; registration alphabetical in its crate's block; exercised by a test or the smoke), add the tests its NOTES list as missing (texting switched off, suspended and paused each; the voice cap; a mode flip), and update docs. Residual accepted (Fable, D-6689): a replacement address committing between the audited read and the locked attempt check can still let the old address's code pass; sequential replacement stays refused (`td_pick_13_replaced_address_does_not_retarget_check` unweakened); write it in `docs/decisions.md`, `docs/for-casey-review.md` and a picks `NOTES.md` line, and tell both Opus review rounds; if contested, the fix is a plan change for a privacy-owning task, not a T863 workaround. D-6775 (attempt 3 stopped on budget after its fix round): attempt 4 continues from `claude/wip/T863-a3` (68400b6), whose head already fixes the reviewer's finding (`route_off_text` reads the address before the per-IP check; CAPPED keeps the form in email mode; `pick_code_by_email` 16/16, fmt and clippy clean). Do no new feature work: run `cargo test -p askhava-portals`, `-p askhava-picks` and the other integration files that use `askhava_portals`, then `bash scripts/prehandin.sh` and `--ally`, fix only what they find, and get one fresh review of the new head. Migration 0222 keeps its current header and text; never edit an applied migration (if the local database holds an older 0222, drop and recreate the local `askhava_ci` database, never the file).",
    "copy": true
   },
   {
