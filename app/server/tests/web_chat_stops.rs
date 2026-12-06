@@ -9,18 +9,19 @@
 //! left fails the opt-out turn and lists nothing, as `suppress_indexed` does for empty digests
 //! (D-4473). The page's turn has no code keys,
 //! so each verified session is seeded through `intake::api::check_code` with a fake code step
-//! (the owner pool). Fake data only: 555-01xx numbers and made-up job words.
+//! (the owner pool), or through `check_code_replay`, the served code step's replay of the
+//! pre-code words, where the page's lines after the code are checked (TXT-041). Fake data only: 555-01xx numbers and made-up job words.
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 
 use askhava_core::api::{Environment, MIGRATOR, ManualClock};
 use askhava_intake::api::rules::{
-    Inbound, SAFETY_TEMPLATE, Settings as IntakeSettings, UNDER_18_TEMPLATE, consent_template,
+    CONSENT_TEMPLATE, Inbound, SAFETY_TEMPLATE, Settings as IntakeSettings, UNDER_18_TEMPLATE,
 };
 use askhava_intake::api::{
-    ChatError, ChatIn, ChatSettings, Checked, CodeStep, SPANISH_NOT_YET_TEMPLATE, TextIn, ask_zip,
-    chat_message, check_code, send_code, start_chat,
+    ChatError, ChatIn, ChatSettings, Checked, CodeStep, PageReply, SPANISH_NOT_YET_TEMPLATE,
+    TextIn, ask_zip_for_page, chat_message, check_code, check_code_replay, send_code, start_chat,
 };
 use askhava_messaging::api::{
     CONFIRMATION_TEMPLATE, Language, OutboxError, RevokeChannel, render, suppress_indexed,
@@ -36,9 +37,10 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use secrecy::SecretString;
-use sqlx::PgPool;
+use sqlx::pool::PoolConnection;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::types::Uuid;
+use sqlx::{PgPool, Postgres};
 use tower::ServiceExt;
 
 const HOST: &str = "askhava.test";
@@ -184,28 +186,68 @@ impl Chat {
         number: &str,
         intake: IntakeSettings,
     ) -> (Uuid, Vec<&'static str>) {
-        let mut conn = pool.acquire().await.expect("connection");
-        let (key, number) = (
-            SecretString::from(self.key.clone()),
-            SecretString::from(number.to_owned()),
-        );
-        let (vault, now) = (vault(), Timestamp::now());
-        start_chat(&mut conn, &key, None, now)
-            .await
-            .expect("session");
-        let sent = send_code(&mut conn, (&vault, &FakeCode), &key, &number, now).await;
-        assert_eq!(sent, Ok(true), "code sent");
-        let chat = ChatSettings {
-            language: Language::En,
-            settings: intake,
-            ip: None,
-        };
+        let (mut conn, key, number, now) = self.code_sent(pool, number).await;
+        let (vault, chat) = (vault(), chat_settings(intake));
         let keys = (&secret(), &vault, &FakeCode);
         let checked = check_code(&mut conn, keys, &key, (&number, "123456"), (chat, now)).await;
         match checked.expect("check") {
             Checked::Verified(id, queued) => (id, queued.iter().map(|q| q.template).collect()),
             other => panic!("not verified: {other:?}"),
         }
+    }
+
+    /// Passes the code for `number` through the served code step's replay of the pre-code
+    /// `said` words (`check_code_replay`); the request and the lines the page shows.
+    async fn verify_said(
+        &self,
+        pool: &PgPool,
+        number: &str,
+        (said, intake): (&str, IntakeSettings),
+    ) -> (Uuid, Vec<PageReply>) {
+        let (mut conn, key, number, now) = self.code_sent(pool, number).await;
+        let (vault, said) = (vault(), SecretString::from(said.to_owned()));
+        let at = (chat_settings(intake), now);
+        let keys = (&secret(), &vault, &FakeCode);
+        let typed = (&number, "123456", Some(&said));
+        let checked = check_code_replay(&mut conn, keys, &key, typed, at).await;
+        match checked.expect("check") {
+            (Checked::Verified(id, _), replies) => (id, replies),
+            (other, _) => panic!("not verified: {other:?}"),
+        }
+    }
+
+    /// Opens this chat's session row and sends a fake code to `number` on the owner `pool`.
+    async fn code_sent(
+        &self,
+        pool: &PgPool,
+        number: &str,
+    ) -> (
+        PoolConnection<Postgres>,
+        SecretString,
+        SecretString,
+        Timestamp,
+    ) {
+        let mut conn = pool.acquire().await.expect("connection");
+        let (key, number) = (
+            SecretString::from(self.key.clone()),
+            SecretString::from(number.to_owned()),
+        );
+        let now = Timestamp::now();
+        start_chat(&mut conn, &key, None, now)
+            .await
+            .expect("session");
+        let sent = send_code(&mut conn, (&vault(), &FakeCode), &key, &number, now).await;
+        assert_eq!(sent, Ok(true), "code sent");
+        (conn, key, number, now)
+    }
+}
+
+/// The page's English chat settings over the intake switches `intake`.
+fn chat_settings(intake: IntakeSettings) -> ChatSettings {
+    ChatSettings {
+        language: Language::En,
+        settings: intake,
+        ip: None,
     }
 }
 
@@ -307,7 +349,14 @@ async fn asked_zip(pool: &PgPool, contact: Uuid, id: Uuid) {
         received_at: Timestamp::now(),
     };
     let mut conn = pool.acquire().await.expect("connection");
-    let asked = ask_zip(&mut conn, &secret(), (&msg, id), settings(false)).await;
+    let session: Uuid = value(
+        pool,
+        format!("SELECT id::text AS v FROM intake.web_chat_session WHERE conversation_id = '{id}'"),
+    )
+    .await
+    .parse()
+    .expect("session");
+    let asked = ask_zip_for_page(&mut conn, session, (&msg, id), settings(false)).await;
     asked.expect("the ZIP question");
 }
 
@@ -388,7 +437,13 @@ async fn td_con_36_an_opt_out_after_the_code_lists_the_number_at_once(pool: PgPo
     chat.say(FIRST).await;
     let (id, _) = chat.verify(&pool, "+19285550109", settings(false)).await;
     let page = chat.say("can stop by at 3").await;
-    assert!(ours(&page).is_empty(), "a normal message shows no opt-out");
+    let replies = ours(&page);
+    assert!(
+        !replies.is_empty(),
+        "a normal message receives a page reply"
+    );
+    assert!(!replies.contains(&body(CONFIRMATION_TEMPLATE, Language::En, false)));
+    assert!(!replies.contains(&body(CONFIRMATION_TEMPLATE, Language::Es, false)));
     assert!(listed(&pool, &chat.key).await.is_empty(), "nothing listed");
     assert!(!request(&pool, id).await.0, "the request stays open");
 }
@@ -500,10 +555,7 @@ async fn td_con_36_an_under_18_age_after_the_code_closes_the_request(pool: PgPoo
         "INT-038's reply on the page"
     );
     let queued = texts(&pool, id).await;
-    assert!(
-        queued.contains(&(UNDER_18_TEMPLATE.to_owned(), reply)),
-        "the INT-038 text"
-    );
+    assert!(queued.is_empty(), "the INT-038 reply is page only");
     assert!(request(&pool, id).await.0, "the request closed");
     let cards = count(&pool, "messaging.outbox WHERE template_id LIKE '%card%'").await;
     assert_eq!(cards, 0, "no card");
@@ -568,42 +620,37 @@ async fn td_con_36_a_spanish_first_message_makes_the_request_spanish(pool: PgPoo
     chat.say("tengo una fuga debajo del fregadero de la cocina")
         .await;
     let (id, queued) = chat.verify(&pool, "+19285550121", settings(true)).await;
-    let consent = consent_template(false);
-    assert_eq!(queued, vec![consent], "the consent text alone");
-    let spanish = body(consent, Language::Es, true);
-    assert_eq!(
-        texts(&pool, id).await,
-        vec![(consent.to_owned(), spanish)],
-        "Spanish consent"
-    );
+    assert!(queued.is_empty(), "no Spanish consent text queued");
+    assert!(texts(&pool, id).await.is_empty());
     assert_eq!(request(&pool, id).await.2, "es", "a Spanish conversation");
 }
 
-/// TD-CON-36 (TXT-041): with Spanish conversations off, a Spanish first message gets the English
-/// consent text and then TXT-041's line.
+/// TD-CON-36 (TXT-041): with Spanish conversations off, a Spanish first message verified
+/// through the served code step's replay shows the English first reply on the page and then
+/// TXT-041's line as the next line; nothing is queued (the consent text is shown above the box).
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_con_36_spanish_off_sends_the_txt_041_line_after_the_first_reply(pool: PgPool) {
     let app = router(&pool, false);
     let chat = open(&app, 1).await;
-    chat.say("tengo una fuga debajo del fregadero de la cocina")
+    let said = "tengo una fuga debajo del fregadero de la cocina";
+    chat.say(said).await;
+    let (id, page) = chat
+        .verify_said(&pool, "+19285550122", (said, settings(false)))
         .await;
-    let (id, queued) = chat.verify(&pool, "+19285550122", settings(false)).await;
-    let consent = consent_template(false);
-    assert_eq!(
-        queued,
-        vec![consent, SPANISH_NOT_YET_TEMPLATE],
-        "the line after the first reply"
-    );
     let line = body(SPANISH_NOT_YET_TEMPLATE, Language::Es, false);
-    let all = texts(&pool, id).await;
-    assert!(
-        all.contains(&(SPANISH_NOT_YET_TEMPLATE.to_owned(), line)),
-        "TXT-041's line"
+    let shown: Vec<(&str, &str)> = page.iter().map(|r| (r.template, r.body.as_str())).collect();
+    assert_eq!(
+        shown.len(),
+        2,
+        "the first reply, then TXT-041's line: {shown:?}"
     );
-    let english = body(consent, Language::En, false);
+    let consent = [CONSENT_TEMPLATE, SPANISH_NOT_YET_TEMPLATE];
     assert!(
-        all.contains(&(consent.to_owned(), english)),
-        "English consent"
+        !consent.contains(&shown[0].0),
+        "an English first reply: {shown:?}"
     );
+    assert!(!shown[0].1.is_empty(), "the first reply has words");
+    assert_eq!(shown[1], (SPANISH_NOT_YET_TEMPLATE, line.as_str()));
+    assert_eq!(count(&pool, "messaging.outbox").await, 0, "no text queued");
     assert_eq!(request(&pool, id).await.2, "en", "an English conversation");
 }
