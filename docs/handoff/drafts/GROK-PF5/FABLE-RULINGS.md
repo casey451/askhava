@@ -66,3 +66,20 @@ Items 1 and 2 (T567, T568) are applied in D-6752. Items 3 to 8 are still to be f
 - All the remaining MINOR anchor and reads refreshes in `GROK-PF5.md`.
 
 Free IDs after this: T578 and T579.
+
+## Added (20:35Z): PICK-030 gap, new T578
+
+PICK-030 (`docs/spec/quotes-pick.md:34`) needs two emails that don't exist yet: the Terms-line email with a one-time Pick button, and the pick-confirmation email.
+- `opted_out_yes` (`app/picks/src/email_code.rs:207`) and `answer_opted_out_pick` (`app/intake/src/text_pick_reply.rs:82`) store the pick and send nothing.
+- D-1612 item (2) left both emails unbuilt.
+- `docs/for-casey-review.md:3795` says the wrote-again follow-up stands in until they exist.
+
+File **T578** with this goal: "messaging and server: an opted-out homeowner's '<n> YES' sends, to her conversation address only, the Terms-line email with a one-time Pick button (before the Terms line) or the pick-confirmation email (after a pick), in English and Spanish, replacing the wrote-again follow-up on those branches; never a text."
+- Order it after T863 and T568.
+- Its copy goes through the copy panel.
+
+Keep T579 free.
+
+## Turnover (Fable)
+
+This session stops after #1884 merges. A one-shot takeover session continues: it files the stage-6 plan PR (items 3 to 8 plus T578) and watches the lanes.
