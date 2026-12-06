@@ -136914,7 +136914,13 @@
     6718,
     6719
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-06T19:46:26Z",
+     "attempt": 2,
+     "note": "checks; done: fmt, clippy, 5 owned suites green; next: after_code, intake tests, prehandin; tests: 104 pass 0 fail; turns: 6"
+    }
+   ],
    "reason": null,
    "last_failure": "Budget stop after fix round. Reviewer 1 findings (head dd127889a1): (1) stopped session got no INT-004 911 text before INT-038 age line (web_chat.rs:336); (2) STOP on verified 13-17 session blocked by age bar before opt-out; (3) Spanish lost after stop (forget_session cleared language). Fix commit bdce4715a6 addresses all three with tests td_int_64_emergency_first_after_stop, td_int_64_spanish_kept_after_stop, td_int_64_stop_after_teen_stop_opts_out (web_age_bar 52/52). Not run: cargo fmt --check, clippy, web_chat_stops, web_chat_order_steps, web_card_address_list, web_dispatch_zip, prehandin.sh, prehandin.sh --ally. Fix head not reviewed by a new reviewer.\nre-queued after plan fix D-6731: D-6731 merged (#1876)",
    "history": [
@@ -159694,7 +159700,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T19:45:46Z",
+ "updated_at": "2026-12-06T19:47:07Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -159792,7 +159798,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "d206bac516cfb06d2c243082073826e292b12514",
+ "runner_sha": "41ba3c449e0cd87e996f08ad14bbccbf7e5d42a3",
  "starter": "actions",
  "smoke_runs": [
   {
