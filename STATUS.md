@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-06T17:18:47Z by runner 739961b06832 (manual).
+Updated 2026-12-06T17:19:10Z by runner 739961b06832 (manual).
 
 **Building: T119 in progress since 16:41Z; 805 of 937 done; week 21% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,14 +8,11 @@ Updated 2026-12-06T17:18:47Z by runner 739961b06832 (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T119 claimed 16:41Z, lease until 20:18Z
 - **Week:** 21% used, 153.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:18Z, 0 min before this update
+- **Last run:** 17:19Z, 0 min before this update
 - **Keeper:** last ran 16:08Z, next wake 16:28Z
 
 ## Needs attention
-- BLOCKED T568: plan gap reported: PLAN GAP: outside ownership: app/messaging/templates/en.json, app/messaging/templates/es.json, app/messaging/src/update_emails.rs, app/intake/src/job_texts.rs
-Evidence: DONE_TEMPLATE (text_pick_done, app/picks/src/service.rs:64) text at en.json:337 has no business placeholder, but PICK-045 needs "<Business> has your pick"; the prompt says T568 owns no customer copy. text_pick_done is in TEXT_ONLY_UPDATES (app/messaging/src/update_emails.rs:56), so no email fallback exists for an opted-out homeowner, which the prompt requires; no pick-done email template exists. Reviewer confirmed (GAP-VERDICT:; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T568 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- PLAN GAP T568 (since 2026-12-06T16:06:25Z, no attempt used; a plan change fixes it): outside ownership: app/messaging/templates/en.json, app/messaging/templates/es.json, app/messaging/src/update_emails.rs, app/intake/src/job_texts.rs
 - Strict plan check red: 15 problem(s) on tasks still to run (+408 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
 
 ## Last 24 hours
