@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-06T05:59:06Z by runner ecd7670049ec (actions).
+Updated 2026-12-06T06:20:50Z by runner cb64694f4626 (actions).
 
-**Idle since 05:34Z; 799 of 934 done; week 18% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 06:17Z; 800 of 934 done; week 18% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 799 of 934 build tasks (owner gates not counted)
+- **Tasks done:** 800 of 934 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 05:34Z (no task in progress)
+- **Lane:** idle since 06:17Z (no task in progress)
 - **Week:** 18% used, 156.5M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:58Z, 0 min before this update
+- **Last run:** 05:59Z, 20 min before this update
 - **Keeper:** last ran 05:59Z, next wake 06:19Z
 
 ## Needs attention
@@ -23,7 +23,7 @@ Smoke red on 60edf62f41: td_call_06_no_route_lets_a_business_text_a_homeowner (v
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T546 | intake: remove the unused `service::receive_chat` after the  | MERGE_PENDING | 2 | 94 min | 05:34Z | review_missing on 77d936790f55 (D-3728): not proven reviewed or worker-made / (b) b34851e79f99 T546 review: keep the acc |
+| T546 | intake: remove the unused `service::receive_chat` after the  | done | 2 | 94 min | 05:34Z | review_missing on 77d936790f55 (D-3728): not proven reviewed or worker-made / (b) b34851e79f99 T546 review: keep the acc |
 | T547 | Stand-ins (harness): the fake Twilio accepts the fake busine | done | 1 | 45 min | 04:30Z |  |
 | T801 | site and server (harness): the chat page shows web dispatch' | BLOCKED | 2 | 119 min | 04:30Z | Runner smoke red on f50ffb10955b (reviewer-approved head): cargo test -p askhava-quotes --lib fails tests::update_texts: |
 | T546 | intake: remove the unused `service::receive_chat` after the  | QUEUED | 1 | 27 min | 03:37Z |  |
@@ -50,7 +50,7 @@ Smoke red on 60edf62f41: td_call_06_no_route_lets_a_business_text_a_homeowner (v
 ## Progress (requirements verified)
 
 **Requirements verified:** 449 of 736 (61.0%) · partial 279 · unstarted 8
-**Tasks merged (throughput only):** 799 of 934
+**Tasks merged (throughput only):** 800 of 934
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -86,7 +86,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 442 of 469 done
+- stage 5: 443 of 469 done
 - stage 6: 0 of 113 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
