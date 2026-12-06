@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-06T17:26:22Z by runner af5eb7b08309 (actions).
+Updated 2026-12-06T17:26:45Z by runner 690eec869f2a (actions).
 
 **Idle since 17:23Z; 805 of 937 done; week 21% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-06T17:26:22Z by runner af5eb7b08309 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 17:23Z (no task in progress)
 - **Week:** 21% used, 153.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:25Z, 1 min before this update
-- **Keeper:** last ran 17:18Z, next wake 20:19Z
+- **Last run:** 17:26Z, 0 min before this update
+- **Keeper:** last ran 17:26Z, next wake 17:46Z
 
 ## Needs attention
 - BLOCKED T119: over budget: Reviewer findings on head af5eb7b083091cf01f3b87450bad4e386a672372 (REVIEW-VERDICT: FINDINGS), none fixed (budget stop):
@@ -17,7 +17,7 @@ Updated 2026-12-06T17:26:22Z by runner af5eb7b08309 (actions).
 2. tests/e2e/j4.ts:162-173 queueFirstQuote inserts a bare outbox row with an invented /q/<hex> link (M14); drive the real quote send (j1_homeowner.spec.ts quoteFrom, intake.request_job, job_texts first_quote row) and open the emailed link.
 3. tests/e2e/j4.ts:333-343 ne; split the task or fix the plan, then run `python3 -m runner --requeue T119 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 19 problem(s) on tasks still to run (+408 on DONE tasks); first: T119: stored context_pct 12% but it measures 20%; regenerate
+- Strict plan check red: 16 problem(s) on tasks still to run (+408 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
