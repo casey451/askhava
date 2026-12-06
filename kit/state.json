@@ -130352,8 +130352,8 @@
     "T854",
     "T880"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 0,
+   "status": "QUEUED",
+   "attempts": 1,
    "slug": "pick-code-by-email",
    "type": "harness",
    "stage": "5",
@@ -130366,10 +130366,6 @@
     6748,
     6749
    ],
-   "wip_claim": {
-    "attempt": 1,
-    "remote_sha": ""
-   },
    "progress": [
     {
      "at": "2026-12-06T18:21:46Z",
@@ -130400,6 +130396,32 @@
      "at": "2026-12-06T19:35:26Z",
      "attempt": 1,
      "note": "T863 review: migration header fix verified, tests green, approving"
+    }
+   ],
+   "last_failure": "runner smoke red on 9a9f1dc91fe4 (bash scripts/smoke.sh, D-3530):\n    Checking askhava-site v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/site)\n    Checking askhava-server v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/server)\n    Checking askhava-integration v0.1.0 (/home/runner/work/_temp/askhava-smoke/tests/integration)\n    Checking askhava-security v0.1.0 (/home/runner/work/_temp/askhava-smoke/tests/security)\n    Finished `dev` profile [unoptimized] target(s) in 2m 51s\nwarning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1\nnote: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`\n   Compiling askhava-core v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/core)\n   Compiling askhava-ops v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/ops)\n   Compiling askhava-adapters v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/adapters)\n   Compiling askhava-privacy v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/privacy)\n   Compiling askhava-catalog v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/catalog)\n   Compiling askhava-jobs v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/jobs)\n   Compiling askhava-licensing v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/licensing)\n   Compiling askhava-messaging v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/messaging)\n   Compiling askhava-payments v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/payments)\n   Compiling askhava-ai v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/ai)\n   Compiling askhava-businesses v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/businesses)\n   Compiling askhava-recovery v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/recovery)\n   Compiling askhava-calls v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/calls)\n   Compiling askhava-quotes v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/quotes)\n   Compiling askhava-picks v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/picks)\n   Compiling askhava-intake v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/intake)\n   Compiling askhava-portals v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/portals)\n   Compiling askhava-site v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/site)\n   Compiling askhava-server v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/server)\n    Finished `dev` profile [unoptimized] target(s) in 53.08s\nwarning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1\nnote: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`\nerror: migration 222 was previously applied but has been modified",
+   "history": [
+    {
+     "attempt": 1,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 139,
+     "head_sha": "9a9f1dc91fe458b86f6428c441167a47af2bbb3b",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-06T18:09:09Z",
+     "ended_at": "2026-12-06T19:46:58Z",
+     "result": "QUEUED",
+     "usage": {
+      "worker": {
+       "tokens": 7385627,
+       "turns": 87
+      },
+      "reviewer": {
+       "tokens": 1514121,
+       "turns": 32
+      }
+     }
     }
    ]
   },
@@ -149630,12 +149652,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T119",
-   "at": "2026-12-06T17:23:04Z",
-   "cache_creation_input_tokens": 379111,
-   "input_tokens": 343,
-   "cache_read_input_tokens": 17376330,
-   "output_tokens": 95165
+   "task": "T863",
+   "at": "2026-12-06T19:46:58Z",
+   "cache_creation_input_tokens": 254610,
+   "cache_read_input_tokens": 8592896,
+   "input_tokens": 230,
+   "output_tokens": 52012
   },
   "source": "session_reading 2026-12-06T19:09:59Z (week)",
   "by_task": {
@@ -159679,17 +159701,27 @@
    },
    "T863": {
     "estimated_bytes": 460805,
-    "estimated_tokens": 1289006
+    "estimated_tokens": 1289006,
+    "usage_counting": "message_id",
+    "cache_creation_input_tokens": 254610,
+    "cache_read_input_tokens": 8592896,
+    "input_tokens": 230,
+    "output_tokens": 52012,
+    "worker_tokens": 7385627,
+    "worker_turns": 87,
+    "reviewer_tokens": 1514121,
+    "reviewer_turns": 32,
+    "last_model": "claude-opus-5-5"
    }
   },
   "windows": {
    "five_hour": {
     "start": "2026-12-06T15:21:15Z",
-    "tokens": 5617340
+    "tokens": 6783481
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 50997316
+    "tokens": 52163457
    }
   },
   "session_reading": {
@@ -159700,7 +159732,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T19:47:07Z",
+ "updated_at": "2026-12-06T19:47:39Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -159798,7 +159830,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "41ba3c449e0cd87e996f08ad14bbccbf7e5d42a3",
+ "runner_sha": "9a9f1dc91fe458b86f6428c441167a47af2bbb3b",
  "starter": "actions",
  "smoke_runs": [
   {

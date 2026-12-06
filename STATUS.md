@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-06T19:47:07Z by runner 41ba3c449e0c (actions).
+Updated 2026-12-06T19:47:39Z by runner 9a9f1dc91fe4 (actions).
 
 **Building: T567 in progress since 19:43Z; 805 of 937 done; week 22% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 805 of 937 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T567 claimed 19:43Z, lease until 22:45Z; lane 2: T863 claimed 18:09Z, lease until 22:35Z; lane 3: T901 claimed 19:38Z, lease until 22:46Z
+- **Lane:** lane 1: T567 claimed 19:43Z, lease until 22:45Z; lane 3: T901 claimed 19:38Z, lease until 22:46Z
 - **Week:** 22% used, 147.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 19:46Z, 0 min before this update
+- **Last run:** 19:47Z, 0 min before this update
 - **Keeper:** last ran 19:11Z, next wake 22:02Z
 
 ## Needs attention
@@ -17,11 +17,12 @@ Updated 2026-12-06T19:47:07Z by runner 41ba3c449e0c (actions).
 2. tests/e2e/j4.ts:162-173 queueFirstQuote inserts a bare outbox row with an invented /q/<hex> link (M14); drive the real quote send (j1_homeowner.spec.ts quoteFrom, intake.request_job, job_texts first_quote row) and open the emailed link.
 3. tests/e2e/j4.ts:333-343 ne; split the task or fix the plan, then run `python3 -m runner --requeue T119 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 17 problem(s) on tasks still to run (+410 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
+- Strict plan check red: 16 problem(s) on tasks still to run (+410 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T863 | portals and site: the pick code goes by email when texting i | QUEUED | 1 | 97 min | 19:46Z | runner smoke red on 9a9f1dc91fe4 (bash scripts/smoke.sh, D-3530): / Checking askhava-site v0.1.0 (/home/runner/work/_tem |
 | T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 2 | 41 min | 17:23Z | Reviewer findings on head af5eb7b083091cf01f3b87450bad4e386a672372 (REVIEW-VERDICT: FINDINGS), none fixed (budget stop): |
 | T567 | Confirm press records the FEE-015 authorization for a busine | BLOCKED | 1 | 39 min | 17:14Z | PLAN GAP: outside ownership: tests/e2e/j3.ts / Reviewer-confirmed (head b46b46749d4f59ce95b210ddc8c2c339be112eb9): J3 st |
 | T568 | A quote-page pick sends the homeowner the PICK-045 Done text | BLOCKED | 1 | 6 min | 16:06Z | PLAN GAP: outside ownership: app/messaging/templates/en.json, app/messaging/templates/es.json, app/messaging/src/update_ |
@@ -102,8 +103,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T567 (lease until 2026-12-06T22:45:45Z)
-- lane 2: T863 (lease until 2026-12-06T22:35:26Z)
 - lane 3: T901 (lease until 2026-12-06T22:46:26Z)
 
 ## Last usage reading
-- {"task": "T119", "at": "2026-12-06T17:23:04Z", "cache_creation_input_tokens": 379111, "input_tokens": 343, "cache_read_input_tokens": 17376330, "output_tokens": 95165}
+- {"task": "T863", "at": "2026-12-06T19:46:58Z", "cache_creation_input_tokens": 254610, "cache_read_input_tokens": 8592896, "input_tokens": 230, "output_tokens": 52012}
