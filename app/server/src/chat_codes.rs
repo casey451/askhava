@@ -29,14 +29,15 @@ use askhava_adapters::api::{
 };
 use askhava_businesses::api::{homeowner_texting_number, public_names};
 use askhava_core::api::{IdSecret, Settings, SystemClock};
-use askhava_intake::api::rules::Settings as IntakeSettings;
+use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
 use askhava_intake::api::{
     ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, IntakeError, PagePhotoAction,
-    PagePhotoPost, PageReply, PageUpload, RawReply, WebTurn, chat_contact, chat_raw_message,
-    check_code, check_code_replay, list_ask, name_address_open, open_request_jobs,
-    reads_as_address, send_code, web_dispatch_with_secret, web_photo_turn,
+    PagePhotoPost, PageReply, PageUpload, RawReply, TextIn, WebTurn, chat_contact,
+    chat_raw_message, check_code, check_code_replay, list_ask, lock_chat_page, name_address_open,
+    open_request_jobs, reads_as_address, send_code, web_dispatch_rendered_with_number,
+    web_dispatch_with_secret, web_photo_turn,
 };
-use askhava_messaging::api::SendingNumber;
+use askhava_messaging::api::{SendingNumber, detect_opt_out};
 use askhava_portals::api::{
     CookieJar, SecurityEvent, SecurityEventKind, WebSecurity, admit_security_event, csrf_matches,
     csrf_token, ensure_pre_session, no_store, record_security_event, refuse_cross_site,
@@ -242,13 +243,59 @@ impl ChatKeys for ChatParts {
         let Some(contact) = chat_contact(db, key).await? else {
             return Ok(plain(raw, true));
         };
-        let vault = self.vault()?;
-        let mut read = read_for(db, vault, contact, raw).await?;
-        let raw = raw.expose_secret();
-        if reads_as_address(raw) && name_address_open(db, contact).await? {
-            read.words = answer_words(&read.words, true).to_owned();
+        read_bound(db, self.vault()?, contact, raw).await
+    }
+
+    /// INT-041, CON-025: authorize before the vault scrub, then render inside the request lock.
+    async fn rendered_turn(
+        &self,
+        db: &mut PgConnection,
+        key: &SecretString,
+        (id, raw): (Uuid, &SecretString),
+        intake: IntakeSettings,
+        render: impl FnOnce(&str, &WebTurn) -> Result<String, IntakeError> + Send,
+    ) -> Result<Option<String>, ChatError> {
+        if detect_opt_out(raw.expose_secret()).is_some() {
+            return Ok(None);
         }
-        Ok(read)
+        let number = self.live_number(db).await?;
+        let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+        let (session, request, contact) = match lock_chat_page(&mut tx, key).await {
+            Ok(Some(ids)) => ids,
+            Ok(None) => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        let vault = self.vault()?;
+        let read = read_bound(&mut tx, vault, contact, raw).await?;
+        if !read.go_on || read.words.trim().is_empty() {
+            return Err(ChatError::Vault);
+        }
+        let now = Timestamp::now();
+        let msg = TextIn {
+            inbox_id: id,
+            contact,
+            inbound: Inbound {
+                words: &read.words,
+                opt_out: false,
+                help: false,
+                emergency: false,
+                ai_spanish: None,
+            },
+            received_at: now,
+        };
+        let input = (&msg, RawReply { raw, vault }, &self.secret);
+        let render_page = |page: &WebTurn| Ok((render(&read.words, page)?, Timestamp::now()));
+        let (_, html) = web_dispatch_rendered_with_number(
+            &mut tx,
+            (session, request),
+            input,
+            intake,
+            number.as_deref(),
+            render_page,
+        )
+        .await?;
+        tx.commit().await.map_err(|_| IntakeError::Database)?;
+        Ok(Some(html))
     }
 
     async fn turn(
@@ -266,7 +313,7 @@ impl ChatKeys for ChatParts {
     }
 }
 
-/// PRIV-025: the actual photo API, used by the guarded fixture and future T801 page routing.
+/// PRIV-025: the actual photo API used by the guarded page routes.
 struct ChatPhotoStore {
     seal: PhotoSeal,
     storage: LocalStorage,
@@ -295,8 +342,8 @@ impl PageUpload for ChatPhotoStore {
 
 /// D-6325, D-6575, D-6602: the real page-dispatch chat handlers and, apart, its real upload
 /// handler over a prepared verified session, for a test fixture's own router to mount at
-/// `site::api::REQUEST_PATH` and `site::api::REQUEST_PHOTOS` and wrap in [`photo_guard`]. No Verify provider is installed and the production builder does not
-/// call this constructor; T801 mounts the upload route in production.
+/// `site::api::REQUEST_PATH` and `site::api::REQUEST_PHOTOS` and wrap in [`photo_guard`].
+/// No Verify provider is installed; T539 owns the production upload mount.
 pub fn photo_fixture_parts(
     pool: PgPool,
     intake: IntakeSettings,
@@ -325,6 +372,20 @@ pub fn photo_fixture_parts(
 /// `FORM_LIMIT` and its URL-encoded token, all inside the cross-site refusal.
 pub fn photo_guard(chat: Router, pool: PgPool) -> Router {
     guard_mode(chat, pool, true)
+}
+
+/// INT-027, AI-003, AI-020: scrub the bound contact, sealing stated names in its vault memory.
+async fn read_bound(
+    db: &mut PgConnection,
+    vault: &Vault,
+    contact: Uuid,
+    raw: &SecretString,
+) -> Result<ChatRead, ChatError> {
+    let mut read = read_for(db, vault, contact, raw).await?;
+    if reads_as_address(raw.expose_secret()) && name_address_open(db, contact).await? {
+        read.words = answer_words(&read.words, true).to_owned();
+    }
+    Ok(read)
 }
 
 /// AI-003, AI-020, PRIV-026, D-2088, D-4294: `raw` read for vault `contact` as the SMS path's

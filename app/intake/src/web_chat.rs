@@ -450,6 +450,53 @@ pub(crate) async fn has_sms(db: &mut PgConnection, request: Uuid) -> Result<bool
         .any(|r| r.channel == "sms"))
 }
 
+/// CON-025: presentation hint only; authorization is repeated under locks for a write.
+/// # Errors
+/// A failed session or consent read.
+pub async fn chat_web_open(db: &mut PgConnection, key: &SecretString) -> Result<bool, ChatError> {
+    let s = match session(db, key).await {
+        Ok(s) => s,
+        Err(ChatError::UnknownSession) => return Ok(false),
+        Err(error) => return Err(error),
+    };
+    let (Some(contact), Some(request)) = (s.contact, s.conversation) else {
+        return Ok(false);
+    };
+    Ok(
+        models::open_conversation(db, contact).await? == Some(request)
+            && !has_sms(db, request).await?,
+    )
+}
+
+/// CON-025: obtain the verified page's IDs under the homeowner/request lock order.
+/// The caller must keep its transaction open through scrubbing, dispatch and rendering.
+/// # Errors
+/// A carrier handoff or failed authorization/database read.
+pub async fn lock_chat_page(
+    tx: &mut PgConnection,
+    key: &SecretString,
+) -> Result<Option<(Uuid, Uuid, Uuid)>, ChatError> {
+    let s = match session(tx, key).await {
+        Ok(s) => s,
+        Err(ChatError::UnknownSession) => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    let (Some(contact), Some(request)) = (s.contact, s.conversation) else {
+        return Ok(None);
+    };
+    if !still_open(tx, contact, request).await? {
+        return Ok(None);
+    }
+    let current = session(tx, key).await?;
+    if (current.id, current.contact, current.conversation) != (s.id, s.contact, s.conversation) {
+        return Err(IntakeError::UnknownRequest.into());
+    }
+    if has_sms(tx, request).await? {
+        return Err(ChatError::TextingLive);
+    }
+    Ok(Some((s.id, request, contact)))
+}
+
 /// INT-038, PRIV-007, D-4726: an under-13 stop deletes the session row (its contact and language).
 pub(crate) async fn forget_session(tx: &mut PgConnection, id: Uuid) -> Result<(), IntakeError> {
     sqlx::query!("DELETE FROM intake.web_chat_session WHERE id = $1", id)
@@ -971,7 +1018,7 @@ async fn open_verified(
                 return Err(IntakeError::UnknownRequest.into());
             }
             if has_sms(tx, id).await? {
-                return Ok((existing_text_request(language), false));
+                return Ok((existing_text_request(language)?, false));
             }
             (id, false)
         }
@@ -993,17 +1040,48 @@ async fn open_verified(
     Ok((Checked::Verified(id, Vec::new()), fresh))
 }
 
-/// D-5997: fixed page-only notice; the domain is brand data.
-fn existing_text_request(language: Language) -> Checked {
-    let domain = askhava_core::api::brand().domain();
-    let body = if language == Language::Es {
-        format!(
-            "Ya tiene una solicitud abierta por mensaje de texto. Si necesita ayuda, visite {domain}/help."
-        )
-    } else {
-        format!("You already have a request open by text. For help, go to {domain}/help.")
+/// D-5997 ruling 5: the page-only line for a request already open by text, never queued.
+pub const EXISTING_TEXT_TEMPLATE: &str = "web_existing_text_request";
+
+/// D-5997 ruling 5: the code step's [`EXISTING_TEXT_TEMPLATE`] line, in `language` already chosen
+/// by [`consent_language`].
+fn existing_text_request(language: Language) -> Result<Checked, IntakeError> {
+    Ok(Checked::Stopped(
+        EXISTING_TEXT_TEMPLATE,
+        existing_text_line(language)?,
+    ))
+}
+
+/// The [`EXISTING_TEXT_TEMPLATE`] text in `language`, already chosen by [`consent_language`].
+fn existing_text_line(language: Language) -> Result<String, IntakeError> {
+    Ok(render(
+        EXISTING_TEXT_TEMPLATE,
+        language,
+        language == Language::Es,
+        &[],
+    )
+    .map_err(|_| IntakeError::Template)?
+    .body)
+}
+
+/// CON-025, D-5997 ruling 5: the page's [`EXISTING_TEXT_TEMPLATE`] line after a later turn meets
+/// the request's text consent, in the chat's language while Spanish conversations are on and in
+/// English while they are off (English for an unknown session); returned with its language.
+/// # Errors
+/// A failed session read or an unrenderable template.
+pub async fn chat_existing_text(
+    db: &mut PgConnection,
+    key: &SecretString,
+    settings: Settings,
+) -> Result<(Language, String), ChatError> {
+    let code = match session(db, key).await {
+        Ok(s) => s.language,
+        Err(ChatError::UnknownSession) => None,
+        Err(error) => return Err(error),
     };
-    Checked::Stopped("web_existing_text_request", body)
+    let wanted = language_from_code(code.as_deref().unwrap_or("en"));
+    let language = consent_language(wanted, settings.spanish_conversations_on);
+    Ok((language, existing_text_line(language)?))
 }
 
 /// INT-047: preserve the original request source on later web-session attachments.

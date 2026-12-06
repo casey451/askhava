@@ -1,3 +1,5 @@
+//! T801; TD-CON-10, TD-CON-36, TD-INT-30; D-5848, D-5989: additional regression vectors; fake data only.
+//!
 //! TD-INT-43 and TD-AI-30 (INT-027, PRIV-008, PRIV-005, PRIV-001, AI-003, AI-020, AI-002; T649,
 //! D-4294): the web chat after the code, through the assembled router's `/request` with the
 //! chat's code keys over a fake Verify that approves every code. While her name-and-address
@@ -6,11 +8,13 @@
 //! an age under 13 then also deletes the chat session row; LIST keeps its path. With no question
 //! open a message is a step answer of web dispatch, as by text (D-6689), and no stored row holds
 //! her vault name or a name she stated in an earlier turn; before the code it is scrubbed with no
-//! vault name. Web dispatch opens her job, as by text (no setup job, D-6673). The question is asked through
-//! `intake::api` after her ZIP (setup only). Fake data only: 555-01xx numbers, made-up names and streets.
+//! vault name. Web dispatch opens her job, as by text (no setup job, D-6673). The question is
+//! asked through the page after her ZIP (setup only). Fake data only: 555-01xx numbers, made-up
+//! names and streets.
 
 use std::collections::BTreeSet;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::sync::Arc;
 
 use askhava_businesses::api::{
     Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
@@ -19,12 +23,15 @@ use askhava_businesses::api::{
 use askhava_licensing::api::{ROC_HEADER, check_license, import_roc_list};
 use askhava_ops::api::Actor;
 
-use askhava_core::api::{MIGRATOR, Settings};
-use askhava_intake::api::rules::{Inbound, NAME_ADDRESS_TEMPLATE, UNDER_18_TEMPLATE};
-use askhava_intake::api::{TextIn, ZipStep, answer_zip, ask_name_address};
+use askhava_core::api::{Environment, MIGRATOR, ManualClock, Settings};
+use askhava_intake::api::rules::{
+    Inbound, NAME_ADDRESS_TEMPLATE, Settings as IntakeSettings, UNDER_18_TEMPLATE, language_code,
+};
+use askhava_intake::api::{EXISTING_TEXT_TEMPLATE, TextIn, name_address_open, receive_text};
 use askhava_messaging::api::{Language, render};
 use askhava_privacy::api::{CONTACT_FIELDS_SET, Vault, find_by_phone};
 use askhava_server::chat_codes::chat_keys;
+use askhava_server::inbound_text::Webhooks;
 use askhava_server::{RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
@@ -44,7 +51,7 @@ const PRE: &str = "__Host-askhava-pre";
 /// The fake Verify's answer to both a send and a check: every code is right.
 const APPROVED: &str = r#"{"sid":"VE00000000000000000000000000000649","valid":true}"#;
 /// Her first message: made-up job words with no name, number or address.
-const FIRST: &str = "the kitchen sink drips under the cabinet";
+const FIRST: &str = "my kitchen sink leaks under the cabinet";
 /// Her made-up answer to the name-and-address question.
 const ANSWER: &str = "Maria Sample, 42 Sample St";
 /// The chat's fake `ASKHAVA_ID_SECRET`.
@@ -54,6 +61,8 @@ const ID_SECRET: &str = "test-only-id-secret-not-a-real-key-0649";
 const OURS: &str = "<li class=\"said-ours\">";
 /// The step answer web dispatch stores for a "sink leaks" turn (D-6689: as by text).
 const LEAK_STEP: &str = "job_type.plumbing_repair=leak_repair";
+/// The marker web dispatch keeps when a reply closes step 11a with nothing set (D-5997).
+const UPDATES_CLOSED: &str = "web_updates_closed=yes";
 /// The fake R-37 license number the covering business holds.
 const ROC_NUMBER: &str = "ROC900649";
 
@@ -83,6 +92,13 @@ fn vault() -> Vault {
 
 /// The assembled router with the chat's code keys over a fake Verify.
 async fn router(pool: &PgPool) -> Router {
+    router_with_language(pool, false).await
+}
+
+async fn router_with_language(pool: &PgPool, spanish: bool) -> Router {
+    askhava_server::catalog_start::store_catalog(pool)
+        .await
+        .expect("catalog");
     let verify = fake_verify().await;
     let pairs: Vec<(String, String)> = [
         ("ASKHAVA_APP_ENV", "dev"),
@@ -109,8 +125,26 @@ async fn router(pool: &PgPool) -> Router {
     let settings = Settings::from_pairs(pairs.clone()).expect("fake settings");
     let keys = chat_keys(&settings, pairs).expect("chat keys");
     assert!(keys.is_some(), "the chat's code keys are configured");
-    let parts = RouterParts::from((None, None, None, None)).with_chat_codes(keys);
+    let parts =
+        RouterParts::from((Some(hooks(pool, spanish)), None, None, None)).with_chat_codes(keys);
     build_router(pool.clone(), Router::new(), parts)
+}
+
+/// Explicit TD-CON-36 language setting; no outbound carrier adapter is called.
+fn hooks(pool: &PgPool, spanish: bool) -> Arc<Webhooks> {
+    Arc::new(Webhooks {
+        pool: pool.clone(),
+        clock: Arc::new(ManualClock::new(Timestamp::now())),
+        public_base: "https://hooks.example.test".to_owned(),
+        auth_token: SecretString::from("fake_twilio_auth_token"),
+        id_secret: SecretString::from(ID_SECRET.to_owned()),
+        vault: vault(),
+        environment: Environment::Test,
+        intake: IntakeSettings {
+            spanish_conversations_on: spanish,
+            ..IntakeSettings::default()
+        },
+    })
 }
 
 /// Sends `method` to `/request` with `cookie` and `form`: the page and the cookie it set.
@@ -152,7 +186,7 @@ struct Chat {
 
 impl Chat {
     /// Opens the page for chat `n`, sends [`FIRST`], its fake number and a code.
-    async fn verified(pool: &PgPool, n: u16) -> Self {
+    async fn verified(pool: &PgPool, n: u16, replay: bool) -> Self {
         let app = router(pool).await;
         let (page, cookie) = send(&app, "GET", "", String::new()).await;
         let token = page.split("name=\"csrf\" value=\"").nth(1);
@@ -167,7 +201,8 @@ impl Chat {
             request: Uuid::nil(),
         };
         for step in ["message", "number", "code"] {
-            chat.post(step, FIRST).await;
+            let words = if step == "code" && !replay { "" } else { FIRST };
+            chat.post(step, words).await;
         }
         let row = |column: &str| {
             format!(
@@ -177,17 +212,22 @@ impl Chat {
             )
         };
         let id = |v: String| Uuid::parse_str(&v).expect("a verified session");
-        chat.contact = id(text(pool, row("contact_id")).await);
-        chat.request = id(text(pool, row("conversation_id")).await);
+        chat.contact = id(value(pool, row("contact_id")).await);
+        chat.request = id(value(pool, row("conversation_id")).await);
         chat
     }
 
     async fn post(&self, step: &str, words: &str) -> String {
         let form = format!(
-            "csrf={}&chat={}&message={}&g=&said=&step={step}&words={}&number={}&code=123456",
+            "csrf={}&chat={}&message={}&g=&said={}&step={step}&words={}&number={}&code=123456",
             self.token,
             self.key,
             Uuid::new_v4(),
+            if step == "code" {
+                encode(&format!("you {words}"))
+            } else {
+                String::new()
+            },
             encode(words),
             encode(&self.number),
         );
@@ -211,37 +251,67 @@ fn encode(words: &str) -> String {
         .collect()
 }
 
-/// Her ZIP stored, then her name-and-address question asked on `chat`'s request through
-/// `intake::api` (setup only).
-async fn ask(pool: &PgPool, chat: &Chat) {
-    zip(pool, chat).await;
-    let mut db = pool.acquire().await.expect("db");
-    let asked = ask_name_address(&mut db, &secret(), &reply(chat, "ok"), chat.request, false).await;
-    assert!(asked.expect("asked").is_some(), "the question asked");
-}
-
-/// Her ZIP 86403 stored on `chat`'s request through `intake::api` (setup only).
-async fn zip(pool: &PgPool, chat: &Chat) {
-    let (mut db, secret) = (pool.acquire().await.expect("db"), secret());
-    let zip = reply(chat, "86403");
-    let zip = answer_zip(&mut db, &secret, (&zip, chat.request), Default::default()).await;
-    assert!(matches!(zip.expect("zip"), ZipStep::Stored(_)), "her ZIP");
-}
-
-/// `words` as her reply on `chat`'s contact, for the setup calls.
-fn reply<'a>(chat: &Chat, words: &'a str) -> TextIn<'a> {
-    TextIn {
-        inbox_id: Uuid::new_v4(),
-        contact: chat.contact,
-        inbound: Inbound {
-            words,
-            opt_out: false,
-            help: false,
-            emergency: false,
-            ai_spanish: None,
-        },
-        received_at: Timestamp::now(),
+/// Step 8: answer the real trade questions, stopping at the page's optional photo form.
+/// The plumbing bank differs from the door-repair bank in web_chat_order_steps.rs.
+async fn to_photo(chat: &Chat, mut page: String) {
+    let mut answer = "leak repair";
+    for _ in 0..12 {
+        if page.contains("id=\"chat-photo-title\"") {
+            return;
+        }
+        let previous = last_reply(&page);
+        assert!(previous.is_some(), "the page must ask a trade question");
+        let next = chat.say(answer).await;
+        // If the question repeats, try uncertainty or a concrete location answer.
+        answer = if previous == last_reply(&next) {
+            match answer {
+                "1" => "not sure",
+                "not sure" => "under the kitchen sink",
+                _ => "1",
+            }
+        } else {
+            "1"
+        };
+        page = next;
     }
+    assert!(
+        page.contains("id=\"chat-photo-title\""),
+        "the trade questions reach the photo step"
+    );
+}
+
+fn last_reply(page: &str) -> Option<&str> {
+    page.rsplit_once(OURS)?
+        .1
+        .split_once("</li>")
+        .map(|(line, _)| line)
+}
+
+/// Ask on the page: the SMS helper requires SMS consent, which this request never grants.
+async fn ask(pool: &PgPool, chat: &Chat) {
+    chat.say("86403").await;
+    // The regular path (few days), not the urgent/emergency-choice path.
+    let page = chat.say("2").await;
+    to_photo(chat, page).await;
+    chat.say("no").await;
+    let mut db = pool.acquire().await.expect("db");
+    assert!(
+        name_address_open(&mut db, chat.contact)
+            .await
+            .expect("asked"),
+        "the question asked through the page"
+    );
+}
+
+/// TD-INT-43: the name-and-address question is closed for her contact, so it is not asked again.
+async fn not_open(pool: &PgPool, chat: &Chat) {
+    let mut db = pool.acquire().await.expect("db");
+    assert!(
+        !name_address_open(&mut db, chat.contact)
+            .await
+            .expect("read"),
+        "the question is closed after her answer"
+    );
 }
 
 /// D-6651 (setup only, through the modules' APIs, no SQL): one active, welcomed R-37 business
@@ -284,13 +354,9 @@ async fn covered(pool: &PgPool) {
     ticked.expect("job types");
 }
 
-fn secret() -> SecretString {
-    SecretString::from(ID_SECRET.to_owned())
-}
-
 /// The one text value `v` of `sql` (one row), which reads other modules' tables, run through
 /// `query_to_xml` as `web_chat_stops.rs` does: `server` names no other schema in a query macro.
-async fn text(pool: &PgPool, sql: String) -> String {
+async fn value(pool: &PgPool, sql: String) -> String {
     let v = sqlx::query_scalar!(
         r#"SELECT coalesce((xpath('/row/v/text()', query_to_xml($1::text, false, true, '')))[1]::text, '') AS "v!""#,
         sql
@@ -315,8 +381,8 @@ async fn kept(pool: &PgPool, request: Uuid) -> String {
     );
     format!(
         "{} || {}",
-        text(pool, words).await,
-        text(pool, choices).await
+        value(pool, words).await,
+        value(pool, choices).await
     )
 }
 
@@ -326,17 +392,17 @@ async fn fields_set(pool: &PgPool, contact: Uuid) -> String {
         "SELECT count(*)::text AS v FROM ops.audit_log WHERE subject_id = '{contact}' \
          AND action = '{CONTACT_FIELDS_SET}'"
     );
-    text(pool, sql).await
+    value(pool, sql).await
 }
 
 /// TD-INT-43 (INT-027, PRIV-005, PRIV-008, PRIV-001): with the question open, the chat answer
 /// sets the name and address on her own vault contact, keeps no description or intake answer
-/// holding its words and is not asked again; a later message is web dispatch's step answer, and
-/// no stored row holds her vault name (TD-AI-30, AI-003, D-6689).
+/// holding its words and is not asked again; a later message is web dispatch's answer to the
+/// open step, and no stored row holds her vault name (TD-AI-30, AI-003, D-6689).
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_int_43_the_chat_answer_lands_on_her_vault_contact(pool: PgPool) {
     covered(&pool).await;
-    let chat = Chat::verified(&pool, 1).await;
+    let chat = Chat::verified(&pool, 1, true).await;
     ask(&pool, &chat).await;
     let before = kept(&pool, chat.request).await;
     let page = chat.say(ANSWER).await;
@@ -348,6 +414,10 @@ async fn td_int_43_the_chat_answer_lands_on_her_vault_contact(pool: PgPool) {
         "2",
         "name and address set"
     );
+    let question = render(NAME_ADDRESS_TEMPLATE, Language::En, false, &[]).expect("question");
+    let question = question.body.split('\'').next().expect("question line");
+    assert!(!page.contains(question), "the question is not asked again");
+    not_open(&pool, &chat).await;
     let mut db = pool.acquire().await.expect("db");
     let found = find_by_phone(&mut db, &vault(), &chat.number).await;
     assert_eq!(
@@ -365,24 +435,42 @@ async fn td_int_43_the_chat_answer_lands_on_her_vault_contact(pool: PgPool) {
         "the question answered: {after}"
     );
     assert_ne!(before, after);
-    assert!(!after.contains(LEAK_STEP), "no step answer yet: {after}");
+    assert!(
+        !after.contains(UPDATES_CLOSED),
+        "step 11a still open: {after}"
+    );
     let page = chat.say("Maria Sample's sink leaks").await;
-    assert!(page.contains(OURS), "the page shows the reply (D-5848)");
+    // D-6689, INT-041, D-5997: as by text, free words on the shown card close step 11a silently
+    // and get no reply; the page echoes her words with her vault name removed.
+    assert!(
+        page.contains("You: [removed] sink leaks"),
+        "her words echoed"
+    );
+    assert!(!page.contains(OURS), "no reply to free words on the card");
+    for needle in ["Maria", "Sample"] {
+        assert!(!page.contains(needle), "the page shows no {needle}");
+    }
     assert_eq!(
         fields_set(&pool, chat.contact).await,
         "2",
         "a later message is no answer"
     );
+    assert!(!page.contains(question), "nor after a later message");
+    not_open(&pool, &chat).await;
     let asked = format!(
         "SELECT count(*)::text AS v FROM messaging.outbox WHERE '{}' = ANY(subject_ids) \
          AND template_id = '{NAME_ADDRESS_TEMPLATE}'",
         chat.request
     );
-    assert_eq!(text(&pool, asked).await, "1", "not asked again");
+    assert_eq!(
+        value(&pool, asked).await,
+        "0",
+        "asked on the page only, never by text"
+    );
     let later = kept(&pool, chat.request).await;
     assert!(
-        later.contains(LEAK_STEP),
-        "a later message is dispatch's step answer: {later}"
+        later.contains(UPDATES_CLOSED),
+        "a later message is dispatch's answer to step 11a: {later}"
     );
     assert!(!later.contains("Maria"), "her vault name removed: {later}");
 }
@@ -391,7 +479,8 @@ async fn td_int_43_the_chat_answer_lands_on_her_vault_contact(pool: PgPool) {
 /// INT-038's reply and deletes the chat session row with the request's data.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_int_43_an_age_under_13_deletes_the_session_row(pool: PgPool) {
-    let chat = Chat::verified(&pool, 2).await;
+    covered(&pool).await;
+    let chat = Chat::verified(&pool, 2, true).await;
     ask(&pool, &chat).await;
     let page = chat.say("I'm 11-years-old").await;
     let reply = render(UNDER_18_TEMPLATE, Language::En, false, &[]).expect("template");
@@ -401,7 +490,11 @@ async fn td_int_43_an_age_under_13_deletes_the_session_row(pool: PgPool) {
         "SELECT count(*)::text AS v FROM intake.web_chat_session WHERE contact_id = '{}'",
         chat.contact
     );
-    assert_eq!(text(&pool, sessions).await, "0", "the session row deleted");
+    assert_eq!(
+        value(&pool, sessions).await,
+        "0",
+        "no session row retains her contact"
+    );
     assert_eq!(
         fields_set(&pool, chat.contact).await,
         "0",
@@ -413,10 +506,18 @@ async fn td_int_43_an_age_under_13_deletes_the_session_row(pool: PgPool) {
 /// nothing goes to the vault and the question stays open.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_int_43_list_keeps_its_path_while_the_question_is_open(pool: PgPool) {
-    let chat = Chat::verified(&pool, 3).await;
+    covered(&pool).await;
+    let chat = Chat::verified(&pool, 3, true).await;
     ask(&pool, &chat).await;
     let page = chat.say("LIST").await;
     assert!(page.contains(OURS), "LIST answered on the page (D-5848)");
+    let mut db = pool.acquire().await.expect("db");
+    assert!(
+        name_address_open(&mut db, chat.contact)
+            .await
+            .expect("open")
+    );
+    drop(db);
     assert_eq!(
         fields_set(&pool, chat.contact).await,
         "0",
@@ -431,8 +532,8 @@ async fn td_int_43_list_keeps_its_path_while_the_question_is_open(pool: PgPool) 
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_ai_30_a_stated_name_is_removed_from_a_later_turn(pool: PgPool) {
     covered(&pool).await;
-    let chat = Chat::verified(&pool, 4).await;
-    zip(&pool, &chat).await;
+    let chat = Chat::verified(&pool, 4, true).await;
+    chat.say("86403").await;
     chat.say("my name is Dana").await;
     chat.say("Dana's sink leaks").await;
     let later = kept(&pool, chat.request).await;
@@ -455,5 +556,233 @@ async fn td_ai_30_a_stated_name_is_removed_from_a_later_turn(pool: PgPool) {
     assert!(
         page.contains("You: Dana&#39;s sink leaks"),
         "no vault name before the code"
+    );
+}
+
+/// T801: open the real HTTP code flow without artificially starting a job or using the SMS API.
+async fn t801_browser(pool: &PgPool, words: &str, spanish: bool) -> (Chat, String) {
+    let app = router_with_language(pool, spanish).await;
+    let (page, cookie) = send(&app, "GET", "", String::new()).await;
+    let token = page
+        .split("name=\"csrf\" value=\"")
+        .nth(1)
+        .and_then(|s| s.split('"').next())
+        .expect("csrf");
+    let chat = Chat {
+        app,
+        cookie,
+        token: token.to_owned(),
+        key: format!("{:032x}", 0x801_0001_u64),
+        number: "+19285550143".to_owned(),
+        contact: Uuid::nil(),
+        request: Uuid::nil(),
+    };
+    chat.post("message", words).await;
+    chat.post("number", words).await;
+    let checked = chat.post("code", words).await;
+    (chat, checked)
+}
+
+/// T801, D-5989 #24: the actual code POST shows the Spanish-off notice once and never texts.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn t801_spanish_off_notice_on_code_post_once(pool: PgPool) {
+    let words = "tengo una fuga debajo del fregadero de la cocina";
+    let (chat, first) = t801_browser(&pool, words, false).await;
+    // The hidden said field carries the same words for the next POST; it is not a second reply.
+    let first = first
+        .split("<ol>")
+        .nth(1)
+        .and_then(|html| html.split("</ol>").next())
+        .expect("visible chat transcript");
+    let template = askhava_intake::api::SPANISH_NOT_YET_TEMPLATE;
+    let notice = render(template, Language::Es, false, &[]).expect("TXT-041");
+    let line = notice.body.split('\'').next().expect("line");
+    assert_eq!(first.matches(line).count(), 1);
+    let retry = chat.post("code", words).await;
+    assert_eq!(
+        retry.matches(line).count(),
+        0,
+        "no new TXT-041 on a code retry"
+    );
+    let next = chat.say("la cocina").await;
+    assert_eq!(
+        next.matches(line).count(),
+        0,
+        "once per request: not shown again after the next turn"
+    );
+    let rows: i64 = value(
+        &pool,
+        "SELECT count(*)::text AS v FROM messaging.outbox".to_owned(),
+    )
+    .await
+    .parse()
+    .expect("outbox");
+    assert_eq!(rows, 0);
+}
+
+/// TD-CON-36: Spanish-on uses Spanish, not the Spanish-off notice; no text is queued.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn t801_spanish_on_code_post(pool: PgPool) {
+    let words = "tengo una fuga debajo del fregadero de la cocina";
+    let (chat, first) = t801_browser(&pool, words, true).await;
+    let notice = render(
+        askhava_intake::api::SPANISH_NOT_YET_TEMPLATE,
+        Language::Es,
+        false,
+        &[],
+    )
+    .expect("TXT-041");
+    let line = notice.body.split('\'').next().expect("line");
+    assert!(!first.contains(line));
+    let lang = format!(
+        "SELECT c.language AS v FROM intake.conversation c JOIN intake.web_chat_session s ON s.conversation_id = c.id WHERE s.key_digest = sha256(convert_to('{}', 'UTF8'))",
+        chat.key
+    );
+    assert_eq!(value(&pool, lang).await, "es");
+    assert!(!chat.post("code", words).await.contains(line));
+    assert_eq!(
+        value(
+            &pool,
+            "SELECT count(*)::text AS v FROM messaging.outbox".to_owned()
+        )
+        .await,
+        "0"
+    );
+}
+
+/// Her text from the chat's number, received as a carrier text for the chat's open request.
+async fn texted(pool: &PgPool, chat: &Chat, (words, spanish): (&str, bool)) {
+    let mut db = pool.acquire().await.expect("db");
+    let text = TextIn {
+        inbox_id: Uuid::new_v4(),
+        contact: chat.contact,
+        inbound: Inbound {
+            words,
+            opt_out: false,
+            help: false,
+            emergency: false,
+            ai_spanish: None,
+        },
+        received_at: Timestamp::now(),
+    };
+    let settings = IntakeSettings {
+        spanish_conversations_on: spanish,
+        ..IntakeSettings::default()
+    };
+    receive_text(&mut db, &SecretString::from(ID_SECRET), &text, settings)
+        .await
+        .expect("her text to the request");
+    drop(db);
+}
+
+/// D-5997 ruling 5: her text to the chat's request makes the next turn's page the existing-text
+/// screen; its line is `language`'s and the other language's is absent; nothing more is queued.
+async fn existing_text_screen(pool: &PgPool, (words, spanish): (&str, bool), language: Language) {
+    let (mut chat, _) = t801_browser(pool, words, spanish).await;
+    let sql = format!(
+        "SELECT contact_id::text AS v FROM intake.web_chat_session \
+         WHERE key_digest = sha256(convert_to('{}', 'UTF8'))",
+        chat.key
+    );
+    chat.contact = Uuid::parse_str(&value(pool, sql).await).expect("verified");
+    texted(pool, &chat, (words, spanish)).await;
+    let outbox = "SELECT count(*)::text AS v FROM messaging.outbox";
+    let before = value(pool, outbox.to_owned()).await;
+    let page = chat.say(words).await;
+    let domain = askhava_core::api::brand().domain();
+    let line = |language| {
+        let line = render(EXISTING_TEXT_TEMPLATE, language, true, &[]).expect("line");
+        line.body.split(domain).next().expect("words").to_owned()
+    };
+    let other = if language == Language::Es {
+        Language::En
+    } else {
+        Language::Es
+    };
+    let lang = format!("id=\"chat-existing\" lang=\"{}\"", language_code(language));
+    assert!(page.contains(&lang), "the line in its language: {page}");
+    assert_eq!(
+        page.matches(&line(language)).count(),
+        1,
+        "shown once: {page}"
+    );
+    assert!(!page.contains(&line(other)), "not the other language");
+    assert!(page.contains(&format!("href=\"/help\">{domain}/help")));
+    assert_eq!(
+        value(pool, outbox.to_owned()).await,
+        before,
+        "a page line only"
+    );
+}
+
+/// TD-CON-36, D-5997 ruling 5: an English chat gets the English line.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn t801_existing_text_request_english(pool: PgPool) {
+    existing_text_screen(&pool, (FIRST, false), Language::En).await;
+}
+
+/// TD-CON-36, D-5997 ruling 5: a Spanish chat with Spanish on gets the Spanish draft line.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn t801_existing_text_request_spanish(pool: PgPool) {
+    let words = "tengo una fuga debajo del fregadero de la cocina";
+    existing_text_screen(&pool, (words, true), Language::Es).await;
+}
+
+/// TD-CON-36, D-5997 ruling 5: a Spanish chat with Spanish off gets the English line.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn t801_existing_text_request_spanish_off(pool: PgPool) {
+    let words = "tengo una fuga debajo del fregadero de la cocina";
+    existing_text_screen(&pool, (words, false), Language::En).await;
+}
+
+/// Read only the job description, not the answer log, for the EDIT privacy check.
+async fn description(pool: &PgPool, request: Uuid) -> String {
+    value(pool, format!("SELECT string_agg(words, ' | ') AS v FROM quotes.job_description WHERE request_id = '{request}'")).await
+}
+
+/// INT-041, D-6689: prove a real rendered card reached EDIT, then retain each scrubbed turn.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn t801_edit_keeps_words_without_vault_or_stated_names(pool: PgPool) {
+    covered(&pool).await;
+    let chat = Chat::verified(&pool, 5, true).await;
+    ask(&pool, &chat).await;
+    let page = chat.say(ANSWER).await;
+    assert_eq!(fields_set(&pool, chat.contact).await, "2");
+    assert!(
+        page.split(OURS)
+            .skip(1)
+            .filter_map(|line| line.split_once("</li>"))
+            .any(|(line, _)| line.contains("sink leaks")),
+        "the job card is rendered on the page after the address"
+    );
+    // Step 11a follows the rendered card; settle the update choice before EDIT.
+    chat.say("SKIP").await;
+    enter_edit(&pool, &chat).await;
+    let before = description(&pool, chat.request).await;
+    chat.say("Maria Sample's sink leaks").await;
+    let after = description(&pool, chat.request).await;
+    assert_ne!(before, after);
+    assert!(after.matches("sink leaks").count() > before.matches("sink leaks").count());
+    assert!(!after.contains("Maria") && !after.contains("Sample"));
+    chat.say("my name is Dana").await;
+    enter_edit(&pool, &chat).await;
+    let before = description(&pool, chat.request).await;
+    chat.say("Dana's sink leaks").await;
+    let after = description(&pool, chat.request).await;
+    assert_ne!(before, after);
+    assert!(after.matches("sink leaks").count() > before.matches("sink leaks").count());
+    assert!(!after.contains("Dana") && !after.contains("Maria") && !after.contains("Sample"));
+}
+
+async fn enter_edit(pool: &PgPool, chat: &Chat) {
+    chat.say("EDIT").await;
+    let state = format!(
+        "SELECT choice AS v FROM intake.intake_answer WHERE conversation_id = '{}' AND question_id LIKE 'card.%' ORDER BY answered_at DESC LIMIT 1",
+        chat.request
+    );
+    assert_eq!(
+        value(pool, state).await,
+        "edit",
+        "card must be in EDIT before the new words"
     );
 }
