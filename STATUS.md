@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-06T11:49:43Z by runner 7632d368f891 (actions).
+Updated 2026-12-06T11:50:33Z by runner 7632d368f891 (actions).
 
 **Idle since 11:40Z; 802 of 935 done; week 19% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-06T11:49:43Z by runner 7632d368f891 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 11:40Z (no task in progress)
 - **Week:** 19% used, 156.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:49Z, 0 min before this update
-- **Keeper:** last ran 11:43Z, next wake 12:03Z
+- **Last run:** 11:50Z, 0 min before this update
+- **Keeper:** last ran 11:50Z, next wake 17:30Z
 
 ## Needs attention
 - BLOCKED T222: over budget: Worker hit budget stop. Committed 2253fb63c2: tests/e2e/j1_full.ts, j1_full.spec.ts, license fixture, D-5641. Steps 1-5 pass locally; step 5 template fixed to quote_update but not re-run. Steps 6-7, closing checks, D-6333 items, eslint, check_code_docs, prehandin and ally not done. Open for reviewer: picture-text signed with run token (departs from D-6165 wording); first reminder email Confirm link not checked.; split the task or fix the plan, then run `python3 -m runner --requeue T222 --plan-fix D-### --reason "..."` (D-6028)
