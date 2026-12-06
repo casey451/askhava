@@ -1,27 +1,31 @@
 # Ask Hava build status
 
-Updated 2026-12-06T17:14:27Z by runner b46b46749d4f (actions).
+Updated 2026-12-06T17:15:03Z by runner b46b46749d4f (actions).
 
-**Building: T567 in progress since 16:34Z; 805 of 937 done; week 20% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T119 in progress since 16:41Z; 805 of 937 done; week 20% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 805 of 937 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T567 claimed 16:34Z, lease until 20:11Z; lane 2: T119 claimed 16:41Z, lease until 20:12Z
+- **Lane:** lane 2: T119 claimed 16:41Z, lease until 20:12Z
 - **Week:** 20% used, 153.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:13Z, 0 min before this update
+- **Last run:** 17:13Z, 1 min before this update
 - **Keeper:** last ran 16:08Z, next wake 16:28Z
 
 ## Needs attention
 - BLOCKED T901: over budget: Budget stop after fix round. Reviewer 1 findings (head dd127889a1): (1) stopped session got no INT-004 911 text before INT-038 age line (web_chat.rs:336); (2) STOP on verified 13-17 session blocked by age bar before opt-out; (3) Spanish lost after stop (forget_session cleared language). Fix commit bdce4715a6 addresses all three with tests td_int_64_emergency_first_after_stop, td_int_64_spanish_kept_after_stop, td_int_64_stop_after_teen_stop_opts_out (web_age_bar 52/52). Not run: cargo fmt --check, clippy, web_chat_stops, web_chat_order_steps, web_card_address_list, web_dispatch_zip, prehandin.; split the task or fix the plan, then run `python3 -m runner --requeue T901 --plan-fix D-### --reason "..."` (D-6028)
 - BLOCKED T568: plan gap reported: PLAN GAP: outside ownership: app/messaging/templates/en.json, app/messaging/templates/es.json, app/messaging/src/update_emails.rs, app/intake/src/job_texts.rs
 Evidence: DONE_TEMPLATE (text_pick_done, app/picks/src/service.rs:64) text at en.json:337 has no business placeholder, but PICK-045 needs "<Business> has your pick"; the prompt says T568 owns no customer copy. text_pick_done is in TEXT_ONLY_UPDATES (app/messaging/src/update_emails.rs:56), so no email fallback exists for an opted-out homeowner, which the prompt requires; no pick-done email template exists. Reviewer confirmed (GAP-VERDICT:; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T568 --plan-fix D-### --reason "..."` (D-2859)
+- BLOCKED T567: plan gap reported: PLAN GAP: outside ownership: tests/e2e/j3.ts
+Reviewer-confirmed (head b46b46749d4f59ce95b210ddc8c2c339be112eb9): J3 step 4 (step4FeeMode, tests/e2e/j3.ts:279-282, run by j3_operator.spec.ts) switches to flat fee mode, stores an old-version authorization row, presses Confirm with pm_card_visa and expects the removed refusal text "Accept the updated card authorization in your portal, then confirm. Nothing was charged." and standInCharges == []. With T567's behaviour (confirm_pay.rs:1848) the press records a new-version authorization row and charges, so the required E2e job and Ci go red. Smalles; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T567 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T568 (since 2026-12-06T16:06:25Z, no attempt used; a plan change fixes it): outside ownership: app/messaging/templates/en.json, app/messaging/templates/es.json, app/messaging/src/update_emails.rs, app/intake/src/job_texts.rs
+- PLAN GAP T567 (since 2026-12-06T17:14:01Z, no attempt used; a plan change fixes it): outside ownership: tests/e2e/j3.ts
 - Strict plan check red: 16 problem(s) on tasks still to run (+408 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T567 | Confirm press records the FEE-015 authorization for a busine | BLOCKED | 1 | 39 min | 17:14Z | PLAN GAP: outside ownership: tests/e2e/j3.ts / Reviewer-confirmed (head b46b46749d4f59ce95b210ddc8c2c339be112eb9): J3 st |
 | T568 | A quote-page pick sends the homeowner the PICK-045 Done text | BLOCKED | 1 | 6 min | 16:06Z | PLAN GAP: outside ownership: app/messaging/templates/en.json, app/messaging/templates/es.json, app/messaging/src/update_ |
 | T539 | site (harness): mount `POST /request/photos` behind its guar | done | 1 | 88 min | 15:50Z |  |
 | T535 | intake (harness): the chat-only consent exemption goes (T801 | done | 1 | 72 min | 15:29Z |  |
@@ -100,8 +104,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T567 (lease until 2026-12-06T20:11:40Z)
+- nothing
 - lane 2: T119 (lease until 2026-12-06T20:12:45Z)
 
 ## Last usage reading
-- {"task": "T568", "at": "2026-12-06T16:06:25Z", "input_tokens": 64, "cache_creation_input_tokens": 95492, "output_tokens": 13749, "cache_read_input_tokens": 1234108}
+- {"task": "T567", "at": "2026-12-06T17:14:01Z", "input_tokens": 159, "cache_read_input_tokens": 6601218, "cache_creation_input_tokens": 183157, "output_tokens": 51930}
