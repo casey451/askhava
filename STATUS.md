@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-06T00:19:25Z by runner 3c42950aec2f (actions).
+Updated 2026-12-06T00:20:42Z by runner bdec02ad41ff (actions).
 
 **Building: T545 in progress since 23:28Z; 796 of 933 done; week 16% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,17 +8,17 @@ Updated 2026-12-06T00:19:25Z by runner 3c42950aec2f (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T545 claimed 23:28Z, lease until 03:19Z; lane 3: T994 claimed 23:39Z, lease until 03:17Z
 - **Week:** 16% used, 160.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:18Z, 0 min before this update
+- **Last run:** 00:20Z, 0 min before this update
 - **Keeper:** last ran 23:45Z, next wake 02:42Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 20 problem(s) on tasks still to run (+404 on DONE tasks); first: T222: stored context_pct 9% but it measures 13%; regenerate
+- Strict plan check red: 19 problem(s) on tasks still to run (+404 on DONE tasks); first: T222: stored context_pct 9% but it measures 13%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T876 | intake and messaging: a web-only homeowner with an email get | MERGE_PENDING | 1 | 59 min | 23:30Z |  |
+| T876 | intake and messaging: a web-only homeowner with an email get | check_failed | 1 | 59 min | 23:30Z | Ci: failure; E2e: failure / E2e failed at step: The journeys (npx playwright test tests/e2e) / {"timestamp":"2026-12-05T |
 | T545 | intake (harness): the chat-run web request runs on web dispa | BLOCKED | 1 | 47 min | 22:08Z | Worker hit budget stop with 3 local commits (8f81d3dc5c, 96d1d8b79d, 69888c4ec4). Open PLAN GAPs: (1) tests/integration/ |
 | T994 | messaging and server: every pick-notice email carries the re | BLOCKED | 1 | 21 min | 21:44Z | PLAN GAP: outside ownership: app/messaging/src/tests/template_registry.rs / The fixed VALUES list at template_registry.r |
 | T760 | intake: an ALSO job opened before the ZIP gets its coverage  | done | 1 | 66 min | 21:41Z |  |
