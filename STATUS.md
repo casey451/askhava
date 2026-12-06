@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-06T15:50:16Z by runner bfa124c08ac1 (actions).
+Updated 2026-12-06T15:51:01Z by runner bfa124c08ac1 (actions).
 
-**Building: T539 in progress since 14:21Z; 803 of 937 done; week 20% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 15:50Z; 803 of 937 done; week 20% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 803 of 937 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T539 claimed 14:21Z, lease until 18:45Z
+- **Lane:** idle since 15:50Z (no task in progress)
 - **Week:** 20% used, 153.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:46Z, 3 min before this update
+- **Last run:** 15:46Z, 4 min before this update
 - **Keeper:** last ran 15:32Z, next wake 15:52Z
 
 ## Needs attention
@@ -19,6 +19,7 @@ Updated 2026-12-06T15:50:16Z by runner bfa124c08ac1 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T539 | site (harness): mount `POST /request/photos` behind its guar | MERGE_PENDING | 1 | 88 min | 15:50Z |  |
 | T535 | intake (harness): the chat-only consent exemption goes (T801 | MERGE_PENDING | 1 | 72 min | 15:29Z |  |
 | T901 | intake (harness): a web chat session that states an age unde | BLOCKED | 1 | 67 min | 15:21Z | Budget stop after fix round. Reviewer 1 findings (head dd127889a1): (1) stopped session got no INT-004 911 text before I |
 | T801 | site and server (harness): the chat page shows web dispatch' | done | 5 | 66 min | 13:27Z | Runner smoke red on f50ffb10955b (reviewer-approved head): cargo test -p askhava-quotes --lib fails tests::update_texts: |
@@ -97,7 +98,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T539 (lease until 2026-12-06T18:45:53Z)
 
 ## Last usage reading
-- {"task": "T535", "at": "2026-12-06T15:29:38Z", "input_tokens": 88, "cache_creation_input_tokens": 93377, "cache_read_input_tokens": 1818305, "output_tokens": 17442}
+- {"task": "T539", "at": "2026-12-06T15:50:14Z", "cache_creation_input_tokens": 143938, "input_tokens": 140, "cache_read_input_tokens": 2781932, "output_tokens": 29075}
