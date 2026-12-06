@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-06T16:12:10Z by runner 690eec869f2a (manual).
+Updated 2026-12-06T16:13:01Z by runner 690eec869f2a (actions).
 
-**Idle since 16:06Z; 803 of 937 done; week 20% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 16:08Z; 804 of 937 done; week 20% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 803 of 937 build tasks (owner gates not counted)
+- **Tasks done:** 804 of 937 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 16:06Z (no task in progress)
+- **Lane:** idle since 16:08Z (no task in progress)
 - **Week:** 20% used, 154.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:09Z, 2 min before this update
+- **Last run:** 16:12Z, 0 min before this update
 - **Keeper:** last ran 16:08Z, next wake 16:28Z
 
 ## Needs attention
@@ -24,7 +24,7 @@ Evidence: DONE_TEMPLATE (text_pick_done, app/picks/src/service.rs:64) text at en
 |---|---|---|---|---|---|---|
 | T568 | A quote-page pick sends the homeowner the PICK-045 Done text | BLOCKED | 1 | 6 min | 16:06Z | PLAN GAP: outside ownership: app/messaging/templates/en.json, app/messaging/templates/es.json, app/messaging/src/update_ |
 | T539 | site (harness): mount `POST /request/photos` behind its guar | MERGE_PENDING | 1 | 88 min | 15:50Z |  |
-| T535 | intake (harness): the chat-only consent exemption goes (T801 | MERGE_PENDING | 1 | 72 min | 15:29Z |  |
+| T535 | intake (harness): the chat-only consent exemption goes (T801 | done | 1 | 72 min | 15:29Z |  |
 | T901 | intake (harness): a web chat session that states an age unde | BLOCKED | 1 | 67 min | 15:21Z | Budget stop after fix round. Reviewer 1 findings (head dd127889a1): (1) stopped session got no INT-004 911 text before I |
 | T801 | site and server (harness): the chat page shows web dispatch' | done | 5 | 66 min | 13:27Z | Runner smoke red on f50ffb10955b (reviewer-approved head): cargo test -p askhava-quotes --lib fails tests::update_texts: |
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 3 | 43 min | 13:13Z | PLAN GAP: app/payments/src/service.rs:343-379 (may_confirm refuses with NewAuthorizationNeeded; app/portals/src/confirm_ |
@@ -58,7 +58,7 @@ Evidence: DONE_TEMPLATE (text_pick_done, app/picks/src/service.rs:64) text at en
 ## Progress (requirements verified)
 
 **Requirements verified:** 449 of 736 (61.0%) · partial 279 · unstarted 8
-**Tasks merged (throughput only):** 803 of 937
+**Tasks merged (throughput only):** 804 of 937
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -94,7 +94,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 446 of 472 done
+- stage 5: 447 of 472 done
 - stage 6: 0 of 113 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
