@@ -127591,7 +127591,7 @@
     "T955",
     "T994"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 2,
    "slug": "journey-j2-full-core",
    "type": "build",
@@ -127605,8 +127605,8 @@
     6487,
     6488
    ],
-   "reason": "over budget: T851 stopped on budget. Committed 30fdcf985e adds tests/e2e/j2_full.ts and j2_full.spec.ts. Steps 1-2, capability step and the SMS request up to card sent pass locally. Still to do: clean-DB run of firmQuote (step 3) onward (bounce, $650 quote, pick, Confirm from pick email, charge, statement CSV, HOLD/Away/BUSY, closers); fix 10 eslint errors in j2_full.ts; add decisions entry D-6484; clear loopback IP hourly buckets per J1 precedent (D-5998); M06/M04 evidence. Recreate askhava_ci DB before re-running. prehandin not run.; split the task or fix the plan, then run `python3 -m runner --requeue T851 --plan-fix D-### --reason \"...\"` (D-6028)",
-   "last_failure": "T851 stopped on budget. Committed 30fdcf985e adds tests/e2e/j2_full.ts and j2_full.spec.ts. Steps 1-2, capability step and the SMS request up to card sent pass locally. Still to do: clean-DB run of firmQuote (step 3) onward (bounce, $650 quote, pick, Confirm from pick email, charge, statement CSV, HOLD/Away/BUSY, closers); fix 10 eslint errors in j2_full.ts; add decisions entry D-6484; clear loopback IP hourly buckets per J1 precedent (D-5998); M06/M04 evidence. Recreate askhava_ci DB before re-running. prehandin not run.",
+   "reason": null,
+   "last_failure": "T851 stopped on budget. Committed 30fdcf985e adds tests/e2e/j2_full.ts and j2_full.spec.ts. Steps 1-2, capability step and the SMS request up to card sent pass locally. Still to do: clean-DB run of firmQuote (step 3) onward (bounce, $650 quote, pick, Confirm from pick email, charge, statement CSV, HOLD/Away/BUSY, closers); fix 10 eslint errors in j2_full.ts; add decisions entry D-6484; clear loopback IP hourly buckets per J1 precedent (D-5998); M06/M04 evidence. Recreate askhava_ci DB before re-running. prehandin not run.\nre-queued after plan fix D-6713: D-6713 merged (#1869): see decision",
    "history": [
     {
      "attempt": 1,
@@ -127669,6 +127669,19 @@
      "plan_head": "14ce39b5d0cad54fc40c91260a5421e6ed849db1",
      "plan_then": "ea875127a0d97e85ddbc866223e6842ad6f8ebfc5a2a98f2000ad568c2468a99",
      "plan_now": "188add9ed42d38023b06ee62d8c1a40d4a69111183a6c979c7fd38d03093cd98"
+    },
+    {
+     "at": "2026-12-06T12:11:40Z",
+     "reason": "D-6713 merged (#1869): see decision",
+     "by": "manual-04cea1c93578",
+     "was": "over budget: T851 stopped on budget. Committed 30fdcf985e adds tests/e2e/j2_full.ts and j2_full.spec.ts. Steps 1-2, capability step and the SMS request up to card sent pass locally. Still to do: clean-DB run of firmQuote (step 3) onward (bounce, $650 quote, pick, Confirm from pick email, charge, statement CSV, HOLD/Away/BUSY, closers); fix 10 eslint errors in j2_full.ts; add decisions entry D-6484; clear loopback IP hourly buckets per J1 precedent (D-5998); M06/M04 evidence. Recreate askhava_ci DB before re-running. prehandin not run.; split the task or fix the plan, then run `python3 -m runner --requeue T851 --plan-fix D-### --reason \"...\"` (D-6028)",
+     "attempts": 2,
+     "plan_fix": "D-6713",
+     "plan_since": "2026-12-06T11:08:52Z",
+     "plan_base": "7632d368f8911db0cfd2a2a9787f11ff7f9bcac4",
+     "plan_head": "7d560e3b92d9c9bcb45e19b43f64a697a517c612",
+     "plan_then": "188add9ed42d38023b06ee62d8c1a40d4a69111183a6c979c7fd38d03093cd98",
+     "plan_now": "518540b8f9b9a71ef1fdff73c7a20feac5a2c9fe677038b8507d7bc2ec0aad2e"
     }
    ],
    "progress": [
@@ -158732,7 +158745,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T12:11:16Z",
+ "updated_at": "2026-12-06T12:11:40Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",

@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-06T12:11:16Z by runner 7d560e3b92d9 (manual).
+Updated 2026-12-06T12:11:40Z by runner 7d560e3b92d9 (manual).
 
 **Idle since 11:40Z; 802 of 935 done; week 19% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-06T12:11:16Z by runner 7d560e3b92d9 (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 11:40Z (no task in progress)
 - **Week:** 19% used, 156.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 12:10Z, 0 min before this update
+- **Last run:** 12:11Z, 0 min before this update
 - **Keeper:** last ran 12:10Z, next wake 17:50Z
 
 ## Needs attention
@@ -30,7 +30,6 @@ Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keybo
   1 did not run
   1610 passed (9.1m)
 ##[error]Process completed with exit code 1.
-- BLOCKED T851: over budget: T851 stopped on budget. Committed 30fdcf985e adds tests/e2e/j2_full.ts and j2_full.spec.ts. Steps 1-2, capability step and the SMS request up to card sent pass locally. Still to do: clean-DB run of firmQuote (step 3) onward (bounce, $650 quote, pick, Confirm from pick email, charge, statement CSV, HOLD/Away/BUSY, closers); fix 10 eslint errors in j2_full.ts; add decisions entry D-6484; clear loopback IP hourly buckets per J1 precedent (D-5998); M06/M04 evidence. Recreate askhava_ci DB before re-running. prehandin not run.; split the task or fix the plan, then run `python3 -m runner --requeue T851 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 15 problem(s) on tasks still to run (+407 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
 
