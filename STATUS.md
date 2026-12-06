@@ -1,26 +1,31 @@
 # Ask Hava build status
 
-Updated 2026-12-06T08:14:05Z by runner 0f761e20ed32 (actions).
+Updated 2026-12-06T08:14:12Z by runner befd556d0aa9 (actions).
 
-**Building: T801 in progress since 07:33Z; 800 of 935 done; week 18% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T566 in progress since 07:44Z; 800 of 935 done; week 18% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 800 of 935 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T801 claimed 07:33Z, lease until 11:09Z; lane 2: T566 claimed 07:44Z, lease until 10:48Z
+- **Lane:** lane 2: T566 claimed 07:44Z, lease until 10:48Z
 - **Week:** 18% used, 156.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 08:12Z, 1 min before this update
+- **Last run:** 08:12Z, 2 min before this update
 - **Keeper:** last ran 06:44Z, next wake 12:24Z
 
 ## Needs attention
+- BLOCKED T801: review_missing on befd556d0aa9 (D-3728): not proven reviewed or worker-made
+(b) f080f804deab T801 fix round: existing-text line through web_existing_text_request (EN/ES), TD-INT-43 not-asked-again check (D-5768): no --worker-agent transcript holds Git's `[claude/task/T801-chat-code-not-optin <abbrev>]` line for it
+(b) 89fda536cfb2 T801: regenerate T646's prompt for the moved chat.rs source line: no --worker-agent transcript holds Git's `[claude/task/T801-chat-code-not-optin <abbrev>]` line for it
+(b) 5dc45e20037f T801: chat page shows web dispatch's replies with zero texts (D-5767): no --worker-agent transcript holds Git's `[claude/task/T801-chat-code-not-optin <abbrev>]` line for it
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 16 problem(s) on tasks still to run (+406 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
+- Strict plan check red: 18 problem(s) on tasks still to run (+407 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T801 | site and server (harness): the chat page shows web dispatch' | BLOCKED | 3 | 38 min | 08:12Z | Runner smoke red on f50ffb10955b (reviewer-approved head): cargo test -p askhava-quotes --lib fails tests::update_texts: |
 | T546 | intake: remove the unused `service::receive_chat` after the  | done | 2 | 94 min | 05:34Z | review_missing on 77d936790f55 (D-3728): not proven reviewed or worker-made / (b) b34851e79f99 T546 review: keep the acc |
 | T547 | Stand-ins (harness): the fake Twilio accepts the fake busine | done | 1 | 45 min | 04:30Z |  |
-| T801 | site and server (harness): the chat page shows web dispatch' | BLOCKED | 2 | 119 min | 04:30Z | Runner smoke red on f50ffb10955b (reviewer-approved head): cargo test -p askhava-quotes --lib fails tests::update_texts: |
+| T801 | site and server (harness): the chat page shows web dispatch' | BLOCKED | 2 | 119 min | 04:30Z |  |
 | T546 | intake: remove the unused `service::receive_chat` after the  | QUEUED | 1 | 27 min | 03:37Z |  |
 | T994 | messaging and server: every pick-notice email carries the re | BLOCKED | 3 | 92 min | 02:55Z | PLAN GAP: outside ownership: tests/integration/tests/voice_calls.rs / Smoke red on 60edf62f41: td_call_06_no_route_lets_ |
 | T876 | intake and messaging: a web-only homeowner with an email get | done | 2 | 57 min | 01:29Z | Ci: failure; E2e: failure / E2e failed at step: The journeys (npx playwright test tests/e2e) / {"timestamp":"2026-12-05T |
@@ -87,8 +92,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T801 (lease until 2026-12-06T11:09:47Z)
+- nothing
 - lane 2: T566 (lease until 2026-12-06T10:48:28Z)
 
 ## Last usage reading
-- {"task": "T546", "at": "2026-12-06T05:34:10Z", "cache_read_input_tokens": 1306734, "input_tokens": 73, "output_tokens": 13443, "cache_creation_input_tokens": 65963}
+- {"task": "T801", "at": "2026-12-06T08:12:24Z", "cache_creation_input_tokens": 111163, "output_tokens": 16911, "input_tokens": 111, "cache_read_input_tokens": 2434937}
