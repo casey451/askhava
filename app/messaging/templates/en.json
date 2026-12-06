@@ -394,6 +394,16 @@
     "segments": 1,
     "text": "{brand_short}: EMERGENCY: a homeowner picked your quote for job {job}. Accept by {time}. Can't take it: {cant_take}"
   },
+  "pick_notice_email": {
+    "audience": "business",
+    "segments": 2,
+    "text": "{brand_short}: A homeowner picked your quote for job {job} ({job_type}, {town}). To accept the introduction, tap Confirm and pay ${fee} by {time}. Then we share their first name and job address, as they asked. Can't take it: {cant_take}"
+  },
+  "pick_notice_email_free": {
+    "audience": "business",
+    "segments": 2,
+    "text": "{brand_short}: A homeowner picked your quote for job {job} ({job_type}, {town}). To accept the introduction, tap Confirm by {time}. Then we share their first name and job address, as they asked. Can't take it: {cant_take}"
+  },
   "pick_fee_reply": {
     "audience": "business",
     "segments": 1,

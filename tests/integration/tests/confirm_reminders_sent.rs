@@ -7,7 +7,8 @@ use askhava_businesses::api::{Acting, Roles, add_member, add_owner, create};
 use askhava_core::api::{Claimed, Guarded, IdSecret, brand};
 use askhava_jobs::api::{JobStatus, job_number, move_to};
 use askhava_messaging::api::{
-    Line, Lines, MailboxKind, NoticeSender, NumberState, SendChecks, business_notice,
+    Line, Lines, MailboxKind, NoticeSender, NumberState, PickEmail, PickEmailAsk, SendChecks,
+    business_notice,
 };
 use askhava_ops::api::Actor;
 use askhava_picks::api::{
@@ -134,6 +135,21 @@ impl SendChecks for NoChecks {
 
     async fn accept_by(&self, _: &mut PgConnection, _: Uuid, _: Timestamp) -> Option<Timestamp> {
         None
+    }
+
+    /// A stand-in for the composition's pick-email hook (T994, D-6517): a fake Confirm link and
+    /// fake card facts for every mailbox.
+    async fn pick_email(&self, _: &mut PgConnection, ask: PickEmailAsk) -> Option<PickEmail> {
+        let link = format!(
+            "https://example.test/b/a/confirm/{}/fake-{}",
+            ask.pick, ask.mailbox
+        );
+        Some(PickEmail {
+            link: SecretString::from(link),
+            job_type: "Plumbing".to_owned(),
+            town: "Lake Havasu City".to_owned(),
+            fee_cents: 7500,
+        })
     }
 }
 
