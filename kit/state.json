@@ -119660,7 +119660,7 @@
     "T997",
     "T545"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 2,
    "slug": "chat-code-not-optin",
    "type": "harness",
@@ -119674,8 +119674,8 @@
     5770,
     5771
    ],
-   "reason": "over budget: Runner smoke red on f50ffb10955b (reviewer-approved head): cargo test -p askhava-quotes --lib fails tests::update_texts::td_txt_25_every_homeowner_template_is_scanned_or_left_out at app/quotes/src/tests/update_texts.rs:153: \"web_existing_text_request: scanned false, left out false\". The new copy key web_existing_text_request (app/messaging/templates/en.json, es.json) must be listed as scanned or left out in the quotes update_texts test (or its list); budget was stop so no fix round ran.; the last pre-hand-in gate before it: runner smoke red on f50ffb10955b (bash scripts/smoke.sh, D-3530):\ntest; split the task or fix the plan, then run `python3 -m runner --requeue T801 --plan-fix D-### --reason \"...\"` (D-6028)",
-   "last_failure": "Runner smoke red on f50ffb10955b (reviewer-approved head): cargo test -p askhava-quotes --lib fails tests::update_texts::td_txt_25_every_homeowner_template_is_scanned_or_left_out at app/quotes/src/tests/update_texts.rs:153: \"web_existing_text_request: scanned false, left out false\". The new copy key web_existing_text_request (app/messaging/templates/en.json, es.json) must be listed as scanned or left out in the quotes update_texts test (or its list); budget was stop so no fix round ran.; the last pre-hand-in gate before it: runner smoke red on f50ffb10955b (bash scripts/smoke.sh, D-3530):\ntest tests::radius_matching::td_card_13_overlapping_radii_both_get_the_card ... ok\ntest tests::radius_matching::td_card_13_owner_pause_still_applies_in_reach ... ok\ntest tests::radius_matching::td_card_13_phoenix_metro_card_crosses_a_town_line_and_one_does_not ... ok\ntest tests::update_texts::td_txt_25_every_homeowner_template_is_scanned_or_left_out ... FAILED\ntest tests::update_texts::td_txt_25_every_update_template_passes ... ok\ntest tests::update_texts::td_txt_25_link_required_and_no_quote_details ... ok\ntest tests::update_texts::td_txt_25_listed_templates_are_homeowner_texts ... ok\ntest tests::update_texts::td_txt_25_planted_21_word_sentence_fails_20_passes ... ok\ntest tests::update_texts::td_txt_25_rendered_link_is_her_quote_page ... ok\ntest tests::update_texts::td_txt_25_rendered_update_texts_pass ... ok\ntest tests::update_texts::td_txt_25_sentences_and_words ... ok\ntest tests::matching_examples::the_app_role_cannot_change_or_delete_a_card ... ok\ntest tests::matching_examples::td_lic_02_fifty_qualified_businesses_get_fifty_cards ... ok\ntest tests::quote_parse::td_fee_27_setup_never_counts ... ok\n\nfailures:\n\n---- tests::update_texts::td_txt_25_every_homeowner_template_is_scanned_or_left_out stdout ----\n\nthread 'tests::update_texts::td_txt_25_every_homeowner_template_is_scanned_or_left_out' (367467) panicked at app/quotes/src/tests/update_texts.rs:153:9:\nweb_existing_text_request: scanned false, left out false\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    tests::update_texts::td_txt_25_every_homeowner_template_is_scanned_or_left_out\n\ntest result: FAILED. 69 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.95s\n\nerror: test failed, to rerun pass `-p askhava-quotes --lib`",
+   "reason": null,
+   "last_failure": "Runner smoke red on f50ffb10955b (reviewer-approved head): cargo test -p askhava-quotes --lib fails tests::update_texts::td_txt_25_every_homeowner_template_is_scanned_or_left_out at app/quotes/src/tests/update_texts.rs:153: \"web_existing_text_request: scanned false, left out false\". The new copy key web_existing_text_request (app/messaging/templates/en.json, es.json) must be listed as scanned or left out in the quotes update_texts test (or its list); budget was stop so no fix round ran.; the last pre-hand-in gate before it: runner smoke red on f50ffb10955b (bash scripts/smoke.sh, D-3530):\ntest tests::radius_matching::td_card_13_overlapping_radii_both_get_the_card ... ok\ntest tests::radius_matching::td_card_13_owner_pause_still_applies_in_reach ... ok\ntest tests::radius_matching::td_card_13_phoenix_metro_card_crosses_a_town_line_and_one_does_not ... ok\ntest tests::update_texts::td_txt_25_every_homeowner_template_is_scanned_or_left_out ... FAILED\ntest tests::update_texts::td_txt_25_every_update_template_passes ... ok\ntest tests::update_texts::td_txt_25_link_required_and_no_quote_details ... ok\ntest tests::update_texts::td_txt_25_listed_templates_are_homeowner_texts ... ok\ntest tests::update_texts::td_txt_25_planted_21_word_sentence_fails_20_passes ... ok\ntest tests::update_texts::td_txt_25_rendered_link_is_her_quote_page ... ok\ntest tests::update_texts::td_txt_25_rendered_update_texts_pass ... ok\ntest tests::update_texts::td_txt_25_sentences_and_words ... ok\ntest tests::matching_examples::the_app_role_cannot_change_or_delete_a_card ... ok\ntest tests::matching_examples::td_lic_02_fifty_qualified_businesses_get_fifty_cards ... ok\ntest tests::quote_parse::td_fee_27_setup_never_counts ... ok\n\nfailures:\n\n---- tests::update_texts::td_txt_25_every_homeowner_template_is_scanned_or_left_out stdout ----\n\nthread 'tests::update_texts::td_txt_25_every_homeowner_template_is_scanned_or_left_out' (367467) panicked at app/quotes/src/tests/update_texts.rs:153:9:\nweb_existing_text_request: scanned false, left out false\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    tests::update_texts::td_txt_25_every_homeowner_template_is_scanned_or_left_out\n\ntest result: FAILED. 69 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.95s\n\nerror: test failed, to rerun pass `-p askhava-quotes --lib`\nre-queued after plan fix D-6706: D-6706 merged (#1861): T801 owns NOT_UPDATE_TEXTS entry for web_existing_text_request; continues from claude/wip/T801-a2",
    "history": [
     {
      "attempt": 1,
@@ -119739,6 +119739,19 @@
      "plan_head": "8d88d3d144c9a37606e9518f12ab087bf59b0d31",
      "plan_then": "c66b783e1c33972e7433d4ab2a8fe2bf97c2ebd3f5511e9a3010c5613878029f",
      "plan_now": "6c31216cdc82c90a79ff2a7e562ebc2e80cd22b373c26902c292730aab12b104"
+    },
+    {
+     "at": "2026-12-06T07:02:22Z",
+     "reason": "D-6706 merged (#1861): T801 owns NOT_UPDATE_TEXTS entry for web_existing_text_request; continues from claude/wip/T801-a2",
+     "by": "manual-39cf781a3f5b",
+     "was": "over budget: Runner smoke red on f50ffb10955b (reviewer-approved head): cargo test -p askhava-quotes --lib fails tests::update_texts::td_txt_25_every_homeowner_template_is_scanned_or_left_out at app/quotes/src/tests/update_texts.rs:153: \"web_existing_text_request: scanned false, left out false\". The new copy key web_existing_text_request (app/messaging/templates/en.json, es.json) must be listed as scanned or left out in the quotes update_texts test (or its list); budget was stop so no fix round ran.; the last pre-hand-in gate before it: runner smoke red on f50ffb10955b (bash scripts/smoke.sh, D-3530):\ntest; split the task or fix the plan, then run `python3 -m runner --requeue T801 --plan-fix D-### --reason \"...\"` (D-6028)",
+     "attempts": 2,
+     "plan_fix": "D-6706",
+     "plan_since": "2026-12-06T02:31:06Z",
+     "plan_base": "17ff5763ea541870818528e7902a07e3a0771d14",
+     "plan_head": "0b40620a0a121525c24f7be41b5e8018ae49d95f",
+     "plan_then": "9df6419d8ad974528174bd074e93af77c2a050d31cf757fe6c9d8afacfe4a81b",
+     "plan_now": "153e2dc320dbc9901e86e33bfe7088ca5a01ed05d6eaad7d2bcafadbf39b8fb9"
     }
    ],
    "progress": [
@@ -158240,7 +158253,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T07:01:58Z",
+ "updated_at": "2026-12-06T07:02:22Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
