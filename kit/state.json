@@ -146050,7 +146050,13 @@
     6681,
     6682
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-06T01:25:49Z",
+     "attempt": 3,
+     "note": "intake VALUES added; done: intake_timeouts green; next: other tests, fmt, clippy; tests: 5 pass 0 fail; turns: 4"
+    }
+   ],
    "reason": null,
    "last_failure": "PLAN GAP: outside ownership: app/intake/src/tests/intake_timeouts.rs\nTest tests::intake_timeouts::td_int_08_no_template_is_a_hold_text (intake_timeouts.rs:83) panics with renders: MissingValue { id: \"pick_notice_email\", name: \"job_type\" }: its fixed VALUES list (intake_timeouts.rs:64-75) lacks job_type, town and fee, which T994's new pick_notice_email and pick_notice_email_free templates need. The file is owned by T048, T420 and T386, not T994. A reviewer confirmed it (GAP-CONFIRMED). Smallest plan change: let T994 add (\"job_type\",\"Plumbing\"), (\"town\",\"Lake Havasu City\"), (\"fee\",\"75\") to VALUES, nothing else (same as D-6683 for template_registry.rs). Work committed on the branch (3c15e522e1): both reviewer findings (free-win/repeat fee wording via read-only decide_at_confirm; real NoticeChecks hook tests) fixed.\nre-queued after plan fix D-6692: Plan gap fixed (D-6692): T994 owns intake_timeouts.rs VALUES; continue from claude/wip/T994-a2",
    "history": [
@@ -157575,7 +157581,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T01:24:26Z",
+ "updated_at": "2026-12-06T01:25:49Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -157673,7 +157679,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "bd63e772fb748976cb5f304940c92150ae398be0",
+ "runner_sha": "52b4cf2cf9f6a625f118d9f4eb49076606f2e758",
  "starter": "actions",
  "smoke_runs": [
   {
