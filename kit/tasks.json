@@ -10933,7 +10933,8 @@
     "T662",
     "T704",
     "T741",
-    "T922"
+    "T922",
+    "T568"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -16625,7 +16626,7 @@
    "id": "T222",
    "slug": "journeys-full-variants",
    "title": "Journey J1 full core: homeowner text through day-3 DONE (SMS mode)",
-   "goal": "Plan change D-5836 (Fable's scope decision section 2 and clock decisions C1 to C5, Nov 26, 2026; `docs/handoff/2026-11-24-fable-scope-T801-T222.md`): this task is rewritten as J1's full core and every earlier version of this goal is history (its three attempts failed on scope and on a web binary serving real time while the worker ran on the test clock; T849 fixes the second). J2 moves to T851, the variants to T852 and T853, the web-chat start to T533. In `tests/e2e/j1_full.spec.ts`, its steps in `tests/e2e/j1_full.ts` (exported for T532, T533 and T852), J1 in the INT-043 order, `docs/test-design.md:77` to `:84`: (1) \"AC blowing warm air\" from a fake number is the consent (CON-005), no safety or heat text (INT-002, D-436), the consent text first and the next text with no reply asked (D-419); (2) ZIP and area first (INT-016), the stored job type `ac_not_cooling` (category `hvac_repair`, D-6158) and the coverage line's count (INT-017); the two stand-in AI readings of TD-INT-03 are not driven here: the AI reading is served only from T299 (phase 2, `inbound_text.rs:164` to `:170`), so that clause stays unclaimed (D-5836); (3) \"How soon?\" 2 (INT-030), the hvac questions one at a time with the AI off (INT-039), two photos asked and one sent by picture text, checked and shown back (INT-044), first name and address to the vault (INT-027), no own-or-rent question; (4) the card shown by link and SEND (INT-041); five seeded businesses (R-39, R-39R that ticked AC repair, R-39 that ticked only heating, one paused, one in Kingman), exactly the first two get the card with the photo (CARD-001, CARD-013), the cards-out text (TXT-032), no updates question; (5) two diagnostic-visit quotes (PICK-053), the first-quote text's free line, LIST line and link (TXT-016), the quote page in arrival order with WORD-005's line, licence lines and review links, announced by `aria-live`; (6) pick quote 2: the share box unticked and required (PICK-049, D-492), only \"By picking, you agree to the Terms\" beside Pick, \"Go back\", pick again, a wrong code then the right one, masked call, no call window and no who-lets-in question (D-440), focus on the result heading; (7) the business confirms, stripe-mock succeeds, the same signed webhook twice (SEC-017), one charge and one release of first name and address without the phone (PICK-022, PICK-023), a person-placed masked call of 50 seconds (CALL-007), the clock advanced from the release to day 3, the worker's check-in, \"DONE\" \u2192 Done \u2192 one private feedback request (JOB-017), a second DONE adds nothing, the other quoter's PICK-026 notice once. TD-BIZ-22's and TD-BIZ-25's J1 half: no call to a business phone except a person-placed masked call (D-492). Seeds take the app clock through T850's options; sessions stay real (C5). Every driven journey ends with the four closing checks of `docs/test-design.md:75` (no duplicate message or charge, ledger equals Stripe, every status change audited, no sentinel outside the vault), each asserting its expected positive evidence first (an empty log is not a pass). Fake data and stand-ins only; no SQL-seeded quote, pick, Connected, DONE or authorization claimed as a journey step; no clock rewind, retry or loosened assertion; T098's and T099's specs stay unchanged; a step whose served path is missing is a `PLAN GAP:` with file:line, never seeded around. Shared steps live in helper modules (`tests/e2e/j1_full.ts`, `tests/e2e/j2_full.ts`), never in a `.spec.ts` (Playwright refuses importing one, D-3892); iterate with `--no-deps` (T536). Not claimed: TD-TXT-15's parked clauses (T533), PICK-029. Update `docs/decisions.md`. Plan change D-5848: this task follows T861, which makes J1's existing spec read a sent text from the fake carrier once the sender clears its body. Plan change D-5979 (pre-flight): each step takes a `Driver` (as `tests/e2e/j3.ts:19` to `:31`), default `MOUSE`, so T532 reuses them keyboard-only.",
+   "goal": "Plan change D-5836 (Fable's scope decision section 2 and clock decisions C1 to C5, Nov 26, 2026; `docs/handoff/2026-11-24-fable-scope-T801-T222.md`): this task is rewritten as J1's full core and every earlier version of this goal is history (its three attempts failed on scope and on a web binary serving real time while the worker ran on the test clock; T849 fixes the second). J2 moves to T851, the variants to T852 and T853, the web-chat start to T533. In `tests/e2e/j1_full.spec.ts`, its steps in `tests/e2e/j1_full.ts` (exported for T532, T533 and T852), J1 in the INT-043 order, `docs/test-design.md:77` to `:84`: (1) \"AC blowing warm air\" from a fake number is the consent (CON-005), no safety or heat text (INT-002, D-436), the consent text first and the next text with no reply asked (D-419); (2) ZIP and area first (INT-016), the stored job type `ac_not_cooling` (category `hvac_repair`, D-6158) and the coverage line's count (INT-017); the two stand-in AI readings of TD-INT-03 are not driven here: the AI reading is served only from T299 (phase 2, `inbound_text.rs:164` to `:170`), so that clause stays unclaimed (D-5836); (3) \"How soon?\" 2 (INT-030), the hvac questions one at a time with the AI off (INT-039), two photos asked and one sent by picture text, checked and shown back (INT-044), first name and address to the vault (INT-027), no own-or-rent question; (4) the card shown by link and SEND (INT-041); five seeded businesses (R-39, R-39R that ticked AC repair, R-39 that ticked only heating, one paused, one in Kingman), exactly the first two get the card with the photo (CARD-001, CARD-013), the cards-out text (TXT-032), no updates question; (5) two diagnostic-visit quotes (PICK-053), the first-quote text's free line, LIST line and link (TXT-016), the quote page in arrival order with WORD-005's line, licence lines and review links, announced by `aria-live`; (6) pick quote 2: the share box unticked and required (PICK-049, D-492), only \"By picking, you agree to the Terms\" beside Pick, \"Go back\", pick again, a wrong code then the right one, masked call, no call window and no who-lets-in question (D-440), focus on the result heading; (7) the business confirms, stripe-mock succeeds, the same signed webhook twice (SEC-017), one charge and one release of first name and address without the phone (PICK-022, PICK-023), a person-placed masked call of 50 seconds (CALL-007), the clock advanced from the release to day 3, the worker's check-in, \"DONE\" \u2192 Done \u2192 one private feedback request (JOB-017), a second DONE adds nothing, the other quoter's PICK-026 notice once. TD-BIZ-22's and TD-BIZ-25's J1 half: no call to a business phone except a person-placed masked call (D-492). Seeds take the app clock through T850's options; sessions stay real (C5). Every driven journey ends with the four closing checks of `docs/test-design.md:75` (no duplicate message or charge, ledger equals Stripe, every status change audited, no sentinel outside the vault), each asserting its expected positive evidence first (an empty log is not a pass). Fake data and stand-ins only; no SQL-seeded quote, pick, Connected, DONE or authorization claimed as a journey step; no clock rewind, retry or loosened assertion; T098's and T099's specs stay unchanged; a step whose served path is missing is a `PLAN GAP:` with file:line, never seeded around. Shared steps live in helper modules (`tests/e2e/j1_full.ts`, `tests/e2e/j2_full.ts`), never in a `.spec.ts` (Playwright refuses importing one, D-3892); iterate with `--no-deps` (T536). Not claimed: TD-TXT-15's parked clauses (T533), PICK-029. Update `docs/decisions.md`. Plan change D-5848: this task follows T861, which makes J1's existing spec read a sent text from the fake carrier once the sender clears its body. Plan change D-5979 (pre-flight): each step takes a `Driver` (as `tests/e2e/j3.ts:19` to `:31`), default `MOUSE`, so T532 reuses them keyboard-only. D-6725 (attempt 6's PLAN GAP): T567 now records the FEE-015 authorization on the Confirm press, so a new business's first paid Confirm works on the served page; seed no `payments.card_authorization` row; continue from the WIP.",
    "type": "harness",
    "phase": 1,
    "stage": "5",
@@ -16663,7 +16664,9 @@
     "T915",
     "T955",
     "T957",
-    "T994"
+    "T994",
+    "T567",
+    "T568"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -16724,7 +16727,8 @@
     "D-6494",
     "D-6575",
     "D-6693",
-    "D-6713"
+    "D-6713",
+    "D-6725"
    ],
    "cites": [],
    "budget": {
@@ -36312,7 +36316,8 @@
     "T754",
     "T928",
     "T929",
-    "T936"
+    "T936",
+    "T567"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -37524,7 +37529,8 @@
     "T976",
     "T936",
     "T939",
-    "T953"
+    "T953",
+    "T567"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -43323,7 +43329,8 @@
     "T464",
     "T564",
     "T812",
-    "T931"
+    "T931",
+    "T568"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -50064,7 +50071,8 @@
     "T664",
     "T132",
     "T380",
-    "T929"
+    "T929",
+    "T568"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -58194,7 +58202,7 @@
    "id": "T851",
    "slug": "journey-j2-full-core",
    "title": "Journey J2 full core: business sign-up through charge and statement",
-   "goal": "Plan change D-5836 (Fable's scope decision section 2; split from T222). J2 in SMS mode, `docs/test-design.md:88` to `:93`, in `tests/e2e/j2_full.spec.ts` with its steps in `tests/e2e/j2_full.ts` (exported for T532, T533 and T853): (1) sign-up for an R-37 plumbing business on a fixture ROC record, E-SIGN unticked at first (CON-019), the licence class read back (LIC-006, LIC-027); (2) the identity code by Verify to the record phone (BIZ-002), automatic activation (BIZ-016), the Google and Yelp links and licence number saved (BIZ-052), the sign-up email verified (BIZ-040), email the only channel with business texting off (BIZ-036), the welcome email before the first card; (3) a card by email (CARD-020) opens the quote form; a quote with a phone number bounces (PICK-007); a firm $650.00 faucet quote with a note is accepted (PICK-053, PICK-052); no text to any business phone (TXT-037); (4) the homeowner picks it (\"Done. <Business> has your pick. ...\", PICK-045), the pick email (\"Accept by <time>\" with \"Can't take it\", PICK-050), no call to any business phone, Confirm signed out from the email through the code step (T457), the review step with $75 and \"Go back\", the Stripe test element; (5) charged once, details in the portal after release, the statement CSV equals the ledger (BIZ-015, FEE-030; the statement compares with the ledger row's database time, so it shows the charge in the current real month whatever the advance, D-5836); HOLD, Away and BUSY on the served links (T456, T463). A separate real pick takes \"Can't take it\" (never decline and then confirm one pick). TD-BIZ-22's and TD-BIZ-25's J2 half: the fake voice provider records no call to a business phone except a masked call a person placed (D-492). Advances move the shared clock; no assertion on away or month text beyond step 5 and none on a per-number code cap across an advance (C2). Every driven journey ends with the four closing checks of `docs/test-design.md:75` (no duplicate message or charge, ledger equals Stripe, every status change audited, no sentinel outside the vault), each asserting its expected positive evidence first (an empty log is not a pass). Fake data and stand-ins only; no SQL-seeded quote, pick, Connected, DONE or authorization claimed as a journey step; no clock rewind, retry or loosened assertion; T098's and T099's specs stay unchanged; a step whose served path is missing is a `PLAN GAP:` with file:line, never seeded around. Shared steps live in helper modules (`tests/e2e/j1_full.ts`, `tests/e2e/j2_full.ts`), never in a `.spec.ts` (Playwright refuses importing one, D-3892); iterate with `--no-deps` (T536). Update `docs/decisions.md`. Plan change D-5979 (pre-flight): each step takes a `Driver` (as `tests/e2e/j3.ts:19` to `:31`), default `MOUSE`, so T532 reuses them keyboard-only.",
+   "goal": "Plan change D-5836 (Fable's scope decision section 2; split from T222). J2 in SMS mode, `docs/test-design.md:88` to `:93`, in `tests/e2e/j2_full.spec.ts` with its steps in `tests/e2e/j2_full.ts` (exported for T532, T533 and T853): (1) sign-up for an R-37 plumbing business on a fixture ROC record, E-SIGN unticked at first (CON-019), the licence class read back (LIC-006, LIC-027); (2) the identity code by Verify to the record phone (BIZ-002), automatic activation (BIZ-016), the Google and Yelp links and licence number saved (BIZ-052), the sign-up email verified (BIZ-040), email the only channel with business texting off (BIZ-036), the welcome email before the first card; (3) a card by email (CARD-020) opens the quote form; a quote with a phone number bounces (PICK-007); a firm $650.00 faucet quote with a note is accepted (PICK-053, PICK-052); no text to any business phone (TXT-037); (4) the homeowner picks it (\"Done. <Business> has your pick. ...\", PICK-045), the pick email (\"Accept by <time>\" with \"Can't take it\", PICK-050), no call to any business phone, Confirm signed out from the email through the code step (T457), the review step with $75 and \"Go back\", the Stripe test element; (5) charged once, details in the portal after release, the statement CSV equals the ledger (BIZ-015, FEE-030; the statement compares with the ledger row's database time, so it shows the charge in the current real month whatever the advance, D-5836); HOLD, Away and BUSY on the served links (T456, T463). A separate real pick takes \"Can't take it\" (never decline and then confirm one pick). TD-BIZ-22's and TD-BIZ-25's J2 half: the fake voice provider records no call to a business phone except a masked call a person placed (D-492). Advances move the shared clock; no assertion on away or month text beyond step 5 and none on a per-number code cap across an advance (C2). Every driven journey ends with the four closing checks of `docs/test-design.md:75` (no duplicate message or charge, ledger equals Stripe, every status change audited, no sentinel outside the vault), each asserting its expected positive evidence first (an empty log is not a pass). Fake data and stand-ins only; no SQL-seeded quote, pick, Connected, DONE or authorization claimed as a journey step; no clock rewind, retry or loosened assertion; T098's and T099's specs stay unchanged; a step whose served path is missing is a `PLAN GAP:` with file:line, never seeded around. Shared steps live in helper modules (`tests/e2e/j1_full.ts`, `tests/e2e/j2_full.ts`), never in a `.spec.ts` (Playwright refuses importing one, D-3892); iterate with `--no-deps` (T536). Update `docs/decisions.md`. Plan change D-5979 (pre-flight): each step takes a `Driver` (as `tests/e2e/j3.ts:19` to `:31`), default `MOUSE`, so T532 reuses them keyboard-only. D-6725 (attempt 3's PLAN GAPs): T567 now records the FEE-015 authorization on the Confirm press and T568 sends the PICK-045 Done text after a quote-page pick, so this task restores the full PICK-045 assertion in `pickFirm` (the homeowner's Done text naming the business, not the bare page line), seeds no `payments.card_authorization` row, removes the stale `PLAN GAP`/`BLOCKED` comments in `j2_full.ts`, and never commits `app/portals/static/*.js` build output.",
    "type": "build",
    "phase": 1,
    "stage": "5",
@@ -58203,7 +58211,9 @@
     "T850",
     "T916",
     "T955",
-    "T994"
+    "T994",
+    "T567",
+    "T568"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -58250,7 +58260,8 @@
     "D-6433",
     "D-6440",
     "D-6494",
-    "D-6713"
+    "D-6713",
+    "D-6725"
    ],
    "cites": [],
    "budget": {
@@ -58395,7 +58406,8 @@
    "deps": [
     "T851",
     "T920",
-    "T547"
+    "T547",
+    "T567"
    ],
    "model": "claude-sonnet-5-5",
    "effort": "medium",
@@ -58443,7 +58455,8 @@
     "D-6440",
     "D-6575",
     "D-6650",
-    "D-6694"
+    "D-6694",
+    "D-6725"
    ],
    "cites": [],
    "budget": {
@@ -59401,6 +59414,60 @@
    "acceptance": "The conversation address is sealed in its own table, read only by `picks` under the pick-code grant (its new reader, the only PickCode read of an email; `privacy.contact.email` stays unreadable under PickCode, with a test) and by her own-record read under `(PortalsHomeowner, OwnRecord)`, which T870 puts in her data copy; it is never filled from the quote page or the page pick and is purged with the contact; every existing test passes unchanged; two Opus review rounds. Only a cued address (INT-012's cue, English or Spanish) is taken; an uncued, forwarded or quoted address never is. The update-choice entry point keeps a bare address; a bare address anywhere else is never taken. D-6209: step 1 is done ahead. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-2/conversation_email.rs.txt`), and the overseer ran them on main with a local PostgreSQL (does not compile on main: it uses the API this task adds, and its #[path] includes must follow link_reply.rs; `docs/handoff/drafts/TESTS-2/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts. D-6292 (Fable, replaces D-6240's quote rules and every reported-speech, forward and quote guard): the address is taken only when the WHOLE inbound message, after trimming, lowercasing and accent-folding, is exactly `[greeting][,.!]? cue [:]? address [.!]? [thanks[.!]?]` with tokens separated only by spaces, tabs or line feeds; greeting one of hi, hello, hey, hola, buenas, buenos dias, buenas tardes, buenas noches; cue one of my email is, my email address is, mi correo es, mi correo electronico es; exactly one well-formed address and exactly one `@` in the message; thanks one of thanks, thank you, gracias. Any other character anywhere refuses (zero-width and control characters are never stripped); a refusal writes no row and no capture audit and leaves the scrubbed text unchanged. Folding and lowercasing are only for matching the greeting, cue and thanks words; the address is taken from her original text, lowercased only, without one final `.` or `!`, and any non-ASCII character in the address refuses. The update-choice entry point keeps a bare address. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do. D-6322: attempt 4's code passed both reviews and every check but Coverage, which hit its 40-minute limit under runner contention (other Coverage runs at the same time took 31 to 32 minutes; `web_chat_after_code`, where the log stopped, passes in 4 seconds on the head): a chance failure, not a code fault. Attempt 5 keeps the reviewed head on `claude/task/T862-conversation-email` (4131c45): merge main, rerun the checks, change nothing else unless a check fails, and hand in."
   },
   {
+   "id": "T568",
+   "slug": "page-pick-done-text",
+   "title": "A quote-page pick sends the homeowner the PICK-045 Done text",
+   "goal": "Plan change D-6725 (T851 attempt 3's reviewer finding; Fable's ruling). PICK-045: a non-emergency pick made on the quote page queues no homeowner text today; only the text-reply pick sends `DONE_TEMPLATE` (`app/picks/src/service.rs`, about line 450). Fix in picks, the single choke point for `page_pick`, `page_pick_tier` and `bound_pick`: on a new pick (`PagePick::Picked`, never `Same`) of a job not chosen as an emergency, queue the one `DONE_TEMPLATE` homeowner text (\"Laftly: Done. <Business> has your pick. We'll text you when they accept. You can still pick another quote on your page.\") in the pick's transaction, through the same outbound path and the same email-and-portal-note fallback the text pick uses when texts can't go (opted out, texting not live). A re-pick of another quote texts the newly picked business's name; the same quote again sends nothing; an emergency pick sends nothing (PICK-044's message is out of scope; if it has no template, say so in the report as a separate gap, do not build it). The text-reply path is unchanged. `app/portals/src/pick_flow.rs` changes only to pass what the queue needs. New test `app/server/tests/page_pick_done_text.rs` through the served quote-page pick: one Done text per new page pick naming the business; a re-pick texts the new business; the same quote again sends none; an emergency pick sends none; an opted-out homeowner gets the email and portal note and no text. Update `app/picks/CLAUDE.md` (one never-break line naming the new test) and `docs/decisions.md`.",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "picks",
+   "deps": [
+    "T246",
+    "T564",
+    "T361",
+    "T854",
+    "T589"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "security"
+   ],
+   "owns": [
+    "app/picks/src/service.rs",
+    "app/portals/src/pick_flow.rs",
+    "app/server/tests/page_pick_done_text.rs",
+    "app/picks/CLAUDE.md"
+   ],
+   "reads": [
+    "docs/spec/quotes-pick.md"
+   ],
+   "requirements": [
+    "PICK-045"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-6725"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 4,
+    "lines": 300,
+    "context_pct": 19
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T568-page-pick-done-text",
+   "prompt": "kit/prompts/T568.md",
+   "acceptance": "`cargo test -p askhava-server --test page_pick_done_text` passes; `text_pick_route` and the picks and portals suites still pass unchanged; full Ci, Twin and Ally pass."
+  },
+  {
    "id": "T863",
    "slug": "pick-code-by-email",
    "title": "portals and site: the pick code goes by email when texting is off, suspended or web-and-email",
@@ -59413,7 +59480,8 @@
     "T862",
     "T535",
     "T854",
-    "T880"
+    "T880",
+    "T568"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -59465,7 +59533,8 @@
     "D-6433",
     "D-6440",
     "D-6596",
-    "D-6689"
+    "D-6689",
+    "D-6725"
    ],
    "cites": [],
    "budget": {
@@ -63552,7 +63621,8 @@
     "T936",
     "T870",
     "T132",
-    "T977"
+    "T977",
+    "T567"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -64429,6 +64499,62 @@
    "acceptance": "`tests/integration/tests/card_fingerprint_free_win.rs` (TD-FEE-08) passes against PostgreSQL with the stand-in: two eligible businesses with different ROC, city, contact and owner keys save fake methods `pm_A` and `pm_B` for one fake card through the real Confirm card save and confirm picks on distinct jobs, the second business having saved its card before its own $0 Confirm (for example on an earlier fee-free Confirm; the free-win decision runs before that Confirm's card save, so don't reorder Confirm): exactly one free first win, the other pays the fixed fee, checked in `payments.entity_key`, `payments.free_win_claim` and the ledger, not only the response; a business with no saved card still confirms a free first win by Confirm alone, gated by its other keys; a card saved after a free win that matches an entity which already took one is recorded and flagged for review, with no charge; no fingerprint, `pm_` ID or digest appears in a log; M01 recorded in `docs/decisions.md`; no existing test changes; full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. D-6226: step 1 is done ahead. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-18/card_fingerprint_free_win.rs.txt`), and the overseer ran it on main with a local PostgreSQL (1 pass, 6 expected fail; it needs T928's stand-in fingerprint, so re-run on the claim base; `docs/handoff/drafts/TESTS-18/run-results-on-main.txt`). Copy each to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the drafts."
   },
   {
+   "id": "T567",
+   "slug": "confirm-press-records-authorization",
+   "title": "Confirm press records the FEE-015 authorization for a business with none",
+   "goal": "Plan change D-6725 (T222 attempt 6 and T851 attempt 3, reviewer-confirmed PLAN GAP; Fable's ruling). FEE-015, FEE-007, FEE-036: a business with no current card authorization cannot Confirm on any served page today: the press (`pressed` in `app/portals/src/confirm_pay.rs`, about line 1823) calls `fee_terms_accepted`, and `payments::may_confirm` (`app/payments/src/service.rs:344-379`) refuses with `NewAuthorizationNeeded` when no `payments.card_authorization` row holds the version the terms need and the current `AUTHORIZATION_TEXT`; that row is written only after a successful charge (`save_card`) or by `accept_authorization`, which no route calls, and `AUTHORIZATION_LINE` sends the business to a portal page that does not exist. Fix, in `confirm_pay.rs` only: (1) the press records acceptance of the authorization text shown on that page above the button (the `AUTHORIZATION_TEXT` const the page renders, the terms' version, the press time) inside the press transaction, through `payments::api::accept_authorization`, when and only when `may_confirm` answers `NewAuthorizationNeeded`, and then runs the check again; `FeeModeChanged` is still answered first and unchanged; a second refusal after accepting is an error (`Err(())`), never a charge. (2) This applies to paid and $0 presses alike (the $0 page already renders the text, `confirm_pay.html`), so a new business's free first win also works. (3) `payments.card_authorization` references `payments.customer`, so when the business lacks the current authorization the press awaits `ensure_customer` before opening the transaction (outside any transaction, never inside it); if Stripe fails, the reply is the existing try-later card-off reply and nothing is recorded or charged. (4) `AUTHORIZATION_LINE` and its reply branch are removed. Do not edit `app/payments/` and do not seed authorization rows in any test. New test `app/server/tests/confirm_first_authorization.rs` (no seeded `card_authorization` row anywhere): a new business's paid press is charged and leaves exactly one row whose text equals `AUTHORIZATION_TEXT` byte for byte and whose version is the terms' version, and the served Confirm page contains that text; a $0 free-first-win press is confirmed with one row; a second press on another pick adds no second row; after `switch_fee_mode` the old pick's press ends as today and a new pick's press adds one row at the new version; a Stripe customer failure leaves no row and no charge. Money code: branch coverage stays at or above 95% (BUILD_BRIEF.md:481). Update `app/portals/CLAUDE.md` (one never-break line naming the new test) and `docs/decisions.md` (record that the stored text is the const the page renders).",
+   "type": "build",
+   "phase": 1,
+   "stage": "5",
+   "module": "portals",
+   "deps": [
+    "T224",
+    "T428",
+    "T929",
+    "T936",
+    "T871",
+    "T854"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "money",
+    "security"
+   ],
+   "owns": [
+    "app/portals/src/confirm_pay.rs",
+    "app/server/tests/confirm_first_authorization.rs",
+    "app/portals/CLAUDE.md"
+   ],
+   "reads": [
+    "docs/spec/fees.md"
+   ],
+   "requirements": [
+    "FEE-015",
+    "FEE-007",
+    "FEE-036"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-6725"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 3,
+    "lines": 300,
+    "context_pct": 17
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T567-confirm-press-records-authorization",
+   "prompt": "kit/prompts/T567.md",
+   "acceptance": "`cargo test -p askhava-server --test confirm_first_authorization` passes with no seeded authorization row; `confirm_route`, `confirm_press_moves`, `confirm_press_ended`, `confirm_code_pick_binding` and the payments suites still pass unchanged; payments and portals money branch coverage at least 95%; full Ci, Twin and Ally pass."
+  },
+  {
    "id": "T930",
    "slug": "left-business-notice-gates",
    "title": "server and businesses: CR-COMMS C05 and C07, queued notices check the role for their purpose and a left business gets no text",
@@ -64799,7 +64925,8 @@
     "T654",
     "T664",
     "T689",
-    "T927"
+    "T927",
+    "T568"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -64923,7 +65050,8 @@
     "T854",
     "T863",
     "T942",
-    "T978"
+    "T978",
+    "T568"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -65916,7 +66044,8 @@
     "T939",
     "T942",
     "T943",
-    "T946"
+    "T946",
+    "T567"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
