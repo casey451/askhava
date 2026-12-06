@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-06T02:58:08Z by runner 60edf62f417b (actions).
+Updated 2026-12-06T02:59:01Z by runner bd63e772fb74 (actions).
 
 **Building: T801 in progress since 02:31Z; 798 of 933 done; week 17% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,15 +8,15 @@ Updated 2026-12-06T02:58:08Z by runner 60edf62f417b (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T801 claimed 02:31Z, lease until 05:50Z
 - **Week:** 17% used, 158.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:57Z, 0 min before this update
-- **Keeper:** last ran 01:43Z, next wake 04:28Z
+- **Last run:** 02:58Z, 0 min before this update
+- **Keeper:** last ran 02:59Z, next wake 03:19Z
 
 ## Needs attention
 - BLOCKED T994: plan gap reported: PLAN GAP: outside ownership: tests/integration/tests/voice_calls.rs
 Smoke red on 60edf62f41: td_call_06_no_route_lets_a_business_text_a_homeowner (voice_calls.rs:251) panics with `{job_type} in en`. Its fixed `slots` allow-list (voice_calls.rs:231-242) lacks {fee}, {job_type}, {town}, which appear only in T994's new pick_notice_email and pick_notice_email_free templates (en.json, es.json). T994 does not own voice_calls.rs. Smallest plan change: let T994 add "{fee}", "{job_type}", "{town}" to that list in sorted order, nothing else; log in docs/decisions.md. Reviewer confirmed (GAP-CONFIRMED). ; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T994 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T994 (since 2026-12-06T02:55:57Z, no attempt used; a plan change fixes it): outside ownership: tests/integration/tests/voice_calls.rs
-- Strict plan check red: 20 problem(s) on tasks still to run (+404 on DONE tasks); first: T222: stored context_pct 9% but it measures 13%; regenerate
+- Strict plan check red: 19 problem(s) on tasks still to run (+404 on DONE tasks); first: T222: stored context_pct 9% but it measures 13%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
