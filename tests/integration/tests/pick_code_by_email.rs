@@ -4,7 +4,7 @@
 use std::sync::{Arc, Mutex};
 
 use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_core::api::{IdSecret, ManualClock};
+use askhava_core::api::{Clock, IdSecret, ManualClock};
 use askhava_intake::api::rules::{Inbound, Settings};
 use askhava_intake::api::{
     JobStart, Opened, TextIn, answer_opted_out_pick, begin_job, receive_text,
@@ -14,7 +14,10 @@ use askhava_jobs::api::{JobStatus, move_to, record_job_facts};
 use askhava_messaging::api::{RevokeChannel, SendingNumber, suppress};
 use askhava_ops::api::Actor;
 use askhava_picks::api::{OptedOutYes, record_terms_line};
-use askhava_portals::api::{PRE_SESSION_COOKIE, PickCodeKeys, pick_flow_routes, quote_page_routes};
+use askhava_portals::api::{
+    CODE_SENDS_PER_IP, PRE_SESSION_COOKIE, PickCodeKeys, admit_code_send, pick_flow_routes,
+    quote_page_routes,
+};
 use askhava_privacy::api::{
     InboundWords, NewContact, UpdateAddress, Vault, read_inbound_for, store_contact,
     store_update_address,
@@ -612,4 +615,61 @@ async fn td_pick_76_call_voice_cap(pool: PgPool) {
     assert!(!body.contains("type=\"email\""));
     assert_eq!(page.sends(), 3);
     assert_eq!(traffic(&mut db, her).await, before);
+}
+
+/// Fills the SEC-014 per-IP send limit for the page's client IP (no forwarding header: the peer,
+/// unspecified in a `oneshot`), at the page clock the route counts on.
+async fn fill_ip_limit(pool: &PgPool, page: &Page) {
+    let ip = std::net::IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED);
+    for _ in 0..CODE_SENDS_PER_IP.max {
+        admit_code_send(pool, (ip, None), (page.clock.now(), i32::MAX))
+            .await
+            .expect("admit");
+    }
+}
+
+/// PICK-029, PICK-013, SEC-014, D-6749: at the per-IP limit in web-and-email mode a new email code
+/// shows the daily-limit line with the form, like the SMS path, and her emailed code still works.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_pick_13_email_mode_ip_limit_keeps_the_form(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (her, _, token) = ready(&mut db, 2).await;
+    capture(&mut db, her, EMAIL).await;
+    let page = Page::with_gate(&pool, token, Some(ts(DAY)));
+    assert!(page.pick("2").await.contains("We emailed you"));
+    fill_ip_limit(&pool, &page).await;
+    let (status, body) = page.post("/code", &[("quote", "2"), ("send", "new")]).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(
+        body.contains("sent as many codes as we can today"),
+        "{body}"
+    );
+    assert!(!body.contains("You haven&#39;t picked a quote yet"));
+    assert!(body.contains("name=\"code\""));
+    assert!(body.contains("Send a new code by email"));
+    assert_eq!(page.sends(), 1);
+    let (status, body) = page.finish("2", CODE).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains(DONE));
+}
+
+/// TD-PICK-76, SEC-014, D-6749: the plain call offer sends nothing, so the per-IP limit does not
+/// take it away; only the tapped call is counted.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_pick_76_call_offer_not_counted(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (_, _, token) = ready(&mut db, 2).await;
+    let page = Page::with_gate(&pool, token, Some(ts(DAY)));
+    fill_ip_limit(&pool, &page).await;
+    assert!(
+        page.pick("2")
+            .await
+            .contains("Call me with the code instead")
+    );
+    let (status, body) = page
+        .post("/code", &[("quote", "2"), ("send", "call")])
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("can&#39;t place the call"));
+    assert_eq!(page.sends(), 0);
 }

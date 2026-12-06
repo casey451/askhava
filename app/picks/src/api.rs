@@ -125,7 +125,7 @@ pub use crate::digest_counts::{NoShow, no_shows};
 pub use crate::dispute_steps::run_dispute_opened;
 pub use crate::email_code::{
     CodeRoute, ConversationEmail, EmailFrom, OptedOutYes, Texting, check_email_code, code_route,
-    opted_out_yes, send_email_code, send_page_email_code,
+    conversation_address, opted_out_yes, send_email_code,
 };
 pub use crate::emergency_emails::{EmergencyPick, emergency_pick_plan, emergency_pick_subject};
 pub use crate::final_status_end::end_for_final;

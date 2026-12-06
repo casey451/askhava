@@ -201,8 +201,12 @@ pub(crate) fn destination_mac(
     mac
 }
 
-/// PICK-029: read only the audited conversation address, never the quote-page address.
-pub(crate) async fn conversation_address<V>(
+/// PICK-029, SEC-014: read only the audited conversation address, never the quote-page address;
+/// the page reads it before the per-IP send limit, so a call offer (no address) costs no send.
+///
+/// # Errors
+/// A failed audited read returns [`PicksError::Database`], with no value in it.
+pub async fn conversation_address<V>(
     db: &mut PgConnection,
     keys: &PageCodeKeys<'_, V>,
     contact: Uuid,
@@ -211,24 +215,6 @@ pub(crate) async fn conversation_address<V>(
         .await
         .map(|address| address.map(|a| ConversationEmail(a.into_secret())))
         .map_err(|_| PicksError::Database)
-}
-
-/// PICK-029: send to the conversation address if present; disclose only the send result.
-///
-/// # Errors
-/// A failed audited read or send returns a value-free picks error.
-pub async fn send_page_email_code<V: VerifyAdapter>(
-    db: &mut PgConnection,
-    keys: &PageCodeKeys<'_, V>,
-    ids: (Uuid, Uuid),
-    when: (Timestamp, i64),
-) -> Result<Option<CodeSent>, PicksError> {
-    let Some(to) = conversation_address(db, keys, ids.1).await? else {
-        return Ok(None);
-    };
-    send_email_code(db, (keys.verify, keys.secret), ids, &to, when)
-        .await
-        .map(Some)
 }
 
 /// What an opted-out homeowner's "<number> YES" did; no text goes back in any case (PICK-030,

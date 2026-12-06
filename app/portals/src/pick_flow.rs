@@ -97,8 +97,8 @@ use askhava_picks::api::rules::{CodeVia, SendAsk, SendRefused, Stage, parse_code
 use askhava_picks::api::{
     Browser, ChosenTier, CodeCheck, CodeSent, ContactChoice, PageCodeKeys, PagePick, TierPick,
     backup_changed, bind_backup, bind_share, bound_pick, check_page_code, choose_backup,
-    page_code_channel, page_pick_tier, record_contact_choice, send_page_code, send_page_email_code,
-    share_ticked, tick_share, waiting_quote,
+    conversation_address, page_code_channel, page_pick_tier, record_contact_choice,
+    send_email_code, send_page_code, share_ticked, tick_share, waiting_quote,
 };
 use askhava_privacy::api::{Vault, store_shared_email};
 use axum::Router;
@@ -892,17 +892,31 @@ async fn route_code<V: VerifyAdapter>(
     if !opted_out && before_gate {
         return Ok(Start::Line(CODE_UNAVAILABLE, false));
     }
-    if !send_admitted(flow, keys, ip).await? {
-        return Ok(if tapped && !opted_out {
-            Start::Delivery(CALL_UNAVAILABLE, false, None)
-        } else {
-            Start::Line(CODE_UNAVAILABLE, false)
-        });
-    }
-    match send_page_email_code(db, &keys.code_keys(), ids, when).await {
-        Ok(Some(sent)) => return Ok(delivery(Ok(sent), CodeChannel::Email)),
-        Ok(None) => {}
-        Err(_) => return Ok(Start::Delivery(NOT_SENT, true, Some(CodeChannel::Email))),
+    route_off_text(flow, db, (keys, ip), ids, (opted_out, tapped)).await
+}
+
+/// PICK-029, PICK-013, SEC-014, TD-PICK-76, D-6749: with texting off, her conversation address
+/// first, behind the same per-IP send limit and `CAPPED` line (with the form) as the SMS path; with
+/// none, the call offer (no send, so not counted) or, on her tap, the counted call. Opted out with
+/// no address: nothing to send.
+async fn route_off_text<V: VerifyAdapter>(
+    flow: &PickFlow<V>,
+    db: &mut sqlx::PgConnection,
+    (keys, ip): (&PickCodeKeys<V>, IpAddr),
+    ids: (Uuid, Uuid),
+    (opted_out, tapped): (bool, bool),
+) -> Result<Start, StatusCode> {
+    let when = (flow.clock.now(), keys.threshold);
+    let code_keys = keys.code_keys();
+    let Ok(address) = conversation_address(db, &code_keys, ids.1).await else {
+        return Ok(Start::Delivery(NOT_SENT, true, Some(CodeChannel::Email)));
+    };
+    if let Some(to) = address {
+        if !send_admitted(flow, keys, ip).await? {
+            return Ok(Start::Delivery(CAPPED, true, Some(CodeChannel::Email)));
+        }
+        let sent = send_email_code(db, (code_keys.verify, code_keys.secret), ids, &to, when).await;
+        return Ok(delivery(sent, CodeChannel::Email));
     }
     if opted_out {
         return Ok(Start::Line(CODE_UNAVAILABLE, false));
@@ -910,11 +924,14 @@ async fn route_code<V: VerifyAdapter>(
     if !tapped {
         return Ok(Start::Delivery(CALL_OFFER, false, Some(CodeChannel::Call)));
     }
+    if !send_admitted(flow, keys, ip).await? {
+        return Ok(Start::Delivery(CALL_UNAVAILABLE, false, None));
+    }
     let ask = SendAsk {
         via: CodeVia::CallTapped,
         ..PAGE_ASK
     };
-    let sent = send_page_code(db, &keys.code_keys(), ids, ask, when).await;
+    let sent = send_page_code(db, &code_keys, ids, ask, when).await;
     Ok(delivery(sent, CodeChannel::Call))
 }
 
