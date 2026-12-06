@@ -2,7 +2,8 @@
 
 Messages: POST /2010-04-01/Accounts/{AccountSid}/Messages.json (form fields To, From,
 Body), 201 with a message resource, errors as {code, message, more_info, status}.
-Magic numbers (Twilio test credentials docs): From +15005550006 is valid; To
+Magic numbers (Twilio test credentials docs): From +15005550006 is valid, and so is the fake
+business sending number +12025550199 (D-6694); every other From gets 21606. To
 +15005550001 invalid (21211), +15005550002 cannot be routed (21612), +15005550003 no
 permission (21408), +15005550004 blocked (21610), +15005550009 cannot receive SMS (21614).
 Advanced Opt-Out comes from `stand_ins/provider_optout.json` (CON-030, D-492, D-493): an inbound
@@ -48,6 +49,10 @@ from typing import Any
 from stand_ins.common import Reply, fake_id
 
 VALID_FROM = "+15005550006"
+BUSINESS_FROM = "+12025550199"
+"""The fake business sending number (`ASKHAVA_BUSINESS_NUMBER` in `tests/e2e/webserver.ts`, D-6317):
+the second From a message create accepts beside `VALID_FROM`, the homeowner and main line (D-6694)."""
+ACCEPTED_FROM = frozenset({VALID_FROM, BUSINESS_FROM})
 MAGIC_TO = {
     "+15005550001": (21211, "The 'To' number {to} is not a valid phone number."),
     "+15005550002": (
@@ -156,7 +161,7 @@ class FakeTwilio:
             return error(code, text.format(to=to, frm=frm))
         if not E164.match(to):
             return error(21211, f"The 'To' number {to} is not a valid phone number.")
-        if frm != VALID_FROM:
+        if frm not in ACCEPTED_FROM:
             return error(21606, f"The From phone number {frm} is not a valid, SMS-capable Twilio phone number.")
         if (frm, to) in self.opted_out:
             return error(21610, "Attempt to send to unsubscribed recipient")
