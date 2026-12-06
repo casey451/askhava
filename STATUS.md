@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-06T09:27:15Z by runner b19c47a3261b (actions).
+Updated 2026-12-06T09:29:28Z by runner b19c47a3261b (actions).
 
 **Building: T994 in progress since 08:59Z; 801 of 935 done; week 18% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 801 of 935 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T994 claimed 08:59Z, lease until 12:27Z
+- **Lane:** lane 1: T994 claimed 08:59Z, lease until 12:29Z
 - **Week:** 18% used, 158.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:25Z, 1 min before this update
+- **Last run:** 09:28Z, 1 min before this update
 - **Keeper:** last ran 09:02Z, next wake 12:03Z
 
 ## Needs attention
@@ -92,7 +92,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T994 (lease until 2026-12-06T12:27:15Z)
+- T994 (lease until 2026-12-06T12:29:28Z)
 
 ## Last usage reading
 - {"task": "T566", "at": "2026-12-06T08:13:26Z", "output_tokens": 4135, "cache_read_input_tokens": 237757, "cache_creation_input_tokens": 43604, "input_tokens": 24}
