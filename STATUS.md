@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-06T09:37:22Z by runner 760e67b734a9 (actions).
+Updated 2026-12-06T09:37:33Z by runner f8cc0691b04a (manual).
 
 **Building: T994 in progress since 08:59Z; 801 of 935 done; week 18% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,14 +8,11 @@ Updated 2026-12-06T09:37:22Z by runner 760e67b734a9 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T994 claimed 08:59Z, lease until 12:29Z
 - **Week:** 18% used, 158.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:36Z, 0 min before this update
+- **Last run:** 09:37Z, 0 min before this update
 - **Keeper:** last ran 09:02Z, next wake 12:03Z
 
 ## Needs attention
-- BLOCKED T801: review_missing on befd556d0aa9 (D-3728): not proven reviewed or worker-made
-(b) f080f804deab T801 fix round: existing-text line through web_existing_text_request (EN/ES), TD-INT-43 not-asked-again check (D-5768): no --worker-agent transcript holds Git's `[claude/task/T801-chat-code-not-optin <abbrev>]` line for it
-(b) 89fda536cfb2 T801: regenerate T646's prompt for the moved chat.rs source line: no --worker-agent transcript holds Git's `[claude/task/T801-chat-code-not-optin <abbrev>]` line for it
-(b) 5dc45e20037f T801: chat page shows web dispatch's replies with zero texts (D-5767): no --worker-agent transcript holds Git's `[claude/task/T801-chat-code-not-optin <abbrev>]` line for it
+- CLAIMS STOPPED: nightly success on ddef40e5b15c, failures_since_green 0; no stage passed its exit test
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 16 problem(s) on tasks still to run (+406 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
 
@@ -48,31 +45,31 @@ Updated 2026-12-06T09:37:22Z by runner 760e67b734a9 (actions).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 449 of 736 (61.0%) · partial 279 · unstarted 8
+**Requirements verified:** 0 of 736 (0.0%) · partial 728 · unstarted 8
 **Tasks merged (throughput only):** 801 of 935
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 29 | 6 | 0 | 35 |
-| ai | 10 | 16 | 3 | 29 |
-| businesses | 37 | 20 | 1 | 58 |
-| calls | 18 | 7 | 0 | 25 |
-| consent | 21 | 14 | 0 | 35 |
-| fees | 21 | 31 | 0 | 52 |
-| intake | 16 | 28 | 0 | 44 |
-| job-cards | 17 | 7 | 0 | 24 |
-| licensing | 25 | 23 | 0 | 48 |
-| lifecycle | 27 | 1 | 0 | 28 |
-| messaging | 27 | 18 | 0 | 45 |
-| ops-recovery | 30 | 23 | 1 | 54 |
-| privacy | 9 | 22 | 0 | 31 |
-| quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 30 | 26 | 0 | 56 |
-| recurring | 10 | 1 | 0 | 11 |
-| security | 24 | 28 | 3 | 55 |
-| terms | 34 | 1 | 0 | 35 |
-| website | 29 | 1 | 0 | 30 |
-| wording | 30 | 2 | 0 | 32 |
+| accessibility | 0 | 35 | 0 | 35 |
+| ai | 0 | 26 | 3 | 29 |
+| businesses | 0 | 57 | 1 | 58 |
+| calls | 0 | 25 | 0 | 25 |
+| consent | 0 | 35 | 0 | 35 |
+| fees | 0 | 52 | 0 | 52 |
+| intake | 0 | 44 | 0 | 44 |
+| job-cards | 0 | 24 | 0 | 24 |
+| licensing | 0 | 48 | 0 | 48 |
+| lifecycle | 0 | 28 | 0 | 28 |
+| messaging | 0 | 45 | 0 | 45 |
+| ops-recovery | 0 | 53 | 1 | 54 |
+| privacy | 0 | 31 | 0 | 31 |
+| quiet-hours | 0 | 9 | 0 | 9 |
+| quotes-pick | 0 | 56 | 0 | 56 |
+| recurring | 0 | 11 | 0 | 11 |
+| security | 0 | 52 | 3 | 55 |
+| terms | 0 | 35 | 0 | 35 |
+| website | 0 | 30 | 0 | 30 |
+| wording | 0 | 32 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 

@@ -119661,7 +119661,7 @@
     "T545",
     "T876"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 3,
    "slug": "chat-code-not-optin",
    "type": "harness",
@@ -119675,8 +119675,8 @@
     5770,
     5771
    ],
-   "reason": "review_missing on befd556d0aa9 (D-3728): not proven reviewed or worker-made\n(b) f080f804deab T801 fix round: existing-text line through web_existing_text_request (EN/ES), TD-INT-43 not-asked-again check (D-5768): no --worker-agent transcript holds Git's `[claude/task/T801-chat-code-not-optin <abbrev>]` line for it\n(b) 89fda536cfb2 T801: regenerate T646's prompt for the moved chat.rs source line: no --worker-agent transcript holds Git's `[claude/task/T801-chat-code-not-optin <abbrev>]` line for it\n(b) 5dc45e20037f T801: chat page shows web dispatch's replies with zero texts (D-5767): no --worker-agent transcript holds Git's `[claude/task/T801-chat-code-not-optin <abbrev>]` line for it",
-   "last_failure": "Runner smoke red on f50ffb10955b (reviewer-approved head): cargo test -p askhava-quotes --lib fails tests::update_texts::td_txt_25_every_homeowner_template_is_scanned_or_left_out at app/quotes/src/tests/update_texts.rs:153: \"web_existing_text_request: scanned false, left out false\". The new copy key web_existing_text_request (app/messaging/templates/en.json, es.json) must be listed as scanned or left out in the quotes update_texts test (or its list); budget was stop so no fix round ran.; the last pre-hand-in gate before it: runner smoke red on f50ffb10955b (bash scripts/smoke.sh, D-3530):\ntest tests::radius_matching::td_card_13_overlapping_radii_both_get_the_card ... ok\ntest tests::radius_matching::td_card_13_owner_pause_still_applies_in_reach ... ok\ntest tests::radius_matching::td_card_13_phoenix_metro_card_crosses_a_town_line_and_one_does_not ... ok\ntest tests::update_texts::td_txt_25_every_homeowner_template_is_scanned_or_left_out ... FAILED\ntest tests::update_texts::td_txt_25_every_update_template_passes ... ok\ntest tests::update_texts::td_txt_25_link_required_and_no_quote_details ... ok\ntest tests::update_texts::td_txt_25_listed_templates_are_homeowner_texts ... ok\ntest tests::update_texts::td_txt_25_planted_21_word_sentence_fails_20_passes ... ok\ntest tests::update_texts::td_txt_25_rendered_link_is_her_quote_page ... ok\ntest tests::update_texts::td_txt_25_rendered_update_texts_pass ... ok\ntest tests::update_texts::td_txt_25_sentences_and_words ... ok\ntest tests::matching_examples::the_app_role_cannot_change_or_delete_a_card ... ok\ntest tests::matching_examples::td_lic_02_fifty_qualified_businesses_get_fifty_cards ... ok\ntest tests::quote_parse::td_fee_27_setup_never_counts ... ok\n\nfailures:\n\n---- tests::update_texts::td_txt_25_every_homeowner_template_is_scanned_or_left_out stdout ----\n\nthread 'tests::update_texts::td_txt_25_every_homeowner_template_is_scanned_or_left_out' (367467) panicked at app/quotes/src/tests/update_texts.rs:153:9:\nweb_existing_text_request: scanned false, left out false\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    tests::update_texts::td_txt_25_every_homeowner_template_is_scanned_or_left_out\n\ntest result: FAILED. 69 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.95s\n\nerror: test failed, to rerun pass `-p askhava-quotes --lib`\nre-queued after plan fix D-6706: D-6706 merged (#1861): T801 owns NOT_UPDATE_TEXTS entry for web_existing_text_request; continues from claude/wip/T801-a2",
+   "reason": null,
+   "last_failure": "Runner smoke red on f50ffb10955b (reviewer-approved head): cargo test -p askhava-quotes --lib fails tests::update_texts::td_txt_25_every_homeowner_template_is_scanned_or_left_out at app/quotes/src/tests/update_texts.rs:153: \"web_existing_text_request: scanned false, left out false\". The new copy key web_existing_text_request (app/messaging/templates/en.json, es.json) must be listed as scanned or left out in the quotes update_texts test (or its list); budget was stop so no fix round ran.; the last pre-hand-in gate before it: runner smoke red on f50ffb10955b (bash scripts/smoke.sh, D-3530):\ntest tests::radius_matching::td_card_13_overlapping_radii_both_get_the_card ... ok\ntest tests::radius_matching::td_card_13_owner_pause_still_applies_in_reach ... ok\ntest tests::radius_matching::td_card_13_phoenix_metro_card_crosses_a_town_line_and_one_does_not ... ok\ntest tests::update_texts::td_txt_25_every_homeowner_template_is_scanned_or_left_out ... FAILED\ntest tests::update_texts::td_txt_25_every_update_template_passes ... ok\ntest tests::update_texts::td_txt_25_link_required_and_no_quote_details ... ok\ntest tests::update_texts::td_txt_25_listed_templates_are_homeowner_texts ... ok\ntest tests::update_texts::td_txt_25_planted_21_word_sentence_fails_20_passes ... ok\ntest tests::update_texts::td_txt_25_rendered_link_is_her_quote_page ... ok\ntest tests::update_texts::td_txt_25_rendered_update_texts_pass ... ok\ntest tests::update_texts::td_txt_25_sentences_and_words ... ok\ntest tests::matching_examples::the_app_role_cannot_change_or_delete_a_card ... ok\ntest tests::matching_examples::td_lic_02_fifty_qualified_businesses_get_fifty_cards ... ok\ntest tests::quote_parse::td_fee_27_setup_never_counts ... ok\n\nfailures:\n\n---- tests::update_texts::td_txt_25_every_homeowner_template_is_scanned_or_left_out stdout ----\n\nthread 'tests::update_texts::td_txt_25_every_homeowner_template_is_scanned_or_left_out' (367467) panicked at app/quotes/src/tests/update_texts.rs:153:9:\nweb_existing_text_request: scanned false, left out false\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    tests::update_texts::td_txt_25_every_homeowner_template_is_scanned_or_left_out\n\ntest result: FAILED. 69 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.95s\n\nerror: test failed, to rerun pass `-p askhava-quotes --lib`\nre-queued after plan fix D-6706: D-6706 merged (#1861): T801 owns NOT_UPDATE_TEXTS entry for web_existing_text_request; continues from claude/wip/T801-a2\nre-queued after plan fix D-6712: D-6712 merged (#1863): attempt 4 continues from claude/wip/T801-a3 (clean merge with main), never cherry-picks",
    "history": [
     {
      "attempt": 1,
@@ -119777,6 +119777,19 @@
      "plan_head": "0b40620a0a121525c24f7be41b5e8018ae49d95f",
      "plan_then": "9df6419d8ad974528174bd074e93af77c2a050d31cf757fe6c9d8afacfe4a81b",
      "plan_now": "153e2dc320dbc9901e86e33bfe7088ca5a01ed05d6eaad7d2bcafadbf39b8fb9"
+    },
+    {
+     "at": "2026-12-06T09:37:30Z",
+     "reason": "D-6712 merged (#1863): attempt 4 continues from claude/wip/T801-a3 (clean merge with main), never cherry-picks",
+     "by": "manual-e977b1129236",
+     "was": "review_missing on befd556d0aa9 (D-3728): not proven reviewed or worker-made\n(b) f080f804deab T801 fix round: existing-text line through web_existing_text_request (EN/ES), TD-INT-43 not-asked-again check (D-5768): no --worker-agent transcript holds Git's `[claude/task/T801-chat-code-not-optin <abbrev>]` line for it\n(b) 89fda536cfb2 T801: regenerate T646's prompt for the moved chat.rs source line: no --worker-agent transcript holds Git's `[claude/task/T801-chat-code-not-optin <abbrev>]` line for it\n(b) 5dc45e20037f T801: chat page shows web dispatch's replies with zero texts (D-5767): no --worker-agent transcript holds Git's `[claude/task/T801-chat-code-not-optin <abbrev>]` line for it",
+     "attempts": 3,
+     "plan_fix": "D-6712",
+     "plan_since": "2026-12-06T07:33:34Z",
+     "plan_base": "0b40620a0a121525c24f7be41b5e8018ae49d95f",
+     "plan_head": "f8cc0691b04a233113ecfcaa455526fcb48b0c58",
+     "plan_then": "153e2dc320dbc9901e86e33bfe7088ca5a01ed05d6eaad7d2bcafadbf39b8fb9",
+     "plan_now": "c4d77e5da80288221fdbda5198b75e2b116afadfa5c807c507f0380b9a73d988"
     }
    ],
    "progress": [
@@ -158407,7 +158420,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T09:37:22Z",
+ "updated_at": "2026-12-06T09:37:33Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -158505,8 +158518,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "760e67b734a9850871d3c375615448738298c547",
- "starter": "actions",
+ "runner_sha": "f8cc0691b04a233113ecfcaa455526fcb48b0c58",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "ddef40e5b15c1619ba34d49e7125afd844e76c89",
