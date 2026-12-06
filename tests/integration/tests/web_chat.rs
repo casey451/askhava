@@ -1,3 +1,5 @@
+//! T801; TD-CON-10, TD-CON-36, TD-INT-30; D-5848, D-5989: additional regression vectors; fake data only.
+//!
 //! The web-chat conversation through `intake::api` on a fresh database (T103; TD-INT-09,
 //! TD-AI-10, TD-INT-30, TD-CON-10; INT-001, INT-020, INT-043, INT-047, CON-025, AI-021, SEC-014,
 //! PRIV-001, PRIV-008).
@@ -358,18 +360,11 @@ async fn td_con_10_the_right_code_records_consent_and_texts_the_page_text(pool: 
             panic!("not verified")
         };
         let template = consent_template(safety_call_on);
+        assert!(texts.is_empty(), "web consent never queues a text");
+        let body = web_chat_consent_text(language, settings).expect("page");
         assert_eq!(
-            texts.iter().map(|q| q.template).collect::<Vec<_>>(),
-            [template]
-        );
-        let body: String = sqlx::query_scalar("SELECT body FROM messaging.outbox WHERE id = $1")
-            .bind(texts[0].outbox_id)
-            .fetch_one(&mut *db)
-            .await
-            .expect("body");
-        assert_eq!(
-            web_chat_consent_text(language, settings).expect("page"),
-            body
+            count(&mut db, "SELECT count(*) FROM messaging.outbox").await,
+            0
         );
         let records = consent_records(&mut db, id).await.expect("records");
         assert_eq!(records.len(), 1);
@@ -498,11 +493,7 @@ async fn td_int_30_the_web_chat_path_runs_in_the_tables_order(pool: sqlx::PgPool
     let Checked::Verified(id, texts) = got else {
         panic!("not verified")
     };
-    assert_eq!(
-        texts.len(),
-        1,
-        "the consent text is the first and only text"
-    );
+    assert!(texts.is_empty(), "the request runs on the page");
     let first: Uuid =
         sqlx::query_scalar("SELECT first_inbox_id FROM intake.conversation WHERE id = $1")
             .bind(id)
@@ -549,7 +540,7 @@ async fn priv_008_a_retried_chat_message_is_kept_once(pool: sqlx::PgPool) {
         let answer = chat_message(&mut db, &secret(), &key(9), &msg, Settings::default())
             .await
             .expect("chat");
-        assert!(matches!(answer, ChatAnswer::Texted(_)));
+        assert!(matches!(answer, ChatAnswer::Page(_)));
     }
     assert_eq!(
         count(&mut db, "SELECT count(*) FROM quotes.job_description").await,
@@ -628,7 +619,7 @@ async fn sec_014_a_message_after_the_request_closes_asks_for_the_code_again(pool
         panic!("not verified again")
     };
     assert_ne!(new, old);
-    assert_eq!(texts.len(), 1);
+    assert!(texts.is_empty());
     let source: String =
         sqlx::query_scalar("SELECT request_source FROM intake.conversation WHERE id = $1")
             .bind(new)
@@ -745,4 +736,161 @@ async fn con_013_an_opted_out_number_gets_no_code_and_opens_nothing(pool: sqlx::
     ] {
         assert_eq!(count(&mut db, sql).await, 0, "{sql}");
     }
+}
+
+/// T801, TD-CON-10: the verified web request presents consent without queueing a text.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn t801_web_code_records_consent_without_text(pool: sqlx::PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    let fake = FakeVerify::default();
+    let s = chat(Settings::default(), Language::En);
+    let Checked::Verified(id, queued) = verify(&mut db, &fake, 31, RIGHT, s).await else {
+        panic!("not verified");
+    };
+    assert!(queued.is_empty());
+    assert_eq!(
+        count(&mut db, "SELECT count(*) FROM messaging.outbox").await,
+        0
+    );
+    let rows = consent_records(&mut db, id).await.expect("records");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].channel, "web_chat");
+    assert!(rows[0].web_chat_session.is_some());
+    let actions: Vec<String> = sqlx::query_scalar!(
+        r#"SELECT action AS "action!" FROM ops.audit_log WHERE subject_id = $1 ORDER BY id"#,
+        id
+    )
+    .fetch_all(&mut *db)
+    .await
+    .expect("audit");
+    assert!(actions.iter().any(|a| a == "intake.consent_shown"));
+    assert!(!actions.iter().any(|a| a == "intake.consent_sent"));
+}
+
+/// T801, D-5989 ruling 5: a retry is idempotent, a second verified session records its own consent.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn t801_web_sessions_each_record_consent_once(pool: sqlx::PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    let (fake, secret, vault) = (FakeVerify::default(), secret(), vault());
+    let s = chat(Settings::default(), Language::En);
+    let Checked::Verified(id, _) = verify(&mut db, &fake, 32, RIGHT, s).await else {
+        panic!("not verified");
+    };
+    let phone = number(&phone(32));
+    for (k, minute) in [(32, 4), (33, 8), (33, 9)] {
+        if minute == 8 {
+            start_chat(&mut db, &key(k), None, at(5))
+                .await
+                .expect("start");
+            chat_message(
+                &mut db,
+                &secret,
+                &key(k),
+                &said(0x80133, "my sink leaks", 6),
+                s.settings,
+            )
+            .await
+            .expect("first");
+            send_code(&mut db, (&vault, &fake), &key(k), &phone, at(7))
+                .await
+                .expect("send");
+        }
+        let got = check_code(
+            &mut db,
+            (&secret, &vault, &fake),
+            &key(k),
+            (&phone, RIGHT),
+            (s, at(minute)),
+        )
+        .await
+        .expect("check");
+        assert!(matches!(got, Checked::Verified(same, ref q) if same == id && q.is_empty()));
+        let records = consent_records(&mut db, id).await.expect("records");
+        assert_eq!(records.len(), if k == 32 { 1 } else { 2 });
+        if k == 33 {
+            assert_ne!(records[0].web_chat_session, records[1].web_chat_session);
+        }
+    }
+    assert_eq!(
+        count(&mut db, "SELECT count(*) FROM intake.conversation").await,
+        1
+    );
+    assert_eq!(
+        count(&mut db, "SELECT count(*) FROM messaging.outbox").await,
+        0
+    );
+}
+
+/// T801, D-5989: an existing SMS request cannot be attached to a web session or gain web consent.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn t801_existing_sms_request_rejects_web_attachment(pool: sqlx::PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    let (fake, secret, vault) = (FakeVerify::default(), secret(), vault());
+    let s = chat(Settings::default(), Language::En);
+    let k = 34;
+    let phone = number(&phone(k));
+    let session = start_chat(&mut db, &key(k), None, at(0))
+        .await
+        .expect("start");
+    chat_message(
+        &mut db,
+        &secret,
+        &key(k),
+        &said(0x80134, "my sink leaks", 1),
+        s.settings,
+    )
+    .await
+    .expect("first");
+    send_code(&mut db, (&vault, &fake), &key(k), &phone, at(2))
+        .await
+        .expect("send");
+    let contact: Uuid = sqlx::query_scalar!(
+        r#"SELECT contact_id AS "contact_id!" FROM intake.web_chat_session WHERE id = $1"#,
+        session
+    )
+    .fetch_one(&mut *db)
+    .await
+    .expect("stored contact");
+    let mut inbound = text_in(contact, "my sink leaks");
+    inbound.received_at = at(3);
+    let sms = receive_text(&mut db, &secret, &inbound, s.settings)
+        .await
+        .expect("carrier");
+    let id = sms.conversation.expect("request");
+    let before = count(&mut db, "SELECT count(*) FROM messaging.outbox").await;
+    let result = check_code(
+        &mut db,
+        (&secret, &vault, &fake),
+        &key(k),
+        (&phone, RIGHT),
+        (s, at(4)),
+    )
+    .await;
+    assert!(
+        result.is_ok(),
+        "existing text request must get a normal page outcome"
+    );
+    let attached: Option<Uuid> = sqlx::query_scalar!(
+        "SELECT conversation_id FROM intake.web_chat_session WHERE id = $1",
+        session
+    )
+    .fetch_one(&mut *db)
+    .await
+    .expect("session");
+    assert!(attached.is_none());
+    let rows = consent_records(&mut db, id).await.expect("records");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].channel, "sms");
+    assert_eq!(
+        count(&mut db, "SELECT count(*) FROM intake.conversation").await,
+        1
+    );
+    assert_eq!(
+        count(&mut db, "SELECT count(*) FROM messaging.outbox").await,
+        before
+    );
+    assert!(matches!(
+        result.expect("page outcome"),
+        Checked::Stopped("web_existing_text_request", _)
+    ));
 }

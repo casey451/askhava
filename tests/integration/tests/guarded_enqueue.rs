@@ -373,8 +373,8 @@ async fn the_chat_exemption_keeps_the_old_chat_texts(pool: PgPool) {
     let consent = consent_template(Settings::default().safety_call_on);
     assert_eq!(
         rows(&mut db, request, consent).await,
-        1,
-        "open_verified's consent text"
+        0,
+        "open_verified queues no consent text (D-6673)"
     );
     let zip = reply(contact, 0x85731, "ok");
     ask_zip(&mut db, &secret(), (&zip, request), Settings::default())

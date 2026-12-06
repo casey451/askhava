@@ -235,7 +235,7 @@ const OPEN: Notice = (
     "Thanks, we've got your request. We just sent you a text.",
     false,
 );
-const TEXTED: Notice = ("Got it. We'll answer by text.", false);
+/// A verified turn's page replies show in the chat with no notice (D-6673).
 const FAILED: Notice = ("Something went wrong on our side. Please try again.", true);
 
 /// One line of the chat so far: ours or hers.
@@ -774,14 +774,15 @@ impl<C: ChatKeys> Chat<C> {
         let Some(answer) = self.said(db, &key, (&msg, &raw), read.go_on).await? else {
             return Ok((Ask::Message, Some(FAILED)));
         };
-        Ok(match answer {
-            ChatAnswer::Shown(_, text) => {
-                turn.add(true, &text);
-                (Ask::Message, None)
-            }
-            ChatAnswer::AskNumber => (Ask::Number, None),
-            ChatAnswer::Texted(_) | ChatAnswer::Replied(_) => (Ask::Message, Some(TEXTED)),
-        })
+        let bodies = match answer {
+            ChatAnswer::Shown(_, text) => vec![text],
+            ChatAnswer::AskNumber => return Ok((Ask::Number, None)),
+            ChatAnswer::Page(replies) => replies.into_iter().map(|r| r.body).collect(),
+        };
+        for body in bodies {
+            turn.add(true, &body);
+        }
+        Ok((Ask::Message, None))
     }
 
     /// The message's turn in intake: through the keys with the raw words (D-4294); after a vault
@@ -1065,7 +1066,7 @@ mod tests {
 
     use super::{
         Ask, BAD_NUMBER, ChatKeys, ChatRead, EMPTY, FAILED, NO_CODES, Notice, OPEN, OPTED_OUT,
-        Posted, RequestPage, Scrub, TEXTED, TOO_MANY, TRY_LATER, Turn, WRONG_CODE, after_check,
+        Posted, RequestPage, Scrub, TOO_MANY, TRY_LATER, Turn, WRONG_CODE, after_check,
         chat_routes, keeps_number, refill,
     };
 
@@ -1276,21 +1277,19 @@ mod tests {
         }
     }
 
-    /// TD-A11Y-04 (A11Y-030): the received and texted notices stay in the status region after the
+    /// TD-A11Y-04 (A11Y-030): the received notice stays in the status region after the
     /// chat so far, with no "Error: ", no focus and no field marked invalid.
     #[test]
     fn td_a11y_04_progress_notices_stay_in_the_status_region() {
-        for notice in [OPEN, TEXTED] {
-            let html = shown(Ask::Message, Some(notice));
-            assert!(!html.contains("Error: ") && !html.contains("autofocus"));
-            let region = html
-                .find("id=\"chat-notice\" role=\"status\"")
-                .expect("status");
-            let line = html.find(&notice.0.replace('\'', "&#39;")).expect("line");
-            let h1 = html.find("<h1").expect("h1");
-            assert!(h1 < html.find("<ol>").expect("chat") && html.find("<ol>") < Some(region));
-            assert!(region < line && !html.contains("aria-invalid"));
-        }
+        let html = shown(Ask::Message, Some(OPEN));
+        assert!(!html.contains("Error: ") && !html.contains("autofocus"));
+        let region = html
+            .find("id=\"chat-notice\" role=\"status\"")
+            .expect("status");
+        let line = html.find(&OPEN.0.replace('\'', "&#39;")).expect("line");
+        let h1 = html.find("<h1").expect("h1");
+        assert!(h1 < html.find("<ol>").expect("chat") && html.find("<ol>") < Some(region));
+        assert!(region < line && !html.contains("aria-invalid"));
     }
 
     /// A11Y-030, D-4044: the number is kept on the code step and after a refused number only;
@@ -1307,7 +1306,7 @@ mod tests {
         let back = refill(&form("message"), Ask::Message, Some(EMPTY));
         assert_eq!(back.chars().count(), super::WORDS_MAX_CHARS);
         assert!(!refill(&form(""), Ask::Message, Some(FAILED)).is_empty());
-        assert!(refill(&form("message"), Ask::Message, Some(TEXTED)).is_empty());
+        assert!(refill(&form("message"), Ask::Message, Some(OPEN)).is_empty());
         assert!(refill(&form("message"), Ask::Number, None).is_empty());
         assert!(refill(&form("code"), Ask::Message, Some(TRY_LATER)).is_empty());
     }

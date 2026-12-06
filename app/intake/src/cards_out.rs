@@ -46,7 +46,8 @@ use std::sync::Arc;
 use askhava_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
 use askhava_jobs::api::{JobStatus, job_number, lock_for_quote_change, move_to, record_job_facts};
 use askhava_messaging::api::{
-    SendWindow, SendingNumber, UpdateChannel, held_until, load_lines, send_window, update_channel,
+    CARDS_OUT_WEB_EMAIL, SendWindow, SendingNumber, UpdateChannel, cards_out_email_ready,
+    held_until, load_lines, queue_cards_out_email, render, send_window, update_channel,
 };
 use askhava_ops::api::Actor;
 use askhava_privacy::api::{Vault, update_status};
@@ -410,6 +411,9 @@ async fn send_stored(
     let parts = (&pool, keys.business.clone());
     let count = notices(&mut tx, (conversation, stored), parts, &new, now).await?;
     save_page_notice(&mut tx, (conversation, stored), count, now).await?;
+    if !new.is_empty() {
+        web_cards_email(&mut tx, keys, (conversation, stored), (&pool, count), now).await?;
+    }
     tx.commit().await.map_err(|_| IntakeError::Database)?;
     let text = cards_out(db, keys, (conversation, stored), (&pool, count), now).await?;
     Ok(CardsSent::Sent {
@@ -459,6 +463,72 @@ async fn send_matched_cards(
     .await
     .map_err(|_| IntakeError::Job)?;
     Ok(new)
+}
+
+/// TXT-032, TXT-034, TXT-018: queue the web-only cards-out email with the card transaction.
+/// The savepoint reverses the link issue if no email is created (ineligible or deduplicated).
+async fn web_cards_email(
+    tx: &mut PgConnection,
+    keys: &CardsOutKeys,
+    (conversation, stored): (Uuid, &StoredCard),
+    (pool, count): (&CardPool, u32),
+    now: Timestamp,
+) -> Result<(), IntakeError> {
+    let consent = models::consent_records(tx, conversation).await?;
+    if !consent.iter().any(|c| c.channel == "web_chat")
+        || consent.iter().any(|c| c.channel == "sms")
+    {
+        return Ok(());
+    }
+    let (contact, language) = models::recipient(tx, conversation)
+        .await?
+        .ok_or(IntakeError::UnknownRequest)?;
+    if !cards_out_email_ready(tx, contact)
+        .await
+        .map_err(|_| IntakeError::Outbox)?
+    {
+        return Ok(());
+    }
+    let body = web_email_body(tx, stored.job, (pool, count), &language).await?;
+    let mut sp = tx.begin().await.map_err(|_| IntakeError::Database)?;
+    let link = crate::replies::quote_link(&mut sp, &keys.outbox, stored.job, now).await?;
+    let queued =
+        queue_cards_out_email(&mut sp, &keys.outbox, (contact, stored.job), (&body, &link))
+            .await
+            .map_err(|_| IntakeError::Outbox)?;
+    if queued.is_some_and(|(_, created)| created) {
+        sp.commit().await.map_err(|_| IntakeError::Database)?;
+    } else {
+        sp.rollback().await.map_err(|_| IntakeError::Database)?;
+    }
+    Ok(())
+}
+
+/// TXT-032: render the email using the same job number, count and trade as the worker.
+async fn web_email_body(
+    tx: &mut PgConnection,
+    job: Uuid,
+    (pool, count): (&CardPool, u32),
+    language: &str,
+) -> Result<String, IntakeError> {
+    let number = job_number(tx, job)
+        .await
+        .map_err(|_| IntakeError::Job)?
+        .to_string();
+    let count = count.to_string();
+    let values = [
+        ("job", number.as_str()),
+        ("count", count.as_str()),
+        ("trade", pool.category_name.as_str()),
+    ];
+    let body = render(
+        CARDS_OUT_WEB_EMAIL,
+        language_from_code(language),
+        true,
+        &values,
+    )
+    .map_err(|_| IntakeError::Template)?;
+    Ok(body.body)
 }
 
 /// CARD-001, CARD-024, D-1521: the job's own town and its ZIP (none: towns only) from the
