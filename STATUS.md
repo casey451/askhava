@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-06T00:51:07Z by runner bd63e772fb74 (actions).
+Updated 2026-12-06T00:51:20Z by runner bd63e772fb74 (actions).
 
 **Building: T545 in progress since 23:28Z; 796 of 933 done; week 17% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-06T00:51:07Z by runner bd63e772fb74 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T545 claimed 23:28Z, lease until 03:40Z; lane 2: T876 claimed 00:32Z, lease until 03:49Z
 - **Week:** 17% used, 159.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:50Z, 0 min before this update
-- **Keeper:** last ran 00:40Z, next wake 03:36Z
+- **Last run:** 00:51Z, 0 min before this update
+- **Keeper:** last ran 00:51Z, next wake 03:43Z
 
 ## Needs attention
 - BLOCKED T994: plan gap reported: PLAN GAP: outside ownership: app/intake/src/tests/intake_timeouts.rs
