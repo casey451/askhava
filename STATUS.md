@@ -1,12 +1,12 @@
 # Ask Hava build status
 
-Updated 2026-12-06T03:14:52Z by runner 17ff5763ea54 (actions).
+Updated 2026-12-06T03:15:43Z by runner 862381fee397 (actions).
 
 **Building: T801 in progress since 02:31Z; 798 of 933 done; week 17% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 798 of 933 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T801 claimed 02:31Z, lease until 06:13Z; lane 3: T546 claimed 03:10Z, lease until 06:14Z
+- **Lane:** lane 1: T801 claimed 02:31Z, lease until 06:15Z; lane 3: T546 claimed 03:10Z, lease until 06:14Z
 - **Week:** 17% used, 158.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 03:14Z, 0 min before this update
 - **Keeper:** last ran 02:59Z, next wake 03:19Z
@@ -38,7 +38,6 @@ Smoke red on 60edf62f41: td_call_06_no_route_lets_a_business_text_a_homeowner (v
 | T866 | intake and site (harness): with texting live the web chat sh | QUEUED | 1 | 46 min | 09:12Z |  |
 | T860 | intake and site: the card on the chat page (step 12); the ti | done | 3 | 2 h 28 min | 07:18Z | PLAN GAP: outside ownership: app/messaging/src/update_emails.rs / T860 must add ("cards_out_web", Shape::Capped) to UPDA |
 | T860 | intake and site: the card on the chat page (step 12); the ti | BLOCKED | 2 | 3 min | 03:28Z |  |
-| T860 | intake and site: the card on the chat page (step 12); the ti | QUEUED | 1 | 113 min | 03:15Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -89,7 +88,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T801 (lease until 2026-12-06T06:13:43Z)
+- T801 (lease until 2026-12-06T06:15:43Z)
 - lane 3: T546 (lease until 2026-12-06T06:14:52Z)
 
 ## Last usage reading
