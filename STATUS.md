@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-06T16:52:04Z by runner 690eec869f2a (actions).
+Updated 2026-12-06T17:01:32Z by runner c258a418bad4 (actions).
 
-**Building: T567 in progress since 16:34Z; 804 of 937 done; week 20% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T567 in progress since 16:34Z; 805 of 937 done; week 20% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 804 of 937 build tasks (owner gates not counted)
+- **Tasks done:** 805 of 937 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T567 claimed 16:34Z, lease until 19:49Z; lane 2: T119 claimed 16:41Z, lease until 19:52Z
 - **Week:** 20% used, 153.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:50Z, 1 min before this update
+- **Last run:** 16:52Z, 8 min before this update
 - **Keeper:** last ran 16:08Z, next wake 16:28Z
 
 ## Needs attention
@@ -17,13 +17,13 @@ Updated 2026-12-06T16:52:04Z by runner 690eec869f2a (actions).
 Evidence: DONE_TEMPLATE (text_pick_done, app/picks/src/service.rs:64) text at en.json:337 has no business placeholder, but PICK-045 needs "<Business> has your pick"; the prompt says T568 owns no customer copy. text_pick_done is in TEXT_ONLY_UPDATES (app/messaging/src/update_emails.rs:56), so no email fallback exists for an opted-out homeowner, which the prompt requires; no pick-done email template exists. Reviewer confirmed (GAP-VERDICT:; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T568 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T568 (since 2026-12-06T16:06:25Z, no attempt used; a plan change fixes it): outside ownership: app/messaging/templates/en.json, app/messaging/templates/es.json, app/messaging/src/update_emails.rs, app/intake/src/job_texts.rs
-- Strict plan check red: 19 problem(s) on tasks still to run (+409 on DONE tasks); first: T119: stored context_pct 12% but it measures 20%; regenerate
+- Strict plan check red: 16 problem(s) on tasks still to run (+408 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T568 | A quote-page pick sends the homeowner the PICK-045 Done text | BLOCKED | 1 | 6 min | 16:06Z | PLAN GAP: outside ownership: app/messaging/templates/en.json, app/messaging/templates/es.json, app/messaging/src/update_ |
-| T539 | site (harness): mount `POST /request/photos` behind its guar | MERGE_PENDING | 1 | 88 min | 15:50Z |  |
+| T539 | site (harness): mount `POST /request/photos` behind its guar | done | 1 | 88 min | 15:50Z |  |
 | T535 | intake (harness): the chat-only consent exemption goes (T801 | done | 1 | 72 min | 15:29Z |  |
 | T901 | intake (harness): a web chat session that states an age unde | BLOCKED | 1 | 67 min | 15:21Z | Budget stop after fix round. Reviewer 1 findings (head dd127889a1): (1) stopped session got no INT-004 911 text before I |
 | T801 | site and server (harness): the chat page shows web dispatch' | done | 5 | 66 min | 13:27Z | Runner smoke red on f50ffb10955b (reviewer-approved head): cargo test -p askhava-quotes --lib fails tests::update_texts: |
@@ -57,7 +57,7 @@ Evidence: DONE_TEMPLATE (text_pick_done, app/picks/src/service.rs:64) text at en
 ## Progress (requirements verified)
 
 **Requirements verified:** 449 of 736 (61.0%) · partial 279 · unstarted 8
-**Tasks merged (throughput only):** 804 of 937
+**Tasks merged (throughput only):** 805 of 937
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -93,7 +93,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 447 of 472 done
+- stage 5: 448 of 472 done
 - stage 6: 0 of 113 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
