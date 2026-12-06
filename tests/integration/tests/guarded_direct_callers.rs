@@ -2,8 +2,8 @@
 //! (T865; CON-005, CON-007, CON-021, TXT-034, INT-043; D-5848).
 //!
 //! `routing::apply`/`tell_coverage`, `closing::answer_close` and `zip_step` reach the outbox only
-//! through T857's guarded sink: an `sms` request's reply is queued, a web-chat-only request keeps
-//! its chat text (the exemption), a request with no record is refused with its close rolled back.
+//! through T857's guarded sink: an `sms` request's reply is queued; a web-chat-only request or
+//! a request with no record is refused with its close rolled back (T535, D-6594).
 //! Each has a `..._for_page` variant that returns a web request's reply with zero outbox rows.
 //! The job-text gate reads the job's own request's `sms` record, never another request's of the
 //! same contact. Fake IDs, words and 928-555-01xx numbers only.
@@ -235,22 +235,19 @@ async fn still_open(db: &mut PgConnection, request: Uuid) -> bool {
         .expect("open")
 }
 
-/// D-5848, CON-007: the chat exemption keeps the INT-022 out-of-area text of a `web_chat`-only
-/// request in the outbox through the guarded routing sink, and the request closes.
+/// D-5848, D-6594, CON-007: a web-only request's legacy INT-022 out-of-area text is refused
+/// by the guarded routing sink, and the close rolls back.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
-async fn a_web_chat_only_out_of_area_reply_is_still_queued(pool: PgPool) {
+async fn a_web_chat_only_out_of_area_reply_is_refused(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, _, contact) = web(&mut db, 51).await;
     let msg = text_in(contact, "86401");
-    let before = all_rows(&mut db).await;
+    assert_eq!(all_rows(&mut db).await, 0);
     let step = answer_zip(&mut db, &secret(), (&msg, request), Settings::default()).await;
-    let Ok(ZipStep::OutOfArea(Some(queued))) = step else {
-        panic!("out of area")
-    };
-    assert_eq!(queued.template, OUT_OF_AREA_TEMPLATE);
-    assert_eq!(rows(&mut db, request, OUT_OF_AREA_TEMPLATE).await, 1);
-    assert_eq!(all_rows(&mut db).await, before + 1);
-    assert!(closed(&mut db, request).await);
+    assert_eq!(step, Err(IntakeError::NoConsent));
+    assert_eq!(rows(&mut db, request, OUT_OF_AREA_TEMPLATE).await, 0);
+    assert_eq!(all_rows(&mut db).await, 0);
+    assert!(still_open(&mut db, request).await);
 }
 
 /// D-5848, CON-021: a request with no consent record gets no routing text, and the close rolls
@@ -557,4 +554,17 @@ async fn records(db: &mut PgConnection, request: Uuid, channel: &str) -> i64 {
     .fetch_one(db)
     .await
     .expect("records")
+}
+
+/// T801, D-5848: the old out-of-area SMS sink refuses and rolls back a web-only request.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn t801_web_only_routing_text_refused(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (request, _, contact) = web(&mut db, 61).await;
+    let msg = text_in(contact, "86401");
+    assert_eq!(all_rows(&mut db).await, 0);
+    let step = answer_zip(&mut db, &secret(), (&msg, request), Settings::default()).await;
+    assert_eq!(step, Err(IntakeError::NoConsent));
+    assert_eq!(all_rows(&mut db).await, 0);
+    assert!(still_open(&mut db, request).await);
 }
