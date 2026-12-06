@@ -130381,11 +130381,6 @@
    ],
    "progress": [
     {
-     "at": "2026-12-06T20:02:54Z",
-     "attempt": 2,
-     "note": "apply IMPL-AZ draft; done: owned hunks applied, reviewed; next: sqlx prepare, server wiring, extra tests; tests: not run; turns: 30"
-    },
-    {
      "at": "2026-12-06T20:11:17Z",
      "attempt": 2,
      "note": "code+tests; done: draft applied, server wiring, 6 new tests, committed; next: lib tests, docs, prehandin; tests: pick_code_by_email 14/14, email_pick_code 4/4, security pick_code 6/6; turns: 45"
@@ -130409,6 +130404,11 @@
      "at": "2026-12-06T20:53:45Z",
      "attempt": 2,
      "note": "reviewing T863 pick_flow routing and tests"
+    },
+    {
+     "at": "2026-12-06T21:17:48Z",
+     "attempt": 2,
+     "note": "smoke red; done: impl+review approved; next: fix-round for migration 0222 header; tests: smoke red 1 arch test; turns: 6"
     }
    ],
    "last_failure": "runner smoke red on 9a9f1dc91fe4 (bash scripts/smoke.sh, D-3530):\n    Checking askhava-site v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/site)\n    Checking askhava-server v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/server)\n    Checking askhava-integration v0.1.0 (/home/runner/work/_temp/askhava-smoke/tests/integration)\n    Checking askhava-security v0.1.0 (/home/runner/work/_temp/askhava-smoke/tests/security)\n    Finished `dev` profile [unoptimized] target(s) in 2m 51s\nwarning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1\nnote: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`\n   Compiling askhava-core v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/core)\n   Compiling askhava-ops v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/ops)\n   Compiling askhava-adapters v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/adapters)\n   Compiling askhava-privacy v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/privacy)\n   Compiling askhava-catalog v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/catalog)\n   Compiling askhava-jobs v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/jobs)\n   Compiling askhava-licensing v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/licensing)\n   Compiling askhava-messaging v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/messaging)\n   Compiling askhava-payments v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/payments)\n   Compiling askhava-ai v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/ai)\n   Compiling askhava-businesses v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/businesses)\n   Compiling askhava-recovery v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/recovery)\n   Compiling askhava-calls v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/calls)\n   Compiling askhava-quotes v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/quotes)\n   Compiling askhava-picks v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/picks)\n   Compiling askhava-intake v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/intake)\n   Compiling askhava-portals v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/portals)\n   Compiling askhava-site v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/site)\n   Compiling askhava-server v0.1.0 (/home/runner/work/_temp/askhava-smoke/app/server)\n    Finished `dev` profile [unoptimized] target(s) in 53.08s\nwarning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1\nnote: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`\nerror: migration 222 was previously applied but has been modified",
@@ -159824,7 +159824,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T21:12:05Z",
+ "updated_at": "2026-12-06T21:17:48Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -159922,7 +159922,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "739961b06832f2a3f425d9c24a073efefb818280",
+ "runner_sha": "e9aab0331c2a52d397ac086ea7e395b3050c09df",
  "starter": "actions",
  "smoke_runs": [
   {
