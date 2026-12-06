@@ -119760,6 +119760,11 @@
      "at": "2026-12-06T07:36:20Z",
      "attempt": 3,
      "note": "cherry-picked wip a2, added NOT_UPDATE_TEXTS entry; done: quotes lib 70/70; next: decision + fast loop; tests: quotes 70 pass; turns: 9"
+    },
+    {
+     "at": "2026-12-06T08:05:18Z",
+     "attempt": 3,
+     "note": "hand-in; done: cherry-pick a2, NOT_UPDATE_TEXTS entry, prehandin green; next: hand in; tests: quotes 70/70, web_chat_after_code 10/10, e2e web_chat 6/6, integration web_/consent_/guarded_ 15 files ok;"
     }
    ],
    "wip_claim": {
@@ -158269,7 +158274,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T07:48:29Z",
+ "updated_at": "2026-12-06T08:05:18Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -158367,7 +158372,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "0f761e20ed32fca10e4d9ba791b7002771b3eb8d",
+ "runner_sha": "befd556d0aa94be71282e160cd672d2448a87a94",
  "starter": "actions",
  "smoke_runs": [
   {
