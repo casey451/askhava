@@ -1,0 +1,675 @@
+diff --git a/tests/a11y/j4_keyboard.spec.ts b/tests/a11y/j4_keyboard.spec.ts
+index 9e50932..1b33b94 100644
+--- a/tests/a11y/j4_keyboard.spec.ts
++++ b/tests/a11y/j4_keyboard.spec.ts
+@@ -1,24 +1,13 @@
+ /// <reference types="node" />
+-// Journey J4 keyboard-only, with axe at three widths (T119; A11Y-005, A11Y-021; docs/test-design.md
+-// sections 5 and 6; D-3744, D-3844, D-3889, D-5657, D-5716). tests/e2e/j4.ts's steps, each control
+-// reached with Tab and used with Enter, the arrow keys or typed text; every stop is the next control
+-// in source order, with a focus indicator, in the viewport and uncovered (A11Y-005). On each new page
+-// axe runs at 320, 768 and 1280 px and focus leaves and comes back with Shift+Tab (no trap): the same
+-// driver as j3_keyboard.spec.ts. Sign-in is owner_session.ts's own (D-3744); the e2e `test` gets the
+-// control secret for `control.setFaults` (T497). `afterAll` restores the mode. Fake data only.
+ import type { Locator, Page } from "@playwright/test";
+ import { REVIEWED_INCOMPLETE, TARGETS, WIDTHS, axeScan } from "./fixtures";
+ import { expect, test } from "../e2e/fixtures";
+ import type { Driver } from "../e2e/j3";
+ import { before, begin, closingChecks, restore, step1Retries, step2Suspension, step3Stripe, step4Ai, step5Recover, type Before } from "../e2e/j4";
+ import { controlSecret } from "../e2e/webserver";
+-
+ test.use({ controlSecret: controlSecret() });
+ test.setTimeout(1_500_000);
+-
+ interface Focus { index: number; next: number; name: string; problems: string[] }
+-
+-/** Where focus is: its place among the tabbable controls, where Tab must move it, and any A11Y-005 problem. Runs in the page. */
+ function focusReport(targets: string): Focus {
+   // A radio group is one Tab stop: its checked button, so an unchecked one beside it is skipped.
+   const groupStop = (t: HTMLElement): boolean =>
+@@ -43,10 +32,7 @@ function focusReport(targets: string): Focus {
+   if (hit !== null && hit !== el && !el.contains(hit) && !ownLabel) problems.push(`${name}: covered by <${hit.tagName}>`);
+   return { index, next, name, problems };
+ }
+-
+ const where = (page: Page): Promise<Focus> => page.evaluate(focusReport, TARGETS);
+-
+-/** One Tab: focus moves to the next control in source order, visible and uncovered (A11Y-005). */
+ async function tab(page: Page): Promise<Focus> {
+   const was = await where(page);
+   await page.keyboard.press("Tab");
+@@ -55,15 +41,11 @@ async function tab(page: Page): Promise<Focus> {
+   expect(at.problems).toEqual([]);
+   return at;
+ }
+-
+-/** Whether `target` (or, with `group`, any radio button of its name in its form) has focus. */
+ const focused = (target: Locator, group: boolean): Promise<boolean> =>
+   target.evaluate((el, radios) => {
+     const at = document.activeElement;
+     return at === el || (radios && at instanceof HTMLInputElement && at.type === "radio" && at.name === (el as HTMLInputElement).name && at.form === (el as HTMLInputElement).form);
+   }, group);
+-
+-/** Tabs from where focus is until `target` (or its radio group) has focus, checking every stop. */
+ async function tabTo(target: Locator, group = false): Promise<void> {
+   const page = target.page();
+   for (let stop = 0; stop < 80; stop += 1) {
+@@ -72,8 +54,6 @@ async function tabTo(target: Locator, group = false): Promise<void> {
+   }
+   throw new Error(`no focus on ${target.toString()} within 80 Tab presses`);
+ }
+-
+-/** Tabs through every control and off the page; Shift+Tab then comes back to the last one (no trap). */
+ async function noTrap(page: Page): Promise<void> {
+   let last = -1;
+   for (let stop = 0; stop < 120; stop += 1) {
+@@ -85,11 +65,7 @@ async function noTrap(page: Page): Promise<void> {
+   await page.keyboard.press("Shift+Tab");
+   expect((await where(page)).index, "Shift+Tab comes back to the last control").toBe(last);
+ }
+-
+-/** The pages already checked with axe and for a trap, by route. */
+ const scanned = new Set<string>();
+-
+-/** axe at three widths on the page's route once, then back to 1280 px; no violation, nothing unreviewed (TD-A11Y-01). */
+ async function axeOnce(page: Page): Promise<void> {
+   const route = new URL(page.url()).pathname.replace(/[0-9a-f-]{36}/, "{pick}");
+   if (scanned.has(route)) return;
+@@ -109,8 +85,6 @@ async function axeOnce(page: Page): Promise<void> {
+   await noTrap(page);
+   await page.keyboard.press("Tab");
+ }
+-
+-/** The keyboard driver: Tab to the control, then Enter, the arrow keys or typed text (A11Y-005). */
+ const KEYBOARD: Driver = {
+   async press(target) {
+     await axeOnce(target.page());
+@@ -130,17 +104,14 @@ const KEYBOARD: Driver = {
+     await target.page().keyboard.type(text);
+   },
+ };
+-
+ let was: Before | undefined;
+-
+ test.afterAll(async ({ browser }) => {
+   if (was !== undefined) await restore(browser, was);
+ });
+-
+ test("A11Y-005 A11Y-021 J4 keyboard-only: retries, suspension, Stripe outage, AI outage, recovery, closing checks; axe at three widths on each page", async ({ page, control }) => {
+   await page.setViewportSize({ width: 1280, height: 900 });
+   was = before();
+-  const j = begin(page, control, KEYBOARD);
++  const j = await begin(page, control, KEYBOARD);
+   await step1Retries(j);
+   await step2Suspension(j);
+   await step3Stripe(j);
+diff --git a/tests/e2e/j4.ts b/tests/e2e/j4.ts
+index b675eb4..12aaa5d 100644
+--- a/tests/e2e/j4.ts
++++ b/tests/e2e/j4.ts
+@@ -1,13 +1,5 @@
+ /// <reference types="node" />
+-// Journey J4's shared steps, the vendor outage (T119; TXT-014, TXT-015, TXT-022, TXT-023, TXT-024,
+-// WEB-007, WEB-009, FEE-016, FEE-018, FEE-021, FEE-029, INT-003, INT-021, TD-TXT-15, TD-PRIV-02,
+-// A11Y-021; D-3744, D-3844, D-3889, D-5657, D-5716, D-6333, D-6650), driven by j4_outage.spec.ts
+-// (mouse) and tests/a11y/j4_keyboard.spec.ts (keyboard) through j3.ts's `Driver`. All on the keyed
+-// binary; vendor failures are the stand-in's sticky faults (`control.setFaults`, cleared after
+-// every test) and T964's per-intent Confirm fault, never the app's settings (D-3844). The owner
+-// signs in only through owner_session.ts and records the suspension and the restore on the owner
+-// home (the app never infers a suspension, D-3844). Seeds take the app clock. Fake data only.
+-import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
++import { createDecipheriv, createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+ import { spawnSync } from "node:child_process";
+ import { readFileSync } from "node:fs";
+ import { expect, type Browser, type Page } from "@playwright/test";
+@@ -16,75 +8,58 @@ import { MOUSE, type Driver } from "./j3";
+ import { STAND_IN, deliverSuccess } from "./j2";
+ import { blindIndex, keyedIdSecret, keyedUrl, openAsOwner, psql, seal, seedPick, type Seeded } from "./keyed";
+ import { ownerCode, signInOwner } from "./owner_session";
++import { captureLog, logBoundary, proveJourney, type Capture, type Expected, type Sentinel } from "./journey_proof";
++import { keyedSecrets } from "./webserver";
+ import { keyedTextIn } from "./twilio_signature";
+-
+ const BASE = keyedUrl();
+-/** Any `sk_test_` key: the Stripe stand-in checks only the prefix. */
+ const STRIPE_AUTH = { authorization: `Bearer sk_test_${"e2e".repeat(4)}` };
+-/** The brand file the app embeds (D-1932). */
+ const BRAND = JSON.parse(readFileSync("app/core/data/brand.json", "utf8")) as { display_name: string; short_name: string };
+-/** INT-004's 911 safety text as the English template holds it, brand tokens filled. */
+ const SAFETY_TEXT = (JSON.parse(readFileSync("app/messaging/templates/en.json", "utf8")) as { emergency_911: { text: string } })
+   .emergency_911.text.replaceAll("{brand_short}", BRAND.short_name).replaceAll("{brand}", BRAND.display_name);
+-/** The homeowner line the keyed worker sends from (`tests/e2e/webserver.ts`, D-5716). */
+ const HOMEOWNER_LINE = "+15005550006";
+-/** Fake 928-555-01xx numbers no other spec uses: the retry homeowners and the AI-outage chat. */
+ const PHONES = { withEmail: "+19285550196", noEmail: "+19285550197", chat: "+19285550198", gas: "+19285550199" };
+-/** The call-back alert kinds the owner digest counts as "Call-backs due" (TXT-015, TXT-023). */
+ const CALL_BACK_KINDS = "('messaging.call_back_due', 'intake.call_back', 'intake.call_back_urgent')";
+ const [MINUTE, HOUR] = [60, 3600];
+-
+-/** The newest homeowner mode-state row, as `texting_on|launch_channel|line_state`. */
+ export const modeState = (): string =>
+   psql(`SELECT texting_on || '|' || launch_channel || '|' || line_state FROM messaging.mode_state
+     WHERE audience = 'homeowner' ORDER BY seq DESC LIMIT 1`) || "true|sms|working";
+-
+-/** What `restore` puts back: the homeowner mode state and whether the site banner showed. */
+ export interface Before { mode: string; banner: boolean }
+-/** Reads what `restore` puts back (D-5657, D-5285: the values read, never hard-set ones). */
+ export function before(): Before {
+   return { mode: modeState(), banner: bannerShown() };
+ }
+-
+-/** Whether the latest `ops.status_banner` row shows the banner (WEB-007; hidden by default). */
+ function bannerShown(): boolean {
+-  return psql("SELECT shown FROM ops.status_banner ORDER BY seq DESC LIMIT 1") === "t";
++  return psql("SELECT shown FROM ops.status_banner ORDER BY id DESC LIMIT 1") === "t";
+ }
+-
+-/** One homeowner whose quote-link text the worker retries (TXT-014, TXT-015). */
+-interface Retry { phone: string; email: string; contact: string; outbox: string; body: string }
+-
+-/** What one J4 run touches, for the steps and the closing checks. */
++interface RequestFixture { contact: string; job: string; fake: Sentinel; business: string }
++interface Retry extends RequestFixture { outbox: string; body: string }
+ export interface J4 {
+-  page: Page;
+-  control: Control;
+-  drive: Driver;
++  page: Page; control: Control; drive: Driver;
+   auditFrom: number;
+   retries: Retry[];
+   queuedFrom: string; // the outbox's newest row ID set after the switch to web-and-email (D-5657)
+   callBacks: number; // open call-back alerts before the run
+   pick?: Seeded;
++  logs: { web: ReturnType<typeof logBoundary>; worker: ReturnType<typeof logBoundary> };
++  later?: RequestFixture;
++  cards: string[]; businessPages: string[];
++  emailsFrom: number; textsFrom: number;
+ }
+-
+-/** The run's starting marks. */
+-export function begin(page: Page, control: Control, drive: Driver = MOUSE): J4 {
++export async function begin(page: Page, control: Control, drive: Driver = MOUSE): Promise<J4> {
+   page.setDefaultTimeout(30_000);
+   return {
+-    page, control, drive, retries: [], queuedFrom: "",
++    page, control, drive, retries: [], queuedFrom: "", cards: [], businessPages: [],
++    logs: { web: logBoundary("keyed-web"), worker: logBoundary("worker") },
++    emailsFrom: (await control.sentEmails()).length, textsFrom: (await control.sentTexts()).length,
+     auditFrom: Number(psql("SELECT coalesce(max(id), 0) + 1 FROM ops.audit_log")),
+     callBacks: Number(psql(`SELECT count(*) FROM ops.alert WHERE kind IN ${CALL_BACK_KINDS} AND resolved_at IS NULL`)),
+   };
+ }
+-
+-/** Presses the owner page's button `name` and waits for its form's POST to answer and the page to load. */
+ async function submit(page: Page, drive: Driver, name: string): Promise<void> {
+   const answered = page.waitForResponse((r) => r.request().method() === "POST" && r.url().startsWith(`${BASE}/owner/`));
+   await drive.press(page.getByRole("button", { name }));
+   expect((await answered).status(), `the POST of "${name}"`).toBeLessThan(400);
+   await page.waitForLoadState();
+ }
+-
+-/** SEC-043: the owner signed in through owner_session.ts, a fresh code, then the owner home. */
+ async function ownerHome(page: Page, drive: Driver): Promise<void> {
+   await signInOwner(page, BASE);
+   await page.goto(`${BASE}/owner/step-up`);
+@@ -93,26 +68,15 @@ async function ownerHome(page: Page, drive: Driver): Promise<void> {
+   await expect(page.locator("#step-up-done")).toHaveText(/That worked/);
+   await page.goto(`${BASE}/owner/home`);
+ }
+-
+-/** TXT-021: the launch channel to By text (`web` false) or web-and-email, as stored. */
+ async function channel(page: Page, drive: Driver, web: boolean): Promise<void> {
+   await drive.choose(page.getByLabel(web ? "Web and email only" : "By text"));
+   await submit(page, drive, "Save launch channel");
+   expect(modeState().split("|")[1]).toBe(web ? "web_and_email" : "sms");
+ }
+-
+-/** TXT-021, TXT-024: homeowner texting on or off with the owner's switch, only when it differs. */
+ async function texting(page: Page, drive: Driver, on: boolean): Promise<void> {
+   if (modeState().startsWith(String(!on))) await submit(page, drive, `Turn homeowner texting ${on ? "on" : "off"}`);
+   await expect(page.locator("#homeowner-texting")).toContainText(`Texting to homeowners is ${on ? "on" : "off"}.`);
+ }
+-
+-/**
+- * TD-TXT-15, D-5657, D-6650: puts the homeowner mode and the banner back as `was` read them,
+- * through the served owner controls in a fresh context, even when the journey failed midway: a
+- * suspended line is restored ("Yes, it works again" leaves it `restored`), a restored one becomes
+- * working only by switching texting on (TXT-024), then the read channel and switch are set.
+- */
+ export async function restore(browser: Browser, was: Before): Promise<void> {
+   const context = await browser.newContext();
+   try {
+@@ -134,49 +98,63 @@ export async function restore(browser: Browser, was: Before): Promise<void> {
+     await context.close();
+   }
+ }
+-
+-/** QH-001, QH-008: moves the app clock to 9 a.m. Arizona (UTC-7) unless it is 9 a.m. to 5 p.m. there, so all three retries fall in sending hours. */
+ async function sendingHours(control: Control): Promise<void> {
+   const d = new Date(await control.now());
+   const seconds = ((d.getUTCHours() + 17) % 24) * HOUR + d.getUTCMinutes() * MINUTE + d.getUTCSeconds();
+   if (seconds < 9 * HOUR || seconds > 17 * HOUR) await control.advanceClock((9 * HOUR - seconds + 24 * HOUR) % (24 * HOUR));
+ }
+-
+-/** The vault contact of `phone`, through its blind index. */
+ function contactOf(phone: string): string {
+   return psql(`SELECT contact_id FROM privacy.contact_index WHERE purpose = 'homeowner-phone'
+     AND digest = decode('${blindIndex("homeowner-phone", phone).toString("hex")}', 'hex')`);
+ }
+-
+-/** A real request by text (consent and the first replies, sent while the carrier works), and her email sealed in the vault when given. */
+-async function homeowner(phone: string, email: string): Promise<string> {
+-  expect(await keyedTextIn(phone, "The kitchen faucet leaks", HOMEOWNER_LINE)).toBe(200);
+-  await expect.poll(() => contactOf(phone), { timeout: 30_000 }).toMatch(/^[0-9a-f-]{36}$/);
++async function homeowner(j: J4, phone: string, email?: string): Promise<RequestFixture> {
++  const letters = () => randomBytes(5).toString("hex").replace(/[0-9]/g, (n) => String.fromCharCode(103 + Number(n)));
++  const fake: Sentinel = { phone, name: `Nora${letters()} Sample${letters()}`, address: `${String(100 + Math.floor(Math.random() * 800))} Juniper${letters()} Street`, ...(email === undefined ? {} : { email }) };
++  expect(contactOf(phone), "fresh fake homeowner").toBe("");
++  for (const reply of ["AC blowing warm air", "86403", "2", "1", "1", "1", "2", "Nothing else", "No photo", `${fake.name}, ${fake.address}`, "SEND"]) {
++    expect(await keyedTextIn(phone, reply, HOMEOWNER_LINE)).toBe(200);
++  }
+   const contact = contactOf(phone);
+-  await expect.poll(() => psql(`SELECT count(*) FILTER (WHERE status = 'sent') || '/' || count(*) FROM messaging.outbox
+-    WHERE recipient_id = '${contact}'`), { timeout: 60_000, message: "her first replies sent" }).toMatch(/^([1-9]\d*)\/\1$/);
+-  if (email !== "") psql(`UPDATE privacy.contact SET email = decode('${seal("privacy.contact", "email", contact, email).toString("hex")}', 'hex') WHERE id = '${contact}'`);
+-  return contact;
+-}
+-
+-/**
+- * Setup (labelled, D-6333 M14): her first-quote text queued as `quotes::notify` queues it, the
+- * worker's input only. The link is a fake token, never opened: the quote page reached from a real
+- * first-quote text is J1's (T222); every retry, fallback and alert below is the real worker's.
+- */
+-function queueFirstQuote(at: string, contact: string): { outbox: string; body: string } {
+-  const outbox = randomUUID();
+-  const body = `${BRAND.short_name}: Your first quote for request 9${String(Math.floor(Math.random() * 1000))} is in. See them here: ${BASE}/q/${randomBytes(16).toString("hex")}`;
+-  psql(`INSERT INTO messaging.outbox (id, idempotency_key, template_id, recipient_id, recipient_kind, subject_ids, body, created_at)
+-    VALUES ('${outbox}', '${randomBytes(32).toString("hex")}', 'first_quote', '${contact}', 'homeowner', ARRAY['${randomUUID()}'::uuid], '${body}', '${at}')`);
+-  return { outbox, body };
+-}
+-
+-/** The retry row of a text as `failures|outcome`, read from the worker's own record. */
++  expect(contact).toMatch(/^[0-9a-f-]{36}$/);
++  const job = psql(`SELECT c.job_id FROM intake.conversation c JOIN intake.homeowner h ON h.id = c.homeowner_id WHERE h.contact_id = '${contact}' AND c.job_id IS NOT NULL`);
++  expect(job).toMatch(/^[0-9a-f-]{36}$/);
++  await expect.poll(() => psql(`SELECT count(*) FROM quotes.job_card WHERE job_id = '${job}'`), { timeout: 60_000 }).not.toBe("0");
++  const business = psql(`SELECT business_id FROM quotes.job_card WHERE job_id = '${job}' ORDER BY business_id LIMIT 1`);
++  expect(business).toMatch(/^[0-9a-f-]{36}$/);
++  j.cards.push(psql(`SELECT row_to_json(c) FROM quotes.job_card c WHERE job_id = '${job}'`));
++  await expect.poll(() => psql(`SELECT count(*) FILTER (WHERE status = 'sent') || '/' || count(*) FROM messaging.outbox WHERE recipient_id = '${contact}'`), { timeout: 60_000 }).toMatch(/^([1-9]\d*)\/\1$/);
++  // Existing WIP's sealed-email setup; the production update-email contract needs verification.
++  if (email !== undefined) psql(`UPDATE privacy.contact SET email = decode('${seal("privacy.contact", "email", contact, email).toString("hex")}', 'hex') WHERE id = '${contact}'`);
++  return { contact, job, fake, business };
++}
++async function quoteFrom(j: J4, r: RequestFixture): Promise<void> {
++  const at = await j.control.now(), token = randomBytes(32).toString("hex");
++  const hash = sha256(`action:quote:${r.job}:${token}`);
++  psql(`INSERT INTO portals.login_link (token_sha256, member_id, business_id, created_at, expires_at)
++    SELECT decode('${hash}', 'hex'), id, business_id, '${at}'::timestamptz - interval '1 day', '${at}'::timestamptz + interval '2 hours' FROM businesses.team_member WHERE business_id = '${r.business}' AND is_owner`);
++  const context = await j.page.context().browser()?.newContext();
++  if (context === undefined) throw new Error("no browser");
++  try {
++    const page = await context.newPage();
++    await page.goto(`${BASE}/b/a/quote/${r.job}/${token}`);
++    j.businessPages.push(await page.content());
++    await j.drive.type(page.getByLabel("Visit fee ($)"), "89");
++    await j.drive.type(page.getByLabel(/^Note for the homeowner/), "Diagnostic visit, sample wording");
++    for (const [name, value] of [["trip_fee", "none"], ["parts", "on_site"], ["permit", "not_needed"], ["may_change", "no"], ["visit_part", "morning"], ["spanish", "no"]] as const) await j.drive.choose(page.locator(`input[name="${name}"][value="${value}"]`));
++    await j.drive.type(page.getByLabel("Date", { exact: true }), new Date(Date.parse(at) + 86_400_000).toISOString().slice(0, 10));
++    await j.drive.press(page.getByRole("button", { name: /^Send quote for job \d+$/ }));
++    await expect.poll(() => psql(`SELECT count(*) FROM quotes.quote WHERE job_id = '${r.job}' AND business_id = '${r.business}'`)).toBe("1");
++  } finally { await context.close(); }
++}
++async function firstQuote(j: J4, r: RequestFixture): Promise<Retry> {
++  await quoteFrom(j, r);
++  const row = () => psql(`SELECT id || '|' || coalesce(body, '') FROM messaging.outbox WHERE recipient_id = '${r.contact}' AND template_id = 'first_quote' AND '${r.job}'::uuid = ANY(subject_ids)`);
++  await expect.poll(row, { timeout: 60_000 }).toMatch(/^[0-9a-f-]{36}\|.+/);
++  const [outbox = "", ...body] = row().split("|");
++  return { ...r, outbox, body: body.join("|") };
++}
+ const retryRow = (r: Retry): string =>
+   psql(`SELECT failures || '|' || coalesce(outcome, '') FROM messaging.text_retry WHERE outbox_id = '${r.outbox}'`);
+-
+-/** The first send and the 3 retries, 10, 20 and 30 minutes after the first failure (TXT-014). */
+ async function failFourTimes(j: J4): Promise<void> {
+   for (const r of j.retries) await expect.poll(() => retryRow(r), { timeout: 90_000 }).toBe("1|");
+   for (const failures of [2, 3, 4]) {
+@@ -184,23 +162,19 @@ async function failFourTimes(j: J4): Promise<void> {
+     for (const r of j.retries) await expect.poll(() => retryRow(r).split("|")[0], { timeout: 90_000 }).toBe(String(failures));
+   }
+ }
+-
+-/**
+- * J4 step 1 (TXT-014, TXT-015, D-5716): By text in sending hours, the carrier refuses as from a
+- * suspended number (21606, not sent, so retried; the `fail` 500 is an unknown outcome, never
+- * resent): 3 retries, then the quote link goes by email and is listed for the portal, and with no
+- * email on file Casey gets a call-back alert. The other homeowner's email is never hers.
+- */
+ export async function step1Retries(j: J4): Promise<void> {
+   await ownerHome(j.page, j.drive);
+   await channel(j.page, j.drive, false);
+   await texting(j.page, j.drive, true);
+   await sendingHours(j.control);
+-  const email = `j4-retry-${randomBytes(3).toString("hex")}@example.test`;
+-  const contacts = [await homeowner(PHONES.withEmail, email), await homeowner(PHONES.noEmail, "")];
++  const email = `j4-retry-${randomBytes(3).toString("hex")}@example.invalid`;
++  const phones = Array.from({ length: 10 }, (_, n) => `+192855501${String(86 + n)}`).filter((phone) => contactOf(phone) === "");
++  const [first, second, later] = phones.slice(-3);
++  if (first === undefined || second === undefined || later === undefined) throw new Error("no unused fake numbers");
++  const requests = [await homeowner(j, first, email), await homeowner(j, second)];
++  j.later = await homeowner(j, later);
+   await j.control.setFaults({ twilio: "suspended" });
+-  const at = await j.control.now();
+-  j.retries = contacts.map((contact, n) => ({ phone: n === 0 ? PHONES.withEmail : PHONES.noEmail, email: n === 0 ? email : "", contact, ...queueFirstQuote(at, contact) }));
++  for (const r of requests) j.retries.push(await firstQuote(j, r));
+   await failFourTimes(j);
+   const [withEmail, noEmail] = j.retries;
+   if (withEmail === undefined || noEmail === undefined) throw new Error("no retry homeowners");
+@@ -213,17 +187,26 @@ export async function step1Retries(j: J4): Promise<void> {
+   const emails = await j.control.sentEmails();
+   expect(emails.filter((e) => e.text.includes(noEmail.body) || e.html.includes(noEmail.body)), "her link in no email").toEqual([]);
+   expect((await j.control.sentTexts()).filter((m) => m.body === withEmail.body || m.body === noEmail.body), "nothing reached the carrier").toEqual([]);
++  const delivered = emails.filter((e) => e.to.includes(email) && e.text.includes(withEmail.body));
++  expect(delivered).toHaveLength(1);
++  expect(delivered[0]?.to).toEqual([email]);
++  expect(emails.filter((e) => e.text.includes(withEmail.body) || e.html.includes(withEmail.body))).toHaveLength(1);
++  const path = /\/q\/[0-9a-f]+/.exec(delivered[0]?.text ?? "")?.[0];
++  if (path === undefined) throw new Error("fallback email has no real quote link");
++  await j.page.context().clearCookies();
++  await j.page.goto(BASE + path);
++  const number = psql(`SELECT number FROM jobs.job_number WHERE job_id = '${withEmail.job}'`);
++  expect(number).toMatch(/^\d+$/);
++  await expect(j.page.getByRole("heading", { level: 1 })).toHaveText(`Your quotes for request ${number}`);
++  await expect(j.page.locator("#quote-1")).toContainText("Diagnostic visit, sample wording");
++  expect((await j.control.setFaults({ twilio: null })).twilio ?? null).toBeNull();
+ }
+-
+-/** One web chat message on a fresh request page; returns once the page shows it. */
+ async function chat(j: J4, words: string): Promise<void> {
+   await j.page.context().clearCookies();
+   await j.page.goto(`${BASE}/request`);
+   await j.drive.type(j.page.getByLabel("What job do you need done?"), words);
+   await j.drive.press(j.page.getByRole("button", { name: "Send", exact: true }));
+ }
+-
+-/** INT-003, INT-004, TXT-024: a 911-list web chat message gets the safety text on the page at once, and a new critical alert. */
+ async function safety(j: J4, words: string): Promise<void> {
+   const [start, critical] = [Date.parse(await j.control.now()), Number(psql("SELECT count(*) FROM ops.alert WHERE severity = 'critical'"))];
+   await chat(j, words);
+@@ -231,8 +214,6 @@ async function safety(j: J4, words: string): Promise<void> {
+   expect(Date.parse(await j.control.now()) - start, "INT-003: within 5 minutes").toBeLessThanOrEqual(5 * MINUTE * 1000);
+   await expect.poll(() => Number(psql("SELECT count(*) FROM ops.alert WHERE severity = 'critical'")), { timeout: 30_000 }).toBeGreaterThan(critical);
+ }
+-
+-/** WEB-009: a new request through the web chat still works: number, code, the request taken on the page. */
+ async function webRequest(j: J4, phone: string, words: string): Promise<void> {
+   await chat(j, words);
+   await j.drive.type(j.page.getByLabel("Your mobile number"), phone);
+@@ -242,18 +223,17 @@ async function webRequest(j: J4, phone: string, words: string): Promise<void> {
+   await j.drive.press(j.page.getByRole("button", { name: "Check the code" }));
+   await expect(j.page.locator("#chat-notice")).toContainText("we've got your request");
+ }
+-
+-/**
+- * J4 step 2 (TXT-022, TXT-023, TXT-024, WEB-007, WEB-009, A11Y-018): the owner records the
+- * suspension; texting pauses and no other number is used; a "smell gas" web chat message gets the
+- * safety text and a critical alert and turns the banner on (`role="status"`); a new web chat
+- * request works; the digest's call list holds the call-backs. Then web-and-email (D-5657).
+- */
+ export async function step2Suspension(j: J4): Promise<void> {
+-  const textsFrom = (await j.control.sentTexts()).length;
+   await ownerHome(j.page, j.drive);
+   await submit(j.page, j.drive, "Yes, record the suspension");
+   expect(modeState()).toMatch(/\|suspended$/);
++  if (j.later === undefined) throw new Error("missing later homeowner");
++  const later = await firstQuote(j, j.later);
++  await j.control.advanceClock(10 * MINUTE);
++  await j.page.waitForTimeout(5_000);
++  expect(psql(`SELECT status || '|' || attempts FROM messaging.outbox WHERE id = '${later.outbox}'`)).toMatch(/^(pending|queued)\|0$/);
++  expect(psql(`SELECT count(*) FROM messaging.text_retry WHERE outbox_id = '${later.outbox}'`)).toBe("0");
++  expect((await j.control.sentTexts()).filter((m) => m.body === later.body)).toEqual([]);
+   await safety(j, "I smell gas in the kitchen near the stove.");
+   await j.page.goto(`${BASE}/`);
+   await expect(j.page.getByRole("status").and(j.page.locator(".site-banner"))).toBeVisible();
+@@ -263,14 +243,12 @@ export async function step2Suspension(j: J4): Promise<void> {
+   const open = Number(psql(`SELECT count(*) FROM ops.alert WHERE kind IN ${CALL_BACK_KINDS} AND resolved_at IS NULL`));
+   expect(open, "TXT-023: the call list holds the run's call-backs").toBeGreaterThan(j.callBacks);
+   await expect(j.page.locator("#digest-lines")).toContainText(`Call-backs due: ${String(open)}`);
+-  expect((await j.control.sentTexts()).slice(textsFrom), "TXT-022: no text from any number while suspended").toEqual([]);
++  expect((await j.control.sentTexts()).filter((m) => m.body === later.body)).toEqual([]);
+   await j.page.goto(`${BASE}/owner/home`);
+   await channel(j.page, j.drive, true);
+   await expect(j.page.locator("#homeowner-texting")).toContainText("Texting to homeowners is off.");
+   j.queuedFrom = psql("SELECT coalesce(max(created_at), 'epoch')::text FROM messaging.outbox");
+ }
+-
+-/** HMAC of the derived idempotency key (`adapters::IdempotencyKey::derive`) of pick attempt `n`. */
+ function attemptKey(pick: string, n: number): string {
+   const mac = createHmac("sha256", keyedIdSecret());
+   for (const part of ["payments.charge_attempt", `pick-${pick}-try${String(n)}`]) {
+@@ -280,14 +258,10 @@ function attemptKey(pick: string, n: number): string {
+   }
+   return mac.digest("hex");
+ }
+-
+-/** The stand-in's recorded Confirm calls on `intent`: each key's SHA-256 and the outcome (D-6341). */
+ async function confirmAttempts(page: Page, intent: string): Promise<{ idempotency_key_digest: string; outcome: string }[]> {
+   const reply = await page.request.get(`${STAND_IN}/_stand_in/stripe/confirm_attempts?payment_intent=${intent}`);
+   return ((await reply.json()) as { attempts: { idempotency_key_digest: string; outcome: string }[] }).attempts;
+ }
+-
+-/** One Confirm press on its own business page with `card`; the attempt row's status once recorded. */
+ async function press(j: J4, seeded: Seeded, card: string, n: number): Promise<string> {
+   const browser = j.page.context().browser();
+   if (browser === null) throw new Error("no browser");
+@@ -295,6 +269,7 @@ async function press(j: J4, seeded: Seeded, card: string, n: number): Promise<st
+   try {
+     const page = await context.newPage();
+     await openAsOwner(page, seeded, card);
++    j.businessPages.push(await page.content());
+     await j.drive.press(page.getByRole("button", { name: `Confirm and pay $${String(seeded.feeCents / 100)}` }));
+     await expect.poll(() => psql(`SELECT status FROM payments.charge_attempt WHERE pick_id = '${seeded.pick}' AND try_no = ${String(n)}`), { timeout: 30_000 }).not.toBe("");
+     return psql(`SELECT status FROM payments.charge_attempt WHERE pick_id = '${seeded.pick}' AND try_no = ${String(n)}`);
+@@ -302,20 +277,11 @@ async function press(j: J4, seeded: Seeded, card: string, n: number): Promise<st
+     await context.close();
+   }
+ }
+-
+ const sha256 = (s: string): string => createHash("sha256").update(s).digest("hex");
+-/** The pick's stripe-down timer as `seconds from attempt 2's start to due|ended`. */
+ const stripeDown = (pick: string): string =>
+   psql(`SELECT extract(epoch FROM t.due_at - a.started_at)::bigint || '|' || (t.ended_at IS NOT NULL) FROM payments.pay_timer t
+     JOIN payments.charge_attempt a ON a.pick_id = t.pick_id AND a.try_no = 2 WHERE t.pick_id = '${pick}' AND t.kind = 'stripe-down'`);
+ const intentEnded = (pick: string): string => psql(`SELECT ended_at IS NOT NULL FROM payments.pick_intent WHERE pick_id = '${pick}'`);
+-
+-/**
+- * FEE-016, FEE-018: the pick's PaymentIntent is made by a first press (setup: a declined test card);
+- * T964's per-intent fault then makes the second press's Confirm unreachable, and the global fault
+- * keeps every later check from Stripe. Each attempt went with its own derived key; the release is
+- * due exactly 4 hours after the unreachable attempt.
+- */
+ async function unreachableConfirm(j: J4, seeded: Seeded): Promise<string> {
+   expect(await press(j, seeded, "pm_card_chargeDeclined", 1), "setup: the first press opens the intent").toBe("declined");
+   const intent = psql(`SELECT stripe_intent_id FROM payments.pick_intent WHERE pick_id = '${seeded.pick}'`);
+@@ -329,8 +295,6 @@ async function unreachableConfirm(j: J4, seeded: Seeded): Promise<string> {
+   expect(stripeDown(seeded.pick), "FEE-018: the release is due 4 hours on").toBe(`${String(4 * HOUR)}|false`);
+   return intent;
+ }
+-
+-/** FEE-018: not ended 30 seconds early; at the due time the pick ends with no release and the job moves on. */
+ async function fourHourRelease(j: J4, seeded: Seeded): Promise<void> {
+   const due = Number(psql(`SELECT extract(epoch FROM due_at)::bigint FROM payments.pay_timer WHERE pick_id = '${seeded.pick}' AND kind = 'stripe-down'`));
+   await j.control.advanceClock(due - Math.floor(Date.parse(await j.control.now()) / 1000) - 30);
+@@ -338,25 +302,23 @@ async function fourHourRelease(j: J4, seeded: Seeded): Promise<void> {
+   expect(intentEnded(seeded.pick), "not ended before its due time").toBe("f");
+   await j.control.advanceClock(60);
+   await expect.poll(() => intentEnded(seeded.pick), { timeout: 90_000 }).toBe("t");
+-  await expect.poll(() => psql(`SELECT status FROM jobs.job WHERE id = '${seeded.job}'`), { timeout: 30_000 }).not.toMatch(/^(awaiting_confirm|payment_pending)$/);
++  await expect.poll(() => psql(`SELECT status FROM picks.pick WHERE id = '${seeded.pick}'`)).toBe("payment_failed");
++  await expect.poll(() => psql(`SELECT status FROM jobs.job WHERE id = '${seeded.job}'`)).toBe("quotes_ready");
++  await expect.poll(() => psql(`SELECT count(*) FROM core.task WHERE kind = 'jobs.homeowner_text' AND payload->>'job' = '${seeded.job}' AND payload->>'template' = 'pick_lapsed'`)).toBe("1");
+   expect(psql(`SELECT count(*) FROM picks.release WHERE pick_id = '${seeded.pick}'`)).toBe("0");
+ }
+-
+-/** The stand-in's succeeded charges for `pick`: amount and amount refunded, in cents. */
+ async function chargeOf(page: Page, pick: string): Promise<{ amount: number; refunded: number }[]> {
+   const reply = await page.request.get(`${STAND_IN}/stripe/v1/charges?created[gte]=0&limit=100`, { headers: STRIPE_AUTH });
+   const listed = (await reply.json()) as { data: { metadata?: { pick_id?: string }; status: string; amount: number; amount_refunded?: number }[] };
+   return listed.data.filter((c) => c.metadata?.pick_id === pick && c.status === "succeeded").map((c) => ({ amount: c.amount, refunded: c.amount_refunded ?? 0 }));
+ }
+-
+-/**
+- * J4 step 3 (FEE-016, FEE-018, FEE-021): Stripe unreachable at Confirm; after 4 hours the pick is
+- * released; Stripe comes back and the same attempt's late success arrives, its webhook twice:
+- * refunded once with one ledger refund, Casey told once, nothing released.
+- */
+ export async function step3Stripe(j: J4): Promise<void> {
+   const seeded = seedPick({ at: await j.control.now() });
+   j.pick = seeded;
++  // Legitimate alternative quote input (confirm_pay.spec.ts); not the expiry or next-offer output.
++  const alternate = randomUUID(), at = await j.control.now();
++  psql(`INSERT INTO quotes.quote (job_id, business_id, format, amount_cents, confirm_on_site, notes, original, ai_read, confirmed, received_at)
++    VALUES ('${seeded.job}', '${alternate}', 'firm', 19000, false, '', 'Sample alternative quote', false, true, '${at}')`);
+   const intent = await unreachableConfirm(j, seeded);
+   await fourHourRelease(j, seeded);
+   await j.control.setFaults({ stripe: null });
+@@ -373,12 +335,6 @@ export async function step3Stripe(j: J4): Promise<void> {
+   expect(psql(`SELECT count(*) FROM ops.alert WHERE kind = 'payments.late_success' AND subject_id = '${seeded.pick}'`), "FEE-021: Casey told once").toBe("1");
+   expect(psql(`SELECT count(*) FROM picks.release WHERE pick_id = '${seeded.pick}'`), "no late release").toBe("0");
+ }
+-
+-/**
+- * J4 step 4 (INT-021, INT-003, D-492, D-3844): the stand-in AI answers 529. No process builds an
+- * AI client before T299, so this checks the AI-off path: the request goes on at once to its next
+- * fixed question, no "we have your message" text; "sparks" gets the safety text within 5 minutes.
+- */
+ export async function step4Ai(j: J4): Promise<void> {
+   await j.control.setFaults({ ai: "529" });
+   await webRequest(j, PHONES.chat, "AC blowing warm air");
+@@ -387,23 +343,13 @@ export async function step4Ai(j: J4): Promise<void> {
+   await safety(j, "There are sparks coming from the electrical outlet.");
+   await j.control.setFaults({ ai: null });
+ }
+-
+-/** D-5657: no homeowner text row queued after the switch to web-and-email (pre-switch rows may still go). */
+ function noNewText(j: J4): void {
+   expect(j.queuedFrom).not.toBe("");
+   expect(psql(`SELECT count(*) FROM messaging.outbox WHERE recipient_kind = 'homeowner' AND created_at > '${j.queuedFrom}'`), "TD-TXT-15").toBe("0");
+ }
+-
+-/** The reconcile's alerts that mean something did not match (FEE-029). */
+ const unmatched = (): string =>
+   psql("SELECT count(*) FROM ops.alert WHERE kind IN ('payments.ledger_mismatch', 'payments.unknown_charge', 'payments.reconcile_charge_failed')");
+ const checkpoint = (): string => psql("SELECT coalesce(max(run_started_at)::text, '') FROM payments.reconcile_checkpoint");
+-
+-/**
+- * J4 step 5 (TXT-024, FEE-029): the vendors recover; the owner records the restore (the line is
+- * `restored`; texting stays off in web-and-email until `restore` switches it on, D-6650); the
+- * nightly reconcile runs and finds nothing unmatched.
+- */
+ export async function step5Recover(j: J4): Promise<void> {
+   await j.control.clearFaults();
+   await ownerHome(j.page, j.drive);
+@@ -416,23 +362,54 @@ export async function step5Recover(j: J4): Promise<void> {
+   expect(psql(`SELECT count(*) FROM payments.reconcile_open WHERE pick_id = '${j.pick?.pick ?? randomUUID()}'`)).toBe("0");
+   noNewText(j);
+ }
+-
+-/** TD-PRIV-02: the run's sentinel phones and email appear nowhere outside the vault: the database without `privacy`, the page, other emails. */
++function vaultOf(r: RequestFixture): Sentinel {
++  const key = Buffer.from(keyedSecrets().vaultKey.split(":")[1] ?? "", "base64");
++  const raw = JSON.parse(psql(`SELECT json_build_object('name', encode(name, 'hex'), 'phone', encode(phone, 'hex'), 'address', encode(address, 'hex'), 'email', encode(email, 'hex')) FROM privacy.contact WHERE id = '${r.contact}'`)) as Record<string, string | null>;
++  const open = (column: string): string => {
++    const bytes = Buffer.from(raw[column] ?? "", "hex");
++    expect(bytes.readUInt16BE(0)).toBe(1);
++    const decipher = createDecipheriv("aes-256-gcm", key, bytes.subarray(2, 14));
++    decipher.setAAD(Buffer.from(`privacy.contact|${column}|${r.contact}|v1`));
++    decipher.setAuthTag(bytes.subarray(-16));
++    return Buffer.concat([decipher.update(bytes.subarray(14, -16)), decipher.final()]).toString("utf8");
++  };
++  return { name: open("name"), phone: open("phone"), address: open("address"), ...(raw.email === null ? {} : { email: open("email") }) };
++}
+ async function sentinels(j: J4): Promise<void> {
+   const dump = spawnSync("pg_dump", ["--data-only", "--exclude-schema=privacy", process.env.DATABASE_URL ?? ""], { encoding: "utf8", maxBuffer: 512 * 1024 * 1024 });
+   expect(dump.status, "pg_dump").toBe(0);
+-  const emails = (await j.control.sentEmails()).filter((e) => !j.retries.some((r) => r.email !== "" && e.to.includes(r.email)));
+-  const shown = [dump.stdout, await j.page.content(), ...emails.map((e) => e.text + e.html)].join("\n");
++  const run = j.logs.web.run;
++  const capture = (surface: Capture["surface"], text: string, activity: string): Capture => {
++    expect(activity.length > 0 && text.includes(activity), `positive ${surface} activity`).toBe(true);
++    return { surface, text, run, stage: "preRelease", start: 0, end: Buffer.byteLength(text), complete: true, observedActivity: true, authorizedRelease: false };
++  };
++  const emails = (await j.control.sentEmails()).slice(j.emailsFrom), texts = (await j.control.sentTexts()).slice(j.textsFrom);
+   for (const r of j.retries) {
+-    for (const sentinel of [r.phone, r.phone.slice(2), r.email].filter((s) => s !== "")) expect(shown.includes(sentinel), "TD-PRIV-02").toBe(false);
++    const job = r.job;
++    const want: Expected = { outcome: "notReached", notices: [{ kind: "first_quote", recipient: r.contact }], provider: [], ledger: [], releases: [], audits: ["intake|open", "open|quotes_ready"].map((transition) => ({ action: "status_changed", subject: job, transition })) };
++    const notices = JSON.parse(psql(`SELECT coalesce(json_agg(json_build_object('kind', o.template_id, 'recipient', n.recipient_id)), '[]') FROM messaging.portal_notice n JOIN messaging.outbox o ON o.id = n.outbox_id WHERE n.outbox_id = '${r.outbox}'`)) as Expected["notices"];
++    const audits = JSON.parse(psql(`SELECT coalesce(json_agg(json_build_object('action', action, 'subject', subject_id, 'transition', from_status || '|' || to_status)), '[]') FROM ops.audit_log WHERE subject_id = '${job}' AND action = 'status_changed'`)) as Expected["audits"];
++    expect(psql(`SELECT count(*) FROM picks.pick WHERE job_id = '${job}'`)).toBe("0");
++    expect(psql(`SELECT count(*) FROM payments.pick_intent WHERE job_id = '${job}'`)).toBe("0");
++    expect(psql(`SELECT count(*) FROM payments.ledger_entry WHERE job_id = '${job}'`)).toBe("0");
++    const releases = psql(`SELECT business_id FROM picks.release WHERE pick_id IN (SELECT id FROM picks.pick WHERE job_id = '${job}')`).split("\n").filter(Boolean);
++    const cards = j.cards.join("\n");
++    const businessKeys = psql(`SELECT idempotency_key FROM messaging.outbox WHERE recipient_kind = 'business' AND '${job}'::uuid = ANY(subject_ids)`).split("\n").filter(Boolean);
++    const delivered = (await Promise.all(businessKeys.map((key) => j.control.sentTexts({ key })))).flat();
++    // No arbitrary email or homeowner message can satisfy the business-message positive control.
++    expect(delivered.length, "actual business delivery; missing evidence is a plan gap").toBeGreaterThan(0);
++    const businessText = JSON.stringify(delivered);
++    const other = [...emails.filter((e) => !e.to.includes(r.fake.email ?? "")).map((e) => JSON.stringify(e)), ...texts.filter((t) => t.to !== r.fake.phone).map((t) => JSON.stringify(t))].join("\n");
++    const captures = [capture("database", dump.stdout, job), captureLog("keyed-web", j.logs.web, "preRelease", job), captureLog("worker", j.logs.worker, "preRelease", job), capture("jobCard", cards + j.businessPages.join("\n"), job), capture("businessMessage", businessText, delivered[0]?.sid ?? ""), capture("businessMessage", businessText + other + await j.page.content(), delivered[0]?.sid ?? "")];
++    const got = { ...want, run, vault: vaultOf(r), captures, notices, audits, releases };
++    proveJourney(r.fake, run, want, got);
++    for (const [i, original] of captures.entries()) {
++      const text = original.text + "\n" + r.fake.phone;
++      const planted = captures.map((c, n) => n === i ? { ...c, text, end: c.start + Buffer.byteLength(text) } : c);
++      expect(() => { proveJourney(r.fake, run, want, { ...got, captures: planted }); }).toThrow(/sentinel leak/);
++    }
+   }
+ }
+-
+-/**
+- * The closing checks (docs/test-design.md section 5, TD-PRIV-02, TD-TXT-15): no text queued after
+- * the switch and none sent twice; one charge for the pick, the ledger equal to the stand-in to the
+- * cent; an audit row for each mode change and the pick's attempts; no sentinel outside the vault.
+- */
+ export async function closingChecks(j: J4): Promise<void> {
+   noNewText(j);
+   expect(psql("SELECT count(*) FROM (SELECT provider_sid FROM messaging.outbox WHERE provider_sid IS NOT NULL GROUP BY provider_sid HAVING count(*) > 1) d")).toBe("0");
+@@ -448,4 +425,3 @@ export async function closingChecks(j: J4): Promise<void> {
+   expect(psql(`SELECT count(*) FROM ops.audit_log WHERE id >= ${from} AND subject_id = '${pick.pick}'`)).not.toBe("0");
+   await sentinels(j);
+ }
+-
+diff --git a/tests/e2e/j4_outage.spec.ts b/tests/e2e/j4_outage.spec.ts
+index e7c6a55..ef57da2 100644
+--- a/tests/e2e/j4_outage.spec.ts
++++ b/tests/e2e/j4_outage.spec.ts
+@@ -1,26 +1,15 @@
+ /// <reference types="node" />
+-// Journey J4, the vendor outage, end to end with the mouse (T119; docs/test-design.md section 5 J4
+-// and its closing checks, TD-TXT-15, TD-PRIV-02; TXT-014, TXT-015, TXT-022, TXT-023, TXT-024,
+-// WEB-007, WEB-009, FEE-016, FEE-018, FEE-021, FEE-029, INT-003, INT-021; D-3844, D-3889, D-5657,
+-// D-5716). One test on the keyed binary: steps 1 and 2 By text, then web-and-email for steps 3 to 5
+-// and the closing checks (tests/e2e/j4.ts); late project (D-3893); `afterAll` restores the mode
+-// and the banner as read at the start. Fake data only.
+ import { test } from "./fixtures";
+ import { MOUSE } from "./j3";
+ import { before, begin, closingChecks, restore, step1Retries, step2Suspension, step3Stripe, step4Ai, step5Recover, type Before } from "./j4";
+-
+-// Four retry rounds, a 4-hour Stripe-down wait and a nightly reconcile on the worker's app clock.
+ test.setTimeout(900_000);
+-
+ let was: Before | undefined;
+-
+ test.afterAll(async ({ browser }) => {
+   if (was !== undefined) await restore(browser, was);
+ });
+-
+ test("J4 TD-TXT-15: Twilio refusing and suspended, Stripe unreachable, the AI down, recovery and the closing checks", async ({ page, control }) => {
+   was = before();
+-  const j = begin(page, control, MOUSE);
++  const j = await begin(page, control, MOUSE);
+   await test.step("1. refused texts retry 3 times, then email and portal, or Casey's call-back (TXT-014, TXT-015)", () => step1Retries(j));
+   await test.step("2. suspension recorded: texting paused, banner, web chat, call list, safety text (TXT-022 to TXT-024, WEB-007, WEB-009)", () => step2Suspension(j));
+   await test.step("3. Stripe unreachable at Confirm: keys per attempt, 4-hour release, late success refunded once (FEE-016, FEE-018, FEE-021)", () => step3Stripe(j));
