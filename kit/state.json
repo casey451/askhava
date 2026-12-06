@@ -131587,11 +131587,11 @@
      }
     }
    ],
-   "reviewed_sha": "9039c52b4490bc3f573865d8b6df9d2e7ab74c7d",
+   "reviewed_sha": "4a86fc6630dcf8a834aa2582ec66e0990e024b5d",
    "review_lease": {
     "task": "T876",
-    "session": "actions-47573029324",
-    "expires": "2026-12-06T02:18:37Z",
+    "session": "actions-47587302418",
+    "expires": "2026-12-06T03:49:54Z",
     "lane": "2"
    },
    "branch": "claude/task/T876-cards-out-email",
@@ -131600,18 +131600,6 @@
     "why": "auto-merge on #1852 (gh pr merge)",
     "head": "9039c52b4490bc3f573865d8b6df9d2e7ab74c7d"
    },
-   "update_merges": [
-    {
-     "from": "92553de6d68315b21b4b1ba11cbd3589f4d1b653",
-     "to": "9039c52b4490bc3f573865d8b6df9d2e7ab74c7d",
-     "main": "bdec02ad41ff075406757df30efd754e92c0596b",
-     "how": "hand-in",
-     "at": "2026-12-05T23:30:44Z"
-    }
-   ],
-   "update_waiting_since": null,
-   "update_push_failures": null,
-   "merge_turn_since": "2026-12-05T23:39:38Z",
    "last_failure": "Ci: failure; E2e: failure\nE2e failed at step: The journeys (npx playwright test tests/e2e)\n{\"timestamp\":\"2026-12-05T23:37:28.059422Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":1932,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-05T23:37:28.061696Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":1935,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-05T23:37:28.063092Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":1936,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-05T23:37:28.063269Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":1937,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-05T23:37:28.064621Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":1934,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n  \u2713  175 [main] \u203a tests/e2e/site_speed.spec.ts:219:3 \u203a WEB-030: /business/help loads no script and preloads the two first-screen fonts, each used (85ms)\n  \u2718  176 [main] \u203a tests/e2e/site_speed.spec.ts:227:1 \u203a WEB-030: planted script elements, script requests and font preloads fail (102ms)\n##[error]  1) [main] \u203a tests/e2e/site_speed.spec.ts:227:1 \u203a WEB-030: planted script elements, script requests and font preloads fail \nCi failed at step: All five jobs passed\n##[error]Process completed with exit code 1.",
    "wip_claim": {
     "attempt": 2,
@@ -131619,7 +131607,19 @@
    },
    "runner_closed_prs": [
     1852
-   ]
+   ],
+   "head_check_since": null,
+   "update_merges": [
+    {
+     "from": "3ab5d836f1585974386be710598579b275724bed",
+     "to": "4a86fc6630dcf8a834aa2582ec66e0990e024b5d",
+     "main": "d8326d238cb7374bba6176a70494866117bc6ad9",
+     "how": "hand-in",
+     "at": "2026-12-06T01:29:57Z"
+    }
+   ],
+   "update_waiting_since": null,
+   "update_push_failures": null
   },
   {
    "id": "T877",
@@ -157581,7 +157581,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T01:25:49Z",
+ "updated_at": "2026-12-06T01:29:57Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -157679,7 +157679,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "52b4cf2cf9f6a625f118d9f4eb49076606f2e758",
+ "runner_sha": "3ab5d836f1585974386be710598579b275724bed",
  "starter": "actions",
  "smoke_runs": [
   {
