@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-06T08:14:35Z by runner befd556d0aa9 (actions).
+Updated 2026-12-06T08:15:25Z by runner 0f761e20ed32 (actions).
 
-**Building: T566 in progress since 07:44Z; 800 of 935 done; week 18% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 08:13Z; 800 of 935 done; week 18% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 800 of 935 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T566 claimed 07:44Z, lease until 10:48Z
+- **Lane:** idle since 08:13Z (no task in progress)
 - **Week:** 18% used, 156.8M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 08:14Z, 0 min before this update
+- **Last run:** 08:15Z, 0 min before this update
 - **Keeper:** last ran 06:44Z, next wake 12:24Z
 
 ## Needs attention
@@ -17,11 +17,12 @@ Updated 2026-12-06T08:14:35Z by runner befd556d0aa9 (actions).
 (b) 89fda536cfb2 T801: regenerate T646's prompt for the moved chat.rs source line: no --worker-agent transcript holds Git's `[claude/task/T801-chat-code-not-optin <abbrev>]` line for it
 (b) 5dc45e20037f T801: chat page shows web dispatch's replies with zero texts (D-5767): no --worker-agent transcript holds Git's `[claude/task/T801-chat-code-not-optin <abbrev>]` line for it
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 18 problem(s) on tasks still to run (+407 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
+- Strict plan check red: 16 problem(s) on tasks still to run (+406 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T566 | Tests (harness): voice_calls template slot list gains T994's | MERGE_PENDING | 1 | 28 min | 08:13Z |  |
 | T801 | site and server (harness): the chat page shows web dispatch' | BLOCKED | 3 | 38 min | 08:12Z | Runner smoke red on f50ffb10955b (reviewer-approved head): cargo test -p askhava-quotes --lib fails tests::update_texts: |
 | T546 | intake: remove the unused `service::receive_chat` after the  | done | 2 | 94 min | 05:34Z | review_missing on 77d936790f55 (D-3728): not proven reviewed or worker-made / (b) b34851e79f99 T546 review: keep the acc |
 | T547 | Stand-ins (harness): the fake Twilio accepts the fake busine | done | 1 | 45 min | 04:30Z |  |
@@ -93,7 +94,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T566 (lease until 2026-12-06T10:48:28Z)
 
 ## Last usage reading
-- {"task": "T801", "at": "2026-12-06T08:12:24Z", "cache_creation_input_tokens": 111163, "output_tokens": 16911, "input_tokens": 111, "cache_read_input_tokens": 2434937}
+- {"task": "T566", "at": "2026-12-06T08:13:26Z", "output_tokens": 4135, "cache_read_input_tokens": 237757, "cache_creation_input_tokens": 43604, "input_tokens": 24}
