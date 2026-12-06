@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-06T13:27:45Z by runner c1a7e7e77851 (actions).
+Updated 2026-12-06T13:28:12Z by runner 0b38659ddb54 (actions).
 
 **Building: T801 in progress since 12:20Z; 802 of 935 done; week 19% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -17,7 +17,7 @@ No served path records a business's FEE-015 card authorization before its first 
 - BLOCKED T851: plan gap reported: PLAN GAP: app/payments/src/service.rs:343-379 (may_confirm refuses with NewAuthorizationNeeded; app/portals/src/confirm_pay.rs:1823-1827). A brand-new business cannot Confirm its first paid pick through any served page: the FEE-015 authorization is stored only after a payment succeeds (confirm_pay.rs:~2196, via store_reported after ChargeOutcome::Succeeded), and payments::accept_authorization has no non-test caller or route. Reviewer confirmed (GAP CONFIRMED); T851 does not own confirm_pay.rs or service.rs. Needs a stage-5 predecessor owning app/portals/src/confirm_pay.rs (and app/payments/src; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T851 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T222 (since 2026-12-06T12:53:09Z, no attempt used; a plan change fixes it): outside ownership: app/portals/src/confirm_pay.rs, app/payments/src/service.rs
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 17 problem(s) on tasks still to run (+408 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
+- Strict plan check red: 15 problem(s) on tasks still to run (+407 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
