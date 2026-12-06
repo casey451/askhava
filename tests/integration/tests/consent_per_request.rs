@@ -6,8 +6,8 @@
 //! is not textable until her first text, which gets the consent text and one `sms` record (two
 //! racing first texts give one of each); that a `web_chat` record never makes `may_text` or
 //! `may_text_request` true (the owner's help reply goes by email only); that a chat turn writes no
-//! record and queues no consent text, also when her request closed under it; that the guard keeps
-//! the chat exemption and refuses a request with no record; and that the INT-004 text still goes
+//! record and queues no consent text, also when her request closed under it; that the guard refuses
+//! web-only requests and requests with no record; and that the INT-004 text still goes
 //! before the consent text. Her first carrier text through the reply entry that a reply step answers
 //! before the screen (a CLOSE, a "<n> YES", a LIST) also gets the consent text and one `sms`
 //! record (D-5893). Fake numbers, IDs and words only.
@@ -285,9 +285,8 @@ async fn a_chat_turn_writes_no_consent_record(pool: sqlx::PgPool) {
     assert_eq!((sms, opened), (0, 1));
 }
 
-/// D-5848: the guard keeps the chat exemption for a `web_chat`-only request, lets an `sms`
-/// request text go, refuses a request with no record (fail closed), and lets the carrier
-/// exemptions go.
+/// D-5848, D-6594: the guard refuses a `web_chat`-only request or one with no record,
+/// lets an `sms` request text go, and preserves the carrier exemptions.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn the_guard_refuses_a_request_with_no_record(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
@@ -295,7 +294,11 @@ async fn the_guard_refuses_a_request_with_no_record(pool: sqlx::PgPool) {
     let guard = |r: Result<Delivery, IntakeError>| r.map_err(|e| e == IntakeError::NoConsent);
     let none = Some(Uuid::from_u128(0xbeef));
     let ask = request_text(&mut db, Some(web), TextKind::Request).await;
+    assert_eq!(guard(ask), Err(true));
+    let ask = request_text(&mut db, Some(web), TextKind::CarrierSafety).await;
     assert_eq!(guard(ask), Ok(Delivery::Outbox));
+    let ask = request_text(&mut db, None, TextKind::CarrierSafety).await;
+    assert_eq!(guard(ask), Err(true));
     let ask = request_text(&mut db, none, TextKind::Request).await;
     assert_eq!(guard(ask), Err(true));
     let ask = request_text(&mut db, None, TextKind::Request).await;
@@ -434,4 +437,55 @@ async fn a_pick_or_list_as_her_first_text_gets_consent_and_a_record(pool: sqlx::
         .await
         .expect("list");
     texted_in(&mut db, (id, contact), 0x9002, before).await;
+}
+
+/// T801, D-5848: the former chat exemption cannot authorize even a legacy request text.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn t801_web_only_request_text_is_refused(pool: sqlx::PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (id, _) = web_request(&mut db, 41).await;
+    assert_eq!(
+        request_text(&mut db, Some(id), TextKind::Request).await,
+        Err(IntakeError::NoConsent)
+    );
+    assert_eq!(
+        channels(&mut db, id).await,
+        vec![("web_chat".to_owned(), None)]
+    );
+    let rows: i64 = sqlx::query_scalar("SELECT count(*) FROM messaging.outbox")
+        .fetch_one(&mut *db)
+        .await
+        .expect("outbox");
+    assert_eq!(rows, 0);
+}
+
+/// T801, D-5989: a web-only request's first carrier safety text precedes its consent text.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn t801_carrier_safety_after_web_consent(pool: sqlx::PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (id, contact) = web_request(&mut db, 42).await;
+    let before: i64 = sqlx::query_scalar("SELECT count(*) FROM messaging.outbox")
+        .fetch_one(&mut *db)
+        .await
+        .expect("outbox");
+    assert_eq!(before, 0);
+    let first = carrier(&mut db, &text(contact, 0x80142, "I smell gas", 6)).await;
+    assert_eq!(first.conversation, Some(id));
+    assert_eq!(templates(&first), vec![SAFETY_TEMPLATE, consent()]);
+    let after: i64 = sqlx::query_scalar("SELECT count(*) FROM messaging.outbox")
+        .fetch_one(&mut *db)
+        .await
+        .expect("outbox");
+    assert_eq!(after - before, 2);
+    assert_eq!(
+        channels(&mut db, id).await,
+        vec![
+            ("web_chat".to_owned(), None),
+            ("sms".to_owned(), Some(Uuid::from_u128(0x80142))),
+        ]
+    );
+    assert_eq!(
+        request_text(&mut db, Some(id), TextKind::Request).await,
+        Ok(Delivery::Outbox)
+    );
 }
