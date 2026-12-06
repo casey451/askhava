@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-06T05:12:38Z by runner 85bbb5944dab (actions).
+Updated 2026-12-06T05:13:03Z by runner 85bbb5944dab (actions).
 
 **Building: T546 in progress since 03:59Z; 799 of 934 done; week 18% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-06T05:12:38Z by runner 85bbb5944dab (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T546 claimed 03:59Z, lease until 07:56Z
 - **Week:** 18% used, 156.5M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:11Z, 0 min before this update
-- **Keeper:** last ran 05:11Z, next wake 07:58Z
+- **Last run:** 05:12Z, 0 min before this update
+- **Keeper:** last ran 05:12Z, next wake 07:58Z
 
 ## Needs attention
 - BLOCKED T801: over budget: Runner smoke red on f50ffb10955b (reviewer-approved head): cargo test -p askhava-quotes --lib fails tests::update_texts::td_txt_25_every_homeowner_template_is_scanned_or_left_out at app/quotes/src/tests/update_texts.rs:153: "web_existing_text_request: scanned false, left out false". The new copy key web_existing_text_request (app/messaging/templates/en.json, es.json) must be listed as scanned or left out in the quotes update_texts test (or its list); budget was stop so no fix round ran.; the last pre-hand-in gate before it: runner smoke red on f50ffb10955b (bash scripts/smoke.sh, D-3530):
