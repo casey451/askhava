@@ -14856,3 +14856,4 @@
 - 2026-12-06T03:38:40Z runner 77d936790f55 (actions): {}
 - 2026-12-06T03:39:33Z runner 17ff5763ea54 (actions): {}
 - 2026-12-06T03:45:18Z runner 0a45e467b5de (actions): {"T547": "None -> QUEUED"}
+- 2026-12-06T03:46:07Z runner 0a45e467b5de (actions): {"T547": "QUEUED -> IN_PROGRESS"}; T547 estimated 365k tokens (calibrated); week has 156.9M left (no five-hour budget, D-3056) after 1.1M still running in another lane (session_reading 2026-12-06T03:38:39Z (week)); claimed
