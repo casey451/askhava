@@ -232,27 +232,33 @@ pub async fn web_dispatch_with_secret(
         None,
     )
     .await?;
-    let mut photo = None;
-    if replies
-        .last()
-        .is_some_and(|r| r.template == PHOTO_ASK_TEMPLATE)
-        && !models::release_state(&mut tx, conversation)
-            .await?
-            .waiting_safe
-        && let Some(job) = photo_job(&mut tx, conversation).await?
-    {
-        let waiting = photos::photo_queue(&mut tx, conversation, job)
-            .await?
-            .0
-            .unwrap_or_default();
-        photo = Some(preview(&mut tx, secret, job, waiting, input.received_at).await?);
-    }
+    let photo = page_photo(&mut tx, conversation, secret, input.received_at, &replies).await?;
     tx.commit().await.map_err(|_| IntakeError::Database)?;
     Ok(WebTurn {
         conversation,
         replies,
         photo,
     })
+}
+
+async fn page_photo(
+    db: &mut PgConnection,
+    conversation: Uuid,
+    secret: &SecretString,
+    at: Timestamp,
+    replies: &[PageReply],
+) -> Result<Option<PagePhoto>, IntakeError> {
+    if replies.iter().any(|r| r.template == PHOTO_ASK_TEMPLATE)
+        && !models::release_state(db, conversation).await?.waiting_safe
+        && let Some(job) = photo_job(db, conversation).await?
+    {
+        let waiting = photos::photo_queue(db, conversation, job)
+            .await?
+            .0
+            .unwrap_or_default();
+        return Ok(Some(preview(db, secret, job, waiting, at).await?));
+    }
+    Ok(None)
 }
 
 fn page_input<'a>(contact: Uuid, input: &ChatIn<'a>) -> TextIn<'a> {
@@ -286,6 +292,7 @@ pub async fn web_photo_turn<S: PageUpload>(
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
     let (session, conversation, contact) = lock_verified_page(&mut tx, key).await?;
     if conversation != post.request
+        || !originating_photo_session(&mut tx, session, conversation).await?
         || post.message.is_nil()
         || photo_job(&mut tx, conversation).await? != Some(post.job)
     {
@@ -308,6 +315,30 @@ pub async fn web_photo_turn<S: PageUpload>(
         replies,
         photo,
     })
+}
+
+/// SEC-019, D-6526: attached sessions have their own consent, but not the originating
+/// session's photo capability. Bind to the request's first message and server opening time.
+async fn originating_photo_session(
+    db: &mut PgConnection,
+    session: Uuid,
+    conversation: Uuid,
+) -> Result<bool, IntakeError> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM intake.web_chat_session s
+           JOIN intake.conversation c ON c.id = s.conversation_id
+           WHERE s.id = $1 AND c.id = $2 AND s.verified_at = c.opened_at
+             AND COALESCE(s.first_message_id, s.id) = c.first_inbox_id
+             AND NOT EXISTS (SELECT 1 FROM intake.web_chat_session other
+               WHERE other.conversation_id = c.id AND other.id <> s.id
+                 AND other.verified_at = c.opened_at
+                 AND COALESCE(other.first_message_id, other.id) = c.first_inbox_id)) AS "ok!""#,
+        session,
+        conversation
+    )
+    .fetch_one(db)
+    .await
+    .map_err(|_| IntakeError::Database)
 }
 
 /// INT-004, INT-044: while SAFE is pending no photo action or link may run.
@@ -512,7 +543,9 @@ pub(crate) async fn lock_page_turn(
         return Err(IntakeError::UnknownRequest);
     };
     models::lock_homeowner(db, homeowner).await?;
-    if !models::lock_conversation(db, conversation).await? {
+    if !models::lock_conversation(db, conversation).await?
+        || crate::web_chat::has_sms(db, conversation).await?
+    {
         return Err(IntakeError::UnknownRequest);
     }
     page_reply(
@@ -565,12 +598,46 @@ pub async fn web_dispatch_rendered_with_number<R>(
 ) -> Result<(WebTurn, R), IntakeError> {
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
     lock_page_turn(&mut tx, ids, msg.contact).await?;
+    let (turn, effects) = prepared_turn(&mut tx, ids, (msg, raw, secret), settings, number).await?;
+    let (output, at) = render_page(&turn)?;
+    commit_render_effects(&mut tx, ids, effects, at).await?;
+    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    Ok((turn, output))
+}
+
+/// INT-041: the legacy API can return page replies, but cannot claim to have rendered HTML.
+pub(crate) async fn unrendered_turn(
+    db: &mut PgConnection,
+    ids: (Uuid, Uuid),
+    input: (&TextIn<'_>, RawReply<'_>, &SecretString),
+    settings: Settings,
+) -> Result<WebTurn, IntakeError> {
+    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    lock_page_turn(&mut tx, ids, input.0.contact).await?;
+    let (turn, _) = prepared_turn(&mut tx, ids, input, settings, None).await?;
+    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    Ok(turn)
+}
+
+/// INT-041, INT-050: prepare page replies and the still-uncommitted render effects.
+async fn prepared_turn<'a>(
+    tx: &mut PgConnection,
+    ids: (Uuid, Uuid),
+    (msg, raw, secret): (&TextIn<'_>, RawReply<'_>, &SecretString),
+    settings: Settings,
+    number: Option<&'a str>,
+) -> Result<(WebTurn, RenderEffects<'a>), IntakeError> {
+    if let Some(job) = photo_job(tx, ids.1).await?
+        && photos::photo_queue(tx, ids.1, job).await?.0.is_some()
+    {
+        return Err(IntakeError::UnknownRequest);
+    }
     let mut effects = RenderEffects {
         number,
         ..RenderEffects::default()
     };
     let mut replies = dispatch_steps(
-        &mut tx,
+        tx,
         ids.0,
         (msg, ids.1),
         settings,
@@ -578,12 +645,12 @@ pub async fn web_dispatch_rendered_with_number<R>(
         Some((raw, &mut effects)),
     )
     .await?;
-    if models::conversation_state(&mut tx, ids.1)
+    if models::conversation_state(tx, ids.1)
         .await?
         .is_some_and(|(_, open)| open)
     {
         append_notices(
-            &mut tx,
+            tx,
             ids,
             secret,
             msg.received_at,
@@ -591,17 +658,15 @@ pub async fn web_dispatch_rendered_with_number<R>(
             settings,
         )
         .await?;
-        replies = finish(&mut tx, (ids.1, ids.0), replies, settings).await?;
+        replies = finish(tx, (ids.1, ids.0), replies, settings).await?;
     }
+    let photo = page_photo(tx, ids.1, secret, msg.received_at, &replies).await?;
     let turn = WebTurn {
         conversation: ids.1,
         replies,
-        photo: None,
+        photo,
     };
-    let (output, at) = render_page(&turn)?;
-    commit_render_effects(&mut tx, ids, effects, at).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
-    Ok((turn, output))
+    Ok((turn, effects))
 }
 
 /// INT-041, TXT-032: commit only effects of the successful render under the same authorization lock.
@@ -1066,7 +1131,10 @@ async fn raw_address_turn(
         crate::replies::answer_name_address_for_page(db, (session, id), (msg, raw), settings)
             .await?;
     let mut replies = outcome.replies;
-    if outcome.age.is_some() {
+    if let Some(stop) = outcome.age {
+        if stop == AgeStop::Under13 {
+            crate::web_chat::forget_session(db, session).await?;
+        }
         return Ok(replies);
     }
     if matches!(outcome.taken, Some(crate::conversation::Taken::Stored(_))) {
@@ -1127,22 +1195,7 @@ async fn answer_page_steps(
 ) -> Result<Vec<PageReply>, IntakeError> {
     let (msg, id) = request;
     if let Some(ask) = crate::handlers::list_ask(msg.inbound.words) {
-        let (reply, none) = crate::handlers::answer_list_for_page(
-            db,
-            (session, id),
-            ask,
-            settings.spanish_conversations_on,
-            secret,
-            msg.received_at,
-        )
-        .await?;
-        let mut replies = vec![reply];
-        if none {
-            replies.extend(
-                crate::handlers::list_question_again(db, (session, id), msg, settings).await?,
-            );
-        }
-        return Ok(replies);
+        return list_page_answer(db, (session, id), (msg, ask), settings, secret).await;
     }
     if models::release_state(db, id).await?.waiting_safe {
         return Ok(Vec::new());
@@ -1165,6 +1218,30 @@ async fn answer_page_steps(
         }
     }
     page_steps(db, session, request, settings, screened == Screened::Safe).await
+}
+
+/// TXT-031: LIST with no matches re-shows the existing question.
+async fn list_page_answer(
+    db: &mut PgConnection,
+    ids: (Uuid, Uuid),
+    (msg, ask): (&TextIn<'_>, crate::handlers::ListAsk),
+    settings: Settings,
+    secret: Option<&SecretString>,
+) -> Result<Vec<PageReply>, IntakeError> {
+    let (reply, none) = crate::handlers::answer_list_for_page(
+        db,
+        ids,
+        ask,
+        settings.spanish_conversations_on,
+        secret,
+        msg.received_at,
+    )
+    .await?;
+    let mut replies = vec![reply];
+    if none {
+        replies.extend(crate::handlers::list_question_again(db, ids, msg, settings).await?);
+    }
+    Ok(replies)
 }
 
 pub(crate) enum Replay {
