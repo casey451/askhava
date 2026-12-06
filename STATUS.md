@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-06T03:28:45Z by runner f1178a1e7e0c (actions).
+Updated 2026-12-06T03:29:39Z by runner f1178a1e7e0c (actions).
 
 **Building: T801 in progress since 02:31Z; 798 of 933 done; week 18% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 798 of 933 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T801 claimed 02:31Z, lease until 06:26Z; lane 3: T546 claimed 03:10Z, lease until 06:28Z
+- **Lane:** lane 1: T801 claimed 02:31Z, lease until 06:26Z; lane 3: T546 claimed 03:10Z, lease until 06:29Z
 - **Week:** 18% used, 158.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 03:26Z, 1 min before this update
+- **Last run:** 03:29Z, 0 min before this update
 - **Keeper:** last ran 03:20Z, next wake 06:17Z
 
 ## Needs attention
@@ -37,7 +37,6 @@ Smoke red on 60edf62f41: td_call_06_no_route_lets_a_business_text_a_homeowner (v
 | T719 | intake: a request with no job yet gets INT-019's no-reply wa | done | 1 | 115 min | 10:19Z |  |
 | T866 | intake and site (harness): with texting live the web chat sh | QUEUED | 1 | 46 min | 09:12Z |  |
 | T860 | intake and site: the card on the chat page (step 12); the ti | done | 3 | 2 h 28 min | 07:18Z | PLAN GAP: outside ownership: app/messaging/src/update_emails.rs / T860 must add ("cards_out_web", Shape::Capped) to UPDA |
-| T860 | intake and site: the card on the chat page (step 12); the ti | BLOCKED | 2 | 3 min | 03:28Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -89,7 +88,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T801 (lease until 2026-12-06T06:26:16Z)
-- lane 3: T546 (lease until 2026-12-06T06:28:45Z)
+- lane 3: T546 (lease until 2026-12-06T06:29:38Z)
 
 ## Last usage reading
 - {"task": "T994", "at": "2026-12-06T02:55:57Z", "cache_read_input_tokens": 4727090, "cache_creation_input_tokens": 290905, "output_tokens": 39615, "input_tokens": 196}
