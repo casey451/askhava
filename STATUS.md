@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-06T12:11:40Z by runner 7d560e3b92d9 (manual).
+Updated 2026-12-06T12:12:03Z by runner 7d560e3b92d9 (manual).
 
 **Idle since 11:40Z; 802 of 935 done; week 19% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -13,23 +13,6 @@ Updated 2026-12-06T12:11:40Z by runner 7d560e3b92d9 (manual).
 
 ## Needs attention
 - CLAIMS STOPPED: nightly success on ddef40e5b15c, failures_since_green 0; no stage passed its exit test
-- BLOCKED T801: Ally: failure
-Ally failed at step: The accessibility suite (axe at 320, 768 and 1280 px, keyboard, reflow, spacing)
-      79 |   expect(box.left, "words box left").toBeGreaterThanOrEqual(-0.5);
-    > 80 |   expect(box.bottom, "words box bottom").toBeLessThanOrEqual(HEIGHT + 0.5);
-         |                                          ^
-      81 |   expect(box.right, "words box right").toBeLessThanOrEqual(width + 0.5);
-      82 | }
-      83 |
-        at expectWordsInView (/home/runner/work/askhava/askhava/tests/a11y/request_first_screen.spec.ts:80:42)
-        at /home/runner/work/askhava/askhava/tests/a11y/request_first_screen.spec.ts:123:3
-    Error Context: test-results/a11y/request_first_screen-A11Y--dbe27--by-900-inside-the-viewport-main/error-context.md
-  2 failed
-    [main] › tests/a11y/request_first_screen.spec.ts:85:3 › A11Y-005: at 768 by 900 each /request control is wholly inside or wholly below the first screen 
-    [main] › tests/a11y/request_first_screen.spec.ts:112:1 › A11Y-005 CON-025: with the safety-call consent shown, Tab reaches #chat-words at 1280 by 900 inside the viewport 
-  1 did not run
-  1610 passed (9.1m)
-##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 15 problem(s) on tasks still to run (+407 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
 
