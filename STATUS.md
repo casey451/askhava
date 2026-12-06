@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-06T10:56:14Z by runner 60ddb521df66 (actions).
+Updated 2026-12-06T10:56:59Z by runner 60ddb521df66 (actions).
 
-**Building: T801 in progress since 09:47Z; 801 of 935 done; week 18% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 10:56Z; 801 of 935 done; week 18% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 801 of 935 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T801 claimed 09:47Z, lease until 13:42Z
+- **Lane:** idle since 10:56Z (no task in progress)
 - **Week:** 18% used, 156.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 10:43Z, 12 min before this update
+- **Last run:** 10:43Z, 13 min before this update
 - **Keeper:** last ran 10:27Z, next wake 13:19Z
 
 ## Needs attention
@@ -18,9 +18,10 @@ Updated 2026-12-06T10:56:14Z by runner 60ddb521df66 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T801 | site and server (harness): the chat page shows web dispatch' | MERGE_PENDING | 4 | 68 min | 10:56Z | Runner smoke red on f50ffb10955b (reviewer-approved head): cargo test -p askhava-quotes --lib fails tests::update_texts: |
 | T994 | messaging and server: every pick-notice email carries the re | MERGE_PENDING | 4 | 72 min | 10:11Z | PLAN GAP: outside ownership: tests/integration/tests/voice_calls.rs / Smoke red on 60edf62f41: td_call_06_no_route_lets_ |
 | T566 | Tests (harness): voice_calls template slot list gains T994's | done | 1 | 28 min | 08:13Z |  |
-| T801 | site and server (harness): the chat page shows web dispatch' | BLOCKED | 3 | 38 min | 08:12Z | Runner smoke red on f50ffb10955b (reviewer-approved head): cargo test -p askhava-quotes --lib fails tests::update_texts: |
+| T801 | site and server (harness): the chat page shows web dispatch' | BLOCKED | 3 | 38 min | 08:12Z |  |
 | T546 | intake: remove the unused `service::receive_chat` after the  | done | 2 | 94 min | 05:34Z | review_missing on 77d936790f55 (D-3728): not proven reviewed or worker-made / (b) b34851e79f99 T546 review: keep the acc |
 | T547 | Stand-ins (harness): the fake Twilio accepts the fake busine | done | 1 | 45 min | 04:30Z |  |
 | T801 | site and server (harness): the chat page shows web dispatch' | BLOCKED | 2 | 119 min | 04:30Z |  |
@@ -89,7 +90,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T801 (lease until 2026-12-06T13:42:43Z)
 
 ## Last usage reading
-- {"task": "T994", "at": "2026-12-06T10:11:18Z", "output_tokens": 13323, "input_tokens": 79, "cache_read_input_tokens": 1743989, "cache_creation_input_tokens": 91411}
+- {"task": "T801", "at": "2026-12-06T10:56:13Z", "output_tokens": 11449, "cache_read_input_tokens": 1464383, "cache_creation_input_tokens": 107327, "input_tokens": 65}
