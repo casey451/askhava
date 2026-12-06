@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T801",
+ "current": "T222",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -21605,13 +21605,13 @@
     "T957",
     "T994"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 5,
    "slug": "journeys-full-variants",
    "type": "harness",
    "stage": "5",
-   "attempt_started_at": "2026-12-06T11:07:47Z",
-   "lane": "1",
+   "attempt_started_at": "2026-12-06T12:27:07Z",
+   "lane": "3",
    "decision_ids": [
     5641,
     5642,
@@ -21783,18 +21783,7 @@
      "plan_now": "0589fb5fb68699a7271560c298d62608b3e93a563d8a7cd6c6601edad9823f77"
     }
    ],
-   "progress": [
-    {
-     "at": "2026-12-06T11:33:27Z",
-     "attempt": 5,
-     "note": "iterate j1_full e2e; done: steps 1-5 quotes pass locally; next: quote page, pick, pay, day3, closing; tests: j1_full fail at step5 page; turns: 70"
-    },
-    {
-     "at": "2026-12-06T11:34:45Z",
-     "attempt": 5,
-     "note": "after worker; done: steps 1-5 of J1 pass; next: hand in over_budget; tests: not run; turns: n/a"
-    }
-   ],
+   "progress": [],
    "wip": {
     "ref": "claude/wip/T222-a5",
     "sha": "2253fb63c271aa2b8a4f48eead8cca3c36d75751",
@@ -156417,8 +156406,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T222": {
-    "estimated_bytes": 908146,
-    "estimated_tokens": 1065477,
+    "estimated_bytes": 909603,
+    "estimated_tokens": 2545146,
     "usage_counting": "message_id",
     "cache_creation_input_tokens": 1649842,
     "cache_read_input_tokens": 150910116,
@@ -158745,7 +158734,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T12:22:04Z",
+ "updated_at": "2026-12-06T12:27:23Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -158843,17 +158832,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "1fc0ab20d963b725f4d2053edba20edc69760f22",
+ "runner_sha": "7d560e3b92d9c9bcb45e19b43f64a697a517c612",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "2e4765cb760a10828061277a29234bc46ac52529",
-   "ok": true,
-   "at": "2026-12-05T21:21:52Z",
-   "why": "start routine (ancestry reuse of ddef40e5b15c, 2026-12-05T17:54:23Z)",
-   "reused": "2026-12-05T17:54:23Z",
-   "base": "ddef40e5b15c1619ba34d49e7125afd844e76c89"
-  },
   {
    "sha": "2e4765cb760a10828061277a29234bc46ac52529",
    "ok": true,
@@ -159001,24 +158982,32 @@
    "why": "start routine (ancestry reuse of 0b40620a0a12, 2026-12-06T07:33:34Z)",
    "reused": "2026-12-06T07:33:34Z",
    "base": "0b40620a0a121525c24f7be41b5e8018ae49d95f"
+  },
+  {
+   "sha": "7d560e3b92d9c9bcb45e19b43f64a697a517c612",
+   "ok": true,
+   "at": "2026-12-06T12:27:07Z",
+   "why": "start routine (ancestry reuse of 0b40620a0a12, 2026-12-06T07:33:34Z)",
+   "reused": "2026-12-06T07:33:34Z",
+   "base": "0b40620a0a121525c24f7be41b5e8018ae49d95f"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T801 estimated 1.2M tokens (calibrated); week has 156.0M left (no five-hour budget, D-3056) (session_reading 2026-12-06T12:09:19Z (week)); claimed",
-  "at": "2026-12-06T12:20:25Z",
+  "last": "T222 estimated 2.5M tokens (calibrated); week has 154.8M left (no five-hour budget, D-3056) after 1.2M still running in another lane (session_reading 2026-12-06T12:09:19Z (week)); claimed",
+  "at": "2026-12-06T12:27:07Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 38000000,
+    "used": 39169560,
     "budget": 194000000,
-    "left": 156000000,
+    "left": 154830440,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
   "remaining_estimate": 413587707,
-  "projected_finish": "2026-12-21T10:29:56Z"
+  "projected_finish": "2026-12-21T10:36:37Z"
  },
  "main_red_history": [
   {
