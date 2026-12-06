@@ -26466,6 +26466,11 @@
      "at": "2026-12-06T22:17:18Z",
      "attempt": 3,
      "note": "apply IMPL-BE patch; done: patch applied+committed, T915 reverted, cooling seed added; next: build+run J4 --no-deps; tests: not run; turns: 25"
+    },
+    {
+     "at": "2026-12-06T22:44:12Z",
+     "attempt": 3,
+     "note": "J4 runs; done: J4 passes locally except TXT-024 web-chat critical alert+banner (app never raises them from web chat); next: confirm plan gap, report; tests: j4_outage 1 passed with 2 probe lines disab"
     }
    ],
    "wip_claim": {
@@ -159992,7 +159997,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T22:41:11Z",
+ "updated_at": "2026-12-06T22:44:13Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -160090,7 +160095,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "11363b372615bbd48e7078cfb7878c6e42abff6c",
+ "runner_sha": "5f926bea0c436e49783977992f815416c2b633e9",
  "starter": "actions",
  "smoke_runs": [
   {
