@@ -147975,7 +147975,16 @@
      "attempt": 1,
      "note": "hand-in; done: T547 approved, runner smoke running; next: --after verdict; tests: contract 237 pass; turns: 8"
     }
-   ]
+   ],
+   "reviewed_sha": "74d5c1a79e694772af4aeac7a674978fea978402",
+   "review_lease": {
+    "task": "T547",
+    "session": "actions-47604027776",
+    "expires": "2026-12-06T07:28:42Z",
+    "lane": "2"
+   },
+   "branch": "claude/task/T547-stand-in-business-from",
+   "head_check_since": null
   }
  ],
  "owner_waits": [],
@@ -157975,7 +157984,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T04:29:38Z",
+ "updated_at": "2026-12-06T04:30:34Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -158073,7 +158082,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "f50ffb10955bacdf8fdbba26ec69ef0005079fe7",
+ "runner_sha": "74d5c1a79e694772af4aeac7a674978fea978402",
  "starter": "actions",
  "smoke_runs": [
   {
