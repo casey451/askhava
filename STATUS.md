@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-06T00:34:36Z by runner 3ab5d836f158 (actions).
+Updated 2026-12-06T00:35:34Z by runner 3c15e522e1f7 (actions).
 
 **Building: T545 in progress since 23:28Z; 796 of 933 done; week 16% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 796 of 933 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T545 claimed 23:28Z, lease until 03:19Z; lane 2: T876 claimed 00:32Z, lease until 03:34Z; lane 3: T994 claimed 23:39Z, lease until 03:17Z
+- **Lane:** lane 1: T545 claimed 23:28Z, lease until 03:19Z; lane 2: T876 claimed 00:32Z, lease until 03:34Z; lane 3: T994 claimed 23:39Z, lease until 03:35Z
 - **Week:** 16% used, 159.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:33Z, 1 min before this update
+- **Last run:** 00:35Z, 0 min before this update
 - **Keeper:** last ran 00:22Z, next wake 00:42Z
 
 ## Needs attention
@@ -32,7 +32,6 @@ Updated 2026-12-06T00:34:36Z by runner 3ab5d836f158 (actions).
 | T860 | intake and site: the card on the chat page (step 12); the ti | done | 3 | 2 h 28 min | 07:18Z | PLAN GAP: outside ownership: app/messaging/src/update_emails.rs / T860 must add ("cards_out_web", Shape::Capped) to UPDA |
 | T860 | intake and site: the card on the chat page (step 12); the ti | BLOCKED | 2 | 3 min | 03:28Z |  |
 | T860 | intake and site: the card on the chat page (step 12); the ti | QUEUED | 1 | 113 min | 03:15Z |  |
-| T718 | intake: the dispatcher's steps 8 to 12 for a request's secon | done | 4 | 63 min | 00:34Z | Budget stop latched; runner smoke red on 867f7b898050: askhava-site lib test failed to compile: "error: queries overflow |
 
 ### Plan and harness merges on main
 - none
@@ -85,7 +84,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T545 (lease until 2026-12-06T03:19:24Z)
 - lane 2: T876 (lease until 2026-12-06T03:34:36Z)
-- lane 3: T994 (lease until 2026-12-06T03:17:52Z)
+- lane 3: T994 (lease until 2026-12-06T03:35:34Z)
 
 ## Last usage reading
 - {"task": "T876", "at": "2026-12-05T23:30:41Z", "output_tokens": 21063, "cache_read_input_tokens": 2621088, "cache_creation_input_tokens": 117418, "input_tokens": 107}
