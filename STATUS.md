@@ -1,23 +1,25 @@
 # Ask Hava build status
 
-Updated 2026-12-06T11:36:24Z by runner 2253fb63c271 (actions).
+Updated 2026-12-06T11:37:10Z by runner 2253fb63c271 (actions).
 
-**Building: T222 in progress since 11:07Z; 802 of 935 done; week 18% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T851 in progress since 11:08Z; 802 of 935 done; week 18% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 802 of 935 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T222 claimed 11:07Z, lease until 14:34Z; lane 3: T851 claimed 11:08Z, lease until 14:15Z
+- **Lane:** lane 3: T851 claimed 11:08Z, lease until 14:15Z
 - **Week:** 18% used, 156.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:35Z, 0 min before this update
+- **Last run:** 11:35Z, 1 min before this update
 - **Keeper:** last ran 11:11Z, next wake 14:10Z
 
 ## Needs attention
+- BLOCKED T222: over budget: Worker hit budget stop. Committed 2253fb63c2: tests/e2e/j1_full.ts, j1_full.spec.ts, license fixture, D-5641. Steps 1-5 pass locally; step 5 template fixed to quote_update but not re-run. Steps 6-7, closing checks, D-6333 items, eslint, check_code_docs, prehandin and ally not done. Open for reviewer: picture-text signed with run token (departs from D-6165 wording); first reminder email Confirm link not checked.; split the task or fix the plan, then run `python3 -m runner --requeue T222 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 23 problem(s) on tasks still to run (+407 on DONE tasks); first: T222: stored context_pct 13% but it measures 17%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 5 | 27 min | 11:35Z | Worker hit budget stop. Committed 2253fb63c2: tests/e2e/j1_full.ts, j1_full.spec.ts, license fixture, D-5641. Steps 1-5  |
 | T801 | site and server (harness): the chat page shows web dispatch' | MERGE_PENDING | 4 | 68 min | 10:56Z | Runner smoke red on f50ffb10955b (reviewer-approved head): cargo test -p askhava-quotes --lib fails tests::update_texts: |
 | T994 | messaging and server: every pick-notice email carries the re | done | 4 | 72 min | 10:11Z | PLAN GAP: outside ownership: tests/integration/tests/voice_calls.rs / Smoke red on 60edf62f41: td_call_06_no_route_lets_ |
 | T566 | Tests (harness): voice_calls template slot list gains T994's | done | 1 | 28 min | 08:13Z |  |
@@ -89,8 +91,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T222 (lease until 2026-12-06T14:34:45Z)
+- nothing
 - lane 3: T851 (lease until 2026-12-06T14:15:43Z)
 
 ## Last usage reading
-- {"task": "T801", "at": "2026-12-06T10:56:13Z", "output_tokens": 11449, "cache_read_input_tokens": 1464383, "cache_creation_input_tokens": 107327, "input_tokens": 65}
+- {"task": "T222", "at": "2026-12-06T11:35:38Z", "cache_read_input_tokens": 13759124, "input_tokens": 234, "output_tokens": 44285, "cache_creation_input_tokens": 160881}
