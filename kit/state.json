@@ -136830,7 +136830,7 @@
     "T912",
     "T899"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 1,
    "slug": "web-age-bar",
    "type": "harness",
@@ -136875,8 +136875,8 @@
      "note": "fix round done; done: 3 findings fixed bdce4715a6; next: hand in over_budget; tests: web_age_bar 52/52, rest not run; turns: 3"
     }
    ],
-   "reason": "over budget: Budget stop after fix round. Reviewer 1 findings (head dd127889a1): (1) stopped session got no INT-004 911 text before INT-038 age line (web_chat.rs:336); (2) STOP on verified 13-17 session blocked by age bar before opt-out; (3) Spanish lost after stop (forget_session cleared language). Fix commit bdce4715a6 addresses all three with tests td_int_64_emergency_first_after_stop, td_int_64_spanish_kept_after_stop, td_int_64_stop_after_teen_stop_opts_out (web_age_bar 52/52). Not run: cargo fmt --check, clippy, web_chat_stops, web_chat_order_steps, web_card_address_list, web_dispatch_zip, prehandin.; split the task or fix the plan, then run `python3 -m runner --requeue T901 --plan-fix D-### --reason \"...\"` (D-6028)",
-   "last_failure": "Budget stop after fix round. Reviewer 1 findings (head dd127889a1): (1) stopped session got no INT-004 911 text before INT-038 age line (web_chat.rs:336); (2) STOP on verified 13-17 session blocked by age bar before opt-out; (3) Spanish lost after stop (forget_session cleared language). Fix commit bdce4715a6 addresses all three with tests td_int_64_emergency_first_after_stop, td_int_64_spanish_kept_after_stop, td_int_64_stop_after_teen_stop_opts_out (web_age_bar 52/52). Not run: cargo fmt --check, clippy, web_chat_stops, web_chat_order_steps, web_card_address_list, web_dispatch_zip, prehandin.sh, prehandin.sh --ally. Fix head not reviewed by a new reviewer.",
+   "reason": null,
+   "last_failure": "Budget stop after fix round. Reviewer 1 findings (head dd127889a1): (1) stopped session got no INT-004 911 text before INT-038 age line (web_chat.rs:336); (2) STOP on verified 13-17 session blocked by age bar before opt-out; (3) Spanish lost after stop (forget_session cleared language). Fix commit bdce4715a6 addresses all three with tests td_int_64_emergency_first_after_stop, td_int_64_spanish_kept_after_stop, td_int_64_stop_after_teen_stop_opts_out (web_age_bar 52/52). Not run: cargo fmt --check, clippy, web_chat_stops, web_chat_order_steps, web_card_address_list, web_dispatch_zip, prehandin.sh, prehandin.sh --ally. Fix head not reviewed by a new reviewer.\nre-queued after plan fix D-6731: D-6731 merged (#1876)",
    "history": [
     {
      "attempt": 1,
@@ -136909,7 +136909,22 @@
     "attempt": 1,
     "kind": "blocked",
     "at": "2026-12-06T15:21:47Z"
-   }
+   },
+   "requeues": [
+    {
+     "at": "2026-12-06T17:18:47Z",
+     "reason": "D-6731 merged (#1876)",
+     "by": "overseer",
+     "was": "over budget: Budget stop after fix round. Reviewer 1 findings (head dd127889a1): (1) stopped session got no INT-004 911 text before INT-038 age line (web_chat.rs:336); (2) STOP on verified 13-17 session blocked by age bar before opt-out; (3) Spanish lost after stop (forget_session cleared language). Fix commit bdce4715a6 addresses all three with tests td_int_64_emergency_first_after_stop, td_int_64_spanish_kept_after_stop, td_int_64_stop_after_teen_stop_opts_out (web_age_bar 52/52). Not run: cargo fmt --check, clippy, web_chat_stops, web_chat_order_steps, web_card_address_list, web_dispatch_zip, prehandin.; split the task or fix the plan, then run `python3 -m runner --requeue T901 --plan-fix D-### --reason \"...\"` (D-6028)",
+     "attempts": 1,
+     "plan_fix": "D-6731",
+     "plan_since": "2026-12-06T14:13:57Z",
+     "plan_base": "9793d31fae1e894343339eeec6cfe5ee761c4c88",
+     "plan_head": "739961b06832f2a3f425d9c24a073efefb818280",
+     "plan_then": "8c0366b72119450334af8ddc170075f94507f5d3093213e9d648fcdef34d3161",
+     "plan_now": "239fd4fedbe01784500e6a5308c7aee3a2e6fdf84a05c30446b850b8bc1a6cb2"
+    }
+   ]
   },
   {
    "id": "T902",
@@ -159630,7 +159645,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T17:18:35Z",
+ "updated_at": "2026-12-06T17:18:47Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
