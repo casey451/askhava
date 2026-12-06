@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-06T05:34:12Z by runner fe430687d4b2 (actions).
+Updated 2026-12-06T05:35:06Z by runner fe430687d4b2 (actions).
 
-**Building: T546 in progress since 03:59Z; 799 of 934 done; week 18% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 05:34Z; 799 of 934 done; week 18% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 799 of 934 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T546 claimed 03:59Z, lease until 08:27Z
+- **Lane:** idle since 05:34Z (no task in progress)
 - **Week:** 18% used, 156.5M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:28Z, 5 min before this update
+- **Last run:** 05:28Z, 6 min before this update
 - **Keeper:** last ran 05:12Z, next wake 07:58Z
 
 ## Needs attention
@@ -23,9 +23,10 @@ Smoke red on 60edf62f41: td_call_06_no_route_lets_a_business_text_a_homeowner (v
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T546 | intake: remove the unused `service::receive_chat` after the  | MERGE_PENDING | 2 | 94 min | 05:34Z | review_missing on 77d936790f55 (D-3728): not proven reviewed or worker-made / (b) b34851e79f99 T546 review: keep the acc |
 | T547 | Stand-ins (harness): the fake Twilio accepts the fake busine | done | 1 | 45 min | 04:30Z |  |
 | T801 | site and server (harness): the chat page shows web dispatch' | BLOCKED | 2 | 119 min | 04:30Z | Runner smoke red on f50ffb10955b (reviewer-approved head): cargo test -p askhava-quotes --lib fails tests::update_texts: |
-| T546 | intake: remove the unused `service::receive_chat` after the  | QUEUED | 1 | 27 min | 03:37Z | review_missing on 77d936790f55 (D-3728): not proven reviewed or worker-made / (b) b34851e79f99 T546 review: keep the acc |
+| T546 | intake: remove the unused `service::receive_chat` after the  | QUEUED | 1 | 27 min | 03:37Z |  |
 | T994 | messaging and server: every pick-notice email carries the re | BLOCKED | 3 | 92 min | 02:55Z | PLAN GAP: outside ownership: tests/integration/tests/voice_calls.rs / Smoke red on 60edf62f41: td_call_06_no_route_lets_ |
 | T876 | intake and messaging: a web-only homeowner with an email get | done | 2 | 57 min | 01:29Z | Ci: failure; E2e: failure / E2e failed at step: The journeys (npx playwright test tests/e2e) / {"timestamp":"2026-12-05T |
 | T545 | intake (harness): the chat-run web request runs on web dispa | done | 2 | 110 min | 01:19Z | Worker hit budget stop with 3 local commits (8f81d3dc5c, 96d1d8b79d, 69888c4ec4). Open PLAN GAPs: (1) tests/integration/ |
@@ -93,7 +94,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T546 (lease until 2026-12-06T08:27:52Z)
 
 ## Last usage reading
-- {"task": "T801", "at": "2026-12-06T04:30:29Z", "cache_creation_input_tokens": 299485, "input_tokens": 329, "cache_read_input_tokens": 10283989, "output_tokens": 70780}
+- {"task": "T546", "at": "2026-12-06T05:34:10Z", "cache_read_input_tokens": 1306734, "input_tokens": 73, "output_tokens": 13443, "cache_creation_input_tokens": 65963}
