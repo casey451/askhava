@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-06T15:31:24Z by runner 0ef148eae16d (actions).
+Updated 2026-12-06T15:32:24Z by runner 9793d31fae1e (actions).
 
 **Building: T539 in progress since 14:21Z; 803 of 937 done; week 20% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,13 @@ Updated 2026-12-06T15:31:24Z by runner 0ef148eae16d (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T539 claimed 14:21Z, lease until 18:05Z
 - **Week:** 20% used, 153.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:31Z, 0 min before this update
-- **Keeper:** last ran 15:25Z, next wake 15:45Z
+- **Last run:** 15:32Z, 0 min before this update
+- **Keeper:** last ran 15:32Z, next wake 15:52Z
 
 ## Needs attention
 - BLOCKED T901: over budget: Budget stop after fix round. Reviewer 1 findings (head dd127889a1): (1) stopped session got no INT-004 911 text before INT-038 age line (web_chat.rs:336); (2) STOP on verified 13-17 session blocked by age bar before opt-out; (3) Spanish lost after stop (forget_session cleared language). Fix commit bdce4715a6 addresses all three with tests td_int_64_emergency_first_after_stop, td_int_64_spanish_kept_after_stop, td_int_64_stop_after_teen_stop_opts_out (web_age_bar 52/52). Not run: cargo fmt --check, clippy, web_chat_stops, web_chat_order_steps, web_card_address_list, web_dispatch_zip, prehandin.; split the task or fix the plan, then run `python3 -m runner --requeue T901 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 16 problem(s) on tasks still to run (+408 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
+- Strict plan check red: 16 problem(s) on tasks still to run (+409 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
