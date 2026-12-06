@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-06T17:35:44Z by runner c258a418bad4 (actions).
+Updated 2026-12-06T17:44:57Z by runner 739961b06832 (manual).
 
 **Idle since 17:23Z; 805 of 937 done; week 21% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-06T17:35:44Z by runner c258a418bad4 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 17:23Z (no task in progress)
 - **Week:** 21% used, 153.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:27Z, 8 min before this update
+- **Last run:** 17:43Z, 1 min before this update
 - **Keeper:** last ran 17:26Z, next wake 17:46Z
 
 ## Needs attention
@@ -17,7 +17,7 @@ Updated 2026-12-06T17:35:44Z by runner c258a418bad4 (actions).
 2. tests/e2e/j4.ts:162-173 queueFirstQuote inserts a bare outbox row with an invented /q/<hex> link (M14); drive the real quote send (j1_homeowner.spec.ts quoteFrom, intake.request_job, job_texts first_quote row) and open the emailed link.
 3. tests/e2e/j4.ts:333-343 ne; split the task or fix the plan, then run `python3 -m runner --requeue T119 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 16 problem(s) on tasks still to run (+408 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
+- Strict plan check red: 15 problem(s) on tasks still to run (+408 on DONE tasks); first: T507: stored context_pct 32% but it measures 40%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
