@@ -119991,12 +119991,11 @@
     }
    ],
    "wip_used": true,
-   "reviewed_sha": "6db6f69b59fa9dcd5eee408634401f81d7008fe1",
+   "reviewed_sha": "0aa6dc1405b16866c2d9649da740f852d2bd1c9a",
    "review_lease": {
     "task": "T801",
-    "session": "actions-47634072545",
-    "expires": "2026-12-06T13:42:43Z",
-    "lane": "2"
+    "session": "actions-47647856216",
+    "expires": "2026-12-06T16:21:17Z"
    },
    "branch": "claude/task/T801-chat-code-not-optin",
    "auto_merge": {
@@ -120004,28 +120003,25 @@
     "why": "auto-merge on #1866 (gh pr merge)",
     "head": "60ddb521df667e428d32a99c8ce4c24d5664a02b"
    },
-   "merge_turn_since": "2026-12-06T11:02:46Z",
-   "update_merges": [
-    {
-     "from": "60ddb521df667e428d32a99c8ce4c24d5664a02b",
-     "to": "6db6f69b59fa9dcd5eee408634401f81d7008fe1",
-     "main": "7632d368f8911db0cfd2a2a9787f11ff7f9bcac4",
-     "how": "runner",
-     "checks": {
-      "Twin": "success"
-     },
-     "at": "2026-12-06T11:02:46Z"
-    }
-   ],
-   "update_waiting_since": null,
-   "update_push_failures": null,
    "wip_claim": {
     "attempt": 5,
     "remote_sha": "6db6f69b59fa9dcd5eee408634401f81d7008fe1"
    },
    "runner_closed_prs": [
     1866
-   ]
+   ],
+   "head_check_since": null,
+   "update_merges": [
+    {
+     "from": "c1a7e7e77851ba7ab9963a943429ead5fbafac9e",
+     "to": "0aa6dc1405b16866c2d9649da740f852d2bd1c9a",
+     "main": "0b38659ddb54a6edc643f0159ecbea1e8124e473",
+     "how": "hand-in",
+     "at": "2026-12-06T13:27:10Z"
+    }
+   ],
+   "update_waiting_since": null,
+   "update_push_failures": null
   },
   {
    "id": "T802",
@@ -158829,7 +158825,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T13:21:17Z",
+ "updated_at": "2026-12-06T13:27:45Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
