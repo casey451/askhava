@@ -146027,6 +146027,11 @@
      "at": "2026-12-06T00:07:09Z",
      "attempt": 2,
      "note": "reviewed diff; checking real hook coverage and running owned tests"
+    },
+    {
+     "at": "2026-12-06T00:10:50Z",
+     "attempt": 2,
+     "note": "fix1 waiver predictor; done: found portals waiver_now pattern (rolled-back decide_at_confirm via public APIs); next: implement in server lib.rs + real-hook test; tests: not run; turns: 25"
     }
    ],
    "reason": null,
@@ -157464,7 +157469,7 @@
    }
   }
  },
- "updated_at": "2026-12-06T00:09:28Z",
+ "updated_at": "2026-12-06T00:10:50Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -157562,7 +157567,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "3c42950aec2fc50059d8253337587bf244aeced1",
+ "runner_sha": "a9c8d8de9324cb2c1aea83fbc2f5f89fb66df884",
  "starter": "actions",
  "smoke_runs": [
   {
