@@ -61984,7 +61984,8 @@
     "T824",
     "T990",
     "T997",
-    "T545"
+    "T545",
+    "T876"
    ],
    "effort": "high",
    "reviewer_model": "claude-opus-5-5",
@@ -62015,7 +62016,8 @@
     "app/server/src/chat_codes.rs",
     "app/server/tests/web_chat_after_code.rs",
     "tests/e2e/web_chat.spec.ts",
-    "app/intake/src/web_chat.rs"
+    "app/intake/src/web_chat.rs",
+    "app/quotes/src/update_texts.rs"
    ],
    "reads": [
     "docs/architecture.md",
@@ -62048,10 +62050,11 @@
     "D-6596",
     "D-6651",
     "D-6689",
-    "D-6691"
+    "D-6691",
+    "D-6706"
    ],
    "budget": {
-    "files": 6,
+    "files": 7,
     "lines": 800,
     "context_pct": 30
    },
