@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-07T02:21:00Z by runner 97b67052d00c (actions).
+Updated 2026-12-07T02:21:28Z by runner b67873e4a53f (actions).
 
 **Building: T823 in progress since 01:27Z; 807 of 954 done; week 27% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 807 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T823 claimed 01:27Z, lease until 05:19Z; lane 3: T630 claimed 00:29Z, lease until 04:45Z
+- **Lane:** lane 1: T823 claimed 01:27Z, lease until 05:21Z; lane 3: T630 claimed 00:29Z, lease until 04:45Z
 - **Week:** 27% used, 139.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:20Z, 0 min before this update
+- **Last run:** 02:21Z, 0 min before this update
 - **Keeper:** last ran 02:20Z, next wake 02:40Z
 
 ## Needs attention
@@ -47,7 +47,7 @@ test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; 
 
 error: test failed, to rerun pass `-p askhava-security --test page_pick_privacy`
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 4 problem(s) on tasks still to run (+33 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
+- Strict plan check red: 6 problem(s) on tasks still to run (+36 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -88,7 +88,7 @@ error: test failed, to rerun pass `-p askhava-security --test page_pick_privacy`
 ## Progress (requirements verified)
 
 **Requirements verified:** 454 of 736 (61.7%) · partial 274 · unstarted 8
-**Tasks merged (throughput only):** 807 of 950
+**Tasks merged (throughput only):** 807 of 951
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -131,7 +131,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T823 (lease until 2026-12-07T05:19:51Z)
+- T823 (lease until 2026-12-07T05:21:28Z)
 - lane 3: T630 (lease until 2026-12-07T04:45:58Z)
 
 ## Last usage reading
