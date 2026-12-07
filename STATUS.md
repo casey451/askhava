@@ -1,18 +1,17 @@
 # Ask Hava build status
 
-Updated 2026-12-07T02:23:17Z by runner 4267231a990a (manual).
+Updated 2026-12-07T02:23:37Z by runner b67873e4a53f (actions).
 
 **Building: T823 in progress since 01:27Z; 807 of 954 done; week 27% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 807 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T823 claimed 01:27Z, lease until 05:22Z; lane 3: T630 claimed 00:29Z, lease until 04:45Z
+- **Lane:** lane 1: T823 claimed 01:27Z, lease until 05:23Z; lane 3: T630 claimed 00:29Z, lease until 04:45Z
 - **Week:** 27% used, 139.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
 - **Last run:** 02:23Z, 0 min before this update
 - **Keeper:** last ran 02:20Z, next wake 02:40Z
 
 ## Needs attention
-- CLAIMS STOPPED: nightly success on 739961b06832, failures_since_green 0; no stage passed its exit test
 - BLOCKED T863: Reviewer after findings round (head 5453afdffc61ec2cea1862d4e4e425ddc6584101) ended FINDINGS:
 - app/portals/templates/pick_code.html:47: the code-field hint's else branch says "from our text" when view.channel is None. In email mode that happens after a failed or capped email send followed by Finish (NoCode).
 - app/portals/src/pick_flow.rs:1594: latest_channel leaves view.channel = None when no attempt exists, so the email-mode page falls back to the text wording. Fix: keep the route's channel when there is no attempt, or make the fallback hint neutral; add a test for email send failed, then Finish.
@@ -48,7 +47,7 @@ test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; 
 
 error: test failed, to rerun pass `-p askhava-security --test page_pick_privacy`
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 5 problem(s) on tasks still to run (+35 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
+- Strict plan check red: 6 problem(s) on tasks still to run (+36 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -88,31 +87,31 @@ error: test failed, to rerun pass `-p askhava-security --test page_pick_privacy`
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 0 of 736 (0.0%) · partial 728 · unstarted 8
-**Tasks merged (throughput only):** 807 of 954
+**Requirements verified:** 454 of 736 (61.7%) · partial 274 · unstarted 8
+**Tasks merged (throughput only):** 807 of 951
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 0 | 35 | 0 | 35 |
-| ai | 0 | 26 | 3 | 29 |
-| businesses | 0 | 57 | 1 | 58 |
-| calls | 0 | 25 | 0 | 25 |
-| consent | 0 | 35 | 0 | 35 |
-| fees | 0 | 52 | 0 | 52 |
-| intake | 0 | 44 | 0 | 44 |
-| job-cards | 0 | 24 | 0 | 24 |
-| licensing | 0 | 48 | 0 | 48 |
-| lifecycle | 0 | 28 | 0 | 28 |
-| messaging | 0 | 45 | 0 | 45 |
-| ops-recovery | 0 | 53 | 1 | 54 |
-| privacy | 0 | 31 | 0 | 31 |
-| quiet-hours | 0 | 9 | 0 | 9 |
-| quotes-pick | 0 | 56 | 0 | 56 |
-| recurring | 0 | 11 | 0 | 11 |
-| security | 0 | 52 | 3 | 55 |
-| terms | 0 | 35 | 0 | 35 |
-| website | 0 | 30 | 0 | 30 |
-| wording | 0 | 32 | 0 | 32 |
+| accessibility | 29 | 6 | 0 | 35 |
+| ai | 11 | 15 | 3 | 29 |
+| businesses | 35 | 22 | 1 | 58 |
+| calls | 18 | 7 | 0 | 25 |
+| consent | 27 | 8 | 0 | 35 |
+| fees | 21 | 31 | 0 | 52 |
+| intake | 18 | 26 | 0 | 44 |
+| job-cards | 17 | 7 | 0 | 24 |
+| licensing | 25 | 23 | 0 | 48 |
+| lifecycle | 27 | 1 | 0 | 28 |
+| messaging | 27 | 18 | 0 | 45 |
+| ops-recovery | 30 | 23 | 1 | 54 |
+| privacy | 9 | 22 | 0 | 31 |
+| quiet-hours | 5 | 4 | 0 | 9 |
+| quotes-pick | 28 | 28 | 0 | 56 |
+| recurring | 10 | 1 | 0 | 11 |
+| security | 24 | 28 | 3 | 55 |
+| terms | 34 | 1 | 0 | 35 |
+| website | 29 | 1 | 0 | 30 |
+| wording | 30 | 2 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
@@ -132,7 +131,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T823 (lease until 2026-12-07T05:22:12Z)
+- T823 (lease until 2026-12-07T05:23:37Z)
 - lane 3: T630 (lease until 2026-12-07T04:45:58Z)
 
 ## Last usage reading
