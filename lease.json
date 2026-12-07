@@ -1,16 +1,7 @@
 {
- "lease": {
-  "task": "T823",
-  "session": "actions-47727558051",
-  "expires": "2026-12-07T05:23:37Z"
- },
+ "lease": null,
  "leases": {
-  "1": {
-   "task": "T823",
-   "session": "actions-47727558051",
-   "expires": "2026-12-07T05:23:37Z",
-   "lane": "1"
-  },
+  "1": null,
   "2": null,
   "3": null,
   "4": null,
@@ -19,7 +10,7 @@
   "7": null,
   "fix": null
  },
- "seq": 15330,
- "runner_sha": "80f5e4719824ddecb0e32b8f88fe42ee792a7583",
+ "seq": 15331,
+ "runner_sha": "b67873e4a53fa69ce548370edc71f1e6211059d5",
  "starter": "actions"
 }
