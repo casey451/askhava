@@ -97,8 +97,8 @@ use askhava_picks::api::rules::{CodeVia, SendAsk, SendRefused, Stage, parse_code
 use askhava_picks::api::{
     Browser, ChosenTier, CodeCheck, CodeSent, ContactChoice, PageCodeKeys, PagePick, TierPick,
     backup_changed, bind_backup, bind_share, bound_pick, check_page_code, choose_backup,
-    conversation_address, page_code_channel, page_pick_tier, record_contact_choice,
-    send_email_code, send_page_code, share_ticked, tick_share, waiting_quote,
+    conversation_address, page_code_channel, page_pick_tier, queue_page_pick_done,
+    record_contact_choice, send_email_code, send_page_code, share_ticked, tick_share, waiting_quote,
 };
 use askhava_privacy::api::{Vault, store_shared_email};
 use axum::Router;
@@ -1736,27 +1736,7 @@ async fn store<V>(
     let paused = paused_under_lock(&mut tx, owner.conversation, job)
         .await
         .map_err(|_| failed("pause"))?;
-    let actor = Actor::Homeowner(owner.contact);
-    let picked = match tier {
-        Some(t) => page_pick_tier(&mut tx, (job, paused), (bound.place, t), actor, now).await,
-        None => bound_pick(
-            &mut tx,
-            (job, paused),
-            (bound.number, bound.business),
-            actor,
-            now,
-        )
-        .await
-        .map(TierPick::Page),
-    };
-    let picked = match picked {
-        Ok(TierPick::Page(PagePick::Picked(_) | PagePick::Same(_)))
-            if tier.is_some() && !still_bound(&mut tx, job, bound).await? =>
-        {
-            Ok(TierPick::Page(PagePick::Taken))
-        }
-        other => other,
-    };
+    let picked = store_pick(&mut tx, (job, paused, bound), tier, (owner.contact, now)).await?;
     let (pick, new) = match picked {
         Ok(TierPick::Page(PagePick::Picked(pick))) => (pick, true),
         Ok(TierPick::Page(PagePick::Same(pick))) => (pick, false),
@@ -1770,9 +1750,42 @@ async fn store<V>(
     bind(&mut tx, ((job, bound.place), pick), kept, now).await?;
     if new {
         accept_terms(&mut tx, keys, (owner.conversation, pick), now).await?;
+        queue_page_pick_done(&mut tx, (job, pick, bound.business), now)
+            .await
+            .map_err(|_| failed("pick done"))?;
     }
     tx.commit().await.map_err(|_| failed("commit"))?;
     Ok(Stored::Done)
+}
+
+/// PICK-045, PICK-053: resolve the final page-pick result before any Done event is queued.
+async fn store_pick(
+    tx: &mut sqlx::PgConnection,
+    (job, paused, bound): (Uuid, bool, Bound),
+    tier: Option<&ChosenTier>,
+    (contact, now): (Uuid, Timestamp),
+) -> Result<Result<TierPick, askhava_picks::api::PicksError>, StatusCode> {
+    let actor = Actor::Homeowner(contact);
+    let picked = match tier {
+        Some(t) => page_pick_tier(&mut *tx, (job, paused), (bound.place, t), actor, now).await,
+        None => bound_pick(
+            &mut *tx,
+            (job, paused),
+            (bound.number, bound.business),
+            actor,
+            now,
+        )
+        .await
+        .map(TierPick::Page),
+    };
+    Ok(match picked {
+        Ok(TierPick::Page(PagePick::Picked(_) | PagePick::Same(_)))
+            if tier.is_some() && !still_bound(&mut *tx, job, bound).await? =>
+        {
+            Ok(TierPick::Page(PagePick::Taken))
+        }
+        other => other,
+    })
 }
 
 /// PICK-008, PRIV-005, D-2632: after a package pick at `bound`'s list place, inside its
