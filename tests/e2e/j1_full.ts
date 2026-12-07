@@ -69,7 +69,7 @@ export const ENGLISH: Locale = {
     ["1", /error code or flashing light/], ["2", /Anything else/]], details: "Nothing else", photoAsk: /A photo or two/,
   photoCheck: /Reply YES/, photoYes: "YES", nameAddress: /first name.*address/is, contact: (j) => `${j.name} ${j.address}`,
   card: /Here's request \d+ as businesses will see it: .+ It goes out in 30 minutes\. Reply EDIT to change it, or SEND to send it now\.$/s,
-  send: "SEND", cardsOut: /request/i, free: /Free for you\./, list: /Reply LIST/, done: "DONE", checkIn: /DONE/i, feedback: /private/i,
+  send: "SEND", cardsOut: /Request \d+ is out to 2 /, free: /Free for you\./, list: /Reply LIST/, done: "DONE", checkIn: /DONE/i, feedback: /private/i,
   quoteHeadings: ["Quote #1", "Quote #2"], quoteOrder: "Every eligible quote shown, in the order received.",
   pickButton: (n) => `Pick #${String(n)}`, terms: /^By picking, you agree to the Terms/, back: "Go back",
   finishHeading: /^Finish your pick for request \d+$/, callInstead: "Call me with the code instead",
@@ -344,7 +344,11 @@ export async function step4Card(j: Journey, _drive: Driver = MOUSE, locale: Loca
   await text(j, locale.send);
   const ids = j.businesses.slice(0, 2).map((b) => b.id).sort();
   await expect.poll(() => psql(`SELECT business_id FROM quotes.job_card WHERE job_id='${j.job}' ORDER BY business_id`), { timeout: 30_000 }).toBe(ids.join("\n"));
+  // TXT-032: the count is the 2 eligible businesses, never the heating-only or paused one.
   expect((await notice(j, "request_out")).body).toMatch(locale.cardsOut);
+  // No updates question (no `web_updates_*`) or any other text beside the card and cards-out.
+  const extra = (await messages(j)).filter((m) => !j.seen.has(m.id));
+  expect(extra.map((m) => m.template), "only card_shown and request_out after the contact").toEqual([]);
   expect(psql(`SELECT count(*) FROM privacy.contact WHERE id='${j.contact}' AND name IS NOT NULL AND address IS NOT NULL`)).toBe("1");
 }
 /** Find a delivered email, not a manufactured action token. */
