@@ -1,19 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-07T16:05:49Z by runner c517c884ffdf (actions).
+Updated 2026-12-07T16:09:40Z by runner 922b3181563a (actions).
 
 **Building: T906 in progress since 15:54Z; 811 of 954 done; week 30% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 811 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T906 claimed 15:54Z, lease until 19:04Z; lane 2: T568 claimed 15:55Z, lease until 18:55Z; lane 3: T119 claimed 16:03Z, lease until 19:05Z
+- **Lane:** lane 1: T906 claimed 15:54Z, lease until 19:04Z; lane 2: T568 claimed 15:55Z, lease until 19:09Z; lane 3: T119 claimed 16:03Z, lease until 19:05Z
 - **Week:** 30% used, 132.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:04Z, 1 min before this update
+- **Last run:** 16:06Z, 2 min before this update
 - **Keeper:** last ran 15:47Z, next wake 16:07Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 9 problem(s) on tasks still to run (+40 on DONE tasks); first: T119: stored context_pct 16% but it measures 23%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+42 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -45,7 +45,6 @@ Updated 2026-12-07T16:05:49Z by runner c517c884ffdf (actions).
 | T863 | portals and site: the pick code goes by email when texting i | QUEUED | 1 | 97 min | 19:46Z |  |
 | T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 2 | 41 min | 17:23Z |  |
 | T567 | Confirm press records the FEE-015 authorization for a busine | BLOCKED | 1 | 39 min | 17:14Z |  |
-| T568 | A quote-page pick sends the homeowner the PICK-045 Done text | BLOCKED | 1 | 6 min | 16:06Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -97,7 +96,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T906 (lease until 2026-12-07T19:04:05Z)
-- lane 2: T568 (lease until 2026-12-07T18:55:31Z)
+- lane 2: T568 (lease until 2026-12-07T19:09:40Z)
 - lane 3: T119 (lease until 2026-12-07T19:05:49Z)
 
 ## Last usage reading

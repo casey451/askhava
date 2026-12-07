@@ -150704,7 +150704,13 @@
     6735,
     6736
    ],
-   "progress": [],
+   "progress": [
+    {
+     "at": "2026-12-07T16:09:40Z",
+     "attempt": 3,
+     "note": "test fixed; done: page_pick_done_text 6/6, clippy, sqlx prepare; next: guards, docs, prehandin; tests: 6 pass; turns: 30"
+    }
+   ],
    "reason": null,
    "last_failure": "runner smoke red on 3ba00c15376d: askhava-integration architecture_migrations td_sec_10_migrations_and_sql_obey_the_rules failed: app/server/tests/page_pick_done_text.rs: SQL outside the query macros: `query`, `query_scalar` (tests/integration/tests/architecture_migrations.rs:791). Fix: use the query macros (or the allowed form) in the new test. Reviewer approved 3ba00c15376d47a57aa905ea3f96432a91f5f951 with no findings; worker budget was stop.; the last pre-hand-in gate before it: runner smoke red on 3ba00c15376d (bash scripts/smoke.sh, D-3530):\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.59s\n\n     Running tests/architecture_migrations.rs (/home/runner/work/askhava/askhava/target/smoke/debug/deps/architecture_migrations-13295e4992e4a18d)\n\nrunning 7 tests\ntest td_sec_10_clean_plant_passes ... ok\ntest td_sec_10_missing_migrations_folder_fails ... ok\ntest td_sec_10_cross_schema_calls_are_exactly_the_listed_ones ... ok\ntest td_sec_36_dynamic_sql_is_a_finding_unless_allow_listed ... ok\ntest td_sec_10_planted_violations_fail ... ok\ntest td_sec_35_core_default_revoke_exception_is_narrow ... ok\ntest td_sec_10_migrations_and_sql_obey_the_rules ... FAILED\n\nfailures:\n\n---- td_sec_10_migrations_and_sql_obey_the_rules stdout ----\n\nthread 'td_sec_10_migrations_and_sql_obey_the_rules' (173484) panicked at tests/integration/tests/architecture_migrations.rs:791:5:\nassertion `left == right` failed\n  left: [\"app/server/tests/page_pick_done_text.rs: SQL outside the query macros: `query`\", \"app/server/tests/page_pick_done_text.rs: SQL outside the query macros: `query_scalar`\"]\n right: []\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    td_sec_10_migrations_and_sql_obey_the_rules\n\ntest result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.88s\n\nerror: test failed, to rerun pass `-p askhava-integration --test architecture_migrations`\nre-queued after plan fix D-6825: D-6825 merged (#1912): attempt 3 from main with IMPL-BI; query macros only, fake streets, architecture_migrations and pii_scan before hand-in",
    "history": [
@@ -161750,7 +161756,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T16:05:49Z",
+ "updated_at": "2026-12-07T16:09:40Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -161848,7 +161854,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "c517c884ffdf6b4f9677936ff8fdbecbf4f9d3b9",
+ "runner_sha": "922b3181563a11d2d30a33c1149c55fa4790fa81",
  "starter": "actions",
  "smoke_runs": [
   {
