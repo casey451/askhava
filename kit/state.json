@@ -26368,7 +26368,7 @@
     "T963",
     "T964"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 3,
    "slug": "e2e-j4-outage",
    "type": "harness",
@@ -26382,8 +26382,8 @@
     5713,
     5714
    ],
-   "reason": "plan gap reported: PLAN GAP: app/server/src/inbound_text.rs:675 (paused_emergency is called only from the inbound-text path at :622, :998, :1004; the web-chat path in app/intake/src/web_dispatch.rs never calls it or show_banner, and T119 owns neither file) contradicts docs/spec/messaging.md:28 (TXT-024: critical alert and site banner in the web chat while texting is off or suspended). Evidence: j4_outage.spec.ts --no-deps fails at j4.ts safety() critical-alert count (Expected >0, Received 0) and the WEB-007 banner check; step 4 sparks check hits the same gap. Reviewer (agent ae8be5906593a15e9) CONFIRMED. Smalles; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T119 --plan-fix D-### --reason \"...\"` (D-2859)",
-   "last_failure": "PLAN GAP: app/server/src/inbound_text.rs:675 (paused_emergency is called only from the inbound-text path at :622, :998, :1004; the web-chat path in app/intake/src/web_dispatch.rs never calls it or show_banner, and T119 owns neither file) contradicts docs/spec/messaging.md:28 (TXT-024: critical alert and site banner in the web chat while texting is off or suspended). Evidence: j4_outage.spec.ts --no-deps fails at j4.ts safety() critical-alert count (Expected >0, Received 0) and the WEB-007 banner check; step 4 sparks check hits the same gap. Reviewer (agent ae8be5906593a15e9) CONFIRMED. Smallest fix: a build task makes the web-chat emergency path raise messaging.paused_emergency (critical) and show_banner. Reviewer's other findings on head 501ecd176e: step 5 does not switch texting back on; reconcile check narrowed to this pick; privacy sentinels cover only step-1 homeowners; webserver.ts ASKHAVA_HOMEOWNER_NUMBER effect on other keyed specs unchecked. Not run: j4_keyboard, prehandin.",
+   "reason": null,
+   "last_failure": "PLAN GAP: app/server/src/inbound_text.rs:675 (paused_emergency is called only from the inbound-text path at :622, :998, :1004; the web-chat path in app/intake/src/web_dispatch.rs never calls it or show_banner, and T119 owns neither file) contradicts docs/spec/messaging.md:28 (TXT-024: critical alert and site banner in the web chat while texting is off or suspended). Evidence: j4_outage.spec.ts --no-deps fails at j4.ts safety() critical-alert count (Expected >0, Received 0) and the WEB-007 banner check; step 4 sparks check hits the same gap. Reviewer (agent ae8be5906593a15e9) CONFIRMED. Smallest fix: a build task makes the web-chat emergency path raise messaging.paused_emergency (critical) and show_banner. Reviewer's other findings on head 501ecd176e: step 5 does not switch texting back on; reconcile check narrowed to this pick; privacy sentinels cover only step-1 homeowners; webserver.ts ASKHAVA_HOMEOWNER_NUMBER effect on other keyed specs unchecked. Not run: j4_keyboard, prehandin.\nre-queued after plan fix D-6774: D-6774 merged (#1889): waits for new T630; continues from claude/wip/T119-a3 with the reviewer's four fixes",
    "history": [
     {
      "attempt": 1,
@@ -26483,6 +26483,19 @@
      "plan_head": "e287347e6acdfe4bfa77538ec4c4288944c201b1",
      "plan_then": "c54bd7a62ea17a1b43a8b344a79d2160621893655e7b877148451f1369e2a9e3",
      "plan_now": "6fb193400782809c7cee6be1764ec61b1001b63963e3cefe9826364602031ceb"
+    },
+    {
+     "at": "2026-12-07T00:09:41Z",
+     "reason": "D-6774 merged (#1889): waits for new T630; continues from claude/wip/T119-a3 with the reviewer's four fixes",
+     "by": "manual-93730cd0cb80",
+     "was": "plan gap reported: PLAN GAP: app/server/src/inbound_text.rs:675 (paused_emergency is called only from the inbound-text path at :622, :998, :1004; the web-chat path in app/intake/src/web_dispatch.rs never calls it or show_banner, and T119 owns neither file) contradicts docs/spec/messaging.md:28 (TXT-024: critical alert and site banner in the web chat while texting is off or suspended). Evidence: j4_outage.spec.ts --no-deps fails at j4.ts safety() critical-alert count (Expected >0, Received 0) and the WEB-007 banner check; step 4 sparks check hits the same gap. Reviewer (agent ae8be5906593a15e9) CONFIRMED. Smalles; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T119 --plan-fix D-### --reason \"...\"` (D-2859)",
+     "attempts": 3,
+     "plan_fix": "D-6774",
+     "plan_since": "2026-12-06T22:14:20Z",
+     "plan_base": "07d8a568491c09ff4a97827ded28ceefc0f316a2",
+     "plan_head": "97b67052d00cd65c439bd6fc64c56e50b0d1684c",
+     "plan_then": "6fb193400782809c7cee6be1764ec61b1001b63963e3cefe9826364602031ceb",
+     "plan_now": "e4d5afed679c7cd9b8a15095df20b2a4366a8405238601b34ec34a0f5247ea15"
     }
    ],
    "progress": [
@@ -160184,7 +160197,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T00:09:21Z",
+ "updated_at": "2026-12-07T00:09:41Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",

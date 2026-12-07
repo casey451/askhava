@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T00:09:21Z by runner 97b67052d00c (manual).
+Updated 2026-12-07T00:09:41Z by runner 97b67052d00c (manual).
 
 **Building: T901 in progress since 23:36Z; 806 of 950 done; week 26% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,11 +8,10 @@ Updated 2026-12-07T00:09:21Z by runner 97b67052d00c (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T901 claimed 23:36Z, lease until 03:04Z
 - **Week:** 26% used, 144.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:04Z, 4 min before this update
+- **Last run:** 00:09Z, 0 min before this update
 - **Keeper:** last ran 23:56Z, next wake 02:40Z
 
 ## Needs attention
-- BLOCKED T119: plan gap reported: PLAN GAP: app/server/src/inbound_text.rs:675 (paused_emergency is called only from the inbound-text path at :622, :998, :1004; the web-chat path in app/intake/src/web_dispatch.rs never calls it or show_banner, and T119 owns neither file) contradicts docs/spec/messaging.md:28 (TXT-024: critical alert and site banner in the web chat while texting is off or suspended). Evidence: j4_outage.spec.ts --no-deps fails at j4.ts safety() critical-alert count (Expected >0, Received 0) and the WEB-007 banner check; step 4 sparks check hits the same gap. Reviewer (agent ae8be5906593a15e9) CONFIRMED. Smalles; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T119 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 4 problem(s) on tasks still to run (+33 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
 
