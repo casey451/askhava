@@ -15315,3 +15315,4 @@
 - 2026-12-07T00:09:21Z runner 97b67052d00c (manual): {"T863": "BLOCKED -> QUEUED"}
 - 2026-12-07T00:09:41Z runner 97b67052d00c (manual): {"T119": "BLOCKED -> QUEUED"}
 - 2026-12-07T00:19:26Z runner 97b67052d00c (actions): {"T630": "None -> QUEUED", "T627": "None -> QUEUED", "T628": "None -> QUEUED", "T629": "None -> QUEUED", "T579": "None -> QUEUED"}
+- 2026-12-07T00:20:16Z runner 97b67052d00c (actions): {"T863": "QUEUED -> IN_PROGRESS"}; T863 estimated 1.3M tokens (calibrated); week has 140.4M left (no five-hour budget, D-3056) after 1.6M still running in another lane (session_reading 2026-12-06T23:55:52Z (week)); claimed
