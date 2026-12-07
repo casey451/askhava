@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T02:27:25Z by runner b67873e4a53f (actions).
+Updated 2026-12-07T02:28:08Z by runner 80f5e4719824 (actions).
 
 **Idle since 02:25Z; 807 of 954 done; week 27% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-07T02:27:25Z by runner b67873e4a53f (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 02:25Z (no task in progress)
 - **Week:** 27% used, 139.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:27Z, 0 min before this update
+- **Last run:** 02:28Z, 0 min before this update
 - **Keeper:** last ran 02:20Z, next wake 02:40Z
 
 ## Needs attention
@@ -47,7 +47,7 @@ test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; 
 
 error: test failed, to rerun pass `-p askhava-security --test page_pick_privacy`
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 6 problem(s) on tasks still to run (+36 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
+- Strict plan check red: 5 problem(s) on tasks still to run (+34 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
