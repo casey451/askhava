@@ -3,30 +3,34 @@
 //! in-process with the real Confirm handler merged as its test route and a counted Stripe double.
 //!
 //! Routes (`docs/architecture.md` section 13 at claim, every money or pick route with an ID
-//! segment): `/b/picks/{pick}`, `/b/picks/{pick}/confirm` (GET, POST: `press`, `payment_method`),
-//! `/b/picks/{pick}/confirm/code`, `/b/picks/{pick}/cant-take` (GET, POST), `/b/picks/{pick}/notices`,
-//! `/b/charges/{pick}`, `/b/jobs/{j}` and `/b/jobs/{j}/withdraw`. Each `{pick}` and `{j}` is replaced
-//! by another signed-in business's ID, a well-formed ID that exists nowhere and a malformed one; a
-//! refusal is the one 404 with one `authz_denied` event (the Business door), changes no pick,
-//! quote, ledger, intent, attempt or saved-card row, calls no Stripe and logs no raw path. The
-//! state-forbidden cells press, can't-take and withdraw on the actor's own paid pick.
+//! segment): `/b/picks/{pick}`, `/b/picks/{pick}/confirm` (GET, POST: `press`,
+//! `payment_method`), `/b/picks/{pick}/confirm/code`, `/b/picks/{pick}/cant-take` (GET, POST),
+//! `/b/picks/{pick}/notices`, `/b/charges/{pick}`, `/b/jobs/{j}` and `/b/jobs/{j}/withdraw`. Each
+//! `{pick}` and `{j}` is replaced by another signed-in business's ID, a well-formed ID that
+//! exists nowhere and a malformed one; a refusal is the one 404 with one `authz_denied` event
+//! (the Business door), changes no pick, quote, ledger, intent, attempt or saved-card row, calls
+//! no Stripe and logs no raw path. The state-forbidden cells withdraw the quote of the actor's
+//! own picked job, and press and Can't take again on the actor's own pick once its lawful Can't
+//! take has ended it.
 //!
 //! `press` is an attempt nonce (FEE-016, D-6341): a used press replays its result with no second
-//! Stripe call, a new press on a paid pick answers already-paid with no new attempt, another pick's
-//! press on the actor's own payable pick is a new attempt charging only that pick's stored fee once
-//! and changing no other pick's rows; a non-UUID, one cent around the fee, `0` and a negative are a
-//! 422. `payment_method`: a non-`pm_` value makes no attempt and no confirm; a different valid card
-//! on the actor's own payable pick charges exactly the stored fee and saves no card (SEC-038).
+//! Stripe call, a new press on a paid pick answers already-paid with no new attempt, another
+//! pick's press on the actor's own payable pick is a new attempt charging only that pick's stored
+//! fee once and changing no other pick's rows; a non-UUID, one cent around the fee, `0` and a
+//! negative are a 422. `payment_method`: a non-`pm_` value makes no attempt and no confirm; a
+//! different valid card on the actor's own payable pick charges exactly the stored fee and saves
+//! no card (SEC-038).
 //!
 //! Left out here, with why: a card attached to another Stripe customer is refused by Stripe and
 //! cannot be modelled by the stand-in, so it is unproved here (D-6341); the link-token, homeowner
 //! and complaint routes (`/q/{token}` with its `/pick` form's `quote`, `business` and `tier`,
-//! `/close` and `/code`, `/c/{token}/{answer}`, `/f/{token}`, `/b/sign-in/{token}`, `/b/a/{kind}/
-//! {object}/{token}` with the quote form's `auto_confirm` and `over_largest`, `/b/not-a-fit/{object}/
-//! {token}`, `/h/requests/{job}/photos`, `/b/complaints/{complaint}/reply`) and the page scan are
-//! T633's (D-6791); `/b/quote/{job}/auto-confirm` is not served before T731; the owner's
-//! `/owner/refunds/{pick}` routes sit behind the Owner door, whose refusal of a business is
-//! `door_matrix.rs`'s. Fake data only.
+//! `/close` and `/code`, `/c/{token}/{answer}`, `/f/{token}`, `/b/sign-in/{token}`,
+//! `/b/a/{kind}/{object}/{token}` with the quote form's `auto_confirm` and `over_largest`,
+//! `/b/not-a-fit/{object}/{token}`, `/h/requests/{job}/photos`,
+//! `/b/complaints/{complaint}/reply`) and the page scan are T633's (D-6791);
+//! `/b/quote/{job}/auto-confirm` is not served before T731; the owner's `/owner/refunds/{pick}`
+//! routes sit behind the Owner door, whose refusal of a business is `door_matrix.rs`'s. Fake data
+//! only.
 
 use std::collections::BTreeSet;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -482,8 +486,8 @@ fn card(business: Uuid) -> (CardJob, CardBusiness) {
     (job, to)
 }
 
-/// A $325 firm quote, so the fee fixed at the pick is $25 (FEE-005).
-async fn quoted(pool: &PgPool, business: Uuid) -> Uuid {
+/// A firm quote of `cents`, so the fee fixed at the pick is that size's tier (FEE-001, FEE-005).
+async fn quoted(pool: &PgPool, business: Uuid, cents: u64) -> Uuid {
     let mut db = pool.acquire().await.expect("db");
     let job = create(&mut db, now(), false, Actor::System)
         .await
@@ -509,9 +513,9 @@ async fn quoted(pool: &PgPool, business: Uuid) -> Uuid {
         .await
         .expect("cards");
     let form = QuoteForm {
-        price: Price::Firm(32_500),
+        price: Price::Firm(cents),
         notes: "Parts and labor included.".to_owned(),
-        original: "325 parts and labor".to_owned(),
+        original: format!("{} parts and labor", cents / 100),
         ai_read: false,
         earliest_visit: None,
     };
@@ -563,8 +567,13 @@ async fn eligible(db: &mut PgConnection, business: Uuid, now: Timestamp) {
     assert_eq!(check.expect("license check"), DailyCheck::Active);
 }
 
-/// Builds a real business, owner, quote and pick awaiting Confirm.
+/// Builds a real business, owner, $325 quote ($25 fee) and pick awaiting Confirm.
 async fn picked(pool: &PgPool, phone: &str) -> Picked {
+    picked_at(pool, phone, 32_500).await
+}
+
+/// Builds a real business, owner, quote of `cents` and pick awaiting Confirm.
+async fn picked_at(pool: &PgPool, phone: &str, cents: u64) -> Picked {
     let (secret, mailbox) = (SecretString::from(ID_SECRET), Uuid::new_v4());
     let mut db = pool.acquire().await.expect("db");
     let business = askhava_businesses::api::create(&mut db, false, now())
@@ -574,7 +583,7 @@ async fn picked(pool: &PgPool, phone: &str) -> Picked {
     owner.expect("owner");
     eligible(&mut db, business, now()).await;
     drop(db);
-    let job = quoted(pool, business).await;
+    let job = quoted(pool, business, cents).await;
     her_request(pool, job, phone).await;
     let mut tx = pool.begin().await.expect("tx");
     let made = page_pick(&mut tx, (job, false), 1, Actor::System, now()).await;
@@ -628,6 +637,13 @@ async fn saved_cards(pool: &PgPool) -> String {
                '[]')::text FROM payments.payment_method m";
     let cards = sqlx::query_scalar(sql).fetch_one(pool).await;
     cards.expect("saved cards")
+}
+
+/// The intent row stored for `pick`: its amount in cents and its Stripe intent ID.
+async fn intent_of(pool: &PgPool, pick: Uuid) -> (i64, String) {
+    let sql = "SELECT amount_cents, stripe_intent_id FROM payments.pick_intent WHERE pick_id = $1";
+    let row = sqlx::query_as(sql).bind(pick).fetch_one(pool).await;
+    row.expect("pick intent")
 }
 
 /// One pick's own rows: the pick, its job's quotes and ledger entries, its intent and attempts.
@@ -801,12 +817,13 @@ async fn td_sec_14_confirm_malformed_press(pool: PgPool) {
 
 /// FEE-016, FEE-017, D-6341: a used press replays its result with no second Stripe call; a new
 /// press on the paid pick answers already-paid with nothing new; that used press on another
-/// business's own payable pick is a new attempt charging only its stored fee, once, and changes
-/// no row of the first pick; sent to the paid pick by that business it is refused.
+/// business's own payable pick (a $1,000 quote, so a $75 fee, not the first pick's $25) is a new
+/// attempt: one new intent of its own stored fee, confirmed once, and no row of the first pick
+/// changed; sent to the paid pick by that business it is refused.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_sec_14_press_is_a_nonce_not_a_capability(pool: PgPool) {
     let a = picked(&pool, "+19285550186").await;
-    let b = picked(&pool, "+19285550187").await;
+    let b = picked_at(&pool, "+19285550187", 100_000).await;
     let c = counted(&pool, launched());
     let used = pressing(Uuid::new_v4(), "pm_card_visa");
     let first = send(&c.app, (&Method::POST, &a.path()), &a.jar, &used).await;
@@ -816,14 +833,17 @@ async fn td_sec_14_press_is_a_nonce_not_a_capability(pool: PgPool) {
     refuses(&c, &pool, (own.0, &own.1), (&a.jar, &used), (200, 0)).await;
     let fresh = pressing(Uuid::new_v4(), "pm_card_visa");
     refuses(&c, &pool, (own.0, &own.1), (&a.jar, &fresh), (200, 0)).await;
-    let paid = rows_of(&pool, &a).await;
+    let (paid, creates) = (rows_of(&pool, &a).await, c.creates());
     let other = send(&c.app, (&Method::POST, &b.path()), &b.jar, &used).await;
     assert_eq!(other.status, 200);
+    assert_eq!(c.creates(), creates + 1, "a new intent for the second pick");
     assert_eq!(
         charged(&c),
-        (2, 2500),
-        "a new attempt at its own stored fee"
+        (2, 7500),
+        "confirmed once at its own stored fee"
     );
+    let own_intent = format!("pi_fake{}", b.pick.simple());
+    assert_eq!(intent_of(&pool, b.pick).await, (7500, own_intent));
     assert_eq!(
         rows_of(&pool, &a).await,
         paid,
@@ -911,10 +931,10 @@ async fn td_sec_14_job_urls_other_unknown_malformed(pool: PgPool) {
     }
 }
 
-/// TD-SEC-14 (beyond the actor's rights): withdrawing the quote of the business's own picked job
-/// (`EditClosed` after a pick, PICK-051, unlogged; its page is the not-found answer because the
-/// fixture stores no card text), and after its lawful Can't take, Can't take again and a Confirm press on the ended pick change
-/// nothing and call no Stripe.
+/// TD-SEC-14 (beyond the actor's rights): withdrawing the quote of the business's own picked
+/// job (`EditClosed` after a pick, PICK-051, unlogged; its page is the not-found answer because
+/// the fixture stores no card text), and after its lawful Can't take, Can't take again and a
+/// Confirm press on the ended pick change nothing and call no Stripe.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_sec_14_own_pick_state_forbids_the_step(pool: PgPool) {
     let a = picked(&pool, "+19285550194").await;
