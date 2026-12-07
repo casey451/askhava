@@ -12,10 +12,13 @@
 //! picks with no text back, only once the PICK-016 Terms line was sent for that request.
 
 use askhava_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_ops::api::{Actor, NewAlert, Severity, raise_alert};
+use askhava_ops::api::Actor;
+use askhava_privacy::api::read_conversation_for_pick_code;
+use hmac::{Hmac, KeyInit, Mac};
 use jiff::Timestamp;
 use jiff::tz::{TimeZone, offset};
 use secrecy::{ExposeSecret, SecretString};
+use sha2::Sha256;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
@@ -25,8 +28,8 @@ use crate::rules::{
     send_allowed,
 };
 use crate::service::{
-    CodeCheck, CodeSent, CodeTo, PagePick, VERIFY_CAP_ALERT, bound_pick, check_code,
-    shown_business, view,
+    CodeCheck, CodeSent, CodeTo, PageCodeKeys, PagePick, bound_pick, cap_alert, check_bound_code,
+    lock_verify_day, shown_business, view,
 };
 
 /// Whether Ask Hava may text the homeowner now (PICK-029).
@@ -73,7 +76,7 @@ pub fn code_route(texting: Texting, email: Option<EmailFrom>) -> CodeRoute {
 
 /// An email address from the homeowner's own conversation, the only kind a code may go to
 /// (PICK-029). The address is private and its `Debug` shows nothing of it (PRIV-016).
-pub struct ConversationEmail(SecretString);
+pub struct ConversationEmail(pub(crate) SecretString);
 
 impl ConversationEmail {
     /// `address` when the caller says it came from her own conversation; `None` for a quote-page
@@ -101,7 +104,7 @@ fn arizona_day(at: Timestamp) -> Result<(String, Timestamp), PicksError> {
 
 /// Sends a 6-digit pick code by Verify's email channel to `to` for `(job, contact)` (PICK-029,
 /// PICK-013, PICK-055): the cooldown and the caps are checked and the send recorded in one short
-/// transaction (the row's channel is `sms`, a non-voice send, D-1613); a global cap hit raises
+/// transaction (the row's channel is `email`, with a keyed digest, D-6325); a global cap hit raises
 /// the one High alert a day. Verify is called after the commit, keyed by the row (SEC-018).
 ///
 /// # Errors
@@ -118,11 +121,12 @@ pub async fn send_email_code<V: VerifyAdapter>(
     let (day, since) = arizona_day(at)?;
     let mut tx = db.begin().await.map_err(|_| PicksError::Database)?;
     models::lock_contact(&mut tx, contact).await?;
-    if let Some((_, row)) = models::latest_code(&mut tx, (job, contact)).await?
+    if let Some((_, row, _, _)) = models::latest_code(&mut tx, (job, contact)).await?
         && let CodeState::CoolingDown { until } = code_state(&row, at)
     {
         return Ok(CodeSent::Refused(SendRefused::CoolingDown(until)));
     }
+    lock_verify_day(&mut tx, &day).await?;
     let counts = models::send_counts(&mut tx, (job, contact), since).await?;
     let ask = SendAsk {
         via: CodeVia::Text,
@@ -131,19 +135,20 @@ pub async fn send_email_code<V: VerifyAdapter>(
     };
     if let Err(refused) = send_allowed(ask, counts, threshold) {
         if refused == SendRefused::GlobalCap && models::cap_hit(&mut tx, &day, at).await? {
-            let alert = NewAlert {
-                kind: VERIFY_CAP_ALERT,
-                severity: Severity::High,
-                subject: None,
-            };
-            raise_alert(&mut tx, &alert)
-                .await
-                .map_err(|_| PicksError::Audit)?;
+            cap_alert(&mut tx).await?;
         }
         tx.commit().await.map_err(|_| PicksError::Database)?;
         return Ok(CodeSent::Refused(refused));
     }
-    let row = models::insert_code(&mut tx, (job, contact), "sms", at).await?;
+    let id = Uuid::new_v4();
+    let digest = destination_mac(secret, id, &to.0).finalize().into_bytes();
+    let row = models::insert_code(
+        &mut tx,
+        (job, contact),
+        (id, "email", Some(digest.as_slice())),
+        at,
+    )
+    .await?;
     tx.commit().await.map_err(|_| PicksError::Database)?;
     let key = IdempotencyKey::derive(secret, "verify.send", &[&row.to_string()]);
     verify
@@ -154,15 +159,15 @@ pub async fn send_email_code<V: VerifyAdapter>(
 }
 
 /// Checks a code typed on the quote page against the emailed one (PICK-029, PICK-013, PICK-014):
-/// [`check_code`] with the conversation address as the destination, so tries, expiry and the
+/// [`crate::service::check_code`] with the conversation address as the destination, so tries, expiry and the
 /// cooldown are the texted code's.
 ///
 /// # Errors
 ///
-/// As [`check_code`].
+/// As [`crate::service::check_code`].
 pub async fn check_email_code<V: VerifyAdapter>(
     db: &mut PgConnection,
-    verify: &V,
+    (verify, secret): (&V, &SecretString),
     (job, contact): (Uuid, Uuid),
     to: &ConversationEmail,
     (input, at): (&str, Timestamp),
@@ -172,7 +177,44 @@ pub async fn check_email_code<V: VerifyAdapter>(
         contact,
         to: &to.0,
     };
-    check_code(db, verify, &to, input, at).await
+    check_bound_code(db, (verify, secret), &to, (input, at), (true, None)).await
+}
+
+/// PICK-029, D-6325: the v1 ID_SECRET digest, scoped to this exact attempt and address.
+pub(crate) fn destination_mac(
+    secret: &SecretString,
+    id: Uuid,
+    address: &SecretString,
+) -> Hmac<Sha256> {
+    let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(secret.expose_secret().as_bytes())
+        .unwrap_or_else(|_| unreachable!("HMAC accepts any key length"));
+    mac.update(&1_u16.to_be_bytes());
+    let lower = address.expose_secret().to_lowercase();
+    for part in [
+        b"picks.code_dest".as_slice(),
+        id.as_bytes().as_slice(),
+        lower.as_bytes(),
+    ] {
+        mac.update(&(part.len() as u64).to_be_bytes());
+        mac.update(part);
+    }
+    mac
+}
+
+/// PICK-029, SEC-014: read only the audited conversation address, never the quote-page address;
+/// the page reads it before the per-IP send limit, so a call offer (no address) costs no send.
+///
+/// # Errors
+/// A failed audited read returns [`PicksError::Database`], with no value in it.
+pub async fn conversation_address<V>(
+    db: &mut PgConnection,
+    keys: &PageCodeKeys<'_, V>,
+    contact: Uuid,
+) -> Result<Option<ConversationEmail>, PicksError> {
+    read_conversation_for_pick_code(db, keys.vault, contact)
+        .await
+        .map(|address| address.map(|a| ConversationEmail(a.into_secret())))
+        .map_err(|_| PicksError::Database)
 }
 
 /// What an opted-out homeowner's "<number> YES" did; no text goes back in any case (PICK-030,

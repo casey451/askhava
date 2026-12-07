@@ -100,7 +100,9 @@ async fn check(
     code: &str,
     at: Timestamp,
 ) -> CodeCheck {
-    check_code(db, v, to, code, at).await.expect("check")
+    check_code(db, (v, &secret()), to, code, at)
+        .await
+        .expect("check")
 }
 
 fn to(job: u128, contact: u128, phone: &SecretString) -> CodeTo<'_> {
