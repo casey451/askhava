@@ -382,6 +382,8 @@ const LEDGER_NIGHTS_APART: SignedDuration = SignedDuration::from_hours(12);
 pub const PUSH_AT_ONCE: &[&str] = &[
     NUMBER_SUSPENDED_ALERT,
     EMAIL_LIMIT_ALERT,
+    // INT-038, D-6087: intake's `AGE_STOP_JOB_OPEN` (ops may not depend on intake).
+    "intake.age_stop_job_open",
     "privacy.vault_read_spike",
     "privacy.vault_read_unregistered",
 ];
