@@ -1,26 +1,26 @@
 # Ask Hava build status
 
-Updated 2026-12-07T04:51:20Z by runner 6735695d11e9 (actions).
+Updated 2026-12-07T05:00:04Z by runner 19fe64dcb6c6 (actions).
 
-**Building: T823 in progress since 04:39Z; 808 of 954 done; week 28% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T823 in progress since 04:39Z; 809 of 954 done; week 28% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 808 of 954 build tasks (owner gates not counted)
+- **Tasks done:** 809 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T823 claimed 04:39Z, lease until 07:51Z; lane 2: T863 claimed 03:55Z, lease until 07:39Z
 - **Week:** 28% used, 136.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 04:41Z, 9 min before this update
+- **Last run:** 04:51Z, 8 min before this update
 - **Keeper:** last ran 04:30Z, next wake 04:50Z
 
 ## Needs attention
 - BLOCKED T119: over budget: Budget stop after the fix round. Head 2352aba4e3 on claude/task/T119-e2e-j4-outage. Reviewer 1 (head 35b5ba0351) findings, fixed in 2352aba4e3 but NOT run: (1) j4.ts noNewText has no carrier-level check after the switch (TD-TXT-15): added carrierSinceSwitch by message key; (2) step4Ai does not show the AI-off fixed question bank (INT-021): now asserts ZIP question then "How soon do you need this?"; (3) TODO-style comment on sealed email setup: reworded, reasoning added to D-5710. Minor: poll for expired rows, removed fixed wait, queuedFrom comment. Unverified: j4_outage and j4_keyboard specs, ; split the task or fix the plan, then run `python3 -m runner --requeue T119 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 6 problem(s) on tasks still to run (+37 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
+- Strict plan check red: 6 problem(s) on tasks still to run (+36 on DONE tasks); first: T119: stored context_pct 12% but it measures 16%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 4 | 52 min | 04:27Z | Budget stop after the fix round. Head 2352aba4e3 on claude/task/T119-e2e-j4-outage. Reviewer 1 (head 35b5ba0351) finding |
-| T579 | The pick notice carries the business's text recipients, as t | MERGE_PENDING | 1 | 58 min | 04:11Z |  |
+| T579 | The pick notice carries the business's text recipients, as t | done | 1 | 58 min | 04:11Z |  |
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | QUEUED | 2 | 39 min | 03:44Z | Reviewer after the findings round (head 586cd9352c6dacaf8ca527b4da1fc448259fd6f3) still FINDINGS: app/intake/src/rules.r |
 | T630 | A web-chat emergency while the homeowner line is paused rais | done | 1 | 116 min | 02:25Z |  |
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | QUEUED | 1 | 57 min | 02:25Z |  |
@@ -56,7 +56,7 @@ Updated 2026-12-07T04:51:20Z by runner 6735695d11e9 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 452 of 736 (61.4%) · partial 276 · unstarted 8
-**Tasks merged (throughput only):** 808 of 954
+**Tasks merged (throughput only):** 809 of 954
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -92,7 +92,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 451 of 475 done
+- stage 5: 452 of 475 done
 - stage 6: 0 of 128 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
