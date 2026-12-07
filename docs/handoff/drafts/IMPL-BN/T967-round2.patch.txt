@@ -1,0 +1,427 @@
+diff --git a/tests/e2e/j2_full.ts b/tests/e2e/j2_full.ts
+index fc5d3d9..700e68d 100644
+--- a/tests/e2e/j2_full.ts
++++ b/tests/e2e/j2_full.ts
+@@ -9,7 +9,7 @@ import { keyedUrl, psql, serve, stripeCalls, stripeDelivery, WAITING } from "./k
+ import { callsTo, closing, STAND_IN, standInCode, storeRocList, boundBusiness, RECORD_PHONE, plumbingOnBeforeLaunch } from "./j2";
+ import { allProviderRows, captureLog, logBoundary, proveJourney, type Audit, type Capture, type Expected, type Money, type Notice, type Sentinel, type Stage } from "./journey_proof";
+ import { keyedSecrets } from "./webserver";
+-import { fixtureAt, type JourneyOptions } from "./sentinel_helpers";
++import { contactEvidence, expectedTexts, fixtureAt, paidReleaseEvidence, scanPaidView, type JourneyOptions } from "./sentinel_helpers";
+ import { TWILIO_SMS_PATH, twilioSignature } from "./twilio_signature";
+ 
+ const BASE = keyedUrl();
+@@ -242,7 +242,11 @@ export async function pay(j: Journey, drive: Driver = MOUSE): Promise<void> {
+   expect(authorization.length).toBeGreaterThan(0);
+   expect(psql(`SELECT count(*) FROM payments.card_authorization WHERE business_id='${b.id}'`)).toBe("0");
+   await captureStage(j, "preRelease");
+-  await sentinelRuns.get(j)?.observe("pre-release", [{ surface: "business Confirm", text: await p.content() }]);
++  const sentinel = sentinelRuns.get(j);
++  if (sentinel !== undefined) {
++    contactEvidence(j.job, j.contact, fixtureAt(sentinel.fixtures, 0), vault(j), false);
++    await sentinel.observe("pre-release", [{ surface: "business Confirm", text: await p.content() }]);
++  }
+   await drive.choose(p.locator("#save-card"));
+   await drive.press(p.getByRole("button", { name: "Confirm and pay $75" }));
+   await expect(p.locator("#confirm-status")).toHaveText(WAITING);
+@@ -258,6 +262,7 @@ export async function pay(j: Journey, drive: Driver = MOUSE): Promise<void> {
+   const shown = await p.locator("main").innerText();
+   expect(shown.replace(/\D/g, "").includes(j.from.slice(2))).toBe(false);
+   expect(shown.includes(j.name.split(" ").slice(1).join(" "))).toBe(false);
++  if (sentinel !== undefined) scanPaidView(await p.content(), sentinel.fixtures, fixtureAt(sentinel.fixtures, 0), j.job, j.contact, j.pick, b.id);
+ }
+ /** Identical Stripe event bytes and signature replay (SEC-017). */
+ async function replayPayment(j: Journey): Promise<void> {
+@@ -391,6 +396,7 @@ async function quoteFromDigest(j: Journey, b: Candidate, i: number, drive: Drive
+   expect(QUOTE_LINK.test(digest.text + digest.html)).toBe(true);
+   await j.page.context().clearCookies();
+   await j.page.goto(BASE + pathFrom(digest.text + digest.html, pattern));
++  await sentinelRuns.get(j)?.observe("pre-release", [{ surface: "served business quote card", text: await j.page.content() }]);
+   await fillQuote(j, false, "Call 928-555-0183", drive);
+   await expect(j.page.locator("#notes-error")).toBeVisible();
+   expect(psql(`SELECT count(*) FROM quotes.quote WHERE job_id='${j.job}' AND business_id='${b.id}'`)).toBe("0");
+@@ -436,7 +442,11 @@ export async function decline(j: Journey, prior: Journey, drive: Driver = MOUSE)
+   expect(cant.split("/")[3]).toBe(j.pick);
+   await captureStage(j, "preRelease");
+   await j.page.goto(BASE + cant);
+-  await sentinelRuns.get(j)?.observe("pre-release", [{ surface: "business decline", text: await j.page.content() }]);
++  const sentinel = sentinelRuns.get(j);
++  if (sentinel !== undefined) {
++    contactEvidence(j.job, j.contact, fixtureAt(sentinel.fixtures, 1), vault(j), false);
++    await sentinel.observe("pre-release", [{ surface: "business decline", text: await j.page.content() }]);
++  }
+   await drive.press(j.page.getByRole("button", { name: /Can't take it/ }));
+   await expect.poll(() => psql(`SELECT status FROM jobs.job WHERE id='${j.job}'`)).toBe("quotes_ready");
+   await expect.poll(async () => (await j.control.sentTexts({ to: j.from })).filter((t) => t.body.includes(`${BUSINESS} couldn't take it this time`)).length, { timeout: 90_000 }).toBe(1);
+@@ -578,6 +588,11 @@ export async function closingNoCharge(j: Journey, drive: Driver = MOUSE): Promis
+   await closeOutcome(j, false);
+ }
+ 
++/** Independent subset from start/faucet/firmQuote, not from actual message or outbox records. */
++async function checkSentinelTexts(j: Journey): Promise<void> {
++  const templates = ["consent", "zip_question", "coverage_count_one", "how_soon", ...Array<string>(5).fill("trade_question"), "photo_ask", "name_address", "card_link", "request_out", "first_quote"];
++  await expect.poll(() => expectedTexts(j.control, j.contact, j.from, templates), { timeout: 90_000, message: "expected J2 SMS subset absent or duplicated" }).toBe(true);
++}
+ /** Sign up on the passed page; both actual paid and declined paths keep their closing assertions. */
+ export async function runSentinelJourney(options: JourneyOptions): Promise<void> {
+   const c = fixtureAt(options.fixtures, 0), d = fixtureAt(options.fixtures, 1);
+@@ -593,8 +608,13 @@ export async function runSentinelJourney(options: JourneyOptions): Promise<void>
+     await pay(j);
+     await statement(j);
+     await closingChecks(j);
++    contactEvidence(j.job, j.contact, c, vault(j), true);
++    await checkSentinelTexts(j);
++    paidReleaseEvidence(j.job, j.contact, j.pick, selected(j).id);
+     await decline(other, j);
+     await closingNoCharge(other);
++    contactEvidence(other.job, other.contact, d, vault(other), false);
++    await checkSentinelTexts(other);
+     await options.observe("closing", []);
+   } finally {
+     sentinelRuns.delete(j); sentinelRuns.delete(other);
+diff --git a/tests/e2e/sentinel_helpers.ts b/tests/e2e/sentinel_helpers.ts
+index 14b9552..aaff067 100644
+--- a/tests/e2e/sentinel_helpers.ts
++++ b/tests/e2e/sentinel_helpers.ts
+@@ -9,7 +9,6 @@ import type { Browser, Page } from "@playwright/test";
+ import type { Control, SentEmail, SentText } from "./fixtures";
+ import { captureLog, logBoundary, LOG_LIMIT, LOG_SOURCES, type LogSource } from "./journey_proof";
+ import type { SeedContact } from "./keyed";
+-
+ const MAX_DUMP = 128 * 1024 * 1024;
+ export type Field = "first" | "last" | "phone" | "email" | "address";
+ export interface Canary { first: string; last: string; phone: string; email: string; address: string }
+@@ -18,12 +17,10 @@ export type JourneyName = "J1" | "J2" | "J3" | "J4";
+ export type Role = "homeowner" | "business" | "owner" | "none";
+ export type Surface = "card" | "dashboard" | "sms" | "email" | "homeowner-view" | "owner-view" | "released-view";
+ const FIELDS: readonly Field[] = ["first", "last", "phone", "email", "address"];
+-
+ /** Generic, non-value-bearing assertion: Playwright must not print a secret or a canary. */
+ function requireThat(value: unknown, reason: string): asserts value {
+   if (!value) throw new Error(`TD-PRIV-02: ${reason}`);
+ }
+-
+ /** Use distinct fictional contacts for each journey and each seeded homeowner. */
+ export function canaries(journey: JourneyName): readonly Canary[] {
+   const data: Record<JourneyName, readonly [string, string, number, string][]> = {
+@@ -34,12 +31,10 @@ export function canaries(journey: JourneyName): readonly Canary[] {
+   };
+   return data[journey].map(([first, last, digits, address]) => ({ first, last, phone: `+19285550${String(digits)}`, email: `${first.toLowerCase()}.${last.toLowerCase()}@example.invalid`, address }));
+ }
+-
+ /** Normalize punctuation and split JSON/HTML/SQL fields without folding into a different alphabet. */
+ function compact(text: string): string {
+   return text.toLowerCase().replace(/[^a-z0-9]/g, "");
+ }
+-
+ /** Decode common escaped forms without an unbounded recursive expansion. */
+ function decoded(text: string): string {
+   return text.replace(/%([0-9a-f]{2})/gi, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
+@@ -49,14 +44,12 @@ function decoded(text: string): string {
+       return code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+     });
+ }
+-
+ /** Needle variants include field case, phone suffix, hex/bytea and base64. */
+ function variants(c: Canary, field: Field): string[] {
+   const value = c[field];
+   if (field === "phone") return [value, value.slice(-10), value.slice(-7)];
+   return [value];
+ }
+-
+ /** Prepare each bounded capture once; controls scan a representative slice, not a second full dump. */
+ function spellings(raw: string): { text: string; lower: string; normalized: string } {
+   const text = decoded(decoded(raw));
+@@ -64,7 +57,6 @@ function spellings(raw: string): { text: string; lower: string; normalized: stri
+   const joined = text.replace(/<[^>\n]{0,512}>/g, "").replace(/"[a-zA-Z0-9_]{1,64}"\s*:/g, "");
+   return { text, lower: text.toLowerCase(), normalized: compact(joined) };
+ }
+-
+ /** Detect a single field in an original or commonly encoded/split representation. */
+ function containsField(capture: ReturnType<typeof spellings>, plain: string): boolean {
+   return [plain, plain.toLowerCase(), plain.toUpperCase()].some((value) => {
+@@ -74,7 +66,6 @@ function containsField(capture: ReturnType<typeof spellings>, plain: string): bo
+       || capture.lower.includes(hex) || capture.normalized.includes(hex) || capture.text.includes(b64);
+   });
+ }
+-
+ /** Fail on any contact field in a forbidden surface, with no values in the error. */
+ export function clean(text: string, fixtures: readonly Canary[]): boolean {
+   requireThat(text.trim().length > 0 && Buffer.byteLength(text) <= MAX_DUMP, "empty or oversized scan");
+@@ -82,7 +73,6 @@ export function clean(text: string, fixtures: readonly Canary[]): boolean {
+   const capture = spellings(text);
+   return fixtures.every((c) => FIELDS.every((field) => variants(c, field).every((needle) => !containsField(capture, needle))));
+ }
+-
+ /** A literal, encoded, split and harmless control for every field in every actual scan. */
+ export function scan(text: string, fixtures: readonly Canary[], surface: string): void {
+   requireThat(text.trim().length > 0 && Buffer.byteLength(text) <= MAX_DUMP && fixtures.length > 0, `${surface}: missing or oversized capture`);
+@@ -95,12 +85,11 @@ export function scan(text: string, fixtures: readonly Canary[], surface: string)
+   for (const c of fixtures) for (const field of FIELDS) {
+     const plain = c[field];
+     const middle = Math.ceil(plain.length / 2);
+-    const probes = [plain, plain.toUpperCase(), encodeURIComponent(plain), Buffer.from(plain).toString("hex"), Buffer.from(plain).toString("base64"), [...plain].join(" | "), JSON.stringify({ a: plain.slice(0, middle), b: plain.slice(middle) })];
++    const probes = [plain, plain.toUpperCase(), encodeURIComponent(plain), Buffer.from(plain).toString("hex"), Buffer.from(plain).toString("base64"), Array.from(plain).join(" | "), JSON.stringify({ a: plain.slice(0, middle), b: plain.slice(middle) })];
+     for (const probe of probes) requireThat(variants(c, field).some((needle) => containsField(spellings(`${sample}\n${probe}`), needle)), `${surface}: planted ${field} leak missed`);
+   }
+   requireThat(clean(`${sample}\nkitchen faucet leaks`, fixtures), `${surface}: harmless contrast`);
+ }
+-
+ /** Full data-only dump, including encrypted vault columns; no table/recipient exclusion. */
+ export function databaseDump(): string {
+   const url = process.env.DATABASE_URL;
+@@ -112,11 +101,9 @@ export function databaseDump(): string {
+   requireThat(result.stdout.includes("COPY ") && result.stdout.includes("\n\\.\n"), "database dump contains no data sections");
+   return result.stdout;
+ }
+-
+ interface ProcessMark {
+   role: LogSource; pid: number; inode: number; boundary: ReturnType<typeof logBoundary>;
+ }
+-
+ /** Identity is written by the existing T955 tee of the actual app child. */
+ function processMark(role: LogSource): ProcessMark {
+   const boundary = logBoundary(role);
+@@ -127,13 +114,11 @@ function processMark(role: LogSource): ProcessMark {
+   requireThat(stat.isFile() && stat.size >= boundary.end, "invalid log file");
+   return { role, pid: identity.pid, inode: stat.ino, boundary };
+ }
+-
+ export function processMarks(): ProcessMark[] {
+   const marks = LOG_SOURCES.map(processMark);
+   requireThat(new Set(marks.map((m) => m.pid)).size === marks.length, "duplicate process identity");
+   return marks;
+ }
+-
+ function scanProcesses(marks: readonly ProcessMark[], fixtures: readonly Canary[], active: "web" | "keyed-web", phase: Phase, allowIdle = false): LogSource[] {
+   const observed: LogSource[] = [];
+   for (const mark of marks) {
+@@ -150,18 +135,15 @@ function scanProcesses(marks: readonly ProcessMark[], fixtures: readonly Canary[
+   }
+   return observed;
+ }
+-
+ /** Convert the distinct fake fixture into the existing sealed precondition shape. */
+ export function seedContact(c: Canary, withEmail = true): SeedContact {
+   return { name: `${c.first} ${c.last}`, phone: c.phone, address: c.address, ...(withEmail ? { email: c.email } : {}) };
+ }
+-
+ export function fixtureAt(fixtures: readonly Canary[], i: number): Canary {
+   const c = fixtures[i];
+   requireThat(c !== undefined, "missing distinct sentinel fixture");
+   return c;
+ }
+-
+ /** A surface observation, captured from the actual served page or provider record. */
+ export interface RecordSeen { id: string; surface: Surface; recipients: readonly string[]; text: string; job?: string; actorId?: string }
+ /** Expected independently from journey steps/templates, not generated by mapping captured output. */
+@@ -170,8 +152,6 @@ export interface RecordWanted {
+   recipients: readonly string[]; contentMarker: string;
+   /** Actual outbox identity, resolved from a known expected message key after delivery. */
+   outbox?: { key: string; template: string; recipientId: string; subjectIds: readonly string[] };
+-  /** Direct sends have no outbox row; require independently expected full provider content. */
+-  directProviderText?: string;
+   disclosure?: { fixture: number; field: Field; literal: string; proof: "own-record" | "callback-alert" | "help-request" | "released-pick" | "homeowner-delivery"; exactText: string }[];
+ }
+ export interface Checkpoint {
+@@ -187,47 +167,88 @@ export interface Checkpoint {
+   /** Positive release proofs read from the actual DB, not synthesized by this helper. */
+   releases: readonly { pick: string; job: string; business: string; basis: "paid" | "no_fee"; confirmed: boolean; sharedEmail: boolean }[];
+ }
+-
+ /** Exact inventory comparison without echoing IDs or recipient values. */
+ function sameInventory(actual: readonly string[], expected: readonly string[]): boolean {
+   const sorted = [...expected].sort();
+   return actual.length === expected.length && [...actual].sort().every((id, i) => id === sorted[i]);
+ }
+-
+ /** Read-only fixed query with validated UUID/opaque ID inputs; never print SQL or result. */
+ function dbRows(sql: string, variables: readonly [string, string][]): string {
+   const url = process.env.DATABASE_URL;
+   requireThat(url !== undefined && url.length > 0, "database URL absent");
++  for (const [name, value] of variables) requireThat(/^[a-z_]+$/.test(name) && /^[A-Za-z0-9_.,:-]{1,2048}$/.test(value), "invalid evidence query argument");
+   const args = variables.flatMap(([name, value]) => ["-v", `${name}=${value}`]);
+   // psql substitutes :'var' safely when SQL is provided over stdin rather than -c.
+   const result = spawnSync("psql", [url, "-X", "-qAt", "-v", "ON_ERROR_STOP=1", ...args], {
+-    input: sql, encoding: "utf8", timeout: 30_000, maxBuffer: 1024 * 1024,
++    input: `BEGIN READ ONLY;\n${sql}\nCOMMIT;`, encoding: "utf8", timeout: 30_000, maxBuffer: 1024 * 1024,
+   });
+   requireThat(result.status === 0 && result.error === undefined, "read-only evidence query failed");
+   return result.stdout.trim();
+ }
+-
++/** Verify linkage and missing fields using the existing journey's independently read vault values. */
++export function contactEvidence(job: string, contact: string, c: Canary, read: { name: string; phone: string; address: string }, released: boolean): void {
++  requireThat(read.name === `${c.first} ${c.last}` && read.phone === c.phone && read.address === c.address, "vault readback mismatch");
++  requireThat(dbRows(`SELECT count(*) FROM intake.conversation i JOIN intake.homeowner h ON h.id=i.homeowner_id
++    JOIN privacy.contact v ON v.id=h.contact_id WHERE i.job_id=:'job'::uuid AND h.contact_id=:'contact'::uuid AND v.email IS NULL;`, [["job", job], ["contact", contact]]) === "1", "contact linkage or expected absent email mismatch");
++  requireThat(dbRows("SELECT count(*) FROM picks.release WHERE job_id=:'job'::uuid;", [["job", job]]) === (released ? "1" : "0"), "release boundary mismatch");
++}
++/** Resolve a declared delivery, never infer its template, subject or recipient from the carrier. */
++export function expectedDelivery(want: Omit<RecordWanted, "id" | "outbox"> & { surface: "sms" | "email" }, template: string, recipientId: string, subjectIds: readonly string[]): RecordWanted {
++  requireThat(subjectIds.length > 0 && subjectIds.every((id) => /^[0-9a-f-]{36}$/i.test(id)), "invalid expected delivery subjects");
++  const sql = want.surface === "sms"
++    ? "SELECT provider_sid || '|' || idempotency_key FROM messaging.outbox WHERE template_id=:'template' AND recipient_id=:'recipient'::uuid AND status='sent' AND ARRAY(SELECT unnest(subject_ids) ORDER BY 1)=ARRAY(SELECT unnest(string_to_array(:'subjects', ',')::uuid[]) ORDER BY 1);"
++    : "SELECT provider_id || '|' || idempotency_key FROM messaging.email_outbox WHERE template_id=:'template' AND recipient_id=:'recipient'::uuid AND status='sent' AND ARRAY(SELECT unnest(subject_ids) ORDER BY 1)=ARRAY(SELECT unnest(string_to_array(:'subjects', ',')::uuid[]) ORDER BY 1);";
++  const result = dbRows(sql, [["template", template], ["recipient", recipientId], ["subjects", subjectIds.join(",")]]);
++  const [id, key] = result.split("|");
++  requireThat(!result.includes("\n") && id && key && /^[0-9a-f]{64}$/.test(key), "missing or ambiguous expected delivery");
++  return { ...want, id, outbox: { key, template, recipientId, subjectIds } };
++}
+ /** Actual persisted release, matching pick, business, basis and explicit email choice. */
+-function releaseProven(r: Checkpoint["releases"][number]): boolean {
++function releaseProven(r: Checkpoint["releases"][number], contact: string): boolean {
+   const result = dbRows(`SELECT count(*) FROM picks.release r JOIN picks.pick p ON p.id=r.pick_id
+     WHERE r.pick_id=:'pick'::uuid AND r.job_id=:'job'::uuid AND p.job_id=r.job_id
+     AND r.business_id=:'business'::uuid AND p.business_id=r.business_id AND r.basis=:'basis'
++    AND r.contact_id=:'contact'::uuid AND r.mail_chosen=:'share'::boolean
+     AND p.status=CASE WHEN r.basis='paid' THEN 'paid' ELSE 'free' END
+     AND EXISTS (SELECT 1 FROM payments.ledger_entry l WHERE l.job_id=r.job_id AND l.business_id=r.business_id
+       AND ((r.basis='paid' AND l.kind='charge' AND l.amount_cents>0) OR (r.basis='no_fee' AND l.amount_cents=0
+         AND l.kind IN ('free-first-win','repeat-customer','fee-free-job-type'))))
+     AND (EXISTS (SELECT 1 FROM picks.contact_choice c WHERE c.pick_id=r.pick_id AND c.choice='email'))=:'share'::boolean;`,
+-  [["pick", r.pick], ["job", r.job], ["business", r.business], ["basis", r.basis], ["share", String(r.sharedEmail)]]);
++  [["pick", r.pick], ["job", r.job], ["business", r.business], ["basis", r.basis], ["share", String(r.sharedEmail)], ["contact", contact]]);
+   return r.confirmed && result === "1";
+ }
+-
++export function paidReleaseEvidence(job: string, contact: string, pick: string, business: string): void {
++  requireThat(releaseProven({ job, pick, business, basis: "paid", confirmed: true, sharedEmail: false }, contact), "paid release binding missing");
++}
++/** J2's exact signed-in paid view: never exempt the complete page or any phone/email/last name. */
++export function scanPaidView(text: string, fixtures: readonly Canary[], c: Canary, job: string, contact: string, pick: string, business: string): void {
++  paidReleaseEvidence(job, contact, pick, business);
++  for (const value of [c.first, c.address]) {
++    requireThat(text.includes(value), "missing permitted paid-view field");
++    text = text.replace(value, "[authorized field]");
++  }
++  scan(text, fixtures, "paid business view");
++}
++/** Verify the independently enumerated subset of SMS templates from actual J2 steps. */
++export async function expectedTexts(control: Control, contact: string, phone: string, templates: readonly string[]): Promise<boolean> {
++  requireThat(templates.length > 0, "empty expected SMS subset");
++  for (const template of new Set(templates)) {
++    const result = dbRows("SELECT status || '|' || coalesce(provider_sid, '') FROM messaging.outbox WHERE recipient_id=:'contact'::uuid AND recipient_kind='homeowner' AND template_id=:'template';", [["contact", contact], ["template", template]]);
++    const rows = result ? result.split("\n") : [];
++    if (!rows.every((row) => /^sent\|(?:SM|MM)[A-Za-z0-9]{32}$/.test(row))) return false;
++    const ids = rows.map((row) => row.slice(5));
++    if (ids.length !== templates.filter((t) => t === template).length || new Set(ids).size !== ids.length) return false;
++    const messages = await control.sentTexts({ to: phone });
++    if (!ids.every((id) => messages.filter((m) => m.sid === id && m.to === phone).length === 1)) return false;
++  }
++  return true;
++}
+ /** An expected carrier row must match the actual sent provider ID and exact opaque subject inventory. */
+ function checkOutbox(seen: RecordSeen, want: RecordWanted): void {
+   if (seen.surface !== "sms" && seen.surface !== "email") return;
+   const row = want.outbox;
+   if (row === undefined) {
+-    requireThat(want.directProviderText !== undefined && want.directProviderText === seen.text, "unbound direct provider delivery");
+-    return;
++    throw new Error("TD-PRIV-02: direct provider delivery has no independent binding");
+   }
+   const sql = seen.surface === "sms"
+     ? "SELECT to_json(subject_ids) FROM messaging.outbox WHERE provider_sid=:'provider' AND idempotency_key=:'key' AND template_id=:'template' AND recipient_id=:'recipient'::uuid AND status='sent';"
+@@ -237,19 +258,18 @@ function checkOutbox(seen: RecordSeen, want: RecordWanted): void {
+   const subjects = JSON.parse(result) as string[];
+   requireThat(Array.isArray(subjects) && sameInventory(subjects, row.subjectIds), "outbox subject inventory mismatch");
+ }
+-
+ /** Check an explicitly named, exact actor/state/field exception; no generic owner/business bypass. */
+ function authorized(want: RecordWanted, item: NonNullable<RecordWanted["disclosure"]>[number], cp: Checkpoint, fixture: Canary): boolean {
+   if (!cp.contacts.some((c) => c.fixture === item.fixture && c.job === want.job && c.authorizedReadback[item.field] === item.literal)) return false;
+   if (item.literal !== fixture[item.field]) return false;
+   if (want.actor === "homeowner") return (item.proof === "own-record" && want.surface === "homeowner-view")
+     || (item.proof === "homeowner-delivery" && ((want.surface === "sms" && item.field === "phone" && sameInventory(want.recipients, [fixture.phone])) || (want.surface === "email" && item.field === "email" && sameInventory(want.recipients, [fixture.email]))));
+-  if (want.actor === "owner") return want.surface === "owner-view" && (item.proof === "callback-alert" || item.proof === "help-request");
++  // The producer and served owner authorization contract is not in this package. Deny rather than trust a caller label.
++  if (want.actor === "owner") return false;
+   if (want.actor !== "business" || want.surface !== "released-view" || item.proof !== "released-pick" || cp.phase !== "closing") return false;
+-  return cp.releases.some((r) => r.job === want.job && r.business === want.actorId && r.confirmed && (r.basis === "paid" || r.basis === "no_fee")
+-    && (item.field === "first" || item.field === "address" || (item.field === "email" && r.sharedEmail)) && releaseProven(r));
++  return cp.releases.some((r) => r.job === want.job && r.business === want.actorId
++    && (item.field === "first" || item.field === "address" || (item.field === "email" && r.sharedEmail)) && releaseProven(r, cp.contacts.find((c) => c.fixture === item.fixture && c.job === r.job)?.contact ?? ""));
+ }
+-
+ /** Match exact approved content before removing only an authorized literal from that one record. */
+ function scanRecord(seen: RecordSeen, want: RecordWanted, cp: Checkpoint, fixtures: readonly Canary[]): void {
+   requireThat(seen.surface === want.surface && sameInventory(seen.recipients, want.recipients), "record recipient or surface mismatch");
+@@ -266,17 +286,14 @@ function scanRecord(seen: RecordSeen, want: RecordWanted, cp: Checkpoint, fixtur
+   }
+   scan(remainder, fixtures, seen.surface);
+ }
+-
+ /** Canonical provider record includes every destination and all text/HTML, not just a body. */
+ function smsRecord(message: SentText): RecordSeen {
+   return { id: message.sid, surface: "sms", recipients: [message.to], text: JSON.stringify(message) };
+ }
+-
+ /** Canonical provider record includes all recipients and both MIME alternatives. */
+ function emailRecord(message: SentEmail): RecordSeen {
+   return { id: message.id, surface: "email", recipients: message.to, text: JSON.stringify(message) };
+ }
+-
+ /** Include every new provider record; never exclude a destination wholesale or rely on array order. */
+ function delta<T extends { id: string }>(baseline: readonly T[], current: readonly T[]): T[] {
+   requireThat(new Set(current.map((m) => m.id)).size === current.length, "duplicate provider ID");
+@@ -284,13 +301,11 @@ function delta<T extends { id: string }>(baseline: readonly T[], current: readon
+   const old = new Set(baseline.map((m) => m.id));
+   return current.filter((m) => !old.has(m.id));
+ }
+-
+ /** Full carrier inventory from the actual stand-ins, with stable provider IDs. */
+ async function carrier(control: Control): Promise<RecordSeen[]> {
+   const [sms, email] = await Promise.all([control.sentTexts(), control.sentEmails()]);
+   return [...sms.map(smsRecord), ...email.map(emailRecord)];
+ }
+-
+ /** Preliminary carrier scan, not an independently expected delivery inventory.
+  * Remove only a sole exact self-destination in the envelope; no body or whole-recipient exception.
+  * Actual contact in a body needs the strict checkpoint's explicit authorization proof.
+@@ -304,7 +319,6 @@ function scanCarrierDelta(records: readonly RecordSeen[], fixtures: readonly Can
+     scan(JSON.stringify(body), fixtures, r.surface);
+   }
+ }
+-
+ /** Verify fixture readbacks and one-to-one exact record inventory for a checkpoint. */
+ function scanCheckpoint(cp: Checkpoint, actual: readonly RecordSeen[], fixtures: readonly Canary[]): void {
+   requireThat(cp.contacts.length > 0 && cp.expected.length > 0, "missing fixture or expected activity");
+@@ -326,7 +340,6 @@ function scanCheckpoint(cp: Checkpoint, actual: readonly RecordSeen[], fixtures:
+     scanRecord(record, expected, cp, fixtures);
+   }
+ }
+-
+ export interface JourneyOptions {
+   page: Page; browser: Browser; control: Control; fixtures: readonly Canary[];
+   checkpoint: (value: Checkpoint) => Promise<void>;
+@@ -334,7 +347,6 @@ export interface JourneyOptions {
+   observe: (phase: Phase, forbidden: readonly { surface: string; text: string }[]) => Promise<void>;
+ }
+ export type SharedJourney = (options: JourneyOptions) => Promise<void>;
+-
+ /** Shared wrapper: two required scans bracket the actual shared journey and its closing checks. */
+ export async function runSentinel(name: JourneyName, page: Page, browser: Browser, control: Control, journey: SharedJourney): Promise<void> {
+   const fixtures = canaries(name);
+@@ -376,7 +388,6 @@ export async function runSentinel(name: JourneyName, page: Page, browser: Browse
+   requireThat(pre.size > 0 && closed, "missing pre-release or closing checkpoint");
+   // T958 owns Sentry and AI-input transport capture; no stub here.
+ }
+-
+ /** Detector regression vectors run independently of the future served journey seam. */
+ export function detectorControls(): void {
+   for (const name of ["J1", "J2", "J3", "J4"] as const) {
+@@ -386,14 +397,12 @@ export function detectorControls(): void {
+     rejects(() => clean("  ", fixtures));
+   }
+ }
+-
+ /** Negative control must throw; do not leak the underlying error or captured values. */
+ function rejects(action: () => unknown): void {
+   let rejected = false;
+   try { action(); } catch { rejected = true; }
+   requireThat(rejected, "negative capture control unexpectedly passed");
+ }
+-
+ /** Exercise T955's real boundary and capture API against a disposable file, not a second tee. */
+ export function captureControls(): void {
+   const dir = mkdtempSync(join(tmpdir(), "sentinel-controls-"));

@@ -1,0 +1,124 @@
+diff --git a/docs/decisions.md b/docs/decisions.md
+index 281e05b..9c7ce35 100644
+--- a/docs/decisions.md
++++ b/docs/decisions.md
+@@ -3544,4 +3544,4 @@ Casey: "make Ask Hava's existing development blueprint as complete, internally c
+ - **D-5711** Question (T119; D-6333 M15, D-6479): the global `stripe` fault fails intent creation too, so how is J4 step 3's Confirm boundary reached? Choice: a first press with the declined test card opens the pick's one PaymentIntent (labelled setup); T964's per-intent `confirm_fault` then makes the second press's Confirm a 503 and the global fault keeps every later check from Stripe. The spec asserts each attempt's exact derived key digest at the stand-in, the stripe-down timer due 4 hours after attempt 2, no end 30 seconds early, the end and no release at due, then the same attempt key's late success, its webhook twice, ledger `charge` and `refund` of the fee, one stand-in refund, one `payments.late_success` alert. Residual: the next-quote offer is checked only as the job leaving Confirm/Payment pending. Kind: test.
+ - **D-5712** Question (T119; D-5657, D-6650, TXT-024): what does step 5 and `afterAll` leave? Choice: step 5 presses "Yes, it works again" and asserts `false|web_and_email|restored`; `afterAll` (a fresh context, served owner controls) restores a suspended line, makes a restored one working by By text plus switching texting on, then sets the channel, switch, suspension and banner read at the start. The no-new-text rule after the switch is checked by outbox `created_at`. Residual for T958 (stage 6): Sentry envelopes and AI-stub input are not scanned; TD-PRIV-02 runs through `journey_proof.ts` (`proveJourney`, with planted controls) over the database dump without `privacy`, the keyed-web and worker logs (their positive markers are this journey's late-success webhook and outbox-sender runs, since the logs carry no job IDs), cards, business pages and the card email, not full coverage. Kind: test.
+ - **D-5713** Choice (T119 attempt 4; D-6763, D-6774, D-6789; TXT-024, FEE-029, TD-PRIV-02): (1) `ASKHAVA_HOMEOWNER_NUMBER` leaves `keyedEnv` and goes only into the worker's start (`{ ...keyed, ASKHAVA_HOMEOWNER_NUMBER }`, `tests/e2e/webserver.ts`), so both web binaries have no number and `/request` stays the web chat; no other e2e or a11y spec reads the variable (grep: only `j1_homeowner.spec.ts`'s comment, which reads queued rows with the carrier fallback, so a sending worker changes nothing there). (2) J4 steps 2 and 4 open a verified web chat first (`webRequest`, the code step done) and then send the "smell gas" / "sparks" message in that chat, as T630's `web_chat_paused_emergency.rs` does, before asserting the safety text and the critical alert (D-6789). (3) Step 5 presses "Yes, it works again", asserts `restored`, then switches texting on and asserts `true|web_and_email|working`. (4) The reconcile check counts every unsettled `payments.reconcile_open` row of the run, not this pick's only (FEE-029). (5) The privacy sentinels cover every homeowner of steps 1 to 4: the two retry homeowners and the paused-line homeowner through `proveJourney` with planted controls (the paused one's notice is her queued `first_quote` row), and the two fresh fake web-chat homeowners, whose only vaulted detail is their number, by a positive vault read and a phone-form scan of the same surfaces with a planted control per surface. Residual: web-chat homeowners give no name or address, so only the number is scanned for them. Kind: test.
+-- **D-5714** Question (T119 attempt 4; D-5657, D-2188, TXT-021, TD-TXT-15): D-5657 says J4's steps 3 to 5 and the closing checks "assert that no outbound text row was created (queued) after the switch", while `docs/test-design.md` TD-TXT-15 says the fake carrier "records zero outbound texts" and TXT-021 says the switch "stops all outbound homeowner texts". Run locally on this branch: step 5's 25-hour advance ends the quote windows of steps 1 and 2's By-text homeowners, and `jobs.homeowner_text` queues their `all_quotes_in` rows while texting is off (3 rows, status `queued`); the outbox sender expires a row queued while the line was off and never sends it (D-2188, `app/messaging/src/outbox_sender.rs:7-9`). Choice: `noNewText` keeps the strict zero for every other homeowner (the step-4 web-chat request included) and, for those three homeowners only, asserts no row made after the switch has a provider SID or a status other than `queued`/`expired` before texting is switched back on, and only `expired` in the closing checks after it; no assertion is dropped for any new homeowner; the closing checks wait (poll) for those rows to expire, and every text the fake carrier records after the switch must carry the provider SID of an outbox row created before it and be found at the carrier under that row's message key (review round, attempt 4). Options: (a) this (chosen: it tests what TXT-021 and TD-TXT-15 require, zero carrier texts); (b) keep the row count and report a plan gap against `app/intake/src/job_texts.rs` (not owned). Kind: test. Attempt 5's review round (TXT-022, OPS-017; GROK-PF7 Gap 3, D-6763): the all-texts-while-suspended check is restored at the carrier: from the suspension record to step 5's restore (checked at the switch and again after the faults clear), no carrier text is from the homeowner line or to a homeowner (a run homeowner's number or any `homeowner-phone` index match), from any number; no filter is needed, since Verify codes go to the stand-in's separate `verify_log`. The closing audit check follows J1: the outage job's `jobs.status_history` moves (`awaiting_confirm|payment_pending,payment_pending|quotes_ready`) equal its `status_changed` audit rows, the pick ends `payment_failed` with exactly one `payments.pick_ended` audit row (picks keep no status history), and the `messaging.mode_changed` count equals the `messaging.mode_state` rows added in the run.
++- **D-5714** Question (T119 attempt 4; D-5657, D-2188, TXT-021, TD-TXT-15): D-5657 says J4's steps 3 to 5 and the closing checks "assert that no outbound text row was created (queued) after the switch", while `docs/test-design.md` TD-TXT-15 says the fake carrier "records zero outbound texts" and TXT-021 says the switch "stops all outbound homeowner texts". Run locally on this branch: step 5's 25-hour advance ends the quote windows of steps 1 and 2's By-text homeowners, and `jobs.homeowner_text` queues their `all_quotes_in` rows while texting is off (3 rows, status `queued`); the outbox sender expires a row queued while the line was off and never sends it (D-2188, `app/messaging/src/outbox_sender.rs:7-9`). Choice: `noNewText` keeps the strict zero for every other homeowner (the step-4 web-chat request included) and, for those three homeowners only, asserts no row made after the switch has a provider SID or a status other than `queued`/`expired` before texting is switched back on, and only `expired` in the closing checks after it; no assertion is dropped for any new homeowner; the closing checks wait (poll) for those rows to expire, and every text the fake carrier records after the switch must carry the provider SID of an outbox row created before it and be found at the carrier under that row's message key (review round, attempt 4). Options: (a) this (chosen: it tests what TXT-021 and TD-TXT-15 require, zero carrier texts); (b) keep the row count and report a plan gap against `app/intake/src/job_texts.rs` (not owned). Kind: test. Attempt 5's review round (TXT-022, OPS-017; GROK-PF7 Gap 3, D-6763): the all-texts-while-suspended check is restored at the carrier: from the suspension record to step 5's restore (checked at the switch and again after the faults clear), no carrier text is from the homeowner line or to a homeowner (a run homeowner's number or any `homeowner-phone` index match), from any number; no filter is needed, since Verify codes go to the stand-in's separate `verify_log`. The closing audit check follows J1: the outage job's `jobs.status_history` moves (`awaiting_confirm|payment_pending,payment_pending|quotes_ready`) equal its `status_changed` audit rows, the pick ends `payment_failed` with exactly one `payments.pick_ended` audit row (picks keep no status history), and the `messaging.mode_changed` count equals the `messaging.mode_state` rows added in the run. Attempt 6 (D-6819; the two CI failures of #1904, reproduced locally with the late project on a fresh database): (1) the extra homeowner row in E2e `j4_outage` is an earlier journey's `whos_calling` text (`calls::whos_calling`, TXT-027): its task waited for her sending hours and queued the row when J4's clock moves reached them, while texting was off; it stays `queued` and the sender expires it unsent (D-2188), the class this entry already accepted, so it is not a new defect. `noNewText` now names every offending row (recipient, template, status) and allows rows only for a By-text homeowner, one whose vault contact (`privacy.contact.created_at`, the same database clock as the outbox's) predates the switch (a second local run's row was a seeded J3 pick's homeowner, never texted before), never the run's two web-chat homeowners; every row after the switch still must carry no provider SID and expire, and the carrier check is unchanged. (2) Ally `j4_keyboard` found no card in step 1 because the job was Not covered (`intake.not_covered` in the CI log): `seedCooling` dated the cooler's ROC check by the database's `now()` on the first ROC list stored, while a card needs a check within 72 hours by the app clock (LIC-008, `quotes::card_pool::fresh_at`), which the earlier late journeys move days ahead; the seed now dates the check and, when no list is that recent, a new list by the app clock (D-3889). (3) Locally the owner step-up then failed with a 401: the owner door runs on the system clock and admits 5 step-ups a session and 10 an address an hour (SEC-020, D-4294), which J3 and J4 together pass; `ownerHome` now steps up only for a new session or when 3 of the factor's 5 minutes are gone, and the specs' `afterAll` restore gets 180 s. Kind: test.
+diff --git a/tests/a11y/j4_keyboard.spec.ts b/tests/a11y/j4_keyboard.spec.ts
+index 6ff7a89..5c6fbe6 100644
+--- a/tests/a11y/j4_keyboard.spec.ts
++++ b/tests/a11y/j4_keyboard.spec.ts
+@@ -109,6 +109,7 @@ const KEYBOARD: Driver = {
+ };
+ let was: Before | undefined;
+ test.afterAll(async ({ browser }) => {
++  test.setTimeout(180_000); // restore walks the owner's controls back step by step (sign-in, step-up, up to six saves)
+   if (was !== undefined) await restore(browser, was);
+ });
+ test("A11Y-005 A11Y-021 J4 keyboard-only: retries, suspension, Stripe outage, AI outage, recovery, closing checks; axe at three widths on each page", async ({ page, control }) => {
+diff --git a/tests/e2e/j4.ts b/tests/e2e/j4.ts
+index 05549f4..b9100ed 100644
+--- a/tests/e2e/j4.ts
++++ b/tests/e2e/j4.ts
+@@ -59,12 +59,24 @@ async function submit(page: Page, drive: Driver, name: string): Promise<void> {
+   expect((await answered).status(), `the POST of "${name}"`).toBeLessThan(400);
+   await page.waitForLoadState();
+ }
++/**
++ * The session and wall time of the run's last passed step-up. The owner door runs on the system clock, keeps a factor fresh
++ * 5 minutes and admits 5 step-ups a session and 10 an address an hour (SEC-043, SEC-020, D-4294), which J3's and J4's
++ * step-ups together passed in the late project; so J4 steps up again only for a new session or once 3 minutes are gone (D-5714).
++ */
++const steppedUp = { session: "", at: 0 };
++const OWNER_COOKIE = "__Host-askhava-session"; // owner_session.ts's SESSION_COOKIE
+ async function ownerHome(page: Page, drive: Driver): Promise<void> {
+   await signInOwner(page, BASE);
+-  await page.goto(`${BASE}/owner/step-up`);
+-  await drive.type(page.getByLabel("Code", { exact: true }), await ownerCode());
+-  await drive.press(page.getByRole("button", { name: "Check code" }));
+-  await expect(page.locator("#step-up-done")).toHaveText(/That worked/);
++  const session = (await page.context().cookies()).find((c) => c.name === OWNER_COOKIE)?.value ?? "";
++  if (session === "" || session !== steppedUp.session || Date.now() - steppedUp.at > 3 * MINUTE * 1000) {
++    await page.goto(`${BASE}/owner/step-up`);
++    await drive.type(page.getByLabel("Code", { exact: true }), await ownerCode());
++    const at = Date.now();
++    await drive.press(page.getByRole("button", { name: "Check code" }));
++    await expect(page.locator("#step-up-done")).toHaveText(/That worked/);
++    Object.assign(steppedUp, { session, at });
++  }
+   await page.goto(`${BASE}/owner/home`);
+ }
+ async function channel(page: Page, drive: Driver, web: boolean): Promise<void> {
+@@ -101,15 +113,19 @@ async function sendingHours(control: Control): Promise<void> {
+   const seconds = ((d.getUTCHours() + 17) % 24) * HOUR + d.getUTCMinutes() * MINUTE + d.getUTCSeconds();
+   if (seconds < 9 * HOUR || seconds > 17 * HOUR) await control.advanceClock((9 * HOUR - seconds + 24 * HOUR) % (24 * HOUR));
+ }
+-/** Precondition, as J1's `seedHvacBusinesses`: retires earlier fixture coolers, then one active HVAC business in town, R-39 on the latest ROC list. */
++/**
++ * Precondition, as J1's `seedHvacBusinesses`: retires earlier fixture coolers, then one active HVAC business in town, R-39 on
++ * the latest ROC list. The list and the check are dated by the app clock (D-3889): the earlier late journeys move it days past
++ * the database's `now()` and an older first list, and a card needs a check within 72 hours by that clock (LIC-008, D-5714).
++ */
+ async function seedCooling(control: Control): Promise<string> {
+   const [mailbox, address] = [randomUUID(), `j4-cooling-${randomBytes(3).toString("hex")}@example.invalid`];
+-  const day = new Date(Date.parse(await control.now()) - 7 * HOUR * 1000).toISOString().slice(0, 10);
++  const at = await control.now(), day = new Date(Date.parse(at) - 7 * HOUR * 1000).toISOString().slice(0, 10);
+   const license = `ROC${String(100_000 + Math.floor(Math.random() * 899_999))}`;
+   psql(`UPDATE businesses.business SET status = 'removed', status_changed_at = now()
+     WHERE status <> 'removed' AND id IN (SELECT business_id FROM businesses.business_name WHERE business_name LIKE 'Sample E2E Cooling %')`);
+   psql(`INSERT INTO licensing.list_import (source, list_date, rows_recorded, rows_skipped)
+-    SELECT 'roc', '${day}'::date, 0, 0 WHERE NOT EXISTS (SELECT 1 FROM licensing.list_import WHERE source = 'roc')`);
++    SELECT 'roc', '${day}'::date, 0, 0 WHERE NOT EXISTS (SELECT 1 FROM licensing.list_import WHERE source = 'roc' AND list_date >= '${day}'::date)`);
+   psql(`WITH x AS (INSERT INTO privacy.business_mailbox (id, address) VALUES ('${mailbox}', decode('${seal("privacy.business_mailbox", "address", mailbox, address).toString("hex")}', 'hex'))),
+     b AS (INSERT INTO businesses.business (id, status, created_at, status_changed_at) VALUES ('${randomUUID()}', 'active', now(), now()) RETURNING id),
+     m AS (INSERT INTO businesses.team_member (business_id, mailbox_id, is_owner, cards_and_quotes, confirm_and_billing, added_at) SELECT id, '${mailbox}', true, true, true, now() FROM b),
+@@ -119,7 +135,7 @@ async function seedCooling(control: Control): Promise<string> {
+     c AS (INSERT INTO businesses.job_type_choice (business_id, category, job_type) SELECT id, 'hvac_repair', 'AC not cooling' FROM b),
+     li AS (SELECT id, list_date FROM licensing.list_import WHERE source = 'roc' ORDER BY list_date DESC LIMIT 1),
+     ar AS (INSERT INTO licensing.agency_record (import_id, source, list_date, license_number, class_code, status) SELECT li.id, 'roc', li.list_date, '${license}', 'R-39', 'active' FROM li)
+-    INSERT INTO licensing.license_check (business_id, source, license_number, list_date, status, checked_at) SELECT b.id, 'roc', '${license}', li.list_date, 'active', now() FROM b, li`);
++    INSERT INTO licensing.license_check (business_id, source, license_number, list_date, status, checked_at) SELECT b.id, 'roc', '${license}', li.list_date, 'active', '${at}'::timestamptz FROM b, li`);
+   return address;
+ }
+ function contactOf(phone: string): string {
+@@ -388,15 +404,19 @@ export async function step4Ai(j: J4): Promise<void> {
+   await j.control.setFaults({ ai: null });
+ }
+ /**
+- * TD-TXT-15 after the switch to web-and-email (D-5657, D-5714): no homeowner text row for anyone
+- * but steps 1 and 2's By-text homeowners; theirs (job events such as `all_quotes_in` while texting
+- * is off) never reach the carrier, and once texting is back on each is expired unsent (D-2188).
++ * TD-TXT-15 after the switch to web-and-email (D-5657, D-5714): no homeowner text row for anyone but a By-text
++ * homeowner, one whose vault contact predates the switch (steps 1 and 2's, or an earlier journey's whose job moves on the
++ * advanced clock, such as a who's-calling text that waited for her sending hours), never the run's web-chat homeowners; those rows
++ * never reach the carrier, and once texting is back on each is expired unsent (D-2188).
+  */
+ function noNewText(j: J4, recovered: boolean): void {
+   expect(j.queuedFrom).not.toBe("");
+-  const byText = [...j.retries, ...(j.later === undefined ? [] : [j.later])].map((r) => `'${r.contact}'`).join(", ");
++  const web = Object.values(j.web).map(contactOf).filter((c) => c !== "").map((c) => `'${c}'`).concat("'00000000-0000-0000-0000-000000000000'").join(", ");
++  const byText = `SELECT id FROM privacy.contact WHERE created_at <= '${j.queuedFrom}' AND id NOT IN (${web})`;
++  expect(psql(`SELECT count(*) FROM (${byText}) b WHERE id IN (${[...j.retries, ...(j.later === undefined ? [] : [j.later])].map((r) => `'${r.contact}'`).join(", ")})`), "steps 1 and 2's homeowners were texted first").not.toBe("0");
+   const after = `FROM messaging.outbox WHERE recipient_kind = 'homeowner' AND created_at > '${j.queuedFrom}'`;
+-  expect(psql(`SELECT count(*) ${after} AND recipient_id NOT IN (${byText})`), "TD-TXT-15: no new homeowner's text").toBe("0");
++  const named = psql(`SELECT string_agg(recipient_kind || ':' || recipient_id || ' ' || template_id || ' ' || status, ', ' ORDER BY created_at) ${after} AND recipient_id NOT IN (${byText})`);
++  expect(named, "TD-TXT-15: no new homeowner's text (each row named: recipient, template, status)").toBe("");
+   const held = psql(`SELECT count(*) ${after} AND (provider_sid IS NOT NULL OR status NOT IN (${recovered ? "'expired'" : "'queued', 'expired'"}))`);
+   expect(held, "TD-TXT-15: no text queued after the switch is sent").toBe("0");
+ }
+diff --git a/tests/e2e/j4_outage.spec.ts b/tests/e2e/j4_outage.spec.ts
+index ef57da2..085dd41 100644
+--- a/tests/e2e/j4_outage.spec.ts
++++ b/tests/e2e/j4_outage.spec.ts
+@@ -5,6 +5,7 @@ import { before, begin, closingChecks, restore, step1Retries, step2Suspension, s
+ test.setTimeout(900_000);
+ let was: Before | undefined;
+ test.afterAll(async ({ browser }) => {
++  test.setTimeout(180_000); // restore walks the owner's controls back step by step (sign-in, step-up, up to six saves)
+   if (was !== undefined) await restore(browser, was);
+ });
+ test("J4 TD-TXT-15: Twilio refusing and suspended, Stripe unreachable, the AI down, recovery and the closing checks", async ({ page, control }) => {
