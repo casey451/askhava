@@ -591,10 +591,14 @@ export async function dayThree(j: Journey, _drive: Driver = MOUSE, locale: Local
   await j.control.advanceClock(seconds + 1);
   await daytime(j.control);
   expect((await notice(j, "check_in_day3")).body).toMatch(locale.checkIn);
-  await text(j, locale.done);
+  const doneSid = await text(j, locale.done);
   await expect.poll(() => psql(`SELECT status FROM jobs.job WHERE id='${j.job}'`)).toBe("done");
   expect((await notice(j, "feedback_request")).body).toMatch(locale.feedback);
   await text(j, locale.done);
+  // SEC-017: the carrier's retry of the same DONE is one inbox row; the web log's repeat line is
+  // also the post-release keyed-web capture's journey marker (T955).
+  await text(j, locale.done, doneSid);
+  expect(psql(`SELECT count(*) FROM messaging.inbox WHERE message_sid='${doneSid}'`)).toBe("1");
   expect((await messages(j)).filter((m) => m.template === "feedback_request").length).toBe(1);
   const other = j.businesses[0];
   if (!other) throw new Error("no other quoter");
@@ -629,6 +633,7 @@ function webMarker(j: Journey): string { return `"request_id":"${proofState(j).t
 /** The worker log's journey marker: the run line of this job's one task matching `where`. */
 function taskMarker(j: Journey, where: string): string {
   const row = psql(`SELECT id || '|' || kind FROM core.task WHERE payload->>'job'='${j.job}' AND ${where} AND done_at IS NOT NULL`);
+  expect(row.split("\n"), "exactly one such task").toHaveLength(1);
   const [id = "", kind = ""] = row.split("|");
   expect(id, "the journey's task ran").toMatch(/^\d+$/);
   return `"task":${id},"kind":"${kind}"`;
@@ -674,11 +679,9 @@ async function providerMoney(j: Journey): Promise<Observed["provider"]> {
 /** Actual lifecycle transitions and corresponding audit rows have independent sources. */
 function auditEvidence(j: Journey): { expected: Expected["audits"]; observed: Observed["audits"] } {
   const transitions = psql(`SELECT from_status || '|' || to_status FROM jobs.status_history WHERE job_id='${j.job}' ORDER BY id`).split("\n");
-  expect(transitions).toContain("intake|open");
-  expect(transitions).toContain("open|quotes_ready");
-  expect(transitions).toContain("quotes_ready|awaiting_confirm");
-  expect(transitions).toContain("awaiting_confirm|connected");
-  expect(transitions).toContain("connected|done");
+  // D-4349: the Confirm press moves the job to Payment pending; the paid webhook to Connected.
+  expect(transitions).toEqual(["intake|open", "open|quotes_ready", "quotes_ready|awaiting_confirm",
+    "awaiting_confirm|payment_pending", "payment_pending|connected", "connected|done"]);
   const audited = psql(`SELECT from_status || '|' || to_status FROM ops.audit_log WHERE subject_kind='jobs.job' AND subject_id='${j.job}' AND action='status_changed' ORDER BY id`).split("\n");
   expect(audited).toEqual(transitions);
   const rows = (moves: string[]): Expected["audits"] => moves.map((transition) => ({ action: "status_changed", subject: j.job, transition }));
@@ -694,6 +697,22 @@ function plantedControls(fake: Sentinel, want: Expected, got: Observed): void {
     expect(() => { proveJourney(fake, got.run, want, { ...got, captures: got.captures.map((c) => c === target ? planted : c) }); }).toThrow(`sentinel leak on ${surface}`);
   }
 }
+/**
+ * The ledger stripe-mock implies for this pick, to the cent: each succeeded charge, then its balance
+ * transaction's processing fee (FEE-028's ledger kinds). journey_proof's money model holds charges
+ * and refunds only, so the fee is reconciled here.
+ */
+async function stripeLedger(j: Journey): Promise<string> {
+  interface Charge { metadata?: { pick_id?: string }; status: string; amount: number; balance_transaction: { fee: number } }
+  const reply = await j.page.request.get(`${STAND_IN}/stripe/v1/charges?created[gte]=0&limit=100&expand[]=data.balance_transaction`,
+    { headers: { authorization: `Bearer sk_test_${"e2e".repeat(4)}` } });
+  expect(reply.status()).toBe(200);
+  const listed = (await reply.json() as { data: Charge[]; has_more: boolean });
+  expect(listed.has_more).toBe(false);
+  const mine = listed.data.filter((c) => c.metadata?.pick_id === j.pick && c.status === "succeeded");
+  expect(mine.length).toBe(1);
+  return mine.map((c) => `charge:${String(c.amount)},processing-fee:${String(c.balance_transaction.fee)}`).join(",");
+}
 /** Exact paid outcome, with real ledger, release and notice records (not seed data). */
 async function paidProof(j: Journey, m: Message[]): Promise<void> {
   const selected = j.selected, other = j.businesses[0];
@@ -708,13 +727,13 @@ async function paidProof(j: Journey, m: Message[]): Promise<void> {
     if (/went to another business this time/i.test(email.text)) actualNotices.push({ kind: "other_quoter", recipient: other.id });
   }
   const expectedMoney = [{ kind: "charge" as const, cents: j.fee, reference: j.pick }];
-  const ledger = JSON.parse(psql(`SELECT coalesce(json_agg(json_build_object('kind',kind,'cents',amount_cents,'reference',job_id)), '[]') FROM payments.ledger_entry WHERE job_id='${j.job}'`)) as Observed["ledger"];
+  const ledger = JSON.parse(psql(`SELECT coalesce(json_agg(json_build_object('kind',kind,'cents',amount_cents,'reference',job_id)), '[]') FROM payments.ledger_entry WHERE job_id='${j.job}' AND kind IN ('charge','refund')`)) as Observed["ledger"];
   const releases = psql(`SELECT business_id FROM picks.release WHERE pick_id='${j.pick}' ORDER BY business_id`).split("\n").filter(Boolean);
   const want: Expected = { outcome: "paid", notices: expectedNotices, provider: expectedMoney,
     ledger: [{ kind: "charge", cents: j.fee, reference: j.job }], releases: [selected.id], audits: audits.expected };
   state.captures.push(databaseEvidence(j, "postRelease"));
   state.captures.push(captureLog("keyed-web", state.web, "postRelease", webMarker(j)));
-  state.captures.push(captureLog("worker", state.worker, "postRelease", taskMarker(j, "payload->>'template'='check_in_day3'")));
+  state.captures.push(captureLog("worker", state.worker, "postRelease", taskMarker(j, "kind='jobs.check_in' AND payload->>'template'='check_in_day3'")));
   const got: Observed = { outcome: closing(selected.id, j.pick, j.job).basis === "paid" ? "paid" : "notReached",
     notices: actualNotices, provider: await providerMoney(j), ledger, releases, audits: audits.observed,
     run: state.web.run, vault: readVault(j), captures: state.captures };
@@ -735,7 +754,7 @@ export async function closingChecks(j: Journey, _drive: Driver = MOUSE): Promise
   expect(await standInCharges(j.page.request, j.pick)).toEqual([j.fee]);
   const close = closing(j.selected.id, j.pick, j.job);
   expect(close.charges).toBe(1);
-  expect(close.ledger).toBe(`charge:${String(j.fee)}`);
+  expect(close.ledger).toBe(await stripeLedger(j));
   expect(close.releases).toBe(1);
   expect(psql(`SELECT status FROM jobs.job WHERE id='${j.job}'`)).toBe("done");
   await paidProof(j, m);
