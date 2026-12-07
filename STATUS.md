@@ -1,19 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-07T22:46:27Z by runner 34171be968d1 (actions).
+Updated 2026-12-07T22:53:08Z by runner 29bfd3826ca2 (actions).
 
 **Building: T851 in progress since 22:24Z; 814 of 955 done; week 33% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 814 of 955 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T851 claimed 22:24Z, lease until 01:46Z; lane 3: T548 claimed 22:41Z, lease until 01:45Z
+- **Lane:** lane 2: T851 claimed 22:24Z, lease until 01:46Z; lane 3: T548 claimed 22:41Z, lease until 01:53Z
 - **Week:** 33% used, 125.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:46Z, 0 min before this update
+- **Last run:** 22:46Z, 6 min before this update
 - **Keeper:** last ran 22:32Z, next wake 01:31Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 11 problem(s) on tasks still to run (+47 on DONE tasks); first: T533: stored context_pct 8% but it measures 15%; regenerate
+- Strict plan check red: 9 problem(s) on tasks still to run (+48 on DONE tasks); first: T548: stored context_pct 11% but it measures 17%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -45,8 +45,6 @@ Updated 2026-12-07T22:46:27Z by runner 34171be968d1 (actions).
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | QUEUED | 1 | 57 min | 02:25Z |  |
 | T863 | portals and site: the pick code goes by email when texting i | BLOCKED | 4 | 117 min | 02:16Z |  |
 | T901 | intake (harness): a web chat session that states an age unde | done | 4 | 66 min | 00:43Z | Reviewer 2 (head bb32c016bd34df15c92b303a7d1df1b13df3b843) FINDINGS: privacy, INT-038/PRIV-007. After a 13-17 stop on a  |
-| T863 | portals and site: the pick code goes by email when texting i | BLOCKED | 3 | 59 min | 22:50Z |  |
-| T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 3 | 36 min | 22:50Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -99,7 +97,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - nothing
 - lane 2: T851 (lease until 2026-12-08T01:46:27Z)
-- lane 3: T548 (lease until 2026-12-08T01:45:28Z)
+- lane 3: T548 (lease until 2026-12-08T01:53:08Z)
 
 ## Last usage reading
 - {"task": "T222", "at": "2026-12-07T22:20:58Z", "output_tokens": 50587, "cache_read_input_tokens": 7506149, "input_tokens": 251, "cache_creation_input_tokens": 221621}
