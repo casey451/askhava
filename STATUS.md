@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-07T13:44:32Z by runner ac185b772294 (actions).
+Updated 2026-12-07T14:15:00Z by runner 0322fd843cf3 (actions).
 
-**Idle since 13:40Z; 811 of 954 done; week 30% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T906 in progress since 14:14Z; 811 of 954 done; week 30% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 811 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 13:40Z (no task in progress)
-- **Week:** 30% used, 134.6M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 13:44Z, 0 min before this update
+- **Lane:** lane 2: T906 claimed 14:14Z, lease until 17:14Z
+- **Week:** 30% used, 134.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 13:45Z, 29 min before this update
 - **Keeper:** last ran 13:44Z, next wake 14:04Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-07T13:44:32Z by runner ac185b772294 (actions).
 - BLOCKED T568: over budget: runner smoke red on 3ba00c15376d: askhava-integration architecture_migrations td_sec_10_migrations_and_sql_obey_the_rules failed: app/server/tests/page_pick_done_text.rs: SQL outside the query macros: `query`, `query_scalar` (tests/integration/tests/architecture_migrations.rs:791). Fix: use the query macros (or the allowed form) in the new test. Reviewer approved 3ba00c15376d47a57aa905ea3f96432a91f5f951 with no findings; worker budget was stop.; the last pre-hand-in gate before it: runner smoke red on 3ba00c15376d (bash scripts/smoke.sh, D-3530):
 test result: ok. 3 passed; 0 failed; 0 ignored;; split the task or fix the plan, then run `python3 -m runner --requeue T568 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 6 problem(s) on tasks still to run (+39 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 6 problem(s) on tasks still to run (+40 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -86,7 +86,7 @@ test result: ok. 3 passed; 0 failed; 0 ignored;; split the task or fix the plan,
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-07T11:42:13Z (week)): week: 59.4M used, 134.6M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-22T19:33:13Z.
+- Pacing (session_reading 2026-12-07T13:43:36Z (week)): week: 60.0M used, 134.0M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-22T20:41:17Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -102,6 +102,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
+- lane 2: T906 (lease until 2026-12-07T17:14:48Z)
 
 ## Last usage reading
 - {"task": "T568", "at": "2026-12-07T13:40:36Z", "cache_read_input_tokens": 16361683, "output_tokens": 72442, "input_tokens": 263, "cache_creation_input_tokens": 265726}
