@@ -696,6 +696,7 @@ dependencies = [
  "askhava-payments",
  "askhava-privacy",
  "askhava-quotes",
+ "hmac 0.13.0",
  "jiff",
  "jiff-sqlx",
  "proptest",
@@ -705,6 +706,7 @@ dependencies = [
  "sqlx",
  "thiserror 2.0.21",
  "tokio",
+ "uuid",
 ]
 
 [[package]]
