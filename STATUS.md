@@ -1,27 +1,28 @@
 # Ask Hava build status
 
-Updated 2026-12-07T11:30:53Z by runner d5816d0ac93f (manual).
+Updated 2026-12-07T11:31:29Z by runner 6d82667a4217 (actions).
 
-**Building: T863 in progress since 10:26Z; 809 of 954 done; week 29% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T823 in progress since 11:25Z; 809 of 954 done; week 29% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 809 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T863 claimed 10:26Z, lease until 14:17Z; lane 3: T823 claimed 11:25Z, lease until 14:28Z
+- **Lane:** lane 3: T823 claimed 11:25Z, lease until 14:28Z
 - **Week:** 29% used, 134.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:29Z, 1 min before this update
+- **Last run:** 11:31Z, 0 min before this update
 - **Keeper:** last ran 11:28Z, next wake 14:19Z
 
 ## Needs attention
 - BLOCKED T119: over budget: Budget stop after worker. Head 3b9825bd13 on claude/task/T119-e2e-j4-outage. Fixed both CI journey failures (D-6819, D-5714): noNewText allows rows only for homeowners whose vault contact predates the switch; seedCooling dates the ROC check by app clock; ownerHome steps up only for new session or after 3 of 5 minutes; afterAll restore timeout 180 s. Local: e2e late project 13 passed, Ally late j3_keyboard/j4_keyboard 2 passed, tsc and eslint clean. NOT run: prehandin.sh, prehandin.sh --ally, intake_order_paths spec, fresh reviewer.; split the task or fix the plan, then run `python3 -m runner --requeue T119 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 5 problem(s) on tasks still to run (+36 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
+- Strict plan check red: 7 problem(s) on tasks still to run (+38 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T863 | portals and site: the pick code goes by email when texting i | MERGE_PENDING | 7 | 63 min | 11:30Z | Budget stop after fix round. Head 68400b6afc fixes reviewer finding (route_off_text reads address before per-IP check; C |
 | T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 6 | 55 min | 11:25Z | Budget stop after worker. Head 3b9825bd13 on claude/task/T119-e2e-j4-outage. Fixed both CI journey failures (D-6819, D-5 |
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | BLOCKED | 5 | 6 min | 10:38Z | PLAN GAP: app/server/tests/name_address_answer.rs:80 (and :464 to :470): D-6818's closed address rule (docs/decisions.md |
-| T863 | portals and site: the pick code goes by email when texting i | check_failed | 6 | 83 min | 08:39Z | Budget stop after fix round. Head 68400b6afc fixes reviewer finding (route_off_text reads address before per-IP check; C |
+| T863 | portals and site: the pick code goes by email when texting i | check_failed | 6 | 83 min | 08:39Z |  |
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | BLOCKED | 4 | 44 min | 08:05Z |  |
 | T119 | Journey J4 (vendor outage), with closing checks | check_failed | 5 | 90 min | 07:54Z |  |
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | BLOCKED | 3 | 64 min | 05:43Z |  |
@@ -57,7 +58,7 @@ Updated 2026-12-07T11:30:53Z by runner d5816d0ac93f (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 443 of 736 (60.2%) · partial 285 · unstarted 8
+**Requirements verified:** 452 of 736 (61.4%) · partial 276 · unstarted 8
 **Tasks merged (throughput only):** 809 of 954
 
 | Area | Verified | Partial | Unstarted | Total |
@@ -66,8 +67,8 @@ Updated 2026-12-07T11:30:53Z by runner d5816d0ac93f (manual).
 | ai | 11 | 15 | 3 | 29 |
 | businesses | 35 | 22 | 1 | 58 |
 | calls | 17 | 8 | 0 | 25 |
-| consent | 24 | 11 | 0 | 35 |
-| fees | 20 | 32 | 0 | 52 |
+| consent | 27 | 8 | 0 | 35 |
+| fees | 21 | 31 | 0 | 52 |
 | intake | 18 | 26 | 0 | 44 |
 | job-cards | 17 | 7 | 0 | 24 |
 | licensing | 25 | 23 | 0 | 48 |
@@ -76,9 +77,9 @@ Updated 2026-12-07T11:30:53Z by runner d5816d0ac93f (manual).
 | ops-recovery | 29 | 24 | 1 | 54 |
 | privacy | 9 | 22 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 26 | 30 | 0 | 56 |
+| quotes-pick | 28 | 28 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 21 | 31 | 3 | 55 |
+| security | 24 | 28 | 3 | 55 |
 | terms | 34 | 1 | 0 | 35 |
 | website | 29 | 1 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
@@ -101,8 +102,8 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T863 (lease until 2026-12-07T14:17:23Z)
+- nothing
 - lane 3: T823 (lease until 2026-12-07T14:28:34Z)
 
 ## Last usage reading
-- {"task": "T119", "at": "2026-12-07T11:25:38Z", "cache_creation_input_tokens": 169985, "input_tokens": 196, "cache_read_input_tokens": 12400025, "output_tokens": 53390}
+- {"task": "T863", "at": "2026-12-07T11:30:03Z", "cache_creation_input_tokens": 85938, "output_tokens": 6103, "cache_read_input_tokens": 757289, "input_tokens": 44}
