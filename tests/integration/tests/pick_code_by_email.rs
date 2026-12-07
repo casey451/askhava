@@ -702,3 +702,25 @@ async fn td_pick_13_paused_job_after_gate_c_never_says_text(pool: PgPool) {
     assert!(!body.contains("Finish my pick"));
     assert_eq!(traffic(&mut db, her).await, before);
 }
+
+/// PICK-029, TXT-034 (D-6807): in web-and-email mode a capped email send leaves no attempt; the
+/// Finish that follows (no code to check) never tells her to use a code "from our text".
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_pick_13_capped_email_then_finish_never_says_our_text(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (her, _, token) = ready(&mut db, 2).await;
+    capture(&mut db, her, EMAIL).await;
+    let page = Page::with_gate(&pool, token, Some(ts(DAY)));
+    fill_ip_limit(&pool, &page).await;
+    let body = page.pick("2").await;
+    assert!(body.contains("Send a new code by email"), "{body}");
+    assert_eq!(page.sends(), 0);
+    let (status, body) = page.finish("2", CODE).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(!body.contains(DONE));
+    assert!(body.contains("name=\"code\""), "{body}");
+    assert!(!body.contains("from our text"), "{body}");
+    assert!(body.contains("the 6-digit code we sent you"), "{body}");
+    assert_eq!(page.sends(), 0);
+    assert!(page.verify.checked.lock().expect("lock").is_empty());
+}

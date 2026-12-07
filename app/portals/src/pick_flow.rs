@@ -1348,6 +1348,11 @@ impl CodeView {
     fn called(&self) -> bool {
         self.channel == Some(CodeChannel::Call)
     }
+    /// PICK-029 (D-6807): "from our text" only when the code went by SMS; with no attempt
+    /// (a failed or capped send, then Finish) the hint names no channel.
+    fn texted(&self) -> bool {
+        self.channel == Some(CodeChannel::Sms)
+    }
     fn spanish(&self) -> bool {
         self.language == PageLanguage::Es
     }
