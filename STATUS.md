@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T20:09:45Z by runner 959112f91da1 (actions).
+Updated 2026-12-07T20:10:07Z by runner 4ad69a9573da (actions).
 
 **Building: T851 in progress since 18:53Z; 813 of 955 done; week 32% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,14 +8,14 @@ Updated 2026-12-07T20:09:45Z by runner 959112f91da1 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T851 claimed 18:53Z, lease until 22:52Z
 - **Week:** 32% used, 126.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:08Z, 0 min before this update
-- **Keeper:** last ran 20:02Z, next wake 22:23Z
+- **Last run:** 20:09Z, 0 min before this update
+- **Keeper:** last ran 20:10Z, next wake 22:55Z
 
 ## Needs attention
 - BLOCKED T222: over budget: T222: J1 full journey (text to day-3 DONE) and its closing checks now pass on served paths with no seeded pick, charge or authorization (head 959112f91d). Remaining: eslint on the three owned files, keyboard-driver run, check_code_docs, docs/decisions.md entry D-5641 (findings: no homeowner text delivered in harness so M03 delivery order narrows to T961; trailing comma in stored name at app/intake/src/rules.rs:420; two identical card_authorization rows after first paid Confirm; charge_receipt queued time follows real clock; day-3 unreachable_no_talked email despite 50s masked call, check again; split the task or fix the plan, then run `python3 -m runner --requeue T222 --plan-fix D-### --reason "..."` (D-6028)
 - BLOCKED T119: over budget: Budget stop after worker. Head 725c88661d on claude/task/T119-e2e-j4-outage. Commits: 3573aeb8ac (a6 WIP diff applied, D-6830), 725c88661d (step 5 waits for every due homeowner-text task kind via HOMEOWNER_TEXT_TASKS; queuedFrom read before the switch; D-5714 part 4). Run: j4_outage spec 1 passed (--no-deps, fresh db), tsc and eslint clean on j4 files. NOT run: j4_keyboard a11y spec, intake_order_paths spec, prehandin.sh, prehandin.sh --ally, fresh reviewer. Note: 7 kinds in tests/task_kinds_deferred.json are actually registered by the worker (entries out of date), kept in the wait.; split the task or fix the plan, then run `python3 -m runner --requeue T119 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 13 problem(s) on tasks still to run (+47 on DONE tasks); first: T222: stored context_pct 17% but it measures 26%; regenerate
+- Strict plan check red: 6 problem(s) on tasks still to run (+47 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
