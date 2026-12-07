@@ -109,6 +109,7 @@ const KEYBOARD: Driver = {
 };
 let was: Before | undefined;
 test.afterAll(async ({ browser }) => {
+  test.setTimeout(180_000); // restore walks the owner's controls back step by step (sign-in, step-up, up to six saves)
   if (was !== undefined) await restore(browser, was);
 });
 test("A11Y-005 A11Y-021 J4 keyboard-only: retries, suspension, Stripe outage, AI outage, recovery, closing checks; axe at three widths on each page", async ({ page, control }) => {

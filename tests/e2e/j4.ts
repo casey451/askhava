@@ -59,12 +59,24 @@ async function submit(page: Page, drive: Driver, name: string): Promise<void> {
   expect((await answered).status(), `the POST of "${name}"`).toBeLessThan(400);
   await page.waitForLoadState();
 }
+/**
+ * The session and wall time of the run's last passed step-up. The owner door runs on the system clock, keeps a factor fresh
+ * 5 minutes and admits 5 step-ups a session and 10 an address an hour (SEC-043, SEC-020, D-4294), which J3's and J4's
+ * step-ups together passed in the late project; so J4 steps up again only for a new session or once 3 minutes are gone (D-5714).
+ */
+const steppedUp = { session: "", at: 0 };
+const OWNER_COOKIE = "__Host-askhava-session"; // owner_session.ts's SESSION_COOKIE
 async function ownerHome(page: Page, drive: Driver): Promise<void> {
   await signInOwner(page, BASE);
-  await page.goto(`${BASE}/owner/step-up`);
-  await drive.type(page.getByLabel("Code", { exact: true }), await ownerCode());
-  await drive.press(page.getByRole("button", { name: "Check code" }));
-  await expect(page.locator("#step-up-done")).toHaveText(/That worked/);
+  const session = (await page.context().cookies()).find((c) => c.name === OWNER_COOKIE)?.value ?? "";
+  if (session === "" || session !== steppedUp.session || Date.now() - steppedUp.at > 3 * MINUTE * 1000) {
+    await page.goto(`${BASE}/owner/step-up`);
+    await drive.type(page.getByLabel("Code", { exact: true }), await ownerCode());
+    const at = Date.now();
+    await drive.press(page.getByRole("button", { name: "Check code" }));
+    await expect(page.locator("#step-up-done")).toHaveText(/That worked/);
+    Object.assign(steppedUp, { session, at });
+  }
   await page.goto(`${BASE}/owner/home`);
 }
 async function channel(page: Page, drive: Driver, web: boolean): Promise<void> {
@@ -101,15 +113,19 @@ async function sendingHours(control: Control): Promise<void> {
   const seconds = ((d.getUTCHours() + 17) % 24) * HOUR + d.getUTCMinutes() * MINUTE + d.getUTCSeconds();
   if (seconds < 9 * HOUR || seconds > 17 * HOUR) await control.advanceClock((9 * HOUR - seconds + 24 * HOUR) % (24 * HOUR));
 }
-/** Precondition, as J1's `seedHvacBusinesses`: retires earlier fixture coolers, then one active HVAC business in town, R-39 on the latest ROC list. */
+/**
+ * Precondition, as J1's `seedHvacBusinesses`: retires earlier fixture coolers, then one active HVAC business in town, R-39 on
+ * the latest ROC list. The list and the check are dated by the app clock (D-3889): the earlier late journeys move it days past
+ * the database's `now()` and an older first list, and a card needs a check within 72 hours by that clock (LIC-008, D-5714).
+ */
 async function seedCooling(control: Control): Promise<string> {
   const [mailbox, address] = [randomUUID(), `j4-cooling-${randomBytes(3).toString("hex")}@example.invalid`];
-  const day = new Date(Date.parse(await control.now()) - 7 * HOUR * 1000).toISOString().slice(0, 10);
+  const at = await control.now(), day = new Date(Date.parse(at) - 7 * HOUR * 1000).toISOString().slice(0, 10);
   const license = `ROC${String(100_000 + Math.floor(Math.random() * 899_999))}`;
   psql(`UPDATE businesses.business SET status = 'removed', status_changed_at = now()
     WHERE status <> 'removed' AND id IN (SELECT business_id FROM businesses.business_name WHERE business_name LIKE 'Sample E2E Cooling %')`);
   psql(`INSERT INTO licensing.list_import (source, list_date, rows_recorded, rows_skipped)
-    SELECT 'roc', '${day}'::date, 0, 0 WHERE NOT EXISTS (SELECT 1 FROM licensing.list_import WHERE source = 'roc')`);
+    SELECT 'roc', '${day}'::date, 0, 0 WHERE NOT EXISTS (SELECT 1 FROM licensing.list_import WHERE source = 'roc' AND list_date >= '${day}'::date)`);
   psql(`WITH x AS (INSERT INTO privacy.business_mailbox (id, address) VALUES ('${mailbox}', decode('${seal("privacy.business_mailbox", "address", mailbox, address).toString("hex")}', 'hex'))),
     b AS (INSERT INTO businesses.business (id, status, created_at, status_changed_at) VALUES ('${randomUUID()}', 'active', now(), now()) RETURNING id),
     m AS (INSERT INTO businesses.team_member (business_id, mailbox_id, is_owner, cards_and_quotes, confirm_and_billing, added_at) SELECT id, '${mailbox}', true, true, true, now() FROM b),
@@ -119,7 +135,7 @@ async function seedCooling(control: Control): Promise<string> {
     c AS (INSERT INTO businesses.job_type_choice (business_id, category, job_type) SELECT id, 'hvac_repair', 'AC not cooling' FROM b),
     li AS (SELECT id, list_date FROM licensing.list_import WHERE source = 'roc' ORDER BY list_date DESC LIMIT 1),
     ar AS (INSERT INTO licensing.agency_record (import_id, source, list_date, license_number, class_code, status) SELECT li.id, 'roc', li.list_date, '${license}', 'R-39', 'active' FROM li)
-    INSERT INTO licensing.license_check (business_id, source, license_number, list_date, status, checked_at) SELECT b.id, 'roc', '${license}', li.list_date, 'active', now() FROM b, li`);
+    INSERT INTO licensing.license_check (business_id, source, license_number, list_date, status, checked_at) SELECT b.id, 'roc', '${license}', li.list_date, 'active', '${at}'::timestamptz FROM b, li`);
   return address;
 }
 function contactOf(phone: string): string {
@@ -388,15 +404,19 @@ export async function step4Ai(j: J4): Promise<void> {
   await j.control.setFaults({ ai: null });
 }
 /**
- * TD-TXT-15 after the switch to web-and-email (D-5657, D-5714): no homeowner text row for anyone
- * but steps 1 and 2's By-text homeowners; theirs (job events such as `all_quotes_in` while texting
- * is off) never reach the carrier, and once texting is back on each is expired unsent (D-2188).
+ * TD-TXT-15 after the switch to web-and-email (D-5657, D-5714): no homeowner text row for anyone but a By-text
+ * homeowner, one whose vault contact predates the switch (steps 1 and 2's, or an earlier journey's whose job moves on the
+ * advanced clock, such as a who's-calling text that waited for her sending hours), never the run's web-chat homeowners; those rows
+ * never reach the carrier, and once texting is back on each is expired unsent (D-2188).
  */
 function noNewText(j: J4, recovered: boolean): void {
   expect(j.queuedFrom).not.toBe("");
-  const byText = [...j.retries, ...(j.later === undefined ? [] : [j.later])].map((r) => `'${r.contact}'`).join(", ");
+  const web = Object.values(j.web).map(contactOf).filter((c) => c !== "").map((c) => `'${c}'`).concat("'00000000-0000-0000-0000-000000000000'").join(", ");
+  const byText = `SELECT id FROM privacy.contact WHERE created_at <= '${j.queuedFrom}' AND id NOT IN (${web})`;
+  expect(psql(`SELECT count(*) FROM (${byText}) b WHERE id IN (${[...j.retries, ...(j.later === undefined ? [] : [j.later])].map((r) => `'${r.contact}'`).join(", ")})`), "steps 1 and 2's homeowners were texted first").not.toBe("0");
   const after = `FROM messaging.outbox WHERE recipient_kind = 'homeowner' AND created_at > '${j.queuedFrom}'`;
-  expect(psql(`SELECT count(*) ${after} AND recipient_id NOT IN (${byText})`), "TD-TXT-15: no new homeowner's text").toBe("0");
+  const named = psql(`SELECT string_agg(recipient_kind || ':' || recipient_id || ' ' || template_id || ' ' || status, ', ' ORDER BY created_at) ${after} AND recipient_id NOT IN (${byText})`);
+  expect(named, "TD-TXT-15: no new homeowner's text (each row named: recipient, template, status)").toBe("");
   const held = psql(`SELECT count(*) ${after} AND (provider_sid IS NOT NULL OR status NOT IN (${recovered ? "'expired'" : "'queued', 'expired'"}))`);
   expect(held, "TD-TXT-15: no text queued after the switch is sent").toBe("0");
 }

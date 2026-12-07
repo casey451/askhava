@@ -5,6 +5,7 @@ import { before, begin, closingChecks, restore, step1Retries, step2Suspension, s
 test.setTimeout(900_000);
 let was: Before | undefined;
 test.afterAll(async ({ browser }) => {
+  test.setTimeout(180_000); // restore walks the owner's controls back step by step (sign-in, step-up, up to six saves)
   if (was !== undefined) await restore(browser, was);
 });
 test("J4 TD-TXT-15: Twilio refusing and suspended, Stripe unreachable, the AI down, recovery and the closing checks", async ({ page, control }) => {
