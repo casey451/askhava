@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T06:13:58Z by runner de32edceb727 (manual).
+Updated 2026-12-07T06:14:34Z by runner 19fe64dcb6c6 (actions).
 
 **Idle since 05:43Z; 809 of 954 done; week 28% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-07T06:13:58Z by runner de32edceb727 (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 05:43Z (no task in progress)
 - **Week:** 28% used, 136.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:13Z, 0 min before this update
-- **Keeper:** last ran 05:57Z, next wake 11:37Z
+- **Last run:** 06:14Z, 0 min before this update
+- **Keeper:** last ran 06:13Z, next wake 11:53Z
 
 ## Needs attention
 - BLOCKED T823: Reviewer after the findings round (head 99bb32aadde14dd098375c0b3a60170159e4e865) still FINDINGS in app/intake/src/rules.rs split_name_address/has_street: (1) dotted times accepted: "Zelda 5 P.M.", "Zelda 5 A.M.", "Zelda 5 P.m.", "Zelda 7 A.m. Tomorrow" because in has_street the capital branch `capital && street_word(&fold(first))` folds "P.M" to "p m", one 3-char token that passes; test each folded word of first instead. (2) texting short forms accepted: "Zelda 5 tmrw", "tonite", "Zelda 2 sem"; add tmrw, tmr, tomoz, tonite, sem, nite to NOT_STREET with td_int_11 cases. (3) lower severity: real "Zelda 2150 El Camino" and "Zelda 1234 La Paz" refused (el/la on NOT_STREET, camino excluded as street-type); count a STREET_TYPE word as the street when the word before it is an article (el, la, los, las, del) or log the trade-off in D-6801 with a pinning test. Accepted trade-off: "Zelda 2 puppies" (D-6801).
@@ -25,7 +25,7 @@ E2e failed at step: The journeys (npx playwright test tests/e2e)
 Ci failed at step: All five jobs passed
 ##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 5 problem(s) on tasks still to run (+36 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
+- Strict plan check red: 6 problem(s) on tasks still to run (+36 on DONE tasks); first: T119: stored context_pct 12% but it measures 16%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
