@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T05:12:41Z by runner 19fe64dcb6c6 (actions).
+Updated 2026-12-07T05:19:15Z by runner d8235416a7de (actions).
 
 **Building: T823 in progress since 04:39Z; 809 of 954 done; week 28% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,13 @@ Updated 2026-12-07T05:12:41Z by runner 19fe64dcb6c6 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T823 claimed 04:39Z, lease until 08:07Z; lane 2: T863 claimed 03:55Z, lease until 08:07Z
 - **Week:** 28% used, 136.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:12Z, 0 min before this update
+- **Last run:** 05:13Z, 5 min before this update
 - **Keeper:** last ran 05:12Z, next wake 08:09Z
 
 ## Needs attention
 - BLOCKED T119: over budget: Budget stop after the fix round. Head 2352aba4e3 on claude/task/T119-e2e-j4-outage. Reviewer 1 (head 35b5ba0351) findings, fixed in 2352aba4e3 but NOT run: (1) j4.ts noNewText has no carrier-level check after the switch (TD-TXT-15): added carrierSinceSwitch by message key; (2) step4Ai does not show the AI-off fixed question bank (INT-021): now asserts ZIP question then "How soon do you need this?"; (3) TODO-style comment on sealed email setup: reworded, reasoning added to D-5710. Minor: poll for expired rows, removed fixed wait, queuedFrom comment. Unverified: j4_outage and j4_keyboard specs, ; split the task or fix the plan, then run `python3 -m runner --requeue T119 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 6 problem(s) on tasks still to run (+36 on DONE tasks); first: T119: stored context_pct 12% but it measures 16%; regenerate
+- Strict plan check red: 6 problem(s) on tasks still to run (+38 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
