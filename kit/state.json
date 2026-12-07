@@ -130480,11 +130480,6 @@
    ],
    "progress": [
     {
-     "at": "2026-12-07T01:23:53Z",
-     "attempt": 4,
-     "note": "smoke_red on page_pick_privacy td_pick_46; done: review approved f5e95bc; next: fix-round worker; tests: smoke red; turns: 2"
-    },
-    {
      "at": "2026-12-07T01:32:31Z",
      "attempt": 4,
      "note": "fix TD-PICK-46 paused/opt-out line; done: CANT_TEXT restored for pause and pre-Gate-C opt-out; next: commit, prehandin; tests: portals+picks ok, pick_code_by_email 16/16, security pick files 16 ok; tu"
@@ -130508,6 +130503,11 @@
      "at": "2026-12-07T02:13:31Z",
      "attempt": 4,
      "note": "fix round 2 done 5453afdffc; done: paused-job line fixed; next: suites, new reviewer; tests: scoped green; turns: 5"
+    },
+    {
+     "at": "2026-12-07T02:15:51Z",
+     "attempt": 4,
+     "note": "Reviewed pick_flow routing; one email-mode text-hint finding"
     }
    ],
    "last_failure": "Budget stop after fix round. Head 68400b6afc fixes reviewer finding (route_off_text reads address before per-IP check; CAPPED keeps form in email mode; 2 new tests, pick_code_by_email 16/16, fmt and clippy clean). Not run: cargo test -p askhava-portals, -p askhava-picks, other integration files using askhava_portals, scripts/prehandin.sh (plain and --ally). New head not re-reviewed. Earlier note: first worker's prehandin green but coverage step timed out and Ally skipped. Possible runner smoke DB holds attempt 1's migration 0222 (checksum mismatch 'migration 222 previously applied but modified'); file now unchanged since the fresh-DB apply.\nre-queued after plan fix D-6775: D-6775 merged (#1889): attempt 4 continues from claude/wip/T863-a3; remaining checks and one fresh review only",
@@ -160532,7 +160532,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T02:14:24Z",
+ "updated_at": "2026-12-07T02:15:51Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
