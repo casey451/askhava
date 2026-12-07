@@ -1,19 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-07T11:24:51Z by runner 3b9825bd130a (actions).
+Updated 2026-12-07T11:25:57Z by runner d5816d0ac93f (actions).
 
 **Building: T863 in progress since 10:26Z; 809 of 954 done; week 29% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 809 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T863 claimed 10:26Z, lease until 14:17Z; lane 2: T119 claimed 10:29Z, lease until 14:24Z
+- **Lane:** lane 1: T863 claimed 10:26Z, lease until 14:17Z; lane 2: T119 claimed 10:29Z, lease until 14:24Z; lane 3: T823 claimed 11:25Z, lease until 14:25Z
 - **Week:** 29% used, 134.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:19Z, 5 min before this update
+- **Last run:** 11:25Z, 0 min before this update
 - **Keeper:** last ran 10:49Z, next wake 13:41Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 8 problem(s) on tasks still to run (+36 on DONE tasks); first: T119: stored context_pct 16% but it measures 23%; regenerate
+- Strict plan check red: 5 problem(s) on tasks still to run (+36 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -84,7 +84,7 @@ Updated 2026-12-07T11:24:51Z by runner 3b9825bd130a (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-07T09:31:37Z (week)): week: 59.7M used, 134.3M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-22T18:06:11Z.
+- Pacing (session_reading 2026-12-07T10:48:25Z (week)): week: 59.7M used, 134.3M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-22T19:00:40Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -101,6 +101,7 @@ A requirement is verified only when every task naming it merged green, every tes
 ## Running
 - T863 (lease until 2026-12-07T14:17:23Z)
 - lane 2: T119 (lease until 2026-12-07T14:24:51Z)
+- lane 3: T823 (lease until 2026-12-07T14:25:40Z)
 
 ## Last usage reading
 - {"task": "T823", "at": "2026-12-07T10:38:31Z", "output_tokens": 9387, "cache_creation_input_tokens": 69314, "input_tokens": 47, "cache_read_input_tokens": 830617}
