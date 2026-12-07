@@ -32066,7 +32066,8 @@
     "T966",
     "T967",
     "T968",
-    "T969"
+    "T969",
+    "T970"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -32121,7 +32122,8 @@
     "D-6440",
     "D-6693",
     "D-6792",
-    "D-6799"
+    "D-6799",
+    "D-6829"
    ],
    "cites": [],
    "budget": {
@@ -67830,7 +67832,7 @@
   {
    "id": "T967",
    "slug": "sentinel-shared-fixtures",
-   "title": "Sentinel shared real journey fixture, log capture and closing checks",
+   "title": "Sentinel primitives: detectors, controls, log capture and fixture overrides",
    "goal": "Provide minimal test-only optional fixture overrides in keyed.ts and real J1/J2/J3/J4 shared helpers after T850/T941/T119; preserve existing defaults and old assertions. Expose isolated same-environment server/worker log capture (bounded and process-identified, no production switch), positive scan helper and teardown; use actual authorized vault path or existing sealed fixture for preconditions only, assert authorized readback and do not fabricate journey transitions. Use exact per-job/message/recipient inventories and expected deliveries, pre-release and closing capture windows, shared app clock and stable IDs, bounded polls, no shared rate limit mutation. Add sentinel*.spec.ts once to LATE before any sentinel spec exists. Evidence tests/e2e/keyed.ts; tests/e2e/webserver.ts; tests/e2e/playwright.config.ts; docs/test-design.md:559. Capture the actual isolated self-spawned web and worker processes exercised by the journey (same scratch env, storage, DB, stand-ins and clock), not an unrelated process. For optional seeded preconditions use distinct synthetic fields and stable fixture IDs; assert authorized readback. Ensure exact positive expected carrier destinations and content classes; never permit a broad recipient/table exclusion. D-6794: the J2 sentinel adapter signs up on the passed page. Each journey picks fake numbers no other e2e or a11y spec uses (rg at claim); record any reuse in docs/decisions.md (D-6799). Canary numbers avoid every e2e spec, a11y spec and journey helper, including T222's staff lines (D-6799). T967 reuses T955's tee and `logBoundary`/`captureLog`, adding only role/PID identity; the TESTS-23 `attachCapture` note is superseded. J3 seeds four picks (`tests/e2e/j3.ts`, four `seedPick` calls): give each a canary, or say which keeps the default and why it is never pending.",
    "type": "harness",
    "phase": 1,
@@ -67858,10 +67860,6 @@
     "tests/e2e/keyed.ts",
     "tests/e2e/webserver.ts",
     "tests/e2e/playwright.config.ts",
-    "tests/e2e/j1_full.ts",
-    "tests/e2e/j2_full.ts",
-    "tests/e2e/j3.ts",
-    "tests/e2e/j4.ts",
     "tests/e2e/sentinel_helpers.ts"
    ],
    "reads": [
@@ -67883,11 +67881,12 @@
     "D-6771",
     "D-6794",
     "D-6799",
-    "D-6828"
+    "D-6828",
+    "D-6829"
    ],
    "cites": [],
    "budget": {
-    "files": 8,
+    "files": 4,
     "lines": 600,
     "context_pct": 14
    },
@@ -67898,7 +67897,74 @@
    ],
    "branch": "claude/task/T967-sentinel-shared-fixtures",
    "prompt": "kit/prompts/T967.md",
-   "acceptance": "Optional overrides and captures proven non-vacuous with planted clear/encoded/split contact leaks per field and surface, harmless contrast, bounded buffer failures and actual process identity; old fixture defaults and full main/late E2E unchanged. No secret or raw canary in test output. Use approved helper only for owner sign-in. If a required existing helper/path differs on claim base, stop for exact ownership amendment. Ahead-written test (D-6355, D-6209): `docs/handoff/drafts/TESTS-23/sentinel_helpers.ts.txt` is ChatGPT's TESTS-23 draft of `tests/e2e/sentinel_helpers.ts` (detector and capture controls green standalone); the integration notes for the other owned paths are in `docs/handoff/drafts/TESTS-23/TESTS-23-HANDOFF.md` and are proposals, not implemented. On main `tsc` fails only on the missing T967 exports (`docs/handoff/drafts/TESTS-23/t23-overseer-check.txt`). The goal, acceptance and TD rows win over the draft. D-6771: T967's acceptance runs the e2e and a11y `late` projects (including `tests/a11y/j_full_keyboard.spec.ts`) green for every journey spec present at claim. D-6828: start from ChatGPT's partial `docs/handoff/drafts/IMPL-BM/T967.patch.txt`, applied with `git apply --3way` on the landed cores; read `run-results.md` and `NOTES.md.txt` first. Wire the strict checkpoint inventory it leaves out, trim it to budget, and judge each NOTES point against the real code. Never keep a minted-token path as sentinel evidence."
+   "acceptance": "Optional overrides and captures proven non-vacuous with planted clear/encoded/split contact leaks per field and surface, harmless contrast, bounded buffer failures and actual process identity; old fixture defaults and full main/late E2E unchanged. No secret or raw canary in test output. Use approved helper only for owner sign-in. If a required existing helper/path differs on claim base, stop for exact ownership amendment. Ahead-written test (D-6355, D-6209): `docs/handoff/drafts/TESTS-23/sentinel_helpers.ts.txt` is ChatGPT's TESTS-23 draft of `tests/e2e/sentinel_helpers.ts` (detector and capture controls green standalone); the integration notes for the other owned paths are in `docs/handoff/drafts/TESTS-23/TESTS-23-HANDOFF.md` and are proposals, not implemented. On main `tsc` fails only on the missing T967 exports (`docs/handoff/drafts/TESTS-23/t23-overseer-check.txt`). The goal, acceptance and TD rows win over the draft. D-6771: T967's acceptance runs the e2e and a11y `late` projects (including `tests/a11y/j_full_keyboard.spec.ts`) green for every journey spec present at claim. D-6828: start from ChatGPT's partial `docs/handoff/drafts/IMPL-BM/T967.patch.txt`, applied with `git apply --3way` on the landed cores; read `run-results.md` and `NOTES.md.txt` first. Wire the strict checkpoint inventory it leaves out, trim it to budget, and judge each NOTES point against the real code. Never keep a minted-token path as sentinel evidence. D-6829 (Fable): T967 is split. It now owns only `sentinel_helpers.ts`, `keyed.ts`, `webserver.ts` and `playwright.config.ts`: detectors with positive and negative controls, bounded capture with role and PID identity, canary numbers, optional overrides and the LATE line, all proven standalone, with closure still refused until an inventory is supplied. The journey seams (`j1_full.ts`, `j2_full.ts`, `j3.ts`, `j4.ts`) and the strict per-checkpoint inventory move to T970. From IMPL-BM's `T967.patch.txt` and IMPL-BN's `T967-round2.patch.txt` (`docs/handoff/drafts/IMPL-BN/`), take only the hunks for your four files."
+  },
+  {
+   "id": "T970",
+   "slug": "sentinel-journey-inventory",
+   "title": "Sentinel journey seams and strict checkpoint inventory",
+   "goal": "Add minimal test-only sentinel seams to the four core journey helpers (`tests/e2e/j1_full.ts`, `j2_full.ts`, `j3.ts`, `j4.ts`), keeping every existing default, call and assertion unchanged. Add `tests/e2e/sentinel_inventory.ts` with the strict per-checkpoint inventory that T967's `sentinel_helpers.ts` requires before closure: pending jobs at the no-release boundary; contacts with authorized readback of each fake field; expected outbox records by template, recipient and subject, derived from the journey's own steps and never from observed messages; releases read from the real release record; and a reader for persisted owner-disclosure authorization (the release row, or the help or callback record), never a caller callback. All checkpoint queries are read-only fixed SQL with validated ID variables, and never print a canary, secret or query output. Never fake a journey step, mint a token or rewind the clock.",
+   "type": "harness",
+   "phase": 1,
+   "stage": "5",
+   "module": null,
+   "deps": [
+    "T967",
+    "T118",
+    "T119",
+    "T222",
+    "T850",
+    "T851",
+    "T941"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "money",
+    "privacy",
+    "security",
+    "recovery",
+    "harness"
+   ],
+   "owns": [
+    "tests/e2e/j1_full.ts",
+    "tests/e2e/j2_full.ts",
+    "tests/e2e/j3.ts",
+    "tests/e2e/j4.ts",
+    "tests/e2e/sentinel_inventory.ts"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/code-docs.md",
+    "docs/spec/privacy.md",
+    "docs/spec/security.md",
+    "docs/test-design.md",
+    "docs/handoff/drafts/TESTS-15/TESTS-15-HANDOFF.md"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-6334",
+    "D-6355",
+    "D-6799",
+    "D-6828",
+    "D-6829"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 5,
+    "lines": 600,
+    "context_pct": 14
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T970-sentinel-journey-inventory",
+   "prompt": "kit/prompts/T970.md",
+   "acceptance": "D-6829: T968, T969 and T120 build on this task. Each core journey runs unchanged without the sentinel, and full main and late e2e plus a11y late pass unchanged. With the sentinel, each journey supplies a pre-release and a closing `Checkpoint` whose inventory matches the actual records one to one; a planted missing or extra record, a wrong recipient, or a release without persisted proof fails closure. If J3 has no served masked-call step on the claim base for T941's event deltas, stop with a PLAN GAP; never fabricate one. Start from the journey-file hunks of `docs/handoff/drafts/IMPL-BM/T967.patch.txt` and `docs/handoff/drafts/IMPL-BN/T967-round2.patch.txt`, and read both folders' `run-results.md` and `NOTES.md.txt` first. Fake numbers only in `+192855501xx`, unused by any other spec (D-6799)."
   },
   {
    "id": "T968",
@@ -67911,7 +67977,7 @@
    "module": null,
    "deps": [
     "T853",
-    "T967"
+    "T970"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -67945,7 +68011,8 @@
     "D-6433",
     "D-6440",
     "D-6693",
-    "D-6794"
+    "D-6794",
+    "D-6829"
    ],
    "cites": [],
    "budget": {
@@ -67960,7 +68027,7 @@
    ],
    "branch": "claude/task/T968-sentinel-j2",
    "prompt": "kit/prompts/T968.md",
-   "acceptance": "Complete J2 on actual claim-base code, record positive and negative per-surface evidence and unchanged journey outcome; this is only J2 coverage, aggregate closure is T120. Real business sign-up, owner/member steps, quote, Confirm, payment/Connected and statement; use actual delivered links, verify pre/post release; unchanged helper proves ledger and no duplicate charge/release. Each sentinel spec calls the journey's shared helper unchanged, so its closing checks run; adds only leak scans and positive controls. A missing expected record or failed/truncated capture fails. PRIV-005/006/016/028 (docs/spec/privacy.md:9,10,20,32): logs, cards, dashboards and AI never contain contact; only exact spec-authorized surface, actor, fields and state may disclose, with confirmed paid or recorded $0 decision; business never receives real homeowner phone. No generic owner or post-release bypass. A leak or failing journey assertion is reported as Critical for a plan change; never narrow a scan or change code here. Ahead-written test (D-6355, D-6209): `docs/handoff/drafts/TESTS-23/sentinel_j2.spec.ts.txt` is ChatGPT's TESTS-23 draft of `tests/e2e/sentinel_j2.spec.ts`; red on main only on the missing T967 exports (`docs/handoff/drafts/TESTS-23/t23-overseer-check.txt`). Check it against the goal and correct only toward the spec. D-6693 (GROK-PF2): \"relevant logs/Sentry ... clean\" means the server logs. Sentry envelope and AI-input capture is T958's (`tests/e2e/journey_proof.ts:5`), and T958 runs after this task; name it as the residual and add no Sentry stub."
+   "acceptance": "Complete J2 on actual claim-base code, record positive and negative per-surface evidence and unchanged journey outcome; this is only J2 coverage, aggregate closure is T120. Real business sign-up, owner/member steps, quote, Confirm, payment/Connected and statement; use actual delivered links, verify pre/post release; unchanged helper proves ledger and no duplicate charge/release. Each sentinel spec calls the journey's shared helper unchanged, so its closing checks run; adds only leak scans and positive controls. A missing expected record or failed/truncated capture fails. PRIV-005/006/016/028 (docs/spec/privacy.md:9,10,20,32): logs, cards, dashboards and AI never contain contact; only exact spec-authorized surface, actor, fields and state may disclose, with confirmed paid or recorded $0 decision; business never receives real homeowner phone. No generic owner or post-release bypass. A leak or failing journey assertion is reported as Critical for a plan change; never narrow a scan or change code here. Ahead-written test (D-6355, D-6209): `docs/handoff/drafts/TESTS-23/sentinel_j2.spec.ts.txt` is ChatGPT's TESTS-23 draft of `tests/e2e/sentinel_j2.spec.ts`; red on main only on the missing T967 exports (`docs/handoff/drafts/TESTS-23/t23-overseer-check.txt`). Check it against the goal and correct only toward the spec. D-6693 (GROK-PF2): \"relevant logs/Sentry ... clean\" means the server logs. Sentry envelope and AI-input capture is T958's (`tests/e2e/journey_proof.ts:5`), and T958 runs after this task; name it as the residual and add no Sentry stub. D-6829: build on T970's J2 seam and inventory (T967 was split). ChatGPT's `docs/handoff/drafts/IMPL-BN/sentinel_j2.spec.ts.txt` is a 14-line start."
   },
   {
    "id": "T969",
@@ -67974,7 +68041,7 @@
    "deps": [
     "T118",
     "T119",
-    "T967"
+    "T970"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -68009,7 +68076,8 @@
     "D-6433",
     "D-6440",
     "D-6693",
-    "D-6828"
+    "D-6828",
+    "D-6829"
    ],
    "cites": [],
    "budget": {
