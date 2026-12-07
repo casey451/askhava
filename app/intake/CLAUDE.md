@@ -49,5 +49,6 @@ The layer-7 crate that turns a homeowner's inbound text into a request (`docs/ar
 - INT-050 11a never holds the card and queues no text: `web_update_choice.rs`. More: `(never 129)` in NOTES.md.
 - TXT-032 web cards-out email only to the update address, in the cards-out transaction: `cards_out_email.rs`. More: `(never 130)` in NOTES.md.
 - INT-038: an age-stopped web session never verifies; under 13 one detached marker stays: `web_age_bar.rs`. More: `(never 131)` in NOTES.md.
+- TXT-024: a paused-line 911 page message raises one alert per message: `web_chat_paused_emergency.rs`.
 ## Detail
 Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/intake/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/intake/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
