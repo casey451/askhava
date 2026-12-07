@@ -288,23 +288,37 @@ async fn ordinary_cross_site_still_refused(pool: PgPool) {
     assert_eq!(rows(&mut db).await, before);
 }
 
-/// D-6036: the proposed upload route must not be mounted in build_router before T801.
+/// D-6651: the assembled upload route is mounted behind the multipart and cross-site guards.
 #[sqlx::test(migrator = "MIGRATOR")]
-async fn default_router_does_not_mount_upload(pool: PgPool) {
+async fn default_router_mounts_upload_behind_its_guard(pool: PgPool) {
     let app = router(&pool);
     let (cookie, token) = browser(&app).await;
     let body = format!("csrf={token}");
-    let answer = send(
-        &app,
-        "POST",
-        UPLOAD,
-        &cookie,
-        "same-origin",
-        "application/x-www-form-urlencoded",
-        body.into_bytes(),
-    )
-    .await;
-    assert_eq!(answer.status(), StatusCode::NOT_FOUND);
+    let before: i64 = sqlx::query_scalar("SELECT count(*) FROM privacy.photo")
+        .fetch_one(&pool)
+        .await
+        .expect("photo count before");
+    for (site, expected) in [
+        ("same-origin", StatusCode::BAD_REQUEST),
+        ("cross-site", StatusCode::FORBIDDEN),
+    ] {
+        let answer = send(
+            &app,
+            "POST",
+            UPLOAD,
+            &cookie,
+            site,
+            "application/x-www-form-urlencoded",
+            body.clone().into_bytes(),
+        )
+        .await;
+        assert_eq!(answer.status(), expected, "{site}");
+        let after: i64 = sqlx::query_scalar("SELECT count(*) FROM privacy.photo")
+            .fetch_one(&pool)
+            .await
+            .expect("photo count after");
+        assert_eq!(after, before, "{site}");
+    }
 }
 
 /// Count calls at the real carrier worker's existing PictureSource boundary.

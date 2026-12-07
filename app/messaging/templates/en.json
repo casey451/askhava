@@ -264,6 +264,11 @@
     "segments": 1,
     "text": "{brand_short}: No quotes yet."
   },
+  "web_existing_text_request": {
+    "audience": "homeowner",
+    "segments": 1,
+    "text": "{brand_short}: You already have a request open by text. For help, go to {domain}/help."
+  },
   "request_out_held": {
     "audience": "homeowner",
     "segments": 1,
@@ -333,6 +338,16 @@
     "audience": "homeowner",
     "segments": 2,
     "text": "{brand_short}: Done. You picked quote {quoted} for request {job}. We'll text you when the business accepts. You can still pick another quote. Reply LIST to see them."
+  },
+  "page_pick_done": {
+    "audience": "homeowner",
+    "segments": 2,
+    "text": "{brand_short}: Done. {business} has your pick. We'll text you when they accept. You can still pick another quote on your page."
+  },
+  "page_pick_done_email": {
+    "audience": "homeowner",
+    "segments": 2,
+    "text": "{brand_short}: Done. {business} has your pick. You'll see on your page when they accept. You can still pick another quote on your page."
   },
   "text_pick_no_quote": {
     "audience": "homeowner",

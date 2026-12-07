@@ -154,6 +154,8 @@ test("TD-CON-10 TD-INT-09 TD-INT-30 TD-A11Y-02 TD-SEC-73 CON-025 A11Y-035 SEC-04
   await expect(page.locator("#chat-notice")).toContainText("we've got your request");
   expect(consentsSince(from, contact)).toEqual(["web_chat"]);
   expect(textsTo(contact, from)).toEqual([]);
+  await expect(page.locator("main")).not.toContainText("We just sent you a text.");
+  await expect(page.locator(".said-ours").last()).toBeVisible();
   // TD-INT-09: the web chat started a request: the consent record's conversation is open on a job.
   const opened = psql(`SELECT count(*) FROM intake.consent_record r JOIN intake.homeowner h ON h.id = r.homeowner_id
     JOIN intake.conversation c ON c.id = r.conversation_id WHERE h.contact_id = '${contact}' AND r.consented_at >= '${from}'
@@ -218,4 +220,21 @@ test("TD-CON-10 TD-INT-30 INT-004: with the texting number suspended, a 911-list
     psql(`INSERT INTO messaging.mode_state (audience, texting_on, line_state, suspended_since, launch_channel, actor_id, changed_at)
       VALUES ('homeowner', ${on === "t" ? "true" : "false"}, '${state}', ${at}, '${channel}', '${actor}', now())`);
   }
+});
+
+/** T801, TD-CON-10: verified web conversation stays on the page with no queued homeowner texts. */
+test("T801 D-5848: verified web-only request has no homeowner outbox rows", async ({ page }) => {
+  const from = since();
+  const her = fakeNumber();
+  await toNumber(page);
+  await toCode(page, her);
+  const contact = contactOf(her);
+  expect(contact).not.toBe("");
+  await sendCode(page, await codeFor(her));
+  await expect(page.locator("#chat-notice")).toContainText("we've got your request");
+  await expect(page.locator("main")).not.toContainText("We just sent you a text.");
+  expect(consentsSince(from, contact)).toEqual(["web_chat"]);
+  expect(textsTo(contact, from)).toEqual([]);
+  await expect(page.locator("main form")).toBeVisible();
+  expect(textsTo(contact, from)).toEqual([]);
 });

@@ -20,8 +20,13 @@
 {% endif %}{% if let Some(message) = email_error %}<p><a href="#email">{{ message }}</a></p>
 {% endif %}{% if let Some(message) = code_error %}<p><a href="#code">{{ message }}</a></p>
 {% endif %}</div>
-{% else %}{% if let Some(line) = line %}<p id="{{ line.0 }}" tabindex="-1" autofocus>{{ line.1 }}</p>
-{% endif %}{% endif %}{% if form %}<form method="post" action="/q/{{ token }}/code" novalidate>
+{% else %}{% if let Some(line) = line %}<p id="{{ line.0 }}" tabindex="-1" autofocus>{{ self.line_words(line) }}</p>
+{% endif %}{% endif %}{% if call_offer %}<form method="post" action="/q/{{ token }}/code">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="quote" value="{{ quote }}">
+<input type="hidden" name="business" value="{{ bound }}">
+<p><button type="submit" name="send" value="call">{% if self.spanish() %}Llámenme con el código{% else %}Call me with the code instead{% endif %}</button></p>
+</form>{% endif %}{% if call_help %}<p><a href="https://{{ askhava_core::api::brand().domain() }}/help">{% if self.spanish() %}Pide ayuda{% else %}Get help{% endif %}</a></p>{% endif %}{% if form %}<form method="post" action="/q/{{ token }}/code" novalidate>
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <input type="hidden" name="quote" value="{{ quote }}">
 <input type="hidden" name="business" value="{{ bound }}">
@@ -39,11 +44,11 @@
 {% if let Some(message) = email_error %}<p id="email-error">Error: {{ message }}</p>
 {% endif %}<p><input type="email" id="email" name="email" value="{{ email }}" autocomplete="email" aria-describedby="email-hint{% if email_error.is_some() %} email-error{% endif %}"{% if email_error.is_some() %} aria-invalid="true"{% endif %}></p>
 <p><label for="code">6-digit code</label></p>
-<p id="code-hint">Type or paste the code from our text, or your phone may fill it in. It works for 10 minutes. If it runs out, press "Send a new code". You won't lose your answers.</p>
+<p id="code-hint">{% if self.emailed() %}{% if self.spanish() %}Ingresa el código del correo. Es válido por 10 minutos. Puedes pedir otro sin perder tus respuestas.{% else %}Enter the code from our email. It works for 10 minutes. You can ask for another without losing your answers.{% endif %}{% elif self.called() %}{% if self.spanish() %}Ingresa el código que escuchaste. Es válido por 10 minutos. Puedes pedir otro sin perder tus respuestas.{% else %}Enter the code you heard. It works for 10 minutes. You can ask for another without losing your answers.{% endif %}{% elif self.texted() %}Type or paste the code from our text, or your phone may fill it in. It works for 10 minutes. If it runs out, press "Send a new code". You won't lose your answers.{% elif self.spanish() %}Escribe o pega el código de 6 dígitos que te mandamos. Sirve por 10 minutos. Puedes pedir otro sin perder tus respuestas.{% else %}Type or paste the 6-digit code we sent you. It works for 10 minutes. If it runs out, press "Send a new code". You won't lose your answers.{% endif %}</p>
 {% if let Some(message) = code_error %}<p id="code-error">Error: {{ message }}</p>
 {% endif %}<p><input type="text" id="code" name="code" value="{{ code }}" inputmode="numeric" autocomplete="one-time-code" aria-describedby="code-hint{% if code_error.is_some() %} code-error{% endif %}"{% if code_error.is_some() %} aria-invalid="true"{% endif %}></p>
 <p><button type="submit" name="send" value="pick" id="finish-pick">Finish my pick</button></p>
-<p><button type="submit" name="send" value="new" id="new-code">Send a new code</button></p>
+<p><button type="submit" name="send" value="{% if self.called() %}call{% else %}new{% endif %}" id="new-code">{{ self.new_code_label() }}</button></p>
 </form>
 {% endif %}<p><a href="/q/{{ token }}?#quote-{{ quote }}">Back to your quotes</a></p>
 {% endblock %}

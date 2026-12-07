@@ -82,8 +82,8 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 
 use askama::Template;
-use askhava_adapters::api::VerifyAdapter;
-use askhava_businesses::api::public_names;
+use askhava_adapters::api::{CodeChannel, VerifyAdapter};
+use askhava_businesses::api::{homeowner_texting_number, public_names};
 use askhava_core::api::{ClientIpPolicy, Clock, LinkToken};
 use askhava_intake::api::{
     Admission, JobHomeowner, TermsAcceptance, TermsChannel, job_homeowner, job_language,
@@ -91,13 +91,15 @@ use askhava_intake::api::{
 };
 use askhava_jobs::api::quote_token::resolve;
 use askhava_jobs::api::{JobStatus, current, job_number};
-use askhava_messaging::api::{Language, SendWindow, send_window};
+use askhava_messaging::api::{Language, SendWindow, SendingNumber, send_window};
 use askhava_ops::api::Actor;
 use askhava_picks::api::rules::{CodeVia, SendAsk, SendRefused, Stage, parse_code, stage};
 use askhava_picks::api::{
     Browser, ChosenTier, CodeCheck, CodeSent, ContactChoice, PageCodeKeys, PagePick, TierPick,
     backup_changed, bind_backup, bind_share, bound_pick, check_page_code, choose_backup,
-    page_pick_tier, record_contact_choice, send_page_code, share_ticked, tick_share, waiting_quote,
+    conversation_address, page_code_channel, page_pick_tier, queue_page_pick_done,
+    record_contact_choice, send_email_code, send_page_code, share_ticked, tick_share,
+    waiting_quote,
 };
 use askhava_privacy::api::{Vault, store_shared_email};
 use axum::Router;
@@ -108,6 +110,7 @@ use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use axum::routing::post;
 use axum_extra::extract::cookie::{Cookie, CookieJar};
+use jiff::Timestamp;
 use secrecy::SecretString;
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
@@ -319,6 +322,7 @@ pub struct PickCodeKeys<V> {
     terms: (String, &'static str),
     threshold: i64,
     client_ip: Option<ClientIpPolicy>,
+    texting: (Option<SendingNumber>, Option<Timestamp>),
 }
 
 impl<V> PickCodeKeys<V> {
@@ -338,6 +342,7 @@ impl<V> PickCodeKeys<V> {
             terms,
             threshold: VERIFY_DAILY_THRESHOLD,
             client_ip: ClientIpPolicy::from_pairs(std::iter::empty()).ok(),
+            texting: (None, None),
         }
     }
 
@@ -353,6 +358,17 @@ impl<V> PickCodeKeys<V> {
     #[must_use]
     pub fn with_client_ip(mut self, policy: ClientIpPolicy) -> Self {
         self.client_ip = Some(policy);
+        self
+    }
+
+    /// PICK-029, TXT-034: the configured homeowner number and Gate C instant.
+    #[must_use]
+    pub fn with_homeowner_texting(
+        mut self,
+        number: Option<SendingNumber>,
+        launch: Option<Timestamp>,
+    ) -> Self {
+        self.texting = (number, launch);
         self
     }
 
@@ -759,8 +775,24 @@ where
     V: VerifyAdapter + Send + Sync,
 {
     let browser = browser(&view.csrf);
-    match start_code(flow, (keys, ip), (job, bound.place, tiered), &browser).await {
+    view.language = code_language(flow, job).await;
+    match start_code(
+        flow,
+        (keys, ip),
+        (job, bound.place, tiered),
+        (&browser, view.call_tapped),
+    )
+    .await
+    {
         Ok(Start::Same) => done(view.request, bound.number, view.token),
+        Ok(Start::Delivery(line, form, channel)) => {
+            view.line = Some(line);
+            view.form = form;
+            view.channel = channel;
+            view.call_offer = !form && channel == Some(CodeChannel::Call);
+            view.call_help = !form && line == CALL_UNAVAILABLE;
+            render(view)
+        }
         Ok(Start::Line(line, form)) => {
             view.line = Some(line);
             view.form = form;
@@ -776,6 +808,8 @@ enum Start {
     Same,
     /// The line to show, and whether the form shows under it.
     Line(PageLine, bool),
+    /// The delivery line, form state and channel used for the page copy.
+    Delivery(PageLine, bool, Option<CodeChannel>),
 }
 
 /// Sends the page code for the quote at list place `quote` of `job`, unless that quote already waits with the backup
@@ -788,7 +822,7 @@ async fn start_code<V>(
     flow: &PickFlow<V>,
     (keys, ip): (&PickCodeKeys<V>, IpAddr),
     (job, quote, tiered): (Uuid, usize, bool),
-    browser: &Browser,
+    (browser, call_tapped): (&Browser, bool),
 ) -> Result<Start, StatusCode>
 where
     V: VerifyAdapter + Send + Sync,
@@ -812,31 +846,135 @@ where
     let owner = job_homeowner(&mut db, job)
         .await
         .map_err(|_| failed("homeowner"))?;
-    let Some(owner) = owner.filter(|_| !paused) else {
-        return Ok(Start::Line(CANT_TEXT, false));
-    };
     let now = flow.clock.now();
+    let Some(owner) = owner.filter(|_| !paused) else {
+        return Ok(Start::Line(refusal_line(keys, now), false));
+    };
     let window = send_window(&mut db, &keys.vault, owner.contact, now)
         .await
         .map_err(|_| failed("window"))?;
-    if matches!(window, SendWindow::OptedOut | SendWindow::NotTextable) {
-        return Ok(Start::Line(CANT_TEXT, false));
+    route_code(
+        flow,
+        &mut db,
+        (keys, ip),
+        (job, owner.contact),
+        (window, call_tapped),
+    )
+    .await
+}
+
+/// PICK-029, CON-029: the line for a pick that gets no code (paused job or opted out):
+/// `CANT_TEXT` before Gate C, as before T863; after it `CODE_UNAVAILABLE`, which never
+/// says "text", so email mode and suspended texting stay truthful (D-6749).
+fn refusal_line<V>(keys: &PickCodeKeys<V>, now: Timestamp) -> PageLine {
+    if keys.texting.1.is_none_or(|launch| launch > now) {
+        CANT_TEXT
+    } else {
+        CODE_UNAVAILABLE
+    }
+}
+
+/// PICK-029, TXT-034, CON-013: use the same Gate C and sender predicate as the home page.
+async fn route_code<V: VerifyAdapter>(
+    flow: &PickFlow<V>,
+    db: &mut sqlx::PgConnection,
+    (keys, ip): (&PickCodeKeys<V>, IpAddr),
+    ids: (Uuid, Uuid),
+    (window, tapped): (SendWindow, bool),
+) -> Result<Start, StatusCode> {
+    let now = flow.clock.now();
+    let opted_out = matches!(window, SendWindow::OptedOut);
+    let before_gate = keys.texting.1.is_none_or(|launch| launch > now);
+    let live = before_gate
+        || homeowner_texting_number(db, keys.texting.clone(), now)
+            .await
+            .map_err(|_| failed("texting mode"))?
+            .is_some();
+    let when = (now, keys.threshold);
+    if !opted_out && live && !matches!(window, SendWindow::NotTextable) {
+        if tapped {
+            return Ok(Start::Line(CODE_UNAVAILABLE, false));
+        }
+        if !send_admitted(flow, keys, ip).await? {
+            return Ok(Start::Line(CAPPED, true));
+        }
+        let sent = send_page_code(db, &keys.code_keys(), ids, PAGE_ASK, when).await;
+        return Ok(delivery(sent, CodeChannel::Sms));
+    }
+    if !opted_out && before_gate {
+        return Ok(Start::Line(CODE_UNAVAILABLE, false));
+    }
+    let refused = refusal_line(keys, now);
+    route_off_text(
+        flow,
+        db,
+        (keys, ip),
+        ids,
+        (opted_out.then_some(refused), tapped),
+    )
+    .await
+}
+
+/// PICK-029, PICK-013, SEC-014, TD-PICK-76, D-6749: with texting off, her conversation address
+/// first, behind the same per-IP send limit and `CAPPED` line (with the form) as the SMS path; with
+/// none, the call offer (no send, so not counted) or, on her tap, the counted call. Opted out
+/// (`opted_out` holds the refusal line: `CANT_TEXT` before Gate C, as before T863, else
+/// `CODE_UNAVAILABLE`) with no address: that line, nothing sent.
+async fn route_off_text<V: VerifyAdapter>(
+    flow: &PickFlow<V>,
+    db: &mut sqlx::PgConnection,
+    (keys, ip): (&PickCodeKeys<V>, IpAddr),
+    ids: (Uuid, Uuid),
+    (opted_out, tapped): (Option<PageLine>, bool),
+) -> Result<Start, StatusCode> {
+    let when = (flow.clock.now(), keys.threshold);
+    let code_keys = keys.code_keys();
+    let Ok(address) = conversation_address(db, &code_keys, ids.1).await else {
+        return Ok(Start::Delivery(NOT_SENT, true, Some(CodeChannel::Email)));
+    };
+    if let Some(to) = address {
+        if !send_admitted(flow, keys, ip).await? {
+            return Ok(Start::Delivery(CAPPED, true, Some(CodeChannel::Email)));
+        }
+        let sent = send_email_code(db, (code_keys.verify, code_keys.secret), ids, &to, when).await;
+        return Ok(delivery(sent, CodeChannel::Email));
+    }
+    if let Some(line) = opted_out {
+        return Ok(Start::Line(line, false));
+    }
+    if !tapped {
+        return Ok(Start::Delivery(CALL_OFFER, false, Some(CodeChannel::Call)));
     }
     if !send_admitted(flow, keys, ip).await? {
-        return Ok(Start::Line(CAPPED, true));
+        return Ok(Start::Delivery(CALL_UNAVAILABLE, false, None));
     }
-    let ids = (job, owner.contact);
-    let when = (now, keys.threshold);
-    let sent = send_page_code(&mut db, &keys.code_keys(), ids, PAGE_ASK, when).await;
-    Ok(match sent {
-        Ok(CodeSent::Sent) => Start::Line(CODE_SENT, true),
-        Ok(CodeSent::Refused(SendRefused::CoolingDown(_))) => Start::Line(COOLING_DOWN, true),
-        Ok(CodeSent::Refused(_)) => Start::Line(CAPPED, true),
-        Err(_) => {
-            tracing::warn!("pick code send failed");
-            Start::Line(NOT_SENT, true)
+    let ask = SendAsk {
+        via: CodeVia::CallTapped,
+        ..PAGE_ASK
+    };
+    let sent = send_page_code(db, &code_keys, ids, ask, when).await;
+    Ok(delivery(sent, CodeChannel::Call))
+}
+
+/// PICK-013, PICK-055: explain the actual delivery result, without a destination value.
+fn delivery(sent: Result<CodeSent, askhava_picks::api::PicksError>, channel: CodeChannel) -> Start {
+    let line = match sent {
+        Ok(CodeSent::Sent) => match channel {
+            CodeChannel::Email => EMAIL_SENT,
+            CodeChannel::Call => CALL_SENT,
+            _ => CODE_SENT,
+        },
+        Ok(CodeSent::Refused(SendRefused::CoolingDown(_))) => COOLING_DOWN,
+        Ok(CodeSent::Refused(_)) if channel == CodeChannel::Call => {
+            return Start::Delivery(CALL_UNAVAILABLE, false, None);
         }
-    })
+        Ok(CodeSent::Refused(_)) => CAPPED,
+        Err(_) if channel == CodeChannel::Call => {
+            return Start::Delivery(CALL_UNAVAILABLE, false, None);
+        }
+        Err(_) => NOT_SENT,
+    };
+    Start::Delivery(line, true, Some(channel))
 }
 
 /// SEC-014, PICK-055, D-2634, D-3144, D-3880: whether one pick code send from `ip` passes the
@@ -1112,7 +1250,28 @@ const CODE_SENT: PageLine = (
     "code-sent",
     "We texted a 6-digit code to your phone. Type it below to finish your pick.",
 );
-/// A paused job or a number that can't be texted (CON-029, QH-003).
+/// The code went by email (PICK-029).
+const EMAIL_SENT: PageLine = (
+    "code-sent",
+    "We emailed you a 6-digit code. Enter it below to finish your pick.",
+);
+const CALL_SENT: PageLine = (
+    "code-sent",
+    "We called your phone with a 6-digit code. Enter it below to finish your pick.",
+);
+const CODE_UNAVAILABLE: PageLine = (
+    "pick-not-open",
+    "We can't send your code here. You haven't picked a quote yet.",
+);
+const CALL_OFFER: PageLine = (
+    "pick-not-open",
+    "We can call your phone and read you the code.",
+);
+const CALL_UNAVAILABLE: PageLine = (
+    "pick-not-open",
+    "We can't place the call right now. Calls stop at night and after a daily limit.",
+);
+/// A paused job, or before Gate C a number that can't be texted (CON-029, QH-003, TD-PICK-46).
 const CANT_TEXT: PageLine = (
     "pick-not-open",
     "We can't text your phone right now, so no code was sent and nothing was picked.",
@@ -1176,9 +1335,74 @@ struct CodeView {
     form: bool,
     /// The business the quote was shown for, carried by the form (PICK-008, D-2632).
     bound: String,
+    language: PageLanguage,
+    channel: Option<CodeChannel>,
+    call_offer: bool,
+    call_help: bool,
+    call_tapped: bool,
 }
 
 impl CodeView {
+    fn emailed(&self) -> bool {
+        self.channel == Some(CodeChannel::Email)
+    }
+    fn called(&self) -> bool {
+        self.channel == Some(CodeChannel::Call)
+    }
+    /// PICK-029 (D-6807): "from our text" only when the code went by SMS; with no attempt
+    /// (a failed or capped send, then Finish) the hint names no channel.
+    fn texted(&self) -> bool {
+        self.channel == Some(CodeChannel::Sms)
+    }
+    fn spanish(&self) -> bool {
+        self.language == PageLanguage::Es
+    }
+    /// PICK-029, PICK-013: the "new code" button's words for the channel the code went by.
+    fn new_code_label(&self) -> &'static str {
+        match (self.channel, self.spanish()) {
+            (Some(CodeChannel::Email), true) => "Enviar otro código por correo",
+            (Some(CodeChannel::Email), false) => "Send a new code by email",
+            (Some(CodeChannel::Call), true) => "Llámenme con otro código",
+            (Some(CodeChannel::Call), false) => "Call me with a new code",
+            _ => "Send a new code",
+        }
+    }
+    fn line_words(&self, line: &PageLine) -> &'static str {
+        if *line == NOT_SENT && self.emailed() {
+            return if self.spanish() {
+                "No pudimos mandar el código por correo. Toca \"Enviar otro código por correo\" para intentarlo otra vez."
+            } else {
+                "We couldn't email the code. Press \"Send a new code by email\" to try again."
+            };
+        }
+        if *line == COOLING_DOWN && self.emailed() {
+            return if self.spanish() {
+                "Ya van 5 códigos incorrectos. Espera 15 minutos y pide otro por correo."
+            } else {
+                "That's 5 wrong codes. Wait 15 minutes, then ask for a new code by email."
+            };
+        }
+        if !self.spanish() {
+            return line.1;
+        }
+        match *line {
+            EMAIL_SENT => {
+                "Te mandamos un código de 6 dígitos por correo. Escríbelo abajo para terminar de elegir."
+            }
+            CALL_SENT => {
+                "Te llamamos con un código de 6 dígitos. Escríbelo abajo para terminar de elegir."
+            }
+            CODE_UNAVAILABLE => {
+                "No podemos mandarte el código aquí. Todavía no has elegido ninguna cotización."
+            }
+            CALL_OFFER => "Te podemos llamar para leerte el código.",
+            CALL_UNAVAILABLE => {
+                "No podemos llamarte ahora. Las llamadas paran de noche y después de un límite diario."
+            }
+            _ => line.1,
+        }
+    }
+
     /// The step on arrival from the final Pick: no check, no line yet.
     fn arrival(request: i64, quote: usize, token: String, csrf: String) -> Self {
         let form = CodeForm {
@@ -1221,9 +1445,14 @@ impl CodeView {
             line: None,
             form: true,
             bound: form.business,
+            language: PageLanguage::En,
+            channel: None,
+            call_offer: false,
+            call_help: false,
+            call_tapped: form.send == "call",
         };
         match form.send.as_str() {
-            "new" => view.code.clear(),
+            "new" | "call" => view.code.clear(),
             "pick" => {
                 view.code_error = code_problem(&view.code).map(str::to_owned);
                 view.reach_error = reach_problem(&view.reach);
@@ -1241,6 +1470,13 @@ impl CodeView {
 
     /// The code field failed with `message` after Verify's answer (A11Y-011).
     fn code_failed(mut self, message: String) -> Self {
+        let message = if self.emailed() {
+            message.replace("Send a new code", "Send a new code by email")
+        } else if self.called() {
+            message.replace("Send a new code", "Call me with a new code")
+        } else {
+            message
+        };
         self.code_error = Some(message);
         self.failed = true;
         self
@@ -1253,7 +1489,7 @@ const MALFORMED_CODE: &str = "The code must be 6 numbers, like 123456.";
 /// The code field's message, if any (PICK-014: spaces and dashes are allowed, as when pasted).
 fn code_problem(code: &str) -> Option<&'static str> {
     if code.trim().is_empty() {
-        Some("Enter the 6-digit code from our text.")
+        Some("Enter the 6-digit code.")
     } else if parse_code(code).is_none() {
         Some(MALFORMED_CODE)
     } else {
@@ -1301,6 +1537,21 @@ fn check_message(check: CodeCheck) -> Option<String> {
     }
 }
 
+/// PICK-013 (D-5848): an empty code names the channel the code went by, email or call.
+fn empty_code_line(view: &mut CodeView) {
+    if !view.code.trim().is_empty() {
+        return;
+    }
+    let line = match (view.channel, view.spanish()) {
+        (Some(CodeChannel::Email), true) => "Ingresa el código de 6 dígitos del correo.",
+        (Some(CodeChannel::Email), false) => "Enter the 6-digit code from our email.",
+        (Some(CodeChannel::Call), true) => "Ingresa el código de 6 dígitos que escuchaste.",
+        (Some(CodeChannel::Call), false) => "Enter the 6-digit code you heard.",
+        _ => return,
+    };
+    view.code_error = Some(line.to_owned());
+}
+
 /// `POST /q/{token}/code`: the code-and-contact step for a quote that can still be picked
 /// (PICK-013, PICK-018); a bad link is a bare 404, a quote that can't be picked goes back to its
 /// card. Without keys it sends and stores nothing and says so (D-1264); with them "Send a new
@@ -1343,14 +1594,50 @@ where
         }
         return render(view);
     };
+    view.language = code_language(&flow, job).await;
+    if send == "pick" {
+        match latest_channel(&flow, job).await {
+            Ok(channel) => view.channel = channel,
+            Err(status) => return status.into_response(),
+        }
+        empty_code_line(&mut view);
+    }
     let tiered = given.is_some();
     match send.as_str() {
-        "new" => started(&flow, (&keys, ip), (job, bound, tiered), view).await,
+        "new" | "call" => started(&flow, (&keys, ip), (job, bound, tiered), view).await,
         "pick" if !view.failed => match tier_or_again(&flow, (job, quote), given).await {
             Ok(tier) => finish(&flow, (&keys, ip), (job, bound, tier), view).await,
             Err(no) => no.answer(&view.token, quote),
         },
         _ => render(view),
+    }
+}
+
+/// PICK-029: use stored attempt channel only for copy; picks independently checks the binding.
+async fn latest_channel<V>(
+    flow: &PickFlow<V>,
+    job: Uuid,
+) -> Result<Option<CodeChannel>, StatusCode> {
+    let mut db = flow.pool.acquire().await.map_err(|_| failed("pool"))?;
+    let Some(owner) = job_homeowner(&mut db, job)
+        .await
+        .map_err(|_| failed("homeowner"))?
+    else {
+        return Ok(None);
+    };
+    page_code_channel(&mut db, (job, owner.contact))
+        .await
+        .map_err(|_| failed("code channel"))
+}
+
+/// CON-026: the language of this request's code page.
+async fn code_language<V>(flow: &PickFlow<V>, job: Uuid) -> PageLanguage {
+    if let Ok(mut db) = flow.pool.acquire().await
+        && matches!(job_language(&mut db, job).await, Ok(Language::Es))
+    {
+        PageLanguage::Es
+    } else {
+        PageLanguage::En
     }
 }
 
@@ -1450,27 +1737,7 @@ async fn store<V>(
     let paused = paused_under_lock(&mut tx, owner.conversation, job)
         .await
         .map_err(|_| failed("pause"))?;
-    let actor = Actor::Homeowner(owner.contact);
-    let picked = match tier {
-        Some(t) => page_pick_tier(&mut tx, (job, paused), (bound.place, t), actor, now).await,
-        None => bound_pick(
-            &mut tx,
-            (job, paused),
-            (bound.number, bound.business),
-            actor,
-            now,
-        )
-        .await
-        .map(TierPick::Page),
-    };
-    let picked = match picked {
-        Ok(TierPick::Page(PagePick::Picked(_) | PagePick::Same(_)))
-            if tier.is_some() && !still_bound(&mut tx, job, bound).await? =>
-        {
-            Ok(TierPick::Page(PagePick::Taken))
-        }
-        other => other,
-    };
+    let picked = store_pick(&mut tx, (job, paused, bound), tier, (owner.contact, now)).await?;
     let (pick, new) = match picked {
         Ok(TierPick::Page(PagePick::Picked(pick))) => (pick, true),
         Ok(TierPick::Page(PagePick::Same(pick))) => (pick, false),
@@ -1484,9 +1751,42 @@ async fn store<V>(
     bind(&mut tx, ((job, bound.place), pick), kept, now).await?;
     if new {
         accept_terms(&mut tx, keys, (owner.conversation, pick), now).await?;
+        queue_page_pick_done(&mut tx, (job, pick, bound.business), now)
+            .await
+            .map_err(|_| failed("pick done"))?;
     }
     tx.commit().await.map_err(|_| failed("commit"))?;
     Ok(Stored::Done)
+}
+
+/// PICK-045, PICK-053: resolve the final page-pick result before any Done event is queued.
+async fn store_pick(
+    tx: &mut sqlx::PgConnection,
+    (job, paused, bound): (Uuid, bool, Bound),
+    tier: Option<&ChosenTier>,
+    (contact, now): (Uuid, Timestamp),
+) -> Result<Result<TierPick, askhava_picks::api::PicksError>, StatusCode> {
+    let actor = Actor::Homeowner(contact);
+    let picked = match tier {
+        Some(t) => page_pick_tier(&mut *tx, (job, paused), (bound.place, t), actor, now).await,
+        None => bound_pick(
+            &mut *tx,
+            (job, paused),
+            (bound.number, bound.business),
+            actor,
+            now,
+        )
+        .await
+        .map(TierPick::Page),
+    };
+    Ok(match picked {
+        Ok(TierPick::Page(PagePick::Picked(_) | PagePick::Same(_)))
+            if tier.is_some() && !still_bound(&mut *tx, job, bound).await? =>
+        {
+            Ok(TierPick::Page(PagePick::Taken))
+        }
+        other => other,
+    })
 }
 
 /// PICK-008, PRIV-005, D-2632: after a package pick at `bound`'s list place, inside its

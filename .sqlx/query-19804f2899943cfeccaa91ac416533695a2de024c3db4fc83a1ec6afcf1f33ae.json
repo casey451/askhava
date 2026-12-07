@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO picks.code_attempt (job_id, contact_id, channel, sent_at) VALUES ($1, $2, $3, $4) RETURNING id",
+  "query": "SELECT id FROM intake.web_chat_session WHERE key_digest = $1 FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -9,7 +9,7 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "picks.code_attempt",
+            "table": "intake.web_chat_session",
             "name": "id"
           }
         }
@@ -17,15 +17,12 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid",
-        "Uuid",
-        "Text",
-        "Timestamptz"
+        "Bytea"
       ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "ab0e0330bb4f29b42b39cbc12115fdcc06b9a7a30debdc388783d842f1ac0f08"
+  "hash": "19804f2899943cfeccaa91ac416533695a2de024c3db4fc83a1ec6afcf1f33ae"
 }

@@ -6,8 +6,8 @@ use askhava_intake::api::rules::{
 use askhava_intake::api::{
     ChatError, ChatIn, ChatSettings, Checked, CodeStep, IntakeError, JobStart, Opened, Taken,
     TextIn, ask_last_question_for_page, ask_name_address, ask_name_address_for_page, begin_job,
-    chat_contact, chat_message, check_code, name_address_open, send_code, start_chat,
-    stop_if_under_18, stop_if_under_18_for_page, take_name_address,
+    chat_contact, chat_message, check_code, may_text_request, name_address_open, receive_text,
+    send_code, start_chat, stop_if_under_18, stop_if_under_18_for_page, take_name_address,
 };
 use askhava_messaging::api::Language;
 use askhava_privacy::api::Vault;
@@ -461,6 +461,20 @@ async fn asked(
     (job, outbox(db).await)
 }
 
+/// T535, CON-005: establish this request's own SMS consent through carrier intake, after
+/// the page fixture is complete (page replies refuse a request with an SMS record).
+async fn carrier_consent(db: &mut PgConnection, request: Uuid, contact: Uuid) -> i64 {
+    let mut msg = text_in(contact, "it drips under the cabinet");
+    msg.inbox_id = Uuid::new_v4();
+    assert!(!may_text_request(db, request).await.expect("web only"));
+    let handled = receive_text(db, &secret(), &msg, Settings::default())
+        .await
+        .expect("carrier intake");
+    assert_eq!(handled.conversation, Some(request));
+    assert!(may_text_request(db, request).await.expect("sms consent"));
+    outbox(db).await
+}
+
 /// A fresh "I'm 12" message from `contact`.
 fn child(contact: Uuid) -> TextIn<'static> {
     let mut msg = text_in(contact, "I'm 12");
@@ -492,6 +506,16 @@ async fn assert_intact(db: &mut PgConnection, request: Uuid, contact: Uuid, job:
 
 /// INT-038: request data removed, consent retained.
 async fn assert_purged(db: &mut PgConnection, request: Uuid, contact: Uuid) {
+    assert_purged_with_consent_count(db, request, contact, 1).await;
+}
+
+/// INT-038: purge leaves the original consent records (web alone, or web and SMS).
+async fn assert_purged_with_consent_count(
+    db: &mut PgConnection,
+    request: Uuid,
+    contact: Uuid,
+    expected: i64,
+) {
     assert_eq!(
         sqlx::query_scalar!(
             r#"SELECT count(*) AS "count!" FROM intake.intake_answer WHERE conversation_id = $1"#,
@@ -520,7 +544,7 @@ async fn assert_purged(db: &mut PgConnection, request: Uuid, contact: Uuid) {
         .fetch_one(&mut *db)
         .await
         .expect("count"),
-        1
+        expected
     );
 }
 
@@ -799,7 +823,8 @@ async fn reask_write_faults_are_atomic(pool: PgPool) {
 async fn text_sink_failure_rolls_back_stop_and_reask(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact) = web(&mut db, 26).await;
-    let (job, before) = asked(&mut db, (request, session, contact)).await;
+    let (job, _) = asked(&mut db, (request, session, contact)).await;
+    let before = carrier_consent(&mut db, request, contact).await;
     fail_function(&mut db).await;
     fixture_sql(&mut db, "CREATE TRIGGER t874_fault BEFORE INSERT ON messaging.outbox FOR EACH ROW EXECUTE FUNCTION public.t874_fail()").await;
     let msg = child(contact);
@@ -1140,18 +1165,22 @@ async fn text_name_address_refuses_other_contact_and_waits_for_area(pool: PgPool
 async fn text_stop_refuses_unknown_and_closed_requests(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact) = web(&mut db, 25).await;
-    let (job, before) = asked(&mut db, (request, session, contact)).await;
+    let (job, _) = asked(&mut db, (request, session, contact)).await;
+    let before = carrier_consent(&mut db, request, contact).await;
     let msg = text_in(contact, "I'm 13");
     assert!(matches!(
         stop_if_under_18(&mut db, &secret(), &msg, Uuid::new_v4(), true).await,
         Err(IntakeError::UnknownRequest)
     ));
     assert_intact(&mut db, request, contact, job).await;
-    stop_if_under_18_for_page(&mut db, session, &msg, request, true)
+    let first = stop_if_under_18(&mut db, &secret(), &msg, request, true)
         .await
         .expect("stop")
         .expect("closed");
+    assert_eq!(first.0, AgeStop::Under18);
+    assert_eq!(first.1.expect("age reply").template, UNDER_18_TEMPLATE);
     stopped(&mut db, request, job).await;
+    assert_eq!(outbox(&mut db).await, before + 1);
     // D-6047 B, D-6549: the text stop on the closed request holds: `Some`, purged, its reply
     // queued once, and a repeat of that inbound adds no second outbox row.
     let msg = child(contact);
@@ -1161,12 +1190,17 @@ async fn text_stop_refuses_unknown_and_closed_requests(pool: PgPool) {
         .expect("stop holds");
     assert_eq!(again.0, AgeStop::Under13);
     assert_eq!(stop_audits(&mut db, request).await, 2);
-    assert_purged(&mut db, request, contact).await;
+    assert_purged_with_consent_count(&mut db, request, contact, 2).await;
+    assert!(
+        may_text_request(&mut db, request)
+            .await
+            .expect("sms retained")
+    );
     assert!(again.1.is_some(), "the age reply is queued once");
-    assert_eq!(outbox(&mut db).await, before + 1);
+    assert_eq!(outbox(&mut db).await, before + 2);
     let repeat = stop_if_under_18(&mut db, &secret(), &msg, request, true)
         .await
         .expect("repeat");
     assert_eq!(repeat.map(|s| s.0), Some(AgeStop::Under13));
-    assert_eq!(outbox(&mut db).await, before + 1);
+    assert_eq!(outbox(&mut db).await, before + 2);
 }

@@ -1,0 +1,812 @@
+diff --git a/app/intake/src/job_texts.rs b/app/intake/src/job_texts.rs
+index 35dbb39..d9e4cb3 100644
+--- a/app/intake/src/job_texts.rs
++++ b/app/intake/src/job_texts.rs
+@@ -53,6 +53,10 @@
+ //! business's and the backup's public names (the backup's business read through
+ //! `picks::api::pick_business` from the `moved` pick); it carries no link and has no email. Like
+ //! `pick_lapsed` it is exempt on an emergency job and keyed and held on the ended pick.
++//!
++//! PICK-045, D-6737: `page_pick_done` is a non-emergency served page-pick notice. The waiting
++//! pick is checked before the job version, including in the insert transaction. Hard text
++//! refusals fall back to an update-address email; quiet hours hold the text instead.
+ 
+ use std::sync::Arc;
+ 
+@@ -63,17 +67,17 @@ use askhava_core::api::{
+ use askhava_jobs::api::quote_token::issue;
+ use askhava_jobs::api::{
+     CHECK_IN_DAY3, CHECK_IN_DAY14, FEEDBACK_REQUEST, PROBLEM_REPLY, TEXT_KIND, current, job_number,
+-    text_due,
++    lock_for_quote_change, text_due,
+ };
+ use askhava_messaging::api::{
+     Audience, EmailClass, Exemption, Language, NewEmail, NewText, Notice, OnDomain, PostalAddress,
+     Recipient, Registry, Relation, SendWindow, UPDATE_TEMPLATES, UpdateChannel, enqueue_exempt,
+-    homeowner_has_email, queue_email, queue_update_email, render, send_window, spanish_switch,
+-    update_channel,
++    homeowner_has_email, queue_email, queue_page_pick_done_email, queue_update_email, render,
++    send_window, spanish_switch, update_channel,
+ };
+ use askhava_picks::api::{
+     PICK_LAPSED_TEMPLATE, PICK_MOVED_TEMPLATE, backup_text, ended_businesses, lapse_plan,
+-    lapse_text, pick_business,
++    lapse_text, page_pick_done_waiting, pick_business,
+ };
+ use askhava_privacy::api::Vault;
+ use askhava_quotes::api::{list_lines, page_quotes, shown_numbers};
+@@ -104,7 +108,7 @@ pub const CHECK_IN_MORE_TEMPLATE: &str = "check_in_more";
+ /// TXT-029 PROBLEM reply (JOB-016), JOB-027's close text and 72-hour question (D-1842),
+ /// PICK-046's text after a pick ended with no backup (`picks`' `pick_ended`, D-3579) and PICK-047's
+ /// after it moved to her backup (D-3750).
+-pub const JOB_TEXT_TEMPLATES: [&str; 15] = [
++pub const JOB_TEXT_TEMPLATES: [&str; 16] = [
+     "no_quotes_yet",
+     "closed_no_quotes",
+     "closed_no_pick",
+@@ -120,6 +124,7 @@ pub const JOB_TEXT_TEMPLATES: [&str; 15] = [
+     EMAILED_QUESTION_TEMPLATE,
+     PICK_LAPSED_TEMPLATE,
+     PICK_MOVED_TEMPLATE,
++    "page_pick_done",
+ ];
+ /// The page a template's `{link}` opens, by path prefix on the brand's domain: her quote page
+ /// `/q/` for TXT-016, TXT-042 and PICK-046 (PICK-010), the private feedback page `/f/` for JOB-017 (T230,
+@@ -297,7 +302,11 @@ pub async fn job_text_step(
+     let way = match way(db, keys, to, now).await? {
+         Ok(way) => way,
+         Err(skip) => {
+-            lapsed_by_email(db, keys, text, (contact, &language), now).await?;
++            if text.template == "page_pick_done" {
++                done_by_email(db, keys, text, (contact, &language), now).await?;
++            } else {
++                lapsed_by_email(db, keys, text, (contact, &language), now).await?;
++            }
+             return Ok(JobTextStep::Skipped(skip));
+         }
+     };
+@@ -548,21 +557,38 @@ pub(crate) async fn quote_link(
+ /// QH-004, D-3579, D-3750: PICK-046's and PICK-047's texts of a job the homeowner chose as an
+ /// emergency may go outside the window; the choice is read from the job now, never from the event.
+ async fn exempt(db: &mut PgConnection, text: &JobText) -> Result<bool, IntakeError> {
+-    if !per_pick(text) {
++    if !matches!(text.template, PICK_LAPSED_TEMPLATE | PICK_MOVED_TEMPLATE) {
+         return Ok(false);
+     }
+     let row = current(db, text.job).await.map_err(|_| IntakeError::Job)?;
+     Ok(row.emergency)
+ }
+ 
+-/// PICK-046, PICK-047, D-3572, D-3750: a text sent once per ended pick (`pick_lapsed` and
+-/// `pick_moved`): its outbox key and hold key carry the ended pick.
++/// PICK-045, PICK-046, PICK-047, D-3572, D-3750: the outbox and hold key carry the pick ID.
+ fn per_pick(text: &JobText) -> bool {
+-    text.template == PICK_LAPSED_TEMPLATE || text.template == PICK_MOVED_TEMPLATE
++    matches!(text.template, PICK_LAPSED_TEMPLATE | PICK_MOVED_TEMPLATE | "page_pick_done")
+ }
+ 
+-/// True while the job is still at the event's version (`jobs::api::text_due`).
++/// True while the job is still at the event's version (`jobs::api::text_due`). PICK-045 also
++/// requires the same waiting pick and takes the pick lock before the job lock.
+ async fn due(db: &mut PgConnection, text: &JobText) -> Result<bool, IntakeError> {
++    if text.template == "page_pick_done" {
++        let (Some(pick), Some(business)) = (
++            id_value(&text.values, "pick"),
++            id_value(&text.values, "business"),
++        ) else {
++            return Err(IntakeError::Template);
++        };
++        if !page_pick_done_waiting(db, (text.job, pick, business))
++            .await
++            .map_err(|_| IntakeError::Database)?
++        {
++            return Ok(false);
++        }
++        lock_for_quote_change(db, text.job)
++            .await
++            .map_err(|_| IntakeError::Job)?;
++    }
+     text_due(db, text.job, text.version)
+         .await
+         .map_err(|_| IntakeError::Job)
+@@ -749,6 +775,9 @@ async fn body_of(
+     language: Language,
+     now: Timestamp,
+ ) -> Result<String, IntakeError> {
++    if text.template == "page_pick_done" {
++        return done_body(tx, text, language, text.template).await;
++    }
+     if text.template == PICK_MOVED_TEMPLATE {
+         return moved_body(tx, text, language).await;
+     }
+@@ -891,3 +920,58 @@ pub fn job_text_body(
+         .map(|t| t.body)
+         .map_err(|_| IntakeError::Template)
+ }
++
++/// PICK-045: render the selected business's public name, never the event's UUID as text.
++async fn done_body(
++    tx: &mut PgConnection,
++    text: &JobText,
++    language: Language,
++    template: &str,
++) -> Result<String, IntakeError> {
++    let business = id_value(&text.values, "business").ok_or(IntakeError::Template)?;
++    let names = public_names(tx, &[business])
++        .await
++        .map_err(|_| IntakeError::Database)?;
++    let (_, name) = names
++        .iter()
++        .find(|(id, _)| *id == business)
++        .ok_or(IntakeError::Template)?;
++    render(template, language, language == Language::Es, &[("business", name)])
++        .map(|t| t.body)
++        .map_err(|_| IntakeError::Template)
++}
++
++/// PICK-045: hard text refusal only; fence the waiting pick and roll back an unused link.
++async fn done_by_email(
++    db: &mut PgConnection,
++    keys: &JobTextKeys,
++    text: &JobText,
++    (contact, language): (Uuid, &str),
++    now: Timestamp,
++) -> Result<(), IntakeError> {
++    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
++    if !due(&mut tx, text).await? {
++        return Ok(());
++    }
++    let pick = id_value(&text.values, "pick").ok_or(IntakeError::Template)?;
++    let body = done_body(
++        &mut tx,
++        text,
++        language_from_code(language),
++        "page_pick_done_email",
++    )
++    .await?;
++    let link = quote_link(&mut tx, keys, text.job, now).await?;
++    let queued = queue_page_pick_done_email(
++        &mut tx,
++        &keys.outbox,
++        (contact, text.job, pick),
++        (&body, &link),
++    )
++    .await
++    .map_err(|_| IntakeError::Outbox)?;
++    if matches!(queued, Some((_, true))) {
++        tx.commit().await.map_err(|_| IntakeError::Database)?;
++    }
++    Ok(())
++}
+diff --git a/app/messaging/src/api.rs b/app/messaging/src/api.rs
+index 4467610..30199e5 100644
+--- a/app/messaging/src/api.rs
++++ b/app/messaging/src/api.rs
+@@ -184,7 +184,7 @@ pub use crate::templates::{
+ pub use crate::update_emails::{
+     CARDS_OUT_WEB_EMAIL, DATA_REQUEST_TEMPLATE, DataLinkKind, LinkEmail, TEXT_ONLY_UPDATES,
+     UPDATE_EMAIL_PREFIX, UPDATE_TEMPLATES, cards_out_email_ready, queue_cards_out_email,
+-    queue_data_request_link, queue_update_email, set_update_footer,
++    queue_data_request_link, queue_page_pick_done_email, queue_update_email, set_update_footer,
+ };
+ 
+ /// Renders template `id` for a person whose wanted language is `wanted`, filling each `{name}` from
+diff --git a/app/messaging/src/update_emails.rs b/app/messaging/src/update_emails.rs
+index 5c5ed07..0de2122 100644
+--- a/app/messaging/src/update_emails.rs
++++ b/app/messaging/src/update_emails.rs
+@@ -47,13 +47,14 @@ pub const UPDATE_TEMPLATES: [&str; 3] = ["first_quote", "quote_update", "all_quo
+ /// request-out texts, whose words promise a text (TXT-032), and the closed-job texts, which name
+ /// no quote page and so no way to stop update emails (SEC-028, CON-035, D-5562), and the
+ /// web-only cards-out replies shown on the chat page (TXT-034, D-6637; T876 sends its own email).
+-pub const TEXT_ONLY_UPDATES: [&str; 24] = [
++pub const TEXT_ONLY_UPDATES: [&str; 25] = [
+     "quote_list",
+     "quote_list_end",
+     "text_pick_package",
+     "text_pick_terms",
+     "text_pick_which",
+     "text_pick_done",
++    "page_pick_done",
+     "check_in_more",
+     "feedback_request",
+     "whos_calling",
+@@ -228,6 +229,55 @@ pub async fn queue_cards_out_email(
+         .map(Some)
+ }
+ 
++/// PICK-045: queue a Done email to the unbounced update address, regardless of preference.
++/// Caller holds the waiting pick lock. The address row stays in the subject for send/bounce
++/// fencing; the additional lookup dedupes even across an address replacement.
++///
++/// # Errors
++/// [`OutboxError::Database`] on a failed read or write.
++pub async fn queue_page_pick_done_email(
++    db: &mut PgConnection,
++    secret: &SecretString,
++    (contact, job, pick): (Uuid, Uuid, Uuid),
++    (body, link): (&str, &str),
++) -> Result<Option<(Uuid, bool)>, OutboxError> {
++    let Some(postal) = FOOTER.get() else {
++        return Ok(None);
++    };
++    let status = update_status(db, contact)
++        .await
++        .map_err(|_| OutboxError::Database)?;
++    let Some(status) = status.filter(|s| !s.bounced) else {
++        return Ok(None);
++    };
++    let template = "page_pick_done_email";
++    let stored_template = format!("{UPDATE_EMAIL_PREFIX}{template}");
++    let subject = [job, pick];
++    let prior = sqlx::query_scalar!(
++        "SELECT id FROM messaging.email_outbox WHERE recipient_id = $1 AND template_id = $2 \
++         AND subject_ids @> $3 LIMIT 1",
++        contact,
++        stored_template,
++        &subject[..], // CHECK: email_outbox column types; schema omitted.
++    )
++    .fetch_optional(&mut *db)
++    .await
++    .map_err(|_| OutboxError::Database)?;
++    if let Some(id) = prior {
++        return Ok(Some((id, false)));
++    }
++    let text = NewText {
++        template_id: template,
++        subject: &subject,
++        recipient: contact,
++        relation: Relation::OpenRequest,
++        body,
++    };
++    queue_update(db, (secret, postal), (&text, link), &status)
++        .await
++        .map(Some)
++}
++
+ /// TXT-018: queues `text`'s update email when every rule of [`route`] but the homeowner check
+ /// holds, returning her channel, the email's ID and whether this call stored it.
+ async fn emailed(
+diff --git a/app/messaging/templates/en.json b/app/messaging/templates/en.json
+index f65d2c1..175daf8 100644
+--- a/app/messaging/templates/en.json
++++ b/app/messaging/templates/en.json
+@@ -339,6 +339,16 @@
+     "segments": 2,
+     "text": "{brand_short}: Done. You picked quote {quoted} for request {job}. We'll text you when the business accepts. You can still pick another quote. Reply LIST to see them."
+   },
++  "page_pick_done": {
++    "audience": "homeowner",
++    "segments": 2,
++    "text": "{brand_short}: Done. {business} has your pick. We'll text you when they accept. You can still pick another quote on your page."
++  },
++  "page_pick_done_email": {
++    "audience": "homeowner",
++    "segments": 2,
++    "text": "{brand_short}: Done. {business} has your pick. You'll see on your page when they accept. You can still pick another quote on your page."
++  },
+   "text_pick_no_quote": {
+     "audience": "homeowner",
+     "segments": 1,
+diff --git a/app/messaging/templates/es.json b/app/messaging/templates/es.json
+index d33ce98..5661932 100644
+--- a/app/messaging/templates/es.json
++++ b/app/messaging/templates/es.json
+@@ -415,6 +415,18 @@
+     "segments": 3,
+     "text": "{brand_short}: Listo. Eligió la cotización {quoted} de la solicitud {job}. Le avisaremos por texto cuando el negocio acepte. Todavía puede elegir otra cotización. Responda LISTA para verlas."
+   },
++  "page_pick_done": {
++    "audience": "homeowner",
++    "draft": true,
++    "segments": 3,
++    "text": "{brand_short}: Listo. {business} tiene su elección. Le avisaremos por texto cuando acepte. Todavía puede elegir otra cotización en su página."
++  },
++  "page_pick_done_email": {
++    "audience": "homeowner",
++    "draft": true,
++    "segments": 3,
++    "text": "{brand_short}: Listo. {business} tiene su elección. Verá en su página cuando acepte. Todavía puede elegir otra cotización en su página."
++  },
+   "text_pick_no_quote": {
+     "audience": "homeowner",
+     "draft": true,
+diff --git a/app/picks/CLAUDE.md b/app/picks/CLAUDE.md
+index 90ffcaf..023923e 100644
+--- a/app/picks/CLAUDE.md
++++ b/app/picks/CLAUDE.md
+@@ -35,6 +35,7 @@ The layer-6 crate that takes the homeowner's pick and carries it to the business
+ - JOB-014, D-4349: `settle` connects before the release's claim; a held pick never ends: `tests/integration/tests/connect_moves.rs` (TD-JOB-18). More: `(never 28)` in NOTES.md.
+ - FEE-052, D-5888: an unreleased fraud refund ends a waiting or `paid` pick once: `tests/integration/tests/fraud_end_real_states.rs`. More: `(never 29)` in NOTES.md.
+ - PICK-022, CALL-009, D-6335: one lock order (pick first): `tests/integration/tests/vault_release_races.rs`. More: `(never 20)` in NOTES.md.
++- PICK-045, D-6737: one Done notice per new served non-emergency page pick, only while still waiting: `app/server/tests/page_pick_done_text.rs`.
+ 
+ ## Detail
+ Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/picks/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/picks/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
+diff --git a/app/picks/src/api.rs b/app/picks/src/api.rs
+index 56caced..1a42fc1 100644
+--- a/app/picks/src/api.rs
++++ b/app/picks/src/api.rs
+@@ -170,6 +170,7 @@ pub use crate::service::FEE_FACTS_ALERT;
+ pub use crate::service::PACKAGE_TEMPLATE;
+ pub use crate::service::bound_pick;
+ pub use crate::service::page_pick_tier;
++pub use crate::service::{page_pick_done_waiting, queue_page_pick_done};
+ pub use crate::service::{
+     CONFIRMED_TEMPLATE, CodeCheck, CodeSent, CodeTo, DONE_TEMPLATE, NO_QUOTE_TEMPLATE,
+     NONE_TEMPLATE, PICK_MADE_KIND, PICK_WITHDRAWN_KIND, PageCodeKeys, PagePick, TERMS_TEMPLATE,
+diff --git a/app/picks/src/service.rs b/app/picks/src/service.rs
+index 931f3cf..7896090 100644
+--- a/app/picks/src/service.rs
++++ b/app/picks/src/service.rs
+@@ -1463,3 +1463,40 @@ pub async fn check_page_code<V: VerifyAdapter>(
+     )
+     .await
+ }
++
++/// PICK-045: queue the Done event for a new served page pick, in the caller's transaction.
++/// Emergency jobs get no Done event; the payload carries only IDs and the current version.
++///
++/// # Errors
++/// [`PicksError::Job`] or [`PicksError::Database`]; the caller rolls back the pick.
++pub async fn queue_page_pick_done(
++    tx: &mut PgConnection,
++    (job, pick, business): (Uuid, Uuid, Uuid),
++    at: Timestamp,
++) -> Result<(), PicksError> {
++    let row = current(tx, job).await.map_err(|_| PicksError::Job)?;
++    if row.emergency {
++        return Ok(());
++    }
++    let kind = askhava_jobs::api::TEXT_KIND;
++    let template = "page_pick_done";
++    let payload = serde_json::json!({"job": job, "version": row.version,
++        "template": template, "values": {"pick": pick, "business": business}});
++    let mut task = NewTask::new(kind, payload, at);
++    task.dedupe_key = Some(format!("{kind}.{pick}.{template}"));
++    enqueue_task(tx, &task)
++        .await
++        .map_err(|_| PicksError::Database)
++        .map(drop)
++}
++
++/// PICK-045, D-6737: lock the event's waiting pick before any job lock, and verify its binding.
++///
++/// # Errors
++/// [`PicksError::Database`] on a failed read.
++pub async fn page_pick_done_waiting(
++    tx: &mut PgConnection,
++    (job, pick, business): (Uuid, Uuid, Uuid),
++) -> Result<bool, PicksError> {
++    Ok(models::lock_waiting(tx, pick).await? == Some((job, business)))
++}
+diff --git a/app/portals/src/pick_flow.rs b/app/portals/src/pick_flow.rs
+index b131a20..dfecd6b 100644
+--- a/app/portals/src/pick_flow.rs
++++ b/app/portals/src/pick_flow.rs
+@@ -97,8 +97,8 @@ use askhava_picks::api::rules::{CodeVia, SendAsk, SendRefused, Stage, parse_code
+ use askhava_picks::api::{
+     Browser, ChosenTier, CodeCheck, CodeSent, ContactChoice, PageCodeKeys, PagePick, TierPick,
+     backup_changed, bind_backup, bind_share, bound_pick, check_page_code, choose_backup,
+-    conversation_address, page_code_channel, page_pick_tier, record_contact_choice,
+-    send_email_code, send_page_code, share_ticked, tick_share, waiting_quote,
++    conversation_address, page_code_channel, page_pick_tier, queue_page_pick_done,
++    record_contact_choice, send_email_code, send_page_code, share_ticked, tick_share, waiting_quote,
+ };
+ use askhava_privacy::api::{Vault, store_shared_email};
+ use axum::Router;
+@@ -1736,27 +1736,7 @@ async fn store<V>(
+     let paused = paused_under_lock(&mut tx, owner.conversation, job)
+         .await
+         .map_err(|_| failed("pause"))?;
+-    let actor = Actor::Homeowner(owner.contact);
+-    let picked = match tier {
+-        Some(t) => page_pick_tier(&mut tx, (job, paused), (bound.place, t), actor, now).await,
+-        None => bound_pick(
+-            &mut tx,
+-            (job, paused),
+-            (bound.number, bound.business),
+-            actor,
+-            now,
+-        )
+-        .await
+-        .map(TierPick::Page),
+-    };
+-    let picked = match picked {
+-        Ok(TierPick::Page(PagePick::Picked(_) | PagePick::Same(_)))
+-            if tier.is_some() && !still_bound(&mut tx, job, bound).await? =>
+-        {
+-            Ok(TierPick::Page(PagePick::Taken))
+-        }
+-        other => other,
+-    };
++    let picked = store_pick(&mut tx, (job, paused, bound), tier, (owner.contact, now)).await?;
+     let (pick, new) = match picked {
+         Ok(TierPick::Page(PagePick::Picked(pick))) => (pick, true),
+         Ok(TierPick::Page(PagePick::Same(pick))) => (pick, false),
+@@ -1770,11 +1750,44 @@ async fn store<V>(
+     bind(&mut tx, ((job, bound.place), pick), kept, now).await?;
+     if new {
+         accept_terms(&mut tx, keys, (owner.conversation, pick), now).await?;
++        queue_page_pick_done(&mut tx, (job, pick, bound.business), now)
++            .await
++            .map_err(|_| failed("pick done"))?;
+     }
+     tx.commit().await.map_err(|_| failed("commit"))?;
+     Ok(Stored::Done)
+ }
+ 
++/// PICK-045, PICK-053: resolve the final page-pick result before any Done event is queued.
++async fn store_pick(
++    tx: &mut sqlx::PgConnection,
++    (job, paused, bound): (Uuid, bool, Bound),
++    tier: Option<&ChosenTier>,
++    (contact, now): (Uuid, Timestamp),
++) -> Result<Result<TierPick, askhava_picks::api::PicksError>, StatusCode> {
++    let actor = Actor::Homeowner(contact);
++    let picked = match tier {
++        Some(t) => page_pick_tier(&mut *tx, (job, paused), (bound.place, t), actor, now).await,
++        None => bound_pick(
++            &mut *tx,
++            (job, paused),
++            (bound.number, bound.business),
++            actor,
++            now,
++        )
++        .await
++        .map(TierPick::Page),
++    };
++    Ok(match picked {
++        Ok(TierPick::Page(PagePick::Picked(_) | PagePick::Same(_)))
++            if tier.is_some() && !still_bound(&mut *tx, job, bound).await? =>
++        {
++            Ok(TierPick::Page(PagePick::Taken))
++        }
++        other => other,
++    })
++}
++
+ /// PICK-008, PRIV-005, D-2632: after a package pick at `bound`'s list place, inside its
+ /// transaction (the job's row lock held), whether shown number `bound.number` still maps to
+ /// `bound.business` and the waiting pick is that business's; `false` rolls the pick back.
+diff --git a/app/quotes/src/update_texts.rs b/app/quotes/src/update_texts.rs
+index d2eacac..f97d6ca 100644
+--- a/app/quotes/src/update_texts.rs
++++ b/app/quotes/src/update_texts.rs
+@@ -79,7 +79,7 @@ impl Shape {
+ /// TXT-040: every homeowner update template after intake about her quotes, and its shape, then
+ /// the other texts after intake held to the 20-word limit only (D-1293, D-1842); the
+ /// who's-calling texts are `Capped`: TXT-027 fixes their words (T318, TD-TXT-29).
+-pub const UPDATE_TEXTS: [(&str, Shape); 27] = [
++pub const UPDATE_TEXTS: [(&str, Shape); 28] = [
+     ("first_quote", Shape::Fixed),
+     ("quote_update", Shape::Update),
+     ("text_pick_package", Shape::Update),
+@@ -99,6 +99,7 @@ pub const UPDATE_TEXTS: [(&str, Shape); 27] = [
+     ("text_pick_terms", Shape::Capped),
+     ("text_pick_which", Shape::Capped),
+     ("text_pick_done", Shape::Capped),
++    ("page_pick_done", Shape::Capped),
+     ("check_in_day3", Shape::Capped),
+     ("check_in_day14", Shape::Capped),
+     ("check_in_more", Shape::Capped),
+@@ -115,7 +116,7 @@ pub const UPDATE_TEXTS: [(&str, Shape); 27] = [
+ /// intake; `job_unsure` is INT-040's, cold-read under WORD-028), the card review texts
+ /// (INT-041), and the command replies that are not updates (CLOSE, LIST-which, the other
+ /// `text_pick_*` replies, the missed-call note). A template is in this list or in [`UPDATE_TEXTS`], never both (`src/tests/update_texts.rs`).
+-pub const NOT_UPDATE_TEXTS: [&str; 64] = [
++pub const NOT_UPDATE_TEXTS: [&str; 65] = [
+     "consent",
+     "consent_safety_call",
+     "who_is_this",
+@@ -161,6 +162,7 @@ pub const NOT_UPDATE_TEXTS: [&str; 64] = [
+     "close_mention",
+     "job_closed",
+     "jobs_closed",
++    "page_pick_done_email",
+     "text_pick_no_quote",
+     "text_pick_confirmed",
+     "text_pick_waiting",
+diff --git a/app/server/tests/page_pick_done_text.rs b/app/server/tests/page_pick_done_text.rs
+new file mode 100644
+index 0000000..40eb7d8
+--- /dev/null
++++ b/app/server/tests/page_pick_done_text.rs
+@@ -0,0 +1,297 @@
++//! PICK-045, D-6737, D-6752: served quote-page picks followed by the homeowner-text worker
++//! step, using the actual stored event. Fake data only; no provider sends.
++
++use std::collections::BTreeSet;
++use std::sync::{Arc, Mutex};
++
++use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
++use askhava_businesses::api::AccountStatus;
++use askhava_core::api::{Clock, Guarded, IdSecret, MIGRATOR, ManualClock, brand};
++use askhava_intake::api::rules::{Inbound, Settings};
++use askhava_intake::api::{Answer, JobTextKeys, TextIn, job_text_step, parse_job_text, receive_text, record_answer}; // CHECK: job-text step re-exports in intake/api.rs omitted.
++use askhava_jobs::api::quote_token::issue;
++use askhava_jobs::api::{JobStatus, create, move_to, record_job_facts};
++use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
++use askhava_messaging::api::{MailboxKind, PostalAddress, set_update_footer};
++use askhava_ops::api::Actor;
++use askhava_picks::api::waiting_quote;
++use askhava_portals::api::{CookieJar, PickCodeKeys, csrf_token, ensure_pre_session, pick_flow_routes}; // CHECK: portals/api.rs omitted.
++use askhava_privacy::api::{NewContact, Vault, store_contact};
++use askhava_quotes::api::{CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, parse_quote, send_cards, shown_numbers, submit_quote};
++use axum::Router;
++use axum::body::{Body, to_bytes};
++use axum::http::{Request, StatusCode, header};
++use base64::Engine as _;
++use base64::engine::general_purpose::STANDARD;
++use jiff::{SignedDuration, Timestamp};
++use secrecy::SecretString;
++use serde_json::Value;
++use sqlx::{PgConnection, PgPool};
++use sqlx::types::Uuid;
++use tower::ServiceExt;
++
++const PHONE: &str = "+19285550189";
++const RIGHT: &str = "424242";
++const NAMES: [&str; 2] = ["Example Cooling A", "Example Cooling B"];
++const HOST: &str = "askhava.test";
++
++fn now() -> Timestamp {
++    Timestamp::from_second(1_794_506_400).expect("11 a.m. Arizona")
++}
++fn secret() -> SecretString {
++    SecretString::from("test-only-id-secret-not-a-real-key-t568")
++}
++fn link_key() -> IdSecret {
++    IdSecret::new(1, secret()).expect("link key")
++}
++fn vault() -> Vault {
++    let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
++    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
++    Vault::new(&key(0x61), &key(0x62), &url).expect("vault")
++}
++
++/// PICK-013: one pending fake Verify proof, consumed on a correct check.
++#[derive(Clone, Default)]
++struct Verify(Arc<Mutex<bool>>);
++impl VerifyAdapter for Verify {
++    /// Record the code send, only to our synthetic destination.
++    async fn send_code(&self, _: &IdempotencyKey, to: &str, channel: CodeChannel) -> Result<String, AdapterError> {
++        assert_eq!(to, PHONE);
++        assert_eq!(channel, CodeChannel::Sms);
++        *self.0.lock().expect("pending") = true;
++        Ok("VEfake".to_owned())
++    }
++    /// A proof can be used once only.
++    async fn check_code(&self, to: &str, code: &str) -> Result<bool, AdapterError> {
++        let mut pending = self.0.lock().expect("pending");
++        let ok = *pending && to == PHONE && code == RIGHT;
++        if ok { *pending = false; }
++        Ok(ok)
++    }
++}
++
++/// A same-origin form with the browser's real pre-session CSRF token.
++async fn post(app: &Router, jar: &CookieJar, path: &str, fields: &str) -> String {
++    let cookies: Vec<_> = jar.iter().map(|c| format!("{}={}", c.name(), c.value())).collect();
++    let csrf = csrf_token(jar).expect("csrf");
++    let request = Request::post(path)
++        .header(header::HOST, HOST)
++        .header(header::COOKIE, cookies.join("; "))
++        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
++        .header("sec-fetch-site", "same-origin")
++        .header(header::ORIGIN, format!("https://{HOST}"))
++        .body(Body::from(format!("csrf={csrf}&{fields}"))).expect("request");
++    let response = app.clone().oneshot(request).await.expect("response");
++    assert_eq!(response.status(), StatusCode::OK);
++    let bytes = to_bytes(response.into_body(), 1024 * 1024).await.expect("body");
++    String::from_utf8(bytes.to_vec()).expect("html")
++}
++
++/// A request naming the actual job, as confirm_code_pick_binding does.
++async fn homeowner(db: &mut PgConnection, job: Uuid) -> Uuid {
++    let new = NewContact {
++        phone: Some(SecretString::from(PHONE)),
++        address: Some(SecretString::from("12 Test St")),
++        email: Some(SecretString::from("contact@example.test")),
++        ..NewContact::default()
++    };
++    let contact = store_contact(db, &vault(), &new).await.expect("contact");
++    let first = inbound(contact, "my ac is out");
++    let opened = receive_text(db, &secret(), &first, Settings::default()).await.expect("request");
++    let conversation = opened.conversation.expect("conversation");
++    let consent = inbound(contact, "YES");
++    receive_text(db, &secret(), &consent, Settings::default()).await.expect("sms consent"); // CHECK: verify this is the current consent-answer route/wording.
++    let code = job.simple().to_string();
++    let answer = Answer {
++        conversation, question: "job.hvac.p0", options: Some(&[(code.as_str(), "fakejob")]),
++        words: "fakejob", reply: (Uuid::new_v4(), now()),
++    };
++    record_answer(db, &answer).await.expect("job named");
++    contact
++}
++fn inbound(contact: Uuid, words: &str) -> TextIn<'_> {
++    TextIn { inbox_id: Uuid::new_v4(), contact, received_at: now(), inbound: Inbound {
++        words, opt_out: false, help: false, emergency: false, ai_spanish: None,
++    } }
++}
++
++fn able(id: Uuid) -> CardBusiness {
++    CardBusiness { id, status: AccountStatus::Active, verified: true,
++        towns: BTreeSet::from(["lake_havasu_city".to_owned()]),
++        ticked: BTreeSet::from([("hvac_repair".to_owned(), "AC not cooling".to_owned())]),
++        classes: vec!["R-39".to_owned()], licenses: Holder::default() }
++}
++fn card() -> CardJob {
++    CardJob { towns: vec![OfferTown { code: "lake_havasu_city".to_owned(), state: "AZ".to_owned() }],
++        candidates: vec![Job { category: "hvac_repair".to_owned(), job_type: "AC not cooling".to_owned(),
++            license: LicenseKind::Roc, handyman_allowed: false, listed: true }], text: String::new() }
++}
++async fn business(db: &mut PgConnection, name: &str) -> Uuid {
++    let id = askhava_businesses::api::create(db, false, now()).await.expect("business");
++    askhava_businesses::api::set_public_name(db, id, name, now()).await.expect("name"); // CHECK: public-name setter name/signature omitted.
++    id
++}
++async fn quote(db: &mut PgConnection, job: Uuid, business: Uuid, at: Timestamp) {
++    let form = QuoteForm { price: Price::Firm(32_500), notes: "Parts and labor included.".to_owned(),
++        original: "325 parts and labor".to_owned(), ai_read: false, earliest_visit: None };
++    let rules = QuoteRules { format: Format::Firm, construction_type: true,
++        license: LicenseKind::Roc, handyman: false, certified: false };
++    let parsed = parse_quote(form, &rules).expect("quote");
++    submit_quote(db, (job, business), &parsed, at).await.expect("saved");
++}
++async fn ready(db: &mut PgConnection, emergency: bool) -> (Uuid, [Uuid; 2]) {
++    let job = create(db, now(), emergency, Actor::System).await.expect("job");
++    askhava_catalog::api::load_embedded(db).await.expect("catalog");
++    record_job_facts(db, job, "hvac_repair", &["AC not cooling".to_owned()]).await.expect("facts");
++    let moved = move_to(db, job, (JobStatus::Intake, JobStatus::Open), now(), Actor::System).await;
++    assert_eq!(moved.expect("open"), Guarded::Applied(()));
++    let ids = [business(db, NAMES[0]).await, business(db, NAMES[1]).await];
++    let map = ClassMap::shipped().expect("map");
++    send_cards(db, map, job, &card(), &[able(ids[0]), able(ids[1])], now()).await.expect("cards");
++    quote(db, job, ids[0], now()).await;
++    quote(db, job, ids[1], now() + SignedDuration::from_mins(1)).await;
++    move_to(db, job, (JobStatus::Open, JobStatus::QuotesReady), now(), Actor::System).await.expect("ready");
++    (job, ids)
++}
++
++struct Journey {
++    app: Router, jar: CookieJar, path: String, clock: Arc<ManualClock>,
++    job: Uuid, contact: Uuid, choices: [(usize, Uuid); 2],
++}
++impl Journey {
++    async fn new(pool: &PgPool, emergency: bool) -> Self {
++        let mut db = pool.acquire().await.expect("db");
++        let (job, ids) = ready(&mut db, emergency).await;
++        let contact = homeowner(&mut db, job).await;
++        let token = issue(&mut db, &link_key(), job, now()).await.expect("token");
++        let shown = shown_numbers(&mut db, job).await.expect("shown numbers");
++        let choices = ids.map(|id| {
++            let (number, _) = shown.iter().find(|(_, b)| *b == id).expect("shown business");
++            (usize::try_from(*number).expect("quote number"), id)
++        });
++        let clock = Arc::new(ManualClock::new(now() + SignedDuration::from_mins(2)));
++        let keys = PickCodeKeys::new(Verify::default(), vault(), secret(), ("test-v1".to_owned(), "Example terms"));
++        let app = pick_flow_routes(pool.clone(), clock.clone(), Some(keys));
++        let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
++        Self { app, jar, path: format!("/q/{}", token.as_str()), clock, job, contact, choices }
++    }
++    async fn pick(&self, pool: &PgPool, index: usize) {
++        let (number, business) = self.choices[index];
++        let fields = format!("quote={number}&business={business}");
++        let html = post(&self.app, &self.jar, &format!("{}/pick", self.path), &format!("{fields}&share=yes")).await;
++        if html.contains("id=\"code-sent\"") {
++            let form = format!("{fields}&reach=call&code={RIGHT}&send=pick");
++            let html = post(&self.app, &self.jar, &format!("{}/code", self.path), &form).await;
++            assert!(!html.contains("id=\"code-error\""));
++        }
++        let mut db = pool.acquire().await.expect("db");
++        assert_eq!(waiting_quote(&mut db, self.job).await.expect("waiting"), Some(number));
++        self.clock.advance(SignedDuration::from_mins(2));
++    }
++}
++
++/// Read through the same query_to_xml seam as text_pick_route (server owns no table here).
++async fn value(pool: &PgPool, sql: String) -> String {
++    let v = sqlx::query_scalar!(
++        r#"SELECT coalesce((xpath('/row/v/text()', query_to_xml($1::text, false, true, '')))[1]::text, '') AS "v!""#,
++        sql
++    ).fetch_one(pool).await.expect("value");
++    v.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
++}
++async fn events(pool: &PgPool, job: Uuid) -> Vec<Value> {
++    let sql = format!("SELECT coalesce(json_agg(payload), '[]'::json)::text AS v FROM core.task WHERE kind = 'jobs.homeowner_text' AND payload->>'job' = '{job}' AND payload->>'template' = 'page_pick_done'"); // CHECK: core.task columns/kind omitted.
++    serde_json::from_str(&value(pool, sql).await).expect("event payloads")
++}
++/// Execute the actual registered worker's inner step twice, with persisted event payloads.
++async fn work(pool: &PgPool, j: &Journey) {
++    let payloads = events(pool, j.job).await;
++    let mut db = pool.acquire().await.expect("db");
++    let keys = JobTextKeys::new(link_key(), secret(), vault());
++    for payload in &payloads {
++        let text = parse_job_text(payload).expect("recognized template");
++        for _ in 0..2 {
++            job_text_step(&mut db, &keys, &text, j.clock.now()).await.expect("worker");
++        }
++    }
++}
++async fn texts(pool: &PgPool, j: &Journey) -> Vec<String> {
++    let sql = format!("SELECT coalesce(json_agg(body), '[]'::json)::text AS v FROM messaging.outbox WHERE recipient_id = '{}' AND template_id = 'page_pick_done'", j.contact); // CHECK: text body column/storage omitted.
++    serde_json::from_str(&value(pool, sql).await).expect("text bodies")
++}
++async fn email_count(pool: &PgPool, j: &Journey) -> usize {
++    let sql = format!("SELECT count(*) AS v FROM messaging.email_outbox WHERE recipient_id = '{}' AND template_id = 'update.page_pick_done_email'", j.contact);
++    value(pool, sql).await.parse().expect("count")
++}
++fn expected(name: &str) -> String {
++    format!("{}: Done. {name} has your pick. We'll text you when they accept. You can still pick another quote on your page.", brand().short_name())
++}
++async fn opt_out(pool: &PgPool, j: &Journey, address: bool) {
++    let mut db = pool.acquire().await.expect("db");
++    let postal = PostalAddress::new("12 Test St, Example City, AZ 00000", MailboxKind::Street).expect("postal"); // CHECK: MailboxKind variant and valid postal format omitted.
++    let _ = set_update_footer(postal);
++    if address {
++        let email = SecretString::from("homeowner@example.test");
++        askhava_privacy::api::store_update_address(&mut db, &vault(), j.contact, &email, j.clock.now()).await.expect("update address"); // CHECK: actual update-address writer signature omitted.
++    }
++    askhava_messaging::api::suppress(&mut db, &vault(), PHONE, askhava_messaging::api::RevokeChannel::Sms, j.clock.now()).await.expect("suppressed"); // CHECK: use pick_lapsed_email.rs suppression fixture/signature (omitted).
++    let window = askhava_messaging::api::send_window(&mut db, &vault(), j.contact, j.clock.now()).await.expect("window");
++    assert!(matches!(window, askhava_messaging::api::SendWindow::OptedOut));
++}
++
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn new_pick_once(pool: PgPool) {
++    let j = Journey::new(&pool, false).await;
++    j.pick(&pool, 0).await;
++    assert_eq!(events(&pool, j.job).await.len(), 1);
++    work(&pool, &j).await;
++    assert_eq!(texts(&pool, &j).await, [expected(NAMES[0])]);
++    assert_eq!(email_count(&pool, &j).await, 0);
++}
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn repick_only_current_business(pool: PgPool) {
++    let j = Journey::new(&pool, false).await;
++    j.pick(&pool, 0).await;
++    j.pick(&pool, 1).await;
++    assert_eq!(events(&pool, j.job).await.len(), 2);
++    work(&pool, &j).await;
++    assert_eq!(texts(&pool, &j).await, [expected(NAMES[1])]);
++}
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn same_quote_again_no_extra_event(pool: PgPool) {
++    let j = Journey::new(&pool, false).await;
++    j.pick(&pool, 0).await;
++    work(&pool, &j).await;
++    j.pick(&pool, 0).await;
++    assert_eq!(events(&pool, j.job).await.len(), 1);
++    work(&pool, &j).await;
++    assert_eq!(texts(&pool, &j).await, [expected(NAMES[0])]);
++}
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn emergency_no_done(pool: PgPool) {
++    let j = Journey::new(&pool, true).await;
++    j.pick(&pool, 0).await;
++    assert!(events(&pool, j.job).await.is_empty());
++    work(&pool, &j).await;
++    assert!(texts(&pool, &j).await.is_empty());
++    assert_eq!(email_count(&pool, &j).await, 0);
++}
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn opted_out_update_address_email_only(pool: PgPool) {
++    let j = Journey::new(&pool, false).await;
++    j.pick(&pool, 0).await;
++    assert_eq!(events(&pool, j.job).await.len(), 1);
++    opt_out(&pool, &j, true).await;
++    work(&pool, &j).await;
++    assert!(texts(&pool, &j).await.is_empty());
++    assert_eq!(email_count(&pool, &j).await, 1);
++}
++#[sqlx::test(migrator = "MIGRATOR")]
++async fn opted_out_no_update_address_neither(pool: PgPool) {
++    let j = Journey::new(&pool, false).await;
++    j.pick(&pool, 0).await;
++    assert_eq!(events(&pool, j.job).await.len(), 1);
++    opt_out(&pool, &j, false).await;
++    work(&pool, &j).await;
++    assert!(texts(&pool, &j).await.is_empty());
++    assert_eq!(email_count(&pool, &j).await, 0);
++}

@@ -1,16 +1,16 @@
 //! The consent guard for request texts (T856; CON-005, CON-007, CON-021, CON-001, INT-004,
-//! D-5848, D-5918, D-5971).
+//! D-5848, D-5918, D-5971; T535, D-5989, D-6594).
 //!
 //! [`request_text`] takes a request and the kind of text about to be queued for it and answers
 //! [`Delivery::Outbox`], or refuses with [`IntakeError::NoConsent`] (fail closed): a request text
 //! goes only when the request has an `sms` consent record of its own
 //! (`models::sms_consented`). Named exemptions only: the consent text of a carrier-inbound first
 //! text ([`TextKind::CarrierConsent`]), the INT-004 safety text of a carrier-inbound request with
-//! no consent record yet ([`TextKind::CarrierSafety`]; a web request's safety text is shown on
-//! the page), the carrier keyword replies ([`TextKind::CarrierKeyword`]), the business sign-up
-//! reply ([`TextKind::BusinessSignup`]), and the chat exemption: a request whose only consent
-//! records are `web_chat` keeps outbox delivery whatever the caller, until T801 deletes this
-//! branch. T856 calls it at its own call sites; T857 and T865 put every caller behind it.
+//! no `sms` record yet ([`TextKind::CarrierSafety`]; a web request's safety text is shown on
+//! the page until her first carrier text), the carrier keyword replies
+//! ([`TextKind::CarrierKeyword`]), and the business sign-up reply
+//! ([`TextKind::BusinessSignup`]). A `web_chat` record alone
+//! never authorizes a request text.
 
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -41,9 +41,9 @@ pub enum Delivery {
 
 /// The guard (CON-005, CON-007, CON-021, INT-004, D-5848): whether a text of `kind` about
 /// `request` may be queued. Keyword and business sign-up replies and the consent text of a
-/// carrier-inbound first text always go; a carrier safety text goes while the request has no
-/// record yet; otherwise the request's `sms` record lets it go, and a request whose records are
-/// all `web_chat` keeps the outbox under the chat exemption (deleted by T801).
+/// carrier-inbound first text always go; a carrier safety text may go before the request has an
+/// `sms` record (including a web-only request). All other request texts need that request's own
+/// `sms` record; a `web_chat` record never suffices (T535, D-5989, D-6594).
 ///
 /// # Errors
 ///
@@ -63,13 +63,8 @@ pub async fn request_text(
     let Some(request) = request else {
         return Err(IntakeError::NoConsent);
     };
-    let records = models::consent_records(db, request).await?;
-    if records.is_empty() && kind == TextKind::CarrierSafety {
-        return Ok(Delivery::Outbox);
-    }
-    let sms = records.iter().any(|r| r.channel == "sms");
-    let web_chat_only = !sms && records.iter().any(|r| r.channel == "web_chat");
-    if sms || web_chat_only {
+    let sms = models::sms_consented(db, request).await?;
+    if sms || kind == TextKind::CarrierSafety {
         Ok(Delivery::Outbox)
     } else {
         Err(IntakeError::NoConsent)

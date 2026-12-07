@@ -76,9 +76,9 @@ use askhava_payments::api::{
     AUTHORIZATION_TEXT, ChargeError, ChargeOutcome, ConfirmError, Fee, FeeJob, FeeMode, FeeQuote,
     FreeWinError, IntentStripe, PeriodJob, PickNow, PickedFee, Press, RecurringCap, ReleaseSink,
     SavedCard, Service, SetupIntentRequest, StoredPickFee, StripeRefund, StripeWebhook, Tier,
-    VisitTier, Waiver, confirm_and_pay, end_intent_unless_charging, ensure_customer, fee_at_pick,
-    fee_terms_in_force, may_confirm as fee_terms_accepted, open_intent, pick_fee,
-    record_card_fingerprint, save_card, saved_cards,
+    VisitTier, Waiver, accept_authorization, confirm_and_pay, end_intent_unless_charging,
+    ensure_customer, fee_at_pick, fee_terms_in_force, may_confirm as fee_terms_accepted,
+    open_intent, pick_fee, record_card_fingerprint, save_card, saved_cards,
 };
 use askhava_picks::api::{Backup, ChosenTier, cant_take_job, end_for_fee_terms};
 use axum::Extension;
@@ -846,10 +846,6 @@ const CARD_OFF_REPLY: &str =
 /// SEC-027, D-3717: a shared inbox needs a fresh code, which this page can't send yet.
 const CODE_LINE: &str = "This inbox is shared, so you need a code sent to your own phone to \
 confirm. This page can't send that code. Nothing was charged.";
-
-/// FEE-007, FEE-015: the business has not accepted the card authorization the terms need.
-const AUTHORIZATION_LINE: &str = "Accept the updated card authorization in your portal, then \
-confirm. Nothing was charged.";
 
 /// FEE-014: a paid press that carried no card.
 const NO_CARD_LINE: &str =
@@ -1669,25 +1665,54 @@ where
         Ok(Err(reply)) => return Json(reply).into_response(),
         Err(()) => return failed(),
     };
-    let (hooks, card) = (&route.hooks, form.payment_method.as_str());
-    let made = ensure_customer(
-        &hooks.pool,
-        &hooks.stripe,
-        &settings.secret,
-        mine.fee.business,
-    );
+    let card = form.payment_method.as_str();
+    let customer = match customer_for(route, &settings.secret, &mine, card).await {
+        Ok(Some(customer)) => customer,
+        Ok(None) => return Json(said("try_later", CARD_OFF_REPLY, None)).into_response(),
+        Err(()) => return failed(),
+    };
     let attempt = Attempt {
         id,
         card,
         save: form.save_card == "yes",
         now,
-        customer: card.starts_with("pm_") && made.await.is_ok(),
+        customer,
         code_passed,
     };
     match pressed(route, settings, &mine, attempt).await {
         Ok(reply) => Json(reply).into_response(),
         Err(()) => failed(),
     }
+}
+
+/// FEE-014, FEE-015, FEE-036, D-4349, D-6725: before the press's transaction opens, the
+/// business's Stripe customer is made (`ensure_customer`, outside any transaction) when the press
+/// carries a card or the business still owes the current card authorization, which
+/// `payments.card_authorization` can only hold for a business with a customer. `None` (the
+/// try-later reply; nothing recorded or charged) when the authorization is owed and Stripe
+/// failed; else whether a card press has its customer.
+async fn customer_for<S, R>(
+    route: &ConfirmRoute<S, R>,
+    secret: &SecretString,
+    mine: &Mine,
+    card: &str,
+) -> Result<Option<bool>, ()>
+where
+    S: IntentStripe + Send + Sync,
+    R: ReleaseSink,
+{
+    let hooks = &route.hooks;
+    let paid = card.starts_with("pm_");
+    let mut db = hooks.pool.acquire().await.map_err(|_| ())?;
+    let checked = fee_terms_accepted(&mut db, mine.fee.business, mine.pick).await;
+    drop(db);
+    let owed = matches!(checked, Err(ConfirmError::NewAuthorizationNeeded));
+    if !owed && !paid {
+        return Ok(Some(false));
+    }
+    let made = ensure_customer(&hooks.pool, &hooks.stripe, secret, mine.fee.business).await;
+    let made = made.is_ok();
+    Ok((made || !owed).then_some(paid && made))
 }
 
 /// SEC-027, SEC-020, D-5313, PT-04: before the press's transaction opens and before any Stripe
@@ -1787,8 +1812,8 @@ async fn code_sent<S, R>(
 
 /// The press after the route's checks, all in one transaction until the charge: the pick still
 /// waits and is not paused (CON-029, else the attempt's state), no shared-inbox code is owed
-/// unless this press's own code passed (SEC-027, D-5313),`payments::api::may_confirm` passes (FEE-007; a fee-mode switch ends the pick,
-/// D-3722), the license and account re-check passes (PICK-020, `confirm_moves::recheck`, which
+/// unless this press's own code passed (SEC-027, D-5313), [`authorized`] passes (FEE-007, FEE-015;
+/// a fee-mode switch ends the pick, D-3722), the license and account re-check passes (PICK-020, `confirm_moves::recheck`, which
 /// ends the pick on a refusal), the terms row is stored (TERMS-033), then the $0 decision or the
 /// charge.
 async fn pressed<S, R>(
@@ -1820,12 +1845,9 @@ where
     {
         return Ok(said("ended", CODE_LINE, None));
     }
-    match fee_terms_accepted(&mut tx, mine.fee.business, mine.pick).await {
-        Ok(_) => {}
+    match authorized(&mut tx, mine, now).await {
+        Ok(()) => {}
         Err(ConfirmError::FeeModeChanged) => return fee_terms_changed(tx, mine, job, now).await,
-        Err(ConfirmError::NewAuthorizationNeeded) => {
-            return Ok(said("ended", AUTHORIZATION_LINE, Some(PORTAL_LINK)));
-        }
         Err(_) => return Err(()),
     }
     let mut tx = match recheck(tx, pressed_of(mine, job, now)).await? {
@@ -1843,6 +1865,30 @@ where
     let stored = record_confirm_terms(&mut tx, people, mine.pick, terms, now).await;
     stored.map_err(|_| ())?;
     decide_and_pay(route, settings, mine, tx, attempt).await
+}
+
+/// FEE-007, FEE-015, FEE-036, D-6725: `payments::api::may_confirm` for the press, paid or $0. Only
+/// when it answers `NewAuthorizationNeeded` does the press record, in its own transaction, the
+/// acceptance of the [`AUTHORIZATION_TEXT`] this page renders above its button, at the version
+/// of the terms in force and the press time (`accept_authorization`), then check again; a
+/// refusal after accepting is [`ConfirmError::Database`] (an error, never a charge).
+/// `FeeModeChanged` is answered first, unchanged.
+async fn authorized(
+    tx: &mut PgConnection,
+    mine: &Mine,
+    now: Timestamp,
+) -> Result<(), ConfirmError> {
+    let (business, pick) = (mine.fee.business, mine.pick);
+    match fee_terms_accepted(tx, business, pick).await {
+        Err(ConfirmError::NewAuthorizationNeeded) => {}
+        other => return other.map(|_| ()),
+    }
+    let terms = fee_terms_in_force(tx).await;
+    let terms = terms.map_err(|_| ConfirmError::Database)?;
+    let accepted = accept_authorization(tx, business, terms, AUTHORIZATION_TEXT, now).await;
+    accepted.map_err(|_| ConfirmError::Database)?;
+    let again = fee_terms_accepted(tx, business, pick).await;
+    again.map(|_| ()).map_err(|_| ConfirmError::Database)
 }
 
 /// SEC-027, SEC-055: the shared-inbox gate and the one-use proof share the press transaction.

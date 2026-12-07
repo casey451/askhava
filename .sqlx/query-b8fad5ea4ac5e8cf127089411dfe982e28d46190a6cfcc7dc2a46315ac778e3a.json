@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id FROM intake.web_chat_session WHERE id = $1 FOR UPDATE",
+  "query": "SELECT id FROM messaging.email_outbox WHERE recipient_id = $1 AND template_id = $2 AND subject_ids @> $3 LIMIT 1",
   "describe": {
     "columns": [
       {
@@ -9,7 +9,7 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "intake.web_chat_session",
+            "table": "messaging.email_outbox",
             "name": "id"
           }
         }
@@ -17,12 +17,14 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "Uuid",
+        "Text",
+        "UuidArray"
       ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "02f08da03bdb1377e3296be8dd699aa2ec75b00ee84331cbef6d8857721daca0"
+  "hash": "b8fad5ea4ac5e8cf127089411dfe982e28d46190a6cfcc7dc2a46315ac778e3a"
 }

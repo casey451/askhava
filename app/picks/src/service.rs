@@ -28,6 +28,7 @@
 
 use std::sync::OnceLock;
 
+use crate::email_code::{conversation_address, destination_mac};
 use askhava_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
 use askhava_core::api::{Guarded, IdSecret, NewTask, brand, enqueue as enqueue_task};
 use askhava_jobs::api::quote_token::issue;
@@ -42,6 +43,7 @@ use askhava_privacy::api::{Vault, read_for_pick_code};
 use askhava_quotes::api::{
     Period, Price, VisitSchedule, page_quotes, quoted_prices, shown_numbers, visit_schedule_of,
 };
+use hmac::Mac;
 use jiff::Timestamp;
 use jiff::tz::{TimeZone, offset};
 use secrecy::{ExposeSecret, SecretString};
@@ -1187,7 +1189,7 @@ pub async fn send_code<V: VerifyAdapter>(
     let mut tx = db.begin().await.map_err(|_| PicksError::Database)?;
     models::lock_contact(&mut tx, to.contact).await?;
     let ids = (to.job, to.contact);
-    if let Some((_, row)) = models::latest_code(&mut tx, ids).await?
+    if let Some((_, row, _, _)) = models::latest_code(&mut tx, ids).await?
         && let CodeState::CoolingDown { until } = code_state(&row, at)
     {
         return Ok(CodeSent::Refused(SendRefused::CoolingDown(until)));
@@ -1211,7 +1213,7 @@ pub async fn send_code<V: VerifyAdapter>(
         CodeVia::Text => (CodeChannel::Sms, "sms"),
         CodeVia::CallTapped => (CodeChannel::Call, "call"),
     };
-    let row = models::insert_code(&mut tx, ids, stored, at).await?;
+    let row = models::insert_code(&mut tx, ids, (Uuid::new_v4(), stored, None), at).await?;
     tx.commit().await.map_err(|_| PicksError::Database)?;
     let key = IdempotencyKey::derive(secret, "verify.send", &[&row.to_string()]);
     verify
@@ -1226,7 +1228,7 @@ pub async fn send_code<V: VerifyAdapter>(
 /// contact's: the global cap holds under concurrency (PICK-055, D-2335). Transaction-level, so it
 /// is released at the commit, before Verify is called; taken after the contact's lock, always in
 /// that order.
-async fn lock_verify_day(tx: &mut PgConnection, day: &str) -> Result<(), PicksError> {
+pub(crate) async fn lock_verify_day(tx: &mut PgConnection, day: &str) -> Result<(), PicksError> {
     sqlx::query!(
         "SELECT pg_advisory_xact_lock(hashtextextended('picks.verify_day:' || $1::text, 55))",
         day
@@ -1237,7 +1239,7 @@ async fn lock_verify_day(tx: &mut PgConnection, day: &str) -> Result<(), PicksEr
     .map_err(|_| PicksError::Database)
 }
 
-async fn cap_alert(tx: &mut PgConnection) -> Result<(), PicksError> {
+pub(crate) async fn cap_alert(tx: &mut PgConnection) -> Result<(), PicksError> {
     let alert = NewAlert {
         kind: VERIFY_CAP_ALERT,
         severity: Severity::High,
@@ -1278,19 +1280,37 @@ pub enum CodeCheck {
 /// [`PicksError::Verify`] or [`PicksError::Database`].
 pub async fn check_code<V: VerifyAdapter>(
     db: &mut PgConnection,
-    verify: &V,
+    (verify, secret): (&V, &SecretString),
     to: &CodeTo<'_>,
     input: &str,
     at: Timestamp,
+) -> Result<CodeCheck, PicksError> {
+    check_bound_code(db, (verify, secret), to, (input, at), (false, None)).await
+}
+
+/// PICK-029, D-6325: validate the delivery binding under the contact/attempt lock.
+pub(crate) async fn check_bound_code<V: VerifyAdapter>(
+    db: &mut PgConnection,
+    (verify, secret): (&V, &SecretString),
+    to: &CodeTo<'_>,
+    (input, at): (&str, Timestamp),
+    (email, expected): (bool, Option<Uuid>),
 ) -> Result<CodeCheck, PicksError> {
     let Some(code) = parse_code(input) else {
         return Ok(CodeCheck::Malformed);
     };
     let mut tx = db.begin().await.map_err(|_| PicksError::Database)?;
     models::lock_contact(&mut tx, to.contact).await?;
-    let Some((id, row)) = models::latest_code(&mut tx, (to.job, to.contact)).await? else {
+    let Some((id, row, channel, digest)) =
+        models::latest_code(&mut tx, (to.job, to.contact)).await?
+    else {
         return Ok(CodeCheck::NoCode);
     };
+    if expected.is_some_and(|expected| expected != id)
+        || !destination_matches(secret, id, to.to, email, &channel, digest.as_deref())
+    {
+        return Ok(CodeCheck::NoCode);
+    }
     match code_state(&row, at) {
         CodeState::Open { .. } => {}
         CodeState::Expired => return Ok(CodeCheck::Expired),
@@ -1313,6 +1333,24 @@ pub async fn check_code<V: VerifyAdapter>(
     } else {
         CodeCheck::CoolingDown(at + COOLDOWN)
     })
+}
+
+/// PICK-029, D-6325: an email cannot be checked as a phone code or at another address.
+fn destination_matches(
+    secret: &SecretString,
+    id: Uuid,
+    to: &SecretString,
+    email: bool,
+    channel: &str,
+    digest: Option<&[u8]>,
+) -> bool {
+    match (email, channel, digest) {
+        (true, "email", Some(digest)) => {
+            destination_mac(secret, id, to).verify_slice(digest).is_ok()
+        }
+        (false, "sms" | "call", None) => true,
+        _ => false,
+    }
 }
 
 /// The page code's keys: the Verify client, the vault the phone is read from and the secret its
@@ -1364,6 +1402,23 @@ pub async fn send_page_code<V: VerifyAdapter>(
     send_code(db, (keys.verify, keys.secret), &to, ask, when).await
 }
 
+/// PICK-029: the last attempt's delivery channel, for page copy only, not authorization.
+///
+/// # Errors
+/// A failed query returns a picks database error.
+pub async fn page_code_channel(
+    db: &mut PgConnection,
+    ids: (Uuid, Uuid),
+) -> Result<Option<CodeChannel>, PicksError> {
+    Ok(models::latest_code(db, ids)
+        .await?
+        .map(|(_, _, channel, _)| match channel.as_str() {
+            "email" => CodeChannel::Email,
+            "call" => CodeChannel::Call,
+            _ => CodeChannel::Sms,
+        }))
+}
+
 /// Checks the page pick's code typed for job `job` against the phone of `contact` (PICK-013,
 /// PICK-014, D-1516): a malformed code is [`CodeCheck::Malformed`] at once, with no vault read
 /// and no try counted; otherwise the phone is read with [`read_for_pick_code`] and [`check_code`]
@@ -1382,11 +1437,66 @@ pub async fn check_page_code<V: VerifyAdapter>(
     if parse_code(input).is_none() {
         return Ok(CodeCheck::Malformed);
     }
-    let phone = phone_of(db, keys.vault, contact).await?;
+    let Some((id, _, channel, _)) = models::latest_code(db, (job, contact)).await? else {
+        return Ok(CodeCheck::NoCode);
+    };
+    let email = channel == "email";
+    let destination = if email {
+        let Some(address) = conversation_address(db, keys, contact).await? else {
+            return Ok(CodeCheck::NoCode);
+        };
+        address.0
+    } else {
+        phone_of(db, keys.vault, contact).await?
+    };
     let to = CodeTo {
         job,
         contact,
-        to: &phone,
+        to: &destination,
     };
-    check_code(db, keys.verify, &to, input, at).await
+    check_bound_code(
+        db,
+        (keys.verify, keys.secret),
+        &to,
+        (input, at),
+        (email, Some(id)),
+    )
+    .await
+}
+
+/// PICK-045: queue the Done event for a new served page pick, in the caller's transaction.
+/// Emergency jobs get no Done event; the payload carries only IDs and the current version.
+///
+/// # Errors
+/// [`PicksError::Job`] or [`PicksError::Database`]; the caller rolls back the pick.
+pub async fn queue_page_pick_done(
+    tx: &mut PgConnection,
+    (job, pick, business): (Uuid, Uuid, Uuid),
+    at: Timestamp,
+) -> Result<(), PicksError> {
+    let row = current(tx, job).await.map_err(|_| PicksError::Job)?;
+    if row.emergency {
+        return Ok(());
+    }
+    let kind = askhava_jobs::api::TEXT_KIND;
+    let template = "page_pick_done";
+    let payload = serde_json::json!({"job": job, "version": row.version,
+        "template": template, "values": {"pick": pick, "business": business}});
+    let mut task = NewTask::new(kind, payload, at);
+    task.dedupe_key = Some(format!("{kind}.{pick}.{template}"));
+    enqueue_task(tx, &task)
+        .await
+        .map_err(|_| PicksError::Database)
+        .map(drop)
+}
+
+/// PICK-045, D-6737: lock the event's waiting pick before any job lock, and verify its binding.
+///
+/// # Errors
+/// [`PicksError::Database`] on a failed read.
+pub async fn page_pick_done_waiting(
+    tx: &mut PgConnection,
+    (job, pick, business): (Uuid, Uuid, Uuid),
+) -> Result<bool, PicksError> {
+    Ok(models::lock_waiting(tx, pick).await? == Some((job, business)))
 }

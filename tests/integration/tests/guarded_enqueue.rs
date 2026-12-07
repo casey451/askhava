@@ -3,8 +3,8 @@
 //! `conversation::queue_text` and `handlers::queue_body` find the request from `subject[0]` (a
 //! request ID, or a job ID mapped to the request that opened it) and ask T856's guard first: an
 //! `sms` request's texts reach the outbox, a request with no consent record is refused with
-//! nothing kept, a job never borrows the caller's request, and a `web_chat`-only request keeps
-//! its old chat texts (the chat exemption, until T801). `page_reply` returns a web request's
+//! nothing kept, a job never borrows the caller's request, and a `web_chat`-only request cannot
+//! queue legacy texts (T535, D-6594). `page_reply` returns a web request's
 //! reply for the page with zero outbox rows and refuses any other request or session. Fake IDs,
 //! fake words and fake 928-555-01xx numbers only.
 
@@ -362,10 +362,10 @@ async fn a_request_with_no_record_is_refused_with_nothing_kept(pool: PgPool) {
     );
 }
 
-/// CON-007, D-5848, T649, T645 (acceptance 4): the chat exemption keeps a `web_chat`-only
-/// request's old chat texts in the outbox: the consent text, a ZIP question and INT-038's reply.
+/// CON-007, D-5848, D-6594, T649, T645 (acceptance 4): a web-only request cannot queue
+/// the legacy consent, ZIP or age-stop texts; the age stop still closes the request.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
-async fn the_chat_exemption_keeps_the_old_chat_texts(pool: PgPool) {
+async fn the_chat_exemption_is_removed(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, _, contact) = web(&mut db, 51).await;
     assert_eq!(records(&mut db, request, "web_chat").await, 1);
@@ -376,18 +376,21 @@ async fn the_chat_exemption_keeps_the_old_chat_texts(pool: PgPool) {
         0,
         "open_verified queues no consent text (D-6673)"
     );
+    assert_eq!(all_rows(&mut db).await, 0);
     let zip = reply(contact, 0x85731, "ok");
-    ask_zip(&mut db, &secret(), (&zip, request), Settings::default())
-        .await
-        .expect("queue_body");
-    assert_eq!(rows(&mut db, request, ZIP_QUESTION_TEMPLATE).await, 1);
+    assert!(matches!(
+        ask_zip(&mut db, &secret(), (&zip, request), Settings::default()).await,
+        Err(REFUSED)
+    ));
+    assert_eq!(rows(&mut db, request, ZIP_QUESTION_TEMPLATE).await, 0);
+    assert_eq!(zip_marks(&mut db, request).await, 0);
     let young = reply(contact, 0x85732, "I am 16 years old");
     let stop = stop_if_under_18(&mut db, &secret(), &young, request, false).await;
-    assert!(matches!(
-        stop.expect("queue_text"),
-        Some((AgeStop::Under18, Some(_)))
-    ));
-    assert_eq!(rows(&mut db, request, UNDER_18_TEMPLATE).await, 1);
+    assert!(matches!(stop, Ok(Some((AgeStop::Under18, None)))));
+    assert_eq!(rows(&mut db, request, UNDER_18_TEMPLATE).await, 0);
+    assert!(!still_open(&mut db, request).await);
+    assert_eq!(all_rows(&mut db).await, 0);
+    assert_eq!(records(&mut db, request, "sms").await, 0);
 }
 
 /// TXT-034, CON-005, D-5848 (acceptance 2): the page function returns a web request's reply
@@ -538,4 +541,24 @@ async fn the_page_function_refuses_a_web_request_once_she_texts_in(pool: PgPool)
     )
     .await;
     assert_eq!(page, Err(IntakeError::UnknownRequest));
+}
+
+/// T801, D-5848: both legacy guard seams refuse web-only request texts.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn t801_legacy_zip_and_age_do_not_queue_web_text(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (request, _, contact) = web(&mut db, 61).await;
+    assert_eq!(all_rows(&mut db).await, 0);
+    let zip = reply(contact, 0x80161, "ok");
+    assert!(matches!(
+        ask_zip(&mut db, &secret(), (&zip, request), Settings::default()).await,
+        Err(REFUSED)
+    ));
+    let young = reply(contact, 0x80162, "I am 16 years old");
+    let stop = stop_if_under_18(&mut db, &secret(), &young, request, false).await;
+    // The age stop still closes the request while refusing the legacy text (D-5982).
+    assert!(matches!(stop, Ok(Some((AgeStop::Under18, None)))));
+    assert!(!still_open(&mut db, request).await);
+    assert_eq!(all_rows(&mut db).await, 0);
+    assert_eq!(records(&mut db, request, "sms").await, 0);
 }

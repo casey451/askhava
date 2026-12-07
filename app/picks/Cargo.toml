@@ -18,6 +18,7 @@ askhava-ops = { workspace = true }
 askhava-payments = { workspace = true }
 askhava-privacy = { workspace = true }
 askhava-quotes = { workspace = true }
+hmac = { workspace = true }
 jiff = { workspace = true }
 jiff-sqlx = { workspace = true, features = ["postgres"] }
 secrecy = { workspace = true }
@@ -26,6 +27,7 @@ sha2 = { workspace = true }
 sqlx = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }
+uuid = { workspace = true, features = ["v4"] }
 
 [dev-dependencies]
 proptest = { workspace = true }

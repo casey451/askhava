@@ -14,7 +14,8 @@
     takes aria-invalid and its 2 px alert border, her lines sit on `band` and ours on `surface`
     (T609, D-4246, D-4252 (b)); "Send" has no arrow (docs/for-casey-review.md).
     `chat-intro` and `chat-form` scope the start screen's compact spacing so the words box never
-    spans the fold at 900 px tall (T831, A11Y-005, D-5535). -#}
+    spans the fold at 900 px tall (T831, A11Y-005, D-5535). A request already open by text shows
+    the `web_existing_text_request` line, `existing`, in the chat's language (D-5997 ruling 5). -#}
 {% block title %}{% if error %}Error: {% endif %}Get quotes{% endblock %}
 {% block content %}
 {%- let brand = askhava_core::api::brand().display_name() %}
@@ -23,8 +24,12 @@
 <p><a href="#{{ self.field() }}">{{ notice }}</a></p>
 </div>
 {%- endif %}
-{%- if !live_number.is_empty() %}
-{%- if turn.said.is_empty() %}
+{%- if !live_number.is_empty() || ask == Ask::Live %}
+{%- if live_number.is_empty() %}
+<h1 class="chat-intro">Your chat with {{ brand }}</h1>
+<p id="chat-existing" lang="{{ existing.0 }}">{{ existing.1 }}</p>
+<p><a href="/help">{{ askhava_core::api::brand().domain() }}/help</a></p>
+{%- else if turn.said.is_empty() %}
 <h1 class="chat-intro">Text {{ live_number }} from your phone to continue.</h1>
 {%- else %}
 <h1 class="chat-intro">Your chat with {{ brand }}</h1>
@@ -37,7 +42,7 @@
 <p>You must be 18 or older to use {{ brand }}.</p>
 </section>
 {%- else %}
-<h1 class="chat-intro">Tell us the job. We'll answer by text.</h1>
+<h1 class="chat-intro">What needs fixing? We reply here.</h1>
 <section class="chat-consent">
 <h2>How we'll text you</h2>
 <div lang="es">
@@ -64,7 +69,7 @@
 {%- if live_number.is_empty() && ai_on %}
 <p data-fixed="AI-026">An AI service helps word our questions.</p>
 {%- endif %}
-{%- if !live_number.is_empty() %}
+{%- if !live_number.is_empty() || ask == Ask::Live %}
 {%- if verified %}
 <form class="card form-card chat-form" method="post" action="/request">
 <input type="hidden" name="csrf" value="{{ turn.csrf }}">

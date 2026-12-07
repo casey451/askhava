@@ -1,0 +1,305 @@
+diff --git a/app/server/src/chat_codes.rs b/app/server/src/chat_codes.rs
+index 036595a62..c57dffde6 100644
+--- a/app/server/src/chat_codes.rs
++++ b/app/server/src/chat_codes.rs
+@@ -343,7 +343,7 @@ impl PageUpload for ChatPhotoStore {
+ /// D-6325, D-6575, D-6602: the real page-dispatch chat handlers and, apart, its real upload
+ /// handler over a prepared verified session, for a test fixture's own router to mount at
+ /// `site::api::REQUEST_PATH` and `site::api::REQUEST_PHOTOS` and wrap in [`photo_guard`].
+-/// No Verify provider is installed; T539 owns the production upload mount.
++/// No Verify provider is installed; the production mount is in `site::api::chat_routes`.
+ pub fn photo_fixture_parts(
+     pool: PgPool,
+     intake: IntakeSettings,
+@@ -366,12 +366,15 @@ pub fn photo_fixture_parts(
+     chat_photo_fixture(pool, intake, scrubbed, keys)
+ }
+ 
+-/// SEC-042, PRIV-025, D-5989 #6: [`guard`] with the upload's route-specific branch: a `POST` to
++/// SEC-042, PRIV-025, D-5989 #6: the photo-aware guard used by production and fixtures: a `POST` to
+ /// `site::api::REQUEST_PHOTOS` is read as multipart under its own cap
+ /// (`MAX_PHOTO_BYTES + FORM_LIMIT`) and its CSRF field checked; every other chat `POST` keeps
+ /// `FORM_LIMIT` and its URL-encoded token, all inside the cross-site refusal.
+ pub fn photo_guard(chat: Router, pool: PgPool) -> Router {
+-    guard_mode(chat, pool, true)
++    let security = WebSecurity::new(pool.clone(), Arc::new(SystemClock));
++    chat.layer(from_fn_with_state(pool, check_token))
++        .layer(from_fn(no_store))
++        .layer(from_fn_with_state(security, refuse_cross_site))
+ }
+ 
+ /// INT-027, AI-003, AI-020: scrub the bound contact, sealing stated names in its vault memory.
+@@ -485,6 +488,7 @@ where
+         .map(|(_, v)| SecretString::from(v.trim().to_owned()))
+         .ok_or_else(|| io::Error::other("missing ASKHAVA_ID_SECRET"))?;
+     IdSecret::new(1, secret.clone()).map_err(io::Error::other)?;
++    let photos = chat_photo_store(settings, &pairs, &secret)?;
+     let twilio = TwilioConfig::from_settings(settings, pairs).map_err(io::Error::other)?;
+     let (_, _, verify) = twilio_clients(&twilio).map_err(io::Error::other)?;
+     let code = ChatCodes {
+@@ -496,22 +500,48 @@ where
+         code: Some(code),
+         vault: Some(vault),
+         secret,
+-        photos: None,
++        photos,
+         texting: (None, None),
+     }))
+ }
+ 
+-/// SEC-042, SEC-048, SEC-034, D-3882: `chat` behind the token check, `no-store` and the
+-/// cross-site refusal (outermost), recording refusals over `pool`.
+-pub fn guard(chat: Router, pool: PgPool) -> Router {
+-    guard_mode(chat, pool, false)
++/// PRIV-025, D-6714: the chat's photo store from the `VAULT_KEY` and `ASKHAVA_STORAGE_BASE_URL`
++/// the homeowner page's [`crate::homeowner_portal::photo_parts`] also reads; `None`, so the
++/// mounted upload fails closed, when either is absent.
++fn chat_photo_store(
++    settings: &Settings,
++    pairs: &[(String, String)],
++    secret: &SecretString,
++) -> io::Result<Option<ChatPhotoStore>> {
++    let value = |name: &str| {
++        pairs
++            .iter()
++            .find(|(k, v)| k == name && !v.trim().is_empty())
++            .map(|(_, v)| v.trim().to_owned())
++    };
++    let (Some(key), Some(base)) = (value("VAULT_KEY"), value(STORAGE_BASE_URL)) else {
++        return Ok(None);
++    };
++    askhava_core::api::check_base_url(settings.environment(), STORAGE_BASE_URL, &base)
++        .map_err(io::Error::other)?;
++    let storage = LocalStorage::new(&base)
++        .map_err(|_| io::Error::other("invalid ASKHAVA_STORAGE_BASE_URL"))?;
++    let seal = PhotoSeal::new(&SecretString::from(key)).map_err(io::Error::other)?;
++    Ok(Some(ChatPhotoStore {
++        seal,
++        storage,
++        secret: secret.clone(),
++    }))
+ }
+ 
+-fn guard_mode(chat: Router, pool: PgPool, photos: bool) -> Router {
+-    let security = WebSecurity::new(pool.clone(), Arc::new(SystemClock));
+-    chat.layer(from_fn_with_state((pool, photos), check_token))
+-        .layer(from_fn(no_store))
+-        .layer(from_fn_with_state(security, refuse_cross_site))
++/// The storage base URL key, as [`crate::homeowner_portal::photo_parts`] names it.
++const STORAGE_BASE_URL: &str = "ASKHAVA_STORAGE_BASE_URL";
++
++/// SEC-042, SEC-048, SEC-034, D-3882: `chat` behind the token check, `no-store` and the
++/// cross-site refusal (outermost), recording refusals over `pool`. D-6651: the mounted photo
++/// route uses the bounded multipart branch of [`photo_guard`].
++pub fn guard(chat: Router, pool: PgPool) -> Router {
++    photo_guard(chat, pool)
+ }
+ 
+ /// SEC-042, SEC-048: a `POST` whose `csrf` field is not the cookie's token is a 403 with one
+@@ -521,16 +551,12 @@ fn guard_mode(chat: Router, pool: PgPool, photos: bool) -> Router {
+ /// Not only a token peek: on the mounted `/request/photos` it reads the whole multipart body
+ /// (up to `PHOTO_FORM_LIMIT`, about 15 MiB) and hands it to [`check_photo_token`], whose
+ /// [`photo_fields`] closed list the TD-SEC-05 scan does not see (D-6561).
+-async fn check_token(
+-    State((pool, photos)): State<(PgPool, bool)>,
+-    request: Request,
+-    next: Next,
+-) -> Response {
++async fn check_token(State(pool): State<PgPool>, request: Request, next: Next) -> Response {
+     let jar = CookieJar::from_headers(request.headers());
+     let mut request = request;
+     if request.method() == Method::POST {
+         let ip = security_event_client(&request);
+-        let photo = photos && request.uri().path() == REQUEST_PHOTOS;
++        let photo = request.uri().path() == REQUEST_PHOTOS;
+         let limit = if photo { PHOTO_FORM_LIMIT } else { FORM_LIMIT };
+         let (parts, body) = request.into_parts();
+         let Ok(bytes) = to_bytes(body, limit).await else {
+@@ -541,7 +567,7 @@ async fn check_token(
+             return check_photo_token(pool, jar, request, next, ip).await;
+         }
+         if !csrf_matches(&jar, &posted_csrf(bytes.clone()).await) {
+-            return refuse(&pool, ip, &parts.headers).await;
++            return refuse(&pool, ip, &parts.headers, REQUEST_PATH).await;
+         }
+         request = Request::from_parts(parts, Body::from(bytes));
+         if !ip.is_unspecified() {
+@@ -568,7 +594,7 @@ async fn check_photo_token(
+         return StatusCode::BAD_REQUEST.into_response();
+     };
+     if !csrf_matches(&jar, &text.remove("csrf").unwrap_or_default()) {
+-        return refuse(&pool, ip, &parts.headers).await;
++        return refuse(&pool, ip, &parts.headers, REQUEST_PHOTOS).await;
+     }
+     let Some(post) = photo_form(text, file) else {
+         return StatusCode::BAD_REQUEST.into_response();
+@@ -718,15 +744,15 @@ async fn posted_csrf(bytes: axum::body::Bytes) -> String {
+ 
+ /// SEC-048: the 403 for a wrong-token `POST`, with its security event (request ID and route, no
+ /// actor: there is no session on this page) while the per-minute cap admits it.
+-async fn refuse(pool: &PgPool, ip: IpAddr, headers: &HeaderMap) -> Response {
++async fn refuse(pool: &PgPool, ip: IpAddr, headers: &HeaderMap, route: &'static str) -> Response {
+     let (kind, now) = (SecurityEventKind::CsrfRejected, Timestamp::now());
+-    if admit_security_event(kind, ip, REQUEST_PATH, now) {
++    if admit_security_event(kind, ip, route, now) {
+         let request_id = headers
+             .get("x-request-id")
+             .and_then(|id| Uuid::try_parse_ascii(id.as_bytes()).ok());
+         let event = SecurityEvent {
+             kind,
+-            route: REQUEST_PATH,
++            route,
+             request_id,
+             actor_ref: None,
+         };
+diff --git a/app/server/tests/door_matrix.rs b/app/server/tests/door_matrix.rs
+index a998b2315..34978137f 100644
+--- a/app/server/tests/door_matrix.rs
++++ b/app/server/tests/door_matrix.rs
+@@ -431,7 +431,7 @@ fn site_headers(site: Site) -> (Option<&'static str>, String) {
+ }
+ 
+ /// A form request for `method path` with `jar`'s cookies, request ID `id` and the body
+-/// `csrf=<token><extra>`.
++/// `csrf=<token><extra>` (multipart for the photo route's CSRF probes, D-6693).
+ fn request(
+     (method, path, extra): (&Method, &str, &str),
+     jar: &CookieJar,
+@@ -455,11 +455,25 @@ fn request(
+     if let Some(fetch) = fetch {
+         builder = builder.header("sec-fetch-site", fetch);
+     }
++    let photo_probe = *method == Method::POST && path == "/request/photos" && site != Site::Own;
++    let (content_type, body) = if photo_probe {
++        (
++            "multipart/form-data; boundary=door-matrix",
++            format!(
++                "--door-matrix\r\nContent-Disposition: form-data; name=\"csrf\"\r\n\r\n{csrf}\r\n--door-matrix--\r\n"
++            ),
++        )
++    } else {
++        (
++            "application/x-www-form-urlencoded",
++            format!("csrf={csrf}{extra}"),
++        )
++    };
+     builder
+         .header("x-request-id", id.to_string())
+         .header(header::COOKIE, cookies.join("; "))
+-        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+-        .body(Body::from(format!("csrf={csrf}{extra}")))
++        .header(header::CONTENT_TYPE, content_type)
++        .body(Body::from(body))
+         .expect("request")
+ }
+ 
+diff --git a/app/site/CLAUDE.md b/app/site/CLAUDE.md
+index 6c8ef24a8..5b2a9384f 100644
+--- a/app/site/CLAUDE.md
++++ b/app/site/CLAUDE.md
+@@ -12,6 +12,7 @@ The layer-8 crate for the public website (`docs/architecture.md` section 3). It
+ - WEB-028, D-466: the home page's numbers come only from `intake::api::home_numbers` and show nothing below `ASKHAVA_HOME_NUMBERS_MIN_JOBS`; no number is typed: `tests/integration/tests/home_numbers.rs`.
+ - SEC-014, SEC-040, D-4292: the web chat's new-request limit is keyed only on the `ChatClientIp` extension `server`'s chat layer sets from the edge's client-IP header, never on `ConnectInfo` (behind the edge every peer is the edge): `app/server/tests/web_chat_client_ip.rs` (TD-SEC-74).
+ - CON-025, CON-005, D-5848, D-5767: the verified web chat answers on the page and queues no homeowner text (no text-sent notice): `app/server/tests/web_chat_after_code.rs` and `tests/e2e/web_chat.spec.ts`.
++- INT-044, SEC-042, D-6651, D-6693: `/request/photos` is mounted inside the chat guard; malformed multipart forms get 400, cross-site and parsed wrong-token forms get 403 before storage. Tests: `tests/integration/tests/web_chat_photos.rs`, `app/server/tests/door_matrix.rs`.
+ 
+ ## Detail
+ Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/site/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/site/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
+diff --git a/app/site/src/chat.rs b/app/site/src/chat.rs
+index 5d2fc5661..54185296b 100644
+--- a/app/site/src/chat.rs
++++ b/app/site/src/chat.rs
+@@ -408,7 +408,7 @@ impl<C> Clone for Chat<C> {
+ 
+ /// CON-025, D-3144, D-3878: `GET` and `POST` [`REQUEST_PATH`] over `pool`, the AI switch read in
+ /// `env`, `intake` the settings the SMS path uses, `scrub` the scrubber and `keys` the code step
+-/// (none: no code goes).
++/// (none: no code goes). INT-044, D-6651: also mount the guarded photo handler.
+ pub fn chat_routes<C: ChatKeys>(
+     pool: PgPool,
+     (env, intake): (Environment, IntakeSettings),
+@@ -425,6 +425,7 @@ pub fn chat_routes<C: ChatKeys>(
+     };
+     Router::new()
+         .route(REQUEST_PATH, get(page::<C>).post(carry::<C>))
++        .route(REQUEST_PHOTOS, axum::routing::post(photo_post::<C>))
+         .with_state(chat)
+ }
+ 
+@@ -432,7 +433,7 @@ pub fn chat_routes<C: ChatKeys>(
+ /// handlers (for [`REQUEST_PATH`]) and, apart, the real upload handler (for [`REQUEST_PHOTOS`])
+ /// over the same state, both as `MethodRouter`s: the caller's test router mounts them inside
+ /// `server`'s photo guard (its bounded multipart CSRF check), so no router is built under `app/`.
+-/// T539 owns the production upload mount.
++/// The production router mounts the same handler through [`chat_routes`] (D-6651).
+ pub fn chat_photo_fixture<C: ChatKeys>(
+     pool: PgPool,
+     intake: IntakeSettings,
+diff --git a/docs/architecture.md b/docs/architecture.md
+index 37bfaa736..374f981d8 100644
+--- a/docs/architecture.md
++++ b/docs/architecture.md
+@@ -517,7 +517,7 @@ Every HTTP route the `web` process serves or a queued task's goal says it will s
+ | GET | /coverage | site | yes |
+ | GET | /request | site | yes |
+ | POST | /request | site | yes |
+-| POST | /request/photos | site | T539 |
++| POST | /request/photos | site | yes |
+ | GET | /business | site | yes |
+ | GET | /es/business | site | yes |
+ | GET | /business/help | site | yes |
+diff --git a/tests/integration/tests/web_chat_photos.rs b/tests/integration/tests/web_chat_photos.rs
+index bf1a5c5f6..17031de0c 100644
+--- a/tests/integration/tests/web_chat_photos.rs
++++ b/tests/integration/tests/web_chat_photos.rs
+@@ -288,23 +288,37 @@ async fn ordinary_cross_site_still_refused(pool: PgPool) {
+     assert_eq!(rows(&mut db).await, before);
+ }
+ 
+-/// D-6036: the proposed upload route must not be mounted in build_router before T801.
++/// D-6651: the assembled upload route is mounted behind the multipart and cross-site guards.
+ #[sqlx::test(migrator = "MIGRATOR")]
+-async fn default_router_does_not_mount_upload(pool: PgPool) {
++async fn default_router_mounts_upload_behind_its_guard(pool: PgPool) {
+     let app = router(&pool);
+     let (cookie, token) = browser(&app).await;
+     let body = format!("csrf={token}");
+-    let answer = send(
+-        &app,
+-        "POST",
+-        UPLOAD,
+-        &cookie,
+-        "same-origin",
+-        "application/x-www-form-urlencoded",
+-        body.into_bytes(),
+-    )
+-    .await;
+-    assert_eq!(answer.status(), StatusCode::NOT_FOUND);
++    let before: i64 = sqlx::query_scalar("SELECT count(*) FROM privacy.photo")
++        .fetch_one(&pool)
++        .await
++        .expect("photo count before");
++    for (site, expected) in [
++        ("same-origin", StatusCode::BAD_REQUEST),
++        ("cross-site", StatusCode::FORBIDDEN),
++    ] {
++        let answer = send(
++            &app,
++            "POST",
++            UPLOAD,
++            &cookie,
++            site,
++            "application/x-www-form-urlencoded",
++            body.clone().into_bytes(),
++        )
++        .await;
++        assert_eq!(answer.status(), expected, "{site}");
++        let after: i64 = sqlx::query_scalar("SELECT count(*) FROM privacy.photo")
++            .fetch_one(&pool)
++            .await
++            .expect("photo count after");
++        assert_eq!(after, before, "{site}");
++    }
+ }
+ 
+ /// Count calls at the real carrier worker's existing PictureSource boundary.

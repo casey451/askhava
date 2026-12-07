@@ -45,11 +45,11 @@ pub use crate::consent_purge::{
     CONSENT_PURGED, CONSENT_SWEEP_KIND, DueNumber, SweepStep, due_number, run_consent_sweep_at,
     schedule_consent_sweep, sweep_consent, sweep_number,
 };
-pub use crate::conversation::{AfterQuestions, after_questions};
 pub use crate::conversation::{
-    Answer, JobStart, Opened, Recorded, Taken, ask_name_address, begin_job, hear, joining_job,
-    record_answer, stop_if_under_18, take_name_address,
+    AGE_STOP_JOB_OPEN, Answer, JobStart, Opened, Recorded, Taken, ask_name_address, begin_job,
+    hear, joining_job, record_answer, stop_if_under_18, take_name_address,
 };
+pub use crate::conversation::{AfterQuestions, after_questions};
 pub use crate::conversation::{BUSINESS_SIGNUP_TEMPLATE, shows_business_intent};
 pub use crate::conversation::{
     ask_name_address_for_page, name_address_open, stop_if_under_18_for_page,
@@ -186,7 +186,10 @@ pub use crate::web_chat::{
     chat_message, check_code, check_code_replay, request_source, screen as web_chat_screen,
     send_code, start_chat, web_chat_consent_text, web_chat_order,
 };
-pub use crate::web_chat::{ChatRaw, chat_contact, chat_opt_out, chat_raw_message};
+pub use crate::web_chat::{
+    ChatRaw, EXISTING_TEXT_TEMPLATE, chat_contact, chat_existing_text, chat_opt_out,
+    chat_raw_message, chat_web_open, lock_chat_page,
+};
 pub use crate::web_dispatch::{
     PagePhoto, PagePhotoAction, PagePhotoPost, PageUpload, WEB_DESCRIBE_AGAIN_TEMPLATE, WebTurn,
     reshow_page_card, web_dispatch, web_dispatch_rendered, web_dispatch_rendered_with_number,

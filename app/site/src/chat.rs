@@ -26,9 +26,9 @@ use askama::Template;
 use askhava_core::api::Environment;
 use askhava_intake::api::rules::{SAFETY_TEMPLATE, Settings as IntakeSettings, language_from_code};
 use askhava_intake::api::{
-    ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, PagePhoto, PagePhotoAction,
-    PagePhotoPost, PageReply, WebTurn, chat_contact, chat_message, chat_opt_out, start_chat,
-    web_chat_consent_text, web_chat_screen,
+    ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, IntakeError, PagePhoto, PagePhotoAction,
+    PagePhotoPost, PageReply, WebTurn, chat_contact, chat_existing_text, chat_message,
+    chat_opt_out, chat_web_open, start_chat, web_chat_consent_text, web_chat_screen,
 };
 use axum::extract::{Query, Request, State};
 use axum::http::StatusCode;
@@ -49,8 +49,7 @@ use crate::routes::banner_shown;
 
 /// WEB-003, D-3878: the request page and web chat.
 pub const REQUEST_PATH: &str = "/request";
-/// INT-044: the guarded step-9 form's path. No router under `app/` mounts it before T801
-/// (D-6575): only the integration fixture mounts it, so the name avoids the served-path suffixes.
+/// INT-044, D-6575: the guarded step-9 form's path; T539 mounts it in production.
 pub const REQUEST_PHOTOS: &str = "/request/photos";
 
 /// SEC-042: a bounded, parsed, CSRF-checked photo form from the composition guard.
@@ -126,6 +125,19 @@ pub trait ChatKeys: Send + Sync + 'static {
                 self.turn(db, key, said, intake).await.map(Some)
             }
         }
+    }
+
+    /// INT-041, CON-025: render a verified turn before committing its card and notice effects.
+    /// `None` leaves pre-code, stale-close and STOP handling to the regular page path.
+    fn rendered_turn(
+        &self,
+        _db: &mut PgConnection,
+        _key: &SecretString,
+        _input: (Uuid, &SecretString),
+        _settings: IntakeSettings,
+        _render: impl FnOnce(&str, &WebTurn) -> Result<String, IntakeError> + Send,
+    ) -> impl Future<Output = Result<Option<String>, ChatError>> + Send {
+        async { Ok(None) }
     }
 
     /// `ASKHAVA_ID_SECRET`, for the text path's outbox keys (SEC-018).
@@ -231,14 +243,11 @@ const TRY_LATER: Notice = (
     "We can't take new requests right now. Please try again later.",
     true,
 );
-const OPEN: Notice = (
-    "Thanks, we've got your request. We just sent you a text.",
-    false,
-);
-/// A verified turn's page replies show in the chat with no notice (D-6673).
+const OPEN: Notice = ("Thanks, we've got your request.", false);
 const FAILED: Notice = ("Something went wrong on our side. Please try again.", true);
 
 /// One line of the chat so far: ours or hers.
+#[derive(Clone)]
 struct Said {
     ours: bool,
     text: String,
@@ -285,6 +294,9 @@ struct RequestPage {
     consent_es: String,
     consent_en: String,
     turn: Turn,
+    /// D-5997 ruling 5: the `web_existing_text_request` line and its language code, set only on
+    /// the existing-text-request screen (live state, no live number).
+    existing: (&'static str, String),
     ask: Ask,
     notice: &'static str,
     error: bool,
@@ -293,6 +305,7 @@ struct RequestPage {
 }
 
 /// What a page carries from one turn to the next.
+#[derive(Clone)]
 struct Turn {
     csrf: String,
     chat: String,
@@ -302,6 +315,7 @@ struct Turn {
     photo: Option<PhotoView>,
 }
 
+#[derive(Clone)]
 struct PhotoView {
     request: Uuid,
     form: PagePhoto,
@@ -336,15 +350,15 @@ impl Turn {
     }
 
     /// Keep the signed path out of the carried `said` field (PRIV-014).
-    fn show_page(&mut self, page: WebTurn) {
-        for (index, reply) in page.replies.into_iter().enumerate() {
+    fn show_page(&mut self, page: &WebTurn) {
+        for (index, reply) in page.replies.iter().enumerate() {
             self.said.push(Said {
                 ours: true,
                 text: reply.body.replace(['\r', '\n'], " "),
                 leading_warning: index == 0 && reply.template == SAFETY_TEMPLATE,
             });
         }
-        self.photo = page.photo.map(|form| PhotoView {
+        self.photo = page.photo.clone().map(|form| PhotoView {
             request: page.conversation,
             form,
         });
@@ -394,7 +408,7 @@ impl<C> Clone for Chat<C> {
 
 /// CON-025, D-3144, D-3878: `GET` and `POST` [`REQUEST_PATH`] over `pool`, the AI switch read in
 /// `env`, `intake` the settings the SMS path uses, `scrub` the scrubber and `keys` the code step
-/// (none: no code goes).
+/// (none: no code goes). INT-044, D-6651: also mount the guarded photo handler.
 pub fn chat_routes<C: ChatKeys>(
     pool: PgPool,
     (env, intake): (Environment, IntakeSettings),
@@ -411,6 +425,7 @@ pub fn chat_routes<C: ChatKeys>(
     };
     Router::new()
         .route(REQUEST_PATH, get(page::<C>).post(carry::<C>))
+        .route(REQUEST_PHOTOS, axum::routing::post(photo_post::<C>))
         .with_state(chat)
 }
 
@@ -418,7 +433,7 @@ pub fn chat_routes<C: ChatKeys>(
 /// handlers (for [`REQUEST_PATH`]) and, apart, the real upload handler (for [`REQUEST_PHOTOS`])
 /// over the same state, both as `MethodRouter`s: the caller's test router mounts them inside
 /// `server`'s photo guard (its bounded multipart CSRF check), so no router is built under `app/`.
-/// T801, not T996, mounts these page-dispatch routes in production.
+/// The production router mounts the same handler through [`chat_routes`] (D-6651).
 pub fn chat_photo_fixture<C: ChatKeys>(
     pool: PgPool,
     intake: IntakeSettings,
@@ -463,7 +478,7 @@ async fn photo_post<C: ChatKeys>(
     };
     match keys.photo_turn(&mut db, checked, chat.intake).await {
         Ok(page) => {
-            turn.show_page(page);
+            turn.show_page(&page);
             drop(db);
             chat.render(turn, (Ask::Message, None), String::new()).await
         }
@@ -541,6 +556,9 @@ async fn post<C: ChatKeys>(
     let (Some(mut turn), Ok(id)) = (turn, id) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
+    if let Some(response) = chat.try_rendered(&turn, &form, id).await {
+        return response;
+    }
     let ip = client.map(|Extension(ChatClientIp(ip))| ip);
     let (ask, notice) = match chat.pool.acquire().await {
         Ok(mut db) => chat.turned(&mut db, &mut turn, &form, (id, ip)).await,
@@ -593,6 +611,74 @@ async fn carry<C: ChatKeys>(
 type Step = Result<(Ask, Option<Notice>), ChatError>;
 
 impl<C: ChatKeys> Chat<C> {
+    /// INT-041: prepare the actual page before taking the request locks; return precisely the HTML
+    /// whose successful render allows the card/notice commit, not a second later render.
+    async fn try_rendered(&self, turn: &Turn, form: &Posted, id: Uuid) -> Option<Response> {
+        let keys = self.keys.as_ref().filter(|keys| keys.has_codes())?;
+        if matches!(form.step.as_str(), "number" | "code") || form.words.trim().is_empty() {
+            return None;
+        }
+        let mut db = self.pool.acquire().await.ok()?;
+        let verified = chat_contact(&mut db, &turn.key()).await.ok()?.is_some();
+        drop(db);
+        if !verified {
+            return None;
+        }
+        let mut page = match self
+            .build_page(
+                turn.clone(),
+                (Ask::Message, None),
+                String::new(),
+                (String::new(), true),
+            )
+            .await
+        {
+            Ok(page) => page,
+            Err(_) => return Some(StatusCode::INTERNAL_SERVER_ERROR.into_response()),
+        };
+        let mut db = match self.pool.acquire().await {
+            Ok(db) => db,
+            Err(_) => return Some(StatusCode::SERVICE_UNAVAILABLE.into_response()),
+        };
+        let raw = SecretString::from(form.words.clone());
+        let render = move |words: &str, web: &WebTurn| {
+            page.turn.add(false, words);
+            page.turn.show_page(web);
+            page.render().map_err(|_| IntakeError::Template)
+        };
+        let result = keys
+            .rendered_turn(&mut db, &turn.key(), (id, &raw), self.intake, render)
+            .await;
+        drop(db);
+        self.rendered_response(turn, form, result).await
+    }
+
+    /// Map the render transaction's result after releasing the database connection.
+    async fn rendered_response(
+        &self,
+        turn: &Turn,
+        form: &Posted,
+        result: Result<Option<String>, ChatError>,
+    ) -> Option<Response> {
+        match result {
+            Ok(Some(html)) => Some(Html(html).into_response()),
+            Ok(None) => None,
+            Err(ChatError::TextingLive) => {
+                let mut handoff = turn.clone();
+                handoff.said.clear();
+                Some(self.render(handoff, (Ask::Live, None), String::new()).await)
+            }
+            Err(_) => Some(
+                self.render(
+                    turn.clone(),
+                    (Ask::Message, Some(FAILED)),
+                    refill(form, Ask::Message, Some(FAILED)),
+                )
+                .await,
+            ),
+        }
+    }
+
     /// One turn for the posted form's step; a failed step asks for the job again with
     /// [`FAILED`].
     async fn turned(
@@ -622,8 +708,34 @@ impl<C: ChatKeys> Chat<C> {
         form: &Posted,
         (id, ip): (Uuid, Option<IpAddr>),
     ) -> Step {
+        if !matches!(form.step.as_str(), "number" | "code")
+            && let Some(answer) = chat_opt_out(
+                db,
+                &turn.key(),
+                &ChatIn {
+                    message_id: id,
+                    words: &form.words,
+                    received_at: Timestamp::now(),
+                },
+            )
+            .await
+            .or_else(|error| match error {
+                ChatError::UnknownSession => Ok(None),
+                other => Err(other),
+            })?
+            && let ChatAnswer::Shown(_, body) = answer
+        {
+            turn.said.clear();
+            turn.add(true, &body);
+            let live = match &self.keys {
+                Some(keys) => keys.live_number(db).await?.is_some(),
+                None => false,
+            };
+            return Ok((if live { Ask::Live } else { Ask::Message }, None));
+        }
         if let Some(keys) = &self.keys
             && let Some(number) = keys.live_number(db).await?
+            && !chat_web_open(db, &turn.key()).await?
         {
             turn.said.clear();
             turn.number.clear();
@@ -729,7 +841,7 @@ impl<C: ChatKeys> Chat<C> {
         };
         let page = keys.page_turn(db, &turn.key(), &msg, self.intake).await?;
         turn.add(false, words);
-        turn.show_page(page);
+        turn.show_page(&page);
         Ok((Ask::Message, None))
     }
 
@@ -912,7 +1024,7 @@ impl<C: ChatKeys> Chat<C> {
         (mut ask, mut notice): (Ask, Option<Notice>),
         mut words: String,
     ) -> Response {
-        let Ok((number, verified)) = self.render_state(&turn).await else {
+        let Ok((number, verified)) = self.render_state(&turn, ask).await else {
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         };
         if number.is_some() || ask == Ask::Live {
@@ -924,7 +1036,7 @@ impl<C: ChatKeys> Chat<C> {
             turn.photo = None;
             words.clear();
             notice = None;
-            ask = if number.is_some() {
+            ask = if number.is_some() || (verified && ask == Ask::Live) {
                 Ask::Live
             } else {
                 Ask::Message
@@ -940,7 +1052,11 @@ impl<C: ChatKeys> Chat<C> {
     }
 
     /// CON-025: read the current switch and server-held verification state, not posted fields.
-    async fn render_state(&self, turn: &Turn) -> Result<(Option<String>, bool), ChatError> {
+    async fn render_state(
+        &self,
+        turn: &Turn,
+        ask: Ask,
+    ) -> Result<(Option<String>, bool), ChatError> {
         let Some(keys) = &self.keys else {
             return Ok((None, false));
         };
@@ -949,7 +1065,11 @@ impl<C: ChatKeys> Chat<C> {
             .acquire()
             .await
             .map_err(|_| askhava_intake::api::IntakeError::Database)?;
-        let number = keys.live_number(&mut db).await?;
+        let number = if ask != Ask::Live && chat_web_open(&mut db, &turn.key()).await? {
+            None
+        } else {
+            keys.live_number(&mut db).await?
+        };
         let verified = chat_contact(&mut db, &turn.key()).await?.is_some();
         Ok((number, verified))
     }
@@ -957,11 +1077,34 @@ impl<C: ChatKeys> Chat<C> {
     /// Build the four render states with no stale phone or code values in the live states.
     async fn render_page(
         &self,
-        mut turn: Turn,
+        turn: Turn,
         (ask, notice): (Ask, Option<Notice>),
         words: String,
         (live_number, verified): (String, bool),
     ) -> Response {
+        let page = match self
+            .build_page(turn, (ask, notice), words, (live_number, verified))
+            .await
+        {
+            Ok(page) => page,
+            Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+        };
+        match page.render() {
+            Ok(html) => Html(html).into_response(),
+            Err(error) => {
+                tracing::error!(%error, "request page render failed");
+                StatusCode::INTERNAL_SERVER_ERROR.into_response()
+            }
+        }
+    }
+    /// Build the page before rendering; no DB access in the prepared turn's renderer.
+    async fn build_page(
+        &self,
+        mut turn: Turn,
+        (ask, notice): (Ask, Option<Notice>),
+        words: String,
+        (live_number, verified): (String, bool),
+    ) -> Result<RequestPage, IntakeError> {
         if !keeps_number(ask, notice) {
             turn.number.clear();
         }
@@ -972,14 +1115,19 @@ impl<C: ChatKeys> Chat<C> {
         let es = web_chat_consent_text(language_from_code("es"), spanish);
         let en = web_chat_consent_text(language_from_code("en"), self.intake);
         let (Ok(consent_es), Ok(consent_en)) = (es, en) else {
-            tracing::error!("request page consent text failed");
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            return Err(IntakeError::Template);
         };
         let (notice, error) = notice.unwrap_or(("", false));
-        let page = RequestPage {
+        let existing = if ask == Ask::Live && live_number.is_empty() {
+            self.existing_text(&turn).await?
+        } else {
+            ("en", String::new())
+        };
+        Ok(RequestPage {
             banner_shown: banner_shown(&self.pool).await,
             ai_on: ai_on(&self.pool, self.env).await,
             live_number,
+            existing,
             verified,
             consent_es,
             consent_en,
@@ -989,14 +1137,23 @@ impl<C: ChatKeys> Chat<C> {
             error,
             message: fresh_id().to_string(),
             words,
-        };
-        match page.render() {
-            Ok(html) => Html(html).into_response(),
-            Err(error) => {
-                tracing::error!(%error, "request page render failed");
-                StatusCode::INTERNAL_SERVER_ERROR.into_response()
-            }
-        }
+        })
+    }
+}
+
+impl<C: ChatKeys> Chat<C> {
+    /// CON-025, D-5997 ruling 5: the existing-text-request line in the chat's language, read
+    /// after the turn's own transaction has ended.
+    async fn existing_text(&self, turn: &Turn) -> Result<(&'static str, String), IntakeError> {
+        let mut db = self
+            .pool
+            .acquire()
+            .await
+            .map_err(|_| IntakeError::Database)?;
+        let (language, line) = chat_existing_text(&mut db, &turn.key(), self.intake)
+            .await
+            .map_err(|_| IntakeError::Template)?;
+        Ok((askhava_intake::api::rules::language_code(language), line))
     }
 }
 
@@ -1218,6 +1375,7 @@ mod tests {
             banner_shown: false,
             ai_on: false,
             live_number: String::new(),
+            existing: ("en", String::new()),
             verified: false,
             consent_es: "es".to_owned(),
             consent_en: "en".to_owned(),
