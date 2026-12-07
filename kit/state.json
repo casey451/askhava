@@ -26658,11 +26658,6 @@
    ],
    "progress": [
     {
-     "at": "2026-12-07T16:13:45Z",
-     "attempt": 7,
-     "note": "j4 specs; done: intake_order_paths 2 passed, built browser js; next: diagnose j4_outage closing held row, a11y run; tests: intake 2/2, j4_outage 0/1; turns: 45"
-    },
-    {
      "at": "2026-12-07T16:28:41Z",
      "attempt": 7,
      "note": "j4 fix; done: found switch_on race on all_quotes_in rows, step 5 waits for due homeowner_text tasks; next: rerun j4_outage, commit, prehandin; tests: intake 2/2, a11y j4 1613/1613, j4_outage rerun; tu"
@@ -26686,6 +26681,11 @@
      "at": "2026-12-07T16:59:03Z",
      "attempt": 7,
      "note": "fix round; done: both findings edited in j4.ts and D-5714; next: tsc, eslint, j4_outage, j4_keyboard, prehandin; tests: not run; turns: 12"
+    },
+    {
+     "at": "2026-12-07T17:02:35Z",
+     "attempt": 7,
+     "note": "fix round checks; done: committed e460c422fd, tsc/eslint clean, j4_outage 1 passed; next: j4_keyboard, prehandin; tests: 1 pass 0 fail; turns: 20"
     }
    ],
    "wip_used": true,
@@ -161811,7 +161811,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T16:59:03Z",
+ "updated_at": "2026-12-07T17:02:35Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -161909,7 +161909,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "9858d816ce1a0078f6427ab4e3f9822a9a545c42",
+ "runner_sha": "e460c422fdde8f0d9e59b0c3bf6c6d815cbbee51",
  "starter": "actions",
  "smoke_runs": [
   {
