@@ -1,25 +1,25 @@
 # Ask Hava build status
 
-Updated 2026-12-07T22:32:29Z by runner 580dd4507bef (actions).
+Updated 2026-12-07T22:37:42Z by runner 29bfd3826ca2 (actions).
 
-**Building: T851 in progress since 22:24Z; 813 of 955 done; week 33% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T851 in progress since 22:24Z; 814 of 955 done; week 33% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 813 of 955 build tasks (owner gates not counted)
+- **Tasks done:** 814 of 955 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T851 claimed 22:24Z, lease until 01:28Z
 - **Week:** 33% used, 128.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:32Z, 0 min before this update
+- **Last run:** 22:33Z, 4 min before this update
 - **Keeper:** last ran 22:32Z, next wake 01:31Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 6 problem(s) on tasks still to run (+47 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 7 problem(s) on tasks still to run (+48 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | MERGE_PENDING | 8 | 85 min | 22:20Z | T222: J1 full journey (text to day-3 DONE) and its closing checks now pass on served paths with no seeded pick, charge o |
-| T119 | Journey J4 (vendor outage), with closing checks | MERGE_PENDING | 9 | 67 min | 22:14Z | Budget stop after worker. Head 725c88661d on claude/task/T119-e2e-j4-outage. Commits: 3573aeb8ac (a6 WIP diff applied, D |
+| T119 | Journey J4 (vendor outage), with closing checks | done | 9 | 67 min | 22:14Z | Budget stop after worker. Head 725c88661d on claude/task/T119-e2e-j4-outage. Commits: 3573aeb8ac (a6 WIP diff applied, D |
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 5 | 31 min | 21:43Z | PLAN GAP: outside ownership: app/server/src/cant_take_route.rs, app/server/src/lib.rs. cant_take_route.rs:67-68 routes(p |
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 4 | 88 min | 20:21Z |  |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 7 | 74 min | 20:06Z |  |
@@ -54,7 +54,7 @@ Updated 2026-12-07T22:32:29Z by runner 580dd4507bef (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 456 of 736 (62.0%) · partial 272 · unstarted 8
-**Tasks merged (throughput only):** 813 of 955
+**Tasks merged (throughput only):** 814 of 955
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -90,7 +90,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 2: 80 of 80 done
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
-- stage 5: 456 of 476 done
+- stage 5: 457 of 476 done
 - stage 6: 0 of 128 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 0 of 1 done
