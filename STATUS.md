@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-07T03:05:48Z by runner 4267231a990a (actions).
+Updated 2026-12-07T03:06:39Z by runner 4267231a990a (actions).
 
-**Idle since 02:54Z; 808 of 954 done; week 27% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Building: T823 in progress since 03:05Z; 808 of 954 done; week 27% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 808 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** idle since 02:54Z (no task in progress)
-- **Week:** 27% used, 139.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:29Z, 35 min before this update
+- **Lane:** lane 2: T823 claimed 03:05Z, lease until 06:05Z
+- **Week:** 27% used, 140.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
+- **Last run:** 02:29Z, 36 min before this update
 - **Keeper:** last ran 02:29Z, next wake 02:49Z
 
 ## Needs attention
@@ -46,6 +46,7 @@ failures:
 test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.97s
 
 error: test failed, to rerun pass `-p askhava-security --test page_pick_privacy`
+- PLAN GAP T119 (since 2026-12-07T03:05:05Z, no attempt used; a plan change fixes it): T119: dependency T630 is DONE but its owned file tests/integration/tests/web_chat_paused_emergency.rs is not on main
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 5 problem(s) on tasks still to run (+35 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
 
@@ -117,7 +118,7 @@ error: test failed, to rerun pass `-p askhava-security --test page_pick_privacy`
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-07T00:57:26Z (week)): week: 54.3M used, 139.7M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-22T06:43:47Z.
+- Pacing (session_reading 2026-12-07T02:28:12Z (week)): week: 54.0M used, 140.0M left, resets 2026-12-10T17:00:00Z; projected finish 2026-12-22T10:33:58Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -133,6 +134,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
+- lane 2: T823 (lease until 2026-12-07T06:05:05Z)
 
 ## Last usage reading
 - {"task": "T823", "at": "2026-12-07T02:25:30Z", "cache_creation_input_tokens": 213812, "output_tokens": 43137, "input_tokens": 191, "cache_read_input_tokens": 4453141}
