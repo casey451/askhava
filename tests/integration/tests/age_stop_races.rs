@@ -440,8 +440,8 @@ async fn assert_moved_race(
     } else {
         settled(db, req, who).await;
         assert_eq!(
-            current(db, j).await.expect("job").status,
-            JobStatus::Cancelled
+            current(db, j).await.expect("job").status.code(),
+            "cancelled"
         );
         assert_eq!(
             count(
@@ -614,7 +614,8 @@ async fn run_out(
         finish(peer).await;
     }
     settled(db, req, who).await;
-    assert_eq!(attempts(db).await - 1, JobStatus::ALL.len() as i64);
+    let retries = JobStatus::ALL.len() as i64;
+    assert_eq!(attempts(db).await - 1, retries);
     (who, req, j)
 }
 
@@ -624,8 +625,8 @@ async fn td_int_65_retries_run_out_the_stop_commits_with_one_alert(pool: PgPool)
     let mut db = pool.acquire().await.expect("test db");
     let (_, _, j) = run_out(&mut db, &pool, None, false).await;
     assert_eq!(
-        current(&mut db, j).await.expect("job").status,
-        JobStatus::Open
+        current(&mut db, j).await.expect("job").status.code(),
+        "open"
     );
     assert_eq!(alerts(&mut db, j).await, 1);
 }
@@ -647,8 +648,8 @@ async fn td_int_65_a_job_final_at_the_last_retry_raises_none(pool: PgPool) {
     let mut db = pool.acquire().await.expect("test db");
     let (_, _, j) = run_out(&mut db, &pool, Some(JobStatus::Closed), false).await;
     assert_eq!(
-        current(&mut db, j).await.expect("job").status,
-        JobStatus::Closed
+        current(&mut db, j).await.expect("job").status.code(),
+        "closed"
     );
     assert_eq!(alerts(&mut db, j).await, 0);
 }
@@ -661,8 +662,8 @@ async fn td_int_65_a_job_payment_pending_on_another_request_at_the_last_retry_ra
     let mut db = pool.acquire().await.expect("test db");
     let (_, _, j) = run_out(&mut db, &pool, Some(JobStatus::PaymentPending), true).await;
     assert_eq!(
-        current(&mut db, j).await.expect("job").status,
-        JobStatus::PaymentPending
+        current(&mut db, j).await.expect("job").status.code(),
+        "payment_pending"
     );
     assert_eq!(alerts(&mut db, j).await, 0);
 }
@@ -675,8 +676,8 @@ async fn td_int_65_a_job_payment_pending_on_the_stopped_request_at_the_last_retr
     let mut db = pool.acquire().await.expect("test db");
     let (_, _, j) = run_out(&mut db, &pool, Some(JobStatus::PaymentPending), false).await;
     assert_eq!(
-        current(&mut db, j).await.expect("job").status,
-        JobStatus::PaymentPending
+        current(&mut db, j).await.expect("job").status.code(),
+        "payment_pending"
     );
     assert_eq!(alerts(&mut db, j).await, 1);
 }
@@ -939,8 +940,8 @@ async fn done_race(pool: PgPool, due: bool) {
         assert_eq!(got, Reply::CheckedIn(j));
         assert_eq!(recorded, 1);
         assert_eq!(
-            current(&mut db, j).await.expect("done").status,
-            JobStatus::Done
+            current(&mut db, j).await.expect("done").status.code(),
+            "done"
         );
     } else {
         let Reply::Handled(handled) = got else {
@@ -950,8 +951,8 @@ async fn done_race(pool: PgPool, due: bool) {
         assert!(handled.conversation.is_none());
         assert_eq!(recorded, 0);
         assert_eq!(
-            current(&mut db, j).await.expect("connected").status,
-            JobStatus::Connected
+            current(&mut db, j).await.expect("connected").status.code(),
+            "connected"
         );
         assert_eq!(count(&mut db, "SELECT count(*) FROM intake.intake_answer WHERE conversation_id = $1 AND inbox_id IS NOT NULL AND question_id = 'heard'", req).await, 0);
     }
