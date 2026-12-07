@@ -1,24 +1,26 @@
 # Ask Hava build status
 
-Updated 2026-12-07T20:22:24Z by runner 7429b5f5fa44 (actions).
+Updated 2026-12-07T20:23:05Z by runner 7429b5f5fa44 (actions).
 
-**Building: T851 in progress since 18:53Z; 813 of 955 done; week 32% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 20:21Z; 813 of 955 done; week 32% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 813 of 955 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 2: T851 claimed 18:53Z, lease until 23:21Z
+- **Lane:** idle since 20:21Z (no task in progress)
 - **Week:** 32% used, 126.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:21Z, 0 min before this update
+- **Last run:** 20:21Z, 1 min before this update
 - **Keeper:** last ran 20:15Z, next wake 22:54Z
 
 ## Needs attention
 - BLOCKED T222: over budget: T222: J1 full journey (text to day-3 DONE) and its closing checks now pass on served paths with no seeded pick, charge or authorization (head 959112f91d). Remaining: eslint on the three owned files, keyboard-driver run, check_code_docs, docs/decisions.md entry D-5641 (findings: no homeowner text delivered in harness so M03 delivery order narrows to T961; trailing comma in stored name at app/intake/src/rules.rs:420; two identical card_authorization rows after first paid Confirm; charge_receipt queued time follows real clock; day-3 unreachable_no_talked email despite 50s masked call, check again; split the task or fix the plan, then run `python3 -m runner --requeue T222 --plan-fix D-### --reason "..."` (D-6028)
+- BLOCKED T851: over budget: J2 paid journey passes end to end (sign-up through charge, statement CSV, paid closers). The separate "Can't take it" decline journey never passed: last commit 7429b5f5fa signs the business in via emailed link and code before pressing "Can't take it", untested. No-charge closer never ran. Left: run spec until decline journey and closer pass, full run without --no-deps, prehandin.sh and --ally. Run time about 15 min; timeout raised to 25 min. Note: one Confirm press with save-card writes two identical payments.card_authorization rows (not owned by T851). HOLD/Away/BUSY stay with T960.; split the task or fix the plan, then run `python3 -m runner --requeue T851 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 12 problem(s) on tasks still to run (+47 on DONE tasks); first: T533: stored context_pct 8% but it measures 15%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 4 | 88 min | 20:21Z | J2 paid journey passes end to end (sign-up through charge, statement CSV, paid closers). The separate "Can't take it" de |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | BLOCKED | 7 | 74 min | 20:06Z | T222: J1 full journey (text to day-3 DONE) and its closing checks now pass on served paths with no seeded pick, charge o |
 | T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 8 | 13 min | 19:59Z | Budget stop after worker. Head 725c88661d on claude/task/T119-e2e-j4-outage. Commits: 3573aeb8ac (a6 WIP diff applied, D |
 | T568 | A quote-page pick sends the homeowner the PICK-045 Done text | done | 3 | 94 min | 17:30Z | runner smoke red on 3ba00c15376d: askhava-integration architecture_migrations td_sec_10_migrations_and_sql_obey_the_rule |
@@ -99,7 +101,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 2: T851 (lease until 2026-12-07T23:21:06Z)
 
 ## Last usage reading
-- {"task": "T222", "at": "2026-12-07T20:06:30Z", "cache_read_input_tokens": 14210188, "input_tokens": 247, "output_tokens": 46295, "cache_creation_input_tokens": 180187}
+- {"task": "T851", "at": "2026-12-07T20:21:53Z", "cache_creation_input_tokens": 165487, "input_tokens": 233, "output_tokens": 46936, "cache_read_input_tokens": 14427411}

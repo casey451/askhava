@@ -128503,8 +128503,8 @@
     "T567",
     "T568"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 3,
+   "status": "BLOCKED",
+   "attempts": 4,
    "slug": "journey-j2-full-core",
    "type": "build",
    "stage": "5",
@@ -128517,8 +128517,8 @@
     6487,
     6488
    ],
-   "reason": null,
-   "last_failure": "PLAN GAP: app/payments/src/service.rs:343-379 (may_confirm refuses with NewAuthorizationNeeded; app/portals/src/confirm_pay.rs:1823-1827). A brand-new business cannot Confirm its first paid pick through any served page: the FEE-015 authorization is stored only after a payment succeeds (confirm_pay.rs:~2196, via store_reported after ChargeOutcome::Succeeded), and payments::accept_authorization has no non-test caller or route. Reviewer confirmed (GAP CONFIRMED); T851 does not own confirm_pay.rs or service.rs. Needs a stage-5 predecessor owning app/portals/src/confirm_pay.rs (and app/payments/src/service.rs if needed) to store the shown authorization on the Confirm press before may_confirm. Also blocks T222, T853, T533.\nReviewer findings at head 80541f664f8d4c7b21219fb488353d93abd6df9d: (1) tests/e2e/j2_full.ts pickFirm: PICK-045 assertion was weakened to \"Done. The business has your pick.\" (spec requires text naming the business; page pick queues no such text, app/picks/src/service.rs:450) - restore it and report as a second PLAN GAP. (2) Stale PLAN GAP/BLOCKED comments in j2_full.ts pay/decline must be removed or made true. Untracked app/portals/static/{confirm_pay,passkey,quote_page}.js are build output, not to be committed.\nProgress: steps 1-4 and the Confirm review page pass; fails at Confirm press. Charge, statement CSV, Can't take it pick, HOLD/Away/BUSY and closers not run.\nre-queued after plan fix D-6725: D-6725 merged (#1873): T567/T568 fix the FEE-015 and PICK-045 plan gaps; T851 waits on them",
+   "reason": "over budget: J2 paid journey passes end to end (sign-up through charge, statement CSV, paid closers). The separate \"Can't take it\" decline journey never passed: last commit 7429b5f5fa signs the business in via emailed link and code before pressing \"Can't take it\", untested. No-charge closer never ran. Left: run spec until decline journey and closer pass, full run without --no-deps, prehandin.sh and --ally. Run time about 15 min; timeout raised to 25 min. Note: one Confirm press with save-card writes two identical payments.card_authorization rows (not owned by T851). HOLD/Away/BUSY stay with T960.; split the task or fix the plan, then run `python3 -m runner --requeue T851 --plan-fix D-### --reason \"...\"` (D-6028)",
+   "last_failure": "J2 paid journey passes end to end (sign-up through charge, statement CSV, paid closers). The separate \"Can't take it\" decline journey never passed: last commit 7429b5f5fa signs the business in via emailed link and code before pressing \"Can't take it\", untested. No-charge closer never ran. Left: run spec until decline journey and closer pass, full run without --no-deps, prehandin.sh and --ally. Run time about 15 min; timeout raised to 25 min. Note: one Confirm press with save-card writes two identical payments.card_authorization rows (not owned by T851). HOLD/Away/BUSY stay with T960.",
    "history": [
     {
      "attempt": 1,
@@ -128591,6 +128591,30 @@
      },
      "continued_from": "claude/wip/T851-a2",
      "wip_skipped": "the failure log names test weakening or protected-path tampering"
+    },
+    {
+     "attempt": 4,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 215,
+     "head_sha": "7429b5f5fa4485939056d682b515d45256ac77f2",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-07T18:53:50Z",
+     "ended_at": "2026-12-07T20:21:53Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 14640067,
+       "turns": 123
+      },
+      "reviewer": {
+       "tokens": 0,
+       "turns": 0
+      }
+     },
+     "over_budget": true
     }
    ],
    "requeues": [
@@ -128667,10 +128691,6 @@
     }
    ],
    "wip_used": true,
-   "wip_claim": {
-    "attempt": 4,
-    "remote_sha": ""
-   },
    "wip": {
     "ref": "claude/wip/T851-a4",
     "sha": "7429b5f5fa4485939056d682b515d45256ac77f2",
@@ -152060,12 +152080,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T222",
-   "at": "2026-12-07T20:06:30Z",
-   "cache_read_input_tokens": 14210188,
-   "input_tokens": 247,
-   "output_tokens": 46295,
-   "cache_creation_input_tokens": 180187
+   "task": "T851",
+   "at": "2026-12-07T20:21:53Z",
+   "cache_creation_input_tokens": 165487,
+   "input_tokens": 233,
+   "output_tokens": 46936,
+   "cache_read_input_tokens": 14427411
   },
   "source": "session_reading 2026-12-07T18:42:25Z (week)",
   "by_task": {
@@ -161565,12 +161585,12 @@
     "estimated_bytes": 856428,
     "estimated_tokens": 2413980,
     "usage_counting": "message_id",
-    "cache_creation_input_tokens": 460453,
-    "cache_read_input_tokens": 28372866,
-    "input_tokens": 573,
-    "output_tokens": 97653,
-    "worker_tokens": 27482560,
-    "worker_turns": 260,
+    "cache_creation_input_tokens": 625940,
+    "cache_read_input_tokens": 42800277,
+    "input_tokens": 806,
+    "output_tokens": 144589,
+    "worker_tokens": 42122627,
+    "worker_turns": 383,
     "reviewer_tokens": 1448985,
     "reviewer_turns": 37,
     "last_model": "claude-opus-5-5"
@@ -162181,11 +162201,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-07T19:59:17Z",
-    "tokens": 2195493
+    "tokens": 3850890
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 76644736
+    "tokens": 78300133
    }
   },
   "session_reading": {
@@ -162196,7 +162216,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T20:22:24Z",
+ "updated_at": "2026-12-07T20:23:05Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
