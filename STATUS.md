@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T21:41:33Z by runner 57fecff36250 (actions).
+Updated 2026-12-07T21:44:21Z by runner 57fecff36250 (actions).
 
 **Building: T222 in progress since 20:55Z; 813 of 955 done; week 32% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-07T21:41:33Z by runner 57fecff36250 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 1: T222 claimed 20:55Z, lease until 00:40Z; lane 2: T851 claimed 21:12Z, lease until 00:41Z; lane 3: T119 claimed 21:06Z, lease until 00:36Z
 - **Week:** 32% used, 127.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:41Z, 0 min before this update
+- **Last run:** 21:42Z, 2 min before this update
 - **Keeper:** last ran 20:24Z, next wake 20:44Z
 
 ## Needs attention
@@ -45,7 +45,6 @@ Updated 2026-12-07T21:41:33Z by runner 57fecff36250 (actions).
 | T863 | portals and site: the pick code goes by email when texting i | BLOCKED | 3 | 59 min | 22:50Z |  |
 | T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 3 | 36 min | 22:50Z |  |
 | T901 | intake (harness): a web chat session that states an age unde | BLOCKED | 3 | 42 min | 22:04Z |  |
-| T863 | portals and site: the pick code goes by email when texting i | QUEUED | 2 | 102 min | 21:41Z |  |
 
 ### Plan and harness merges on main
 - none
