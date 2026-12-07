@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-07T11:28:26Z by runner 3b9825bd130a (actions).
+Updated 2026-12-07T11:29:10Z by runner 3604840e1266 (actions).
 
 **Building: T863 in progress since 10:26Z; 809 of 954 done; week 29% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 809 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T863 claimed 10:26Z, lease until 14:17Z; lane 3: T823 claimed 11:25Z, lease until 14:25Z
+- **Lane:** lane 1: T863 claimed 10:26Z, lease until 14:17Z; lane 3: T823 claimed 11:25Z, lease until 14:28Z
 - **Week:** 29% used, 134.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:27Z, 0 min before this update
+- **Last run:** 11:28Z, 0 min before this update
 - **Keeper:** last ran 10:49Z, next wake 13:41Z
 
 ## Needs attention
 - BLOCKED T119: over budget: Budget stop after worker. Head 3b9825bd13 on claude/task/T119-e2e-j4-outage. Fixed both CI journey failures (D-6819, D-5714): noNewText allows rows only for homeowners whose vault contact predates the switch; seedCooling dates the ROC check by app clock; ownerHome steps up only for new session or after 3 of 5 minutes; afterAll restore timeout 180 s. Local: e2e late project 13 passed, Ally late j3_keyboard/j4_keyboard 2 passed, tsc and eslint clean. NOT run: prehandin.sh, prehandin.sh --ally, intake_order_paths spec, fresh reviewer.; split the task or fix the plan, then run `python3 -m runner --requeue T119 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 8 problem(s) on tasks still to run (+36 on DONE tasks); first: T119: stored context_pct 16% but it measures 23%; regenerate
+- Strict plan check red: 6 problem(s) on tasks still to run (+36 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -102,7 +102,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T863 (lease until 2026-12-07T14:17:23Z)
-- lane 3: T823 (lease until 2026-12-07T14:25:40Z)
+- lane 3: T823 (lease until 2026-12-07T14:28:34Z)
 
 ## Last usage reading
 - {"task": "T119", "at": "2026-12-07T11:25:38Z", "cache_creation_input_tokens": 169985, "input_tokens": 196, "cache_read_input_tokens": 12400025, "output_tokens": 53390}
