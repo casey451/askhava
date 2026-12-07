@@ -1,0 +1,97 @@
+# IMPL-BH — T579 and T631 implementation handoff
+
+Base: main `dcd3527` (`dcd35274f322c0bce0fb39d4d999e793c7719216`).
+Status: implementation drafts; patch applicability verified, Rust/DB/CI acceptance NOT run.
+
+## T579 — pick notice text recipients
+
+- `run_pick_notice` retains the exact `notice_addresses` call and uses a private helper to read `load_lines(tx, (None, None))`, then `lines.business.texting_on`, then `notice_recipients` for `NoticePurpose::PicksAndRelease`. The JSON uses the same `mailbox`/`phone` UUID mapping as the card notice. The handler signature, registration, email `to` (including verified backup mailboxes), emergency/ordinary templates, values, dedupe and window remain untouched. The helper propagates database errors instead of silently swallowing them.
+- Deliberately do NOT check `number.is_some()` in the producer. `business_notices.rs:576-583` checks the sending line at delivery, and its send-time checks retain authority over consent. This queues candidates, not actual texts. No new dependencies, SQL, PII or cross-schema query in application code. Existing crate dependency on messaging is in `app/picks/Cargo.toml`.
+- Four isolated PostgreSQL test cases use the actual pick handler, the `confirm_window.rs:57-85` job/pick setup, two owner phones, two distinct billing members, a pending phone, and a cards-only member with a phone (simulating a retained line after a role change). Phone rows use the schema's real insert columns and opaque UUIDs with only the last four digits of fictitious 555-0100 through 555-0105 numbers; the test records text consent. The database fixture directly inserts the stored mode state, not the provider eligibility workflow. No provider or actual delivery is involved.
+
+| Test | Proves | Wrong behavior that fails |
+|---|---|---|
+| `biz_037_both_with_switch_on` | Exact ordered list of all four approved eligible line/mailbox pairs, plus the three existing email IDs. The handler has no sending number. | Missing `texts`; requiring a configured number in the producer; only first phone or first billing member; including cards-only or pending phones; wrong pairing; missing/reordered `to`. |
+| `biz_037_both_with_switch_off` | A previously enabled switch subsequently turned off suppresses texts despite the saved Both preference; email IDs remain. | Ignoring the switch, reading an older mode row, omitting the empty array or changing `to`. |
+| `biz_037_email_with_switch_on` | Email-only preference wins despite an enabled stored switch and otherwise eligible phones. | Ignoring channel preference, omitting the empty array or changing `to`. |
+| `biz_037_text_with_switch_on` | Text-only preference still lists approved phones and keeps the original email fallback IDs (the card's email filtering must not be copied). | Reusing the card's filtered email `to`, requiring Both, or dropping approved eligible phones. |
+
+The expected IDs are constructed independently of `notice_recipients`, from fixture rows; they are not obtained from the helper under test. The existing `confirm_window.rs` notice tests stay unchanged. No new test specifically seeds a backup mailbox, but `notice_addresses` itself is unchanged; the public implementation includes verified backup mailboxes (see below). The new tests do not prove actual SMS sending, the no-number fallback at send time, or consent gating at send time; existing business-notice tests and T853 J2 cover those paths.
+
+Shared documentation: the full T579 prompt explicitly asks for a one-line `app/picks/NOTES.md` and `docs/decisions.md` update, so both append-only hunks are included in T579.patch.txt. These files were absent from the upload; exact EOF anchors were retrieved from the same GitHub base commit. D-6806 was unused at that commit (largest existing ID D-6805). It is provisional: if the live branch has assigned that ID or appended other entries, allocate the next available ID and append after the actual last entry. Do not overwrite intervening decisions. No other shared or owned paths changed.
+
+## T631 — eligible auto-confirm fixture
+
+`signed_in` calls an `eligible` fixture helper after adding the owner. It applies `Event::Checked(Checks { code_done: true, match_passed: true, flagged: false })` using the public account service, then imports an actual ROC list dated `arizona_day(Timestamp::now())` and checks the same fake ROC900631 number via `check_license`. Class CR-37 covers the existing `plumbing_repair` / `leak repair` job (`app/licensing/src/tests/class_map.rs:36`). `check_license` uses the latest list and omits `checked_at` from its insert, leaving the database clock to supply it. No artificial license-check SQL or R-39 class. Activation uses the existing fixture's `at(0)`; list freshness uses the real current Arizona calendar date, as the prompt requires. No changes to the fixture's historical test clock, test names, assertions, expected amounts, Stripe stubs, or production code.
+
+Existing TD-FEE-30/31 tests still test the original behavior, including one off-session charge, decline fallback, rerun, authentication-required, removed-member and text-pick paths. The fixture removes the otherwise inevitable Pending/unchecked refusal once T942 introduces the full Confirm check. The current patch does not implement or test T942 itself. If the Active transition, imported list or check fails, fixture setup errors stop the test before the charge assertions. No new assertion was added to this task. The actual returned Active state is inferred from the matching door_matrix fixture and active import data; it has not been observed in PostgreSQL here.
+
+## Changed-line counts (git apply --numstat, insertions + deletions)
+
+| Task | Path | + | - | Total |
+|---|---|---:|---:|---:|
+| T579 | app/picks/src/handlers.rs | 34 | 5 | 39 |
+| T579 | tests/integration/tests/pick_notice_texts.rs | 203 | 0 | 203 |
+| T579 | app/picks/NOTES.md (shared) | 1 | 0 | 1 |
+| T579 | docs/decisions.md (shared) | 1 | 0 | 1 |
+| T579 | total incl. shared | 239 | 5 | 244 / 250 |
+| T631 | tests/integration/tests/auto_confirm.rs | 24 | 1 | 25 / 80 |
+
+The T579 owned-file count is 242 changed lines; both tasks are within their line budgets even counting shared docs. All added functions and the changed handler are under 50 physical source lines. No existing assertions are edited.
+
+## External API evidence and source locations
+
+Locations refer to the unmodified base; paths absent from the upload were read at the exact base commit through the repository connection, not inferred from a newer main. Relevant public exports were checked in each included `api.rs`. No repository write was performed.
+
+### T579
+
+- `askhava_messaging::api::load_lines(&mut PgConnection, (Option<SendingNumber>, Option<SendingNumber>)) -> Result<Lines, ModeStateError>` — `app/messaging/src/mode_state.rs:90`; returns `business.texting_on` at :95-103. Re-export `app/messaging/src/api.rs:104-108`.
+- `askhava_businesses::api::notice_recipients(&mut PgConnection, Uuid, NoticePurpose, bool) -> Result<Vec<NoticeRecipient>, ChannelError>` — `app/businesses/src/channel_preference.rs:134`; approved rows selected at :144; member roles filtered at :159-160. `NoticeRecipient` mailbox/phones defined :69-75; public export `app/businesses/src/api.rs:55-58`.
+- Existing `notice_addresses(&mut PgConnection, Uuid, NoticePurpose) -> Result<Vec<Uuid>, TeamError>` — actual API target `app/businesses/src/backup_address.rs:371` (exact base remote); backup logic :330-366; re-export `app/businesses/src/api.rs:45-48`. Preserved unchanged.
+- `create(&mut PgConnection, bool, Timestamp) -> Result<Uuid, BusinessesError>` — `app/businesses/src/service.rs:108` (remote); API re-export :157-160.
+- `add_owner(&mut PgConnection, Uuid, Uuid, Timestamp) -> Result<Uuid, TeamError>` — `app/businesses/src/team.rs:386` (remote).
+- `add_member(&mut PgConnection, Acting, Uuid, Roles, Timestamp) -> Result<Uuid, TeamError>` — `app/businesses/src/team.rs:405` (remote).
+- `Roles::new(bool, bool) -> Option<Roles>` — `app/businesses/src/team.rs:203` (remote). The owner/billing/cards-only purpose mapping is in the same file's `Roles::fits`; public team exports at `app/businesses/src/api.rs:178-181`.
+- `set_notice_channel(&mut PgConnection, Uuid, (NoticeChannel, bool), Timestamp) -> Result<(), ChannelError>` — `app/businesses/src/channel_preference.rs:83`.
+- `record_consent(&mut PgConnection, (Uuid, Uuid, Option<Uuid>), &[ConsentChannel], bool, Timestamp) -> Result<(), ConsentError>` — `app/businesses/src/consent.rs:167` (remote); validation and insert at :201-245. Re-export `app/businesses/src/api.rs:71-78`. Staff phone fixture SQL matches the insert inside `team.rs::link_phone` (remote; same base), with explicit approval or NULL. Existing direct fixture approach also in `tests/integration/tests/business_notices.rs:165-175` (remote). Mode SQL matches `app/messaging/src/mode_state.rs:326-334` and `migrations/0169_messaging_mode_state.sql:9-24` (remote), including actor UUID without an FK.
+- `askhava_jobs::api::create(&mut PgConnection, Timestamp, bool, Actor) -> Result<Uuid, JobsError>` — `app/jobs/src/service.rs:50` (remote).
+- `askhava_jobs::api::move_to(&mut PgConnection, Uuid, (JobStatus, JobStatus), Timestamp, Actor) -> Result<Guarded<()>, JobsError>` — `app/jobs/src/service.rs:140` (remote).
+- `run_pick_notice(PgPool, ConfirmSettings, Claimed) -> Result<(), HandlerError>` — `app/picks/src/handlers.rs:83`; public export `app/picks/src/api.rs:133-135`. `ConfirmSettings::default` — `app/picks/src/confirm.rs:68`; `Claimed` fields — `app/core/src/tasks.rs:105` (remote); migration static — `app/core/src/db.rs:27` (remote). `BUSINESS_NOTICE_KIND` is already used from `picks::api` in `tests/integration/tests/confirm_window.rs:18-22,255`.
+- Retained handler calls: `current` — `app/jobs/src/api.rs:84` (remote); `job_number` — `app/jobs/src/service.rs:101` (remote); `NewTask::new` / `enqueue` — `app/core/src/tasks.rs:90,180` (remote). `cant_take_link` is pre-existing and unchanged; exact declaration not included in ZIP, can't tell its line from ZIP. The existing use is `handlers.rs:110`.
+- Third-party Rust calls/macros (Jiff `Timestamp::now`, `SignedDuration::from_secs`, `ToSqlx::to_sqlx`, SQLx `query`/`query_scalar` and bind/fetch/execute/pool calls, `#[sqlx::test]`, `Uuid::from_u128`, `serde_json::json!`) are already established in the supplied `confirm_window.rs:34-96,113,218-251`, `auto_confirm.rs:47-49,170-195`, `mode_state.rs:326-334` and original handler. Can't tell their dependency-source declaration lines from the ZIP; no new dependency APIs are needed. Standard iterator/format/array methods likewise have no repository declaration.
+
+### T631
+
+- `apply(&mut PgConnection, Uuid, Event, Actor, Timestamp) -> Result<AccountStatus, BusinessesError>` — `app/businesses/src/service.rs:140` (remote), re-export `app/businesses/src/api.rs:157-160`; `Checks` / `Event::Checked` defined `app/businesses/src/rules.rs:14,25-27` (remote). Matching activation pattern in supplied `app/server/tests/door_matrix.rs:1033-1047`.
+- `arizona_day(Timestamp) -> Date` — `app/licensing/src/handlers.rs:111` (remote), API export `app/licensing/src/api.rs:72-76`; uses Arizona UTC-7.
+- `import_roc_list(&mut PgConnection, Date, &str) -> Result<ImportSummary, ImportError>` — `app/licensing/src/service.rs:77`; `check_license(&mut PgConnection, Uuid, &str) -> Result<DailyCheck, ImportError>` — same file :291; insert :310-319. API exports `app/licensing/src/api.rs:106-109`.
+- Existing `Timestamp::now()` use in `app/server/tests/door_matrix.rs:1252`; external Jiff signature source not bundled, can't tell its declaration line from ZIP. No other new external calls in T631.
+
+## Validation performed / blockers
+
+- `git diff --check` on the Rust changes: exit 0.
+- `git apply --check` for both patch files: exit 0 against a clean reconstruction of the uploaded Rust files plus exact fetched EOF anchors for shared documentation.
+- Applied both patches to the scratch copy: exit 0; compared Rust edits against the working files; exit 0. The documentation check used EOF anchors, not a local copy of the entire docs. The full current branch may have additional changes; rebase/append shared docs as needed.
+- `git apply --numstat` verified the above line counts; inspected T631 diff for assertion changes (none).
+- No Cargo, rustfmt, or PostgreSQL client was available in the sandbox; the upload is a partial workspace and omits scripts, migrations and most crates. Thus cannot claim compilation, formatting check, clippy, SQL execution, test passes, smoke, prehandin, Ci, Twin, or Ally. The repository files read for signature verification were not a full checkout. This is not a claim that either task is done.
+
+Run on the actual repository, one branch/patch per task as appropriate:
+
+```
+git apply --check T579.patch.txt
+git apply T579.patch.txt
+cargo fmt --all -- --check
+cargo test -p askhava-integration --test pick_notice_texts
+cargo test -p askhava-integration --test confirm_window
+cargo test -p askhava-integration --test confirm_window_lapse
+cargo test -p askhava-integration --test pressed_notice
+cargo test -p askhava-integration --test confirm_reminders_sent
+cargo test -p askhava-integration --test business_notices
+# On the separate T631 task branch:
+git apply --check T631.patch.txt
+git apply T631.patch.txt
+cargo test -p askhava-integration --test auto_confirm
+# On each branch: full smoke, prehandin, Ally, clippy and normal runner acceptance.
+```
+
+If formatter reports layout changes, apply cargo fmt and recheck the line budgets before handing in. Do not mark either task done until the runner's checks pass.
