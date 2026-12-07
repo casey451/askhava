@@ -1,19 +1,19 @@
 # Ask Hava build status
 
-Updated 2026-12-07T19:50:11Z by runner 3573aeb8ac9f (actions).
+Updated 2026-12-07T19:52:36Z by runner cbdca000b87d (actions).
 
 **Building: T222 in progress since 18:52Z; 813 of 955 done; week 31% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 813 of 955 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T222 claimed 18:52Z, lease until 22:20Z; lane 2: T851 claimed 18:53Z, lease until 22:35Z; lane 3: T119 claimed 19:46Z, lease until 22:50Z
+- **Lane:** lane 1: T222 claimed 18:52Z, lease until 22:20Z; lane 2: T851 claimed 18:53Z, lease until 22:52Z; lane 3: T119 claimed 19:46Z, lease until 22:50Z
 - **Week:** 31% used, 126.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 19:47Z, 2 min before this update
+- **Last run:** 19:50Z, 1 min before this update
 - **Keeper:** last ran 18:43Z, next wake 00:23Z
 
 ## Needs attention
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 8 problem(s) on tasks still to run (+47 on DONE tasks); first: T119: stored context_pct 16% but it measures 23%; regenerate
+- Strict plan check red: 12 problem(s) on tasks still to run (+47 on DONE tasks); first: T533: stored context_pct 8% but it measures 15%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -52,7 +52,7 @@ Updated 2026-12-07T19:50:11Z by runner 3573aeb8ac9f (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 456 of 736 (62.0%) · partial 272 · unstarted 8
-**Tasks merged (throughput only):** 813 of 955
+**Tasks merged (throughput only):** 813 of 954
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -96,7 +96,7 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T222 (lease until 2026-12-07T22:20:31Z)
-- lane 2: T851 (lease until 2026-12-07T22:35:44Z)
+- lane 2: T851 (lease until 2026-12-07T22:52:36Z)
 - lane 3: T119 (lease until 2026-12-07T22:50:11Z)
 
 ## Last usage reading
