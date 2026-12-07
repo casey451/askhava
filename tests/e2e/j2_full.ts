@@ -223,8 +223,10 @@ async function confirmReview(j: Journey, drive: Driver): Promise<void> {
   await p.goto(BASE + link);
   await drive.press(p.getByRole("button", { name: /^Confirm/ }));
   await expect(p.getByRole("heading", { level: 1 })).toHaveText("Type your code to see the job");
+  await expect(p.locator("#code-sent")).toHaveText("We emailed a code to your sign-in address. Type it below.");
   expect(unused()).toBe("t");
-  const code = await verifyPhone(j, b.phone);
+  // TD-BIZ-25: with business texting off the member has no phone that gets texts, so the code is emailed.
+  const code = await verifyPhone(j, b.email);
   await drive.type(p.getByLabel("6-digit code"), code === "000000" ? "000001" : "000000");
   await drive.press(p.getByRole("button", { name: "Continue" }));
   await expect(p.locator("#code-error")).toHaveText(/^Error: /);
@@ -246,12 +248,13 @@ export async function pay(j: Journey, drive: Driver = MOUSE): Promise<void> {
   const authorization = (await p.locator("#save-card-text").textContent() ?? "").replace(/^Next time it's one tap\. /, "");
   expect(authorization.length).toBeGreaterThan(0);
   expect(psql(`SELECT count(*) FROM payments.card_authorization WHERE business_id='${b.id}'`)).toBe("0");
-  await captureStage(j, "preRelease");
+  await captureStage(j, "preRelease", PICKED);
   await drive.choose(p.locator("#save-card"));
   await drive.press(p.getByRole("button", { name: "Confirm and pay $75" }));
   await expect(p.locator("#confirm-status")).toHaveText(WAITING);
   expect(closing(b.id, j.pick, j.job).releases).toBe(0);
-  const saved = psql(`SELECT text FROM payments.card_authorization WHERE business_id='${b.id}' AND version=(SELECT terms_version FROM payments.pick_fee WHERE pick_id='${j.pick}') AND accepted_at IS NOT NULL`);
+  // The press records the acceptance (T567) and the saved card rests on its own row with the same text.
+  const saved = psql(`SELECT DISTINCT text FROM payments.card_authorization WHERE business_id='${b.id}' AND version=(SELECT terms_version FROM payments.pick_fee WHERE pick_id='${j.pick}') AND accepted_at IS NOT NULL`);
   expect(saved).toBe(authorization);
   await replayPayment(j);
   await expect.poll(() => closing(b.id, j.pick, j.job).releases, { timeout: 30_000 }).toBe(1);
@@ -464,7 +467,7 @@ export async function decline(j: Journey, prior: Journey, drive: Driver = MOUSE)
   const m = await pickMail(j);
   const cant = pathFrom(m.text + " " + m.html, /\/b\/picks\/[0-9a-f-]+\/cant-take/);
   expect(cant.split("/")[3]).toBe(j.pick);
-  await captureStage(j, "preRelease");
+  await captureStage(j, "preRelease", PICKED);
   await j.page.goto(BASE + cant);
   await drive.press(j.page.getByRole("button", { name: /Can't take it/ }));
   await expect.poll(() => psql(`SELECT status FROM jobs.job WHERE id='${j.job}'`)).toBe("quotes_ready");
@@ -490,7 +493,9 @@ function vault(j: Journey): Sentinel {
   };
   return { name: read("name"), phone: read("phone"), address: read("address") };
 }
-async function captureStage(j: Journey, stage: Stage): Promise<void> {
+/** Real activity each log shows in a window: no log line names a job, so these are stage markers (T958). */
+const PICKED = ['"route":"/webhooks/twilio/sms"', '"kind":"picks.pick_made"'] as const;
+async function captureStage(j: Journey, stage: Stage, activity: readonly [string, string]): Promise<void> {
   const evidence = state(j), run = process.env.E2E_PROOF_RUN ?? "";
   expect(run).toMatch(/^[0-9a-f]{32}$/);
   const dump = spawnSync("pg_dump", [process.env.DATABASE_URL ?? "", "--data-only"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
@@ -506,11 +511,12 @@ async function captureStage(j: Journey, stage: Stage): Promise<void> {
     // PICK-024 forbids contact details even in post-release email bodies.
     evidence.captures.push(capture("businessMessage", stage, JSON.stringify(emails), run));
   }
+  spawnSync("bash", ["-c", `mkdir -p /tmp/t851logs/${stage}-${Date.now()} && cp "$E2E_PROOF_DIR"/*.log /tmp/t851logs/${stage}-${Date.now()}/ 2>/dev/null; cp -r "$E2E_PROOF_DIR" /tmp/t851logs/last-${stage}-${String(evidence.captures.length)}`]);
   for (const [i, source] of LOGS.entries()) {
     const begin = evidence.logs[i];
     if (!begin) throw new Error("missing log boundary");
     // Require a job-specific activity marker; do not use startup noise as proof.
-    evidence.captures.push(captureLog(source, begin, stage, j.job));
+    evidence.captures.push(captureLog(source, begin, stage, activity[i] ?? ""));
   }
   evidence.logs = LOGS.map(logBoundary);
 }
@@ -581,7 +587,7 @@ async function closeOutcome(j: Journey, paid: boolean): Promise<void> {
     provider: paid ? [{ kind: "charge", cents: 7500, reference: j.pick }] : [],
     ledger: paid ? [{ kind: "charge", cents: 7500, reference: j.job }] : [],
     releases: paid ? [b.id] : [], audits: expectedMoves.map(audit) };
-  await captureStage(j, paid ? "postRelease" : "preRelease");
+  await captureStage(j, paid ? "postRelease" : "preRelease", ["", ""]);
   const fake = { name: j.name, phone: j.from, address: j.address };
   const jobStatus = psql(`SELECT status FROM jobs.job WHERE id='${j.job}'`);
   expect(jobStatus).toBe(paid ? "connected" : "quotes_ready");
