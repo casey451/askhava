@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T17:44:38Z by runner 6626304932da (actions).
+Updated 2026-12-07T17:45:32Z by runner 6626304932da (actions).
 
 **Idle since 17:30Z; 811 of 954 done; week 31% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-07T17:44:38Z by runner 6626304932da (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 17:30Z (no task in progress)
 - **Week:** 31% used, 132.0M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:44Z, 0 min before this update
-- **Keeper:** last ran 17:38Z, next wake 17:58Z
+- **Last run:** 17:45Z, 0 min before this update
+- **Keeper:** last ran 17:45Z, next wake 18:05Z
 
 ## Needs attention
 - BLOCKED T119: Reviewer 2 on head e460c422fdde8f0d9e59b0c3bf6c6d815cbbee51 still FINDINGS. tests/e2e/j4.ts:432-433 HOMEOWNER_TEXT_TASKS is incomplete: quotes.count_update is registered (app/server/src/lib.rs:1298, handler app/intake/src/quote_updates.rs:342-348, tests/task_kinds_deferred.json entry stale) so must be waited on; kinds that queue jobs.homeowner_text after the poll are also missing: jobs.timeout, jobs.check_in (app/jobs/src/followups.rs:188), payments.pick_ended (app/picks/src/pick_ended.rs:241), picks unreachable_steps/unreachable_refund; check picks.confirm_ends and intake.no_reply. Fix: step 5 waits until no due task of any registered kind that can lead to a homeowner text remains (not in deferred file, excluding self-rescheduling recurring jobs); correct the comment and D-5714 text about deferred kinds. picks.address_needed stays out (no registration). Other findings from round 1 (queuedFrom read before save) are fixed; no assertion weakened.
