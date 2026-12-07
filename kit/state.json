@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T119",
+ "current": "T863",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -130609,12 +130609,12 @@
     "T854",
     "T880"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 5,
    "slug": "pick-code-by-email",
    "type": "harness",
    "stage": "5",
-   "attempt_started_at": "2026-12-07T03:55:23Z",
+   "attempt_started_at": "2026-12-07T07:16:15Z",
    "lane": "2",
    "decision_ids": [
     6745,
@@ -130623,33 +130623,7 @@
     6748,
     6749
    ],
-   "progress": [
-    {
-     "at": "2026-12-07T04:00:06Z",
-     "attempt": 5,
-     "note": "fix D-6807 hint; done: neutral hint + test written; next: run tests, prehandin; tests: not run; turns: 20"
-    },
-    {
-     "at": "2026-12-07T04:34:16Z",
-     "attempt": 5,
-     "note": "hand-in; done: D-6807 hint fix committed d8235416a7, prehandin green, ally skipped (timeout); next: hand in; tests: pick_code_by_email 18/18, email_pick_code 4/4, security pick_code 6/6, portals 160/1"
-    },
-    {
-     "at": "2026-12-07T04:35:27Z",
-     "attempt": 5,
-     "note": "worker returned; done: fix d8235416a7; next: suites then reviewer; tests: portals 160 pass, pick_code_by_email 18 pass; turns: n/a"
-    },
-    {
-     "at": "2026-12-07T04:39:36Z",
-     "attempt": 5,
-     "note": "T863 review: diff read, checking tests"
-    },
-    {
-     "at": "2026-12-07T05:07:15Z",
-     "attempt": 5,
-     "note": "after; done: review approved d8235416a7; next: smoke verdict; tests: smoke pending; turns: n/a"
-    }
-   ],
+   "progress": [],
    "last_failure": "Budget stop after fix round. Head 68400b6afc fixes reviewer finding (route_off_text reads address before per-IP check; CAPPED keeps form in email mode; 2 new tests, pick_code_by_email 16/16, fmt and clippy clean). Not run: cargo test -p askhava-portals, -p askhava-picks, other integration files using askhava_portals, scripts/prehandin.sh (plain and --ally). New head not re-reviewed. Earlier note: first worker's prehandin green but coverage step timed out and Ally skipped. Possible runner smoke DB holds attempt 1's migration 0222 (checksum mismatch 'migration 222 previously applied but modified'); file now unchanged since the fresh-DB apply.\nre-queued after plan fix D-6775: D-6775 merged (#1889): attempt 4 continues from claude/wip/T863-a3; remaining checks and one fresh review only\nre-queued after plan fix D-6814: D-6814 merged (#1898): attempt 5 re-applies claude/wip/T863-a4 as its own commit, then the one hint fix\nre-queued after plan fix D-6816: D-6816 merged (#1903): attempt 6 continues from the task branch (merges cleanly) and updates J1 step 6 for the call offer only",
    "history": [
     {
@@ -161079,8 +161053,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T863": {
-    "estimated_bytes": 465284,
-    "estimated_tokens": 1301904,
+    "estimated_bytes": 495466,
+    "estimated_tokens": 1385963,
     "usage_counting": "message_id",
     "cache_creation_input_tokens": 1158210,
     "cache_read_input_tokens": 33941661,
@@ -161153,7 +161127,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T07:15:33Z",
+ "updated_at": "2026-12-07T07:16:21Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -161251,17 +161225,9 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "6126d8b9607ccd3cc0339af67f5425065591c602",
+ "runner_sha": "a2ceee955925df9b6e1010f144f4a41b363c8e73",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "739961b06832f2a3f425d9c24a073efefb818280",
-   "ok": false,
-   "at": "2026-12-06T18:49:54Z",
-   "why": "start routine (background)",
-   "seconds": 2100,
-   "timed_out": true
-  },
   {
    "sha": "739961b06832f2a3f425d9c24a073efefb818280",
    "ok": false,
@@ -161409,24 +161375,31 @@
    "why": "start routine (ancestry reuse of 4267231a990a, 2026-12-07T03:04:38Z)",
    "reused": "2026-12-07T03:04:38Z",
    "base": "4267231a990a9baf6410b03edb1e680c10d2169c"
+  },
+  {
+   "sha": "a2ceee955925df9b6e1010f144f4a41b363c8e73",
+   "ok": true,
+   "at": "2026-12-07T07:16:15Z",
+   "why": "start routine (pre-session)",
+   "seconds": 1449
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T119 estimated 288k tokens (calibrated); week has 138.0M left (no five-hour budget, D-3056) (session_reading 2026-12-07T06:11:45Z (week)); claimed",
-  "at": "2026-12-07T06:24:23Z",
+  "last": "T863 estimated 1.4M tokens (calibrated); week has 137.7M left (no five-hour budget, D-3056) after 288k still running in another lane (session_reading 2026-12-07T06:11:45Z (week)); claimed",
+  "at": "2026-12-07T07:16:15Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 56000000,
+    "used": 56287762,
     "budget": 194000000,
-    "left": 138000000,
+    "left": 137712238,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
-  "remaining_estimate": 424195582,
-  "projected_finish": "2026-12-22T13:45:04Z"
+  "remaining_estimate": 424283624,
+  "projected_finish": "2026-12-22T14:41:30Z"
  },
  "main_red_history": [
   {
