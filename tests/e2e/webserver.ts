@@ -139,6 +139,13 @@ function appEnv(scratch: string): NodeJS.ProcessEnv {
 }
 
 /**
+ * T119 (D-5716, D-6763): the homeowner line, in the worker's environment only, so the worker builds
+ * the homeowner sender and J4's steps 1 and 2 run By text (D-5657), while the keyed web binary has
+ * no number and `/request` stays the web chat. The stand-in's only accepted From (`VALID_FROM`,
+ * stand_ins/twilio.py); any other is refused with 21606. Fake, the same To J1 already uses.
+ */
+const HOMEOWNER_NUMBER = "+15005550006";
+/**
  * The keyed binary's and the worker's environment, made once per run (T536): the suite's `env` plus
  * fake Verify, pool, vault keys, Twilio auth token, public base URL and Stripe stand-in settings
  * (D-3813). The Stripe values are made per run and never printed.
@@ -160,10 +167,6 @@ function keyedEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
     ASKHAVA_MASKED_POOL_SIZE: "1",
     ASKHAVA_MASKED_NUMBERS: "+15005550100",
     ASKHAVA_BUSINESS_NUMBER: "+12025550199", // T920, D-6317: fake; texting off until the owner's switch
-    // T119, D-5716: the homeowner line, so the worker builds the homeowner sender and J4's steps 1
-    // and 2 run By text (D-5657). The stand-in's only accepted From (`VALID_FROM`,
-    // stand_ins/twilio.py); any other is refused with 21606. Fake, the same To J1 already uses.
-    ASKHAVA_HOMEOWNER_NUMBER: "+15005550006",
     VAULT_KEY: secrets.vaultKey,
     VAULT_INDEX_KEY: secrets.vaultIndexKey,
     ASKHAVA_ADAPTER_MODE_STRIPE: "stand_in",
@@ -303,7 +306,7 @@ export default async function setup(): Promise<() => Promise<void>> {
     };
     const crashes = [
       start("stand-ins", "python3", ["-m", "stand_ins.server", "--port", String(STAND_IN_PORT)]),
-      start("worker", join(REPO_ROOT, "target", "debug", "worker"), [], keyed, "worker"),
+      start("worker", join(REPO_ROOT, "target", "debug", "worker"), [], { ...keyed, ASKHAVA_HOMEOWNER_NUMBER: HOMEOWNER_NUMBER }, "worker"),
       start("web", join(REPO_ROOT, "target", "debug", "server"), [], env, "web"),
       start("keyed web", join(REPO_ROOT, "target", "debug", "server"), [], keyed, "keyed-web"),
     ];

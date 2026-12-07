@@ -17,7 +17,6 @@ const BRAND = JSON.parse(readFileSync("app/core/data/brand.json", "utf8")) as { 
 const SAFETY_TEXT = (JSON.parse(readFileSync("app/messaging/templates/en.json", "utf8")) as { emergency_911: { text: string } })
   .emergency_911.text.replaceAll("{brand_short}", BRAND.short_name).replaceAll("{brand}", BRAND.display_name);
 const HOMEOWNER_LINE = "+15005550006";
-const PHONES = { withEmail: "+19285550196", noEmail: "+19285550197", chat: "+19285550198", gas: "+19285550199" };
 const CALL_BACK_KINDS = "('messaging.call_back_due', 'intake.call_back', 'intake.call_back_urgent')";
 const [MINUTE, HOUR] = [60, 3600];
 export const modeState = (): string =>
@@ -41,13 +40,14 @@ export interface J4 {
   pick?: Seeded;
   logs: { web: ReturnType<typeof logBoundary>; worker: ReturnType<typeof logBoundary> };
   later?: RequestFixture;
+  web: { gas: string; chat: string }; // the fresh fake web-chat homeowners of steps 2 and 4
   cards: string[]; businessPages: string[];
   emailsFrom: number; textsFrom: number; businessMail: string;
 }
 export async function begin(page: Page, control: Control, drive: Driver = MOUSE): Promise<J4> {
   page.setDefaultTimeout(30_000);
   return {
-    page, control, drive, retries: [], queuedFrom: "", businessMail: "", cards: [], businessPages: [],
+    page, control, drive, retries: [], queuedFrom: "", web: { gas: "", chat: "" }, businessMail: "", cards: [], businessPages: [],
     logs: { web: logBoundary("keyed-web"), worker: logBoundary("worker") },
     emailsFrom: (await control.sentEmails()).length, textsFrom: (await control.sentTexts()).length,
     auditFrom: Number(psql("SELECT coalesce(max(id), 0) + 1 FROM ops.audit_log")),
@@ -192,9 +192,10 @@ export async function step1Retries(j: J4): Promise<void> {
   await sendingHours(j.control);
   j.businessMail = await seedCooling(j.control);
   const email = `j4-retry-${randomBytes(3).toString("hex")}@example.invalid`;
-  const phones = Array.from({ length: 10 }, (_, n) => `+192855501${String(86 + n)}`).filter((phone) => contactOf(phone) === "");
-  const [first, second, later] = phones.slice(-3);
-  if (first === undefined || second === undefined || later === undefined) throw new Error("no unused fake numbers");
+  const phones = Array.from({ length: 30 }, (_, n) => `+192855501${String(70 + n)}`).filter((phone) => contactOf(phone) === "");
+  const [first, second, later, gas, chat] = phones.slice(-5);
+  if (first === undefined || second === undefined || later === undefined || gas === undefined || chat === undefined) throw new Error("no unused fake numbers");
+  j.web = { gas, chat };
   const requests = [await homeowner(j, first, email), await homeowner(j, second)];
   j.later = await homeowner(j, later);
   await j.control.setFaults({ twilio: "suspended" });
@@ -226,15 +227,19 @@ export async function step1Retries(j: J4): Promise<void> {
   await expect(j.page.locator("#quote-1")).toContainText("Diagnostic visit, sample wording");
   expect((await j.control.setFaults({ twilio: null })).twilio ?? null).toBeNull();
 }
-async function chat(j: J4, words: string): Promise<void> {
-  await j.page.context().clearCookies();
-  await j.page.goto(`${BASE}/request`);
+async function say(j: J4, words: string): Promise<void> {
   await j.drive.type(j.page.getByLabel("What job do you need done?"), words);
   await j.drive.press(j.page.getByRole("button", { name: "Send", exact: true }));
 }
+async function chat(j: J4, words: string): Promise<void> {
+  await j.page.context().clearCookies();
+  await j.page.goto(`${BASE}/request`);
+  await say(j, words);
+}
+/** TXT-024, INT-003: an emergency in the verified chat `webRequest` opened (the code step is done first, D-6789). */
 async function safety(j: J4, words: string): Promise<void> {
   const [start, critical] = [Date.parse(await j.control.now()), Number(psql("SELECT count(*) FROM ops.alert WHERE severity = 'critical'"))];
-  await chat(j, words);
+  await say(j, words);
   await expect(j.page.locator("main ol")).toContainText(SAFETY_TEXT);
   expect(Date.parse(await j.control.now()) - start, "INT-003: within 5 minutes").toBeLessThanOrEqual(5 * MINUTE * 1000);
   await expect.poll(() => Number(psql("SELECT count(*) FROM ops.alert WHERE severity = 'critical'")), { timeout: 30_000 }).toBeGreaterThan(critical);
@@ -259,10 +264,10 @@ export async function step2Suspension(j: J4): Promise<void> {
   expect(psql(`SELECT status || '|' || attempts FROM messaging.outbox WHERE id = '${later.outbox}'`)).toMatch(/^(queued|expired)\|0$/);
   expect(psql(`SELECT count(*) FROM messaging.text_retry WHERE outbox_id = '${later.outbox}'`)).toBe("0");
   expect((await j.control.sentTexts()).filter((m) => m.body === later.body)).toEqual([]);
+  await webRequest(j, j.web.gas, "The kitchen faucet drips all night.");
   await safety(j, "I smell gas in the kitchen near the stove.");
   await j.page.goto(`${BASE}/`);
   await expect(j.page.getByRole("status").and(j.page.locator(".site-banner"))).toBeVisible();
-  await webRequest(j, PHONES.gas, "The kitchen faucet drips all night.");
   await ownerHome(j.page, j.drive);
   await j.page.goto(`${BASE}/owner/digest`);
   const open = Number(psql(`SELECT count(*) FROM ops.alert WHERE kind IN ${CALL_BACK_KINDS} AND resolved_at IS NULL`));
@@ -362,7 +367,7 @@ export async function step3Stripe(j: J4): Promise<void> {
 }
 export async function step4Ai(j: J4): Promise<void> {
   await j.control.setFaults({ ai: "529" });
-  await webRequest(j, PHONES.chat, "AC blowing warm air");
+  await webRequest(j, j.web.chat, "AC blowing warm air");
   await expect(j.page.locator("main form").locator("textarea, input:not([type=hidden])")).toHaveCount(1);
   await expect(j.page.locator("main")).not.toContainText(/we have your message/i);
   await safety(j, "There are sparks coming from the electrical outlet.");
@@ -380,63 +385,95 @@ export async function step5Recover(j: J4): Promise<void> {
   await ownerHome(j.page, j.drive);
   await submit(j.page, j.drive, "Yes, it works again");
   expect(modeState()).toBe("false|web_and_email|restored");
+  await texting(j.page, j.drive, true); // only switch_on makes a restored line working (D-6650)
+  expect(modeState()).toBe("true|web_and_email|working");
   const [ran, alerts] = [checkpoint(), unmatched()];
   await j.control.advanceClock(25 * HOUR);
   await expect.poll(checkpoint, { timeout: 120_000 }).not.toBe(ran);
   expect(unmatched(), "FEE-029: nothing unmatched").toBe(alerts);
-  expect(psql(`SELECT count(*) FROM payments.reconcile_open WHERE pick_id = '${j.pick?.pick ?? randomUUID()}'`)).toBe("0");
+  expect(psql("SELECT count(*) FROM payments.reconcile_open WHERE settled_at IS NULL"), "FEE-029: the whole run").toBe("0");
   noNewText(j);
 }
+/** Opens one sealed `privacy.contact` column with the run's fake vault key (the positive vault fixture). */
+function openVault(contact: string, column: string): string | undefined {
+  const hex = psql(`SELECT encode(${column}, 'hex') FROM privacy.contact WHERE id = '${contact}'`);
+  if (hex === "") return undefined;
+  const bytes = Buffer.from(hex, "hex"), key = Buffer.from(keyedSecrets().vaultKey.split(":")[1] ?? "", "base64");
+  expect(bytes.readUInt16BE(0)).toBe(1);
+  const decipher = createDecipheriv("aes-256-gcm", key, bytes.subarray(2, 14));
+  decipher.setAAD(Buffer.from(`privacy.contact|${column}|${contact}|v1`));
+  decipher.setAuthTag(bytes.subarray(-16));
+  return Buffer.concat([decipher.update(bytes.subarray(14, -16)), decipher.final()]).toString("utf8");
+}
 function vaultOf(r: RequestFixture): Sentinel {
-  const key = Buffer.from(keyedSecrets().vaultKey.split(":")[1] ?? "", "base64");
-  const raw = JSON.parse(psql(`SELECT json_build_object('name', encode(name, 'hex'), 'phone', encode(phone, 'hex'), 'address', encode(address, 'hex'), 'email', encode(email, 'hex')) FROM privacy.contact WHERE id = '${r.contact}'`)) as Record<string, string | null>;
-  const open = (column: string): string => {
-    const bytes = Buffer.from(raw[column] ?? "", "hex");
-    expect(bytes.readUInt16BE(0)).toBe(1);
-    const decipher = createDecipheriv("aes-256-gcm", key, bytes.subarray(2, 14));
-    decipher.setAAD(Buffer.from(`privacy.contact|${column}|${r.contact}|v1`));
-    decipher.setAuthTag(bytes.subarray(-16));
-    return Buffer.concat([decipher.update(bytes.subarray(14, -16)), decipher.final()]).toString("utf8");
-  };
-  return { name: open("name"), phone: open("phone"), address: open("address"), ...(raw.email === null ? {} : { email: open("email") }) };
+  const email = openVault(r.contact, "email");
+  return { name: openVault(r.contact, "name") ?? "", phone: openVault(r.contact, "phone") ?? "", address: openVault(r.contact, "address") ?? "", ...(email === undefined ? {} : { email }) };
 }
 // The logs carry no job IDs, so each log's positive control is this journey's own activity there:
 // step 3's replayed late-success webhook (keyed web) and the outbox sender's runs (worker).
 const [WEB_ACTIVITY, WORKER_ACTIVITY] = ["stripe event cleared nothing", '"kind":"messaging.send_due"'];
-async function sentinels(j: J4): Promise<void> {
+interface Surfaces { run: string; dump: string; emails: Awaited<ReturnType<Control["sentEmails"]>>; texts: Awaited<ReturnType<Control["sentTexts"]>> }
+async function surfaces(j: J4): Promise<Surfaces> {
   const dump = spawnSync("pg_dump", ["--data-only", "--exclude-schema=privacy", process.env.DATABASE_URL ?? ""], { encoding: "utf8", maxBuffer: 512 * 1024 * 1024 });
   expect(dump.status, "pg_dump").toBe(0);
-  const run = j.logs.web.run;
-  const capture = (surface: Capture["surface"], text: string, activity: string): Capture => {
-    expect(activity.length > 0 && text.includes(activity), `positive ${surface} activity`).toBe(true);
-    return { surface, text, run, stage: "preRelease", start: 0, end: Buffer.byteLength(text), complete: true, observedActivity: true, authorizedRelease: false };
-  };
-  const emails = (await j.control.sentEmails()).slice(j.emailsFrom), texts = (await j.control.sentTexts()).slice(j.textsFrom);
-  for (const r of j.retries) {
-    const job = r.job;
-    const want: Expected = { outcome: "notReached", notices: [{ kind: "first_quote", recipient: r.contact }], provider: [], ledger: [], releases: [], audits: ["intake|open", "open|quotes_ready"].map((transition) => ({ action: "status_changed", subject: job, transition })) };
-    const notices = JSON.parse(psql(`SELECT coalesce(json_agg(json_build_object('kind', o.template_id, 'recipient', n.recipient_id)), '[]') FROM messaging.portal_notice n JOIN messaging.outbox o ON o.id = n.outbox_id WHERE n.outbox_id = '${r.outbox}'`)) as Expected["notices"];
-    const audits = JSON.parse(psql(`SELECT coalesce(json_agg(json_build_object('action', action, 'subject', subject_id, 'transition', from_status || '|' || to_status)), '[]') FROM ops.audit_log WHERE subject_id = '${job}' AND action = 'status_changed'`)) as Expected["audits"];
-    expect(psql(`SELECT count(*) FROM picks.pick WHERE job_id = '${job}'`)).toBe("0");
-    expect(psql(`SELECT count(*) FROM payments.pick_intent WHERE job_id = '${job}'`)).toBe("0");
-    expect(psql(`SELECT count(*) FROM payments.ledger_entry WHERE job_id = '${job}'`)).toBe("0");
-    const releases = psql(`SELECT business_id FROM picks.release WHERE pick_id IN (SELECT id FROM picks.pick WHERE job_id = '${job}')`).split("\n").filter(Boolean);
-    const cards = j.cards.join("\n");
-    const number = psql(`SELECT number FROM jobs.job_number WHERE job_id = '${job}'`);
-    // The job's card email to the seeded business; no other email or text can satisfy this positive control.
-    const delivered = emails.filter((e) => e.to.includes(j.businessMail) && e.text.includes(number)).map((e) => ({ ...e, sid: e.id }));
-    expect(delivered.length, "actual business delivery; missing evidence is a plan gap").toBeGreaterThan(0);
-    const businessText = JSON.stringify(delivered);
-    const other = [...emails.filter((e) => !e.to.includes(r.fake.email ?? "")).map((e) => JSON.stringify(e)), ...texts.filter((t) => t.to !== r.fake.phone).map((t) => JSON.stringify(t))].join("\n");
-    const captures = [capture("database", dump.stdout, job), captureLog("keyed-web", j.logs.web, "preRelease", WEB_ACTIVITY), captureLog("worker", j.logs.worker, "preRelease", WORKER_ACTIVITY), capture("jobCard", cards + j.businessPages.join("\n"), job), capture("businessMessage", businessText, delivered[0]?.sid ?? ""), capture("businessMessage", businessText + other + await j.page.content(), delivered[0]?.sid ?? "")];
-    const got = { ...want, run, vault: vaultOf(r), captures, notices, audits, releases };
-    proveJourney(r.fake, run, want, got);
-    for (const [i, original] of captures.entries()) {
-      const text = original.text + "\n" + r.fake.phone;
-      const planted = captures.map((c, n) => n === i ? { ...c, text, end: c.start + Buffer.byteLength(text) } : c);
-      expect(() => { proveJourney(r.fake, run, want, { ...got, captures: planted }); }).toThrow(/sentinel leak/);
-    }
+  return { run: j.logs.web.run, dump: dump.stdout, emails: (await j.control.sentEmails()).slice(j.emailsFrom), texts: (await j.control.sentTexts()).slice(j.textsFrom) };
+}
+function capture(run: string, surface: Capture["surface"], text: string, activity: string): Capture {
+  expect(activity.length > 0 && text.includes(activity), `positive ${surface} activity`).toBe(true);
+  return { surface, text, run, stage: "preRelease", start: 0, end: Buffer.byteLength(text), complete: true, observedActivity: true, authorizedRelease: false };
+}
+/** Every pre-release surface for one homeowner, positively observed (T955, D-6333 M04); her own texts and emails are left out. */
+async function capturesFor(j: J4, s: Surfaces, own: Sentinel, job: string, positive: string): Promise<Capture[]> {
+  const number = psql(`SELECT number FROM jobs.job_number WHERE job_id = '${job}'`);
+  // The job's card email to the seeded business; no other email or text can satisfy this positive control.
+  const delivered = s.emails.filter((e) => e.to.includes(j.businessMail) && number !== "" && e.text.includes(number)).map((e) => ({ ...e, sid: e.id }));
+  expect(delivered.length, "actual business delivery; missing evidence is a plan gap").toBeGreaterThan(0);
+  const businessText = JSON.stringify(delivered), sid = delivered[0]?.sid ?? "";
+  const other = [...s.emails.filter((e) => !e.to.includes(own.email ?? "")).map((e) => JSON.stringify(e)), ...s.texts.filter((t) => t.to !== own.phone).map((t) => JSON.stringify(t))].join("\n");
+  return [capture(s.run, "database", s.dump, positive), captureLog("keyed-web", j.logs.web, "preRelease", WEB_ACTIVITY), captureLog("worker", j.logs.worker, "preRelease", WORKER_ACTIVITY),
+    capture(s.run, "jobCard", j.cards.join("\n") + j.businessPages.join("\n"), job), capture(s.run, "businessMessage", businessText, sid), capture(s.run, "businessMessage", businessText + other + await j.page.content(), sid)];
+}
+/** Each capture, with the sentinel phone planted in it alone, must fail the check: no assertion that cannot fail. */
+function plantedFails(captures: Capture[], phone: string, check: (planted: Capture[]) => void): void {
+  for (const [i, original] of captures.entries()) {
+    const text = original.text + "\n" + phone;
+    const planted = captures.map((c, n) => n === i ? { ...c, text, end: c.start + Buffer.byteLength(text) } : c);
+    expect(() => { check(planted); }).toThrow(/sentinel leak/);
   }
+}
+/** TD-PRIV-02 for steps 1 and 2's text homeowners: the full T955 proof, notices read from her portal list or, for the paused one, her queued quote text. */
+async function textHomeowner(j: J4, s: Surfaces, r: RequestFixture, notice: string): Promise<void> {
+  const want: Expected = { outcome: "notReached", notices: [{ kind: "first_quote", recipient: r.contact }], provider: [], ledger: [], releases: [], audits: ["intake|open", "open|quotes_ready"].map((transition) => ({ action: "status_changed", subject: r.job, transition })) };
+  const notices = JSON.parse(psql(`SELECT coalesce(json_agg(json_build_object('kind', template_id, 'recipient', recipient_id)), '[]') FROM messaging.outbox WHERE ${notice}`)) as Expected["notices"];
+  const audits = JSON.parse(psql(`SELECT coalesce(json_agg(json_build_object('action', action, 'subject', subject_id, 'transition', from_status || '|' || to_status)), '[]') FROM ops.audit_log WHERE subject_id = '${r.job}' AND action = 'status_changed'`)) as Expected["audits"];
+  for (const table of ["picks.pick", "payments.pick_intent", "payments.ledger_entry"]) expect(psql(`SELECT count(*) FROM ${table} WHERE job_id = '${r.job}'`)).toBe("0");
+  const releases = psql(`SELECT business_id FROM picks.release WHERE pick_id IN (SELECT id FROM picks.pick WHERE job_id = '${r.job}')`).split("\n").filter(Boolean);
+  const captures = await capturesFor(j, s, r.fake, r.job, r.job);
+  const got = { ...want, run: s.run, vault: vaultOf(r), captures, notices, audits, releases };
+  proveJourney(r.fake, s.run, want, got);
+  plantedFails(captures, r.fake.phone, (planted) => { proveJourney(r.fake, s.run, want, { ...got, captures: planted }); });
+}
+/** The 10-, 11-digit and common separated forms of a fake E.164 number (her only vaulted detail in the web chat). */
+function phoneLeak(phone: string, captures: Capture[]): void {
+  const local = phone.slice(2), [a, p, e] = [local.slice(0, 3), local.slice(3, 6), local.slice(6)];
+  const forms = [phone, local, `${a}-${p}-${e}`, `(${a}) ${p}-${e}`, `${a}.${p}.${e}`, `${a} ${p} ${e}`, Buffer.from(phone).toString("hex"), Buffer.from(phone).toString("base64")];
+  for (const c of captures) if (forms.some((f) => c.text.includes(f))) throw new Error(`journey proof: sentinel leak on ${c.surface}`);
+}
+/** TD-PRIV-02 for steps 2 and 4's web-chat homeowners: the vault holds her number, and no surface carries it (D-5713). */
+async function webHomeowner(j: J4, s: Surfaces, phone: string): Promise<void> {
+  const contact = contactOf(phone);
+  expect(contact, "a verified web-chat homeowner").toMatch(/^[0-9a-f-]{36}$/);
+  expect(openVault(contact, "phone"), "positive vault fixture").toBe(phone);
+  const captures = await capturesFor(j, s, { phone, name: "", address: "" }, j.retries[0]?.job ?? randomUUID(), contact);
+  phoneLeak(phone, captures);
+  plantedFails(captures, phone, (planted) => { phoneLeak(phone, planted); });
+}
+async function sentinels(j: J4): Promise<void> {
+  const s = await surfaces(j);
+  for (const r of j.retries) await textHomeowner(j, s, r, `id IN (SELECT outbox_id FROM messaging.portal_notice WHERE outbox_id = '${r.outbox}')`);
+  if (j.later === undefined) throw new Error("missing later homeowner");
+  await textHomeowner(j, s, j.later, `recipient_id = '${j.later.contact}' AND template_id = 'first_quote' AND '${j.later.job}'::uuid = ANY(subject_ids)`);
+  for (const phone of Object.values(j.web)) await webHomeowner(j, s, phone);
 }
 export async function closingChecks(j: J4): Promise<void> {
   noNewText(j);
