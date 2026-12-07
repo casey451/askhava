@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-07T05:22:17Z by runner d8235416a7de (actions).
+Updated 2026-12-07T05:23:25Z by runner 3566ec6fcc16 (actions).
 
 **Building: T823 in progress since 04:39Z; 809 of 954 done; week 28% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 809 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T823 claimed 04:39Z, lease until 08:07Z
+- **Lane:** lane 1: T823 claimed 04:39Z, lease until 08:23Z
 - **Week:** 28% used, 136.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:20Z, 1 min before this update
+- **Last run:** 05:23Z, 0 min before this update
 - **Keeper:** last ran 05:12Z, next wake 08:09Z
 
 ## Needs attention
 - BLOCKED T119: over budget: Budget stop after the fix round. Head 2352aba4e3 on claude/task/T119-e2e-j4-outage. Reviewer 1 (head 35b5ba0351) findings, fixed in 2352aba4e3 but NOT run: (1) j4.ts noNewText has no carrier-level check after the switch (TD-TXT-15): added carrierSinceSwitch by message key; (2) step4Ai does not show the AI-off fixed question bank (INT-021): now asserts ZIP question then "How soon do you need this?"; (3) TODO-style comment on sealed email setup: reworded, reasoning added to D-5710. Minor: poll for expired rows, removed fixed wait, queuedFrom comment. Unverified: j4_outage and j4_keyboard specs, ; split the task or fix the plan, then run `python3 -m runner --requeue T119 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 6 problem(s) on tasks still to run (+38 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
+- Strict plan check red: 6 problem(s) on tasks still to run (+36 on DONE tasks); first: T511: measures 68% of the window, over its 65% limit; trim its reads or split it
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -100,7 +100,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T823 (lease until 2026-12-07T08:07:59Z)
+- T823 (lease until 2026-12-07T08:23:25Z)
 
 ## Last usage reading
 - {"task": "T863", "at": "2026-12-07T05:19:12Z", "output_tokens": 21105, "cache_creation_input_tokens": 112151, "cache_read_input_tokens": 2769008, "input_tokens": 107}
