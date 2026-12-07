@@ -21607,8 +21607,8 @@
     "T567",
     "T568"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 6,
+   "status": "BLOCKED",
+   "attempts": 7,
    "slug": "journeys-full-variants",
    "type": "harness",
    "stage": "5",
@@ -21621,7 +21621,7 @@
     5644,
     5645
    ],
-   "last_failure": "PLAN GAP: outside ownership: app/portals/src/confirm_pay.rs, app/payments/src/service.rs\nNo served path records a business's FEE-015 card authorization before its first paid Confirm. confirm_pay.rs:1823 calls may_confirm (payments/src/service.rs:344-379), which refuses with NewAuthorizationNeeded when no payments.card_authorization row exists. That row is written only by insert_card (service.rs:156, reached after the charge at confirm_pay.rs:2196/2199) and accept_authorization (service.rs:277, no route calls it). Existing e2e specs seed it by SQL (tests/e2e/keyed.ts:249, j2.ts:131-137), which T222 forbids. Reviewer a8b5b6f3d69ac47ff confirmed both the missing path and that no queued task owns it. Needs a predecessor task owning confirm_pay.rs (or business_portal.rs) that records the acceptance in the press transaction before may_confirm; T222, T851, T853, T533 depend on it. Steps 1-6 pass (head b5a31353ba); steps 7-9 and closing checks not reached.\nre-queued after plan fix D-6725: D-6725 merged (#1873): T567/T568 fix the FEE-015 and PICK-045 plan gaps; T222 waits on them",
+   "last_failure": "T222: J1 full journey (text to day-3 DONE) and its closing checks now pass on served paths with no seeded pick, charge or authorization (head 959112f91d). Remaining: eslint on the three owned files, keyboard-driver run, check_code_docs, docs/decisions.md entry D-5641 (findings: no homeowner text delivered in harness so M03 delivery order narrows to T961; trailing comma in stored name at app/intake/src/rules.rs:420; two identical card_authorization rows after first paid Confirm; charge_receipt queued time follows real clock; day-3 unreachable_no_talked email despite 50s masked call, check against CALL-007), 800-line budget check, prehandin and Ally.",
    "history": [
     {
      "attempt": 1,
@@ -21765,9 +21765,34 @@
       }
      },
      "continued_from": "claude/wip/T222-a5"
+    },
+    {
+     "attempt": 7,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 221,
+     "head_sha": "959112f91da11f8ce25cae18378f09a83349019a",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2026-12-07T18:52:07Z",
+     "ended_at": "2026-12-07T20:06:30Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 14436917,
+       "turns": 130
+      },
+      "reviewer": {
+       "tokens": 0,
+       "turns": 0
+      }
+     },
+     "over_budget": true,
+     "continued_from": "claude/wip/T222-a6"
     }
    ],
-   "reason": null,
+   "reason": "over budget: T222: J1 full journey (text to day-3 DONE) and its closing checks now pass on served paths with no seeded pick, charge or authorization (head 959112f91d). Remaining: eslint on the three owned files, keyboard-driver run, check_code_docs, docs/decisions.md entry D-5641 (findings: no homeowner text delivered in harness so M03 delivery order narrows to T961; trailing comma in stored name at app/intake/src/rules.rs:420; two identical card_authorization rows after first paid Confirm; charge_receipt queued time follows real clock; day-3 unreachable_no_talked email despite 50s masked call, check again; split the task or fix the plan, then run `python3 -m runner --requeue T222 --plan-fix D-### --reason \"...\"` (D-6028)",
    "requeues": [
     {
      "at": "2026-11-26T18:28:35Z",
@@ -21845,12 +21870,6 @@
     }
    ],
    "wip_used": true,
-   "wip_claim": {
-    "attempt": 7,
-    "remote_sha": "",
-    "continued_sha": "b5a31353ba2ea27c127e313047fbf7cdcb26ad9f",
-    "continued_from": "claude/wip/T222-a6"
-   },
    "wip": {
     "ref": "claude/wip/T222-a7",
     "sha": "959112f91da11f8ce25cae18378f09a83349019a",
@@ -152011,12 +152030,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T119",
-   "at": "2026-12-07T19:59:17Z",
-   "input_tokens": 112,
-   "cache_creation_input_tokens": 96177,
-   "output_tokens": 23037,
-   "cache_read_input_tokens": 4284202
+   "task": "T222",
+   "at": "2026-12-07T20:06:30Z",
+   "cache_read_input_tokens": 14210188,
+   "input_tokens": 247,
+   "output_tokens": 46295,
+   "cache_creation_input_tokens": 180187
   },
   "source": "session_reading 2026-12-07T18:42:25Z (week)",
   "by_task": {
@@ -159682,12 +159701,12 @@
     "estimated_bytes": 963336,
     "estimated_tokens": 2715317,
     "usage_counting": "message_id",
-    "cache_creation_input_tokens": 1846343,
-    "cache_read_input_tokens": 162326884,
-    "input_tokens": 2255,
-    "output_tokens": 569165,
-    "worker_tokens": 157240557,
-    "worker_turns": 1030,
+    "cache_creation_input_tokens": 2026530,
+    "cache_read_input_tokens": 176537072,
+    "input_tokens": 2502,
+    "output_tokens": 615460,
+    "worker_tokens": 171677474,
+    "worker_turns": 1160,
     "reviewer_tokens": 7504090,
     "reviewer_turns": 146,
     "last_model": "claude-opus-5-5"
@@ -162132,11 +162151,11 @@
   "windows": {
    "five_hour": {
     "start": "2026-12-07T19:59:17Z",
-    "tokens": 547746
+    "tokens": 2195493
    },
    "week": {
     "start": "2026-12-03T21:30:21Z",
-    "tokens": 74996989
+    "tokens": 76644736
    }
   },
   "session_reading": {
@@ -162147,7 +162166,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T20:07:23Z",
+ "updated_at": "2026-12-07T20:08:11Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
