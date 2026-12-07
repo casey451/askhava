@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T568",
+ "current": "T119",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -26369,13 +26369,13 @@
     "T964",
     "T630"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 6,
    "slug": "e2e-j4-outage",
    "type": "harness",
    "stage": "5",
-   "attempt_started_at": "2026-12-07T10:29:57Z",
-   "lane": "2",
+   "attempt_started_at": "2026-12-07T16:03:03Z",
+   "lane": "3",
    "decision_ids": [
     5710,
     5711,
@@ -26656,38 +26656,7 @@
      "plan_now": "221f0c92b1dceb52148c0402267af8dc706f39b67b3eb74b45fe8d3e3006b695"
     }
    ],
-   "progress": [
-    {
-     "at": "2026-12-07T10:33:14Z",
-     "attempt": 6,
-     "note": "reproduce CI j4 failures; done: noNewText names rows; next: run j4_outage locally; tests: not run; turns: 20"
-    },
-    {
-     "at": "2026-12-07T10:39:17Z",
-     "attempt": 6,
-     "note": "reproduce CI j4 failures; done: named rows, app-clock license seed, afterAll timeout; j4_outage alone passes; next: full e2e on fresh db to name the 3 rows; tests: j4_outage 1/1 pass; turns: 40"
-    },
-    {
-     "at": "2026-12-07T10:58:41Z",
-     "attempt": 6,
-     "note": "debug; done: app-clock license seed, named rows, afterAll timeout; full e2e locally fails J4 step 2 owner step-up (2/2 runs); next: late-only run with trace; tests: e2e 291 pass 1 fail; turns: 75"
-    },
-    {
-     "at": "2026-12-07T11:07:33Z",
-     "attempt": 6,
-     "note": "fix round; done: found CI causes (whos_calling row of earlier journey; owner step-up limiter 5/session 10/IP per hour; app-clock license seed); next: late e2e + a11y j4 runs; tests: late e2e 12 pass 1"
-    },
-    {
-     "at": "2026-12-07T11:18:30Z",
-     "attempt": 6,
-     "note": "verify; done: commits f7a0ef2875, 3b9825bd13; a11y late (j3,j4 keyboard) 2/2 pass; next: e2e late rerun, prehandin; tests: a11y late 2 pass; turns: 120"
-    },
-    {
-     "at": "2026-12-07T11:24:51Z",
-     "attempt": 6,
-     "note": "worker returned; done: D-6819 fixes committed f7a0ef2875 3b9825bd13; next: hand in; tests: j4 late project 13 passed locally, prehandin not run; turns: 1"
-    }
-   ],
+   "progress": [],
    "wip_used": true,
    "reviewed_sha": "af37608ace5a5e259d86d8fae48337edf9586996",
    "review_lease": {
@@ -159471,8 +159440,8 @@
     "last_model": "claude-opus-5-5"
    },
    "T119": {
-    "estimated_bytes": 246974,
-    "estimated_tokens": 289760,
+    "estimated_bytes": 248841,
+    "estimated_tokens": 291951,
     "usage_counting": "message_id",
     "cache_read_input_tokens": 68536637,
     "cache_creation_input_tokens": 1483372,
@@ -161771,7 +161740,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T15:59:20Z",
+ "updated_at": "2026-12-07T16:03:18Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -161872,14 +161841,6 @@
  "runner_sha": "26176813e18d1209d91679f18b5eee15030ebe6c",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "97b67052d00cd65c439bd6fc64c56e50b0d1684c",
-   "ok": true,
-   "at": "2026-12-07T00:19:22Z",
-   "why": "start routine (ancestry reuse of ca78aeb81142, 2026-12-06T23:36:38Z)",
-   "reused": "2026-12-06T23:36:38Z",
-   "base": "ca78aeb81142cba4ad7adffbbeb1e315e6a8f349"
-  },
   {
    "sha": "d8bb00b5cb7da281e413581a5362a4d2c263491f",
    "ok": true,
@@ -162027,24 +161988,32 @@
    "why": "start routine (ancestry reuse of 0322fd843cf3, 2026-12-07T14:14:48Z)",
    "reused": "2026-12-07T14:14:48Z",
    "base": "0322fd843cf3e24ed84a3e59bf9213510a48d908"
+  },
+  {
+   "sha": "26176813e18d1209d91679f18b5eee15030ebe6c",
+   "ok": true,
+   "at": "2026-12-07T16:03:03Z",
+   "why": "start routine (ancestry reuse of 0322fd843cf3, 2026-12-07T14:14:48Z)",
+   "reused": "2026-12-07T14:14:48Z",
+   "base": "0322fd843cf3e24ed84a3e59bf9213510a48d908"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T568 estimated 1.0M tokens (calibrated); week has 133.0M left (no five-hour budget, D-3056) after 1.0M still running in another lane (session_reading 2026-12-07T15:46:17Z (week)); claimed",
-  "at": "2026-12-07T15:55:31Z",
+  "last": "T119 estimated 292k tokens (calibrated); week has 132.0M left (no five-hour budget, D-3056) after 2.0M still running in another lane (session_reading 2026-12-07T15:46:17Z (week)); claimed",
+  "at": "2026-12-07T16:03:03Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 61032096,
+    "used": 62033296,
     "budget": 194000000,
-    "left": 132967904,
+    "left": 131966704,
     "resets_at": "2026-12-10T17:00:00Z"
    }
   },
-  "remaining_estimate": 423152423,
-  "projected_finish": "2026-12-22T22:21:59Z"
+  "remaining_estimate": 423738231,
+  "projected_finish": "2026-12-22T22:59:58Z"
  },
  "main_red_history": [
   {
