@@ -29,13 +29,18 @@
 //! `window_start(sent, away_until, emergency)` (`businesses::api::away_until`), so a pick sent
 //! while its business is away starts its clock when away ends, marked `away_delayed` (no text to
 //! the homeowner); a held window queues one [`HOLD_END_TEMPLATE`] notice to the business.
+//! T579 (TXT-035, BIZ-036, BIZ-037, D-6764): the pick notice also carries `texts`, the approved
+//! phones of its recipients when the business chose text and the stored switch is on.
 
-use askhava_businesses::api::{NoticePurpose, Roles, away_until, notice_addresses};
+use askhava_businesses::api::{
+    NoticePurpose, Roles, away_until, notice_addresses, notice_recipients,
+};
 use askhava_core::api::{Claimed, Guarded, HandlerError, NewTask, add_business_minutes, enqueue};
 use askhava_jobs::api::{
     JobRow, JobStatus, current, entered_payment_pending_since, job_number, move_to, restart_timer,
     rules::timeout,
 };
+use askhava_messaging::api::load_lines;
 use askhava_ops::api::Actor;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -76,7 +81,8 @@ pub(crate) fn id(payload: &Value, name: &str) -> Result<Uuid, HandlerError> {
 /// and every "Confirm and billing" member, once per pick; the emergency subject on an emergency
 /// job. `window` is `settings`' Confirm window in business minutes; the "Accept by <time>" is the
 /// deadline [`notice_sent`] returns at the send, from the same settings (D-1503). `cant_take` is
-/// the pick's "Can't take it" page ([`cant_take_link`], PICK-050, D-3024).
+/// the pick's "Can't take it" page ([`cant_take_link`], PICK-050, D-3024). TXT-035, BIZ-037,
+/// D-6764: `texts` lists the approved phones [`pick_texts`] finds; `to` stays the email list.
 ///
 /// # Errors
 /// A fixed sentence for a malformed event or a failed statement; the queue tries again.
@@ -98,6 +104,7 @@ pub async fn run_pick_notice(
     let to = notice_addresses(&mut tx, business, NoticePurpose::PicksAndRelease)
         .await
         .map_err(|_| DB_FAILED)?;
+    let texts = pick_texts(&mut tx, business).await?;
     let number = job_number(&mut tx, job).await.map_err(|_| DB_FAILED)?;
     let template = match emergency {
         true => PICK_NOTICE_EMERGENCY_TEMPLATE,
@@ -105,13 +112,39 @@ pub async fn run_pick_notice(
     };
     let window = settings.window_minutes;
     let payload = json!({
-        "template": template, "business": business, "pick": pick, "to": to,
+        "template": template, "business": business, "pick": pick, "to": to, "texts": texts,
         "values": {"job": number, "window": window, "cant_take": cant_take_link(pick)},
     });
     let mut notice = NewTask::new(BUSINESS_NOTICE_KIND, payload, Timestamp::now());
     notice.dedupe_key = Some(format!("{BUSINESS_NOTICE_KIND}.{template}.{pick}"));
     enqueue(&mut tx, &notice).await.map_err(|_| DB_FAILED)?;
     tx.commit().await.map_err(|_| DB_FAILED)
+}
+
+/// TXT-035, BIZ-036, BIZ-037, D-6764: the pick notice's text recipients, built as
+/// `quotes`' `queue_card_notice` builds its own: one `{"mailbox", "phone"}` per approved phone of
+/// the owner and every "Confirm and billing" member when the business chose text or both and the
+/// stored business-texting switch is on. Only the stored switch is read (this handler has no
+/// sending number); the sender drops the texts and emails instead while the line has no number.
+/// TXT-036: the pick notice templates carry no homeowner detail, so the text adds none.
+async fn pick_texts(tx: &mut PgConnection, business: Uuid) -> Result<Vec<Value>, HandlerError> {
+    let lines = load_lines(tx, (None, None)).await.map_err(|_| DB_FAILED)?;
+    let people = notice_recipients(
+        tx,
+        business,
+        NoticePurpose::PicksAndRelease,
+        lines.business.texting_on,
+    )
+    .await
+    .map_err(|_| DB_FAILED)?;
+    Ok(people
+        .iter()
+        .flat_map(|p| {
+            p.phones
+                .iter()
+                .map(|ph| json!({"mailbox": p.mailbox, "phone": ph}))
+        })
+        .collect())
 }
 
 /// PICK-019, PICK-044, D-345, D-381, D-3750: starts pick `pick`'s Confirm window from `sent_at`,
