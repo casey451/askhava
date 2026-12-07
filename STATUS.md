@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T20:51:17Z by runner c0bdc6816096 (manual).
+Updated 2026-12-07T20:51:44Z by runner c0bdc6816096 (manual).
 
 **Idle since 20:21Z; 813 of 955 done; week 32% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,11 +8,10 @@ Updated 2026-12-07T20:51:17Z by runner c0bdc6816096 (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 20:21Z (no task in progress)
 - **Week:** 32% used, 126.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:25Z, 25 min before this update
+- **Last run:** 20:51Z, 0 min before this update
 - **Keeper:** last ran 20:24Z, next wake 20:44Z
 
 ## Needs attention
-- BLOCKED T851: over budget: J2 paid journey passes end to end (sign-up through charge, statement CSV, paid closers). The separate "Can't take it" decline journey never passed: last commit 7429b5f5fa signs the business in via emailed link and code before pressing "Can't take it", untested. No-charge closer never ran. Left: run spec until decline journey and closer pass, full run without --no-deps, prehandin.sh and --ally. Run time about 15 min; timeout raised to 25 min. Note: one Confirm press with save-card writes two identical payments.card_authorization rows (not owned by T851). HOLD/Away/BUSY stay with T960.; split the task or fix the plan, then run `python3 -m runner --requeue T851 --plan-fix D-### --reason "..."` (D-6028)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 6 problem(s) on tasks still to run (+47 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
