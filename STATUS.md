@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T20:14:50Z by runner 6000ae336d06 (actions).
+Updated 2026-12-07T20:15:49Z by runner 6000ae336d06 (actions).
 
 **Building: T851 in progress since 18:53Z; 813 of 955 done; week 32% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2026-12-07T20:14:50Z by runner 6000ae336d06 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 2: T851 claimed 18:53Z, lease until 22:52Z
 - **Week:** 32% used, 126.9M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:14Z, 0 min before this update
-- **Keeper:** last ran 20:10Z, next wake 22:55Z
+- **Last run:** 20:15Z, 0 min before this update
+- **Keeper:** last ran 20:15Z, next wake 22:54Z
 
 ## Needs attention
 - BLOCKED T222: over budget: T222: J1 full journey (text to day-3 DONE) and its closing checks now pass on served paths with no seeded pick, charge or authorization (head 959112f91d). Remaining: eslint on the three owned files, keyboard-driver run, check_code_docs, docs/decisions.md entry D-5641 (findings: no homeowner text delivered in harness so M03 delivery order narrows to T961; trailing comma in stored name at app/intake/src/rules.rs:420; two identical card_authorization rows after first paid Confirm; charge_receipt queued time follows real clock; day-3 unreachable_no_talked email despite 50s masked call, check again; split the task or fix the plan, then run `python3 -m runner --requeue T222 --plan-fix D-### --reason "..."` (D-6028)
