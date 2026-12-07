@@ -1,7 +1,6 @@
 /// <reference types="node" />
 // T222 J1, TD-BIZ-22/25, TD-PRIV-02; D-5836, D-5979, D-6158, D-6165. Fake data only.
 import { createDecipheriv, createHash, randomBytes, randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { expect, type Page, type Locator } from "@playwright/test";
 import type { Control, SentEmail } from "./fixtures";
@@ -88,7 +87,7 @@ export interface Journey {
   businesses: Candidate[]; selected: Candidate | undefined; fee: number; seen: Set<string>;
 }
 type Boundary = ReturnType<typeof logBoundary>;
-interface ProofState { web: Boundary; worker: Boundary; captures: Capture[]; trace: string }
+interface ProofState { web: Boundary; worker: Boundary; captures: Capture[]; trace: string; first: (string | null)[] }
 const proofStates = new WeakMap<Journey, ProofState>();
 function proofState(j: Journey): ProofState {
   const state = proofStates.get(j);
@@ -96,9 +95,9 @@ function proofState(j: Journey): ProofState {
   return state;
 }
 function beginProof(j: Journey): void {
-  if (!proofStates.has(j)) proofStates.set(j, { web: logBoundary("keyed-web"), worker: logBoundary("worker"), captures: [], trace: randomUUID() });
+  if (!proofStates.has(j)) proofStates.set(j, { web: logBoundary("keyed-web"), worker: logBoundary("worker"), captures: [], trace: randomUUID(), first: [] });
 }
-interface Message { id: string; template: string; body: string | null; key: string }
+interface Message { id: string; template: string; body: string | null; key: string; status: string }
 /** New journey state, without manufacturing any lifecycle rows. */
 export function journey(page: Page, control: Control, from: string, name: string, address: string): Journey {
   const j: Journey = { page, control, from, name, address, conversation: "", contact: "", job: "", path: "", pick: "", businesses: [], selected: undefined, fee: 0, seen: new Set() };
@@ -122,11 +121,14 @@ export async function text(j: Journey, body: string, sid = `SM${randomBytes(16).
   expect(reply.status).toBe(200);
   return sid;
 }
-/** Outbox bodies survive sender scrubbing via the exact provider message key (T861). */
+/**
+ * Outbox bodies survive sender scrubbing via the exact provider message key (T861); a row that
+ * expired unsent (QH-007's close, D-4764) keeps its dropped body as `null`.
+ */
 export async function messages(j: Journey): Promise<Message[]> {
-  const records = JSON.parse(psql(`SELECT coalesce(json_agg(json_build_object('id',id,'template',template_id,'body',body,'key',idempotency_key) ORDER BY created_at), '[]') FROM messaging.outbox WHERE recipient_id='${j.contact}'`)) as Message[];
+  const records = JSON.parse(psql(`SELECT coalesce(json_agg(json_build_object('id',id,'template',template_id,'body',body,'key',idempotency_key,'status',status) ORDER BY created_at), '[]') FROM messaging.outbox WHERE recipient_id='${j.contact}'`)) as Message[];
   return Promise.all(records.map(async (m) => {
-    if (m.body !== null) return m;
+    if (m.body !== null || m.status !== "sent") return m;
     const sent = await j.control.sentTexts({ key: m.key });
     expect(sent.length, "exact carrier MessageKey").toBe(1);
     return { ...m, body: sent[0]?.body ?? "" };
@@ -178,17 +180,21 @@ export async function start(j: Journey, body: string, _drive: Driver = MOUSE, lo
   expect(psql(`SELECT count(*) FROM intake.emergency_event WHERE conversation_id='${j.conversation}'`)).toBe("0");
   got.forEach((m) => j.seen.add(m.id));
   expect(psql(`SELECT count(*) FROM messaging.inbox WHERE message_sid='${sid}'`), "one inbox row for a replayed SID").toBe("1");
-  await firstDelivery(j, got);
-
+  proofState(j).first = ["consent", "zip_question"].map((template) => got.find((m) => m.template === template)?.body ?? null);
 }
-/** T119 is worker-only: detect its explicit harness configuration, not just this process's env. */
-async function firstDelivery(j: Journey, got: Message[]): Promise<void> {
-  const configured = Boolean(process.env.ASKHAVA_HOMEOWNER_NUMBER) || /ASKHAVA_HOMEOWNER_NUMBER["']?\s*[:=]/.test(readFileSync("tests/e2e/webserver.ts", "utf8"));
-  if (configured) await expect.poll(async () => (await j.control.sentTexts({ to: j.from })).length).toBe(2);
+/**
+ * M03 (D-6333): the first two texts' delivery order, from the fake carrier, read at the journey's
+ * end. When the worker delivered no text to her number in the whole journey (homeowner texting not
+ * live in this harness, D-6816), her consent row is still unsent and only the ordering vector is
+ * narrowed to T961; the enqueue order and wording above stay proved.
+ */
+async function firstDelivery(j: Journey): Promise<void> {
   const sent = await j.control.sentTexts({ to: j.from });
-  if (!configured && sent.length === 0) return; // Current snapshot: T961 owns the ordering residual only.
-  const ordered = ["consent", "zip_question"].map((template) => got.find((m) => m.template === template)?.body);
-  expect(sent.map((m) => m.body)).toEqual(ordered);
+  if (sent.length === 0) {
+    expect(psql(`SELECT status FROM messaging.outbox WHERE recipient_id='${j.contact}' AND template_id='consent'`)).not.toBe("sent");
+    return;
+  }
+  expect(sent.slice(0, 2).map((m) => m.body)).toEqual(proofState(j).first);
 }
 /** Reads the request's actual job, after ZIP/area selection. */
 export function jobOf(j: Journey): string {
@@ -573,6 +579,11 @@ export async function maskedCall(j: Journey, _drive: Driver = MOUSE): Promise<vo
 /** Day-three worker task, real DONE and idempotent second DONE. */
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- D-5979: every step takes a Driver; this one drives texts only.
 export async function dayThree(j: Journey, _drive: Driver = MOUSE, locale: Locale = ENGLISH): Promise<void> {
+  // The release's emails (PICK-026 notice, release notice, receipt) go before the clock moves on:
+  // the drain drops an email still queued 72 hours later (messaging::email_due EXPIRE_AFTER).
+  await expect.poll(() => psql(`SELECT count(*) FROM messaging.email_outbox WHERE status IN ('queued','sending')
+    AND subject_ids && ARRAY['${j.job}','${j.pick}']::uuid[]`), { timeout: 150_000 }).toBe("0");
+  expect(psql(`SELECT count(*) FROM messaging.email_outbox WHERE status='dropped' AND subject_ids && ARRAY['${j.job}','${j.pick}']::uuid[]`)).toBe("0");
   const due = psql(`SELECT run_at FROM core.task WHERE payload->>'job'='${j.job}' AND payload->>'template'='check_in_day3' ORDER BY run_at LIMIT 1`);
   expect(due.length).toBeGreaterThan(0);
   const seconds = Math.ceil((Date.parse(due) - Date.parse(await j.control.now())) / 1000);
@@ -719,6 +730,7 @@ export async function closingChecks(j: Journey, _drive: Driver = MOUSE): Promise
   expect(new Set(m.map((x) => x.key)).size).toBe(m.length);
   const sent = await j.control.sentTexts({ to: j.from });
   expect(new Set(sent.map((row) => row.body)).size).toBe(sent.length);
+  await firstDelivery(j);
   expect(psql(`SELECT count(*) FROM (SELECT template_id,recipient_id,subject_ids FROM messaging.outbox WHERE recipient_id='${j.contact}' GROUP BY 1,2,3 HAVING count(*)>1) d`)).toBe("0");
   expect(await standInCharges(j.page.request, j.pick)).toEqual([j.fee]);
   const close = closing(j.selected.id, j.pick, j.job);
