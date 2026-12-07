@@ -75,9 +75,9 @@ const HER: &str = "+19285550172";
 const LAFTLY: &str = "+19285550100";
 /// Her answer: a made-up first name and street.
 const ANSWER: &str = "Testa 12 Sample Ave";
-/// An answer whose street holds a 911-list word, in lower case with a short number and no
-/// suffix, so neither the scrubber nor the address strip removes it.
-const SMOKE_STREET: &str = "Testa 21 smoke tree";
+/// An answer whose street holds a 911-list word, in lower case with a 3-digit number and no
+/// suffix (a street under D-6818), so neither the scrubber nor the address strip removes it.
+const SMOKE_STREET: &str = "Testa 210 smoke tree";
 /// A hazard with a digit in it, sent while the question is open (D-3705).
 const OUTLET: &str = "smoke coming out of the outlet in 2 rooms";
 /// November 12, 2026, 11:00 Arizona time.
@@ -426,8 +426,8 @@ async fn td_int_42_a_regular_answer_lands_on_her_own_contact(pool: PgPool) {
     }
 }
 
-/// TD-INT-42, D-165: an answer with no street number writes nothing and is asked again once; an
-/// answer whose street reads like a 911-list word opens no 911 text and is stored.
+/// TD-INT-42, D-165, D-5400: the second answer with no street number writes and sends nothing;
+/// a later answer whose street reads like a 911-list word opens no 911 text and is stored.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_int_42_a_street_is_no_hazard_and_no_number_asks_again(pool: PgPool) {
     let logs = Logs::default();
@@ -455,7 +455,7 @@ async fn td_int_42_a_street_is_no_hazard_and_no_number_asks_again(pool: PgPool) 
         panic!("not asked again");
     };
     let asked: Vec<&str> = handled.texts.iter().map(|q| q.template).collect();
-    assert_eq!(asked, vec![NAME_ADDRESS_TEMPLATE], "asked again once");
+    assert!(asked.is_empty(), "no third ask");
     assert!(
         matches!(check(SMOKE_STREET, false), Check::Match(_)),
         "the same words in any other reply would be a 911-list match"

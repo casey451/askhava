@@ -184,7 +184,10 @@ async fn reply_in(
     let check_in = !answered_elsewhere && !on_911_list;
     let open = models::open_conversation(&mut tx, msg.contact).await?;
     let first = consent_first(&mut tx, secret, msg, (open, settings), check_in).await?;
-    if check_in && let Some(job) = check_in_reply(&mut tx, msg).await? {
+    if check_in
+        && age_stop(msg.inbound.words).is_none()
+        && let Some(job) = check_in_reply(&mut tx, msg).await?
+    {
         tx.commit().await.map_err(|_| IntakeError::Database)?;
         return Ok(Reply::CheckedIn(job));
     }
@@ -444,7 +447,11 @@ async fn take_and_reask<S: Sink>(
 ) -> Result<(Taken, Option<S::Out>), IntakeError> {
     let ids = (conversation, msg.inbox_id);
     let taken = take_name_address(tx, raw.vault, ids, raw.raw, msg.received_at).await?;
-    let again = if taken == Taken::Again {
+    let again = if taken == Taken::Again
+        && !models::release_state(tx, conversation).await?.waiting_safe
+        && crate::order_dispatch::count_miss(tx, (msg, conversation), "name_address").await?
+            == crate::order_dispatch::Miss::First
+    {
         crate::conversation::ask_name_address_with(tx, sink, msg, conversation, spanish_on).await?
     } else {
         None

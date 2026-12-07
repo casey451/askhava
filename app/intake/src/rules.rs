@@ -412,16 +412,259 @@ pub fn accepts_word_answer(words: &str) -> bool {
 
 pub use crate::age::{AgeStop, age_stop};
 
-/// Splits the raw name-and-address answer (INT-027): the name is the words before the first one
-/// that holds a digit, the street address is the rest from that word. `None` when no word holds a
-/// digit or a phone-shaped run holds (`privacy::api::phone_shaped`, PICK-023, PRIV-020, D-6194
-/// V03), so the question is asked again. The caller keeps both in the vault only (D-146).
+/// Splits the raw name-and-address answer (INT-027, D-5400, D-6800, D-6818): the house number is the
+/// first word of 1 to 6 ASCII digits (punctuation trimmed), the name the digit-free words before it,
+/// and a street must follow ([`has_street`]); otherwise, or for a phone-shaped run (PICK-023, PRIV-020,
+/// D-6194 V03), `None` and the question is asked again. The caller keeps both in the vault only (D-146).
 #[must_use]
 pub fn split_name_address(raw: &str) -> Option<(String, String)> {
     if askhava_privacy::api::phone_shaped(raw) {
         return None;
     }
-    split_address_for_screen(raw)
+    let words: Vec<&str> = raw.split_whitespace().collect();
+    let number = |word: &str| word.trim_matches(|c: char| !c.is_alphanumeric()).to_owned();
+    let at = words.iter().position(|word| {
+        let number = number(word);
+        (1..=6).contains(&number.len()) && number.bytes().all(|b| b.is_ascii_digit())
+    })?;
+    if at == 0
+        || words[..at].iter().any(|w| w.chars().any(char::is_numeric))
+        || !has_street(&number(words[at]), &words[at + 1..])
+    {
+        return None;
+    }
+    Some((words[..at].join(" "), words[at..].join(" ")))
+}
+
+/// Folded words that never name a street (INT-027, D-6800, D-6818 (frozen)): times, durations, weekdays,
+/// connectors, polite filler and state names, English and Spanish, so "Zelda 5 y media",
+/// "Zelda 3 hrs", "Zelda 5 In the afternoon" or "Zelda 12 AZ 86403" is no address.
+const NOT_STREET: &[&str] = &[
+    "ago",
+    "away",
+    "in",
+    "kid",
+    "kids",
+    "later",
+    "old",
+    "pico",
+    "thx",
+    "ty",
+    "about",
+    "after",
+    "al",
+    "am",
+    "and",
+    "ano",
+    "anos",
+    "antes",
+    "approx",
+    "around",
+    "at",
+    "before",
+    "between",
+    "by",
+    "como",
+    "de",
+    "del",
+    "despues",
+    "dia",
+    "dias",
+    "el",
+    "en",
+    "esta",
+    "este",
+    "from",
+    "hora",
+    "horas",
+    "hour",
+    "hours",
+    "hoy",
+    "hr",
+    "hrs",
+    "ish",
+    "la",
+    "las",
+    "like",
+    "lo",
+    "los",
+    "madrugada",
+    "manana",
+    "mas",
+    "maybe",
+    "media",
+    "mediodia",
+    "medianoche",
+    "menos",
+    "mes",
+    "meses",
+    "midnight",
+    "min",
+    "mins",
+    "minute",
+    "minutes",
+    "minuto",
+    "minutos",
+    "month",
+    "months",
+    "morning",
+    "afternoon",
+    "evening",
+    "night",
+    "noche",
+    "noon",
+    "oclock",
+    "on",
+    "or",
+    "para",
+    "pm",
+    "por",
+    "proxima",
+    "proximo",
+    "punto",
+    "que",
+    "cuarto",
+    "sec",
+    "secs",
+    "second",
+    "seconds",
+    "semana",
+    "semanas",
+    "so",
+    "tarde",
+    "than",
+    "the",
+    "this",
+    "next",
+    "till",
+    "to",
+    "today",
+    "tomorrow",
+    "tonight",
+    "until",
+    "viene",
+    "week",
+    "weeks",
+    "wk",
+    "wks",
+    "year",
+    "years",
+    "yr",
+    "yrs",
+    "day",
+    "days",
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+    "sunday",
+    "mon",
+    "tue",
+    "tues",
+    "wed",
+    "thu",
+    "thur",
+    "thurs",
+    "fri",
+    "sat",
+    "sun",
+    "lunes",
+    "martes",
+    "miercoles",
+    "jueves",
+    "viernes",
+    "sabado",
+    "domingo",
+    "az",
+    "arizona",
+    "ca",
+    "california",
+    "nv",
+    "nevada",
+    "ut",
+    "utah",
+    "us",
+    "usa",
+    "call",
+    "text",
+    "me",
+    "please",
+    "pls",
+    "thanks",
+    "ok",
+    "okay",
+    "yes",
+    "no",
+    "si",
+    "gracias",
+    "favor",
+    "just",
+    "only",
+    "more",
+    "less",
+];
+
+/// Folded street-type words, English and Spanish (INT-027, D-6818, D-6802): D-6818's list (St, Ave,
+/// Blvd, Dr, Rd, Ln, Way, Ct, Pl, Cir, Pkwy, Hwy, Calle, Camino, Avenida) with their full forms and
+/// common Arizona types, so "12 sample st" and "12 Test Street" are streets in any case.
+const STREET_TYPE: &[&str] = &[
+    "av",
+    "ave",
+    "avenida",
+    "avenue",
+    "blvd",
+    "boulevard",
+    "calle",
+    "camino",
+    "cir",
+    "circle",
+    "court",
+    "ct",
+    "dr",
+    "drive",
+    "hwy",
+    "highway",
+    "lane",
+    "ln",
+    "loop",
+    "parkway",
+    "paseo",
+    "pkwy",
+    "pl",
+    "place",
+    "rd",
+    "road",
+    "st",
+    "street",
+    "ter",
+    "terrace",
+    "trail",
+    "trl",
+    "via",
+    "way",
+];
+
+/// Whether the words after the house number make a street (INT-027, D-6818, D-6802), a closed rule:
+/// they hold a [`STREET_TYPE`] word in any case ("12 test st.", "55 Calle Ejemplo"), or the house
+/// number has 3 or more digits and the next word is alphabetic and not on [`NOT_STREET`]
+/// ("2150 Example"). Anything else ("55 Example", "5 Sharp", "2 Bathrooms") is asked again
+/// (INT-015); a 3-digit non-street word ("100 Dollars") is the accepted residual, shown on the card
+/// before SEND (INT-043).
+fn has_street(number: &str, rest: &[&str]) -> bool {
+    let folded = fold(&rest.join(" "));
+    if folded.split(' ').any(|w| STREET_TYPE.contains(&w)) {
+        return true;
+    }
+    let next = rest
+        .first()
+        .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()))
+        .unwrap_or_default();
+    number.len() >= 3
+        && !next.is_empty()
+        && next.chars().all(char::is_alphabetic)
+        && !NOT_STREET.contains(&fold(next).as_str())
 }
 
 /// The name-and-address split without the phone check (INT-002, INT-027): only for deciding that a
