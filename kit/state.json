@@ -161619,7 +161619,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T13:12:18Z",
+ "updated_at": "2026-12-07T13:22:27Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -161717,8 +161717,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "3ba00c15376d47a57aa905ea3f96432a91f5f951",
- "starter": "actions",
+ "runner_sha": "ac185b772294e54afacd9de9563c70eccc2bb5d8",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "07d8a568491c09ff4a97827ded28ceefc0f316a2",
@@ -162010,7 +162010,7 @@
    "why": "smoke red while Ci, Twin and Ally were green on the head"
   }
  ],
- "next_decision": 6824,
+ "next_decision": 6825,
  "stage_proofs": {
   "1": {
    "evidence": "Recorded by the runner (D-551): nightly-main green (Ci, Twin, Ally) on main 5d45d8ef0bee8d8e290462e58aa81c580bf57c1e, which contains every stage-1 merge (T002 739f29a31cec, T003 7161be09784c, T004 36b13e66ddf4, T172 189cfe54c716, T005 f55fa02095c0, T006 1e9c2dbb261b, T007 d57693ea8e79, T008 d57693ea8e79, T170 1cdbd960f712, T154 b4f7265f01d2, T167 5d45d8ef0bee); the exit row's tests ran in it (tests/twin/test_gate.py, tests/test_check_catalog.py, tests/test_matching_examples.py, tests/contract/test_stand_in_server.py); every requirement owned only by tasks of stage 1 or earlier is verified (OPS-053).",
@@ -165783,6 +165783,12 @@
    "at": "2026-12-07T12:33:58Z",
    "reason": "ChatGPT IMPL-BI patch becomes T568's starting point",
    "session": "manual-4a557c2466da"
+  },
+  {
+   "number": 6824,
+   "at": "2026-12-07T13:22:27Z",
+   "reason": "ChatGPT IMPL-BJ: T906 refreshed patch and T633 starting patch",
+   "session": "manual-228f459c005b"
   }
  ],
  "lanes_fallback_history": [
