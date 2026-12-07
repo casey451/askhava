@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T23:47:20Z by runner 4ea6337d7d86 (manual).
+Updated 2026-12-07T23:47:45Z by runner 4ea6337d7d86 (manual).
 
 **Building: T548 in progress since 22:41Z; 814 of 955 done; week 34% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,12 +8,11 @@ Updated 2026-12-07T23:47:20Z by runner 4ea6337d7d86 (manual).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** lane 3: T548 claimed 22:41Z, lease until 02:44Z
 - **Week:** 34% used, 125.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:45Z, 2 min before this update
+- **Last run:** 23:47Z, 0 min before this update
 - **Keeper:** last ran 23:26Z, next wake 02:15Z
 
 ## Needs attention
 - CLAIMS STOPPED: nightly success on 29bfd3826ca2, failures_since_green 0; no stage passed its exit test
-- BLOCKED T851: plan gap reported: PLAN GAP: tests/a11y/page_states.ts:684-685 and app/picks/src/open_cards_run.rs:178 (owned by picks). The /owner/health page state inserts a quotes.job_card whose business_id does not exist (gen_random_uuid, no FK); site_speed.spec.ts (e2e main project) uses it before j2_full (late project). open_cards_run.rs:129 lists that business and :178 business() returns UnknownBusiness, failing the whole hourly open-cards run, so no 5 p.m. email is queued for the journey business (CARD-022); j2_full.ts:442 quoteFromDigest times out in a full run (279 passed, 1 failed). Intermittent: only if the bad id s; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T851 --plan-fix D-### --reason "..."` (D-2859)
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 7 problem(s) on tasks still to run (+48 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
 
