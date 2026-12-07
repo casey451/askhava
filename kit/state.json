@@ -130582,8 +130582,8 @@
     "T854",
     "T880"
    ],
-   "status": "MERGE_PENDING",
-   "attempts": 4,
+   "status": "BLOCKED",
+   "attempts": 5,
    "slug": "pick-code-by-email",
    "type": "harness",
    "stage": "5",
@@ -130724,13 +130724,58 @@
      "model": "claude-opus-5-5",
      "model_evidence_count": 61,
      "head_sha": "d8235416a7dea5875df1d19e284702c0c3b881ff",
-     "pr": null,
-     "checks": null,
+     "pr": 1902,
+     "checks": [
+      {
+       "name": "Governance",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ci",
+       "conclusion": "failure"
+      },
+      {
+       "name": "CodeRabbit",
+       "conclusion": "skipped"
+      },
+      {
+       "name": "Lint and slow tests",
+       "conclusion": "success"
+      },
+      {
+       "name": "Coverage",
+       "conclusion": "success"
+      },
+      {
+       "name": "Python",
+       "conclusion": "success"
+      },
+      {
+       "name": "Checks",
+       "conclusion": "success"
+      },
+      {
+       "name": "E2e",
+       "conclusion": "failure"
+      },
+      {
+       "name": "auto-pr",
+       "conclusion": "success"
+      },
+      {
+       "name": "Ally",
+       "conclusion": "success"
+      },
+      {
+       "name": "Twin",
+       "conclusion": "success"
+      }
+     ],
      "reviewer_model": "claude-opus-5-5",
      "path_check_ok": true,
      "started_at": "2026-12-07T03:55:23Z",
      "ended_at": "2026-12-07T05:19:12Z",
-     "result": "MERGE_PENDING",
+     "result": "check_failed",
      "usage": {
       "worker": {
        "tokens": 2074829,
@@ -130744,7 +130789,7 @@
      "continued_from": "claude/wip/T863-a4"
     }
    ],
-   "reason": null,
+   "reason": "Ci: failure; E2e: failure\nE2e failed at step: The journeys (npx playwright test tests/e2e)\n{\"timestamp\":\"2026-12-07T05:26:57.807717Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":2947,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-07T05:26:57.808934Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":2948,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n{\"timestamp\":\"2026-12-07T05:27:34.046949Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":32,\"kind\":\"recovery.nightly_export\",\"outcome\":\"Ok(Retry(2026-12-07T15:34:39.046377432Z))\",\"target\":\"askhava_core::\n{\"timestamp\":\"2026-12-07T05:27:34.057881Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":47,\"kind\":\"picks.open_cards_email\",\"outcome\":\"Ok(Retry(2026-12-07T15:34:39.057409959Z))\",\"target\":\"askhava_core::t\n{\"timestamp\":\"2026-12-07T05:27:34.249082Z\",\"level\":\"INFO\",\"message\":\"task run\",\"task\":2951,\"kind\":\"ops.offdb_stream\",\"outcome\":\"Ok(Done)\",\"target\":\"askhava_core::tasks\"}\n  \u2718  285 [late] \u203a tests/e2e/j1_homeowner.spec.ts:302:1 \u203a J1 step 6 PICK-016 PICK-013 PICK-017 PICK-018: review, Go back, pick again, a wrong code then the right one, masked call, focus on the result (\n##[error]  1) [late] \u203a tests/e2e/j1_homeowner.spec.ts:302:1 \u203a J1 step 6 PICK-016 PICK-013 PICK-017 PICK-018: review, Go back, pick again, a wrong code then the right one, masked call, focus on the res\nCi failed at step: All five jobs passed\n##[error]Process completed with exit code 1.",
    "requeues": [
     {
      "at": "2026-12-07T00:09:21Z",
@@ -161068,7 +161113,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T05:57:46Z",
+ "updated_at": "2026-12-07T06:10:37Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",

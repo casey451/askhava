@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-07T05:57:46Z by runner 19fe64dcb6c6 (actions).
+Updated 2026-12-07T06:10:37Z by runner 19fe64dcb6c6 (actions).
 
 **Idle since 05:43Z; 809 of 954 done; week 28% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
@@ -8,12 +8,23 @@ Updated 2026-12-07T05:57:46Z by runner 19fe64dcb6c6 (actions).
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
 - **Lane:** idle since 05:43Z (no task in progress)
 - **Week:** 28% used, 136.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:57Z, 0 min before this update
+- **Last run:** 05:58Z, 12 min before this update
 - **Keeper:** last ran 05:57Z, next wake 11:37Z
 
 ## Needs attention
 - BLOCKED T119: over budget: Budget stop after the fix round. Head 2352aba4e3 on claude/task/T119-e2e-j4-outage. Reviewer 1 (head 35b5ba0351) findings, fixed in 2352aba4e3 but NOT run: (1) j4.ts noNewText has no carrier-level check after the switch (TD-TXT-15): added carrierSinceSwitch by message key; (2) step4Ai does not show the AI-off fixed question bank (INT-021): now asserts ZIP question then "How soon do you need this?"; (3) TODO-style comment on sealed email setup: reworded, reasoning added to D-5710. Minor: poll for expired rows, removed fixed wait, queuedFrom comment. Unverified: j4_outage and j4_keyboard specs, ; split the task or fix the plan, then run `python3 -m runner --requeue T119 --plan-fix D-### --reason "..."` (D-6028)
 - BLOCKED T823: Reviewer after the findings round (head 99bb32aadde14dd098375c0b3a60170159e4e865) still FINDINGS in app/intake/src/rules.rs split_name_address/has_street: (1) dotted times accepted: "Zelda 5 P.M.", "Zelda 5 A.M.", "Zelda 5 P.m.", "Zelda 7 A.m. Tomorrow" because in has_street the capital branch `capital && street_word(&fold(first))` folds "P.M" to "p m", one 3-char token that passes; test each folded word of first instead. (2) texting short forms accepted: "Zelda 5 tmrw", "tonite", "Zelda 2 sem"; add tmrw, tmr, tomoz, tonite, sem, nite to NOT_STREET with td_int_11 cases. (3) lower severity: real "Zelda 2150 El Camino" and "Zelda 1234 La Paz" refused (el/la on NOT_STREET, camino excluded as street-type); count a STREET_TYPE word as the street when the word before it is an article (el, la, los, las, del) or log the trade-off in D-6801 with a pinning test. Accepted trade-off: "Zelda 2 puppies" (D-6801).
+- BLOCKED T863: Ci: failure; E2e: failure
+E2e failed at step: The journeys (npx playwright test tests/e2e)
+{"timestamp":"2026-12-07T05:26:57.807717Z","level":"INFO","message":"task run","task":2947,"kind":"ops.offdb_stream","outcome":"Ok(Done)","target":"askhava_core::tasks"}
+{"timestamp":"2026-12-07T05:26:57.808934Z","level":"INFO","message":"task run","task":2948,"kind":"ops.offdb_stream","outcome":"Ok(Done)","target":"askhava_core::tasks"}
+{"timestamp":"2026-12-07T05:27:34.046949Z","level":"INFO","message":"task run","task":32,"kind":"recovery.nightly_export","outcome":"Ok(Retry(2026-12-07T15:34:39.046377432Z))","target":"askhava_core::
+{"timestamp":"2026-12-07T05:27:34.057881Z","level":"INFO","message":"task run","task":47,"kind":"picks.open_cards_email","outcome":"Ok(Retry(2026-12-07T15:34:39.057409959Z))","target":"askhava_core::t
+{"timestamp":"2026-12-07T05:27:34.249082Z","level":"INFO","message":"task run","task":2951,"kind":"ops.offdb_stream","outcome":"Ok(Done)","target":"askhava_core::tasks"}
+  ✘  285 [late] › tests/e2e/j1_homeowner.spec.ts:302:1 › J1 step 6 PICK-016 PICK-013 PICK-017 PICK-018: review, Go back, pick again, a wrong code then the right one, masked call, focus on the result (
+##[error]  1) [late] › tests/e2e/j1_homeowner.spec.ts:302:1 › J1 step 6 PICK-016 PICK-013 PICK-017 PICK-018: review, Go back, pick again, a wrong code then the right one, masked call, focus on the res
+Ci failed at step: All five jobs passed
+##[error]Process completed with exit code 1.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - Strict plan check red: 6 problem(s) on tasks still to run (+36 on DONE tasks); first: T119: stored context_pct 12% but it measures 16%; regenerate
 
@@ -21,7 +32,7 @@ Updated 2026-12-07T05:57:46Z by runner 19fe64dcb6c6 (actions).
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | BLOCKED | 3 | 64 min | 05:43Z | Reviewer after the findings round (head 586cd9352c6dacaf8ca527b4da1fc448259fd6f3) still FINDINGS: app/intake/src/rules.r |
-| T863 | portals and site: the pick code goes by email when texting i | MERGE_PENDING | 5 | 83 min | 05:19Z | Budget stop after fix round. Head 68400b6afc fixes reviewer finding (route_off_text reads address before per-IP check; C |
+| T863 | portals and site: the pick code goes by email when texting i | check_failed | 5 | 83 min | 05:19Z | Budget stop after fix round. Head 68400b6afc fixes reviewer finding (route_off_text reads address before per-IP check; C |
 | T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 4 | 52 min | 04:27Z | Budget stop after the fix round. Head 2352aba4e3 on claude/task/T119-e2e-j4-outage. Reviewer 1 (head 35b5ba0351) finding |
 | T579 | The pick notice carries the business's text recipients, as t | done | 1 | 58 min | 04:11Z |  |
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | QUEUED | 2 | 39 min | 03:44Z |  |
