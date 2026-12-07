@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-07T23:50:34Z by runner a580a171bdff (actions).
+Updated 2026-12-07T23:51:19Z by runner a580a171bdff (actions).
 
-**Building: T548 in progress since 22:41Z; 814 of 955 done; week 34% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
+**Idle since 23:50Z; 814 of 955 done; week 34% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 814 of 955 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 3: T548 claimed 22:41Z, lease until 02:44Z
+- **Lane:** idle since 23:50Z (no task in progress)
 - **Week:** 34% used, 125.1M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:48Z, 2 min before this update
+- **Last run:** 23:48Z, 3 min before this update
 - **Keeper:** last ran 23:26Z, next wake 02:15Z
 
 ## Needs attention
@@ -18,6 +18,7 @@ Updated 2026-12-07T23:50:34Z by runner a580a171bdff (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T548 | Browser-tamper test: a changed fee, amount or ID in a form o | MERGE_PENDING | 1 | 69 min | 23:50Z |  |
 | T851 | Journey J2 full core: business sign-up through charge and st | BLOCKED | 6 | 49 min | 23:13Z | PLAN GAP: tests/a11y/page_states.ts:684-685 and app/picks/src/open_cards_run.rs:178 (owned by picks). The /owner/health  |
 | T222 | Journey J1 full core: homeowner text through day-3 DONE (SMS | check_failed | 8 | 85 min | 22:20Z | T222: J1 full journey (text to day-3 DONE) and its closing checks now pass on served paths with no seeded pick, charge o |
 | T119 | Journey J4 (vendor outage), with closing checks | done | 9 | 67 min | 22:14Z | Budget stop after worker. Head 725c88661d on claude/task/T119-e2e-j4-outage. Commits: 3573aeb8ac (a6 WIP diff applied, D |
@@ -97,7 +98,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - nothing
-- lane 3: T548 (lease until 2026-12-08T02:44:32Z)
 
 ## Last usage reading
-- {"task": "T851", "at": "2026-12-07T23:13:38Z", "input_tokens": 243, "output_tokens": 44688, "cache_read_input_tokens": 9094043, "cache_creation_input_tokens": 145289}
+- {"task": "T548", "at": "2026-12-07T23:50:30Z", "input_tokens": 212, "output_tokens": 59066, "cache_read_input_tokens": 7278774, "cache_creation_input_tokens": 274505}
