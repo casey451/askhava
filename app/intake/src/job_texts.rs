@@ -566,7 +566,10 @@ async fn exempt(db: &mut PgConnection, text: &JobText) -> Result<bool, IntakeErr
 
 /// PICK-045, PICK-046, PICK-047, D-3572, D-3750: the outbox and hold key carry the pick ID.
 fn per_pick(text: &JobText) -> bool {
-    matches!(text.template, PICK_LAPSED_TEMPLATE | PICK_MOVED_TEMPLATE | "page_pick_done")
+    matches!(
+        text.template,
+        PICK_LAPSED_TEMPLATE | PICK_MOVED_TEMPLATE | "page_pick_done"
+    )
 }
 
 /// True while the job is still at the event's version (`jobs::api::text_due`). PICK-045 also
@@ -936,9 +939,14 @@ async fn done_body(
         .iter()
         .find(|(id, _)| *id == business)
         .ok_or(IntakeError::Template)?;
-    render(template, language, language == Language::Es, &[("business", name)])
-        .map(|t| t.body)
-        .map_err(|_| IntakeError::Template)
+    render(
+        template,
+        language,
+        language == Language::Es,
+        &[("business", name)],
+    )
+    .map(|t| t.body)
+    .map_err(|_| IntakeError::Template)
 }
 
 /// PICK-045: hard text refusal only; fence the waiting pick and roll back an unused link.

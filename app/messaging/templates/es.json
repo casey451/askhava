@@ -419,13 +419,13 @@
     "audience": "homeowner",
     "draft": true,
     "segments": 3,
-    "text": "{brand_short}: Listo. {business} tiene su elección. Le avisaremos por texto cuando acepte. Todavía puede elegir otra cotización en su página."
+    "text": "{brand_short}: Listo. {business} tiene su elección. Le avisaremos por texto cuando acepten. Todavía puede elegir otra cotización en su página."
   },
   "page_pick_done_email": {
     "audience": "homeowner",
     "draft": true,
     "segments": 3,
-    "text": "{brand_short}: Listo. {business} tiene su elección. Verá en su página cuando acepte. Todavía puede elegir otra cotización en su página."
+    "text": "{brand_short}: Listo. {business} tiene su elección. Su página mostrará cuando acepten. Todavía puede elegir otra cotización allí."
   },
   "text_pick_no_quote": {
     "audience": "homeowner",

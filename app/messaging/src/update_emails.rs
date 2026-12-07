@@ -258,7 +258,7 @@ pub async fn queue_page_pick_done_email(
          AND subject_ids @> $3 LIMIT 1",
         contact,
         stored_template,
-        &subject[..], // CHECK: email_outbox column types; schema omitted.
+        &subject[..],
     )
     .fetch_optional(&mut *db)
     .await

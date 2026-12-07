@@ -98,7 +98,8 @@ use askhava_picks::api::{
     Browser, ChosenTier, CodeCheck, CodeSent, ContactChoice, PageCodeKeys, PagePick, TierPick,
     backup_changed, bind_backup, bind_share, bound_pick, check_page_code, choose_backup,
     conversation_address, page_code_channel, page_pick_tier, queue_page_pick_done,
-    record_contact_choice, send_email_code, send_page_code, share_ticked, tick_share, waiting_quote,
+    record_contact_choice, send_email_code, send_page_code, share_ticked, tick_share,
+    waiting_quote,
 };
 use askhava_privacy::api::{Vault, store_shared_email};
 use axum::Router;
