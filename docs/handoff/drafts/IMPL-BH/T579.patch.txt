@@ -1,0 +1,304 @@
+diff --git a/app/picks/src/handlers.rs b/app/picks/src/handlers.rs
+index a347478..0f5dfd0 100644
+--- a/app/picks/src/handlers.rs
++++ b/app/picks/src/handlers.rs
+@@ -3,9 +3,9 @@
+ //! [`run_pick_notice`] is the handler on `picks.pick_made`: it resolves the owner and every
+ //! "Confirm and billing" member through `businesses::api::notice_addresses` (picks purpose) and
+ //! queues one `messaging.business_notice` task with their opaque address IDs, the pick, the job
+-//! number and the window's length, for `messaging` to send through T094's email pipeline by the
+-//! business's chosen channels. The window counts from the real send, so the sender calls
+-//! [`notice_sent`] with that instant and the same [`ConfirmSettings`] (read once from
++//! number, the window's length and approved text line IDs (BIZ-037, TXT-035), for `messaging`
++//! to send by the business's chosen channels. The window counts from the real send, so the sender
++//! calls [`notice_sent`] with that instant and the same [`ConfirmSettings`] (read once from
+ //! `ASKHAVA_PICK_CONFIRM_WINDOW_MINUTES`) before it renders, and fills "Accept by" from the deadline
+ //! it returns; on an error nothing goes. It restarts `jobs`' Awaiting confirm backstop one business
+ //! minute past the deadline and queues [`CONFIRM_ENDS_KIND`] at the deadline, where
+@@ -30,12 +30,15 @@
+ //! while its business is away starts its clock when away ends, marked `away_delayed` (no text to
+ //! the homeowner); a held window queues one [`HOLD_END_TEMPLATE`] notice to the business.
+ 
+-use askhava_businesses::api::{NoticePurpose, Roles, away_until, notice_addresses};
++use askhava_businesses::api::{
++    NoticePurpose, Roles, away_until, notice_addresses, notice_recipients,
++};
+ use askhava_core::api::{Claimed, Guarded, HandlerError, NewTask, add_business_minutes, enqueue};
+ use askhava_jobs::api::{
+     JobRow, JobStatus, current, entered_payment_pending_since, job_number, move_to, restart_timer,
+     rules::timeout,
+ };
++use askhava_messaging::api::load_lines;
+ use askhava_ops::api::Actor;
+ use jiff::Timestamp;
+ use jiff_sqlx::ToSqlx;
+@@ -98,6 +101,7 @@ pub async fn run_pick_notice(
+     let to = notice_addresses(&mut tx, business, NoticePurpose::PicksAndRelease)
+         .await
+         .map_err(|_| DB_FAILED)?;
++    let texts = pick_notice_texts(&mut tx, business).await?;
+     let number = job_number(&mut tx, job).await.map_err(|_| DB_FAILED)?;
+     let template = match emergency {
+         true => PICK_NOTICE_EMERGENCY_TEMPLATE,
+@@ -105,7 +109,7 @@ pub async fn run_pick_notice(
+     };
+     let window = settings.window_minutes;
+     let payload = json!({
+-        "template": template, "business": business, "pick": pick, "to": to,
++        "template": template, "business": business, "pick": pick, "to": to, "texts": texts,
+         "values": {"job": number, "window": window, "cant_take": cant_take_link(pick)},
+     });
+     let mut notice = NewTask::new(BUSINESS_NOTICE_KIND, payload, Timestamp::now());
+@@ -114,6 +118,31 @@ pub async fn run_pick_notice(
+     tx.commit().await.map_err(|_| DB_FAILED)
+ }
+ 
++/// BIZ-036, BIZ-037, TXT-035, D-6764: approved text line IDs for pick recipients.
++/// Read the stored switch only: the notice sender checks its configured number and consent.
++async fn pick_notice_texts(
++    tx: &mut PgConnection,
++    business: Uuid,
++) -> Result<Vec<Value>, HandlerError> {
++    let lines = load_lines(tx, (None, None)).await.map_err(|_| DB_FAILED)?;
++    let people = notice_recipients(
++        tx,
++        business,
++        NoticePurpose::PicksAndRelease,
++        lines.business.texting_on,
++    )
++    .await
++    .map_err(|_| DB_FAILED)?;
++    Ok(people
++        .iter()
++        .flat_map(|p| {
++            p.phones
++                .iter()
++                .map(|ph| json!({"mailbox": p.mailbox, "phone": ph}))
++        })
++        .collect())
++}
++
+ /// PICK-019, PICK-044, D-345, D-381, D-3750: starts pick `pick`'s Confirm window from `sent_at`,
+ /// the pick notice's real send (whole seconds), and returns its end, the notice's "Accept by";
+ /// none for an emergency job (PICK-044, `jobs`' 60 clock minutes), which still gets one
+diff --git a/tests/integration/tests/pick_notice_texts.rs b/tests/integration/tests/pick_notice_texts.rs
+new file mode 100644
+index 0000000..d12ef8d
+--- /dev/null
++++ b/tests/integration/tests/pick_notice_texts.rs
+@@ -0,0 +1,203 @@
++//! Queued pick notice recipients (BIZ-036, BIZ-037, TXT-035, D-6764): fake IDs and phones only.
++//! These tests cover the payload, not live delivery or the sender's separate consent gate.
++
++use askhava_businesses::api::{
++    Acting, ConsentChannel, NoticeChannel, Roles, add_member, add_owner, create, record_consent,
++    set_notice_channel,
++};
++use askhava_core::api::{Claimed, Guarded};
++use askhava_jobs::api::{JobStatus, move_to};
++use askhava_ops::api::Actor;
++use askhava_picks::api::{BUSINESS_NOTICE_KIND, ConfirmSettings, run_pick_notice};
++use jiff::{SignedDuration, Timestamp};
++use jiff_sqlx::ToSqlx;
++use serde_json::{Value, json};
++use sqlx::types::Uuid;
++use sqlx::{PgConnection, PgPool};
++
++/// BIZ-037: the owner, two billing members and a cards-only member in stable order.
++async fn team(db: &mut PgConnection, now: Timestamp) -> (Uuid, [Uuid; 4], [Uuid; 4]) {
++    let business = create(db, false, now).await.expect("business");
++    let boxes = [0x5790, 0x5791, 0x5792, 0x5793].map(Uuid::from_u128);
++    let owner = add_owner(db, business, boxes[0], now).await.expect("owner");
++    let by = Acting {
++        business,
++        member: owner,
++    };
++    let mut members = [owner; 4];
++    for i in 1..4 {
++        let roles = Roles::new(i == 3, i != 3).expect("roles");
++        let added = now + SignedDuration::from_secs(i as i64);
++        members[i] = add_member(db, by, boxes[i], roles, added)
++            .await
++            .expect("member");
++    }
++    (business, boxes, members)
++}
++
++/// BIZ-037: a staff phone with an opaque ID and only the last four digits of a fake 555 number.
++/// Direct fixture SQL avoids constructing a sending adapter; the sender is not invoked here.
++async fn phone(
++    db: &mut PgConnection,
++    (business, member): (Uuid, Uuid),
++    (end, approved): (&str, bool),
++    at: Timestamp,
++) -> Uuid {
++    let id = sqlx::query_scalar(
++        "INSERT INTO businesses.staff_phone (business_id, linked_by, is_main, linked_at, \
++         approved_at, number_set_at, number_set_by, number_end) \
++         VALUES ($1, $2, false, $3, $4, $3, $2, $5) RETURNING id",
++    )
++    .bind(business)
++    .bind(member)
++    .bind(at.to_sqlx())
++    .bind(approved.then(|| at.to_sqlx()))
++    .bind(end)
++    .fetch_one(&mut *db)
++    .await
++    .expect("phone");
++    record_consent(
++        db,
++        (business, member, Some(id)),
++        &[ConsentChannel::Text],
++        true,
++        at,
++    )
++    .await
++    .expect("text consent");
++    id
++}
++
++/// TXT-035: store the switch itself, with no configured sending number needed by the queue.
++async fn switch(db: &mut PgConnection, on: bool, at: Timestamp) {
++    sqlx::query(
++        "INSERT INTO messaging.mode_state (audience, texting_on, line_state, suspended_since, \
++         launch_channel, actor_id, changed_at) \
++         VALUES ('business', $1, 'working', NULL, 'sms', $2, $3)",
++    )
++    .bind(on)
++    .bind(Uuid::from_u128(0x579f))
++    .bind(at.to_sqlx())
++    .execute(db)
++    .await
++    .expect("stored switch");
++}
++
++/// BIZ-037: the same Awaiting confirm setup used by confirm_window.rs.
++async fn picked(db: &mut PgConnection, business: Uuid, at: Timestamp) -> (Uuid, Uuid) {
++    let job = askhava_jobs::api::create(db, at, false, Actor::System)
++        .await
++        .expect("job");
++    for step in [
++        (JobStatus::Intake, JobStatus::Open),
++        (JobStatus::Open, JobStatus::QuotesReady),
++        (JobStatus::QuotesReady, JobStatus::AwaitingConfirm),
++    ] {
++        let moved = move_to(db, job, step, at, Actor::System).await;
++        assert!(matches!(moved, Ok(Guarded::Applied(()))), "move");
++    }
++    let pick = sqlx::query_scalar(
++        "INSERT INTO picks.pick (job_id, business_id, quote_number, channel, status, picked_at) \
++         VALUES ($1, $2, 1, 'page', 'awaiting_confirm', $3) RETURNING id",
++    )
++    .bind(job)
++    .bind(business)
++    .bind(at.to_sqlx())
++    .fetch_one(db)
++    .await
++    .expect("pick");
++    (job, pick)
++}
++
++/// BIZ-037: execute the actual pick handler and read its queued notice.
++async fn queued(pool: &PgPool, business: Uuid, (job, pick): (Uuid, Uuid)) -> Value {
++    run_pick_notice(
++        pool.clone(),
++        ConfirmSettings::default(),
++        Claimed {
++            id: 1,
++            kind: String::new(),
++            payload: json!({"pick": pick, "job": job, "business": business}),
++            attempts: 1,
++        },
++    )
++    .await
++    .expect("notice");
++    let notices: Vec<Value> = sqlx::query_scalar(
++        "SELECT payload FROM core.task WHERE kind = $1 AND payload->>'pick' = $2",
++    )
++    .bind(BUSINESS_NOTICE_KIND)
++    .bind(pick.to_string())
++    .fetch_all(pool)
++    .await
++    .expect("notices");
++    assert_eq!(notices.len(), 1);
++    notices.into_iter().next().expect("one notice")
++}
++
++/// BIZ-037: every case has the same eligible, pending and wrong-role phone rows.
++async fn case(pool: &PgPool, on: bool, channel: NoticeChannel) -> (Value, Value, Value) {
++    let mut db = pool.acquire().await.expect("connection");
++    let now = Timestamp::now();
++    let (business, boxes, members) = team(&mut db, now).await;
++    switch(&mut db, true, now).await;
++    set_notice_channel(&mut db, business, (channel, true), now)
++        .await
++        .expect("channel choice");
++    if !on {
++        switch(&mut db, false, now + SignedDuration::from_secs(1)).await;
++    }
++    let mut expected = Vec::new();
++    for (n, i, approved) in [
++        (0, 0, true),
++        (1, 0, true),
++        (2, 1, true),
++        (3, 2, true),
++        (4, 1, false),
++        (5, 3, true),
++    ] {
++        // Only the last four digits of fictitious +1-928-555-0100 through -0105 are stored.
++        let end = format!("{:04}", 100 + n);
++        let at = now + SignedDuration::from_secs(10 + n);
++        let line = phone(&mut db, (business, members[i]), (&end, approved), at).await;
++        if approved && i != 3 {
++            expected.push(json!({"mailbox": boxes[i], "phone": line}));
++        }
++    }
++    let pick = picked(&mut db, business, now + SignedDuration::from_secs(30)).await;
++    drop(db);
++    let notice = queued(pool, business, pick).await;
++    (notice, json!(&boxes[..3]), json!(expected))
++}
++
++/// BIZ-037: both channels keep all email IDs and list every approved eligible phone only.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn biz_037_both_with_switch_on(pool: PgPool) {
++    let (notice, to, texts) = case(&pool, true, NoticeChannel::Both).await;
++    assert_eq!(notice["to"], to);
++    assert_eq!(notice["texts"], texts);
++}
++
++/// BIZ-037: disabling the stored switch removes texts even with a saved Both preference.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn biz_037_both_with_switch_off(pool: PgPool) {
++    let (notice, to, _) = case(&pool, false, NoticeChannel::Both).await;
++    assert_eq!(notice["to"], to);
++    assert_eq!(notice["texts"], json!([]));
++}
++
++/// BIZ-037: choosing email suppresses texts even with the stored switch on.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn biz_037_email_with_switch_on(pool: PgPool) {
++    let (notice, to, _) = case(&pool, true, NoticeChannel::Email).await;
++    assert_eq!(notice["to"], to);
++    assert_eq!(notice["texts"], json!([]));
++}
++
++/// BIZ-037: Text still carries the unchanged email fallback IDs, not the card's filtered `to`.
++#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
++async fn biz_037_text_with_switch_on(pool: PgPool) {
++    let (notice, to, texts) = case(&pool, true, NoticeChannel::Text).await;
++    assert_eq!(notice["to"], to);
++    assert_eq!(notice["texts"], texts);
++}
+diff --git a/app/picks/NOTES.md b/app/picks/NOTES.md
+--- a/app/picks/NOTES.md
++++ b/app/picks/NOTES.md
+@@ -362,1 +362,2 @@
+ - [-] (never 18) A lapse, refusal or payments end moves the pick to a still-available backup once, with its own notice and window (emergency too); no backup or an unavailable one is PICK-046
++- [BIZ-036 BIZ-037 TXT-035] (task 579) Pick notices keep notice_addresses as to and add approved phone IDs from notice_recipients for PicksAndRelease using only the stored business texting switch; the sender checks its number and consent.
+diff --git a/docs/decisions.md b/docs/decisions.md
+--- a/docs/decisions.md
++++ b/docs/decisions.md
+@@ -3529,1 +3529,2 @@
+ - **D-6805** Choice (overseer): ChatGPT's IMPL-BF return, a refreshed J2 journey for T851 written on main 984c8b1 with T567's Confirm-press authorization, T955's log proof and the D-6794, D-6797 and D-6799 rulings, becomes T851's starting draft in place of the TESTS-13 drafts. It is filed in `docs/handoff/drafts/IMPL-BF/` (`j2_full.ts.txt`, 575 lines; `j2_full.spec.ts.txt`, 19 lines; ChatGPT's `NOTES.md.txt`; the overseer's `run-results.md`). Checked on main 34cba3c: `tsc --noEmit` exits 0; eslint finds 5 mechanical errors (four meaningless `void` operators and one unnecessary optional chain); Playwright was not run. T851 reads the NOTES instead of the old `docs/handoff/drafts/T851.md` and verifies each listed check against the code: the M02 Confirm-link producer trace, the M04 log activity marker, the two-part fake name, the decline pick's status, the Stripe stand-in pagination fields and the faucet capability default. Options: (a) file the draft (chosen; T851's last attempt spent 13.3M tokens before its step 3); (b) leave T851 on the stale TESTS-13 drafts. Kind: choice. Source: Casey's IMPL-BF upload, Dec 7 01:45Z.
++- **D-6806** Choice (T579, D-6764): pick notices use `notice_addresses` unchanged for email fallback and `notice_recipients(PicksAndRelease, lines.business.texting_on)` for approved text line IDs, reading the stored switch with no sending number. The sender retains the configured-number and consent gates. Options: (a) stored switch (chosen); (b) require a configured sending number at enqueue (the handler has none). Kind: choice. Source: T579 prompt, GROK-PF8 T579-1.
