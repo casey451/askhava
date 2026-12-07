@@ -26666,6 +26666,11 @@
      "at": "2026-12-07T16:13:45Z",
      "attempt": 7,
      "note": "j4 specs; done: intake_order_paths 2 passed, built browser js; next: diagnose j4_outage closing held row, a11y run; tests: intake 2/2, j4_outage 0/1; turns: 45"
+    },
+    {
+     "at": "2026-12-07T16:28:41Z",
+     "attempt": 7,
+     "note": "j4 fix; done: found switch_on race on all_quotes_in rows, step 5 waits for due homeowner_text tasks; next: rerun j4_outage, commit, prehandin; tests: intake 2/2, a11y j4 1613/1613, j4_outage rerun; tu"
     }
    ],
    "wip_used": true,
@@ -161771,7 +161776,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T16:26:22Z",
+ "updated_at": "2026-12-07T16:28:41Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -161869,7 +161874,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "04892a4cee5cd78fe77b598d4cdccfb71732ffd1",
+ "runner_sha": "c517c884ffdf6b4f9677936ff8fdbecbf4f9d3b9",
  "starter": "actions",
  "smoke_runs": [
   {
