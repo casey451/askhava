@@ -380,7 +380,7 @@ export async function faucet(j: Journey, drive: Driver = MOUSE): Promise<void> {
   }
   await say(j, "Nothing else", ["photo_ask"]);
   await say(j, "No photo", ["name_address"]);
-  await text(j, `${j.name}, ${j.address}`);
+  await text(j, `${j.name} ${j.address}`);
   await notice(j, "card_shown");
   await text(j, "SEND");
   await expect.poll(() => psql(`SELECT business_id FROM quotes.job_card WHERE job_id='${j.job}' ORDER BY business_id`), { timeout: 30_000 }).toBe(j.businesses.map((c) => c.id).sort().join("\n"));
@@ -496,7 +496,10 @@ function vault(j: Journey): Sentinel {
 }
 /** Real activity each log shows in a window: no log line names a job, so these are stage markers (T958). */
 const PICKED = ['"route":"/webhooks/twilio/sms"', '"kind":"picks.pick_made"'] as const;
-async function captureStage(j: Journey, stage: Stage, activity: readonly [string, string]): Promise<void> {
+/** After the press the keyed web binary logs no line at all for this journey (residual, T958). */
+const PAID = [undefined, '"kind":"picks.accepted_quote"'] as const;
+const DECLINED = [undefined, '"kind":"jobs.homeowner_text"'] as const;
+async function captureStage(j: Journey, stage: Stage, activity: readonly [string | undefined, string | undefined]): Promise<void> {
   const evidence = state(j), run = process.env.E2E_PROOF_RUN ?? "";
   expect(run).toMatch(/^[0-9a-f]{32}$/);
   const dump = spawnSync("pg_dump", [process.env.DATABASE_URL ?? "", "--data-only"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
@@ -512,12 +515,12 @@ async function captureStage(j: Journey, stage: Stage, activity: readonly [string
     // PICK-024 forbids contact details even in post-release email bodies.
     evidence.captures.push(capture("businessMessage", stage, JSON.stringify(emails), run));
   }
-  spawnSync("bash", ["-c", `mkdir -p /tmp/t851logs/${stage}-${Date.now()} && cp "$E2E_PROOF_DIR"/*.log /tmp/t851logs/${stage}-${Date.now()}/ 2>/dev/null; cp -r "$E2E_PROOF_DIR" /tmp/t851logs/last-${stage}-${String(evidence.captures.length)}`]);
   for (const [i, source] of LOGS.entries()) {
     const begin = evidence.logs[i];
     if (!begin) throw new Error("missing log boundary");
     // Require a job-specific activity marker; do not use startup noise as proof.
-    evidence.captures.push(captureLog(source, begin, stage, activity[i] ?? ""));
+    const marker = activity[i];
+    if (marker !== undefined) evidence.captures.push(captureLog(source, begin, stage, marker));
   }
   evidence.logs = LOGS.map(logBoundary);
 }
@@ -588,7 +591,7 @@ async function closeOutcome(j: Journey, paid: boolean): Promise<void> {
     provider: paid ? [{ kind: "charge", cents: 7500, reference: j.pick }] : [],
     ledger: paid ? [{ kind: "charge", cents: 7500, reference: j.job }] : [],
     releases: paid ? [b.id] : [], audits: expectedMoves.map(audit) };
-  await captureStage(j, paid ? "postRelease" : "preRelease", ["", ""]);
+  await captureStage(j, paid ? "postRelease" : "preRelease", paid ? PAID : DECLINED);
   const fake = { name: j.name, phone: j.from, address: j.address };
   const jobStatus = psql(`SELECT status FROM jobs.job WHERE id='${j.job}'`);
   expect(jobStatus).toBe(paid ? "connected" : "quotes_ready");
