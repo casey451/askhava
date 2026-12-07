@@ -138840,6 +138840,11 @@
      "at": "2026-12-07T16:04:05Z",
      "attempt": 2,
      "note": "race tests; done: age_stop_races 20/20 after two setup/spec test corrections; next: clippy, regression suites, docs; tests: 20 pass 0 fail; turns: 50"
+    },
+    {
+     "at": "2026-12-07T16:19:51Z",
+     "attempt": 2,
+     "note": "prehandin; done: committed 68efd66, race 20/20, clippy fmt clean; next: prehandin both; tests: 20 pass 0 fail; turns: 70"
     }
    ],
    "last_failure": "runner smoke red on 5883b55f9eb3 (bash scripts/smoke.sh, D-3530):\ntest ended_during_create_refunds_late_success_exactly_once ... ok\ntest open_pick_success_leaves_intent_open_and_no_late_refund ... ok\ntest ordinary_get_then_post_decline_uses_business_clock ... ok\n\ntest result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.46s\n\n     Running tests/confirm_press_moves.rs (/home/runner/work/askhava/askhava/target/smoke/debug/deps/confirm_press_moves-5a73b19707a630ae)\n\nrunning 5 tests\ntest td_job_19_a_press_that_will_not_charge_keeps_the_confirm_window ... ok\ntest td_job_19_a_press_with_a_card_moves_the_job_and_a_retry_is_never_expired ... ok\ntest td_job_19_a_category_with_no_roc_class_needs_no_stored_check ... ok\ntest td_job_19_a_zero_press_moves_first_and_a_cancelled_job_ends_the_pick ... ok\ntest td_job_19_an_ineligible_first_press_is_refused_before_any_charge ... FAILED\n\nfailures:\n\n---- td_job_19_an_ineligible_first_press_is_refused_before_any_charge stdout ----\n\nthread 'td_job_19_an_ineligible_first_press_is_refused_before_any_charge' (341499) panicked at app/server/tests/confirm_press_moves.rs:382:10:\ncontact: PhoneTaken\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    td_job_19_an_ineligible_first_press_is_refused_before_any_charge\n\ntest result: FAILED. 4 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.01s\n\nerror: test failed, to rerun pass `-p askhava-server --test confirm_press_moves`",
@@ -161761,7 +161766,7 @@
    }
   }
  },
- "updated_at": "2026-12-07T16:13:45Z",
+ "updated_at": "2026-12-07T16:19:51Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -161859,7 +161864,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "c517c884ffdf6b4f9677936ff8fdbecbf4f9d3b9",
+ "runner_sha": "68efd6675be271ebecb5ba1f028bf5807749a370",
  "starter": "actions",
  "smoke_runs": [
   {
