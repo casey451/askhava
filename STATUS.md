@@ -1,14 +1,14 @@
 # Ask Hava build status
 
-Updated 2026-12-07T05:19:15Z by runner d8235416a7de (actions).
+Updated 2026-12-07T05:20:08Z by runner d8235416a7de (actions).
 
 **Building: T823 in progress since 04:39Z; 809 of 954 done; week 28% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 809 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T823 claimed 04:39Z, lease until 08:07Z; lane 2: T863 claimed 03:55Z, lease until 08:07Z
+- **Lane:** lane 1: T823 claimed 04:39Z, lease until 08:07Z
 - **Week:** 28% used, 136.7M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 05:13Z, 5 min before this update
+- **Last run:** 05:13Z, 6 min before this update
 - **Keeper:** last ran 05:12Z, next wake 08:09Z
 
 ## Needs attention
@@ -19,12 +19,13 @@ Updated 2026-12-07T05:19:15Z by runner d8235416a7de (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T863 | portals and site: the pick code goes by email when texting i | MERGE_PENDING | 5 | 83 min | 05:19Z | Budget stop after fix round. Head 68400b6afc fixes reviewer finding (route_off_text reads address before per-IP check; C |
 | T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 4 | 52 min | 04:27Z | Budget stop after the fix round. Head 2352aba4e3 on claude/task/T119-e2e-j4-outage. Reviewer 1 (head 35b5ba0351) finding |
 | T579 | The pick notice carries the business's text recipients, as t | done | 1 | 58 min | 04:11Z |  |
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | QUEUED | 2 | 39 min | 03:44Z | Reviewer after the findings round (head 586cd9352c6dacaf8ca527b4da1fc448259fd6f3) still FINDINGS: app/intake/src/rules.r |
 | T630 | A web-chat emergency while the homeowner line is paused rais | done | 1 | 116 min | 02:25Z |  |
 | T823 | intake: "How soon?", the emergency choice and the name-and-a | QUEUED | 1 | 57 min | 02:25Z |  |
-| T863 | portals and site: the pick code goes by email when texting i | BLOCKED | 4 | 117 min | 02:16Z | Budget stop after fix round. Head 68400b6afc fixes reviewer finding (route_off_text reads address before per-IP check; C |
+| T863 | portals and site: the pick code goes by email when texting i | BLOCKED | 4 | 117 min | 02:16Z |  |
 | T901 | intake (harness): a web chat session that states an age unde | done | 4 | 66 min | 00:43Z | Reviewer 2 (head bb32c016bd34df15c92b303a7d1df1b13df3b843) FINDINGS: privacy, INT-038/PRIV-007. After a 13-17 stop on a  |
 | T863 | portals and site: the pick code goes by email when texting i | BLOCKED | 3 | 59 min | 22:50Z |  |
 | T119 | Journey J4 (vendor outage), with closing checks | BLOCKED | 3 | 36 min | 22:50Z |  |
@@ -100,7 +101,6 @@ A requirement is verified only when every task naming it merged green, every tes
 
 ## Running
 - T823 (lease until 2026-12-07T08:07:59Z)
-- lane 2: T863 (lease until 2026-12-07T08:07:15Z)
 
 ## Last usage reading
-- {"task": "T119", "at": "2026-12-07T04:27:06Z", "cache_read_input_tokens": 15677709, "cache_creation_input_tokens": 297763, "output_tokens": 81491, "input_tokens": 344}
+- {"task": "T863", "at": "2026-12-07T05:19:12Z", "output_tokens": 21105, "cache_creation_input_tokens": 112151, "cache_read_input_tokens": 2769008, "input_tokens": 107}
