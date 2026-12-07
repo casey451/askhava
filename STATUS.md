@@ -1,20 +1,20 @@
 # Ask Hava build status
 
-Updated 2026-12-07T18:54:44Z by runner 4ad69a9573da (actions).
+Updated 2026-12-07T18:55:27Z by runner cea0ad581ac4 (actions).
 
 **Building: T222 in progress since 18:52Z; 813 of 954 done; week 31% used, resets Thu 2026-12-10 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 813 of 954 build tasks (owner gates not counted)
 - **Stage:** stage 5; stage proofs recorded: 1, 2, 3, 4
-- **Lane:** lane 1: T222 claimed 18:52Z, lease until 21:52Z; lane 2: T851 claimed 18:53Z, lease until 21:53Z
+- **Lane:** lane 1: T222 claimed 18:52Z, lease until 21:55Z; lane 2: T851 claimed 18:53Z, lease until 21:53Z
 - **Week:** 31% used, 129.3M tokens left; resets Thu 2026-12-10 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:53Z, 1 min before this update
+- **Last run:** 18:54Z, 0 min before this update
 - **Keeper:** last ran 18:43Z, next wake 00:23Z
 
 ## Needs attention
 - BLOCKED T119: Reviewer 2 on head e460c422fdde8f0d9e59b0c3bf6c6d815cbbee51 still FINDINGS. tests/e2e/j4.ts:432-433 HOMEOWNER_TEXT_TASKS is incomplete: quotes.count_update is registered (app/server/src/lib.rs:1298, handler app/intake/src/quote_updates.rs:342-348, tests/task_kinds_deferred.json entry stale) so must be waited on; kinds that queue jobs.homeowner_text after the poll are also missing: jobs.timeout, jobs.check_in (app/jobs/src/followups.rs:188), payments.pick_ended (app/picks/src/pick_ended.rs:241), picks unreachable_steps/unreachable_refund; check picks.confirm_ends and intake.no_reply. Fix: step 5 waits until no due task of any registered kind that can lead to a homeowner text remains (not in deferred file, excluding self-rescheduling recurring jobs); correct the comment and D-5714 text about deferred kinds. picks.address_needed stays out (no registration). Other findings from round 1 (queuedFrom read before save) are fixed; no assertion weakened.
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- Strict plan check red: 6 problem(s) on tasks still to run (+47 on DONE tasks); first: T627: stored context_pct 28% but it measures 32%; regenerate
+- Strict plan check red: 13 problem(s) on tasks still to run (+47 on DONE tasks); first: T222: stored context_pct 17% but it measures 26%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -97,7 +97,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T222 (lease until 2026-12-07T21:52:07Z)
+- T222 (lease until 2026-12-07T21:55:27Z)
 - lane 2: T851 (lease until 2026-12-07T21:53:50Z)
 
 ## Last usage reading
